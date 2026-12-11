@@ -2,6 +2,7 @@ package com.civileg.app.data.repository
 
 import androidx.lifecycle.asFlow
 import com.civileg.app.db.*
+import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.entities.SteelMemberResult
 import com.civileg.app.domain.entities.SteelWarehouseAnalysisResult
 import com.civileg.app.domain.repository.DesignRepository
@@ -116,7 +117,7 @@ class DesignRepositoryImpl(
     override suspend fun saveBeamDesign(projectId: Long, name: String, result: Any, codeUsed: String) {
         val f = extractFields(result)
         saveGeneralDesign(projectId, DesignType.BEAM, name, f.isSafe, f.utilizationRatio,
-            f.concreteVolume, f.steelWeight, f.cost, result, codeUsed)
+            f.concreteVolume, f.steelWeight, f.cost, result, codeUsed, beamInputData(result))
         val beam = Beam(
             projectId = projectId, span = 5.0, load = f.appliedMoment, fcu = 25.0, fy = 360.0,
             width = f.width, depth = f.depth,
@@ -241,6 +242,42 @@ class DesignRepositoryImpl(
     }
 
     // ── Private helpers ──────────────────────────────────────────────────
+
+    /**
+     * The inputs a beam design was computed with, written into Design.inputData so a reopened design prices the
+     * stirrups it was designed with.
+     *
+     * The keys are the ones the quantities page reads back (BOQViewModel.calculateFromDetailedInput, BEAM branch). The
+     * three that were missing are the support zone and the two spacings: with no zone in the record the page priced one
+     * spacing over the span whatever the card had shown, so a three-zone beam reopened as a one-zone beam with fewer
+     * stirrups and a lighter total. A beam saved before this carries no keys at all, and the page already prices that
+     * as one spacing over the span rather than inventing a quarter span.
+     */
+    private fun beamInputData(result: Any): String {
+        val r = result as? CalculatorEngine.BeamResult ?: return "{}"
+        val bottomAreaMm2 = r.reinforcementBottom.numBars * Math.PI / 4.0 *
+            r.reinforcementBottom.diameter * r.reinforcementBottom.diameter
+        return org.json.JSONObject().apply {
+            put("width", r.width)
+            put("depth", r.depth)
+            put("span", r.span)
+            put("mainDia", r.reinforcementBottom.diameter)
+            put("mainBars", r.reinforcementBottom.numBars)
+            put("topDia", r.reinforcementTop.diameter)
+            put("topBars", r.reinforcementTop.numBars)
+            put("stirrupDia", r.stirrups.diameter)
+            put("stirrupLegs", r.stirrups.numLegs)
+            put("stirrupSpacing", r.stirrups.spacing)
+            // On a beam the ties are the stirrups, and the page's guard reads the legacy tie keys.
+            put("tiesDiameter", r.stirrups.diameter)
+            put("tiesSpacing", r.stirrups.spacing)
+            put("supportSpacingMm", r.stirrups.spacingAtSupport)
+            put("midSpacingMm", r.stirrups.spacingAtMidspan)
+            put("supportZoneMm", r.stirrups.condensationZoneLength)
+            put("astProvided", bottomAreaMm2)
+            put("code", r.code.name)
+        }.toString()
+    }
 
     private suspend fun saveGeneralDesign(
         projectId: Long, type: DesignType, name: String, isSafe: Boolean, utilizationRatio: Double,

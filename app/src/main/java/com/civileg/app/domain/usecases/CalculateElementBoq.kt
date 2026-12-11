@@ -107,17 +107,20 @@ class CalculateElementBoq @Inject constructor() {
         // 2 and 3. الحديد: من نفس الـ takeoff الذي يقرأه جدول التقريب و الـ BOQ في التقرير (BeamSteelTakeoff),
         // لا من صيغة ثانية. الوزن الأساسي هو وزن الأسياخ المرسومة، و الزيادة 10% تُكتب على السطر نفسه.
         // The three stirrup inputs are optional here: a caller that does not know about a support zone passes nothing,
-        // and nothing must mean the uniform spacing it already gave, not a spacing of zero. The takeoff floors a spacing
-        // at 50 mm, so handing it 0 would invent a 50 mm stirrup spacing and count four times the stirrups the beam has.
+        // and nothing must mean one spacing over the span. That is the takeoff's own degenerate case and the number the
+        // card prints for a beam whose face spacing is the code maximum. A quarter span was a length nobody computed, and
+        // it made this page price 27 stirrups for a beam whose card said 25.
         val sSup = if (supportSpacingMm > 0.0) supportSpacingMm else stirrupSpacingMm
         val sMid = if (midSpacingMm > 0.0) midSpacingMm else stirrupSpacingMm
-        val zone = supportZoneMm   // 0.0 still means the takeoff's L/4 fallback
+        val zone = supportZoneMm.coerceIn(0.0, spanMm / 2.0)
+        // One zone over the span means the spacing that covers the whole span is the middle one.
+        val supportS = if (zone > 0.0) sSup else sMid
         val takeoff = BeamSteelTakeoff.of(
             spanMm = spanMm, widthMm = width, depthMm = depth,
             bottomDiaMm = bottomDiaMm, bottomCount = bottomCount,
             topDiaMm = topDiaMm, topCount = topCount,
             stirrupDiaMm = stirrupDiaMm, stirrupLegs = stirrupLegs,
-            supportSpacingMm = sSup, midSpacingMm = sMid, supportZoneMm = zone,
+            supportSpacingMm = supportS, midSpacingMm = sMid, supportZoneMm = zone,
             code = code, fyMpa = fyMpa, fcuMpa = fcuMpa
         )
         val wasteFactor = 1.10 // Beams typically have higher lap waste (10%)
@@ -133,8 +136,13 @@ class CalculateElementBoq @Inject constructor() {
         }
 
         val stirrupKg = takeoff.kg("3") + takeoff.kg("4")
+        // The line says which spacing covers which length, so a reader can reconcile it with the card: one spacing over
+        // the span, or a tighter one over the support zone and the wider one over the middle.
+        val stirrupBasis = if (zone > 0.0)
+            "Ø${stirrupDiaMm.toInt()} @ ${supportS.toInt()}mm over ${zone.toInt()}mm at each end and @ ${sMid.toInt()}mm over the middle"
+        else "Ø${stirrupDiaMm.toInt()} @ ${sMid.toInt()}mm over the span"
         items += steelItem("BEAM_STIR_001",
-            "Stirrups Ø${stirrupDiaMm.toInt()} @ ${stirrupSpacingMm.toInt()}mm, ${takeoff.line("3")?.count ?: 0} sets" +
+            "Stirrups $stirrupBasis, ${takeoff.line("3")?.count ?: 0} sets" +
                 (if (stirrupLegs > 2) " ($stirrupLegs legs)" else "") +
                 ": takeoff ${oneDp(stirrupKg)} kg + $uplift% lap/waste = ${oneDp(stirrupKg * wasteFactor)} kg",
             stirrupKg / 1000.0 * wasteFactor, prices.steelPerTon)

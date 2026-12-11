@@ -180,7 +180,10 @@ class BeamViewModel @Inject constructor(
         val res = _result.value ?: return emptyList()
         val sup = res.stirrups.spacingAtSupport
         val hasBent = res.bentUp?.status == com.civileg.app.domain.calculations.beam.BeamBentUpBars.Status.DESIGNED
-        return if (hasBent || (sup > 0.0 && kotlin.math.abs(sup - res.stirrups.spacing) > 1e-6))
+        // Two spacings means two sections. The comparison is against the midspan spacing, the number the middle run is
+        // drawn and priced at: against the adopted spacing it read equal on a three-zone beam and the sheet showed one
+        // section for a beam with two.
+        return if (hasBent || (sup > 0.0 && kotlin.math.abs(sup - res.stirrups.spacingAtMidspan) > 1e-6))
             listOf(com.civileg.app.utils.BeamSectionCut.SUPPORT, com.civileg.app.utils.BeamSectionCut.MID)
         else listOf(com.civileg.app.utils.BeamSectionCut.A)
     }
@@ -208,7 +211,7 @@ class BeamViewModel @Inject constructor(
             topCount = res.reinforcementTop.numBars,
             stirrupDiaMm = res.stirrups.diameter.toDouble(),
             supportSpacingMm = supportSpacing,
-            midSpacingMm = res.stirrups.spacing,
+            midSpacingMm = res.stirrups.spacingAtMidspan,
             supportZoneMm = res.stirrups.condensationZoneLength,
             fyMpa = lastFy,
             fcuMpa = lastFcu,

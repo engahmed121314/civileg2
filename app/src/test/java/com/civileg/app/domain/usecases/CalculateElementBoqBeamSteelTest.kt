@@ -22,6 +22,9 @@ class CalculateElementBoqBeamSteelTest {
         prices = MaterialPrices()
     )
 
+    // A saved beam carries one stirrup spacing and no zone, so the page prices one zone over the span, which is what the
+    // card prints for a beam whose face spacing is the code maximum: ceil(5000 / 200) = 25 stirrups. A quarter span was a
+    // length nobody computed and made the page print 27 for a beam whose card said 25.
     private val takeoff = BeamSteelTakeoff.of(
         spanMm = 5000.0, widthMm = 250.0, depthMm = 600.0,
         bottomDiaMm = 16.0, bottomCount = 5, topDiaMm = 12.0, topCount = 2,
@@ -48,6 +51,8 @@ class CalculateElementBoqBeamSteelTest {
     @Test fun stirrupLineIsTheTakeoffStirrups() {
         val stir = beamItems().first { it.itemId == "BEAM_STIR_001" }
         assertEquals((takeoff.kg("3") + takeoff.kg("4")) * 1.10 / 1000.0, stir.quantity, 1e-9)
-        assertTrue(stir.description.contains("27 sets"))
+        assertTrue(stir.description.contains("25 sets"))
+        // No zone in the record: the line says the one spacing covers the span, so it can be reconciled with the card.
+        assertTrue(stir.description, stir.description.contains("@ 200mm over the span"))
     }
 }

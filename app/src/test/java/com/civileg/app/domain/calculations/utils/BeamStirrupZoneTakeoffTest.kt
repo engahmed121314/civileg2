@@ -40,6 +40,11 @@ class BeamStirrupZoneTakeoffTest {
         val tons = steel.fold(0.0) { acc, item -> acc + item.quantity }
         assertEquals(takeoff.totalKg * 1.10 / 1000.0, tons, 1e-9)
         assertTrue(steel.first { it.itemId == "BEAM_STIR_001" }.description.contains("39 sets"))
+        // The line names both runs, so a reader can reconcile it with the card: the tighter spacing over the zone and
+        // the wider one over the middle, not one number for two spacings.
+        val line = steel.first { it.itemId == "BEAM_STIR_001" }.description
+        assertTrue(line, line.contains("@ 100mm over 1250mm at each end"))
+        assertTrue(line, line.contains("@ 200mm over the middle"))
     }
 
     @Test fun uniformSpacingGivesADifferentCountSoTheTestCanFail() {
