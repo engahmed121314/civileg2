@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.seismic
 
 import com.civileg.app.domain.calculations.base.SeismicZone
+import com.civileg.app.utils.LocaleHelper
 import com.civileg.app.domain.calculations.base.SoilType
 
 /**
@@ -29,15 +30,24 @@ import com.civileg.app.domain.calculations.base.SoilType
  */
 object SeismicRequiredInputs {
 
-    const val ZONE = "Select the seismic zone (ECP 201) / اختر المنطقة الزلزالية"
-    const val SOIL = "Select the soil class (ECP 201) / اختر فئة التربة"
-    const val CT = "Select the structural system for Ct (ECP 201) / اختر النظام الإنشائي لحساب Ct"
-    const val NUM_FLOORS = "Enter the number of floors / أدخل عدد الأدوار"
-    const val AVG_FLOOR_HEIGHT = "Enter the average floor height in m / أدخل متوسط ارتفاع الدور (م)"
-    const val TOTAL_WEIGHT = "Enter the total seismic weight in kN / أدخل الوزن الزلزالي الكلي (kN)"
-    const val IMPORTANCE_FACTOR = "Enter the importance factor I / أدخل معامل الأهمية (I)"
-    const val RESPONSE_MODIFICATION = "Enter the response modification factor R / أدخل معامل تعديل الاستجابة (R)"
-    const val RISK_CATEGORY = "Select the risk category (SBC 301) / اختر فئة المخاطر"
+    /** ZONE in the app language; one language per locale, never both in one string. */
+    val ZONE: String get() = LocaleHelper.text("اختر المنطقة الزلزالية", "Select the seismic zone (ECP 201)")
+    /** SOIL in the app language; one language per locale, never both in one string. */
+    val SOIL: String get() = LocaleHelper.text("اختر فئة التربة", "Select the soil class (ECP 201)")
+    /** CT in the app language; one language per locale, never both in one string. */
+    val CT: String get() = LocaleHelper.text("اختر النظام الإنشائي لحساب Ct", "Select the structural system for Ct (ECP 201)")
+    /** NUM_FLOORS in the app language; one language per locale, never both in one string. */
+    val NUM_FLOORS: String get() = LocaleHelper.text("أدخل عدد الأدوار", "Enter the number of floors")
+    /** AVG_FLOOR_HEIGHT in the app language; one language per locale, never both in one string. */
+    val AVG_FLOOR_HEIGHT: String get() = LocaleHelper.text("أدخل متوسط ارتفاع الدور (م)", "Enter the average floor height in m")
+    /** TOTAL_WEIGHT in the app language; one language per locale, never both in one string. */
+    val TOTAL_WEIGHT: String get() = LocaleHelper.text("أدخل الوزن الزلزالي الكلي (kN)", "Enter the total seismic weight in kN")
+    /** IMPORTANCE_FACTOR in the app language; one language per locale, never both in one string. */
+    val IMPORTANCE_FACTOR: String get() = LocaleHelper.text("أدخل معامل الأهمية (I)", "Enter the importance factor I")
+    /** RESPONSE_MODIFICATION in the app language; one language per locale, never both in one string. */
+    val RESPONSE_MODIFICATION: String get() = LocaleHelper.text("أدخل معامل تعديل الاستجابة (R)", "Enter the response modification factor R")
+    /** RISK_CATEGORY in the app language; one language per locale, never both in one string. */
+    val RISK_CATEGORY: String get() = LocaleHelper.text("اختر فئة المخاطر", "Select the risk category (SBC 301)")
 
     /**
      * Every ECP input still blank, in the order the page shows them. Empty only when all of them have
