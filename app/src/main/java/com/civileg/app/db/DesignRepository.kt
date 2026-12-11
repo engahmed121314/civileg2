@@ -351,23 +351,6 @@ class DesignRepository @Inject constructor(
         return SavedRows(designId)
     }
 
-    suspend fun saveSeismicDesign(projectId: Long, name: String, result: CalculatorEngine.SeismicResult, id: Long = 0L): SavedRows {
-        val inputData = JSONObject().apply {
-            put("zone", result.zone)
-            put("importance", result.importance)
-            put("reductionFactor", result.reductionFactor)
-            put("totalWeight", result.totalWeight)
-            put("height", result.height)
-            put("baseShear", result.baseShear)
-            put("storyDrift", result.storyDrift)
-            put("timePeriod", result.timePeriod)
-            put("spectralAcceleration", result.spectralAcceleration)
-            put("status", result.status)
-        }.toString()
-        val designId = saveGeneralDesign(projectId, DesignType.SEISMIC, name, result.isSafe, 0.0, 0.0, 0.0, 0.0, result, result.code.displayName, inputData, id = id)
-        return SavedRows(designId)
-    }
-
     suspend fun savePileFoundationDesign(projectId: Long, name: String, result: com.civileg.app.domain.PileDesignResult, id: Long = 0L): SavedRows {
         val inputData = JSONObject().apply {
             put("pileType", result.pileType)
