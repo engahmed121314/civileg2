@@ -198,6 +198,10 @@ object BeamNoteArabic {
         if (text.startsWith("SBC 304-CR-18 22.5.1.2: shear exceeds the section limit")) {
             return "SBC 304-CR-18 البند 22.5.1.2: القص يتجاوز حد المقطع — كبِّر المقطع أو fcu"
         }
+        if (text.startsWith("SBC 304-CR-18 21.2.4.1:")) {
+            return "SBC 304-CR-18 البند 21.2.4.1: لا يُطبَّق خفض φ إلى 0.60 حيث Vn أقل من القص الذي يُطوِّر Mn؛ " +
+                "السعة المعروضة تفترض أن Vn عند ذلك القص أو أعلى، وحيث لا يكون كذلك يكون تسليح القص المطلوب أقل من اللازم بما يصل إلى الربع"
+        }
         SBC_FY_CAP.matchEntire(text)?.let { m ->
             return "fy = ${m.groupValues[1]} ميجاباسكال يتجاوز 420 ميجاباسكال: استُخدم 420 للكانات " +
                 "(SBC 304-CR-18 البند 22.5.3.3)"

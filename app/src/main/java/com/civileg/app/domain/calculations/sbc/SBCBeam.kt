@@ -462,6 +462,11 @@ class SBCBeam : BeamDesign {
             codeNotes.add("SBC 304-CR-18 18.6.4.4: متطلبات كانات الكمرات الزلزالية مطبقة")
         }
 
+        // 21.2.4.1 is not applied anywhere in this engine: the reduction to 0.60 needs Mn of the
+        // section as reinforced and the shear that develops it, neither of which reaches this call.
+        // The note states what was not done, so it stays true for every member it prints on. When
+        // the reduction is taken for a member, that member must not carry this note.
+        codeNotes.add("SBC 304-CR-18 21.2.4.1: the reduction of φ to 0.60 where Vn is below the shear that develops Mn is not applied; the capacity shown assumes Vn is at or above that shear, so where it is not the required shear reinforcement is understated by up to a quarter")
         codeNotes.add(CodeReference.SBC.BEAM_SHEAR)
         codeNotes.add("SBC 304-CR-18 22.5.6.1: Vc = ${String.format("%.1f", VcForVerdict / 1000)} kN, φVc = ${String.format("%.1f", phiVcForVerdict)} kN")
 
