@@ -48,14 +48,6 @@ class ACIWaffleSlabDesignTest {
     }
 
     @Test
-    fun `solid head steel is not computed`() {
-        val head = engine.designSolidHead(25.0, 360.0, 1000.0, 120.0, 400.0, 345.6, 64.8, 475.0)
-        assertEquals(0, head.flexureReinforcement.bars)
-        assertEquals(0.0, head.flexureReinforcement.requiredArea, 0.0)
-        assertFalse(head.isSafe)
-    }
-
-    @Test
     fun `engine punching is the computed ACI two-way shear value`() {
         // Hand calculation, ACI 318 two-way shear at an interior column (edition not verified): f'c = 0.8 x 25 = 20 N/mm2, root = 4.4721;
         // d = 475 - 20 - 1.5 x 16 = 431 mm (22.6.2.1); bo = 4 x 400 + 4 x 431 = 3324 mm (22.6.4.1); beta = 1.
@@ -64,7 +56,7 @@ class ACIWaffleSlabDesignTest {
         // phi vc = 0.75 x 1.4758 x 3324 x 431 / 1000 = 1585.7 kN (phi from Table 21.2.1)
         // Vu = 345.6 kN; the critical section lies inside the head (1000 >= 400 + 431 = 831 mm);
         // utilization = 345.6 / 1585.7 = 0.2179.
-        val p = engine.checkPunchingShear(25.0, 360.0, 1000.0, 400.0, 345.6, 345.6, 475.0)
+        val p = WaffleHeadCalc.punching(WaffleHeadCalc.Code.SBC_ACI, 25.0, 1000.0, 400.0, 475.0, maxOf(345.6, 345.6))
         assertEquals(345.6, p.vu, 0.01)
         assertEquals(1585.7, p.vc, 0.5)
         assertEquals(0.2179, p.utilizationRatio, 1e-3)

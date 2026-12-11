@@ -44,33 +44,6 @@ interface WaffleSlabDesign {
     ): RibDesignResult
 
     /**
-     * Design solid head (column head)
-     */
-    fun designSolidHead(
-        fcu: Double,
-        fy: Double,
-        solidHeadSize: Double,
-        ribWidth: Double,
-        columnSize: Double,
-        axialLoad: Double,
-        moment: Double,
-        totalDepth: Double = 0.0
-    ): SolidHeadDesignResult
-
-    /**
-     * Punching shear check at solid head
-     */
-    fun checkPunchingShear(
-        fcu: Double,
-        fy: Double,
-        solidHeadSize: Double,
-        columnSize: Double,
-        axialLoad: Double,
-        shear: Double,
-        totalDepth: Double = 0.0
-    ): PunchingShearCheck
-
-    /**
      * Deflection check for waffle slab
      */
     fun checkDeflection(

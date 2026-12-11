@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations
 
+import com.civileg.app.domain.calculations.base.WaffleHeadCalc
 import com.civileg.app.domain.calculations.base.WaffleSlabDesign.SupportCase
 import com.civileg.app.domain.calculations.base.WaffleSlabDesign.WaffleSlabInput
 import com.civileg.app.domain.calculations.ecp.ECPWaffleSlabDesign
@@ -39,17 +40,8 @@ class ECPWaffleSlabDesignTest {
     )
 
     @Test
-    fun `solid head flexure is not computed, zero steel and never safe`() {
-        val head = engine.designSolidHead(25.0, 360.0, 1000.0, 120.0, 400.0, 374.4, 1.3, 475.0)
-        assertEquals(0, head.flexureReinforcement.bars)
-        assertEquals(0.0, head.flexureReinforcement.requiredArea, 0.0)
-        assertEquals(0.0, head.flexureReinforcement.providedArea, 0.0)
-        assertFalse(head.isSafe)
-    }
-
-    @Test
     fun `punching matches the ECP hand calculation, vu 374_4 kN and vc 1848_2 kN`() {
-        val p = engine.checkPunchingShear(25.0, 360.0, 1000.0, 400.0, 374.4, 374.4, 475.0)
+        val p = WaffleHeadCalc.punching(WaffleHeadCalc.Code.ECP, 25.0, 1000.0, 400.0, 475.0, maxOf(374.4, 374.4))
         assertEquals(374.4, p.vu, 0.01)
         assertEquals(1848.2, p.vc, 0.1)
         assertEquals(374.4 / 1848.2, p.utilizationRatio, 0.0005)
@@ -59,16 +51,9 @@ class ECPWaffleSlabDesignTest {
 
     @Test
     fun `a head that does not enclose the critical section fails and its ratio is flagged as a stand-in`() {
-        val p = engine.checkPunchingShear(25.0, 360.0, 800.0, 400.0, 374.4, 374.4, 475.0)
+        val p = WaffleHeadCalc.punching(WaffleHeadCalc.Code.ECP, 25.0, 800.0, 400.0, 475.0, maxOf(374.4, 374.4))
         assertFalse(p.isSafe)
         assertTrue(p.utilizationIsFailureMarker)
-    }
-
-    @Test
-    fun `a passing punching check does not make the head safe while its flexure is not computed`() {
-        val head = engine.designSolidHead(25.0, 360.0, 1000.0, 120.0, 400.0, 374.4, 1.3, 475.0)
-        assertTrue(head.punchingShear.isSafe)
-        assertFalse(head.isSafe)
     }
 
     @Test
