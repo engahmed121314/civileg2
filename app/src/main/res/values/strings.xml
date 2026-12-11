@@ -3972,4 +3972,5 @@
     <string name="boqbu_price_row_label">Row number in the imported table</string>
     <string name="boqws_price_value">The rate</string>
     <string name="boqws_price_old_date">The day it was priced (yyyy-mm-dd)</string>
+    <string name="beam_crack_width_not_run">Crack width: not run. The page does not ask for the exposure class, and the Table 4-12 limit is set by exposure (0.30, 0.20, 0.15, 0.10 mm), so there is no limit to compare a width against here.</string>
 </resources>
