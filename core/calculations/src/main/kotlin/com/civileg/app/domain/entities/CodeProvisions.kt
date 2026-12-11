@@ -17,7 +17,7 @@ import kotlin.math.sqrt
  *    Whitney، وتسليح أدنى max(0.25√f'c/fy, 1.4/fy)، ومقاومة قص خرسانية
  *    Vc = 0.17·√f'c·b·d (f'c = 0.8·fcu تحويل مكعب→أسطوانة).
  *  - SBC يشارك ACI المنهجية لكن بأغطية خرسانية أكبر (50mm خارجياً) لبيئة
- *    المملكة الحارة/المالحة — SBC 304 §20.5.1.
+ *    المملكة الحارة/المالحة — SBC 304 §20.6.1.3.1.
  *
  * Developer: Eng. Ahmed Magdy | engahmed121314@gmail.com
  */
@@ -91,7 +91,7 @@ object CodeProvisions {
             flexureApproach = FlexureApproach.PHI_STRENGTH,
             gammaC = 1.0, gammaS = 1.0,
             phiFlexure = 0.9, phiShear = 0.75,
-            // SBC 304 §20.5.1: أغطية أكبر للبيئة السعودية (خارجي افتراضي — 50 للكمرات)
+            // SBC 304 §20.6.1.3.1: أغطية أكبر للبيئة السعودية (خارجي افتراضي — 50 للكمرات)
             coverBeam = 50.0, coverSlab = 40.0, coverColumn = 50.0,
             columnRhoMin = 0.01, columnRhoMax = 0.08,
             refLoadCombination = CodeReference.SBC.LOAD_COMBINATION,

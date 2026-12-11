@@ -35,10 +35,10 @@ class SBCAdvancedBeam {
 
     companion object {
         // ثوابت الكود السعودي SBC 304
-        private const val PHI_FLEXURE = 0.9        // معامل الاختزال للانحناء - SBC 304 §9.3
+        private const val PHI_FLEXURE = 0.9        // معامل الاختزال للانحناء - SBC 304 §21.2
         private const val PHI_SHEAR = 0.75         // معامل الاختزال للقص - SBC 304 §21.2
         private const val LAMBDA = 1.0             // عامل الوزن للخرسانة العادية - SBC 304 §19.2.4
-        private const val SBC_COVER_NORMAL = 40.0  // mm - الغطاء العادي - SBC 304 §7.7
+        private const val SBC_COVER_NORMAL = 40.0  // mm - الغطاء العادي - SBC 304 §20.6.1.3.1
         // SBC 304-CR-18 20.6.1.3.1: the printed row is "exposed to weather, Dia 18 to Dia 50" = 50 mm.
         private const val SBC_COVER_EXPOSED_WEATHER_DIA18_TO_50 = 50.0 // mm
         private const val SBC_LONG_TERM_MULTIPLIER = 2.5  // معامل الانحراف طويل المدى للمناخ الحار
@@ -1406,7 +1406,7 @@ class SBCAdvancedBeam {
         val Ig = beamWidth * depth.pow(3) / 12.0
         val yt = depth / 2.0
 
-        // عزم التشقق - SBC 304 §24.2.3.5
+        // عزم التشقق - SBC 304 §19.2.3.1
         val fr = 0.62 * LAMBDA * sqrt(fcPrime.coerceAtLeast(1.0))  // MPa
         val Mcr = fr * Ig / yt  // N.mm
         val Ma = serviceMoment * 1e6  // N.mm
@@ -1618,7 +1618,7 @@ class SBCAdvancedBeam {
         fy: Double,
         span: Double
     ): DevelopmentLengthCheckResult {
-        // حساب طول التثبيت باستخدام SBCBeam (مستقل — يطبق SBC 304 §12 مع تحويل fcu→fc داخلياً)
+        // حساب طول التثبيت باستخدام SBCBeam (مستقل — يطبق SBC 304 §25.4 مع تحويل fcu→fc داخلياً)
         val ldBottom = baseBeam.calculateDevelopmentLength(
             barDiameter = result.barDiameter,
             fy = fy,
@@ -1635,7 +1635,7 @@ class SBCAdvancedBeam {
             coating = CoatingType.UNCOATED
         )
 
-        // طول التثبيت للأسياك المجلفنة (SBC 304 §12)
+        // طول التثبيت للأسياك المجلفنة (SBC 304 §25.4)
         val ldBottomGalv = ldBottom * 1.1  // 10% زيادة للمجلفن
         val ldTopGalv = ldTop * 1.1
 
