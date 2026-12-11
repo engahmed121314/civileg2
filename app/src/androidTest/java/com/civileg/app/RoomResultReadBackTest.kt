@@ -75,8 +75,13 @@ class RoomResultReadBackTest {
     private fun payloadWithout(json: String, field: String): String =
         JsonParser.parseString(json).asJsonObject.apply { remove(field) }.toString()
 
-    /** Close and reopen the database file, then hand back the single saved row for [projectId]. */
-    private fun reopenAndRead(projectId: Long): String {
+    /**
+     * Close and reopen the database file, then hand back the single saved row for [projectId].
+     *
+     * Suspended because `DesignDao.getDesignsForProjectList` is: every call site of this helper is inside a
+     * `runBlocking` test body, so the suspend boundary stops here.
+     */
+    private suspend fun reopenAndRead(projectId: Long): String {
         db.close()
         db = Room.databaseBuilder(
             InstrumentationRegistry.getInstrumentation().targetContext,
