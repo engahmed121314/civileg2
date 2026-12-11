@@ -3802,7 +3802,7 @@
     <string name="frame_mtype_deep_fmt">Deep beam: L/d = %1$.2f, not more than 4.0 (Eq. 6-28)</string>
     <string name="frame_mtype_deep_simple_ok">Simplified design allowed (Eq. 6-29a simple span, 6-29b continuous span)</string>
     <string name="frame_mtype_deep_simple_no">Simplified design not allowed: strut-and-tie or nonlinear analysis is needed (6-3-2-2). The page does not do either.</string>
-    <string name="frame_mtype_deep_simple_mixed">One end continuous and one simple: the simplified-design limit is not assessed.</string>
+    <string name="frame_mtype_deep_simple_mixed">One end continuous and one simple: Eq. 6-29a covers a simple span and 6-29b a continuous span, and there is no case for this member, so the simplified design does not apply. The code asks for strut-and-tie or nonlinear analysis (6-3-2-2), and the page does neither.</string>
     <string name="frame_mtype_axial_small_fmt">Largest compression %1$.1f kN is not more than 0.04 fcu Ac = %2$.1f kN (Eq. 4-10): treated as flexural, the slenderness limits of Tables 6-7 and 6-8 do not apply (6-4-1 (c)).</string>
     <string name="frame_mtype_axial_large_fmt">Largest compression %1$.1f kN is more than 0.04 fcu Ac = %2$.1f kN (Eq. 4-10): the slenderness limits of Tables 6-7 and 6-8 apply (6-4-1 (c)).</string>
     <string name="frame_mtype_axial_none_fmt">No load envelope, so the compression is not compared with 0.04 fcu Ac = %1$.1f kN (Eq. 4-10).</string>
