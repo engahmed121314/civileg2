@@ -343,6 +343,8 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
             warningsEn = warnList.map { it.en },
             codeNotes = codeNotes,
             calculationSteps = steps,
+            // This lane already writes its steps in English, so the same list is the export's list.
+            calculationStepsEn = steps,
             lintel = detail
         )
     }
