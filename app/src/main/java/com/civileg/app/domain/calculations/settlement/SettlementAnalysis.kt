@@ -230,7 +230,7 @@ class SettlementAnalysis {
         require(input.influenceFactor > 0.0) { LocaleHelper.text("معامل التأثير موجب", "influenceFactor must be positive") }
         require(input.layerThickness >= 0.0) { LocaleHelper.text("سماكة الطبقة غير سالبة", "layerThickness must be non-negative") }
         require(input.compressionIndex >= 0.0 && input.recompressionIndex >= 0.0) {
-            "compression indices must be non-negative / معاملات الانضغاط غير سالبة"
+            LocaleHelper.text("معاملات الانضغاط غير سالبة", "compression indices must be non-negative")
         }
         require(input.initialVoidRatio >= 0.0) { LocaleHelper.text("نسبة الفراغات غير سالبة", "initialVoidRatio must be non-negative") }
         require(input.initialEffectiveStress >= 0.0) { LocaleHelper.text("الإجهاد الفعال غير سالب", "initialEffectiveStress must be non-negative") }

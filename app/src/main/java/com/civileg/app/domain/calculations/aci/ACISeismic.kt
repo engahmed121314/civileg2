@@ -6,6 +6,7 @@ import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.CodeReference
 import com.civileg.app.domain.entities.DesignCode
 import kotlin.math.*
+import com.civileg.app.utils.LocaleHelper
 
 /**
  * تنفيذ التصميم الزلزالي حسب الكود الأمريكي ASCE 7-16 / ACI 318
@@ -53,7 +54,7 @@ class ACISeismic : SeismicDesign {
         // No number is produced until those are supplied as inputs.
         throw UnsupportedOperationException(
             "ASCE 7-16 / ACI seismic is withheld: SDS and SD1 must come from site data (Ss, S1, site class); " +
-                "the former zone-to-SDS values were not sourced / تم حجب حساب ASCE 7: يلزم SDS و SD1 من بيانات الموقع"
+                LocaleHelper.text("تم حجب حساب ASCE 7: يلزم SDS و SD1 من بيانات الموقع", "the former zone-to-SDS values were not sourced")
         )
     }
 
