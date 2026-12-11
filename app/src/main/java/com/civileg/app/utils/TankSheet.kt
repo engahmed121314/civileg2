@@ -6,8 +6,8 @@ import com.civileg.app.domain.calculations.utils.CalculatorEngine
  * The tank sheet, from the result alone: the section drawing and the clause lines that the DXF and the PDF print.
  *
  * The clause lines used to be a hardcoded list per design code inside the view model. It named a table the engine never
- * used ("MIN STEEL: APP VALUE, ECP 203-2025 CLAUSE NOT LOCATED", "MIN STEEL PER FACE AND DIRECTION: APP VALUE, ECP
- * 203-2025 TABLE 6-14 HAS NO THICKNESS RULE") while the calculation applied clause 4-3-2-7 and the report printed the
+ * used ("MIN STEEL: APP VALUE, ECP 203 CLAUSE NOT LOCATED", "MIN STEEL PER FACE AND DIRECTION: APP VALUE, ECP
+ * 203 TABLE 6-14 HAS NO THICKNESS RULE") while the calculation applied clause 4-3-2-7 and the report printed the
  * engine's own reason. The sheet could therefore contradict the number behind it on the same run. The lines now come off
  * the result, in the engine's words, and this one list feeds both the DXF notes and the report's design notes.
  */

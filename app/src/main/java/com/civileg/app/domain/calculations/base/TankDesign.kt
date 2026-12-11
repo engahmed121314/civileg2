@@ -36,7 +36,7 @@ interface TankDesign {
 }
 
 /**
- * The site values a base on soil needs, both the user's numbers: ECP 203-2025 has no tank chapter and prints neither an
+ * The site values a base on soil needs, both the user's numbers: ECP 203 has no tank chapter and prints neither an
  * allowable bearing nor a freeboard, so neither has a code value to default to.
  */
 data class TankSiteInputs(

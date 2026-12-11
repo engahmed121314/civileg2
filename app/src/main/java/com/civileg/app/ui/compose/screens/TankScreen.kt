@@ -305,7 +305,7 @@ fun TankScreen(
                     Spacer(Modifier.weight(1f))
                 }
                 // The value in that field is the app's own choice, so the page says so instead of leaving a bare number
-                // beside the code-driven inputs: ECP 203-2025 has no freeboard rule for a tank.
+                // beside the code-driven inputs: ECP 203 has no freeboard rule for a tank.
                 AppText(
                     stringResource(R.string.tank_freeboard_app_value),
                     fontSize = AppFontSize.Small,

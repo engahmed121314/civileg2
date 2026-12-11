@@ -27,22 +27,22 @@ class ECPTank : TankDesign {
         private const val GAMMA_W = 9.81      // وزن وحدة الحجم للماء kN/m³
         private const val CONCRETE_DENSITY = 25.0 // كثافة الخرسانة kN/m³
         /**
-         * ECP 203-2025 Table 2-21: min cover for concrete under near-continuous wetting and drying, 35 mm. The
+         * ECP 203 Table 2-21: min cover for concrete under near-continuous wetting and drying, 35 mm. The
          * permanently wet row of the same table gives 25 mm, so the row this constant comes from is the wetting-and-drying one.
          */
         internal const val WATER_CONTACT_COVER = 35.0
         /**
-         * ECP 203-2025 clause 4-3-2-7 item 2: the bottom face of a slab fixed on the ground takes 0.15% of b.t for every
+         * ECP 203 clause 4-3-2-7 item 2: the bottom face of a slab fixed on the ground takes 0.15% of b.t for every
          * thickness; its top face takes item 1. One rule for both base shapes.
          */
         internal const val BASE_BOTTOM_RHO_MIN = 0.0015
         private const val MIN_WALL_THICKNESS = 250.0 // the tank design notes: tw not less than 250 mm (rectangular)
         private const val MIN_BASE_THICKNESS = 250.0 // سمك أدنى للقاعدة mm
-        // Rectangular tanks: ECP 203-2025 Eq 3-3: lateral liquid pressure in tanks, 1.60E is replaced by 1.40E.
+        // Rectangular tanks: ECP 203 Eq 3-3: lateral liquid pressure in tanks, 1.60E is replaced by 1.40E.
         // (the tank design notes use 1.5; the 2025 code governs.)
         private const val LOAD_FACTOR_RECT = 1.4
         private const val MAX_CANTILEVER_WALL_H = 3.0 // m, the tank design notes
-        // ECP 203-2025 Tables 4-14/4-15 (printed 4-74): حد إجهاد تشغيل الحديد للتحكم في التشرخ،
+        // ECP 203 Tables 4-14/4-15: حد إجهاد تشغيل الحديد للتحكم في التشرخ،
         // أسطح شد القسمين الثالث والرابع (خزانات). كل زوج: [أقصى قطر سيخ مم، إجهاد تشغيل مسموح ن/مم²]
         private val CRACK_STRESS_HG = arrayOf(
             doubleArrayOf(10.0, 220.0), doubleArrayOf(12.0, 200.0), doubleArrayOf(18.0, 180.0),
@@ -73,7 +73,7 @@ class ECPTank : TankDesign {
             return table.firstOrNull { barDiameter <= it[0] }?.get(1)
         }
 
-        private const val GAMMA_Q_WATER = 1.4 // ECP 203-2025 §3-2-1-1 Eq 3-3 note (printed 3-3): للسوائل المحصورة داخل عناصر محددة الأبعاد مثل الخزانات تُستبدل 1.60E بالقيمة 1.40E
+        private const val GAMMA_Q_WATER = 1.4 // ECP 203 §3-2-1-1 Eq 3-3 note: للسوائل المحصورة داخل عناصر محددة الأبعاد مثل الخزانات تُستبدل 1.60E بالقيمة 1.40E
     }
 
     /**
@@ -115,7 +115,7 @@ class ECPTank : TankDesign {
         val isElevated = type == TankType.RECTANGULAR_ELEVATED || type == TankType.CIRCULAR_ELEVATED
         // Every tank this page designs sits on soil: the page offers ground and underground only. The base therefore
         // bears on soil and is checked against the user's allowable bearing, and an underground tank's buoyancy is taken
-        // from the groundwater level the user states. Both are site values; ECP 203-2025 has no tank chapter and prints
+        // from the groundwater level the user states. Both are site values; ECP 203 has no tank chapter and prints
         // neither, so when one is absent the row is not written and the notes say so - no value is assumed in its place.
         val onSoil = !isElevated
 
@@ -166,13 +166,13 @@ class ECPTank : TankDesign {
             val inHeight = hMax <= MAX_CANTILEVER_WALL_H + 1e-9
             safetyChecks.add(TankSafetyCheck(
                 "Cantilever Wall Scope (h <= 3.0 m)", hMax, MAX_CANTILEVER_WALL_H, "m", inHeight,
-                "NOT ASSESSED above 3.0 m: an open-top tank has no roof/top beam, only the cantilever wall (the tank design notes) is sourced",
+                "Above 3.0 m an open-top tank has no roof or top beam, so only the cantilever wall (the tank design notes) is sourced",
                 notAssessed = !inHeight
             ))
             val fyTabulated = betaCrTabulated(fy)
             safetyChecks.add(TankSafetyCheck(
                 "Crack-Control Table Grade (fy 240/350/420)", fy, 420.0, "N/mm2", fyTabulated,
-                "NOT ASSESSED for other grades: ECP 203-2025 Tables 4-14/4-15 exist for fy = 240, 350, 420 only; no interpolation; Section 3 needs fy <= 420",
+                "Not checked for other grades: ECP 203 Tables 4-14/4-15 print fy = 240, 350 and 420 only, with no interpolation between them, and fy is limited to 420.",
                 notAssessed = !fyTabulated
             ))
             // The base model is stated on the sheet in words, and the checks it produces stand on their own: the bearing
@@ -189,16 +189,17 @@ class ECPTank : TankDesign {
                 printNotes.add("BASE BEARING: NO ALLOWABLE SOIL BEARING WAS SUPPLIED, SO THE BEARING PRESSURE IS NOT CHECKED.")
                 safetyChecks.add(TankSafetyCheck(
                     "Base Bearing (no allowable bearing supplied)", 0.0, 1.0, "-", false,
-                    "NOT ASSESSED: the base bears on soil and no allowable soil bearing was supplied, so the bearing pressure is not checked. The limit is the user's site value; ECP has no tank chapter and prints no allowable bearing.",
+                    "The base bears on soil and no allowable soil bearing was supplied, so the bearing pressure is not checked. The limit is the user's site value; ECP has no tank chapter and prints no allowable bearing.",
                     notAssessed = true
                 ))
             }
         } else {
             safetyChecks.add(TankSafetyCheck(
                 "Circular Tank Method", 0.0, 1.0, "-", false,
-                "NOT ASSESSED: circular wall/base model (hoop M = γh³/15, H/12 thickness) has no printed source; factor 1.40 (Eq 3-3) and min steel (printed 6-61) are applied",
+                "The circular wall and base model (hoop M = γh³/15, H/12 thickness) has no printed source; factor 1.40 (Eq 3-3) and the minimum steel are applied.",
                 notAssessed = true
             ))
+            printNotes.add("BASE MODEL: THE CIRCULAR BASE IS DESIGNED ON THE APP'S CANTILEVER MODEL, WATER PLUS SELF WEIGHT FROM THE WALL FACE TO THE CENTRE. THAT MODEL IS THE APP'S, NOT A CODE RULE, AND IT IS BEING REPLACED BY THE WALL'S BASE MOMENT AT THE PERIMETER.")
         }
         val wallDesignResult = if (isCircular) {
             designCircularWall(L, B, H, hW, fcu, fy, wallThickness, warnList, safetyChecks)
@@ -249,7 +250,7 @@ class ECPTank : TankDesign {
                     upliftFS = tankWeight / upliftForce
                     safetyChecks.add(TankSafetyCheck(
                         "Uplift Safety Factor (informational)", upliftFS, 1.25, "-", false,
-                        "NOT ASSESSED: weight of the concrete over the buoyancy of the volume below the groundwater " +
+                        "Weight of the concrete over the buoyancy of the volume below the groundwater " +
                             "level the user entered (${"%.2f".format(level)} m below the top of the tank); the 1.25 " +
                             "acceptance limit is the app's own, not an ECP value",
                         notAssessed = true
@@ -299,14 +300,14 @@ class ECPTank : TankDesign {
             (if (isCircular) "" else " WITH THE TANK DESIGN NOTES' 5 BARS OF 12 mm PER METRE AS A FLOOR ON THE AREA.") +
             tensionFaceRelation
         val codeRefs = mutableListOf(
-            "COVER ${tankCover(fcu).toInt()} mm: ECP 203-2025 TABLE 2-21 (CONCRETE IN NEAR-CONTINUOUS WETTING AND DRYING), ABOVE TABLE 4-13 SECTION 3. APPLIED ON EVERY FACE AS AN APP DECISION: THE PERMANENTLY WET ROW OF THE SAME TABLE GIVES 25 mm.",
+            "COVER ${tankCover(fcu).toInt()} mm: ECP 203 TABLE 2-21 (CONCRETE IN NEAR-CONTINUOUS WETTING AND DRYING), ABOVE TABLE 4-13 SECTION 3. APPLIED ON EVERY FACE AS AN APP DECISION: THE PERMANENTLY WET ROW OF THE SAME TABLE GIVES 25 mm.",
             "EXPOSURE: THE TANK IS TAKEN AS SECTION 3 OF ECP TABLE 4-11, AND AGGRESSIVE OR SEAWATER EXPOSURE (SECTION 4) IS NOT MODELLED.",
-            "LIQUID LOAD FACTOR 1.40: ECP 203-2025 EQ 3-3.",
+            "LIQUID LOAD FACTOR 1.40: ECP 203 EQ 3-3.",
             wallVerticalLine,
-            "WALL HORIZONTAL STEEL: ECP 203-2025 CLAUSE 6-5-2-2 (TOTAL NOT LESS THAN 0.30% AT fy 240 AND 0.25% AT fy >= 350, DIAMETER NOT LESS THAN 0.25 x THE VERTICAL BAR AND 8 mm, SPACING NOT MORE THAN 15 x THE VERTICAL BAR OR 200 mm).",
-            "CRACK CONTROL: ECP 203-2025 TABLES 4-14 / 4-15 (SERVICE STEEL STRESS), NOT A CRACK-WIDTH CALCULATION.",
-            "SHEAR: ECP 203-2025 EQ 4-29.",
-            "BASE MINIMUM STEEL: ECP 203-2025 CLAUSE 4-3-2-7 ITEM 1 (TOP FACE) AND ITEM 2 (BOTTOM FACE, 0.15%), WITH THE TANK DESIGN NOTES' 5 BARS OF 12 mm PER METRE AS A FLOOR ON TOP OF IT."
+            "WALL HORIZONTAL STEEL: ECP 203 CLAUSE 6-5-2-2 (TOTAL NOT LESS THAN 0.30% AT fy 240 AND 0.25% AT fy >= 350, DIAMETER NOT LESS THAN 0.25 x THE VERTICAL BAR AND 8 mm, SPACING NOT MORE THAN 15 x THE VERTICAL BAR OR 200 mm).",
+            "CRACK CONTROL: ECP 203 TABLES 4-14 / 4-15 (SERVICE STEEL STRESS), NOT A CRACK-WIDTH CALCULATION.",
+            "SHEAR: ECP 203 EQ 4-29.",
+            "BASE MINIMUM STEEL: ECP 203 CLAUSE 4-3-2-7 ITEM 1 (TOP FACE) AND ITEM 2 (BOTTOM FACE, 0.15%), WITH THE TANK DESIGN NOTES' 5 BARS OF 12 mm PER METRE AS A FLOOR ON TOP OF IT."
         )
         if (isCircular) {
             codeRefs.add("CIRCULAR WALL AND BASE MODEL (HOOP TENSION, t = H/12, tf = B/10, M = gw h^3/15) IS THE APP'S OWN MODEL, NOT A CODE RULE.")
@@ -359,9 +360,9 @@ class ECPTank : TankDesign {
      * Rectangular wall: cantilever strip fixed at the base, triangular water load (the tank design notes, printed,
      * h <= 3.0 m; the open-top tank has no roof beam, so the notes' two-way / one-way-vertical walls (which need a top support)
      * are not modelled and a warning is raised above 3.0 m).
-     * Working M = gamma_w*h^3/6, shear V = gamma_w*h^2/2, Mu = 1.4 M (ECP 203-2025 Eq 3-3).
-     * Steel: As = Mu/(betaCr*fy/gamma_s*z) (notes; betaCr = ECP 203-2025 Tables 4-14/4-15), min rho per ECP 203-2025.
-     * Horizontal steel: the same minimum, each face (ECP 203-2025, per face and per direction).
+     * Working M = gamma_w*h^3/6, shear V = gamma_w*h^2/2, Mu = 1.4 M (ECP 203 Eq 3-3).
+     * Steel: As = Mu/(betaCr*fy/gamma_s*z) (notes; betaCr = ECP 203 Tables 4-14/4-15), min rho per ECP 203.
+     * Horizontal steel: the same minimum, each face (ECP 203, per face and per direction).
      */
     private fun designRectangularWall(
         L: Double, B: Double, H: Double, hW: Double,
@@ -377,7 +378,7 @@ class ECPTank : TankDesign {
         val rhoFaceMin = rhoMinWallVerticalFace(wallThickness, fy, fcu)
         val des = designWaterFlexure(Mu * 1e6, fcu, fy, wallThickness, cover, rhoFaceMin)
         val d = des.d
-        val K_bal = ECP2025FlexureLimits.kMax(fy)   // ECP 203-2025 Table 4-1
+        val K_bal = ECP2025FlexureLimits.kMax(fy)   // ECP 203 Table 4-1
         if (des.K > K_bal) warnList += Warn("المقطع مفرط التسليح - يُنصح بزيادة سمك الجدار", "Section is over-reinforced - increase wall thickness")
         if (!betaCrTabulated(fy)) warnList += Warn("fy = ${fy.toInt()} ليس في جداول βcr (240/350/420): التسليح استرشادي (بدون ضبط الشروخ) ولا يُعتمد", "fy = ${fy.toInt()} is not in the beta_cr tables (240/350/420): reinforcement is indicative (no crack control) and not for approval")
 
@@ -387,7 +388,7 @@ class ECPTank : TankDesign {
         val asProvided = des.asProvided
         val barsPerMeter = ceil(1000.0 / spacing).toInt()
 
-        // Horizontal steel, ECP 203-2025 clause 6-5-2-2: the TOTAL of the two faces is not less than 0.25 % of the gross
+        // Horizontal steel, ECP 203 clause 6-5-2-2: the TOTAL of the two faces is not less than 0.25 % of the gross
         // section at fy >= 350 (0.30 % at fy 240); the bar diameter is not less than 0.25 x the vertical bar diameter and
         // not less than 8 mm (5 mm for welded mesh); the spacing is not more than 15 x the vertical bar diameter or 200 mm,
         // whichever is smaller. The 4-3-2-7 band still applies to each face on its own.
@@ -408,25 +409,25 @@ class ECPTank : TankDesign {
         safetyChecks.add(TankSafetyCheck(
             "Wall Horizontal Steel, Both Faces", rhoHorizontalBothFaces * 100.0, rhoHorizontalTotal * 100.0, "%",
             rhoHorizontalBothFaces >= rhoHorizontalTotal - 1e-9,
-            "ECP 203-2025 clause 6-5-2-2: total horizontal steel of the two faces not less than 0.25% (fy >= 350) or 0.30% (fy 240) of b·t",
+            "ECP 203 clause 6-5-2-2: total horizontal steel of the two faces not less than 0.25% (fy >= 350) or 0.30% (fy 240) of b·t",
             direction = CheckDirection.MINIMUM
         ))
         safetyChecks.add(TankSafetyCheck(
             "Wall Horizontal Spacing", hSpacing, hSpacingCap, "mm",
             hSpacing <= hSpacingCap + 1e-9,
-            "ECP 203-2025 clause 6-5-2-2: spacing not more than 15 x the vertical bar diameter or 200 mm, whichever is smaller; horizontal bar diameter not less than ${hDiaMin.toInt()} mm"
+            "ECP 203 clause 6-5-2-2: spacing not more than 15 x the vertical bar diameter or 200 mm, whichever is smaller; horizontal bar diameter not less than ${hDiaMin.toInt()} mm"
         ))
 
-        val qcu = 0.16 * sqrt(fcu / GAMMA_C)  // ECP 203-2025 Eq 4-29 (printed 4-19)
+        val qcu = 0.16 * sqrt(fcu / GAMMA_C)  // ECP 203 Eq 4-29
         val vuWall = maxShear * LOAD_FACTOR_RECT
         val concreteShearCapacity = qcu * b * d / 1000.0
         val shearCheck = vuWall <= concreteShearCapacity
         safetyChecks.add(TankSafetyCheck(
             "Wall Shear Capacity", vuWall, concreteShearCapacity, "kN/m",
-            shearCheck, "ECP 203-2025 Eq 4-29 (printed 4-19): Vu = 1.4·γw·h²/2 vs Vc = 0.16·√(fcu/γc)·b·d"
+            shearCheck, "ECP 203 Eq 4-29: Vu = 1.4·γw·h²/2 vs Vc = 0.16·√(fcu/γc)·b·d"
         ))
 
-        // Crack control by service steel stress limit, ECP 203-2025 Tables 4-14/4-15, unfactored moment
+        // Crack control by service steel stress limit, ECP 203 Tables 4-14/4-15, unfactored moment
         val fsService = maxMoment * 1e6 / (asProvided * des.lever)
         val fsAllowable = allowableServiceStress(barDiameter, fy)
         // Assessed only where the print gives a row to assess against: a tabulated grade (fy 240/350/420), a bar the
@@ -446,7 +447,7 @@ class ECPTank : TankDesign {
         safetyChecks.add(TankSafetyCheck(
             "Wall Reinforcement Ratio", rho * 100.0, rhoFaceMin * 100.0, "%",
             rho >= rhoFaceMin - 1e-9,
-            "ECP 203-2025: each face not less than max(4-3-2-7 band 0.15% (t<200) to 0.30% (t≥600), Table 6-14 bending-row tension-face value, half of the 0.40% the bending row's own footnote requires of the two faces)",
+            "ECP 203: each face not less than max(4-3-2-7 band 0.15% (t<200) to 0.30% (t≥600), Table 6-14 bending-row tension-face value, half of the 0.40% the bending row's own footnote requires of the two faces)",
             direction = CheckDirection.MINIMUM
         ))
         // Table 6-14 puts a floor on the sum of the two faces, not on one face. The wall carries the same bars on both
@@ -455,7 +456,7 @@ class ECPTank : TankDesign {
         safetyChecks.add(TankSafetyCheck(
             "Wall Vertical Steel, Both Faces", rhoBothFaces * 100.0, table614BothFacesTotal() * 100.0, "%",
             rhoBothFaces >= table614BothFacesTotal() - 1e-9,
-            "ECP 203-2025 Table 6-14, bending row footnote: total of the two faces not less than 0.40%",
+            "ECP 203 Table 6-14, bending row footnote: total of the two faces not less than 0.40%",
             direction = CheckDirection.MINIMUM
         ))
 
@@ -499,7 +500,7 @@ class ECPTank : TankDesign {
 
         // تصميم التسليح الحلقي
         val fs = fy / GAMMA_S
-        // شد حلقي تصميمي: T × γQ = 1.40 (ECP 203-2025 Eq 3-3 note, printed 3-3 — سوائل محصورة/خزانات)
+        // شد حلقي تصميمي: T × γQ = 1.40 (ECP 203 Eq 3-3 note — سوائل محصورة/خزانات)
         var asHoopRequired = maxHoopTension * GAMMA_Q_WATER * 1000.0 / fs // mm²/m
 
         // تصميم التسليح العمودي (للانحناء) - K-method حسب ECP 203
@@ -520,7 +521,7 @@ class ECPTank : TankDesign {
         val rhoVertFace = rhoMinWallVerticalFace(wallThickness, fy, fcu)
         val asVertMinFace = rhoVertFace * b * wallThickness
         // The hoop minimum, as the clause prints it: one TOTAL for the wall's horizontal steel, 0.30 % of the gross section
-        // at fy 240 and 0.25 % at fy >= 350 (ECP 203-2025 clause 6-5-2-2, «التسليح الأفقي»), with the 4-3-2-7 band still
+        // at fy 240 and 0.25 % at fy >= 350 (ECP 203 clause 6-5-2-2, «التسليح الأفقي»), with the 4-3-2-7 band still
         // applying to each of the two faces. Table 6-14 is titled for the VERTICAL steel of walls and prints no horizontal
         // value, so it is not the authority here. The clause states no separate hoop minimum, so this total is the floor;
         // where the ring tension asks for more, the design value governs.
@@ -538,7 +539,7 @@ class ECPTank : TankDesign {
         // Two layers (inside and outside face). The clause prints one total and says nothing about layers: placing the
         // steel on two faces is a detailing consequence of that total, and splitting it equally between them is an app
         // decision with no clause behind it. Each layer is chosen alone.
-        // ECP 203-2025 clause 6-5-2-2 governs these bars as the horizontal direction: the diameter is not less than 0.25 x
+        // ECP 203 clause 6-5-2-2 governs these bars as the horizontal direction: the diameter is not less than 0.25 x
         // the vertical bar diameter and not less than 8 mm, and the spacing is not more than 15 x the vertical bar diameter
         // or 200 mm, whichever is smaller. Both are applied to the chosen bars, and the two layers are checked against the
         // clause's percentage.
@@ -555,19 +556,19 @@ class ECPTank : TankDesign {
         safetyChecks.add(TankSafetyCheck(
             "Wall Hoop Steel, Two Layers", rhoHoopTotal * 100.0, horizontalTotalMin(fy) * 100.0, "%",
             rhoHoopTotal >= horizontalTotalMin(fy) - 1e-9,
-            "ECP 203-2025 clause 6-5-2-2: total horizontal steel of the wall not less than 0.25% (fy >= 350) or 0.30% (fy 240) of b·t, the printed total used as the floor because the code prints no separate hoop minimum",
+            "ECP 203 clause 6-5-2-2: total horizontal steel of the wall not less than 0.25% (fy >= 350) or 0.30% (fy 240) of b·t, the printed total used as the floor because the code prints no separate hoop minimum",
             direction = CheckDirection.MINIMUM
         ))
         safetyChecks.add(TankSafetyCheck(
             "Wall Hoop Bar Diameter", hoopBarDia, hoopDiaMin, "mm",
             hoopBarDia >= hoopDiaMin - 1e-9,
-            "ECP 203-2025 clause 6-5-2-2: horizontal bar diameter not less than 0.25 x the vertical bar diameter and not less than 8 mm",
+            "ECP 203 clause 6-5-2-2: horizontal bar diameter not less than 0.25 x the vertical bar diameter and not less than 8 mm",
             direction = CheckDirection.MINIMUM
         ))
         safetyChecks.add(TankSafetyCheck(
             "Wall Hoop Spacing", hoopSpacing, hoopSpacingCap, "mm",
             hoopSpacing <= hoopSpacingCap + 1e-9,
-            "ECP 203-2025 clause 6-5-2-2: spacing not more than 15 x the vertical bar diameter or 200 mm, whichever is smaller"
+            "ECP 203 clause 6-5-2-2: spacing not more than 15 x the vertical bar diameter or 200 mm, whichever is smaller"
         ))
 
         // إجهاد تشغيل الحديد الحلقي (شد خدمة غير مضروب في معاملات) - التحكم في التشرخ Table 4-15
@@ -642,7 +643,7 @@ class ECPTank : TankDesign {
 
         // تصميم الانحناء بطريقة K حسب ECP 203 البند 4-2-2-1
         val fs = fy / GAMMA_S
-        val Mu_Nmm = maxMomentBase * GAMMA_Q_WATER * 1e6 // ECP 203-2025 Eq 3-3 note (printed 3-3): 1.40 for tanks
+        val Mu_Nmm = maxMomentBase * GAMMA_Q_WATER * 1e6 // ECP 203 Eq 3-3 note: 1.40 for tanks
 
         // K-method حسب ECP 203 البند 4-2-2-1
         val K = Mu_Nmm / (fcu * b * d * d)
@@ -668,7 +669,7 @@ class ECPTank : TankDesign {
         val asProvided = (1000.0 / spacing) * barArea
 
         // فحص القص في اتجاه واحد للقاعدة عند مسافة d من وجه الحائط —
-        // نفس معادلة قص البلاطات بالكود (Eq 4-29, printed 4-19): qsu = 0.16*sqrt(fcu/gamma_c)
+        // نفس معادلة قص البلاطات بالكود (Eq 4-29): qsu = 0.16*sqrt(fcu/gamma_c)
         val shearArm = (projection - d / 1000.0).coerceAtLeast(0.0)
         val baseVu = totalPressure * shearArm  // kN/m
         val qsu = 0.16 * sqrt(fcu / GAMMA_C)   // MPa
@@ -676,7 +677,7 @@ class ECPTank : TankDesign {
         val baseShearSafe = baseVu <= baseVc
         safetyChecks.add(TankSafetyCheck(
             "Base One-Way Shear", baseVu, baseVc, "kN/m",
-            baseShearSafe, "ECP 203-2025 Eq 4-29 (printed 4-19): qsu = 0.16*sqrt(fcu/gamma_c) at d from wall face"
+            baseShearSafe, "ECP 203 Eq 4-29: qsu = 0.16*sqrt(fcu/gamma_c) at d from wall face"
         ))
         if (!baseShearSafe) warnEn(warnList, "ECP 203: Base one-way shear FAILED — increase base thickness")
         if (onSoil) addBaseBearingCheck(L, B, H, hW, baseThickness, wallThickness, true, allowableBearingKpa, safetyChecks)
@@ -697,7 +698,7 @@ class ECPTank : TankDesign {
     }
 
 
-    /** ECP 203-2025 Table 4-13: min cover, Section 3 walls/slabs: 30 mm (fcu <= 25), 25 mm (fcu > 25). */
+    /** ECP 203 Table 4-13: min cover, Section 3 walls/slabs: 30 mm (fcu <= 25), 25 mm (fcu > 25). */
     internal fun coverSection3(fcu: Double): Double = if (fcu <= 25.0) 30.0 else 25.0
 
     /**
@@ -708,7 +709,7 @@ class ECPTank : TankDesign {
      */
     internal fun tankCover(fcu: Double): Double = max(coverSection3(fcu), WATER_CONTACT_COVER)
 
-    /** ECP 203-2025 clause 4-3-2-7 item 1: 0.15% (t < 200) .. 0.30% (t >= 600), linear between, per face, per direction. */
+    /** ECP 203 clause 4-3-2-7 item 1: 0.15% (t < 200) .. 0.30% (t >= 600), linear between, per face, per direction. */
     internal fun rhoMinSection3(t: Double): Double = when {
         t < 200.0 -> 0.0015
         t >= 600.0 -> 0.0030
@@ -716,7 +717,7 @@ class ECPTank : TankDesign {
     }
 
     /**
-     * ECP 203-2025 Table 6-14, minimum percentage of vertical wall reinforcement, bending row.
+     * ECP 203 Table 6-14, minimum percentage of vertical wall reinforcement, bending row.
      * The print's three columns are fy = 240, fy >= 350 with fcu >= 40, fy >= 350 with fcu <= 30, and the row gives the
      * tension-face value: 0.25 %, 0.18 %, 0.15 %. A grade between 240 and 350 takes the mild column (onerous): an app
      * decision, the print has no column for it.
@@ -737,11 +738,11 @@ class ECPTank : TankDesign {
         else -> 0.0015 + 0.0003 * (fcu - 30.0) / 10.0
     }
 
-    /** ECP 203-2025 Table 6-14, bending row footnote: the total of the two faces is not less than 0.40 %. */
+    /** ECP 203 Table 6-14, bending row footnote: the total of the two faces is not less than 0.40 %. */
     internal fun table614BothFacesTotal(): Double = 0.0040
 
     /**
-     * ECP 203-2025 clause 6-5-2-2: the TOTAL horizontal steel of a wall is not less than 0.30 % of the gross section at
+     * ECP 203 clause 6-5-2-2: the TOTAL horizontal steel of a wall is not less than 0.30 % of the gross section at
      * fy = 240 and 0.25 % at fy >= 350. A grade between 240 and 350 takes the mild column (onerous): an app decision.
      */
     internal fun horizontalTotalMin(fy: Double): Double = if (fy < 350.0) 0.0030 else 0.0025
@@ -754,7 +755,7 @@ class ECPTank : TankDesign {
         max(rhoMinSection3(t), max(table614TensionFace(fy, fcu), table614BothFacesTotal() / 2.0))
 
     /**
-     * ECP 203-2025 Tables 4-14 / 4-15, Section 3 and 4 bar-diameter columns.
+     * ECP 203 Tables 4-14 / 4-15, Section 3 and 4 bar-diameter columns.
      * Table 4-14 (mild 240): 16->1.00, 20->0.84, 32->0.69.
      * Table 4-15 (fy 350 / fy 420): 10->1.00/0.92, 12->0.93/0.83, 18->0.85/0.75, 22->0.75/0.67, 25->0.65/0.58, 32->0.56/0.50.
      * A diameter between two tabulated ones takes the next larger tabulated value (lower beta, conservative). No fy interpolation or bucketing.
@@ -792,7 +793,7 @@ class ECPTank : TankDesign {
 
     /**
      * Flexural steel for a water-retaining 1 m strip: As = Mu / (betaCr * fy/gamma_s * z) (the tank design notes printed with
-     * betaCr from ECP 203-2025 Tables 4-14/4-15), not less than rho_min * b * t (ECP 203-2025).
+     * betaCr from ECP 203 Tables 4-14/4-15), not less than rho_min * b * t (ECP 203).
      * The bar diameter is chosen first because betaCr and d depend on it.
      */
     internal fun designWaterFlexure(
@@ -825,7 +826,7 @@ class ECPTank : TankDesign {
     /**
      * Rectangular ELEVATED tank floor (the tank design notes, printed and Example 1): wf = tf*gamma_c + gamma_w*h,
      * strip load alpha*wf over the short span Ls (alpha = r^4/(1+r^4), r = L/Ls, one-way alpha = 1 for r >= 2; both ends taken as simple, m = 1).
-     * Support moment = wall base moment (gamma_w h^3/6); span moment = alpha*wf*Ls^2/8 - support moment. Mu = 1.4 M (ECP 203-2025 Eq 3-3),
+     * Support moment = wall base moment (gamma_w h^3/6); span moment = alpha*wf*Ls^2/8 - support moment. Mu = 1.4 M (ECP 203 Eq 3-3),
      * governing of the two moments designed (one bar set used both ways), betaCr route, cover Table 4-13, rho_min.
      * A base bearing on soil is a different model: the soil carries the floor, the slab is designed for the wall's base
      * moment at the perimeter plus the printed minima, and the bearing pressure is checked against the user's allowable.
@@ -891,7 +892,7 @@ class ECPTank : TankDesign {
      * The base bears on soil: the tank's own weight over its plan area, against the allowable bearing the user entered.
      *
      * No pressure distribution is assumed, because the print gives none for a tank base and a uniform average is the only
-     * thing equilibrium yields. The limit is the user's site value: ECP 203-2025 has no tank chapter and prints no
+     * thing equilibrium yields. The limit is the user's site value: ECP 203 has no tank chapter and prints no
      * allowable bearing, so the row says so rather than borrowing a clause.
      */
     private fun addBaseBearingCheck(
