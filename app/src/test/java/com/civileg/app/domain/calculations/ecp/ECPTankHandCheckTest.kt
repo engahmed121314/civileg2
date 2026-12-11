@@ -282,8 +282,12 @@ class ECPTankHandCheckTest {
             "required hoop total ${c.wallReinforcement.astRequired} is below the clause total $floorTotal",
             c.wallReinforcement.astRequired >= floorTotal - 1e-9
         )
-        assertTrue(c.wallReinforcement.codeNotes.any { it.contains("no separate minimum for the hoop") })
-        assertTrue(c.wallReinforcement.codeNotes.any { it.contains("الحد الأدنى لحديد الحلقات") })
+        // Both statements are on codeRefs now, which is the one notes channel the sheet and the report print. The
+        // Arabic twin went with the deleted list: codeRefs is English, and the sheet and the report are English-only.
+        assertTrue(
+            "the hoop floor must name the clause total as its source: ${c.codeRefs}",
+            c.codeRefs.any { it.contains("NO SEPARATE HOOP MINIMUM") }
+        )
     }
 
     @Test fun circularIsNeverUnqualifiedSafe() {
@@ -360,11 +364,13 @@ class ECPTankHandCheckTest {
 
         // A base deep enough that the ramp would read 0.30% still takes 0.15% on its bottom face.
         val deep = e.calculateTank(10000.0, 10000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.RECTANGULAR_GROUND)
-        val note = deep.baseReinforcement.codeNotes.firstOrNull { it.startsWith("Base minimum steel:") }
-        assertNotNull("the base must say which face governs and at what ratio", note)
+        // The sentence lives on the result's codeRefs now: the local notes list it used to sit in was attached to a
+        // reinforcement result and printed nowhere, and the sheet reads codeRefs.
+        val note = deep.codeRefs.firstOrNull { it.startsWith("BASE MINIMUM STEEL:") }
+        assertNotNull("the base must say which face governs and at what ratio: ${deep.codeRefs}", note)
         assertTrue(
             "at 625 mm the bottom face still reads item هـ-2's 0.15%, not the ramp's 0.30%: $note",
-            note!!.contains("bottom face") && note.contains("item 2") && note.contains("0.15%")
+            note!!.contains("BOTTOM FACE") && note.contains("ITEM 2") && note.contains("0.15%")
         )
         assertFalse("the ramp's value must not reach the bottom face: $note", note.contains("0.300%"))
     }
