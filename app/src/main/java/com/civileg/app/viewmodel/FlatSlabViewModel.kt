@@ -17,6 +17,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import com.civileg.app.utils.LocaleHelper
+import com.civileg.app.utils.ExportWarnings
 
 @HiltViewModel
 class FlatSlabViewModel @Inject constructor(
@@ -166,7 +167,7 @@ class FlatSlabViewModel @Inject constructor(
             // The schedule is part of the sheet, so the DXF file, the PDF drawing page and the
             // app's DXF view all show it. DxfExporter's appended block is not used here.
             bbsEntries = bbsEntries,
-            warnings = com.civileg.app.domain.calculations.exportWarnings(res.warnings, res.warningsEn),
+            warnings = ExportWarnings.logged(res.warnings, res.warningsEn, "flat slab"),
             // The method under the governing code's own name; the ACI and SBC strings are unchanged.
             methodLabel = input.designMethod.displayNameFor(lastCode)
         )

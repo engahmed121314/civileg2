@@ -5,7 +5,6 @@ import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.civileg.app.domain.calculations.CalculationFactory
-import com.civileg.app.domain.calculations.exportWarnings
 import com.civileg.app.domain.calculations.base.WallOpeningDesign
 import com.civileg.app.domain.calculations.wallopenings.ECPWallOpening
 import com.civileg.app.domain.calculations.wallopenings.ACIWallOpening
@@ -15,6 +14,7 @@ import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.civileg.app.utils.ExportWarnings
 
 @HiltViewModel
 class WallOpeningViewModel @Inject constructor(
@@ -176,8 +176,8 @@ class WallOpeningViewModel @Inject constructor(
                     WallOpeningDesign.Status.NOT_ASSESSED -> "NOT ASSESSED (see warnings)"
                 }
                 // The report is English-only and this page has no DXF sheet, so the warnings reach the
-                // reader through this row; exportWarnings keeps the Arabic display list off the PDF.
-                val exportedWarnings = exportWarnings(res.warnings, res.warningsEn)
+                // reader through this row; ExportWarnings keeps the Arabic display list off the PDF.
+                val exportedWarnings = ExportWarnings.logged(res.warnings, res.warningsEn, "wall opening")
                 resultsMap["Warnings"] = if (exportedWarnings.isEmpty()) "none" else exportedWarnings.joinToString("; ")
                 // The ECP coverage statement is page-level, so it is no longer among the warnings; the report carries it here.
                 if (code == DesignCode.ECP) {
