@@ -316,9 +316,8 @@ object ECPStoreyDrift {
         chain.rows.filter { it.ratio != null }.maxByOrNull { it.ratio!! }
 
     /**
-     * The sentence that goes on the result: the three limits the code states, which one was applied, the numbers at
-     * the governing storey, and the fact that the H/500 older comments in this file named was never a limit this
-     * page applied.
+     * The sentence that goes on the result: the three limits the code states, which one was applied, and the numbers
+     * at the governing storey.
      */
     fun limitNote(
         chain: Chain,
