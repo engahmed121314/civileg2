@@ -16,6 +16,10 @@ import java.util.Locale
  * Shared helpers for the per-page sample tests: label matching in English or Arabic, field entry,
  * screenshots, full-page text dumps, real PDF export and DXF pickup. Failures inside a step are collected so
  * one run reports every case; call finish() at the end of the test to assert them together.
+ *
+ * The rule this file and every instrument beside it is held to: an instrument that carries a hardcoded number,
+ * a message that does not name what is missing, a field it cannot name, or a wait sized to a faster machine is
+ * not measuring the thing it claims to measure.
  */
 class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, private val folder: String) {
     val instrumentation get() = InstrumentationRegistry.getInstrumentation()
@@ -210,7 +214,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
     fun scrollTo(m: SemanticsMatcher) {
         last = "scrollTo " + m.description
         var spins = 0
-        rule.waitUntil(20000) {
+        rule.waitUntil(COMPOSE_WAIT_MS) {
             heal()
             if (rule.onAllNodes(m).fetchSemanticsNodes().isEmpty() && spins++ % 2 == 1) {
                 // nodes nested inside one lazy item cannot be reached by performScrollToNode: swipe in small steps, rewind when at the end
@@ -272,7 +276,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         rule.waitForIdle()
     }
     /** Waits until a node exists, scrolling down while waiting: LazyColumn only composes the visible items. */
-    fun waitVisible(m: SemanticsMatcher, timeoutMs: Long = 30000) {
+    fun waitVisible(m: SemanticsMatcher, timeoutMs: Long = COMPOSE_WAIT_MS) {
         val deadline = System.currentTimeMillis() + timeoutMs
         while (System.currentTimeMillis() < deadline) {
             if (exists(m)) { rule.waitForIdle(); return }
@@ -720,5 +724,27 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
          * PageArtifactTest reads the same constant; there is one spelling of it in the suite.
          */
         const val SHA_ARG = "pageArtifactSha"
+
+        /**
+         * The one wait every Compose condition in this harness is given, in milliseconds.
+         *
+         * It was 20000, and 20000 is below what this emulator delivers under load. Master run 48119677896 on
+         * f5683d91f: ColumnSampleUiTest.columnOwnerCases passed in 1m29.92s and FlatSlabSampleUiTest
+         * .flatSlabOwnerCases in 1m56.94s. On b23876117 the same two took 2m10.34s and 2m48.28s and failed with
+         * ComposeTimeoutException at 20000 ms waiting to scroll to a control, and PR #707 and #896 failed the
+         * same family the same way while master's emulator job was green. So the box delivered the same work in
+         * 1.45x and 1.44x the wall time, and a condition that crossed 20 s under load was at least 20 / 1.45 =
+         * 13.8 s on the green box.
+         *
+         * 45000 is 3.3x that 13.8 s floor and 2.25x the wait that failed, which absorbs a slowdown worse than
+         * any measured so far. It is deliberately one constant rather than a number per test: a test that needs
+         * a longer wait than the harness's is measuring a slower machine, not a different page. If the box gets
+         * slower still, this is the one line to move, and moving it is a change to the instrument that every
+         * green verdict then depends on - not a fix to a single red test.
+         *
+         * The cost of the raise is on red runs only: a control that is genuinely absent now takes 45 s to
+         * report instead of 20 s.
+         */
+        const val COMPOSE_WAIT_MS = 45_000L
     }
 }
