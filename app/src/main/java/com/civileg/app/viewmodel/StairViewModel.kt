@@ -22,6 +22,7 @@ import com.civileg.app.domain.calculations.InputGuard
 import javax.inject.Inject
 import com.civileg.app.domain.calculations.base.StairAnalysisStatus
 import com.civileg.app.domain.calculations.base.StairSupportCondition
+import com.civileg.app.utils.LocaleHelper
 
 @HiltViewModel
 class StairViewModel @Inject constructor(
@@ -129,8 +130,8 @@ class StairViewModel @Inject constructor(
                 _result.value = res
                 _error.value = null
             } catch (e: Exception) {
-                _error.value = "Error: ${e.message}"
-                _errorMessage.value = "Calculation error / خطأ في الحساب: ${e.message}"
+                _error.value = LocaleHelper.pickLanguage(e.message.orEmpty())
+                _errorMessage.value = LocaleHelper.errorText("خطأ في الحساب: ", "Calculation error: ", e.message)
             } finally {
                 _isLoading.value = false
             }
@@ -424,7 +425,7 @@ class StairViewModel @Inject constructor(
             } catch (e: Exception) {
                 e.printStackTrace()
                 _error.value = "PDF export failed: ${e.message ?: "Unknown error"}"
-                _errorMessage.value = "PDF export failed / فشل تصدير PDF: ${e.message ?: "Unknown error"}"
+                _errorMessage.value = LocaleHelper.errorText("فشل تصدير PDF: ", "PDF export failed: ", e.message ?: "Unknown error")
                 onComplete(null)
             } finally {
                 _isExporting.value = false

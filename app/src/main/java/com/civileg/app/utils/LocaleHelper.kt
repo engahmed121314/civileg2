@@ -111,4 +111,39 @@ object LocaleHelper {
         @Suppress("DEPRECATION")
         context.resources.updateConfiguration(config, context.resources.displayMetrics)
     }
+
+    /**
+     * The half of a bilingual message that belongs to the app language.
+     *
+     * An engine writes one message in both languages in one string - "width must be positive / العرض
+     * يجب أن يكون موجباً" - because the page that shows it is Arabic and the report that prints it is
+     * English. A page shows one language, so the message is cut at its separator before it is shown.
+     * The separator is the first " / " whose left side is Latin and whose right side is Arabic; a
+     * message that is not bilingual (a platform exception, a path, a formula) comes back unchanged.
+     */
+    fun pickLanguage(text: String): String {
+        val arabic = isArabic()
+        var from = 0
+        while (true) {
+            val at = text.indexOf(" / ", from)
+            if (at < 0) return text
+            val left = text.substring(0, at)
+            val right = text.substring(at + 3)
+            val leftLatin = left.any { it in 'A'..'Z' || it in 'a'..'z' }
+            val leftArabic = left.any { it in '\u0600'..'\u06FF' }
+            val rightArabic = right.any { it in '\u0600'..'\u06FF' }
+            if (leftLatin && !leftArabic && rightArabic) return if (arabic) right else left
+            from = at + 3
+        }
+    }
+
+    /** The app language's text: [ar] when the app is Arabic, [en] otherwise. */
+    fun text(ar: String, en: String): String = if (isArabic()) ar else en
+
+    /**
+     * One error line in one language: this language's prefix, then the detail cut to the same
+     * language, so a page never shows an English instruction above an Arabic one.
+     */
+    fun errorText(arPrefix: String, enPrefix: String, detail: String?): String =
+        text(arPrefix, enPrefix) + pickLanguage(detail.orEmpty())
 }

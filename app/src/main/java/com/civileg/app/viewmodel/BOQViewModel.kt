@@ -16,6 +16,7 @@ import org.json.JSONObject
 import javax.inject.Inject
 import kotlin.math.pow
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.utils.LocaleHelper
 
 @HiltViewModel
 class BOQViewModel @Inject constructor(
@@ -56,7 +57,7 @@ class BOQViewModel @Inject constructor(
             } catch (e: Exception) {
                 _elementBoqItems.value = emptyList()
                 _elementBoqTotal.value = 0.0
-                _errorMessage.value = "BOQ calculation error / خطأ حساب الكميات: ${e.message}"
+                _errorMessage.value = LocaleHelper.errorText("خطأ حساب الكميات: ", "BOQ calculation error: ", e.message)
             } finally {
                 _isLoading.value = false
             }
@@ -471,7 +472,7 @@ if (length > 0 && width > 0 && thickness > 0 && astX > 0 && astY > 0 && rebarDia
             } catch (e: Exception) {
                 _elementBoqItems.value = emptyList()
                 _elementBoqTotal.value = 0.0
-                _errorMessage.value = "Column BOQ error / خطأ كميات العمود: ${e.message}"
+                _errorMessage.value = LocaleHelper.errorText("خطأ كميات العمود: ", "Column BOQ error: ", e.message)
             } finally {
                 _isLoading.value = false
             }
@@ -509,7 +510,7 @@ if (length > 0 && width > 0 && thickness > 0 && astX > 0 && astY > 0 && rebarDia
             } catch (e: Exception) {
                 _elementBoqItems.value = emptyList()
                 _elementBoqTotal.value = 0.0
-                _errorMessage.value = "Beam BOQ error / خطأ كميات الكمرة: ${e.message}"
+                _errorMessage.value = LocaleHelper.errorText("خطأ كميات الكمرة: ", "Beam BOQ error: ", e.message)
             } finally {
                 _isLoading.value = false
             }
@@ -538,7 +539,7 @@ if (length > 0 && width > 0 && thickness > 0 && astX > 0 && astY > 0 && rebarDia
             } catch (e: Exception) {
                 _elementBoqItems.value = emptyList()
                 _elementBoqTotal.value = 0.0
-                _errorMessage.value = "Slab BOQ error / خطأ كميات البلاطة: ${e.message}"
+                _errorMessage.value = LocaleHelper.errorText("خطأ كميات البلاطة: ", "Slab BOQ error: ", e.message)
             } finally {
                 _isLoading.value = false
             }
@@ -569,7 +570,7 @@ if (length > 0 && width > 0 && thickness > 0 && astX > 0 && astY > 0 && rebarDia
             } catch (e: Exception) {
                 _elementBoqItems.value = emptyList()
                 _elementBoqTotal.value = 0.0
-                _errorMessage.value = "Footing BOQ error / خطأ كميات القاعدة: ${e.message}"
+                _errorMessage.value = LocaleHelper.errorText("خطأ كميات القاعدة: ", "Footing BOQ error: ", e.message)
             } finally {
                 _isLoading.value = false
             }
@@ -600,7 +601,7 @@ if (length > 0 && width > 0 && thickness > 0 && astX > 0 && astY > 0 && rebarDia
             } catch (e: Exception) {
                 _elementBoqItems.value = emptyList()
                 _elementBoqTotal.value = 0.0
-                _errorMessage.value = "Stair BOQ error / خطأ كميات السلم: ${e.message}"
+                _errorMessage.value = LocaleHelper.errorText("خطأ كميات السلم: ", "Stair BOQ error: ", e.message)
             } finally {
                 _isLoading.value = false
             }
@@ -631,7 +632,7 @@ if (length > 0 && width > 0 && thickness > 0 && astX > 0 && astY > 0 && rebarDia
             } catch (e: Exception) {
                 _elementBoqItems.value = emptyList()
                 _elementBoqTotal.value = 0.0
-                _errorMessage.value = "Tank BOQ error / خطأ كميات الخزان: ${e.message}"
+                _errorMessage.value = LocaleHelper.errorText("خطأ كميات الخزان: ", "Tank BOQ error: ", e.message)
             } finally {
                 _isLoading.value = false
             }
@@ -664,7 +665,7 @@ if (length > 0 && width > 0 && thickness > 0 && astX > 0 && astY > 0 && rebarDia
             } catch (e: Exception) {
                 _elementBoqItems.value = emptyList()
                 _elementBoqTotal.value = 0.0
-                _errorMessage.value = "Retaining wall BOQ error / خطأ كميات الحائط الساند: ${e.message}"
+                _errorMessage.value = LocaleHelper.errorText("خطأ كميات الحائط الساند: ", "Retaining wall BOQ error: ", e.message)
             } finally {
                 _isLoading.value = false
             }
@@ -692,7 +693,7 @@ if (length > 0 && width > 0 && thickness > 0 && astX > 0 && astY > 0 && rebarDia
                 _estimationResult.value = result
             } catch (e: Exception) {
                 _estimationResult.value = null
-                _errorMessage.value = "Estimation error / خطأ التقدير: ${e.message}"
+                _errorMessage.value = LocaleHelper.errorText("خطأ التقدير: ", "Estimation error: ", e.message)
             } finally {
                 _isLoading.value = false
             }
@@ -707,7 +708,7 @@ if (length > 0 && width > 0 && thickness > 0 && astX > 0 && astY > 0 && rebarDia
                 _estimationResult.value = result
             } catch (e: Exception) {
                 _estimationResult.value = null
-                _errorMessage.value = "Estimation error / خطأ التقدير: ${e.message}"
+                _errorMessage.value = LocaleHelper.errorText("خطأ التقدير: ", "Estimation error: ", e.message)
             } finally {
                 _isLoading.value = false
             }

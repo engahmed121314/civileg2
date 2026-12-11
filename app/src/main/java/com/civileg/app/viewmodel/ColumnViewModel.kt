@@ -23,6 +23,7 @@ import android.graphics.Bitmap
 import javax.inject.Inject
 import com.civileg.app.domain.validation.FieldKind
 import com.civileg.app.domain.validation.FieldSpec
+import com.civileg.app.utils.LocaleHelper
 
 data class ColumnUiState(
     val width: String = "300",
@@ -425,7 +426,10 @@ class ColumnViewModel @Inject constructor(
                             val choice = bar.economic(fitIn)
                             val cf = choice.fit
                             if (cf == null) {
-                                val msg = "No valid bar layout fits this section (the automatic ${auto.reinforcement.numBars} dia ${auto.reinforcement.diameter} cannot be placed): ${choice.reason} / لا يوجد توزيع حديد صالح للمقطع"
+                                val msg = LocaleHelper.text(
+                                    "لا يوجد توزيع حديد صالح للمقطع (${auto.reinforcement.numBars} سيخ قطر ${auto.reinforcement.diameter} لا يمكن وضعه): ${choice.reason}",
+                                    "No valid bar layout fits this section (the automatic ${auto.reinforcement.numBars} dia ${auto.reinforcement.diameter} cannot be placed): ${choice.reason}"
+                                )
                                 _uiState.update { it.copy(result = null, snapshot = null, validationReport = null, errors = listOf(msg), rebarFit = fit, rebarChoiceNote = msg) }
                                 return@launch
                             }
@@ -464,7 +468,7 @@ class ColumnViewModel @Inject constructor(
                 }
             } catch (e: Exception) {
                 _uiState.update { it.copy(result = null, snapshot = null, validationReport = null, errors = listOf(e.message ?: "Error")) }
-                _errorMessage.value = "Column calculation error / خطأ في حساب العمود: ${e.message}"
+                _errorMessage.value = LocaleHelper.errorText("خطأ في حساب العمود: ", "Column calculation error: ", e.message)
             }
         }
     }
@@ -817,7 +821,7 @@ class ColumnViewModel @Inject constructor(
             } catch (e: Throwable) {
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
                     _uiState.update { it.copy(isExporting = false, errors = listOf("PDF Error: ${e.message}")) }
-                    _errorMessage.value = "PDF export failed / فشل تصدير PDF: ${e.message}"
+                    _errorMessage.value = LocaleHelper.errorText("فشل تصدير PDF: ", "PDF export failed: ", e.message)
                     onComplete(null)
                 }
             }
@@ -827,14 +831,14 @@ class ColumnViewModel @Inject constructor(
     fun saveColumn(projectId: Long, name: String, result: CalculatorEngine.ColumnResult) {
         val snap = _uiState.value.snapshot
         if (snap == null || _uiState.value.resultIsStale) {
-            _errorMessage.value = "Update the rebar first: the shown design is out of date / حدّث التسليح أولاً"
+            _errorMessage.value = LocaleHelper.text("حدّث التسليح أولاً", "Update the rebar first: the shown design is out of date")
             return
         }
         viewModelScope.launch {
             try {
                 repository.saveColumnDesign(projectId, name, result, snap.fcu, snap.fy)
             } catch (e: Exception) {
-                _errorMessage.value = "Save failed / فشل الحفظ: ${e.message}"
+                _errorMessage.value = LocaleHelper.errorText("فشل الحفظ: ", "Save failed: ", e.message)
             }
         }
     }

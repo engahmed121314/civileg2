@@ -19,6 +19,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import javax.inject.Inject
+import com.civileg.app.utils.LocaleHelper
 
 @HiltViewModel
 class PileFoundationViewModel @Inject constructor(
@@ -141,14 +142,14 @@ class PileFoundationViewModel @Inject constructor(
                 _error.value = null
             } catch (e: IllegalArgumentException) {
                 _error.value = "مدخلات غير صالحة: ${e.message}"
-                _errorMessage.value = "Invalid input / مدخلات غير صالحة: ${e.message}"
+                _errorMessage.value = LocaleHelper.errorText("مدخلات غير صالحة: ", "Invalid input: ", e.message)
             } catch (e: ArithmeticException) {
                 _error.value = "خطأ حسابي: ${e.message}"
-                _errorMessage.value = "Arithmetic error / خطأ حسابي: ${e.message}"
+                _errorMessage.value = LocaleHelper.errorText("خطأ حسابي: ", "Arithmetic error: ", e.message)
             } catch (e: Exception) {
                 android.util.Log.e("PileFoundationVM", "designPile crash", e)
-                _error.value = "Error: ${e.message}"
-                _errorMessage.value = "Calculation error / خطأ في الحساب: ${e.message}"
+                _error.value = LocaleHelper.pickLanguage(e.message.orEmpty())
+                _errorMessage.value = LocaleHelper.errorText("خطأ في الحساب: ", "Calculation error: ", e.message)
             } finally {
                 _isLoading.value = false
             }
@@ -302,7 +303,7 @@ class PileFoundationViewModel @Inject constructor(
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {
                     _error.value = "PDF export failed: ${e.message ?: ""}"
-                    _errorMessage.value = "PDF export failed / فشل تصدير PDF: ${e.message ?: ""}"
+                    _errorMessage.value = LocaleHelper.errorText("فشل تصدير PDF: ", "PDF export failed: ", e.message ?: "")
                     _isExporting.value = false
                     onComplete(null)
                 }

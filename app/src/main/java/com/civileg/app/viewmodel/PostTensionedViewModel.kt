@@ -22,6 +22,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import javax.inject.Inject
+import com.civileg.app.utils.LocaleHelper
 
 /**
  * ViewModel لتصميم العناصر مسبقة الإجهاد (Post-Tensioned).
@@ -69,7 +70,7 @@ class PostTensionedViewModel @Inject constructor() : ViewModel() {
                 withContext(Dispatchers.Main) { onComplete(file) }
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {
-                    _error.value = "PDF export failed / فشل تصدير PDF: ${e.message}"
+                    _error.value = LocaleHelper.errorText("فشل تصدير PDF: ", "PDF export failed: ", e.message)
                     onComplete(null)
                 }
             } finally {
@@ -90,7 +91,7 @@ class PostTensionedViewModel @Inject constructor() : ViewModel() {
                 withContext(Dispatchers.Main) { onComplete(file) }
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {
-                    _error.value = "DXF export failed / فشل تصدير DXF: ${e.message}"
+                    _error.value = LocaleHelper.errorText("فشل تصدير DXF: ", "DXF export failed: ", e.message)
                     onComplete(null)
                 }
             } finally {
@@ -108,7 +109,7 @@ class PostTensionedViewModel @Inject constructor() : ViewModel() {
                 withContext(Dispatchers.Main) { onComplete(file) }
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {
-                    _error.value = "CSV export failed / فشل تصدير CSV: ${e.message}"
+                    _error.value = LocaleHelper.errorText("فشل تصدير CSV: ", "CSV export failed: ", e.message)
                     onComplete(null)
                 }
             } finally {
@@ -132,10 +133,10 @@ class PostTensionedViewModel @Inject constructor() : ViewModel() {
                 _lastInput.value = input
                 _result.value = design.designPostTensioned(input)
             } catch (e: IllegalArgumentException) {
-                _error.value = "Invalid input / مدخلات غير صالحة: ${e.message}"
+                _error.value = LocaleHelper.errorText("مدخلات غير صالحة: ", "Invalid input: ", e.message)
                 _result.value = null
             } catch (e: Exception) {
-                _error.value = "Calculation error / خطأ في الحساب: ${e.message}"
+                _error.value = LocaleHelper.errorText("خطأ في الحساب: ", "Calculation error: ", e.message)
                 _result.value = null
             } finally {
                 _isLoading.value = false

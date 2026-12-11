@@ -78,6 +78,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import java.io.File
 import kotlin.math.*
+import com.civileg.app.utils.LocaleHelper
 
 private fun runQcInputAction(
     scope: CoroutineScope,
@@ -88,7 +89,7 @@ private fun runQcInputAction(
         action()
     } catch (error: IllegalArgumentException) {
         scope.launch {
-            snackbarHostState.showSnackbar(error.message ?: "Please check input values / يرجى مراجعة المدخلات")
+            snackbarHostState.showSnackbar(error.message?.let(LocaleHelper::pickLanguage) ?: LocaleHelper.text("يرجى مراجعة المدخلات", "Please check input values"))
         }
     }
 }

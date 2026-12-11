@@ -21,6 +21,7 @@ import android.graphics.Bitmap
 import com.civileg.app.domain.entities.GenericSafetyCheck
 import com.civileg.app.domain.calculations.InputGuard
 import javax.inject.Inject
+import com.civileg.app.utils.LocaleHelper
 
 @HiltViewModel
 class TankViewModel @Inject constructor(
@@ -83,8 +84,8 @@ class TankViewModel @Inject constructor(
                 _errorMessage.value = null
             } catch (e: Exception) {
                 _result.value = null; _validationReport.value = null  // a failed attempt must not leave the previous design on screen
-                _error.value = "Error: ${e.message}"
-                _errorMessage.value = "Tank calculation error / خطأ في حساب الخزان: ${e.message}"
+                _error.value = LocaleHelper.pickLanguage(e.message.orEmpty())
+                _errorMessage.value = LocaleHelper.errorText("خطأ في حساب الخزان: ", "Tank calculation error: ", e.message)
             } finally {
                 _isLoading.value = false
             }
@@ -109,7 +110,7 @@ class TankViewModel @Inject constructor(
             try {
                 repository.saveTankDesign(projectId, name, result)
             } catch (e: Exception) {
-                _errorMessage.value = "Save failed / فشل الحفظ: ${e.message}"
+                _errorMessage.value = LocaleHelper.errorText("فشل الحفظ: ", "Save failed: ", e.message)
             }
         }
     }
@@ -315,7 +316,7 @@ class TankViewModel @Inject constructor(
             } catch (e: Throwable) {
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
                     _error.value = "PDF Export Error: ${e.message}"
-                    _errorMessage.value = "PDF export failed / فشل تصدير PDF: ${e.message}"
+                    _errorMessage.value = LocaleHelper.errorText("فشل تصدير PDF: ", "PDF export failed: ", e.message)
                     _isExporting.value = false
                     onComplete(null)
                 }

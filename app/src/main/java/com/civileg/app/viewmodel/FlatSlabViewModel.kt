@@ -16,6 +16,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.civileg.app.utils.LocaleHelper
 
 @HiltViewModel
 class FlatSlabViewModel @Inject constructor(
@@ -128,8 +129,8 @@ class FlatSlabViewModel @Inject constructor(
                 _result.value = result
             } catch (e: Exception) {
                 _result.value = null  // a failed attempt must not leave the previous design on screen
-                _error.value = "Error: ${e.message}"
-                _errorMessage.value = "Flat slab calculation error / خطأ في حساب البلاطة المسطحة: ${e.message}"
+                _error.value = LocaleHelper.pickLanguage(e.message.orEmpty())
+                _errorMessage.value = LocaleHelper.errorText("خطأ في حساب البلاطة المسطحة: ", "Flat slab calculation error: ", e.message)
             } finally {
                 _isLoading.value = false
             }
@@ -328,7 +329,7 @@ class FlatSlabViewModel @Inject constructor(
                 e.printStackTrace()
                 kotlinx.coroutines.withContext(Dispatchers.Main) {
                     _error.value = "PDF export failed: ${e.message}"
-                    _errorMessage.value = "PDF export failed / فشل تصدير PDF: ${e.message}"
+                    _errorMessage.value = LocaleHelper.errorText("فشل تصدير PDF: ", "PDF export failed: ", e.message)
                     _isExporting.value = false
                     onComplete(null)
                 }
@@ -370,7 +371,7 @@ class FlatSlabViewModel @Inject constructor(
                 repository.saveFlatSlabDesign(projectId, name, res, lastCode.name, kg,
                     if (cost != null) unitPriceConcrete else null, if (cost != null) unitPriceSteel else null, cost ?: 0.0)
             } catch (e: Exception) {
-                _errorMessage.value = "Save failed / فشل الحفظ: ${e.message}"
+                _errorMessage.value = LocaleHelper.errorText("فشل الحفظ: ", "Save failed: ", e.message)
             }
         }
     }
