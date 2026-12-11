@@ -102,7 +102,7 @@ class FootingViewModel @Inject constructor(
         InputGuard.nonNegative("workingSpaceM", workingSpaceM)
         InputGuard.nonNegative("blindingThicknessM", blindingThicknessM)
 
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.Default) {
             _isLoading.value = true
             pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
             try {
