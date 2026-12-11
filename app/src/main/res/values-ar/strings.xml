@@ -3977,4 +3977,5 @@
     <string name="boqbu_price_row_label">رقم الصف في الجدول المستورد</string>
     <string name="boqws_price_value">السعر</string>
     <string name="boqws_price_old_date">تاريخ السعر (سنة-شهر-يوم)</string>
+    <string name="beam_crack_width_not_run">عرض الشقوق: لم يُحسب. الصفحة لا تسأل عن فئة التعرض، وحد الجدول 4-12 يتحدد بفئة التعرض (0.30، 0.20، 0.15، 0.10 مم)، فلا يوجد حد تُقارن به الشقوق هنا.</string>
 </resources>
