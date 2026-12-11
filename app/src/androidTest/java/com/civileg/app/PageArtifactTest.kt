@@ -476,7 +476,7 @@ class PageArtifactTest {
      * made it. Without the build, a screenshot cannot prove anything six months later: the sha is the
      * one CI passed in, and the version name and code are read from the installed app itself.
      */
-    private fun manifest(k: SampleKit) {
+    private fun manifest(k: SampleKit, extra: List<String> = emptyList()) {
         val files = k.out.listFiles().orEmpty().filter { it.isFile }.sortedBy { it.name }
         val sha = InstrumentationRegistry.getArguments().getString(SHA_ARG)
         val info = runCatching { context.packageManager.getPackageInfo(context.packageName, 0) }.getOrNull()
@@ -495,6 +495,7 @@ class PageArtifactTest {
         text.appendLine("timestamp_ms=" + System.currentTimeMillis())
         text.appendLine("files=" + files.size)
         for (f in files) text.appendLine("  " + f.name + " " + f.length() + " bytes")
+        for (line in extra) text.appendLine(line)
         k.write("manifest.txt", text.toString())
     }
 
@@ -531,8 +532,23 @@ class PageArtifactTest {
         val changeFrom: String = "",
         val changeTo: String = "",
         /** The steel grade to pick when the page's grade is a picker rather than a typed field. */
-        val grade: Int? = null
+        val grade: Int? = null,
+        /**
+         * The feature this case exists to exercise, in words, or null when the page has no case that
+         * exercises one. The manifest prints it beside the sheet, so a reader can tell what the
+         * artifact is evidence for without reading this file.
+         */
+        val feature: String? = null,
+        /** How the manifest reads that feature's value back out of what this run produced. */
+        val probe: FeatureProbe? = null
     )
+
+    /**
+     * How a page's declared feature is read back out of the artifacts. A probe reads the files this
+     * run wrote, never the inputs the case set, so a case where the feature does nothing shows up as
+     * a zero in the manifest instead of as a green sheet.
+     */
+    private enum class FeatureProbe { BEAM_STIRRUP_ZONES, HORDI_DEFLECTION_CHECK }
 
     /** The page ids of this batch, each with the recipe its case runs. */
     private fun specFor(id: String): PageSpec = when (id) {
@@ -544,7 +560,8 @@ class PageArtifactTest {
                 "liveLoad" to "10", "fcu" to "30", "barDiameter" to "16"
             ),
             changeTag = "span", changeFrom = "6.0", changeTo = "6.5",
-            grade = 420
+            grade = 420,
+            feature = "stirrup zone spacing", probe = FeatureProbe.BEAM_STIRRUP_ZONES
         )
         "column" -> PageSpec(
             open = "home_column_biaxial", design = "column_design_now",
@@ -639,7 +656,8 @@ class PageArtifactTest {
         "hordi_slab" -> PageSpec(
             open = "home_hordi_slab", design = "hordi_slab_design_button",
             pickLabel = "Support condition (deflection check)", pickOption = "Simply supported",
-            changeFrom = "the page default support condition", changeTo = "Simply supported"
+            changeFrom = "the page default support condition", changeTo = "Simply supported",
+            feature = "deemed deflection check", probe = FeatureProbe.HORDI_DEFLECTION_CHECK
         )
         // Left for the first run's dumps: the steel page is seventeen fields with labels split between
         // stringResource and a literal parameter, and the pile page keeps its selectors in read-only
@@ -664,16 +682,36 @@ class PageArtifactTest {
         s.grade?.let { BeamGradePicker.select(rule, it) }
 
         val design = designMatcher(k, s)
-        val beforeDesign = k.screenTexts()
-        if (design != null) {
+        val driven = s.changeTag != null || s.changeLabel != null || s.pickLabel != null
+        var beforeLines: Set<String>? = null
+        if (design == null) {
+            k.failures += "DESIGN: no design control is declared for this page, so the case could not ask it to design"
+        } else if (driven) {
+            // The declared input change is applied before anything is captured, so the published set
+            // is the case the feature is meant to act on. Capturing first and changing afterwards
+            // published the before state as the page of record: the artifact showed the feature off,
+            // and the before/after pair was the only evidence it did anything. A page whose feature is
+            // switched on by a picked input therefore shipped a sheet that contradicted its own
+            // schedule. 04- is the before state and stays for the comparison; 01- onwards is the case.
+            val beforeDesign = k.screenTexts()
             k.tap(design)
             val moved = runCatching { k.waitTextChanged(beforeDesign, 120000) }.isSuccess
             if (!moved) {
                 k.failures += "DESIGN " + (s.design ?: s.designText) +
                     ": the page showed the same text after the design tap within 120s"
             }
+            beforeLines = k.dump("04-before-input-change").lines().filter { it.isNotBlank() }.toSet()
+            applyInputChange(k, s)
+            k.hideKeyboard()
+            designAndWait(k, design)
         } else {
-            k.failures += "DESIGN: no design control is declared for this page, so the case could not ask it to design"
+            val beforeDesign = k.screenTexts()
+            k.tap(design)
+            val moved = runCatching { k.waitTextChanged(beforeDesign, 120000) }.isSuccess
+            if (!moved) {
+                k.failures += "DESIGN " + (s.design ?: s.designText) +
+                    ": the page showed the same text after the design tap within 120s"
+            }
         }
         k.dump("01-page")
         k.shot("01-page")
@@ -686,12 +724,14 @@ class PageArtifactTest {
 
         k.step("pdf") { pdfStep(k, "02-report") }
 
+        var dxfFile: File? = null
         k.step("dxf") {
             if (dxfButtonMissing(k, "03-drawing", k.RD("drawing_export_dxf_desc"))) return@step
             val dxf = exportDxf(k, "03-drawing", k.RD("drawing_export_dxf_desc"))
             if (dxf == null) {
                 k.failures += "DXF: no .dxf file appeared in the app documents folder"
             } else {
+                dxfFile = dxf
                 val st = DxfSummary.parse(dxf)
                 k.write("03-drawing.txt",
                     "file=" + dxf.name + "\nbytes=" + dxf.length() + "\nentities=" + st.entities +
@@ -705,35 +745,30 @@ class PageArtifactTest {
             }
         }
 
+        k.step("feature") { featureStep(k, s, dxfFile) }
+
         k.step("input change") {
             val tag = s.changeTag
             val label = s.changeLabel
             val pick = s.pickLabel
-            if (design == null || (tag == null && label == null && pick == null)) {
+            val before = beforeLines
+            if (design == null || before == null) {
                 k.failures += "INPUT CHANGE: no driven input is declared for this page yet, so the " +
                     "before/after pair was not run. The page's own 01-page dump is what that recipe is " +
                     "written from; leaving the step out would score the page as if it had one."
                 return@step
             }
-            val beforeDump = k.dump("04-before-input-change")
-            val beforeLines = beforeDump.lines().filter { it.isNotBlank() }.toSet()
-            if (tag != null) {
-                setTaggedField(tag, s.changeTo)
-            } else if (label != null) {
-                if (s.changeSub) setFieldSub(k, label, s.changeTo) else k.setField(label, s.changeTo)
-            } else if (pick != null) {
-                k.pick(pick, s.pickOption ?: "")
-            }
-            k.hideKeyboard()
-            k.tap(design)
-            runCatching { k.waitTextChanged(beforeLines, 120000) }
+            // The change itself was applied before the capture; this reads the published state back
+            // against the 04- dump so the pair still says whether the input moved anything.
             val after = k.dump("05-after-input-change")
-            val changed = after.lines().filter { it.isNotBlank() && it !in beforeLines }
+            val changed = after.lines().filter { it.isNotBlank() && it !in before }
             val field = tag ?: label ?: pick ?: ""
             k.write("06-input-change.txt",
                 "field=" + field + "\nfrom=" + s.changeFrom + "\nto=" + s.changeTo +
-                    "\nlines_before=" + beforeLines.size + "\nlines_changed=" + changed.size +
-                    "\nresponded=" + changed.isNotEmpty() + "\n\n" + changed.joinToString("\n")
+                    "\nlines_before=" + before.size + "\nlines_changed=" + changed.size +
+                    "\nresponded=" + changed.isNotEmpty() +
+                    "\ncapture_order=the change was applied before 01-page, 02-report and 03-drawing\n\n" +
+                    changed.joinToString("\n")
             )
             k.shot("07-input-change")
             if (changed.isEmpty()) {
@@ -748,6 +783,98 @@ class PageArtifactTest {
         if (s.design != null) return k.R_(s.design)
         val text = s.designText ?: return null
         return hasText(text, substring = true) and hasClickAction()
+    }
+
+    /**
+     * Prints what the declared feature produced on this run, beside the sheet it produced it on. The
+     * value is read back from the artifacts, not from the inputs the case set, so a case that has
+     * silently degenerated reads as a zero. A page with no case that exercises anything says so in
+     * words rather than publishing the degenerate case as if it were evidence.
+     */
+    private fun featureStep(k: SampleKit, s: PageSpec, dxf: File?) {
+        val name = s.feature
+        val value = when (s.probe) {
+            FeatureProbe.BEAM_STIRRUP_ZONES -> beamStirrupSpacings(dxf)
+            FeatureProbe.HORDI_DEFLECTION_CHECK -> hordiDeflectionCheck(k)
+            null -> if (name == null) {
+                "no feature declared: this case renders the page and claims no feature, so the sheet is evidence for nothing"
+            } else {
+                "not computed: the case names " + name + " but nothing reads it back, so this run says nothing about it"
+            }
+        }
+        k.write("09-feature.txt",
+            "feature=" + (name ?: "none declared") + "\nvalue=" + value +
+                "\nread_from=" + (if (s.probe == null) "nothing: no probe is declared" else "the artifacts this run wrote") + "\n"
+        )
+        manifest(k, listOf("feature=" + (name ?: "none declared"), "feature_value=" + value))
+    }
+
+    /**
+     * The stirrup spacing labels the beam drawing carries, read from the DXF's own text entities.
+     * BeamStirrupZonesTest puts three zones on the beam, a 144 mm face spacing and a 200 mm mid-span
+     * cap, so a drawing that prints one label is a drawing where the feature did nothing, whatever
+     * the schedule beside it says.
+     */
+    private fun beamStirrupSpacings(dxf: File?): String {
+        if (dxf == null || !dxf.exists()) return "0 spacing labels: no drawing was exported"
+        val lines = dxf.readLines()
+        val texts = ArrayList<String>()
+        var i = 0
+        while (i + 1 < lines.size) {
+            if (lines[i].trim() == "0" && lines[i + 1].trim() == "TEXT") {
+                var j = i + 2
+                while (j + 1 < lines.size && lines[j].trim() != "0") {
+                    if (lines[j].trim() == "1") { texts.add(lines[j + 1].trim()); break }
+                    j += 2
+                }
+            }
+            i += 2
+        }
+        val labels = texts.mapNotNull { t ->
+            Regex("@\\s*([0-9]+)").find(t)?.groupValues?.get(1)?.toIntOrNull()
+        }.distinct().sorted()
+        return if (labels.isEmpty()) {
+            "0 spacing labels: the drawing's text entities carry no @ spacing, so the zones did not reach the sheet"
+        } else {
+            labels.size.toString() + " spacing label(s): " + labels.joinToString(", ") { "@ " + it }
+        }
+    }
+
+    /**
+     * The deemed deflection check's lines on the hordi slab page, read from the page dump. The check
+     * does not run until a support condition is chosen, so a case rendered on the page default reads
+     * as a zero here.
+     */
+    private fun hordiDeflectionCheck(k: SampleKit): String {
+        val f = File(k.out, "01-page.txt")
+        if (!f.exists()) return "0 lines: the page dump was not written"
+        val hits = f.readLines().map { it.trim() }.filter { it.contains("eflection") }
+        return if (hits.isEmpty()) {
+            "0 deflection lines on the page: the deemed check did not run on this case"
+        } else {
+            hits.size.toString() + " deflection line(s): " + hits.first()
+        }
+    }
+
+    /** Taps the design control and waits for the page to redraw; the caller decides what a stall means. */
+    private fun designAndWait(k: SampleKit, design: SemanticsMatcher) {
+        val before = k.screenTexts()
+        k.tap(design)
+        runCatching { k.waitTextChanged(before, 120000) }
+    }
+
+    /** Applies the one input this case changes for the before/after pair. */
+    private fun applyInputChange(k: SampleKit, s: PageSpec) {
+        val tag = s.changeTag
+        val label = s.changeLabel
+        val pick = s.pickLabel
+        if (tag != null) {
+            setTaggedField(tag, s.changeTo)
+        } else if (label != null) {
+            if (s.changeSub) setFieldSub(k, label, s.changeTo) else k.setField(label, s.changeTo)
+        } else if (pick != null) {
+            k.pick(pick, s.pickOption ?: "")
+        }
     }
 
     /** The field whose label merely contains [label], for a label that carries more than the English text. */
