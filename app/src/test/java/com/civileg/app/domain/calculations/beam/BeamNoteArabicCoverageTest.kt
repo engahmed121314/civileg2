@@ -26,7 +26,6 @@ class BeamNoteArabicCoverageTest {
         "app/src/main/java/com/civileg/app/domain/calculations/sbc/SBCBeam.kt",
         "app/src/main/java/com/civileg/app/domain/calculations/aci/ACIBeam.kt",
         "app/src/main/java/com/civileg/app/domain/calculations/BeamDesignEngine.kt",
-        "app/src/main/java/com/civileg/app/domain/calculations/BeamDesignEngine_Part2.kt",
         "app/src/main/java/com/civileg/app/domain/calculations/beam/BeamBarLayout.kt",
         "app/src/main/java/com/civileg/app/domain/calculations/utils/BeamShearCodeReview.kt"
     )
