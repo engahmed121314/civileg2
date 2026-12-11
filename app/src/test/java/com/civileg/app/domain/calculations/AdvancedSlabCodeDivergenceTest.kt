@@ -4,6 +4,7 @@ import com.civileg.app.domain.calculations.aci.ACIAdvancedSlab
 import com.civileg.app.domain.calculations.ecp.ECPAdvancedSlab
 import com.civileg.app.domain.calculations.sbc.SBCAdvancedSlab
 import com.civileg.app.domain.entities.*
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -60,5 +61,50 @@ class AdvancedSlabCodeDivergenceTest {
 
         assertTrue("ECP/ACI required reinforcement ratio within analytical bounds", ratioEcpAci in 0.5..2.0)
         assertTrue("SBC/ACI required reinforcement ratio within analytical bounds", ratioSbcAci in 0.5..2.0)
+    }
+
+    /**
+     * A flat plate's concrete is its own geometry: plan area x entered thickness. Both engines used to fall back to
+     * 200 mm for every kind their when did not name, so a 400 mm plate printed half its concrete and a 250 mm one
+     * 20 per cent low, on the quantities card, for the most ordinary slab type on the page.
+     */
+    @Test
+    fun `a flat plate prints its own concrete in both engines`() {
+        val plate = SlabType.FlatPlate(thickness = 400.0, panelLength = 6.0, panelWidth = 7.5, columnSize = 500.0)
+        val expected = 6.0 * 7.5 * 400.0 / 1000.0   // 18.0 m3
+        val ecp = ecpEngine.designSlab(plate, 30.0, 400.0, 4.0, 3.0, null, LoadCombination.DEAD_LIVE)
+        val aci = aciEngine.designSlab(plate, 30.0, 400.0, 4.0, 3.0, null, LoadCombination.DEAD_LIVE)
+        assertEquals("ECP flat plate concrete: actual ${ecp.concreteVolume} against expected $expected",
+            expected, ecp.concreteVolume, 1e-9)
+        assertEquals("ACI flat plate concrete: actual ${aci.concreteVolume} against expected $expected",
+            expected, aci.concreteVolume, 1e-9)
+    }
+
+    @Test
+    fun `a post-tensioned slab prints its own concrete in both engines`() {
+        val pt = SlabType.PostTensioned(
+            thickness = 200.0, shortSpan = 6.0, longSpan = 7.5,
+            tendonType = TendonType.BONDED, prestressForce = 1000.0, eccentricity = 50.0,
+            supportConditions = supportConditions
+        )
+        val expected = 6.0 * 7.5 * 200.0 / 1000.0   // 9.0 m3
+        val ecp = ecpEngine.designSlab(pt, 30.0, 400.0, 4.0, 3.0, null, LoadCombination.DEAD_LIVE)
+        val aci = aciEngine.designSlab(pt, 30.0, 400.0, 4.0, 3.0, null, LoadCombination.DEAD_LIVE)
+        assertEquals("ECP post-tensioned concrete: actual ${ecp.concreteVolume} against expected $expected",
+            expected, ecp.concreteVolume, 1e-9)
+        assertEquals("ACI post-tensioned concrete: actual ${aci.concreteVolume} against expected $expected",
+            expected, aci.concreteVolume, 1e-9)
+    }
+
+    @Test
+    fun `an ECP precast plank prints its thickness plus its topping`() {
+        val plank = SlabType.Precast(
+            thickness = 200.0, width = 1.2, length = 6.0, toppingThickness = 50.0,
+            prestressType = PrestressType.PRETENSIONED
+        )
+        val expected = 6.0 * 1.2 * 250.0 / 1000.0   // 1.8 m3
+        val ecp = ecpEngine.designSlab(plank, 30.0, 400.0, 4.0, 3.0, null, LoadCombination.DEAD_LIVE)
+        assertEquals("ECP precast concrete: actual ${ecp.concreteVolume} against expected $expected",
+            expected, ecp.concreteVolume, 1e-9)
     }
 }
