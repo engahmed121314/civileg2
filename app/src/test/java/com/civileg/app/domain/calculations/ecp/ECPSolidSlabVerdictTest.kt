@@ -52,16 +52,16 @@ class ECPSolidSlabVerdictTest {
 
     @Test fun incomplete_is_not_complete_but_fail_stays_fail() {
         // verdictComplete needs isSafe AND serviceabilityAssessed
-        assertFalse(CalculatorEngine.SlabResult(isSafe = true, serviceabilityAssessed = false).verdictComplete)
-        assertFalse(CalculatorEngine.SlabResult(isSafe = false, serviceabilityAssessed = true).verdictComplete)
-        assertTrue(CalculatorEngine.SlabResult(isSafe = true, serviceabilityAssessed = true).verdictComplete)
+        assertFalse(CalculatorEngine.SlabResult(isSafe = true, serviceabilityAssessed = false, fcu = 25.0, fy = 400.0).verdictComplete)
+        assertFalse(CalculatorEngine.SlabResult(isSafe = false, serviceabilityAssessed = true, fcu = 25.0, fy = 400.0).verdictComplete)
+        assertTrue(CalculatorEngine.SlabResult(isSafe = true, serviceabilityAssessed = true, fcu = 25.0, fy = 400.0).verdictComplete)
     }
 
     @Test fun assessment_three_states() {
-        assertEquals(CalculatorEngine.SlabAssessment.FAIL, CalculatorEngine.SlabResult(isSafe = false, serviceabilityAssessed = false).assessment)
-        assertEquals(CalculatorEngine.SlabAssessment.FAIL, CalculatorEngine.SlabResult(isSafe = false, serviceabilityAssessed = true).assessment)
-        assertEquals(CalculatorEngine.SlabAssessment.INCOMPLETE, CalculatorEngine.SlabResult(isSafe = true, serviceabilityAssessed = false).assessment)
-        assertEquals(CalculatorEngine.SlabAssessment.COMPLETE, CalculatorEngine.SlabResult(isSafe = true, serviceabilityAssessed = true).assessment)
+        assertEquals(CalculatorEngine.SlabAssessment.FAIL, CalculatorEngine.SlabResult(isSafe = false, serviceabilityAssessed = false, fcu = 25.0, fy = 400.0).assessment)
+        assertEquals(CalculatorEngine.SlabAssessment.FAIL, CalculatorEngine.SlabResult(isSafe = false, serviceabilityAssessed = true, fcu = 25.0, fy = 400.0).assessment)
+        assertEquals(CalculatorEngine.SlabAssessment.INCOMPLETE, CalculatorEngine.SlabResult(isSafe = true, serviceabilityAssessed = false, fcu = 25.0, fy = 400.0).assessment)
+        assertEquals(CalculatorEngine.SlabAssessment.COMPLETE, CalculatorEngine.SlabResult(isSafe = true, serviceabilityAssessed = true, fcu = 25.0, fy = 400.0).assessment)
     }
 
     // Long-span layer: d = t - cover - db - db/2 (one bar diameter below the short layer). Square slab t = 200, cover 20, db 12 (defaults):

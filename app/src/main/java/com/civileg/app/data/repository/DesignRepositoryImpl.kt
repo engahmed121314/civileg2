@@ -58,7 +58,16 @@ class DesignRepositoryImpl(
         val pu: Double = 0.0,
         val span: Double = 0.0,
         val totalLoad: Double = 0.0,
-        val appliedMoment: Double = 0.0
+        val appliedMoment: Double = 0.0,
+        /**
+         * The grade the design was computed with, read off the result that carries it.
+         *
+         * 0.0 means the result did not carry one - a record saved before the result types stamped it. It is not a
+         * substitute for a grade and must not be replaced by one: a made-up 25/360 here is what turned a saved 400 back
+         * into 360 on reload.
+         */
+        val fcu: Double = 0.0,
+        val fy: Double = 0.0
     )
 
     private fun extractFields(result: Any): ResultFields {
@@ -90,7 +99,7 @@ class DesignRepositoryImpl(
             f.concreteVolume, f.steelWeight, f.cost, result, codeUsed)
         val footing = Footing(
             projectId = projectId, type = "Isolated", load = f.soilPressure, soilPressure = f.allowablePressure,
-            fcu = 25.0, fy = 360.0, colWidth = 300.0, colDepth = 600.0,
+            fcu = f.fcu, fy = f.fy, colWidth = 300.0, colDepth = 600.0,
             width = f.width, length = f.length, thickness = f.thickness,
             reinforcementBottom = f.reinforcementBottom, reinforcementTop = null,
             concreteVolume = f.concreteVolume, steelWeight = f.steelWeight, cost = f.cost,
@@ -104,7 +113,7 @@ class DesignRepositoryImpl(
         saveGeneralDesign(projectId, DesignType.COLUMN, name, f.isSafe, f.utilizationRatio,
             f.concreteVolume, f.steelWeight, f.cost, result, codeUsed)
         val column = ColumnEntity(
-            projectId = projectId, load = f.pu, fcu = 25.0, fy = 360.0,
+            projectId = projectId, load = f.pu, fcu = f.fcu, fy = f.fy,
             width = f.width, depth = f.depth,
             reinforcement = f.reinforcement, ties = f.ties,
             concreteVolume = f.concreteVolume, steelWeight = f.steelWeight, cost = f.cost,
@@ -118,7 +127,7 @@ class DesignRepositoryImpl(
         saveGeneralDesign(projectId, DesignType.BEAM, name, f.isSafe, f.utilizationRatio,
             f.concreteVolume, f.steelWeight, f.cost, result, codeUsed)
         val beam = Beam(
-            projectId = projectId, span = 5.0, load = f.appliedMoment, fcu = 25.0, fy = 360.0,
+            projectId = projectId, span = 5.0, load = f.appliedMoment, fcu = f.fcu, fy = f.fy,
             width = f.width, depth = f.depth,
             reinforcement = f.reinforcementBottom, stirrups = f.stirrups,
             concreteVolume = f.concreteVolume, steelWeight = f.steelWeight, cost = f.cost,
@@ -142,7 +151,7 @@ class DesignRepositoryImpl(
             inputData = if (assessment != null) org.json.JSONObject().put(hordi.KEY, assessment).toString() else "{}")
         val slab = Slab(
             projectId = projectId, type = f.type.ifEmpty { "Solid" }, spanX = 4.0, spanY = 5.0,
-            thickness = f.thickness, load = f.totalLoad, fcu = 25.0, fy = 360.0,
+            thickness = f.thickness, load = f.totalLoad, fcu = f.fcu, fy = f.fy,
             reinforcement = f.reinforcementMain,
             concreteVolume = f.concreteVolume, steelWeight = f.steelWeight, cost = f.cost,
             utilizationRatio = f.utilizationRatio
@@ -159,7 +168,7 @@ class DesignRepositoryImpl(
         saveGeneralDesign(projectId, DesignType.STAIRCASE, name, f.isSafe, f.utilizationRatio,
             f.concreteVolume, f.steelWeight, f.cost, result, codeUsed)
         val stair = Stair(
-            projectId = projectId, thickness = f.thickness, load = 5.0, fcu = 25.0, fy = 360.0,
+            projectId = projectId, thickness = f.thickness, load = 5.0, fcu = f.fcu, fy = f.fy,
             reinforcement = f.reinforcement,
             concreteVolume = f.concreteVolume, steelWeight = f.steelWeight, cost = f.cost,
             utilizationRatio = f.utilizationRatio

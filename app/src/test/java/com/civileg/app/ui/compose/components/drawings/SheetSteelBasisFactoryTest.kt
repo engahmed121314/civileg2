@@ -37,7 +37,7 @@ class SheetSteelBasisFactoryTest {
     @Test
     fun `a beam's designed bars are issued with the beam basis sentence`() {
         val result = CalculatorEngine.BeamResult(
-            isSafe = true, concreteVolume = 1.2, steelWeight = 180.0, code = DesignCode.ECP
+            isSafe = true, concreteVolume = 1.2, steelWeight = 180.0, code = DesignCode.ECP, fcu = 30.0, fy = 400.0
         )
         val summary = beamDrawingSummary(result)
         assertEquals(BeamSteelBasis.NOTE, summary.steelBasis)

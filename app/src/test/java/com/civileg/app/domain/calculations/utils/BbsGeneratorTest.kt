@@ -65,7 +65,7 @@ class BbsGeneratorTest {
         ),
         isSafe = true,
         concreteVolume = 0.54,
-        steelWeight = 14.0
+        steelWeight = 14.0, fcu = 30.0, fy = 400.0
     )
 
     private fun validColumnResult(): ColumnResult = ColumnResult(
@@ -86,7 +86,7 @@ class BbsGeneratorTest {
             zones = validStirrupZones()
         ),
         isSafe = true,
-        concreteVolume = 0.48
+        concreteVolume = 0.48, fcu = 30.0, fy = 400.0
     )
 
     private fun validFootingResult(): FootingResult = FootingResult(
@@ -110,7 +110,7 @@ class BbsGeneratorTest {
         cost = 5000.0,
         barsX = 10,
         barsY = 10,
-        barDiameter = 16
+        barDiameter = 16, fcu = 30.0, fy = 400.0
     )
 
     // ─── generateBeamBbs ─────────────────────────────────────────────────
@@ -338,7 +338,7 @@ class BbsGeneratorTest {
     private fun validSlabResult(): SlabResult = SlabResult(
         thickness = 200.0,
         reinforcementMain = ReinforcementBar(diameter = 12, spacing = 150.0, numBars = 0),
-        reinforcementSecondary = ReinforcementBar(diameter = 10, spacing = 200.0, numBars = 0)
+        reinforcementSecondary = ReinforcementBar(diameter = 10, spacing = 200.0, numBars = 0), fcu = 30.0, fy = 400.0
     )
 
     @Test
@@ -762,7 +762,7 @@ class BbsGeneratorTest {
             soilPressure = 150.0, allowablePressure = 200.0,
             reinforcementBottom = ReinforcementBar(diameter = 16, spacing = 150.0, numBars = 12),
             isSafe = true, code = DesignCode.ECP,
-            concreteVolume = 1.2, steelWeight = 90.0, cost = 0.0
+            concreteVolume = 1.2, steelWeight = 90.0, cost = 0.0, fcu = 30.0, fy = 400.0
         )
         val result = StrapFootingResult(
             code = com.civileg.app.domain.entities.DesignCode.ECP,
@@ -863,7 +863,7 @@ class BbsGeneratorFootingCoverTest {
         width = 2000.0, length = 2400.0, thickness = 500.0, soilPressure = 150.0, allowablePressure = 200.0,
         reinforcementBottom = com.civileg.app.domain.calculations.utils.CalculatorEngine.ReinforcementBar(numBars = 10, diameter = 16, spacing = 200.0, type = "Bottom", weightKg = 20.0),
         isSafe = true, code = com.civileg.app.domain.entities.DesignCode.ECP,
-        concreteVolume = 2.4, steelWeight = 20.0, cost = 0.0, barsX = 10, barsY = 12, barDiameter = 16, coverMm = cover
+        concreteVolume = 2.4, steelWeight = 20.0, cost = 0.0, barsX = 10, barsY = 12, barDiameter = 16, coverMm = cover, fcu = 30.0, fy = 400.0
     )
 
     @org.junit.Test fun scheduleUsesTheCoverTheDesignRanOn() {

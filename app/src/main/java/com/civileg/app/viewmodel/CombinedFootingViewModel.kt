@@ -412,7 +412,11 @@ class CombinedFootingViewModel @Inject constructor(
                 concreteVolume = ecpRes.concreteVolume,
                 steelWeight = ecpRes.steelWeight,
                 cost = 0.0,
-                assessmentIncomplete = ecpRes.assessmentIncomplete
+                assessmentIncomplete = ecpRes.assessmentIncomplete,
+                // The grade the design was run at: the same parse design() uses, so the saved record carries what the
+                // result was computed with rather than a constant.
+                fcu = _uiState.value.fcu.toDoubleOrNull() ?: 25.0,
+                fy = _uiState.value.fy.toDoubleOrNull() ?: 360.0
             ))
         }
     }

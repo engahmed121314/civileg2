@@ -15,7 +15,7 @@ import org.junit.Test
 class BeamSteelRatioWarningTest {
 
     private fun warningsFor(ratio: Double): List<String> =
-        CalculationValidator.validateBeam(BeamResult(steelRatio = ratio)).warningsEn
+        CalculationValidator.validateBeam(BeamResult(steelRatio = ratio, fcu = 30.0, fy = 400.0)).warningsEn
 
     @Test
     fun `an ordinary ratio is not a low-ratio warning`() {
