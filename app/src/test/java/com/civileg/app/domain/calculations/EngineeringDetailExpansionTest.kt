@@ -322,22 +322,24 @@ class EngineeringDetailExpansionTest {
     }
 
     @Test
-    fun `ECP tank base one-way shear is a real check with the exact hand capacity`() {
-        // C-61: the "NOT ASSESSED (surrogate)" punching note was replaced by a real
-        // one-way shear check at d from the wall face: qsu = 0.16*sqrt(fcu/gamma_c)
-        // (ECP 203-2025 Eq 4-29, printed 4-19), Vc = qsu x 1000 x d / 1000 kN/m.
+    fun `ECP circular tank base takes the wall perimeter moment and the printed minima`() {
+        // The circular base used to be a cantilever from the wall face to the centre under water plus self weight, a
+        // model the print does not give: it put the base moment at 121.83 kN.m/m on this case. A base bearing on soil
+        // is carried by the soil, so the moment that designs the slab is the wall's base moment at the perimeter,
+        // gamma_w h^3/15, the same moment the circular wall is designed for. The one-way shear row went with the
+        // cantilever: its load was the cantilever's arm, and a base shear row needs a sourced load path before it
+        // returns.
         val r = com.civileg.app.domain.calculations.ecp.ECPTank().calculateTank(
-            length = 4000.0, width = 4000.0, height = 3500.0, waterDepth = 3200.0, fcu = 30.0, fy = 400.0,
+            length = 5000.0, width = 5000.0, height = 3500.0, waterDepth = 2700.0, fcu = 30.0, fy = 400.0,
             type = com.civileg.app.domain.calculations.base.TankType.CIRCULAR_GROUND
         )
-        // Circular base only: the rectangular base is the floor-on-wall-supports strip model (no one-way shear row, the
-        // punching/one-way models for floors have no sourced load path), so the d-from-face check lives in the circular base.
-        assertTrue("no NOT ASSESSED surrogate remains",
-            r.baseReinforcement.codeNotes.none { it.contains("NOT ASSESSED") })
-        val check = r.safetyChecks.first { it.name.contains("Base One-Way Shear") }
-        val d = r.baseThickness - 43.0  // engine: 35 cover (Table 2-21, concrete in contact with water) + 8 (assumed bar)
-        val expectedVc = 0.16 * Math.sqrt(30.0 / 1.5) * 1000.0 * d / 1000.0
-        assertEquals(expectedVc, check.limit, 0.01)
+        val hW = 2.70
+        assertEquals(9.81 * hW * hW * hW / 15.0, r.maxMomentBase, 0.01)
+        assertTrue("the cantilever shear row must be gone", r.safetyChecks.none { it.name.contains("Base One-Way Shear") })
+        // At the page's own base thickness the 4-3-2-7 top-face minimum governs, and it is above the 6-4-7-4 minimum of
+        // 0.3 fctr/fy = 0.2465% at fcu 30 and fy 400. Both are in the engine; the greater is what the bars come from.
+        val rho = 0.0015 + 0.0015 * (r.baseThickness - 200.0) / 400.0
+        assertEquals(rho * 1000.0 * r.baseThickness, r.baseReinforcement.astRequired, 1.0)
     }
 
     @Test

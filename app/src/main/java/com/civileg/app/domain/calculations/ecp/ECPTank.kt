@@ -199,7 +199,7 @@ class ECPTank : TankDesign {
                 "The circular wall and base model (hoop M = γh³/15, H/12 thickness) has no printed source; factor 1.40 (Eq 3-3) and the minimum steel are applied.",
                 notAssessed = true
             ))
-            printNotes.add("BASE MODEL: THE CIRCULAR BASE IS DESIGNED ON THE APP'S CANTILEVER MODEL, WATER PLUS SELF WEIGHT FROM THE WALL FACE TO THE CENTRE. THAT MODEL IS THE APP'S, NOT A CODE RULE, AND IT IS BEING REPLACED BY THE WALL'S BASE MOMENT AT THE PERIMETER.")
+            printNotes.add("BASE MODEL: THE CIRCULAR BASE BEARS ON SOIL. THE SLAB IS DESIGNED FOR THE WALL'S BASE MOMENT AT THE PERIMETER, gamma_w h^3/15, THE SAME MOMENT THE CIRCULAR WALL IS DESIGNED FOR, PLUS THE PRINTED MINIMA: CLAUSE 4-3-2-7 ITEM 1 ON THE TOP FACE, AND CLAUSE 6-4-7-4 FOR A SLAB ON GRADE (mu = 0.3 fctr/fy, FLOORS OF 0.15% AT fcu <= 30 AND 0.18% AT fcu >= 40, AND FIVE 10 mm BARS PER METRE EACH WAY).")
         }
         val wallDesignResult = if (isCircular) {
             designCircularWall(L, B, H, hW, fcu, fy, wallThickness, warnList, safetyChecks)
@@ -334,7 +334,7 @@ class ECPTank : TankDesign {
                 val al = if (rr >= 2.0) 1.0 else rr.pow(4) / (1.0 + rr.pow(4))
                 val sup = GAMMA_W * hW * hW * hW / 6.0
                 max(sup, al * (baseThickness / 1000.0 * CONCRETE_DENSITY + GAMMA_W * hW) * ls * ls / 8.0 - sup)
-            } else { val baseSelfWeight = baseThickness / 1000.0 * CONCRETE_DENSITY; val waterPressureOnBase = GAMMA_W * hW; val totalPressure = waterPressureOnBase + baseSelfWeight; val projection = if (isCircular) min(L, B) / 2.0 else min(L, B) / 2.0 - wallThickness / 2000.0; totalPressure * projection * projection / 2.0 },
+            } else GAMMA_W * hW * hW * hW / 15.0,
             maxShearWall = GAMMA_W * hW * hW / 2.0,
             factorOfSafetyUplift = upliftFS,
             structuralSystem = when(type) {
@@ -623,63 +623,41 @@ class ECPTank : TankDesign {
                 onSoil, allowableBearingKpa, warnList, safetyChecks
             )
         }
-        val d = baseThickness - tankCover(fcu) - 8.0
+        val cover = tankCover(fcu)
+        val d = baseThickness - cover - 8.0
 
-        // حمولة القاعدة: وزن الماء + الوزن الذاتي، كناتئ من وجه الجدار (نموذج محافظ؛ قاعدة الخزان الأرضي على التربة
-        // لا تتعرض فعليًا لعزم بهذا الحجم). ملاحظة: حمولة التربة والمياه الجوفية للخزانات تحت الأرض غير مضافة (isUnderground
-        // لا يغيّر حمولة القاعدة في هذا النموذج).
-        val baseSelfWeight = baseThickness / 1000.0 * CONCRETE_DENSITY
-        val waterPressureOnBase = GAMMA_W * hW
-        val totalPressure = waterPressureOnBase + baseSelfWeight
+        // A base bearing on soil is carried by the soil: the water and the base's own weight do not bend the slab, so
+        // the moment that designs it is the moment the wall delivers at its base. For a circular wall that is
+        // gamma_w h^3/15, the same value the circular wall design uses, so the wall and its base are designed for the
+        // same moment. The cantilever from the wall face to the centre that this replaces was the app's model.
+        val maxMomentBase = GAMMA_W * hW * hW * hW / 15.0
+        val Mu_Nmm = maxMomentBase * GAMMA_Q_WATER * 1e6
 
-        // العزم التصميمي: ناتئ من الوجه الداخلي للجدار
-        //projection length (from wall face to center of base)
-        val projection = if (isCircular) {
-            min(L, B) / 2.0
-        } else {
-            min(L, B) / 2.0 - wallThickness / 2000.0
-        }
-        val maxMomentBase = totalPressure * projection * projection / 2.0
-
-        // تصميم الانحناء بطريقة K حسب ECP 203 البند 4-2-2-1
         val fs = fy / GAMMA_S
-        val Mu_Nmm = maxMomentBase * GAMMA_Q_WATER * 1e6 // ECP 203 Eq 3-3 note: 1.40 for tanks
-
-        // K-method حسب ECP 203 البند 4-2-2-1
         val K = Mu_Nmm / (fcu * b * d * d)
-        val leverArm = if (0.25 - K / 0.893 > 0) {
-            d * (0.5 + sqrt(0.25 - K / 0.893))
-        } else {
-            d * 0.7
-        }
+        val leverArm = if (0.25 - K / 0.893 > 0) d * (0.5 + sqrt(0.25 - K / 0.893)) else d * 0.7
+        val asFlexure = Mu_Nmm / (fs * leverArm)
 
-        var asRequired = Mu_Nmm / (fs * leverArm)
-        // Clause 4-3-2-7 item 1: the tension face of the cantilever base (the top face) takes rho_min of b.t per face,
-        // never less than the tank notes' 5 bars of 12 mm per metre.
-        val rhoTop = rhoMinSection3(baseThickness)
-        val asMin = max(rhoTop * b * baseThickness, 5.0 * PI * 12.0 * 12.0 / 4.0)
-        if (asRequired < asMin) {
-            asRequired = asMin
-        }
+        // Two printed minima apply to this slab and the greater governs. Clause 4-3-2-7 item 1 on the top face, which
+        // is the tension face under the wall's base moment, and clause 6-4-7-4 for a structurally reinforced slab on
+        // grade: mu = 0.3 fctr/fy, floors of 0.15% at fcu <= 30 and 0.18% at fcu >= 40 with the linear relation
+        // between them, and not less than five 10 mm bars per metre each way.
+        val fctr = 0.6 * sqrt(fcu)
+        val rho674 = maxOf(
+            0.3 * fctr / fy,
+            if (fcu <= 30.0) 0.0015 else if (fcu >= 40.0) 0.0018 else 0.0015 + 0.0003 * (fcu - 30.0) / 10.0
+        )
+        val as674 = maxOf(rho674 * b * baseThickness, 5.0 * PI * 10.0 * 10.0 / 4.0)
+        val asTopMin = maxOf(rhoMinSection3(baseThickness) * b * baseThickness, 5.0 * PI * 12.0 * 12.0 / 4.0)
+        val asRequired = maxOf(asFlexure, asTopMin, as674)
 
-        // اختيار التسليح
+        // No one-way shear row on a base that bears on soil: the shear the old row measured was the cantilever's, on a
+        // load path this model no longer claims. A base shear row needs a sourced load path before it returns.
+
         val (barDiameter, spacing) = selectBarsSafeECP(asRequired)
         val barArea = PI * barDiameter * barDiameter / 4
         val barsPerMeter = ceil(1000.0 / spacing).toInt()
         val asProvided = (1000.0 / spacing) * barArea
-
-        // فحص القص في اتجاه واحد للقاعدة عند مسافة d من وجه الحائط —
-        // نفس معادلة قص البلاطات بالكود (Eq 4-29): qsu = 0.16*sqrt(fcu/gamma_c)
-        val shearArm = (projection - d / 1000.0).coerceAtLeast(0.0)
-        val baseVu = totalPressure * shearArm  // kN/m
-        val qsu = 0.16 * sqrt(fcu / GAMMA_C)   // MPa
-        val baseVc = qsu * 1000.0 * d / 1000.0 // kN/m (b = 1000 mm)
-        val baseShearSafe = baseVu <= baseVc
-        safetyChecks.add(TankSafetyCheck(
-            "Base One-Way Shear", baseVu, baseVc, "kN/m",
-            baseShearSafe, "ECP 203 Eq 4-29: qsu = 0.16*sqrt(fcu/gamma_c) at d from wall face"
-        ))
-        if (!baseShearSafe) warnEn(warnList, "ECP 203: Base one-way shear FAILED — increase base thickness")
         if (onSoil) addBaseBearingCheck(L, B, H, hW, baseThickness, wallThickness, true, allowableBearingKpa, safetyChecks)
 
         return ReinforcementResult(
@@ -689,7 +667,7 @@ class ECPTank : TankDesign {
             numberOfBars = barsPerMeter,
             tiesDiameter = barDiameter, // same both ways
             tiesSpacing = spacing,
-            isSafe = asProvided >= asRequired - 1e-6 && baseShearSafe,
+            isSafe = asProvided >= asRequired - 1e-6,
             utilizationRatio = asRequired / asProvided,
             spacing = spacing,
             warnings = warnList.map { it.display },
