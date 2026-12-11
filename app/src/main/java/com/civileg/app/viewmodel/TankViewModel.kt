@@ -228,6 +228,22 @@ class TankViewModel @Inject constructor(
                 // Arabic device it put Arabic into the EN-only PDF, whose font drops the glyphs
                 // and prints just the hyphen. Always use displayNameEn here.
                 val tankTypeEn = res.type.displayNameEn
+
+                // The take-off, computed once: the steel figure the page prints and the BOQ steel row both read
+                // this list, so neither can state a weight the bars do not add up to. A circular tank has no
+                // take-off yet and the engine says so in the notes; there the estimate is the only figure and it
+                // is labelled as one.
+                val tankBbs = if (res.type.name.contains("CIRCULAR")) emptyList()
+                else runCatching {
+                    com.civileg.app.domain.calculations.utils.BbsGenerator.generateTankBbs("T1", res)
+                }.getOrDefault(emptyList())
+                val scheduleKg = tankBbs.sumOf { it.totalWeightKg }
+                val steelKg = if (tankBbs.isNotEmpty()) scheduleKg else res.steelWeight
+                val steelLine = if (tankBbs.isNotEmpty())
+                    String.format("%.1f", steelKg) + " kg - take-off from the bar schedule rows"
+                else
+                    String.format("%.1f", steelKg) + " kg - " + com.civileg.app.domain.calculations.base.TankSteelBasis.NOTE
+                val steelKey = if (tankBbs.isNotEmpty()) "Steel (take-off from the bar schedule)" else "Steel (indicative ratio, not designed bars)"
                 val inputsMap = mutableMapOf(
                     "Tank Type" to tankTypeEn,
                     "Length" to "${String.format("%.2f", res.length)} m",
@@ -259,7 +275,7 @@ class TankViewModel @Inject constructor(
                     "Status" to res.safetyCheck,
                     "Utilization" to String.format("%.2f", res.utilizationRatio),
                     "Concrete Volume" to "${String.format("%.3f", res.concreteVolume)} m³",
-                    "Steel (indicative ratio, not designed bars)" to "${String.format("%.1f", res.steelWeight)} kg - ${com.civileg.app.domain.calculations.base.TankSteelBasis.NOTE}"
+                    steelKey to steelLine
                 )
                 val safetyChecks = res.safetyChecks.map { chk ->
                     GenericSafetyCheck(
@@ -292,12 +308,9 @@ class TankViewModel @Inject constructor(
                     // The schedule is a take-off from this result and nothing else. A circular tank has no take-off yet
                     // (the hoop and radial layouts are not modelled); the engine puts that refusal in the notes, so the
                     // page and the report say why instead of showing a card with no bars.
-                    bbsEntries = if (res.type.name.contains("CIRCULAR")) emptyList()
-                    else runCatching {
-                        com.civileg.app.domain.calculations.utils.BbsGenerator.generateTankBbs("T1", res)
-                    }.getOrDefault(emptyList()),
+                    bbsEntries = tankBbs,
                     boqRows = BoqEstimator.tankRows(
-                        res.concreteVolume, res.steelWeight, res.length, res.width, res.height,
+                        res.concreteVolume, steelKg, res.length, res.width, res.height,
                         "T1", excavationDepthM, blindingThicknessM,
                         isCircular = res.type.name.contains("CIRCULAR"),
                         waterproofingAreaM2 = if (res.type.name.contains("UNDERGROUND")) {
