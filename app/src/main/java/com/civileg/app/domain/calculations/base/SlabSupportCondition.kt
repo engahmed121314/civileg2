@@ -198,8 +198,15 @@ object SolidSlabDeemedToSatisfy {
         SlabSupportCondition.CANTILEVER, SlabSupportCondition.UNSPECIFIED -> null
     }
 
-    /** ECP 203-2025 6-2-1-2-1 floor on a solid slab, mm: 80 for static loads. */
+    /** ECP 203-2025 6-2-1-2-1 item 3 floor on a solid slab cast in place, mm: 80 under static loads (printed 6-4). */
     const val MIN_THICKNESS_FLOOR_MM = 80.0
+
+    /**
+     * ECP 203-2025 6-2-1-2-1 item 3 floor for a slab under dynamic or moving loads, mm (printed 6-4).
+     * Applied only when the engineer declares that the slab carries such a load. Nothing infers it from a load value:
+     * a floor nobody can select is the same defect as a default nobody chose.
+     */
+    const val MIN_THICKNESS_FLOOR_DYNAMIC_MM = 120.0
 
     /** Table 4-10 + Eq [4-81] waiver for a one-way solid slab. [clearSpanMm] is the clear span the table is written in. */
     fun ecp(clearSpanMm: Double, thicknessMm: Double, fy: Double, cond: SlabSupportCondition,

@@ -131,6 +131,9 @@ fun SlabScreen(
     // Declared support system. UNSPECIFIED means the user stated none: the page presumes nothing and
     // the Table 4-10 waiver stays off.
     var slabSupportCondition by remember { mutableStateOf(SlabSupportCondition.UNSPECIFIED) }
+    // ECP 203-2025 6-2-1-2-1 item 3: the floor is 80 mm for static loads and 120 mm for dynamic or moving ones. The
+    // engineer declares which; nothing infers it from a load value, and the 80 mm floor is not a default that hides the 120.
+    var dynamicOrMovingLoad by remember { mutableStateOf(false) }
     LaunchedEffect(slabCrankOn) { viewModel.setCrankBottomBars(slabCrankOn) }
     
     val result by viewModel.result.observeAsState()
@@ -375,6 +378,20 @@ fun SlabScreen(
                                 }
                             }
                             AppText(stringResource(R.string.slab_sup_hint), style = MaterialTheme.typography.bodySmall)
+                            AppText(stringResource(R.string.slab_load_nature), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FilterChip(
+                                    selected = !dynamicOrMovingLoad,
+                                    onClick = { dynamicOrMovingLoad = false; viewModel.clearResult() },
+                                    label = { AppText(stringResource(R.string.slab_load_static)) }
+                                )
+                                FilterChip(
+                                    selected = dynamicOrMovingLoad,
+                                    onClick = { dynamicOrMovingLoad = true; viewModel.clearResult() },
+                                    label = { AppText(stringResource(R.string.slab_load_dynamic)) }
+                                )
+                            }
+                            AppText(stringResource(R.string.slab_load_nature_hint), style = MaterialTheme.typography.bodySmall)
                         }
                         run {  // all codes: the user answer feeds the ECP 4-3-1-3-1 and the SBC/ACI 7.3.1.1 deflection exemptions
                             AppText(stringResource(if (selectedCode == DesignCode.ECP) R.string.slab_deflection_condition_note else R.string.slab_deflection_condition_note_sbc), style = MaterialTheme.typography.bodySmall)
@@ -509,7 +526,8 @@ fun SlabScreen(
                             deflectionConditionsConfirmed = deflectionConditionsConfirmed,
                             unitPriceConcrete = checked.valueOrNull("priceConcrete"),
                             unitPriceSteel = checked.valueOrNull("priceSteel"),
-                            supportCondition = slabSupportCondition
+                            supportCondition = slabSupportCondition,
+                            dynamicOrMovingLoad = dynamicOrMovingLoad
                         )
                     },
                     modifier = Modifier.fillMaxWidth(),

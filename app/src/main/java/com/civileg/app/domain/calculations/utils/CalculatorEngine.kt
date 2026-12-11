@@ -2623,7 +2623,7 @@ class CalculatorEngine @Inject constructor(
         )
     }
 
-    fun designSlab(lx: Double, ly: Double, deadLoad: Double, liveLoad: Double, fcu: Double, fy: Double, ts: Double, preferredDiameter: Int, code: DesignCode, type: SlabType = SlabType.SOLID, prestressForce: Double = 0.0, dropPanelThickness: Double = 0.0, columnSize: Double = 400.0, openingWidth: Double = 0.0, openingLength: Double = 0.0, ribWidth: Double = 100.0, ribSpacing: Double = 500.0, exposureClass: Int = 1, deflectionConditionsConfirmed: Boolean = false, unitPriceConcrete: Double? = null, unitPriceSteel: Double? = null, supportCondition: com.civileg.app.domain.calculations.base.SlabSupportCondition = com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED): SlabResult {
+    fun designSlab(lx: Double, ly: Double, deadLoad: Double, liveLoad: Double, fcu: Double, fy: Double, ts: Double, preferredDiameter: Int, code: DesignCode, type: SlabType = SlabType.SOLID, prestressForce: Double = 0.0, dropPanelThickness: Double = 0.0, columnSize: Double = 400.0, openingWidth: Double = 0.0, openingLength: Double = 0.0, ribWidth: Double = 100.0, ribSpacing: Double = 500.0, exposureClass: Int = 1, deflectionConditionsConfirmed: Boolean = false, unitPriceConcrete: Double? = null, unitPriceSteel: Double? = null, supportCondition: com.civileg.app.domain.calculations.base.SlabSupportCondition = com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED, dynamicOrMovingLoad: Boolean = false): SlabResult {
         InputGuard.positive("lx", lx)
         InputGuard.positive("ly", ly)
         InputGuard.positive("fcu", fcu)
@@ -2886,8 +2886,18 @@ class CalculatorEngine @Inject constructor(
             // ECP 203-2025 6-2-1-2-1: a DECLARED support condition carries its own span/thickness ratio
             // (L/30 simply supported, L/35 continuous one end, L/40 continuous both ends, printed 6-4).
             // Undeclared keeps the engine's simply-supported value; nothing is presumed.
-            val declaredMinT = if (isEcp && !isTwoWay && supportCondition != com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED)
-                ECPSlab.minSlabThickness(shortSpan, supportCondition) else mainRes.minThickness
+            // 6-2-1-2-1 item 3 floors the same minimum at 80 mm for static loads and 120 mm for dynamic or moving loads.
+            // The floor is a floor, so it holds whether or not a support condition was declared; the ratio needs the
+            // declaration, and without one the engine's simply-supported value stands.
+            val declaredMinT = if (isEcp && !isTwoWay) {
+                val ratioThickness =
+                    if (supportCondition != com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED)
+                        ECPSlab.minSlabThickness(shortSpan, supportCondition, dynamicOrMovingLoad)
+                    else mainRes.minThickness
+                if (dynamicOrMovingLoad)
+                    maxOf(ratioThickness, com.civileg.app.domain.calculations.base.SolidSlabDeemedToSatisfy.MIN_THICKNESS_FLOOR_DYNAMIC_MM)
+                else ratioThickness
+            } else mainRes.minThickness
             val thicknessSafe = sbcAci || ts >= declaredMinT
             // Serviceability: a check that is required but not implemented is NOT ASSESSED (incomplete), never a pass; a known numeric failure still outranks it.
             val defl = if (isEcp) ECPSlab.deflectionExemption(!isTwoWay, shortSpan, longSpan, ts, fy, liveLoad, deflectionConditionsConfirmed, supportCondition)
@@ -2907,6 +2917,13 @@ class CalculatorEngine @Inject constructor(
                     if (supportCondition == com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED)
                         "Support condition: not declared. The analysis is the simply-supported one-way strip (M+ = wl²/8, ECP 203-2025 Eq 6-4a); the Table 4-10 deflection waiver is off and the 6-2-1-2-1 minimum thickness keeps its simply-supported value. No support top steel is designed"
                     else "Support condition (declared): ${com.civileg.app.domain.calculations.base.SolidSlabDeemedToSatisfy.label(supportCondition)}. It drives the Table 4-10 deflection waiver (clear span/t 25/28/31, Eq 4-81, printed 4-60), the 6-2-1-2-1 minimum thickness (L/30, L/35, L/40, printed 6-4) and the crank ends. The ANALYSIS is still the simply-supported one-way strip: M+ = wl²/8 (Eq 6-4a) and NO support negative moment is designed (Eq 6-4b/6-4c are not implemented), so no support top steel follows from this selection"
+                )
+                // Which floor the minimum came from, in the words of the clause that sets it. A reader who sees 80 on a
+                // slab that carries a moving load has to be able to see that the 120 mm bullet exists and was not selected.
+                if (isEcp && !isTwoWay) add(
+                    if (dynamicOrMovingLoad)
+                        "Thickness floor: 120 mm, ECP 203 6-2-1-2-1 item 3, because the slab is declared under dynamic or moving loads. The floor holds whatever the span/thickness ratio gives"
+                    else "Thickness floor: 80 mm, ECP 203 6-2-1-2-1 item 3, for a slab cast in place under static loads. The same item floors at 120 mm for a slab under dynamic or moving loads; that declaration is not set here, so the 80 mm floor is the one applied"
                 )
                 // Two whole sentences: what happened to the check, then the engine's own line with its
                 // clause and numbers. The verdict word is gone and the clause is not duplicated here.

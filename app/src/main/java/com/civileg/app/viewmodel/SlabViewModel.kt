@@ -75,7 +75,10 @@ class SlabViewModel @Inject constructor(
         val deflectionConditionsConfirmed: Boolean = false,
         /** The user's declared support system; UNSPECIFIED means none was stated (nothing is presumed). */
         val supportCondition: com.civileg.app.domain.calculations.base.SlabSupportCondition =
-            com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED
+            com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED,
+        /** The engineer's declaration that the slab carries a dynamic or moving load. It selects the 120 mm floor of
+         *  ECP 203-2025 6-2-1-2-1 item 3 instead of the 80 mm one; false means the static floor, and nothing infers it. */
+        val dynamicOrMovingLoad: Boolean = false
     )
 
     fun calculateSlabPro(
@@ -101,7 +104,8 @@ class SlabViewModel @Inject constructor(
         unitPriceConcrete: Double? = null,
         unitPriceSteel: Double? = null,
         supportCondition: com.civileg.app.domain.calculations.base.SlabSupportCondition =
-            com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED
+            com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED,
+        dynamicOrMovingLoad: Boolean = false
     ) {
         InputGuard.positive("lx", lx)
         InputGuard.positive("ly", ly)
@@ -122,7 +126,7 @@ class SlabViewModel @Inject constructor(
                     lx, ly, deadLoad, liveLoad, fcu, fy, ts, preferredDiameter,
                     code, type, prestressForce, dropPanelThickness, columnSize,
                     openingWidth, openingLength, ribWidth, ribSpacing, exposureClass, deflectionConditionsConfirmed,
-                    supportCondition
+                    supportCondition, dynamicOrMovingLoad
                 )
 
                 val res = calculatorEngine.designSlab(
@@ -134,7 +138,7 @@ class SlabViewModel @Inject constructor(
                     ribWidth = ribWidth, ribSpacing = ribSpacing, exposureClass = exposureClass,
                     deflectionConditionsConfirmed = deflectionConditionsConfirmed,
                     unitPriceConcrete = unitPriceConcrete, unitPriceSteel = unitPriceSteel,
-                    supportCondition = supportCondition
+                    supportCondition = supportCondition, dynamicOrMovingLoad = dynamicOrMovingLoad
                 )
                 
                 // Validate consistency & Dead Load logic

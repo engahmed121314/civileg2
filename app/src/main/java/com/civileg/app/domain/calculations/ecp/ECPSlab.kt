@@ -48,13 +48,20 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
          */
         /**
          * ECP 203-2025 6-2-1-2-1 minimum thickness for the DECLARED support condition (printed 6-4):
-         * L/30 simply supported, L/35 continuous one end, L/40 continuous both ends, floor 80 mm.
+         * L/30 simply supported, L/35 continuous one end, L/40 continuous both ends.
+         * Item 3 of the same clause floors the thickness in ordinary buildings at 80 mm for a slab cast in place under
+         * static loads and at 120 mm for a slab under dynamic or moving loads. The 120 mm floor is applied only when
+         * [dynamicOrMovingLoad] is declared: nothing infers it from a load value, and nothing presumes it.
          * Throws for a condition with no implemented rule (cantilever, undeclared): no ratio is invented.
          */
-        fun minSlabThickness(spanMm: Double, condition: com.civileg.app.domain.calculations.base.SlabSupportCondition): Double {
+        fun minSlabThickness(spanMm: Double, condition: com.civileg.app.domain.calculations.base.SlabSupportCondition,
+                             dynamicOrMovingLoad: Boolean = false): Double {
             val ratio = com.civileg.app.domain.calculations.base.SolidSlabDeemedToSatisfy.minThicknessRatio(condition)
                 ?: throw IllegalArgumentException("Minimum thickness: no ECP 203-2025 6-2-1-2-1 rule for $condition")
-            return max(spanMm / ratio, com.civileg.app.domain.calculations.base.SolidSlabDeemedToSatisfy.MIN_THICKNESS_FLOOR_MM)
+            val floor = if (dynamicOrMovingLoad)
+                com.civileg.app.domain.calculations.base.SolidSlabDeemedToSatisfy.MIN_THICKNESS_FLOOR_DYNAMIC_MM
+            else com.civileg.app.domain.calculations.base.SolidSlabDeemedToSatisfy.MIN_THICKNESS_FLOOR_MM
+            return max(spanMm / ratio, floor)
         }
 
         /**
@@ -404,9 +411,18 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
         )
     }
 
-    override fun getMinSlabThickness(span: Double, supportCondition: SupportCondition): Double {
+    override fun getMinSlabThickness(span: Double, supportCondition: SupportCondition): Double =
+        getMinSlabThickness(span, supportCondition, dynamicOrMovingLoad = false)
+
+    /**
+     * The same minimum with the loading nature of ECP 203-2025 6-2-1-2-1 item 3: the floor is 80 mm for a slab cast in
+     * place under static loads and 120 mm for a slab under dynamic or moving loads. The 2-arg override above is the
+     * static case, because the interface has no loading input and nothing may be presumed.
+     */
+    fun getMinSlabThickness(span: Double, supportCondition: SupportCondition, dynamicOrMovingLoad: Boolean): Double {
         // ECP 203-2025 6-2-1-2-1: one-way t,min = L/30 simple, L/35 continuous one end, L/40 continuous both ends;
-        // not less than 80 mm (static loads). CONTINUOUS has no end-count here, so L/35 is used (conservative vs L/40).
+        // not less than 80 mm (static loads) or 120 mm under dynamic or moving loads, item 3 of the same clause.
+        // CONTINUOUS has no end-count here, so L/35 is used (conservative vs L/40).
         // CANTILEVER: no slab thickness rule found in ECP 203-2025 6-2-1-2-1; the old L/10 was unsourced and is removed.
         val ratio: Double = when (supportCondition) {
             SupportCondition.SIMPLY_SUPPORTED -> 30.0
@@ -417,7 +433,10 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
             SupportCondition.CONTINUOUS -> 35.0
             SupportCondition.CANTILEVER -> throw IllegalArgumentException("Cantilever slab thickness: no ECP 203-2025 clause implemented")
         }
-        return max(span / ratio, 80.0)
+        val floor = if (dynamicOrMovingLoad)
+            com.civileg.app.domain.calculations.base.SolidSlabDeemedToSatisfy.MIN_THICKNESS_FLOOR_DYNAMIC_MM
+        else com.civileg.app.domain.calculations.base.SolidSlabDeemedToSatisfy.MIN_THICKNESS_FLOOR_MM
+        return max(span / ratio, floor)
     }
 
     override fun getMinReinforcementRatio(): Double = 0.0013 // 0.13% Ag
