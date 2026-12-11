@@ -497,7 +497,6 @@ internal class FlatSlab318Core(
         val dNegX = dSlab + max(dropEffX, 0.0)
         val dNegY = dSlab + max(dropEffY, 0.0) - ASSUMED_BAR_DIA
         val dPosX = dSlab; val dPosY = dSlab - ASSUMED_BAR_DIA
-        codeNotes.add(String.format(fsT("d (الموجب في X) = %.0f mm، d (السالب لشريط العمود في X) = %.0f mm (تُحسب لوحة السقوط حتى 1/4 مسافة الحافة، 8.5.2.2)؛ حديد Y بطبقة أعمق", "d (positive X) = %.0f mm, d (negative column strip X) = %.0f mm (drop counted <= 1/4 edge distance, 8.5.2.2); Y bars one layer deeper"), dPosX, dNegX))
 
         // ── DDM moments ───────────────────────────────────────
         val sh = shares(input.panelType)
@@ -512,19 +511,42 @@ internal class FlatSlab318Core(
         if (dropOk) codeNotes.add(fsT("عرض شريط العمود لا يتغير بوجود لوحة السقوط", "Column strip width is not changed by the drop panel"))
 
         val overReinf = mutableListOf<String>()
-        fun strips(m0: Double, dp: Double, dn: Double, midW: Double, tag: String): Dir {
+        val depthNotes = mutableListOf<String>()
+        fun strips(m0: Double, dp: Double, dn: Double, midW: Double, tag: String, belowOf: (String) -> Double, record: MutableMap<String, Int>): Dir {
             val cNE = m0 * sh.colNegExt; val cP = m0 * sh.colPos; val cNI = m0 * sh.colNegInt
             val mNE = m0 * sh.midNegExt; val mP = m0 * sh.midPos; val mNI = m0 * sh.midNegInt
             codeNotes.add(String.format(fsT("%s شريط العمود: سالب خارجي=%.1f، موجب=%.1f، سالب داخلي=%.1f؛ الشريط الأوسط: سالب خارجي=%.1f، موجب=%.1f، سالب داخلي=%.1f kN.m", "%s Col strip: -ext=%.1f, +=%.1f, -int=%.1f; Mid strip: -ext=%.1f, +=%.1f, -int=%.1f kN.m"), tag, cNE, cP, cNI, mNE, mP, mNI))
             val dm = dp
+            // The first pass uses the assumed bar. The second pass uses the bar this group actually got, and for a
+            // Y group the bar placed below it in the same position. If the bar changes at the true depth the group
+            // stays on its first-pass depth and says so; there is no iteration beyond this one pass.
+            fun group(m: Double, d0: Double, w: Double, name: String, pos: String): RebarResult {
+                val r1 = rebarFrom(flexure(m, input.fcu, input.fy, d0, w, h), name, codeNotes, overReinf, warnList)
+                if (r1.diameter == 0) return r1
+                record[pos] = r1.diameter
+                val below = if (tag == "X") ASSUMED_BAR_DIA else belowOf(pos)
+                val dTrue = d0 + (ASSUMED_BAR_DIA - below) + (ASSUMED_BAR_DIA - r1.diameter) / 2.0
+                val r2 = rebarFrom(flexure(m, input.fcu, input.fy, dTrue, w, h), name, codeNotes, overReinf, warnList)
+                if (r2.diameter != r1.diameter) {
+                    codeNotes.add(String.format(fsT("%s: الحديد عند العمق الحقيقي phi%d لا phi%d؛ أُبقيت المجموعة على عمق المرور الأول", "%s: the bar at the true depth is phi%d, not phi%d; the group is left on its first-pass depth"), name, r2.diameter, r1.diameter))
+                    depthNotes.add(String.format(fsT("%s d = %.0f mm (phi%d، عمق المرور الأول)", "%s d = %.0f mm (phi%d, first-pass depth)"), name, d0, r1.diameter))
+                    return r1
+                }
+                depthNotes.add(String.format(fsT("%s d = %.0f mm (phi%d)", "%s d = %.0f mm (phi%d)"), name, dTrue, r2.diameter))
+                return r2
+            }
             return Dir(cNE, cP, cNI, mNE, mP, mNI,
-                rebarFrom(flexure(max(cNE, cNI), input.fcu, input.fy, dn, colW, h), "Col-Top-$tag", codeNotes, overReinf, warnList),
-                rebarFrom(flexure(cP, input.fcu, input.fy, dp, colW, h), "Col-Bot-$tag", codeNotes, overReinf, warnList),
-                rebarFrom(flexure(max(mNE, mNI), input.fcu, input.fy, dm, midW, h), "Mid-Top-$tag", codeNotes, overReinf, warnList),
-                rebarFrom(flexure(mP, input.fcu, input.fy, dm, midW, h), "Mid-Bot-$tag", codeNotes, overReinf, warnList))
+                group(max(cNE, cNI), dn, colW, "Col-Top-$tag", "Top"),
+                group(cP, dp, colW, "Col-Bot-$tag", "Bot"),
+                group(max(mNE, mNI), dm, midW, "Mid-Top-$tag", "MidTop"),
+                group(mP, dm, midW, "Mid-Bot-$tag", "MidBot"))
         }
-        val dirX = strips(m0X, dPosX, dNegX, midWX, "X")
-        val dirY = strips(m0Y, dPosY, dNegY, midWY, "Y")
+        val xDia = mutableMapOf<String, Int>()
+        val dirX = strips(m0X, dPosX, dNegX, midWX, "X", { ASSUMED_BAR_DIA }, xDia)
+        val dirY = strips(m0Y, dPosY, dNegY, midWY, "Y", { pos -> (xDia[pos] ?: ASSUMED_BAR_DIA.toInt()).toDouble() }, mutableMapOf())
+        codeNotes.add(fsT(
+            "العمق الفعلي لكل مجموعة بعد اختيار حديدها (الحديد Y أعمق بطبقة، والسقوط محسوب حتى 1/4 مسافة الحافة وفق 8.5.2.2): ",
+            "Actual depth of each group after its own bar was chosen (Y bars one layer deeper; the drop counted to 1/4 of the edge distance per 8.5.2.2): ") + depthNotes.joinToString("; "))
 
         // ── punching shear ───────────────────────────────────
         val dPunchSlab = dSlab - ASSUMED_BAR_DIA / 2.0                    // 22.6.2.1: average of the two directions
