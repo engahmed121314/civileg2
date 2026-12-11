@@ -15,8 +15,9 @@ import kotlin.math.sqrt
  *    coefficients, with "No. 19 and smaller" where SBC says "Dia 20 and smaller".
  *
  * Scope limits (the caller must say so wherever a result is shown):
- *  - Straight bars in tension and in compression, ribbed or plain. No bundled bars, no epoxy coating, no
- *    lightweight concrete, no headed bars.
+ *  - Straight bars in tension and in compression, ribbed or plain; bundles of two or three bars through the
+ *    equivalent diameter, with a bundle of four refused because the print gives no equivalent diameter for one.
+ *  - No epoxy coating, no lightweight concrete, no headed bars.
  *  - It is a length from the code formula. It does not check available anchorage, curtailment, or detailing.
  */
 object RcDevelopmentLength {
@@ -43,6 +44,58 @@ object RcDevelopmentLength {
     )
 
     /**
+     * Equivalent diameter of a bundle of two bars, from item و of the development length clause.
+     * The print carries no factor for four bars, which is why [bundleEquivalentDiameterMm] refuses one.
+     */
+    const val BUNDLE_OF_TWO_FACTOR = 1.40
+
+    /** Equivalent diameter of a bundle of three bars, item و of the development length clause. */
+    const val BUNDLE_OF_THREE_FACTOR = 1.70
+
+    /**
+     * Equivalent diameter phi_e of a bundle, from item و of the development length clause: 1.40 phi for two bars
+     * and 1.70 phi for three. A bundle of four is refused rather than given 1.70 by analogy: the print gives two
+     * factors, not three, and the fourth would be a number no page carries.
+     */
+    fun bundleEquivalentDiameterMm(barDiameterMm: Double, barsInBundle: Int): Double {
+        require(barDiameterMm > 0) { "db must be positive" }
+        require(barsInBundle in 1..3) {
+            "A bundle of $barsInBundle bars is not computed: the development length clause gives an equivalent " +
+                "diameter for two bars (1.40 phi) and for three (1.70 phi) and none for four."
+        }
+        return when (barsInBundle) {
+            2 -> BUNDLE_OF_TWO_FACTOR * barDiameterMm
+            3 -> BUNDLE_OF_THREE_FACTOR * barDiameterMm
+            else -> barDiameterMm
+        }
+    }
+
+    /**
+     * The excess-area reduction of item ز of the development length clause, which permits Ld to be multiplied by
+     * As required / As provided in a member in bending, where the steel provided is greater than the steel
+     * required. The ratio is therefore above 0.0 and at most 1.0; anything else is refused rather than clamped.
+     */
+    private fun requireExcessAreaRatio(ratio: Double?) {
+        if (ratio == null) return
+        require(ratio > 0.0 && ratio <= 1.0) {
+            "The excess-area reduction is As required / As provided, at most 1.0 and above 0.0; the clause " +
+                "permits it only where the steel provided is greater than the steel required."
+        }
+    }
+
+    private fun bundleBasis(barsInBundle: Int, phiEMm: Double): String =
+        if (barsInBundle <= 1) "" else
+            ", bundle of $barsInBundle bars: equivalent diameter phi_e = $phiEMm mm from item و of the " +
+                "development length clause, used in the formula and in the minimum because the print does not say " +
+                "which diameter its minimum is measured on"
+
+    private fun excessAreaBasis(ratio: Double?): String =
+        if (ratio == null) "" else
+            ", reduced by As required / As provided = $ratio (item ز, a member in bending with the steel " +
+                "provided greater than the steel required); the minimum is not reduced, which the print does not " +
+                "address"
+
+    /**
      * ECP 203-2020 Eq. [4-66], section 4-2-5-1: Ld = alpha*beta*eta*(fy/gammaS) / (4*fbu) * phi, with the companion equation
      * fbu = 0.30*sqrt(fcu/gammaC).
      *  alpha: Table 4-7, 1.0 for a straight end (0.75 for the hook/bend shapes, tension).
@@ -50,6 +103,12 @@ object RcDevelopmentLength {
      *  eta: 1.30 for horizontal tension bars with more than 300 mm of concrete cast below them, else 1.00.
      * Minimum (item ج, written for tension or compression): 40 phi or 300 mm, whichever is larger, for a
      * ribbed bar; 35 phi or 400 mm for a plain bar.
+     *
+     * [barsInBundle] takes the equivalent diameter of item و: 1.40 phi for two bars, 1.70 phi for three, and a
+     * bundle of four is refused because the print carries no factor for it. [asRequiredOverAsProvided] is item ز,
+     * which multiplies Ld by As required / As provided in a member in bending where the steel provided exceeds the
+     * steel required; it is null by default, so a caller that has not computed the two areas gets the full length.
+     * The minimum is not reduced, and the print does not say whether it should be.
      *
      * A plain bar is not permitted without a hook (footnote *** under Table 4-9), so [endShapeAlpha]
      * defaults to the Table 4-7 hook value 0.75 for a plain bar and to 1.0 (straight end) for a ribbed one. Note that
@@ -60,16 +119,21 @@ object RcDevelopmentLength {
         fcuMpa: Double, fyMpa: Double, dbMm: Double,
         topBarWithMoreThan300mmBelow: Boolean = false,
         endShapeAlpha: Double? = null,
-        surface: BarSurface = BarSurface.DEFORMED
+        surface: BarSurface = BarSurface.DEFORMED,
+        barsInBundle: Int = 1,
+        asRequiredOverAsProvided: Double? = null
     ): Result {
         require(fcuMpa > 0 && fyMpa > 0 && dbMm > 0) { "fcu, fy and db must be positive" }
+        requireExcessAreaRatio(asRequiredOverAsProvided)
         val fbu = 0.30 * sqrt(fcuMpa / ECP_GAMMA_C)
         val eta = if (topBarWithMoreThan300mmBelow) 1.30 else 1.00
         val plain = surface == BarSurface.PLAIN
         val beta = if (plain) 1.00 else 0.75
         val alpha = endShapeAlpha ?: if (plain) 0.75 else 1.0
-        val formula = alpha * beta * eta * (fyMpa / ECP_GAMMA_S) / (4.0 * fbu) * dbMm
-        val minimum = if (plain) max(35.0 * dbMm, 400.0) else max(40.0 * dbMm, 300.0)
+        val phiE = bundleEquivalentDiameterMm(dbMm, barsInBundle)
+        val unreduced = alpha * beta * eta * (fyMpa / ECP_GAMMA_S) / (4.0 * fbu) * phiE
+        val formula = unreduced * (asRequiredOverAsProvided ?: 1.0)
+        val minimum = if (plain) max(35.0 * phiE, 400.0) else max(40.0 * phiE, 300.0)
         return Result(
             formulaLength = formula,
             length = max(formula, minimum),
@@ -77,7 +141,8 @@ object RcDevelopmentLength {
             basis = "ECP 203/2025 Eq. 4-66: alpha=$alpha, beta=$beta (" +
                 (if (plain) "plain bar" else "ribbed bar") + "), eta=$eta, " +
                 "fbu=0.30*sqrt(fcu/1.5); minimum " +
-                (if (plain) "max(35 phi, 400 mm)" else "max(40 phi, 300 mm)")
+                (if (plain) "max(35 phi, 400 mm)" else "max(40 phi, 300 mm)") +
+                bundleBasis(barsInBundle, phiE) + excessAreaBasis(asRequiredOverAsProvided)
         )
     }
 
@@ -96,14 +161,16 @@ object RcDevelopmentLength {
      */
     fun ecpCompression(
         fcuMpa: Double, fyMpa: Double, dbMm: Double,
-        surface: BarSurface = BarSurface.DEFORMED
+        surface: BarSurface = BarSurface.DEFORMED,
+        barsInBundle: Int = 1
     ): Result {
         require(fcuMpa > 0 && fyMpa > 0 && dbMm > 0) { "fcu, fy and db must be positive" }
         val fbu = 0.30 * sqrt(fcuMpa / ECP_GAMMA_C)
         val plain = surface == BarSurface.PLAIN
         val beta = if (plain) 0.70 else 0.45
-        val formula = beta * (fyMpa / ECP_GAMMA_S) / (4.0 * fbu) * dbMm
-        val minimum = if (plain) max(35.0 * dbMm, 400.0) else max(40.0 * dbMm, 300.0)
+        val phiE = bundleEquivalentDiameterMm(dbMm, barsInBundle)
+        val formula = beta * (fyMpa / ECP_GAMMA_S) / (4.0 * fbu) * phiE
+        val minimum = if (plain) max(35.0 * phiE, 400.0) else max(40.0 * phiE, 300.0)
         return Result(
             formulaLength = formula,
             length = max(formula, minimum),
@@ -111,7 +178,8 @@ object RcDevelopmentLength {
             basis = "ECP 203/2025 Eq. 4-66 with the Table 4-8 compression coefficient: beta=$beta (" +
                 (if (plain) "plain bar, compression" else "ribbed bar, compression") +
                 "), fbu=0.30*sqrt(fcu/1.5); minimum " +
-                (if (plain) "max(35 phi, 400 mm)" else "max(40 phi, 300 mm)")
+                (if (plain) "max(35 phi, 400 mm)" else "max(40 phi, 300 mm)") +
+                bundleBasis(barsInBundle, phiE)
         )
     }
 
