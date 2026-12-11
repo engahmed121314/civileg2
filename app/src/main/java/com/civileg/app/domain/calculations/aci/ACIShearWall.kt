@@ -252,12 +252,17 @@ class ACIShearWall : ShearWallDesign {
             axialCapacity = fr?.phiPnMax ?: 0.0,
             compressionDepth = fr?.a ?: Double.NaN,
             neutralAxisDepth = fr?.c ?: Double.NaN,
+            // Whether the bars were sized from the demand is a fact about the bars, not a reading of whether some
+            // check ran: the same comparison the design function made between its demand term and its minimum, taken
+            // from the numbers it returned, so the two can never disagree.
+            verticalBarsSizedFromDemand = vertRebar.requiredArea > RHO_V_MIN * bw * 1000.0 * Lw / 1000.0,
             verticalReinforcement = vertRebar,
             boundaryElementType = null,
             boundaryElementReinforcement = null,
             shearCapacity = Double.NaN,
             concreteShearCapacity = Double.NaN,
             steelShearCapacity = Double.NaN,
+            horizontalBarsSizedFromDemand = horzRebar.requiredArea > RHO_H_MIN * bw * 1000.0,
             horizontalReinforcement = horzRebar,
             // No slenderness is assessed here, so no pass is claimed and no ratio is reported.
             slendernessOk = false,
