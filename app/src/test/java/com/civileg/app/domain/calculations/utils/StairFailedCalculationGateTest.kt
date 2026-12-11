@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.utils
 
+import com.civileg.app.testing.AwaitState
+
 import android.content.Context
 import android.graphics.Bitmap
 import androidx.test.core.app.ApplicationProvider
@@ -85,7 +87,7 @@ class StairFailedCalculationGateTest {
         assertFalse("$producer: and the marker alone refuses it whatever status it carries",
             StairResultGate.isDesignUsable(result.copy(analysisStatus = StairAnalysisStatus.CASE_MODEL_IMPLEMENTED)))
         assertTrue("$producer: the view model holds the failed result the screen would read",
-            vm.result.value?.calculationFailed == true)
+            AwaitState.value("the failed result the view model holds") { vm.result }.calculationFailed)
 
         // Drawing and DXF.
         assertNull("$producer: no sheet is built", vm.buildDxfDrawing())
