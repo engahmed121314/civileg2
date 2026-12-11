@@ -1,5 +1,7 @@
 package com.civileg.app.viewmodel
 
+import kotlinx.coroutines.Dispatchers
+
 import com.civileg.app.domain.entities.DesignCode
 
 import androidx.lifecycle.LiveData
@@ -107,7 +109,7 @@ class BeamViewModel @Inject constructor(
         InputGuard.positive("fy", fy)
         InputGuard.positive("preferredDiameter", preferredDiameter)
 
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.Default) {
             _isLoading.value = true
             _result.value = null
             pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
