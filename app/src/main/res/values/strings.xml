@@ -2963,6 +2963,11 @@
     <string name="stp_at_depth" formatted="false">at water depth</string>
     <string name="stp_checks_passed" formatted="false">checks passed</string>
     <string name="stp_provided" formatted="false">mm²/m; provided</string>
+    <!-- A footing step that is the app's own rule says so instead of borrowing another step's clause. -->
+    <string name="stp_app_plan">App rule: plan area and proportions are the app\'s own; no clause fixes them</string>
+    <string name="stp_app_bearing_ecp">App rule: the allowable bearing is the value you entered; no clause number is held for the comparison</string>
+    <string name="stp_app_bearing">App rule: the allowable bearing is the value you entered; no SBC 304 clause number is held for the comparison</string>
+    <string name="stp_app_min_steel">App rule: the minimum steel governs; its clause is not yet read from the print</string>
     <string name="stp_spacing" formatted="false">mm spacing</string>
     <string name="stp_unsafe" formatted="false">UNSAFE</string>
     <string name="stp_safe" formatted="false">SAFE</string>

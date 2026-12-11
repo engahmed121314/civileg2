@@ -2964,6 +2964,10 @@
     <string name="stp_at_depth" formatted="false">عند عمق ماء</string>
     <string name="stp_checks_passed" formatted="false">فحوصات ناجحة</string>
     <string name="stp_provided" formatted="false">مم²/م؛ المتوفر</string>
+    <string name="stp_app_plan">قاعدة التطبيق: مساحة القاعدة ونسبها من وضع التطبيق ولا بند يحددها</string>
+    <string name="stp_app_bearing_ecp">قاعدة التطبيق: جهد التربة المسموح هو القيمة التي أدخلتها، ولا يتوفر رقم بند لهذه المقارنة</string>
+    <string name="stp_app_bearing">قاعدة التطبيق: جهد التربة المسموح هو القيمة التي أدخلتها، ولا يتوفر رقم بند من SBC 304 لهذه المقارنة</string>
+    <string name="stp_app_min_steel">قاعدة التطبيق: الحد الأدنى للتسليح هو الحاكم، ولم يُقرأ بنده من النسخة المطبوعة بعد</string>
     <string name="stp_spacing" formatted="false">مم تباعد</string>
     <string name="stp_unsafe" formatted="false">غير آمن</string>
     <string name="stp_safe" formatted="false">آمن</string>

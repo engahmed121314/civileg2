@@ -208,15 +208,17 @@ class ECPFooting : FootingDesign {
         val cover = getMinCover()
         var phiX = 12.0
         var phiY = 12.0
-        var reinfX = calculateFootingReinforcement(fcu, fy, B, L, (footingDepth - cover - phiX / 2.0).coerceAtLeast(50.0), Mu_x_per_m, FootingDirection.SHORT, footingDepth)
-        var reinfY = calculateFootingReinforcement(fcu, fy, B, L, (footingDepth - cover - phiX - phiY / 2.0).coerceAtLeast(50.0), Mu_y_per_m, FootingDirection.LONG, footingDepth)
+        var (reinfX, minX) = calculateFootingReinforcementWithMin(fcu, fy, B, L, (footingDepth - cover - phiX / 2.0).coerceAtLeast(50.0), Mu_x_per_m, FootingDirection.SHORT, footingDepth)
+        var (reinfY, minY) = calculateFootingReinforcementWithMin(fcu, fy, B, L, (footingDepth - cover - phiX - phiY / 2.0).coerceAtLeast(50.0), Mu_y_per_m, FootingDirection.LONG, footingDepth)
         var stable = false
         for (iter in 0 until 5) {
             if (reinfX.barDiameter == phiX && reinfY.barDiameter == phiY) { stable = true; break }
             phiX = reinfX.barDiameter
             phiY = reinfY.barDiameter
-            reinfX = calculateFootingReinforcement(fcu, fy, B, L, (footingDepth - cover - phiX / 2.0).coerceAtLeast(50.0), Mu_x_per_m, FootingDirection.SHORT, footingDepth)
-            reinfY = calculateFootingReinforcement(fcu, fy, B, L, (footingDepth - cover - phiX - phiY / 2.0).coerceAtLeast(50.0), Mu_y_per_m, FootingDirection.LONG, footingDepth)
+            calculateFootingReinforcementWithMin(fcu, fy, B, L, (footingDepth - cover - phiX / 2.0).coerceAtLeast(50.0), Mu_x_per_m, FootingDirection.SHORT, footingDepth)
+                .let { reinfX = it.first; minX = it.second }
+            calculateFootingReinforcementWithMin(fcu, fy, B, L, (footingDepth - cover - phiX - phiY / 2.0).coerceAtLeast(50.0), Mu_y_per_m, FootingDirection.LONG, footingDepth)
+                .let { reinfY = it.first; minY = it.second }
         }
         if (!stable) warnings.add("Bar diameter did not settle with the effective depth; flexure result is not consistent with the layout")
         val dX = footingDepth - cover - phiX / 2.0
@@ -290,6 +292,9 @@ class ECPFooting : FootingDesign {
             soilPressure = q_avg,
             maxSoilPressure = q_max,
             reinforcement = mainReinf,
+            // The direction whose requirement governs is the one the layout is drawn for, so its minimum is the one that decides
+            // whether this design is minimum-governed.
+            minimumSteel = MinimumSteel.Known(if (mainReinf === reinfX) minX else minY),
             punchingShearCheck = punchingCheck,
             isSafe = q_max <= soilBearingCapacity
                 && q_min >= 0
@@ -378,7 +383,22 @@ class ECPFooting : FootingDesign {
         designMoment: Double,  // kN.m/m
         direction: FootingDirection,
         sectionThickness: Double?
-    ): ReinforcementResult {
+    ): ReinforcementResult = calculateFootingReinforcementWithMin(
+        fcu, fy, footingWidth, footingLength, effectiveDepth, designMoment, direction, sectionThickness
+    ).first
+
+    /** The same calculation, with the minimum it was sized against carried out beside it. The minimum is taken on the strip
+     *  width b chosen here, which is why it leaves through the result rather than being recomputed by a caller. */
+    fun calculateFootingReinforcementWithMin(
+        fcu: Double,
+        fy: Double,
+        footingWidth: Double,
+        footingLength: Double,
+        effectiveDepth: Double,
+        designMoment: Double,  // kN.m/m
+        direction: FootingDirection,
+        sectionThickness: Double?
+    ): Pair<ReinforcementResult, Double> {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
         InputGuard.positive("footingWidth", footingWidth)
@@ -477,7 +497,7 @@ class ECPFooting : FootingDesign {
             spacing = finalSpacing,
             warnings = warnings,
             codeNotes = codeNotes
-        )
+        ) to asMin
     }
 
     // ===================== القاعدة المشتركة =====================

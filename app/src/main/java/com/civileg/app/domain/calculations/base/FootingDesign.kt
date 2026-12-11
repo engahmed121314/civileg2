@@ -114,6 +114,11 @@ data class FootingDesignResult(
     val soilPressure: Double,           // kPa
     val maxSoilPressure: Double,        // kPa (مع العزم)
     val reinforcement: ReinforcementResult,
+    /** The minimum steel this result was sized against: the number when the engine that computed the design exposes it, or the
+     *  statement that it does not. The governing requirement is max(flexure, this), and the minimum is taken on the strip width
+     *  the engine chose internally, so a call site cannot reproduce it and must not try. A null here would be a fact about the
+     *  code; the sheet needs a fact about the design, which is why this is a typed value and not a nullable number. */
+    val minimumSteel: MinimumSteel = MinimumSteel.NotExposed("the engine that sized this footing exposes no minimum steel"),
     val punchingShearCheck: ShearCheckResult,
     /** One-way shear at d/2 from the column face, when the engine computes it (ECP combined today). Null = the engine does not expose it,
      *  and the screen must not invent a row for it. */
@@ -133,6 +138,14 @@ data class FootingDesignResult(
 )
 
 enum class FootingDirection { SHORT, LONG }
+
+/** The minimum steel a footing was sized against, as the engine that sized it reports it. */
+sealed interface MinimumSteel {
+    /** The minimum the engine computed and compared the design with, mm2/m. */
+    data class Known(val mm2PerMetre: Double) : MinimumSteel
+    /** The engine that produced this design exposes no minimum, and why. No row may substitute a number for it. */
+    data class NotExposed(val reason: String) : MinimumSteel
+}
 
 /**
  * The isolated footing steel quantity this app issues: the designed bars x the plan length, so the cover is not
