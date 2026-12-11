@@ -154,6 +154,8 @@ class StripFoundationViewModel @Inject constructor() : ViewModel() {
                     subtitle = "Code: $codeName", designType = "Strip Footing",
                     inputs = inputs, results = results, safetyChecks = checks, isSafe = res.isSafe,
                     drawingBitmap = drawingBitmap,
+                    // The sheet this page already draws: without it the export writes the PDF and no DXF sibling beside it.
+                    drawing = buildDxfDrawing(),
                     bbsEntries = StripTakeoff.bbs(inp, res),
                     boqRows = StripTakeoff.boq(inp, res),
                     outputPath = file.absolutePath,

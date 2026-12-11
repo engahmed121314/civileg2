@@ -11,12 +11,14 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * Unit tests for CombinedFootingViewModel calculation flow.
+ * Unit tests for the combined footing engines: the ECP specialized engine and the FootingDesign
+ * interface (ACI/SBC), called directly through CalculationFactory.
  *
- * Tests the ECP combined footing specialized engine and the FootingDesign
- * interface (ACI/SBC) directly via CalculationFactory.
+ * The class was named after CombinedFootingViewModel, which no longer exists: the live
+ * combined-footing path is the footing page (FootingViewModel), so this file is an engine test and
+ * is named as one.
  */
-class CombinedFootingViewModelTest {
+class CombinedFootingEngineTest {
 
     private lateinit var ecpCombinedFooting: ECPCombinedFooting
     private lateinit var aciFootingDesign: FootingDesign

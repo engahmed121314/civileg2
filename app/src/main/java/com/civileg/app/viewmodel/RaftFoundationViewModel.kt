@@ -153,6 +153,8 @@ class RaftFoundationViewModel @Inject constructor() : ViewModel() {
                     subtitle = "Code: $codeName", designType = "Raft Foundation",
                     inputs = inputs, results = results, safetyChecks = checks, isSafe = res.isSafe,
                     drawingBitmap = drawingBitmap,
+                    // The sheet this page already draws: without it the export writes the PDF and no DXF sibling beside it.
+                    drawing = buildDxfDrawing(),
                     bbsEntries = com.civileg.app.domain.calculations.utils.RaftTakeoff.bbs(inp, res),
                     boqRows = com.civileg.app.domain.calculations.utils.RaftTakeoff.boq(inp, res),
                     outputPath = file.absolutePath,
