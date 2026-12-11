@@ -2663,6 +2663,9 @@
     <string name="seismic_ecp_non_structural_brittle">هشة، مثل الحوائط غير المسلحة</string>
     <string name="seismic_ecp_non_structural_ductile">مطيلة</string>
     <string name="seismic_ecp_non_structural_free">مثبتة بحيث لا تتعارض مع حركة المبنى</string>
+    <string name="seismic_ct_steel_moment">0.085 - إطارات فولاذية مقاومة للعزوم</string>
+    <string name="seismic_ct_rc_and_braced_steel">0.075 - إطارات خرسانية مسلحة وإطارات فولاذية مدعّمة</string>
+    <string name="seismic_ct_all_other">0.050 - جميع المنشآت الأخرى</string>
     <string name="seismic_ecp_detailing_met">الإطار يستوفي اشتراطات المطاولة المحدودة بالبند 6-8-2-2</string>
     <string name="seismic_ecp_detailing_rule">عند عدم تأكيد هذه الاشتراطات يُؤخذ معامل تعديل الاستجابة R بنسبة 85% من القيمة المدخلة، ويُحسب به الطيف والقص القاعدي (البند 6-8-2-1)، ويشترط هذا البند أن يكون المنشأ محللاً ومصمماً ومفصلاً وفق الأبواب الثالث والرابع والسادس والسابع.</string>
     <string name="seismic_sbc_ss">Ss (g)</string>

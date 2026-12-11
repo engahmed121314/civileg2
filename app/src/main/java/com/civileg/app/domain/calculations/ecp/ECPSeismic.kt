@@ -39,7 +39,8 @@ import kotlin.math.*
 class ECPSeismic(
     /**
      * Ct of T1 = Ct H^0.75 by structural system (ECP 201 Annex 8-B, Eq. B-1): 0.085 steel moment-resisting
-     * frames, 0.075 reinforced concrete moment-resisting frames, 0.050 all other structures. Default: RC frames.
+     * frames, 0.075 reinforced concrete frames and braced steel frames, 0.050 all other structures.
+     * Default: RC frames.
      * Method B-1 is stated for structures up to 60.0 m in height; above that the result carries a note.
      */
     private val ct: Double = 0.075,
@@ -154,7 +155,7 @@ class ECPSeismic(
         val ag = ZONE_FACTORS[seismicZone] ?: 0.15
         val params = soilParams(soilType)
 
-        // T1 = Ct × H^0.75 — المذكرة (Ct حسب النظام الإنشائي الممرر من الشاشة)
+        // T1 = Ct × H^0.75 (ECP 201 Annex 8-B, Eq. B-1); Ct is the structural system chosen on the screen.
         val period = ct * h.pow(0.75)
 
         // ECP 203-2025 clause 6-8-2-1: where the limited-ductility detailing of 6-8-2-2 is not met, the
