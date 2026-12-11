@@ -52,7 +52,10 @@ class ShearWallNoteArabicCoverageTest {
         // The wall shear row's name is built at run time because it carries the factor 21.2.4.1 selected.
         "rowName" to listOf(
             "Wall shear Vu <= phi Vn (SBC 18.10.4, phi 0.60 per 21.2.4.1)",
-            "Wall shear Vu <= phi Vn (ACI 318-14 via SBC 304 18.10.4, phi 0.75 per 21.2.4.1)"
+            "Wall shear Vu <= phi Vn (ACI 318-14 via SBC 304 18.10.4, phi 0.75 per 21.2.4.1)",
+            // A special or coupled wall that already fails at the table's 0.75 keeps its failing row when 21.2.4.1
+            // could not be evaluated, so this name reaches the page as well.
+            "Wall shear Vu <= phi Vn (SBC 18.10.4, phi 0.75; 21.2.4.1 not evaluated)"
         ),
         "it" to shearNoteSamples,
         "SW_SHEAR" to listOf(
@@ -226,8 +229,32 @@ class ShearWallNoteArabicCoverageTest {
      * replaced by sample values, and concatenation joined; anything else is returned as its own expression
      * text so the caller can look it up.
      */
-    private fun argument(src: String, from: Int): Arg {
+    /**
+     * Leading whitespace and comments are not part of the argument. A comment can carry the very comma the scan
+     * splits on, so skipping it here is what keeps a commented argument resolvable.
+     */
+    private fun skipSpaceAndComments(src: String, from: Int): Int {
         var i = from
+        while (i < src.length) {
+            when {
+                src[i].isWhitespace() -> i++
+                src.startsWith("//", i) -> {
+                    val e = src.indexOf('\n', i)
+                    i = if (e < 0) src.length else e + 1
+                }
+                src.startsWith("/*", i) -> {
+                    val e = src.indexOf("*/", i)
+                    i = if (e < 0) src.length else e + 2
+                }
+                else -> return i
+            }
+        }
+        return i
+    }
+
+    private fun argument(src: String, from: Int): Arg {
+        var i = skipSpaceAndComments(src, from)
+        val start = i
         val sb = StringBuilder()
         var depth = 0
         var inString = false
@@ -255,7 +282,10 @@ class ShearWallNoteArabicCoverageTest {
                 }
                 sb.append(c); i++; continue
             }
-            if (justClosed && depth == 0 && (c == ',' || c == ')')) break
+            // A bare variable in first position ends at the same top-level comma a literal does. Without this the
+            // scan slid past the variable and checked the next literal argument instead, so a name built at run
+            // time was checked as the unit string next to it.
+            if (depth == 0 && (c == ',' || c == ')')) break
             when (c) {
                 '"' -> { inString = true; sawString = true; i++ }
                 '(' -> { depth++; i++ }
@@ -263,6 +293,6 @@ class ShearWallNoteArabicCoverageTest {
                 else -> i++
             }
         }
-        return Arg(sawString, sampleValues(sb.toString()), src.substring(from, i).trim())
+        return Arg(sawString, sampleValues(sb.toString()), src.substring(start, i).trim())
     }
 }
