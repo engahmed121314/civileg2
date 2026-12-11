@@ -1,4 +1,5 @@
 package com.civileg.app.domain.calculations.sbc
+import com.civileg.app.utils.LocaleHelper
 
 /**
  * Strength-design load combinations, SBC 301-CR-2018
@@ -75,8 +76,8 @@ object SbcLoadCombinations301 {
      * @param rho redundancy factor, 12.3.4 (entered by the user; the code value 1.0 or 1.3 depends on the structure, not decided here).
      */
     fun seismic(e: SbcLoadEffects, sds: Double, rho: Double, omega0: Double? = null, halfLiveFactor: Boolean = false): List<SbcCombo> {
-        require(sds.isFinite() && sds >= 0.0) { "SDS must be non-negative / SDS غير سالب" }
-        require(rho.isFinite() && rho >= 1.0) { "Redundancy factor rho must be entered (>= 1.0, 12.3.4) / معامل التكرار ρ مطلوب" }
+        require(sds.isFinite() && sds >= 0.0) { LocaleHelper.text("SDS غير سالب", "SDS must be non-negative") }
+        require(rho.isFinite() && rho >= 1.0) { LocaleHelper.text("معامل التكرار ρ مطلوب", "Redundancy factor rho must be entered (>= 1.0, 12.3.4)") }
         val lf = if (halfLiveFactor) 0.5 else 1.0
         val lfTxt = if (halfLiveFactor) "0.5L" else "L"
         val evOn = sds > 0.125
@@ -129,8 +130,8 @@ object SbcLoadCombinations301 {
      * kept, nothing is substituted). The SDS terms drop where SDS <= 0.125 (Ev = 0, 12.4.2.2 exceptions).
      */
     fun seismicAsd(e: SbcLoadEffects, sds: Double, omega0: Double): List<SbcCombo> {
-        require(sds.isFinite() && sds >= 0.0) { "SDS must be non-negative / SDS غير سالب" }
-        require(omega0.isFinite() && omega0 >= 1.0) { "Overstrength factor Omega0 (Table 12-1) must be entered / معامل المقاومة الزائدة Ω0 مطلوب" }
+        require(sds.isFinite() && sds >= 0.0) { LocaleHelper.text("SDS غير سالب", "SDS must be non-negative") }
+        require(omega0.isFinite() && omega0 >= 1.0) { LocaleHelper.text("معامل المقاومة الزائدة Ω0 مطلوب", "Overstrength factor Omega0 (Table 12-1) must be entered") }
         val k14 = if (sds > 0.125) 0.14 * sds else 0.0
         val k10 = if (sds > 0.125) 0.10 * sds else 0.0
         val out = mutableListOf<SbcCombo>()
