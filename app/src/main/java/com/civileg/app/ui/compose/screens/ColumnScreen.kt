@@ -496,7 +496,8 @@ fun ColumnScreen(
                     onClick = { viewModel.calculateManual() },
                     modifier = Modifier.fillMaxWidth(),
                     fontWeight = FontWeight.Bold,
-                    icon = Icons.Default.Calculate
+                    icon = Icons.Default.Calculate,
+                    testTag = "column_design_now"
                 )
             }
 

@@ -34,7 +34,10 @@ class ColumnSampleUiTest {
         // Waiting on "PDF Report" is satisfied by the previous case's screen; wait for the
         // screen itself to move so the dump cannot read a pre-design state (same pattern as FlatSlab).
         val before = k.screenTexts()
-        k.tapClickable(k.L("Design Column Now"))
+        // By tag and by semantics action: the button sits at the end of a long form, and a coordinate click there was
+        // dispatched at a position the list had already moved past (CASE 6). pressByTag also writes the node's bounds,
+        // enabled state and displayed flag before the press, and the page's own error line after it.
+        k.pressByTag("column_design_now", case)
         k.waitTextChanged(before)
         k.toTop(); k.shot("$case-viewall"); k.dump("$case-result")
         // The card first, then what the card says. Every case that comes through here ends in the result card, and a

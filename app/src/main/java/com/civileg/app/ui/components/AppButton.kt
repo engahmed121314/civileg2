@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
@@ -75,7 +76,13 @@ fun AppButton(
     containerOverride: Color? = null,
     contentOverride: Color? = null,
     fontWeight: FontWeight? = null,
-    fontSize: TextUnit = TextUnit.Unspecified
+    fontSize: TextUnit = TextUnit.Unspecified,
+    /**
+     * Test hook: a tag on the Button itself, so a UI test can resolve this control by identity rather than by its
+     * label. The [modifier] lands on the measuring Box that wraps the Button, which is not the clickable node, so a
+     * tag passed there would name a node with no OnClick action. Null adds nothing.
+     */
+    testTag: String? = null
 ) {
     val scheme = MaterialTheme.colorScheme
     val container = containerOverride ?: style.containerColor(scheme)
@@ -106,7 +113,8 @@ fun AppButton(
             onClick = onClick,
             enabled = enabled,
             modifier = (if (fillMaxWidth) Modifier.fillMaxWidth() else Modifier)
-                .heightIn(min = 48.dp),
+                .heightIn(min = 48.dp)
+                .then(if (testTag == null) Modifier else Modifier.testTag(testTag)),
             shape = RoundedCornerShape(12.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = container,

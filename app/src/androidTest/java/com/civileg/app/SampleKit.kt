@@ -3,6 +3,7 @@ package com.civileg.app
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
@@ -238,6 +239,55 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         }
         rule.waitForIdle()
     }
+    /**
+     * Presses a control by its own test tag, deterministically.
+     *
+     * The label path cannot be made reliable for a control at the end of a long form. The node is resolved through the
+     * merged tree, performScrollToNode parks it at the viewport edge, and performClick injects a touch at coordinates
+     * read before the list has settled, so the press can be dispatched at a position the control has already left.
+     * CASE 6 of the column sample failed exactly that way: after the press the page showed no Calculating overlay, no
+     * validation line, no per-field reason and no card, which reads as a dead button.
+     *
+     * This path resolves the node by its tag, scrolls that node into view, waits for the frame to settle, records where
+     * the node actually is, and then invokes the OnClick semantics action, which does not go through hit testing at all.
+     * A disabled control is a refusal, not a delivery problem, so it fails here and says so instead of pressing on.
+     */
+    fun pressByTag(tag: String, name: String) {
+        hideKeyboard()
+        val m = hasTestTag(tag)
+        scrollTo(m)
+        val node = rule.onNodeWithTag(tag)
+        // The node exists by now, so scroll it with its own scroll action; a swipe-based wait can leave it at the edge.
+        runCatching { node.performScrollTo() }
+        rule.waitForIdle()
+        val n = node.fetchSemanticsNode()
+        val b = n.boundsInRoot
+        val root = rule.onRoot().fetchSemanticsNode().boundsInRoot
+        val enabled = n.config.getOrNull(SemanticsProperties.Disabled) == null
+        val displayed = b.width > 0f && b.height > 0f && root.overlaps(b)
+        note(name, "before press tag=" + tag +
+            " bounds=" + b.left.toInt() + "," + b.top.toInt() + " " + b.width.toInt() + "x" + b.height.toInt() +
+            " enabled=" + enabled + " displayed=" + displayed +
+            " viewport=" + root.width.toInt() + "x" + root.height.toInt())
+        if (!enabled) {
+            throw AssertionError("pressByTag: " + tag + " is disabled for this case, so the page is refusing it and " +
+                "the press is not the problem. See " + name + "-press.txt")
+        }
+        node.performSemanticsAction(SemanticsActions.OnClick)
+        rule.waitForIdle()
+        val shown = runCatching {
+            rule.onAllNodes(hasTestTag("column_calc_errors")).fetchSemanticsNodes()
+                .flatMap { it.config.getOrNull(SemanticsProperties.Text)?.map { t -> t.text } ?: emptyList() }
+        }.getOrDefault(emptyList())
+        note(name, "after press: page errors=" + if (shown.isEmpty()) "none" else shown.joinToString(" | "))
+    }
+
+    /** One diagnostic line per press, printed and appended next to the case's artifacts so a red run names itself. */
+    private fun note(name: String, line: String) {
+        println("[press] " + name + " " + line)
+        runCatching { File(out, name + "-press.txt").appendText(line + "\n") }
+    }
+
     /** Waits until a node exists, scrolling down while waiting: LazyColumn only composes the visible items. */
     fun waitVisible(m: SemanticsMatcher, timeoutMs: Long = 30000) {
         val deadline = System.currentTimeMillis() + timeoutMs
