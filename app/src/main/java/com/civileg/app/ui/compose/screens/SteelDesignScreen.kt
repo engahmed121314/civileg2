@@ -1223,6 +1223,11 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
             // The member drawing is not called for a refused member: the guard is here, once, and the composable stays as it is.
             if (res.refusal == null) item {
                 AppInteractiveDrawingScreen(
+                    // The sheet this page draws is the one ElementDxfDrawings.steelISection builds
+                    // (SteelViewModel.buildDxfDrawing), so the DXF control exports the same geometry the
+                    // card shows. Without the callback the component draws no export control at all and the
+                    // sheet could never leave the app.
+                    onExportDxf = { viewModel.exportToDxf(context) },
                     title = stringResource(R.string.steel_section_drawing),
                     subtitle = stringResource(R.string.steel_member_detail),
                     viewModes = listOf(
