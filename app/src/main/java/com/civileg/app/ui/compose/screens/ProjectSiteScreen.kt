@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.domain.validation.parseUserDouble
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -34,18 +35,26 @@ import org.json.JSONObject
 import java.util.Date
 import java.util.Locale
 
-/** Parses a number typed on an Arabic or English keyboard. Blank or unreadable gives null. */
+/**
+ * Parses a number typed on an Arabic or English keyboard. Blank or unreadable gives null.
+ *
+ * The Arabic separators become their Latin counterparts and nothing else changes: a comma stays a comma and
+ * the app's one parser decides whether it groups thousands or is a mistake. This function used to rewrite
+ * every comma to a dot, so "1,500" read as 1.5 m on this page and as 1500 on every other page, which is a
+ * thousand-fold error on a length that feeds the footprint and the excavation volume, with no warning.
+ */
 internal fun parseSiteNumber(raw: String): Double? {
     val sb = StringBuilder()
     for (ch in raw.trim()) {
         when (ch) {
             in '\u0660'..'\u0669' -> sb.append('0' + (ch - '\u0660'))
             in '\u06F0'..'\u06F9' -> sb.append('0' + (ch - '\u06F0'))
-            '\u066B', '\u060C', ',' -> sb.append('.')
+            '\u066B' -> sb.append('.')
+            '\u066C', '\u060C' -> sb.append(',')
             else -> sb.append(ch)
         }
     }
-    val v = sb.toString().toDoubleOrNull() ?: return null
+    val v = sb.toString().parseUserDouble() ?: return null
     return if (v.isFinite()) v else null
 }
 

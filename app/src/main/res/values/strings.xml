@@ -798,7 +798,10 @@
     <string name="fs_fy">fy (MPa)</string>
     <string name="fs_loading_section">Loading</string>
     <string name="fs_live_load">Live Load (kN/m²)</string>
-    <string name="fs_floor_finish">Finish (kN/m²)</string>
+    <string name="fs_floor_finish">Floor finish, without the slab\'s own weight (kN/m²)</string>
+    <string name="fs_slab_own_weight">Slab\'s own weight, t × 25</string>
+    <string name="fs_total_dead_load">Total dead load, own weight + finish</string>
+    <string name="fs_unit_kn_m2">kN/m²</string>
     <string name="fs_clear_cover">Cover (mm)</string>
     <string name="fs_edge_offset">Free edge (mm)</string>
     <string name="fs_edge_offset_note">Edge and corner panels: clear distance from the column face to the free edge. Leave it empty to build the outer punching section on the column face; the row then says so.</string>
@@ -1229,7 +1232,6 @@
     <!-- Beam Design -->
     <string name="beam_default_name">Beam B1</string>
     <string name="screen_beam_title">Beam Design</string>
-    <string name="beam_section_support">Section &amp; Support</string>
     <string name="beam_support_type">Support Type</string>
     <string name="beam_depth_h_mm">Depth (h) mm</string>
     <string name="beam_effective_length">Effective Length (L)</string>
@@ -1241,6 +1243,20 @@
     <string name="beam_fy_grade">Steel grade fy (MPa)</string>
     <string name="beam_fy_choose_grade">Choose the steel grade</string>
     <string name="beam_rebar_selection">Rebar Selection</string>
+    <string name="beam_section_inputs">Beam inputs</string>
+    <string name="beam_dead_load_excl">Dead load, without the beam\'s own weight</string>
+    <string name="beam_dead_load_incl">Dead load, including the beam\'s own weight</string>
+    <string name="beam_live_load">Live load</string>
+    <string name="beam_advanced">Advanced</string>
+    <string name="beam_dead_includes_self">This figure already includes the beam\'s own weight</string>
+    <string name="beam_own_weight">Beam\'s own weight, b × h × 25</string>
+    <string name="beam_total_dead">Total dead load</string>
+    <string name="beam_cover">Clear cover</string>
+    <string name="beam_cover_default">Code value: %1$s mm</string>
+    <string name="beam_dead_below_self_weight">This figure is below the beam\'s own weight, %1$s kN/m.</string>
+    <string name="beam_unit_mm">mm</string>
+    <string name="beam_unit_kn_m">kN/m</string>
+    <string name="beam_unit_m">m</string>
     <string name="beam_design_now">Design Beam Now</string>
     <string name="beam_results_economy">Economy Check</string>
     <string name="boq_not_priced">Not priced</string>
@@ -1300,7 +1316,14 @@
     <string name="column_depth_t_mm">Depth (t) mm</string>
     <string name="column_fcu_label">Concrete fcu (MPa)</string>
     <string name="column_fy_label">Steel fy (MPa)</string>
-    <string name="column_applied_loads">Applied Factored Loads</string>
+    <string name="column_dead_load_excl">Axial dead load D, without the column\'s own weight (kN)</string>
+    <string name="column_dead_load_incl">Axial dead load D, including the column\'s own weight (kN)</string>
+    <string name="column_dead_includes_self">This figure already includes the column\'s own weight</string>
+    <string name="column_own_weight">Column\'s own weight, b × d × L × 25</string>
+    <string name="column_advanced">Advanced</string>
+    <string name="column_dead_below_self_weight">This figure is below the column\'s own weight, %1$s kN.</string>
+    <string name="column_unit_kn">kN</string>
+    <string name="column_applied_loads">Applied loads (service)</string>
     <string name="column_axial_load_pu">Axial Load Pu (kN)</string>
     <string name="column_dead_load_d">Dead Load D (kN)</string>
     <string name="column_live_load_l">Live Load L (kN)</string>
@@ -1546,7 +1569,14 @@
     <string name="slab_other_pages_hint">Flat slab and post-tensioned slab have their own screens from the home page: Flat Slab (punching per ECP 4-2-2-3, drop panels) and Post-Tensioned.</string>
     <string name="slab_code_label">Design Code</string>
     <string name="slab_dimensions_loading">Geometry &amp; Loading</string>
-    <string name="slab_dl_label">Dead Load (kN/m²)</string>
+    <string name="slab_dl_label">Dead load, including the slab\'s own weight (kN/m²)</string>
+    <string name="slab_own_weight">Slab\'s own weight, t × 25</string>
+    <string name="slab_dead_beyond_slab">Dead load in your figure beyond the slab</string>
+    <string name="slab_dead_load_excl">Dead load, without the slab\'s own weight (kN/m²)</string>
+    <string name="slab_advanced">Advanced</string>
+    <string name="slab_dead_includes_self">This figure already includes the slab\'s own weight</string>
+    <string name="slab_dead_used">Dead load the design uses</string>
+    <string name="slab_unit_kn_m2">kN/m²</string>
     <string name="slab_ll_label">Live Load (kN/m²)</string>
     <string name="slab_thickness_mm">Slab Thickness (mm)</string>
     <string name="slab_bar_diameter_mm">Diameter (mm)</string>
@@ -1577,7 +1607,7 @@
     <string name="stair_tread_range">Tread range error</string>
     <string name="stair_dimensions">Stair Geometry</string>
     <string name="stair_horizontal_length">Horiz. Length (m)</string>
-    <string name="stair_dead_load_kn_m2">Dead Load (kN/m²)</string>
+    <string name="stair_dead_load_kn_m2">Dead load, per m² in plan, waist included (kN/m²)</string>
     <string name="stair_live_load_kn_m2">Live Load (kN/m²)</string>
     <string name="stair_fcu_mpa">Concrete fcu (MPa)</string>
     <string name="stair_fy_mpa">Steel fy (MPa)</string>
@@ -3970,4 +4000,31 @@
     <string name="boqbu_price_row_label">Row number in the imported table</string>
     <string name="boqws_price_value">The rate</string>
     <string name="boqws_price_old_date">The day it was priced (yyyy-mm-dd)</string>
+    <string name="hordi_in_dead">Dead load, total (kN/m²)</string>
+    <string name="hordi_in_live">Live load (kN/m²)</string>
+    <string name="hordi_computed_wu">Design load</string>
+    <string name="hordi_computed_moment">Moment per rib</string>
+    <string name="hordi_computed_shear">Shear per rib</string>
+    <string name="hordi_designed_from">Designed from: %1$s</string>
+    <string name="hordi_from_computed">computed</string>
+    <string name="hordi_from_entry">your entry</string>
+    <string name="hordi_advanced">Advanced</string>
+    <string name="hordi_manual_forces">Use my own moment and shear</string>
+    <string name="hordi_override_marked">Typed M %1$s vs computed %2$s kN.m, typed V %3$s vs computed %4$s kN</string>
+    <string name="hordi_unit_kn_m2">kN/m²</string>
+    <string name="hordi_unit_knm">kN.m</string>
+    <string name="hordi_unit_kn">kN</string>
+    <string name="hordi_proof_open">How these numbers were computed</string>
+    <string name="hordi_proof_wu">wu = %1$s D + %2$s L = %1$s × %3$s + %2$s × %4$s = %5$s kN/m²</string>
+    <string name="hordi_proof_rib">w = wu × s = %1$s × %2$s = %3$s kN/m</string>
+    <string name="hordi_proof_moment">M = w L² / 8 = %1$s × %2$s² / 8 = %3$s kN.m</string>
+    <string name="hordi_proof_shear">V = w L / 2 = %1$s × %2$s / 2 = %3$s kN</string>
+    <string name="hordi_proof_clause_ecp">ECP 203 3-2-1-1, Eq [3-1]</string>
+    <string name="hordi_proof_clause_sbc">SBC 304 Table 5.3.1, Eq 5.3.1b</string>
+    <string name="stair_waist_adopted">Waist the app adopts</string>
+    <string name="stair_waist_weight_plan">Waist slab, part of the figure above</string>
+    <string name="stair_unit_mm">mm</string>
+    <string name="stair_unit_kn_m2">kN/m²</string>
+    <string name="stair_landing_own_weight">Landing slab weight the app adds</string>
+    <string name="stair_landing_finishes">Landing finishes left from the figure above</string>
 </resources>

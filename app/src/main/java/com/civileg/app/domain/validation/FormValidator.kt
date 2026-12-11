@@ -57,12 +57,22 @@ data class ValidationResult(
 
 object FormValidator {
 
-    private val NUMBER = Regex("^[+-]?(\\d+(\\.\\d*)?|\\.\\d+)([eE][+-]?\\d+)?$")
+    private val NUMBER = Regex("^[+-]?(\\d+(\\.\\d*)?|\\.\\d+)$")
+
+    /** Digits grouped in threes by commas: 1,500 and 1,234,567 and 1500. Never 1,5 or 1,50 or 1,2345. */
+    private val THOUSANDS = Regex("^\\d{1,3}(,\\d{3})+$")
 
     /**
-     * Strict decimal parse. Accepts Western, Arabic-Indic and Extended Arabic-Indic digits,
-     * the Arabic decimal separator, and a single comma as decimal mark. Rejects NaN, Infinity,
-     * hex floats, type suffixes ("5d"), thousands separators and anything non-finite.
+     * Strict decimal parse. Accepts Western, Arabic-Indic and Extended Arabic-Indic digits and the
+     * Arabic decimal separator. Rejects NaN, Infinity, hex floats, type suffixes ("5d"), exponent
+     * notation ("1e5": a page that wants a magnitude has a field for it, and a typed field that
+     * silently accepts a power of ten is a way to lose a factor of 100000) and anything non-finite.
+     *
+     * A comma is a thousands separator and nothing else: it is accepted only where it groups digits
+     * in threes in the whole-number part ("1,500" is 1500, "1,234,567" is 1234567, "1,500.5" is
+     * 1500.5). Any other comma is refused, so "1,5" is not a number rather than 1.5 or 15. On a
+     * construction app a comma is almost always grouping, and reading 1,500 mm as 1.5 mm would be a
+     * silent factor of 1000 on a dimension. The decimal separators are the full stop and U+066B only.
      */
     fun parseNumber(raw: String): Double? {
         var s = raw.trim()
@@ -74,12 +84,25 @@ object FormValidator {
                     in '\u0660'..'\u0669' -> ('0' + (ch - '\u0660'))
                     in '\u06F0'..'\u06F9' -> ('0' + (ch - '\u06F0'))
                     '\u066B' -> '.'
+                    // The Arabic thousands separator plays the same role as the comma below.
+                    '\u066C' -> ','
                     else -> ch
                 }
             )
         }
         s = sb.toString()
-        if (s.count { it == ',' } == 1 && !s.contains('.')) s = s.replace(',', '.')
+        if (s.contains(',')) {
+            val sign = if (s.startsWith("+") || s.startsWith("-")) s.substring(0, 1) else ""
+            val body = s.substring(sign.length)
+            val dot = body.indexOf('.')
+            val whole = if (dot >= 0) body.substring(0, dot) else body
+            val tail = if (dot >= 0) body.substring(dot) else ""
+            if (tail.contains(',')) return null
+            if (whole.contains(',')) {
+                if (!THOUSANDS.matches(whole)) return null
+                s = sign + whole.replace(",", "") + tail
+            }
+        }
         if (!NUMBER.matches(s)) return null
         val v = s.toDoubleOrNull() ?: return null
         return if (v.isFinite()) v else null

@@ -96,7 +96,15 @@ class BeamViewModel @Inject constructor(
         fy: Double,
         preferredDiameter: Int,
         code: DesignCode,
-        supportType: CalculatorEngine.SupportType
+        supportType: CalculatorEngine.SupportType,
+        /**
+         * The dead-load field means everything except the beam's own weight, which the engine adds.
+         * When the engineer says his figure already includes that weight, the engine must not add it
+         * a second time: this is the existing autoIncludeSelfWeight parameter, not new arithmetic.
+         */
+        deadIncludesSelfWeight: Boolean = false,
+        /** Clear cover to the stirrup, mm. Null keeps the code's value (ECP 40, ACI 40, SBC 50). */
+        coverMm: Double? = null
     ) {
         InputGuard.positive("width", width)
         InputGuard.positive("height", height)
@@ -133,12 +141,20 @@ class BeamViewModel @Inject constructor(
                     preferredDiameter = preferredDiameter,
                     code = code,
                     supportType = supportType,
-                    autoIncludeSelfWeight = true
+                    autoIncludeSelfWeight = !deadIncludesSelfWeight,
+                    coverMm = coverMm
                 )
                 
                 // Validate results for consistency & dead load logic
                 val report = CalculationValidator.validateBeam(res)
-                val dlReport = CalculationValidator.inspectDeadLoadConsistency("BEAM", mapOf("width" to width, "depth" to height), deadLoad)
+                // The comparison below says "the input is smaller than the beam's own weight, so add it".
+                // With the field meaning "without the beam's own weight" a small figure is normal (finishes
+                // only) and that warning would be a false alarm, so it runs only when the engineer says his
+                // figure already includes the weight, which is the case where it must not be smaller.
+                val dlReport = if (deadIncludesSelfWeight)
+                    CalculationValidator.inspectDeadLoadConsistency("BEAM", mapOf("width" to width, "depth" to height), deadLoad)
+                else
+                    CalculationValidator.ValidationReport(true, emptyList(), emptyList())
                 
                 val combinedWarnings = report.warnings + dlReport.warnings
                 _validationReport.value = report.copy(warnings = combinedWarnings)

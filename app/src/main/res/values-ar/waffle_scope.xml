@@ -49,4 +49,7 @@
     <string name="wfc_sbc_depth">العمق الكلي للعصب ≤ 3.5 bw (8.8.1.3)</string>
     <string name="wfc_sbc_clear">المسافة الصافية بين الأعصاب ≤ 750 مم (8.8.1.4)</string>
     <string name="wfc_sbc_topping">البلاطة العلوية فوق الشدات القابلة للإزالة ≥ max(clear/12, 50 مم) (8.8.3.1)</string>
+    <string name="wfs_own_weight">وزن البلاطة الذي يضيفه التطبيق</string>
+    <string name="wfs_total_dead">إجمالي الحمل الميت</string>
+    <string name="wfs_unit_kn_m2">kN/m²</string>
 </resources>

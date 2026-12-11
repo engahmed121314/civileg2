@@ -1,5 +1,7 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.domain.validation.parseUserDouble
+import com.civileg.app.domain.validation.parseUserInt
 import com.civileg.app.ui.responsive.dimens
 import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
@@ -144,7 +146,7 @@ fun WaterLevelScreen(
             OutlinedTextField(
                 value = numPoints,
                 onValueChange = {
-                    val n = it.toIntOrNull() ?: 1
+                    val n = it.parseUserInt() ?: 1
                     val clamped = n.coerceIn(1, 20)
                     numPoints = clamped.toString()
                     // Adjust readings list size
@@ -188,15 +190,15 @@ fun WaterLevelScreen(
             Spacer(modifier = Modifier.height(8.dp))
 
             // ── Results ──
-            val bmValue = benchmarkRL.toDoubleOrNull()
-            val bsValue = backSight.toDoubleOrNull()
+            val bmValue = benchmarkRL.parseUserDouble()
+            val bsValue = backSight.parseUserDouble()
 
             if (bmValue != null && bsValue != null) {
                 val hi = bmValue + bsValue
 
                 // Calculate all RLs
                 val results = pointReadings.mapIndexed { index, reading ->
-                    val fsValue = reading.toDoubleOrNull()
+                    val fsValue = reading.parseUserDouble()
                     LevelPoint(
                         pointName = "P${index + 1}",
                         staffReading = fsValue ?: 0.0,
@@ -288,7 +290,7 @@ fun WaterLevelScreen(
 
                 // Forward Sight rows
                 results.forEachIndexed { index, point ->
-                    val hasReading = pointReadings[index].toDoubleOrNull() != null
+                    val hasReading = pointReadings[index].parseUserDouble() != null
                     TableRow(
                         pointName = point.pointName,
                         typeLabel = stringResource(R.string.water_level_foresight),
@@ -332,7 +334,7 @@ fun WaterLevelScreen(
 
                         Spacer(modifier = Modifier.height(8.dp))
 
-                        val validResults = results.filter { pointReadings[results.indexOf(it)].toDoubleOrNull() != null }
+                        val validResults = results.filter { pointReadings[results.indexOf(it)].parseUserDouble() != null }
                         if (validResults.isNotEmpty()) {
                             val maxRL = validResults.maxOf { it.rl }
                             val minRL = validResults.minOf { it.rl }

@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.components.drawings
 
+import com.civileg.app.domain.validation.parseUserDouble
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -670,8 +671,8 @@ fun ProfessionalSlabDrawing(
                     val cellColor = when {
                         cIdx == 0 -> mainBarColor  // Mark column
                         cIdx == 6 -> {  // As Prov — color based on ≥ As Req
-                            val provided = cell.toDoubleOrNull() ?: 0.0
-                            val required = row[5].toDoubleOrNull() ?: 0.0
+                            val provided = cell.parseUserDouble() ?: 0.0
+                            val required = row[5].parseUserDouble() ?: 0.0
                             if (provided >= required) safeColor else unsafeColor
                         }
                         else -> tableCellText
@@ -685,7 +686,7 @@ fun ProfessionalSlabDrawing(
             }
 
             // ── Totals row ─────────────────────────────────────────
-            val totalSteelWeight = rows.sumOf { it.last().replace(",", ".").toDoubleOrNull() ?: 0.0 }
+            val totalSteelWeight = rows.sumOf { it.last().replace(",", ".").parseUserDouble() ?: 0.0 }
             drawRect(color = headerBg, topLeft = Offset(tblLeft, rowY), size = Size(tblWidth, totalsRowH))
             dt("Σ", tblLeft + colWidths[0] / 2f, rowY + totalsRowH / 2f + 4f * density, palette.totalsGold, 12f, bold = true)
             dt(L_total_weight, tblLeft + colWidths[0] + colWidths[1] / 2f, rowY + totalsRowH / 2f + 4f * density, palette.totalsGold, 10f, bold = true)

@@ -34,9 +34,16 @@ class ColumnSampleUiTest {
         // Waiting on "PDF Report" is satisfied by the previous case's screen; wait for the
         // screen itself to move so the dump cannot read a pre-design state (same pattern as FlatSlab).
         val before = k.screenTexts()
-        k.tapClickable(k.L("Design Column Now"))
+        // By tag and by semantics action: the button sits at the end of a long form, and a coordinate click there was
+        // dispatched at a position the list had already moved past (CASE 6). pressByTag also writes the node's bounds,
+        // enabled state and displayed flag before the press, and the page's own error line after it.
+        k.pressByTag("column_design_now", case)
         k.waitTextChanged(before)
         k.toTop(); k.shot("$case-viewall"); k.dump("$case-result")
+        // The card first, then what the card says. Every case that comes through here ends in the result card, and a
+        // card that was never drawn has to read as that one fact rather than as the strings it would have carried.
+        // The dump is what is checked: a matcher can only see a composed node, and this card sits below the fold.
+        k.expectCard(case, k.E("column_applied_pu"))
         k.shotCard("$case-results", k.R_("column_applied_pu"))
         k.shotCard("$case-boq", k.R_("column_boq_title"))
     }
@@ -46,7 +53,7 @@ class ColumnSampleUiTest {
         k.step("1-ecp-default") {
             k.tapClickable(k.L("Egyptian Code (ECP)"))
             k.setField("Width (t) mm", "300"); k.setField("Depth (t) mm", "300")
-            k.setField("Column Height (m)", "3.0"); k.setField("Dead Load D (kN)", "350"); k.setField("Live Load L (kN)", "350")
+            k.setField("Column Height (m)", "3.0"); k.setField("Axial dead load D, without the column's own weight (kN)", "350"); k.setField("Live Load L (kN)", "350")
             design("1")
             k.expect("1", "Eq 4-12-a", "required As = 1260 mm2")
             k.export("1-ecp-default", k.L("PDF Report"))
@@ -56,14 +63,14 @@ class ColumnSampleUiTest {
             k.dump("1-after-export")
         }
         k.step("2-ecp-axial-governs") {
-            k.setField("Dead Load D (kN)", "400"); k.setField("Live Load L (kN)", "400"); design("2")
+            k.setField("Axial dead load D, without the column's own weight (kN)", "400"); k.setField("Live Load L (kN)", "400"); design("2")
             k.expect("2", "Eq 4-12-a", "required As = 1890 mm2")
             k.expectAbsent("2", "needs As = 1049 mm2", "required As = 1260 mm2")
             k.export("2-ecp-axial-governs", k.L("PDF Report"))
         }
         k.step("3-ecp-fail") {
             k.setField("Width (t) mm", "250"); k.setField("Depth (t) mm", "250")
-            k.setField("Dead Load D (kN)", "600"); k.setField("Live Load L (kN)", "600")
+            k.setField("Axial dead load D, without the column's own weight (kN)", "600"); k.setField("Live Load L (kN)", "600")
             k.tapClickable(k.L("Design Column Now"))
             k.waitVisible(k.L("increase the section", substring = true), 30000)
             k.toTop(); k.shot("3-viewall"); k.dump("3-result")
@@ -76,7 +83,7 @@ class ColumnSampleUiTest {
         }
         k.step("4-input-change") {
             k.setField("Width (t) mm", "300"); k.setField("Depth (t) mm", "300")
-            k.setField("Dead Load D (kN)", "350"); k.setField("Live Load L (kN)", "350"); design("4")
+            k.setField("Axial dead load D, without the column's own weight (kN)", "350"); k.setField("Live Load L (kN)", "350"); design("4")
             k.expect("4", "required As = 1260 mm2")
             k.expectAbsent("4", "required As = 1890 mm2", "needs As = 4859 mm2")
         }
@@ -90,7 +97,7 @@ class ColumnSampleUiTest {
             k.expectAbsent("5", "Eq 4-12-a")
         }
         k.step("6-moments-factored") {
-            k.setField("Dead Load D (kN)", "500"); k.setField("Live Load L (kN)", "187.5")
+            k.setField("Axial dead load D, without the column's own weight (kN)", "500"); k.setField("Live Load L (kN)", "187.5")
             k.setField("Depth (t) mm", "400")
             k.setField("Moment Mx from D (kN.m)", "20"); k.setField("Moment Mx from L (kN.m)", "7.5")
             k.setField("Moment My from D (kN.m)", "10"); k.setField("Moment My from L (kN.m)", "10")

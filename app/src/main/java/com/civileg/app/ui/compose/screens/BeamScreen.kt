@@ -41,6 +41,10 @@ import com.civileg.app.R
 import com.civileg.app.domain.calculations.base.BeamSteelBasis
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.calculations.ecp.ECP2025FlexureLimits
+import com.civileg.app.domain.calculations.utils.defaultBeamCoverMm
+import com.civileg.app.domain.calculations.utils.beamSelfWeightKnPerM
+import com.civileg.app.domain.validation.parseUserDouble
+import com.civileg.app.domain.validation.CrossRule
 import com.civileg.app.domain.calculations.beam.BeamNoteArabic
 import com.civileg.app.domain.calculations.utils.BbsGenerator
 import com.civileg.app.viewmodel.BeamViewModel
@@ -137,10 +141,37 @@ fun BeamScreen(
     var expandedSupport by remember { mutableStateOf(false) }
     var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
     var calculatedDiagramInputs by remember { mutableStateOf<BeamDiagramInputSnapshot?>(null) }
+    // The dead-load field means everything except the beam's own weight. This switch is the engineer
+    // saying his figure already includes it, and it is the only thing that changes the arithmetic.
+    var deadIncludesSelfWeight by remember { mutableStateOf(false) }
+    var showDeadAdvanced by remember { mutableStateOf(false) }
+    // Clear cover: blank means the code's own value, which the field shows as its hint.
+    var coverMm by remember { mutableStateOf("") }
+    var showCoverAdvanced by remember { mutableStateOf(false) }
 
     val form = rememberFormValidationState()
     val listState = rememberLazyListState()
-    val fieldRows = mapOf("width" to 2,"height" to 2,"span" to 3,"deadLoad" to 4,"liveLoad" to 4,"fcu" to 6,"fy" to 7,"barDiameter" to 8)
+    // Lazy-item index of each field, for scrolling an invalid one into view. It follows the order the
+    // calculation asks for, so it is rewritten whenever that order changes.
+    // Resolve a failed Design's focus-and-scroll by a stable LazyColumn key, not by an item index.
+    // An index map has to be renumbered whenever an item is inserted, and this one went stale three
+    // times in one map when the material and grade rows were added.
+    val fieldItemKey = mapOf(
+        "width" to "beam_dimensions", "height" to "beam_dimensions",
+        "span" to "beam_span",
+        "deadLoad" to "beam_dead_load", "liveLoad" to "beam_live_load",
+        "fcu" to "beam_materials", "fy" to "beam_grade",
+        "barDiameter" to "beam_rebar", "cover" to "beam_rebar"
+    )
+    // The error for a figure that claims to include the beam's own weight and is smaller than it carries
+    // the number for the size on screen, so the user can check it against the fields above.
+    val ownWeightNow = width.parseUserDouble()?.let { b -> height.parseUserDouble()?.let { h -> beamSelfWeightKnPerM(b, h) } }
+    val deadCrossMessages = mapOf(
+        "dead_below_self" to stringResource(
+            R.string.beam_dead_below_self_weight,
+            ownWeightNow?.let(::knM) ?: "-"
+        )
+    )
     fun touch(id: String) {
         form.clear(id)
         calculatedDiagramInputs = null
@@ -168,9 +199,33 @@ fun BeamScreen(
                 .padding(horizontal = MaterialTheme.dimens.screenHorizontalPadding),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            item { SectionHeader(stringResource(R.string.beam_section_support), R.drawable.ic_beam) }
+            item(key = "beam_header") { SectionHeader(stringResource(R.string.beam_section_inputs), R.drawable.ic_beam) }
 
-            item {
+            // The code decides the cover, the load factors and the limits everything below is checked
+            // against, so it is asked first and the rest of the page follows from it.
+            item(key = "beam_code") {
+                DesignCodeSelectorRow(
+                    selectedCode = selectedCode,
+                    onCodeSelected = { selectedCode = it; touch("code") }
+                )
+            }
+
+            item(key = "beam_grade") {
+                SteelGradeSelectorRow(
+                    grades = ECP2025FlexureLimits.PRINTED_GRADES,
+                    selectedGrade = fyGrade,
+                    onGradeSelected = {
+                        fyGrade = it
+                        fyNotChosen = false
+                        calculatedDiagramInputs = null
+                        viewModel.clearResult()
+                    },
+                    errorText = if (fyNotChosen) stringResource(R.string.beam_fy_choose_grade) else null,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            item(key = "beam_support") {
                 ExposedDropdownMenuBox(
                     expanded = expandedSupport,
                     onExpandedChange = { expandedSupport = !expandedSupport },
@@ -200,79 +255,184 @@ fun BeamScreen(
                 }
             }
 
-            item {
+            item(key = "beam_dimensions") {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ValidatedNumberField(form, "width", width, stringResource(R.string.column_width_t_mm), { width = it; touch("width") }, Modifier.weight(1f))
-                    ValidatedNumberField(form, "height", height, stringResource(R.string.beam_depth_h_mm), { height = it; touch("height") }, Modifier.weight(1f))
+                    ValidatedNumberField(
+                        form, "width", width, stringResource(R.string.column_width_t_mm),
+                        { width = it; touch("width") }, Modifier.weight(1f),
+                        onCompleted = { form.checkOnComplete("width", width, FieldKind.POSITIVE) }
+                    )
+                    ValidatedNumberField(
+                        form, "height", height, stringResource(R.string.beam_depth_h_mm),
+                        { height = it; touch("height") }, Modifier.weight(1f),
+                        onCompleted = { form.checkOnComplete("height", height, FieldKind.POSITIVE) }
+                    )
                 }
             }
 
-            item {
-                ValidatedNumberField(form, "span", span, stringResource(R.string.beam_effective_length), { span = it; touch("span") }, Modifier.fillMaxWidth())
-            }
-
-            item {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ValidatedNumberField(form, "deadLoad", deadLoad, stringResource(R.string.beam_dead_load_kn_m), { deadLoad = it; touch("deadLoad") }, Modifier.weight(1f))
-                    ValidatedNumberField(form, "liveLoad", liveLoad, stringResource(R.string.beam_live_load_kn_m), { liveLoad = it; touch("liveLoad") }, Modifier.weight(1f))
-                }
-            }
-
-            item {
-                DesignCodeSelectorRow(
-                    selectedCode = selectedCode,
-                    onCodeSelected = { selectedCode = it; touch("code") }
+            item(key = "beam_span") {
+                ValidatedNumberField(
+                    form, "span", span, stringResource(R.string.beam_effective_length),
+                    { span = it; touch("span") }, Modifier.fillMaxWidth(),
+                    suffix = stringResource(R.string.beam_unit_m),
+                    onCompleted = { form.checkOnComplete("span", span, FieldKind.POSITIVE) }
                 )
             }
 
-            item {
+            // The dead-load field means everything except the beam's own weight. The two lines under it
+            // are the app's own arithmetic, printed rather than described: b x h x 25 is the weight the
+            // engine adds, and the total is the figure the design actually runs on.
+            item(key = "beam_dead_load") {
+                Column {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        ValidatedNumberField(
+                            form, "deadLoad", deadLoad,
+                            stringResource(
+                                if (deadIncludesSelfWeight) R.string.beam_dead_load_incl
+                                else R.string.beam_dead_load_excl
+                            ),
+                            { deadLoad = it; touch("deadLoad") },
+                            Modifier.weight(1f),
+                            crossMessages = deadCrossMessages,
+                            suffix = stringResource(R.string.beam_unit_kn_m),
+                            onCompleted = { form.checkOnComplete("deadLoad", deadLoad, FieldKind.NON_NEGATIVE) }
+                        )
+                        AdvancedAffordance(
+                            expanded = showDeadAdvanced,
+                            onToggle = { showDeadAdvanced = !showDeadAdvanced },
+                            label = stringResource(R.string.beam_advanced)
+                        )
+                    }
+                    AdvancedPanel(showDeadAdvanced) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(
+                                checked = deadIncludesSelfWeight,
+                                onCheckedChange = { checked ->
+                                    deadIncludesSelfWeight = checked
+                                    touch("deadLoad")
+                                }
+                            )
+                            AppText(stringResource(R.string.beam_dead_includes_self), style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+
+            item(key = "beam_dead_lines") {
+                val b = width.parseUserDouble()
+                val h = height.parseUserDouble()
+                val typedDead = deadLoad.parseUserDouble()
+                val ownWeight = if (b != null && h != null) beamSelfWeightKnPerM(b, h) else null
+                val totalDead = when {
+                    ownWeight == null || typedDead == null -> null
+                    deadIncludesSelfWeight -> typedDead
+                    else -> typedDead + ownWeight
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    ComputedLine(
+                        stringResource(R.string.beam_own_weight),
+                        ownWeight?.let(::knM) ?: "—",
+                        stringResource(R.string.beam_unit_kn_m)
+                    )
+                    ComputedLine(
+                        stringResource(R.string.beam_total_dead),
+                        totalDead?.let(::knM) ?: "—",
+                        stringResource(R.string.beam_unit_kn_m)
+                    )
+                }
+            }
+
+            item(key = "beam_live_load") {
+                ValidatedNumberField(
+                    form, "liveLoad", liveLoad, stringResource(R.string.beam_live_load),
+                    { liveLoad = it; touch("liveLoad") }, Modifier.fillMaxWidth(),
+                    suffix = stringResource(R.string.beam_unit_kn_m),
+                    onCompleted = { form.checkOnComplete("liveLoad", liveLoad, FieldKind.NON_NEGATIVE) }
+                )
+            }
+
+            item(key = "beam_materials") {
                 AppText(stringResource(R.string.beam_material_props), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                ValidatedNumberField(form, "fcu", fcu, stringResource(R.string.beam_fcu_mpa), { fcu = it; touch("fcu") }, Modifier.fillMaxWidth())
-            }
-
-            item {
-                SteelGradeSelectorRow(
-                    grades = ECP2025FlexureLimits.PRINTED_GRADES,
-                    selectedGrade = fyGrade,
-                    onGradeSelected = {
-                        fyGrade = it
-                        fyNotChosen = false
-                        calculatedDiagramInputs = null
-                        viewModel.clearResult()
-                    },
-                    errorText = if (fyNotChosen) stringResource(R.string.beam_fy_choose_grade) else null,
-                    modifier = Modifier.fillMaxWidth()
+                ValidatedNumberField(
+                    form, "fcu", fcu, stringResource(R.string.beam_fcu_mpa),
+                    { fcu = it; touch("fcu") }, Modifier.fillMaxWidth(),
+                    onCompleted = { form.checkOnComplete("fcu", fcu, FieldKind.POSITIVE) }
                 )
             }
 
-            item {
+            item(key = "beam_rebar") {
                 AppText(stringResource(R.string.beam_rebar_selection), fontWeight = FontWeight.Bold)
-                ValidatedNumberField(form, "barDiameter", barDiameter, stringResource(R.string.column_bar_diameter_label), { barDiameter = it; touch("barDiameter") }, Modifier.fillMaxWidth())
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    ValidatedNumberField(
+                        form, "barDiameter", barDiameter, stringResource(R.string.column_bar_diameter_label),
+                        { barDiameter = it; touch("barDiameter") }, Modifier.weight(1f),
+                        onCompleted = { form.checkOnComplete("barDiameter", barDiameter, FieldKind.POSITIVE_INT) }
+                    )
+                    AdvancedAffordance(
+                        expanded = showCoverAdvanced,
+                        onToggle = { showCoverAdvanced = !showCoverAdvanced },
+                        label = stringResource(R.string.beam_advanced)
+                    )
+                }
+                AdvancedPanel(showCoverAdvanced) {
+                    ValidatedNumberField(
+                        form, "cover", coverMm, stringResource(R.string.beam_cover),
+                        { coverMm = it; touch("cover") },
+                        Modifier.fillMaxWidth(),
+                        suffix = stringResource(R.string.beam_unit_mm),
+                        hint = stringResource(
+                            R.string.beam_cover_default,
+                            defaultBeamCoverMm(selectedCode).toInt().toString()
+                        ),
+                        onCompleted = { form.checkOnComplete("cover", coverMm, FieldKind.POSITIVE) }
+                    )
+                }
             }
 
-            item { FormErrorSummary(form) }
-            item {
+            item(key = "beam_summary") { FormErrorSummary(form) }
+            item(key = "beam_design") {
                 AppButton(
                     label = stringResource(R.string.beam_design_now),
                     onClick = {
                         viewModel.clearResult()
                         calculatedDiagramInputs = null
-                        val checked = FormValidator.validate(listOf(
+                        val specs = mutableListOf(
                             FieldSpec("width",width,FieldKind.POSITIVE),FieldSpec("height",height,FieldKind.POSITIVE),
                             FieldSpec("span",span,FieldKind.POSITIVE),FieldSpec("deadLoad",deadLoad,FieldKind.NON_NEGATIVE),
                             FieldSpec("liveLoad",liveLoad,FieldKind.NON_NEGATIVE),FieldSpec("fcu",fcu,FieldKind.POSITIVE),
                             FieldSpec("barDiameter",barDiameter,FieldKind.POSITIVE_INT)
-                        ))
+                        )
+                        // The cover is optional: blank means the code's own value, so it is checked only when typed.
+                        val coverGiven = coverMm.isNotBlank()
+                        if (coverGiven) specs += FieldSpec("cover", coverMm, FieldKind.POSITIVE)
+                        // A figure that already includes the beam's own weight cannot be smaller than it.
+                        // The rule exists only while the switch is on, which is what the extra field does.
+                        if (deadIncludesSelfWeight) specs += FieldSpec("deadIncludesSelfWeight", "1", FieldKind.FINITE)
+                        val checked = FormValidator.validate(
+                            specs,
+                            emptySet(),
+                            listOf(
+                                CrossRule("deadLoad", setOf("deadLoad", "width", "height", "deadIncludesSelfWeight"), "dead_below_self") { v ->
+                                    v.getValue("deadLoad") >= beamSelfWeightKnPerM(v.getValue("width"), v.getValue("height"))
+                                }
+                            )
+                        )
                         form.apply(checked)
                         if (!checked.isValid) {
-                            scope.launch { form.focusFirstInvalid(checked) { id -> fieldRows[id]?.let { listState.scrollItemToCenter(it) } } }
+                            scope.launch { form.focusFirstInvalid(checked) { id -> fieldItemKey[id]?.let { listState.scrollItemToCenter(it) } } }
                             return@AppButton
                         }
                         // No grade chosen: refuse by name instead of designing with a grade nobody entered.
                         val chosenFy = fyGrade
                         if (chosenFy == null) {
                             fyNotChosen = true
-                            scope.launch { listState.scrollItemToCenter(6) }
+                            scope.launch { fieldItemKey["fy"]?.let { listState.scrollItemToCenter(it) } }
                             return@AppButton
                         }
                         val spanValue = checked.value("span")
@@ -295,7 +455,9 @@ fun BeamScreen(
                             chosenFy,
                             checked.value("barDiameter").toInt(),
                             selectedCode,
-                            selectedSupport
+                            selectedSupport,
+                            deadIncludesSelfWeight = deadIncludesSelfWeight,
+                            coverMm = if (coverGiven) checked.value("cover") else null
                         )
                     },
                     modifier = Modifier.fillMaxWidth(),
@@ -905,3 +1067,10 @@ private fun FormulaItem(formula: String) {
         color = MaterialTheme.colorScheme.secondary
     )
 }
+
+/** Two decimals for a derived load, the precision the result cards print. */
+private fun knM(v: Double): String = String.format(Locale.ROOT, "%.2f", v)
+
+/** Concrete grades the three codes use, as shortcuts into the fcu field. */
+
+/** Steel grades the three codes use, as shortcuts into the fy field. */

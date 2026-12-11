@@ -1,5 +1,7 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.domain.validation.parseUserDouble
+import com.civileg.app.domain.validation.parseUserInt
 import com.civileg.app.ui.responsive.dimens
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.semantics.Role
@@ -1493,7 +1495,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.pileContent(
         item {
             StatusBanner(
                 isSafe = result.isSafe,
-                incomplete = form.pH.toDoubleOrNull()?.let { it > 0.0 } == true
+                incomplete = form.pH.parseUserDouble()?.let { it > 0.0 } == true
             )
         }
         item {
@@ -2208,57 +2210,27 @@ internal fun requireValidColumnGeometry(widthMm: Double, depthMm: Double) {
     require(depthMm > 0.0) { "column depth must be positive" }
 }
 
-/** Western digits and a dot decimal separator, from Arabic-Indic digits and Arabic/comma separators. */
-internal fun normalizeNumericText(raw: String): String {
-    val sb = StringBuilder()
-    for (c in raw.trim()) {
-        val piece: String = when (c) {
-            in '\u0660'..'\u0669' -> ('0' + (c - '\u0660')).toString()
-            in '\u06F0'..'\u06F9' -> ('0' + (c - '\u06F0')).toString()
-            '\u066B' -> "."
-            '\u066C' -> ""
-            else -> c.toString()
-        }
-        sb.append(piece)
-    }
-    val t = sb.toString()
-    // A single comma with no dot: "2,5" is a decimal comma. "1,250" is ambiguous (1.25 or 1250), so it is
-    // left unchanged and fails to parse instead of silently guessing. With a dot, commas are thousands separators.
-    if (t.contains('.')) {
-        // Dot decimal with comma thousands only: every comma group must be exactly 3 digits and precede the dot.
-        // "1.250,5" (European) or "1,25.0" is ambiguous or malformed, so it is left unchanged and fails to parse.
-        val intPart = t.substringBefore('.')
-        val ok = !t.substringAfter('.').contains(',') && intPart.split(',').drop(1).all { it.length == 3 }
-        return if (ok) t.replace(",", "") else t
-    }
-    if (t.count { it == ',' } == 1) {
-        val after = t.substringAfter(',')
-        return if (after.length == 3) t else t.replace(',', '.')
-    }
-    return t
-}
+/**
+ * The page's typed numbers go through the app's one parser, and through nothing else.
+ *
+ * This screen used to carry its own normaliser in front of the parser, and that normaliser read a single comma
+ * as a decimal mark: "2,5" became 2.5. That is the reading the parser exists to refuse. On a construction page a
+ * comma groups thousands, and a 1,500 mm dimension read as 1.5 mm is a silent factor of a thousand; the same
+ * normaliser also refused Arabic-Indic digits, because its regex ran before the parser ever saw them. The
+ * normaliser is gone: parseUserDouble and parseUserInt accept the three digit scripts, the Arabic decimal
+ * separator and grouped thousands, and refuse everything else.
+ */
+internal fun String.numOrNull(): Double? = parseUserDouble()
 
-internal fun String.numOrNull(): Double? =
-    if (normalizeNumericText(this).isEmpty()) null else num("this input")
-
-internal fun String.num(name: String): Double {
-    val n = normalizeNumericText(this)
-    // Kotlin/Java also accept "2.5f", "1d", "1e5" and hex floats; none of those are valid entries here.
-    if (!Regex("[+-]?(\\d+(\\.\\d*)?|\\.\\d+)").matches(n)) throw IllegalArgumentException("Invalid number for $name")
-    val v = n.toDoubleOrNull()
-        ?: throw IllegalArgumentException("Invalid number for $name")
-    // "NaN" and "Infinity" parse as doubles but are never valid inputs.
-    if (!v.isFinite()) throw IllegalArgumentException("Invalid number for $name")
-    return v
-}
+internal fun String.num(name: String): Double =
+    parseUserDouble() ?: throw IllegalArgumentException("Invalid number for $name")
 
 internal fun String.int(name: String): Int =
-    normalizeNumericText(this).toIntOrNull() ?: throw IllegalArgumentException("Invalid integer for $name")
+    parseUserInt() ?: throw IllegalArgumentException("Invalid integer for $name")
 
 internal fun String.intOrNull(name: String): Int? {
-    val text = normalizeNumericText(this)
-    if (text.isEmpty()) return null
-    val value = text.toIntOrNull() ?: throw IllegalArgumentException("Invalid integer for $name")
+    if (trim().isEmpty()) return null
+    val value = parseUserInt() ?: throw IllegalArgumentException("Invalid integer for $name")
     // Blank or 0 means "not provided". A negative count is a mistake and must not be ignored silently.
     if (value < 0) throw IllegalArgumentException("$name must not be negative")
     return if (value == 0) null else value

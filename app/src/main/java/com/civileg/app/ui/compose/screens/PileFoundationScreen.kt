@@ -1,5 +1,7 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.domain.validation.parseUserDouble
+import com.civileg.app.domain.validation.parseUserInt
 import com.civileg.app.ui.responsive.dimens
 
 import com.civileg.app.domain.entities.DesignCode
@@ -615,20 +617,20 @@ fun PileFoundationScreen(
 
             // ─── DESIGN BUTTON ────────────────────────────────────
             item {
-                val inputValid = axialLoad.toDoubleOrNull()?.let { it > 0 } == true
-                        && pileDiameter.toDoubleOrNull()?.let { it > 0 } == true
-                        && pileLength.toDoubleOrNull()?.let { it > 0 } == true
-                        && fcu.toDoubleOrNull()?.let { it > 0 } == true
-                        && fy.toDoubleOrNull()?.let { it > 0 } == true
-                        && numberOfPiles.toIntOrNull()?.let { it > 0 } == true
+                val inputValid = axialLoad.parseUserDouble()?.let { it > 0 } == true
+                        && pileDiameter.parseUserDouble()?.let { it > 0 } == true
+                        && pileLength.parseUserDouble()?.let { it > 0 } == true
+                        && fcu.parseUserDouble()?.let { it > 0 } == true
+                        && fy.parseUserDouble()?.let { it > 0 } == true
+                        && numberOfPiles.parseUserInt()?.let { it > 0 } == true
 
                 AppButton(
                     label = stringResource(R.string.pile_design_button),
                     onClick = {
                         if (!inputValid) return@AppButton
-                        viewModel.excavationDepthM = excavationDepth.toDoubleOrNull() ?: 0.0
-                        viewModel.workingSpaceM = workingSpace.toDoubleOrNull() ?: 0.5
-                        viewModel.blindingThicknessM = blindingThickness.toDoubleOrNull() ?: 0.0
+                        viewModel.excavationDepthM = excavationDepth.parseUserDouble() ?: 0.0
+                        viewModel.workingSpaceM = workingSpace.parseUserDouble() ?: 0.5
+                        viewModel.blindingThicknessM = blindingThickness.parseUserDouble() ?: 0.0
                         calculatedCode = selectedCode
                         viewModel.designPileFoundation(
                             pileType = selectedPileType,
@@ -637,30 +639,30 @@ fun PileFoundationScreen(
                             numberOfPiles = numberOfPiles.toInt()!!,
                             spacing = spacing.toDouble() ?: 3.0,
                             axialLoad = axialLoad.toDouble()!!,
-                            lateralLoad = lateralLoad.toDoubleOrNull() ?: 0.0,
-                            momentLoad = momentLoad.toDoubleOrNull() ?: 0.0,
+                            lateralLoad = lateralLoad.parseUserDouble() ?: 0.0,
+                            momentLoad = momentLoad.parseUserDouble() ?: 0.0,
                             fcu = fcu.toDouble()!!,
                             fy = fy.toDouble()!!,
-                            fyp = fyp.toDoubleOrNull() ?: fy.toDouble()!!,
+                            fyp = fyp.parseUserDouble() ?: fy.toDouble()!!,
                             soilType = selectedSoilType,
-                            cu = cu.toDoubleOrNull() ?: 50.0,
-                            phi = phi.toDoubleOrNull() ?: 30.0,
-                            gammaSoil = gammaSoil.toDoubleOrNull() ?: 18.0,
-                            waterTableDepth = waterTableDepth.toDoubleOrNull() ?: 5.0,
-                            embedmentDepth = embedmentDepth.toDoubleOrNull() ?: 1.5,
-                            safetyFactor = safetyFactor.toDoubleOrNull() ?: 3.0,
+                            cu = cu.parseUserDouble() ?: 50.0,
+                            phi = phi.parseUserDouble() ?: 30.0,
+                            gammaSoil = gammaSoil.parseUserDouble() ?: 18.0,
+                            waterTableDepth = waterTableDepth.parseUserDouble() ?: 5.0,
+                            embedmentDepth = embedmentDepth.parseUserDouble() ?: 1.5,
+                            safetyFactor = safetyFactor.parseUserDouble() ?: 3.0,
                             loadCase = selectedLoadCase,
                             pileGroupPattern = selectedPattern,
-                            eccentricityX = eccentricityX.toDoubleOrNull() ?: 0.0,
-                            eccentricityY = eccentricityY.toDoubleOrNull() ?: 0.0,
-                            scourDepth = scourDepth.toDoubleOrNull() ?: 0.0,
-                            capConcreteCover = capCover.toDoubleOrNull() ?: 75.0,
-                            columnWidth = columnWidth.toDoubleOrNull() ?: 400.0,
-                            columnLength = columnLength.toDoubleOrNull() ?: 400.0,
+                            eccentricityX = eccentricityX.parseUserDouble() ?: 0.0,
+                            eccentricityY = eccentricityY.parseUserDouble() ?: 0.0,
+                            scourDepth = scourDepth.parseUserDouble() ?: 0.0,
+                            capConcreteCover = capCover.parseUserDouble() ?: 75.0,
+                            columnWidth = columnWidth.parseUserDouble() ?: 400.0,
+                            columnLength = columnLength.parseUserDouble() ?: 400.0,
                             code = selectedCode,
-                            soilModulusEsMpa = soilModulusEs.toDoubleOrNull() ?: 0.0,
-                            allowableSettlementMm = allowableSettlement.toDoubleOrNull() ?: 0.0,
-                            settlingLayerDepth = settlingLayerDepth.toDoubleOrNull()
+                            soilModulusEsMpa = soilModulusEs.parseUserDouble() ?: 0.0,
+                            allowableSettlementMm = allowableSettlement.parseUserDouble() ?: 0.0,
+                            settlingLayerDepth = settlingLayerDepth.parseUserDouble()
                         )
                     },
                     modifier = Modifier.fillMaxWidth(),

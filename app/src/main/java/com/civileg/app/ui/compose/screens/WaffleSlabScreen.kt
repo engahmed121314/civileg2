@@ -1,6 +1,9 @@
 package com.civileg.app.ui.compose.screens
 
 
+import com.civileg.app.domain.validation.parseUserDouble
+import com.civileg.app.domain.calculations.utils.waffleEnvelopeSelfWeightKnM2
+import com.civileg.app.ui.compose.validation.ComputedLine
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -239,6 +242,25 @@ fun WaffleSlabScreen(
                     }
                 }
                 item {
+                    val typedDead = deadLoad.parseUserDouble()
+                    val topping = toppingThickness.parseUserDouble()
+                    val rib = ribHeight.parseUserDouble()
+                    val own = if (topping != null && rib != null && topping > 0.0 && rib > 0.0)
+                        waffleEnvelopeSelfWeightKnM2(topping, rib) else null
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        ComputedLine(
+                            stringResource(R.string.wfs_own_weight),
+                            own?.let { "%.2f".format(it) } ?: "—",
+                            stringResource(R.string.wfs_unit_kn_m2)
+                        )
+                        ComputedLine(
+                            stringResource(R.string.wfs_total_dead),
+                            if (own != null && typedDead != null) "%.2f".format(typedDead + own) else "—",
+                            stringResource(R.string.wfs_unit_kn_m2)
+                        )
+                    }
+                }
+                item {
                     PremiumInputField(
                         clearCover, stringResource(R.string.wfs_cover), { clearCover = it },
                         modifier = Modifier.fillMaxWidth()
@@ -252,24 +274,24 @@ fun WaffleSlabScreen(
                         onClick = {
                             viewModel.clearResult()
                             viewModel.calculateWaffleSlab(
-                                lx = lx.toDoubleOrNull() ?: Double.NaN,
-                                ly = ly.toDoubleOrNull() ?: Double.NaN,
-                                ribSpacing = ribSpacing.toDoubleOrNull() ?: Double.NaN,
-                                ribWidth = ribWidth.toDoubleOrNull() ?: Double.NaN,
-                                ribHeight = ribHeight.toDoubleOrNull() ?: Double.NaN,
-                                toppingThickness = toppingThickness.toDoubleOrNull() ?: Double.NaN,
+                                lx = lx.parseUserDouble() ?: Double.NaN,
+                                ly = ly.parseUserDouble() ?: Double.NaN,
+                                ribSpacing = ribSpacing.parseUserDouble() ?: Double.NaN,
+                                ribWidth = ribWidth.parseUserDouble() ?: Double.NaN,
+                                ribHeight = ribHeight.parseUserDouble() ?: Double.NaN,
+                                toppingThickness = toppingThickness.parseUserDouble() ?: Double.NaN,
                                 solidHeadSize = 0.0,
                                 columnWidth = 0.0,
                                 columnDepth = 0.0,
-                                fcu = fcu.toDoubleOrNull() ?: Double.NaN,
-                                fy = fy.toDoubleOrNull() ?: Double.NaN,
-                                liveLoad = liveLoad.toDoubleOrNull() ?: Double.NaN,
-                                deadLoad = deadLoad.toDoubleOrNull() ?: Double.NaN,
-                                clearCover = clearCover.toDoubleOrNull() ?: Double.NaN,
+                                fcu = fcu.parseUserDouble() ?: Double.NaN,
+                                fy = fy.parseUserDouble() ?: Double.NaN,
+                                liveLoad = liveLoad.parseUserDouble() ?: Double.NaN,
+                                deadLoad = deadLoad.parseUserDouble() ?: Double.NaN,
+                                clearCover = clearCover.parseUserDouble() ?: Double.NaN,
                                 designCode = designCode,
                                 supportCase = supportCase,
                                 spanBasis = spanBasis,
-                                supportWidthMm = supportWidth.toDoubleOrNull() ?: 0.0
+                                supportWidthMm = supportWidth.parseUserDouble() ?: 0.0
                             )
                         },
                         modifier = Modifier.fillMaxWidth().height(52.dp),

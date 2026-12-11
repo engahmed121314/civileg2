@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.domain.validation.parseUserDouble
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.semantics.Role
@@ -15,6 +16,7 @@ import com.civileg.app.ui.responsive.dimens
 
 import com.civileg.app.domain.calculations.ValidationNotes
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.domain.calculations.utils.slabSelfWeightKnM2
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -23,6 +25,9 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import com.civileg.app.domain.validation.FieldKind
 import com.civileg.app.domain.validation.FieldSpec
 import com.civileg.app.domain.validation.FormValidator
+import com.civileg.app.ui.compose.validation.AdvancedAffordance
+import com.civileg.app.ui.compose.validation.AdvancedPanel
+import com.civileg.app.ui.compose.validation.ComputedLine
 import com.civileg.app.ui.compose.validation.FormErrorSummary
 import com.civileg.app.ui.compose.validation.ValidatedNumberField
 import com.civileg.app.ui.compose.validation.rememberFormValidationState
@@ -51,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.sp
 import com.civileg.app.domain.calculations.base.SlabSupportCondition
 import com.civileg.app.domain.calculations.utils.BbsGenerator
 import com.civileg.app.domain.calculations.utils.SlabLapContext
@@ -97,6 +103,9 @@ fun SlabScreen(
     var deadLoad by remember { mutableStateOf("2.5") }
     var liveLoad by remember { mutableStateOf("3.0") }
     var thickness by remember { mutableStateOf("150") }
+    // Today's contract, kept as the default: the typed dead load is the total and contains the slab.
+    var deadIncludesSelfWeight by remember { mutableStateOf(true) }
+    var showDeadAdvanced by remember { mutableStateOf(false) }
     var fcu by remember { mutableStateOf("25") }
     /** (previous code was ECP, the cleared number, new code): set when a code switch clears the strength field, dropped on the next edit of it. */
     var strengthNotice by remember { mutableStateOf<Triple<Boolean, String, DesignCode>?>(null) }
@@ -295,9 +304,63 @@ fun SlabScreen(
             reg("deadLoad", "liveLoad")
             item {
                 Row(modifier = Modifier.fillMaxWidth()) {
-                    ValidatedNumberField(form, "deadLoad", deadLoad, stringResource(R.string.slab_dl_label), { deadLoad = it; touch("deadLoad") }, Modifier.weight(1f))
+                    ValidatedNumberField(form, "deadLoad", deadLoad,
+                        stringResource(if (deadIncludesSelfWeight) R.string.slab_dl_label else R.string.slab_dead_load_excl),
+                        { deadLoad = it; touch("deadLoad") }, Modifier.weight(1f))
                     Spacer(Modifier.width(8.dp))
                     ValidatedNumberField(form, "liveLoad", liveLoad, stringResource(R.string.slab_ll_label), { liveLoad = it; touch("liveLoad") }, Modifier.weight(1f))
+                }
+            }
+
+            // This page adds no self-weight: the engine designs on the dead load exactly as typed, so the typed
+            // figure has to be the total. The slab's own weight is derived here so the engineer can build that
+            // total instead of guessing a thickness into it.
+            item {
+                val tsV = thickness.parseUserDouble()
+                val typedDead = deadLoad.parseUserDouble()
+                val ownWeight = tsV?.takeIf { it > 0.0 }?.let { slabSelfWeightKnM2(it) }
+                val beyondSlab = if (typedDead != null && ownWeight != null) typedDead - ownWeight else null
+                val deadUsed = when {
+                    typedDead == null -> null
+                    ownWeight == null -> typedDead
+                    deadIncludesSelfWeight -> typedDead
+                    else -> typedDead + ownWeight
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        AdvancedAffordance(
+                            expanded = showDeadAdvanced,
+                            onToggle = { showDeadAdvanced = !showDeadAdvanced },
+                            label = stringResource(R.string.slab_advanced)
+                        )
+                    }
+                    AdvancedPanel(showDeadAdvanced) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(
+                                checked = deadIncludesSelfWeight,
+                                onCheckedChange = { checked ->
+                                    deadIncludesSelfWeight = checked
+                                    touch("deadLoad")
+                                }
+                            )
+                            AppText(stringResource(R.string.slab_dead_includes_self), style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    ComputedLine(
+                        stringResource(R.string.slab_own_weight),
+                        ownWeight?.let { "%.2f".format(it) } ?: "—",
+                        stringResource(R.string.slab_unit_kn_m2)
+                    )
+                    ComputedLine(
+                        stringResource(R.string.slab_dead_beyond_slab),
+                        beyondSlab?.takeIf { it >= 0.0 }?.let { "%.2f".format(it) } ?: "—",
+                        stringResource(R.string.slab_unit_kn_m2)
+                    )
+                    ComputedLine(
+                        stringResource(R.string.slab_dead_used),
+                        deadUsed?.let { "%.2f".format(it) } ?: "—",
+                        stringResource(R.string.slab_unit_kn_m2)
+                    )
                 }
             }
 
@@ -345,7 +408,7 @@ fun SlabScreen(
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         if (selectedCode == DesignCode.ECP) {
-                            val fcuNow = fcu.toDoubleOrNull() ?: 25.0
+                            val fcuNow = fcu.parseUserDouble() ?: 25.0
                             val coverNow = com.civileg.app.domain.calculations.ecp.ECPSlab.slabCover(exposureClass, fcuNow)
                             AppText(stringResource(R.string.slab_exposure_cover, "%.0f".format(java.util.Locale.US, coverNow)), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -490,6 +553,7 @@ fun SlabScreen(
                             lx = checked.value("shortSpan"),
                             ly = checked.value("longSpan"),
                             deadLoad = checked.value("deadLoad"),
+                            deadIncludesSelfWeight = deadIncludesSelfWeight,
                             liveLoad = checked.value("liveLoad"),
                             fcu = checked.value("fcu"),
                             fy = checked.value("fy"),

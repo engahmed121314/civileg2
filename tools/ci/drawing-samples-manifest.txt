@@ -7,3 +7,6 @@ column column png,pdf,txt
 raft raft png,pdf,txt
 strip strip png,pdf,txt
 flat_slab flatslab png,pdf,txt
+# RefusalSurvivesBlurUiTest drives two pages - the column's biaxial case and the beam's - and publishes their
+# required-value refusal evidence under one folder, so the entry names both pages rather than inventing a route.
+column_beam refusal-blur txt

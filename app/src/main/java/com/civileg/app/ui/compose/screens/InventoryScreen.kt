@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.domain.validation.parseUserDouble
 import com.civileg.app.ui.responsive.dimens
 import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
@@ -392,7 +393,7 @@ fun AddInventoryItemDialog(onDismiss: () -> Unit, onConfirm: (String, InventoryT
             AppButton(
                 label = stringResource(R.string.add),
                 onClick = {
-                    onConfirm(name, type, quantity.toDoubleOrNull() ?: 0.0, unit, alertQty.toDoubleOrNull() ?: 0.0)
+                    onConfirm(name, type, quantity.parseUserDouble() ?: 0.0, unit, alertQty.parseUserDouble() ?: 0.0)
                 },
                 fillMaxWidth = false
             )

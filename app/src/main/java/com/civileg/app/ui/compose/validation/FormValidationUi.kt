@@ -32,6 +32,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.civileg.app.R
 import com.civileg.app.domain.validation.FieldIssue
+import com.civileg.app.domain.validation.FieldKind
+import com.civileg.app.domain.validation.FieldSpec
+import com.civileg.app.domain.validation.FormValidator
 import com.civileg.app.domain.validation.IssueCode
 import com.civileg.app.domain.validation.ValidationResult
 import com.civileg.app.ui.components.AppText
@@ -53,6 +56,13 @@ class FormValidationState {
     var errorCount by mutableIntStateOf(0)
         private set
 
+    /**
+     * Ids whose current issue came from a Design/Solve press rather than from leaving the field.
+     * A refusal that press made must survive the user's next ordinary action, so a completion check
+     * on a still-blank field may not clear it: the design has not run and the page would look accepted.
+     */
+    private val designRefusals = HashSet<String>()
+
     private val focusRequesters = HashMap<String, FocusRequester>()
     @OptIn(ExperimentalFoundationApi::class)
     private val bringIntoViewRequesters = HashMap<String, BringIntoViewRequester>()
@@ -66,19 +76,36 @@ class FormValidationState {
     /** Replace all issues with those of [result] (call on Solve/Design). */
     fun apply(result: ValidationResult) {
         _issues.clear()
-        result.issues.forEach { _issues[it.fieldId] = it }
+        designRefusals.clear()
+        result.issues.forEach {
+            _issues[it.fieldId] = it
+            designRefusals += it.fieldId
+        }
         errorCount = _issues.size
     }
 
+    /** True while this field's issue is the refusal a Design press made, not one a completion check raised. */
+    fun isDesignRefusal(id: String): Boolean = id in designRefusals
+
     /** The user edited [id]: its stale error goes away. */
     fun clear(id: String) {
+        designRefusals.remove(id)
         if (_issues.remove(id) != null) errorCount = _issues.size
+    }
+
+    /** Put one field's issue in place, or clear that field when [issue] is null. The others are untouched. */
+    fun setIssue(id: String, issue: FieldIssue?) {
+        if (issue == null) clear(id) else {
+            designRefusals.remove(id)
+            _issues[id] = issue
+            errorCount = _issues.size
+        }
     }
 
     fun clearAll(ids: Collection<String>) = ids.forEach { clear(it) }
 
     fun clearAll() {
-        _issues.clear(); errorCount = 0
+        _issues.clear(); designRefusals.clear(); errorCount = 0
     }
 
     /**
@@ -156,7 +183,11 @@ fun ValidatedNumberField(
     label: String,
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier,
-    crossMessages: Map<String, String> = emptyMap()
+    crossMessages: Map<String, String> = emptyMap(),
+    suffix: String? = null,
+    /** Shown under the field while it holds no error, such as the code's own value for an optional field. */
+    hint: String? = null,
+    onCompleted: (() -> Unit)? = null
 ) {
     val issue = form.issues[id]
     val reason = issue?.reasonText(crossMessages)
@@ -168,8 +199,35 @@ fun ValidatedNumberField(
             .validated(form, id)
             .semantics { if (reason != null) error(reason) },
         isError = issue != null,
-        supportingText = reason
+        supportingText = reason ?: hint,
+        suffix = suffix,
+        onCompleted = onCompleted
     )
+}
+
+/**
+ * Validate one field when the user leaves it, which is the only moment a number is finished.
+ * A blank field is not an error here: the user may simply not have reached it, and the Design
+ * press reports it. Everything else is reported at once, so no error appears mid-keystroke.
+ *
+ * Leaving a field blank does not clear a refusal the Design press already made on it. It did, and
+ * that was wrong: Design with a field empty marks it and focuses it, so the keyboard going away - the
+ * user's next ordinary action - blurred the field and wiped the mark while the design still had not
+ * run. The page then looked accepted and produced nothing. The mark now goes only when the field is
+ * edited or the next Design press replaces it.
+ */
+fun FormValidationState.checkOnComplete(
+    id: String,
+    raw: String,
+    kind: FieldKind,
+    min: Double? = null,
+    max: Double? = null
+) {
+    if (raw.isBlank()) {
+        if (!isDesignRefusal(id)) clear(id)
+        return
+    }
+    setIssue(id, FormValidator.validate(listOf(FieldSpec(id, raw, kind, null, min, max))).issues.firstOrNull())
 }
 
 /** "Fix N field(s) marked in red" line shown above the Solve/Design button after a failed attempt. */

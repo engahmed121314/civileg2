@@ -1,5 +1,7 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.domain.validation.parseUserDouble
+import com.civileg.app.domain.validation.parseUserInt
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.animation.*
@@ -1005,12 +1007,12 @@ private fun NodesTab(
                     fillMaxWidth = false,
                     style = AppButtonStyle.Text,
                     onClick = {
-                        val x = editX.toDoubleOrNull() ?: return@AppButton
-                        val y = editY.toDoubleOrNull() ?: return@AppButton
+                        val x = editX.parseUserDouble() ?: return@AppButton
+                        val y = editY.parseUserDouble() ?: return@AppButton
                         if (editingNode != null) {
                             viewModel.updateNode(editingNode!!.id, x, y, editSupport)
                             viewModel.setJointTransverseBeams(
-                                editingNode!!.id, editTransCount, editTransWidth.toDoubleOrNull() ?: 0.0
+                                editingNode!!.id, editTransCount, editTransWidth.parseUserDouble() ?: 0.0
                             )
                         } else {
                             viewModel.addNode(x, y, editSupport)
@@ -1299,8 +1301,8 @@ private fun MembersTab(
                             SteelSectionDrawing(
                                 sectionName = if (isAutoSection) "IPE 300" else editSteelSection,
                                 memberLengthMm = run {
-                                    val ni = nodes.find { it.id == editNodeI.toIntOrNull() }
-                                    val nj = nodes.find { it.id == editNodeJ.toIntOrNull() }
+                                    val ni = nodes.find { it.id == editNodeI.parseUserInt() }
+                                    val nj = nodes.find { it.id == editNodeJ.parseUserInt() }
                                     if (ni != null && nj != null) {
                                         (hypot(nj.x - ni.x, nj.y - ni.y) * 1000.0)
                                             .takeIf { it > 1.0 } ?: 6000.0
@@ -1321,14 +1323,14 @@ private fun MembersTab(
                     fillMaxWidth = false,
                     style = AppButtonStyle.Text,
                     onClick = {
-                        val nI = editNodeI.toIntOrNull() ?: return@AppButton
-                        val nJ = editNodeJ.toIntOrNull() ?: return@AppButton
+                        val nI = editNodeI.parseUserInt() ?: return@AppButton
+                        val nJ = editNodeJ.parseUserInt() ?: return@AppButton
                         val concreteSec = if (editMaterial == FrameMaterialType.Concrete)
                             ConcreteSectionProps(
-                                width = editWidth.toDoubleOrNull() ?: 250.0,
-                                depth = editDepth.toDoubleOrNull() ?: 500.0,
-                                fcu = editFcu.toDoubleOrNull() ?: 25.0,
-                                fy = editFy.toDoubleOrNull() ?: 400.0
+                                width = editWidth.parseUserDouble() ?: 250.0,
+                                depth = editDepth.parseUserDouble() ?: 500.0,
+                                fcu = editFcu.parseUserDouble() ?: 25.0,
+                                fy = editFy.parseUserDouble() ?: 400.0
                             ) else null
                         val steelSectionChoice = if (
                             editMaterial == FrameMaterialType.Steel &&
@@ -1510,8 +1512,8 @@ private fun LoadsTab(
                     fillMaxWidth = false,
                     style = AppButtonStyle.Text,
                     onClick = {
-                        val nid = nlNodeId.toIntOrNull() ?: return@AppButton
-                        viewModel.addNodalLoad(nid, nlFx.toDoubleOrNull() ?: 0.0, nlFy.toDoubleOrNull() ?: 0.0, nlMz.toDoubleOrNull() ?: 0.0, nlCase)
+                        val nid = nlNodeId.parseUserInt() ?: return@AppButton
+                        viewModel.addNodalLoad(nid, nlFx.parseUserDouble() ?: 0.0, nlFy.parseUserDouble() ?: 0.0, nlMz.parseUserDouble() ?: 0.0, nlCase)
                         showNodalDialog = false
                     }
                 )
@@ -1568,8 +1570,8 @@ private fun LoadsTab(
                     fillMaxWidth = false,
                     style = AppButtonStyle.Text,
                     onClick = {
-                        val mid = mlMemberId.toIntOrNull() ?: return@AppButton
-                        viewModel.addMemberLoad(mid, mlType, mlValue.toDoubleOrNull() ?: 0.0, mlPosition.toDoubleOrNull() ?: 0.0, mlCase)
+                        val mid = mlMemberId.parseUserInt() ?: return@AppButton
+                        viewModel.addMemberLoad(mid, mlType, mlValue.parseUserDouble() ?: 0.0, mlPosition.parseUserDouble() ?: 0.0, mlCase)
                         showMemberDialog = false
                     }
                 )
@@ -2301,7 +2303,7 @@ private fun OutOfPlaneHeField(
     var hadFocus by remember(memberId) { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
     val commit = {
-        val parsed = text.trim().toDoubleOrNull()?.takeIf { it > 0.0 }
+        val parsed = text.trim().parseUserDouble()?.takeIf { it > 0.0 }
         // Nothing changed: a user tapping through the card must not lose a solved result for nothing.
         if (parsed != declaredHeMm) onCommit(parsed)
     }

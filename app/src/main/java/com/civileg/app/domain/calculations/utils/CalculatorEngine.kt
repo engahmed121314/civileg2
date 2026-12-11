@@ -465,6 +465,12 @@ class CalculatorEngine @Inject constructor(
         /** Deflection/serviceability qualification; FALSE = not assessed
          * (explicit absence, not a pass), even with a declared bond class. */
         val serviceabilityAssessed: Boolean = false,
+        /** The dead load per m2 the design ran on, after the advanced option; 0 on a result saved before this line. */
+        val deadLoadUsedKnM2: Double = 0.0,
+        /** The slab's own weight the app derives, t x 25; 0 on a result saved before this line. */
+        val slabSelfWeightKnM2: Double = 0.0,
+        /** True when the typed figure already contained the slab's own weight: the contract every saved slab was made under. */
+        val deadIncludesSelfWeight: Boolean = true,
         /** Clear cover used by the engine for d; 0 = not recorded (legacy). The drawing must use this value. */
         val coverMm: Double = 0.0,
         /** Exposure class (ECP 203-2025 Table 4-13) the cover was taken for; 0 = not applicable/not recorded. */
@@ -1360,7 +1366,7 @@ class CalculatorEngine @Inject constructor(
         // ── Design axial load: include the column's own factored self-weight ──
         // The screen input is the load delivered by the superstructure; the column's own
         // weight is a dead action and must be factored by the code's dead-load factor.
-        val selfWeightKn = 25.0 * grossArea * memberLengthMm / 1e9
+        val selfWeightKn = columnSelfWeightKn(width, depth, memberLengthMm, isCircular)
         // SBC 304-CR-18 Table 5.3.1 Eq 5.3.1b is 1.4D + 1.7L, so a dead action takes 1.4 for SBC as for ECP.
         // The factor comes from DesignCode, so this site cannot drift from the code provisions again.
         val deadFactor = domainCode.getDeadLoadFactor()
@@ -2159,7 +2165,10 @@ class CalculatorEngine @Inject constructor(
         // The combination the beam is designed for. It defaults to gravity because every existing caller
         // designs gravity, and it is threaded to the engine instead of being assumed inside it: a seismic
         // combination reaches the 18.6.4.4 hoop requirements, and the result says which one was applied.
-        loadCombination: LoadCombination = LoadCombination.DEAD_LIVE
+        loadCombination: LoadCombination = LoadCombination.DEAD_LIVE,
+        // Clear cover to the stirrup, mm. Null keeps the code's own value (ECP 40, ACI 40, SBC 50), so every
+        // caller that does not pass it gets exactly the number it got before.
+        coverMm: Double? = null
     ): BeamResult {
         InputGuard.positive("width", width)
         InputGuard.positive("height", height)
@@ -2172,7 +2181,7 @@ class CalculatorEngine @Inject constructor(
         val domainCode = code
         val beamEngine = CalculationFactory.getBeamDesign(domainCode)
 
-        val selfWeight = if (autoIncludeSelfWeight) 25.0 * (width / 1000.0) * (height / 1000.0) else 0.0
+        val selfWeight = if (autoIncludeSelfWeight) beamSelfWeightKnPerM(width, height) else 0.0
         val wDl = deadLoad + selfWeight
         val wLl = liveLoad
         // The gravity pair comes from CodeProvisions and nowhere else. SBC 304-CR-2018 Table 5.3.1 Eq 5.3.1b is
@@ -2233,12 +2242,7 @@ class CalculatorEngine @Inject constructor(
         }
         val mu = maxOf(topMoment, bottomMoment)
 
-        val cover = when (code) {
-            DesignCode.ECP -> 40.0
-            DesignCode.ACI -> 40.0
-            DesignCode.SBC -> 50.0
-            else -> 40.0
-        }
+        val cover = coverMm ?: defaultBeamCoverMm(code)
 
         // ── Effective depth: cover + stirrup + half the main bar ──
         var stirrupDiameter = 8.0
@@ -2633,7 +2637,11 @@ class CalculatorEngine @Inject constructor(
         )
     }
 
-    fun designSlab(lx: Double, ly: Double, deadLoad: Double, liveLoad: Double, fcu: Double, fy: Double, ts: Double, preferredDiameter: Int, code: DesignCode, type: SlabType = SlabType.SOLID, prestressForce: Double = 0.0, dropPanelThickness: Double = 0.0, columnSize: Double = 400.0, openingWidth: Double = 0.0, openingLength: Double = 0.0, ribWidth: Double = 100.0, ribSpacing: Double = 500.0, exposureClass: Int = 1, deflectionConditionsConfirmed: Boolean = false, unitPriceConcrete: Double? = null, unitPriceSteel: Double? = null, supportCondition: com.civileg.app.domain.calculations.base.SlabSupportCondition = com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED): SlabResult {
+    fun designSlab(lx: Double, ly: Double, deadLoad: Double, liveLoad: Double, fcu: Double, fy: Double, ts: Double, preferredDiameter: Int, code: DesignCode, type: SlabType = SlabType.SOLID, prestressForce: Double = 0.0, dropPanelThickness: Double = 0.0, columnSize: Double = 400.0, openingWidth: Double = 0.0, openingLength: Double = 0.0, ribWidth: Double = 100.0, ribSpacing: Double = 500.0, exposureClass: Int = 1, deflectionConditionsConfirmed: Boolean = false, unitPriceConcrete: Double? = null, unitPriceSteel: Double? = null, supportCondition: com.civileg.app.domain.calculations.base.SlabSupportCondition = com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED,
+        // The typed figure is the total on this page: the engine adds nothing. False means the engineer's figure
+        // leaves the slab out, and the weight it leaves out is added here rather than by him.
+        deadIncludesSelfWeight: Boolean = true
+    ): SlabResult {
         InputGuard.positive("lx", lx)
         InputGuard.positive("ly", ly)
         InputGuard.positive("fcu", fcu)
@@ -2653,6 +2661,10 @@ class CalculatorEngine @Inject constructor(
             }
         }
 
+        // One number for the whole page: what the design runs on, and what the page prints. It is computed
+        // before the try so a refused design still reports the load it was refused on.
+        val ownWeightKnM2 = slabSelfWeightKnM2(ts)
+        val deadLoadUsed = if (deadIncludesSelfWeight) deadLoad else deadLoad + ownWeightKnM2
         return try {
             val domainCode = code
             
@@ -2661,7 +2673,7 @@ class CalculatorEngine @Inject constructor(
                 // P4-4 (§9.38): معاملات التحميل من CodeProvisions حسب الكود المختار
                 // (كانت 1.4D+1.6L ثابتة لكل الأكواد — ECP فقط)
                 val hordiProv = CodeProvisions.forCode(domainCode)
-                val wu = (hordiProv.loadFactorDead * deadLoad + hordiProv.loadFactorLive * liveLoad)
+                val wu = (hordiProv.loadFactorDead * deadLoadUsed + hordiProv.loadFactorLive * liveLoad)
                 val s = ribSpacing / 1000.0
                 val wuRib = wu * s
                 val span = max(lx, ly)
@@ -2700,6 +2712,8 @@ class CalculatorEngine @Inject constructor(
                 return SlabResult(
                     unitPriceConcrete = unitPriceConcrete, unitPriceSteel = unitPriceSteel,
                     type = type, thickness = ts, isSafe = res.isSafe, code = code,
+                    deadLoadUsedKnM2 = deadLoadUsed, slabSelfWeightKnM2 = ownWeightKnM2,
+                    deadIncludesSelfWeight = deadIncludesSelfWeight,
                     reinforcementMain = ReinforcementBar(spacing = res.barSpacing, diameter = res.barDiameter.toInt()),
                     momentX = muRib, utilizationRatio = res.utilizationRatio,
                     concreteVolume = concreteVol, steelWeight = steelW, cost = costVal,
@@ -2741,7 +2755,16 @@ class CalculatorEngine @Inject constructor(
                     fcu = fcu,
                     fy = fy,
                     liveLoad = liveLoad,
-                    deadLoad = deadLoad,
+                    // The waffle engine adds the panel's own weight itself (25 x (topping + rib)). deadLoadUsed
+                    // already carries it, on both switch positions: the total on, the typed figure plus t x 25 off.
+                    // Passing deadLoadUsed here counted the panel's own weight twice, so the panel was designed
+                    // for its own weight twice over. The engine gets the superimposed part and nothing else, which
+                    // makes the load it designs on the same number the page prints as the total.
+                    // A typed total below the panel's own weight cannot be a total: subtracting the weight the
+                    // engine adds back would hand it a negative superimposed load and it would refuse the design
+                    // with a message about a number the engineer never typed. Zero superimposed is the smallest
+                    // dead load a panel can have, and the warning below says the design ran on it.
+                    deadLoad = max(0.0, deadLoadUsed - ownWeightKnM2),
                     designCode = domainCode,
                     supportCase = WaffleSlabDesign.SupportCase.ON_COLUMNS
                 )
@@ -2759,6 +2782,8 @@ class CalculatorEngine @Inject constructor(
                     thickness = ts,
                     isSafe = waffleResult.isSafe,
                     code = code,
+                    deadLoadUsedKnM2 = deadLoadUsed, slabSelfWeightKnM2 = ownWeightKnM2,
+                    deadIncludesSelfWeight = deadIncludesSelfWeight,
                     reinforcementMain = ReinforcementBar(
                         spacing = barSpacing,
                         diameter = barDiameter,
@@ -2773,7 +2798,12 @@ class CalculatorEngine @Inject constructor(
                     // The ACI and SBC waffle engines produce no panel design; the ECP one does. Report that honestly
                     // so the verdict reader can tell "nothing attempted" from "a check failed".
                     assessedFailure = if (waffleResult.assessed) !waffleResult.isSafe else false,
-                    warnings = waffleResult.warnings,
+                    warnings = waffleResult.warnings + if (deadLoadUsed < ownWeightKnM2) listOf(
+                        "The typed dead load ${"%.2f".format(deadLoadUsed)} kN/m2 is below the panel's own weight " +
+                            "${"%.2f".format(ownWeightKnM2)} kN/m2, so it cannot be the total this page reads it as. " +
+                            "The panel was designed on its own weight plus the live load, which is the lightest " +
+                            "dead load it can have; correct the entered figure."
+                    ) else emptyList(),
                     safetyChecks = waffleResult.safetyChecks.map {
                         DesignSafetyCheck(it.name, it.calculated, it.limit, it.unit, it.passed, direction = it.direction)
                     }
@@ -2797,7 +2827,7 @@ class CalculatorEngine @Inject constructor(
             val longSpan = longM * 1000.0
             // kN/m² — D+L factored per code — P4-4: driven by CodeProvisions (§9.38)
             val prov = CodeProvisions.forCode(domainCode)
-            val wu = prov.loadFactorDead * deadLoad + prov.loadFactorLive * liveLoad    // من CodeProvisions — ECP 203-2025 3-2-1-1 / ACI,SBC §5.3.1
+            val wu = prov.loadFactorDead * deadLoadUsed + prov.loadFactorLive * liveLoad    // من CodeProvisions — ECP 203-2025 3-2-1-1 / ACI,SBC §5.3.1
             val isTwoWay = longM <= 2.0 * shortM
 
             val mainRes: SlabDesignResult
@@ -2987,6 +3017,8 @@ class CalculatorEngine @Inject constructor(
             return SlabResult(
                 type = type,
                 thickness = ts,
+                deadLoadUsedKnM2 = deadLoadUsed, slabSelfWeightKnM2 = ownWeightKnM2,
+                deadIncludesSelfWeight = deadIncludesSelfWeight,
                 // Strength (engine) + the code's own minimum-thickness/deflection limit, so a
                 // too-thin slab can never be reported as SAFE with all three codes.
                 isSafe = mainRes.isSafe && secondarySafe && flexureSafe && shearSafe && thicknessSafe && topMeshSafe,
@@ -3029,6 +3061,8 @@ class CalculatorEngine @Inject constructor(
         } catch (e: Exception) {
             // ADR-010: لا تُرجع isSafe=true عند الفشل — loud failure, no silent safe
             SlabResult(thickness = ts, isSafe = false, code = code, type = type,
+                deadLoadUsedKnM2 = deadLoadUsed, slabSelfWeightKnM2 = ownWeightKnM2,
+                deadIncludesSelfWeight = deadIncludesSelfWeight,
                 suggestions = listOf("Calculation failed: ${e.message?.take(200) ?: "Unknown error"} / فشل الحساب"))
         }
     }
