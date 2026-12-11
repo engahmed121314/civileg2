@@ -70,7 +70,7 @@ class WaffleSlabViewModel @Inject constructor(
         supportWidthMm: Double = 0.0
     ) {
         clearResult()
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.Default) {
             _isLoading.value = true
             _error.value = null
             try {
