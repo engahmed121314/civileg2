@@ -96,7 +96,7 @@ class DetailingStockTest {
         val (sp, warn) = ElementDxfDrawings.Detailing.ecpStockWire("ECP", "2", 13000.0, 40.0, 400.0, 30.0, false)
         // No lapped schedule for Ø40: the warning sends the fabricator to welded or mechanical splices.
         assertNull(sp)
-        assertTrue(warn!!.contains("4-2-5-4-1"))
+        assertTrue(warn!!.contains("lap splices"))
         assertTrue(warn.contains("NOT COMPUTED"))
         assertTrue(warn.contains("MARK 2"))
         // Ø32 itself still laps: the limit is OVER 32 mm.

@@ -25,9 +25,9 @@ import kotlin.math.ceil
  *  - ECP 4-2-2-1-5 item z: every 45-degree line from mid-depth to the support face must cross a shear bar within
  *    the effective 0.75 of its inclined length.
  *  - Flexure. A bar may leave the bottom layer only past the point where the bars left are enough for the moment,
- *    by the larger of d and (0.3 d + 10 db) (ECP 4-2-5-3); at least one third of the bottom bars stay straight into a
- *    simple support (ECP 4-2-5-3 item a, SBC 304-CR-2018 9.7.3.8.1).
- *  - Anchorage: the bent bar is developed beyond the point where it crosses mid-depth (ECP 4-2-5-2, Eq 4-66).
+ *    by the larger of d and (0.3 d + 10 db) (ECP bent-bar anchorage); at least one third of the bottom bars stay straight into a
+ *    simple support (ECP bent-bar anchorage, item a; SBC 304-CR-2018 9.7.3.8.1).
+ *  - Anchorage: the bent bar is developed beyond the point where it crosses mid-depth (ECP bent-bar anchorage, Eq 4-66).
  *
  * The moment diagram the bends are placed against is the case's own: [MomentDiagram] carries the moment and the shear at
  * the support the bends are measured from, and the flexural cut-off is the point where M(x) on that diagram equals the
@@ -222,7 +222,7 @@ object BeamBentUpBars {
 
     fun design(i: Input): Result {
         val ref = if (i.code == DesignCode.ECP)
-            "ECP 203-2025 4-2-2-1-4-1, 4-2-2-1-5 (Eq 4-35 to 4-39), 4-2-2-1-6, 4-2-5-2, 4-2-5-3"
+            "ECP 203-2025 4-2-2-1-4-1, 4-2-2-1-5 (Eq 4-35 to 4-39), 4-2-2-1-6, bent-bar anchorage"
         else
             (if (i.code == DesignCode.SBC) "SBC 304-CR-2018" else "ACI 318") + " 22.5.10.6, 9.7.6.2, 9.7.3.8.1"
         // The case decides before anything else does: a cantilever is in hogging over its whole length, so no bottom bar

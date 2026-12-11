@@ -139,7 +139,7 @@ class SlabBarDetailingTest {
             listOf(SlabBarDetailing.Group("B1", 12, 10, SlabBarDetailing.Role.BOTTOM, 13000.0)),
             ecp
         )
-        assertTrue(plan.notes.any { it.contains("4-2-5-4-1") })
+        assertTrue(plan.notes.any { it.contains("lap splices") })
         // Printed page numbers belong in code comments, not in notes the user reads: the clause and
         // equation numbers are what a user-facing note cites.
         assertTrue(plan.notes.none { it.contains("printed") })

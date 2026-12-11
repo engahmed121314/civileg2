@@ -47,10 +47,10 @@ object ColumnDrawingPackageBuilder {
 
         // The lap splice of the main bar is the code's, from ColumnLap, on the development length the app's one
         // development-length helper gives. It was 60 db, which no clause gives: 60 db is neither the compression lap of
-        // SBC 304-CR-18 25.5.5.1 nor the 1.3 lb tension lap of ECP 203-2025 4-2-5-4-1, and the two labels that
+        // SBC 304-CR-18 25.5.5.1 nor the 1.3 lb tension lap of ECP 203-2025 lap splices, and the two labels that
         // carried it ("ECP 203 §4-4" and "ACI 318 §10.7") do not contain a lap length at all.
         // A column of a special moment frame is not an input on this entity, so the branch is the ordinary one: a
-        // compression lap, which is the bond length in compression for ECP (4-2-5-4-1) and 25.5.5.1 for SBC/ACI.
+        // compression lap, which is the bond length in compression for ECP (the lap-splice clause) and 25.5.5.1 for SBC/ACI.
         val lapDevelopment = when (result.designCode) {
             DesignCode.ECP -> com.civileg.app.domain.calculations.beam.RcDevelopmentLength
                 .ecpCompression(result.fcu, result.fy, barDia.toDouble())

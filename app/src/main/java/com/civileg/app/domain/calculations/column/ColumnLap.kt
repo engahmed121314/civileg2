@@ -12,7 +12,7 @@ import kotlinx.parcelize.Parcelize
  * only turns it into the lap the code requires, or refuses to.
  *
  * SBC 304-CR-18 is ACI 318-14 clause for clause, so the SBC and ACI branches are one rule read from
- * the SBC print. ECP is its own rule, 4-2-5-4-1: the tension lap is 1.3 lb, and the compression lap is
+ * the SBC print. ECP is its own rule, the lap-splice clause: the tension lap is 1.3 lb, and the compression lap is
  * the bond length lb in compression itself, or the greater of the tension lap and (0.13 fy - 24) db
  * where fy is above 420.
  *
@@ -65,7 +65,7 @@ object ColumnLap {
      * @param ldBasis where [ldMm] came from, in the caller's words, so the printed note says which helper and
      *        which conversion produced the development length and not only the lap. Empty leaves it out.
      * @param tensionLdMm development length of the same bar in tension, mm, from RcDevelopmentLength. Read only
-     *        by the ECP compression branch above fy 420, where 4-2-5-4-1 item ذ takes the greater of the
+     *        by the ECP compression branch above fy 420, where the lap-splice clause, item ذ, takes the greater of the
      *        tension lap and (0.13 fy - 24) db; 0.0 everywhere else.
      */
     fun design(
@@ -100,11 +100,11 @@ object ColumnLap {
                     lengthMm = 1.3 * ldMm,
                     branch = Branch.TENSION,
                     spliceClass = "B",
-                    clause = "ECP 203-2025 4-2-5-4-1",
+                    clause = "ECP 203-2025 lap splices",
                     note = "$classNote. Tension lap 1.3 lb = 1.3 x ${fmt(ldMm)} = ${fmt(1.3 * ldMm)} mm.$ldNote"
                 )
             }
-            // 4-2-5-4-1 item د: at fy 420 or below the compression lap is the bond length in compression itself.
+            // Lap-splice clause, item د: at fy 420 or below the compression lap is the bond length in compression itself.
             // Item ذ: above fy 420 it is the greater of the tension lap and (0.13 fy - 24) db. [ldMm] is the
             // compression bond length on this branch, and [tensionLdMm] is the tension one, which only item ذ reads.
             val compressionLap: Double
@@ -128,7 +128,7 @@ object ColumnLap {
                 lengthMm = compressionLap,
                 branch = Branch.COMPRESSION,
                 spliceClass = "",
-                clause = "ECP 4-2-5-4-1",
+                clause = "ECP lap splices",
                 note = "$compressionNote$ldNote"
             )
         }

@@ -111,7 +111,7 @@ object BeamDrawingPackageBuilder {
                 shapeParams = BbsShapeParams(a = extraTopLen, b = 12.0 * extraTopDia),
                 startLocationMm = 0.0,
                 endLocationMm = extraTopLen,
-                clause = "ECP 203 §4-2-5"
+                clause = "ECP 203 development length"
             )
         )
 

@@ -46,7 +46,7 @@ class ColumnLapWiringTest {
             .ecpTension(30.0, 400.0, r.reinforcement.diameter.toDouble()).length
         assertTrue("the compression lap ${lap.lengthMm} mm is not shorter than the tension lap $tensionLap mm",
             lap.lengthMm < tensionLap)
-        assertTrue(lap.clause.contains("4-2-5-4-1"))
+        assertTrue(lap.clause.contains("lap splices"))
     }
 
     @Test
