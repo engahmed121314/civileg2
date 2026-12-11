@@ -538,6 +538,15 @@ class PageArtifactTest {
         /** The steel grade to pick when the page's grade is a picker rather than a typed field. */
         val grade: Int? = null,
         /**
+         * Dropdowns to set before the design tap, as (the text the field is showing, the option to pick).
+         *
+         * The field is named by its own value rather than by its caption because on some pages the caption is a
+         * separate label above a read-only field, so a pick by label taps the caption and nothing opens. The first
+         * element is therefore the page's default value: if the default moves, this pick fails loudly instead of
+         * silently leaving the page on a pattern the case did not intend.
+         */
+        val initialPicks: List<Pair<String, String>> = emptyList(),
+        /**
          * The DXF control, by the text it shows, for a page that exports from an ordinary button. Null means the
          * shared drawing toolbar icon, whose content description is drawing_export_dxf_desc.
          */
@@ -689,11 +698,32 @@ class PageArtifactTest {
             pickLabel = "Support condition (deflection check)", pickOption = "Simply supported",
             changeFrom = "the page default support condition", changeTo = "Simply supported"
         )
-        // Left for the first run's dumps: the steel page is seventeen fields with labels split between
-        // stringResource and a literal parameter, and the pile page keeps its selectors in read-only
-        // dropdowns and its numbers in PileInputField. A read against a real 01-page dump beats a guess.
-        "pile" -> PageSpec(open = "home_pile", design = "pile_design_button",
-            drawingAnchorRes = "pile_detail_drawing")
+        // The pile page: its numbers are PileInputFields labelled from string resources, its selectors are read-only
+        // dropdowns. The case is the one-pile cap, because a single pile is the only layout on this page whose critical
+        // section can leave the cap on three or more sides: with the pile at the centroid the section at d/2 is
+        // 2 x (0.4431 D + d/2) square against a cap of D + 2 x max(D/2 + 100, 200). At D 1000 that is 2301 mm at the
+        // 1500 mm thickness a 4.5-diameter spacing starts from, 51 mm past each edge of the 2200 mm cap. Two or four
+        // piles cannot reach three cut sides: the pile offsets and the cap they size grow together, so the section
+        // stays inside on every side at every spacing the field accepts.
+        //
+        // The driven change is the spacing, 3.0 to 4.5 diameters, and it moves two printed things: the cap rule line
+        // flips (3 diameters or less leaves the cap rows out of the verdict, above 3 applies the beam-shear and
+        // flexure checks), and pile punching goes from a computed stress against a capacity to the refusal that says
+        // no closed perimeter exists. The 3.0 is written out rather than left to the page default, so a changed
+        // default cannot quietly move what this case compares. Axial 300 kN on a D1000 pile in the default clay is
+        // inside the pile's own allowable capacity, so the sheet's verdict is not carried by an unrelated failure.
+        "pile" -> PageSpec(
+            open = "home_pile", design = "pile_design_button",
+            labels = listOf(
+                "Pile Diameter (mm)" to "1000", "Number of Piles" to "1",
+                "Spacing (x Dia)" to "3", "Axial Load (kN)" to "300"
+            ),
+            initialPicks = listOf("2x2" to "1x1"),
+            changeLabel = "Spacing (x Dia)", changeFrom = "3", changeTo = "4.5",
+            drawingAnchorRes = "pile_detail_drawing"
+        )
+        // Left for the first run's dump: the steel page is seventeen fields with labels split between
+        // stringResource and a literal parameter. A read against a real 01-page dump beats a guess.
         "steel" -> PageSpec(open = "home_steel", design = "steel_design_warehouse")
         else -> throw AssertionError(
             "no artifact case is wired for page '" + id + "': add it to specFor() in PageArtifactTest " +
@@ -708,6 +738,7 @@ class PageArtifactTest {
         for ((label, value) in s.labels) k.setField(label, value)
         for ((label, value) in s.labelsSub) setFieldSub(k, label, value)
         for ((label, index, value) in s.rows) setFieldAt(k, label, index, value)
+        for ((showing, option) in s.initialPicks) k.pick(showing, option)
         k.hideKeyboard()
         // A page whose steel grade is a picker needs one chosen before Design, or the page refuses to design.
         s.grade?.let { BeamGradePicker.select(rule, it) }
