@@ -209,7 +209,7 @@ class FootingViewModel @Inject constructor(
                 reviewNotes = listOf(
                     "REVIEW ONLY - NOT A FABRICATION DETAIL",
                     "Cover ${res.coverMm.toInt()} mm from the calc",
-                    "Bar values: SBC 304-CR-2018 Table 25.3.1 (90 deg hook 12 db, bend 6 db)",
+                    com.civileg.app.domain.calculations.detailing.HookGeometry.LEG_NOTE,
                     "Same bars both directions (the calc gives one spacing)",
                     // The status sentence is its own note. Run into the sentence above it, it was one long line the
                     // notes block wrapped at the character budget, and at a footing size that put the break between
