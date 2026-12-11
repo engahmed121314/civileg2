@@ -271,7 +271,7 @@ fun FootingScreen(
                 )
                 val cls = exposureClass.trim().toIntOrNull()
                 if (cls != null && cls in 1..3) {
-                    val tableMm = FootingCover.tableCoverMm(cls, fcu.toDoubleOrNull() ?: 0.0, barDiameter.toDoubleOrNull() ?: 0.0)
+                    val tableMm = FootingCover.tableCoverMm(cls, fcu.toDoubleOrNull() ?: 0.0, ENGINE_BAR_FALLBACK_DIAMETER.toDouble())
                     Text(
                         stringResource(R.string.footing_cover_table_hint, tableMm.let { if (it == it.toInt().toDouble()) it.toInt().toString() else it.toString() }),
                         fontSize = 11.sp
@@ -447,7 +447,7 @@ fun FootingScreen(
                             // A typed cover wins. Otherwise an exposure class fills it from Table 4-13, floored at the largest bar
                             // diameter as the table's footnote requires. Neither = the app's cast-in-ground default.
                             coverMm = checked.valueOrNull("coverMm") ?: checked.valueOrNull("exposureClass")?.toInt()?.let { cls ->
-                                FootingCover.tableCoverMm(cls, checked.value("fcu"), checked.value("barDiameter"))
+                                FootingCover.tableCoverMm(cls, checked.value("fcu"), ENGINE_BAR_FALLBACK_DIAMETER.toDouble())
                             },
                             p = checked.value("axialLoad"),
                             ps = if (combined) null else checked.value("axialServiceLoad"),
