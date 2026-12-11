@@ -700,6 +700,13 @@ class PageArtifactTest {
         val design: String? = null,
         val designText: String? = null,
         val tagged: List<Pair<String, String>> = emptyList(),
+        /**
+         * For a page that shows its fields in tabs: the test tag of the tab that holds each tagged field.
+         *
+         * A tab composes only its own fields, so a field on another tab is not in the tree at all and scrolling
+         * to it times out. A field with no entry here is expected on the tab the page opens with.
+         */
+        val taggedTabs: Map<String, String> = emptyMap(),
         val labels: List<Pair<String, String>> = emptyList(),
         val labelsSub: List<Pair<String, String>> = emptyList(),
         val rows: List<Triple<String, Int, String>> = emptyList(),
@@ -712,6 +719,8 @@ class PageArtifactTest {
         val changeTo: String = "",
         /** The steel grade to pick when the page's grade is a picker rather than a typed field. */
         val grade: Int? = null,
+        /** For a page whose grade picker sits on an input tab: the tag of that tab. */
+        val gradeTab: String? = null,
         /**
          * The DXF control, by the text it shows, for a page that exports from an ordinary button. Null means the
          * shared drawing toolbar icon, whose content description is drawing_export_dxf_desc.
@@ -735,6 +744,15 @@ class PageArtifactTest {
                 "liveLoad" to "10", "fcu" to "30", "barDiameter" to "16"
             ),
             changeTag = "span", changeFrom = "6.0", changeTo = "6.5",
+            // The beam page keeps its fields on four input tabs and a tab composes only its own, so each
+            // field is typed on the tab that holds it, which is how the page is used.
+            taggedTabs = mapOf(
+                "width" to "beam_tab_main_bars", "height" to "beam_tab_main_bars",
+                "span" to "beam_tab_main_bars", "barDiameter" to "beam_tab_main_bars",
+                "deadLoad" to "beam_tab_additional", "liveLoad" to "beam_tab_additional",
+                "fcu" to "beam_tab_additional"
+            ),
+            gradeTab = "beam_tab_main_bars",
             grade = 420
         )
         "column" -> PageSpec(
@@ -867,13 +885,19 @@ class PageArtifactTest {
     /** One page, one artifact set, in the shape the stairs and footing cases established. */
     private fun pageCase(k: SampleKit, id: String, s: PageSpec) {
         k.open(s.open)
-        for ((tag, value) in s.tagged) setTaggedField(tag, value)
+        for ((tag, value) in s.tagged) {
+            s.taggedTabs[tag]?.let { openTab(k, it) }
+            setTaggedField(tag, value)
+        }
         for ((label, value) in s.labels) k.setField(label, value)
         for ((label, value) in s.labelsSub) setFieldSub(k, label, value)
         for ((label, index, value) in s.rows) setFieldAt(k, label, index, value)
         k.hideKeyboard()
         // A page whose steel grade is a picker needs one chosen before Design, or the page refuses to design.
-        s.grade?.let { BeamGradePicker.select(rule, it) }
+        s.grade?.let {
+            s.gradeTab?.let { tab -> openTab(k, tab) }
+            BeamGradePicker.select(rule, it)
+        }
 
         val design = designMatcher(k, s)
         val beforeDesign = k.screenTexts()
@@ -944,6 +968,7 @@ class PageArtifactTest {
             val beforeDump = k.dump("04-before-input-change")
             val beforeLines = beforeDump.lines().filter { it.isNotBlank() }.toSet()
             if (tag != null) {
+                s.taggedTabs[tag]?.let { openTab(k, it) }
                 setTaggedField(tag, s.changeTo)
             } else if (label != null) {
                 if (s.changeSub) setFieldSub(k, label, s.changeTo) else k.setField(label, s.changeTo)
@@ -1009,6 +1034,17 @@ class PageArtifactTest {
         }
         rule.onAllNodes(m)[index].performTextReplacement(value)
         rule.waitForIdle()
+    }
+
+    /**
+     * Open an input tab by its test tag, for a page whose fields live behind tabs.
+     *
+     * The page composes only the open tab's fields, so a field on another tab is not in the tree at all and
+     * scrolling to it would time out. Tapping the tab first is what a person does, and it keeps the artifact a
+     * picture of the page as it is used rather than of every tab at once.
+     */
+    private fun openTab(k: SampleKit, tabTag: String) {
+        k.tap(hasTestTag(tabTag))
     }
 
     private fun setTaggedField(id: String, value: String) {
