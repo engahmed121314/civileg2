@@ -6,6 +6,7 @@ import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.domain.calculations.ecp.EcpcCrackWidth
 import com.civileg.app.utils.RebarCalculator
 import com.civileg.app.utils.RebarCalculator.WeightResult
 import com.civileg.app.utils.RebarCalculator.DevelopmentLengthResult
@@ -276,7 +277,8 @@ class RebarToolViewModel : ViewModel() {
         barDiameter: Double,
         barSpacing: Double,
         coverToBarCenter: Double,
-        limitingWidth: Double
+        thickness: Double,
+        section: EcpcCrackWidth.Section
     ) {
         _isLoading.value = true
         _errorMessage.value = null
@@ -285,11 +287,10 @@ class RebarToolViewModel : ViewModel() {
             InputGuard.positive("barDiameter", barDiameter)
             InputGuard.positive("barSpacing", barSpacing)
             InputGuard.nonNegative("coverToBarCenter", coverToBarCenter)
-            InputGuard.positive("limitingWidth", limitingWidth)
+            InputGuard.positive("thickness", thickness)
 
             _crackResult.value = RebarCalculator.crackWidth(
-                steelStress, barDiameter, barSpacing, coverToBarCenter,
-                limitingWidth = limitingWidth
+                steelStress, barDiameter, barSpacing, coverToBarCenter, thickness, section
             )
         } catch (e: IllegalArgumentException) {
             _errorMessage.value = "Invalid input / مدخلات غير صالحة: ${e.message}"

@@ -2,6 +2,7 @@ package com.civileg.app.utils
 
 
 import com.civileg.app.domain.calculations.beam.RcDevelopmentLength
+import com.civileg.app.domain.calculations.ecp.EcpcCrackWidth
 import kotlin.math.*
 
 /**
@@ -104,16 +105,29 @@ object RebarCalculator {
         val totalBars: Int
     )
 
+    /** Why a crack-width check produced no width. A check that could not be made is not a pass. */
+    enum class CrackWidthNotComputed(val sentence: String) {
+        NO_THICKNESS("The check needs the element thickness.")
+    }
+
     data class CrackWidthResult(
-        val crackWidth: Double,
-        val meanStrain: Double,
+        /** null when the check could not be made; [notComputed] then says why. */
+        val crackWidth: Double?,
+        val meanStrain: Double?,
         val effectiveModularRatio: Double,
         val steelStress: Double,
         val barSpacing: Double,
         val coverToBarCenter: Double,
-        val isAcceptable: Boolean,
+        /** null when the check could not be made. */
+        val isAcceptable: Boolean?,
         val limitingCrackWidth: Double,
-        val notes: List<String>
+        val notes: List<String>,
+        /**
+         * Set when the print's limit on fs could not be applied, naming why. The sentence the row
+         * shows for it lives in the string resources.
+         */
+        val capNoteReason: EcpcCrackWidth.CapNote? = null,
+        val notComputed: CrackWidthNotComputed? = null
     )
 
     // ══════════════════════════════════════════════════════════════
@@ -690,41 +704,75 @@ object RebarCalculator {
     // ══════════════════════════════════════════════════════════════
 
     /**
-     * Simplified crack width calculation.
-     * wk = 3.4 * εm * acr
+     * Crack width to the ECP print, through EcpcCrackWidth so the app has one implementation of it.
      *
-     * where:
-     *   εm = mean steel strain allowing for tension stiffening
-     *   acr = distance from the point considered to the surface of the nearest longitudinal bar
+     * The tool works on a 1000 mm strip: the tension steel per metre comes from the bar diameter and
+     * the spacing, the strip is the section width, and t_cef is the print's 2.5 x the distance from
+     * the tension face to the steel. The slab cap on t_cef needs a neutral axis depth, which this
+     * tool does not ask for, so the strip is treated as a beam; that leaves t_cef larger than a slab
+     * would give, which makes the width larger, so the tool errs towards reporting a crack rather
+     * than towards passing one. The note on the result says so.
      *
-     * Mean strain: εm = εs - (1 - As,req/As,prov) * (fctm/Es)
-     * Simplified: εm ≈ fs / Es (for design purposes)
-     *
-     * Limiting crack width: 0.3mm (normal) or 0.2mm (aggressive)
+     * fs is capped when a cap is supplied. The code points at Table (1-م-1) in the Elastic Method
+     * appendix for the grade's allowable working stress, so with no cap the width is computed from
+     * the service stress itself and the result carries the reason the cap was not applied.
      */
     fun crackWidth(
-        steelStress: Double,       // N/mm² (service stress in reinforcement)
-        barDiameter: Double,       // mm
-        barSpacing: Double,        // mm (c/c)
-        coverToBarCenter: Double,  // mm (from concrete surface to bar center)
-        es: Double = 200000.0,     // N/mm² (steel modulus)
-        limitingWidth: Double = 0.3 // mm
+        steelStress: Double,
+        barDiameter: Double,
+        barSpacing: Double,
+        coverToBarCenter: Double,
+        thickness: Double,
+        section: EcpcCrackWidth.Section,
+        steelStressCapMpa: Double? = null,
+        es: Double = 200_000.0
     ): CrackWidthResult {
+        val limitingWidth = section.allowableMm
+        if (thickness <= 0.0) {
+            return CrackWidthResult(
+                crackWidth = null, meanStrain = null, effectiveModularRatio = es / 30000.0,
+                steelStress = steelStress, barSpacing = barSpacing, coverToBarCenter = coverToBarCenter,
+                isAcceptable = null, limitingCrackWidth = limitingWidth,
+                notes = listOf(CrackWidthNotComputed.NO_THICKNESS.sentence),
+                notComputed = CrackWidthNotComputed.NO_THICKNESS
+            )
+        }
+        val barArea = PI * barDiameter * barDiameter / 4.0
+        val steelPerMetre = barArea / barSpacing * 1000.0
+        val geometry = EcpcCrackWidth.Geometry(
+            widthMm = 1000.0,
+            totalDepthMm = thickness,
+            coverToSteelCentroidMm = coverToBarCenter,
+            steelAreaMm2 = steelPerMetre
+        )
+        val inputs = EcpcCrackWidth.Inputs(
+            geometry = geometry,
+            barDiameterMm = barDiameter,
+            steelStressMpa = steelStress,
+            steelStressCapMpa = steelStressCapMpa,
+            // The tool does not compute a cracking moment, so the member is taken as cracked and the
+            // printed bracket reduces to its strain term. Said plainly in the notes.
+            steelStressAtCrackingMpa = 0.0,
+            section = section,
+            coefficients = EcpcCrackWidth.Coefficients(
+                beta = EcpcCrackWidth.Beta.Load,
+                beta1 = EcpcCrackWidth.Beta1.RIBBED,
+                beta2 = EcpcCrackWidth.Beta2.SHORT_TERM,
+                k1 = EcpcCrackWidth.K1.FromSection(EcpcCrackWidth.Surface.RIBBED),
+                k2 = EcpcCrackWidth.K2.Bending
+            ),
+            steelModulusMpa = es
+        )
+        val r = EcpcCrackWidth.result(inputs)
+
         val notes = mutableListOf<String>()
-
-        // Mean strain
-        val meanStrain = steelStress / es
-        notes.add("Mean strain εm = fs/Es = $steelStress/$es = ${"%.6f".format(meanStrain)}")
-
-        // Distance to nearest bar surface (acr)
-        val acr = coverToBarCenter
-        notes.add("Distance to bar center acr = $acr mm")
-
-        // Crack width: wk = 3.4 * εm * acr
-        val wk = 3.4 * meanStrain * acr
-        notes.add("Crack width wk = 3.4 × ${"%.6f".format(meanStrain)} × $acr = ${"%.3f".format(wk)} mm")
-
-        // Bar spacing check
+        notes.add("Steel per metre: ${"%.1f".format(steelPerMetre)} mm² from Ø${"%.0f".format(barDiameter)} at ${"%.0f".format(barSpacing)} mm")
+        notes.add("Effective tension area: b ${"%.0f".format(geometry.widthMm)} × t_cef ${"%.1f".format(r.tCefMm)} mm², rho_r = ${"%.5f".format(r.rhoR)}")
+        notes.add("s_rm = 50 + 0.25 × k1 × k2 × Ø / rho_r = ${"%.1f".format(r.sRmMm)} mm")
+        notes.add("eps_sm = fs / Es = ${"%.6f".format(r.epsSm)} with fs = ${"%.1f".format(r.steelStressUsedMpa)} N/mm²")
+        if (r.steelStressCapped) notes.add("fs was capped at ${"%.1f".format(r.steelStressUsedMpa)} N/mm²")
+        notes.add("wk = beta × s_rm × eps_sm = ${"%.3f".format(r.widthMm)} mm against ${"%.2f".format(r.allowableMm)} mm for the section")
+        notes.add("The slab cap on t_cef is not applied: this tool treats the strip as a beam, which gives a larger t_cef and a wider crack than a slab would.")
         if (barSpacing > 0) {
             val maxSpacing = when {
                 steelStress > 200 -> 125.0
@@ -734,8 +782,6 @@ object RebarCalculator {
             }
             notes.add("Max spacing for fs=${"%.0f".format(steelStress)} N/mm²: ${"%.0f".format(maxSpacing)} mm")
         }
-
-        // Bar diameter check
         val maxDia = when {
             steelStress > 200 -> 10.0
             steelStress > 160 -> 12.0
@@ -743,28 +789,20 @@ object RebarCalculator {
             else -> 20.0
         }
         if (barDiameter > maxDia) {
-            notes.add("⚠ Bar diameter ${"%.0f".format(barDiameter)}mm > max recommended ${"%.0f".format(maxDia)}mm for this stress level")
+            notes.add("Bar diameter ${"%.0f".format(barDiameter)} mm is above the ${"%.0f".format(maxDia)} mm recommended at this stress")
         }
 
-        val isAcceptable = wk <= limitingWidth
-        notes.add(
-            if (isAcceptable) {
-                "✓ Crack width ${"%.3f".format(wk)}mm ≤ limit ${limitingWidth}mm — OK"
-            } else {
-                "✗ Crack width ${"%.3f".format(wk)}mm > limit ${limitingWidth}mm — NOT OK"
-            }
-        )
-
         return CrackWidthResult(
-            crackWidth = wk,
-            meanStrain = meanStrain,
-            effectiveModularRatio = es / 30000.0, // assuming Ec for reference
+            crackWidth = r.widthMm,
+            meanStrain = r.epsSm,
+            effectiveModularRatio = es / 30000.0,
             steelStress = steelStress,
             barSpacing = barSpacing,
             coverToBarCenter = coverToBarCenter,
-            isAcceptable = isAcceptable,
-            limitingCrackWidth = limitingWidth,
-            notes = notes
+            isAcceptable = r.isSafe,
+            limitingCrackWidth = r.allowableMm,
+            notes = notes,
+            capNoteReason = r.capNoteReason
         )
     }
 
