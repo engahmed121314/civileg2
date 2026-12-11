@@ -601,15 +601,6 @@ def fill_by_label(label, value, name):
             scroll_up(1)
     return False
 
-def sweep(prefix, n=5):
-    """Capture, scroll, repeat; stop when two screens in a row are identical (bottom reached). n is the cap."""
-    prev = None
-    for k in range(n):
-        shot(f"{prefix}-{k}"); dump(f"{prefix}-{k}")
-        cur = open(f"{out}/{prefix}-{k}.png", "rb").read()
-        if cur == prev: break
-        prev = cur
-        scroll_up(2)
 if os.path.exists("tools/ci/EXPORT_ONLY") or os.path.exists("tools/ci/ALLPAGES_ONLY"):
     # PDF and DXF export proof for the priority pages: open, calculate, tap the export, capture, restart between pages.
     pages = [
