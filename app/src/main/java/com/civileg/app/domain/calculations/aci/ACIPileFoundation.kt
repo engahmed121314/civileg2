@@ -302,6 +302,10 @@ class ACIPileFoundation : PileFoundationDesign {
             lateralLoad = input.lateralLoad,
             columnWidth = input.columnWidth,
             columnLength = input.columnLength,
+            // The cover the pile SECTION was detailed to. On this engine that is the cap cover field, which is
+            // what designPileReinforcement reads for d - not the cover entered on the page, which reaches the
+            // cap's effective depth only. Carried so the card and the sheet print the value the design used.
+            coverMm = input.capConcreteCover,
             capacityResult = capacity,
             groupResult = groupResult,
             settlementResult = settlement,

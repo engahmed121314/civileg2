@@ -567,6 +567,7 @@
     <string name="design_caution">Caution: Preliminary Design Only</string>
     <string name="consultant_ratio">Utilization of assessed checks</string>
     <string name="view_elevation">Elevation</string>
+    <string name="drawing_view_sheet">Sheet</string>
     <string name="view_section">Section</string>
     <string name="view_reinforcement">Reinforcement</string>
     <string name="save_design_in_project">Save in Project Vault</string>
@@ -732,6 +733,7 @@
     <string name="pile_ex">ex (m)</string>
     <string name="pile_ey">ey (m)</string>
     <string name="pile_scour">Scour Depth (m)</string>
+    <string name="pile_input_refusal">Check these fields, each needs a number: %1$s. Nothing was calculated and no design is shown.</string>
     <string name="pile_design_button">Design Foundation</string>
     <string name="pile_designing">Designing...</string>
     <string name="pile_safe">Design is SAFE</string>

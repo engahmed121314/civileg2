@@ -19,7 +19,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -41,12 +40,12 @@ import com.civileg.app.ui.compose.components.drawings.InteractiveDrawingScreen
 import com.civileg.app.ui.compose.components.drawings.ProfessionalPileDrawing
 import com.civileg.app.ui.compose.components.drawings.pileDrawingSummary
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
-import com.civileg.app.utils.ComposeDrawingCaptureUtil
 import com.civileg.app.utils.captureToAndroidBitmap
 import com.civileg.app.domain.calculations.utils.BbsGenerator
 import com.civileg.app.domain.calculations.utils.BoqEstimator
+import com.civileg.app.domain.calculations.pile.PileField
+import com.civileg.app.domain.calculations.pile.PileInputCheck
 import com.civileg.app.viewmodel.PileFoundationViewModel
-import kotlinx.coroutines.launch
 import com.civileg.app.ui.defaultDesignCode
 import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
@@ -56,6 +55,9 @@ import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
 
 @OptIn(ExperimentalMaterial3Api::class)
+/** The view-mode index that shows the export sheet. It is the page's default, and the four card modes follow it. */
+private const val PILE_SHEET_VIEW_MODE = 4
+
 @Composable
 fun PileFoundationScreen(
     viewModel: PileFoundationViewModel = hiltViewModel(),
@@ -67,16 +69,10 @@ fun PileFoundationScreen(
     val isExporting by viewModel.isExporting.observeAsState(false)
     val error by viewModel.error.observeAsState()
 
-    // PDF drawing capture: the export embeds the view that is on screen right now.
-    val pdfCaptureLayer = ComposeDrawingCaptureUtil.rememberDrawingCaptureLayer()
-    val captureScope = rememberCoroutineScope()
-    val density = LocalDensity.current
-    val config = LocalConfiguration.current
-    val screenWidthPx = (config.screenWidthDp * density.density).toInt()
-    val screenHeightPx = (config.screenHeightDp * density.density).toInt()
-    // Hoisted out of the drawing item so the invisible capture area (below the list) can
-    // render the same tab the user has selected.
-    var selectedViewMode by remember { mutableStateOf(0) }
+    // The page opens on the sheet, because the sheet is what the export writes. A fifth tab he has to think to
+    // tap would only make the fix possible; opening on it means the first drawing he sees is the one that leaves
+    // the office, and the four interactive modes stay one tap away.
+    var selectedViewMode by remember { mutableStateOf(PILE_SHEET_VIEW_MODE) }
 
     // Show errors via Snackbar
     val snackbarHostState = remember { SnackbarHostState() }
@@ -615,56 +611,105 @@ fun PileFoundationScreen(
 
             // ─── DESIGN BUTTON ────────────────────────────────────
             item {
-                val inputValid = axialLoad.toDoubleOrNull()?.let { it > 0 } == true
-                        && pileDiameter.toDoubleOrNull()?.let { it > 0 } == true
-                        && pileLength.toDoubleOrNull()?.let { it > 0 } == true
-                        && fcu.toDoubleOrNull()?.let { it > 0 } == true
-                        && fy.toDoubleOrNull()?.let { it > 0 } == true
-                        && numberOfPiles.toIntOrNull()?.let { it > 0 } == true
-
+                // Every field on the page is required and refused by name when it is not a number. The parse
+                // defaults that used to stand behind these arguments - cu 50 kPa, phi 30, gamma 18, water table
+                // 5 m, embedment 1.5 m, safety factor 3, cap cover 75 mm, column 400x400 - were reachable, because
+                // the button only checked six fields: a cleared soil field designed on a number the app chose and
+                // printed a sheet that looked computed. Now nothing is calculated unless every field the page shows
+                // parses, and the message names the ones that did not.
                 AppButton(
                     label = stringResource(R.string.pile_design_button),
                     onClick = {
-                        if (!inputValid) return@AppButton
-                        viewModel.excavationDepthM = excavationDepth.toDoubleOrNull() ?: 0.0
-                        viewModel.workingSpaceM = workingSpace.toDoubleOrNull() ?: 0.5
-                        viewModel.blindingThicknessM = blindingThickness.toDoubleOrNull() ?: 0.0
+                        val refused = mutableListOf<String>()
+                        // The rules live in PileInputCheck, which is pure Kotlin and tested on the JVM: this page
+                        // keeps the field order and the names, the check keeps what "valid" means.
+                        fun req(labelRes: Int, raw: String, rule: PileField.Rule): Double? {
+                            val v = PileInputCheck.valueOf(PileField(labelRes, raw, rule))
+                            if (v == null) refused += context.getString(labelRes)
+                            return v
+                        }
+                        val nDia = req(R.string.pile_diameter, pileDiameter, PileField.Rule.POSITIVE)
+                        val nLen = req(R.string.pile_length, pileLength, PileField.Rule.POSITIVE)
+                        val nPiles = req(R.string.pile_num_piles, numberOfPiles, PileField.Rule.WHOLE_AT_LEAST_ONE)
+                        val nSpacing = req(R.string.pile_spacing_dia, spacing, PileField.Rule.POSITIVE)
+                        val nAxial = req(R.string.pile_axial_load, axialLoad, PileField.Rule.NON_NEGATIVE)
+                        val nLateral = req(R.string.pile_lateral_load, lateralLoad, PileField.Rule.NON_NEGATIVE)
+                        val nMoment = req(R.string.pile_moment_load, momentLoad, PileField.Rule.NON_NEGATIVE)
+                        val nFcu = req(if (selectedCode == DesignCode.ECP) R.string.pile_fcu else R.string.slab_fc_cylinder_label, fcu, PileField.Rule.POSITIVE)
+                        val nFy = req(R.string.pile_fy_cap, fy, PileField.Rule.POSITIVE)
+                        val nFyp = req(R.string.pile_fy_pile, fyp, PileField.Rule.POSITIVE)
+                        val nGamma = req(R.string.pile_gamma, gammaSoil, PileField.Rule.POSITIVE)
+                        val nWater = req(R.string.pile_water_table, waterTableDepth, PileField.Rule.NON_NEGATIVE)
+                        val nEmbed = req(R.string.pile_embedment, embedmentDepth, PileField.Rule.NON_NEGATIVE)
+                        val nFos = req(R.string.pile_fos, safetyFactor, PileField.Rule.POSITIVE)
+                        val nEx = req(R.string.pile_ex, eccentricityX, PileField.Rule.ANY)
+                        val nEy = req(R.string.pile_ey, eccentricityY, PileField.Rule.ANY)
+                        val nScour = req(R.string.pile_scour, scourDepth, PileField.Rule.NON_NEGATIVE)
+                        val nCapCover = req(R.string.pile_conc_cover, capCover, PileField.Rule.POSITIVE)
+                        val nColW = req(R.string.pile_col_width, columnWidth, PileField.Rule.POSITIVE)
+                        val nColL = req(R.string.pile_col_length, columnLength, PileField.Rule.POSITIVE)
+                        val nExcav = req(R.string.boq_excavation_depth, excavationDepth, PileField.Rule.NON_NEGATIVE)
+                        val nWork = req(R.string.boq_working_space, workingSpace, PileField.Rule.NON_NEGATIVE)
+                        val nBlind = req(R.string.boq_blinding_thickness, blindingThickness, PileField.Rule.NON_NEGATIVE)
+                        // cu is on the page for clay and rock only, phi for sand only. The field that is shown is
+                        // required; the other is passed as absent, never as the text sitting in its box, because
+                        // that text survives a soil switch and would otherwise reach a design it was not typed for.
+                        val strength = PileInputCheck.strengthsFor(
+                            soilType = selectedSoilType,
+                            cuText = cu,
+                            phiText = phi,
+                            cuLabelRes = if (selectedSoilType == SoilType.ROCK) R.string.pile_qu_rock else R.string.pile_cu,
+                            phiLabelRes = R.string.pile_phi
+                        )
+                        if (strength.refused.isNotEmpty()) refused += strength.refused.map { context.getString(it) }
+                        val nCu = strength.cu
+                        val nPhi = strength.phi
+                        if (refused.isNotEmpty()) {
+                            viewModel.reportInputError(context.getString(R.string.pile_input_refusal, refused.joinToString(", ")))
+                            return@AppButton
+                        }
+                        viewModel.excavationDepthM = nExcav!!
+                        viewModel.workingSpaceM = nWork!!
+                        viewModel.blindingThicknessM = nBlind!!
                         calculatedCode = selectedCode
                         viewModel.designPileFoundation(
                             pileType = selectedPileType,
-                            pileDiameter = pileDiameter.toDouble()!!,
-                            pileLength = pileLength.toDouble()!!,
-                            numberOfPiles = numberOfPiles.toInt()!!,
-                            spacing = spacing.toDouble() ?: 3.0,
-                            axialLoad = axialLoad.toDouble()!!,
-                            lateralLoad = lateralLoad.toDoubleOrNull() ?: 0.0,
-                            momentLoad = momentLoad.toDoubleOrNull() ?: 0.0,
-                            fcu = fcu.toDouble()!!,
-                            fy = fy.toDouble()!!,
-                            fyp = fyp.toDoubleOrNull() ?: fy.toDouble()!!,
+                            pileDiameter = nDia!!,
+                            pileLength = nLen!!,
+                            numberOfPiles = nPiles!!.toInt(),
+                            spacing = nSpacing!!,
+                            axialLoad = nAxial!!,
+                            lateralLoad = nLateral!!,
+                            momentLoad = nMoment!!,
+                            fcu = nFcu!!,
+                            fy = nFy!!,
+                            fyp = nFyp!!,
                             soilType = selectedSoilType,
-                            cu = cu.toDoubleOrNull() ?: 50.0,
-                            phi = phi.toDoubleOrNull() ?: 30.0,
-                            gammaSoil = gammaSoil.toDoubleOrNull() ?: 18.0,
-                            waterTableDepth = waterTableDepth.toDoubleOrNull() ?: 5.0,
-                            embedmentDepth = embedmentDepth.toDoubleOrNull() ?: 1.5,
-                            safetyFactor = safetyFactor.toDoubleOrNull() ?: 3.0,
+                            cu = nCu!!,
+                            phi = nPhi!!,
+                            gammaSoil = nGamma!!,
+                            waterTableDepth = nWater!!,
+                            embedmentDepth = nEmbed!!,
+                            safetyFactor = nFos!!,
                             loadCase = selectedLoadCase,
                             pileGroupPattern = selectedPattern,
-                            eccentricityX = eccentricityX.toDoubleOrNull() ?: 0.0,
-                            eccentricityY = eccentricityY.toDoubleOrNull() ?: 0.0,
-                            scourDepth = scourDepth.toDoubleOrNull() ?: 0.0,
-                            capConcreteCover = capCover.toDoubleOrNull() ?: 75.0,
-                            columnWidth = columnWidth.toDoubleOrNull() ?: 400.0,
-                            columnLength = columnLength.toDoubleOrNull() ?: 400.0,
+                            eccentricityX = nEx!!,
+                            eccentricityY = nEy!!,
+                            scourDepth = nScour!!,
+                            capConcreteCover = nCapCover!!,
+                            columnWidth = nColW!!,
+                            columnLength = nColL!!,
                             code = selectedCode,
-                            soilModulusEsMpa = soilModulusEs.toDoubleOrNull() ?: 0.0,
-                            allowableSettlementMm = allowableSettlement.toDoubleOrNull() ?: 0.0,
-                            settlingLayerDepth = settlingLayerDepth.toDoubleOrNull()
+                            // The three settlement fields are the only optional ones on the page: blank means not
+                            // entered, and the engine reports the settlement row as not assessed rather than
+                            // inventing a modulus.
+                            soilModulusEsMpa = soilModulusEs.toDoubleOrNull()?.takeIf { it > 0.0 } ?: 0.0,
+                            allowableSettlementMm = allowableSettlement.toDoubleOrNull()?.takeIf { it > 0.0 } ?: 0.0,
+                            settlingLayerDepth = settlingLayerDepth.toDoubleOrNull()?.takeIf { it > 0.0 }
                         )
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    enabled = !isLoading && inputValid,
+                    enabled = !isLoading,
                     loading = isLoading,
                     icon = Icons.Default.Engineering
                 )
@@ -948,15 +993,7 @@ fun PileFoundationScreen(
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AppButton(
                             label = stringResource(R.string.pile_pdf_report),
-                            onClick = {
-                                captureScope.launch {
-                                    val captureBitmap = try {
-                                        pdfCaptureLayer.captureToAndroidBitmap()
-                                    } catch (_: Exception) { null }
-                                    viewModel.pendingDrawingBitmap = captureBitmap
-                                    viewModel.exportToPdf(context) { }
-                                }
-                            },
+                            onClick = { viewModel.exportToPdf(context) { } },
                             modifier = Modifier.weight(1f),
                             enabled = !isExporting,
                             loading = isExporting,
@@ -974,11 +1011,17 @@ fun PileFoundationScreen(
                         title = stringResource(R.string.pile_detail_drawing),
                         subtitle = stringResource(R.string.pile_drawing_sub),
                         drawingHeightDp = drawingHeight,
-                        viewModes = listOf(stringResource(R.string.view_all), stringResource(R.string.slab_view_plan), stringResource(R.string.view_section), stringResource(R.string.view_elevation)),
+                        viewModes = listOf(stringResource(R.string.view_all), stringResource(R.string.slab_view_plan), stringResource(R.string.view_section), stringResource(R.string.view_elevation), stringResource(R.string.drawing_view_sheet)),
                         selectedViewMode = selectedViewMode,
                         onViewModeChanged = { selectedViewMode = it },
                         drawingContent = {
-                            ProfessionalPileDrawing(
+                            // The sheet view is the drawing the DXF and PDF exports write, drawn by the same vector
+                            // code: what he sees here is what leaves the office. The other four modes are the
+                            // interactive card, one tap away.
+                            val sheet = remember(res) { viewModel.buildDxfDrawing() }
+                            if (selectedViewMode == PILE_SHEET_VIEW_MODE && sheet != null) {
+                                com.civileg.app.ui.compose.components.drawings.DxfSheetView(sheet, Modifier.fillMaxSize())
+                            } else ProfessionalPileDrawing(
                                 pileDiameter = res.pileDiameterMm,
                                 pileLength = res.pileLengthM,
                                 numberOfPiles = res.numberOfPiles,
@@ -996,7 +1039,10 @@ fun PileFoundationScreen(
                                 capRebarDia = cap.flexuralReinforcement.diameter,
                                 capRebarCount = cap.flexuralReinforcement.bars,
                                 soilType = res.soilType,
-                                viewMode = selectedViewMode,
+                                cover = res.coverMm,
+                                // A missing sheet still has to draw something; the card's "all" view is the honest
+                                // stand-in, and it is the card's numbers, not a second drawing of the sheet's.
+                                viewMode = if (selectedViewMode == PILE_SHEET_VIEW_MODE) 0 else selectedViewMode,
                                 designCode = calculatedCode,
                                 resultSummary = pileDrawingSummary(res),
                                 modifier = Modifier.fillMaxWidth()
@@ -1009,45 +1055,10 @@ fun PileFoundationScreen(
             item { Spacer(modifier = Modifier.height(32.dp)) }
         }
 
-        // Invisible duplicate of the on-screen drawing, rendered at the selected view mode, so
-        // the exported PDF shows exactly what the user is looking at. The ViewModel still falls
-        // back to PdfDrawingGenerator.generatePileDrawing when no capture is available.
-        result?.let { res ->
-            val cap = res.capResult
-            val group = res.groupResult
-            val reinf = res.pileReinforcement
-            ComposeDrawingCaptureUtil.DrawingCaptureArea(
-                captureLayer = pdfCaptureLayer,
-                widthPx = screenWidthPx,
-                heightPx = screenHeightPx
-            ) {
-                Box(modifier = Modifier.background(Color(0xFF1A1A2E))) {
-                    ProfessionalPileDrawing(
-                        pileDiameter = res.pileDiameterMm,
-                        pileLength = res.pileLengthM,
-                        numberOfPiles = res.numberOfPiles,
-                        pileSpacing = group.spacing,
-                        pattern = group.pattern,
-                        capWidth = cap.capWidth,
-                        capLength = cap.capLength,
-                        capThickness = cap.capThickness,
-                        columnWidth = res.columnWidth,
-                        columnLength = res.columnLength,
-                        longitBars = reinf.longitudinalBars,
-                        longitDia = reinf.longitudinalDiameter,
-                        tiesDia = reinf.tiesDiameter,
-                        tiesSpacing = reinf.tiesSpacing,
-                        capRebarDia = cap.flexuralReinforcement.diameter,
-                        capRebarCount = cap.flexuralReinforcement.bars,
-                        soilType = res.soilType,
-                        viewMode = selectedViewMode,
-                        designCode = calculatedCode,
-                        resultSummary = pileDrawingSummary(res),
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-            }
-        }
+        // There is no invisible second drawing on this page any more. It existed so the PDF could be built from a
+        // capture of the card, with a comment claiming the PDF then showed what the user was looking at - which was
+        // never true, because the export renders the sheet first. The report now carries the sheet, and the sheet is
+        // a view on this page, so the two cannot part company.
         // Loading overlay
         if (isLoading) {
             Box(
