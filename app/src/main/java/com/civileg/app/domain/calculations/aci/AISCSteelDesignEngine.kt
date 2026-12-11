@@ -1345,7 +1345,7 @@ class AISCSteelDesignEngine {
             warnings = warnings,
             codeNotes = codeNotes,
             warningsEn = warningsEn,
-            codeNotesEn = codeNotesEn
+            codeNotesEn = codeNotesEn,
             calculationTrace = trace
         )
     }
