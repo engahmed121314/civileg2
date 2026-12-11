@@ -53,8 +53,14 @@ class ECPOrdinaryWallVerdictTest {
         assertTrue("(ب) says it was not evaluated", noteB.contains("not evaluated"))
         assertTrue("the sheet says which condition failed",
             r.codeNotes.any { it.contains("Not exempt under 6-5-3-6 (أ)") })
+        // The refusal used to say only that the capacity was not established, which reads as a missing read rather
+        // than a scoped clause. It now names the reason: the wall shear provision is scoped by 6-8-3-1 to ductile
+        // walls forming part of the seismic-force-resisting system, and the print gives no wall shear clause outside
+        // that section. The assertion moves with the sentence, and the reason is asserted too, not just the absence.
         assertTrue("the sheet says the capacity is not established here",
-            r.codeNotes.any { it.contains("no shear strength equation for an ordinary wall") })
+            r.codeNotes.any { it.contains("the wall's shear capacity is not established here") })
+        assertTrue("the sheet does not say why the capacity is not established",
+            r.codeNotes.any { it.contains("6-8-3") && it.contains("seismic-force-resisting system") })
         val bare = (r.codeNotes + r.warnings).filter { it.contains("not exempt", ignoreCase = true) }
             .filterNot { it.contains("under 6-5-3-6 (أ)") }
         assertTrue("no line says not exempt without naming the condition: " + bare, bare.isEmpty())

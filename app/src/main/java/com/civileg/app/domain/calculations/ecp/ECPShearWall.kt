@@ -300,7 +300,14 @@ class ECPShearWall : ShearWallDesign {
                 input.shearForce, quarterAxial, "kN", exemptA, direction = CheckDirection.CAPACITY))
             codeNotes.add("6-5-3-6 (ب) mean service shear stress <= 0.40 N/mm2: not evaluated - this page holds the factored shear force only, and no service load case is entered here")
             if (!exemptA) {
-                codeNotes.add("Not exempt under 6-5-3-6 (أ), and this page does not design ordinary wall shear: 6-5 gives no shear strength equation for an ordinary wall, so the wall's shear capacity is not established here and the next step is the engineer's.")
+                // The silence was the defect: an ordinary wall correctly gets no shear row, and used to say nothing
+                // about why, which reads as a gap. The reason is the scope clause, not a missing read: the wall shear
+                // provision sits in 6-8-3, and 6-8-3-1 limits that whole section to ductile structural walls forming
+                // part of the seismic-force-resisting system. Chapter 4's shear family is beams, slabs, footings,
+                // punching, shear friction and short cantilevers; 6-8-3-6 covers elements outside the seismic system
+                // with ductility and design-force requirements and gives no shear strength equation. So the print
+                // gives no wall shear clause outside 6-8-3, and no equation is invented to fill the gap.
+                codeNotes.add("Not exempt under 6-5-3-6 (أ), and this page does not design ordinary wall shear: ECP 203-2025's wall shear provision sits in 6-8-3, whose scope clause limits it to ductile structural walls forming part of the seismic-force-resisting system, and the print gives no wall shear clause outside that section, so the wall's shear capacity is not established here and the next step is the engineer's.")
             }
         }
         if (input.wallType != WallType.ORDINARY) {
