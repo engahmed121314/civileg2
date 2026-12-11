@@ -1,5 +1,7 @@
 package com.civileg.app.viewmodel
 
+import kotlinx.coroutines.Dispatchers
+
 import com.civileg.app.domain.entities.DesignCode
 
 import androidx.lifecycle.LiveData
@@ -113,7 +115,7 @@ class SlabViewModel @Inject constructor(
         InputGuard.positive("preferredDiameter", preferredDiameter)
 
         this.slabSupportCondition = supportCondition
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.Default) {
             _isLoading.value = true
             pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
             try {
