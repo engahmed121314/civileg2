@@ -442,7 +442,8 @@ class ECPFooting : FootingDesign {
         val nominalSpacing = floor(1000.0 / nominalBars)
 
         // 6. المسافة بين القضبان — slab max spacing per ECP 203-2025, which defers
-        // slabs to §6-2-1-2-4 (2018 cite §7-1-3-3 superseded)
+        // slabs to the code's maximum spacing between slab reinforcement in moment regions. The print's own
+        // deferral for it lands on a two-way slab clause, so the number is left off (2018 cite §7-1-3-3 superseded)
         val maxSpacing = min(250.0, min(3.0 * d, 750.0))
         val finalSpacing = nominalSpacing.coerceIn(minSpacing, maxSpacing)
         val actualBars = ceil(1000.0 / finalSpacing).toInt()
