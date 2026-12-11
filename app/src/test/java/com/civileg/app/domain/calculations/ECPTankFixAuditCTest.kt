@@ -3,6 +3,8 @@ package com.civileg.app.domain.calculations
 import com.civileg.app.domain.calculations.base.TankType
 import com.civileg.app.domain.calculations.ecp.ECPTank
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -89,5 +91,61 @@ class ECPTankFixAuditCTest {
         // fy=400, H=4000 -> t = max(4000/12*1000, 200) = 333.3 -> ceil25 = 350; asMin = 0.004*1000*350 = 1400
         val r = engine.calculateTank(6000.0, 6000.0, 4000.0, 3500.0, 35.0, 400.0, TankType.CIRCULAR_ELEVATED)
         assertTrue("asRequired=${r.wallReinforcement.astRequired}", r.wallReinforcement.astRequired >= 1400.0)
+    }
+
+    @Test
+    fun circularUnsupportedGrade_claimsNoCrackControlAndNamesTheGradeAndTheBar() {
+        // fy 400 is the page's default and has no printed service-stress row, so the circular wall may not claim crack
+        // control at it. The engine refuses the grade, writes no crack-control row and no crack-control verdict, and
+        // says in a note which grade and which bar it could not find a printed row for.
+        val c = engine.calculateTank(6000.0, 6000.0, 4000.0, 3500.0, 35.0, 400.0, TankType.CIRCULAR_ELEVATED)
+        // What this pins: the function's contract, that a grade with no printed row has no allowable stress rather than
+        // an interpolated one. The behaviour this control exists for is asserted below it - no row, a note naming the
+        // grade, and a verdict that rests on the hoop area - so if the function's shape ever changes, this line is the
+        // one to re-read, not the one that decides whether the fallback regressed.
+        assertNull("fy 400 is not a tabulated service-stress grade", ECPTank.allowableServiceStress(10.0, 400.0))
+        // An absence guard over an empty list is true of nothing, so the engine must first be shown to have written its
+        // rows: the hoop steel row is the one this case cannot be without.
+        assertNotNull(
+            "the hoop row must exist before a crack row can be absent: " + c.safetyChecks.map { it.name },
+            c.safetyChecks.firstOrNull { it.name == "Wall Hoop Steel, Two Layers" }
+        )
+        assertTrue(
+            "no crack-control row may be written at a grade with no printed row: " + c.safetyChecks.map { it.name },
+            c.safetyChecks.none { it.name.contains("Crack", ignoreCase = true) || it.name.contains("Service Steel Stress", ignoreCase = true) }
+        )
+        // Read from both printed channels, not one: master carries this sentence in the wall result's codeNotes, and the
+        // tank branch moves the engine's statements to the result's codeRefs. A control that reads one channel goes red
+        // on the other for a reason that has nothing to do with the fallback.
+        val printed = (c.wallReinforcement.codeNotes + c.codeRefs).joinToString(" | ")
+        listOf("Hoop bar", "400", "4-14", "4-15", "MPa").forEach { token ->
+            assertTrue("the printed notes must carry '" + token + "': " + printed, printed.contains(token))
+        }
+        // What the page reports instead is the hoop area, provided against required. That is not a crack-control pass,
+        // and this asserts it as the area it is.
+        assertTrue(
+            "provided " + c.wallReinforcement.astProvided + " against required " + c.wallReinforcement.astRequired,
+            c.wallReinforcement.astProvided >= c.wallReinforcement.astRequired
+        )
+    }
+
+    @Test
+    fun circularUnsupportedGrade_verdictStillRestsOnTheHoopArea() {
+        // Negative control for the crack-control fallback. At fy 400 there is no printed row, so the hoop verdict has to
+        // be the area check and nothing else. This case cannot meet the area: T = 9.81 x 6.0 m x 104 m = 6121 kN/m, so
+        // the required hoop steel is 6121 x 1.4 x 1000 / (400 / 1.15) = 24 633 mm2/m over the two faces, while the
+        // largest bar the selection offers in its congested branch is 25 mm at 50 mm centres = 19 635 mm2/m over the two
+        // faces. A fallback that returned a pass instead of the area check would call this safe, and this is the
+        // assertion that fails when it does.
+        val c = engine.calculateTank(208000.0, 208000.0, 6500.0, 6000.0, 35.0, 400.0, TankType.CIRCULAR_ELEVATED)
+        assertFalse(
+            "the hoop verdict must be the area check, not a pass: provided " + c.wallReinforcement.astProvided +
+                " against required " + c.wallReinforcement.astRequired,
+            c.wallReinforcement.isSafe
+        )
+        assertTrue(
+            "an under-provided hoop must be named: " + c.wallReinforcement.warnings,
+            c.wallReinforcement.warnings.isNotEmpty()
+        )
     }
 }
