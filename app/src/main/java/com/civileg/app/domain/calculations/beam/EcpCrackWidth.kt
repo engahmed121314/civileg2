@@ -20,7 +20,18 @@ import kotlin.math.sqrt
  * 0.50 in pure bending and 1.00 in pure tension (Eq 4-86); beta1 is 0.80 ribbed and 0.50 plain;
  * beta2 is 1.00 short-term and 0.50 sustained or repeated; beta is 1.70 for a crack opened by load. beta is the
  * ratio of the maximum to the mean spacing, so it multiplies the whole s_rm term; it is not a factor inside it.
- * The factor k of the restraint path does not appear in the equation at all.
+ * The factor k of the restraint path does not appear in the equation at all. Whoever builds that path reads the
+ * print's 4-69 and 4-70 for three things this load path never needs, and none of them is the two-branch k of the
+ * lecture tables:
+ *
+ *   1. k has three branches, not two: 0.80 where the restraint is intrinsic, 0.80 or 0.50 for a rectangular section
+ *      by its height, and 1.00 where the tensile stress comes from extrinsic restraint - a deformation imposed on the
+ *      element from outside it, as opposed to the element's own shrinkage or thermal movement.
+ *   2. Where the element is stressed by restraint of a dimensional change, beta1 may be taken equal to beta2. The
+ *      load path's 0.80 and 1.00 above are not the pair that path uses.
+ *   3. The effective tension area is the section width times h_cf, with h_cf 2.5 * (t - d) for a beam and, for a
+ *      slab, capped at (t - c)/3 with c measured from the compression side. The beam form is what the code below
+ *      implements; the slab cap is not implemented and no slab path calls this object yet.
  *
  * The beam design takes ribbed longitudinal bars, so the constants below are the ribbed, short-term, pure-bending
  * ones. A plain-bar or sustained-load member needs k1 1.60, beta1 0.50 and beta2 0.50, which no page asks for yet;
@@ -31,10 +42,10 @@ import kotlin.math.sqrt
  * measured from the tension face up to the level of the tension-steel centroid. Acef = b * h_cf, rho_r = As / Acef.
  * The factor 2.5 belongs to the beam drawing: the slab drawing, Fig 4-24(b), takes a different depth.
  *
- * LIMIT. This Acef is Fig 4-24(a), beams: h_cf = 2.5 * (t - d). The slab form is not settled in the print read:
- * the label under Fig 4-24(b) shows a coefficient before the parenthesis, most likely 2.5, so the slab depth may
- * be the lesser of 2.5 * (C_c + phi/2) and (t - c)/3. A slab path must not call this function until that is
- * settled. Today only the four ECP beam design paths call it.
+ * LIMIT. This Acef is Fig 4-24(a), beams: h_cf = 2.5 * (t - d). Fig 4-24(b), slabs, takes a different depth - the
+ * 2.5-based depth capped at (t - c)/3 with c measured from the compression side, which is item 3 of the block above.
+ * This object implements the beam form only: a slab path must not call it until that depth is built here, and today
+ * only the four ECP beam design paths call it.
  *
  * The print's own item 3 cross-refers to "equation (4-16)" where the surrounding text is Eq 4-83 to 4-85, a slip
  * in the code itself. Quoted as printed where quoted, never corrected to 4-84.
