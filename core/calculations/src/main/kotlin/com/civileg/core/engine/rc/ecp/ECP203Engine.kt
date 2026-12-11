@@ -154,7 +154,7 @@ object ECP203Engine {
     }
 
     // =========================================================================
-    // 2. قص الكمرات (Beams Shear) — ECP 203 Cl. 4-2-3
+    // 2. قص الكمرات (Beams Shear) — ECP 203 Cl. 4-2-2-1
     // =========================================================================
 
     data class BeamShearInput(
@@ -166,22 +166,25 @@ object ECP203Engine {
 
     data class BeamShearResult(
         val quMpa: Double,          // إجهاد القص الأقصى المسلط (MPa)
-        val qcuMpa: Double,         // إجهاد القص الآمن للخرسانة غير المشرخة (MPa)
+        val qcuMpa: Double,         // مقاومة الخرسانة قبل التشـرح (MPa)، 4-2-2-1-3
+        val qcuCrackedMpa: Double,  // مقاومة الخرسانة بعد التشـرح (MPa)، 4-2-2-1-3
+        val qsuMpa: Double,         // إجهاد القص الذي يحمله التسليح الجذعي (MPa)، 4-2-2-1-4
         val quMaxMpa: Double,       // الحد الأقصى المسموح به لإجهاد القص (MPa)
         val isConcreteSafeAlone: Boolean, // هل الخرسانة تكفي بمفردها؟
         val isSafe: Boolean,
-        val codeReference: String = "ECP 203 Cl. 4-2-3"
+        val codeReference: String = "ECP 203 Cl. 4-2-2-1"
     )
 
     /**
      * فحص إجهاد القص الأقصى:
      * qu = Qu / (b * d)
-     * qu_max = 0.70 * √(fcu / γc) ≤ 4.0 MPa
+     * q_cu غير مشروخة = 0.16 * √(fcu / γc) — 4-2-2-1-3، Eq [4-29]
+     * q_cu مشروخة = 0.12 * √(fcu / γc) — 4-2-2-1-3، Eq [4-30]
+     * q_su = qu - q_cu(مشروخة) — 4-2-2-1-4، Eq [4-33]
+     * qu_max = 0.70 * √(fcu / γc) ≤ 4.4 MPa — 4-2-2-1-2، Eq [4-27]، Table 4-3
      * إذا qu > qu_max -> SectionUnsafeShearException
      */
-    // NOT REACHABLE FROM ANY SCREEN (no caller in app or core main code). qcuMpa below is 0.24*sqrt(fcu/gamma_c),
-    // which is the q_sub cap of Eq 4-39, not a concrete shear resistance (Eq 4-29 is 0.16*sqrt(fcu/gamma_c), printed 4-19).
-    // It overstates capacity by 50 percent. Correct it before anyone calls this function.
+    // NOT REACHABLE FROM ANY SCREEN (no caller in app or core main code).
     fun checkBeamShear(input: BeamShearInput): BeamShearResult {
         val b = input.widthMm
         val d = input.depthMm
@@ -189,14 +192,16 @@ object ECP203Engine {
         val quN = input.quKn * 1000.0
 
         val quMpa = quN / (b * d)
-        val qcuMpa = 0.24 * sqrt(fcu / GAMMA_C) // ECP 203 Cl. 4-2-3-1
-        val quMaxMpa = min(4.0, 0.70 * sqrt(fcu / GAMMA_C)) // ECP 203 Cl. 4-2-3-2
+        val qcuMpa = 0.16 * sqrt(fcu / GAMMA_C) // ECP 203 Cl. 4-2-2-1-3, Eq [4-29], قبل التشـرح
+        val qcuCrackedMpa = 0.12 * sqrt(fcu / GAMMA_C) // ECP 203 Cl. 4-2-2-1-3, Eq [4-30], بعد التشـرح
+        val qsuMpa = max(0.0, quMpa - qcuCrackedMpa) // ECP 203 Cl. 4-2-2-1-4, Eq [4-33]
+        val quMaxMpa = min(4.4, 0.70 * sqrt(fcu / GAMMA_C)) // ECP 203 Cl. 4-2-2-1-2, Eq [4-27], Table 4-3
 
         if (quMpa > quMaxMpa) {
             throw SectionUnsafeShearException(
                 quActualMpa = quMpa,
                 quMaxMpa = quMaxMpa,
-                codeReference = "ECP 203 Cl. 4-2-3-2",
+                codeReference = "ECP 203 Cl. 4-2-2-1-2",
                 message = String.format(
                     Locale.US,
                     "Nominal shear stress qu = %.2f MPa exceeds maximum limit qu_max = %.2f MPa for section %dx%d mm (fcu=%.1f MPa). Web crushing hazard, increase cross-section.",
@@ -208,6 +213,8 @@ object ECP203Engine {
         return BeamShearResult(
             quMpa = quMpa,
             qcuMpa = qcuMpa,
+            qcuCrackedMpa = qcuCrackedMpa,
+            qsuMpa = qsuMpa,
             quMaxMpa = quMaxMpa,
             isConcreteSafeAlone = quMpa <= qcuMpa,
             isSafe = true

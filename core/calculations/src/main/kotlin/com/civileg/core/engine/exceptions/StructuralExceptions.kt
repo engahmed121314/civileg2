@@ -33,11 +33,11 @@ class RebarCongestionException(
 
 /**
  * Raised when the nominal shear stress exceeds maximum legal limit (diagonal compression failure of the web).
- * ECP 203 Cl. 4-2-3-2 / ACI 318 Cl. 22.5.1.2 / SBC 304 Cl. 22.5.1.2
+ * ECP 203 Cl. 4-2-2-1-2 / ACI 318 Cl. 22.5.1.2 / SBC 304 Cl. 22.5.1.2
  */
 class SectionUnsafeShearException(
     val quActualMpa: Double,
     val quMaxMpa: Double,
-    codeReference: String = "ECP 203 Cl. 4-2-3-2",
+    codeReference: String = "ECP 203 Cl. 4-2-2-1-2",
     message: String = "Shear stress qu = ${String.format("%.2f", quActualMpa)} MPa exceeds maximum permissible limit qu_max = ${String.format("%.2f", quMaxMpa)} MPa. Increasing stirrups cannot help — web crushing hazard, cross-section (b×d) or f_cu must be increased."
 ) : StructuralEngineeringException(message, codeReference)

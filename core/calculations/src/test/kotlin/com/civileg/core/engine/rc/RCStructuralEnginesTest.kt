@@ -98,8 +98,14 @@ class RCStructuralEnginesTest {
         val expectedQu = (120.0 * 1000.0) / (250.0 * 500.0) // 0.96 MPa
         assertEquals(expectedQu, result.quMpa, 0.001)
 
-        val expectedQcu = 0.24 * Math.sqrt(30.0 / 1.5) // ~1.073 MPa
-        assertEquals(expectedQcu, result.qcuMpa, 0.005)
+        // Printed values: concrete alone is 0.16 sqrt(fcu/gamma_c) before cracking (Eq [4-29]) and
+        // 0.12 sqrt(fcu/gamma_c) after cracking (Eq [4-30]); the web steel carries q_su = qu - q_cu(cracked), Eq [4-33].
+        val expectedQcuUncracked = 0.16 * Math.sqrt(30.0 / 1.5) // 0.7155 MPa, was 0.24 -> 1.0733
+        assertEquals(expectedQcuUncracked, result.qcuMpa, 0.005)
+        val expectedQcuCracked = 0.12 * Math.sqrt(30.0 / 1.5) // 0.5367 MPa
+        assertEquals(expectedQcuCracked, result.qcuCrackedMpa, 0.005)
+        assertEquals(expectedQu - expectedQcuCracked, result.qsuMpa, 0.005) // 0.4233 MPa
+        assertFalse("0.96 MPa exceeds the printed 0.7155 MPa concrete-alone resistance", result.isConcreteSafeAlone)
         assertTrue("Shear must be safe", result.isSafe)
     }
 
@@ -112,6 +118,46 @@ class RCStructuralEnginesTest {
             depthMm = 400.0
         )
         ECP203Engine.checkBeamShear(input)
+    }
+
+    @Test
+    fun testECP203BeamShear_ConcreteAloneCaseTheWithdrawnCoefficientPassed() {
+        // fcu 30, b 250, d 500, Qu 112.5 kN -> qu = 0.90 MPa.
+        // The withdrawn 0.24 sqrt(fcu/gamma_c) gave 1.0733 MPa and credited the concrete with the whole
+        // 0.90 MPa, so no web steel was called for. The printed 0.16 sqrt(fcu/gamma_c) is 0.7155 MPa.
+        val input = ECP203Engine.BeamShearInput(
+            quKn = 112.5,
+            fcuMpa = 30.0,
+            widthMm = 250.0,
+            depthMm = 500.0
+        )
+
+        val result = ECP203Engine.checkBeamShear(input)
+
+        assertEquals(0.90, result.quMpa, 0.001)
+        assertEquals(0.7155, result.qcuMpa, 0.001)
+        assertEquals(0.5367, result.qcuCrackedMpa, 0.001)
+        assertFalse("Concrete alone must not be credited at 0.90 MPa", result.isConcreteSafeAlone)
+        assertEquals(0.3633, result.qsuMpa, 0.001) // web steel now carries 0.3633 MPa
+    }
+
+    @Test
+    fun testECP203BeamShear_MaxShearCeilingIsThePrinted4Point4() {
+        // fcu 60, b 300, d 600, Qu 756 kN -> qu = 4.20 MPa.
+        // The printed ceiling is 4.4 N/mm2, so this passes; the withdrawn 4.0 cap threw on it.
+        val input = ECP203Engine.BeamShearInput(
+            quKn = 756.0,
+            fcuMpa = 60.0,
+            widthMm = 300.0,
+            depthMm = 600.0
+        )
+
+        val result = ECP203Engine.checkBeamShear(input)
+
+        assertEquals(4.20, result.quMpa, 0.001)
+        assertEquals(4.4, result.quMaxMpa, 0.001)
+        assertEquals(3.4411, result.qsuMpa, 0.001)
+        assertTrue("4.20 MPa is below the printed 4.4 MPa ceiling", result.isSafe)
     }
 
     @Test
