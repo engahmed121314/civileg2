@@ -1838,6 +1838,7 @@
     <string name="steel_axial_capacity_label">السعة المحورية (ΦPn)</string>
     <string name="steel_moment_capacity_label">سعة الانحناء (ΦMn)</string>
     <string name="steel_shear_capacity_label">سعة القص (ΦVn)</string>
+    <string name="steel_shear_basis">سعة القص محسوبة على جذع غير مقوى</string>
     <string name="steel_utilization_ratio_label">نسبة الاستغلال</string>
     <string name="steel_axial_pu_kn">قوة محورية Pu (kN)</string>
     <string name="steel_moment_mu_knm">عزم Mu (kN.m)</string>
