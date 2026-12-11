@@ -326,6 +326,11 @@ class FlatSlabViewModel @Inject constructor(
                     // the deflection was not computed. The codeNotes scan for "NOT ASSESSED" that used to be
                     // the third term was a phrase standing in for those two flags.
                     assessmentPending = res.notAssessedReason != null || !res.deflectionAssessed,
+                    // A refused panel has no verdict, on the sheet as on the page: the band carries the engine's own
+                    // sentence in place of a STATUS line. Read from the flag, never inferred from empty lists.
+                    designNotProducedReason = if (res.panelRefused)
+                        com.civileg.app.domain.calculations.exportWarnings(res.warnings, res.warningsEn).joinToString("; ")
+                    else null,
                     calculationSteps = res.calculationSteps,
                     bbsEntries = bbsEntries,
                     // And no take-off: every quantity on it would be built from the same absent design.

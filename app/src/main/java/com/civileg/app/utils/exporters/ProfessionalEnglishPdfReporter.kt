@@ -134,7 +134,10 @@ object ProfessionalEnglishPdfReporter {
         val designNotes: List<String> = emptyList(),
         /** The validator's findings on this result (EN only), contradictions first. Its own section, because
          *  these are findings about the result, not about the inputs, and the two must not be read as one list. */
-        val designWarnings: List<String> = emptyList()
+        val designWarnings: List<String> = emptyList(),
+        /** The engine's own sentence when it produced no design at all (a refused panel). Non-null = the safety band
+         *  carries this sentence instead of a STATUS line, and no grade is printed. Set only from the refused path. */
+        val designNotProducedReason: String? = null
     )
 
     // ==================== Font Helpers (English Only) ====================
@@ -712,21 +715,44 @@ object ProfessionalEnglishPdfReporter {
         document.add(emptyLine())
     }
 
-    internal enum class SafetyBannerState { SAFE, UNSAFE, PENDING }
+    /** The three graded states, then the one state that is not a grade: the design was not produced. Appended last
+     *  so SAFE, UNSAFE and PENDING keep their names and their order - reports outside this lane read them. */
+    internal enum class SafetyBannerState { SAFE, UNSAFE, PENDING, NOT_PRODUCED }
 
-    /** Priority: a known failed check (passed=false and not notAssessed) is UNSAFE; then pending; then the isSafe flag. */
-    internal fun safetyBannerState(safetyChecks: List<SafetyCheck>, isSafe: Boolean, assessmentPending: Boolean): SafetyBannerState {
+    /**
+     * Priority: a design that was not produced is NOT_PRODUCED, whatever else is on the result; then a known failed
+     * check (passed=false and not notAssessed) is UNSAFE; then pending; then the isSafe flag.
+     *
+     * [designNotProducedReason] is set by the caller from the engine's own refusal, never inferred here: an empty
+     * check list, a null result or a warning list that happens to be empty is not evidence that nothing was designed,
+     * and a state that guessed would eventually guess on a good design.
+     */
+    internal fun safetyBannerState(
+        safetyChecks: List<SafetyCheck>, isSafe: Boolean, assessmentPending: Boolean,
+        designNotProducedReason: String? = null
+    ): SafetyBannerState {
+        if (!designNotProducedReason.isNullOrBlank()) return SafetyBannerState.NOT_PRODUCED
         val knownFailure = safetyChecks.any { !it.passed && !it.notAssessed && !it.informational }
         return if (knownFailure) SafetyBannerState.UNSAFE else if (assessmentPending) SafetyBannerState.PENDING else if (isSafe) SafetyBannerState.SAFE else SafetyBannerState.UNSAFE
     }
 
     /** Same priority as [safetyBannerState]; "FAIL" marks a listed, assessed failure (as opposed to an unqualified UNSAFE flag). */
-    internal fun statusBannerKind(safetyChecks: List<SafetyCheck>, isSafe: Boolean, assessmentPending: Boolean): String =
-        if (safetyChecks.any { !it.passed && !it.notAssessed && !it.informational }) "FAIL"
+    internal fun statusBannerKind(
+        safetyChecks: List<SafetyCheck>, isSafe: Boolean, assessmentPending: Boolean,
+        designNotProducedReason: String? = null
+    ): String =
+        if (!designNotProducedReason.isNullOrBlank()) "NOT_PRODUCED"
+        else if (safetyChecks.any { !it.passed && !it.notAssessed && !it.informational }) "FAIL"
         else safetyBannerState(safetyChecks, isSafe, assessmentPending).name
 
-    internal fun statusBannerText(safetyChecks: List<SafetyCheck>, isSafe: Boolean, assessmentPending: Boolean): String =
-        when (statusBannerKind(safetyChecks, isSafe, assessmentPending)) {
+    internal fun statusBannerText(
+        safetyChecks: List<SafetyCheck>, isSafe: Boolean, assessmentPending: Boolean,
+        designNotProducedReason: String? = null
+    ): String =
+        when (statusBannerKind(safetyChecks, isSafe, assessmentPending, designNotProducedReason)) {
+            // No STATUS line and no grade: nothing was checked and nothing was judged. The band carries the engine's
+            // own refusal sentence, so the sheet and the page say the same words about the same design.
+            "NOT_PRODUCED" -> designNotProducedReason.orEmpty().trim()
             // A verdict that says only "UNSAFE" makes the reader hunt the table for which row failed, and a reader who
             // does not hunt reads the pass lines above it. The band names every failed row and, where the check carries
             // one, the engine's sentence for it, so the verdict itself is the finding.
@@ -783,17 +809,26 @@ object ProfessionalEnglishPdfReporter {
         if (check.limit.isNaN() || check.limit.isInfinite()) "---"
         else check.direction.symbol + String.format(Locale.US, "%.2f", check.limit)
 
-    private fun addSafetyChecks(document: Document, safetyChecks: List<SafetyCheck>, isSafe: Boolean, assessmentPending: Boolean = false, heading: String) {
+    private fun addSafetyChecks(
+        document: Document, safetyChecks: List<SafetyCheck>, isSafe: Boolean,
+        assessmentPending: Boolean = false, heading: String, designNotProducedReason: String? = null
+    ) {
         // A report with no checks has no safety section: no heading, no verdict banner, no line explaining what was
         // not assessed. The section either carries checks or it does not exist - a banner over an empty table is a
         // claim nothing produced, and a sentence about what was not assessed is still a hedge on a filed sheet.
-        if (!printsSafetySection(safetyChecks)) return
+        // The one exception is a design that was not produced: there the band carries the engine's refusal sentence,
+        // and the table is skipped because there are no checks to list.
+        if (!printsSafetySection(safetyChecks) && designNotProducedReason.isNullOrBlank()) return
         document.add(sectionTitle(heading))
         document.add(separator())
 
         // Status Banner: one helper decides, a listed failed check outranks pending and safe.
-        val statusText = statusBannerText(safetyChecks, isSafe, assessmentPending)
-        val statusColor = when (statusBannerKind(safetyChecks, isSafe, assessmentPending)) { "PENDING" -> SECONDARY; "SAFE" -> SUCCESS; else -> ERROR }
+        val statusText = statusBannerText(safetyChecks, isSafe, assessmentPending, designNotProducedReason)
+        // A refused design is not red: red is a failed check, and nothing here was checked. Amber, the same colour the
+        // page gives a state that was never computed.
+        val statusColor = when (statusBannerKind(safetyChecks, isSafe, assessmentPending, designNotProducedReason)) {
+            "PENDING" -> SECONDARY; "SAFE" -> SUCCESS; "NOT_PRODUCED" -> SECONDARY; else -> ERROR
+        }
         val banner = Paragraph().add(text(statusText, createBoldFont(), 11f, statusColor))
             .setTextAlignment(TextAlignment.CENTER)
             .setPadding(8f)
@@ -1131,8 +1166,9 @@ object ProfessionalEnglishPdfReporter {
                 }
             } else {
                 // A section that will not be printed does not take a number.
-                val safetyHeading = if (printsSafetySection(safetyChecks)) sections.label("Safety Verification") else ""
-                addSafetyChecks(document, safetyChecks, isSafe, config.assessmentPending, safetyHeading)
+                val safetyHeading = if (printsSafetySection(safetyChecks) || !config.designNotProducedReason.isNullOrBlank())
+                    sections.label("Safety Verification") else ""
+                addSafetyChecks(document, safetyChecks, isSafe, config.assessmentPending, safetyHeading, config.designNotProducedReason)
             }
 
             // Engineering Drawing
@@ -1225,6 +1261,8 @@ object ProfessionalEnglishPdfReporter {
         incompleteReview: Boolean = false,
         includeDiagnosticDrawing: Boolean = false,
         assessmentPending: Boolean = false,
+        /** The engine's own sentence when it produced no design at all. Null for every design that was produced. */
+        designNotProducedReason: String? = null,
         /** FALSE when the engine behind this report runs none of the default slab calculation steps. */
         defaultCalculationSteps: Boolean = true,
         /** Steps the engine wrote as text lines, printed under the methodology heading as text. Distinct
@@ -1270,7 +1308,7 @@ object ProfessionalEnglishPdfReporter {
             calculationNotes = calculationNotes,
             bbsRows = bbsRows,
             boqRows = boqRows,
-            config = ReportConfig(incompleteReview = incompleteReview, includeDiagnosticDrawing=includeDiagnosticDrawing, assessmentPending = assessmentPending, bbsNotes = bbsNotes, inputWarnings = inputWarnings, designNotes = designNotes, designWarnings = designWarnings),
+            config = ReportConfig(incompleteReview = incompleteReview, includeDiagnosticDrawing=includeDiagnosticDrawing, assessmentPending = assessmentPending, bbsNotes = bbsNotes, inputWarnings = inputWarnings, designNotes = designNotes, designWarnings = designWarnings, designNotProducedReason = designNotProducedReason),
             outputPath = outputPath
         )
     }

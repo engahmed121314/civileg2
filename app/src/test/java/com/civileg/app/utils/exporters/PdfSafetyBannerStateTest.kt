@@ -39,6 +39,39 @@ class PdfSafetyBannerStateTest {
         assertEquals("FAIL", ProfessionalEnglishPdfReporter.statusBannerKind(checks, true, true))
     }
 
+    @Test fun aRefusedDesignHasNoVerdictAndCarriesTheEngineSentence() {
+        val checks = listOf(check(true))
+        val sentence = "Invalid spans: column wider than span"
+        assertEquals(
+            "a refused design must be NOT_PRODUCED whatever the checks say, got ${ProfessionalEnglishPdfReporter.safetyBannerState(checks, true, false, sentence)}",
+            SafetyBannerState.NOT_PRODUCED, ProfessionalEnglishPdfReporter.safetyBannerState(checks, true, false, sentence)
+        )
+        assertEquals(
+            "the banner kind must be NOT_PRODUCED, got ${ProfessionalEnglishPdfReporter.statusBannerKind(checks, true, false, sentence)}",
+            "NOT_PRODUCED", ProfessionalEnglishPdfReporter.statusBannerKind(checks, true, false, sentence)
+        )
+        assertEquals(
+            "the band must print the engine's sentence verbatim, got ${ProfessionalEnglishPdfReporter.statusBannerText(checks, true, false, sentence)}",
+            sentence, ProfessionalEnglishPdfReporter.statusBannerText(checks, true, false, sentence)
+        )
+    }
+
+    @Test fun theNotProducedStateIsNeverInferred() {
+        // No reason given: the three graded states behave exactly as they did, including on an empty check list.
+        assertEquals(
+            "an empty check list with no refusal reason stays UNSAFE, got ${ProfessionalEnglishPdfReporter.safetyBannerState(emptyList(), false, false)}",
+            SafetyBannerState.UNSAFE, ProfessionalEnglishPdfReporter.safetyBannerState(emptyList(), false, false)
+        )
+        assertEquals(
+            "a blank reason must not produce NOT_PRODUCED, got ${ProfessionalEnglishPdfReporter.safetyBannerState(listOf(check(true)), true, false, "  ")}",
+            SafetyBannerState.SAFE, ProfessionalEnglishPdfReporter.safetyBannerState(listOf(check(true)), true, false, "  ")
+        )
+        assertEquals(
+            "a null reason keeps SAFE, got ${ProfessionalEnglishPdfReporter.safetyBannerState(listOf(check(true)), true, false, null)}",
+            SafetyBannerState.SAFE, ProfessionalEnglishPdfReporter.safetyBannerState(listOf(check(true)), true, false, null)
+        )
+    }
+
     @Test fun allPassingAndComplete() {
         assertEquals(SafetyBannerState.SAFE, ProfessionalEnglishPdfReporter.safetyBannerState(listOf(check(true)), true, false))
     }
