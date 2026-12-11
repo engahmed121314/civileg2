@@ -1359,9 +1359,11 @@ class CalculatorEngine @Inject constructor(
         // ── Slenderness (ECP 203-2025 6-4-4 / 6-4-5) ──
         // ACI 318 §6.2.5 / SBC 304 keep their own limit, 22, and their own k = 1.0 assumption (see the magnifier below).
         val minDimension = if (isCircular) width else min(width, depth)
-        // ECP is compared on the code's own definitions (6-4-4): lambda_t = He/t with t the SMALLER side of
-        // a rectangular section (the weaker axis governs), lambda_D = He/D for a circular one. lambda_i (He/i, general
-        // sections) is not used and nothing is converted between definitions.
+        // ECP 6-4-4 (أ) computes lambda for a rectangular section IN BOTH DIRECTIONS, lambda_t = He/t with He the
+        // effective length in the direction under consideration; lambda_D = He/D for a circular one, and lambda_i = He/i
+        // for the general case. This engine forms ONE He along the member axis and takes t as the smaller side, so it
+        // evaluates the weaker side: the more slender of the two only while He is the same in both directions, which this
+        // page does not establish. The second direction is NOT checked, and the page says so in the inclined assumptions.
         val radiusOfGyration = if (domainCode == DesignCode.ECP) minDimension else minDimension / sqrt(12.0)
         // ECP 6-4-1 (ج): a member whose factored axial load does not exceed 0.04 fcu Ac is not subject to the Table 6-7 / 6-8 limits.
         val ecpLowAxial = domainCode == DesignCode.ECP && puDesign * 1000.0 <= 0.04 * fcu * grossArea
