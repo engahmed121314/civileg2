@@ -4,6 +4,7 @@ import com.civileg.app.domain.calculations.Warn
 import com.civileg.app.domain.calculations.warnEn
 
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.domain.calculations.base.ServiceStressGap
 import com.civileg.app.domain.calculations.base.TankBaseThickness
 import com.civileg.app.domain.calculations.base.TankDesign
 import com.civileg.app.domain.calculations.base.TankSteelBasis
@@ -122,6 +123,9 @@ class ECPTank : TankDesign {
 
         val warnList = mutableListOf<Warn>()
         val recommendations = mutableListOf<String>()
+        // The grade-and-bar case where the service-stress tables print no row, as data: the sheet and the page render it
+        // in their own languages from here, so neither can state it differently from the other.
+        val serviceStressGaps = mutableListOf<ServiceStressGap>()
         val safetyChecks = mutableListOf<TankSafetyCheck>()
         // Statements that must be read by the person holding the sheet. TankResult carries one notes channel, codeRefs,
         // and TankSheet.codeNotes feeds both the DXF notes and the report's design notes from it. The base model, the
@@ -217,7 +221,7 @@ class ECPTank : TankDesign {
             printNotes.add("BASE MODEL: THE CIRCULAR BASE BEARS ON SOIL. THE SLAB IS DESIGNED FOR THE WALL'S BASE MOMENT AT THE PERIMETER, gamma_w h^3/15, THE SAME MOMENT THE CIRCULAR WALL IS DESIGNED FOR, PLUS THE PRINTED MINIMA: CLAUSE 4-3-2-7 ITEM 1 ON THE TOP FACE, AND CLAUSE 6-4-7-4 FOR A SLAB ON GRADE (mu = 0.3 fctr/fy, FLOORS OF 0.15% AT fcu <= 30 AND 0.18% AT fcu >= 40, AND FIVE 10 mm BARS PER METRE EACH WAY).")
         }
         val wallDesignResult = if (isCircular) {
-            designCircularWall(L, B, H, hW, fcu, fy, wallThickness, warnList, safetyChecks)
+            designCircularWall(L, B, H, hW, fcu, fy, wallThickness, warnList, safetyChecks, serviceStressGaps)
         } else {
             designRectangularWall(L, B, H, hW, fcu, fy, wallThickness, warnList, safetyChecks)
         }
@@ -332,6 +336,12 @@ class ECPTank : TankDesign {
                 "ECP 203 PRINTS NO TANK BASE THICKNESS"
             )
         )
+        // One item, two renderings: the sheet and the report print the English, the Arabic page prints the Arabic, and
+        // neither surface holds the words. Nothing goes into warnings, so no surface prints it twice.
+        serviceStressGaps.firstOrNull()?.let { gap ->
+            codeRefs.add(gap.english())
+            recommendations += gap.arabic()
+        }
         if (isCircular) {
             codeRefs.add("CIRCULAR WALL AND BASE MODEL (HOOP TENSION, t = H/12, tf = B/10, M = gw h^3/15) IS THE APP'S OWN MODEL, NOT A CODE RULE.")
             codeRefs.add("FOR A CIRCULAR WALL THE CLAUSE 6-5-2-2 TOTAL IS USED AS THE HOOP FLOOR, BECAUSE THE CODE PRINTS NO SEPARATE HOOP MINIMUM; SPLITTING THAT TOTAL EQUALLY BETWEEN THE TWO FACES IS AN APP DECISION, AND NO CLAUSE READ DISTRIBUTES HOOP STEEL BETWEEN THE FACES.")
@@ -379,6 +389,7 @@ class ECPTank : TankDesign {
                 TankType.RECTANGULAR -> "Rectangular Tank - Cantilever Method"
                 TankType.CIRCULAR -> "Circular Tank - Hoop Tension Method"
             },
+            serviceStressGap = serviceStressGaps.firstOrNull(),
             recommendations = recommendations,
             safetyChecks = safetyChecks,
             warnings = warnList.map { it.display }, warningsEn = warnList.map { it.en },
@@ -399,7 +410,8 @@ class ECPTank : TankDesign {
         L: Double, B: Double, H: Double, hW: Double,
         fcu: Double, fy: Double, wallThickness: Double,
         warnList: MutableList<Warn>,
-        safetyChecks: MutableList<TankSafetyCheck>
+        safetyChecks: MutableList<TankSafetyCheck>,
+        gaps: MutableList<ServiceStressGap>
     ): ReinforcementResult {
         val b = 1000.0
         val cover = tankCover(fcu)
@@ -607,12 +619,24 @@ class ECPTank : TankDesign {
         // Tables 4-14/4-15 print a limit for fy 240, 350 and 420 only. At another grade there is no printed limit for this
         // bar, so nothing is compared and no pass is claimed: the stress is reported and a sentence says it was not
         // assessed. The circular repair row gives this state its own row, which is why no second row is added here.
+        // Tables 4-14/4-15 print a limit for fy 240, 350 and 420 up to a 32 mm bar. At another grade or diameter the
+        // print has no row for this bar, so nothing is compared against a limit that does not exist and no pass is
+        // claimed: the hoop verdict rests on the area check. This is master's fallback, restored here - the branch
+        // predates it and had been returning a plain true at this line, which claimed a pass off no comparison - and
+        // the fact is carried as data so each surface renders it in its own language.
         val fsAllowable = allowableServiceStress(hoopBarDia, fy)
-        val isCrackSafe = fsAllowable?.let { steelStress <= it } ?: true
+        val hoopAreaOk = asHoopProvided >= asHoopRequired - 1e-9
+        val isCrackSafe = fsAllowable?.let { steelStress <= it } ?: hoopAreaOk
         if (fsAllowable == null) {
-            warnList += Warn(
-                "fy = ${fy.toInt()} ليس في جداول إجهاد التشغيل (240/350/420): لم يتم تقييم إجهاد الحديد الحلقي",
-                "fy = ${fy.toInt()} is not in the service-stress tables (240/350/420): the hoop steel stress was not assessed"
+            gaps += ServiceStressGap(
+                gradeFy = fy,
+                barDiameterMm = hoopBarDia,
+                tables = "4-14/4-15",
+                gradesCovered = listOf(240.0, 350.0, 420.0),
+                maxBarMm = 32.0,
+                computedStressMpa = steelStress,
+                areaProvidedMm2PerM = asHoopProvided,
+                areaRequiredMm2PerM = asHoopRequired
             )
         }
 

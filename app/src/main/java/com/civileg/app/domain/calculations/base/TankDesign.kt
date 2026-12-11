@@ -114,6 +114,42 @@ object TankBaseThickness {
     }
 }
 
+/**
+ * A grade and bar the service-stress tables print no row for, carried as data rather than as a finished sentence: the
+ * grade, the bar, the tables, the grades and the diameter they cover, the stress the engine computed, and the two areas
+ * the hoop verdict then rests on. Each surface renders it in its own language from this one item, so the sheet's English
+ * and the Arabic page cannot say different things, and no surface owns the words.
+ */
+@Parcelize
+data class ServiceStressGap(
+    val gradeFy: Double,
+    val barDiameterMm: Double,
+    val tables: String,
+    val gradesCovered: List<Double>,
+    val maxBarMm: Double,
+    val computedStressMpa: Double,
+    val areaProvidedMm2PerM: Double,
+    val areaRequiredMm2PerM: Double
+) : Parcelable {
+    private val covered: String get() = gradesCovered.joinToString(", ") { "%.0f".format(it) }
+
+    /** English, for the sheet and the report: what the print covers, what was computed, and what decided. */
+    fun english(): String =
+        "HOOP STEEL STRESS AT fy = ${"%.0f".format(gradeFy)}, BAR ${"%.0f".format(barDiameterMm)} mm: ECP 203 TABLES " +
+            "$tables PRINT SERVICE-STRESS ROWS FOR fy $covered UP TO A ${"%.0f".format(maxBarMm)} mm BAR, SO NO PRINTED " +
+            "LIMIT EXISTS AT THIS GRADE AND DIAMETER. THE STRESS COMPUTED IS ${"%.1f".format(computedStressMpa)} MPa " +
+            "(SERVICE, UNFACTORED), AND THE HOOP VERDICT RESTS ON THE AREA PROVIDED AGAINST THE AREA REQUIRED " +
+            "(${"%.1f".format(areaProvidedMm2PerM)} AGAINST ${"%.1f".format(areaRequiredMm2PerM)} mm2/m)."
+
+    /** Arabic, for the Arabic page: the same facts, in the language the page is read in. */
+    fun arabic(): String =
+        "إجهاد تشغيل حديد الحلقات عند fy = ${"%.0f".format(gradeFy)} وقطر ${"%.0f".format(barDiameterMm)} مم: " +
+            "جداول ECP 203 $tables تعطي إجهاد التشغيل للدرجات $covered حتى قطر ${"%.0f".format(maxBarMm)} مم، فلا يوجد " +
+            "حد مطبوع عند هذه الدرجة وهذا القطر. الإجهاد المحسوب ${"%.1f".format(computedStressMpa)} نيوتن/مم² " +
+            "(تشغيل، غير مضروب)، وحكم الحلقات يقوم على المساحة المتاحة مقابل المطلوبة " +
+            "(${"%.1f".format(areaProvidedMm2PerM)} مقابل ${"%.1f".format(areaRequiredMm2PerM)} مم²/م)."
+}
+
 enum class TankType {
     RECTANGULAR_GROUND, CIRCULAR_GROUND,
     RECTANGULAR_ELEVATED, CIRCULAR_ELEVATED,
@@ -139,6 +175,12 @@ data class TankResult(
     val factorOfSafetyUplift: Double = 0.0,
     val structuralSystem: String = "",
     val recommendations: List<String> = emptyList(),
+    /**
+     * The grade-and-bar case where the service-stress tables print no row, as data. Null when a printed row exists and
+     * the crack-control comparison decided. The sheet prints [ServiceStressGap.english], the Arabic page
+     * [ServiceStressGap.arabic], both from this one item.
+     */
+    val serviceStressGap: ServiceStressGap? = null,
     val safetyChecks: List<TankSafetyCheck> = emptyList(),
     val warnings: List<String> = emptyList(),
     /** English twin of [warnings], index-parallel; empty when not migrated. */
