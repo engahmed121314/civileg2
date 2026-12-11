@@ -23,6 +23,9 @@ cannot be placed by that key, so it is reported as a page-edge box rather than d
 clips at the media box and drops a word that sits wholly outside it, so what this sees is the
 overhang, not text placed entirely off the sheet.
 
+What this does not see: HATCH. A hatch keeps its boundary in a path-type flag rather than in a block, neither
+app parser draws it, and this checker does not read it - so hatching is uncovered by design, not by accident.
+
 Exit code: 0 when every file is clean, 1 when any overlap is reported, 2 when a file cannot be read.
 2 is a failure, not a pass: a file this checker could not open was never checked, and a caller that
 treats it as clean is reporting a verdict it does not have.
@@ -84,41 +87,109 @@ class Item:
         return not self.is_schedule and len(self.text.strip()) >= NOTE_MIN_CHARS
 
 
-def dxf_items(path):
-    """Every TEXT/MTEXT in the file as one line of text, with the line number of its entity start."""
+def _dxf_records(path):
+    """(type, codes, line_no) for every entity, with the blocks kept by name.
+
+    A DIMENSION keeps its lines and its number in the anonymous block it names, and an INSERT places a block. A
+    reader that walks ENTITIES alone sees neither, so its verdict silently excludes every dimension number on the
+    sheet - and once the renderer started drawing those numbers, a green from that reader would have covered
+    everything except the text it had just made appear.
+    """
     lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
     pairs = []
     i = 0
     while i + 1 < len(lines):
         pairs.append((lines[i].strip(), lines[i + 1].strip(), i + 1))
         i += 2
-    items = []
+    blocks = {}
+    entities = []
+    section = ""
+    current = None
+    block_name = None
+
+    def close():
+        nonlocal current
+        if current is None:
+            return
+        kind, codes, line_no = current
+        if section == "BLOCKS" and block_name is not None and kind not in ("BLOCK", "ENDBLK"):
+            blocks.setdefault(block_name, []).append(current)
+        elif section == "ENTITIES":
+            entities.append(current)
+        current = None
+
     idx = 0
     while idx < len(pairs):
         code, value, line_no = pairs[idx]
-        if code != "0" or value not in ("TEXT", "MTEXT"):
-            idx += 1
-            continue
-        kind = value
-        start = line_no - 1
-        ent = {}
         idx += 1
-        while idx < len(pairs) and pairs[idx][0] != "0":
-            c, v, _ = pairs[idx]
-            if c in ("1", "10", "20", "40", "8") and c not in ent:
-                ent[c] = v
-            elif c == "1":
-                ent["1"] = v
-            idx += 1
-        text = (ent.get("1") or "").strip()
-        try:
-            x, y, h = float(ent.get("10", "0")), float(ent.get("20", "0")), float(ent.get("40", "0"))
-        except ValueError:
+        if code == "0":
+            close()
+            current = (value, {}, line_no)
+            if value == "ENDSEC":
+                section = ""
+            elif value == "ENDBLK":
+                block_name = None
             continue
+        if current is None:
+            continue
+        kind, codes, line_no = current
+        if code == "2" and kind == "SECTION":
+            section = value
+            continue
+        if code == "2" and kind == "BLOCK" and section == "BLOCKS":
+            block_name = value
+            continue
+        if code not in codes:
+            codes[code] = value
+    close()
+    return blocks, entities
+
+
+def dxf_items(path):
+    """Every TEXT/MTEXT the sheet draws, including the ones a dimension or an insert keeps in a block."""
+    blocks, entities = _dxf_records(path)
+    items = []
+
+    def add_text(codes, line_no, kind, tx, ty, sx, sy, layer_default):
+        text = (codes.get("1") or "").strip()
+        try:
+            x = float(codes.get("10", "0")) * sx + tx
+            y = float(codes.get("20", "0")) * sy + ty
+            h = float(codes.get("40", "0")) * abs(sx)
+        except ValueError:
+            return
         if text and h > 0:
+            layer = codes.get("8", layer_default)
             items.append(Item(text, box(x, y, len(text) * ADVANCE * h, h),
-                              f"{path.name}:{start} ({kind} on layer {ent.get('8', '?')})",
-                              ent.get("8", "")))
+                              f"{path.name}:{line_no - 1} ({kind} on layer {layer})", layer))
+
+    def emit(kind, codes, line_no, tx=0.0, ty=0.0, sx=1.0, sy=1.0, depth=0):
+        if kind in ("TEXT", "MTEXT"):
+            add_text(codes, line_no, kind, tx, ty, sx, sy, "?")
+            return
+        if kind not in ("INSERT", "DIMENSION") or depth > 4:
+            return
+        name = codes.get("2")
+        body = blocks.get(name)
+        if not body:
+            return
+        if kind == "DIMENSION":
+            # The block is written in the sheet's own coordinates, so it takes no insertion translation.
+            bx = by = 0.0
+            bsx = bsy = 1.0
+        else:
+            try:
+                bx, by = float(codes.get("10", "0")), float(codes.get("20", "0"))
+                bsx = float(codes.get("41", "1"))
+                bsy = float(codes.get("42", "1"))
+            except ValueError:
+                bx = by = 0.0
+                bsx = bsy = 1.0
+        for child_kind, child_codes, child_line in body:
+            emit(child_kind, child_codes, child_line, tx + bx, ty + by, sx * bsx, sy * bsy, depth + 1)
+
+    for kind, codes, line_no in entities:
+        emit(kind, codes, line_no)
     return items
 
 
