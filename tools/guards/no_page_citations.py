@@ -38,6 +38,11 @@ number that means nothing.
 Known pre-existing citations live in page_citations_baseline.json and must
 burn down. The guard fails on (a) any citation NOT in the baseline and (b) any
 baseline entry that has been fixed - so the baseline can only shrink.
+
+11 Dec: the baseline reached zero. 76 files and 197 lines were burned down in
+one commit, every line by deleting the page locator and keeping the clause,
+equation or table number that traces it. The baseline file stays, empty, so
+the next citation that arrives fails the build instead of joining a list.
 """
 import json
 import re

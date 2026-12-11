@@ -79,7 +79,7 @@ object EcpColumnRules {
     fun maxLambdaD(braced: Boolean): Double = if (braced) 25.0 else 18.0
 
     /**
-     * ECP 203-2025 6-4-5-ب (printed page 6-43): a column under axial load and primary moments whose e/t does not
+     * ECP 203-2025 6-4-5-ب: a column under axial load and primary moments whose e/t does not
      * exceed 0.05 may go past the slenderness of Tables 6-7 and 6-8 up to the lambda of Table 6-9, provided
      * Pu,applied/Pu is not above the tabulated ratio. e is the eccentricity of the first-order moment on that axis and
      * t the depth in that axis. The line prints (e/t), read from the scan; it is not lambda/t.
@@ -90,7 +90,7 @@ object EcpColumnRules {
     data class LambdaExtension(val lambda: Double, val maxLoadRatio: Double)
 
     /**
-     * Table 6-9-أ (rectangular, printed 6-43) and 6-9-ب (circular): rectangular 35 @ 0.50 braced, 25 @ 0.50 and
+     * Table 6-9-أ (rectangular) and 6-9-ب (circular): rectangular 35 @ 0.50 braced, 25 @ 0.50 and
      * 30 @ 0.30 unbraced; circular 28 @ 0.50 braced, 20 @ 0.50 and 23 @ 0.30 unbraced. A lower load ratio buys a
      * higher lambda, so the row returned is the one with the largest lambda among those whose ratio the column does
      * not exceed; null when it exceeds every row, which is the case 6-4-5-ب does not cover at all.

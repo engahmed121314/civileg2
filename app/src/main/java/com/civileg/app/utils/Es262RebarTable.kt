@@ -38,7 +38,7 @@ object Es262RebarTable {
     val DIAMETERS_MM: List<Int> = TABLE.keys.toList()
 
     /** Where the printed values come from. Clause number, table number and printed page, no page image. */
-    const val CITATION = "ES 262-2/2021 Table 2, printed 8"
+    const val CITATION = "ES 262-2/2021 Table 2"
 
     /** The wording for a diameter the table does not print. */
     const val BY_AGREEMENT =

@@ -723,7 +723,7 @@ class ECPStaircase : StaircaseDesign {
      * جدول (4-1) — بدون إعادة توزيع العزوم:
      * the ductility cap Rmax by steel grade, with Mumax = Rmax·fcu·b·d²/γc (Eq. 4-4).
      * A grade between tabulated rows takes the next HIGHER grade, whose Rmax is the lower one. The printed table has no
-     * note on grades between rows (printed 4-6), so interpolation is not prescribed; a grade above 700 takes the 700 row.
+     * note on grades between rows, so interpolation is not prescribed; a grade above 700 takes the 700 row.
      */
     private fun rMaxNoRedistribution(fy: Double): Double {
         val table = listOf(

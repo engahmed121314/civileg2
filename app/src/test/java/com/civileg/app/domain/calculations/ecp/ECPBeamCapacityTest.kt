@@ -5,7 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * Moment capacity of the provided bars, ECP 203-2025 Table 4-1 / Eq 4-4 (printed p.4-6):
+ * Moment capacity of the provided bars, ECP 203-2025 Table 4-1 / Eq 4-4:
  * the stress block uses the design concrete stress 0.67 fcu / gamma_c.
  */
 class ECPBeamCapacityTest {

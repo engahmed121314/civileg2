@@ -14,7 +14,7 @@ class ColumnAxialDomainTest {
     @Test
     fun `ECP column with e above the Eq 4-12-a limit derives no axial capacity`() {
         // Pu 600 kN, Mx 90 kN.m -> e = 150 mm (> 20 mm limit for a 300 mm side). ECP 203-2025 Eq 4-11/4-12-a
-        // (printed p.4-11): the axial-only formula applies only for e <= max(0.05t, 20 mm); outside that
+        // the axial-only formula applies only for e <= max(0.05t, 20 mm); outside that
         // domain no axial capacity is printed (printing the concentric number would overstate it) and the
         // warning states the clause limit as a plain fact. It must not be worded as "NOT ASSESSED".
         val r = engine.designColumn(width = 300.0, depth = 300.0, pu = 600.0, mx = 90.0, my = 0.0,

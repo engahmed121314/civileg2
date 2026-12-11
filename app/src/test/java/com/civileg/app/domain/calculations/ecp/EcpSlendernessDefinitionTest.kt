@@ -4,7 +4,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 /**
- * ECP 203-2025 6-4-4 (p.6-42) and Table 6-7 (p.6-43): each section type is compared on its own definition,
+ * ECP 203-2025 6-4-4 and Table 6-7: each section type is compared on its own definition,
  * lambda_t = He/t vs 15 (rectangular), lambda_D = He/D vs 12 (circular), braced. No conversion between definitions.
  *
  * Worked circular column D = 500, He = 6100 mm:

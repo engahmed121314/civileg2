@@ -52,7 +52,7 @@ class WallOpeningTest {
     }
 
 
-    // ── Table 6-14 row selection (ECP 203/2025, printed 6-62) ──────────────────────────
+    // ── Table 6-14 row selection (ECP 203/2025) ──────────────────────────
     // baseInputs: t = 200, fy = 360 (>= 350), fcu = 25. Spacing = floorTo5(78.54 x 1000 / per-face area).
 
     @Test
@@ -269,7 +269,7 @@ class WallOpeningTest {
         assertTrue("steps must cite the effective-span clause", stepsText.contains("6-3-1-2"))
     }
 
-    // Table 4-1 (printed 4-6): Rmax by steel grade, the ladder runs to the table's 700 ceiling.
+    // Table 4-1: Rmax by steel grade, the ladder runs to the table's 700 ceiling.
     @Test
     fun rMaxFollowsThePrintedLadderToSevenHundred() {
         assertEquals(0.214, ECPWallOpening.rMax(240.0), 1e-12)

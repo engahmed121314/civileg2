@@ -517,7 +517,7 @@ class ACIStaircase : StaircaseDesign {
      * Distribution (shrinkage and temperature) bars. [requiredAreaPerM] is mm2 per metre of flight length;
      * the bars run across the stair width and the stated spacing is along the flight (same convention as
      * ECP and as the quantity review). Spacing may not exceed the lesser of 5h and 450 mm,
-     * ACI 318-14 24.4.3.3 (printed 636 of the supplied translation). The earlier "at least 4 bars" floor was
+     * ACI 318-14 24.4.3.3. The earlier "at least 4 bars" floor was
      * an ECP rule (6-2-1-2-3 item 7), not ACI, and the earlier spacing of width/count was across the width.
      */
     internal fun selectDistBars(requiredAreaPerM: Double, hMm: Double): String {

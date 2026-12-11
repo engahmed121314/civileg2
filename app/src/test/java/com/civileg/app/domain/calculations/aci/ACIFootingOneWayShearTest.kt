@@ -7,7 +7,7 @@ import org.junit.Test
 
 /**
  * Finding 1 (ACI twin): one-way shear critical section at d from the column face
- * (ACI 318-14 clause 7.4.3.2; identical text to SBC 304 7.4.3.2, printed p.44).
+ * (ACI 318-14 clause 7.4.3.2; identical text to SBC 304 7.4.3.2).
  *
  * Hand calculation (axial=1747.2 kN factored, SBC=500 kPa, t=500 mm, column 400x400,
  * fcu=25 -> f'c=20 MPa, ACI DEAD_LIVE factor 1.4):

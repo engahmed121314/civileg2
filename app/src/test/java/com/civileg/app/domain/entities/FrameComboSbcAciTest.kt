@@ -8,7 +8,7 @@ import org.junit.Test
 /**
  * Audit-D findings #19/#20: SBC frame defaults used 0.9D+1.6W and a non-code
  * 1.2D+1.6L+0.5W; ACI defaults carried the pre-2011 1.6W wind factor.
- * Sources: SBC 304-CR-2018 Table 5.3.1 + note [1] (printed p.30); ACI 318-19 Ch.5.3
+ * Sources: SBC 304-CR-2018 Table 5.3.1 + note [1]; ACI 318-19 Ch.5.3
  * follows the same ACI 318-14 family format (strength-level 1.0W).
  */
 class FrameComboSbcAciTest {

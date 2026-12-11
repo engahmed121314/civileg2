@@ -364,7 +364,7 @@ class ACIStaircaseTest {
 
     // ══════════════════════════════════════════════════════════════════════
     // Distribution steel: ACI 318-14 Table 24.4.3.2 ratio and 24.4.3.3 spacing
-    // (printed 636 of the supplied bilingual translation, unofficial). Per metre of flight length.
+    // (of the supplied bilingual translation, unofficial). Per metre of flight length.
     // ══════════════════════════════════════════════════════════════════════
 
     @Test

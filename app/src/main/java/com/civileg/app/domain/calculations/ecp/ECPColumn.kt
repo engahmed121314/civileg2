@@ -105,11 +105,11 @@ class ECPColumn : ColumnDesign {
         val warn = mutableListOf<Warn>()
         val codeNotes = mutableListOf<String>()
 
-        // تصميم العزم المحوري — ECP 203-2025 البند 6-4 (الأعمدة، مطبوع ص.6-41)
+        // تصميم العزم المحوري — ECP 203-2025 البند 6-4 (الأعمدة)
         // Use P-M interaction diagram for proper combined axial-flexural check
         // Apply minimum eccentricity per ECP 203-2025 Eq 4-11: e_min = max(0.05 t, 20 mm),
         // t being the dimension in the bending direction (b/20 and h/20 below are that 0.05 t).
-        // ECP 203-2025 Eq 4-11 (p.4-11): max(0.05 t, 20 mm), t = dimension in bending direction. ASSUMPTION: Mx acts across depth, My across width.
+        // ECP 203-2025 Eq 4-11: max(0.05 t, 20 mm), t = dimension in bending direction. ASSUMPTION: Mx acts across depth, My across width.
         val bendDim = if (abs(momentX) >= abs(momentY)) depth else width
         val minEccentricity = EcpColumnRules.minEccentricity(bendDim)
         val designMoment = max(Mu, Pu * minEccentricity)  // N.mm: actual moment, not below Pu x e_min
@@ -316,14 +316,14 @@ class ECPColumn : ColumnDesign {
         InputGuard.positive("width", width)
         InputGuard.positive("depth", depth)
 
-        // ECP 203-2025 6-4-4 (p.6-42): lambda_t = He/t (rectangular, smaller side), lambda_D = He/D (circular), each compared
+        // ECP 203-2025 6-4-4: lambda_t = He/t (rectangular, smaller side), lambda_D = He/D (circular), each compared
         // with its own Table 6-7 entry. No conversion between definitions (lambda_i is for general sections only).
         val t = if (isCircular) width else min(width, depth)
         val slendernessRatio = effectiveLength / t
         InputGuard.finite("slendernessRatio", slendernessRatio)
 
         // ECP 203-2025 6-4, threshold slenderness
-        // Table 6-7 (p.6-43): lambda_t or lambda_b 15 braced / 10 unbraced; lambda_D 12 / 8
+        // Table 6-7: lambda_t or lambda_b 15 braced / 10 unbraced; lambda_D 12 / 8
         val threshold = if (isCircular) EcpColumnRules.shortLimitLambdaD(isBraced) else EcpColumnRules.shortLimitLambdaT(isBraced)
         val isShort = slendernessRatio <= threshold
 
@@ -343,7 +343,7 @@ class ECPColumn : ColumnDesign {
     /**
      * Moment magnification factor for slender columns: δ = 1 / (1 - Pu/Pcr) with Pcr = π²EI/(KL)².
      * This closed form is the app's (ACI-style) simplification. ECP 203-2025 magnifies through
-     * Eqs 6-46 and 6-47 with αc from Table 6-12-ج (printed pp.6-53, 6-54); that form is not implemented here.
+     * Eqs 6-46 and 6-47 with αc from Table 6-12-ج; that form is not implemented here.
      *
      * @param Pu factored axial load (kN)
      * @param effectiveLength K×L in mm
@@ -393,7 +393,7 @@ class ECPColumn : ColumnDesign {
 
     /**
      * Generate interaction diagram points by strain compatibility with the ECP 203-2025 stress block
-     * (4-2-1-2-4, printed pp.4-4 to 4-6) and steel design stress fy/γs (Eq 4-1);
+     * (4-2-1-2-4) and steel design stress fy/γs (Eq 4-1);
      * εy = fy/Es per Eq 4-3.
      * Returns list of (Mu, Pu) points for the interaction curve
      *

@@ -156,7 +156,7 @@ class EngineeringDetailExpansionTest {
     fun `flat slab engines publish calculation steps`() {
         val ecp = ECPFlatSlab().design(FlatSlabInput())
         val aci = ACIFlatSlab().design(FlatSlabInput())
-        // ACI and ECP: six steps each. ECP includes the deflection step (ECP 203-2025 4-3-1, printed pp.4-60..4-66).
+        // ACI and ECP: six steps each. ECP includes the deflection step (ECP 203-2025 4-3-1).
         assertEquals("ACI: six traceable steps", 6, aci.calculationSteps.size)
         assertEquals("ECP: six traceable steps (with deflection step)", 6, ecp.calculationSteps.size)
         listOf(ecp, aci).forEach { r ->
@@ -325,7 +325,7 @@ class EngineeringDetailExpansionTest {
     fun `ECP tank base one-way shear is a real check with the exact hand capacity`() {
         // C-61: the "NOT ASSESSED (surrogate)" punching note was replaced by a real
         // one-way shear check at d from the wall face: qsu = 0.16*sqrt(fcu/gamma_c)
-        // (ECP 203-2025 Eq 4-29, printed 4-19), Vc = qsu x 1000 x d / 1000 kN/m.
+        // (ECP 203-2025 Eq 4-29), Vc = qsu x 1000 x d / 1000 kN/m.
         val r = com.civileg.app.domain.calculations.ecp.ECPTank().calculateTank(
             length = 4000.0, width = 4000.0, height = 3500.0, waterDepth = 3200.0, fcu = 30.0, fy = 400.0,
             type = com.civileg.app.domain.calculations.base.TankType.CIRCULAR_GROUND

@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * ECP 203-2025 Eq 6-47, Table 6-12-c (printed p.6-54). Square 300 x 300, fcu 25, fy 420, 2000 mm2 provided.
+ * ECP 203-2025 Eq 6-47, Table 6-12-c. Square 300 x 300, fcu 25, fy 420, 2000 mm2 provided.
  * Uniaxial capacity at Pu = 390.84 kN is the hand point of ECPColumnEq412DomainTest: 108.11 kN.m (both axes, square).
  * Po = 0.8 x (11.1667 x 88 000 + 347.83 x 2000) = 1342.7 kN, Pu/Po = 0.291 -> alpha = 1.20.
  * Mx = My = 108.11 x 0.5^(1/1.2) = 60.67 kN.m gives (0.5612)^1.2 x 2 = 1.00.

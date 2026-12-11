@@ -5,7 +5,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * fy other than 420 MPa: ECP 203-2025 Eq. 4-81 (printed p.4-65 note ب) divides the Table 4-10 values
+ * fy other than 420 MPa: ECP 203-2025 Eq. 4-81 (note ب) divides the Table 4-10 values
  * by (0.40 + fy/700), and ACI 318M-14 / SBC 304-CR-2018 9.3.1.1.1 multiply the minimum depth h by it,
  * so in both codes the allowed span/depth is divided by the factor. Hand cases (simply supported,
  * ordinary loading):
