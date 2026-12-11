@@ -351,11 +351,11 @@ class SBCAdvancedSlab {
             panelLength = panelLength,
             panelWidth = panelWidth,
             dropPanelWidth = 0.0,  // flat plate has no drop panel
-            codeRef = "SBC 304 §8.6"
+            codeRef = "SBC 304 §22.6"
         )
 
         if (!punchingCheck.isSafe) {
-            warnings.add("SBC §8.6: Punching shear NOT satisfied — consider drop panels or shear reinforcement")
+            warnings.add("SBC §22.6: Punching shear NOT satisfied — consider drop panels or shear reinforcement")
         }
 
         // One-way shear check (at face of column)
@@ -477,7 +477,7 @@ class SBCAdvancedSlab {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
         codeNotes.add("SBC 304: Flat Slab with Drop Panels")
-        codeNotes.add("Reference: SBC 304 §8.10, §8.6")
+        codeNotes.add("Reference: SBC 304 §8.10, §22.6")
 
         val fcPrime = FCU_TO_FC_PRIME_FACTOR * fcu
         codeNotes.add(String.format("fcu=%.0f MPa → fc'=%.1f MPa (SBC conversion)", fcu, fcPrime))
@@ -532,11 +532,11 @@ class SBCAdvancedSlab {
             panelLength = panelLength,
             panelWidth = panelWidth,
             dropPanelWidth = dropPanelSize,
-            codeRef = "SBC 304 §8.6 (with drop panel)"
+            codeRef = "SBC 304 §22.6 (with drop panel)"
         )
 
         if (!punchingCheck.isSafe) {
-            warnings.add("SBC §8.6: Punching shear critical — shear studs or enlarged drop panel required")
+            warnings.add("SBC §22.6: Punching shear critical — shear studs or enlarged drop panel required")
         }
 
         // Shear check
