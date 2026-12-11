@@ -734,6 +734,11 @@ class PageArtifactTest {
          */
         val dxfText: String? = null,
         /**
+         * The test tag of the page's DXF control, for a page whose control carries neither the shared drawing icon's
+         * content description nor a label the case can name.
+         */
+        val dxfTag: String? = null,
+        /**
          * What the drawing frame is captured around. Null anchors it on the DXF control, which sits on the
          * drawing card of the interactive pages. A page whose drawing is a card in the result list names a text
          * that sits on that card instead.
@@ -798,7 +803,10 @@ class PageArtifactTest {
                 Triple("Pu (kN)", 0, "1200"), Triple("Pu (kN)", 1, "1200"),
                 Triple("Ps (kN)", 0, "800"), Triple("Ps (kN)", 1, "800")
             ),
-            changeLabel = "Length L (mm, y)", changeFrom = "3000", changeTo = "3600"
+            changeLabel = "Length L (mm, y)", changeFrom = "3000", changeTo = "3600",
+            // The raft page's DXF control is a plain "DXF" button with no content description, so neither the shared
+            // drawing icon's description nor a label the case carries can find it. It is named by tag.
+            dxfTag = "raft_dxf_export"
         )
         "tank" -> PageSpec(
             open = "home_tank", design = "tank_start_design",
@@ -928,7 +936,9 @@ class PageArtifactTest {
         // Where this page puts its export controls, named by the page rather than assumed from the drawing pages:
         // the interactive ones carry drawing_export_dxf_desc on a toolbar icon, the label-driven ones export from
         // buttons of their own, and a page whose drawing is a card in the result list anchors the frame on it.
-        val dxfButton = s.dxfText?.let { hasText(it) and hasClickAction() } ?: k.RD("drawing_export_dxf_desc")
+        val dxfButton = s.dxfTag?.let { hasTestTag(it) }
+            ?: s.dxfText?.let { hasText(it) and hasClickAction() }
+            ?: k.RD("drawing_export_dxf_desc")
         val drawingAnchor = s.drawingAnchor?.let { k.L(it) } ?: dxfButton
 
         k.step("drawing frame") {

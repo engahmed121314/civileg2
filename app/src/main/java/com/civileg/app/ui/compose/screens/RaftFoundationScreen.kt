@@ -10,6 +10,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -268,9 +269,11 @@ fun RaftFoundationScreen(
                         AppButton(
                             label = stringResource(R.string.export_pdf),
                             onClick = { viewModel.exportToPdf(context) { file -> if (file != null) ExportUtils.openPdf(context, file) } },
-                            modifier = Modifier.weight(1f), icon = Icons.Default.PictureAsPdf
+                            // The artifact case matches this control by tag: the page's label is a string resource and
+                            // the case's table keys it under another id, so a text matcher never found it.
+                            modifier = Modifier.weight(1f).testTag("raft_pdf_report"), icon = Icons.Default.PictureAsPdf
                         )
-                        AppButton(label = "DXF", onClick = { viewModel.exportToDxf(context) }, modifier = Modifier.weight(1f), style = AppButtonStyle.Outline, fontWeight = FontWeight.Bold)
+                        AppButton(label = "DXF", onClick = { viewModel.exportToDxf(context) }, modifier = Modifier.weight(1f).testTag("raft_dxf_export"), style = AppButtonStyle.Outline, fontWeight = FontWeight.Bold)
                     }
                 }
             }
