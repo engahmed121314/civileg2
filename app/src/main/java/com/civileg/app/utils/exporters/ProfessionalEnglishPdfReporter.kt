@@ -409,7 +409,13 @@ object ProfessionalEnglishPdfReporter {
             String.format(Locale.US, "%.1f", pair.second) + "*LL" + suffix
     }
 
-    private fun getDefaultCalculationSteps(reportType: ReportType, designCode: String): List<CalculationStep> {
+    /**
+     * The fallback list a report prints when its engine supplied no steps. Internal, not private, so the test that
+     * guards the tank against ever getting one can reach it: the only production caller is a private PDF section writer
+     * that needs an iText Document, and the public export entry point needs an Android Context and writes a file, so
+     * neither is callable from this unit-test harness.
+     */
+    internal fun getDefaultCalculationSteps(reportType: ReportType, designCode: String): List<CalculationStep> {
         return when (reportType) {
             ReportType.BEAM -> listOf(
                 CalculationStep(1, "Load Combination",
