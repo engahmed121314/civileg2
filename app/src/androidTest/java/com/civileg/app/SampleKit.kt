@@ -448,6 +448,9 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
                 "# A string whose node reported no bounds is kept and marked bounds=missing, and is listed last:\n" +
                 "# a text that vanished because its node could not be measured makes a page read clean when it is not.\n" +
                 "# A string that contains a newline continues on the following line with no top= prefix.\n" +
+                (if (pressLog.isEmpty()) "" else
+                    "# presses this run made, and what the button looked like at the moment of the press:\n" +
+                        pressLog.joinToString("\n") { "#   " + it } + "\n") +
                 ordered.joinToString("\n") {
                     val at = it.value
                     if (at == null) "bounds=missing " + it.key
@@ -455,6 +458,60 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
                 }
         )
         return lastDump
+    }
+
+    /**
+     * Every press this run made, with what the button's node looked like at the moment of the press.
+     *
+     * A press that lands on a node no finger can reach does nothing and leaves no trace: the page is unchanged, no
+     * snackbar appears, and the run reads as a page that cannot export. Recording the node's display state, where it
+     * sat in the viewport and where in the page, at the press, is what separates "the app wrote nothing" from
+     * "nothing was pressed".
+     */
+    private val pressLog = ArrayList<String>()
+
+    /** The scrollable's own offset in page pixels: the same number dump() adds to a node's top. */
+    private fun scrollOffset(): Float = runCatching {
+        rule.onAllNodes(hasScrollAction())[0].fetchSemanticsNode()
+            .config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.value?.invoke() ?: 0f
+    }.getOrDefault(0f)
+
+    /**
+     * Whether a finger could reach the node, and where it is. Composed is not the same as displayed: a LazyColumn
+     * composes a window past the viewport, so a node can exist with real bounds and still sit outside the visible
+     * area, where a click lands on whatever is behind it. Display is decided from the node's bounds against the
+     * viewport's, so it does not depend on a test-API helper being present in this Compose version.
+     */
+    private fun displayState(m: SemanticsMatcher): Triple<Boolean, Float?, String> {
+        val nodes = runCatching { rule.onAllNodes(m).fetchSemanticsNodes() }.getOrDefault(emptyList())
+        if (nodes.isEmpty()) return Triple(false, null, "not composed")
+        val b = runCatching { nodes[0].boundsInRoot }.getOrNull()
+            ?: return Triple(false, null, "bounds=missing")
+        val viewport = runCatching { rule.onRoot().fetchSemanticsNode().boundsInRoot }.getOrNull()
+        val shown = b.width > 0f && b.height > 0f && viewport != null &&
+            b.top >= viewport.top - 1f && b.bottom <= viewport.bottom + 1f
+        return Triple(
+            shown, b.top,
+            "viewportTop=" + b.top.toInt() + " viewportBottom=" + b.bottom.toInt() +
+                " pageTop=" + (scrollOffset() + b.top).toInt() + " scrollOffset=" + scrollOffset().toInt()
+        )
+    }
+
+    /**
+     * Scrolls until the node is displayed, not merely composed. scrollTo() stops as soon as the node exists, which is
+     * the state this exists to get past. Returns whether it got there inside the timeout.
+     */
+    private fun scrollUntilDisplayed(m: SemanticsMatcher, timeoutMs: Long = 20000): Boolean {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            if (displayState(m).first) { rule.waitForIdle(); return true }
+            runCatching { rule.onAllNodes(hasScrollAction())[0].performScrollToNode(m) }
+            rule.waitForIdle()
+            if (displayState(m).first) { rule.waitForIdle(); return true }
+            smallUp()
+            rule.waitForIdle()
+        }
+        return displayState(m).first
     }
 
     /**
@@ -560,6 +617,34 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
             for (attempt in 1..2) {
                 if (attempt == 2) heal()
                 settleForeground()
+                // A press has to land on a node a finger could reach. Without this the click can land on empty space
+                // and the run reports a page that exports nothing, which is the one reading this case must not
+                // produce: an export that never started is not an export that failed.
+                val reached = scrollUntilDisplayed(button)
+                val (shown, _, where) = displayState(button)
+                pressLog += "press $name attempt $attempt: displayed=$shown $where"
+                if (!reached || !shown) {
+                    // Two different faults, two different sentences. Nothing matching the label means the harness
+                    // and the page disagree about what the control is called, and the page may be exporting
+                    // perfectly. A node that matches and will not come into view means the harness cannot reach a
+                    // control that is there. The old sentence said the button "exists but never became displayed
+                    // (not composed)", which asserts existence and its opposite in one line: on the raft page it
+                    // sent a reader looking for a missing export on a page that has one.
+                    val composed = runCatching { rule.onAllNodes(button).fetchSemanticsNodes().size }.getOrDefault(0)
+                    if (composed == 0) {
+                        pressLog += "press $name attempt $attempt: NOT PRESSED - no node matches the label"
+                        failures += "EXPORT $name: no node on the page matches this control's label or description, " +
+                            "so there was nothing to press. The page may still export: check the control's own " +
+                            "label and content description before reading this as a missing export"
+                    } else {
+                        pressLog += "press $name attempt $attempt: NOT PRESSED - composed but never displayed"
+                        failures += "EXPORT $name: the control is composed ($composed node(s)) but never became " +
+                            "displayed after scrolling ($where), so no press was made and nothing can be said " +
+                            "about what the page would write"
+                    }
+                    runCatching { dump("EXPORT-not-pressed-$name") }
+                    return null
+                }
                 tapClickable(button)
                 val deadline = System.currentTimeMillis() + waitMs / 2
                 while (System.currentTimeMillis() < deadline) {
@@ -575,7 +660,11 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
                     android.os.SystemClock.sleep(1000)
                 }
             }
-            failures += "EXPORT $name: no .$ext file appeared within ${waitMs / 1000}s"
+            // The page as it stands after the press, beside the press line in its header: a snackbar that names a
+            // VM-level throw and an unchanged page are different faults, and only a dump taken here can tell them
+            // apart without a second run.
+            runCatching { dump("EXPORT-no-file-$name") }
+            failures += "EXPORT $name: the button was pressed while displayed and no .$ext file appeared within ${waitMs / 1000}s"
             return null
         } finally { instrumentation.removeMonitor(monitor) }
     }
