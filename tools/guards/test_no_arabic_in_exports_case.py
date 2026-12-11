@@ -138,6 +138,40 @@ def main():
     result = run_guard({"app/src/test/java/com/civileg/app/utils/ProbePdfExporterTest.kt": TEST_SOURCE})
     check("a test source exits zero", result.returncode == 0, "exit %d" % result.returncode)
 
+    # 7. A floor that the discovery does not reach fails, and says why in one line. A writer that
+    #    stops being discovered is the failure this guard cannot see on its own: it still passes,
+    #    and only the count moves.
+    floor = '{"writers": 2}'
+    tree_floor = {"tools/guards/export_writers_floor.json": floor,
+                  writer: CLEAN_WRITER}
+    result = run_guard(tree_floor)
+    check("a discovery below the floor exits non-zero", result.returncode != 0, "exit %d" % result.returncode)
+    check("the floor failure names the count and the floor",
+          "below the floor of 2" in result.stdout, result.stdout[-300:])
+    check("the floor failure says what a missing writer means",
+          "a PDF path is now unchecked" in result.stdout, result.stdout[-300:])
+
+    # 8. Reaching the floor exactly is fine, and exceeding it is fine too: a floor, not an exact count.
+    result = run_guard({"tools/guards/export_writers_floor.json": '{"writers": 1}', writer: CLEAN_WRITER})
+    check("meeting the floor exits zero", result.returncode == 0, "exit %d" % result.returncode)
+    result = run_guard({"tools/guards/export_writers_floor.json": '{"writers": 0}', writer: CLEAN_WRITER})
+    check("exceeding the floor exits zero", result.returncode == 0, "exit %d" % result.returncode)
+
+    # 9. A tree that looks like this repository but has no floor file fails. Without this, deleting
+    #    the floor file turns the tripwire off and the guard goes green - the same silent pass the
+    #    floor exists to catch, one step removed.
+    result = run_guard({"settings.gradle.kts": "", writer: CLEAN_WRITER})
+    check("a repo-like tree with no floor file exits non-zero", result.returncode != 0, "exit %d" % result.returncode)
+    check("the missing floor file is named",
+          "export writer floor file is missing" in result.stdout, result.stdout[-300:])
+    # 10. The same tree with the floor file present is back to normal.
+    result = run_guard({"settings.gradle.kts": "", "tools/guards/export_writers_floor.json": '{"writers": 1}', writer: CLEAN_WRITER})
+    check("a repo-like tree with a floor file exits zero", result.returncode == 0, "exit %d" % result.returncode)
+
+
+
+
+
     if failures:
         print("\nFAILED: %d case(s): %s" % (len(failures), ", ".join(failures)))
         return 1
