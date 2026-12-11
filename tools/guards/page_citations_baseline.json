@@ -12,7 +12,7 @@
   "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPAdvancedBeam.kt": 4,
   "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPAdvancedColumn.kt": 4,
   "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPBeam.kt": 18,
-  "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPColumn.kt": 6,
+  "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPColumn.kt": 4,
   "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPCombinedFooting.kt": 1,
   "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPFlatSlab.kt": 15,
   "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPFooting.kt": 3,
