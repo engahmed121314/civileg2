@@ -678,9 +678,6 @@ fun FootingScreen(
                         1 -> (350 * wRatio).toInt().coerceIn(250, 450)
                         2 -> (320 * wRatio).toInt().coerceIn(220, 420)
                         3 -> (280 * wRatio).toInt().coerceIn(200, 380)
-                        4 -> (420 * wRatio).toInt().coerceIn(300, 540)
-                        5 -> (380 * wRatio).toInt().coerceIn(280, 480)
-                        6 -> (400 * wRatio).toInt().coerceIn(290, 500)
                         else -> (700 * wRatio).toInt().coerceIn(500, 900)
                     }
                     // Map footing type to English name expected by the drawing
@@ -699,15 +696,7 @@ fun FootingScreen(
                         title = stringResource(R.string.footing_drawing_title),
                         subtitle = stringResource(R.string.footing_reinforcement_detail),
                         drawingHeightDp = drawingHeight,
-                        viewModes = listOf(
-                            stringResource(R.string.view_all),
-                            stringResource(R.string.slab_view_plan),
-                            stringResource(R.string.view_section),
-                            stringResource(R.string.view_reinforcement),
-                            stringResource(R.string.footing_view_column),
-                            stringResource(R.string.footing_view_dowel),
-                            stringResource(R.string.footing_view_excavation)
-                        ),
+                        viewModes = listOf(stringResource(R.string.view_all), stringResource(R.string.slab_view_plan), stringResource(R.string.view_section), stringResource(R.string.view_reinforcement)),
                         selectedViewMode = selectedViewMode,
                         onViewModeChanged = { selectedViewMode = it },
                         drawingContent = {
