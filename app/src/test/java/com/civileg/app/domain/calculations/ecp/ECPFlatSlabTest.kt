@@ -164,11 +164,13 @@ class ECPFlatSlabTest {
 
     @Test
     fun `punching_interior_matchesEq446c_andEq625`() {
-        // d = 250 - 25 - 6 = 219; b1 = b2 = 619; bo = 2476
-        // q_cup = 0.316 sqrt(30/1.5) = 1.413 N/mm2 -> Vc = 766 kN; Vu = 16.35 x 45 x 1.15 = 846 kN
+        // The strips choose a phi 12 in X and a phi 14 in Y, so the two-way depth averages the two layers:
+        // d = 250 - 25 - 0.75 x 12 - 0.25 x 14 = 212.5 mm; b1 = b2 = 612.5; bo = 2450
+        // q_cup = 0.316 sqrt(30/1.5) = 1.413 N/mm2 -> Vc = 1.413 x 2450 x 212.5 / 1000 = 735.7 kN;
+        // Vu = 16.35 x 45 x 1.15 = 846 kN
         val r = flatSlab.design(defaultInput())
-        assertEquals(2476.0, r.punchingPerimeter, 1.0)
-        assertEquals(766.3, r.punchingShearVc, 1.0)
+        assertEquals(2450.0, r.punchingPerimeter, 1.0)
+        assertEquals(735.7, r.punchingShearVc, 1.0)
         assertEquals(846.1, r.punchingShearVu, 1.0)
         assertNotNull("Vu > Vc needs punching reinforcement (h >= 250 mm)", r.punchingReinforcement)
     }
