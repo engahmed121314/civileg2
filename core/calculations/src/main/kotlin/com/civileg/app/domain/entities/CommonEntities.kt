@@ -108,6 +108,10 @@ enum class CrackWidthNotComputedReason(val labelEn: String, val labelAr: String)
     OUT_OF_SCOPE_FOR_SECTION(
         "this page does not check the crack width for this section",
         "هذه الصفحة لا تفحص عرض الشروخ لهذا القطاع"
+    ),
+    EXPOSURE_CLASS_NOT_ENTERED(
+        "the exposure class of the tension surface is not entered, so the crack-width limit of Table 4-12 is unknown",
+        "فئة التعرض لسطح الشد غير مُدخلة، فلا يُعرف الحد الأقصى لعرض الشروخ من جدول 4-12"
     )
 }
 

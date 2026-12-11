@@ -77,6 +77,7 @@ import com.civileg.app.domain.calculations.aci.ACIAdvancedColumn
 import com.civileg.app.domain.calculations.aci.ACIAdvancedSlab
 import com.civileg.app.domain.calculations.compositebeam.CompositeDesignCode
 import com.civileg.app.domain.calculations.ecp.ECPAdvancedBeam
+import com.civileg.app.domain.calculations.exposure.EcpExposureClass
 import com.civileg.app.domain.calculations.ecp.ECPAdvancedColumn
 import com.civileg.app.domain.calculations.ecp.ECPAdvancedSlab
 import com.civileg.app.domain.calculations.sbc.SBCAdvancedBeam
@@ -156,6 +157,9 @@ private class AdvancedFormState {
     var bDepth by mutableStateOf("600")
     var bSupportC1 by mutableStateOf("")
     var bSupportC2 by mutableStateOf("")
+    // The exposure class of the tension surface (ECP 203 Table 4-11). Unset on purpose: it is the one input the
+    // crack-width allowable of Table 4-12 comes from, so an unset class means the check cannot be assessed, not 0.30.
+    var bExposure by mutableStateOf<EcpExposureClass?>(null)
     var bFcu by mutableStateOf("30")
     var bFy by mutableStateOf("400")
     var bDead by mutableStateOf("20")
@@ -337,7 +341,7 @@ private fun AdvancedFormState.pileSignature() = inputSignature(
 )
 
 private fun AdvancedFormState.beamSignature() = inputSignature(
-    beamCode, beamKind, beamCombo, bSpan, bWidth, bDepth, bSupportC1, bSupportC2, bFcu, bFy, bDead, bLive
+    beamCode, beamKind, beamCombo, bSpan, bWidth, bDepth, bSupportC1, bSupportC2, bFcu, bFy, bDead, bLive, bExposure
 )
 
 private fun AdvancedFormState.columnSignature() = inputSignature(
@@ -490,7 +494,7 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
             when (form.beamCode) {
                 DesignCode.ECP -> ECPAdvancedBeam().designBeam(
                     beamType, BeamSectionType.RECTANGULAR, fcu, fy, dead, live, width, depth,
-                    inventory = null, loadCombination = form.beamCombo
+                    inventory = null, loadCombination = form.beamCombo, exposureClass = form.bExposure
                 )
                 DesignCode.SBC -> SBCAdvancedBeam().designBeam(
                     beamType, BeamSectionType.RECTANGULAR, fcu, fy, dead, live, width, depth,
@@ -929,6 +933,22 @@ private fun androidx.compose.foundation.lazy.LazyListScope.beamContent(
             NumField("fcu (MPa)", form.bFcu, Modifier.weight(1f)) { form.bFcu = it }
             NumField("fy (MPa)", form.bFy, Modifier.weight(1f)) { form.bFy = it }
         }
+    }
+    item {
+        // Table 4-11's class of the tension surface, the one input the Table 4-12 crack-width allowable comes from.
+        // Nothing is selected until the engineer picks a class; with none the crack width is reported as not assessed.
+        AppText(
+            AdvancedLocale.loc(
+                "\u2066Exposure class of the tension surface (Table 4-11): none selected means the crack width cannot be assessed / \u2067فئة التعرض لسطح الشد: بلا اختيار لا يمكن تقييم عرض الشروخ\u2069\u2069"
+            )
+        )
+        Spacer(Modifier.height(6.dp))
+        CodeChips(
+            options = EcpExposureClass.entries,
+            selected = form.bExposure,
+            label = { it.number.toString() },
+            onSelected = { form.bExposure = if (form.bExposure == it) null else it }
+        )
     }
     item {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -2029,7 +2049,8 @@ private fun SectionTitle(english: String, arabic: String) {
 @OptIn(ExperimentalLayoutApi::class)
 private fun <T> CodeChips(
     options: List<T>,
-    selected: T,
+    /** Null means nothing is chosen yet, which some inputs need to stay until the engineer answers them. */
+    selected: T?,
     label: (T) -> String,
     onSelected: (T) -> Unit
 ) {
