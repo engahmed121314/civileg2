@@ -214,6 +214,11 @@ class SBCShearWall : ShearWallDesign {
             boundaryElementType = BoundaryElementType.NONE, boundaryElementReinforcement = null,
             shearCapacity = Double.NaN,
             concreteShearCapacity = Double.NaN, steelShearCapacity = Double.NaN,
+            // Whether the bars were sized from the demand is a fact about the bars, not a reading of whether some
+            // check ran: the same comparison the design function made between its demand term and its minimum, taken
+            // from the numbers it returned, so the two can never disagree.
+            verticalBarsSizedFromDemand = vertRebar.requiredArea > RHO_V_MIN * bw * 1000.0 * Lw / 1000.0,
+            horizontalBarsSizedFromDemand = horzRebar.requiredArea > RHO_H_MIN * bw * 1000.0,
             horizontalReinforcement = horzRebar,
             slendernessOk = slenderOk, slendernessRatio = slendernessRatio,
             couplingBeamResult = couplingResult,
