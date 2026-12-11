@@ -102,7 +102,7 @@ class ECPAdvancedBeam {
         InputGuard.notNull("beamType", beamType)
         InputGuard.notNull("loadCombination", loadCombination)
 
-        // ECP 203 6-2-6-1-1, Eq [6-28]: a beam whose effective span to effective depth is at or below 4.0 is a deep
+        // ECP 203 6-3-2-1, Eq [6-28]: a beam whose effective span to effective depth is at or below 4.0 is a deep
         // beam, and this engine designs ordinary beams only. It refuses rather than design one as ordinary, because
         // the sheet it would print would look complete for a member the code sends to a strut-and-tie method.
         // d is the same depth - 50 mm the flexure and shear below use.
@@ -714,11 +714,11 @@ class ECPAdvancedBeam {
     }
 
     // ═══════════════════════════════════════════════════════════════════
-    //  3. تصميم كمرة عميقة - Deep Beam Design per ECP 203-2025 Section 6-2-6 (printed pp.6-40, 6-41)
+    //  3. تصميم كمرة عميقة - Deep Beam Design per ECP 203-2025 Section 6-3-2
     // ═══════════════════════════════════════════════════════════════════
 
     /**
-     * تصميم كمرة عميقة حسب الكود المصري ECP 203-2025 البند 6-2-6
+     * تصميم كمرة عميقة حسب الكود المصري ECP 203-2025 البند 6-3-2
      * معيار الكمرة العميقة: L/d < 4 (البحر الصافي / العمق الكلي)
      * 
      * @param span m - البحر
@@ -773,7 +773,7 @@ class ECPAdvancedBeam {
         }
         val spanToDepthRatio = span * 1000.0 / depth
 
-        codeNotes.add("ECP 203-2025 6-2-6 (printed pp.6-40, 6-41): Deep Beam Design")
+        codeNotes.add("ECP 203-2025 6-3-2: Deep Beam Design")
         codeNotes.add("L/d = ${"%.2f".format(spanToDepthRatio)} ${if (spanToDepthRatio < 4.0) "→ Deep Beam (L/d < 4)" else "→ NOT a Deep Beam (L/d ≥ 4)"}")
 
         if (spanToDepthRatio >= 4.0) {
@@ -789,7 +789,7 @@ class ECPAdvancedBeam {
         val leverArm = d * 0.5
         var astFlexure = Mu / (fsDesign * leverArm)
 
-        // حد أدنى للتسليح الطولي (ECP 203-2025 6-2-6-4-أ: نسبة التسليح الرئيسي لا تقل عما ورد في 4-2-1-2-4-ح)
+        // حد أدنى للتسليح الطولي (ECP 203-2025 6-3-2-4-أ: نسبة التسليح الرئيسي لا تقل عما ورد في 4-2-1-2-4-ح)
         val Ag = width * d
         val minLongSteel = 0.0025 * Ag
         astFlexure = max(astFlexure, minLongSteel)
@@ -863,7 +863,7 @@ class ECPAdvancedBeam {
             stirrupSpacing = spacing_v,
             isSafe = isShearSafe,
             utilizationRatio = Vu / maxVn,
-            codeNotes = listOf("Deep beam shear per ECP 203-2025 6-2-6 (printed pp.6-40, 6-41)")
+            codeNotes = listOf("Deep beam shear per ECP 203-2025 6-3-2")
         )
 
         // ── الانحراف غير حرج للكمرات العميقة ──
@@ -875,7 +875,7 @@ class ECPAdvancedBeam {
             ratio = 0.0,
             isSafe = true,
             message = "الانحراف غير حرج للكمرة العميقة (L/d < 4)",
-            recommendation = "Deflection is not critical for deep beams per ECP 203-2025 6-2-6"
+            recommendation = "Deflection is not critical for deep beams per ECP 203-2025 6-3-2"
         )
 
         val flexureResult = ReinforcementResult(

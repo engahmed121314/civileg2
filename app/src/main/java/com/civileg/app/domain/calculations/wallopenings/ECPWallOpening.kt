@@ -24,7 +24,7 @@ import kotlin.math.sqrt
  *    Le = min(المسافة بين مراكز الدعامات، البحر الصافي + d، 1.05 × البحر الصافي)
  *  - حدود التطبيق: بند 6-3-1-1 — أحكام الكمرات العادية فوق Le/d = 4،
  *    والكمرات العميقة (Le/d <= 1.25 بسيطة) يُفضّل تصميمها بنموذج الضغط والشد
- *    (بند 4-2-2-7-2 و6-3-2-3). النطاق الوسطي 1.25 < Le/d <= 4 ليس له طريقة
+ *    (بند 4-2-2-1-7 و6-3-2-3). النطاق الوسطي 1.25 < Le/d <= 4 ليس له طريقة
  *    تصميم افتراضية في الكود، لذلك تكون النتيجة NOT_ASSESSED (وليست فشلاً).
  *  - الكمرات العميقة Le/d <= 1.25: Eq.(6-28), (6-29a), (6-30a)، Eq.(4-56) إلى 4-42
  *  - الحد الأدنى لتسليح الحوائط: جدول 6-14 والبند 6-5-2-2
@@ -259,7 +259,7 @@ class ECPWallOpening : WallOpeningDesign {
                 WallOpeningDesign.Status.FAIL
             }
             "STRUT_AND_TIE" -> {
-                warn(warnList, "Le/d = ${fmt1(ratio)} بين 1.25 و4.0: خارج حدود التطبيق (بند 6-3-1-1). الكمرات في هذا النطاق تُصمم بنموذج الضغط والشد (بند 4-2-2-7-2 و6-3-2-3) وهو غير منفذ هنا. زد ارتفاع العتب أو صمم بنموذج الضغط والشد.", "Le/d = ${fmt1(ratio)} is between 1.25 and 4.0: outside the limits of application (clause 6-3-1-1). Beams in this range are designed by strut-and-tie (clauses 4-2-2-7-2 and 6-3-2-3), which is not implemented here. Increase the lintel depth or design by strut-and-tie.")
+                warn(warnList, "Le/d = ${fmt1(ratio)} بين 1.25 و4.0: خارج حدود التطبيق (بند 6-3-1-1). الكمرات في هذا النطاق تُصمم بنموذج الضغط والشد (بند 4-2-2-1-7 و6-3-2-3) وهو غير منفذ هنا. زد ارتفاع العتب أو صمم بنموذج الضغط والشد.", "Le/d = ${fmt1(ratio)} is between 1.25 and 4.0: outside the limits of application (clause 6-3-1-1). Beams in this range are designed by strut-and-tie (clauses 4-2-2-1-7 and 6-3-2-3), which is not implemented here. Increase the lintel depth or design by strut-and-tie.")
                 WallOpeningDesign.Status.NOT_ASSESSED
             }
             else -> {
@@ -358,7 +358,7 @@ class ECPWallOpening : WallOpeningDesign {
         val le = min(cToC, min(clear + d, 1.05 * clear))
         val ratio = le / d
         if (ratio > 1.25 && ratio <= 4.0) {
-            // النطاق الوسطي: بند 6-3-1-1 — يحتاج نموذج ضغط وشد (4-2-2-7-2 / 6-3-2-3)
+            // النطاق الوسطي: بند 6-3-1-1 — يحتاج نموذج ضغط وشد (4-2-2-1-7 / 6-3-2-3)
             return Trial(sd, bd, d, "STRUT_AND_TIE", le, 0.0, EMPTY, 0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, false, notes)
         }
         val deep = ratio <= 1.25

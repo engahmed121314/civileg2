@@ -6,8 +6,8 @@ import com.civileg.app.domain.entities.BeamType
  * Deep-beam classification for the advanced beam engines, which design ordinary beams only.
  *
  * The limit is the code's classification criterion, not the simplified design method's applicability limit.
- * ECP 203 6-2-6-1-1, Eq [6-28], sends a beam whose effective span to effective depth is at or below 4.0 to the
- * deep-beam provisions; the 1.25 and 2.5 in ECP 203 6-2-6-2 belong to the simplified design method, which is a
+ * ECP 203 6-3-2-1, Eq [6-28], sends a beam whose effective span to effective depth is at or below 4.0 to the
+ * deep-beam provisions; the 1.25 and 2.5 in ECP 203 6-3-2-2 belong to the simplified design method, which is a
  * different question from whether the member is a deep beam at all. 4.0 is also the number the app already holds
  * for SBC and ACI, in the deep-beam check in SBCAdvancedBeam.
  *
