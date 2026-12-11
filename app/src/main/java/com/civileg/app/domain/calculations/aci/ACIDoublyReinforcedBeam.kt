@@ -69,9 +69,12 @@ class ACIDoublyReinforcedBeam {
      * @param h Beam total depth (mm)
      * @param fcPrime Concrete strength f'c (MPa)
      * @param fy Steel yield strength (MPa)
-     * @param cover Concrete cover to tension steel (mm)
+     * @param cover Clear cover to the stirrup (mm)
      * @param tensionBarDia Assumed tension bar diameter (mm)
      * @param compBarDia Assumed compression bar diameter (mm)
+     * @param stirrupDia Stirrup diameter (mm). d and d' are formed from the clear cover, the stirrup and half the bar:
+     *   d = h - cover - stirrupDia - tensionBarDia/2, d' = cover + stirrupDia + compBarDia/2. The caller passes the
+     *   section it draws; the engine does not assume a cover or a stirrup.
      * @return DoublyReinforcedBeamResult
      */
     fun design(
@@ -82,7 +85,8 @@ class ACIDoublyReinforcedBeam {
         fy: Double,
         cover: Double = 50.0,
         tensionBarDia: Int = 20,
-        compBarDia: Int = 16
+        compBarDia: Int = 16,
+        stirrupDia: Double = 8.0
     ): DoublyReinforcedBeamResult {
         // Bars are laid out by the section width via BeamBarLayout (SBC 304-CR 2018 25.2.1 and 25.2.2 clear spacing
         // and layer gap; the design reference row limits are ECP only and are not applied here). When the bars need more than one
@@ -90,7 +94,7 @@ class ACIDoublyReinforcedBeam {
         val code = BeamBarLayout.Code.SBC_ACI
         var shiftT = 0.0
         var shiftC = 0.0
-        var res = designAt(mu, b, h, fcPrime, fy, cover, tensionBarDia, compBarDia, shiftT, shiftC)
+        var res = designAt(mu, b, h, fcPrime, fy, cover, tensionBarDia, compBarDia, stirrupDia, shiftT, shiftC)
         var tl = BeamRowFit.layout(code, b, tensionBarDia, res.tensionBarCount, cover)
         var cl = if (res.compressionBarCount > 0) BeamRowFit.layout(code, b, compBarDia, res.compressionBarCount, cover) else null
         var converged = false
@@ -99,7 +103,7 @@ class ACIDoublyReinforcedBeam {
             val nc = cl?.let { BeamRowFit.shiftMm(it) } ?: 0.0
             if (kotlin.math.abs(nt - shiftT) < 0.01 && kotlin.math.abs(nc - shiftC) < 0.01) { converged = true; break }
             shiftT = nt; shiftC = nc
-            res = designAt(mu, b, h, fcPrime, fy, cover, tensionBarDia, compBarDia, shiftT, shiftC)
+            res = designAt(mu, b, h, fcPrime, fy, cover, tensionBarDia, compBarDia, stirrupDia, shiftT, shiftC)
             tl = BeamRowFit.layout(code, b, tensionBarDia, res.tensionBarCount, cover)
             cl = if (res.compressionBarCount > 0) BeamRowFit.layout(code, b, compBarDia, res.compressionBarCount, cover) else null
         }
@@ -124,6 +128,7 @@ class ACIDoublyReinforcedBeam {
         cover: Double,
         tensionBarDia: Int,
         compBarDia: Int,
+        stirrupDia: Double,
         shiftT: Double,
         shiftC: Double
     ): DoublyReinforcedBeamResult {
@@ -136,12 +141,13 @@ class ACIDoublyReinforcedBeam {
         InputGuard.positive("cover", cover)
         InputGuard.positive("tensionBarDia", tensionBarDia)
         InputGuard.positive("compBarDia", compBarDia)
+        InputGuard.positive("stirrupDia", stirrupDia)
 
         val warnings = mutableListOf<String>()
 
         // ==================== Section Geometry ====================
-        val d = h - cover - tensionBarDia / 2.0 - shiftT     // Effective depth to tension steel (shiftT: centroid shift when >1 row)
-        val dPrime = cover + compBarDia / 2.0 + shiftC       // Depth to compression steel centroid (compBarDia; was a literal 16, same at the default; shiftC: centroid shift when >1 row)
+        val d = h - cover - stirrupDia - tensionBarDia / 2.0 - shiftT   // Effective depth to tension steel, from the clear cover plus the stirrup plus half the bar (shiftT: centroid shift when >1 row)
+        val dPrime = cover + stirrupDia + compBarDia / 2.0 + shiftC      // Depth to compression steel centroid, formed the same way (shiftC: centroid shift when >1 row)
 
         // ==================== Material Properties ====================
         val phi = PHI_FLEXURE
