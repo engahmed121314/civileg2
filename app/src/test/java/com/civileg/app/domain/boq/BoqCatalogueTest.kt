@@ -49,8 +49,8 @@ class BoqCatalogueTest {
         BoqCatalogue.items.forEach { item ->
             assertTrue("item ${item.id} has unit ${item.unit.code}", allowed.contains(item.unit))
         }
-        assertEquals(12, BoqCatalogue.items.count { it.unit == BoqUnit.M3 })
-        assertEquals(47, BoqCatalogue.items.count { it.unit == BoqUnit.M2 })
+        assertEquals(11, BoqCatalogue.items.count { it.unit == BoqUnit.M3 })
+        assertEquals(48, BoqCatalogue.items.count { it.unit == BoqUnit.M2 })
         assertEquals(7, BoqCatalogue.items.count { it.unit == BoqUnit.LM })
         assertEquals(5, BoqCatalogue.items.count { it.unit == BoqUnit.KG })
         assertEquals(5, BoqCatalogue.items.count { it.unit == BoqUnit.NO })
@@ -58,20 +58,27 @@ class BoqCatalogueTest {
     }
 
     @Test
-    fun theTwoSourceDefectsAreFlaggedAndNothingElseIs() {
+    fun theSourceDefectThatIsStillOpenIsFlaggedAndNothingElseIs() {
+        // b034 used to be the second flagged row. The office confirmed its unit on 11 Dec 2026, so what
+        // is left flagged is the item whose component cannot price it, and only that one.
         val flagged = BoqCatalogue.items.filter { it.dataIssue != null }
-        assertEquals(2, flagged.size)
+        assertEquals(1, flagged.size)
         assertEquals(DataIssue.COMPONENT_UNIT_CONFLICT, BoqCatalogue.byId.getValue("b031").dataIssue)
-        assertEquals(DataIssue.UNIT_CONFLICT, BoqCatalogue.byId.getValue("b034").dataIssue)
+        assertNull(BoqCatalogue.byId.getValue("b034").dataIssue)
     }
 
     @Test
-    fun theItemWithTheUnitConflictKeepsTheUnitTheWorkbookStates() {
-        // The workbook prints م3 in the unit column and "بالمتر المسطح" in the description.
-        // The stated unit is kept and the row is flagged; nothing is corrected silently.
+    fun theItemWhoseUnitCellWasCorrectedKeepsTheCellItPrinted() {
+        // The workbook prints م3 in the unit cell while the item's wording and every one of its
+        // components are per square metre. The office confirmed square metre on 11 Dec 2026, so the item
+        // is priced per square metre - and the cell it printed is kept beside it, not overwritten, so a
+        // reader can see both and the correction stays visible.
         val item = BoqCatalogue.byId.getValue("b034")
-        assertEquals(BoqUnit.M3, item.unit)
+        assertEquals(BoqUnit.M2, item.unit)
+        assertEquals("م3", item.sourceUnitPrinted)
         assertTrue(item.descriptionAr.contains("بالمتر المسطح"))
+        // No other item carries a correction, so the field cannot quietly become a habit.
+        assertEquals(listOf("b034"), BoqCatalogue.items.filter { it.sourceUnitPrinted != null }.map { it.id })
     }
 
     @Test
