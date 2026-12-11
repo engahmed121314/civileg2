@@ -20,6 +20,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
@@ -75,7 +77,10 @@ fun AppButton(
     containerOverride: Color? = null,
     contentOverride: Color? = null,
     fontWeight: FontWeight? = null,
-    fontSize: TextUnit = TextUnit.Unspecified
+    fontSize: TextUnit = TextUnit.Unspecified,
+    // A button whose label is short - "DXF" beside a PDF button - still has to say what it exports to a
+    // screen reader and to anything that finds controls by description rather than by text.
+    contentDescription: String? = null
 ) {
     val scheme = MaterialTheme.colorScheme
     val container = containerOverride ?: style.containerColor(scheme)
@@ -83,6 +88,10 @@ fun AppButton(
     val baseStyle = MaterialTheme.typography.labelLarge
     val sizedStyle = if (fontSize == TextUnit.Unspecified) baseStyle else baseStyle.copy(fontSize = fontSize)
     val textStyle = sizedStyle.copy(fontWeight = fontWeight ?: sizedStyle.fontWeight)
+    // Held under its own name, and the property is set by key rather than by the contentDescription
+    // extension: inside a semantics block that extension's name is shadowed by this parameter, and the
+    // plain assignment then targets the parameter and does not compile. That is how this line was caught.
+    val describedAs = contentDescription
     val fullLabel = com.civileg.app.ui.theme.arabicUiText(label)
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
@@ -106,7 +115,12 @@ fun AppButton(
             onClick = onClick,
             enabled = enabled,
             modifier = (if (fillMaxWidth) Modifier.fillMaxWidth() else Modifier)
-                .heightIn(min = 48.dp),
+                .heightIn(min = 48.dp)
+                .then(
+                    if (describedAs != null)
+                        Modifier.semantics { set(SemanticsProperties.ContentDescription, listOf(describedAs)) }
+                    else Modifier
+                ),
             shape = RoundedCornerShape(12.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = container,

@@ -261,11 +261,11 @@ fun StripFoundationScreen(
                 item {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AppButton(
-                            label = stringResource(R.string.export_pdf),
+                            label = stringResource(R.string.pdf_report),
                             onClick = { viewModel.exportToPdf(context) { file -> if (file != null) ExportUtils.openPdf(context, file) } },
                             modifier = Modifier.weight(1f), icon = Icons.Default.PictureAsPdf
                         )
-                        AppButton(label = "DXF", onClick = { viewModel.exportToDxf(context) }, modifier = Modifier.weight(1f), style = AppButtonStyle.Outline, fontWeight = FontWeight.Bold)
+                        AppButton(label = stringResource(R.string.export_dxf), onClick = { viewModel.exportToDxf(context) }, modifier = Modifier.weight(1f), style = AppButtonStyle.Outline, fontWeight = FontWeight.Bold, contentDescription = stringResource(R.string.drawing_export_dxf_desc))
                     }
                 }
             }

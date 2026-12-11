@@ -342,10 +342,11 @@ private fun PostTensionedResultContent(
                 onClick = onExportPdf
             )
             ExportButton(
-                label = "DXF",
+                label = stringResource(R.string.export_dxf),
                 icon = Icons.Default.Download,
                 enabled = !isExporting,
                 modifier = Modifier.weight(1f),
+                contentDescription = stringResource(R.string.drawing_export_dxf_desc),
                 onClick = onExportDxf
             )
             ExportButton(
@@ -461,6 +462,7 @@ private fun ExportButton(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     enabled: Boolean,
     modifier: Modifier = Modifier,
+    contentDescription: String? = null,
     onClick: () -> Unit
 ) {
     AppButton(
@@ -471,7 +473,8 @@ private fun ExportButton(
         modifier = modifier,
         style = AppButtonStyle.Outline,
         icon = icon,
-        fontSize = 12.sp
+        fontSize = 12.sp,
+        contentDescription = contentDescription
     )
 }
 

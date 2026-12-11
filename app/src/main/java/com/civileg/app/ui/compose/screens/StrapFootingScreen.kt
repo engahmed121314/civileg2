@@ -349,7 +349,7 @@ fun StrapFootingScreen(
                 item {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AppButton(
-                            label = stringResource(R.string.export_pdf),
+                            label = stringResource(R.string.pdf_report),
                             onClick = {
                                 scope.launch {
                                     val captureBitmap = try {
@@ -367,11 +367,12 @@ fun StrapFootingScreen(
                             contentOverride = onColorFor(MaterialTheme.colorScheme.secondary)
                         )
                         AppButton(
-                            label = "DXF",
+                            label = stringResource(R.string.export_dxf),
                             onClick = { viewModel.exportToDxf(context) },
                             modifier = Modifier.weight(1f),
                             style = AppButtonStyle.Outline,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            contentDescription = stringResource(R.string.drawing_export_dxf_desc)
                         )
                     }
                 }
