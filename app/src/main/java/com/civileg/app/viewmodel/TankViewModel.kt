@@ -315,7 +315,7 @@ class TankViewModel @Inject constructor(
                 }
             } catch (e: Throwable) {
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                    _error.value = "PDF Export Error: ${e.message}"
+                    _error.value = LocaleHelper.errorText("فشل تصدير PDF: ", "PDF export failed: ", e.message)
                     _errorMessage.value = LocaleHelper.errorText("فشل تصدير PDF: ", "PDF export failed: ", e.message)
                     _isExporting.value = false
                     onComplete(null)

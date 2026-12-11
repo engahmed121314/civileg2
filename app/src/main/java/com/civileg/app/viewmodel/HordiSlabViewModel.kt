@@ -20,6 +20,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.io.File
 import javax.inject.Inject
+import com.civileg.app.utils.LocaleHelper
 
 @HiltViewModel
 class HordiSlabViewModel @Inject constructor(
@@ -161,7 +162,7 @@ class HordiSlabViewModel @Inject constructor(
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (calculatedCase.isCurrent(ticket)) _error.value = "Error: ${e.message}"
+                if (calculatedCase.isCurrent(ticket)) _error.value = LocaleHelper.pickLanguage(e.message.orEmpty())
             } finally {
                 if (calculatedCase.isCurrent(ticket)) _isLoading.value = false
             }
