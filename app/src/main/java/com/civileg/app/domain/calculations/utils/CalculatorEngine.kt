@@ -1181,11 +1181,12 @@ class CalculatorEngine @Inject constructor(
         }
 
         val notDesigned = buildList {
-            add("Wind: NOT DESIGNED (SBC 301-CR-2018 Ch.26-28 not implemented; the entered wind speed is not used)")
+            add("Wind: NOT DESIGNED (SBC 301-CR-2018 Ch.26-28 not implemented; the entered wind speed is recorded only and is not used)")
             if (inputs.snowLoad > 0.0) {
                 if (inputs.code == DesignCode.SBC) add("Snow input not used: SBC 301-CR-2018 Ch.7 states snow loads are not applicable to KSA")
                 else add("Snow: NOT DESIGNED (the entered snow load is not used for ${inputs.code.displayName})")
             }
+            if (inputs.numberOfStories >= 2) add("Mezzanine: drawn on the drawing and not designed; no mezzanine floor, beam or column is sized and no mezzanine load is carried")
             add("Cost: NOT ISSUED (no verified unit rates)")
             if (colSection == null) add("Column: NOT DESIGNED (no section entered)")
             else add("Column: entered section, axial and shear checks only; bending and frame action are not analysed")

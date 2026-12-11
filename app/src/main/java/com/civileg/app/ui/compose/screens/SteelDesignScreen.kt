@@ -247,6 +247,8 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
     var braceFu by rememberSaveable { mutableStateOf("") }
     var braceAe by rememberSaveable { mutableStateOf("") }
     var numberOfStories by rememberSaveable { mutableIntStateOf(1) }
+    // Asked only when two floors are chosen. No default height: a level that reaches the drawing is one the engineer typed.
+    var mezzanineHeight by rememberSaveable { mutableStateOf("") }
     var selectedCode by rememberSaveable { mutableStateOf(defaultDesignCode()) }
 
     LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -290,6 +292,15 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
                             label = { AppText(stringResource(R.string.steel_2_floors_mezzanine)) }
                         )
                     }
+                    if (numberOfStories == 2) {
+                        SteelInputField(
+                            mezzanineHeight,
+                            stringResource(R.string.steel_mezzanine_height),
+                            { mezzanineHeight = it },
+                            Modifier.fillMaxWidth(),
+                            supporting = stringResource(R.string.steel_mezzanine_height_hint)
+                        )
+                    }
                 }
             }
         }
@@ -303,7 +314,13 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
                         SteelInputField(liveLoad, stringResource(R.string.steel_ll_knm2), { liveLoad = it }, Modifier.weight(1f))
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SteelInputField(windSpeed, stringResource(R.string.steel_wind_kmh), { windSpeed = it }, Modifier.weight(1f))
+                        SteelInputField(
+                            windSpeed,
+                            stringResource(R.string.steel_wind_mps),
+                            { windSpeed = it },
+                            Modifier.weight(1f),
+                            supporting = stringResource(R.string.steel_wind_recorded_only)
+                        )
                         SteelInputField(roofSlope, stringResource(R.string.steel_roof_slope_deg), { roofSlope = it }, Modifier.weight(1f))
                     }
                     AppText("Members: an entered section is NOT a checked design. Column: axial and shear only. Purlin: no check. Brace: issued only if its checks pass.", fontSize = AppFontSize.Caption)
@@ -332,13 +349,27 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
         }
 
         item {
+            // A mezzanine level has to be a real level: above the floor and below the eave, so the drawing has something to draw.
+            val mezzanineHeightValid = numberOfStories != 2 || run {
+                val h = mezzanineHeight.trim().toDoubleOrNull()
+                val eave = eaveHeight.trim().toDoubleOrNull()
+                h != null && eave != null && h > 0.0 && h < eave
+            }
             val warehouseInputsValid = listOf(span, spacing, eaveHeight, totalLength, roofSlope, deadLoad, liveLoad)
                 .all { it.trim().toDoubleOrNull() != null } &&
                 (windSpeed.isBlank() || windSpeed.trim().toDoubleOrNull() != null) &&
                 (soilBearing.isBlank() || (soilBearing.trim().toDoubleOrNull() ?: 0.0) > 0.0) &&
-                listOf(span, spacing, eaveHeight, totalLength).all { (it.trim().toDoubleOrNull() ?: 0.0) > 0.0 }
+                listOf(span, spacing, eaveHeight, totalLength).all { (it.trim().toDoubleOrNull() ?: 0.0) > 0.0 } &&
+                mezzanineHeightValid
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (!mezzanineHeightValid) {
+                    AppText(
+                        text = stringResource(R.string.steel_mezzanine_height_invalid),
+                        color = MaterialTheme.colorScheme.error,
+                        fontSize = AppFontSize.Small
+                    )
+                }
                 if (!warehouseInputsValid) {
                     AppText(
                         text = stringResource(R.string.input_invalid_numbers),
@@ -354,6 +385,7 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
                         val h = eaveHeight.toDoubleOrNull() ?: return@AppButton
                         val sl = roofSlope.toDoubleOrNull() ?: return@AppButton
                         val ridgeH = h + (s / 2.0 * tan(Math.toRadians(sl)))
+                        val mz = if (numberOfStories == 2) (mezzanineHeight.toDoubleOrNull() ?: return@AppButton) else 0.0
 
                         val inputs = SteelWarehouseInputs(
                             span = s,
@@ -365,11 +397,12 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
                             code = selectedCode,
                             deadLoad = deadLoad.toDoubleOrNull() ?: return@AppButton,
                             liveLoad = liveLoad.toDoubleOrNull() ?: return@AppButton,
-                            windSpeedKmh = windSpeed.toDoubleOrNull(), // entered only; wind is not designed
+                            windSpeedMps = windSpeed.toDoubleOrNull(), // recorded only; no wind design uses it
                             overrideColumnSection = warehouseSection(columnPick, listOf(com.civileg.app.utils.SteelTables.heaSections, com.civileg.app.utils.SteelTables.hebSections).flatten(), 0),
                             overridePurlinSection = warehouseSection(purlinPick, com.civileg.app.utils.SteelTables.upnSections, 1),
                             overrideBraceSection = warehouseSection(bracePick, com.civileg.app.utils.SteelTables.angleSections, 2),
                             numberOfStories = numberOfStories,
+                            mezzanineHeight = mz,
                             allowableSoilBearingKnM2 = soilBearing.trim().toDoubleOrNull(),
                             bracedBays = bracedBaysText.trim().takeIf { it.isNotEmpty() }
                                 ?.split(",", " ")?.filter { it.isNotBlank() }?.map { it.trim().toIntOrNull() ?: 0 },
@@ -466,15 +499,15 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
                 )
             }
 
-            item { StructuralAnalysisVisualizer(lastWarehouseInputs(span, spacing, eaveHeight, totalLength, roofSlope, deadLoad, liveLoad, windSpeed, numberOfStories, selectedCode), res) }
-            item { SteelWarehouseVisualizer(lastWarehouseInputs(span, spacing, eaveHeight, totalLength, roofSlope, deadLoad, liveLoad, windSpeed, numberOfStories, selectedCode), res, pdfCaptureLayer, screenWidthPx, screenHeightPx) }
+            item { StructuralAnalysisVisualizer(lastWarehouseInputs(span, spacing, eaveHeight, totalLength, roofSlope, deadLoad, liveLoad, windSpeed, numberOfStories, mezzanineHeight, selectedCode), res) }
+            item { SteelWarehouseVisualizer(lastWarehouseInputs(span, spacing, eaveHeight, totalLength, roofSlope, deadLoad, liveLoad, windSpeed, numberOfStories, mezzanineHeight, selectedCode), res, pdfCaptureLayer, screenWidthPx, screenHeightPx) }
         }
     }
 }
 
 private fun lastWarehouseInputs(
     span: String, spacing: String, height: String, length: String, slope: String,
-    dl: String, ll: String, ws: String, stories: Int = 1,
+    dl: String, ll: String, ws: String, stories: Int = 1, mez: String = "",
     code: DesignCode = DesignCode.ECP
 ): SteelWarehouseInputs {
     val s = span.toDoubleOrNull() ?: 20.0
@@ -494,8 +527,9 @@ private fun lastWarehouseInputs(
         code = code,
         deadLoad = dl.toDoubleOrNull() ?: 0.25,
         liveLoad = ll.toDoubleOrNull() ?: 0.60,
-        windSpeedKmh = ws.toDoubleOrNull(),
-        numberOfStories = stories
+        windSpeedMps = ws.toDoubleOrNull(),
+        numberOfStories = stories,
+        mezzanineHeight = mez.toDoubleOrNull() ?: 0.0
     )
 }
 
@@ -2883,7 +2917,7 @@ private fun SteelModuleSectionHeader(title: String, iconRes: Int) {
 }
 
 @Composable
-fun SteelInputField(value: String, label: String, onValueChange: (String) -> Unit, modifier: Modifier) {
+fun SteelInputField(value: String, label: String, onValueChange: (String) -> Unit, modifier: Modifier, supporting: String? = null) {
     // An English label reads left-to-right and sits on the left even inside the Arabic (RTL) screen; Arabic labels keep the screen direction.
     val latinLabel = (label.firstOrNull { it.isLetter() }?.code ?: 0x600) < 0x590
     val direction = if (latinLabel) androidx.compose.ui.unit.LayoutDirection.Ltr else androidx.compose.ui.platform.LocalLayoutDirection.current
@@ -2896,7 +2930,10 @@ fun SteelInputField(value: String, label: String, onValueChange: (String) -> Uni
             modifier = modifier,
             shape = RoundedCornerShape(12.dp),
             singleLine = true,
-            textStyle = MaterialTheme.typography.bodySmall
+            textStyle = MaterialTheme.typography.bodySmall,
+            supportingText = if (supporting != null) {
+                { AppText(supporting, fontSize = AppFontSize.Small) }
+            } else null
         )
     }
 }

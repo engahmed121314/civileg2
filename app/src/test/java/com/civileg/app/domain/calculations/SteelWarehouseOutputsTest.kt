@@ -145,10 +145,17 @@ class SteelWarehouseHonestStateTest {
 
     @Test fun windIsAlwaysListedAsNotDesignedAndSpeedIsNotUsed() {
         val a = engine.designSteelWarehouse(base())
-        val b = engine.designSteelWarehouse(base().copy(windSpeedKmh = 200.0))
+        val b = engine.designSteelWarehouse(base().copy(windSpeedMps = 200.0))
         assertTrue(a.notDesigned.any { it.startsWith("Wind: NOT DESIGNED") })
         assertEquals(a.mainFrame.maxMoment, b.mainFrame.maxMoment, 0.0)
         assertEquals(a.totalWeight, b.totalWeight, 0.0)
+    }
+
+    @Test fun twoFloorsListsTheMezzanineAsDrawnAndNotDesigned() {
+        val one = engine.designSteelWarehouse(base())
+        val two = engine.designSteelWarehouse(base().copy(numberOfStories = 2, mezzanineHeight = 3.5))
+        assertTrue(one.notDesigned.none { it.startsWith("Mezzanine:") })
+        assertTrue(two.notDesigned.any { it.startsWith("Mezzanine:") && it.contains("not designed") })
     }
 
     @Test fun failingCheckGivesFailVerdictEvenWithNotDesignedItems() {

@@ -16,18 +16,21 @@ data class SteelWarehouseInputs(
     val code: DesignCode = DesignCode.ECP,
     val deadLoad: Double = 0.2,    // kN/m2
     val liveLoad: Double = 0.5,    // kN/m2
-    // Entered basic wind speed, km/h. NOT used by any calculation: wind is not designed (SBC 301-CR-2018 Ch.26-28 not implemented).
-    // Never store a speed in a pressure field.
-    val windSpeedKmh: Double? = null,
+    // Entered basic wind speed, m/s, the unit the Wind Load page in this app works in. Recorded only: NOT used by any
+    // calculation, because wind is not designed here (SBC 301-CR-2018 Ch.26-28 not implemented). Never store a speed in
+    // a pressure field.
+    val windSpeedMps: Double? = null,
     val snowLoad: Double = 0.0,    // kN/m2
-    val claddingWeight: Double = 0.15, // kN/m2
     val usePurlins: Boolean = true,
     val purlinSpacing: Double = 1.5, // m
     val useBracing: Boolean = true,
     
     // Mezzanine / Multi-story
     val numberOfMezzanines: Int = 0,
-    val mezzanineHeight: Double = 3.5, // m
+    // Mezzanine level, m above the floor. No default: 0.0 means no height was entered, and nothing is drawn for a
+    // mezzanine without one. The page asks for it when two floors are chosen, so the drawing can only show a level
+    // the engineer typed.
+    val mezzanineHeight: Double = 0.0,
     val mezzanineLiveLoad: Double = 3.0, // kN/m2
     
     // Manual Overrides
@@ -68,9 +71,6 @@ data class SteelWarehouseAnalysisResult(
     val estimatedTotalCost: Double? = null,
     val costPerM2: Double? = null,
     
-    // Mezzanine Result
-    val mezzanineArea: Double = 0.0,
-    val mezzanineSteelWeight: Double = 0.0,
     val calculationTrace: @RawValue List<String> = emptyList(),
     val footingPreliminary: FootingPlanPreliminary? = null,
     val bracing: BracingPreliminary? = null,
