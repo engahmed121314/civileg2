@@ -136,7 +136,10 @@ data class FlatSlabResult(
     /** With the marker: the real ratio when the engine could still form one, else null. */
     override val utilizationMeasuredRatio: Double? = null,
     /** With the marker: the failed or not-formed check by name with its clause, so an n/a is never anonymous. */
-    override val utilizationMarkerCheck: String? = null
+    override val utilizationMarkerCheck: String? = null,
+    /** Why the section d/2 beyond the reinforced zone was not formed, or null when it was (or when no studs
+     *  were designed). A typed field: the panel reads this, never a phrase in a note. */
+    val punchingOuterSectionAbsent: com.civileg.app.domain.calculations.base.FlatSlabDesign.OuterSectionAbsent? = null
 ) : UtilizationBearing
 
 data class SafetyCheckItem(

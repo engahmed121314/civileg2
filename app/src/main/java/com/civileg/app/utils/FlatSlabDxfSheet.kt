@@ -329,7 +329,24 @@ object FlatSlabDxfSheet {
         notes.add("CODE: $codeLabel")
         notes.add("CONCRETE: $concreteLabel; STEEL: fy = %.0f MPa; COVER: %.0f mm".format(input.fy, cover))
         notes.add("SLAB: %.0f mm".format(t) + if (hasDrop) "; DROP PANEL: %.0f mm".format(input.dropThickness) else "")
+        // Notes width in characters, shared by the method-scope sentence below and the wrapped warnings further down.
+        val noteMaxChars = (((lx + 5800.0 + lx + 900.0) * 0.9) / (noteH * 0.72)).toInt().coerceAtLeast(30)
         notes.add("METHOD: $methodLabel; PANEL: ${input.panelType.displayName}; STRIP WIDTHS PER CALC")
+        // Scope of the method, where the basis is stated. Not a banner and not a refusal: the numbers stand on the
+        // method named above, and this says which case the page does not cover. Wrapped to the notes width, because
+        // an unwrapped sentence would run off the sheet.
+        run {
+            var scopeLine = ""
+            com.civileg.app.domain.calculations.FlatSlabMethodScope.EN.split(' ').forEach { word ->
+                if (scopeLine.isNotEmpty() && scopeLine.length + 1 + word.length > noteMaxChars) {
+                    notes.add(scopeLine)
+                    scopeLine = word
+                } else {
+                    scopeLine = if (scopeLine.isEmpty()) word else "$scopeLine $word"
+                }
+            }
+            if (scopeLine.isNotEmpty()) notes.add(scopeLine)
+        }
         if (res.punchingReinforcement != null && res.punchingReinforcement.bars > 0) {
             notes.add("STUD RING SCHEMATIC - COUNT AND SPACING FROM THE PUNCHING CALC; LAYOUT PER DESIGNER")
         } else if (!res.punchingShearOk) {
@@ -351,7 +368,7 @@ object FlatSlabDxfSheet {
         // Warnings are wrapped to the notes width, never cut. The schedule band moves down by the lines
         // they add, so the notes and the schedule cannot overlap.
         if (warnings.isNotEmpty()) {
-            val maxChars = (((lx + 5800.0 + lx + 900.0) * 0.9) / (noteH * 0.72)).toInt().coerceAtLeast(30)
+            val maxChars = noteMaxChars
             notes.add("WARNINGS:")
             // A wrapped line hangs under the bullet text, so it reads as the tail of the warning above
             // and not as a new item at the left margin.

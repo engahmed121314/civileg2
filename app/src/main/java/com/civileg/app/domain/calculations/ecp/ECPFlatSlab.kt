@@ -15,6 +15,7 @@ import com.civileg.app.domain.calculations.flatSlabCalculationSteps
 import com.civileg.app.domain.calculations.base.FlatSlabDesign
 import com.civileg.app.domain.calculations.base.FlatSlabDesign.MomentCoefficients
 import com.civileg.app.domain.calculations.base.FlatSlabDesign.PunchingShearResult
+import com.civileg.app.domain.calculations.base.FlatSlabDesign.OuterSectionAbsent
 import com.civileg.app.domain.calculations.base.FlatSlabDesign.ReinforcementDesign
 import com.civileg.app.domain.calculations.base.FlatSlabDesign.DeflectionResult
 import kotlin.math.*
@@ -216,6 +217,9 @@ class ECPFlatSlab : FlatSlabDesign {
             warn(warnList, "الطريقة التجريبية غير قابلة للتطبيق: الحمل الحي > 2 × الحمل الميت (6-2-5-5-a).", "Empirical method not applicable: live load > 2 x dead load (6-2-5-5-a).")
         }
         codeNotes.add(fsT("تتطلب قابلية التطبيق أيضًا ٣ صفوف من الألواح على الأقل وبحورًا متجاورة لا تختلف عن 10 % (6-2-5-5-a)؛ ليست مدخلًا، وتُفترض محققة من المستخدم", "Applicability also needs >= 3 rows of panels and adjacent spans within 10 % (6-2-5-5-a); not an input, assumed by the user"))
+        // What this page covers, in the basis notes rather than as a banner: the panel is the empirical 6-2-5-5 method,
+        // and the limited-ductility-frame case of 6-8-2-2-1 is outside it. Same sentence as the sheet prints.
+        codeNotes.add(fsT(com.civileg.app.domain.calculations.FlatSlabMethodScope.AR, com.civileg.app.domain.calculations.FlatSlabMethodScope.EN))
         if (input.designMethod == DesignMethod.EFM) {
             warn(warnList, "طريقة الإطار المكافئ (Table 6-4) غير مُنفَّذة: النتائج بالطريقة التجريبية (6-2-5-5).", "Equivalent-frame method (Table 6-4) is not implemented: results use the empirical method (6-2-5-5).")
         }
@@ -424,7 +428,26 @@ class ECPFlatSlab : FlatSlabDesign {
                         "Outer section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14): bo = %.0f mm, capacity = %.1f kN against Vu = %.1f kN -> %s"),
                     outerBo, outerVc, punchingResult.vu, outerStatus))
             } else {
-                codeNotes.add(fsT("مقطع الثقب على d/2 بعد منطقة التسليح (4-2-2-3 البند 3-b, Fig 4-14): NOT ASSESSED (غير مُقيَّم)", "Punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14): NOT ASSESSED"))
+                // The outer section exists only when the punching check reached it. Two of the three reasons it
+                // did not are refusals: there the with-studs row may not carry the verdict on its own.
+                when (punchingResult.outerSectionAbsent) {
+                    OuterSectionAbsent.CONCRETE_ALONE_RESISTS -> codeNotes.add(fsT(
+                        "مقطع الثقب على d/2 بعد منطقة التسليح (4-2-2-3 البند 3-b, Fig 4-14): لا يوجد مقطع خارجي، لأن الخرسانة وحدها تقاوم ولا توجد منطقة تسليح يقاس بعدها",
+                        "Punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14): there is no outer section, because the concrete alone resists and there is no reinforced zone to measure beyond"))
+                    OuterSectionAbsent.REFUSED_DEPTH_OR_STRESS -> {
+                        safetyChecks.add(SafetyCheckItem("Punching d/2 beyond the studs (Eq 4-46): section not formed", punchingResult.vu, punchingResult.vc, "kN", passed = false))
+                        codeNotes.add(fsT(
+                            "مقطع الثقب على d/2 بعد منطقة التسليح (4-2-2-3 البند 3-b, Fig 4-14): لم يُبنَ المقطع، لأن سماكة البلاطة أقل من 250 مم أو إجهاد القص أعلى من حد المعادلة 4-47-ج. التفصيل في ملاحظة الرفض أعلاه",
+                            "Punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14): the section was not formed, because the slab is thinner than 250 mm or the shear stress is above the limit of Eq 4-47-c. The refusal note above states which"))
+                    }
+                    OuterSectionAbsent.NO_STUD_DIAMETER -> {
+                        safetyChecks.add(SafetyCheckItem("Punching d/2 beyond the studs (Eq 4-46): section not formed", punchingResult.vu, punchingResult.vc, "kN", passed = false))
+                        codeNotes.add(fsT(
+                            "مقطع الثقب على d/2 بعد منطقة التسليح (4-2-2-3 البند 3-b, Fig 4-14): لم يُبنَ المقطع، لأنه لم يوجد قطر مسامير يحقق المقاومة المطلوبة",
+                            "Punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14): the section was not formed, because no stud diameter met the required resistance"))
+                    }
+                    null -> Unit
+                }
             }
             val positionNote = when (input.panelType) {
                 PanelType.INTERIOR -> fsT("عمود داخلي: المقطع الخارجي مضلّع بأربعة رؤوس على d/2 بعد أطراف الأذرع", "Interior column: the outer outline is the four-vertex polygon d/2 beyond the arm ends")
@@ -677,6 +700,7 @@ class ECPFlatSlab : FlatSlabDesign {
             punchingShearVu = punchingResult.vu,
             punchingShearVc = punchingResult.vc,
             punchingPerimeter = punchingResult.bo,
+            punchingOuterSectionAbsent = punchingResult.outerSectionAbsent,
             punchingReinforcement = punchingReinforcement,
             dropRequired = dropRequired,
             dropThickness = recommendedDropThickness,
@@ -1021,14 +1045,16 @@ class ECPFlatSlab : FlatSlabDesign {
         ) else null
         if (qu <= qcup) {
             return PunchingShearResult(vu, vc, bo, d, true, util, false, 0.0, 0.0, 0, 0.0,
-                utilizationIsFailureMarker = vcNotFormed, utilizationMarkerCheck = vcNotFormedCheck)
+                utilizationIsFailureMarker = vcNotFormed, utilizationMarkerCheck = vcNotFormedCheck,
+                outerSectionAbsent = OuterSectionAbsent.CONCRETE_ALONE_RESISTS)
         }
         // Reinforced section, Eq 4-47. Needs h >= 250 mm.
         val qMax = 0.45 * rootF                                           // Eq 4-47-c
         val qConc = 0.12 * lambdaS * rootF
         if (h < 250.0 || qu > qMax) {
             return PunchingShearResult(vu, vc, bo, d, false, util, true, 0.0, 0.0, 0, 0.0,
-                utilizationIsFailureMarker = vcNotFormed, utilizationMarkerCheck = vcNotFormedCheck)
+                utilizationIsFailureMarker = vcNotFormed, utilizationMarkerCheck = vcNotFormedCheck,
+                outerSectionAbsent = OuterSectionAbsent.REFUSED_DEPTH_OR_STRESS)
         }
         val s = floor(d / 2.0 / 5.0) * 5.0                                // s <= d/2 (Fig 4-14)
         val fyS = min(fy, STUD_FY_CAP)
@@ -1042,7 +1068,8 @@ class ECPFlatSlab : FlatSlabDesign {
             if (qs >= qsupReq) { dia = cand; qsupProv = qs; break }
         }
         if (dia == 0.0) return PunchingShearResult(vu, vc, bo, d, false, util, true, 0.0, 0.0, 0, 0.0,
-            utilizationIsFailureMarker = vcNotFormed, utilizationMarkerCheck = vcNotFormedCheck)
+            utilizationIsFailureMarker = vcNotFormed, utilizationMarkerCheck = vcNotFormedCheck,
+            outerSectionAbsent = OuterSectionAbsent.NO_STUD_DIAMETER)
         // Reinforced zone must reach the perimeter where concrete alone resists: bo_out = vu/(qcup d). The outline
         // is the Fig 4-14 polygon for this column position (see [outerSectionRows]).
         val position = when (panelType) {

@@ -304,13 +304,23 @@ class FlatSlabViewModel @Inject constructor(
                     designType = input.panelType.displayName,
                     inputs = inputsMap, results = resultsMap,
                     safetyChecks = safetyChecks, isSafe = res.isSafe,
-                    // NOT ASSESSED (reason set, or deflection not computed) must read PRELIMINARY, never SAFE.
-                    // Open unassessed items keep the banner PRELIMINARY, never plain SAFE. The example that used to
-                    // be named here - the punching section d/2 beyond the studs, ECP 203-2025 4-2-2-3 item 3-b - is a
-                    // check now, so it no longer sets a reason; what remains is the empirical method not applying,
-                    // which sets notAssessedReason on the result itself.
+                    // A check that did not run must read PRELIMINARY, never SAFE - but by a typed field, not by
+                    // matching an English phrase in a note. The phrase was control flow here, so it could be
+                    // neither translated nor removed without silently changing what the panel says.
+                    // The outer punching section is the case this had in mind: when the studs exist but the section
+                    // d/2 beyond them was refused, no row is formed and the with-studs row must not carry the
+                    // verdict alone. When the concrete alone resists, nothing was skipped and the panel may read SAFE.
                     assessmentPending = res.notAssessedReason != null || !res.deflectionAssessed ||
-                        res.codeNotes.any { it.contains("NOT ASSESSED") },
+                        // Three states, three meanings, and none of them is "passed by default":
+                        //   null                          - the outer section is there, or the punching path did
+                        //                                   not run at all, which a zero perimeter marks;
+                        //   CONCRETE_ALONE_RESISTS        - nothing was skipped, there is no reinforced zone;
+                        //   the two refusals              - a check that did not run.
+                        // An uncomputed check is not a passed check, so a zero perimeter reads pending too.
+                        res.punchingPerimeter <= 0.0 ||
+                        (res.punchingOuterSectionAbsent?.let {
+                            it != com.civileg.app.domain.calculations.base.FlatSlabDesign.OuterSectionAbsent.CONCRETE_ALONE_RESISTS
+                        } == true),
                     calculationSteps = res.calculationSteps,
                     bbsEntries = bbsEntries,
                     boqRows = boqRowsWithCost(res, input),

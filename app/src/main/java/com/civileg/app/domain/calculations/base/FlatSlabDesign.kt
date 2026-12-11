@@ -80,6 +80,13 @@ interface FlatSlabDesign {
         cover: Double = 25.0
     ): PunchingShearResult
 
+    /**
+     * Why the section d/2 beyond the reinforced zone was not formed. [CONCRETE_ALONE_RESISTS] is not a failure:
+     * with no reinforced zone there is nothing to measure d/2 beyond, so nothing was skipped. The other two are
+     * refusals, and a verdict may not rest on the with-studs row alone when one of them is set.
+     */
+    enum class OuterSectionAbsent { CONCRETE_ALONE_RESISTS, REFUSED_DEPTH_OR_STRESS, NO_STUD_DIAMETER }
+
     data class PunchingShearResult(
         val vu: Double,         // kN
         val vc: Double,         // kN (concrete capacity)
@@ -106,7 +113,11 @@ interface FlatSlabDesign {
         /** With the marker: the real ratio when one could still be formed, else null. */
         override val utilizationMeasuredRatio: Double? = null,
         /** With the marker: the check that could not be formed, with its clause. */
-        override val utilizationMarkerCheck: String? = null
+        override val utilizationMarkerCheck: String? = null,
+        /** Why the section d/2 beyond the reinforced zone was not formed, or null when it was. Null is also the
+         *  answer when no studs were designed at all, so a reader must treat null as "no outer section", not as
+         *  "checked and passed": the reason a check is absent is carried here, never inferred from a note's wording. */
+        val outerSectionAbsent: OuterSectionAbsent? = null
     ) : UtilizationBearing
 
     /**
