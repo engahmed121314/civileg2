@@ -2913,7 +2913,11 @@ class CalculatorEngine @Inject constructor(
                 if (crack != null) add(DesignSafetyCheck("Cracking", crack.value, crack.limit, crack.unit, crack.exempt, notAssessed = !crack.exempt, reason = if (crack.exempt) "" else crack.text))
             }
             val serviceNotes = buildList {
-                add(
+                // Gated to ECP on purpose. Both branches of this sentence name ECP 203-2025 Eq 6-4a, the Table 4-10
+                // waiver and the 6-2-1-2-1 thickness, and neither SBC 304 nor ACI 318 has those. Translating it for
+                // them would be a fabricated citation, which reads as authority and is worse than silence; the silence
+                // it leaves on the SBC and ACI sheets is a known debt (todo-01M9FMCDWKDKABWF1AZ9VNC8BE).
+                if (isEcp) add(
                     if (supportCondition == com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED)
                         "Support condition: not declared. The analysis is the simply-supported one-way strip (M+ = wl²/8, ECP 203-2025 Eq 6-4a); the Table 4-10 deflection waiver is off and the 6-2-1-2-1 minimum thickness keeps its simply-supported value. No support top steel is designed"
                     else "Support condition (declared): ${com.civileg.app.domain.calculations.base.SolidSlabDeemedToSatisfy.label(supportCondition)}. It drives the Table 4-10 deflection waiver (clear span/t 25/28/31, Eq 4-81, printed 4-60), the 6-2-1-2-1 minimum thickness (L/30, L/35, L/40, printed 6-4) and the crank ends. The ANALYSIS is still the simply-supported one-way strip: M+ = wl²/8 (Eq 6-4a) and NO support negative moment is designed (Eq 6-4b/6-4c are not implemented), so no support top steel follows from this selection"
