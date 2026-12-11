@@ -215,6 +215,9 @@ class SlabViewModel @Inject constructor(
                 fyMpa = inputs.fy,
                 fcuMpa = inputs.fcu,
                 fcCylMpa = if (res.code == DesignCode.ECP) 0.0 else inputs.fcu,   // ECP: no cube-to-cylinder factor, so no lap lengths
+                // The code the slab was designed with, so the sheet's splice rule follows the design and not a guess
+                // from the strength fields (an ACI slab used to reach the sheet as "SBC").
+                designCode = res.code.name,
                 // A result reloaded from an older save has no top mesh field (Gson leaves it null), hence the nullable view.
                 topDiaMm = if ((res.topMeshBar as CalculatorEngine.ReinforcementBar?)?.let { it.spacing > 0.0 } == true) res.topMeshBar.diameter.toDouble() else 0.0,
                 topSpacingMm = (res.topMeshBar as CalculatorEngine.ReinforcementBar?)?.spacing ?: 0.0,
