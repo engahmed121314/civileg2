@@ -105,7 +105,7 @@ private fun soilLabelForCode(code: SeismicCodeOption, soil: SoilType): String =
         "Class ${soil.name} - $desc"
     } else "${soil.displayName} - ${soil.description}"
 
-/** ECP 201 zone label with design ground acceleration ag (Table 8-1; ECP 201-2012). */
+/** ECP 201 zone label with design ground acceleration ag (Table 8-2(a), clause 8-4-1). */
 private fun ecpZoneAg(zone: SeismicZone): Double = when (zone) {
     SeismicZone.ZONE_1 -> 0.10
     SeismicZone.ZONE_2 -> 0.125

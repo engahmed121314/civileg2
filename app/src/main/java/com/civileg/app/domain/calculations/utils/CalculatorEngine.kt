@@ -4234,7 +4234,7 @@ class CalculatorEngine @Inject constructor(
         val domainCode = code
         val seismicEngine = CalculationFactory.getSeismicDesign(domainCode)
 
-        // Snap the zone factor to the nearest ECP 201 zone (Table 8-1: 0.10/0.125/0.15/0.20/0.25/0.30)
+        // Snap the zone factor to the nearest ECP 201 zone (Table 8-2(a), clause 8-4-1: 0.10/0.125/0.15/0.20/0.25/0.30)
         val seismicZone = when {
             input.zone <= 0.1125 -> SeismicZone.ZONE_1
             input.zone <= 0.1375 -> SeismicZone.ZONE_2

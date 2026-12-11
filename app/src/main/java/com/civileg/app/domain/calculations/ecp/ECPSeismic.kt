@@ -76,7 +76,7 @@ class ECPSeismic(
     private data class SoilParameters(val s: Double, val tb: Double, val tc: Double, val td: Double)
 
     companion object {
-        // عجلة الأرض التصميمية ag (بنسبة من g) — ECP 201 Table 8-1 (المذكرة)
+        // عجلة الأرض التصميمية ag (بنسبة من g) — ECP 201 Table 8-2(أ)، في البند 8-4-1
         private val ZONE_FACTORS = mapOf(
             SeismicZone.ZONE_1 to 0.10,
             SeismicZone.ZONE_2 to 0.125,
