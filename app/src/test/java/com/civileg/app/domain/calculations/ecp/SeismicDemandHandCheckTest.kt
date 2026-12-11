@@ -21,12 +21,12 @@ import org.junit.Test
  * the case exercises both the (TC/T) term and the 0.85 reduction. The plateau and the rising branch, where
  * every other case sits, cannot tell a wrong exponent or a swapped TC and TD from a right one.
  *
- * The spectrum constants are the printed ones: ECP 201-2012 Table 8-3, printed page 123, sub-table Type (1),
- * row Soil Class D gives S = 1.8, TB = 0.10 s, TC = 0.30 s, TD = 1.2 s. Type (1) and not Type (2) because the
- * page defaults to Type (1) for every zone of the Republic, and soil D because it is the class whose TC (0.30 s)
- * puts this building's period on the descending branch at all: the same building on Type (2) soil D has TC = 0.8 s
- * and would sit on the plateau. Table 8-4 on the same printed page gives eta = 1.00 for reinforced concrete, which
- * is what makes the elastic upper bound of 8-4-2-2 exactly R times Sd on this branch.
+ * The spectrum constants are the code's: ECP 201-2012 Table 8-3, sub-table Type (1), row Soil Class D gives
+ * S = 1.8, TB = 0.10 s, TC = 0.30 s, TD = 1.2 s. Type (1) and not Type (2) because the app defaults to Type (1)
+ * for every zone of the Republic, and soil D because it is the class whose TC (0.30 s) puts this building's
+ * period on the descending branch at all: the same building on Type (2) soil D has TC = 0.8 s and would sit on
+ * the plateau. Table 8-4 gives eta = 1.00 for reinforced concrete, which is what makes the elastic upper bound
+ * of 8-4-2-2 exactly R times Sd on this branch.
  */
 class SeismicDemandHandCheckTest {
 
@@ -228,7 +228,7 @@ class SeismicDemandHandCheckTest {
     }
 
     /**
-     * The elastic upper bound on ds of 8-7-4 item 1 (printed 146) cannot govern for any system in Table 8-4, and
+     * The elastic upper bound on ds of 8-7-4 item 1 cannot govern for any system in Table 8-4, and
      * that is a property of the code's own arithmetic, not a defect in the app.
      *
      * The print defines dc on the DESIGN spectrum (8-4-2-5) and then caps ds = 0.7 R dc at the displacement from
