@@ -1,5 +1,7 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.domain.calculations.exposure.EcpExposureClass
+import com.civileg.app.domain.entities.CrackWidthNotComputedReason
 import com.civileg.app.ui.responsive.dimens
 import com.civileg.app.ui.theme.AppFontSize
 
@@ -136,6 +138,10 @@ fun BeamScreen(
     var selectedSupport by remember { mutableStateOf(CalculatorEngine.SupportType.HINGED_HINGED) }
     var expandedSupport by remember { mutableStateOf(false) }
     var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
+    // Table 4-11. Null until the engineer enters it: no class means the crack-width limit is unknown, and the
+    // check says so instead of taking the mildest class for a section nobody classified.
+    var selectedExposure by remember { mutableStateOf<EcpExposureClass?>(null) }
+    var expandedExposure by remember { mutableStateOf(false) }
     var calculatedDiagramInputs by remember { mutableStateOf<BeamDiagramInputSnapshot?>(null) }
 
     val form = rememberFormValidationState()
@@ -168,6 +174,39 @@ fun BeamScreen(
                 .padding(horizontal = MaterialTheme.dimens.screenHorizontalPadding),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            item { SectionHeader(stringResource(R.string.beam_exposure_title), R.drawable.ic_beam) }
+
+            item {
+                ExposedDropdownMenuBox(
+                    expanded = expandedExposure,
+                    onExpandedChange = { expandedExposure = !expandedExposure },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    OutlinedTextField(
+                        value = selectedExposure?.let { stringResource(exposureLabel(it)) }
+                            ?: stringResource(R.string.beam_exposure_not_entered),
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { AppText(stringResource(R.string.beam_exposure_title)) },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedExposure) },
+                        modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable, true).fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                    ExposedDropdownMenu(expanded = expandedExposure, onDismissRequest = { expandedExposure = false }) {
+                        DropdownMenuItem(
+                            text = { AppText(stringResource(R.string.beam_exposure_not_entered)) },
+                            onClick = { selectedExposure = null; expandedExposure = false }
+                        )
+                        EcpExposureClass.entries.forEach { cls ->
+                            DropdownMenuItem(
+                                text = { AppText(stringResource(exposureLabel(cls))) },
+                                onClick = { selectedExposure = cls; expandedExposure = false }
+                            )
+                        }
+                    }
+                }
+            }
+
             item { SectionHeader(stringResource(R.string.beam_section_support), R.drawable.ic_beam) }
 
             item {
@@ -306,7 +345,8 @@ fun BeamScreen(
                             chosenFy,
                             checked.value("barDiameter").toInt(),
                             selectedCode,
-                            selectedSupport
+                            selectedSupport,
+                            selectedExposure
                         )
                     },
                     modifier = Modifier.fillMaxWidth(),
@@ -744,6 +784,42 @@ private fun BeamResultCard(result: CalculatorEngine.BeamResult) {
                 }
             }
 
+            // A check that did not run is not a check that passed. The engine reports the reason and the page
+            // prints it: no class entered, no provided steel, no effective depth, zero service moment, or a code
+            // whose crack clause this page does not apply. A record saved before the field existed prints the same
+            // line rather than nothing. When the width is computed the row carries it with the limit it met.
+            result.crackWidthCheck.let { cw ->
+                if (cw == null || cw.isIncomplete) {
+                    val reason = when (cw?.notComputed) {
+                        CrackWidthNotComputedReason.NO_PROVIDED_STEEL -> R.string.beam_crack_width_reason_no_steel
+                        CrackWidthNotComputedReason.NO_EFFECTIVE_DEPTH -> R.string.beam_crack_width_reason_no_depth
+                        CrackWidthNotComputedReason.ZERO_SERVICE_MOMENT -> R.string.beam_crack_width_reason_zero_moment
+                        CrackWidthNotComputedReason.OUT_OF_SCOPE_FOR_SECTION -> R.string.beam_crack_width_reason_out_of_scope
+                        CrackWidthNotComputedReason.EXPOSURE_CLASS_NOT_ENTERED -> R.string.beam_crack_width_reason_no_class
+                        null -> R.string.beam_crack_width_reason_not_recorded
+                    }
+                    AppText(
+                        stringResource(R.string.beam_crack_width_not_run_format, stringResource(reason)),
+                        fontSize = AppFontSize.Small,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                } else {
+                    val width = cw.calculatedWidth ?: 0.0
+                    AppText(
+                        stringResource(
+                            R.string.beam_crack_width_row_format,
+                            "%.2f".format(width),
+                            "%.2f".format(cw.allowableWidth),
+                            stringResource(if (cw.isSafe) R.string.pass else R.string.fail)
+                        ),
+                        fontSize = AppFontSize.Small,
+                        color = if (cw.isSafe) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
+            }
+
             result.shearCodeReview?.let { review ->
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
                 AppText(stringResource(R.string.beam_shear_checks_format, BeamNoteArabic.basis(review.basis)), fontWeight = FontWeight.Bold)
@@ -915,4 +991,12 @@ private fun FormulaItem(formula: String) {
         modifier = Modifier.padding(vertical = 2.dp),
         color = MaterialTheme.colorScheme.secondary
     )
+}
+
+/** The four Table 4-11 classes of the tension surface, as the page offers them. */
+private fun exposureLabel(cls: EcpExposureClass): Int = when (cls) {
+    EcpExposureClass.FIRST -> R.string.beam_exposure_first
+    EcpExposureClass.SECOND -> R.string.beam_exposure_second
+    EcpExposureClass.THIRD -> R.string.beam_exposure_third
+    EcpExposureClass.FOURTH -> R.string.beam_exposure_fourth
 }
