@@ -22,6 +22,8 @@ import com.civileg.app.domain.entities.GenericSafetyCheck
 import com.civileg.app.domain.calculations.InputGuard
 import javax.inject.Inject
 import com.civileg.app.utils.LocaleHelper
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @HiltViewModel
 class TankViewModel @Inject constructor(
@@ -73,7 +75,7 @@ class TankViewModel @Inject constructor(
             _isLoading.value = true
             pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
             try {
-                val res = calculatorEngine.designTank(type, capacity, height, fcu, fy, preferredDiameter, code)
+                val res = withContext(Dispatchers.Default) { calculatorEngine.designTank(type, capacity, height, fcu, fy, preferredDiameter, code) }
                 
                 // Validate Tank Design
                 val report = CalculationValidator.validateTank(res)
