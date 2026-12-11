@@ -87,7 +87,16 @@ object DxfQuickExport {
             return
         }
         scope.launch {
-            val file = withContext(Dispatchers.IO) { runCatching { write(context, drawing, baseName, bbsEntries) }.getOrNull() }
+            // A throw here is the one case that used to leave no trace at all: runCatching dropped the throwable, so
+            // the only line printed was the "returned null" one below, which pointed at nothing.
+            val file = withContext(Dispatchers.IO) {
+                try {
+                    write(context, drawing, baseName, bbsEntries)
+                } catch (t: Throwable) {
+                    Log.e(TAG, "dxf write threw for $baseName: ${t.javaClass.simpleName}: ${t.message}", t)
+                    null
+                }
+            }
             withContext(Dispatchers.Main) {
                 if (file != null) {
                     share(context, file, baseName)

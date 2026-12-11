@@ -427,14 +427,16 @@ class DxfExporter {
     ): File? {
         // Free-trial limit: one drawing per file written. Refused exports return null.
         if (!com.civileg.app.trial.TrialQuota.tryExport(com.civileg.app.trial.TrialKind.DRAWING)) return null
-        val content = renderToString(drawing, bbsEntries)
+        // The drawing is serialised inside the try as well: a builder that throws used to escape this function
+        // altogether, so the caller saw a null and the stack trace reached nothing.
         return try {
+            val content = renderToString(drawing, bbsEntries)
             val file = File(outputPath)
             file.parentFile?.mkdirs()
             FileOutputStream(file).use { out -> out.write(content.toByteArray(Charsets.US_ASCII)) }
             file
         } catch (e: Exception) {
-            Log.e(TAG, "DXF export failed: ${e.message}", e)
+            Log.e(TAG, "DXF export failed for $outputPath: ${e.message}", e)
             null
         }
     }
