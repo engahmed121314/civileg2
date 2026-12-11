@@ -60,7 +60,12 @@ object SteelFrameDesign {
             ?: diagram?.maxMoment ?: forces?.maxMoment ?: 0.0
         val maxV = envelope?.let { maxOf(abs(it.maxShear), abs(it.minShear)) }
             ?: diagram?.maxShear ?: forces?.maxShear ?: 0.0
-        val Pu = envelope?.let { maxOf(abs(it.maxAxial), abs(it.minAxial)) } ?: forces?.axialForce ?: 0.0
+        // The two axial extremes are kept apart. maxAxial is tension-positive (FrameAnalysisEngine C12), so a member's
+        // tension and its compression are separate demands and neither may stand in for the other: a tie designed
+        // against a buckling capacity is a member nobody checked in tension.
+        val axialTension = envelope?.let { maxOf(0.0, it.maxAxial) } ?: maxOf(0.0, forces?.axialForce ?: 0.0)
+        val axialCompression = envelope?.let { maxOf(0.0, -it.minAxial) } ?: maxOf(0.0, -(forces?.axialForce ?: 0.0))
+        val Pu = maxOf(axialTension, axialCompression)
 
         val warnings = mutableListOf<String>()
         if (envelope == null) {
@@ -135,8 +140,13 @@ object SteelFrameDesign {
         val d_mm = bestSection.depth
         val shearCap = phiV * 0.6 * steelFy * d_mm * tw_mm / 1e3  // N -> kN
 
-        // Axial capacity (simplified - ignoring buckling for now, using Euler with KL=1.0m)
+        // Axial capacity, in two branches. A member whose governing axial demand is a tension is designed as a tension
+        // member: it has no buckling curve and its capacity is the section's A fy / gamma_s, the same rule the app's
+        // tank hoop steel uses. Otherwise the Euler curve below, unchanged.
         val A_mm2 = bestSection.area * 100.0  // cm² -> mm²
+        val tensionSteel = if (axialTension > 0.0) TensionMemberDesign.steelArea(axialTension, steelFy) else null
+        val tensionCap = if (tensionSteel != null) A_mm2 * tensionSteel.fsMpa / 1e3 else 0.0   // N -> kN
+        val tensionUtil = if (tensionCap > 0.0) axialTension / tensionCap else 0.0
         val r_mm = bestSection.ry * 10.0      // cm -> mm
         val Kl = 3.0 // Assume KL = 3m default for preliminary design
         val slenderness = Kl * 1000.0 / r_mm
@@ -148,17 +158,31 @@ object SteelFrameDesign {
                 else -> 0.877 * Fe
             }
         } else steelFy
-        val axialCap = phiC * Fcr * A_mm2 / 1e3  // N -> kN
+        val compressionCap = if (axialCompression > 0.0) phiC * Fcr * A_mm2 / 1e3 else 0.0  // N -> kN
+        val compressionUtil = if (compressionCap > 0.0) axialCompression / compressionCap else 0.0
+
+        // The governing one is the larger utilisation, not the larger force: a member can see tension under one
+        // combination and compression under another, and both have to be satisfied.
+        val netTension = tensionUtil > compressionUtil
+        val axialCap = if (netTension) tensionCap else compressionCap
+        val axialDemand = if (netTension) axialTension else axialCompression
 
         val flexUtil = if (flexuralCap > 0) maxM / flexuralCap else 0.0
         val shearUtil = if (shearCap > 0) maxV / shearCap else 0.0
-        val axialUtil = if (axialCap > 0) Pu / axialCap else 0.0
+        val axialUtil = maxOf(tensionUtil, compressionUtil)
 
-        // AISC interaction formula: Pu/φPn + M/φMn ≤ 1.0 (for axial + bending)
-        val combinedUtil = if (Pu > 0.2 * axialCap) {
-            Pu / axialCap + 8.0 / 9.0 * (maxM / flexuralCap)
-        } else {
-            Pu / (2.0 * axialCap) + maxM / flexuralCap
+        // AISC interaction formula: Pu/φPn + M/φMn ≤ 1.0 (for axial + bending), with φPn the tension capacity when the
+        // member is in net tension. No axial demand at all leaves the flexural term alone.
+        val combinedUtil = when {
+            axialCap <= 0.0 -> if (flexuralCap > 0) maxM / flexuralCap else 0.0
+            axialDemand > 0.2 * axialCap -> axialDemand / axialCap + 8.0 / 9.0 * (maxM / flexuralCap)
+            else -> axialDemand / (2.0 * axialCap) + maxM / flexuralCap
+        }
+        if (netTension) {
+            codeNotes.add(
+                "Net tension governs: N = ${String.format("%.1f", axialTension)} kN tension, designed at " +
+                    "As = T/(fy/gamma_s) with no buckling check (the member is a tie here, not a strut)"
+            )
         }
 
         val isSafe = flexUtil <= 1.0 && shearUtil <= 1.0 && combinedUtil <= 1.0
