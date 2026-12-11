@@ -83,7 +83,7 @@ class PileFoundationViewModel @Inject constructor(
         allowableSettlementMm: Double = 0.0,
         settlingLayerDepth: Double? = null
     ) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.Default) {
             _isLoading.value = true
             pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
             try {
