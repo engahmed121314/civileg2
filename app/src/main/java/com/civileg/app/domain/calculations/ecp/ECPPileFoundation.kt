@@ -135,10 +135,6 @@ class ECPPileFoundation : PileFoundationDesign {
             eccentricityY = input.eccentricityY
         )
         val capResult = designPileCap(capInput)
-        // PILE-CHK-3: designPileCap keeps its warnings in a local list that PileCapResult does not carry, so a numeric pile
-        // punching failure is stated here, where the page and the report read warnings, and not only on the cap row.
-        if (capResult.pilePunchingRefusal == null && !capResult.pilePunchingOk) warnings.add(
-            "Pile punching %.2f > %.2f MPa (ECP 203 4-2-2-3)".format(capResult.pilePunchingStress, capResult.pilePunchingCapacity))
 
         // 5. Lateral capacity (FHWA GEC-9 6.5)
         val lateralResult = calculateLateralCapacity(input) as com.civileg.app.domain.calculations.base.LateralLoadResult
@@ -483,7 +479,10 @@ class ECPPileFoundation : PileFoundationDesign {
         InputGuard.positive("pileSpacing", input.pileSpacing)
         InputGuard.nonNegative("axialLoad", input.axialLoad)
 
-        val warnings = mutableListOf<String>()
+        // One list, and it is the one PileCapResult carries and the page prints. The cap's failure sentences used
+        // to go into a second local list that was never returned, so a cap that failed a check printed red rows
+        // and no sentence saying which check failed or by how much.
+        val notes = mutableListOf<String>()
 
         val n = input.numberOfPiles
         val Dp = input.pileDiameter
@@ -516,9 +515,8 @@ class ECPPileFoundation : PileFoundationDesign {
         val totalMx = input.momentX * lf + pu * input.eccentricityY
         val totalMy = input.momentY * lf + pu * input.eccentricityX
         val reactions = PileCapStatics.reactions(layout, pu, totalMx, totalMy)
-        layout.note?.let { warnings.add(it) }
-        if (PileCapStatics.hasUplift(reactions)) warnings.add("A pile reaction is negative (uplift); it is left out of the section moments and shears")
-        val notes = mutableListOf<String>()
+        layout.note?.let { notes.add(it) }
+        if (PileCapStatics.hasUplift(reactions)) notes.add("A pile reaction is negative (uplift); it is left out of the section moments and shears")
         notes.add("Loads are service loads factored by $lf, the upper bound of 1.4D + 1.6L (no dead/live split is input)")
         notes.add("Deep-beam (strut-and-tie) model: ECP 203-2025 6-7-2-4 permits a pile cap to be designed by a strut-and-tie (space-truss) model (6-7-2-4-1, 6-7-2-4-3); where pile centres are more than 3 pile diameters apart the main tie steel is spread over 1.5 pile diameters about each pile axis (6-7-2-4-2). This page does not implement strut-and-tie, so it applies an app rule of its own, with no ECP cite: " +
             (if (spacing > 3.0 * Dp) "the spacing here is %.1f diameters, above 3, so the beam-shear and flexure checks below apply".format(spacing / Dp)
@@ -598,12 +596,12 @@ class ECPPileFoundation : PileFoundationDesign {
         notes.add("Cap thickness satisfies ECP 203-2025 6-7-1 item 5: not less than 400 mm and not less than the smaller column dimension (%.0f mm)".format(minOf(colW, colL)))
 
         if (!punchingOk) {
-            warnings.add("Punching shear ${"%.2f".format(punchingStress)} > ${"%.2f".format(punchingCapacity)} MPa")
+            notes.add("Punching shear ${"%.2f".format(punchingStress)} > ${"%.2f".format(punchingCapacity)} MPa")
         }
         pilePunch?.refusal?.let { notes.add(it) }
-        pilePunch?.let { pp -> if (pp.refusal == null && !pp.ok) warnings.add("Pile punching ${"%.2f".format(pp.stressMpa)} > ${"%.2f".format(pp.capacityMpa)} MPa") }
+        pilePunch?.let { pp -> if (pp.refusal == null && !pp.ok) notes.add("Pile punching ${"%.2f".format(pp.stressMpa)} > ${"%.2f".format(pp.capacityMpa)} MPa (ECP 203 4-2-2-3)") }
         if (!beamShearOk) {
-            warnings.add("Beam shear ${"%.2f".format(beamShearStress)} > ${"%.2f".format(qcu)} MPa")
+            notes.add("Beam shear ${"%.2f".format(beamShearStress)} > ${"%.2f".format(qcu)} MPa")
         }
 
         // 6. Flexure at the column faces: reactions of the piles outside the face times their lever arms.
@@ -618,8 +616,8 @@ class ECPPileFoundation : PileFoundationDesign {
         // Over the limit at the thickness cap: no steel number (a clamped lever arm would print a design
         // that does not exist); the warning gives the K values and the verdict fails.
         val noSteel = RebarDetail(bars = 0, diameter = 0, spacing = 0, area = 0.0, requiredArea = 0.0, ratio = 0.0)
-        val reinfX = if (flexOver) noSteel else designCapReinforcement(input.fcu, input.fy, Mu_x, capLength, dX, capThickness, warnings, "X")
-        val reinfY = if (flexOver) noSteel else designCapReinforcement(input.fcu, input.fy, Mu_y, capWidth, dY, capThickness, warnings, "Y")
+        val reinfX = if (flexOver) noSteel else designCapReinforcement(input.fcu, input.fy, Mu_x, capLength, dX, capThickness, notes, "X")
+        val reinfY = if (flexOver) noSteel else designCapReinforcement(input.fcu, input.fy, Mu_y, capWidth, dY, capThickness, notes, "Y")
 
         // 6b. Top mat (5b): ECP 203-2025 requires top shrinkage and temperature steel in every isolated
         // pile cap (6-7-2-2-6) and points to 6-7-4 for the amount: at least 0.15% of the actual concrete
@@ -630,7 +628,7 @@ class ECPPileFoundation : PileFoundationDesign {
         val topReinfX = designCapTopSteel(capLength, capThickness, input.fy)
         val topReinfY = designCapTopSteel(capWidth, capThickness, input.fy)
         notes.add("Top shrinkage and temperature steel: ECP 203-2025 6-7-2-2-6 requires it in isolated pile caps and points to 6-7-4, whose minimum is 0.15% of the actual concrete section for high-strength steel (0.25% for ordinary steel) and at least five 10 mm bars per metre each way; the bars here are not more than 200 mm apart")
-        if (flexOver) warnings.add("Cap flexure: K = %.3f / %.3f (x / y) exceeds K_bal = %.3f at the 2500 mm limit; the section cannot be reinforced within the singly-reinforced limit".format(capFlexKx, capFlexKy, ECP2025Flexure.kLimit(input.fy)))
+        if (flexOver) notes.add("Cap flexure: K = %.3f / %.3f (x / y) exceeds K_bal = %.3f at the 2500 mm limit; the section cannot be reinforced within the singly-reinforced limit".format(capFlexKx, capFlexKy, ECP2025Flexure.kLimit(input.fy)))
 
         // Use the larger reinforcement as flexural
         val flexuralReinf = if (reinfX.requiredArea >= reinfY.requiredArea) reinfX else reinfY
