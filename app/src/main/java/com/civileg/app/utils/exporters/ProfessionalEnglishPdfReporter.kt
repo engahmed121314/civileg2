@@ -8,6 +8,8 @@ import android.graphics.Bitmap
 import android.util.Log
 import com.civileg.app.domain.calculations.utils.checkReasonText
 import com.civileg.app.domain.entities.GenericSafetyCheck
+import com.itextpdf.io.font.FontProgramFactory
+import com.itextpdf.io.font.PdfEncodings
 import com.itextpdf.io.font.constants.StandardFonts
 import com.itextpdf.io.image.ImageDataFactory
 import com.itextpdf.kernel.colors.DeviceRgb
@@ -31,21 +33,60 @@ import java.util.*
  * Professional English PDF Report Generator
  *
  * Generates comprehensive, professional structural design reports in English only.
- * Uses Helvetica font exclusively — no Arabic fonts, no RTL, no shaping needed.
- * This completely eliminates Arabic encoding issues that caused garbled text.
+ *
+ * Typography: the report is set in the font the app is set in (IBM Plex, passed in as [ReportFonts]) and that font
+ * is embedded in the file, so the sheet renders on any phone the way it renders on the phone that made it. Its
+ * digits are tabular - every figure is 600/1000 em wide - so a column of numbers lines up without a monospaced face.
+ * Without a font program the reporter falls back to the PDF's own Helvetica, which is not embedded.
+ *
+ * Every page carries a running header (the report's own title), a sheet number ("Sheet 2 of 7") and the date, so a
+ * printed page says which sheet of which report it is.
  *
  * Reports include:
  * - Professional cover page with project info
+ * - A summary block: the status, the governing check and its utilisation
  * - Design Parameters section
  * - Calculation Methodology with code-specific equations
  * - Detailed Results section
- * - Safety Checks (PASS/FAIL) table
+ * - One safety table: item, basis, computed, limit, utilisation, status
  * - Engineering Drawing attachment
- * - Footer with page numbers and disclaimer
+ * - Bill of quantities
  */
 object ProfessionalEnglishPdfReporter {
 
     private const val TAG = "EnglishPdfReporter"
+
+    /**
+     * The font pair a report is set in: the same program the app draws its screens with, embedded in the PDF.
+     * A caller that has no font to give passes null and gets the PDF's own Helvetica.
+     */
+    class ReportFonts(val regular: ByteArray, val bold: ByteArray)
+
+    /**
+     * The font pair of the report being written on this thread. iText binds a PdfFont to the document that first
+     * used it, so the pair is per report rather than a field: two exports running at once must not share one.
+     */
+    private val activeFonts = ThreadLocal<ReportFonts?>()
+
+    /**
+     * The PdfFonts already built for the report on this thread. iText writes one font object per PdfFont, so a
+     * fresh font per paragraph buries a five-page report under a hundred subsetted copies of the same program.
+     * The cache lives exactly as long as one report, which is also the life of its PdfDocument.
+     */
+    private val reportFontCache = ThreadLocal<MutableMap<Boolean, PdfFont>?>()
+
+    private fun <T> withFonts(fonts: ReportFonts?, block: () -> T): T {
+        val previous = activeFonts.get()
+        val previousCache = reportFontCache.get()
+        activeFonts.set(fonts)
+        reportFontCache.set(HashMap())
+        try {
+            return block()
+        } finally {
+            activeFonts.set(previous)
+            reportFontCache.set(previousCache)
+        }
+    }
 
     // Color Palette
     private val PRIMARY = DeviceRgb(21, 101, 192)
@@ -134,13 +175,40 @@ object ProfessionalEnglishPdfReporter {
         val designNotes: List<String> = emptyList(),
         /** The validator's findings on this result (EN only), contradictions first. Its own section, because
          *  these are findings about the result, not about the inputs, and the two must not be read as one list. */
-        val designWarnings: List<String> = emptyList()
+        val designWarnings: List<String> = emptyList(),
+        /** What the drawing section says about the image: which renderer produced it, or which ones produced none.
+         *  Empty leaves the section with its generic sentence, for callers that do not track their renderers. */
+        val drawingNotes: List<String> = emptyList()
     )
 
     // ==================== Font Helpers (English Only) ====================
 
-    /** Get a FRESH Helvetica regular font. Never cache across PdfDocuments. */
+    /**
+     * Get a FRESH font for the document being written. Embedded when the caller supplied a program, Helvetica
+     * otherwise. Never cache across PdfDocuments.
+     */
     private fun getFont(bold: Boolean = false): PdfFont {
+        val cache = reportFontCache.get()
+        cache?.get(bold)?.let { return it }
+        val built = buildFont(bold)
+        cache?.put(bold, built)
+        return built
+    }
+
+    private fun buildFont(bold: Boolean): PdfFont {
+        val fonts = activeFonts.get()
+        if (fonts != null) {
+            try {
+                val program = FontProgramFactory.createFont(if (bold) fonts.bold else fonts.regular)
+                return PdfFontFactory.createFont(
+                    program,
+                    PdfEncodings.IDENTITY_H,
+                    PdfFontFactory.EmbeddingStrategy.PREFER_EMBEDDED
+                )
+            } catch (e: Exception) {
+                Log.e(TAG, "Embedded font failed, using the PDF's own Helvetica: ${e.message}")
+            }
+        }
         return try {
             if (bold) PdfFontFactory.createFont(StandardFonts.HELVETICA_BOLD)
             else PdfFontFactory.createFont(StandardFonts.HELVETICA)
@@ -277,21 +345,18 @@ object ProfessionalEnglishPdfReporter {
         // Line separator
         document.add(LineSeparator(SolidLine(2f)).setMarginTop(20f).setMarginBottom(20f))
 
-        // Project Info Table
+        // Project Info Table. A field nobody filled in is left out: a filed sheet that prints "Not entered" beside
+        // Project Name tells the client nothing except that the engineer did not finish, and the sheet is the record.
         val infoTable = Table(UnitValue.createPercentArray(floatArrayOf(40f, 60f))).useAllAvailableWidth()
-        infoTable.addCell(labelCell("Project Name:")).addCell(valueCell(config.projectName.ifBlank { "Not entered" }))
-        infoTable.addCell(labelCell("Engineer:")).addCell(valueCell(config.engineerName.ifBlank { "Not entered" }))
+        if (config.projectName.isNotBlank()) infoTable.addCell(labelCell("Project Name:")).addCell(valueCell(config.projectName))
+        if (config.projectNumber.isNotBlank()) infoTable.addCell(labelCell("Project No.:")).addCell(valueCell(config.projectNumber))
+        if (config.engineerName.isNotBlank()) infoTable.addCell(labelCell("Engineer:")).addCell(valueCell(config.engineerName))
         infoTable.addCell(labelCell("Date:")).addCell(valueCell(config.date))
         infoTable.addCell(labelCell("Revision:")).addCell(valueCell(config.revision))
-        if (config.projectNumber.isNotEmpty()) {
-            infoTable.addCell(labelCell("Project No.:")).addCell(valueCell(config.projectNumber))
-        }
         document.add(infoTable)
 
         document.add(emptyLine())
         document.add(LineSeparator(SolidLine(1f)).setMarginTop(20f).setMarginBottom(10f))
-        document.add(Paragraph().add(text("Generated by Civil EG Pro Application", font, 9f, SECONDARY))
-            .setTextAlignment(TextAlignment.CENTER))
     }
 
     private fun addDesignParameters(document: Document, inputs: Map<String, String>, heading: String) {
@@ -354,6 +419,8 @@ object ProfessionalEnglishPdfReporter {
         val boldFont = createBoldFont()
         val stepTable = Table(UnitValue.createPercentArray(floatArrayOf(100f))).useAllAvailableWidth()
         stepTable.setBackgroundColor(CALC_BG)
+        // A step's equation, reference and result are one statement; half of it on the next page reads as two.
+        stepTable.setKeepTogether(true)
 
         // Step number and description
         val descPara = Paragraph()
@@ -757,6 +824,75 @@ object ProfessionalEnglishPdfReporter {
     /** Whether the report carries a Safety Verification section at all. A page with no checks carries none. */
     internal fun printsSafetySection(safetyChecks: List<SafetyCheck>): Boolean = safetyChecks.isNotEmpty()
 
+    /**
+     * A row's utilisation: the computed demand over its limit on a capacity row, the limit over the provided amount
+     * on a minimum row. Null when the row compared nothing (a row that did not run, an informational row, a limit
+     * that is not a number), because a ratio over nothing is not a figure a reader can act on.
+     */
+    internal fun utilisationOf(check: SafetyCheck): Double? {
+        if (check.notAssessed || check.informational) return null
+        val value = check.calculated
+        val limit = check.limit
+        if (value.isNaN() || limit.isNaN() || value.isInfinite() || limit.isInfinite()) return null
+        return when (check.direction) {
+            com.civileg.app.domain.entities.CheckDirection.MINIMUM -> if (value > 0.0) limit / value else null
+            else -> if (limit > 0.0) value / limit else null
+        }
+    }
+
+    internal fun utilisationCellText(check: SafetyCheck): String =
+        utilisationOf(check)?.let { String.format(Locale.US, "%.2f", it) } ?: "---"
+
+    /** The check that governs the design: the highest utilisation among the rows that compared a number. */
+    internal fun governingCheck(safetyChecks: List<SafetyCheck>): SafetyCheck? =
+        safetyChecks.filter { utilisationOf(it) != null }.maxByOrNull { utilisationOf(it) ?: 0.0 }
+
+    /** The Basis cell: the clause the check was computed against, or the engine's sentence for a row that did not run. */
+    internal fun basisCellText(check: SafetyCheck): String =
+        if (check.notAssessed) safetyReasonLabel(check) else check.reference?.takeIf { it.isNotBlank() } ?: "---"
+
+    /**
+     * Three figures at the top of the report: the verdict, the check that governs it and that check's utilisation.
+     * A reader who has one minute reads this block; the table below is the working that supports it.
+     */
+    private fun addSummaryBlock(document: Document, safetyChecks: List<SafetyCheck>, isSafe: Boolean,
+                                assessmentPending: Boolean, designCode: String) {
+        if (!printsSafetySection(safetyChecks)) return
+        val kind = statusBannerKind(safetyChecks, isSafe, assessmentPending)
+        val statusWord = when (kind) {
+            "SAFE" -> "SAFE"
+            "FAIL" -> "FAIL"
+            "PENDING" -> "PRELIMINARY"
+            else -> "UNSAFE"
+        }
+        val statusColor = when (kind) { "SAFE" -> SUCCESS; "PENDING" -> SECONDARY; else -> ERROR }
+        val governing = governingCheck(safetyChecks)
+        val governingUtilisation = governing?.let { utilisationOf(it) } ?: 0.0
+
+        fun card(caption: String, value: String, color: DeviceRgb): Cell {
+            val cell = Cell().setPadding(8f).setBorder(com.itextpdf.layout.borders.SolidBorder(color, 1f))
+            cell.add(Paragraph().add(text(caption.uppercase(Locale.US), createPdfFont(), 7.5f, SECONDARY)))
+            cell.add(Paragraph().add(text(value, createBoldFont(), 13f, color)))
+            return cell
+        }
+
+        val table = Table(UnitValue.createPercentArray(floatArrayOf(33.33f, 33.33f, 33.34f))).useAllAvailableWidth()
+        table.addCell(card("Status", statusWord, statusColor))
+        table.addCell(card("Governing check", governing?.name ?: "---", PRIMARY))
+        table.addCell(card("Utilisation", governing?.let { utilisationCellText(it) } ?: "---",
+            if (governingUtilisation > 1.0) ERROR else SUCCESS))
+        document.add(table)
+
+        val governingLine = governing?.let {
+            "Governing case: ${it.name} - ${String.format(Locale.US, "%.2f", it.calculated)} ${it.unit} against a limit of " +
+                "${limitCellText(it)} ${it.unit}, utilisation ${utilisationCellText(it)}."
+        }.orEmpty()
+        document.add(Paragraph().add(text(
+            listOf(governingLine, "Design code: $designCode").filter { it.isNotBlank() }.joinToString("   ")
+        , createPdfFont(), 9f, SECONDARY)).setMarginTop(6f))
+        document.add(emptyLine())
+    }
+
     /** The Status cell's word. A check that did not run is its own state: never a pass, never a failure. */
     internal fun safetyStatusLabel(check: SafetyCheck): String =
         if (check.informational) "INFO" else if (check.notAssessed) "DID NOT RUN" else if (check.passed) "PASS" else "FAIL"
@@ -785,6 +921,9 @@ object ProfessionalEnglishPdfReporter {
         // not assessed. The section either carries checks or it does not exist - a banner over an empty table is a
         // claim nothing produced, and a sentence about what was not assessed is still a hedge on a filed sheet.
         if (!printsSafetySection(safetyChecks)) return
+        // The verdict banner is the table's headline. Left to flow, it lands alone at the foot of the results page
+        // with the checks it summarises overleaf.
+        document.add(AreaBreak())
         document.add(sectionTitle(heading))
         document.add(separator())
 
@@ -799,42 +938,45 @@ object ProfessionalEnglishPdfReporter {
         document.add(emptyLine())
 
         if (safetyChecks.isNotEmpty()) {
-            val table = Table(UnitValue.createPercentArray(floatArrayOf(29f, 14f, 14f, 8f, 15f, 20f))).useAllAvailableWidth()
+            // One table, one row per check: the item, the clause it was computed against, the number the engine
+            // produced, the limit, the utilisation and the status. The utilisation used to live in the fifteen-row
+            // key/value table above and the basis was printed nowhere, so a reader had to divide two columns himself
+            // and take the clause on trust.
+            val table = Table(UnitValue.createPercentArray(floatArrayOf(26f, 24f, 13f, 13f, 12f, 12f))).useAllAvailableWidth()
 
             // Keep a short check table together instead of orphaning its last rows.
             table.setKeepTogether(true)
-            // Header Row
-            table.addHeaderCell(headerCell("Check"))
-            // "Value", not "Calculated": the first cell is a computed demand on a capacity row but the provided
-            // amount on a minimum row, so only a neutral word is true of every row in this table.
-            table.addHeaderCell(headerCell("Value"))
+            table.addHeaderCell(headerCell("Item"))
+            table.addHeaderCell(headerCell("Basis"))
+            table.addHeaderCell(headerCell("Computed"))
             table.addHeaderCell(headerCell("Limit"))
-            table.addHeaderCell(headerCell("Unit"))
+            table.addHeaderCell(headerCell("Utilisation"))
             table.addHeaderCell(headerCell("Status"))
-            table.addHeaderCell(headerCell("Reason"))
 
-            // Data Rows
             safetyChecks.forEachIndexed { i, check ->
                 val bg = if (i % 2 == 0) null else ROW_ALT
-                val nameCell = dataCell(check.name, 9f, false, bg, TextAlignment.LEFT)
-                if (!check.reference.isNullOrBlank()) {
-                    nameCell.add(Paragraph().add(text(check.reference, createPdfFont(), 7f, SECONDARY))
-                        .setTextAlignment(TextAlignment.LEFT))
-                }
-                table.addCell(nameCell)
+                table.addCell(dataCell(check.name, 9f, false, bg, TextAlignment.LEFT))
+                table.addCell(dataCell(basisCellText(check), 7.5f, false, bg, TextAlignment.LEFT))
 
                 // A check that did not run compared nothing, so it prints no numbers: the engine's 0.00 / 0.00 flag
                 // beside DID NOT RUN would read as a comparison that was made.
                 val calcStr = if (check.notAssessed || check.calculated.isNaN() || check.calculated.isInfinite()) "---"
                 else String.format(Locale.US, "%.2f", check.calculated)
-                table.addCell(dataCell(calcStr, 9f, false, bg))
+                table.addCell(dataCell(if (check.unit.isBlank()) calcStr else "$calcStr ${check.unit}", 8.5f, false, bg, TextAlignment.RIGHT))
 
                 val limitStr = limitCellText(check)
-                table.addCell(dataCell(limitStr, 9f, false, bg))
+                table.addCell(dataCell(if (check.unit.isBlank()) limitStr else "$limitStr ${check.unit}", 8.5f, false, bg, TextAlignment.RIGHT))
 
-                table.addCell(dataCell(check.unit, 8f, false, bg))
+                val utilisation = utilisationOf(check)
+                val uCell = Cell().setPadding(4f)
+                    .add(Paragraph().add(text(utilisationCellText(check), createBoldFont(), 9f,
+                        if (utilisation != null && utilisation > 1.0) ERROR else PRIMARY))
+                        .setTextAlignment(TextAlignment.CENTER))
+                if (bg != null) uCell.setBackgroundColor(bg)
+                table.addCell(uCell)
 
-                // A check that did not run is its own state, not a failed one: it says so and gives its reason.
+                // A check that did not run is its own state, not a failed one: it says so, and its basis cell carries
+                // the engine's own sentence for why.
                 val statusStr = safetyStatusLabel(check)
                 val statusClr = if (check.informational) SECONDARY else if (check.notAssessed) WARNING else if (check.passed) SUCCESS else ERROR
                 val statusCell = Cell().setPadding(4f)
@@ -842,11 +984,12 @@ object ProfessionalEnglishPdfReporter {
                         .setTextAlignment(TextAlignment.CENTER))
                 if (bg != null) statusCell.setBackgroundColor(bg)
                 table.addCell(statusCell)
-
-                // The engine's own sentence for why the check did not run. Assessed rows leave the column empty of claim.
-                table.addCell(dataCell(safetyReasonLabel(check), 8f, false, bg, TextAlignment.LEFT))
             }
             document.add(table)
+            document.add(Paragraph().add(text(
+                "Computed is the demand on a capacity row and the provided amount on a minimum row; a minimum row prints " +
+                    "its limit with the direction it passes in.",
+                createPdfFont(), 7.5f, SECONDARY)))
         }
         // A spacer paragraph here spilled onto a new page when the table ended at the page bottom, and the page break
         // before the drawing then left a blank page. A bottom margin cannot spill.
@@ -953,15 +1096,24 @@ object ProfessionalEnglishPdfReporter {
         document.add(emptyLine())
     }
 
-    private fun addDrawingSection(document: Document, bitmap: Bitmap?, title: String, diagnostic: Boolean = false, heading: String = "5. Engineering Drawing") {
+    private fun addDrawingSection(document: Document, bitmap: Bitmap?, title: String, diagnostic: Boolean = false, heading: String = "5. Engineering Drawing", notes: List<String> = emptyList()) {
         document.add(sectionTitle(if (diagnostic) "Captured Screen Review" else heading))
         document.add(separator())
 
         if (bitmap == null) {
-            document.add(Paragraph().add(text(
-                "No drawing image was supplied for this report. Export from the element screen to include the generated detail drawing.",
-                createPdfFont(), 9f, SECONDARY
-            )).setTextAlignment(TextAlignment.CENTER))
+            // The caller that knows which renderers ran says so, one fact per line. Without that, the sentence below
+            // is all this construct can say, and it reads as a normal state that tells the engineer to do something
+            // he already did.
+            if (notes.isNotEmpty()) {
+                notes.forEach { n ->
+                    document.add(Paragraph().add(text(n, createPdfFont(), 9f, SECONDARY)))
+                }
+            } else {
+                document.add(Paragraph().add(text(
+                    "No drawing image was supplied for this report. Export from the element screen to include the generated detail drawing.",
+                    createPdfFont(), 9f, SECONDARY
+                )).setTextAlignment(TextAlignment.CENTER))
+            }
             document.add(emptyLine())
             return
         }
@@ -977,6 +1129,12 @@ object ProfessionalEnglishPdfReporter {
             document.add(img)
             document.add(Paragraph().add(text(title, createPdfFont(), 9f, SECONDARY))
                 .setTextAlignment(TextAlignment.CENTER))
+            // Which renderer produced this image, said under it: a report that drew through the fallback should not
+            // read the same as one that drew through the primary.
+            notes.forEach { n ->
+                document.add(Paragraph().add(text(n, createPdfFont(), 8f, SECONDARY))
+                    .setTextAlignment(TextAlignment.CENTER))
+            }
         } catch (e: Exception) {
             Log.e(TAG, "Drawing render error: ${e.message}")
             document.add(Paragraph().add(text("[Drawing render error: ${e.message}]",
@@ -985,15 +1143,69 @@ object ProfessionalEnglishPdfReporter {
         document.add(emptyLine())
     }
 
-    private fun addFooter(document: Document, config: ReportConfig) {
-        document.add(emptyLine())
-        document.add(separator())
-        val font = createPdfFont()
-        document.add(Paragraph().add(text("Generated by ${config.companyName} Pro Application - ${config.date}",
-            font, 8f, SECONDARY)).setTextAlignment(TextAlignment.CENTER))
-        document.add(Paragraph().add(
-            text("This report is for reference only and must be reviewed by a qualified engineer before construction.",
-            font, 7.5f, SECONDARY)).setTextAlignment(TextAlignment.CENTER))
+    /**
+     * Page identity on every page: the report's title on the left of the header, the sheet number on the right, a
+     * rule under them, and the date and the company in the footer.
+     *
+     * It runs after the document is closed because a sheet number needs the total, and the total is only known once
+     * the last page exists. The alternative - printing "Sheet 3" with no total - tells a reader nothing about whether
+     * he is holding the whole report.
+     */
+    private fun stampPageIdentity(path: String, config: ReportConfig, title: String) {
+        val source = File(path)
+        val stamped = File(path + ".stamped")
+        val gray = DeviceRgb(110, 110, 110)
+        // Stamping opens a second document on the same file, so the fonts cached for the report that just closed
+        // cannot be reused here: iText binds a PdfFont to the document that first used it, and a font from a closed
+        // document writes a file with no pages in it.
+        reportFontCache.set(HashMap())
+        var document: PdfDocument? = null
+        try {
+            document = PdfDocument(com.itextpdf.kernel.pdf.PdfReader(source.absolutePath),
+                com.itextpdf.kernel.pdf.PdfWriter(stamped.absolutePath))
+            val font = getFont()
+            val total = document.numberOfPages
+            val headerTitle = if (title.length > 78) title.take(75) + "..." else title
+            for (index in 1..total) {
+                val page = document.getPage(index)
+                val size = page.pageSize
+                val canvas = com.itextpdf.kernel.pdf.canvas.PdfCanvas(
+                    page.newContentStreamAfter(), page.resources, document)
+                val headerY = size.top - 24.0
+                val left = 50.0
+                val right = size.width - 50.0
+                val sheetText = "Sheet $index of $total"
+                val sheetWidth = font.getWidth(sheetText, 7.5f)
+                canvas.beginText().setFontAndSize(font, 7.5f).setColor(gray, true)
+                    .moveText(left, headerY).showText(headerTitle).endText()
+                canvas.beginText().setFontAndSize(font, 7.5f).setColor(gray, true)
+                    .moveText(right - sheetWidth, headerY).showText(sheetText).endText()
+                canvas.setStrokeColor(gray).setLineWidth(0.4f)
+                    .moveTo(left, headerY - 5.0).lineTo(right, headerY - 5.0).stroke()
+
+                val footerY = 30.0
+                val company = config.companyName
+                val companyWidth = font.getWidth(company, 7.5f)
+                canvas.beginText().setFontAndSize(font, 7.5f).setColor(gray, true)
+                    .moveText(left, footerY).showText(config.date).endText()
+                canvas.beginText().setFontAndSize(font, 7.5f).setColor(gray, true)
+                    .moveText(right - companyWidth, footerY).showText(company).endText()
+                canvas.release()
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Page identity stamp failed: ${e.message}")
+        } finally {
+            try { document?.close() } catch (_: Exception) {}
+        }
+        // A stamp that came back smaller than the report it started from lost content on the way; the unstamped
+        // report is the one to keep.
+        if (stamped.exists() && stamped.length() > 0 && (!source.exists() || stamped.length() >= source.length() / 2)) {
+            if (!source.delete() || !stamped.renameTo(source)) {
+                Log.e(TAG, "Could not replace the report with its stamped copy")
+            }
+        } else {
+            stamped.delete()
+        }
     }
 
     private fun addPhotoGallery(document: Document, photos: List<Bitmap>, title: String = "Site Inspection Photographs") {
@@ -1046,7 +1258,7 @@ object ProfessionalEnglishPdfReporter {
      * @param reportType Type of structural element being designed
      * @param title Report title (e.g., "Reinforced Concrete Beam Design Report")
      * @param subtitle Subtitle line
-     * @param designCode Design code name (e.g., "ACI 318-19")
+     * @param designCode Design code name (e.g., "ECP 203")
      * @param inputs Map of design input parameters
      * @param results Map of design result values
      * @param safetyChecks List of safety verification checks
@@ -1078,17 +1290,23 @@ object ProfessionalEnglishPdfReporter {
         bbsRows: List<BbsRow> = emptyList(),
         boqRows: List<BoqRow> = emptyList(),
         config: ReportConfig = ReportConfig(),
+        /** The font the app is set in, embedded in the file. Null sets the report in the PDF's own Helvetica. */
+        fonts: ReportFonts? = null,
         outputPath: String
     ): File? {
-        return try {
+        return withFonts(fonts) {
+        try {
             val (pdfDoc, document, _) = createDocument(outputPath)
-
-            // Add page numbers
-            addPageNumbers(pdfDoc)
 
             // 1. Cover Page
             addCoverPage(document, config, title, subtitle, designCode)
             document.add(AreaBreak())  // New page
+
+            // The verdict, the governing check and its utilisation, before any working: the block a reader who has
+            // one minute reads first.
+            if (!config.incompleteReview) {
+                addSummaryBlock(document, safetyChecks, isSafe, config.assessmentPending, designCode)
+            }
 
             // Design Parameters
             val sections = SectionCounter()
@@ -1147,7 +1365,8 @@ object ProfessionalEnglishPdfReporter {
                 // The drawing section prints its heading even with no image, so it always takes a number.
                 addDrawingSection(
                     document, drawingBitmap, "$title - Engineering Detail",
-                    heading = sections.label("Engineering Drawing")
+                    heading = sections.label("Engineering Drawing"),
+                    notes = config.drawingNotes
                 )
             }
 
@@ -1174,10 +1393,9 @@ object ProfessionalEnglishPdfReporter {
                 addSignatureBlock(document, config)
             }
 
-            // 9. Footer
-            addFooter(document, config)
-
+            // 9. Page identity: running header, sheet number, date - stamped on every page once the total is known.
             document.close()
+            stampPageIdentity(outputPath, config, title)
             File(outputPath)
         } catch (e: Exception) {
             Log.e(TAG, "Report generation failed: ${e.message}", e)
@@ -1188,6 +1406,7 @@ object ProfessionalEnglishPdfReporter {
         } catch (t: Throwable) {
             Log.e(TAG, "Report generation crashed: ${t.message}", t)
             null
+        }
         }
     }
 
@@ -1223,7 +1442,11 @@ object ProfessionalEnglishPdfReporter {
         defaultCalculationSteps: Boolean = true,
         /** Steps the engine wrote as text lines, printed under the methodology heading as text. Distinct
          *  from [calculationSteps] on purpose: a text line has no formula/value split to fill a step row. */
-        calculationNotes: List<String> = emptyList()
+        calculationNotes: List<String> = emptyList(),
+        /** The font the app is set in, embedded in the file. Null sets the report in the PDF's own Helvetica. */
+        fonts: ReportFonts? = null,
+        /** What the drawing section says about the image: which renderer produced it, or which ones produced none. */
+        drawingNotes: List<String> = emptyList()
     ): File? {
         val convertedChecks = safetyChecks.map {
             SafetyCheck(it.name, it.calculated, it.limit, it.unit, it.passed, it.reference, it.notAssessed, it.informational, reason = it.reason, direction = it.direction)
@@ -1264,46 +1487,10 @@ object ProfessionalEnglishPdfReporter {
             calculationNotes = calculationNotes,
             bbsRows = bbsRows,
             boqRows = boqRows,
-            config = ReportConfig(incompleteReview = incompleteReview, includeDiagnosticDrawing=includeDiagnosticDrawing, assessmentPending = assessmentPending, bbsNotes = bbsNotes, inputWarnings = inputWarnings, designNotes = designNotes, designWarnings = designWarnings),
+            config = ReportConfig(incompleteReview = incompleteReview, includeDiagnosticDrawing=includeDiagnosticDrawing, assessmentPending = assessmentPending, bbsNotes = bbsNotes, inputWarnings = inputWarnings, designNotes = designNotes, designWarnings = designWarnings, drawingNotes = drawingNotes),
+            fonts = fonts,
             outputPath = outputPath
         )
     }
 
-    // ==================== Page Number Handler ====================
-
-    private fun addPageNumbers(pdfDoc: PdfDocument) {
-        val font = try {
-            PdfFontFactory.createFont(StandardFonts.HELVETICA)
-        } catch (_: Exception) {
-            return
-        }
-        val footerColor = DeviceRgb(120, 120, 120)
-        pdfDoc.addEventHandler(com.itextpdf.kernel.events.PdfDocumentEvent.END_PAGE) { event ->
-            val docEvent = event as? com.itextpdf.kernel.events.PdfDocumentEvent ?: return@addEventHandler
-            val page = docEvent.page ?: return@addEventHandler
-            try {
-                val pageSize = page.pageSize
-                val canvas = com.itextpdf.kernel.pdf.canvas.PdfCanvas(
-                    page.newContentStreamAfter(),
-                    page.resources,
-                    docEvent.document
-                )
-                val pageNumber = docEvent.document.getPageNumber(page)
-                canvas.beginText()
-                    .setFontAndSize(font, 8f)
-                    .setColor(footerColor, true)
-                    .moveText((pageSize.width - 70f).toDouble(), 20.0)
-                    .showText("Page $pageNumber")
-                    .endText()
-                canvas.beginText()
-                    .setFontAndSize(font, 8f)
-                    .setColor(footerColor, true)
-                    .moveText((pageSize.width / 2f - 60f).toDouble(), 20.0)
-                    .showText("CivilEG - Structural Design")
-                    .endText()
-                canvas.release()
-            } catch (_: Exception) {
-            }
-        }
-    }
 }

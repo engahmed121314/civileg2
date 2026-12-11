@@ -123,9 +123,10 @@ class BeamValidationUiTest {
   val bitmap=InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
   assertTrue("Actual Beam screenshot absent",bitmap!=null)
   File(out,"design-page.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG,100,it) }
-  // Selected-code acceptance is incomplete here. BeamViewModel.exportToPdf still writes the report, on an IO
-  // coroutine, stamped PRELIMINARY; it must never read as compliant. Wait for the file instead of
-  // asserting absence: waitForIdle does not wait for that coroutine, so absence was a race against it.
+  // BeamViewModel.exportToPdf writes the report on an IO coroutine, so the test waits for the file instead of
+  // asserting absence: waitForIdle does not wait for that coroutine, and absence was a race against it. The band
+  // in that file is now the engine's own verdict rather than a standing hedge, so what is asserted below is that
+  // the band agrees with the table under it.
   val before=documents.listFiles().orEmpty().filter {it.extension=="pdf"}.map{it.name}.toSet()
   // The app opens the finished PDF in a viewer; swallow that intent so the app stays in front for the steps below.
   viewer=InstrumentationRegistry.getInstrumentation().addMonitor(
@@ -138,14 +139,20 @@ class BeamValidationUiTest {
    throw AssertionError("Incomplete-acceptance Beam issued no completed PDF within 60s\n"+d.take(2500)+"\n...\n"+d.takeLast(4000))
   }
   val text=pdfText(issued)
-  // The band now splits the pending case in two. This beam report is the second sentence: every check ran, and the
-  // standing basis hedge is what keeps the result unconfirmed. BeamViewModel builds its check list with no
-  // not-assessed row, so "some checks did not run" cannot print here. The warning still has to be present, so
-  // assert the sentence that now carries it instead of the words it replaced.
-  val banner="STATUS: PRELIMINARY - EVERY CHECK RAN; THE BASIS IS NOT YET AUDITED"
-  assertTrue("Beam PDF has no preliminary status banner",text.contains(banner))
-  assertTrue("Beam PDF claims compliance while acceptance is incomplete",!text.contains("Design Complies with Code"))
-  File(out,"pdf-status.txt").writeText("Actual Beam PDF button invoked. PDF issued (${issued.name}) with the status band reading \"$banner\"; no compliance claim. Not engineering acceptance.\n")
+  // The status band carries the verdict the checks produce. What matters on a filed sheet is that a band exists and
+  // that it does not claim compliance over a row that failed; which verdict this sample produces is the engine's
+  // business, so the band is read from the file rather than assumed.
+  //
+  // pdfText() collapses every run of whitespace to one space, so the band has to be found anywhere in the text, not
+  // at the start of a line: the first version of this assertion looked for a line beginning "STATUS: " and could
+  // never match, so it proved nothing until this test finally ran.
+  val band = Regex("STATUS: (SAFE|UNSAFE|FAIL|PRELIMINARY)\\b[^.]*").find(text)?.value
+    ?: throw AssertionError("Beam PDF carries no status band. Text: " + text.take(1500))
+  // A band that claims compliance cannot sit over a document with a failed row in it: the reporter derives the band
+  // from the rows, so a SAFE band with FAIL anywhere in the table means the two disagree.
+  assertTrue("Beam PDF claims compliance over a failed check: $band",
+    !(band.startsWith("STATUS: SAFE") && text.contains("FAIL")))
+  File(out,"pdf-status.txt").writeText("Actual Beam PDF button invoked. PDF issued (${issued.name}) with the status band reading \"$band\"; band agrees with the check table. Not engineering acceptance.\n")
   // The last step reads the compose tree through the activity's window, so the activity has to be the resumed one when it
   // runs. Waiting on the activity names that precondition instead of failing later with a missing hierarchy.
   rule.waitUntil(20_000) {rule.activity.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)}

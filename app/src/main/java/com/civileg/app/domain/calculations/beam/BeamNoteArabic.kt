@@ -233,9 +233,9 @@ object BeamNoteArabic {
             return "مقاومة أسطوانية صريحة للخرسانة مطلوبة؛ التحويل 0.8 × المقاومة المكعبة المستخدم هنا " +
                 "افتراض تطبيقي وليس اشتراطاً من الكود"
         }
-        if (text.startsWith("Link steel type not entered")) {
-            return "نوع حديد الكانات غير مُدخل؛ أقل نسبة تستخدم حد الصلب الأملس 0.0015 " +
-                "(افتراض تطبيقي وليس اشتراطاً من الكود)"
+        if (text.startsWith("Link steel type is not asked on this page")) {
+            return "نوع حديد الكانات ليس حقلاً في هذه الصفحة؛ أقل نسبة لتسليح القص تفترض كانات من الصلب الأملس " +
+                "وتستخدم حد 0.15% من البند 4-2-2-1-6 (معادلة 4-40) وليس حد 0.10% للصلب عالي المقاومة"
         }
         if (text.startsWith("Confirm ordinary nonprestressed gravity beam applicability")) {
             return "التصميم يفترض كمرة جاذبية عادية غير مسبقة الإجهاد، دون التواء أو متطلبات زلزالية " +
@@ -295,6 +295,7 @@ object BeamNoteArabic {
         "Flexure - Bottom" -> "العزم — سفلي"
         "Shear Capacity" -> "سعة القص"
         "Deflection Check" -> "فحص الترخيم"
+        "Deflection Check (span/depth)" -> "فحص الترخيم (البحر/العمق)"
         "Maximum section shear" -> "أقصى قص للمقطع"
         "Web steel per unit length" -> "حديد الويب لكل متر"
         "Link diameter" -> "قطر الكانة"

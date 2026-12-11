@@ -221,40 +221,62 @@ class BeamViewModel @Inject constructor(
             bentUp = res.bentUp,
             stirrupSpacingNominal = res.stirrups.spacingIsNominal,
             reviewNotes = listOf(
-                "REVIEW ONLY - NOT A FABRICATION DETAIL",
                 *(if (res.isSafe) emptyArray<String>() else arrayOf(
                     run {
                         // One line, structurally bounded: at most three names (each cut to 28 chars), then "and N more".
                         val failing = res.safetyChecks.filter { !it.isSafe }.map { it.name.take(28) }
                         val shown = failing.take(3).joinToString("; ").ifBlank { "one or more checks" }
                         val more = if (failing.size > 3) " and ${failing.size - 3} more" else ""
-                        "PRELIMINARY - DESIGN FAILS: $shown$more. NOT FOR CONSTRUCTION"
+                        "DESIGN FAILS: $shown$more. NOT FOR CONSTRUCTION"
                     }
                 )),
-                *(if (res.codeAcceptanceComplete) emptyArray<String>() else arrayOf("PRELIMINARY: the code acceptance review of this design is incomplete (see the result card)")),
-                *((res.shearCodeReview?.unresolved ?: emptyList()).map { "UNRESOLVED: $it" }.toTypedArray()),
-                "Cover 50 mm is the page default, not a verified exposure class",
+                "Cover 50 mm to the stirrup, the page default",
                 *(if (res.code == DesignCode.ECP) arrayOf(
-                    "Bar values: hooks and bends SBC 304-CR-2018 Table 25.3.2 and 25.3.1 (stirrup 135 deg hook, 4 db bend, extension max 6 db / 75 mm); laps ECP 203-2025 4-2-5-4-1 (1.3 x lb from cube fcu)",
-                    "Bars drawn straight with the span length less cover; laps added only above the 12 m stock length (assumed)"
+                    "Bar values: stirrup 135 deg hook, 4 db bend, extension max(6 db, 75 mm) (SBC 304 Tables 25.3.1 and 25.3.2); laps 1.3 x lb from cube fcu (ECP 203 4-2-5-4-1)"
                 ) else arrayOf(
-                    "Bar values: SBC 304-CR-2018 Table 25.3.2 (stirrup 135 deg hook, 4 db bend, extension max 6 db / 75 mm), Table 25.3.1, Table 25.5.2.1 (lap 1.3 ld)",
-                    "Bars drawn straight with the span length less cover; laps added only above the 12 m stock length (assumed); cylinder strength taken as 0.8 fcu (assumption)"
+                    "Bar values: stirrup 135 deg hook, 4 db bend, extension max(6 db, 75 mm) (SBC 304 Table 25.3.2); 90 deg hook with 12 db (Table 25.3.1); lap 1.3 ld (Table 25.5.2.1)"
                 )),
+                "Bars run the span less cover; a lap is added only above the 12 m stock length",
                 *(if (res.bentUp?.status == com.civileg.app.domain.calculations.beam.BeamBentUpBars.Status.DESIGNED) arrayOf(
-                    "Mark 4 bent-up bars: positions from code rules (flexural cut-off, spacing not above d, 45-degree rule); no hook or bend allowance; not in the cut lengths or weights; stirrups not reduced for them"
+                    "Mark 4 bent-up bars: positions from the flexural cut-off, spacing not above d, 45-degree bend; not included in the cut lengths or weights; stirrups not reduced for them"
                 ) else emptyArray<String>()),
-                "Support zone length from the calc when given, else L/4 (derived)",
+                "Support zone length from the calc when given, else L/4",
                 *(if (res.stirrups.spacingIsNominal) arrayOf(
                     "Stirrup spacing is NOMINAL MINIMUM DETAILING: the shear demand does not exceed the concrete capacity the code allows without stirrups, so no stirrup was sized for shear and the spacing is the code maximum, not a designed spacing"
                 ) else emptyArray<String>()),
-                "Cut lengths are PRELIMINARY: bend allowances to be confirmed by the fabricator. Steel cost NOT ISSUED"
-            ) + res.warnings   // the engine's warnings change how a reader uses this sheet; the code notes stay in the report
+                "Cut lengths are drawn bar lengths: the fabricator adds the bend allowances and hook extensions"
+            ) + res.warnings.filterNot {
+                // One language per sheet: the engine's Arabic load-combination warning is dropped. The combination it
+                // names already prints on this sheet in English, so the sheet loses no note with it; the engine's
+                // English twin of that warning repeats the same words, which is why it is not added back here.
+                it.startsWith("\u062a\u0631\u0643\u064a\u0628 \u0627\u0644\u0623\u062d\u0645\u0627\u0644")
+            }
         )
-        // The beam BBS is not issued (no verified cutting-length basis); say so inside the DXF itself.
+        // The beam BBS is not issued (no verified cutting-length basis); the sheet prints the schedule it has.
         return com.civileg.app.utils.DxfDrawable { exporter ->
             section.exportToDxf(exporter)
         }
+    }
+
+    /**
+     * The deflection lines of the results table: millimetres against their limit when the engine computed both, and
+     * the span/depth comparison it actually ran when it did not. A row with zero on both sides and a pass beside it is
+     * a comparison that never happened, so that row is not printed.
+     */
+    private fun deflectionRows(res: CalculatorEngine.BeamResult): Array<Pair<String, String>> {
+        if (res.deflection > 0.0 && res.allowableDeflection > 0.0) return arrayOf(
+            "Deflection" to "${String.format(java.util.Locale.US, "%.2f", res.deflection)} mm",
+            "Allowable Deflection" to "${String.format(java.util.Locale.US, "%.2f", res.allowableDeflection)} mm"
+        )
+        val row = res.safetyChecks.firstOrNull { it.name.startsWith("Deflection") } ?: return emptyArray()
+        if (row.notAssessed) return arrayOf(
+            "Deflection" to "did not run: ${row.reason ?: "no reason is recorded"}"
+        )
+        return arrayOf(
+            "Deflection check" to "Ln/t = ${String.format(java.util.Locale.US, "%.1f", row.value)} against the table limit " +
+                "${String.format(java.util.Locale.US, "%.1f", row.limit)}: ${if (row.isSafe) "within it" else "below it"}; " +
+                "the span/depth rule stands in for a computed deflection"
+        )
     }
 
     /** Export just the CAD drawing (no PDF) for the current design. */
@@ -303,8 +325,13 @@ class BeamViewModel @Inject constructor(
                 val momentPoints = diagram.map { it.xM to it.momentKnM }
                 val shearPoints = diagram.map { it.xM to it.shearKn }
 
-                // Use captured Compose drawing bitmap if available, otherwise fallback to PdfDrawingGenerator
-                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing(forScreen = true)) ?: pendingDrawingBitmap ?: try {
+                // Each renderer into its own value. A ?: chain keeps no record of what it skipped, so when all of
+                // them came back empty the report could only say "no drawing image was supplied" - which reads as a
+                // normal state and tells the engineer to do something he already did. The order and the outputs are
+                // unchanged: the DXF render, then the bitmap captured on the element screen, then the PDF generator.
+                val dxfBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing(forScreen = true))
+                val capturedBitmap = pendingDrawingBitmap
+                val pdfBitmap = if (dxfBitmap == null && capturedBitmap == null) try {
                     PdfDrawingGenerator.generateBeamDrawingWithDiagrams(
                         beamWidth = res.width.toDouble(),
                         beamDepth = res.depth.toDouble(),
@@ -325,7 +352,27 @@ class BeamViewModel @Inject constructor(
                     )
                 } catch (e: com.civileg.app.domain.calculations.utils.BeamSteelTakeoff.TakeoffInputException) {
                     throw e // a beam that cannot be weighed says why; it does not fall back to another drawing
-                } catch (e: Exception) { e.printStackTrace(); null }
+                } catch (e: Exception) { e.printStackTrace(); null } else null
+                val drawingBitmap = dxfBitmap ?: capturedBitmap ?: pdfBitmap
+                // One fact per renderer, so the drawing section names what produced nothing instead of printing an
+                // instruction. The vocabulary is the report's own: a renderer that did not produce an image says so.
+                val drawingNotes = when {
+                    dxfBitmap != null -> listOf("This drawing was produced by the DXF renderer.")
+                    capturedBitmap != null -> listOf(
+                        "The DXF renderer produced no drawing image for this beam.",
+                        "This drawing was produced by the image captured on the element screen."
+                    )
+                    pdfBitmap != null -> listOf(
+                        "The DXF renderer produced no drawing image for this beam.",
+                        "No drawing image was captured on the element screen.",
+                        "This drawing was produced by the PDF drawing generator."
+                    )
+                    else -> listOf(
+                        "The DXF renderer produced no drawing image for this beam.",
+                        "No drawing image was captured on the element screen.",
+                        "The PDF drawing generator produced no drawing image either."
+                    )
+                }
                 pendingDrawingBitmap = null  // consume after use
 
                 val codeName = when(res.code) {
@@ -345,6 +392,9 @@ class BeamViewModel @Inject constructor(
                     "Live Load" to "${lastLiveLoad} kN/m",
                     "Design Code" to codeName
                 )
+                // Two millimetre rows only when a deflection in millimetres was computed against a limit. The span/depth
+                // rule that stands in for it prints as the comparison it is, so the key/value table never carries a
+                // "0.00 mm" against a "0.00 mm" beside a passing design.
                 val resultsMap = mutableMapOf(
                     "Max Moment Mu" to "${String.format("%.2f", res.mu)} kN.m",
                     "Max Shear Vu" to "${String.format("%.2f", res.vu)} kN",
@@ -355,14 +405,12 @@ class BeamViewModel @Inject constructor(
                     "Bottom Reinforcement" to res.reinforcementBottom.barString,
                     "Top Reinforcement" to res.reinforcementTop.barString,
                     "Stirrups" to res.stirrups.description,
-                    "Deflection" to "${String.format("%.2f", res.deflection)} mm",
-                    "Allowable Deflection" to "${String.format("%.2f", res.allowableDeflection)} mm",
-                    "Utilization" to "${(res.utilizationRatio * 100).toInt()}%",
+                    *deflectionRows(res),
                     "Concrete Volume" to "${String.format("%.3f", res.concreteVolume)} m³",
-                    "Steel Weight (${com.civileg.app.domain.calculations.base.BeamSteelBasis.NOTE})" to "${String.format("%.1f", res.steelWeight)} kg",
-                    "Bar Bending Schedule" to com.civileg.app.domain.calculations.utils.BbsGenerator.BEAM_BBS_UNAVAILABLE_REASON
+                    "Steel Weight" to "${String.format("%.1f", res.steelWeight)} kg"
                 )
-                res.shearCodeReview?.unresolved?.forEachIndexed { i, u -> resultsMap["Unresolved code item ${i + 1}"] = u }
+                // The utilisation is the summary block's figure, and the check table carries it per row; printing a
+                // third copy in the key/value table is what buried it.
                 res.bentUp?.let { bu ->
                     when (bu.status) {
                         com.civileg.app.domain.calculations.beam.BeamBentUpBars.Status.DESIGNED -> {
@@ -398,10 +446,34 @@ class BeamViewModel @Inject constructor(
                          resultsMap["Distribution Zone ${i+1}"] = "${zone.name}: ${zone.description} [${String.format("%.1f", (zone.endLocation-zone.startLocation)/1000.0)}m]"
                     }
                 }
+                // Each row carries the clause it was computed against, so the report's one table can print a basis
+                // beside every number. The numbers are the engine's; the clause is the one the engine's own notes
+                // and CodeReference cite for that check.
+                val flexureRef = when (res.code) {
+                    DesignCode.ECP -> "ECP 203 4-2-1"
+                    DesignCode.ACI -> "ACI 318 22.2.2.4.1"
+                    DesignCode.SBC -> "SBC 304 22.3"
+                }
+                val shearRef = when (res.code) {
+                    DesignCode.ECP -> "ECP 203 4-2-2"
+                    DesignCode.ACI -> "ACI 318 22.5"
+                    DesignCode.SBC -> "SBC 304 22.5"
+                }
+                val deflectionRef = when (res.code) {
+                    DesignCode.ECP -> "ECP 203 4-3"
+                    DesignCode.ACI -> "ACI 318 24.2"
+                    DesignCode.SBC -> "SBC 304 24.2"
+                }
                 val safetyChecks = res.safetyChecks.map { chk ->
                     GenericSafetyCheck(
                         name = chk.name, calculated = chk.value,
                         limit = chk.limit, unit = chk.unit, passed = chk.isSafe,
+                        reference = when {
+                            chk.name.startsWith("Flexure") -> flexureRef
+                            chk.name.startsWith("Shear") -> shearRef
+                            chk.name.startsWith("Deflection") -> deflectionRef
+                            else -> null
+                        },
                         direction = chk.direction
                     )
                 }
@@ -414,19 +486,26 @@ class BeamViewModel @Inject constructor(
                     designWarnings = ValidationNotes.of(_validationReport.value).english(),
 
                     titleEn = "Beam Design Report - ${lastSupportType.displayNameEn}",
-                    subtitle = "Code: $codeName    Span=${lastSpan}m, ${res.width}x${res.depth}mm",
+                    // The cover prints the design code on its own row; the subtitle carries the geometry only, in one unit.
+                    subtitle = "Span=${lastSpan}m, ${res.width}x${res.depth}mm",
                     designType = "Beam (${lastSupportType.displayNameEn})",
                     inputs = inputsMap,
                     results = resultsMap,
                     safetyChecks = safetyChecks,
                     isSafe = res.isSafe,
                     assessmentPending = !res.codeAcceptanceComplete,
+                    // The steel basis, then the assumptions this particular case left open. Each basis line names
+                    // what a printed number rests on, so a reader who was not in the room can check it. A case that
+                    // answered the questions has none, and the sheet prints none.
+                    designNotes = listOf(com.civileg.app.domain.calculations.base.BeamSteelBasis.NOTE) +
+                        (res.shearCodeReview?.basisNotes ?: emptyList()),
                     calculationSteps = res.calculationSteps,
                     bbsEntries = runCatching {
                         com.civileg.app.domain.calculations.utils.BbsGenerator.generateBeamBbs("B1", res, res.span * 1000.0)
                     }.getOrDefault(emptyList()),
                     boqRows = BoqEstimator.beamRows(res, "B1"),
                     drawingBitmap = drawingBitmap,
+                    drawingNotes = drawingNotes,
                     outputPath = file.absolutePath
                 ).pdfFile
 

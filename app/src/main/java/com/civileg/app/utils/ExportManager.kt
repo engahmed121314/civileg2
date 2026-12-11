@@ -43,6 +43,28 @@ class ExportManager(private val context: Context) {
 
     companion object {
         private const val TAG = "ExportManager"
+
+        /**
+         * The font the app is set in, read once: IBM Plex, the same face the screens use, so the report and the
+         * screen cannot disagree about how a figure looks. Null when the resource cannot be read, and the report
+         * falls back to the PDF's own Helvetica.
+         */
+        @Volatile private var cachedReportFonts: ProfessionalEnglishPdfReporter.ReportFonts? = null
+    }
+
+    private fun reportFonts(): ProfessionalEnglishPdfReporter.ReportFonts? {
+        cachedReportFonts?.let { return it }
+        return try {
+            // The two faces are read from assets, not from res/font: a font resource is a font resource, not a raw
+            // stream, and openRawResource on one is both a lint error and the wrong accessor. The same files ship
+            // under res/font for the screens; the report needs the bytes, so it takes the asset copy.
+            val regular = context.assets.open("fonts/ibm_plex_sans_arabic_regular.ttf").use { it.readBytes() }
+            val bold = context.assets.open("fonts/ibm_plex_sans_arabic_bold.ttf").use { it.readBytes() }
+            ProfessionalEnglishPdfReporter.ReportFonts(regular, bold).also { cachedReportFonts = it }
+        } catch (e: Exception) {
+            Log.e(TAG, "IBM Plex could not be read for the report: ${e.message}")
+            null
+        }
     }
 
     // ───────────────────────────────────────────────────────────────────────────
@@ -178,7 +200,9 @@ class ExportManager(private val context: Context) {
         includeDiagnosticDrawing: Boolean = false,
         assessmentPending: Boolean = false,
         /** FALSE when the engine behind this report runs none of the default slab calculation steps. */
-        defaultCalculationSteps: Boolean = true
+        defaultCalculationSteps: Boolean = true,
+        /** What the drawing section says about the image: which renderer produced it, or which ones produced none. */
+        drawingNotes: List<String> = emptyList()
     ): ExportBundle {
         val pdfFile = try {
             ProfessionalEnglishPdfReporter.generateReportLegacy(
@@ -202,6 +226,8 @@ class ExportManager(private val context: Context) {
                 assessmentPending = assessmentPending,
                 defaultCalculationSteps = defaultCalculationSteps,
                 calculationNotes = calculationNotes,
+                drawingNotes = drawingNotes,
+                fonts = reportFonts(),
                 bbsRows = bbsEntries.map { entry ->
                     ProfessionalEnglishPdfReporter.BbsRow(
                         memberMark = entry.memberMark,

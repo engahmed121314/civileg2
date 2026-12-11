@@ -299,8 +299,7 @@ object ElementDxfDrawings {
         // Shapes panel and schedule
         val barLen = spanMm - 2.0 * coverMm
         val shapes = ArrayList<BarShape>()
-        // Cut lengths are the drawn bar length: no lap splice is added. This sheet does not know the design code and fcu is a cube strength,
-        // so no development or lap length is computed here (see the termination notes).
+        // Cut lengths are the drawn bar length: no lap splice is added below the stock length.
         val ecpLaps = code == "ECP" && fyMpa > 0.0 && fcuMpa > 0.0
         // ECP only: bars longer than the 12 m stock are split with 1.3 x lb laps (ECP 203-2025 4-2-5-4-1). Top bars take eta = 1.3 when the beam is deeper than 300 mm.
         val topBarsEta = depthMm > 300.0
@@ -375,16 +374,26 @@ object ElementDxfDrawings {
         val termNotes = ArrayList<String>()
         if (stirrupSpacingNominal) termNotes += "Stirrup spacing \u00D8${fmt(stirrupDiaMm)} @ ${fmt(sMid)} mm is nominal minimum detailing: the shear demand does not exceed the concrete capacity the code allows without stirrups, so no stirrup was sized for shear and the spacing printed is the code maximum for the minimum detailing, not a spacing the design governed."
         if (stirrupLegs > 4) termNotes += "Stirrups: four branches where the web width is 400 mm or more, or where the width exceeds the depth, with the spacing between branches not more than 250 mm (ECP 203 4-2-2-1-6(b)). $stirrupLegs branches here: the extra branches are the app holding the 250 mm bound, not a number the clause prints. Where the overall depth is not supplied, the width-against-depth trigger is evaluated on the effective depth, which is smaller, so it can ask for four branches where the clause would not; the result card says which depth was used. Where hoops are not required, stirrups with seismic hooks at both ends are spaced at not more than d/2 throughout the beam (SBC 304 18.6.4.6)."
-        termNotes += "Bar termination: all ${bottomCount} bottom bars run the full length into the supports, more than the one third (simple support) or one fourth (other support) of the positive bars that must enter the support at least 150 mm, SBC 304-CR-2018 9.7.3.8.1-2: OK"
-        termNotes += "Anchorage at the support face: required development length NOT COMPUTED on this sheet (the design code is not known here and the concrete input is cube strength fcu" + (if (fcuMpa > 0.0) " = ${fmt(fcuMpa)} MPa" else "") + "); the support must provide the code development length"
+        termNotes += "Bar termination: all ${bottomCount} bottom bars run the full length into the supports, more than the one third (simple support) or one fourth (other support) of the positive bars that must enter the support at least 150 mm, SBC 304 9.7.3.8.1-2: OK"
+        // The development length is the app's one rule for the code in use (RcDevelopmentLength), computed from the
+        // strengths and the bar the sheet is drawn with, so the sheet prints the length instead of naming it as uncomputed.
+        val devLengthMm = developmentLengthMm(code, fcuMpa, fyMpa, bottomDiaMm)
+        if (devLengthMm != null) {
+            termNotes += "Anchorage at the support face: development length Ld = ${fmt(devLengthMm)} mm for Dia ${fmt(bottomDiaMm)} (" +
+                (if (code == "ECP") "ECP 203 Eq. 4-66, ribbed bar, fcu ${fmt(fcuMpa)} MPa, fy ${fmt(fyMpa)} MPa"
+                else "${if (code == "ACI") "ACI 318" else "SBC 304"} 25.4.2, f'c = 0.8 fcu = ${fmt(0.8 * fcuMpa)} MPa, fy ${fmt(fyMpa)} MPa") + ")"
+        }
         if (ecpLaps) {
             val lap1 = Detailing.lapEcp(bottomDiaMm, fyMpa, fcuMpa, false)
-            termNotes += "Bar schedule (ECP 203-2025 4-2-5-4-1): lap = 1.3 x lb, bottom dia ${fmt(bottomDiaMm)} = ${fmt(lap1)} mm" +
+            termNotes += "Bar schedule (ECP 203 4-2-5-4-1): lap = 1.3 x lb, bottom dia ${fmt(bottomDiaMm)} = ${fmt(lap1)} mm" +
                 (if (topCount > 0 && topDiaMm > 0.0) ", top dia ${fmt(topDiaMm)} = ${fmt(Detailing.lapEcp(topDiaMm, fyMpa, fcuMpa, topBarsEta))} mm" else "") +
                 (if (split1 == null && split2 == null) "; every bar fits the ${fmt(Detailing.STOCK_MM)} mm stock length, no splice added" else "; bars over ${fmt(Detailing.STOCK_MM)} mm are split with this lap and the cut length includes it")
             if (bottomDiaMm > 32.0 || (topCount > 0 && topDiaMm > 32.0)) termNotes += "ECP: bars over 32 mm may not be lap spliced; use couplers or welding (not drawn)"
         } else {
-            termNotes += "Bar schedule: lap length not included, cut lengths are the drawn bar length (lap splices NOT COMPUTED)"
+            val lap = tensionLapMm(code, fcuMpa, fyMpa, bottomDiaMm)
+            if (lap != null) {
+                termNotes += "Bar schedule: tension lap = ${fmt(lap)} mm for Dia ${fmt(bottomDiaMm)} (${if (code == "ACI") "ACI 318" else "SBC 304"} 25.4.2 and Table 25.5.2.1, Class B); cut lengths are the drawn bar length, and a bar over the ${fmt(Detailing.STOCK_MM)} mm stock length is spliced with this lap"
+            }
         }
         if (topCount > 0) termNotes += "Top bars are drawn full length with no cut-off, so the extension past the cut-off of the greater of d and 12 db (9.7.3.3) does not arise; curtailment over the supports is not drawn, the calc gives one top area (conservative)"
         if (stirrupLegs > 2) termNotes += "Mark 3 is the outer closed stirrup of a $stirrupLegs-leg stirrup. Mark 4 is the ${stirrupLegs - 2} internal leg(s) of each stirrup, scheduled as straight bars of clear height h - 2 x cover, $internalLegCount in total (${stirrupLegs - 2} x $stirrupSets stirrups); no hooks or bends are included in mark 4, the detailer adds them"
@@ -401,6 +410,31 @@ object ElementDxfDrawings {
         }
         val partNotes = if (part == BeamSheetPart.ALL || part == BeamSheetPart.REBAR) reviewNotes + termNotes else reviewNotes
         ex.notes(title, frameW, frameH, "SPAN ${fmt(spanMm)} mm  b x h = ${fmt(widthMm)} x ${fmt(depthMm)}", "", partNotes)
+    }
+
+    /**
+     * Development length for the code in use, from the app's single rule for it (RcDevelopmentLength). Null when the
+     * sheet was not given the strengths or the bar it is drawn with: a length needs all three.
+     */
+    private fun developmentLengthMm(code: String, fcuMpa: Double, fyMpa: Double, dbMm: Double): Double? {
+        if (fcuMpa <= 0.0 || fyMpa <= 0.0 || dbMm <= 0.0) return null
+        return runCatching {
+            when (code.uppercase()) {
+                "ECP" -> com.civileg.app.domain.calculations.beam.RcDevelopmentLength.ecpTension(fcuMpa, fyMpa, dbMm).length
+                // SBC sizes the k coefficient at Dia 20, ACI 318M at No. 19; the beam pages design to SBC 304 unless ACI is selected.
+                "ACI" -> com.civileg.app.domain.calculations.beam.RcDevelopmentLength.aciSbcTension(0.8 * fcuMpa, fyMpa, dbMm, 19.0).length
+                else -> com.civileg.app.domain.calculations.beam.RcDevelopmentLength.aciSbcTension(0.8 * fcuMpa, fyMpa, dbMm, 20.0).length
+            }
+        }.getOrNull()
+    }
+
+    /** Tension lap splice for the code in use: 1.3 ld where the code does not relax it, never less than 300 mm. */
+    private fun tensionLapMm(code: String, fcuMpa: Double, fyMpa: Double, dbMm: Double): Double? {
+        val ld = developmentLengthMm(code, fcuMpa, fyMpa, dbMm) ?: return null
+        return when (code.uppercase()) {
+            "ECP" -> com.civileg.app.domain.calculations.beam.RcDevelopmentLength.ecpTensionLap(ld, null, null)
+            else -> com.civileg.app.domain.calculations.beam.RcDevelopmentLength.aciSbcTensionLap(ld, classB = true)
+        }
     }
 
     /**

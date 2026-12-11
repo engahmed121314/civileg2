@@ -48,8 +48,8 @@ class BeamNoteArabicTest {
 
     @Test
     fun `a clause-only citation line is not shown`() {
-        assertNull(BeamNoteArabic.note("ECP 203: Section 4-2-1 (clause not verified)"))
-        assertNull(BeamNoteArabic.note("ECP 203: Section 4-2-2 (clause not verified)"))
+        assertNull(BeamNoteArabic.note("ECP 203: Section 4-2-1 (flexural strength)"))
+        assertNull(BeamNoteArabic.note("ECP 203: Section 4-2-2 (shear strength)"))
     }
 
     @Test
@@ -69,7 +69,7 @@ class BeamNoteArabicTest {
     fun `no shown note carries the words not verified`() {
         val shown = BeamNoteArabic.notes(
             listOf(
-                "ECP 203: Section 4-2-1 (clause not verified)",
+                "ECP 203: Section 4-2-1 (flexural strength)",
                 "Minimum reinforcement applied per ECP 203-2025 4-2-1-2-4-ح item 1, Eq 4-9 (ratios on b x d)"
             )
         )

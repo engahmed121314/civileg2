@@ -2160,7 +2160,9 @@ class CalculatorEngine @Inject constructor(
         // The combination the beam is designed for. It defaults to gravity because every existing caller
         // designs gravity, and it is threaded to the engine instead of being assumed inside it: a seismic
         // combination reaches the 18.6.4.4 hoop requirements, and the result says which one was applied.
-        loadCombination: LoadCombination = LoadCombination.DEAD_LIVE
+        loadCombination: LoadCombination = LoadCombination.DEAD_LIVE,
+        /** What the case declared beyond its numbers; each false flag keeps its caveat on the verdict. */
+        declarations: BeamShearCodeReview.CaseDeclarations = BeamShearCodeReview.CaseDeclarations()
     ): BeamResult {
         InputGuard.positive("width", width)
         InputGuard.positive("height", height)
@@ -2389,7 +2391,7 @@ class CalculatorEngine @Inject constructor(
 
         val linkCapacity = shearPhi * (vcWithLinks + vsKn)
         val codeMaximum = if(shearRes.utilizationRatio>0 && vu>0) vu/shearRes.utilizationRatio else Double.POSITIVE_INFINITY
-        val shearReview=BeamShearCodeReview.review(code,fcu,fy,width,height,effectiveDepth,vu,stirrupDia,shearRes.numLegs,stirrupSpacing,bentCapacityKn)
+        val shearReview=BeamShearCodeReview.review(code,fcu,fy,width,height,effectiveDepth,vu,stirrupDia,shearRes.numLegs,stirrupSpacing,bentCapacityKn,declarations)
         // The bent bars are capacity on top of the links, and the section ceiling still governs the total.
         val totalShearCapacity = minOf(minOf(linkCapacity,codeMaximum,shearReview.capacityKn) + bentCapacityKn, codeMaximum)
         val shearSafe = shearRes.isSafe && shearReview.numericChecksPass && vu <= totalShearCapacity + 1e-6
@@ -2499,11 +2501,30 @@ class CalculatorEngine @Inject constructor(
         val totalSteelWeight = steelTakeoff.totalKg
         val cost = 0.0  // not priced: no verified unit rates; a cost exists only from user-entered prices
 
+        // The deflection verdict is one of two checks, and only one of them has two numbers to compare. A computed
+        // deflection prints as millimetres against its limit; the span/depth rule that stands in for it prints as the
+        // Ln/t it is. Printing the two millimetre fields on a ratio check put "0.00 mm vs 0.00 mm" beside a pass, which
+        // reads as a comparison that passed when no comparison happened.
+        val deflHasMillimetres = defCheck.calculatedDeflection > 0.0 && defCheck.allowableDeflection > 0.0
+        val deflRatioCheck = !deflHasMillimetres && defCheck.allowableSpanDepthRatio > 0.0
+        val deflectionCheckRow = when {
+            deflHasMillimetres -> DesignSafetyCheck(
+                "Deflection Check", defCheck.calculatedDeflection, defCheck.allowableDeflection, "mm", defCheck.isSafe
+            )
+            deflRatioCheck -> DesignSafetyCheck(
+                "Deflection Check (span/depth)", defCheck.spanDepthRatio, defCheck.allowableSpanDepthRatio, "Ln/t",
+                defCheck.isSafe, reason = defCheck.message.takeIf { it.isNotBlank() }
+            )
+            else -> DesignSafetyCheck(
+                "Deflection Check", 0.0, 0.0, "mm", false, notAssessed = true,
+                reason = "no deflection and no span/depth limit were produced for this member, so the check did not run"
+            )
+        }
         val safetyChecks = listOf(
             DesignSafetyCheck("Flexure - Top", topMoment, topCapacity, "kN·m", topMoment <= topCapacity + 1e-6),
             DesignSafetyCheck("Flexure - Bottom", bottomMoment, bottomCapacity, "kN·m", bottomMoment <= bottomCapacity + 1e-6),
             DesignSafetyCheck("Shear Capacity", vu, totalShearCapacity, "kN", shearSafe),
-            DesignSafetyCheck("Deflection Check", defCheck.calculatedDeflection, defCheck.allowableDeflection, "mm", defCheck.isSafe)
+            deflectionCheckRow
         )
 
         val warnings = (topRes.warnings + bottomRes.warnings + shearRes.warnings + defCheck.warnings +
@@ -2515,6 +2536,25 @@ class CalculatorEngine @Inject constructor(
             DesignCode.ECP -> "${code.version} §4"
             DesignCode.ACI -> "${code.version} §9"
             DesignCode.SBC -> "${code.version} §9"
+        }
+
+        // Steps 4 to 6 each carry the clause that governs them: the same mapping BeamViewModel prints in the check
+        // table, so the step list and the table cannot cite two different clauses. Steps 1 to 3 (load, moment, shear
+        // demand) keep the chapter reference above until the audit names their clauses; no clause is invented here.
+        val flexureStepRef = when (code) {
+            DesignCode.ECP -> "ECP 203 4-2-1"
+            DesignCode.ACI -> "ACI 318 22.2.2.4.1"
+            DesignCode.SBC -> "SBC 304 22.3"
+        }
+        val shearStepRef = when (code) {
+            DesignCode.ECP -> "ECP 203 4-2-2"
+            DesignCode.ACI -> "ACI 318 22.5"
+            DesignCode.SBC -> "SBC 304 22.5"
+        }
+        val deflectionStepRef = when (code) {
+            DesignCode.ECP -> "ECP 203 4-3"
+            DesignCode.ACI -> "ACI 318 24.2"
+            DesignCode.SBC -> "SBC 304 24.2"
         }
 
         val steps = listOf(
@@ -2550,7 +2590,7 @@ class CalculatorEngine @Inject constructor(
                 formula = "As = Mu / (fy·lever arm)",
                 formulaWithValues = "Top: ${"%.0f".format(topRes.astRequired)} → ${"%.0f".format(topRes.astProvided)} mm²; Bottom: ${"%.0f".format(bottomRes.astRequired)} → ${"%.0f".format(bottomRes.astProvided)} mm²",
                 result = "Top ${topRes.numberOfBars}Ø${topRes.barDiameter.toInt()} · Bottom ${bottomRes.numberOfBars}Ø${bottomRes.barDiameter.toInt()}", unit = "mm²",
-                codeReference = ref,
+                codeReference = flexureStepRef,
                 isPass = flexureSafe,
                 status = if (flexureSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
             ),
@@ -2561,28 +2601,49 @@ class CalculatorEngine @Inject constructor(
                     (if (bentCapacityKn > 0.0) ", Vb = ${"%.1f".format(bentCapacityKn)} kN (bent-up bars)" else "") +
                     ", ø${stirrupDia.toInt()}@${"%.0f".format(stirrupSpacing)} mm",
                 result = "V = ${"%.1f".format(totalShearCapacity)} kN vs Vu = ${"%.1f".format(vu)} kN", unit = "kN",
-                codeReference = ref,
+                codeReference = shearStepRef,
                 isPass = shearSafe,
                 status = if (shearSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
             ),
             CalculationStep(
                 stepNumber = 6, title = "Deflection",
-                formula = "Δ ≤ L/250",
-                formulaWithValues = "Δ = ${"%.2f".format(defCheck.calculatedDeflection)} mm vs ${"%.2f".format(defCheck.allowableDeflection)} mm",
-                result = if (defCheck.isSafe) "OK" else "Exceeds limit", unit = "mm",
-                codeReference = ref,
-                isPass = defCheck.isSafe,
-                status = if (defCheck.isSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
+                // The printed line is the check that ran, never two millimetre fields on a check that has none.
+                formula = if (deflHasMillimetres) "Deflection ≤ L/250" else "Ln/t ≤ the tabulated span/depth limit",
+                formulaWithValues = when {
+                    deflHasMillimetres -> "Deflection = ${"%.2f".format(defCheck.calculatedDeflection)} mm vs ${"%.2f".format(defCheck.allowableDeflection)} mm"
+                    deflRatioCheck -> defCheck.message.ifBlank {
+                        "Ln/t = ${"%.1f".format(defCheck.spanDepthRatio)} vs the tabulated limit ${"%.1f".format(defCheck.allowableSpanDepthRatio)}"
+                    }
+                    else -> "no deflection and no span/depth limit were produced for this member"
+                },
+                result = when {
+                    !deflHasMillimetres && !deflRatioCheck -> "Did not run"
+                    defCheck.isSafe -> if (deflHasMillimetres) "OK" else "Within the span/depth limit"
+                    else -> if (deflHasMillimetres) "Exceeds limit" else "Below the span/depth limit"
+                },
+                unit = if (deflHasMillimetres) "mm" else "",
+                codeReference = deflectionStepRef,
+                isPass = defCheck.isSafe && (deflHasMillimetres || deflRatioCheck),
+                status = when {
+                    !deflHasMillimetres && !deflRatioCheck -> StepStatus.WARNING
+                    defCheck.isSafe -> StepStatus.CHECK_PASS
+                    else -> StepStatus.CHECK_FAIL
+                }
             )
         )
 
         // The combination the design used is part of the result: a page that designs one combination and
         // prints a verdict has to say which combination the verdict belongs to.
+        //
+        // Code acceptance is the shear review's own verdict: every numeric row it prints passed against its clause
+        // AND every caveat the case left open was answered. It was pinned to false, which made the report's
+        // PRELIMINARY band a verdict nothing could clear; it is not a constant any more, and it is not the numeric
+        // rows alone either - a verdict that cleared over an unconfirmed concrete strength would be a silence.
 
         return BeamResult(
             width = width, depth = height, mu = mu, vu = vu,
             shearCodeReview = shearReview,
-            codeAcceptanceComplete = false,
+            codeAcceptanceComplete = shearReview.codeAcceptanceComplete,
             reinforcementBottom = ReinforcementBar(
                 numBars = bottomRes.numberOfBars, diameter = bottomRes.barDiameter.toInt(),
                 weightKg = bottomBarWeight

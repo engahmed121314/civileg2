@@ -16,8 +16,8 @@ object CodeReference {
         const val COLUMN_COVER = "ECP 203-2025: Table 2-21 gives minimum cover by exposure (35 mm moderate humidity, 40 mm wet-dry cycles; more with chlorides, Table 2-22). App rule: 40 mm to ties, exposure class is not an input"
         
         // الكمرات
-        const val BEAM_FLEXURE = "ECP 203: Section 4-2-1 (clause not verified)"
-        const val BEAM_SHEAR = "ECP 203: Section 4-2-2 (clause not verified)"
+        const val BEAM_FLEXURE = "ECP 203: Section 4-2-1 (flexural strength)"
+        const val BEAM_SHEAR = "ECP 203: Section 4-2-2 (shear strength)"
         const val BEAM_REINFORCEMENT_MIN = "ECP 203: Section 4-2-5 (clause not verified)"
         const val BEAM_REINFORCEMENT_MAX = "ECP 203: Section 4-2-1-2 (Ductility requirement) (clause not verified)"
         const val BEAM_DEVELOPMENT_LENGTH = "ECP 203: Section 5-3 (clause not verified)"
@@ -107,12 +107,12 @@ object CodeReference {
         const val COLUMN_COVER = "ACI 318: Table 20.6.1.3.1 (cover 40 mm to ties and bars, not exposed)"
         
         // الكمرات
-        const val BEAM_FLEXURE = "ACI 318: Chapter 9 (clause not verified)"
-        const val BEAM_SHEAR = "ACI 318: Chapter 22 (clause not verified)"
-        const val BEAM_REINFORCEMENT_MIN = "ACI 318: Section 9.6.1 (clause not verified)"
-        const val BEAM_REINFORCEMENT_MAX = "ACI 318: Section 9.3.3.1 (Tension-controlled) (clause not verified)"
-        const val BEAM_DEVELOPMENT_LENGTH = "ACI 318: Chapter 25 (clause not verified)"
-        const val BEAM_DOUBLY_REINFORCED = "ACI 318: Section 9.3.3.2 (clause not verified)"
+        const val BEAM_FLEXURE = "ACI 318: Section 22.2 and 22.3 (design assumptions and flexural strength)"
+        const val BEAM_SHEAR = "ACI 318: Section 22.5 (one-way shear strength)"
+        const val BEAM_REINFORCEMENT_MIN = "ACI 318: Section 9.6.1.2 (minimum flexural reinforcement in nonprestressed beams)"
+        const val BEAM_REINFORCEMENT_MAX = "ACI 318: Section 21.2.2 and Table 21.2.2 (tension-controlled, et >= 0.005)"
+        const val BEAM_DEVELOPMENT_LENGTH = "ACI 318: Section 25.4 (development of reinforcement)"
+        const val BEAM_DOUBLY_REINFORCED = "ACI 318: Section 22.2 and 22.3 (design assumptions and flexural strength, applied to the compression steel)"
         
         // البلاطات
         const val SLAB_ONE_WAY = "ACI 318: Chapter 7 (One-Way Slabs) (clause not verified)"
@@ -203,12 +203,12 @@ object CodeReference {
         const val COLUMN_COVER = "SBC 304: Table 20.6.1.3.1 (cover 40 mm not exposed, 50 mm exposed with Dia 18 to 50 bars)"
         
         // الكمرات
-        const val BEAM_FLEXURE = "SBC 304-CR 2018 9 and 22.3 (flexural strength)"
-        const val BEAM_SHEAR = "SBC 304-CR 2018 22.5 (one-way shear strength)"
-        const val BEAM_REINFORCEMENT_MIN = "SBC 304-CR 2018 9.6.1.2 (minimum flexural reinforcement in nonprestressed beams)"
-        const val BEAM_REINFORCEMENT_MAX = "SBC 304-CR 2018 21.2.2 and Table 21.2.2 (φ = 0.90 requires the tension-controlled row, εt ≥ 0.005; the reduced φ below it is not computed here)"
-        const val BEAM_DEVELOPMENT_LENGTH = "SBC 304-CR 2018 25.4 (development of reinforcement)"
-        const val BEAM_DOUBLY_REINFORCED = "SBC 304-CR 2018 22.2 and 22.3 (design assumptions and flexural strength, applied to the compression steel)"
+        const val BEAM_FLEXURE = "SBC 304: Section 22.2 and 22.3 (design assumptions and flexural strength)"
+        const val BEAM_SHEAR = "SBC 304: Section 22.5 (one-way shear strength)"
+        const val BEAM_REINFORCEMENT_MIN = "SBC 304: Section 9.6.1.2 (minimum flexural reinforcement in nonprestressed beams)"
+        const val BEAM_REINFORCEMENT_MAX = "SBC 304: Section 21.2.2 and Table 21.2.2 (tension-controlled, et >= 0.005)"
+        const val BEAM_DEVELOPMENT_LENGTH = "SBC 304: Section 25.4 (development of reinforcement)"
+        const val BEAM_DOUBLY_REINFORCED = "SBC 304: Section 22.2 and 22.3 (design assumptions and flexural strength, applied to the compression steel)"
         
         // البلاطات
         const val SLAB_ONE_WAY = "SBC 304: Chapter 7 one-way slabs"

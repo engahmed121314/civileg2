@@ -57,6 +57,10 @@ class LimitDirectionCensusTest {
         "domain/calculations/utils/CalculatorEngine.kt" to 13,
         "utils/QualityControlEngine.kt" to 14,
         "utils/QualityControlEngineNew.kt" to 53,
+        // The reporter builds no row. It reads the direction to invert a floor row's utilisation (limit/value rather
+        // than value/limit), and the census is a text scan, so the literal appears in a file that owns no floor.
+        // Listed with its count so the total still adds up and a real floor row added here would be caught.
+        "utils/exporters/ProfessionalEnglishPdfReporter.kt" to 1,
         "viewmodel/RaftFoundationViewModel.kt" to 2,
         "viewmodel/StripFoundationViewModel.kt" to 2
     )
