@@ -22,12 +22,14 @@ class BendDiameterTest {
         assertEquals(64.0, d.mainBendDia(16.0, 240.0), 1e-9)
     }
 
-    /** Ribbed high-grade steel, the app's normal case: 6 db to 25 mm. */
+    /** Ribbed high-grade steel, the app's normal case: 6 db below 25 mm, and 8 db at 25 mm where the two rows meet. */
     @Test
-    fun highGradeTakesSixBarDiametersTo25mm() {
+    fun highGradeTakesSixBarDiametersBelow25mm() {
         assertEquals(96.0, d.mainBendDia(16.0), 1e-9)
-        assertEquals(150.0, d.mainBendDia(25.0), 1e-9)
-        assertEquals(150.0, d.mainBendDia(25.0, 400.0), 1e-9)
+        // ECP 203-2025 Table 4-7 prints two rows that both include 25 mm - 6 phi for 6 < phi <= 25 and 8 phi for
+        // phi >= 25 - and both are minimums, so the greater governs: 25 mm bends at 8 phi, 200 mm.
+        assertEquals(200.0, d.mainBendDia(25.0), 1e-9)
+        assertEquals(200.0, d.mainBendDia(25.0, 400.0), 1e-9)
     }
 
     /** And 8 db above 25, up to the 36 mm band the app's own table adds. */

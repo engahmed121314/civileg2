@@ -574,9 +574,9 @@ fun FootingScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         AppText(
                             if (res.isCombined)
-                                "Bar bending schedule: PRELIMINARY. Bottom bars run the footing length and width less cover at both ends; top bars run the same length plus one 90 degree hook with a 12 phi tail (ECP 203-2025 Table 4-7; the design reference). No bend arc, no lap, no cut-off. Not for fabrication."
+                                "Bar bending schedule: PRELIMINARY. Bottom bars run the footing length and width less cover at both ends; top bars run the same length plus one 90 degree hook with a 12 phi tail (bend per ECP 203 Table 4-7; the 12 phi tail is this app's detailing convention, not a clause). No bend arc, no lap, no cut-off. Not for fabrication."
                             else
-                                "Bar bending schedule: PRELIMINARY. Cutting lengths on the drawing use the SBC 304-CR-2018 hook, bend and lap tables (Table 25.3.1.5.1). Not for fabrication.",
+                                "Bar bending schedule: PRELIMINARY. " + com.civileg.app.domain.calculations.detailing.HookGeometry.LEG_NOTE + ". Lap lengths are the SBC 304-CR tables. Not for fabrication.",
                             fontSize = 12.sp, color = MaterialTheme.colorScheme.error
                         )
                         AppText(

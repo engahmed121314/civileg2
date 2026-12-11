@@ -39,7 +39,7 @@ object StairQuantityReviewer {
 
     /** What the page states when the schedule is issued: its rows are the bar shapes the sheet draws. */
     private val scheduleQualifications = listOf(
-        "Cutting lengths and weights follow the bar shapes on this sheet; hooks and bends per SBC 304-CR Tables 25.3.1 and 25.3.2, and the fabricator confirms the bend allowances. Table 25.3.1 carries the standard hook geometry and minimum inside bend diameter for the bars; Table 25.3.2 carries the same for stirrups, ties and hoops",
+        "Cutting lengths and weights follow the bar shapes on this sheet, and the fabricator confirms the bend allowances. " + com.civileg.app.domain.calculations.detailing.HookGeometry.LEG_NOTE + ". Stirrup and tie hooks are cut to SBC 304-CR Table 25.3.2",
         "Stock-length lap splices are not scheduled",
         "Bar count closes both covered edge lines with actual spacing no greater than the design spacing"
     )

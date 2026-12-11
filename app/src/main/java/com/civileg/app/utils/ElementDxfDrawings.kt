@@ -407,7 +407,8 @@ object ElementDxfDrawings {
      * Rectangular column sheet driven by the calc result: elevation with the starter hook into the footing, the lap zone and ties
      * at the calc spacing, section with the bars at the corners and along the faces (never a loose bar off the faces) and a closed tie
      * with 135 degree hooks, mark callouts (1 longitudinal, 2 tie), bar shapes panel and schedule.
-     * Values: SBC 304-CR-2018 Table 25.3.1 (90 degree hook, 12 db extension), Table 25.3.2 (tie hook), 25.5.5.1(a) (compression lap).
+     * Values: the hook bend and leg come from HookGeometry (bend ECP 203-2025 Table 4-7, leg the app's own convention),
+     * the tie hook from SBC 304-CR-2018 Table 25.3.2, 25.5.5.1(a) (compression lap).
      * Tie zones, crossties and tie spacing limits are NOT drawn or assessed (no confirmed code page).
      */
     fun columnSheet(
@@ -434,7 +435,7 @@ object ElementDxfDrawings {
         val sT = tieSpacingMm.coerceAtLeast(50.0)
         val f = 3.0
         val lap = if (fyMpa > 0.0) maxOf(if (fyMpa <= 420.0) 0.071 * fyMpa * barDiaMm else (0.13 * fyMpa - 24.0) * barDiaMm, 300.0) else 0.0
-        val hook = 12.0 * barDiaMm
+        val hook = com.civileg.app.domain.calculations.detailing.HookGeometry.legMm(barDiaMm)
         val elevX = 1400.0
         val secX = elevX + widthMm + 1800.0
         val sw = depthMm * f
@@ -1115,7 +1116,8 @@ object ElementDxfDrawings {
                 val xL = cx0s + inset
                 val xR = cx0s + colW - inset
                 if (xR > xL) {
-                    val legWant = 12.0 * cdat.barDiaMm  // 90 deg hook extension 12 db, SBC 304-CR-2018 Table 25.3.1
+                    // The leg is the app's detailing convention (HookGeometry.LEG_NOTE), not a clause: ECP 203-2025 gives none.
+                    val legWant = com.civileg.app.domain.calculations.detailing.HookGeometry.legMm(cdat.barDiaMm)
                     val legAvail = xL - coverMm
                     hookLegMm = minOf(legWant, legAvail)
                     hookFits = legAvail >= legWant
@@ -1191,7 +1193,7 @@ object ElementDxfDrawings {
                 val footYd = coverMm + 2.0 * barDiaMm + cdat.barDiaMm / 2.0
                 val topYd = thicknessMm + (lapMm ?: stub)
                 if (xRd > xLd) {
-                    val leg = minOf(12.0 * cdat.barDiaMm, xLd - coverMm)
+                    val leg = minOf(com.civileg.app.domain.calculations.detailing.HookGeometry.legMm(cdat.barDiaMm), xLd - coverMm)
                     ex.addPolyline(listOf(X(xLd) to Y(topYd), X(xLd) to Y(footYd), X(xLd - leg) to Y(footYd)), "0_DOWEL")
                     ex.addPolyline(listOf(X(xRd) to Y(topYd), X(xRd) to Y(footYd), X(xRd + leg) to Y(footYd)), "0_DOWEL")
                     // hook leg dimension above the hook, left of the column, in the footing
@@ -2956,7 +2958,8 @@ object ElementDxfDrawings {
     )
 
     /**
-     * Bar detailing values and cutting lengths. Bend and hook constants are SBC 304-CR-2018 (Chapter 25).
+     * Bar detailing values and cutting lengths. Hook constants are SBC 304-CR-2018 (Chapter 25); the flexural
+     * bend comes from HookGeometry (ECP 203 Table 4-7).
      * Lap splices: SBC path needs cylinder f'c; the ECP path works from cube fcu directly. ECP 203-2025:
      * development length lb per clause 4-2-5-4-1 (Eq. 4-66/4-67 with Tables 4-7, 4-8 and 4-9), delegated to
      * RcDevelopmentLength.ecpTension, the single ECP implementation; lap = 1.3 x lb per clause 4-2-5-4-1
@@ -2967,7 +2970,7 @@ object ElementDxfDrawings {
         const val STOCK_MM = 12000.0 // 12 m commercial stock bar length, the project owner's rule (Dec 3); not a code value
         /**
          * Minimum inside bend diameter for a main bar: D in ECP 203-2025 clause 4-2-5-1 and the footnote to its
-         * Table 4-7 - 4 db for plain steel 240, 6 db for 6 < db <= 25 and 8 db above 25. The office's workbook
+         * Table 4-7 - 4 db for plain steel 240, 6 db for 6 < db <= 25 and 8 db for db >= 25. The office's workbook
          * states the same row from the other end, a centreline radius of 3.5 db below 25 mm and 4.5 db above, so a
          * centreline diameter of 7 db and 9 db; take the bar's own diameter out of the centreline and the two
          * notations are the same bar, 6 db and 8 db of former. Only where the print states it was ever in doubt.
@@ -2981,13 +2984,13 @@ object ElementDxfDrawings {
          * there - the app designs one grade per element and prints it on the sheet, so most of them can. Above 36 mm the app keeps 10 db: SBC 304-CR-2018
          * Table 25.3.1 gives 10 db for Dia 45 and Dia 60 and has no row between Dia 36 and Dia 45, so 40 and 43 mm
          * keep the stricter 10 db rather than a row the table does not carry.
+         *
+         * The rows and the 25 mm boundary now live in HookGeometry, which is the one place the app reads them from:
+         * the print overlaps at exactly 25 mm (the middle row's upper bound and the third row's lower bound both
+         * include it), all three rows are minimums, so the greater governs and 25 mm bends at 8 db.
          */
-        fun mainBendDia(db: Double, fyMpa: Double? = null) = db * when {
-            fyMpa != null && fyMpa <= 250.0 -> 4.0
-            db <= 25.0 -> 6.0
-            db <= 36.0 -> 8.0
-            else -> 10.0
-        }
+        fun mainBendDia(db: Double, fyMpa: Double? = null) =
+            com.civileg.app.domain.calculations.detailing.HookGeometry.bendDiaMm(db, fyMpa)
         /** Stirrup/tie 135 degree hook: inside bend diameter 4 db (dia 10-16) or 6 db (dia 18-25), Table 25.3.2. */
         fun stirrupBendDia(db: Double) = db * (if (db <= 16.0) 4.0 else 6.0)
         /** Stirrup/tie 135 degree hook straight extension: greater of 6 db and 75 mm, Table 25.3.2. */
