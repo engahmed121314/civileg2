@@ -700,18 +700,24 @@ private fun DrawingTab(
                 // before a solve: the engineer designates the frame, and nothing here infers the designation from the
                 // member types or from the SBC 301 seismic system. Both default to not designated and no system,
                 // which checks nothing.
-                Row(
+                // The label takes its own line and the chips take the next one at full width. Sharing a line gave the
+                // flow only the width left between the label and the margin: on a phone the four chips wrapped onto a
+                // second row, and the label - centred beside a two-row block - landed between the rows, so the block
+                // read as a heading with a stray chip under it instead of one question with four answers.
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .padding(start = 12.dp, end = 12.dp, top = 2.dp)
                 ) {
                     AppText(
                         stringResource(R.string.frame_ch18_scope_label),
                         fontSize = AppFontSize.Small, fontWeight = FontWeight.Bold, color = Color(0xFF1565C0)
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    WrappingChipRow(modifier = Modifier.weight(1f)) {
+                    WrappingChipRow(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 2.dp)
+                    ) {
                         FilterChip(
                             selected = settingsVal.isPartOfSfrs,
                             onClick = { viewModel.setSfrsDesignation(!settingsVal.isPartOfSfrs) },
