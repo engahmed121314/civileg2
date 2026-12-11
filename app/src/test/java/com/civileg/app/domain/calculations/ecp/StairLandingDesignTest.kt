@@ -9,6 +9,8 @@ import org.junit.Test
  * Ls = 1.2 m. wu = 1.4 x (25 x 0.15 + 1.0) + 1.6 x 4 = 13.05 kN/m2.
  * M = 13.05 x 1.44 / 8 + 20 x 1.2 / 4 = 8.349 kN.m/m. V = 13.05 x 0.6 + 10 = 17.83 kN/m.
  * d = 150 - 25 - 6 = 119. K = 8.349e6 / (25 x 1000 x 119^2) = 0.02358. z = 115.77. As = 8.349e6 / (313.04 x 115.77) = 230.4 mm2/m.
+ * The 6-2-1-2-3 minimum is 0.6/360 = 0.0016667 of Ac = 1000 x 150 = 250.0 mm2/m, which governs over the 230.4 flexure
+ * demand. On b x d it was 198.3, under the demand, so the minimum never showed here until the basis was corrected.
  * Concrete shear 0.16 x sqrt(25/1.5) x 119 = 77.7 kN/m.
  */
 class StairLandingDesignTest {
@@ -21,7 +23,7 @@ class StairLandingDesignTest {
         val l = landing()
         assertEquals(8.349, l.momentKnM, 0.001)
         assertEquals(17.83, l.shearKn, 0.001)
-        assertEquals(230.4, l.astRequired, 0.2)
+        assertEquals(250.0, l.astRequired, 0.2)
         assertTrue(l.checks.all { it.isSafe })
     }
 
