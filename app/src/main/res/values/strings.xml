@@ -80,6 +80,7 @@
     <string name="calculate">Analyze &amp; Calculate</string>
     <string name="reset">Clear Inputs</string>
     <string name="export_pdf">Export Design Report (PDF)</string>
+    <string name="export_pdf_pro_report">Export PDF Pro Report</string>
     <string name="export_dxf_created">DXF drawing saved: %1$s</string>
     <string name="save_to_project">Save to Project Vault</string>
     <string name="save_design">Save Design</string>
@@ -4011,4 +4012,23 @@
     <string name="boqws_price_value">The rate</string>
     <string name="boqws_price_old_date">The day it was priced (yyyy-mm-dd)</string>
     <string name="beam_crack_width_not_run">Crack width: not run. The page does not ask for the exposure class, and the Table 4-12 limit is set by exposure (0.30, 0.20, 0.15, 0.10 mm), so there is no limit to compare a width against here.</string>
+    <string name="soil_ss_title">Soil-structure interaction</string>
+    <string name="soil_ss_data_section">Foundation and soil data</string>
+    <string name="soil_ss_basis_note">Soil pressure and the no-tension check are computed from statics against the allowable pressure you enter. The selected code does not change these results. Column dimensions, cohesion and groundwater level are for the drawing only.</string>
+    <string name="soil_ss_length">Foundation length (mm)</string>
+    <string name="soil_ss_width">Foundation width (mm)</string>
+    <string name="soil_ss_thickness">Foundation thickness (mm)</string>
+    <string name="soil_ss_column_load">Column load (kN)</string>
+    <string name="soil_ss_soil_capacity">Allowable soil (kPa)</string>
+    <string name="soil_ss_horizontal_force">Horizontal force H (kN) - optional, for the sliding check</string>
+    <string name="soil_ss_column_width">Column width, drawing only (mm)</string>
+    <string name="soil_ss_column_depth">Column depth, drawing only (mm)</string>
+    <string name="soil_ss_embedment">Embedment depth (mm)</string>
+    <string name="soil_ss_groundwater">Groundwater level (m) - optional, for the drawing only</string>
+    <string name="soil_ss_error_numbers">Enter a valid number in every field (moment, horizontal force, cohesion and groundwater are optional).</string>
+    <string name="soil_ss_drawing_title">Soil-structure interaction drawing</string>
+    <string name="soil_ss_overall_result">Overall result</string>
+    <string name="soil_ss_max_soil_pressure">Maximum soil pressure</string>
+    <string name="soil_ss_min_soil_pressure">Minimum soil pressure</string>
+    <string name="soil_ss_pressure_ratio">Allowable / maximum pressure ratio</string>
 </resources>

@@ -924,6 +924,7 @@ class CalculatorEngine @Inject constructor(
     ): SteelMemberResult {
         val engine = AISCSteelDesignEngine()
         val warnings = mutableListOf<String>()
+        val warningsEn = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
         val mRef = max(Mu, 1.0)
@@ -945,6 +946,8 @@ class CalculatorEngine @Inject constructor(
 
         warnings.addAll(flex.warnings)
         warnings.addAll(comp.warnings)
+        warningsEn.addAll(flex.warningsEn)
+        warningsEn.addAll(comp.warningsEn)
         codeNotes.addAll(flex.codeNotes)
         codeNotes.addAll(comp.codeNotes)
         codeNotes.add("AISC 360-16 — utilization = ${"%.3f".format(utilization)}")
@@ -976,6 +979,7 @@ class CalculatorEngine @Inject constructor(
             weight = section.weight,
             cost = 0.0,
             warnings = warnings,
+            warningsEn = warningsEn,
             codeNotes = codeNotes
         )
     }
@@ -987,6 +991,7 @@ class CalculatorEngine @Inject constructor(
     ): SteelMemberResult {
         val engine = SBCSteelDesignEngine()
         val warnings = mutableListOf<String>()
+        val warningsEn = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
         val mRef = max(Mu, 1.0)
@@ -1008,6 +1013,8 @@ class CalculatorEngine @Inject constructor(
 
         warnings.addAll(beam.warnings)
         warnings.addAll(col.warnings)
+        warningsEn.addAll(beam.warningsEn)
+        warningsEn.addAll(col.warningsEn)
         codeNotes.addAll(beam.codeNotes)
         codeNotes.addAll(col.codeNotes)
         codeNotes.add("SBC 306 — utilization = ${"%.3f".format(utilization)}")
@@ -1048,6 +1055,7 @@ class CalculatorEngine @Inject constructor(
             weight = section.weight,
             cost = 0.0,
             warnings = warnings,
+            warningsEn = warningsEn,
             codeNotes = codeNotes
         )
     }
@@ -3178,7 +3186,7 @@ class CalculatorEngine @Inject constructor(
         // isolated-footing design for any of them is wrong, so no substitute result is
         // issued (ADR-010 loud failure); each type has its dedicated screen.
         require(type == FootingType.ISOLATED) {
-            "This footing type ($type) is not designed from the single-column footing page: the inputs it needs are not collected here. Use its dedicated screen; no isolated-footing substitute is issued. / هذا النوع من القواعد لا يُصمَّم من شاشة القاعدة المنفصلة؛ استخدم الشاشة المخصصة له ولا تُصدر نتيجة بديلة."
+            LocaleHelper.text("هذا النوع من القواعد لا يُصمَّم من شاشة القاعدة المنفصلة؛ استخدم الشاشة المخصصة له ولا تُصدر نتيجة بديلة.", "This footing type ($type) is not designed from the single-column footing page: the inputs it needs are not collected here. Use its dedicated screen; no isolated-footing substitute is issued.")
         }
 
         // Plan size and bearing need the real unfactored load. No average factor or D/L split is assumed: without Ps no plan is designed.

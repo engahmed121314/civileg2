@@ -10,6 +10,7 @@ import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
+import com.civileg.app.utils.LocaleHelper
 
 /**
  * تصميم الكمرة العلوية (العتب) فوق فتحة في حائط خرساني مسلح حسب ECP 203-2025.
@@ -161,17 +162,17 @@ class ECPWallOpening : WallOpeningDesign {
         InputGuard.nonNegative("coverMm", inputs.coverMm)
         InputGuard.require(
             inputs.openingWidthMm < inputs.wallLengthMm,
-            "Opening width must be less than wall length / يجب أن يكون عرض الفتحة أقل من طول الحائط"
+            LocaleHelper.text("يجب أن يكون عرض الفتحة أقل من طول الحائط", "Opening width must be less than wall length")
         )
         InputGuard.require(
             inputs.openingFromBaseMm + inputs.openingHeightMm < inputs.wallHeightMm,
-            "Opening must fit within wall height / يجب أن تقع الفتحة بالكامل داخل ارتفاع الحائط"
+            LocaleHelper.text("يجب أن تقع الفتحة بالكامل داخل ارتفاع الحائط", "Opening must fit within wall height")
         )
         val offset = inputs.openingOffsetFromLeftMm
             ?: ((inputs.wallLengthMm - inputs.openingWidthMm) / 2.0)
         InputGuard.require(
             offset >= 0.0 && offset + inputs.openingWidthMm <= inputs.wallLengthMm,
-            "Opening must fit within wall length / يجب أن تقع الفتحة داخل طول الحائط"
+            LocaleHelper.text("يجب أن تقع الفتحة داخل طول الحائط", "Opening must fit within wall length")
         )
 
         val warnList = mutableListOf<Warn>()
@@ -291,6 +292,30 @@ class ECPWallOpening : WallOpeningDesign {
             steps.add("كانات Φ${tr.stirrupDia.toInt()} ${tr.legs} أفرع @ ${fmt(tr.s)} مم (qsu = ${"%.3f".format(tr.qsu)} MPa، Eq.4-33/4-34، الحد الأدنى Eq.4-40)")
         }
 
+        // English twins of [steps], index-parallel and in the same order, because the page shows the Arabic list
+        // and every export prints this one: the report is English and draws its text through a Latin font, so an
+        // Arabic step printed there loses its words and keeps only its numbers. Same numbers, same conditions;
+        // the only thing that changes is the language of the formula's wording.
+        val stepsEn = mutableListOf<String>()
+        stepsEn.add("Lintel depth h = ${fmt(inputs.wallHeightMm)} - ${fmt(inputs.openingFromBaseMm)} - ${fmt(inputs.openingHeightMm)} = ${fmt(h)} mm, width b = ${fmt(t)} mm")
+        stepsEn.add("Clear span Ln = opening width = ${fmt(clear)} mm; pier sections ${fmt(pierLeft)} / ${fmt(pierRight)} mm; factored load w = ${fmt1(w)} kN/m")
+        stepsEn.add("Wall mesh (Table 6-14, ${vRow.en}): vertical ${fmt1(rhoV * 100)}% = ${fmt(asVFace)} mm2/m per face -> T${vDia.toInt()}@${fmt(vSpacing)}; horizontal ${fmt1(rhoH * 100)}% = ${fmt(asHFace)} mm2/m per face -> T${hDia.toInt()}@${fmt(hSpacing)}")
+        if (mode == "DEEP" || mode == "BEAM") {
+            stepsEn.add("Effective span (clause 6-3-1-2): Le = min(c/c supports = ${fmt1(cToC)}, Ln + d = ${fmt1(clear + d)}, 1.05 x Ln = ${fmt1(1.05 * clear)}) = ${fmt1(le)} mm")
+            stepsEn.add("d = ${fmt(h)} - ${fmt(cover)} - ${fmt(tr.stirrupDia)} - ${fmt(tr.barDia)}/2 = ${fmt1(d)} mm, Le/d = ${fmt1(ratio)} -> " +
+                if (mode == "DEEP") "deep beam (Eq.6-29a)" else "ordinary beam (Le/d > 4, clause 6-3-1-1)")
+            stepsEn.add("Mu = w Le^2/8 = ${fmt1(w)} x ${"%.2f".format(le / 1000.0)}^2/8 = ${"%.2f".format(tr.mu)} kN.m")
+            if (mode == "DEEP") {
+                val ya = min(0.86 * le, 0.87 * d)
+                stepsEn.add("Moment arm y_alpha = min(0.86 Le, 0.87 d) = ${fmt1(ya)} mm (Eq.6-30a) -> As = Mu/((fy/gamma_s) y_alpha) = ${fmt1(tr.asReq)} mm2")
+            } else {
+                stepsEn.add("a = d - sqrt(d^2 - 2 Mu/(0.67 fcu/gamma_c b)); As = (0.67 fcu/gamma_c) b a/(fy/gamma_s) = ${fmt1(tr.asReq)} mm2 (Eq.4-1, 4-2); Mu,max = Rmax fcu b d^2/gamma_c = ${"%.2f".format(tr.muMax)} kN.m (Eq.4-4, Rmax = ${rMax(fy)} from Table 4-1)")
+            }
+            stepsEn.add("Bottom bars: ${tr.bars.numberOfBars}T${tr.barDia.toInt()} = ${fmt1(tr.bars.areaProvidedMm2)} mm2 (includes the minimum of Eq.4-9)")
+            stepsEn.add("Shear: Qu = ${"%.2f".format(tr.qUkn)} kN, qu = Qu/(b d) = ${"%.3f".format(tr.qu)} MPa, qu,max = ${"%.2f".format(tr.qumax)} MPa (Eq.4-24, 4-27)")
+            stepsEn.add("Stirrups T${tr.stirrupDia.toInt()} ${tr.legs} legs @ ${fmt(tr.s)} mm (qsu = ${"%.3f".format(tr.qsu)} MPa, Eq.4-33/4-34, minimum Eq.4-40)")
+        }
+
         codeNotes.add("ECP 203-2025: تصميم العتب فوق الفتحة بالانحناء والقص على البحر الفعال (بند 6-3-1-2)، وتسليح الحائط الأدنى (جدول 6-14)")
         codeNotes.add("الحمل المدخل يُعامل كحمل خطي نهائي شاملاً الوزن الذاتي، ويُشترط تأكيد ذلك صراحة قبل الحكم بالأمان")
         codeNotes.add("الغطاء ${fmt(cover)} مم من جدول (2-21). عدد/قطر الأسياخ الأسفل (حتى ${MAX_BARS_ONE_LAYER} أسياخ بصف واحد، كانات لا تقل عن 100 مم) اختيار تفصيلي وليس شرطاً كودياً")
@@ -341,6 +366,7 @@ class ECPWallOpening : WallOpeningDesign {
             warningsEn = warnList.map { it.en },
             codeNotes = codeNotes,
             calculationSteps = steps,
+            calculationStepsEn = stepsEn,
             lintel = detail
         )
     }

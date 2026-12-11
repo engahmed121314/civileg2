@@ -24,6 +24,7 @@ import javax.inject.Inject
 import com.civileg.app.domain.validation.FieldKind
 import com.civileg.app.domain.validation.FieldSpec
 import com.civileg.app.utils.LocaleHelper
+import com.civileg.app.utils.ExportWarnings
 
 data class ColumnUiState(
     val width: String = "300",
@@ -604,7 +605,7 @@ class ColumnViewModel @Inject constructor(
                     "Cut lengths PRELIMINARY (foot hook plus clear height plus lap). Steel cost NOT ISSUED"
                 ),
                 // Warnings change how a reader uses the sheet; the code notes stay in the report.
-                warnings = com.civileg.app.domain.calculations.exportWarnings(res.warnings, res.warningsEn),
+                warnings = ExportWarnings.logged(res.warnings, res.warningsEn, "column"),
                 part = part
             )
         }
@@ -619,7 +620,7 @@ class ColumnViewModel @Inject constructor(
                 mainBarCount = res.reinforcement.numBars,
                 tieDiaMm = res.stirrups.diameter.toDouble(),
                 tieSpacingMm = res.stirrups.spacing.toDouble(),
-                warnings = com.civileg.app.domain.calculations.exportWarnings(res.warnings, res.warningsEn)
+                warnings = ExportWarnings.logged(res.warnings, res.warningsEn, "column")
             )
         }
         return com.civileg.app.utils.ElementDxfDrawings.columnSection(
@@ -631,7 +632,7 @@ class ColumnViewModel @Inject constructor(
             mainBarCount = res.reinforcement.numBars,
             tieDiaMm = res.stirrups.diameter.toDouble(),
             tieSpacingMm = res.stirrups.spacing.toDouble(),
-            warnings = com.civileg.app.domain.calculations.exportWarnings(res.warnings, res.warningsEn)
+            warnings = ExportWarnings.logged(res.warnings, res.warningsEn, "column")
         )
     }
 

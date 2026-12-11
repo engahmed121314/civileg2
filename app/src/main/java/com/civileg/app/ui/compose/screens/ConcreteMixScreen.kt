@@ -432,7 +432,7 @@ fun ConcreteMixScreen(
                 val context = androidx.compose.ui.platform.LocalContext.current
 
                 AppButton(
-                    label = "تصدير تقرير PDF برو (3 قطاعات)",
+                    label = stringResource(R.string.export_pdf_pro_report),
                     onClick = { viewModel.exportToPdf(context, slump = slumpValue) },
                     modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                     icon = Icons.Default.PictureAsPdf,

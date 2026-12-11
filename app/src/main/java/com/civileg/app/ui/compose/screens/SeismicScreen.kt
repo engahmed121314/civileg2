@@ -76,6 +76,7 @@ import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
 import kotlinx.coroutines.launch
 import kotlin.math.pow
+import com.civileg.app.utils.LocaleHelper
 
 // ─── Soil Type Display Names per Code ───────────────────────────────────────
 private enum class SeismicCodeOption(val displayName: String, val designCode: DesignCode) {
@@ -117,7 +118,9 @@ private fun ecpZoneAg(zone: SeismicZone): Double = when (zone) {
 }
 
 private fun zoneLabelForCode(code: SeismicCodeOption, zone: SeismicZone): String =
-    if (code == SeismicCodeOption.ECP_201) "${zone.displayName}  (ag = ${ecpZoneAg(zone)}g)"
+    // ECP 201-2012 Table 8-2-a names the zones المنطقة الأولى ... الخامسة (ب); that is the code's own wording,
+    // not a translation of "Zone 3 - High". The English name stays for the SBC lane and the printed sheet.
+    if (code == SeismicCodeOption.ECP_201) "${if (com.civileg.app.utils.LocaleHelper.isArabic()) zone.displayNameAr else zone.displayName}  (ag = ${ecpZoneAg(zone)}g)"
     else zone.displayName
 
 /**
@@ -314,21 +317,21 @@ fun SeismicScreen(
             if (missingInputs.isNotEmpty()) throw IllegalArgumentException(missingInputs.joinToString("\n"))
 
             val nFloors = numFloors.toIntOrNull()?.takeIf { it in 1..50 }
-                ?: throw IllegalArgumentException("Number of floors must be a whole number from 1 to 50 / عدد الأدوار عدد صحيح من 1 إلى 50")
+                ?: throw IllegalArgumentException(LocaleHelper.text("عدد الأدوار عدد صحيح من 1 إلى 50", "Number of floors must be a whole number from 1 to 50"))
             val floorH = avgFloorHeight.toDoubleOrNull()?.takeIf { it in 2.0..6.0 }
-                ?: throw IllegalArgumentException("Average floor height must be a number from 2 to 6 m / متوسط ارتفاع الدور من 2 إلى 6 م")
+                ?: throw IllegalArgumentException(LocaleHelper.text("متوسط ارتفاع الدور من 2 إلى 6 م", "Average floor height must be a number from 2 to 6 m"))
             val w = totalWeight.toDoubleOrNull()?.takeIf { it > 0.0 }
-                ?: throw IllegalArgumentException("Total weight must be a positive number (kN) / الوزن الكلي رقم موجب (kN)")
+                ?: throw IllegalArgumentException(LocaleHelper.text("الوزن الكلي رقم موجب (kN)", "Total weight must be a positive number (kN)"))
 
             if (selectedCode == SeismicCodeOption.SBC_301) {
                 // The risk category sets Ie and the page cannot know it: refused, not prefilled.
                 val risk = requireNotNull(sbcRisk)
                 val ss = ssText.toDoubleOrNull()?.takeIf { it > 0.0 }
-                    ?: throw IllegalArgumentException("Enter Ss (g) from SBC 301 Figure 22-1 / أدخل Ss من الشكل 22-1")
+                    ?: throw IllegalArgumentException(LocaleHelper.text("أدخل Ss من الشكل 22-1", "Enter Ss (g) from SBC 301 Figure 22-1"))
                 val s1 = s1Text.toDoubleOrNull()?.takeIf { it > 0.0 }
-                    ?: throw IllegalArgumentException("Enter S1 (g) from SBC 301 Figure 22-2 / أدخل S1 من الشكل 22-2")
+                    ?: throw IllegalArgumentException(LocaleHelper.text("أدخل S1 من الشكل 22-2", "Enter S1 (g) from SBC 301 Figure 22-2"))
                 val tl = tlText.toDoubleOrNull()?.takeIf { it > 0.0 }
-                    ?: throw IllegalArgumentException("Enter TL (s) from SBC 301 Figure 22-4 / أدخل TL من الشكل 22-4")
+                    ?: throw IllegalArgumentException(LocaleHelper.text("أدخل TL من الشكل 22-4", "Enter TL (s) from SBC 301 Figure 22-4"))
                 val sbcModel = SeismicStoreyModel.derive(w, nFloors, floorH)
                 val sbcInput = SbcElfInput(
                     ss = ss, s1 = s1, tl = tl, siteClass = sbcSite, riskCategory = risk,
@@ -365,9 +368,9 @@ fun SeismicScreen(
             val ct = requireNotNull(selectedCt)
 
             val I = importanceFactor.toDoubleOrNull()?.takeIf { it in 0.5..2.0 }
-                ?: throw IllegalArgumentException("Importance factor must be a number from 0.5 to 2.0 / معامل الأهمية من 0.5 إلى 2.0")
+                ?: throw IllegalArgumentException(LocaleHelper.text("معامل الأهمية من 0.5 إلى 2.0", "Importance factor must be a number from 0.5 to 2.0"))
             val R = reductionFactor.toDoubleOrNull()?.takeIf { it >= 1.0 }
-                ?: throw IllegalArgumentException("Response modification factor must be a number of at least 1 / معامل تعديل الاستجابة 1 أو أكبر")
+                ?: throw IllegalArgumentException(LocaleHelper.text("معامل تعديل الاستجابة 1 أو أكبر", "Response modification factor must be a number of at least 1"))
 
             // Floor weights distributed equally. The three derived values come from one function that the SBC
             // branch calls too, so the two codes cannot drift apart on the divisor, the level count or the height.
@@ -494,7 +497,9 @@ fun SeismicScreen(
     }
     LaunchedEffect(errorMessage) {
         errorMessage?.let { msg ->
-            snackbarHostState.showSnackbar("Error: $msg")
+            // The message already says what to do; a literal "Error: " in front of it is the one word the page
+            // should never print.
+            snackbarHostState.showSnackbar(msg)
             errorMessage = null
         }
     }
@@ -598,7 +603,7 @@ fun SeismicScreen(
                             FilterChip(
                                 selected = type == selectedSpectrum,
                                 onClick = { selectedSpectrum = type },
-                                label = { AppText(type.displayName, style = MaterialTheme.typography.labelSmall) },
+                                label = { AppText(if (com.civileg.app.utils.LocaleHelper.isArabic()) type.displayNameAr else type.displayName, style = MaterialTheme.typography.labelSmall) },
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -946,7 +951,7 @@ fun SeismicScreen(
                             // The spectrum type the numbers were computed on, carried by the result itself, so the
                             // page cannot name a type the base shear was not computed on.
                             res.baseShearResult.spectrumType?.let { type ->
-                                ResultRow("Spectrum type", "${type.displayName} - ${type.appliesTo}")
+                                ResultRow("Spectrum type", "${if (com.civileg.app.utils.LocaleHelper.isArabic()) type.displayNameAr else type.displayName} - ${type.appliesTo}")
                             }
                             AppText(
                                 stringResource(R.string.seismic_reference, res.baseShearResult.codeReference),
@@ -1226,7 +1231,7 @@ fun SeismicScreen(
                                         }
                                     } catch (e: Exception) {
                                         android.util.Log.e("SeismicScreen", "PDF export failed", e)
-                                        android.widget.Toast.makeText(context, "$labelError: ${e.message}", android.widget.Toast.LENGTH_LONG).show()
+                                        android.widget.Toast.makeText(context, "$labelError: ${com.civileg.app.utils.LocaleHelper.pickLanguage(e.message.orEmpty())}", android.widget.Toast.LENGTH_LONG).show()
                                     } finally {
                                         isExporting = false
                                     }

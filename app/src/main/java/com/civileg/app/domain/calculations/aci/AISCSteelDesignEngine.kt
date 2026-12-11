@@ -53,7 +53,9 @@ data class SteelCompressionResult(
     val utilizationRatio: Double,
     val isSafe: Boolean,
     val warnings: List<String>,
-    val codeNotes: List<String>
+    val codeNotes: List<String>,
+    val warningsEn: List<String> = emptyList(),
+    val codeNotesEn: List<String> = emptyList()
 ) : Parcelable
 
 @Parcelize
@@ -68,6 +70,8 @@ data class SteelFlexuralResult(
     val governingCheck: String,
     val warnings: List<String>,
     val codeNotes: List<String>,
+    val warningsEn: List<String> = emptyList(),
+    val codeNotesEn: List<String> = emptyList(),
     val calculationTrace: @RawValue List<String> = emptyList()
 ) : Parcelable
 
@@ -995,7 +999,9 @@ class AISCSteelDesignEngine {
         InputGuard.positive("Ly", Ly)
 
         val warnings = mutableListOf<String>()
+        val warningsEn = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
+        val codeNotesEn = mutableListOf<String>()
         val Ag = section.area  // mm²
         val Fy = grade.fy
         val rx = section.rx
@@ -1007,14 +1013,20 @@ class AISCSteelDesignEngine {
         val lambdaMax = maxOf(lambdaX, lambdaY)
 
         codeNotes.add(CodeReference.ACI.STEEL_COLUMN_COMPRESSION)
+        codeNotesEn.add(CodeReference.ACI.STEEL_COLUMN_COMPRESSION)
         codeNotes.add("AISC 360-16 Chapter E: تصميم عضو الضغط")
+        codeNotesEn.add("AISC 360-16 Chapter E: compression member design")
         codeNotes.add("Fy = ${Fy.toInt()} MPa, Ag = ${"%.0f".format(Ag)} mm²")
+        codeNotesEn.add("Fy = ${Fy.toInt()} MPa, Ag = ${"%.0f".format(Ag)} mm²")
         codeNotes.add("λx = ${"%.1f".format(lambdaX)}, λy = ${"%.1f".format(lambdaY)}")
+        codeNotesEn.add("λx = ${"%.1f".format(lambdaX)}, λy = ${"%.1f".format(lambdaY)}")
         codeNotes.add("نسبة النحافة الحاكمة λ = ${"%.1f".format(lambdaMax)}")
+        codeNotesEn.add("Governing slenderness ratio λ = ${"%.1f".format(lambdaMax)}")
 
         // Slenderness check (AISC D1)
         if (lambdaMax > MAX_SLENDERNESS_COMPRESSION) {
             warnings.add("نسبة النحافة تتجاوز الحد المسموح (λ=${"%.1f".format(lambdaMax)} > ${MAX_SLENDERNESS_COMPRESSION.toInt()})")
+            warningsEn.add("Slenderness ratio exceeds the limit (λ=${"%.1f".format(lambdaMax)} > ${MAX_SLENDERNESS_COMPRESSION.toInt()})")
         }
 
         // E3: Flexural buckling
@@ -1055,20 +1067,29 @@ class AISCSteelDesignEngine {
         }
 
         codeNotes.add("Fe = ${"%.1f".format(Fe)} MPa (Euler)")
+        codeNotesEn.add("Fe = ${"%.1f".format(Fe)} MPa (Euler)")
         codeNotes.add("Fcr = ${"%.1f".format(Fcr)} MPa")
+        codeNotesEn.add("Fcr = ${"%.1f".format(Fcr)} MPa")
         codeNotes.add("Qs = ${"%.3f".format(Qs)}, Qa = ${"%.3f".format(Qa)}")
+        codeNotesEn.add("Qs = ${"%.3f".format(Qs)}, Qa = ${"%.3f".format(Qa)}")
         codeNotes.add("Fcr (مُعدّل) = ${"%.1f".format(FcrAdjusted)} MPa")
+        codeNotesEn.add("Fcr (adjusted) = ${"%.1f".format(FcrAdjusted)} MPa")
         codeNotes.add("φPn = ${"%.1f".format(phiPn)} kN")
+        codeNotesEn.add("φPn = ${"%.1f".format(phiPn)} kN")
         codeNotes.add("نسبة الإجهاد = ${"%.3f".format(utilizationRatio)}")
+        codeNotesEn.add("Stress ratio = ${"%.3f".format(utilizationRatio)}")
 
         if (utilizationRatio > 1.0) {
             warnings.add("المقطع غير كافٍ للضغط — اختر مقطعاً أكبر")
+            warningsEn.add("Section is inadequate for compression - choose a larger section")
         }
         if (FcrTorsional < 0.95 * FcrFlexural) {
             warnings.add("الانبعاج الالتوائي حاكم — يُنصح باستخدام مقاطع مغلقة أو زيادة الدعم الجانبي")
+            warningsEn.add("Torsional buckling governs - closed sections or more lateral support are recommended")
         }
         if (Qs < 0.99) {
             warnings.add("عوامل تخفيض الانبعاج المحلي فعّالة (Qs=${"%.2f".format(Qs)})")
+            warningsEn.add("Local buckling reduction factors are active (Qs=${"%.2f".format(Qs)})")
         }
 
         return SteelCompressionResult(
@@ -1080,7 +1101,9 @@ class AISCSteelDesignEngine {
             utilizationRatio = utilizationRatio,
             isSafe = utilizationRatio <= 1.0,
             warnings = warnings,
-            codeNotes = codeNotes
+            codeNotes = codeNotes,
+            warningsEn = warningsEn,
+            codeNotesEn = codeNotesEn
         )
     }
 
@@ -1247,13 +1270,17 @@ class AISCSteelDesignEngine {
         InputGuard.positive("Cb", Cb)
 
         val warnings = mutableListOf<String>()
+        val warningsEn = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
+        val codeNotesEn = mutableListOf<String>()
         val trace = mutableListOf<String>()
         val Fy = grade.fy
 
         val classification = classifySection(section, grade)
         codeNotes.add(CodeReference.ACI.STEEL_BEAM_FLEXURE)
+        codeNotesEn.add(CodeReference.ACI.STEEL_BEAM_FLEXURE)
         codeNotes.add("AISC 360-16 Chapter F: تصميم الكمرة")
+        codeNotesEn.add("AISC 360-16 Chapter F: beam design")
         trace.add("1. تصنيف المقطع: ${classification.overall}")
         trace.add("   λf = ${"%.2f".format(classification.flangeSlenderness)} (Limit λp = ${"%.2f".format(classification.flangeCompactLimit)})")
         trace.add("   λw = ${"%.2f".format(classification.webSlenderness)} (Limit λp = 3.76√(E/Fy) = 106.3)")
@@ -1317,6 +1344,8 @@ class AISCSteelDesignEngine {
             governingCheck = governingCheck,
             warnings = warnings,
             codeNotes = codeNotes,
+            warningsEn = warningsEn,
+            codeNotesEn = codeNotesEn,
             calculationTrace = trace
         )
     }
@@ -1398,23 +1427,28 @@ class AISCSteelDesignEngine {
         val Lr = 1.95 * rt * sqrt(E_STEEL / (0.7 * Fy))  // mm, F2-6
 
         codeNotes.add("Lp = ${"%.0f".format(Lp)} mm, Lr = ${"%.0f".format(Lr)} mm, rt = ${"%.1f".format(rt)} mm")
+        codeNotesEn.add("Lp = ${"%.0f".format(Lp)} mm, Lr = ${"%.0f".format(Lr)} mm, rt = ${"%.1f".format(rt)} mm")
         codeNotes.add("Lb = ${"%.0f".format(Lb)} mm, Cb = ${"%.2f".format(Cb)}")
+        codeNotesEn.add("Lb = ${"%.0f".format(Lb)} mm, Cb = ${"%.2f".format(Cb)}")
 
         val Mn = if (isLaterallyBraced || Lb <= Lp) {
             // Fully braced or within plastic range: Mn = Mp
             codeNotes.add("Lb ≤ Lp → Mn = Mp (قدرة بلاستيكية كاملة)")
+            codeNotesEn.add("Lb ≤ Lp → Mn = Mp (full plastic capacity)")
             Mp
         } else if (Lb <= Lr) {
             // Inelastic LTB — AISC F2-2
             val MnLr = 0.7 * Fy * Sx / 1e6  // kN.m
             val MnLtb = Cb * Mp - (Cb * Mp - MnLr) * ((Lb - Lp) / (Lr - Lp).coerceAtLeast(1.0))
             codeNotes.add("Lp < Lb ≤ Lr → انبعاج لدن (Inelastic LTB) — F2-2")
+            codeNotesEn.add("Lp < Lb ≤ Lr → inelastic LTB - F2-2")
             MnLtb.coerceAtMost(Mp)  // Cb * Mn ≤ Mp
         } else {
             // Elastic LTB — AISC F2-3, F2-4
             val FcrLtb = Cb * PI * PI * E_STEEL / ((Lb / ry.coerceAtLeast(1.0)).pow(2))  // MPa
             val MnLtb = FcrLtb * Sx / 1e6  // kN.m
             codeNotes.add("Lb > Lr → انبعاج مرن (Elastic LTB) — F2-4, Fcr = ${"%.1f".format(FcrLtb)} MPa")
+            codeNotesEn.add("Lb > Lr → elastic LTB - F2-4, Fcr = ${"%.1f".format(FcrLtb)} MPa")
             MnLtb.coerceAtMost(Mp)
         }
 
@@ -1460,6 +1494,7 @@ class AISCSteelDesignEngine {
         val Lp = 1.76 * ry * sqrt(E_STEEL / Fy)
 
         codeNotes.add("Lp = ${"%.0f".format(Lp)} mm, Lb = ${"%.0f".format(Lb)} mm")
+        codeNotesEn.add("Lp = ${"%.0f".format(Lp)} mm, Lb = ${"%.0f".format(Lb)} mm")
 
         val Mn = if (isLaterallyBraced || Lb <= Lp) {
             Mp
@@ -1468,6 +1503,7 @@ class AISCSteelDesignEngine {
             val FcrLtb = Cb * PI * PI * E_STEEL / ((Lb / ry.coerceAtLeast(1.0)).pow(2))
             val MnLtb = minOf(FcrLtb * Sx / 1e6, Mp)
             codeNotes.add("انبعاج مرن للقناة (Elastic LTB) — Fcr = ${"%.1f".format(FcrLtb)} MPa")
+            codeNotesEn.add("Channel elastic LTB - Fcr = ${"%.1f".format(FcrLtb)} MPa")
             MnLtb
         }
 
@@ -1564,6 +1600,7 @@ class AISCSteelDesignEngine {
         val Lp = 1.76 * ry * sqrt(E_STEEL / Fy)
         if (Lb <= Lp) {
             codeNotes.add("T-section: Lb ≤ Lp → Mn = Mp")
+            codeNotesEn.add("T-section: Lb ≤ Lp → Mn = Mp")
             return Mp
         }
 
@@ -1571,6 +1608,7 @@ class AISCSteelDesignEngine {
         val FcrLtb = Cb * PI * PI * E_STEEL / ((Lb / ry.coerceAtLeast(1.0)).pow(2))
         val MnLtb = minOf(FcrLtb * Sx / 1e6, Mp)
         codeNotes.add("T-section: انبعاج مرن — Fcr = ${"%.1f".format(FcrLtb)} MPa")
+        codeNotesEn.add("T-section: elastic buckling - Fcr = ${"%.1f".format(FcrLtb)} MPa")
         return MnLtb
     }
 
@@ -1708,8 +1746,11 @@ class AISCSteelDesignEngine {
         val phiVn = PHI_SHEAR * Vn
 
         codeNotes.add(CodeReference.ACI.STEEL_BEAM_SHEAR)
+        codeNotesEn.add(CodeReference.ACI.STEEL_BEAM_SHEAR)
         codeNotes.add("القص: h/tw = ${"%.1f".format(hOverTw)}, Cv = ${"%.3f".format(Cv)}, Aw = ${"%.0f".format(Aw)} mm²")
+        codeNotesEn.add("Shear: h/tw = ${"%.1f".format(hOverTw)}, Cv = ${"%.3f".format(Cv)}, Aw = ${"%.0f".format(Aw)} mm²")
         codeNotes.add("φVn = ${"%.1f".format(phiVn)} kN")
+        codeNotesEn.add("φVn = ${"%.1f".format(phiVn)} kN")
 
         return phiVn
     }

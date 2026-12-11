@@ -54,9 +54,17 @@ interface SoilStructureInteraction {
         val isSafe: Boolean,
         val bearingChecksPass: Boolean = false,
         val verdict: String = "",
+        /** The same verdict in English, for the report row. */
+        val verdictEn: String = "",
         val warnings: List<String> = emptyList(),
         val codeNotes: List<String> = emptyList(),
-        val calculationSteps: List<String> = emptyList()
+        val calculationSteps: List<String> = emptyList(),
+        /**
+         * English twins of [calculationSteps], index-parallel: the page shows the Arabic list and every export
+         * prints this one, because the report is English and draws its text through a Latin font, where an
+         * Arabic step loses its words and keeps only its numbers. null when the row predates the field.
+         */
+        val calculationStepsEn: List<String>? = emptyList()
     )
 
     fun design(inputs: Inputs): Result

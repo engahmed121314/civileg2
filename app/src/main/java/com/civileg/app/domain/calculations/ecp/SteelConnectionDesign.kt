@@ -47,7 +47,9 @@ data class BoltDesignResult(
     val gaugeDistance: Double,        // المسافة عرضية بين صفوف المسامير (مم)
     val blockShearCheck: BlockShearResult?, // نتيجة فحص القص الكتلي
     val warnings: List<String>,       // تحذيرات التصميم
-    val codeNotes: List<String>       // ملاحظات الكود
+    val codeNotes: List<String>,      // ملاحظات الكود
+    val warningsEn: List<String> = emptyList(),
+    val codeNotesEn: List<String> = emptyList()
 )
 
 /**
@@ -664,7 +666,9 @@ class SteelConnectionDesign {
     ): BoltDesignResult {
         // قائمة التحذيرات وملاحظات الكود
         val warnings = mutableListOf<String>()
+        val warningsEn = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
+        val codeNotesEn = mutableListOf<String>()
 
         // ===================== التحقق من المسافات =====================
 
@@ -679,23 +683,30 @@ class SteelConnectionDesign {
         // التحقق من المسافة من الحافة - AISC J3.4 / ECP 205 جدول (5.1)
         if (finalEdgeDistance < minEdgeDist) {
             warnings.add("⚠️ المسافة من الحافة (${finalEdgeDistance.toInt()} مم) أقل من الحد الأدنى (${minEdgeDist.toInt()} مم) حسب AISC J3.4")
+            warningsEn.add("⚠️ Edge distance (${finalEdgeDistance.toInt()} mm) is below the minimum (${minEdgeDist.toInt()} mm) per AISC J3.4")
         }
 
         // التحقق من المسافة بين المسامير - AISC J3.3 / ECP 205-5.2
         if (finalSpacing < minSpacing) {
             warnings.add("⚠️ المسافة بين المسامير (${finalSpacing.toInt()} مم) أقل من الحد الأدنى (3×Ø = ${minSpacing.toInt()} مم) حسب AISC J3.3")
+            warningsEn.add("⚠️ Bolt spacing (${finalSpacing.toInt()} mm) is below the minimum (3×Ø = ${minSpacing.toInt()} mm) per AISC J3.3")
         }
 
         // المسافة العظمى بين المسامير = 24 × سمك أرفع جزء متصل أو 305 مم
         val maxSpacing = min(24.0 * plateThickness, 305.0)
         if (finalSpacing > maxSpacing) {
             warnings.add("⚠️ المسافة بين المسامير (${finalSpacing.toInt()} مم) تتجاوز الحد الأقصى (${maxSpacing.toInt()} مم) حسب AISC J3.5")
+            warningsEn.add("⚠️ Bolt spacing (${finalSpacing.toInt()} mm) exceeds the maximum (${maxSpacing.toInt()} mm) per AISC J3.5")
         }
 
         codeNotes.add(CodeReference.ECP.STEEL_BOLTED_CONNECTION)
+        codeNotesEn.add(CodeReference.ECP.STEEL_BOLTED_CONNECTION)
         codeNotes.add("📌 AISC 360-J3.4: المسافة الدنيا من الحافة = ${minEdgeDist.toInt()} مم")
+        codeNotesEn.add("📌 AISC 360-J3.4: minimum edge distance = ${minEdgeDist.toInt()} mm")
         codeNotes.add("📌 AISC 360-J3.3: المسافة الدنيا بين المسامير = 3×Ø = ${minSpacing.toInt()} مم")
+        codeNotesEn.add("📌 AISC 360-J3.3: minimum bolt spacing = 3×Ø = ${minSpacing.toInt()} mm")
         codeNotes.add("📌 AISC 360-J3.5: المسافة القصوى = min(24t, 305) = ${maxSpacing.toInt()} مم")
+        codeNotesEn.add("📌 AISC 360-J3.5: maximum spacing = min(24t, 305) = ${maxSpacing.toInt()} mm")
 
         // ===================== حساب مقاومة القص =====================
 
@@ -706,6 +717,7 @@ class SteelConnectionDesign {
             isDoubleShear = isDoubleShear
         )
         codeNotes.add("📌 AISC 360-16 Table J3.2 (adopted basis): مقاومة القص = φ × Fnv × Ab = 0.75 × ${getBoltShearStress(boltGrade).toInt()} × ${getBoltArea(boltDiameter).toInt()} = ${(shearCapacity * 1000).toInt()} N${if (isDoubleShear) " × 2 (قص مزدوج)" else ""}")
+        codeNotesEn.add("📌 AISC 360-16 Table J3.2 (adopted basis): shear capacity = φ × Fnv × Ab = 0.75 × ${getBoltShearStress(boltGrade).toInt()} × ${getBoltArea(boltDiameter).toInt()} = ${(shearCapacity * 1000).toInt()} N${if (isDoubleShear) " × 2 (double shear)" else ""}")
 
         // ===================== حساب مقاومة التحمل =====================
 
@@ -718,6 +730,7 @@ class SteelConnectionDesign {
             spacing = finalSpacing
         )
         codeNotes.add("📌 AISC 360-J3.10: مقاومة التحمل = φ × min(1.2×Lc×t×Fu, 2.4×d×t×Fu) = ${(bearingCapacity * 1000).toInt()} N")
+        codeNotesEn.add("📌 AISC 360-J3.10: bearing capacity = φ × min(1.2×Lc×t×Fu, 2.4×d×t×Fu) = ${(bearingCapacity * 1000).toInt()} N")
 
         // ===================== حساب مقاومة الشد =====================
 
@@ -727,6 +740,7 @@ class SteelConnectionDesign {
             boltDiameter = boltDiameter
         )
         codeNotes.add("📌 AISC 360-16 Table J3.2 (adopted basis): مقاومة الشد = φ × Fnt × Ab = 0.75 × ${getBoltTensionStress(boltGrade).toInt()} × ${getBoltArea(boltDiameter).toInt()} = ${(tensionCapacity * 1000).toInt()} N")
+        codeNotesEn.add("📌 AISC 360-16 Table J3.2 (adopted basis): tension capacity = φ × Fnt × Ab = 0.75 × ${getBoltTensionStress(boltGrade).toInt()} × ${getBoltArea(boltDiameter).toInt()} = ${(tensionCapacity * 1000).toInt()} N")
 
         // ===================== فحص حسب نوع الوصلة =====================
 
@@ -743,6 +757,7 @@ class SteelConnectionDesign {
                     isSafe = utilizationRatio <= 1.0
                 }
                 codeNotes.add("📌 AISC 360-J3: وصلة تحمل - المقاومة الحاكمة = min(القص، التحمل) = ${controllingCapacity * 1000} N/مسمار")
+                codeNotesEn.add("📌 AISC 360-J3: bearing connection - governing capacity = min(shear, bearing) = ${controllingCapacity * 1000} N/bolt")
             }
 
             BoltConnectionType.SLIP_CRITICAL -> {
@@ -759,6 +774,7 @@ class SteelConnectionDesign {
                     isSafe = utilizationRatio <= 1.0
                 }
                 codeNotes.add("📌 AISC 360-J3.8: وصلة انزلاقية - مقاومة الانزلاق = φ × μ × Du × Ns × Tb = ${slipCapacity * 1000} N/مسمار")
+                codeNotesEn.add("📌 AISC 360-J3.8: slip-critical connection - slip resistance = φ × μ × Du × Ns × Tb = ${slipCapacity * 1000} N/bolt")
             }
 
             BoltConnectionType.TENSION -> {
@@ -769,6 +785,7 @@ class SteelConnectionDesign {
                     isSafe = utilizationRatio <= 1.0
                 }
                 codeNotes.add("📌 AISC 360-J3.5: وصلة شد - المقاومة = ${tensionCapacity * 1000} N/مسمار")
+                codeNotesEn.add("📌 AISC 360-J3.5: tension connection - capacity = ${tensionCapacity * 1000} N/bolt")
             }
 
             BoltConnectionType.COMBINED -> {
@@ -783,6 +800,7 @@ class SteelConnectionDesign {
                 utilizationRatio = interactionRatio
                 controllingCapacity = minOf(shearCapacity, tensionCapacity, bearingCapacity)
                 codeNotes.add("📌 AISC 360-J3.7: معادلة التفاعل = (Vu/φVn)² + (Tu/φTn)² = $interactionRatio ≤ 1.0")
+                codeNotesEn.add("📌 AISC 360-J3.7: interaction equation = (Vu/φVn)² + (Tu/φTn)² = $interactionRatio ≤ 1.0")
 
                 // تعديل مقاومة الشد عند وجود قص مشترك - AISC J3.7
                 if (appliedShear > 0 && shearCapacity > 0) {
@@ -794,6 +812,7 @@ class SteelConnectionDesign {
                         val ftModified = getBoltTensionStress(boltGrade) * (1.0 - fv / fn)
                         tensionCapacity = PHI_BEARING_CONNECTION * ftModified * getBoltArea(boltDiameter) / 1000.0
                         codeNotes.add("📌 AISC 360-J3.7: مقاومة الشد المعدلة = Ft' = Ft × (1 - fv/Fn) = ${ftModified.toInt()} MPa")
+                        codeNotesEn.add("📌 AISC 360-J3.7: modified tension capacity = Ft' = Ft × (1 - fv/Fn) = ${ftModified.toInt()} MPa")
                     }
                 }
             }
@@ -824,23 +843,28 @@ class SteelConnectionDesign {
 
                 if (!bsResult.isSafe) {
                     warnings.add("⚠️ فحص القص الكتلي غير مُطابق - نسبة الاستخدام = ${"%.2f".format(blockShearUtilization)} > 1.0 (AISC J4.3)")
+                    warningsEn.add("⚠️ Block shear check does not pass - utilization ratio = ${"%.2f".format(blockShearUtilization)} > 1.0 (AISC J4.3)")
                 }
             }
 
             codeNotes.add(CodeReference.ECP.STEEL_BLOCK_SHEAR)
+            codeNotesEn.add(CodeReference.ECP.STEEL_BLOCK_SHEAR)
             codeNotes.add("📌 AISC 360-J4.3: مقاومة القص الكتلي = φ × [0.6×Fu×Anv + Ubs×Fu×Ant] = ${(blockShearResult.capacity * 1000).toInt()} N")
+            codeNotesEn.add("📌 AISC 360-J4.3: block shear capacity = φ × [0.6×Fu×Anv + Ubs×Fu×Ant] = ${(blockShearResult.capacity * 1000).toInt()} N")
         }
 
         // ===================== التحقق من عدد المسامير =====================
 
         if (numberOfBolts < 1) {
             warnings.add("⚠️ عدد المسامير يجب أن يكون 1 على الأقل")
+            warningsEn.add("⚠️ Bolt count must be at least 1")
         }
 
         // التحقق من المسافة العرضية للأنماط متعددة الصفوف
         if (boltPattern == BoltPattern.DOUBLE_ROW || boltPattern == BoltPattern.GRID) {
             if (gaugeDistance < minSpacing) {
                 warnings.add("⚠️ المسافة العرضية (${gaugeDistance.toInt()} مم) أقل من الحد الأدنى (${minSpacing.toInt()} مم)")
+                warningsEn.add("⚠️ Gauge distance (${gaugeDistance.toInt()} mm) is below the minimum (${minSpacing.toInt()} mm)")
             }
         }
 
@@ -848,10 +872,12 @@ class SteelConnectionDesign {
 
         if (!isSafe) {
             warnings.add("⚠️ الوصلة المساميرية غير آمنة - نسبة الاستخدام = ${"%.2f".format(utilizationRatio)} > 1.0")
+            warningsEn.add("⚠️ Bolted connection is unsafe - utilization ratio = ${"%.2f".format(utilizationRatio)} > 1.0")
         }
 
         if (utilizationRatio > 0.9 && utilizationRatio <= 1.0) {
             warnings.add("⚡ نسبة الاستخدام عالية (${"%.2f".format(utilizationRatio)}) - يُنصح بزيادة عدد المسامير أو قطرها")
+            warningsEn.add("⚡ Utilization ratio is high (${"%.2f".format(utilizationRatio)}) - more bolts or a larger diameter are recommended")
         }
 
         return BoltDesignResult(
@@ -870,7 +896,9 @@ class SteelConnectionDesign {
             gaugeDistance = gaugeDistance,
             blockShearCheck = blockShearResult,
             warnings = warnings,
-            codeNotes = codeNotes
+            warningsEn = warningsEn,
+            codeNotes = codeNotes,
+            codeNotesEn = codeNotesEn
         )
     }
 

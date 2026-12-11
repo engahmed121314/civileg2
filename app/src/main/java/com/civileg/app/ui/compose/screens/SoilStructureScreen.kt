@@ -29,6 +29,7 @@ import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
+import androidx.compose.ui.res.stringResource
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -70,10 +71,10 @@ fun SoilStructureScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { AppText("تفاعل المنشأ مع التربة", fontWeight = FontWeight.Bold) },
+                title = { AppText(stringResource(R.string.soil_ss_title), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "عودة")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
                 }
             )
@@ -90,61 +91,61 @@ fun SoilStructureScreen(
         ) {
             item {
                 Column {
-                    DesignSectionHeader(title = "بيانات الأساس والتربة")
+                    DesignSectionHeader(title = stringResource(R.string.soil_ss_data_section))
                     AppText(
-                        text = "ضغط التربة وفحص عدم الشد يُحسبان بالاتزان الستاتيكي مقابل الضغط المسموح الذي تدخله أنت. الكود المختار لا يغيّر هذه النتائج. أبعاد العمود والتماسك ومنسوب المياه الجوفية للرسم فقط.",
+                        text = stringResource(R.string.soil_ss_basis_note),
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.padding(bottom = 8.dp)
                     )
                 }
             }
             item {
-                DesignInputField(value = foundationLengthMm, label = "طول الأساس (mm)", onValueChange = { foundationLengthMm = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+                DesignInputField(value = foundationLengthMm, label = stringResource(R.string.soil_ss_length), onValueChange = { foundationLengthMm = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
             }
             item {
-                DesignInputField(value = foundationWidthMm, label = "عرض الأساس (mm)", onValueChange = { foundationWidthMm = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+                DesignInputField(value = foundationWidthMm, label = stringResource(R.string.soil_ss_width), onValueChange = { foundationWidthMm = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
             }
             item {
-                DesignInputField(value = foundationThicknessMm, label = "سماكة الأساس (mm)", onValueChange = { foundationThicknessMm = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+                DesignInputField(value = foundationThicknessMm, label = stringResource(R.string.soil_ss_thickness), onValueChange = { foundationThicknessMm = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
             }
             item {
-                DesignInputField(value = columnLoadKN, label = "حمل العمود (kN)", onValueChange = { columnLoadKN = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+                DesignInputField(value = columnLoadKN, label = stringResource(R.string.soil_ss_column_load), onValueChange = { columnLoadKN = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
             }
             item {
-                DesignInputField(value = momentKNm, label = "العزم (kN.m)", onValueChange = { momentKNm = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+                DesignInputField(value = momentKNm, label = stringResource(R.string.chart_axis_moment), onValueChange = { momentKNm = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
             }
             item {
-                DesignInputField(value = soilBearingCapacityKpa, label = "سعة التربة المسموحة (kPa)", onValueChange = { soilBearingCapacityKpa = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+                DesignInputField(value = soilBearingCapacityKpa, label = stringResource(R.string.soil_ss_soil_capacity), onValueChange = { soilBearingCapacityKpa = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
             }
             item {
-                DesignInputField(value = soilUnitWeightKNm3, label = "الوزن النوعي للتربة (kN/m³)", onValueChange = { soilUnitWeightKNm3 = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+                DesignInputField(value = soilUnitWeightKNm3, label = stringResource(R.string.soil_gamma_label), onValueChange = { soilUnitWeightKNm3 = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
             }
             item {
-                DesignInputField(value = frictionAngleDeg, label = "زاوية الاحتكاك (درجة)", onValueChange = { frictionAngleDeg = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+                DesignInputField(value = frictionAngleDeg, label = stringResource(R.string.soil_friction_label), onValueChange = { frictionAngleDeg = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
             }
             item {
-                DesignInputField(value = fcu, label = "مقاومة الخرسانة fcu (MPa)", onValueChange = { fcu = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+                DesignInputField(value = fcu, label = stringResource(R.string.beam_fcu_mpa), onValueChange = { fcu = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
             }
             item {
-                DesignInputField(value = fy, label = "إجهاد الخضوع fy (MPa)", onValueChange = { fy = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+                DesignInputField(value = fy, label = stringResource(R.string.fy_label), onValueChange = { fy = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
             }
             item {
-                DesignInputField(value = horizontalForceKN, label = "القوة الأفقية H (kN) - اختياري، لفحص الانزلاق", onValueChange = { horizontalForceKN = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+                DesignInputField(value = horizontalForceKN, label = stringResource(R.string.soil_ss_horizontal_force), onValueChange = { horizontalForceKN = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
             }
             item {
-                DesignInputField(value = columnWidthMm, label = "عرض العمود للرسم فقط (mm)", onValueChange = { columnWidthMm = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+                DesignInputField(value = columnWidthMm, label = stringResource(R.string.soil_ss_column_width), onValueChange = { columnWidthMm = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
             }
             item {
-                DesignInputField(value = columnDepthMm, label = "عمق العمود للرسم فقط (mm)", onValueChange = { columnDepthMm = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+                DesignInputField(value = columnDepthMm, label = stringResource(R.string.soil_ss_column_depth), onValueChange = { columnDepthMm = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
             }
             item {
-                DesignInputField(value = embedmentDepthMm, label = "عمق الدفن (mm)", onValueChange = { embedmentDepthMm = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+                DesignInputField(value = embedmentDepthMm, label = stringResource(R.string.soil_ss_embedment), onValueChange = { embedmentDepthMm = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
             }
             item {
-                DesignInputField(value = cohesionKpa, label = "تماسك التربة c (kPa) - اختياري، للرسم فقط", onValueChange = { cohesionKpa = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+                DesignInputField(value = cohesionKpa, label = stringResource(R.string.soil_cohesion_label), onValueChange = { cohesionKpa = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
             }
             item {
-                DesignInputField(value = gwtDepthM, label = "عمق المياه الجوفية تحت سطح الأرض (m) - اختياري، للرسم فقط", onValueChange = { gwtDepthM = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+                DesignInputField(value = gwtDepthM, label = stringResource(R.string.soil_ss_groundwater), onValueChange = { gwtDepthM = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
             }
             item {
                 Column(modifier = Modifier.fillMaxWidth()) {
@@ -155,10 +156,10 @@ fun SoilStructureScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         AppButton(
-                            label = "حساب",
+                            label = stringResource(R.string.wo_calculate),
                             onClick = {
                                 if (!inputsValid) {
-                                    viewModel.setInputError("أدخل أرقامًا صحيحة في كل الحقول (العزم والقوة الأفقية والتماسك والمياه الجوفية اختيارية).")
+                                    viewModel.setInputError(stringResource(R.string.soil_ss_error_numbers))
                                     return@AppButton
                                 }
                                 viewModel.calculate(
@@ -180,7 +181,7 @@ fun SoilStructureScreen(
                             modifier = Modifier.weight(1f)
                         )
                         AppButton(
-                            label = "إعادة تعيين",
+                            label = stringResource(R.string.reset),
                             onClick = { viewModel.reset() },
                             modifier = Modifier.weight(1f),
                             style = AppButtonStyle.Outline
@@ -204,7 +205,7 @@ fun SoilStructureScreen(
                         val context = androidx.compose.ui.platform.LocalContext.current
 
                         AppButton(
-                            label = "تصدير تقرير PDF برو (3 قطاعات)",
+                            label = stringResource(R.string.export_pdf_pro_report),
                             onClick = {
                                 viewModel.exportToPdf(
                                     context = context,
@@ -228,7 +229,7 @@ fun SoilStructureScreen(
                             contentOverride = onColorFor(MaterialTheme.colorScheme.tertiary)
                         )
 
-                        DesignSectionHeader(title = "الرسم الهندسي لتفاعل المنشأ مع التربة")
+                        DesignSectionHeader(title = stringResource(R.string.soil_ss_drawing_title))
 
                         Card(
                             modifier = Modifier.fillMaxWidth().height(350.dp),
@@ -257,35 +258,35 @@ fun SoilStructureScreen(
                             )
                         }
 
-                        DesignSectionHeader(title = "النتيجة")
+                        DesignSectionHeader(title = stringResource(R.string.wo_section_results))
 
                         Column(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             DesignResultRow(
-                                label = "النتيجة النهائية",
+                                label = stringResource(R.string.soil_ss_overall_result),
                                 value = res.verdict
                             )
                             DesignResultRow(
-                                label = "أقصى ضغط تربة",
+                                label = stringResource(R.string.soil_ss_max_soil_pressure),
                                 value = "${res.bearing.maxPressureKpa.toInt()} kPa"
                             )
                             DesignResultRow(
-                                label = "أقل ضغط تربة",
+                                label = stringResource(R.string.soil_ss_min_soil_pressure),
                                 value = "${res.bearing.minPressureKpa.toInt()} kPa"
                             )
                             DesignResultRow(
-                                label = "عامل الأمان الانقلاب",
+                                label = stringResource(R.string.check_ot_fs),
                                 value = com.civileg.app.domain.calculations.soilstructure.SoilStructureCommonText.fs(res.stability.factorOfSafetyOverturning)
                             )
                             if (!res.stability.factorOfSafetySliding.isInfinite()) {
                                 DesignResultRow(
-                                    label = "عامل الأمان الانزلاق",
+                                    label = stringResource(R.string.check_sliding_fs),
                                     value = "%.2f".format(res.stability.factorOfSafetySliding)
                                 )
                             }
                             DesignResultRow(
-                                label = "نسبة الضغط المسموح / الأقصى",
+                                label = stringResource(R.string.soil_ss_pressure_ratio),
                                 value = "%.2f".format(res.stability.factorOfSafetyBearing)
                             )
                         }

@@ -4,6 +4,7 @@ import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.log10
 import kotlin.math.sqrt
+import com.civileg.app.utils.LocaleHelper
 
 /**
  * مدخلات تحليل الترخيم.
@@ -220,25 +221,25 @@ class SettlementAnalysis {
     }
 
     private fun validate(input: SettlementInput) {
-        require(input.footingWidth > 0.0) { "footingWidth must be positive / عرض القاعدة موجب" }
-        require(input.footingLength > 0.0) { "footingLength must be positive / طول القاعدة موجب" }
-        require(input.appliedPressure >= 0.0) { "appliedPressure must be non-negative / الضغط غير سالب" }
-        require(input.elasticModulus > 0.0) { "elasticModulus must be positive / معامل المرونة موجب" }
-        require(input.foundationDepth >= 0.0) { "foundationDepth must be non-negative / منسوب التأسيس غير سالب" }
-        require(input.poissonRatio in 0.0..0.5) { "poissonRatio must be between 0 and 0.5 / نسبة بواسون غير صالحة" }
-        require(input.influenceFactor > 0.0) { "influenceFactor must be positive / معامل التأثير موجب" }
-        require(input.layerThickness >= 0.0) { "layerThickness must be non-negative / سماكة الطبقة غير سالبة" }
+        require(input.footingWidth > 0.0) { LocaleHelper.text("عرض القاعدة موجب", "footingWidth must be positive") }
+        require(input.footingLength > 0.0) { LocaleHelper.text("طول القاعدة موجب", "footingLength must be positive") }
+        require(input.appliedPressure >= 0.0) { LocaleHelper.text("الضغط غير سالب", "appliedPressure must be non-negative") }
+        require(input.elasticModulus > 0.0) { LocaleHelper.text("معامل المرونة موجب", "elasticModulus must be positive") }
+        require(input.foundationDepth >= 0.0) { LocaleHelper.text("منسوب التأسيس غير سالب", "foundationDepth must be non-negative") }
+        require(input.poissonRatio in 0.0..0.5) { LocaleHelper.text("نسبة بواسون غير صالحة", "poissonRatio must be between 0 and 0.5") }
+        require(input.influenceFactor > 0.0) { LocaleHelper.text("معامل التأثير موجب", "influenceFactor must be positive") }
+        require(input.layerThickness >= 0.0) { LocaleHelper.text("سماكة الطبقة غير سالبة", "layerThickness must be non-negative") }
         require(input.compressionIndex >= 0.0 && input.recompressionIndex >= 0.0) {
-            "compression indices must be non-negative / معاملات الانضغاط غير سالبة"
+            LocaleHelper.text("معاملات الانضغاط غير سالبة", "compression indices must be non-negative")
         }
-        require(input.initialVoidRatio >= 0.0) { "initialVoidRatio must be non-negative / نسبة الفراغات غير سالبة" }
-        require(input.initialEffectiveStress >= 0.0) { "initialEffectiveStress must be non-negative / الإجهاد الفعال غير سالب" }
-        require(input.preconsolidationPressure >= 0.0) { "preconsolidationPressure must be non-negative / ضغط ما قبل التصلب غير سالب" }
-        require(input.stressIncrease >= 0.0) { "stressIncrease must be non-negative / زيادة الإجهاد غير سالبة" }
-        require(input.coefficientOfConsolidation >= 0.0) { "coefficientOfConsolidation must be non-negative / معامل التصلب غير سالب" }
-        require(input.drainagePath >= 0.0) { "drainagePath must be non-negative / مسار الصرف غير سالب" }
-        require(input.timeYears >= 0.0) { "timeYears must be non-negative / الزمن غير سالب" }
-        require(input.allowableSettlement > 0.0) { "allowableSettlement must be positive / الترخيم المسموح موجب" }
+        require(input.initialVoidRatio >= 0.0) { LocaleHelper.text("نسبة الفراغات غير سالبة", "initialVoidRatio must be non-negative") }
+        require(input.initialEffectiveStress >= 0.0) { LocaleHelper.text("الإجهاد الفعال غير سالب", "initialEffectiveStress must be non-negative") }
+        require(input.preconsolidationPressure >= 0.0) { LocaleHelper.text("ضغط ما قبل التصلب غير سالب", "preconsolidationPressure must be non-negative") }
+        require(input.stressIncrease >= 0.0) { LocaleHelper.text("زيادة الإجهاد غير سالبة", "stressIncrease must be non-negative") }
+        require(input.coefficientOfConsolidation >= 0.0) { LocaleHelper.text("معامل التصلب غير سالب", "coefficientOfConsolidation must be non-negative") }
+        require(input.drainagePath >= 0.0) { LocaleHelper.text("مسار الصرف غير سالب", "drainagePath must be non-negative") }
+        require(input.timeYears >= 0.0) { LocaleHelper.text("الزمن غير سالب", "timeYears must be non-negative") }
+        require(input.allowableSettlement > 0.0) { LocaleHelper.text("الترخيم المسموح موجب", "allowableSettlement must be positive") }
         listOf(
             input.footingWidth, input.footingLength, input.appliedPressure,
             input.elasticModulus, input.foundationDepth, input.poissonRatio,
@@ -248,7 +249,7 @@ class SettlementAnalysis {
             input.stressIncrease, input.coefficientOfConsolidation,
             input.drainagePath, input.timeYears, input.allowableSettlement
         ).forEach {
-            require(it.isFinite()) { "inputs must be finite / المدخلات يجب أن تكون منتهية" }
+            require(it.isFinite()) { LocaleHelper.text("المدخلات يجب أن تكون منتهية", "inputs must be finite") }
         }
     }
 }

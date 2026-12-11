@@ -84,6 +84,22 @@ internal object SoilStructureCommon {
         val slidingFS = if (H > 0) P * mu / H else Double.POSITIVE_INFINITY
         if (H > 0) steps.add("الانزلاق: FS = P·tanφ/H = ${"%.1f".format(P)}×${"%.3f".format(mu)}/${"%.1f".format(H)} = " + fsText(slidingFS))
 
+        // English twins of [steps], index-parallel and in the same order: the page shows the Arabic list and the
+        // report prints this one, because the report is English and draws through a Latin font, where an Arabic
+        // step loses its words and keeps only its numbers.
+        val stepsEn = mutableListOf<String>()
+        stepsEn.add("Foundation area A = ${"%.2f".format(L)} x ${"%.2f".format(B)} = ${"%.2f".format(A)} m2")
+        stepsEn.add("Average pressure = P/A = ${"%.1f".format(pAvg)} kN/m2")
+        stepsEn.add("Eccentricity e = M/P = ${"%.3f".format(e)} m; kern limit L/6 = ${"%.3f".format(kern)} m")
+        if (e <= kern) {
+            stepsEn.add("q = P/A +/- M/Z, Z = B L^2/6 = ${"%.3f".format(z)} m3")
+        } else {
+            stepsEn.add("e > L/6: partial contact, q_max = 2P / (3B(L/2 - e))")
+        }
+        stepsEn.add("Maximum pressure = ${"%.1f".format(pMax)}, minimum pressure = ${"%.1f".format(pMin)} kN/m2")
+        stepsEn.add("Overturning: FS = P (L/2)/M = " + fsText(overturningFS))
+        if (H > 0) stepsEn.add("Sliding: FS = P tan(phi)/H = ${"%.1f".format(P)} x ${"%.3f".format(mu)}/${"%.1f".format(H)} = " + fsText(slidingFS))
+
         val bearingFS = qAllow / pMax
 
         // FS values are information only: no sourced limit exists, so they do not enter the verdict.
@@ -94,6 +110,13 @@ internal object SoilStructureCommon {
             "غير آمن: فشل فحص ضغط التربة أو عدم الشد"
         } else {
             "تحقق فحص ضغط التربة وعدم الشد فقط، والاستقرار الكلي غير مكتمل"
+        }
+        // The same verdict in English, for the report: its row is printed through a Latin font, where the Arabic
+        // above loses its words and the row would arrive empty.
+        val verdictEn = if (!bearingOk) {
+            "UNSAFE: the soil pressure or the no-tension check fails"
+        } else {
+            "The soil pressure and no-tension checks pass; overall stability is not complete"
         }
 
         val notes = mutableListOf(codeTitle)
@@ -110,9 +133,11 @@ internal object SoilStructureCommon {
             isSafe = isSafe,
             bearingChecksPass = bearingOk,
             verdict = verdict,
+            verdictEn = verdictEn,
             warnings = warnings,
             codeNotes = notes,
-            calculationSteps = steps
+            calculationSteps = steps,
+            calculationStepsEn = stepsEn
         )
     }
 
