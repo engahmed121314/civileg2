@@ -18,9 +18,9 @@ import com.civileg.app.domain.entities.CheckDirection
  *
  * المراجع:
  * - SBC 304 البند 9 (الانحناء)
- * - SBC 304 البند 11 (القص)
- * - SBC 304 البند 7.7 (الغطاء الخرساني)
- * - SBC 304 البند 21 (متطلبات زلزالية)
+ * - SBC 304 البند 22.5 (القص)
+ * - SBC 304 البند 20.6.1.3 (الغطاء الخرساني)
+ * - SBC 304 البند 18 (متطلبات زلزالية)
  */
 class SBCStaircase : StaircaseDesign {
 
