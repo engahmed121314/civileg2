@@ -1,7 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
 import com.civileg.app.ui.responsive.dimens
-import com.civileg.app.ui.responsive.AdaptiveTwoPane
 import com.civileg.app.ui.theme.AppFontSize
 
 import com.civileg.app.domain.entities.DesignCode
@@ -50,8 +49,6 @@ import com.civileg.app.ui.compose.components.common.SteelBasisNote
 import com.civileg.app.ui.compose.components.common.BoqTableCard
 import com.civileg.app.domain.calculations.utils.BoqEstimator
 import com.civileg.app.ui.compose.components.drawings.beamDrawingSummary
-import com.civileg.app.ui.compose.components.drawings.BeamInputSketch
-import com.civileg.app.ui.compose.components.drawings.BeamSketchInput
 import com.civileg.app.ui.compose.components.drawings.ProfessionalBeamDrawing
 import androidx.compose.foundation.layout.fillMaxSize
 import com.civileg.app.ui.compose.components.drawings.InteractiveDrawingScreen
@@ -79,7 +76,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 /**
  * The cover the page draws its section and its sheet with, mm.
  *
- * One constant because the live sketch and the exported sheet have to show the same section. The cover the
+ * One constant because the drawing card and the exported sheet have to show the same section. The cover the
  * design itself applies is chosen inside the engine, per code, and is not carried on the result, so the page
  * cannot read it and does not print a cover of its own anywhere.
  */
@@ -246,64 +243,43 @@ fun BeamScreen(
                     touch(id)
                 }
                 val res = result
-                // Every field change clears the result, so a result on screen is always the design of the
-                // inputs above it: the sketch can draw its bars without checking whether they are stale.
-                val sketch = BeamSketchInput(
-                    widthMm = FormValidator.parseNumber(width) ?: Double.NaN,
-                    depthMm = FormValidator.parseNumber(height) ?: Double.NaN,
-                    spanMm = (FormValidator.parseNumber(span) ?: Double.NaN) * 1000.0,
-                    coverMm = BEAM_DRAWING_COVER_MM,
-                    supportType = selectedSupport,
-                    bottomBars = res?.reinforcementBottom?.numBars ?: 0,
-                    bottomDiaMm = res?.reinforcementBottom?.diameter ?: 0,
-                    topBars = res?.reinforcementTop?.numBars ?: 0,
-                    topDiaMm = res?.reinforcementTop?.diameter ?: 0,
-                    stirrupDiaMm = res?.stirrups?.diameter ?: 0,
-                    stirrupSpacingMm = res?.stirrups?.spacing ?: 0.0,
-                    zoneLengthsMm = res?.stirrups?.zones?.map { it.endLocation - it.startLocation }.orEmpty(),
-                    designed = res != null
-                )
                 // A red field on a tab that is not open still has to say so, or the tabs hide the error.
                 val tabIssues = BeamInputTab.values().associateWith { tab ->
                     form.issues.keys.count { tabOfField(it) == tab } +
                         if (tab == BeamInputTab.MAIN_BARS && fyNotChosen) 1 else 0
                 }
-                AdaptiveTwoPane(
-                    firstWeight = 0.46f,
-                    secondWeight = 0.54f,
-                    firstPane = { BeamInputSketch(data = sketch) },
-                    secondPane = {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            BeamTabStrip(
-                                selected = selectedTab,
-                                onSelected = { selectedTab = it },
-                                issues = tabIssues
-                            )
-                            BeamTabContent(
-                                tab = selectedTab,
-                                values = BeamInputValues(width, height, span, deadLoad, liveLoad, fcu, barDiameter),
-                                onField = onField,
-                                form = form,
-                                selectedGrade = fyGrade,
-                                gradeNotChosen = fyNotChosen,
-                                onGradeSelected = {
-                                    fyGrade = it
-                                    fyNotChosen = false
-                                    calculatedDiagramInputs = null
-                                    viewModel.clearResult()
-                                },
-                                result = res,
-                                developmentLengthMm = res?.let {
-                                    viewModel.drawingDevelopmentLengthMm(it.code, it.reinforcementBottom.diameter.toDouble())
-                                } ?: 0.0,
-                                lapLengthMm = res?.let {
-                                    viewModel.drawingLapLengthMm(it.code, it.reinforcementBottom.diameter.toDouble())
-                                } ?: 0.0,
-                                code = selectedCode
-                            )
-                        }
-                    }
-                )
+                // The live section card stood above the form and showed the same section and elevation the drawing card
+                // further down this page already shows, in the look the app has always had. It duplicated that card and
+                // pushed the form down, so the form is the page's first surface again and the drawing card is untouched.
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        BeamTabStrip(
+                            selected = selectedTab,
+                            onSelected = { selectedTab = it },
+                            issues = tabIssues
+                        )
+                        BeamTabContent(
+                            tab = selectedTab,
+                            values = BeamInputValues(width, height, span, deadLoad, liveLoad, fcu, barDiameter),
+                            onField = onField,
+                            form = form,
+                            selectedGrade = fyGrade,
+                            gradeNotChosen = fyNotChosen,
+                            onGradeSelected = {
+                                fyGrade = it
+                                fyNotChosen = false
+                                calculatedDiagramInputs = null
+                                viewModel.clearResult()
+                            },
+                            result = res,
+                            developmentLengthMm = res?.let {
+                                viewModel.drawingDevelopmentLengthMm(it.code, it.reinforcementBottom.diameter.toDouble())
+                            } ?: 0.0,
+                            lapLengthMm = res?.let {
+                                viewModel.drawingLapLengthMm(it.code, it.reinforcementBottom.diameter.toDouble())
+                            } ?: 0.0,
+                            code = selectedCode
+                        )
+                }
             }
 
             item { FormErrorSummary(form) }
