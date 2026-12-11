@@ -2664,6 +2664,9 @@
     <string name="seismic_ecp_non_structural_brittle">Brittle, such as unreinforced masonry infill</string>
     <string name="seismic_ecp_non_structural_ductile">Ductile</string>
     <string name="seismic_ecp_non_structural_free">Fixed so they do not interfere with the building\'s movement</string>
+    <string name="seismic_ct_steel_moment">0.085 - Steel moment-resisting frames</string>
+    <string name="seismic_ct_rc_and_braced_steel">0.075 - Reinforced concrete frames and braced steel frames</string>
+    <string name="seismic_ct_all_other">0.050 - All other structures</string>
     <string name="seismic_ecp_detailing_met">The frame meets the limited-ductility detailing of clause 6-8-2-2</string>
     <string name="seismic_ecp_detailing_rule">When that detailing is not confirmed, R is taken as 85% of the value entered here and the spectrum and base shear are computed with it (clause 6-8-2-1), which allows the reduction only where the structure is analysed, designed and detailed to chapters 3, 4, 6 and 7.</string>
     <string name="seismic_sbc_ss">Ss (g)</string>

@@ -121,14 +121,21 @@ private fun zoneLabelForCode(code: SeismicCodeOption, zone: SeismicZone): String
     else zone.displayName
 
 /**
- * Ct of T1 = Ct x H^0.75, the three values ECP 201 Annex 8-B Eq. B-1 gives, in the code's own words: steel
- * moment-resisting frames, reinforced concrete moment-resisting frames, and all other structures. A selector,
- * not a typed field: the code tabulates these three and offers no others.
+ * Ct of T1 = Ct x H^0.75, the three rows ECP 201 Annex 8-B Eq. B-1 gives: steel moment-resisting frames,
+ * reinforced concrete frames together with braced steel frames, and all other structures. A selector, not a
+ * typed field: the code tabulates these three and offers no others.
+ *
+ * The labels are string resources, not literals: as literals the Arabic screen showed this dropdown in English.
+ * The 0.075 row names both systems the print puts in it. Naming only reinforced concrete frames sent a braced
+ * steel user to 0.050, a row the code does not give that system; the direction is conservative (a lower Ct
+ * lowers T1) but the label has to describe the row it selects.
  */
+private data class EcpCtOption(val ct: Double, val labelRes: Int)
+
 private val ECP_CT_OPTIONS = listOf(
-    0.075 to "0.075 - Reinforced concrete moment-resisting frames",
-    0.050 to "0.050 - All other structures",
-    0.085 to "0.085 - Steel moment-resisting frames"
+    EcpCtOption(0.075, R.string.seismic_ct_rc_and_braced_steel),
+    EcpCtOption(0.050, R.string.seismic_ct_all_other),
+    EcpCtOption(0.085, R.string.seismic_ct_steel_moment)
 )
 
 // ─── Local result holder (bridges domain → UI) ─────────────────────────────
@@ -659,12 +666,13 @@ fun SeismicScreen(
             }
 
             if (selectedCode == SeismicCodeOption.ECP_201) item {
+                val ctLabels = ECP_CT_OPTIONS.map { stringResource(it.labelRes) }
+                val selectedIndex = ECP_CT_OPTIONS.indexOfFirst { it.ct == selectedCt }
                 SbcSeismicDropdown(
                     stringResource(R.string.seismic_ecp_ct),
-                    selectedCt?.let { ct -> ECP_CT_OPTIONS.first { it.first == ct }.second }
-                        ?: stringResource(R.string.seismic_not_selected),
-                    ECP_CT_OPTIONS.map { it.second }
-                ) { selectedCt = ECP_CT_OPTIONS[it].first; result = null }
+                    if (selectedIndex >= 0) ctLabels[selectedIndex] else stringResource(R.string.seismic_not_selected),
+                    ctLabels
+                ) { selectedCt = ECP_CT_OPTIONS[it].ct; result = null }
             }
 
             if (selectedCode == SeismicCodeOption.ECP_201) item {
