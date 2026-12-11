@@ -1,7 +1,5 @@
 package com.civileg.app.domain.calculations.utils
 
-import com.civileg.app.testing.AwaitState
-
 import android.content.Context
 import android.graphics.Bitmap
 import androidx.test.core.app.ApplicationProvider
@@ -11,22 +9,16 @@ import com.civileg.app.db.StairDao
 import com.civileg.app.domain.calculations.base.StairAnalysisStatus
 import com.civileg.app.domain.calculations.base.StairSupportCondition
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.testing.AwaitState
 import com.civileg.app.utils.StairResultGate
 import com.civileg.app.viewmodel.StairViewModel
 import io.mockk.coVerify
 import io.mockk.mockk
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.setMain
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -44,16 +36,17 @@ import org.robolectric.annotation.Config
  *
  * Every assertion below is a guard that a reader could otherwise only take on trust.
  */
-@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class StairFailedCalculationGateTest {
 
-    private val dispatcher = UnconfinedTestDispatcher()
     private val context: Context get() = ApplicationProvider.getApplicationContext()
 
-    @Before fun setUp() = Dispatchers.setMain(dispatcher)
-    @After fun tearDown() = Dispatchers.resetMain()
+    // No Dispatchers.setMain here, on purpose. The design runs on Dispatchers.Default and the result is
+    // written to MutableLiveData when it comes back; an unconfined test dispatcher would resume that write on
+    // the Default worker thread, where LiveData's .value setter throws, the view model's catch would swallow
+    // it and the result would never appear. Left alone, Main is Robolectric's main looper, which is the
+    // thread LiveData accepts, and AwaitState pumps that looper until the result lands.
 
     private fun engine() = CalculatorEngine(mockk(relaxed = true))
 
