@@ -137,7 +137,7 @@ class PileFoundationViewModel @Inject constructor(
                     settlingLayerDepth = settlingLayerDepth
                 )
 
-                val res = designEngine.designPile(input)
+                val res = withContext(Dispatchers.Default) { designEngine.designPile(input) }
                 _result.value = res
                 _error.value = null
             } catch (e: IllegalArgumentException) {
