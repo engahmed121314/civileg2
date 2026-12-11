@@ -1,5 +1,7 @@
 package com.civileg.app.viewmodel
 
+import kotlinx.coroutines.Dispatchers
+
 import com.civileg.app.domain.entities.DesignCode
 
 import androidx.lifecycle.LiveData
@@ -76,7 +78,7 @@ class RetainingWallViewModel @Inject constructor(
         InputGuard.positive("preferredDiameter", preferredDiameter)
         InputGuard.positive("wallLength", wallLengthM)
 
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.Default) {
             _isLoading.value = true
             this@RetainingWallViewModel.wallLengthM = wallLengthM
             pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
