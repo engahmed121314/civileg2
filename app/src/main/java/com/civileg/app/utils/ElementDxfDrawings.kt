@@ -1398,7 +1398,9 @@ object ElementDxfDrawings {
                     block(bx, ty - 60.0, if (!dowelsOk) "NO DOWEL ENTERED, SO NO BOND LENGTH IS FORMED"
                         else "NO COMPRESSION BOND EQUATION FOR THIS CODE IN THE CALC")
                 }
-                block(bx, y0 + 620.0, if (dowelsOk) "DOWEL: ${cdat.barCount} Ø${fmt(cdat.barDiaMm)}, SAME SIZE AS THE COLUMN BARS" else "DOWEL: NOT DEFINED")
+                // At the foot of the column: the wrapped fallback above it can run to two lines, and at 620 the
+                // second line landed on this one (04-overlaps.txt, the pair the checker listed as "other").
+                block(bx, y0 + 160.0, if (dowelsOk) "DOWEL: ${cdat.barCount} Ø${fmt(cdat.barDiaMm)}, SAME SIZE AS THE COLUMN BARS" else "DOWEL: NOT DEFINED")
             }
 
             // ── 3. Excavation, formwork and blinding: the form's own three values ──
@@ -1426,7 +1428,9 @@ object ElementDxfDrawings {
                     ex.rect(fx, bottomY + blMm * k, fw, thicknessMm * k, "FOOTINGS")
                     ex.addLine2D(fx, groundY, fx, bottomY + blMm * k + thicknessMm * k, "COLUMNS")
                     ex.addLine2D(fx + fw, groundY, fx + fw, bottomY + blMm * k + thicknessMm * k, "COLUMNS")
-                    if (wsMm > 0.0) ex.addDimensionH(px, fx, groundY + 260.0, fmt(wsMm), offset = 80.0)
+                    // Below the pit, not above the ground line: above it the dimension's number landed on the
+                    // panel title (04-overlaps.txt, 59 percent).
+                    if (wsMm > 0.0) ex.addDimensionH(px, fx, bottomY - 220.0, fmt(wsMm), offset = 80.0)
                     if (exMm > 0.0) ex.addDimensionV(groundY, bottomY + blMm * k + thicknessMm * k, fx + fw + 150.0, fmt(exMm), offset = 80.0)
                     if (blMm > 0.0) ex.addText(fx + fw + 120.0, bottomY + blMm * k * 0.5, "PC ${fmt(blMm)}", ts * 0.85, "TEXT")
                 }
