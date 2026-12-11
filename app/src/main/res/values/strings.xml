@@ -2833,8 +2833,6 @@
     <string name="note_col_pm_outside">Strain-compatibility P-M check at e=%1$smm: outside the diagram</string>
     <string name="note_col_pm_limitation">Limitation: the moment capacity is a simplified strain-compatibility check that places half of the steel on each face. It does not use the real bar positions, so it can overestimate capacity for layouts with many intermediate bars. Treat the safe/unsafe label as a screening result, not a final interaction check.</string>
     <string name="note_col_pm_limitation_placed">Limitation: the moment capacity is a strain-compatibility screening check on the bars at their layout positions, not a full interaction-diagram check. Treat the safe/unsafe label as a screening result.</string>
-    <string name="note_col_short">Short column (λ=%1$s ≤ %2$s) — no moment magnification needed</string>
-    <string name="note_col_long">Long column (λ=%1$s > %2$s) — moment magnification required per ECP 203-2025 Table 6-7</string>
     <string name="note_col_shear_title">%1$s: Column Shear Design</string>
     <string name="note_col_vc">%1$s: Vc = 0.17√f\'c·b·d = %2$s kN</string>
     <string name="note_col_stirrups_required">Vu (%1$s kN) > Vc → Stirrups required</string>

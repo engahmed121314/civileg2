@@ -20,11 +20,6 @@ internal val noteRules: List<NoteRule> = listOf(
     NoteRule(Regex("""^Strain-compatibility P-M check at e=([\d.]+)mm: outside the diagram$"""), R.string.note_col_pm_outside),
     NoteRule(Regex("""^Limitation: the moment capacity is a strain-compatibility screening check.*$""", RegexOption.DOT_MATCHES_ALL), R.string.note_col_pm_limitation_placed),
     NoteRule(Regex("""^Limitation: the moment capacity is a simplified strain-compatibility check.*$""", RegexOption.DOT_MATCHES_ALL), R.string.note_col_pm_limitation),
-    NoteRule(Regex("""^Short column \(λ=([\d.]+) ≤ ([\d.]+)\) — no moment magnification needed$"""), R.string.note_col_short),
-    // The engine ends this note with its own citation, "per ECP 203-2025 Table 6-7" (ECPColumn.kt:308), and the rule
-    // demanded "§4-2-3". Same failure as the e_min rule above: the citation belongs to the emitter, so the pattern
-    // stops at the words that do not change and lets whatever citation the engine writes pass through.
-    NoteRule(Regex("""^Long column \(λ=([\d.]+) > ([\d.]+)\) — moment magnification required per """), R.string.note_col_long),
     // ECP prints no shear title. SBC writes "SBC 304: Column Shear Design" (SBCColumn.kt:202) and ACI writes
     // "ACI 318 §22.5: Column Shear Design" (ACIColumn.kt:667), so the code name is carried through as a capture
     // instead of being hardcoded to one code.
