@@ -654,7 +654,7 @@ class ECPShearWall : ShearWallDesign {
     // 5. COUPLING BEAM DESIGN
     // ══════════════════════════════════════════════════════════════════
 
-    // Coupling beams (ECP 203-2025 6-8-7): no sourced rule is implemented, so the function
+    // Coupling beams (ECP 203-2025 6-8-3-7): no sourced rule is implemented, so the function
     // returns null and the coupled-wall case is reported in the unassessed list. The former
     // body (0.15 diagonal trigger, 30% shear redistribution, transverse spacing rule) was
     // unsourced and is deleted rather than kept behind a null.
