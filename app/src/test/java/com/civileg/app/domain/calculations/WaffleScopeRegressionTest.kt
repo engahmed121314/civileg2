@@ -125,9 +125,28 @@ class WaffleScopeRegressionTest {
         assertEquals(247.0, r.ribDesignY!!.flexureReinforcement.requiredArea, 0.5)
     }
 
+    @Test fun `the effective span takes the greater of clear plus h and 1 point 05 clear, then caps`() {
+        // ECP 203-2025 6-2-1-1-1 item أ, printed: «مساوياً للبحر الخالص، مضافاً إليه سمك البلاطة أو ١٫٠٥ البحر
+        // الخالص أيهما أكبر على أن لا يزيد عن المسافة بين محاور الركائز». Greater of the two, then capped.
+        // The case in the test above has the cap binding below both candidates, so a min of all three gives the
+        // same answer there. These two cases have the cap clear of both, so the two rules disagree and the printed
+        // one is pinned: a short span on wide supports takes clear + h, a long span takes 1.05 clear.
+        val rule = com.civileg.app.domain.calculations.ecp.ECP2020JoistRules
+        // clear 2000, h 300, 400 mm supports each side: centre-to-centre 2400, max(2300, 2100) = 2300. A min of
+        // all three would return 2100.
+        assertEquals(2300.0, rule.simpleRibEffectiveSpanMm(2000.0, 300.0, 400.0, 400.0), 1e-9)
+        // clear 8000, h 300, 400 mm supports each side: centre-to-centre 8800, max(8300, 8400) = 8400. A min of
+        // all three would return 8300.
+        assertEquals(8400.0, rule.simpleRibEffectiveSpanMm(8000.0, 300.0, 400.0, 400.0), 1e-9)
+        // The cap still binds when it falls below both: clear 6000, h 350, 250 mm supports -> 6250.
+        assertEquals(6250.0, rule.simpleRibEffectiveSpanMm(6000.0, 350.0, 250.0, 250.0), 1e-9)
+    }
+
     @Test fun `the span basis is asked and the clear span becomes the effective span`() {
-        // ECP 203-2025 6-2-1-1-1(a): min(clear + h, 1.05 clear, centre-to-centre). Clear 6000 on 250 mm supports, h 350:
-        // min(6350, 6300, 6250) = 6250 mm, so the X rib needs more steel than the 6000 mm centre-to-centre default.
+        // ECP 203-2025 6-2-1-1-1(a): the greater of clear + h and 1.05 clear, capped at centre-to-centre.
+        // Clear 6000 on 250 mm supports, h 350: max(6350, 6300) = 6350, capped at 6250 = 6250 mm, so the X rib
+        // needs more steel than the 6000 mm centre-to-centre default. This case alone cannot tell the printed rule
+        // from a min of all three, because the cap binds below both candidates; the test above pins the difference.
         val c2c = engine.design(beam)
         val noWidth = engine.design(beam.copy(spanBasis = WaffleSlabDesign.SpanBasis.CLEAR))
         assertNull(noWidth.ribDesign)
