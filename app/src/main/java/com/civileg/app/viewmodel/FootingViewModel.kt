@@ -199,8 +199,10 @@ class FootingViewModel @Inject constructor(
                 transverseBarSpacingMm = res.transverseBottom?.spacing ?: 0.0,
                 columnWidthMm = res.column1Size.first,
                 columnDepthMm = res.column1Size.second,
-                fyMpa = solved?.fy ?: 0.0,
-                fcuMpa = solved?.fcu ?: 0.0,
+                // The design's own materials, carried on the result; the screen's values are the fallback for a result saved
+                // before the result carried them.
+                fyMpa = res.fyMpa.takeIf { it > 0.0 } ?: (solved?.fy ?: 0.0),
+                fcuMpa = res.fcuMpa.takeIf { it > 0.0 } ?: (solved?.fcu ?: 0.0),
                 code = res.code.name,
                 column = solved?.column,
                 soilPressureKpa = res.soilPressure,
@@ -260,7 +262,10 @@ class FootingViewModel @Inject constructor(
                 columnDepthMm = res.column1Size.second,
                 soilPressureKpa = res.soilPressure,
                 // The sheet says which row the design does not hold: a missing mark is a fact about the design, not a gap.
-                refusalNotes = com.civileg.app.domain.calculations.utils.FootingRowNotes.forResult(res)
+                refusalNotes = com.civileg.app.domain.calculations.utils.FootingRowNotes.forResult(res),
+                fyMpa = res.fyMpa.takeIf { it > 0.0 } ?: (solved?.fy ?: 0.0),
+                fcuMpa = res.fcuMpa.takeIf { it > 0.0 } ?: (solved?.fcu ?: 0.0),
+                code = res.code.name
             )
         }
         return com.civileg.app.utils.ElementDxfDrawings.footingSection(
