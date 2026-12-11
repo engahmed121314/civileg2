@@ -113,6 +113,32 @@ class SlabSupportBasisTest {
     }
 
     @Test
+    fun `the SBC and ACI note comes from their own text and from the recorded shape`() {
+        fun page(code: DesignCode, declared: SlabSupportCondition = SlabSupportCondition.UNSPECIFIED) = engine.designSlab(
+            lx = 2000.0, ly = 6000.0, deadLoad = 2.0, liveLoad = 3.0,
+            fcu = 30.0, fy = 400.0, ts = 120.0, preferredDiameter = 12,
+            code = code, supportCondition = declared
+        )
+
+        val sbc = page(DesignCode.SBC)
+        val sbcNote = sbc.suggestions.firstOrNull { it.startsWith("Support condition:") }
+        assertNotNull("an SBC slab must carry its own support-condition note, notes: ${sbc.suggestions}", sbcNote)
+        assertTrue("the note must cite the table their text keys the condition to, got: $sbcNote", sbcNote!!.contains("Table 7.3.1.1"))
+        assertTrue("the note must cite the clause that enters it, got: $sbcNote", sbcNote.contains("7.3.1.1"))
+        assertTrue("the note must name the recorded shape, got: $sbcNote", sbcNote.contains(sbc.analysisSupport!!.labelEn))
+        assertTrue("the note must say no continuous row is used, got: $sbcNote", sbcNote.contains("no continuous row"))
+
+        val aci = page(DesignCode.ACI)
+        val aciNote = aci.suggestions.firstOrNull { it.startsWith("Support condition:") }
+        assertNotNull("an ACI slab must carry the same note under its own name, notes: ${aci.suggestions}", aciNote)
+        assertTrue("the note must name ACI 318, got: $aciNote", aciNote!!.contains("ACI 318"))
+
+        val ecp = oneWay()
+        assertTrue("the SBC and ACI note must stay out of the ECP page, notes: ${ecp.suggestions}",
+            ecp.suggestions.none { it.contains("has no support-condition clause of its own") })
+    }
+
+    @Test
     fun `a result saved before the field existed comes back not recorded, not simply supported`() {
         // A JSON payload as an older build wrote it: no analysisSupport and no declaredSupportCondition keys at all.
         val legacy = """{"type":"SOLID","thickness":120.0,"isSafe":false,"code":"ECP","utilizationRatio":0.5}"""

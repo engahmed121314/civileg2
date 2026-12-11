@@ -2925,6 +2925,10 @@ class CalculatorEngine @Inject constructor(
                 if (defl != null) add(DesignSafetyCheck("Deflection", defl.value, defl.limit, defl.unit, defl.exempt, notAssessed = !defl.exempt, reason = if (defl.exempt) "" else defl.text))
                 if (crack != null) add(DesignSafetyCheck("Cracking", crack.value, crack.limit, crack.unit, crack.exempt, notAssessed = !crack.exempt, reason = if (crack.exempt) "" else crack.text))
             }
+            // One local decides both the recorded basis and the note that explains it, so the two cannot disagree.
+            val analysisShape = if (isTwoWay)
+                com.civileg.app.domain.calculations.base.SlabAnalysisSupport.TWO_WAY_PANEL_FOUR_EDGES_SIMPLY_SUPPORTED
+            else com.civileg.app.domain.calculations.base.SlabAnalysisSupport.ONE_WAY_STRIP_SIMPLY_SUPPORTED
             val serviceNotes = buildList {
                 // Gated to ECP on purpose. Both branches of this sentence name ECP 203-2025 Eq 6-4a, the Table 4-10
                 // waiver and the 6-2-1-2-1 thickness, and neither SBC 304 nor ACI 318 has those. Translating it for
@@ -2948,6 +2952,15 @@ class CalculatorEngine @Inject constructor(
                     defl.text.trim().replaceFirstChar { it.uppercase() }.trimEnd('.') + ".")
                 if (crack != null) add("Cracking: " + crack.text)
                 if (sbcAci) {
+                    // The SBC 304 texts carry no support-condition clause of their own. The condition enters through
+                    // 7.3.1.1, which keys the minimum solid-slab thickness to it through Table 7.3.1.1 and applies only
+                    // to slabs not supporting construction likely to be damaged by large deflections; past that, the
+                    // calculated limits of 7.3.2 govern. This page uses no continuous row, and a declared condition
+                    // changes neither the analysis nor the numbers, so the note says that instead of borrowing the
+                    // ECP sentence's structure.
+                    add("Support condition: " + (if (domainCode == DesignCode.ACI) "ACI 318" else "SBC 304") +
+                        " has no support-condition clause of its own. 7.3.1.1 enters it only through Table 7.3.1.1, which keys the minimum solid-slab thickness to the four cases (l/20 simply supported, l/24 one end continuous, l/28 both ends continuous, l/10 cantilever, times 0.4 + fy/700 for fy other than 420 by 7.3.1.1.1), and that table applies only to slabs not supporting construction likely to be damaged by large deflections; past that, the calculated limits of 7.3.2 govern. The analysis here is the " +
+                        analysisShape.labelEn + ", so no continuous row is used and a declared condition changes neither the analysis nor the numbers")
                     add("Code basis: SBC 304-CR-2018 clause numbers as printed" + (if (domainCode == DesignCode.ACI) ". ACI 318-14 evaluated from the SBC 304-CR-18 text, which adopts ACI 318-14 clause for clause" else ""))
                     add("Materials: f'c is the cylinder strength entered on the page, phi per Table 21.2.2 from the net tensile strain, strain limit 0.004 (7.3.3.1), shear phi = 0.75 (Table 21.2.1 b), Vc = 0.17 sqrt(f'c) b d (22.5.6.1 with Nu = 0; the printed 22.5.5.1 in this SBC copy shows only the Vu limit)")
                     add("Cover ${"%.0f".format(slabCover)} mm: Table 20.6.1.3.1 slab not exposed to weather or ground; exposure to weather (40 or 50 mm) is not asked on this page. d = h - cover - db/2 with db = $preferredDiameter mm")
@@ -3014,9 +3027,7 @@ class CalculatorEngine @Inject constructor(
                 // Set here, at the call site that makes the assumption, never defaulted: this is the shape the numbers
                 // were computed on. The one-way path is the simply supported strip for every code; the two-way path
                 // builds all four edges simply supported at :2802-2804 whichever code it is.
-                analysisSupport = if (isTwoWay)
-                    com.civileg.app.domain.calculations.base.SlabAnalysisSupport.TWO_WAY_PANEL_FOUR_EDGES_SIMPLY_SUPPORTED
-                else com.civileg.app.domain.calculations.base.SlabAnalysisSupport.ONE_WAY_STRIP_SIMPLY_SUPPORTED,
+                analysisSupport = analysisShape,
                 declaredSupportCondition = if (supportCondition == com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED)
                     null else supportCondition,
                 // Strength (engine) + the code's own minimum-thickness/deflection limit, so a
