@@ -223,8 +223,24 @@ jobs:
           done
           echo "ROBOLECTRIC_DEPS_DIR=$DIR" >> "$GITHUB_ENV"
 
+      # tee so the step below can read what failed. pipefail keeps the step's own
+      # verdict exactly as it was: a red Gradle run still fails this step.
       - name: Run unit tests
-        run: ./gradlew testFreeDebugUnitTest testPlayDebugUnitTest --no-daemon
+        run: |
+          set -o pipefail
+          ./gradlew testFreeDebugUnitTest testPlayDebugUnitTest --no-daemon 2>&1 | tee /tmp/unit-tests.log
+
+      # A red unit-test job used to carry one line, "exit code 1", and nothing else.
+      # When the failure was a compile error there was no test to name at all, only a
+      # Kotlin file and a line, and a lane that cannot build locally had to ask someone
+      # with artifact access to read it out. This prints the compile errors first, then
+      # the failing tests, as plain log lines, as ::error:: annotations and in the run
+      # summary. Reporting only: if: failure() plus continue-on-error, so it cannot
+      # change the job's verdict, and the script itself exits 0 whatever it finds.
+      - name: Name the failures
+        if: failure()
+        continue-on-error: true
+        run: python3 tools/ci/name_failures.py /tmp/unit-tests.log app/build/test-results
 
       - name: Generate JaCoCo coverage report
         run: ./gradlew :app:jacocoTestReport --no-daemon
