@@ -305,7 +305,7 @@ class ECPStaircase : StaircaseDesign {
         // Mumax = Rmax·fcu·b·d²/γc (Eq. 4-4) — i.e. K = Mu/(fcu·b·d²) ≤ Rmax/γc.
         // The previous "K_bal" (a/d = 0.9·εcu/(εcu+εy)) allowed K up to ~0.180 for
         // fy=420 where Table 4-1 caps K at 0.186/1.5 = 0.124 — about 45% unconservative.
-        val rMax = rMaxNoRedistribution(input.fy)
+        val rMax = ECP2025FlexureLimits.rMax(input.fy)
         val kMax = rMax / GAMMA_C
 
         val fs = input.fy / GAMMA_S
@@ -370,17 +370,17 @@ class ECPStaircase : StaircaseDesign {
             codeNotes.add("Minimum steel governs: ${String.format("%.0f", minSteelArea)} mm²/m (§6-2-1-2-3 item 1: ratio ≥ max(0.6/fy, class floor) of b×d)")
         }
 
-        codeNotes.add("K = ${String.format("%.4f", K)}, K_max = Rmax/γc = ${String.format("%.4f", kMax)} (Rmax = ${String.format("%.3f", rMax)} for fy = ${"%.0f".format(input.fy)}, Table 4-1, no redistribution)")
+        codeNotes.add("K = ${String.format("%.4f", K)}, K_max = Rmax/γc = ${String.format("%.4f", kMax)} (Rmax = ${String.format("%.3f", rMax)} for fy = ${"%.0f".format(input.fy)}, ${ECP2025FlexureLimits.TABLE_NAME})")
         codeNotes.add("Effective depth d = ${"%.0f".format(dEffective)} mm (h − 25 mm cover − ${"%.0f".format(mainBarRadiusMm)} mm bar radius; cover per Table 2-21 interior)")
 
         safetyChecks.add(StairSafetyCheck(
-            name = "Flexure (K ≤ Rmax/γc, Table 4-1)",
+            name = "Flexure (K ≤ Rmax/γc, ${ECP2025FlexureLimits.TABLE_NAME})",
             value = K, limit = kMax, unit = "",
             isSafe = K <= kMax,
             description = if (K <= kMax) {
-                "§4-2-1-2, Table 4-1 (no redistribution): K = ${"%.4f".format(K)} ≤ Rmax/γc = ${"%.4f".format(kMax)} (Rmax = ${"%.3f".format(rMax)} for fy = ${"%.0f".format(input.fy)}; Eq. 4-4 Mumax = Rmax·fcu·b·d²/γc)"
+                "§4-2-1-2, ${ECP2025FlexureLimits.TABLE_NAME}: K = ${"%.4f".format(K)} ≤ Rmax/γc = ${"%.4f".format(kMax)} (Rmax = ${"%.3f".format(rMax)} for fy = ${"%.0f".format(input.fy)}; Eq. 4-4 Mumax = Rmax·fcu·b·d²/γc)"
             } else {
-                "K = ${"%.4f".format(K)} exceeds Rmax/γc = ${"%.4f".format(kMax)} (Table 4-1, no redistribution): increase the waist thickness; compression steel per Eq. 4-5..4-7 is not implemented"
+                "K = ${"%.4f".format(K)} exceeds Rmax/γc = ${"%.4f".format(kMax)} (${ECP2025FlexureLimits.TABLE_NAME}): increase the waist thickness; compression steel per Eq. 4-5..4-7 is not implemented"
             }
         ))
 
@@ -679,7 +679,7 @@ class ECPStaircase : StaircaseDesign {
         val vKn = wu * ls / 2.0 + flightReactionKnM / 2.0
         val b = 1000.0
         val fs = fy / GAMMA_S
-        val kMax = rMaxNoRedistribution(fy) / GAMMA_C
+        val kMax = ECP2025FlexureLimits.kMax(fy)
         val kDivisor = 2.0 * 0.67 / GAMMA_C
         val minRatio = minMainSteelRatioSlab(fcu, fy)
         var radius = 6.0
@@ -725,14 +725,6 @@ class ECPStaircase : StaircaseDesign {
      * A grade between tabulated rows takes the next HIGHER grade, whose Rmax is the lower one. The printed table has no
      * note on grades between rows (printed 4-6), so interpolation is not prescribed; a grade above 700 takes the 700 row.
      */
-    private fun rMaxNoRedistribution(fy: Double): Double {
-        val table = listOf(
-            240.0 to 0.214, 350.0 to 0.196, 400.0 to 0.189, 420.0 to 0.186,
-            500.0 to 0.176, 600.0 to 0.165, 700.0 to 0.155
-        )
-        return (table.firstOrNull { fy <= it.first } ?: table.last()).second
-    }
-
     /**
      * Clause 6-2-1-2-3 item 1: one-way slab main steel ratio not less
      * than 0.6/fy of the actual concrete area, and not less than 0.25% for mild steel, or

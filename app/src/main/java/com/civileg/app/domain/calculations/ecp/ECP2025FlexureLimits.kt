@@ -13,6 +13,12 @@ package com.civileg.app.domain.calculations.ecp
  */
 object ECP2025FlexureLimits {
     const val GAMMA_C = 1.5
+
+    /**
+     * How the printed table is named on a row. Screens read this instead of typing the name beside
+     * the value, so a row cannot claim a table the values do not come from.
+     */
+    const val TABLE_NAME = "Table 4-1"
     private const val GAMMA_S = 1.15
     private const val BLOCK_DEPTH_FACTOR = 0.8   // 4-1-2-1 item 9: equivalent rectangular block a = 0.8 c
 
