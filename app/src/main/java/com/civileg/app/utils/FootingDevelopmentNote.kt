@@ -35,18 +35,28 @@ object FootingDevelopmentNote {
      */
     fun notes(code: String, fyMpa: Double, fcuMpa: Double, bars: List<Bar>): List<String> {
         if (fyMpa <= 0.0 || fcuMpa <= 0.0 || bars.isEmpty()) return emptyList()
+        // A bar with no length to develop is a geometry that does not exist, not a small number: a negative or zero
+        // available length prints the reason and stops, with no length and no comparison, and the other bars are still
+        // checked. This fires on the strap page for every design, where pad 1 is flush with the property line.
+        val noLength = bars.filter { it.availableMm <= 0.0 }
+        val measured = bars.filter { it.availableMm > 0.0 }
+        val reason = noLength.map { bar ->
+            "Anchorage of ${bar.mark}: NOT COMPUTED - the column face is at the bar's end, so the bar has no length to " +
+                "develop there and cannot be anchored within the pad"
+        }
+        if (measured.isEmpty()) return reason
         if (code == "ECP") {
-            return bars.map { bar ->
+            return reason + measured.map { bar ->
                 val ld = RcDevelopmentLength.ecpTension(fcuMpa, fyMpa, bar.diaMm)
                 "Anchorage of mark ${bar.mark} from the column face: required ld ${mm(ld.length)} mm (${ld.basis}), " +
                     "available ${mm(bar.availableMm)} mm: " + if (bar.availableMm >= ld.length) "OK" else "NOT SATISFIED"
             }
         }
         val table = if (code == "ACI") "ACI 318 25.4.2.3" else "SBC 304-CR-2018 Table 25.4.2.2"
-        val marks = if (bars.size == 1) "mark ${bars[0].mark}" else "marks ${bars.dropLast(1).joinToString(", ") { it.mark }} and ${bars.last().mark}"
-        val available = if (bars.size == 1) "${mm(bars[0].availableMm)} mm"
-        else bars.dropLast(1).joinToString(", ") { mm(it.availableMm) + " mm" } + " and " + mm(bars.last().availableMm) + " mm"
-        return listOf(
+        val marks = if (measured.size == 1) "mark ${measured[0].mark}" else "marks ${measured.dropLast(1).joinToString(", ") { it.mark }} and ${measured.last().mark}"
+        val available = if (measured.size == 1) "${mm(measured[0].availableMm)} mm"
+        else measured.dropLast(1).joinToString(", ") { mm(it.availableMm) + " mm" } + " and " + mm(measured.last().availableMm) + " mm"
+        return reason + listOf(
             "Anchorage of $marks from the column face: required ld NOT COMPUTED (the concrete input on this page is " +
                 "cube strength fcu = ${"%.1f".format(fcuMpa)} MPa and $table needs f'c); available $available"
         )

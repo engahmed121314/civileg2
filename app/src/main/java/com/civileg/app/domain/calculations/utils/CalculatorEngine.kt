@@ -595,7 +595,11 @@ class CalculatorEngine @Inject constructor(
         /** The table the cover was read from, or null when no table gave it (a cover the user typed). */
         val coverTable: String? = null,
         /** The row of that table, or the basis when the cover was the user's own input. */
-        val coverRow: String? = null
+        val coverRow: String? = null,
+        /** Cube strength the design was run at, MPa; 0 = not recorded and the sheet prints no anchorage note. */
+        val fcuMpa: Double = 0.0,
+        /** Steel yield the design was run at, MPa; 0 = not recorded, as [fcuMpa]. */
+        val fyMpa: Double = 0.0
     ) : Parcelable
 
     @Parcelize
@@ -4388,7 +4392,8 @@ class CalculatorEngine @Inject constructor(
                     formula = "", formulaWithValues = "", result = line,
                     codeReference = if (code == DesignCode.ECP) "(strap: Eq 4-46 punching, Eq 4-30 shear, Table 4-1 K-method; other clauses not compared)" else codeNoteRef(code)
                 )
-            }
+            },
+            fcuMpa = fcu, fyMpa = fy
         )
     }
 
