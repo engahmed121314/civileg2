@@ -2445,12 +2445,59 @@ class CalculatorEngine @Inject constructor(
         val flexureSafe = topRes.isSafe && bottomRes.isSafe && topMoment <= topCapacity + 1e-6 && bottomMoment <= bottomCapacity + 1e-6
 
         val concreteVolume = (width / 1000.0) * (height / 1000.0) * span
-        // The stirrup inputs are resolved once, here, and the same three values go into the takeoff and onto the
-        // result card. The sheet reads them from the result (BeamViewModel passes res.stirrups), so the schedule,
-        // the card and the BOQ cannot count a different set of stirrups: one spacing and no zone today, because
-        // this engine designs one spacing for the whole beam and computes no support zone.
+        // The stirrup inputs are resolved once, here, and the same values go into the takeoff and onto the result
+        // card. The sheet reads them from the result (BeamViewModel passes res.stirrups), so the schedule, the card
+        // and the BOQ cannot count a different set of stirrups.
+        //
+        // The engine owns both spacings: BeamSteelTakeoff weighs what it is given and refuses a call that brings no
+        // spacing, so nothing here may hand it a zero and expect it to derive one. The two numbers below are computed
+        // here, not deferred to the takeoff.
+        //
+        // The support zone and the middle spacing are computed here rather than passed as zero. The engine is its own
+        // oracle: the boundary is the section where the requirement has relaxed to the spacing the engine adopts at
+        // midspan, and it is found by asking the same designShear that designed the links, so the boundary cannot
+        // disagree with the design and no second copy of the shear rule is written in this file.
+        val stirrupZoneRoundingMm = 1.0
+        val halfSpanMm = span * 1000.0 / 2.0
+        fun stirrupSpacingAtSection(xMm: Double): Double {
+            // The demand is clamped at zero; the design is not skipped. A section with no shear still carries the
+            // minimum stirrups at the code's maximum spacing, and that is the spacing the engine adopts there.
+            // Returning zero made the midspan spacing zero on every symmetric span, where the shear at midspan is
+            // zero by statics, and the takeoff then refused the engine's own call for the spacing it was handed.
+            val vuAt = (vu - wu * (xMm / 1000.0)).coerceAtLeast(0.0)
+            return designShear(vuAt, effectiveDepth).stirrupSpacing
+        }
+        // Midspan carries the least shear, so its spacing is the widest the engine will adopt there: the code's
+        // maximum spacing, or the minimum-steel spacing where that is the tighter of the two on a wide beam.
+        // Where the bent-up bars have relaxed the adopted spacing, that relaxation has already priced the shear relief
+        // into the one spacing the card prints, so it is the midspan spacing too and the zones are not computed on top
+        // of it: the design has one spacing over the span.
+        val spacingAtMidspanMm = if (relaxAdopted) stirrupSpacing else stirrupSpacingAtSection(halfSpanMm)
+        val supportZoneMm = run {
+            if (spacingAtMidspanMm <= 0.0) return@run 0.0
+            var lo = 0.0
+            var hi = halfSpanMm
+            // Bounded at 40 halvings, which takes a 10 m half-span below a micrometre; the rounding below is what
+            // decides the number. The boundary reaches a takeoff, so it is rounded to 1 mm once, here: a boundary that
+            // differs in the last float digit is a stirrup count, and a weight, that changes between two runs on the
+            // same beam.
+            repeat(40) {
+                val mid = (lo + hi) / 2.0
+                if (stirrupSpacingAtSection(mid) >= spacingAtMidspanMm - 1e-9) hi = mid else lo = mid
+            }
+            // A boundary inside the rounding unit is no boundary: the face spacing already is the midspan spacing
+            // over the whole span, and a zone of a millimetre would print a zone that is not there.
+            if (hi < stirrupZoneRoundingMm) 0.0
+            else (ceil(hi / stirrupZoneRoundingMm) * stirrupZoneRoundingMm).coerceIn(0.0, halfSpanMm)
+        }
         val supportSpacingMm = stirrupSpacing
-        val supportZoneMm = 0.0
+        // One zone when the face spacing already is the midspan spacing: the degenerate case is a list of one, not a
+        // mode, and a zone length of zero is priced as one length over the span. BeamSteelTakeoff builds the list, so
+        // the drawing, the card and the count read one construction of it rather than three.
+        val stirrupZones: List<StirrupZone> = BeamSteelTakeoff.zones(
+            span * 1000.0, supportSpacingMm, spacingAtMidspanMm, supportZoneMm,
+            shearRes.numLegs, stirrupDia
+        )
         // One steel takeoff for the beam: the same lines, cut lengths and counts the sheet schedules, so the
         // results card, the schedule total and the BOQ print one number (BeamSteelTakeoff). It weighs what is
         // drawn: the sheet's cover (50 mm) and its support-zone rule, not the design cover, because the cut
@@ -2482,9 +2529,7 @@ class CalculatorEngine @Inject constructor(
             topCount = topRes.numberOfBars,
             stirrupDiaMm = stirrupDia,
             stirrupLegs = shearRes.numLegs,
-            supportSpacingMm = supportSpacingMm,
-            midSpacingMm = stirrupSpacing,
-            supportZoneMm = supportZoneMm,
+            zones = stirrupZones,
             code = code.name,
             fyMpa = fy,
             fcuMpa = fcu,
@@ -2601,8 +2646,11 @@ class CalculatorEngine @Inject constructor(
                 spacingIsNominal = shearRes.spacingIsNominal,
                 // The same three values the takeoff used: the sheet reads them here, so it schedules the count
                 // the card and the BOQ were weighed with.
-                spacingAtSupport = supportSpacingMm, spacingAtMidspan = stirrupSpacing,
-                condensationZoneLength = supportZoneMm
+                spacingAtSupport = supportSpacingMm, spacingAtMidspan = spacingAtMidspanMm,
+                condensationZoneLength = supportZoneMm,
+                // The same numbers the takeoff priced: the drawing reads these, so it draws the zones that were
+                // weighed rather than a second opinion about them.
+                zones = stirrupZones
             ),
             safetyChecks = safetyChecks,
             isSafe = flexureSafe && shearSafe && defCheck.isSafe,

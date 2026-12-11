@@ -28,7 +28,7 @@ class BeamStirrupLegsWeightTest {
             bottomDiaMm = r.reinforcementBottom.diameter.toDouble(), bottomCount = r.reinforcementBottom.numBars,
             topDiaMm = r.reinforcementTop.diameter.toDouble(), topCount = r.reinforcementTop.numBars,
             stirrupDiaMm = r.stirrups.diameter.toDouble(), stirrupLegs = r.stirrups.numLegs,
-            supportSpacingMm = r.stirrups.spacing, midSpacingMm = r.stirrups.spacing, supportZoneMm = 0.0,
+            zones = r.stirrups.zones,
             code = r.code.name, fyMpa = 360.0, fcuMpa = 25.0
         )
         assertEquals(takeoff.kg("3") + takeoff.kg("4"), r.stirrups.weightKg, 1e-6)

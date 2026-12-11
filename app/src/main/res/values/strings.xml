@@ -3921,6 +3921,11 @@
     <string name="beam_steel_weight">Steel weight</string>
     <string name="beam_stirrup_legs">Stirrup legs</string>
     <string name="beam_stirrup_branches">%1$d branches</string>
+    <string name="beam_stirrup_support_zone">Support zone</string>
+    <string name="beam_stirrup_support_zone_value">%1$s mm from the face at %2$s mm</string>
+    <string name="beam_stirrup_mid_spacing">Midspan stirrup spacing</string>
+    <string name="beam_stirrup_mid_spacing_cap">%1$s mm: the maximum spacing of the clause governs here</string>
+    <string name="beam_stirrup_mid_spacing_min">%1$s mm: the minimum stirrup steel governs here, not the maximum spacing</string>
     <string name="steel_anchor_bolt_dia">Bolt diameter (mm)</string>
     <string name="steel_anchor_hole_dia">Hole diameter (mm)</string>
     <string name="slab_no_design_produced">No design produced</string>

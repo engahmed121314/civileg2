@@ -122,6 +122,9 @@ object ElementDxfDrawings {
         val sSup = supportSpacingMm.coerceAtLeast(50.0)
         val sMid = (if (midSpacingMm > 0.0) midSpacingMm else supportSpacingMm).coerceAtLeast(50.0)
         val zone = if (supportZoneMm > 0.0) supportZoneMm.coerceAtMost(spanMm / 2.0) else spanMm / 4.0
+        // Declared out here, not inside the elevation block: the shapes and schedule section below hands the same list
+        // to the takeoff, so the stations drawn and the stations counted are one list.
+        val stirrupZones = BeamSteelTakeoff.zones(spanMm, sSup, sMid, zone, stirrupLegs, stirrupDiaMm)
         val f = 3.0 // section drawn at 3:1 so the bars are readable next to the full-span elevation; labels keep true mm
         val secBottom = 800.0
         val allElevY = secBottom + depthMm * f + 1100.0
@@ -152,12 +155,13 @@ object ElementDxfDrawings {
                 ex.addPolyline(pts, "0_REBAR_BOTTOM", closed = false)
             }
         }
-        var x = coverMm
+        // One walk: BeamSteelTakeoff.stirrupStations is the list the takeoff counts, so a station the schedule prices
+        // is a station the elevation draws, a zone boundary carries its own station, and no gap inside a zone is wider
+        // than that zone's spacing.
         var nSt = 0
-        while (x <= spanMm - coverMm) {
+        for (x in BeamSteelTakeoff.stirrupStations(spanMm, stirrupZones, coverMm)) {
             ex.addLine2D(x, elevY + coverMm, x, elevY + depthMm - coverMm, "0_REBAR_STIRRUP")
             nSt++
-            x += if (x < zone || x > spanMm - zone) sSup else sMid
         }
         ex.addLine2D(zone, elevY - 120.0, zone, elevY - 40.0, "TEXT")
         ex.addLine2D(spanMm - zone, elevY - 120.0, spanMm - zone, elevY - 40.0, "TEXT")
@@ -313,7 +317,7 @@ object ElementDxfDrawings {
             bottomDiaMm = bottomDiaMm, bottomCount = bottomCount,
             topDiaMm = topDiaMm, topCount = topCount,
             stirrupDiaMm = stirrupDiaMm, stirrupLegs = stirrupLegs,
-            supportSpacingMm = supportSpacingMm, midSpacingMm = midSpacingMm, supportZoneMm = supportZoneMm,
+            zones = stirrupZones,
             code = code, fyMpa = fyMpa, fcuMpa = fcuMpa
         )
         // The stirrup count is the takeoff's, not a second copy of the rule (BeamSteelTakeoff owns it).

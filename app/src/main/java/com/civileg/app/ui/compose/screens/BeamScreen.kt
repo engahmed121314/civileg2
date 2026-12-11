@@ -712,6 +712,23 @@ private fun BeamResultCard(result: CalculatorEngine.BeamResult) {
                 }
                 // [NEW] Display Multi-leg info
                 ResultRow(stringResource(R.string.beam_stirrup_legs), stringResource(R.string.beam_stirrup_branches, result.stirrups.numLegs))
+                // The two numbers the counts follow from, each with the rule that produced it: a reader who sees the
+                // count but not the reason cannot check the design.
+                if (result.stirrups.condensationZoneLength > 0.0) {
+                    ResultRow(
+                        stringResource(R.string.beam_stirrup_support_zone),
+                        stringResource(R.string.beam_stirrup_support_zone_value,
+                            "%.0f".format(result.stirrups.condensationZoneLength),
+                            "%.0f".format(result.stirrups.spacingAtSupport))
+                    )
+                }
+                ResultRow(
+                    stringResource(R.string.beam_stirrup_mid_spacing),
+                    if (result.stirrups.spacingAtMidspan >= 200.0 - 1e-9)
+                        stringResource(R.string.beam_stirrup_mid_spacing_cap, "%.0f".format(result.stirrups.spacingAtMidspan))
+                    else
+                        stringResource(R.string.beam_stirrup_mid_spacing_min, "%.0f".format(result.stirrups.spacingAtMidspan))
+                )
             } else {
                 ResultRow(stringResource(R.string.stirrups), result.stirrups.description)
             }
