@@ -248,8 +248,11 @@ object BoqCatalogue {
             id = "b034",
             sourceNo = "34",
             section = TradeSection.CLADDING,
-            unit = BoqUnit.M3,
-            dataIssue = DataIssue.UNIT_CONFLICT,
+            // The workbook's unit cell prints م3 while the item's own wording and every one of its
+            // components are per square metre. Confirmed by the office on 11 Dec 2026: square metre, and
+            // the م3 cell is a data-entry error. The printed cell is kept in sourceUnitPrinted.
+            unit = BoqUnit.M2,
+            sourceUnitPrinted = "م3",
             descriptionAr = "بالمتر المسطح توريد و تركيب أرضيات سيراميك فرز أول و من عينة معتمدة و بمونة مكونة من 300كجم/م3 رمل و محمل علي البند ملئ الفواصل (العراميس) بين البلاط في الأتجاهين بمادة أيبوكسية باللون المطلوب و تركيب القطع الخاصة من نفس النوعية لون البلاط و التي تركب في الأركان و بروز الأعمدة و بين الحوائط و الأرضيات و طبقا للمواصفات اللفنية و أصول الصناعة لزوم دورات المياه و الأوفيس."
         ),
         CatalogueItem(
@@ -570,7 +573,17 @@ data class CatalogueItem(
     val unit: BoqUnit,
     val descriptionAr: String,
     /** A defect found in the source workbook. Shown as a warning on the row; nothing is corrected silently. */
-    val dataIssue: DataIssue? = null
+    val dataIssue: DataIssue? = null,
+    /**
+     * The unit the source workbook prints, when the office has confirmed a different one. Null when the
+     * workbook's cell and the confirmed unit agree.
+     *
+     * It is kept rather than overwritten: the workbook still says what it says, and a reader of this item
+     * can see both the cell and the correction. A line imported from that workbook is read in [unit] and
+     * the import says out loud which cell it corrected - the same rule as everywhere else here, that a
+     * correction is shown and never silent.
+     */
+    val sourceUnitPrinted: String? = null
 )
 
 /** A known defect in the source workbook. The item is priced as stated and flagged; no value is changed. */
