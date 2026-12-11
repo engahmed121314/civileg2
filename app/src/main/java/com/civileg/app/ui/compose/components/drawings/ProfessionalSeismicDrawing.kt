@@ -369,7 +369,7 @@ fun ProfessionalSeismicDrawing(
                 DesignCode.SBC -> "Site Coeff. Fa"
             }
             val rows = listOf(
-                listOf("Base Shear Vb", String.format(loc, "%.1f kN", safeBaseShear)),
+                listOf("Base Shear Fb", String.format(loc, "%.1f kN", safeBaseShear)),
                 listOf("Total Weight W", String.format(loc, "%.0f kN", safeWeight)),
                 listOf(zoneRowLabel, String.format(loc, "%.3f", zoneFactor)),
                 listOf(soilRowLabel, String.format(loc, "%.2f", soilFactor)),

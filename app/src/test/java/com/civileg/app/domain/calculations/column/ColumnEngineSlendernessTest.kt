@@ -122,22 +122,32 @@ class ColumnEngineSlendernessTest {
         assertTrue(ceilingRow(r)!!.isSafe)
     }
 
-    // ── The row is not assessed when an input is missing, and the design still runs ──
+    // ── The row is not assessed when an input is missing, and the design is refused rather than assumed ──
 
     @Test
-    fun missingBracingChecksTheColumnAsBracedAndSaysSoInPlainWords() {
+    fun missingBracingRefusesTheDesignAndTheRowsSayTheCheckDidNotRun() {
         val r = design(bracing = null)
         assertFalse(r.slendernessAssessed)
         assertEquals(ColumnSlendernessInputs.KEY_BRACING, r.slendernessNotAssessedInputs)
-        // The rows are printed: a row that vanishes leaves the reader unable to see what the column was checked against.
-        assertNotNull(slendernessRow(r))
-        assertNotNull(ceilingRow(r))
-        // The numbers are the ones this engine produced when bracing was not an input: He = Ho, braced.
-        assertEquals(10000.0, r.slendernessEffectiveLengthMm, 1e-6)
-        assertEquals(25.0, r.slenderness, 1e-9)
+        // The rows are printed: a row that vanishes leaves the reader unable to see what was not checked.
+        val slenderness = slendernessRow(r)
+        val ceiling = ceilingRow(r)
+        assertNotNull(slenderness)
+        assertNotNull(ceiling)
+        assertTrue("the Slenderness row says the check did not run", slenderness!!.notAssessed)
+        assertTrue("and so does the Table 6-8 row", ceiling!!.notAssessed)
         assertTrue(
-            "the warning says what was assumed, in plain words",
-            r.warnings.any { it.contains("was not entered") && it.contains("checked as braced") }
+            "the reason names the missing input and what it is for",
+            slenderness.reason.orEmpty().contains("bracing condition") &&
+                slenderness.reason.orEmpty().contains("effective length")
+        )
+        // Nothing is claimed on a length that was not formed, and nothing reads as a pass.
+        assertFalse("no verdict on a column that was not checked", r.isSlender)
+        assertFalse(r.isSafe)
+        assertFalse("never a pass", slenderness.isSafe)
+        assertTrue(
+            "the warning says the column was not designed, in plain words",
+            r.warnings.any { it.startsWith("Not designed:") && it.contains("bracing condition") }
         )
         assertTrue(
             "no NOT ASSESSED wording on the page",
@@ -151,7 +161,7 @@ class ColumnEngineSlendernessTest {
         assertFalse(r.slendernessAssessed)
         assertEquals(ColumnSlendernessInputs.KEY_END_CONDITION, r.slendernessNotAssessedInputs)
         assertNotNull(slendernessRow(r))
-        // Every other check still runs: the design exists and has steel in it.
+        // The steel is still computed: the refusal withholds the verdict, not the section.
         assertTrue(r.reinforcementArea > 0.0)
     }
 
@@ -168,15 +178,19 @@ class ColumnEngineSlendernessTest {
     }
 
     @Test
-    fun theCalculationSheetStatesTheBracedAssumptionInsteadOfWithholdingTheNumbers() {
+    fun theCalculationSheetDoesNotClaimABasisItDidNotUse() {
         val r = design(bracing = null)
         val step = r.calculationSteps.first { it.stepNumber == 5 }
-        assertTrue("the step still prints lambda", step.formulaWithValues.contains("λ = He/t"))
-        assertTrue("and says what was assumed", step.formulaWithValues.contains("checked as braced"))
-        assertTrue("the result is a result, not a blank", step.result.contains("checked as braced"))
+        assertTrue("the step says which input is missing", step.formulaWithValues.contains("bracing condition"))
+        assertTrue("and what it is for", step.formulaWithValues.contains("effective length"))
+        assertTrue("the result is a refusal, not a number", step.result.startsWith("Not designed"))
+        assertFalse(
+            "no lambda printed as this column's own",
+            step.formulaWithValues.contains("λ = He/t = ")
+        )
         assertTrue(
-            "no NOT ASSESSED wording on the page",
-            !step.result.contains("NOT ASSESSED") && !step.formulaWithValues.contains("NOT ASSESSED")
+            "and no assumed basis claimed anywhere",
+            !step.result.contains("checked as braced") && !step.formulaWithValues.contains("checked as braced")
         )
     }
 

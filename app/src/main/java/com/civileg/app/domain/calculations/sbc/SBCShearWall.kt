@@ -10,9 +10,9 @@ import kotlin.math.*
  * SBC 304 Shear Wall Design Implementation
  *
  * References:
- *  - SBC 304 §6-7: Structural walls (general provisions)
- *  - SBC 304 §4-2: Flexural design (K-method with fcu directly)
- *  - SBC 304 §4-3: Shear design
+ *  - SBC 304 §11: Structural walls (general provisions)
+ *  - SBC 304 §22.3: Flexural design (K-method with fcu directly)
+ *  - SBC 304 §22.5: Shear design
  *  - SBC 304 §4-2-6: Ties and confinement
  *
  * Key SBC differences from ACI 318:
@@ -36,7 +36,7 @@ import kotlin.math.*
 class SBCShearWall : ShearWallDesign {
 
     companion object {
-        // Material safety factors — SBC 304 §4
+        // Material safety factors — SBC 304 §4.2
 
         // Strength reduction factors — SBC 304
         private const val PHI_FLEXURE = 0.9
@@ -49,7 +49,7 @@ class SBCShearWall : ShearWallDesign {
         private const val EPSILON_CU = 0.003
         private const val ES = 200000.0
 
-        // Reinforcement limits — SBC 304 §6-7
+        // Reinforcement limits — SBC 304 §11.6
         private const val RHO_V_MIN = 0.0025
         private const val RHO_H_MIN = 0.0025
         private const val RHO_V_MAX = 0.06
@@ -79,7 +79,7 @@ class SBCShearWall : ShearWallDesign {
         val safetyChecks = mutableListOf<ShearWallSafetyCheck>()
 
         codeNotes.add(CodeReference.SBC.SW_SHEAR)
-        codeNotes.add("SBC 304 §6-7: Shear Wall Design")
+        codeNotes.add("SBC 304 §11: Shear Wall Design")
         codeNotes.add("Wall Type: ${input.wallType.displayName}")
         codeNotes.add("SBC 304 Table 21.2.1: φ_flex = $PHI_FLEXURE, φ_shear = $PHI_SHEAR, φ_tied = $PHI_AXIAL - SBC 304 has no γc/γs material factors")
 
@@ -206,7 +206,6 @@ class SBCShearWall : ShearWallDesign {
             flexuralOk = flexOk, momentCapacity = phiMn, axialCapacity = phiPn,
             compressionDepth = a, neutralAxisDepth = c, verticalReinforcement = vertRebar,
             boundaryElementType = BoundaryElementType.NONE, boundaryElementReinforcement = null,
-            shearOk = sbcShear?.check?.isSafe ?: false,
             shearCapacity = Double.NaN,
             concreteShearCapacity = Double.NaN, steelShearCapacity = Double.NaN,
             horizontalReinforcement = horzRebar,
@@ -351,7 +350,7 @@ class SBCShearWall : ShearWallDesign {
 
     /**
      * In-plane wall shear, SBC 304-CR-18. The entered strength is used as f'c (SBC 304 is cylinder based and gives
-     * no cube conversion); normal weight concrete, lambda = 1; fyt = fyv capped at 420 MPa (22.5.3.3 with Table 20.2.2.4a, printed 174 and 162), no gamma_s in SBC 304; d = 0.8 lw (11.5.4.2);
+     * no cube conversion); normal weight concrete, lambda = 1; fyt = fyv capped at 420 MPa (22.5.3.3 with Table 20.2.2.4a), no gamma_s in SBC 304; d = 0.8 lw (11.5.4.2);
      * phi = 0.75 (Table 21.2.1 b); h = wall thickness; Av = both curtains per spacing.
      *  ORDINARY: 11.5.4: Vn = Vc + Vs (11.5.4.4), Vc = 0.17 lambda sqrt(f'c) h d, compression (11.5.4.5, Table 11.5.4.6 a),
      *   Vs = Av fyt d / s (11.5.4.8), Vn <= 0.83 sqrt(f'c) h d (11.5.4.3), rho_t >= 0.0025 (11.6.2 b), s <= min(lw/5, 3h, 450) (11.7.3.1).
@@ -429,7 +428,7 @@ class SBCShearWall : ShearWallDesign {
 
     /**
      * Calculate nominal flexural (Mn) and axial (Pn) capacity.
-     * Uses K-method per SBC 304 §4-2 with fcu directly.
+     * Uses K-method per SBC 304 §22.3 with fcu directly.
      * φ factors are applied in designWall, not here.
      *
      * @return Pair<Mn_kN_m, Pn_kN> (nominal, before φ)
@@ -511,7 +510,7 @@ class SBCShearWall : ShearWallDesign {
     }
 
     // ══════════════════════════════════════════════════════════════════
-    // 3. SHEAR STRENGTH — SBC 304 §4-3
+    // 3. SHEAR STRENGTH — SBC 304 §22.5
     // ══════════════════════════════════════════════════════════════════
 
     /**
@@ -597,7 +596,7 @@ class SBCShearWall : ShearWallDesign {
     }
 
     // ══════════════════════════════════════════════════════════════════
-    // 4. BOUNDARY ELEMENT DESIGN — SBC 304 §6-7
+    // 4. BOUNDARY ELEMENT DESIGN — SBC 304 §11
     // ══════════════════════════════════════════════════════════════════
 
     /**
@@ -720,7 +719,7 @@ class SBCShearWall : ShearWallDesign {
     }
 
     // ══════════════════════════════════════════════════════════════════
-    // 5. COUPLING BEAM DESIGN — SBC 304 §6-7
+    // 5. COUPLING BEAM DESIGN — SBC 304 §11
     // ══════════════════════════════════════════════════════════════════
 
     override fun designCouplingBeam(input: ShearWallInput): CouplingBeamResult? {
@@ -940,19 +939,31 @@ class SBCShearWall : ShearWallDesign {
         val reqAreaPerMeter = designAsvPerS * 1000.0
 
         val maxSpacing = minOf(Lw / 5.0, 3 * bw, 450.0)
+        val minSpacing = 75.0  // buildability floor, not an achieved spacing
 
-        var selDia = 10.0
-        var selSpacing = 200.0
-        var selCount = 5
-
+        // A diameter provides designAsvPerS at asBar / designAsvPerS mm. When that falls below the floor the
+        // bar cannot provide the ratio at a spacing anyone can build, so the loop moves to the next diameter.
+        // The previous version coerced the required spacing up to the floor and then tested the coerced value
+        // against the floor, so that test could not fail: it always took the first bar, 8 mm at 75 mm, and
+        // reported 670 mm2/m against the 750 this function had just computed as its own minimum.
+        var selDia = SMALL_BAR_DIAMETERS.last()
+        var selSpacing = minSpacing
+        var met = false
         for (dia in SMALL_BAR_DIAMETERS) {
-            val barArea = PI * dia * dia / 4
-            val spacing = (barArea / designAsvPerS).coerceIn(75.0, maxSpacing)
-            val barsPerMeter = (1000.0 / spacing).toInt().coerceAtLeast(2)
-            if (spacing >= 75.0 && spacing <= maxSpacing) {
-                selDia = dia; selSpacing = spacing; selCount = barsPerMeter; break
-            }
+            val required = PI * dia * dia / 4 / designAsvPerS
+            if (required < minSpacing) continue
+            selDia = dia
+            selSpacing = minOf(required, maxSpacing)
+            met = true
+            break
         }
+        // No diameter meets the ratio at the floor: the largest bar at the floor is the most steel a buildable
+        // wall takes, and the ratio returned below reports the shortfall instead of hiding it behind the floor.
+        if (!met) {
+            selDia = SMALL_BAR_DIAMETERS.last()
+            selSpacing = minSpacing
+        }
+        val selCount = (1000.0 / selSpacing).toInt().coerceAtLeast(2)
 
         val provAreaPerMeter = PI * selDia * selDia / 4 * 1000.0 / selSpacing
 
@@ -981,7 +992,7 @@ class SBCShearWall : ShearWallDesign {
     }
 
     // ══════════════════════════════════════════════════════════════════
-    // 12. DEVELOPMENT LENGTH — SBC 304 §5-2
+    // 12. DEVELOPMENT LENGTH — SBC 304 §25.4
     // ══════════════════════════════════════════════════════════════════
 
     /**
@@ -997,7 +1008,7 @@ class SBCShearWall : ShearWallDesign {
     }
 
     // ══════════════════════════════════════════════════════════════════
-    // 13. MINIMUM WALL THICKNESS — SBC 304 §6-7
+    // 13. MINIMUM WALL THICKNESS — SBC 304 §11
     // ══════════════════════════════════════════════════════════════════
 
     private fun checkMinThickness(input: ShearWallInput): Pair<Boolean, Double> {

@@ -29,6 +29,8 @@ class DeepBeamDesignTest {
         live: Double = 10.0,
         point: Double = 0.0,
         providedTie: Double = 0.0,
+        providedStirrup: Double = 157.0,
+        spacing: Double = 150.0,
         continuous: Boolean = false
     ) = DeepBeamInput(
         code = code,
@@ -41,6 +43,8 @@ class DeepBeamDesignTest {
         liveLoad = live,
         pointLoad = point,
         providedTieArea = providedTie,
+        providedStirrupArea = providedStirrup,
+        stirrupSpacing = spacing,
         isContinuous = continuous
     )
 
@@ -157,11 +161,23 @@ class DeepBeamDesignTest {
     }
 
     @Test
-    fun `minimum reinforcement is zero point two five percent of b h`() {
+    fun `minimum tie reinforcement is the 9_6_1_2 minimum on bw d`() {
+        // ECP, fcu = 30 MPa, fy = 400 MPa, b = 300 mm, h = 1000 mm, cover 40 mm: d = 1000 - 40 - 10 = 950 mm.
+        // 0.25*sqrt(30)/400 = 0.003423 and 1.4/400 = 0.0035, so 1.4/fy governs.
+        // minimum = 0.0035 * 300 * 950 = 997.5 mm2 (the old 0.0025*b*h gave 750 mm2)
         val result = design.design(input())
-        assertEquals(0.0025 * 300.0 * 1000.0, result.minimumReinforcement, 1e-9)
+        assertEquals(997.5, result.minimumReinforcement, 1e-6)
         assertEquals(0.0, result.tieAreaProvided, 1e-9)
         assertFalse(result.isSafe)
+    }
+
+    @Test
+    fun `minimum tie reinforcement is governed by concrete strength at high fcu`() {
+        // ECP, fcu = 45 MPa, fy = 400 MPa, b = 300 mm, d = 950 mm.
+        // 0.25*sqrt(45)/400 = 0.0041926 beats 1.4/400 = 0.0035, so the strength term governs.
+        // minimum = 0.0041926 * 300 * 950 = 1194.9 mm2
+        val result = design.design(input(fcu = 45.0))
+        assertEquals(1194.9, result.minimumReinforcement, 0.05)
     }
 
     @Test
@@ -193,6 +209,62 @@ class DeepBeamDesignTest {
         assertFalse(result.isDeepBeam)
         assertFalse(result.isSafe)
         assertTrue(result.warnings.any { it.contains("not classified") })
+    }
+
+    // ── Distributed web steel ─────────────────────────────────────────
+
+    @Test
+    fun `the distributed minimum is a section total and carries its clause`() {
+        val result = design.design(input(code = DeepBeamCode.SBC))
+        // 0.0025 x 300 mm x 1000 = 750 mm2 per metre, the same requirement in both directions.
+        assertTrue(result.notes.any { it.contains("9.9.3.1") && it.contains("750") && it.contains("not per face") })
+        assertTrue(result.notes.any { it.contains("neither counts toward the other") })
+    }
+
+    @Test
+    fun `a section with no distributed steel fails the web check`() {
+        val result = design.design(input(code = DeepBeamCode.SBC, providedStirrup = 0.0))
+        assertFalse(result.isSafe)
+        assertTrue(result.warnings.any { it.contains("Distributed transverse steel") })
+        assertFalse(result.checks.first { it.name == "Distributed transverse steel Av" }.passed)
+    }
+
+    @Test
+    fun `the spacing cap is the lesser of d over five and 300 mm`() {
+        // depth 1000, cover 40, bar allowance 10 gives d = 950, so d/5 = 190 mm governs over 300.
+        val atCap = design.design(input(code = DeepBeamCode.SBC, providedStirrup = 157.0, spacing = 190.0))
+        assertTrue(atCap.checks.first { it.name == "Distributed steel spacing s" }.passed)
+        val overCap = design.design(input(code = DeepBeamCode.SBC, providedStirrup = 157.0, spacing = 250.0))
+        assertFalse(overCap.checks.first { it.name == "Distributed steel spacing s" }.passed)
+        assertTrue(overCap.warnings.any { it.contains("9.9.4.3") })
+    }
+
+    @Test
+    fun `ECP takes its own ratio and its own spacing cap`() {
+        // ECP 203 4-2-4-6-7-1 item ك: 0.0030 at fy <= 240, 0.0025 above, spacing capped at 200 mm.
+        val lowFy = design.design(input(code = DeepBeamCode.ECP, fy = 240.0))
+        assertTrue(lowFy.notes.any { it.contains("4-2-4-6-7-1") && it.contains("900") })
+        assertTrue(
+            "the ECP card names the two spacings separately: ${lowFy.notes}",
+            lowFy.notes.any { it.contains("s_v and s_h") && it.contains("200") }
+        )
+        val highFy = design.design(input(code = DeepBeamCode.ECP, fy = 400.0))
+        assertTrue(highFy.notes.any { it.contains("750") })
+        val wideSpacing = design.design(input(code = DeepBeamCode.ECP, providedStirrup = 157.0, spacing = 250.0))
+        assertFalse(wideSpacing.checks.first { it.name == "Distributed steel spacing s" }.passed)
+        assertTrue(
+            "the card says the ratio was chosen by grade: ${lowFy.notes}",
+            lowFy.notes.any { it.contains("chosen by grade") }
+        )
+    }
+
+    @Test
+    fun `the grade note belongs to ECP alone`() {
+        // SBC and ACI do not branch on a grade at all, so the sentence would be noise on their cards.
+        val sbc = design.design(input(code = DeepBeamCode.SBC))
+        assertFalse(sbc.notes.any { it.contains("chosen by grade") })
+        val aci = design.design(input(code = DeepBeamCode.ACI))
+        assertFalse(aci.notes.any { it.contains("chosen by grade") })
     }
 
     // ── Validation ────────────────────────────────────────────────────

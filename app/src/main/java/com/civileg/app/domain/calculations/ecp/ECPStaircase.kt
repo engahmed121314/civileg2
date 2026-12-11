@@ -176,7 +176,11 @@ class ECPStaircase : StaircaseDesign {
         // w_horiz = 1.4×dead/cos(θ) + 1.6×live (مُسقط أفقياً)
         // §2-3-1: Load combination factors γg=1.4, γq=1.6
         val cosThetaSafe = cosTheta.coerceAtLeast(0.1)  // Prevent division by near-zero cos(θ)
-        val horizontalLoad = GAMMA_G * input.deadLoad / cosThetaSafe + GAMMA_Q * input.liveLoad
+        // The dead load is per square metre of stair in plan, not per metre along the slope: the page asks
+        // for "Dead Load (kN/m²)" and the engine's own landing line reads it that way, subtracting the waist
+        // self-weight as 25 x t / cos(theta) to recover the finishes. Dividing it by cos again counted the
+        // slope twice on the self-weight and applied a slope factor to finishes that have none.
+        val horizontalLoad = GAMMA_G * input.deadLoad + GAMMA_Q * input.liveLoad
         val factoredOnSlope = horizontalLoad * cosTheta  // kN/m² on slope
 
         codeNotes.add("Factored horizontal load = ${String.format("%.2f", horizontalLoad)} kN/m²")
@@ -383,12 +387,14 @@ class ECPStaircase : StaircaseDesign {
         // Minimum main steel — §6-2-1-2-3 item 1:
         // ratio ≥ 0.6/fy of the effective concrete area (b×d), and ≥ 0.25% for mild steel
         // or 0.15% (fcu ≤ 30) / 0.18% (fcu ≥ 40) for high-strength steel, linear between.
-        // Steel class follows the grade implied by fy (≤ 280 mild, higher = high-strength).
+        // Steel class follows the grade implied by fy: at or below EcpMinSteel.MILD_STEEL_MAX_FY (240, the plain-bar
+        // grade) the 0.25 per cent floor applies; above it the high-strength floor by fcu. The sentence below reads
+        // the same constant, so the sheet cannot name a floor the design did not use.
         safetyChecks.add(StairSafetyCheck(
             name = "Minimum main steel (§6-2-1-2-3)",
             value = mainRebarArea, limit = minSteelArea, unit = "mm²/m",
             isSafe = mainRebarArea >= minSteelArea,
-            description = "§6-2-1-2-3 item 1: ratio ≥ max(0.6/fy = ${"%.3f".format(0.6 / input.fy * 100)}%, ${if (input.fy <= 280.0) "0.25% mild" else "0.15/0.18% high-strength by fcu"} floor) of b×d; required ${"%.0f".format(minSteelArea)} mm²/m, provided ${"%.0f".format(mainRebarArea)} mm²/m. Steel class taken from fy = ${"%.0f".format(input.fy)} MPa", direction = CheckDirection.MINIMUM
+            description = "§6-2-1-2-3 item 1: ratio ≥ max(0.6/fy = ${"%.3f".format(0.6 / input.fy * 100)}%, floor ${"%.2f".format(EcpMinSteel.floorRatio(input.fcu, input.fy) * 100)}% (${if (input.fy <= EcpMinSteel.MILD_STEEL_MAX_FY) "mild steel" else "high-strength steel, by fcu"})) of b×d; required ${"%.0f".format(minSteelArea)} mm²/m, provided ${"%.0f".format(mainRebarArea)} mm²/m. Steel class taken from fy = ${"%.0f".format(input.fy)} MPa", direction = CheckDirection.MINIMUM
         ))
         val rho = mainRebarArea / (b * d)
 

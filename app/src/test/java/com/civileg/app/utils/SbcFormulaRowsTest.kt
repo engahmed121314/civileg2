@@ -79,16 +79,33 @@ class SbcFormulaRowsTest {
             "the SBC rows do not go through FormulaItem",
             screen.contains("SbcFormulaRows.rows().forEach { FormulaItem(it) }")
         )
+        // The ECP card prints Fb, not V: Eq. (8-16) is Fb = Sd(T1) x lambda x W / g, and Eq. (8-18) is the
+        // floor force as a share of that Fb. The row that used to read "V = Sd(T1) x W" is gone because it was
+        // not that equation: it carried the wrong symbol and it dropped lambda, which (8-16) defines as part of it.
         assertTrue(
             "the ECP rows are not all still there",
             listOf(
-                "FormulaItem(\"V = Sd(T₁) × W\")",
                 "FormulaItem(stringResource(R.string.seismic_formula_period))",
-                "FormulaItem(\"Fi = (Wi × hi) / Σ(Wj × hj) × V\")",
+                "FormulaItem(\"Fi = (Wi × hi) / Σ(Wj × hj) × Fb  (Eq. 8-18)\")",
                 "FormulaItem(stringResource(R.string.seismic_formula_v))",
                 "FormulaItem(stringResource(R.string.seismic_formula_mot))"
             ).all { screen.contains(it) }
         )
+        assertTrue(
+            "the row that dropped lambda is back on the card",
+            !screen.contains("FormulaItem(\"V = Sd(T₁) × W\")")
+        )
+        assertTrue(
+            "a floor force row still multiplies by V",
+            !screen.contains("× hj) × V\")")
+        )
+        // The symbol and the correction factor are pinned on the printed row itself, in both languages, because a
+        // row count is what let a wrong equation sit on this card: five rows were there, one of them was not (8-16).
+        for (locale in listOf("values/strings.xml", "values-ar/strings.xml")) {
+            val row = stringsSource(locale).substringAfter("name=\"seismic_formula_v\"").substringBefore("</string>")
+            assertTrue("$locale: the base shear row does not print Fb: $row", row.contains("Fb = Sd(T1)"))
+            assertTrue("$locale: the base shear row drops lambda: $row", row.contains("λ"))
+        }
         assertEquals("one FormulaItem, one text style", 1, Regex("""private fun FormulaItem\(""").findAll(screen).count())
         // One function, one size, no lane inside it: both lanes' rows are drawn by the same FormulaItem, so the two
         // cards cannot end up in two registers.
@@ -103,6 +120,14 @@ class SbcFormulaRowsTest {
         val candidates = listOf(File(relative), File("src/main/java/com/civileg/app/ui/compose/screens/SeismicScreen.kt"))
         val file = candidates.firstOrNull { it.exists() }
             ?: throw AssertionError("SeismicScreen.kt not found from " + File(".").absolutePath)
+        return file.readText()
+    }
+
+    /** A strings file's source, found the same two ways as the screen. */
+    private fun stringsSource(relative: String): String {
+        val candidates = listOf(File("app/src/main/res/$relative"), File("src/main/res/$relative"))
+        val file = candidates.firstOrNull { it.exists() }
+            ?: throw AssertionError("$relative not found from " + File(".").absolutePath)
         return file.readText()
     }
 }

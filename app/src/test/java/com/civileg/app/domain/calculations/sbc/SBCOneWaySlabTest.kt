@@ -14,7 +14,7 @@ class SBCOneWaySlabTest {
         h: Double = 150.0, span: Double = 3.0, width: Double = 2.0, end: EdgeCondition = EdgeCondition.SIMPLY_SUPPORTED,
         dead: Double = 4.0, live: Double = 2.0, fc: Double = 25.0, fy: Double = 420.0,
         combo: LoadCombination = LoadCombination.DEAD_LIVE
-    ) = engine.designSlab(SlabType.OneWay(h, span, width, end), fc, fy, dead, live, null, combo, false, 1.15)
+    ) = engine.designSlab(SlabType.OneWay(h, span, width, end), fc, fy, dead, live, null, combo, SBCAdvancedSlab.SbcCoverRow.NOT_EXPOSED_SLAB_DIA_36_AND_SMALLER, 1.15)
 
     @Test
     fun simpleSpan_goldenVector() {

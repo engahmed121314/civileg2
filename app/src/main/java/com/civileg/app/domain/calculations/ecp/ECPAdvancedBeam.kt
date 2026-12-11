@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.beam.BeamBarLayout
+import com.civileg.app.domain.calculations.beam.BeamDeepClassification
 import com.civileg.app.domain.calculations.beam.BeamRowFit
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.*
@@ -16,6 +17,18 @@ class ECPAdvancedBeam {
         private const val GAMMA_C = 1.5
         private const val GAMMA_S = 1.15
         private const val COVER = 50.0  // mm - غطاء خرساني + كانة
+
+        /**
+         * The basis sentence the sheet carries, written once because four design paths print it.
+         *
+         * Crack width and deflection are read on the loads the section carries in service; the design moments and the
+         * reinforcement are the factored ones. Without the sentence a reader cannot tell which moment a width came
+         * from, and this engine used to feed the factored moment to both checks.
+         */
+        private const val SERVICEABILITY_BASIS =
+            "Serviceability: crack width and deflection are checked on the service load (dead + live, unfactored); " +
+                "the design moments and the reinforcement are the factored ones."
+
         private const val MIN_SLAB_ON_SHEAR = 80.0  // mm - ECP 203-2025 clause 6-3-1-8
         private const val E_S = 200000.0  // MPa - معامل مرونة الحديد
     }
@@ -89,6 +102,13 @@ class ECPAdvancedBeam {
         InputGuard.notNull("beamType", beamType)
         InputGuard.notNull("loadCombination", loadCombination)
 
+        // ECP 203 6-3-2-1, Eq [6-28]: a beam whose effective span to effective depth is at or below 4.0 is a deep
+        // beam, and this engine designs ordinary beams only. It refuses rather than design one as ordinary, because
+        // the sheet it would print would look complete for a member the code sends to a strut-and-tie method.
+        // d is the same depth - 50 mm the flexure and shear below use.
+        val deepRatio = BeamDeepClassification.ratio(BeamDeepClassification.spanMm(beamType), depth - 50.0)
+        require(deepRatio > BeamDeepClassification.LIMIT) { BeamDeepClassification.refusal(deepRatio) }
+
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
         
@@ -98,6 +118,13 @@ class ECPAdvancedBeam {
         // حساب القوى القصوى بناءً على نوع الكمرة
         val maxMoment = beamType.getMaxMoment(totalLoad)
         val maxShear = beamType.getMaxShear(totalLoad)
+
+        // The serviceability checks below are not designed against the factored load: crack width and deflection are
+        // read on the loads the section carries in service. The factored load designs the section; these two check it,
+        // and this engine used to hand them the factored load, so a beam that is fine in service could fail here and a
+        // crack width was printed on a load the section never sees.
+        val serviceLoad = deadLoad + liveLoad
+        val serviceMoment = beamType.getMaxMoment(serviceLoad)
         
         // تصميم الانحناء (Flexure Design)
         val flexureResult = baseBeam.calculateFlexureReinforcement(
@@ -117,7 +144,18 @@ class ECPAdvancedBeam {
             is BeamType.Continuous -> beamType.spans.maxOrNull() ?: 1.0
             else -> 5.0
         }
-        val deflectionCheck = checkDeflection(span, depth, fcu, totalLoad, width, flexureResult)
+        // The shape, the moment the cracked section is read at and the limit all follow the member type
+        // (ECP 203 4-3-1-2, Eq 4-74 for beams and slabs and Eq 4-75 for a cantilever).
+        val deflectionMember = when (beamType) {
+            is BeamType.Cantilever -> DeflectionMember.CANTILEVER
+            is BeamType.Fixed -> DeflectionMember.FIXED
+            is BeamType.Continuous -> DeflectionMember.CONTINUOUS
+            else -> DeflectionMember.SIMPLY_SUPPORTED
+        }
+        val deflectionCheck = checkDeflection(
+            span, depth, fcu, serviceLoad, width, flexureResult,
+            member = deflectionMember, sustainedLoad = deadLoad
+        )
         
         // تحليل المخزون (Inventory Analysis)
         val inventoryAnalysis = inventory?.let { inv ->
@@ -125,7 +163,7 @@ class ECPAdvancedBeam {
         }
         
         // التحقق من عرض الشروخ (Crack Width)
-        val crackWidth = checkCrackWidth(flexureResult, fcu, maxMoment)
+        val crackWidth = checkCrackWidth(flexureResult, fcu, serviceMoment, depth - COVER)
         
         // التحقق من طول التماسك (Development Length)
         val devLength = checkDevelopmentLength(flexureResult, fcu, fy)
@@ -133,6 +171,7 @@ class ECPAdvancedBeam {
         codeNotes.add(CodeReference.ECP.BEAM_FLEXURE)
         codeNotes.add(CodeReference.ECP.BEAM_SHEAR)
         codeNotes.add("Beam Type: ${beamType.displayName}")
+        codeNotes.add(SERVICEABILITY_BASIS)
         
         return AdvancedBeamResult(
             beamType = beamType,
@@ -274,6 +313,10 @@ class ECPAdvancedBeam {
         val maxMoment = beamType.getMaxMoment(totalLoad)
         val maxShear = beamType.getMaxShear(totalLoad)
 
+        // Service load and service moment for the two serviceability checks; the factored pair above designs.
+        val serviceLoad = deadLoad + liveLoad
+        val serviceMoment = beamType.getMaxMoment(serviceLoad)
+
         val totalDepth = flangeThickness + webDepth
         val d = totalDepth - COVER - dShiftMm  // العمق الفعال (dShiftMm: steel centroid shift when the bars need >1 row)
         val Mu = maxMoment * 1e6   // kN.m → N.mm
@@ -374,7 +417,8 @@ class ECPAdvancedBeam {
 
         // ── تطبيق الحدود الدنيا والعليا ──
         val Ag = webWidth * d
-        val minSteel = max(0.26 * sqrt(fcu) / fy, 0.0013) * Ag
+        // ECP 203-2025 Eq 4-9: mu_min = max(0.225 sqrt(fcu)/fy, 1.1/fy), the expression EcpMinSteel holds.
+        val minSteel = EcpMinSteel.ratioEq49(fcu, fy) * Ag
         val maxSteel = 0.04 * Ag   // 4%
         val finalAst = astRequired.coerceIn(minSteel, maxSteel)
         if (astRequired > maxSteel) warnings.add("Required steel ${"%.0f".format(astRequired)} mm² exceeds the 4% maximum ${"%.0f".format(maxSteel)} mm²: over-reinforced section, enlarge it. The steel shown is limited to the maximum and is not a design.")
@@ -416,7 +460,9 @@ class ECPAdvancedBeam {
             // bars sit in the web, in rows: spacing of the first row across the web width (was b_eff, the flange width)
             spacing = if (pick.layout.rows[0] > 1) (webWidth - 2 * COVER) / (pick.layout.rows[0] - 1) else 0.0
         )
-        val deflectionCheck = checkDeflection(span, totalDepth, fcu, totalLoad, webWidth, dummyFlexResult)
+        val deflectionCheck = checkDeflection(
+            span, totalDepth, fcu, serviceLoad, webWidth, dummyFlexResult, sustainedLoad = deadLoad
+        )
 
         // ── تحليل المخزون ──
         val inventoryAnalysis = inventory?.let { inv ->
@@ -424,13 +470,14 @@ class ECPAdvancedBeam {
         }
 
         // ── التحقق من الشروخ ──
-        val crackWidth = checkCrackWidth(dummyFlexResult, fcu, maxMoment, d)
+        val crackWidth = checkCrackWidth(dummyFlexResult, fcu, serviceMoment, d)
         val devLength = checkDevelopmentLength(dummyFlexResult, fcu, fy)
 
         codeNotes.add(CodeReference.ECP.BEAM_FLEXURE)
         codeNotes.add(CodeReference.ECP.BEAM_SHEAR)
         codeNotes.add("As_total = ${"%.0f".format(finalAst)} mm² → ${numBars}Ø${selectedDia.toInt()} (${"%.0f".format(astProvided)} mm²)")
         codeNotes.add("T-Section: b_eff=${beff.toInt()}, bw=${webWidth.toInt()}, hf=${flangeThickness.toInt()}, h=${totalDepth.toInt()} mm")
+        codeNotes.add(SERVICEABILITY_BASIS)
 
         return AdvancedBeamResult(
             beamType = beamType,
@@ -507,6 +554,10 @@ class ECPAdvancedBeam {
         val totalLoad = (deadLoad + liveLoad) * loadCombination.getFactorForCode(DesignCode.ECP)
         val maxMoment = beamType.getMaxMoment(totalLoad)
         val maxShear = beamType.getMaxShear(totalLoad)
+
+        // Service load and service moment for the two serviceability checks; the factored pair above designs.
+        val serviceLoad = deadLoad + liveLoad
+        val serviceMoment = beamType.getMaxMoment(serviceLoad)
 
         val totalDepth = flangeThickness + webDepth
         val d = totalDepth - COVER - dShiftMm   // dShiftMm: steel centroid shift when the bars need >1 row
@@ -589,7 +640,8 @@ class ECPAdvancedBeam {
 
         // حدود التسليح
         val Ag = webWidth * d
-        val minSteel = max(0.26 * sqrt(fcu) / fy, 0.0013) * Ag
+        // Eq 4-9 through EcpMinSteel, not a local copy of the coefficient.
+        val minSteel = EcpMinSteel.ratioEq49(fcu, fy) * Ag
         val maxSteel = 0.04 * Ag
         val finalAst = astRequired.coerceIn(minSteel, maxSteel)
         if (astRequired > maxSteel) warnings.add("Required steel ${"%.0f".format(astRequired)} mm² exceeds the 4% maximum ${"%.0f".format(maxSteel)} mm²: over-reinforced section, enlarge it. The steel shown is limited to the maximum and is not a design.")
@@ -631,18 +683,21 @@ class ECPAdvancedBeam {
             // bars sit in the web, in rows: spacing of the first row across the web width (was b_eff, the flange width)
             spacing = if (pick.layout.rows[0] > 1) (webWidth - 2 * COVER) / (pick.layout.rows[0] - 1) else 0.0
         )
-        val deflectionCheck = checkDeflection(span, totalDepth, fcu, totalLoad, webWidth, dummyFlexResult)
+        val deflectionCheck = checkDeflection(
+            span, totalDepth, fcu, serviceLoad, webWidth, dummyFlexResult, sustainedLoad = deadLoad
+        )
 
         val inventoryAnalysis = inventory?.let { inv ->
             analyzeBeamInventory(dummyFlexResult, span, inv)
         }
-        val crackWidth = checkCrackWidth(dummyFlexResult, fcu, maxMoment, d)
+        val crackWidth = checkCrackWidth(dummyFlexResult, fcu, serviceMoment, d)
         val devLength = checkDevelopmentLength(dummyFlexResult, fcu, fy)
 
         codeNotes.add(CodeReference.ECP.BEAM_FLEXURE)
         codeNotes.add(CodeReference.ECP.BEAM_SHEAR)
         codeNotes.add("As_total = ${"%.0f".format(finalAst)} mm² → ${numBars}Ø${selectedDia.toInt()} (${"%.0f".format(astProvided)} mm²)")
         codeNotes.add("L-Section: b_eff=${beff.toInt()}, bw=${webWidth.toInt()}, hf=${flangeThickness.toInt()}, h=${totalDepth.toInt()} mm")
+        codeNotes.add(SERVICEABILITY_BASIS)
 
         return AdvancedBeamResult(
             beamType = beamType,
@@ -661,11 +716,11 @@ class ECPAdvancedBeam {
     }
 
     // ═══════════════════════════════════════════════════════════════════
-    //  3. تصميم كمرة عميقة - Deep Beam Design per ECP 203-2025 Section 6-2-6 (printed pp.6-40, 6-41)
+    //  3. تصميم كمرة عميقة - Deep Beam Design per ECP 203-2025 Section 6-3-2
     // ═══════════════════════════════════════════════════════════════════
 
     /**
-     * تصميم كمرة عميقة حسب الكود المصري ECP 203-2025 البند 6-2-6
+     * تصميم كمرة عميقة حسب الكود المصري ECP 203-2025 البند 6-3-2
      * معيار الكمرة العميقة: L/d < 4 (البحر الصافي / العمق الكلي)
      * 
      * @param span m - البحر
@@ -720,7 +775,7 @@ class ECPAdvancedBeam {
         }
         val spanToDepthRatio = span * 1000.0 / depth
 
-        codeNotes.add("ECP 203-2025 6-2-6 (printed pp.6-40, 6-41): Deep Beam Design")
+        codeNotes.add("ECP 203-2025 6-3-2: Deep Beam Design")
         codeNotes.add("L/d = ${"%.2f".format(spanToDepthRatio)} ${if (spanToDepthRatio < 4.0) "→ Deep Beam (L/d < 4)" else "→ NOT a Deep Beam (L/d ≥ 4)"}")
 
         if (spanToDepthRatio >= 4.0) {
@@ -736,7 +791,7 @@ class ECPAdvancedBeam {
         val leverArm = d * 0.5
         var astFlexure = Mu / (fsDesign * leverArm)
 
-        // حد أدنى للتسليح الطولي (ECP 203-2025 6-2-6-4-أ: نسبة التسليح الرئيسي لا تقل عما ورد في 4-2-1-2-4-ج)
+        // حد أدنى للتسليح الطولي (ECP 203-2025 6-3-2-4-أ: نسبة التسليح الرئيسي لا تقل عما ورد في 4-2-1-2-4-ح)
         val Ag = width * d
         val minLongSteel = 0.0025 * Ag
         astFlexure = max(astFlexure, minLongSteel)
@@ -810,7 +865,7 @@ class ECPAdvancedBeam {
             stirrupSpacing = spacing_v,
             isSafe = isShearSafe,
             utilizationRatio = Vu / maxVn,
-            codeNotes = listOf("Deep beam shear per ECP 203-2025 6-2-6 (printed pp.6-40, 6-41)")
+            codeNotes = listOf("Deep beam shear per ECP 203-2025 6-3-2")
         )
 
         // ── الانحراف غير حرج للكمرات العميقة ──
@@ -822,7 +877,7 @@ class ECPAdvancedBeam {
             ratio = 0.0,
             isSafe = true,
             message = "الانحراف غير حرج للكمرة العميقة (L/d < 4)",
-            recommendation = "Deflection is not critical for deep beams per ECP 203-2025 6-2-6"
+            recommendation = "Deflection is not critical for deep beams per ECP 203-2025 6-3-2"
         )
 
         val flexureResult = ReinforcementResult(
@@ -913,9 +968,12 @@ class ECPAdvancedBeam {
 
         val results = mutableListOf<AdvancedBeamResult>()
         val totalLoad = (deadLoad + liveLoad) * loadCombination.getFactorForCode(DesignCode.ECP)
+        val serviceLoad = deadLoad + liveLoad
         val d = depth - COVER
 
+        val continuousType = BeamType.Continuous(spans, supportConditions)
         code_notes@ for (i in spans.indices) {
+            val spanSections = mutableListOf<ContinuousSection>()
             val spanLength = spans[i]
             val wL2 = totalLoad * spanLength * spanLength
 
@@ -995,6 +1053,10 @@ class ECPAdvancedBeam {
                 )
 
                 val redistributedMoment = absMoment * (1.0 - maxRedistribution)
+                // The service moment carries the same redistribution: the factor belongs to the section the design
+                // produced, not to the load level, so the service check reads the distribution the sheet shows.
+                val serviceMoment =
+                    if (totalLoad > 0.0) redistributedMoment * (serviceLoad / totalLoad) else 0.0
                 // Rmax of Table 4-2 caps the moment the redistributed section is designed for (Eq [4-4]).
                 val momentCap42 = rMax42 * fcu * width * d * d / GAMMA_C / 1e6
 
@@ -1015,15 +1077,13 @@ class ECPAdvancedBeam {
                 // نقاط القطع (Cutoff Points)
                 val cutoffInfo = calculateCutoffPoints(spanLength, totalLoad, location, isPositive)
 
-                // الانحراف
-                val deflectionCheck = checkDeflection(
-                    spanLength, depth, fcu, totalLoad, width, flexureResult
-                )
+                // الانحراف: the span's inertia is read from every critical section once they are all designed
+                // (Eq 4-72-a), so the deflection is formed after this loop and carried by each section below.
 
                 val inventoryAnalysis = inventory?.let { inv ->
                     analyzeBeamInventory(flexureResult, spanLength, inv)
                 }
-                val crackWidth = checkCrackWidth(flexureResult, fcu, redistributedMoment, d)
+                val crackWidth = checkCrackWidth(flexureResult, fcu, serviceMoment, d)
                 val devLength = checkDevelopmentLength(flexureResult, fcu, fy)
 
                 val codeNotes = mutableListOf<String>()
@@ -1057,6 +1117,7 @@ class ECPAdvancedBeam {
                 }
 
                 codeNotes.add(cutoffInfo)
+                codeNotes.add(SERVICEABILITY_BASIS)
 
                 if (redistributedMoment > momentCap42) {
                     sectionWarnings.add(
@@ -1067,21 +1128,71 @@ class ECPAdvancedBeam {
                     )
                 }
 
-                val beamType = BeamType.Continuous(spans, supportConditions)
-
-                results.add(AdvancedBeamResult(
-                    beamType = beamType,
-                    sectionType = BeamSectionType.RECTANGULAR,
-                    flexureResult = flexureResult,
-                    shearResult = shearResult,
-                    deflectionCheck = deflectionCheck,
-                    momentDiagram = generateMomentDiagram(beamType, totalLoad),
-                    shearDiagram = generateShearDiagram(beamType, totalLoad),
-                    inventoryAnalysis = inventoryAnalysis,
-                    crackWidthCheck = crackWidth,
-                    developmentLengthCheck = devLength,
+                spanSections.add(ContinuousSection(
+                    location = location,
+                    serviceMoment = serviceMoment,
+                    flexure = flexureResult,
+                    shear = shearResult,
+                    crackWidth = crackWidth,
+                    developmentLength = devLength,
+                    inventory = inventoryAnalysis,
                     warnings = sectionWarnings + flexureResult.warnings,
                     codeNotes = codeNotes
+                ))
+            }
+
+            // ECP 203 Eq 4-72-a: the cracked inertia of a continuous span is the midspan value averaged with the two
+            // end values, 0.70 Ie(mid) + 0.15 (Ie1 + Ie2); a span continuous at one end only takes
+            // 0.85 Ie(mid) + 0.15 Ie1. The single-span Branson value this engine used to hand to the continuous site
+            // is not that quantity.
+            val midSection = spanSections.firstOrNull { it.location == "Midspan" }
+            val supportSections = spanSections.filter { it.location.contains("Support") }
+            val ieMid = midSection?.let {
+                effectiveInertia(deflectionSection(depth, fcu, width, it.flexure), it.serviceMoment)
+            } ?: 0.0
+            val ieEnds = supportSections.map {
+                effectiveInertia(deflectionSection(depth, fcu, width, it.flexure), it.serviceMoment)
+            }
+            val ie72: Double
+            val ieForm: String
+            when {
+                ieMid > 0.0 && ieEnds.size >= 2 -> {
+                    ie72 = 0.70 * ieMid + 0.15 * (ieEnds[0] + ieEnds[1])
+                    ieForm = "0.70 Ie(mid) + 0.15 (Ie1 + Ie2)"
+                }
+                ieMid > 0.0 && ieEnds.size == 1 -> {
+                    ie72 = 0.85 * ieMid + 0.15 * ieEnds[0]
+                    ieForm = "0.85 Ie(mid) + 0.15 Ie1"
+                }
+                else -> {
+                    ie72 = 0.0
+                    ieForm = ""
+                }
+            }
+            val spanDeflection = checkDeflection(
+                spanLength, depth, fcu, serviceLoad, width, midSection?.flexure,
+                member = DeflectionMember.CONTINUOUS, sustainedLoad = deadLoad, ieOverride = ie72
+            )
+            val ieNote = if (ie72 > 0.0) {
+                "Deflection: Ie = Eq 4-72-a, $ieForm = ${"%.3e".format(ie72)} mm⁴"
+            } else {
+                ""
+            }
+
+            for (section in spanSections) {
+                results.add(AdvancedBeamResult(
+                    beamType = continuousType,
+                    sectionType = BeamSectionType.RECTANGULAR,
+                    flexureResult = section.flexure,
+                    shearResult = section.shear,
+                    deflectionCheck = spanDeflection,
+                    momentDiagram = generateMomentDiagram(continuousType, totalLoad),
+                    shearDiagram = generateShearDiagram(continuousType, totalLoad),
+                    inventoryAnalysis = section.inventory,
+                    crackWidthCheck = section.crackWidth,
+                    developmentLengthCheck = section.developmentLength,
+                    warnings = section.warnings,
+                    codeNotes = if (ieNote.isEmpty()) section.codeNotes else section.codeNotes + ieNote
                 ))
             }
         }
@@ -1285,6 +1396,96 @@ class ECPAdvancedBeam {
      * @param beamWidth mm - عرض الكمرة
      * @param flexResult نتيجة التسليح (اختياري لتحسين الدقة)
      */
+    /** One designed critical section of a continuous span, held until the span's deflection is formed (Eq 4-72-a). */
+    private data class ContinuousSection(
+        val location: String,
+        val serviceMoment: Double,
+        val flexure: ReinforcementResult,
+        val shear: ShearReinforcementResult,
+        val crackWidth: CrackWidthCheckResult,
+        val developmentLength: DevelopmentLengthCheckResult,
+        val inventory: InventoryAnalysisResult?,
+        val warnings: List<String>,
+        val codeNotes: List<String>
+    )
+
+    /** The member type the deflection check is shaped by: the elastic curve, the moment the cracked section is read
+     *  at, and the limit. ECP 203 4-3-1-2 puts the total limit at L/250 for beams and slabs (Eq 4-74) and L/450 for
+     *  cantilevers (Eq 4-75). The limit used to be L/250 for every member and the shape used to be the simply
+     *  supported one for every member, which understated a cantilever by 9.6 times and loosened its limit by 1.8. */
+    private enum class DeflectionMember { SIMPLY_SUPPORTED, FIXED, CANTILEVER, CONTINUOUS }
+
+    /** Elastic deflection of a UDL on the member, in units of w L^4 / (E I). */
+    private fun deflectionShape(member: DeflectionMember): Double = when (member) {
+        DeflectionMember.CANTILEVER -> 1.0 / 8.0
+        DeflectionMember.FIXED -> 1.0 / 384.0
+        else -> 5.0 / 384.0
+    }
+
+    /** The service moment the cracked section is read at: midspan for a supported span, w L^2 / 24 at a fixed end,
+     *  and w L^2 / 2 at the support of a cantilever, where the moment is largest. */
+    private fun deflectionMoment(w: Double, L: Double, member: DeflectionMember): Double = when (member) {
+        DeflectionMember.CANTILEVER -> w * L * L / 2.0
+        DeflectionMember.FIXED -> w * L * L / 24.0
+        else -> w * L * L / 8.0
+    }
+
+    /** The divisor of the total limit: L/250 for beams and slabs, L/450 for a cantilever. */
+    private fun deflectionLimitDivisor(member: DeflectionMember): Double =
+        if (member == DeflectionMember.CANTILEVER) 450.0 else 250.0
+
+    /** The section constants the deflection check reads, formed once and reused for every load case of the member. */
+    private class DeflectionSection(
+        val Ec: Double, val Ig: Double, val Icr: Double, val Mcr: Double
+    )
+
+    private fun deflectionSection(
+        depth: Double, fcu: Double, beamWidth: Double, flexResult: ReinforcementResult?
+    ): DeflectionSection {
+        val Ec = 4400.0 * sqrt(fcu)
+        val h = depth
+        // Effective depth: when the bars sit in more than one row the steel centroid is lower, so d is reduced by that
+        // shift (same layout as the design, BeamBarLayout via BeamRowFit), so the check uses the same d as the design.
+        val rowShift = flexResult?.takeIf { it.numberOfBars > 0 && it.barDiameter > 0 }?.let {
+            BeamRowFit.shiftMm(BeamRowFit.layout(BeamBarLayout.Code.ECP, beamWidth, it.barDiameter.toInt(), it.numberOfBars, COVER))
+        } ?: 0.0
+        val d = depth - COVER - rowShift
+        val b = beamWidth
+        val Ig = b * h.pow(3) / 12.0  // mm⁴
+        val yt = h / 2.0              // mm, to the extreme tension fibre
+        val n = E_S / Ec
+        val As = if (flexResult != null && flexResult.astProvided > 0) {
+            flexResult.astProvided
+        } else {
+            0.01 * b * d  // 1% estimate when the caller has no bar layout
+        }
+        val nAs = n * As
+        val discriminant = nAs * nAs + 2.0 * b * nAs * d
+        val x_cr = (-nAs + sqrt(discriminant)) / b
+        val Icr = b * x_cr.pow(3) / 3.0 + nAs * (d - x_cr).pow(2)
+        val fr = 0.62 * sqrt(fcu)
+        val Mcr = fr * Ig / yt
+        return DeflectionSection(Ec, Ig, Icr, Mcr)
+    }
+
+    /** Effective inertia at the applied moment, capped at the gross value. */
+    private fun effectiveInertia(sec: DeflectionSection, moment: Double): Double {
+        if (moment <= 0.0 || sec.Mcr <= 0.0) return sec.Ig
+        val r = (sec.Mcr / moment).pow(3).coerceAtMost(1.0)
+        return min(r * sec.Ig + (1.0 - r) * sec.Icr, sec.Ig)
+    }
+
+    /**
+     * Deflection of one member on the print's basis (ECP 203 4-3-1):
+     *   immediate deflection from the service load D + L, on the member's own elastic shape and cracked inertia;
+     *   the long-term increment is xi times the deflection of the SUSTAINED load, added to the immediate one
+     *   (Eq 4-73; xi = 2.0 at 5 years, Fig 3-4). The engine used to multiply the whole D + L deflection by 1 + xi,
+     *   which is larger than the print allows whenever the live load is not sustained;
+     *   the total is checked against L/250, or L/450 for a cantilever (Eq 4-74/4-75);
+     *   the live-load share, delta(D + L) - delta(D), is checked against L/360 as its own verdict (Eq 4-76/4-77).
+     * D is taken as the sustained load, which the sheet states. [ieOverride] carries the averaged inertia of a
+     * continuous span (Eq 4-72-a); when it is set the section's own inertia is not used.
+     */
     private fun checkDeflection(
         span: Double,
         depth: Double,
@@ -1292,102 +1493,82 @@ class ECPAdvancedBeam {
         load: Double,
         beamWidth: Double = 250.0,
         flexResult: ReinforcementResult? = null,
-        xi: Double = 2.0
+        xi: Double = 2.0,
+        member: DeflectionMember = DeflectionMember.SIMPLY_SUPPORTED,
+        sustainedLoad: Double = load,
+        ieOverride: Double = 0.0
     ): DeflectionCheckResult {
-        // Ec = 4400 × √(fcu) MPa (ECP 203)
-        val Ec = 4400.0 * sqrt(fcu)
-        val w = load / 1000.0  // kN/m → N/mm (1 kN/m = 1 N/mm)
         val L = span * 1000.0  // m → mm
-        val h = depth
-        // Effective depth: when the bars sit in more than one row the steel centroid is lower, so d is reduced by that shift
-        // (same layout as the design, BeamBarLayout via BeamRowFit), so the deflection check uses the same d as the flexure design.
-        val rowShift = flexResult?.takeIf { it.numberOfBars > 0 && it.barDiameter > 0 }?.let {
-            BeamRowFit.shiftMm(BeamRowFit.layout(BeamBarLayout.Code.ECP, beamWidth, it.barDiameter.toInt(), it.numberOfBars, COVER))
-        } ?: 0.0
-        val d = depth - COVER - rowShift  // العمق الفعال
-        val b = beamWidth
+        val sec = deflectionSection(depth, fcu, beamWidth, flexResult)
+        // kN/m is numerically N/mm (1 kN/m = 1000 N / 1000 mm), so the load is used as it arrives. Dividing it by
+        // 1000 here put w in kN/mm, and every deflection on the card came out a thousandth of a millimetre while the
+        // limit beside it, L/250 in mm, stayed a millimetre figure, so the check passed on members that fail.
+        val wService = load
+        val wSustained = sustainedLoad
 
-        // ── 1. عزم القصور الكلي (Gross) Ig = b × h³ / 12 ──
-        val Ig = b * h.pow(3) / 12.0  // mm⁴
-        val yt = h / 2.0  // المسافة من المحور المحايد لأقصى ألياف شد
-
-        // ── 2. عزم القصور للمقطع المتشقق (Cracked) Icr ──
-        // n = Es / Ec
-        val n = E_S / Ec
-        // مساحة التسليح الفعلية (أو تقدير)
-        val As = if (flexResult != null && flexResult.astProvided > 0) {
-            flexResult.astProvided
-        } else {
-            0.01 * b * d  // نسبة تقديرية 1%
-        }
-        val rho = As / (b * d)
-
-        // إيجاد المحور المحايد المتشقق من: b×x²/2 = n×As×(d-x)
-        // b×x²/2 + n×As×x - n×As×d = 0
-        // x = [-n×As + √((n×As)² + 2×b×n×As×d)] / b
-        val nAs = n * As
-        val discriminant = nAs * nAs + 2.0 * b * nAs * d
-        val x_cr = (-nAs + sqrt(discriminant)) / b  // mm
-
-        // Icr = b×x³/3 + n×As×(d-x)²
-        val Icr = b * x_cr.pow(3) / 3.0 + nAs * (d - x_cr).pow(2)
-
-        // ── 3. عزم التشقق Mcr ──
-        // Mcr = fr × Ig / yt
-        // fr = 0.62 × √(fcu) (معامل التشقق - ECP 203)
-        val fr = 0.62 * sqrt(fcu)
-        val Mcr = fr * Ig / yt  // N.mm
-
-        // ── 4. العزم المطبق الفعلي Ma ──
-        // Ma ≈ w×L²/8 (للحمل الموزع - بسيطة الدعم)
-        val Ma = w * L * L / 8.0  // N.mm
-
-        // ── 5. عزم القصور الفعال (Effective) Ie ──
-        // Ie = (Mcr/Ma)³ × Ig + [1-(Mcr/Ma)³] × Icr ≤ Ig
-        val Ie = if (Ma > 0 && Mcr > 0) {
-            val ratio_cubed = (Mcr / Ma).pow(3).coerceAtMost(1.0)
-            val effective = ratio_cubed * Ig + (1.0 - ratio_cubed) * Icr
-            min(effective, Ig)
-        } else {
-            Ig
+        fun immediate(w: Double): Double {
+            val Ie = if (ieOverride > 0.0) ieOverride else effectiveInertia(sec, deflectionMoment(w, L, member))
+            return deflectionShape(member) * w * L.pow(4) / (sec.Ec * Ie)
         }
 
-        // ── 6. الانحراف الفوري (Immediate Deflection) ──
-        // δi = 5 × w × L⁴ / (384 × Ec × Ie)
-        val immediate = 5.0 * w * L.pow(4) / (384.0 * Ec * Ie)  // mm
+        val immediateDL = immediate(wService)
+        val immediateSustained = immediate(wSustained)
+        val liveShare = immediateDL - immediateSustained
+        val increment = xi * immediateSustained
+        val total = immediateDL + increment
+        val limitDivisor = deflectionLimitDivisor(member)
+        val allowable = L / limitDivisor
+        val liveAllowable = L / 360.0
+        val ratio = total / allowable
+        val totalOk = total <= allowable
+        val liveOk = liveShare <= liveAllowable
+        val IeShown = if (ieOverride > 0.0) ieOverride else effectiveInertia(sec, deflectionMoment(wService, L, member))
 
-        // ── 7. الانحراف طويل المدى (Long-Term Deflection) ──
-        // δLT = δi × (1 + ξ) حيث ξ معامل الزيادة طويل المدى حسب ECP 203
-        val longTerm = immediate * (1.0 + xi)
-
-        // ── 8. الحد المسموح: L/250 ──
-        val allowable = L / 250.0
-
-        val ratio = longTerm / allowable
         val recommendation = when {
-            ratio > 1.0 -> "زِد عمق الكمرة أو نخفض نسبة التسليح"
+            !totalOk -> "زِد عمق الكمرة أو قلل نسبة التسليح"
+            !liveOk -> "الانحراف الفوري من الحمل الحي يتجاوز L/360: قلل الحمل الحي أو زد العمق"
             ratio > 0.8 -> "الانحراف قريب من الحد"
             else -> "الانحراف مقبول"
         }
 
         val deflectionWarnings = mutableListOf<String>()
-        if (Ie < Ig * 0.5) {
-            deflectionWarnings.add("المقطع متشقق بدرجة كبيرة - Ie/Ig = ${"%.2f".format(Ie / Ig)}")
+        if (IeShown < sec.Ig * 0.5) {
+            deflectionWarnings.add("المقطع متشقق بدرجة كبيرة - Ie/Ig = ${"%.2f".format(IeShown / sec.Ig)}")
         }
-        if (ratio > 1.0) {
-            deflectionWarnings.add("الانحراف يتجاوز الحد المسموح بنسبة ${"%.0f".format((ratio - 1) * 100)}%")
+        if (!totalOk) {
+            deflectionWarnings.add(
+                "الانحراف الكلي ${"%.2f".format(total)} مم يتجاوز L/${"%.0f".format(limitDivisor)} = " +
+                    "${"%.2f".format(allowable)} مم بنسبة ${"%.0f".format((ratio - 1) * 100)}%"
+            )
+        }
+        if (!liveOk) {
+            deflectionWarnings.add(
+                "الانحراف الفوري من الحمل الحي ${"%.2f".format(liveShare)} مم يتجاوز L/360 = " +
+                    "${"%.2f".format(liveAllowable)} مم"
+            )
         }
 
+        val message = (
+            "δ_i(D+L)=%.2f mm, δ_i(D)=%.2f mm, ξ·δ(D)=%.2f mm, total=%.2f mm vs L/%.0f=%.2f mm, " +
+                "live share=%.2f mm vs L/360=%.2f mm, Ie/Ig=%.3f; D is the sustained load, ξ=%.1f at 5 years"
+            ).format(
+            immediateDL, immediateSustained, increment, total, limitDivisor, allowable,
+            liveShare, liveAllowable, IeShown / sec.Ig, xi
+        )
+
         return DeflectionCheckResult(
-            immediateDeflection = immediate,
-            longTermDeflection = longTerm,
-            calculatedDeflection = longTerm,
+            immediateDeflection = immediateDL,
+            longTermDeflection = total,
+            calculatedDeflection = total,
             allowableDeflection = allowable,
             ratio = ratio,
-            isSafe = ratio <= 1.0,
-            message = "δ_i=%.2fmm, δ_LT=%.2fmm, δ_allow=%.1fmm, Ie/Ig=%.3f".format(immediate, longTerm, allowable, Ie / Ig),
+            isSafe = totalOk && liveOk,
+            message = message,
             recommendation = recommendation,
-            warnings = deflectionWarnings
+            warnings = deflectionWarnings,
+            liveLoadDeflection = liveShare,
+            liveLoadAllowable = liveAllowable,
+            liveLoadOk = liveOk
         )
     }
 

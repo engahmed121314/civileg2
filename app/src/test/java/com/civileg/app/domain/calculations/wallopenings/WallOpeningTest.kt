@@ -136,7 +136,7 @@ class WallOpeningTest {
     }
 
     // Intermediate band 1.25 < Le/d <= 4 has no prescriptive design method in ECP (6-3-1-1;
-    // strut-and-tie per 4-2-2-7-2 / 6-3-2-3). The verdict must be NOT_ASSESSED, never a fabricated FAIL.
+    // strut-and-tie per 4-2-2-1-7 / 6-3-2-3). The verdict must be NOT_ASSESSED, never a fabricated FAIL.
     @Test
     fun ecpIntermediateRatioIsNotAssessedNotFailed() {
         // h = 500 -> d ~ 461 -> Le/d = 1050/461 = 2.28 (between 1.25 and 4).

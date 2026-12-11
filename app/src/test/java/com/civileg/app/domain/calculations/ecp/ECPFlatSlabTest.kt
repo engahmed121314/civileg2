@@ -453,4 +453,67 @@ class ECPFlatSlabTest {
             r.codeNotes.any { it.contains("flexure is in the headline because As,req > As,prov") }
         )
     }
+
+    // ═══════════════════════════════════════════════════════════════
+    // The method note names the analysis the print gives it
+    // ═══════════════════════════════════════════════════════════════
+
+    @Test
+    fun `methodNote_namesTheEmpiricalAnalysis_notTheAciLabel`() {
+        // ECP 203 has no "Direct Design Method": 6-2-5-4 is the continuous-frame analysis and 6-2-5-5 the
+        // assumed (empirical) one, which is what this engine computes. The ACI/SBC label is unchanged on their
+        // own surfaces, where that name is the code's.
+        val r = flatSlab.design(defaultInput())
+        assertTrue(
+            "the ECP method note must name 6-2-5-5",
+            r.codeNotes.any { it == "Method: Assumed (empirical) analysis (6-2-5-5)" }
+        )
+        assertTrue(
+            "no ECP note may carry the ACI label",
+            r.codeNotes.none { it.contains("Direct Design Method") }
+        )
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    // 6-2-5-5-د (Eq 6-19a/b): interior-bay midspan negative moment
+    // ═══════════════════════════════════════════════════════════════
+
+    @Test
+    fun `eq619_notAppliedWhenTheLiveLoadIsNotHeavy`() {
+        // p = 3.0 against 1.5g = 1.5 x (25 x 0.25 + 2) = 12.375: the floor does not apply, and the note has to
+        // say so rather than leave the reader to assume the moments already include it.
+        val r = flatSlab.design(defaultInput())
+        val note = r.codeNotes.first { it.contains("Eq 6-19a/b") }
+        assertTrue("must state the branch: $note", note.contains("not applied - live load p = 3.00"))
+        assertTrue(note.contains("1.5g = 12.38"))
+    }
+
+    @Test
+    fun `eq619_notAppliedToANonInteriorPanel`() {
+        // Heavy live load, but the clause is written for the middle of interior bays.
+        val r = flatSlab.design(defaultInput(panelType = PanelType.EDGE, liveLoad = 14.0))
+        val note = r.codeNotes.first { it.contains("Eq 6-19a/b") }
+        assertTrue("must name the panel: $note", note.contains("not applied - the clause is written for the middle of interior bays"))
+        assertTrue(note.contains("Edge Panel"))
+    }
+
+    @Test
+    fun `eq619_appliedAndStatesWhichBranchGaveTheMoment`() {
+        // p = 14.0 is above 1.5g = 12.375 and below 2g = 16.5, so the empirical method still applies and the
+        // floor has to be evaluated. g = 8.25, so the bracket is |8.25 - 2 x 14 / 3| = 1.0833.
+        // Column strip in X: 1.0833 x (7.5 / 40) x (6 - 2 x 0.4 / 3)^2 = 6.68 kN.m, and the middle strip takes
+        // the same product over 100, i.e. 40 per cent of it. Column strip in Y: 1.0833 x (6 / 40) x
+        // (7.5 - 2 x 0.4 / 3)^2 = 8.50 kN.m. Both are strip totals, not per metre.
+        val r = flatSlab.design(defaultInput(liveLoad = 14.0))
+        val note = r.codeNotes.first { it.contains("Eq 6-19a/b") }
+        assertTrue("must state that it applied: $note", note.contains("applied (p = 14.00 > 1.5g = 12.38)"))
+        assertTrue("column strip floor, X / Y: $note", note.contains("column strip 6.7 / 8.5"))
+        assertTrue("middle strip floor, X / Y: $note", note.contains("middle strip 2.7 / 3.4"))
+        // The floor is a magnitude on a hogging moment: it may never be subtracted from anything, and on this
+        // panel the support moment is the larger of the two, which the note has to say in the same line.
+        assertTrue(
+            "must say whether the floor or the analysis gave the number: $note",
+            note.contains("the computed support moment is larger") && note.contains("does not change")
+        )
+    }
 }

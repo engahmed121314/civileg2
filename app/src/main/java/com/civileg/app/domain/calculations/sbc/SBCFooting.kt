@@ -4,6 +4,7 @@ import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.CodeReference
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.domain.entities.FootingLoadInput
 import com.civileg.app.domain.entities.LoadCombination
 import com.civileg.app.domain.entities.ReinforcementResult
 import com.civileg.app.domain.entities.ShearCheckResult
@@ -31,7 +32,6 @@ class SBCFooting : FootingDesign {
         InputGuard.positive("fy", fy)
         InputGuard.positive("columnWidth", columnWidth)
         InputGuard.positive("columnDepth", columnDepth)
-        InputGuard.positive("axialLoad", axialLoad)
         InputGuard.nonNegative("momentX", momentX)
         InputGuard.nonNegative("momentY", momentY)
         InputGuard.positive("soilBearingCapacity", soilBearingCapacity)
@@ -42,14 +42,24 @@ class SBCFooting : FootingDesign {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
         
-        // 1. تحويل الأحمال للخدمة (لحساب أبعاد القاعدة)
-        val factor = loadCombination.getFactorForCode(DesignCode.SBC)
-        require(serviceAxialLoad == null || (momentX == 0.0 && momentY == 0.0)) {
-            "Moments are not supported together with an entered service load: the service and factored moment components are not available, and dividing by a load factor is not a grounded conversion."
+        // Loads. The factored and service pair comes from the entered dead and live loads, or from a typed
+        // pair; neither is divided by a load factor, because an averaged factor assumes dead equals live.
+        val loads = FootingLoadInput.resolve(
+            code = DesignCode.SBC,
+            factoredKn = axialLoad,
+            serviceKn = serviceAxialLoad
+        )
+        val P_service = loads.serviceKn
+        // Service moments scale with the service-to-factored ratio of the load that was entered or formed.
+        // A moment cannot be split into service and factored components here: the engine holds one moment and the
+        // input does not say which load case it came from. Scaling it by the axial's service-to-factored ratio
+        // assumes the moment came from the same case with the same dead-to-live mix, which is an averaged factor
+        // wearing another hat. Refused rather than assumed; a page that needs service moments asks for them.
+        require(momentX == 0.0 && momentY == 0.0) {
+            "Moments are not supported: the engine holds one moment and the input does not say which load case it came from, so its service component is not available, and dividing it by a load factor is not a grounded conversion."
         }
-        val P_service = serviceAxialLoad ?: (axialLoad / factor)
-        val Mx_service = momentX / factor
-        val My_service = momentY / factor
+        val Mx_service = momentX
+        val My_service = momentY
         
         // 2. حساب المساحة المطلوبة
         val t_m = footingDepth / 1000.0
@@ -99,7 +109,7 @@ class SBCFooting : FootingDesign {
         }
         
         // Factored soil pressure for flexure and one-way shear design (ultimate level)
-        val q_factored = if (serviceAxialLoad != null && actualArea > 0) axialLoad / actualArea else q_avg * factor
+        val q_factored = loads.factoredKn / actualArea
         
         // 5. السمك الفعال
         val d = footingDepth - getMinCover() - 10.0
@@ -133,7 +143,7 @@ class SBCFooting : FootingDesign {
         // face) does not cross the perimeter and cannot contribute to punching; deduct it from the
         // column load instead of the previous flat x0.90 factor, which had no code basis.
         val punchingZoneArea = ((columnWidth + d) / 1000.0) * ((columnDepth + d) / 1000.0)  // m^2
-        val netPunchingForce = (axialLoad - q_factored * min(punchingZoneArea, actualArea)).coerceAtLeast(0.0)
+        val netPunchingForce = (loads.factoredKn - q_factored * min(punchingZoneArea, actualArea)).coerceAtLeast(0.0)
         val punchingCheck = checkPunchingShear(fcu, columnWidth, columnDepth, d, netPunchingForce, loadCombination)
 
         // 9. تصميم التسليح في الاتجاهين
@@ -337,8 +347,8 @@ class SBCFooting : FootingDesign {
             0.025
         }
         
-        // الحد الأدنى للتسليح: SBC 304 البند 13.3.3.1 (ص 96) يحيل القواعد المعزولة إلى الفصلين 7 و8؛
-        // جدول 7.6.1.1 (ص 47) وجدول 8.6.1.1 (ص 61): fy<420 -> 0.0020Ag، وfy>=420 -> الأكبر من
+        // الحد الأدنى للتسليح: SBC 304 البند 13.3.3.1 يحيل القواعد المعزولة إلى الفصلين 7 و8؛
+        // جدول 7.6.1.1 وجدول 8.6.1.1: fy<420 -> 0.0020Ag، وfy>=420 -> الأكبر من
         // (0.0018x420/fy)Ag و0.0014Ag؛ Ag هي المساحة الإجمالية bxh. العلاقة السابقة
         // max(0.0018, 1.33√f'c/fy) ليست من الكود (عند fcu=25 تعطي 1.5%، أكثر من 8 أمثال المطلوب).
         val hGross = d + getMinCover() + 10.0  // mm: d + cover + half-bar allowance used by the caller
@@ -532,13 +542,17 @@ class SBCFooting : FootingDesign {
         val punching2 = checkPunchingAtFootingEnd(fcu, col2Depth, col2Width, effectiveDepth, axialLoad2, qu,
             (lengthM - a2) * 1000.0 - col2Depth / 2.0, footingWidth)
 
-        // Unassessed punching (assessed = false) is not a failure and not a pass: isSafe covers computed checks only and the
-        // reasons travel in assessmentIncomplete. A computed punching failure at the other column still gives isSafe = false.
+        // A declined punching check (assessed = false) is not a failure, but it is not a pass either: isSafe answers "every check
+        // was performed and passed", so a column whose check was not performed cannot leave isSafe = true. The named state is
+        // assessmentIncomplete, which carries each declined column and its reason; consumers read that before isSafe. Before this,
+        // the declined branch returned isSafe = true for the check and the aggregate took it, so a geometry the engine refused to
+        // check read as a pass on the page.
         val incomplete = listOfNotNull(punching1.notAssessedReason?.let { "Column 1: $it" }, punching2.notAssessedReason?.let { "Column 2: $it" })
         val shownPunching = listOf(punching1, punching2).let { l ->
             l.firstOrNull { it.assessed && !it.isSafe } ?: l.firstOrNull { !it.assessed } ?: l.maxByOrNull { it.utilizationRatio }!!
         }
         val isSafe = maxSoilPressure <= soilBearingCapacity * 1.05 &&  // allow 5% over for rounding
+                     punching1.assessed && punching2.assessed &&
                      punching1.isSafe && punching2.isSafe &&
                      isOneWayShearSafe &&
                      bottomReinf.isSafe &&
@@ -556,6 +570,17 @@ class SBCFooting : FootingDesign {
             maxSoilPressure = maxSoilPressure,
             reinforcement = bottomReinf,
             punchingShearCheck = shownPunching,
+            // One-way shear (SBC 304-CR-18 22.5.5.1, printed): carried so the screen names the check that failed instead of only
+            // printing an unsafe verdict. isSafe already includes it; this row is what makes the reason visible.
+            oneWayShearCheck = ShearCheckResult(
+                appliedShear = vuOneWay,
+                shearCapacity = vcOneWay,
+                isSafe = isOneWayShearSafe,
+                utilizationRatio = if (vcOneWay > 0.0) vuOneWay / vcOneWay else Double.POSITIVE_INFINITY,
+                criticalSection = effectiveDepth / 2.0,
+                warnings = if (isOneWayShearSafe) emptyList()
+                else listOf("SBC 304 22.5.5.1: one-way shear Vu = ${String.format("%.1f", vuOneWay)} kN > phiVc = ${String.format("%.1f", vcOneWay)} kN at d from the column face - increase the thickness")
+            ),
             isSafe = isSafe,
             warnings = warnings,
             codeNotes = codeNotes,
@@ -590,8 +615,7 @@ class SBCFooting : FootingDesign {
         // column loads and positions. The previous "max column load = 15% of total load",
         // "column size = sqrt(area)/20" and "moment = q.(sqrt(A)/3)^2/10" values are not from the
         // code and are removed, not replaced by other estimates. This result covers the bearing
-        // check and the minimum mat reinforcement of 13.3.4.4 (As,min of Table 7.6.1.1/8.6.1.1,
-        // printed pp.47/61) only.
+        // check and the minimum mat reinforcement of 13.3.4.4 (As,min of Table 7.6.1.1/8.6.1.1) only.
         val reinforcement = calculateFootingReinforcement(
             fcu, fy, sqrt(totalArea)*1000, sqrt(totalArea)*1000,
             effectiveDepth, 0.0, FootingDirection.LONG

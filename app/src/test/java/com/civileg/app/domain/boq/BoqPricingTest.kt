@@ -29,8 +29,17 @@ class BoqPricingTest {
     private fun table(vararg rows: PriceRow) = PriceTable(
         name = "table.json",
         basis = "نوفمبر 2026",
+        currencies = mapOf(Country.EGYPT to "EGP", Country.SAUDI to "SAR", Country.UAE to "AED"),
         rows = rows.toList()
     )
+
+    /** A rate the user typed, with all four of its values. */
+    private fun stamp(
+        value: Double,
+        date: String = "2026-10-01",
+        country: Country = Country.EGYPT,
+        currency: String = "EGP"
+    ) = RateStamp(value = value, currency = currency, region = country, date = date, origin = RateOrigin.MANUAL)
 
     private fun row(
         no: Int,
@@ -38,7 +47,7 @@ class BoqPricingTest {
         unit: BoqUnit = BoqUnit.M3,
         desc: String = "row $no",
         country: Country = Country.EGYPT
-    ) = PriceRow(country = country, no = no, description = desc, unit = unit, price = price)
+    ) = PriceRow(country = country, no = no, description = desc, unit = unit, price = price, date = "2026-11-01")
 
     private fun recipe(kind: RecipeKind, vararg components: RecipeComponent) =
         Recipe(itemId = m3Item.id, country = egypt, kind = kind, components = components.toList())
@@ -258,7 +267,7 @@ class BoqPricingTest {
         val unpicked = BoqPricing.resolve(m3Item, egypt, theTable, theRecipe, PriceChoice.None)
         assertEquals(PriceSource.NONE, unpicked.source)
 
-        val picked = BoqPricing.resolve(m3Item, egypt, theTable, theRecipe, PriceChoice.OldRate(260.0))
+        val picked = BoqPricing.resolve(m3Item, egypt, theTable, theRecipe, PriceChoice.OldRate(stamp(260.0)))
         assertTrue(picked.priced)
         assertEquals(PriceSource.OLD_RATE, picked.source)
         assertEquals(260.0, picked.unitRate!!, 1e-9)
@@ -266,8 +275,92 @@ class BoqPricingTest {
 
     @Test
     fun anOldRateOfZeroIsNotAPrice() {
-        val out = BoqPricing.resolve(m3Item, egypt, table(row(483, 240.55)), null, PriceChoice.OldRate(0.0))
+        val out = BoqPricing.resolve(m3Item, egypt, table(row(483, 240.55)), null, PriceChoice.OldRate(stamp(0.0)))
         assertFalse(out.priced)
+        assertEquals(PriceWaiting.IncompleteRate(RateProblem.NO_VALUE), out.waiting)
+    }
+
+    @Test
+    fun aPricedRowCarriesItsValueCurrencyRegionAndDate() {
+        val out = BoqPricing.resolve(m3Item, egypt, table(row(483, 240.55)), null, PriceChoice.DirectRow(483))
+        val stamp = out.stamp!!
+        assertEquals(240.55, stamp.value, 1e-9)
+        assertEquals("EGP", stamp.currency)
+        assertEquals(Country.EGYPT, stamp.region)
+        assertEquals("2026-11-01", stamp.date)
+        assertEquals(RateOrigin.IMPORTED, stamp.origin)
+        assertEquals(240.55, out.unitRate!!, 1e-9)
+    }
+
+    @Test
+    fun aFileThatStatesNoCurrencyForTheCountryPricesNothing() {
+        val noCurrency = PriceTable(
+            name = "table.json",
+            basis = "نوفمبر 2026",
+            currencies = emptyMap(),
+            rows = listOf(row(483, 240.55))
+        )
+        val out = BoqPricing.resolve(m3Item, egypt, noCurrency, null, PriceChoice.DirectRow(483))
+        assertFalse(out.priced)
+        assertEquals(PriceWaiting.NoCurrency(Country.EGYPT), out.waiting)
+    }
+
+    @Test
+    fun anOldRatePricedInAnotherRegionDoesNotPriceThisProject() {
+        val out = BoqPricing.resolve(
+            m3Item, egypt, table(row(483, 240.55)), null,
+            PriceChoice.OldRate(stamp(260.0, country = Country.SAUDI, currency = "SAR"))
+        )
+        assertFalse(out.priced)
+        assertEquals(PriceWaiting.RateRegionDiffers(Country.SAUDI, Country.EGYPT), out.waiting)
+        assertNull(out.unitRate)
+    }
+
+    @Test
+    fun aCompositeOfRowsDatedDifferentlyIsStampedWithTheLatestDayAndCarriesTheRange() {
+        val twoDates = table(
+            row(483, 240.55),
+            PriceRow(Country.EGYPT, 484, "رمل", BoqUnit.M3, 10.0, "2026-11-15")
+        )
+        val out = BoqPricing.resolve(
+            m3Item, egypt, twoDates,
+            Recipe(
+                m3Item.id, egypt, RecipeKind.COMPOSITE,
+                listOf(RecipeComponent(483, BoqUnit.M3), RecipeComponent(484, BoqUnit.M3))
+            ),
+            PriceChoice.FromRecipe
+        )
+        assertTrue(out.priced)
+        val stamp = out.stamp!!
+        // The day is the newest evidence in the sum, and the range says how far back the rest reaches.
+        assertEquals("2026-11-15", stamp.date)
+        assertEquals("2026-11-01", stamp.pricedFrom)
+        assertTrue(stamp.mixedDates)
+        assertEquals(2, stamp.componentCount)
+        assertEquals(
+            "priced 2026-11-01 to 2026-11-15, composite of 2 rows, latest 2026-11-15",
+            stamp.dateLabel(arabic = false)
+        )
+    }
+
+    @Test
+    fun aCompositeOfRowsPricedOnOneDayPrintsThatDayAndNoRange() {
+        val oneDate = table(
+            row(483, 240.55),
+            PriceRow(Country.EGYPT, 484, "رمل", BoqUnit.M3, 10.0, "2026-11-01")
+        )
+        val out = BoqPricing.resolve(
+            m3Item, egypt, oneDate,
+            Recipe(
+                m3Item.id, egypt, RecipeKind.COMPOSITE,
+                listOf(RecipeComponent(483, BoqUnit.M3), RecipeComponent(484, BoqUnit.M3))
+            ),
+            PriceChoice.FromRecipe
+        )
+        val stamp = out.stamp!!
+        assertFalse(stamp.mixedDates)
+        assertEquals("2026-11-01", stamp.date)
+        assertEquals("2026-11-01", stamp.dateLabel(arabic = false))
     }
 
     @Test
@@ -310,8 +403,14 @@ class BoqPricingTest {
         )
         val unpriced = BoqLine(m2Item, 20.0, BoqPricing.resolve(m2Item, egypt, null, null, PriceChoice.None))
 
-        val totals = BoqTotalsCalculator.totals(listOf(priced, unpriced))
-        assertEquals(2405.5, totals.pricedSubtotal, 1e-9)
+        val totals = BoqBuildUp.totalsOf(
+            listOf(
+                TotalsInput(m3Item.id, priced.resolution.currency, priced.amount, null),
+                TotalsInput(m2Item.id, null, null, BuildUpGapKind.NO_RATE)
+            )
+        )
+        assertEquals(2405.5, totals.combined!!, 1e-9)
+        assertEquals("EGP", totals.currency)
         assertEquals(1, totals.pricedCount)
         assertEquals(1, totals.unpricedCount)
         assertFalse(totals.complete)
@@ -323,8 +422,10 @@ class BoqPricingTest {
             m3Item, 0.0,
             BoqPricing.resolve(m3Item, egypt, table(row(483, 240.55)), null, PriceChoice.DirectRow(483))
         )
-        val totals = BoqTotalsCalculator.totals(listOf(zeroQuantity))
-        assertEquals(0.0, totals.pricedSubtotal, 1e-9)
+        val totals = BoqBuildUp.totalsOf(
+            listOf(TotalsInput(m3Item.id, zeroQuantity.resolution.currency, zeroQuantity.amount, null))
+        )
+        assertEquals(0.0, totals.combined!!, 1e-9)
         assertEquals(1, totals.pricedCount)
         assertEquals(0, totals.unpricedCount)
         assertTrue(totals.complete)
@@ -396,7 +497,7 @@ class BoqPricingTest {
             unit = BoqUnit.M3, descriptionAr = "بالمتر المسطح توريد و تركيب أرضيات سيراميك",
             dataIssue = DataIssue.UNIT_CONFLICT
         )
-        val ceramic = PriceRow(egypt, 140, "سيراميك", BoqUnit.M2, 300.0)
+        val ceramic = PriceRow(egypt, 140, "سيراميك", BoqUnit.M2, 300.0, "2026-11-01")
         val fromRecipe = BoqPricing.resolve(
             conflicted, egypt, table(ceramic),
             Recipe(
@@ -409,7 +510,7 @@ class BoqPricingTest {
         assertEquals(PriceWaiting.SourceUnitConflict, fromRecipe.waiting)
 
         // Not even a rate the user typed can attach to a quantity measured in a unit in doubt.
-        val oldRate = BoqPricing.resolve(conflicted, egypt, table(ceramic), null, PriceChoice.OldRate(250.0))
+        val oldRate = BoqPricing.resolve(conflicted, egypt, table(ceramic), null, PriceChoice.OldRate(stamp(250.0)))
         assertFalse(oldRate.priced)
         assertEquals(PriceWaiting.SourceUnitConflict, oldRate.waiting)
 

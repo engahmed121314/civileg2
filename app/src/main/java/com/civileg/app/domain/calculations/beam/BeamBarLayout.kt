@@ -27,6 +27,10 @@ object BeamBarLayout {
     // and 22 mm are permitted by agreement under clause 5, which prints no nominal diameter for them.
     val DIAMETERS = listOf(12, 16, 18, 20, 22, 25)
     const val MAX_ROWS = 3                            // the design reference
+    /** The hard stop on the bar count, behind the layout rules: more bars than this is not a section this app places.
+     *  Enforced in [layout], so every caller - the flexure search, the doubly reinforced paths and the ribs - gets the
+     *  same limit and the same refusal. */
+    const val MAX_BARS = 40
     const val MIN_BARS_PER_ROW = 2                    // the design reference
 
     data class Layout(
@@ -92,7 +96,13 @@ object BeamBarLayout {
         val centroid = if (rows.isEmpty()) first else rows.indices.sumOf { rows[it] * centres[it] } / total
         var problem: String? = null
         val ecp = code == Code.ECP
-        if (ecp && dia !in DIAMETERS) problem = "Bar dia $dia mm is not one of the diameters this layout offers, " +
+        // The hard stop applies on every code and every caller: a face that needs more than MAX_BARS bars is not a
+        // section this app places, and the layout says so instead of reporting a count nobody can build.
+        if (total > MAX_BARS) problem = "The required steel cannot be placed in this section: $total bars of dia $dia mm " +
+            "is past the limit of $MAX_BARS bars in one face. Use fewer, larger bars or a larger section. / " +
+            "لا يمكن وضع حديد التسليح المطلوب في هذا المقطع: $total سيخاً بقطر $dia مم يتجاوز حد $MAX_BARS سيخاً في الوجه الواحد. " +
+            "استخدم أسياخاً أقل وأكبر قطراً أو مقطعاً أكبر."
+        else if (ecp && dia !in DIAMETERS) problem = "Bar dia $dia mm is not one of the diameters this layout offers, " +
             "12, 16, 18, 20, 22 and 25 mm. That list is the app's: 12, 16, 20 and 25 mm are ES 262-2/2021 Table 2 " +
             "diameters, and 18 and 22 mm are not in the table but are permitted by agreement between producer and " +
             "purchaser under clause 5."
@@ -130,14 +140,22 @@ object BeamBarLayout {
         capacity: (Double, Double) -> Double
     ): Cand {
         val area = PI * dia * dia / 4
-        var n = kotlin.math.ceil(astRequired / area - 1e-9).toInt().coerceAtLeast(2)
+        val need = kotlin.math.ceil(astRequired / area - 1e-9).toInt().coerceAtLeast(2)
+        var n = need
         var best: Cand? = null
         while (true) {
             val l = layout(code, widthMm, dia.toInt(), n, coverMm, stirrupMm)
             val shift = if (l.rows.size > 1) l.centroidMm - l.rowCentroidMm[0] else 0.0
             val dUsed = effectiveDepth - shift
             val cap = capacity(dUsed, n * area)
-            if (!l.ok || cap >= demandKnM - 1e-9 || n >= 40) return Cand(dia, n, l, dUsed, cap)
+            // The layout refuses first, in its own words: it is the rule that says why.
+            if (!l.ok) return Cand(dia, n, l, dUsed, cap)
+            if (cap >= demandKnM - 1e-9) return Cand(dia, n, l, dUsed, cap)
+            // Out of bars with the demand still unmet: the hard stop is a refusal, not a design.
+            if (n >= MAX_BARS) {
+                val msg = cannotPlace(dia, n, cap, demandKnM, ranOutOfBars = true)
+                return Cand(dia, n, l.copy(ok = false, problem = msg, sentence = msg), dUsed, cap)
+            }
             val here = Cand(dia, n, l, dUsed, cap)
             val b = best
             if (b != null && cap <= b.cap) {
@@ -152,6 +170,27 @@ object BeamBarLayout {
             }
             best = here
             n++
+        }
+    }
+
+    /**
+     * The refusal, in both languages, saying which of the two things happened: the search ran out of bars with the
+     * demand still unmet, or another bar stopped raising the capacity. Both mean the steel cannot be placed.
+     */
+    private fun cannotPlace(dia: Double, bars: Int, capacityKnM: Double, demandKnM: Double, ranOutOfBars: Boolean): String {
+        val d = dia.toInt()
+        val cap = "%.1f".format(capacityKnM)
+        val dem = "%.1f".format(demandKnM)
+        return if (ranOutOfBars) {
+            "The required steel cannot be placed in this section: with $d mm bars the search reaches its limit of $MAX_BARS bars " +
+                "at a capacity of $cap kN.m, still below the demand of $dem kN.m. Compression steel or a larger section is required. / " +
+                "لا يمكن وضع حديد التسليح المطلوب في هذا المقطع: بأسياخ $d مم يصل البحث إلى حده الأقصى $MAX_BARS سيخاً " +
+                "بسعة $cap كن.م، وهي أقل من العزم المطلوب $dem كن.م. ويلزم تسليح ضغط أو مقطع أكبر."
+        } else {
+            "The required steel cannot be placed in this section: with $d mm bars the capacity peaks at $cap kN.m with $bars bars, " +
+                "below the demand of $dem kN.m, and more bars lower the effective depth so the capacity falls. / " +
+                "لا يمكن وضع حديد التسليح المطلوب في هذا المقطع: أقصى سعة بأسياخ $d مم هي $cap كن.م عند $bars أسياخ، " +
+                "وهي أقل من العزم المطلوب $dem كن.م، وزيادة الأسياخ تقلل العمق الفعال فتنخفض السعة."
         }
     }
 

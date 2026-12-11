@@ -21,8 +21,8 @@ import kotlin.math.*
  * - SBC 304 البند 8 (البلاطات)
  * - SBC 304 البند 8.10 (طريقة التصميم المباشر)
  * - SBC 304 البند 8.4 (البلاطات المقلوبة/البردورية)
- * - SBC 304 البند 21 (متطلبات الزلازل)
- * - SBC 304 البند 8.6 (الثقب)
+ * - SBC 304 البند 18 (متطلبات الزلازل)
+ * - SBC 304 البند 22.6 (الثقب)
  * - SBC 304 الجدول 8.10.2.2 (توزيع العزوم)
  */
 class SBCAdvancedSlab {
@@ -38,11 +38,6 @@ class SBCAdvancedSlab {
         // SBC 304 Material Conversion: f'c = 0.67 x fcu / gamma_c
         private const val FCU_TO_FC_PRIME_FACTOR = 0.8  // SBC 304 follows ACI 318: f'c = 0.8 x fcu
         private const val GAMMA_C = 1.5
-
-        // SBC 304 Cover requirements (mm) — البند 8.2, Table 8.2
-        private const val COVER_NORMAL = 20.0      // Interior not exposed to weather (SBC 304 §7.7)
-        private const val COVER_COASTAL = 65.0     // Corrosive / coastal zones
-        private const val COVER_SEVERE = 75.0      // Severe / chemical exposure
 
         // Saudi market bar diameters (mm) — standard in Saudi construction
         val SAUDI_BAR_DIAMETERS = listOf(14.0, 16.0, 20.0, 25.0, 32.0)
@@ -76,7 +71,7 @@ class SBCAdvancedSlab {
         private const val RIB_MAX_SPACING = 900.0                 // mm center-to-center
         private const val TOPPING_MIN_THICKNESS = 50.0            // mm
 
-        // SBC 304-8.6: Punching shear
+        // SBC 304 22.6: Punching shear
         private const val BETA_1_DEFAULT = 0.85                   // for fc' <= 28 MPa
 
         // SBC Fire resistance — minimum thickness for 1hr/2hr fire rating
@@ -86,19 +81,74 @@ class SBCAdvancedSlab {
     }
 
     /**
-     * Exposure classification for SBC 304 cover determination
-     * تصنيف التعرض لتحديد الغطاء الخرساني حسب SBC 304
+     * SBC 304-CR-18 Table 20.6.1.3.1 — "Specified concrete cover for cast-in-place nonprestressed
+     * concrete members", read from the SBC 304-CR-18 print in our files. One entry per printed row:
+     * exposure condition, member, reinforcement and the millimetres the table gives.
+     *
+     * The engine never picks a row, holds no value outside this table and has no fallback: a caller
+     * that names no row gets no design. A corrosive environment has no row here — 20.6.1.4.1
+     * says the cover "shall be increased as deemed necessary" and defers to the
+     * exposure categories in 19.3, so that cover is an engineering judgement, not a table value.
+     *
+     * جدول 20.6.1.3.1 من SBC 304-CR-18 — الغطاء الخرساني المحدد، صف واحد لكل صف مطبوع.
+     * المحرك لا يختار صفاً ولا يحمل رقماً خارج هذا الجدول. البيئة التآكلية بلا صف في الجدول:
+     * البند 20.6.1.4.1 يترك الزيادة للتقدير الهندسي وفق فئات التعرض في البند 19.3.
      */
-    enum class ExposureClass(val displayNameAr: String, val displayNameEn: String, val cover: Double) {
-        NORMAL("عادي", "Normal (Interior)", COVER_NORMAL),
-        COASTAL("ساحلي", "Coastal / Corrosive", COVER_COASTAL),
-        SEVERE("شديد", "Severe / Chemical", COVER_SEVERE);
+    enum class SbcCoverRow(
+        val conditionEn: String,
+        val conditionAr: String,
+        val memberEn: String,
+        val memberAr: String,
+        val reinforcementEn: String,
+        val coverMm: Double
+    ) {
+        CAST_AGAINST_GROUND(
+            "Cast against and permanently in contact with ground",
+            "مصبوبة على الأرض وملامسة للتربة بشكل دائم",
+            "All", "الكل", "All", 75.0),
+        EXPOSED_DIA_18_TO_50(
+            "Exposed to weather or in contact with ground",
+            "معرضة للجو أو ملامسة للتربة",
+            "All", "الكل", "Dia 18 through Dia 50 bars", 50.0),
+        EXPOSED_DIA_16_AND_SMALLER(
+            "Exposed to weather or in contact with ground",
+            "معرضة للجو أو ملامسة للتربة",
+            "All", "الكل", "Dia 16 bar, MW200 or MD200 wire, and smaller", 40.0),
+        NOT_EXPOSED_SLAB_DIA_40_50(
+            "Not exposed to weather or in contact with ground",
+            "غير معرضة للجو أو للتربة",
+            "Slabs, joists, and walls", "البلاطات والكمرات الفرعية والجدران", "Dia 40 and Dia 50 bars", 40.0),
+        NOT_EXPOSED_SLAB_DIA_36_AND_SMALLER(
+            "Not exposed to weather or in contact with ground",
+            "غير معرضة للجو أو للتربة",
+            "Slabs, joists, and walls", "البلاطات والكمرات الفرعية والجدران", "Dia 36 bar and smaller", 20.0),
+        NOT_EXPOSED_BEAM_COLUMN(
+            "Not exposed to weather or in contact with ground",
+            "غير معرضة للجو أو للتربة",
+            "Beams, columns, pedestals, and tension ties",
+            "الكمرات والأعمدة والقوائم وأربطة الشد",
+            "Primary reinforcement, stirrups, ties, spirals, and hoops", 40.0);
 
-        companion object {
-            fun fromString(value: String): ExposureClass =
-                entries.firstOrNull { it.name.equals(value, ignoreCase = true) } ?: NORMAL
-        }
+        /** The row as the sheet prints it: table, condition, member, bars, millimetres. */
+        val noteEn: String
+            get() = "Concrete cover ${coverMm.toInt()} mm — SBC 304-CR-18 Table 20.6.1.3.1: " +
+                "$conditionEn; $memberEn; $reinforcementEn"
+
+        val noteAr: String
+            get() = "الغطاء الخرساني ${coverMm.toInt()} مم — SBC 304-CR-18 جدول 20.6.1.3.1: " +
+                "$conditionAr؛ $memberAr؛ $reinforcementEn"
     }
+
+    /** The refusal a caller gets for naming no row, or for asking the engine to invent a corrosive cover. */
+    private fun noCoverRow(): Nothing = throw IllegalArgumentException(
+        "SBC 304-CR-18 Table 20.6.1.3.1 gives the cover by exposure condition and bar size, " +
+            "so this design needs the printed row: pass the row that matches the member. The engine has no default. " +
+            "For a corrosive environment 20.6.1.4.1 gives no number - it says the cover shall be " +
+            "increased as deemed necessary and defers to the exposure categories in 19.3 - so that cover is an " +
+            "engineering judgement to be entered, not a row this engine can pick. / " +
+            "حدد صف التعرض من جدول 20.6.1.3.1: الغطاء يعتمد على حالة التعرض وقطر السيخ، ولا يختار المحرك صفاً بدلاً منك. " +
+            "البيئة التآكلية (20.6.1.4.1) بلا رقم في الجدول وتترك الزيادة للتقدير الهندسي وفق البند 19.3."
+    )
 
     /**
      * تصميم شامل للبلاطة حسب SBC 304
@@ -111,9 +161,10 @@ class SBCAdvancedSlab {
         liveLoad: Double,
         inventory: RebarInventory? = null,
         loadCombination: LoadCombination = LoadCombination.DEAD_LIVE,
-        isCorrosiveEnvironment: Boolean = false,
+        coverRow: SbcCoverRow? = null,
         hotClimateDeflectionFactor: Double = DEFAULT_HOT_CLIMATE_DEFLECTION_FACTOR
     ): AdvancedSlabResult {
+        val cover = coverRow ?: noCoverRow()
         InputGuard.positive("hotClimateDeflectionFactor", hotClimateDeflectionFactor)
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -126,22 +177,31 @@ class SBCAdvancedSlab {
         // combined factor depends on the D/L ratio. The same row the six kinds print is prepended to the notes.
         val ld = SBCSlabCommon.loads(deadLoad, liveLoad, loadCombination)
         val totalLoad = ld.wu
-        val exposure = if (isCorrosiveEnvironment) ExposureClass.COASTAL else ExposureClass.NORMAL
-
         val defaultSupports = SlabSupportConditions(EdgeCondition.SIMPLY_SUPPORTED, EdgeCondition.SIMPLY_SUPPORTED, EdgeCondition.SIMPLY_SUPPORTED, EdgeCondition.SIMPLY_SUPPORTED)
 
-        return when (slabType) {
-            is SlabType.FlatPlate -> designFlatPlate(fcu, fy, slabType.thickness, slabType.panelLength * 1000.0, slabType.panelWidth * 1000.0, slabType.columnSize, totalLoad, exposure, hotClimateDeflectionFactor = hotClimateDeflectionFactor).withLoadRow(ld.text)
-            is SlabType.FlatSlab -> designFlatSlabWithDropPanels(fcu, fy, slabType.thickness, slabType.dropPanelThickness, slabType.dropPanelSize, slabType.panelLength * 1000.0, slabType.panelWidth * 1000.0, slabType.columnSize, totalLoad, exposure).withLoadRow(ld.text)
-            is SlabType.Hordi -> designOneWayHordiSlab(fcu, fy, slabType.totalThickness, slabType.ribWidth, slabType.ribSpacing, slabType.blockWidth, slabType.blockHeight, slabType.span * 1000.0, slabType.supportConditions, totalLoad, exposure, hotClimateDeflectionFactor = hotClimateDeflectionFactor).withLoadRow(ld.text)
+        return (when (slabType) {
+            is SlabType.FlatPlate -> designFlatPlate(fcu, fy, slabType.thickness, slabType.panelLength * 1000.0, slabType.panelWidth * 1000.0, slabType.columnSize, totalLoad, coverRow, hotClimateDeflectionFactor = hotClimateDeflectionFactor).withLoadRow(ld.text)
+            is SlabType.FlatSlab -> designFlatSlabWithDropPanels(fcu, fy, slabType.thickness, slabType.dropPanelThickness, slabType.dropPanelSize, slabType.panelLength * 1000.0, slabType.panelWidth * 1000.0, slabType.columnSize, totalLoad, coverRow).withLoadRow(ld.text)
+            is SlabType.Hordi -> designOneWayHordiSlab(fcu, fy, slabType.totalThickness, slabType.ribWidth, slabType.ribSpacing, slabType.blockWidth, slabType.blockHeight, slabType.span * 1000.0, slabType.supportConditions, totalLoad, coverRow, hotClimateDeflectionFactor = hotClimateDeflectionFactor).withLoadRow(ld.text)
             is SlabType.Waffle -> com.civileg.app.domain.calculations.base.SBCWaffleReview.advanced(slabType, fcu, fy, false)
-            is SlabType.Solid -> SBCSolidSlabKind.design(slabType, fcu, fy, deadLoad, liveLoad, loadCombination, exposure.cover)
+            is SlabType.Solid -> SBCSolidSlabKind.design(slabType, fcu, fy, deadLoad, liveLoad, loadCombination, coverRow.coverMm)
             // One-way: the engine reads only the entered inputs. fcu is the f'c cylinder strength for this kind (no cube conversion), as on the solid slab page.
-            is SlabType.OneWay -> SBCOneWaySlab.design(slabType, fcu, fy, deadLoad, liveLoad, loadCombination, exposure.cover)
-            is SlabType.TwoWay -> SBCTwoWaySlab.design(slabType, fcu, fy, deadLoad, liveLoad, loadCombination, exposure.cover)
-            is SlabType.PostTensioned -> SBCPostTensionedSlab.design(slabType, fcu, fy, deadLoad, liveLoad, loadCombination, exposure.cover)
-            is SlabType.Precast -> SBCPrecastSlab.design(slabType, fcu, fy, deadLoad, liveLoad, loadCombination, exposure.cover)
-        }
+            is SlabType.OneWay -> SBCOneWaySlab.design(slabType, fcu, fy, deadLoad, liveLoad, loadCombination, coverRow.coverMm)
+            is SlabType.TwoWay -> SBCTwoWaySlab.design(slabType, fcu, fy, deadLoad, liveLoad, loadCombination, coverRow.coverMm)
+            is SlabType.PostTensioned -> SBCPostTensionedSlab.design(slabType, fcu, fy, deadLoad, liveLoad, loadCombination, coverRow.coverMm)
+            is SlabType.Precast -> SBCPrecastSlab.design(slabType, fcu, fy, deadLoad, liveLoad, loadCombination, coverRow.coverMm)
+        }).withCoverRow(cover)
+    }
+
+    /**
+     * The printed cover row every kind carries in its notes, so a sheet can be checked without the app.
+     * It goes first, the way the factored-load row does, unless the kind declares a headline: a two-way
+     * slab opens with the governing strip, which is the line its flexure card reports, so the cover row
+     * sits directly under it rather than above it.
+     */
+    private fun AdvancedSlabResult.withCoverRow(row: SbcCoverRow): AdvancedSlabResult {
+        val at = if (codeNotes.firstOrNull()?.startsWith("Governing strip:") == true) 1 else 0
+        return copy(codeNotes = codeNotes.toMutableList().apply { add(at, row.noteEn) })
     }
 
     /** The factored-load row, first in the notes: the same sentence the six kinds print. */
@@ -156,10 +216,11 @@ class SBCAdvancedSlab {
         thickness: Double, cantileverLength: Double, backSpan: Double, width: Double,
         fcu: Double, fy: Double, deadLoad: Double, liveLoad: Double,
         loadCombination: LoadCombination = LoadCombination.DEAD_LIVE,
-        isCorrosiveEnvironment: Boolean = false
+        coverRow: SbcCoverRow? = null
     ): AdvancedSlabResult {
-        val exposure = if (isCorrosiveEnvironment) ExposureClass.COASTAL else ExposureClass.NORMAL
-        return SBCCantileverSlab.design(thickness, cantileverLength, backSpan, width, fcu, fy, deadLoad, liveLoad, loadCombination, exposure.cover)
+        val cover = coverRow ?: noCoverRow()
+        return SBCCantileverSlab.design(thickness, cantileverLength, backSpan, width, fcu, fy, deadLoad, liveLoad, loadCombination, cover.coverMm)
+            .withCoverRow(cover)
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -177,7 +238,7 @@ class SBCAdvancedSlab {
      * @param panelWidth Short panel dimension (mm)
      * @param columnSize Column side dimension (mm) — assumed square
      * @param totalLoad Factored total load (kN/m²)
-     * @param exposure Exposure class for cover determination
+     * @param coverRow the printed SBC 304-CR-18 Table 20.6.1.3.1 row this design is covered by
      * @param isSeismic Whether seismic provisions apply (SBC 304-CR-2018 Chapter 18)
      * @param fireRatingHours Fire resistance in hours (0 = not required)
      */
@@ -189,7 +250,7 @@ class SBCAdvancedSlab {
         panelWidth: Double,
         columnSize: Double,
         totalLoad: Double,
-        exposure: ExposureClass = ExposureClass.NORMAL,
+        coverRow: SbcCoverRow,
         isSeismic: Boolean = false,
         fireRatingHours: Double = 0.0,
         hotClimateDeflectionFactor: Double = DEFAULT_HOT_CLIMATE_DEFLECTION_FACTOR
@@ -212,9 +273,9 @@ class SBCAdvancedSlab {
         val fcPrime = FCU_TO_FC_PRIME_FACTOR * fcu
         codeNotes.add(String.format("fcu=%.0f MPa → fc'=%.1f MPa (SBC: 0.8×fcu)", fcu, fcPrime))
 
-        val cover = exposure.cover
+        val cover = coverRow.coverMm
         val effectiveDepth = slabThickness - cover - 8.0  // cover + bar radius (estimated)
-        codeNotes.add(String.format("Cover=%.0f mm (%s), d=%.0f mm", cover, exposure.displayNameEn, effectiveDepth))
+        codeNotes.add(String.format("d=%.0f mm = h %.0f mm - cover %.0f mm - 8 mm bar radius", effectiveDepth, slabThickness, cover))
 
         // Panel geometry in meters
         val lx = min(panelLength, panelWidth) / 1000.0
@@ -281,7 +342,7 @@ class SBCAdvancedSlab {
             codeRef = "SBC 304 §8.10"
         )
 
-        // Punching shear check — SBC 304 §8.6
+        // Punching shear check — SBC 304 §22.6
         val punchingCheck = checkPunchingShear(
             fcPrime = fcPrime,
             columnSize = columnSize,
@@ -290,11 +351,11 @@ class SBCAdvancedSlab {
             panelLength = panelLength,
             panelWidth = panelWidth,
             dropPanelWidth = 0.0,  // flat plate has no drop panel
-            codeRef = "SBC 304 §8.6"
+            codeRef = "SBC 304 §22.6"
         )
 
         if (!punchingCheck.isSafe) {
-            warnings.add("SBC §8.6: Punching shear NOT satisfied — consider drop panels or shear reinforcement")
+            warnings.add("SBC §22.6: Punching shear NOT satisfied — consider drop panels or shear reinforcement")
         }
 
         // One-way shear check (at face of column)
@@ -379,12 +440,12 @@ class SBCAdvancedSlab {
     }
 
     // ─────────────────────────────────────────────────────────────────────────
-    // 2. FLAT SLAB WITH DROP PANELS — SBC 304 §8.10 + §8.6
+    // 2. FLAT SLAB WITH DROP PANELS — SBC 304 §8.10 + §22.6
     // ─────────────────────────────────────────────────────────────────────────
 
     /**
      * تصميم البلاطة المسطحة مع أطباق الدعم (Flat Slab with Drop Panels)
-     * SBC 304 §8.10 (Direct Design) + §8.6 (Punching with enlarged perimeter)
+     * SBC 304 §8.10 (Direct Design) + §22.6 (Punching with enlarged perimeter)
      *
      * @param dropPanelThickness Drop panel thickness below slab soffit (mm)
      * @param dropPanelSize Drop panel plan dimension (mm), assumed square
@@ -399,7 +460,7 @@ class SBCAdvancedSlab {
         panelWidth: Double,
         columnSize: Double,
         totalLoad: Double,
-        exposure: ExposureClass = ExposureClass.NORMAL,
+        coverRow: SbcCoverRow,
         isSeismic: Boolean = false,
         fireRatingHours: Double = 0.0
     ): AdvancedSlabResult {
@@ -416,7 +477,7 @@ class SBCAdvancedSlab {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
         codeNotes.add("SBC 304: Flat Slab with Drop Panels")
-        codeNotes.add("Reference: SBC 304 §8.10, §8.6")
+        codeNotes.add("Reference: SBC 304 §8.10, §22.6")
 
         val fcPrime = FCU_TO_FC_PRIME_FACTOR * fcu
         codeNotes.add(String.format("fcu=%.0f MPa → fc'=%.1f MPa (SBC conversion)", fcu, fcPrime))
@@ -439,7 +500,7 @@ class SBCAdvancedSlab {
         }
 
         val totalDepthAtColumn = slabThickness + dropPanelThickness
-        val cover = exposure.cover
+        val cover = coverRow.coverMm
         val effectiveDepth = totalDepthAtColumn - cover - 8.0
 
         // Total static moment (SBC 304 Table 8.10.2.2)
@@ -461,7 +522,7 @@ class SBCAdvancedSlab {
             codeRef = "SBC 304 §8.10"
         )
 
-        // Punching shear — SBC 304 §8.6 with drop panel perimeter
+        // Punching shear — SBC 304 §22.6 with drop panel perimeter
         // Critical section at d/2 from face of drop panel (larger perimeter)
         val punchingCheck = checkPunchingShear(
             fcPrime = fcPrime,
@@ -471,11 +532,11 @@ class SBCAdvancedSlab {
             panelLength = panelLength,
             panelWidth = panelWidth,
             dropPanelWidth = dropPanelSize,
-            codeRef = "SBC 304 §8.6 (with drop panel)"
+            codeRef = "SBC 304 §22.6 (with drop panel)"
         )
 
         if (!punchingCheck.isSafe) {
-            warnings.add("SBC §8.6: Punching shear critical — shear studs or enlarged drop panel required")
+            warnings.add("SBC §22.6: Punching shear critical — shear studs or enlarged drop panel required")
         }
 
         // Shear check
@@ -572,7 +633,7 @@ class SBCAdvancedSlab {
         span: Double,
         supportConditions: SlabSupportConditions,
         totalLoad: Double,
-        exposure: ExposureClass = ExposureClass.NORMAL,
+        coverRow: SbcCoverRow,
         isSeismic: Boolean = false,
         hotClimateDeflectionFactor: Double = DEFAULT_HOT_CLIMATE_DEFLECTION_FACTOR
     ): AdvancedSlabResult {
@@ -603,14 +664,14 @@ class SBCAdvancedSlab {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
         codeNotes.add("SBC 304: One-Way Hordi/Ribbed Slab")
-        codeNotes.add("Reference: SBC 304 §8.12")
+        codeNotes.add("Reference: SBC 304 9.8")
 
         val fcPrime = FCU_TO_FC_PRIME_FACTOR * fcu
         codeNotes.add(String.format("fcu=%.0f MPa → fc'=%.1f MPa (SBC conversion)", fcu, fcPrime))
 
         // SBC 304 §8.12: Validate rib dimensions
         if (ribWidth < RIB_MIN_WIDTH) {
-            warnings.add(String.format("SBC 304 §8.12.1: Rib width %.0f mm < minimum %.0f mm", ribWidth, RIB_MIN_WIDTH))
+            warnings.add(String.format("SBC 304 9.8.1.2: Rib width %.0f mm < minimum %.0f mm", ribWidth, RIB_MIN_WIDTH))
         }
         if (ribSpacing > RIB_MAX_SPACING) {
             warnings.add(String.format("SBC 304 §8.12.1: Rib spacing %.0f mm > maximum %.0f mm", ribSpacing, RIB_MAX_SPACING))
@@ -619,7 +680,7 @@ class SBCAdvancedSlab {
         val ribDepth = totalThickness - blockHeight
         val clearRibDepth = totalThickness - TOPPING_MIN_THICKNESS
         if (ribDepth > 3.5 * ribWidth) {
-            warnings.add(String.format("SBC 304 §8.12.2: Rib depth/h (%.1f) > 3.5 — design as beam", ribDepth / ribWidth))
+            warnings.add(String.format("SBC 304 9.8.1.3: Rib depth/h (%.1f) > 3.5 — design as beam", ribDepth / ribWidth))
         }
 
         val toppingThickness = totalThickness - blockHeight
@@ -632,7 +693,7 @@ class SBCAdvancedSlab {
         codeNotes.add(String.format("Topping: %.0f mm, Block: %.0f×%.0f mm", toppingThickness, blockWidth, blockHeight))
 
         // Effective depth for rib (main reinforcement)
-        val cover = exposure.cover
+        val cover = coverRow.coverMm
         val effectiveDepthRib = ribDepth - cover - 10.0  // cover + half bar (estimated ~10mm for d~25)
         val effectiveDepthTopping = toppingThickness - 20.0 - 6.0  // top bars in topping
 
@@ -805,7 +866,7 @@ class SBCAdvancedSlab {
         solidHeadSize: Double,
         totalLoad: Double,
         supportConditions: SlabSupportConditions,
-        exposure: ExposureClass = ExposureClass.NORMAL,
+        coverRow: SbcCoverRow,
         isSeismic: Boolean = false
     ): AdvancedSlabResult {
         InputGuard.nonNegative("totalLoad", totalLoad)
@@ -1099,7 +1160,7 @@ class SBCAdvancedSlab {
     }
 
     /**
-     * Punching shear check — SBC 304 §8.6
+     * Punching shear check — SBC 304 §22.6
      * Critical section at d/2 from column face (or drop panel face)
      *
      * vc = 0.33 × √fc' × β (SBC modification — higher factor than ACI's 0.17)
@@ -1127,7 +1188,7 @@ class SBCAdvancedSlab {
         val Vu = totalLoad * tributaryArea  // kN (simplified — full panel load)
         val VuNet = max(Vu - 0.0, 0.0)  // No subtraction for simplicity (conservative)
 
-        // SBC 304 §8.6: vc = 0.33 × √fc' (SBC uses 0.33 vs ACI's 0.17 for punching)
+        // SBC 304 §22.6: vc = 0.33 × √fc' (SBC uses 0.33 vs ACI's 0.17 for punching)
         // Actually SBC uses same as ACI for two-way shear: vc = 0.33√fc' for β=1.0
         val vc = 0.33 * sqrt(fcPrime)  // MPa (N/mm²)
         val phiVc = PHI_SHEAR * vc * bo * d / 1000.0  // kN
@@ -1162,65 +1223,6 @@ class SBCAdvancedSlab {
             shearHeadsRequired = shearHeadsRequired,
             codeReference = codeRef,
             warnings = warnings
-        )
-    }
-
-    /**
-     * Crack width check per SBC 304 with hot climate factor
-     * Uses Gergely-Lutz equation with SBC modification for Saudi climate
-     *
-     * SBC modification: wk × 1.25 for hot/arid climate (thermal cycling)
-     * Allowable crack width: 0.30 mm (interior), 0.20 mm (exterior/coastal)
-     */
-    private fun checkCrackWidthSBC(
-        fcPrime: Double,
-        fy: Double,
-        asProvided: Double,
-        effectiveDepth: Double,
-        slabThickness: Double,
-        momentPerMeter: Double,
-        totalLoad: Double,
-        span: Double,
-        exposure: ExposureClass,
-        warnings: MutableList<String>
-    ): CrackWidthCheckResult {
-        val d = effectiveDepth
-        val h = slabThickness
-        val b = 1000.0
-        val As = asProvided
-
-        // Service moment (approximate: factored / 1.5)
-        val Ms = momentPerMeter / 1.5
-        val n = 200000.0 / (4700.0 * sqrt(fcPrime))  // Es / Ec
-        val rho = As / (b * d)
-        val fs = max(Ms * 1e6 / (As * d * 0.85), fy * 0.5)  // Service stress in steel (N/mm²)
-
-        // Gergely-Lutz equation: w = 0.076 × fs × (dc × A)^(1/3) / (d × 1e5)
-        // Simplified for slabs:
-        val dc = h - d  // distance from extreme tension fiber to steel center
-        val A = b * dc  // concrete area per bar
-        val crackWidthBase = 0.076 * fs * (dc * A).pow(1.0 / 3.0) / (d * 1e5) * 1000.0  // mm
-
-        val crackWidth = crackWidthBase
-
-        // Allowable per SBC (more restrictive in coastal/severe)
-        val allowable = when (exposure) {
-            ExposureClass.NORMAL -> 0.30
-            ExposureClass.COASTAL -> 0.20
-            ExposureClass.SEVERE -> 0.15
-        }
-
-        val isSafe = crackWidth <= allowable
-        if (!isSafe) {
-            warnings.add("SBC 304: Crack width = %.3f mm > allowable %.2f mm (%s) — increase reinforcement or reduce bar spacing"
-                .format(crackWidth, allowable, exposure.displayNameEn))
-        }
-
-        return CrackWidthCheckResult(
-            calculatedWidth = crackWidth,
-            allowableWidth = allowable,
-            clause = "SBC 304 §8.7",
-            codeReference = "SBC 304 §8.7"
         )
     }
 

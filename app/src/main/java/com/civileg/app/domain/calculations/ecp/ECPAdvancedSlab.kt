@@ -1,6 +1,9 @@
 package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.domain.calculations.Warn
+import com.civileg.app.domain.calculations.warn
+import com.civileg.app.domain.calculations.warnFmt
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.calculations.slab.EcpStripServiceability
 import com.civileg.app.domain.entities.*
@@ -10,6 +13,17 @@ import kotlin.math.*
 class ECPAdvancedSlab {
     
     private val baseSlab = ECPSlab()
+
+    // One text for the three K-method paths: the clause, the grade row the ceiling came from, K against K,max, and
+    // the three remedies. The sibling ECPSlab message already says this for the paths that were on kMax(fy).
+    private fun warnOverReinforced(list: MutableList<Warn>, fy: Double, k: Double, kBal: Double) {
+        warnFmt(
+            list,
+            "القطاع مُفرَط التسليح عند درجة الفولاذ fy = %.0f: K = %.3f مقابل K,max = %.3f (جدول 4-1، صف الدرجة %.0f، Rmax = %.3f، والمعادلة 4-4: K,max = Rmax/γc). زِد سماكة البلاطة أو ارفع fcu أو صمّم حديد ضغط.",
+            "Section over-reinforced at fy = %.0f: K = %.3f against K,max = %.3f (Table 4-1 row fy %.0f, Rmax = %.3f; Eq 4-4, K,max = Rmax/gamma_c). Increase the slab thickness, raise fcu, or design compression steel.",
+            fy, k, kBal, ECP2025Flexure.rowGrade(fy), ECP2025Flexure.rMax(fy)
+        )
+    }
 
     /**
      * تصميم شامل لجميع أنواع البلاطات حسب الكود المصري ECP 203
@@ -36,6 +50,8 @@ class ECPAdvancedSlab {
         InputGuard.notNull("loadCombination", loadCombination)
 
         val warnings = mutableListOf<String>()
+        val warningsEn = mutableListOf<String>()
+        fun addBoth(text: String) { warnings.add(text); warningsEn.add(text) }
         val codeNotes = mutableListOf<String>()
         
         // الحمل الكلي (Ultimate Load)
@@ -85,7 +101,9 @@ class ECPAdvancedSlab {
         }
         dropEdge?.let { edge ->
             codeNotes.addAll(edge.notes)
-            warnings.addAll(edge.result?.warnings ?: emptyList())
+            val edgeWarnings = edge.result?.warnings ?: emptyList()
+            warnings.addAll(edgeWarnings)
+            warningsEn.addAll(edgeWarnings)
         }
         
         // حساب الكميات
@@ -103,13 +121,17 @@ class ECPAdvancedSlab {
             calculatePostTension(slabType, fcu, fy)
         } else null
         
-        if (flexureFinal.warnings.isNotEmpty()) warnings.addAll(flexureFinal.warnings)
-        if (!shearCheck.isSafe) warnings.add("⚠️ Slab shear capacity exceeded!")
-        if (deflectionCheck != null && !deflectionCheck.isSafe) warnings.add("⚠️ Deflection limit exceeded! Increase thickness.")
+        if (flexureFinal.warnings.isNotEmpty()) {
+            warnings.addAll(flexureFinal.warnings)
+            warningsEn.addAll(flexureFinal.warningsEn?.takeIf { it.size == flexureFinal.warnings.size } ?: flexureFinal.warnings)
+        }
+        if (!shearCheck.isSafe) addBoth("⚠️ Slab shear capacity exceeded!")
+        if (deflectionCheck != null && !deflectionCheck.isSafe) addBoth("⚠️ Deflection limit exceeded! Increase thickness.")
         punchingCheck?.let { p ->
             warnings.addAll(p.warnings)
+            warningsEn.addAll(p.warnings)
             // A refusal carries its own reason above; the failure line is only for a real, positive demand.
-            if (!p.isSafe && p.appliedShear > 0.0) warnings.add("⚠️ Punching shear failure! Increase thickness or use shear reinforcement")
+            if (!p.isSafe && p.appliedShear > 0.0) addBoth("⚠️ Punching shear failure! Increase thickness or use shear reinforcement")
         }
         
         codeNotes.add(getCodeReference(slabType))
@@ -128,6 +150,7 @@ class ECPAdvancedSlab {
             inventoryAnalysis = inventoryAnalysis,
             postTensionCalculations = postTensionCalc,
             warnings = warnings,
+            warningsEn = warningsEn,
             codeNotes = codeNotes
         )
     }
@@ -138,7 +161,7 @@ class ECPAdvancedSlab {
         fy: Double,
         totalLoad: Double
     ): SlabDesignResult {
-        val warnings = mutableListOf<String>()
+        val warnings = mutableListOf<Warn>()
         val codeNotes = mutableListOf<String>()
         val ribSpacing = slab.ribSpacing / 1000.0  // m
         val loadPerRib = totalLoad * ribSpacing     // kN/m (الحمولة التصميمية لكل كمرتة)
@@ -150,11 +173,11 @@ class ECPAdvancedSlab {
         // K-method حسب ECP 203 البند 4-2-2-1
         val Mu_Nmm = maxMoment * 1e6  // N.mm
         val K = Mu_Nmm / (fcu * slab.ribWidth * effectiveDepth * effectiveDepth)
-        val K_bal = 0.186
+        // Table 4-1: the K ceiling is the Rmax row of the design steel grade divided by gamma_c (Eq 4-4),
+        // so it moves with fy instead of standing at the fy 420 row for every grade.
+        val K_bal = ECP2025Flexure.kLimit(fy)
         
-        if (K > K_bal) {
-            warnings.add(String.format("K=%.3f > K_bal=%.3f - زِد سماكة البلاطة الهوردية", K, K_bal))
-        }
+        if (K > K_bal) warnOverReinforced(warnings, fy, K, K_bal)
         
         // z = d × (0.5 + √(0.25 - K/0.893))  — 0.893 = γc/(2×0.67) per ECP 203
         val leverArm = effectiveDepth * (0.5 + sqrt(max(0.001, 0.25 - K / 0.893)))
@@ -184,7 +207,8 @@ class ECPAdvancedSlab {
             shearCapacity = 0.0,
             isSafe = K <= K_bal,
             utilizationRatio = K / K_bal,
-            warnings = warnings,
+            warnings = warnings.map { it.display },
+            warningsEn = warnings.map { it.en },
             codeNotes = codeNotes
         )
     }
@@ -195,7 +219,7 @@ class ECPAdvancedSlab {
         fy: Double,
         totalLoad: Double
     ): SlabDesignResult {
-        val warnings = mutableListOf<String>()
+        val warnings = mutableListOf<Warn>()
         val codeNotes = mutableListOf<String>()
         val ribSpacing = slab.ribSpacing / 1000.0
         val loadPerRib = totalLoad * ribSpacing
@@ -207,11 +231,11 @@ class ECPAdvancedSlab {
         // K-method حسب ECP 203
         val Mu_Nmm = maxMoment * 1e6
         val K = Mu_Nmm / (fcu * slab.ribWidth * effectiveDepth * effectiveDepth)
-        val K_bal = 0.186
+        // Table 4-1: the K ceiling is the Rmax row of the design steel grade divided by gamma_c (Eq 4-4),
+        // so it moves with fy instead of standing at the fy 420 row for every grade.
+        val K_bal = ECP2025Flexure.kLimit(fy)
         
-        if (K > K_bal) {
-            warnings.add(String.format("K=%.3f > K_bal=%.3f", K, K_bal))
-        }
+        if (K > K_bal) warnOverReinforced(warnings, fy, K, K_bal)
         
         val leverArm = effectiveDepth * (0.5 + sqrt(max(0.001, 0.25 - K / 0.893)))
         val fs = fy / 1.15
@@ -237,7 +261,8 @@ class ECPAdvancedSlab {
             shearCapacity = 0.0,
             isSafe = K <= K_bal,
             utilizationRatio = K / K_bal,
-            warnings = warnings,
+            warnings = warnings.map { it.display },
+            warningsEn = warnings.map { it.en },
             codeNotes = codeNotes
         )
     }
@@ -428,10 +453,10 @@ class ECPAdvancedSlab {
     ): PunchingShearCheckResult {
         // Every value here is entered: the panel from the page, the column from the page, the thickness of the kind.
         val d = thicknessMm - 20.0 - 10.0  // effective depth
-        // محيط الاختراق عند بعد d/2 من وجه العمود (ECP 203 البند 4-3-2)
+        // محيط الاختراق عند بعد d/2 من وجه العمود (ECP 203 البند 4-2-2-3)
         val criticalPerimeter = 2.0 * (columnSideMm + columnSideMm) + 4.0 * d  // bo = 2(c1+c2) + 4d
         val criticalAreaM2 = (columnSideMm + d) * (columnSideMm + d) / 1e6     // m², inside the critical perimeter
-        val reference = "ECP 203: Section 4-3-2 (Punching Shear)"
+        val reference = "ECP 203: Section 4-2-2-3 (Punching Shear)"
 
         // A panel that does not exceed the critical area gives a negative net area, hence a negative demand, and a negative
         // demand would read as a pass. It is refused by name instead: there is no punching check to make on this geometry.
@@ -541,7 +566,7 @@ class ECPAdvancedSlab {
     }
 
     private fun designPrecastSlab(slab: SlabType.Precast, fcu: Double, fy: Double, totalLoad: Double): SlabDesignResult {
-        val warnings = mutableListOf<String>()
+        val warnings = mutableListOf<Warn>()
         val codeNotes = mutableListOf<String>()
 
         // تصميم البلاطة المسبقة الصب - ECP 203 البند 8 (العناصر المسبقة الصب)
@@ -564,11 +589,11 @@ class ECPAdvancedSlab {
         // K-method حسب ECP 203
         val b = 1000.0  // mm per meter
         val K = Mu_Nmm / (fcu * b * effectiveDepth * effectiveDepth)
-        val K_bal = 0.186
+        // Table 4-1: the K ceiling is the Rmax row of the design steel grade divided by gamma_c (Eq 4-4),
+        // so it moves with fy instead of standing at the fy 420 row for every grade.
+        val K_bal = ECP2025Flexure.kLimit(fy)
 
-        if (K > K_bal) {
-            warnings.add(String.format("K=%.3f > K_bal=%.3f - زِد سمك البلاطة المسبقة", K, K_bal))
-        }
+        if (K > K_bal) warnOverReinforced(warnings, fy, K, K_bal)
 
         // ذراع القوة
         val leverArm = effectiveDepth * (0.5 + sqrt(max(0.001, 0.25 - K / 0.893)))
@@ -593,13 +618,17 @@ class ECPAdvancedSlab {
         } else 200.0
         val astProvided = barArea * 1000.0 / barSpacing
 
-        // فحص القص - ECP 203 البند 4-3-1-2
-        val qcu = 0.24 * sqrt(fcu / 1.5)
+        // فحص القص - ECP 203-2025 Eq 4-29: qcu = 0.16 sqrt(fcu/gc); slabs and footings resist shear
+        // by concrete only. 0.24 is Eq 4-39, the cap on q_sub carried by bent-up bars, not a
+        // concrete resistance.
+        val qcu = ECP2025ConcreteShear.oneWayQcu(fcu)  // MPa
         val shearCapacity = qcu * b * effectiveDepth / 1000.0  // kN/m
         val Vu = loadPerMeter * span_m / 2.0
 
         if (Vu > shearCapacity) {
-            warnings.add("قص الخرسانة يتجاوز القدرة - زِد السمك")
+            warn(warnings,
+                "قص الخرسانة يتجاوز القدرة - زِد السمك",
+                "Concrete shear exceeds the capacity - increase the thickness")
         }
 
         // فحص طول التماسك للعناصر المسبقة (أهم من البلاطات المصبوبة موقعياً)
@@ -611,7 +640,9 @@ class ECPAdvancedSlab {
         codeNotes.add(String.format("Mu = %.1f kN.m, K = %.3f", maxMoment, K))
         codeNotes.add(String.format("Ld = %.0f mm, Available = %.0f mm", Ld, availableLength))
         if (Ld > availableLength) {
-            warnings.add(String.format("طول التماسك المطلوب %.0f مم يتجاوز المتاح - استخدم هوك أو تعشيقة", Ld))
+            warnFmt(warnings,
+                "طول التماسك المطلوب %.0f مم يتجاوز المتاح - استخدم هوك أو تعشيقة",
+                "Required bond length %.0f mm exceeds the available length - use a hook or a lap", Ld)
         }
 
         return SlabDesignResult(
@@ -623,7 +654,8 @@ class ECPAdvancedSlab {
             shearCapacity = shearCapacity,
             isSafe = K <= K_bal && Vu <= shearCapacity,
             utilizationRatio = K / K_bal,
-            warnings = warnings,
+            warnings = warnings.map { it.display },
+            warningsEn = warnings.map { it.en },
             codeNotes = codeNotes
         )
     }
@@ -649,8 +681,10 @@ class ECPAdvancedSlab {
         }
         val d = thickness - 20.0 - 6.0  // effective depth (cover 20mm + bar/2)
         val Vu = totalLoad * span / 2.0  // kN/m (القوة القصية التصميمية)
-        // ECP 203 البند 4-3-1-2: qcu = 0.24 × √(fcu/γc) MPa
-        val qcu = 0.24 * sqrt(fcu / 1.5)
+        // ECP 203-2025 Eq 4-29: qcu = 0.16 × √(fcu/γc) MPa. Slabs and footings resist shear by
+        // concrete only. 0.24 is Eq 4-39, the cap on q_sub carried by bent-up bars, not a
+        // concrete resistance.
+        val qcu = ECP2025ConcreteShear.oneWayQcu(fcu)  // MPa
         val capacity = qcu * 1000.0 * d / 1000.0  // kN/m
         return ShearCheckResult(
             appliedShear = Vu,

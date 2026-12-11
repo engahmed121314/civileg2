@@ -48,7 +48,8 @@ class ECPFootingMinSteelTest {
     @Test fun thicknessIsRaisedToTheSmallerColumnDimension() {
         val iso = ECPFooting().designIsolatedFooting(
             25.0, 360.0, 700.0, 700.0, 1500.0, 0.0, 0.0, 200.0, 500.0,
-            com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE, com.civileg.app.domain.calculations.base.BoundaryConstraints()
+            com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE, com.civileg.app.domain.calculations.base.BoundaryConstraints(),
+            1500.0 / com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE.getFactorForCode(com.civileg.app.domain.entities.DesignCode.ECP)
         )
         assertEquals(700.0, iso.requiredThickness, 1e-9)
         assertTrue(iso.warnings.any { it.contains("raised from 500 to 700") })
@@ -57,8 +58,11 @@ class ECPFootingMinSteelTest {
         assertEquals(700.0 - 75.0 - 10.0, comb.effectiveDepth, 1e-9)
     }
 
-    // Footing minimum steel ratio per ECP 203-2025 clause 4-2-1-2-ج, Eq 4-9 (printed page 4-10), with the absolute floors:
-    // 0.25% mild steel (fy <= 280); high grade 0.15% for fcu <= 30, 0.18% for fcu >= 40, linear between.
+    // Footing minimum steel ratio per ECP 203-2025 clause 4-2-1-2-4-ح, Eq 4-9, with the absolute floors:
+    // 0.25% for ordinary mild steel; high grade 0.15% for fcu <= 30, 0.18% for fcu >= 40, linear between.
+    // The floor switches at fy <= 240, the plain-bar grade of clause 2-5-2-1. The print distinguishes the steel
+    // type rather than fy, so the app approximates steel type by grade: a ribbed 280 MPa bar takes the high-grade
+    // floor, which is the one place this comment and the function could be read as disagreeing.
     //   fcu=25, fy=360: max(0.225*5/360 = 0.003125, 1.1/360 = 0.0030556, floor 0.0015) = 0.003125
     //   fcu=25, fy=400: max(0.0028125, 0.00275, 0.0015) = 0.0028125
     //   fcu=40, fy=400: max(0.225*6.32456/400 = 0.00355756, 0.00275, 0.0018) = 0.00355756

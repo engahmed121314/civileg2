@@ -4,6 +4,7 @@ import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.CodeReference
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.domain.entities.FootingLoadInput
 import com.civileg.app.domain.entities.LoadCombination
 import com.civileg.app.domain.entities.ReinforcementResult
 import com.civileg.app.domain.entities.ShearCheckResult
@@ -21,13 +22,17 @@ import kotlin.math.*
 class ECPFooting : FootingDesign {
 
     companion object {
+        /** Scope of the isolated-footing punching check, carried on the check itself so the card and the report both say
+         *  it. Not a failure and not a pass: the check is narrower than the row it sits on. */
+        const val PUNCHING_INTERIOR_ONLY =
+            "The punching check covers an interior column; an edge or corner column is not checked here."
         private const val GAMMA_C = 1.5
         private const val GAMMA_S = 1.15
         private const val GAMMA_CONCRETE = 25.0 // kN/m³
         // معاملات التحميل حسب ECP 203-2025 معادلة 3-3 (صفحة 3-3): 1.4.D + 1.6.L
         private const val GAMMA_G = 1.4   // الحمل الميت
         private const val GAMMA_Q = 1.6   // الحمل الحي
-        // حد ادنى نسبة التسليح في القواعد ECP 203-2025 البند 4-2-1-2-ج معادلة 4-9 (صفحة 4-10)
+        // حد ادنى نسبة التسليح في القواعد ECP 203-2025 البند 4-2-1-2-4-ح معادلة 4-9
         // μmin = max(0.225√fcu/fy, 1.1/fy, floor) — floors: 0.25% mild (fy≤280), 0.15% fcu≤30 / 0.18% fcu≥40 high-grade (linear between)
         fun minFootingSteelRatio(fcu: Double, fy: Double): Double =
             maxOf(0.225 * sqrt(fcu) / fy, 1.1 / fy, ECPBeam.muMinFloor(fcu, fy))
@@ -66,7 +71,6 @@ class ECPFooting : FootingDesign {
         InputGuard.positive("fy", fy)
         InputGuard.positive("columnWidth", columnWidth)
         InputGuard.positive("columnDepth", columnDepth)
-        InputGuard.positive("axialLoad", axialLoad)
         InputGuard.positive("soilBearingCapacity", soilBearingCapacity)
         InputGuard.positive("footingDepth", footingDepth)
 
@@ -81,14 +85,24 @@ class ECPFooting : FootingDesign {
             warnings.add("Thickness raised from ${requestedDepth.toInt()} to ${footingDepth.toInt()} mm: ECP 203-2025 6-7-1 item 5 requires at least 300 mm and not less than the smaller column dimension (${min(columnWidth, columnDepth).toInt()} mm)")
         }
 
-        // 2. تحويل الأحمال للخدمة (لحساب أبعاد القاعدة)
-        val factor = loadCombination.getFactorForCode(DesignCode.ECP)
-        require(serviceAxialLoad == null || (momentX == 0.0 && momentY == 0.0)) {
-            "Moments are not supported together with an entered service load: the service and factored moment components are not available, and dividing by a load factor is not a grounded conversion."
+        // Loads. The factored and service pair comes from the entered dead and live loads, or from a typed
+        // pair; neither is divided by a load factor, because an averaged factor assumes dead equals live.
+        val loads = FootingLoadInput.resolve(
+            code = DesignCode.ECP,
+            factoredKn = axialLoad,
+            serviceKn = serviceAxialLoad
+        )
+        val P_service = loads.serviceKn
+        // Service moments scale with the service-to-factored ratio of the load that was entered or formed.
+        // A moment cannot be split into service and factored components here: the engine holds one moment and the
+        // input does not say which load case it came from. Scaling it by the axial's service-to-factored ratio
+        // assumes the moment came from the same case with the same dead-to-live mix, which is an averaged factor
+        // wearing another hat. Refused rather than assumed; a page that needs service moments asks for them.
+        require(momentX == 0.0 && momentY == 0.0) {
+            "Moments are not supported: the engine holds one moment and the input does not say which load case it came from, so its service component is not available, and dividing it by a load factor is not a grounded conversion."
         }
-        val P_service = serviceAxialLoad ?: (axialLoad / factor)
-        val Mx_service = momentX / factor
-        val My_service = momentY / factor
+        val Mx_service = momentX
+        val My_service = momentY
 
         // 3. حساب أبعاد القاعدة المنفصلة
         // A_req = P / (SBC - gamma_c * t) per ECP 203 §7-1
@@ -161,9 +175,9 @@ class ECPFooting : FootingDesign {
         val q_max = q_avg * (1 + bendX + bendY)
         val q_min = q_avg * (1 - bendX - bendY)
 
-        // Factored soil pressure for flexure and one-way shear design (ultimate level)
-        // With an explicit service load the factored pressure comes from the factored load, not from a ratio.
-        val q_factored = if (serviceAxialLoad != null && A_actual > 0) axialLoad / A_actual else q_avg * factor
+        // Factored soil pressure for flexure and one-way shear design (ultimate level): the factored load over the
+        // actual area, never the service pressure scaled by a ratio.
+        val q_factored = loads.factoredKn / A_actual
 
         // ECP 203 §7-1: Bearing check — q_max ≤ SBC, q_min ≥ 0 (no uplift)
         if (q_max > soilBearingCapacity) {
@@ -184,23 +198,30 @@ class ECPFooting : FootingDesign {
         val Mu_x_per_m = Mu_x / (L / 1000.0)
         val Mu_y_per_m = Mu_y / (B / 1000.0)
 
-        // 8. Effective depth from the bar diameter actually selected. The layout applies one diameter both ways, with the
-        // short-direction layer lower: d_x = t - cover - dia/2, d_y = t - cover - dia - dia/2. Shear and punching use the mean.
-        // (Layer order is an engine convention, not a verified clause. Earlier code assumed a fixed 10 mm allowance.)
+        // 8. Effective depth from the bar diameter actually selected in each direction. The layout puts the short
+        // direction in the lower layer and the long direction above it, so d_x = t - cover - phi_x/2 and
+        // d_y = t - cover - phi_x - phi_y/2. Shear and punching use the mean of the two, (d_x + d_y)/2, which with one
+        // diameter both ways is t - cover - phi: the mean deduction is phi. The previous 0.75 phi deduction came from
+        // averaging the two depths as if the upper layer sat phi/2 lower rather than phi, so it overstated d by phi/4,
+        // and both the one-way and the punching capacity grow with d. (Layer order is an engine convention, not a
+        // verified clause.)
         val cover = getMinCover()
-        var barDia = 12.0
-        var reinfX = calculateFootingReinforcement(fcu, fy, B, L, (footingDepth - cover - barDia / 2.0).coerceAtLeast(50.0), Mu_x_per_m, FootingDirection.SHORT, footingDepth)
-        var reinfY = calculateFootingReinforcement(fcu, fy, B, L, (footingDepth - cover - 1.5 * barDia).coerceAtLeast(50.0), Mu_y_per_m, FootingDirection.LONG, footingDepth)
+        var phiX = 12.0
+        var phiY = 12.0
+        var reinfX = calculateFootingReinforcement(fcu, fy, B, L, (footingDepth - cover - phiX / 2.0).coerceAtLeast(50.0), Mu_x_per_m, FootingDirection.SHORT, footingDepth)
+        var reinfY = calculateFootingReinforcement(fcu, fy, B, L, (footingDepth - cover - phiX - phiY / 2.0).coerceAtLeast(50.0), Mu_y_per_m, FootingDirection.LONG, footingDepth)
         var stable = false
         for (iter in 0 until 5) {
-            val selected = max(reinfX.barDiameter, reinfY.barDiameter)
-            if (selected == barDia) { stable = true; break }
-            barDia = selected
-            reinfX = calculateFootingReinforcement(fcu, fy, B, L, (footingDepth - cover - barDia / 2.0).coerceAtLeast(50.0), Mu_x_per_m, FootingDirection.SHORT, footingDepth)
-            reinfY = calculateFootingReinforcement(fcu, fy, B, L, (footingDepth - cover - 1.5 * barDia).coerceAtLeast(50.0), Mu_y_per_m, FootingDirection.LONG, footingDepth)
+            if (reinfX.barDiameter == phiX && reinfY.barDiameter == phiY) { stable = true; break }
+            phiX = reinfX.barDiameter
+            phiY = reinfY.barDiameter
+            reinfX = calculateFootingReinforcement(fcu, fy, B, L, (footingDepth - cover - phiX / 2.0).coerceAtLeast(50.0), Mu_x_per_m, FootingDirection.SHORT, footingDepth)
+            reinfY = calculateFootingReinforcement(fcu, fy, B, L, (footingDepth - cover - phiX - phiY / 2.0).coerceAtLeast(50.0), Mu_y_per_m, FootingDirection.LONG, footingDepth)
         }
         if (!stable) warnings.add("Bar diameter did not settle with the effective depth; flexure result is not consistent with the layout")
-        val d = footingDepth - cover - 0.75 * barDia
+        val dX = footingDepth - cover - phiX / 2.0
+        val dY = footingDepth - cover - phiX - phiY / 2.0
+        val d = (dX + dY) / 2.0
         if (d <= 0) {
             warnings.add("Effective depth ≤ 0 — increase footing thickness")
         }
@@ -228,7 +249,7 @@ class ECPFooting : FootingDesign {
         // Net punching force = factored column load minus the factored soil reaction inside the critical perimeter
         // (c1+d)(c2+d) at d/2 from the face. Statics, replaces the flat 0.9 factor that had no source.
         val punchArea_m2 = (columnWidth + dSafe) / 1000.0 * (columnDepth + dSafe) / 1000.0
-        val netPunchForce = (axialLoad - q_factored * punchArea_m2).coerceAtLeast(0.001)
+        val netPunchForce = (loads.factoredKn - q_factored * punchArea_m2).coerceAtLeast(0.001)
         val punchingCheck = checkPunchingShear(fcu, columnWidth, columnDepth, dSafe, netPunchForce, loadCombination)
 
         // 13. التسليح التوزيعي (distribution steel) - 20% من التسليح الرئيسي
@@ -278,7 +299,12 @@ class ECPFooting : FootingDesign {
                 && reinfX.isSafe
                 && reinfY.isSafe,
             warnings = warnings,
-            codeNotes = codeNotes
+            codeNotes = codeNotes,
+            // The punching row reads as a verdict for any column, and the check behind it is the interior perimeter. A
+            // column at an edge or a corner needs a shorter section and a different alpha (4-2-2-3), and this page has no
+            // input that says where the column sits, so every footing it can produce is the interior case. Said as scope,
+            // not as a fault: nothing here is for the user to fix.
+            assessmentIncomplete = listOf(PUNCHING_INTERIOR_ONLY)
         )
     }
 
@@ -385,7 +411,7 @@ class ECPFooting : FootingDesign {
         // 3. As = Mu / (fy/gamma_s * z)
         val asRequired = Mu / (fy / GAMMA_S * z)
 
-        // 4. الحد الأدنى للتسليح (ECP 203-2025 البند 4-2-1-2-ج معادلة 4-9 صفحة 4-10) via minFootingSteelRatio
+        // 4. الحد الأدنى للتسليح (ECP 203-2025 البند 4-2-1-2-4-ح معادلة 4-9) via minFootingSteelRatio
         // (floors 0.25% mild steel, 0.15%-0.18% high grade).
         // Footing-specific minimum, ECP 203-2025 6-7-1 item 2: section-area ratio on b*t (0.25% mild, 0.15%-0.18% high grade) and at
         // least 5 phi 12 per metre (565.5 mm2/m). b*t needs the thickness, so it applies when the caller passes it (designIsolatedFooting does).
@@ -396,8 +422,11 @@ class ECPFooting : FootingDesign {
         val asFinal = max(asRequired, asMin)
 
         // 5. اختيار القضبان
-        // Engine layout floor 100mm; satisfies the code min clear spacing max(bar dia, 1.5 x max aggregate)
-        // per ECP 203-2025 §7-3-2-7-1 (printed 7-6).
+        // Engine layout floor, 100 mm on centres. This is the engine's own layout value and not the code's rule:
+        // ECP 203-2025 §7-3-2-7-1 asks a CLEAR distance between adjacent bars, the greater of the largest
+        // bar diameter, the equivalent bundle diameter and 1.5 x the nominal maximum aggregate, so the code floor on
+        // centres is that plus the bar diameter and it moves with the mix. Nothing on this path computes it yet: the
+        // aggregate is not an input, so the clause is not applied here and the floor below is only a layout value.
         val minSpacing = 100.0
         // A bar size whose spacing would fall below the minimum cannot be clamped up to it: that delivers less steel
         // than required (1131 provided vs 1143 required in the default case). Step the diameter up instead.
@@ -412,7 +441,7 @@ class ECPFooting : FootingDesign {
         val nominalBars = ceil(asFinal / barArea).toInt()
         val nominalSpacing = floor(1000.0 / nominalBars)
 
-        // 6. المسافة بين القضبان — slab max spacing per ECP 203-2025 §7-3-2-7 (printed 7-7), which defers
+        // 6. المسافة بين القضبان — slab max spacing per ECP 203-2025 §7-3-2-7, which defers
         // slabs to §6-2-1-2-4 (2018 cite §7-1-3-3 superseded)
         val maxSpacing = min(250.0, min(3.0 * d, 750.0))
         val finalSpacing = nominalSpacing.coerceIn(minSpacing, maxSpacing)
@@ -733,50 +762,12 @@ class ECPFooting : FootingDesign {
         } ?: 16.0
     }
 
-    /**
-     * Calculate punching shear critical perimeter for different column positions
-     * per ECP 203 §4-2-2-3
-     *
-     * @param columnWidth column dimension c1 (mm)
-     * @param columnDepth column dimension c2 (mm)
-     * @param effectiveDepth effective depth d (mm)
-     * @param isEdgeColumn true if column is at slab/footing edge
-     * @param isCornerColumn true if column is at corner
-     * @return critical perimeter bo (mm)
-     */
-    fun calculatePunchingPerimeter(
-        columnWidth: Double,
-        columnDepth: Double,
-        effectiveDepth: Double,
-        isEdgeColumn: Boolean = false,
-        isCornerColumn: Boolean = false
-    ): Double {
-        InputGuard.positive("columnWidth", columnWidth)
-        InputGuard.positive("columnDepth", columnDepth)
-        InputGuard.positive("effectiveDepth", effectiveDepth)
-
-        // ECP 203 §4-2-2-3: Critical section at d/2 from column face
-        val c1 = columnWidth
-        val c2 = columnDepth
-        val d = effectiveDepth
-
-        val bo = when {
-            isCornerColumn -> {
-                // Corner column: two-sided perimeter
-                (c1 + d) + (c2 + d)
-            }
-            isEdgeColumn -> {
-                // Edge column: three-sided perimeter
-                c1 + 2.0 * d + 2.0 * (c2 + d)
-            }
-            else -> {
-                // Interior column: four-sided perimeter
-                2.0 * (c1 + c2) + 4.0 * d
-            }
-        }
-        InputGuard.finite("punchingPerimeter", bo)
-        return bo
-    }
+    // No punching-perimeter helper stands here. ECP 203-2025 4-2-2-3 draws the critical section at d/2 from the
+    // column faces, so the length of the drawn shapes is: interior 2(c1 + d) + 2(c2 + d), edge c1 + 2c2 + 2d, corner
+    // c1 + c2 + d. The helper that stood here returned c1 + 2c2 + 4d for an edge column and c1 + c2 + 2d for a corner
+    // column, neither of which is a drawn shape, and nothing called it: this page takes no column-position input, so it
+    // has no way to say a column sits at an edge or a corner. The perimeter in use is built where the margins are known
+    // (ECPCombinedFooting) and is truncated at the footing edge there.
 
     /**
      * ترتيب الركائز في القبعة

@@ -5,6 +5,7 @@ import com.civileg.app.domain.calculations.Warn
 import com.civileg.app.domain.calculations.warn
 import com.civileg.app.domain.calculations.warnEn
 import com.civileg.app.domain.calculations.warnFmt
+import com.civileg.app.domain.entities.CodeProvisions
 import com.civileg.app.domain.entities.CodeReference
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.calculations.fsT
@@ -135,7 +136,7 @@ class ECPFlatSlab : FlatSlabDesign {
         val safetyChecks = mutableListOf<SafetyCheckItem>()
 
         codeNotes.add(fsT("ECP 203-2025 §6-5: تصميم البلاطة المسطحة", "ECP 203-2025 §6-5: Flat Slab Design"))
-        codeNotes.add(fsT("الطريقة: ${input.designMethod.displayName}", "Method: ${input.designMethod.displayName}"))
+        codeNotes.add(fsT("الطريقة: ${input.designMethod.displayNameArFor(DesignCode.ECP)}", "Method: ${input.designMethod.displayNameFor(DesignCode.ECP)}"))
         codeNotes.add("γc = $GAMMA_C, γs = $GAMMA_S")
 
         // ── 1. Material checks ─────────────────────────────────────
@@ -260,10 +261,61 @@ class ECPFlatSlab : FlatSlabDesign {
         val midStripWidthY = input.lx - colStripWidthY
         codeNotes.add(String.format(fsT("شريط العمود X = %.0f mm وY = %.0f mm؛ الشريط الأوسط في اتجاه X = %.0f mm، في اتجاه Y = %.0f mm (%s)", "Column strip X = %.0f mm, Y = %.0f mm; middle strip X-dir = %.0f mm, Y-dir = %.0f mm (%s)"), colStripWidthX, colStripWidthY, midStripWidthX, midStripWidthY, if (dropOk) "Fig 6-7-b, drop width" else "Fig 6-7-a"))
 
+        // ── 7b. Eq 6-19a/b: floor on the interior-bay midspan negative moment when p > 1.5g ───
+        // [6-19a] column strip in the direction of L1: M = [g - 2p/3] (L2/40) [L1 - 2D/3]^2
+        // [6-19b] middle strip in the direction of L1: M = [g - 2p/3] (L2/100) [L1 - 2D/3]^2
+        // g and p are the unfactored dead and live load per unit area, so the bracket goes negative once
+        // p > 1.5g: that is the condition, and what 6-2-5-5-د states is a hogging moment at the middle of the
+        // interior bays. Its magnitude is a floor on the negative moment there, not a term added to the
+        // positive moment. Both expressions are totals for the strip: L2 carries the metres, and L2/40 against
+        // L2/100 is the only thing separating the column strip from the middle strip.
+        val heavyLive = input.liveLoad > 1.5 * totalDeadLoad
+        val floorApplies = heavyLive && input.panelType == PanelType.INTERIOR
+        val bracket619 = abs(totalDeadLoad - 2.0 * input.liveLoad / 3.0)
+        val dColXm = input.columnWidth / 1000.0
+        val dColYm = input.columnDepth / 1000.0
+        val floorColX = if (floorApplies) bracket619 * lyM / 40.0 * (lxM - 2.0 * dColXm / 3.0).pow(2) else 0.0
+        val floorMidX = if (floorApplies) bracket619 * lyM / 100.0 * (lxM - 2.0 * dColXm / 3.0).pow(2) else 0.0
+        val floorColY = if (floorApplies) bracket619 * lxM / 40.0 * (lyM - 2.0 * dColYm / 3.0).pow(2) else 0.0
+        val floorMidY = if (floorApplies) bracket619 * lxM / 100.0 * (lyM - 2.0 * dColYm / 3.0).pow(2) else 0.0
+        val anColX = m0X * t65.colNegInt; val anMidX = m0X * t65.midNegInt
+        val anColY = m0Y * t65.colNegInt; val anMidY = m0Y * t65.midNegInt
+        val floorGoverning = listOf(
+            "col-X" to (floorColX > anColX + 1e-9), "mid-X" to (floorMidX > anMidX + 1e-9),
+            "col-Y" to (floorColY > anColY + 1e-9), "mid-Y" to (floorMidY > anMidY + 1e-9)
+        ).filter { it.second }.map { it.first }
+        // One line, three states, so a reader can tell whether the negative moment they see came from the floor
+        // or from the analysis: not applicable, applied with the strip top steel already larger, applied and
+        // governing. The empirical method puts the midspan moment down as positive and computes no negative
+        // moment there, so at the section 6-19 addresses the floor is the negative moment, and what it can or
+        // cannot govern is the strip top steel that has to carry it.
+        codeNotes.add(when {
+            !heavyLive -> String.format(
+                fsT("6-2-5-5-د (Eq 6-19a/b): لا يُطبَّق — الحمل الحي p = %.2f kN/m² ليس أكبر من 1.5g = %.2f kN/m²",
+                    "6-2-5-5-د (Eq 6-19a/b): not applied - live load p = %.2f kN/m² is not greater than 1.5g = %.2f kN/m²"),
+                input.liveLoad, 1.5 * totalDeadLoad)
+            !floorApplies -> fsT(
+                "6-2-5-5-د (Eq 6-19a/b): لا يُطبَّق — البند مكتوب لعزوم منتصف البحور الداخلية، ولوح التصميم ${input.panelType.displayName}",
+                "6-2-5-5-د (Eq 6-19a/b): not applied - the clause is written for the middle of interior bays, and this panel is ${input.panelType.displayName}")
+            floorGoverning.isEmpty() -> String.format(
+                fsT("6-2-5-5-د (Eq 6-19a/b): طُبِّق (p = %.2f > 1.5g = %.2f) — الحد هو عزم منتصف البحر الداخلي: شريط العمود %.1f / %.1f والشريط الأوسط %.1f / %.1f kN.m (X / Y)؛ عزم السند المحسوب أكبر (%.1f / %.1f و%.1f / %.1f)، فتسليح السطح العلوي المطلوب للسند يغطيه ولا يتغير",
+                    "6-2-5-5-د (Eq 6-19a/b): applied (p = %.2f > 1.5g = %.2f) - the floor is the interior-bay midspan negative moment: column strip %.1f / %.1f, middle strip %.1f / %.1f kN.m (X / Y); the computed support moment is larger (%.1f / %.1f and %.1f / %.1f), so the top steel required at the support covers it and does not change"),
+                input.liveLoad, 1.5 * totalDeadLoad, floorColX, floorColY, floorMidX, floorMidY,
+                anColX, anColY, anMidX, anMidY)
+            else -> String.format(
+                fsT("6-2-5-5-د (Eq 6-19a/b): طُبِّق ويتحكم في التسليح العلوي عند %s — الحد %.1f / %.1f (شريط العمود) و%.1f / %.1f (الشريط الأوسط) مقابل عزم السند المحسوب %.1f / %.1f و%.1f / %.1f kN.m (X / Y)",
+                    "6-2-5-5-د (Eq 6-19a/b): applied and governing the top steel in %s - floor %.1f / %.1f (column strip) and %.1f / %.1f (middle strip) against the computed support moment %.1f / %.1f and %.1f / %.1f kN.m (X / Y)"),
+                floorGoverning.joinToString(", "), floorColX, floorColY, floorMidX, floorMidY,
+                anColX, anColY, anMidX, anMidY)
+        })
+
         val overReinf = mutableListOf<String>()
-        fun strips(m0: Double, dp: Double, dn: Double, colW: Double, midW: Double, tag: String): DirResult {
-            val cNE = m0 * t65.colNegExt; val cP = m0 * t65.colPos; val cNI = m0 * t65.colNegInt
-            val mNE = m0 * t65.midNegExt; val mP = m0 * t65.midPos; val mNI = m0 * t65.midNegInt
+        fun strips(m0: Double, dp: Double, dn: Double, colW: Double, midW: Double,
+                   floorCol: Double, floorMid: Double, tag: String): DirResult {
+            val cNE = m0 * t65.colNegExt; val cP = m0 * t65.colPos
+            val cNI = max(m0 * t65.colNegInt, floorCol)
+            val mNE = m0 * t65.midNegExt; val mP = m0 * t65.midPos
+            val mNI = max(m0 * t65.midNegInt, floorMid)
             codeNotes.add(String.format(fsT("%s شريط العمود: سالب خارجي=%.1f، موجب=%.1f، سالب داخلي=%.1f؛ الشريط الأوسط: سالب خارجي=%.1f، موجب=%.1f، سالب داخلي=%.1f kN.m", "%s Col strip: -ext=%.1f, +=%.1f, -int=%.1f; Mid strip: -ext=%.1f, +=%.1f, -int=%.1f kN.m"), tag, cNE, cP, cNI, mNE, mP, mNI))
             val h = input.slabThickness
             return DirResult(
@@ -275,8 +327,8 @@ class ECPFlatSlab : FlatSlabDesign {
             )
         }
         // X bars lie in the outer layer; Y bars sit one bar diameter deeper.
-        val dirX = strips(m0X, dPos, dNeg, colStripWidthX, midStripWidthX, "X")
-        val dirY = strips(m0Y, dPos - ASSUMED_BAR_DIA, dNeg - ASSUMED_BAR_DIA, colStripWidthY, midStripWidthY, "Y")
+        val dirX = strips(m0X, dPos, dNeg, colStripWidthX, midStripWidthX, floorColX, floorMidX, "X")
+        val dirY = strips(m0Y, dPos - ASSUMED_BAR_DIA, dNeg - ASSUMED_BAR_DIA, colStripWidthY, midStripWidthY, floorColY, floorMidY, "Y")
         // Y mid-strip top uses slab depth minus one bar layer (no drop in the middle strip)
         val colPosX = dirX.cP; val colNegExtX = dirX.cNE; val colNegIntX = dirX.cNI
         val midPosX = dirX.mP; val midNegExtX = dirX.mNE; val midNegIntX = dirX.mNI
@@ -1170,7 +1222,8 @@ class ECPFlatSlab : FlatSlabDesign {
     override fun getCodeName(): String = "ECP 203-2025"
 
     override fun getFactoredLoad(deadLoad: Double, liveLoad: Double): Double {
-        // ECP 203 §2-3: Wu = 1.4 × DL + 1.6 × LL
-        return 1.4 * deadLoad + 1.6 * liveLoad
+        // ECP 203 3-2-1-1 Eq [3-1]: Wu = 1.40 DL + 1.60 LL, read from CodeProvisions, the one object that holds it.
+        val gravity = CodeProvisions.forCode(DesignCode.ECP)
+        return gravity.loadFactorDead * deadLoad + gravity.loadFactorLive * liveLoad
     }
 }

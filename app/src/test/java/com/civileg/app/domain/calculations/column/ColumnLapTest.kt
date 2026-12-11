@@ -8,7 +8,7 @@ import org.junit.Test
 
 /**
  * Column laps from the clause. SBC 304-CR-18 is ACI 318-14 clause for clause, so the SBC and ACI rows
- * are the same rule read off the SBC print. ECP holds the tension lap only.
+ * are the same rule read off the SBC print. ECP is its own rule for both branches.
  */
 class ColumnLapTest {
 
@@ -95,14 +95,34 @@ class ColumnLapTest {
     }
 
     @Test
-    fun `an ECP compression lap is refused and says which source is missing`() {
-        val r = ColumnLap.design(DesignCode.ECP, ColumnLap.Branch.COMPRESSION, 25.0, 420.0, 30.0, 1000.0)
-        assertFalse(r.assessed)
-        assertEquals(0.0, r.lengthMm, 0.0)
-        assertTrue(r.notAssessedReason.contains("ECP 203-2025"))
-        assertTrue(r.notAssessedReason.contains("not a development"))
-        // The refusal must not borrow the SBC clause.
-        assertFalse(r.notAssessedReason.contains("SBC"))
+    fun `an ECP compression lap is the compression bond length`() {
+        // 4-2-5-4-1 item د: at fy 420 or below the lap is lb in compression, the input itself.
+        val r = ColumnLap.design(DesignCode.ECP, ColumnLap.Branch.COMPRESSION, 25.0, 420.0, 30.0, 900.0)
+        assertTrue(r.assessed)
+        assertEquals(900.0, r.lengthMm, 0.1)
+        assertEquals(ColumnLap.Branch.COMPRESSION, r.branch)
+        assertEquals("", r.spliceClass)
+        assertTrue(r.clause.contains("4-2-5-4-1"))
+        // The 1.3 of the tension lap is not applied to a compression lap.
+        assertTrue(r.lengthMm < 1.3 * 900.0)
+    }
+
+    @Test
+    fun `an ECP compression lap above fy 420 is the greater of the tension lap and the item ذ term`() {
+        // fy 500, db 25: (0.13 x 500 - 24) x 25 = 1025 mm, against a tension lap of 1.3 x 800 = 1040 mm.
+        val r = ColumnLap.design(
+            DesignCode.ECP, ColumnLap.Branch.COMPRESSION, 25.0, 500.0, 30.0, 1000.0, tensionLdMm = 800.0
+        )
+        assertEquals(1040.0, r.lengthMm, 0.1)
+    }
+
+    @Test
+    fun `the item ذ term governs the ECP compression lap where it is the greater`() {
+        // fy 500, db 25 gives 1025 mm, against a tension lap of 1.3 x 700 = 910 mm.
+        val r = ColumnLap.design(
+            DesignCode.ECP, ColumnLap.Branch.COMPRESSION, 25.0, 500.0, 30.0, 1000.0, tensionLdMm = 700.0
+        )
+        assertEquals(1025.0, r.lengthMm, 0.1)
     }
 
     @Test

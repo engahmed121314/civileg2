@@ -24,7 +24,7 @@ import kotlin.math.sqrt
  *    Le = min(المسافة بين مراكز الدعامات، البحر الصافي + d، 1.05 × البحر الصافي)
  *  - حدود التطبيق: بند 6-3-1-1 — أحكام الكمرات العادية فوق Le/d = 4،
  *    والكمرات العميقة (Le/d <= 1.25 بسيطة) يُفضّل تصميمها بنموذج الضغط والشد
- *    (بند 4-2-2-7-2 و6-3-2-3). النطاق الوسطي 1.25 < Le/d <= 4 ليس له طريقة
+ *    (بند 4-2-2-1-7 و6-3-2-3). النطاق الوسطي 1.25 < Le/d <= 4 ليس له طريقة
  *    تصميم افتراضية في الكود، لذلك تكون النتيجة NOT_ASSESSED (وليست فشلاً).
  *  - الكمرات العميقة Le/d <= 1.25: Eq.(6-28), (6-29a), (6-30a)، Eq.(4-56) إلى 4-42
  *  - الحد الأدنى لتسليح الحوائط: جدول 6-14 والبند 6-5-2-2
@@ -95,6 +95,9 @@ class ECPWallOpening : WallOpeningDesign {
     }
 
     companion object {
+        /** The print has no clause for an opening in a wall. Shown as a page banner on the ECP lane, never as a result warning. */
+        const val COVERAGE_STATEMENT_AR = "العتب فوق الفتحة مصمم ببنود الكمرات في الكود المصري 203 (بند 6-3-1)، وهذه الصفحة لا تدّعي بندًا خاصًا بفتحة في حائط."
+        const val COVERAGE_STATEMENT_EN = "The lintel over the opening is designed under the beam provisions of ECP 203 (6-3-1); this page does not claim a clause that treats an opening in a wall."
         private const val GAMMA_C = 1.5   //
         private const val GAMMA_S = 1.15  //
         private val BAR_DIAS = doubleArrayOf(12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0)
@@ -172,6 +175,9 @@ class ECPWallOpening : WallOpeningDesign {
         )
 
         val warnList = mutableListOf<Warn>()
+        // The coverage statement is page-level, not a result warning: COVERAGE_STATEMENT_AR / _EN, shown once on the
+        // page and carried on the PDF. It says what the page does, not that the code has no such clause: absence of a
+        // clause we have not found is not the same claim as an absence of a clause.
         val steps = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
@@ -253,7 +259,7 @@ class ECPWallOpening : WallOpeningDesign {
                 WallOpeningDesign.Status.FAIL
             }
             "STRUT_AND_TIE" -> {
-                warn(warnList, "Le/d = ${fmt1(ratio)} بين 1.25 و4.0: خارج حدود التطبيق (بند 6-3-1-1). الكمرات في هذا النطاق تُصمم بنموذج الضغط والشد (بند 4-2-2-7-2 و6-3-2-3) وهو غير منفذ هنا. زد ارتفاع العتب أو صمم بنموذج الضغط والشد.", "Le/d = ${fmt1(ratio)} is between 1.25 and 4.0: outside the limits of application (clause 6-3-1-1). Beams in this range are designed by strut-and-tie (clauses 4-2-2-7-2 and 6-3-2-3), which is not implemented here. Increase the lintel depth or design by strut-and-tie.")
+                warn(warnList, "Le/d = ${fmt1(ratio)} بين 1.25 و4.0: خارج حدود التطبيق (بند 6-3-1-1). الكمرات في هذا النطاق تُصمم بنموذج الضغط والشد (بند 4-2-2-1-7 و6-3-2-3) وهو غير منفذ هنا. زد ارتفاع العتب أو صمم بنموذج الضغط والشد.", "Le/d = ${fmt1(ratio)} is between 1.25 and 4.0: outside the limits of application (clause 6-3-1-1). Beams in this range are designed by strut-and-tie (clauses 4-2-2-1-7 and 6-3-2-3), which is not implemented here. Increase the lintel depth or design by strut-and-tie.")
                 WallOpeningDesign.Status.NOT_ASSESSED
             }
             else -> {
@@ -352,7 +358,7 @@ class ECPWallOpening : WallOpeningDesign {
         val le = min(cToC, min(clear + d, 1.05 * clear))
         val ratio = le / d
         if (ratio > 1.25 && ratio <= 4.0) {
-            // النطاق الوسطي: بند 6-3-1-1 — يحتاج نموذج ضغط وشد (4-2-2-7-2 / 6-3-2-3)
+            // النطاق الوسطي: بند 6-3-1-1 — يحتاج نموذج ضغط وشد (4-2-2-1-7 / 6-3-2-3)
             return Trial(sd, bd, d, "STRUT_AND_TIE", le, 0.0, EMPTY, 0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, false, notes)
         }
         val deep = ratio <= 1.25

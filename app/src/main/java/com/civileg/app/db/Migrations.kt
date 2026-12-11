@@ -545,6 +545,21 @@ object Migrations {
     }
 
     /**
+     * 18 -> 19: the old BOQ rate on a line gains its currency, region and date.
+     *
+     * The four values are stored as one JSON column so a rate can never be half saved: a line either
+     * carries a complete rate or carries none. The old `oldRate` column stays in the table (SQLite
+     * cannot drop a column without rebuilding it) and is never written again. Any line that still
+     * holds a bare old rate therefore reads back as "no rate", which is what a number with no
+     * currency, region or date is.
+     */
+    val MIGRATION_18_19: Migration = object : Migration(18, 19) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE boq_lines ADD COLUMN oldRateStamp TEXT")
+        }
+    }
+
+    /**
      * Helper to create a no-op migration between consecutive versions.
      * Use only when no schema changes occurred between versions.
      */

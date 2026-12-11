@@ -150,8 +150,28 @@ class TankViewModel @Inject constructor(
      */
     fun buildDxfDrawing(view: com.civileg.app.utils.ElementDxfDrawings.SheetView = com.civileg.app.utils.ElementDxfDrawings.SheetView.ALL): com.civileg.app.utils.DxfDrawable? {
         val res = _result.value ?: return null
-        return com.civileg.app.utils.TankSheet.drawing(res, view)
+        return com.civileg.app.utils.TankSheet.drawing(res, view, title = tankSheetTitle(res.type))
     }
+
+    /**
+     * The sheet title in words, not the type's display label read as two nouns: "TANK Rectangular Ground" reads as
+     * a label assembled from enum values, which is what it was.
+     */
+    private fun tankSheetTitle(type: com.civileg.app.domain.calculations.utils.CalculatorEngine.TankType): String =
+        when (type) {
+            com.civileg.app.domain.calculations.utils.CalculatorEngine.TankType.RECTANGULAR_GROUND ->
+                "RECTANGULAR GROUND WATER TANK"
+            com.civileg.app.domain.calculations.utils.CalculatorEngine.TankType.CIRCULAR_GROUND ->
+                "CIRCULAR GROUND WATER TANK"
+            com.civileg.app.domain.calculations.utils.CalculatorEngine.TankType.RECTANGULAR_ELEVATED ->
+                "RECTANGULAR ELEVATED WATER TANK"
+            com.civileg.app.domain.calculations.utils.CalculatorEngine.TankType.CIRCULAR_ELEVATED ->
+                "CIRCULAR ELEVATED WATER TANK"
+            com.civileg.app.domain.calculations.utils.CalculatorEngine.TankType.UNDERGROUND ->
+                "RECTANGULAR UNDERGROUND WATER TANK"
+            com.civileg.app.domain.calculations.utils.CalculatorEngine.TankType.CIRCULAR_UNDERGROUND ->
+                "CIRCULAR UNDERGROUND WATER TANK"
+        }
 
     /** Export just the CAD drawing (no PDF) for the current design. */
     fun exportToDxf(context: Context, onComplete: (File?) -> Unit = {}) {

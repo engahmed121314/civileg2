@@ -16,7 +16,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import java.lang.reflect.Modifier
 
 /**
  * The quantities page's tables, proved against Room itself rather than against a copy of what I
@@ -102,71 +101,62 @@ class BoqRoomTest {
 
     @Test
     fun theMigrationCreatesExactlyWhatTheEntitiesDeclare() {
-        val sqlite = scratchDatabase()
-        Migrations.MIGRATION_15_17.migrate(sqlite)
+        val migrated = scratchDatabase()
+        // The route the app walks to these tables. 15 to 17 creates them; 17 to 18 only alters
+        // quality_records, a table this database does not carry; 18 to 19 adds the column the old
+        // rate's four values live in. Every step that touches a BOQ table is run here, because a
+        // migration that compiles and is never executed proves nothing.
+        Migrations.MIGRATION_15_17.migrate(migrated)
+        Migrations.MIGRATION_18_19.migrate(migrated)
 
-        assertTableMatches(sqlite, "boq_projects", BoqProjectEntity::class.java, listOf("index_boq_projects_projectId"))
-        assertTableMatches(
-            sqlite, "boq_lines", BoqLineEntity::class.java,
-            listOf("index_boq_lines_boqId", "index_boq_lines_boqId_itemId")
-        )
-        assertTableMatches(sqlite, "boq_imports", BoqImportEntity::class.java, listOf("index_boq_imports_kind_basis"))
-
-        // The foreign key that makes a line belong to an estimate, with the delete cascade the
-        // page relies on.
-        val lineFk = foreignKeys(sqlite, "boq_lines")
-        assertEquals(1, lineFk.size)
-        assertEquals("boq_projects", lineFk.single().first)
-        assertEquals("CASCADE", lineFk.single().second)
-        sqlite.close()
+        // The comparison is against the schema Room itself builds from the entities, not against a
+        // reading of the annotations: column for column, type, nullability, primary key, default,
+        // index and foreign key. Reading the annotations had to guess whether a String field was
+        // nullable, and a guess there is how a missing column got past a green build.
+        val room = db.openHelper.readableDatabase
+        for (table in listOf("boq_projects", "boq_lines", "boq_imports")) {
+            assertEquals(
+                "$table: the migration does not create what the entities declare",
+                describe(room, table),
+                describe(migrated, table)
+            )
+        }
+        migrated.close()
     }
 
-    /**
-     * Compares a table the migration created with the entity Room will open it as: every field is
-     * a column, a primitive or non-null field is NOT NULL, a nullable one is nullable, id is the
-     * primary key, and every index the entity declares exists under the name Room gives it.
-     */
-    private fun assertTableMatches(
-        sqlite: SupportSQLiteDatabase,
-        table: String,
-        entity: Class<*>,
-        expectedIndices: List<String>
-    ) {
+    /** A table as SQLite holds it: its columns by name, its indices and its foreign keys. */
+    private fun describe(sqlite: SupportSQLiteDatabase, table: String): String {
         val columns = sqlite.query("PRAGMA table_info($table)").use { cursor ->
             val nameAt = cursor.getColumnIndex("name")
+            val typeAt = cursor.getColumnIndex("type")
             val notNullAt = cursor.getColumnIndex("notnull")
+            val defaultAt = cursor.getColumnIndex("dflt_value")
             val pkAt = cursor.getColumnIndex("pk")
-            buildMap {
+            buildList {
                 while (cursor.moveToNext()) {
-                    put(cursor.getString(nameAt), (cursor.getInt(notNullAt) == 0) to (cursor.getInt(pkAt) > 0))
+                    add(
+                        cursor.getString(nameAt) + " " + cursor.getString(typeAt) +
+                            " notnull=" + cursor.getInt(notNullAt) +
+                            " default=" + (if (cursor.isNull(defaultAt)) "-" else cursor.getString(defaultAt)) +
+                            " pk=" + cursor.getInt(pkAt)
+                    )
                 }
-            }
+            }.sorted()
         }
-
-        val fields = entity.declaredFields
-            .filter { !Modifier.isStatic(it.modifiers) && !it.isSynthetic }
-            .filter { it.name != "Companion" }
-
-        for (field in fields) {
-            val entry = columns[field.name]
-            assertNotNull("$table is missing the column ${field.name}", entry)
-            val nullable = !field.type.isPrimitive && field.type != String::class.java
-            assertEquals("$table.${field.name} nullability", nullable, entry!!.first)
-            assertEquals("$table.${field.name} primary key", field.name == "id", entry.second)
-        }
-        assertEquals("$table has a column the entity does not declare", fields.size, columns.size)
-
-        // The names Room generates for the indices these entities declare. The migration must
-        // create them under exactly these names, or Room refuses the file when it opens it.
+        // SQLite's own bookkeeping indices are not Room's, so only the named ones are compared.
         val indices = sqlite.query("PRAGMA index_list($table)").use { cursor ->
             val nameAt = cursor.getColumnIndex("name")
-            buildMap {
-                while (cursor.moveToNext()) put(cursor.getString(nameAt), true)
-            }
+            val uniqueAt = cursor.getColumnIndex("unique")
+            buildList {
+                while (cursor.moveToNext()) {
+                    val name = cursor.getString(nameAt)
+                    if (name.startsWith("index_")) add(name + " unique=" + cursor.getInt(uniqueAt))
+                }
+            }.sorted()
         }
-        for (expected in expectedIndices) {
-            assertEquals("$table is missing the index $expected", true, indices.containsKey(expected))
-        }
+        val keys = foreignKeys(sqlite, table).map { it.first + "." + it.second }.sorted()
+        return "columns=[" + columns.joinToString("; ") + "] indices=[" + indices.joinToString("; ") +
+            "] keys=[" + keys.joinToString("; ") + "]"
     }
 
     private fun foreignKeys(sqlite: SupportSQLiteDatabase, table: String): List<Pair<String, String>> =

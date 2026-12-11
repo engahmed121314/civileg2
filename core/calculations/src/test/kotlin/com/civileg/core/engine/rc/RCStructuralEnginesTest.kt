@@ -229,13 +229,16 @@ class RCStructuralEnginesTest {
 
     @Test
     fun testSBC304FactoredLoads() {
-        // SBC 301 Cl. 2.3: U = max(1.4D, 1.2D + 1.6L)
+        // SBC 304-CR-2018 Table 5.3.1: (5.3.1a) U = 1.4D, (5.3.1b) U = 1.4D + 1.7L + 0.5(Lr or R), and this call
+        // has no Lr or R. The reduced 1.2D and 1.6L are footnote [1] to (5.3.1b), allowed only with a special
+        // inspection professional approved by the authority having jurisdiction, which the app cannot record.
+        // The old comment here cited "SBC 301 Cl. 2.3" and a max(1.4D, 1.2D + 1.6L) that the table does not print.
         val load1 = SBC304Engine.factoredLoad(deadLoad = 10.0, liveLoad = 5.0)
-        // 1.4*10 = 14, 1.2*10 + 1.6*5 = 12 + 8 = 20 -> max is 20.0
-        assertEquals(20.0, load1, 0.001)
+        // 1.4*10 + 1.7*5 = 14 + 8.5 = 22.5
+        assertEquals(22.5, load1, 0.001)
 
         val load2 = SBC304Engine.factoredLoad(deadLoad = 50.0, liveLoad = 2.0)
-        // 1.4*50 = 70, 1.2*50 + 1.6*2 = 60 + 3.2 = 63.2 -> max is 70.0
-        assertEquals(70.0, load2, 0.001)
+        // 1.4*50 + 1.7*2 = 70 + 3.4 = 73.4
+        assertEquals(73.4, load2, 0.001)
     }
 }

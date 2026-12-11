@@ -93,8 +93,8 @@ class CodeProvisionsTest {
         val aciRho = CodeProvisions.beamRhoMin(DesignCode.ACI, fcu, fy)
         val sbcRho = CodeProvisions.beamRhoMin(DesignCode.SBC, fcu, fy)
 
-        // ECP: max(0.26·√25/400, 0.0013) = max(0.00325, 0.0013) = 0.00325
-        assertEquals(0.00325, ecpRho, 1e-6)
+        // ECP 203-2025 Eq 4-9: max(0.225·√25/400, 1.1/400) = max(0.0028125, 0.00275) = 0.0028125
+        assertEquals(0.0028125, ecpRho, 1e-6)
         // ACI: max(0.25·√20/400, 1.4/400) = max(0.002795, 0.0035) = 0.0035
         assertEquals(0.0035, aciRho, 1e-6)
         assertEquals("SBC shares the ACI rho-min formula", aciRho, sbcRho, 1e-12)

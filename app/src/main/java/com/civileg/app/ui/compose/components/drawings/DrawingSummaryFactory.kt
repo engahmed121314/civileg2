@@ -1,7 +1,9 @@
 package com.civileg.app.ui.compose.components.drawings
 
 import com.civileg.app.domain.entities.GenericSafetyCheck
+import com.civileg.app.domain.calculations.utils.BoqEstimator
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
+import com.civileg.app.domain.calculations.base.*
 
 /**
  * Maps engine-level safety checks into the drawing-level [GenericSafetyCheck]
@@ -32,6 +34,8 @@ fun beamDrawingSummary(result: CalculatorEngine.BeamResult): DrawingResultSummar
         steelWeight = result.steelWeight,
         safetyChecks = result.safetyChecks.asDrawingChecks(),
         codeNotes = result.codeNotes + result.warnings,
+        steelBasis = BeamSteelBasis.NOTE,
+        steelIsQuantity = true,
         designCodeLabel = result.shearCodeReview?.basis ?: "Unverified edition"
     )
 
@@ -43,6 +47,8 @@ fun columnDrawingSummary(result: CalculatorEngine.ColumnResult): DrawingResultSu
         concreteVolume = result.concreteVolume,
         steelWeight = result.steelWeight,
         safetyChecks = result.safetyChecks.asDrawingChecks(),
+        steelBasis = ColumnSteelBasis.NOTE,
+        steelIsQuantity = true,
         codeNotes = (if (!result.axialAssessed)
             listOf("AXIAL CAPACITY: e = ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityMm)} mm > max(0.05t, 20 mm) = ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityLimitMm)} mm, outside the ECP 203 4-2-1-3, Eq 4-12-a domain - no axial capacity is derived / اللامركزية = ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityMm)} مم > الحد ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityLimitMm)} مم: خارج نطاق المعادلة 4-12-أ، لا تُشتق قدرة محورية")
             else emptyList()) + (if (result.isSafe && !result.assessmentComplete)
@@ -52,9 +58,13 @@ fun columnDrawingSummary(result: CalculatorEngine.ColumnResult): DrawingResultSu
         axialLoadRatio = if (result.axialCapacity > 0.0) result.appliedAxial / result.axialCapacity else 0.0
     )
 
-/** One rule for the footing verdict: a failing listed check (not "not assessed") always counts as failed, whatever the engine's overall isSafe says. */
+/** A check that was not performed is neither a pass nor a failure: it leaves the assessment incomplete, and the reasons travel in assessmentIncomplete. */
+fun footingAssessmentIncomplete(result: CalculatorEngine.FootingResult): Boolean =
+    !result.assessmentIncomplete.isNullOrEmpty() && result.safetyChecks.none { !it.isSafe && !it.notAssessed }
+
+/** One rule for the footing verdict: a failing listed check (not "not assessed") always counts as failed, whatever the engine's overall isSafe says. An isSafe = false that the declined checks explain is an incomplete assessment, not a failure. */
 fun footingListedChecksFailed(result: CalculatorEngine.FootingResult): Boolean =
-    !result.isSafe || result.safetyChecks.any { !it.isSafe && !it.notAssessed }
+    result.safetyChecks.any { !it.isSafe && !it.notAssessed } || (!result.isSafe && !footingAssessmentIncomplete(result))
 
 fun footingDrawingSummary(result: CalculatorEngine.FootingResult): DrawingResultSummary =
     DrawingResultSummary(
@@ -63,6 +73,8 @@ fun footingDrawingSummary(result: CalculatorEngine.FootingResult): DrawingResult
         concreteVolume = result.concreteVolume,
         steelWeight = result.steelWeight,
         safetyChecks = result.safetyChecks.asDrawingChecks(),
+        steelBasis = FootingSteelBasis.NOTE,
+        steelIsQuantity = true,
         designCodeLabel = foundationCodeLabel(result.code),
         // The listed footing checks do not make a full assessment (service-load basis, punching demand model, minimum spacing and the
         // BBS/BOQ scope are unverified), so a passing result reads UNVERIFIED on the drawing, as in the PDF. A failed check is carried separately and reads UNSAFE.
@@ -77,6 +89,9 @@ fun slabDrawingSummary(result: CalculatorEngine.SlabResult): DrawingResultSummar
         concreteVolume = result.concreteVolume,
         steelWeight = result.steelWeight,
         safetyChecks = result.safetyChecks.asDrawingChecks(),
+        // The waffle path computes no steel weight at all, so its figure is not a quantity and no number is printed.
+        steelBasis = if (result.steelWeight > 0.0) SlabSteelBasis.NOTE else SlabSteelBasis.NOTE_NONE,
+        steelIsQuantity = result.steelWeight > 0.0,
         designCodeLabel = result.code.version,
         // A pass with checks that the notes mark unverified or not assessed reads UNVERIFIED, as on the footing drawing.
         // Acceptance needs serviceability assessed (verdictComplete); a listed failure (isSafe false) still outranks it on the label.
@@ -93,6 +108,9 @@ fun flatSlabDrawingSummary(
         utilizationRatio = result.utilizationRatio,
         concreteVolume = result.concreteVolumePerPanel,
         steelWeight = result.steelWeightPerPanel,
+        // No steel figure is printed: FlatSlabSteelBasis has a bar-schedule-total sentence and a no-schedule sentence,
+        // and this summary holds a per-panel figure that neither describes. Printing it needs a per-panel sentence in
+        // that object, which is a quantity-basis decision and not a label.
         safetyChecks = result.safetyChecks.map {
             GenericSafetyCheck(
                 name = it.name,
@@ -122,6 +140,8 @@ fun stairDrawingSummary(result: CalculatorEngine.StairResult): DrawingResultSumm
         concreteVolume = result.concreteVolume,
         steelWeight = result.steelWeight,
         safetyChecks = result.safetyChecks.asDrawingChecks(),
+        steelBasis = StairSteelBasis.NOTE,
+        steelIsQuantity = true,
         designCodeLabel = result.code.version
     )
 
@@ -140,28 +160,43 @@ fun tankDrawingSummary(result: CalculatorEngine.TankResult): DrawingResultSummar
         concreteVolume = result.concreteVolume,
         steelWeight = result.steelWeight,
         safetyChecks = result.safetyChecks.asDrawingChecks(),
+        // The figure is TankSteelBasis.KG_PER_M3 x concrete volume: an indicative ratio, not designed bars, so it is
+        // not printed as a quantity anywhere on the sheet.
+        steelBasis = TankSteelBasis.NOTE,
+        steelIsQuantity = false,
         codeNotes = listOf("Steel weight is an indicative ratio x concrete volume, not designed bars; cost unavailable"),
         designCodeLabel = result.code.version
     )
 
-fun retainingWallDrawingSummary(result: CalculatorEngine.RetainingWallResult): DrawingResultSummary =
+fun retainingWallDrawingSummary(
+    result: CalculatorEngine.RetainingWallResult,
+    wallLengthM: Double,
+    scheduleSteelKg: Double?
+): DrawingResultSummary =
     DrawingResultSummary(
         isSafe = result.isSafe,
         utilizationRatio = result.utilizationRatio,
         concreteVolume = result.concreteVolume,
-        steelWeight = result.steelWeight,
+        // The figure the BOQ row prints, from the same function the BOQ row reads it from, and the sentence that matches
+        // it: the schedule total for the whole wall when one was built, the per-metre stem estimate x length when not.
+        steelWeight = BoqEstimator.retainingWallSteelKg(result, wallLengthM, scheduleSteelKg),
         safetyChecks = result.safetyChecks.asDrawingChecks(),
+        steelBasis = RetainingWallSteelBasis.note(scheduleSteelKg),
+        steelIsQuantity = true,
         codeNotes = listOf(if (result.steelIsDesigned) "Steel weight sums the designed stem main bars, per m run; the bar schedule totals the whole wall." else "Steel weight is an indicative ratio x concrete volume, not designed bars."),
         designCodeLabel = result.code.version
     )
 
 fun strapFootingDrawingSummary(result: CalculatorEngine.StrapFootingResult): DrawingResultSummary =
     DrawingResultSummary(
-        isSafe = result.isSafe,
+        isSafe = result.isSafe && result.safetyChecks.none { !it.isSafe && !it.notAssessed },
+        listedChecksFailed = result.safetyChecks.any { !it.isSafe && !it.notAssessed },
         utilizationRatio = result.utilizationRatio,
         concreteVolume = result.concreteVolume,
         steelWeight = result.steelWeight,
         safetyChecks = result.safetyChecks.asDrawingChecks(),
+        steelBasis = StrapFootingSteelBasis.NOTE,
+        steelIsQuantity = true,
         designCodeLabel = foundationCodeLabel(result.footing1.code)
     )
 

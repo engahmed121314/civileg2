@@ -997,16 +997,31 @@ fun SlabScreen(
                 }
             },
             confirmButton = {
-                AppButton(
-                    label = stringResource(R.string.save),
-                    fillMaxWidth = false,
-                    enabled = projects.any { it.id == selectedProjectId },
-                    onClick = {
-                        val pId = selectedProjectId
-                        result?.let { viewModel.saveSlab(pId, designName, it) }
-                        showSaveDialog = false
-                    }
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // The only way to keep the saved slab and add a second one: a plain Save replaces the row this
+                    // page wrote last, so without this button a variant is unreachable.
+                    AppButton(
+                        label = stringResource(R.string.slab_save_as_new),
+                        fillMaxWidth = false,
+                        style = AppButtonStyle.Text,
+                        enabled = projects.any { it.id == selectedProjectId },
+                        onClick = {
+                            val pId = selectedProjectId
+                            result?.let { viewModel.saveSlabAsNew(pId, designName, it) }
+                            showSaveDialog = false
+                        }
+                    )
+                    AppButton(
+                        label = stringResource(R.string.save),
+                        fillMaxWidth = false,
+                        enabled = projects.any { it.id == selectedProjectId },
+                        onClick = {
+                            val pId = selectedProjectId
+                            result?.let { viewModel.saveSlab(pId, designName, it) }
+                            showSaveDialog = false
+                        }
+                    )
+                }
             },
             dismissButton = {
                 AppButton(
@@ -1048,20 +1063,27 @@ private fun SlabResultCard(res: CalculatorEngine.SlabResult) {
                     // One verdict, and only where the result supports one: a failing check is FAIL; SAFE only when the
                     // deflection check has run too. A hollow-block result carries no verdict word at all.
                     val hollow = res.type == CalculatorEngine.SlabType.HOLLOW_BLOCK
+                    // A design nobody produced says so. It is not a failed design and it is not a pass: the state is
+                    // read from the result's assessment, so no engine that produces nothing can reach the failure
+                    // word or the failure colour by leaving isSafe at false.
+                    val notAttempted = res.assessment == CalculatorEngine.SlabAssessment.NOT_ATTEMPTED
                     val verdictText: String? = when {
                         hollow -> null
+                        notAttempted -> stringResource(R.string.slab_no_design_produced)
                         !res.isSafe -> stringResource(R.string.slab_unsafe)
                         !res.serviceabilityAssessed -> null
                         else -> stringResource(R.string.slab_verdict_safe)
                     }
                     val verdictDetail: String? = when {
                         hollow -> null
+                        notAttempted -> null
                         !res.isSafe -> null
                         !res.serviceabilityAssessed -> null
                         else -> "SAFE - all checks pass (simply supported edges)"
                     }
                     val verdictColor = when {
                         hollow -> if (res.engineeringAcceptance) Color(0xFFE65100) else Color.Red
+                        notAttempted -> Color(0xFF757575)
                         !res.isSafe -> Color.Red
                         !res.serviceabilityAssessed -> Color(0xFFE65100)
                         else -> Color(0xFF2E7D32)
@@ -1098,7 +1120,9 @@ private fun SlabResultCard(res: CalculatorEngine.SlabResult) {
                         progress = { animatedRatio },
                         modifier = Modifier.size(54.dp),
                         strokeWidth = 5.dp,
-                        color = if (res.isSafe && (!res.serviceabilityAssessed || (res.type == CalculatorEngine.SlabType.HOLLOW_BLOCK && !res.engineeringAcceptance))) Color(0xFF757575) else utilizationColor,
+                        // The ring reads the assessment, not the raw flag: an unproduced design has isSafe = false and
+                        // would otherwise be painted in the failure colour for a design that does not exist.
+                        color = if (res.assessment == CalculatorEngine.SlabAssessment.NOT_ATTEMPTED || (res.isSafe && (!res.serviceabilityAssessed || (res.type == CalculatorEngine.SlabType.HOLLOW_BLOCK && !res.engineeringAcceptance)))) Color(0xFF757575) else utilizationColor,
                         trackColor = MaterialTheme.colorScheme.surfaceVariant,
                     )
                     AppText(

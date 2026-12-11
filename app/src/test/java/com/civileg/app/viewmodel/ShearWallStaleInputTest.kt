@@ -21,6 +21,10 @@ class ShearWallStaleInputTest {
         assertTrue(shown.copy(shearForce = "900").inputsChanged())
         assertTrue(shown.copy(designCode = "SBC").inputsChanged())
         assertTrue(shown.copy(shearDepth = "3200").inputsChanged())
+        // The end-zone bars feed the flexure, so editing any of the three clears a shown result.
+        assertTrue(shown.copy(endBarCount = "12").inputsChanged())
+        assertTrue(shown.copy(endBarDiameter = "16").inputsChanged())
+        assertTrue(shown.copy(endZoneLength = "800").inputsChanged())
     }
 }
 
@@ -41,7 +45,7 @@ class ShearWallPdfRowsTest {
         val inputs = shearWallPdfInputs(st)
         assertEquals("3200 mm", inputs["Effective depth d (Eq 6-65)"])
         assertEquals("not entered", inputs["Clear storey height hu"])
-        assertTrue(inputs.containsKey("f'cu"))
+        assertTrue(inputs.containsKey("fcu"))
         assertTrue(res.safetyChecks.any { it.name.startsWith("Wall shear") })
         assertFalse(rows.containsKey("Wall shear"))   // the row comes from the check list, so no NOT ASSESSED placeholder
     }
@@ -78,7 +82,7 @@ class ShearWallPdfRowsTest {
             assertFalse(code, inputs.containsKey("Effective depth d (Eq 6-65)"))
             assertFalse(code, inputs.containsKey("Clear storey height hu"))
             assertTrue(code, inputs.containsKey("f'c (cylinder)"))
-            assertFalse(code, inputs.containsKey("f'cu"))
+            assertFalse(code, inputs.containsKey("fcu"))
             assertEquals(code, if (code == "ACI") "ACI 318-14 evaluated from SBC 304-CR-18 text" else "SBC", rows["Code basis"])
         }
     }
@@ -92,9 +96,12 @@ class ShearWallPdfRowsTest {
         assertFalse(rows.containsKey("Wall shear"))
         assertFalse(rows.containsKey("Flexure"))
         assertFalse(rows.containsKey("Not assessed"))
-        // An incomplete design now states PRELIMINARY instead of printing no verdict row at all: the page
-        // and the report both say what they do not cover rather than leaving the reader to notice a gap.
-        assertEquals("PRELIMINARY", rows["Overall verdict"])
+        // The row carries the engine's own verdict, never a stand-in for one it did not compute. An ordinary
+        // ECP wall now computes every row it prints, so PRELIMINARY is not a state this wall can reach and the
+        // row must say what the engine decided.
+        assertTrue("no open item is left to hold the verdict", res.unassessed.isEmpty())
+        assertEquals(res.verdict.name, rows["Overall verdict"])
+        assertNotEquals("PRELIMINARY", rows["Overall verdict"])
         assertFalse(rows.values.any { it.contains("NOT ASSESSED") || it.contains("not assessed") })
     }
 }

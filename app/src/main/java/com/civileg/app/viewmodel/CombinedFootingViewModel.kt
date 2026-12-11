@@ -232,7 +232,7 @@ class CombinedFootingViewModel @Inject constructor(
                         "Concrete Volume" to "${"%.2f".format(ecpRes.concreteVolume)} m³",
                         "Steel Weight" to "${"%.1f".format(ecpRes.steelWeight)} kg - ${com.civileg.app.domain.calculations.base.CombinedFootingSteelBasis.NOTE}",
                         "Is Safe" to if (ecpRes.isSafe) "YES" else "NO"
-                    ) + (if (ecpRes.assessmentIncomplete.isNotEmpty()) mapOf("Checks that did not run" to ecpRes.assessmentIncomplete.joinToString("; ")) else emptyMap())
+                    ) + (if (ecpRes.assessmentIncomplete.isNotEmpty()) mapOf("Assessment notes" to ecpRes.assessmentIncomplete.joinToString("; ")) else emptyMap())
                 } else {
                     val fr = footingRes!!
                     mutableMapOf(
@@ -255,7 +255,7 @@ class CombinedFootingViewModel @Inject constructor(
                         "Punching Utilization" to "${"%.2f".format(fr.punchingShearCheck.utilizationRatio)}"
                     ).also { map ->
                         if (fr.assessmentIncomplete.isNotEmpty()) {
-                            map["Checks that did not run"] = fr.assessmentIncomplete.joinToString("; ")
+                            map["Assessment notes"] = fr.assessmentIncomplete.joinToString("; ")
                         }
                         if (fr.warnings.isNotEmpty()) {
                             map["Warnings"] = fr.warnings.joinToString("; ")

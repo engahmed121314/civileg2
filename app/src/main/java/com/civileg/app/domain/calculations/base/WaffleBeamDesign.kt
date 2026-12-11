@@ -6,6 +6,8 @@ import com.civileg.app.domain.calculations.base.WaffleSlabDesign.WaffleSlabResul
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
+import com.civileg.app.domain.entities.CodeProvisions
+import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.CheckDirection
 
 /**
@@ -63,10 +65,16 @@ object WaffleBeamDesign {
 
         // ── Loads ──
         val sw = 25.0 * (input.toppingThickness + input.ribHeight) / 1000.0
-        val wu = 1.4 * (input.deadLoad + sw) + 1.6 * input.liveLoad
+        // The pair comes from CodeProvisions, not from a local copy. This engine is the ECP waffle slab's: its only
+        // caller is ECPWaffleSlabDesign, and SBCWaffleSlabDesign is an unassessed stub that forms no load at all. ECP
+        // is 1.4D + 1.6L (ECP 203 3-2-1-1, Eq [3-1]).
+        val gravity = CodeProvisions.forCode(DesignCode.ECP)
+        val wu = gravity.loadFactorDead * (input.deadLoad + sw) + gravity.loadFactorLive * input.liveLoad
         notes.add("Self weight envelope (full solid slab, including all support concrete) = 25 (ts + h) = ${"%.2f".format(sw)} kN/m2 (the design reference); the entered dead load is the superimposed part (flooring etc.)")
         notes.add("Envelope scope: used for both rib directions in flexure and concrete-only shear. It is not the concrete takeoff and does not verify support-strip, anchorage or serviceability checks.")
-        notes.add("Wu = 1.4 x (DL + self weight) + 1.6 x LL = ${"%.2f".format(wu)} kN/m2 (ECP 203-2025)")
+        notes.add("Wu = " + String.format(java.util.Locale.US, "%.1f", gravity.loadFactorDead) +
+            " x (DL + self weight) + " + String.format(java.util.Locale.US, "%.1f", gravity.loadFactorLive) +
+            " x LL = " + String.format(java.util.Locale.US, "%.2f", wu) + " kN/m2 (ECP 203-2025)")
 
         // ── Two-way sharing ──
         val aSpan = min(input.lx, input.ly)

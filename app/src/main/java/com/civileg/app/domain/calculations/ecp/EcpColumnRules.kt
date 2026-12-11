@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.ecp
 
+import com.civileg.app.domain.entities.DesignCode
 import kotlin.math.max
 import kotlin.math.min
 
@@ -9,6 +10,30 @@ import kotlin.math.min
  */
 object EcpColumnRules {
     enum class Position { MIDDLE, EDGE, CORNER }
+
+    /**
+     * ECP 203-2025 4-2-1-5 item 4: the yield stress of the longitudinal reinforcement of a column shall not exceed
+     * 420 N/mm2. The same cap sits inside the definitions of fy and fyp in the symbol list of 4-2-1-3, so it limits a
+     * column's steel as such and not one equation of it.
+     */
+    const val COLUMN_FY_LIMIT_MPA = 420.0
+
+    /**
+     * True when the code caps a column's fy and the value entered is above that cap. ECP is the only code this app
+     * carries a column fy cap for; ACI and SBC keep whatever their own codes allow.
+     */
+    fun columnFyRefused(code: DesignCode, fyMpa: Double): Boolean =
+        code == DesignCode.ECP && fyMpa > COLUMN_FY_LIMIT_MPA + 1e-9
+
+    /** The refusal a column design gives when fy is above that cap, in both languages the page is printed in. */
+    fun columnFyAboveLimit(fyMpa: Double): String {
+        val limit = COLUMN_FY_LIMIT_MPA.toInt()
+        val entered = "%.1f".format(fyMpa)
+        return "ECP 203-2025 4-2-1-5 item 4 caps the yield stress of a column's longitudinal reinforcement at " +
+            "$limit N/mm2, and fy = $entered N/mm2 was entered. No design is reported: enter a grade of $limit N/mm2 or less." +
+            " / البند 4-2-1-5 فقرة 4 من الكود المصري 203-2025 يحدد إجهاد خضوع حديد التسليح الطولي للأعمدة بحد أقصى " +
+            "$limit ن/مم2، والقيمة المدخلة $entered ن/مم2. لا يتم إصدار تصميم: أدخل رتبة بحد أقصى $limit ن/مم2."
+    }
 
     /** Eq 4-11 / 6-4-3: e_min = max(0.05 x dimension in bending direction, 20 mm). */
     /** Material factors of ECP 203-2025 3-2-1-2 for one bending check. */
@@ -141,16 +166,20 @@ object EcpColumnRules {
     fun tieMinDia(largestBarDia: Double): Double = max(8.0, largestBarDia / 4.0)
 
     /**
-     * Table 6-12-ج: alpha_n by Pu/Po: <=0.40: 1.20, 0.6: 1.25, 0.8: 1.30, 1.0: 1.40.
-     * ASSUMPTION: linear interpolation between tabulated points (interpolation wording not read).
+     * Table 6-12-ج: alpha_c by Pu,applied/Pu: <=0.40: 1.20, 0.6: 1.25, 0.8: 1.30, 1.0: 1.40.
+     *
+     * Read as printed: the row at the largest tabulated ratio not above the demand governs, and no interpolation is
+     * applied. The table carries no interpolation wording, and a straight line drawn between two of its rows is a
+     * number the code does not contain. It would also be the unconservative direction, lifting alpha_c above the lower
+     * tabulated value and so admitting a larger moment pair than the print allows.
      */
     fun alphaN(puOverPo: Double): Double {
         val r = puOverPo.coerceIn(0.0, 1.0)
         return when {
-            r <= 0.4 -> 1.20
-            r <= 0.6 -> 1.20 + (r - 0.4) / 0.2 * 0.05
-            r <= 0.8 -> 1.25 + (r - 0.6) / 0.2 * 0.05
-            else -> 1.30 + (r - 0.8) / 0.2 * 0.10
+            r < 0.6 -> 1.20
+            r < 0.8 -> 1.25
+            r < 1.0 -> 1.30
+            else -> 1.40
         }
     }
 

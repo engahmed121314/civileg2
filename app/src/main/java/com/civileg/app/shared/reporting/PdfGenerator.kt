@@ -451,21 +451,21 @@ object PdfGenerator {
         // Project Info
         val projInfoCell = Cell(1, 1).setPadding(5f)
         projInfoCell.add(Paragraph("PROJECT:").setFontSize(7f).setBold())
-        projInfoCell.add(createStyledParagraph("Steel Warehouse Industrial Building", arabicFont, 10f, true))
-        projInfoCell.add(Paragraph("LOCATION: Industrial Zone - Cairo, Egypt").setFontSize(7f))
+        projInfoCell.add(createStyledParagraph("Not entered", arabicFont, 10f, true))
+        projInfoCell.add(Paragraph("LOCATION: Not entered").setFontSize(7f))
         titleBlock.addCell(projInfoCell)
         
         // Designer Info
         val designCell = Cell(1, 1).setPadding(5f)
         designCell.add(Paragraph("DESIGNED BY:").setFontSize(7f))
-        designCell.add(createStyledParagraph("Civil EG Pro Engine", arabicFont, 9f, true))
+        designCell.add(createStyledParagraph("Not entered", arabicFont, 9f, true))
         titleBlock.addCell(designCell)
         
         // Code & Scale
         val codeCell = Cell(1, 1).setPadding(5f)
         codeCell.add(Paragraph("DESIGN CODE:").setFontSize(7f))
         codeCell.add(Paragraph(inputs.code.displayName).setFontSize(9f).setBold())
-        codeCell.add(Paragraph("SCALE: AS SHOWN").setFontSize(7f))
+        codeCell.add(Paragraph("SCALE: NTS").setFontSize(7f))
         titleBlock.addCell(codeCell)
         
         // Date & Rev

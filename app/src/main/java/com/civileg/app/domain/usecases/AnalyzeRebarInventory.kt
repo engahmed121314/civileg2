@@ -564,7 +564,7 @@ class AnalyzeRebarInventory @Inject constructor() {
             else -> ""
         }
         DesignCode.SBC -> when (key) {
-            "LAP_SPLICE" -> "SBC 304-12.15: Lap splice requirements"
+            "LAP_SPLICE" -> "SBC 304 25.5.2: Lap splice requirements"
             "WASTE_ALLOWANCE" -> "SBC 304: Typical waste allowance 5-8%"
             else -> ""
         }

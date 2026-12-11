@@ -50,10 +50,10 @@ object ColumnDrawingPackageBuilder {
         // SBC 304-CR-18 25.5.5.1 nor the 1.3 lb tension lap of ECP 203-2025 4-2-5-4-1, and the two labels that
         // carried it ("ECP 203 §4-4" and "ACI 318 §10.7") do not contain a lap length at all.
         // A column of a special moment frame is not an input on this entity, so the branch is the ordinary one: a
-        // tension lap for ECP, whose compression lap this app does not hold, and a compression lap for SBC/ACI.
+        // compression lap, which is the bond length in compression for ECP (4-2-5-4-1) and 25.5.5.1 for SBC/ACI.
         val lapDevelopment = when (result.designCode) {
             DesignCode.ECP -> com.civileg.app.domain.calculations.beam.RcDevelopmentLength
-                .ecpTension(result.fcu, result.fy, barDia.toDouble())
+                .ecpCompression(result.fcu, result.fy, barDia.toDouble())
             DesignCode.SBC -> com.civileg.app.domain.calculations.beam.RcDevelopmentLength
                 .aciSbcTension(0.8 * result.fcu, result.fy, barDia.toDouble(), smallBarLimitMm = 20.0)
             DesignCode.ACI -> com.civileg.app.domain.calculations.beam.RcDevelopmentLength
@@ -61,9 +61,13 @@ object ColumnDrawingPackageBuilder {
         }
         val lap = ColumnLap.design(
             code = result.designCode,
-            branch = if (result.designCode == DesignCode.ECP) ColumnLap.Branch.TENSION else ColumnLap.Branch.COMPRESSION,
+            branch = ColumnLap.Branch.COMPRESSION,
             barDiameterMm = barDia.toDouble(), fyMpa = result.fy, fcuMpa = result.fcu,
-            ldMm = lapDevelopment.length, ldBasis = lapDevelopment.basis
+            ldMm = lapDevelopment.length, ldBasis = lapDevelopment.basis,
+            tensionLdMm = if (result.designCode == DesignCode.ECP)
+                com.civileg.app.domain.calculations.beam.RcDevelopmentLength
+                    .ecpTension(result.fcu, result.fy, barDia.toDouble()).length
+            else 0.0
         )
         // Where the code gives no lap at all (a bar above Dia 36, SBC 304-CR-18 25.5.1.1) nothing is drawn as a lap:
         // the bar is drawn straight, and the group's clause line carries the reason, which is what the drawing tells

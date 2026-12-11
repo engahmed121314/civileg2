@@ -117,7 +117,13 @@ class ProjectViewModel @Inject constructor(
                 val totalSteel = designsList.filter { it.type != com.civileg.app.db.DesignType.STEEL_WAREHOUSE }.filterNot { it.quantitiesProvisional() }.sumOf { it.steelWeight } // warehouse PARTIAL, provisional quantities excluded
                 val flatSlabWithheld = designsList.any { it.type == com.civileg.app.db.DesignType.FLAT_SLAB }
                 val provisionalCount = designsList.count { it.quantitiesProvisional() }
-                val failedCount = verdictDesigns.count { !it.isSafe && it.assessment() != com.civileg.app.db.DesignAssessment.INCOMPLETE }
+                val failedCount = verdictDesigns.count {
+                    !it.isSafe &&
+                        it.assessment() != com.civileg.app.db.DesignAssessment.INCOMPLETE &&
+                        // A design nobody attempted has no failing check; counting it here is how it would read as a
+                        // failure in the project totals without any surface saying so.
+                        it.assessment() != com.civileg.app.db.DesignAssessment.NOT_ATTEMPTED
+                }
                 val incompleteCount = verdictDesigns.count { it.assessment() == com.civileg.app.db.DesignAssessment.INCOMPLETE }
                 val totalCost = designsList.sumOf { it.pricedCost() }
                 val breakdown = designsList.groupBy { it.type.name }

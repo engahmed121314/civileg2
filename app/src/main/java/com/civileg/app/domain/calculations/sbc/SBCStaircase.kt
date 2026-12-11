@@ -18,17 +18,19 @@ import com.civileg.app.domain.entities.CheckDirection
  *
  * المراجع:
  * - SBC 304 البند 9 (الانحناء)
- * - SBC 304 البند 11 (القص)
- * - SBC 304 البند 7.7 (الغطاء الخرساني)
- * - SBC 304 البند 21 (متطلبات زلزالية)
+ * - SBC 304 البند 22.5 (القص)
+ * - SBC 304 البند 20.6.1.3 (الغطاء الخرساني)
+ * - SBC 304 البند 18 (متطلبات زلزالية)
  */
 class SBCStaircase : StaircaseDesign {
 
     companion object {
         private const val PHI_FLEXURE = 0.9
         private const val PHI_SHEAR = 0.75
-        private const val GAMMA_D = 1.4       // SBC 304-CR-2018 Table 5.3.1, Eq 5.3.1b
-        private const val GAMMA_L = 1.7       // SBC 304-CR-2018 Table 5.3.1, Eq 5.3.1b
+        // Read from CodeProvisions rather than typed here: SBC 304-CR-2018 Table 5.3.1 Eq 5.3.1b is 1.4D + 1.7L, and
+        // the reduced 1.2D + 1.6L of footnote [1] needs a special inspection professional the app cannot record.
+        private val GAMMA_D = CodeProvisions.forCode(DesignCode.SBC).loadFactorDead
+        private val GAMMA_L = CodeProvisions.forCode(DesignCode.SBC).loadFactorLive
         private const val COVER_INTERIOR = 40.0   // mm - SBC (أعلى من ACI)
         private const val COVER_EXTERIOR = 65.0   // mm - بيئة مالحة
         private const val COVER_COASTAL = 75.0    // mm - مناطق ساحلية
@@ -149,7 +151,9 @@ class SBCStaircase : StaircaseDesign {
         ))
 
         // ========== 3. الأحمال ==========
-        val horizontalLoad = GAMMA_D * input.deadLoad / cosTheta.coerceAtLeast(0.1) + GAMMA_L * input.liveLoad
+        // Dead load is per square metre in plan, as the page asks for it; dividing by cos(theta) again
+        // counted the slope twice. See the ECP engine for the full note.
+        val horizontalLoad = GAMMA_D * input.deadLoad + GAMMA_L * input.liveLoad
         val factoredOnSlope = horizontalLoad * cosTheta
 
         codeNotes.add("Factored horizontal load = ${String.format("%.2f", horizontalLoad)} kN/m²")
@@ -242,7 +246,7 @@ class SBCStaircase : StaircaseDesign {
 
         var astRequired = rho * b * d
 
-        // SBC 304-CR-18 Table 7.6.1.1 (printed 48): As,min on the gross area Ag = b x h.
+        // SBC 304-CR-18 Table 7.6.1.1: As,min on the gross area Ag = b x h.
         // fy < 420: 0.0020 Ag; fy >= 420: greater of 0.0018 x 420 / fy and 0.0014, times Ag.
         val minSteelRatio = minSteelRatioFor(input.fy)
         val minSteelArea = minSteelRatio * b * waistThickness
@@ -280,7 +284,7 @@ class SBCStaircase : StaircaseDesign {
         }
 
         // Distribution bars are shrinkage and temperature steel: SBC 304-CR-18 7.6.4.1 sends one-way slabs to 24.4,
-        // Table 24.4.3.2 (printed 197): same ratios as Table 7.6.1.1, on Ag. The earlier 20% of main steel is the
+        // Table 24.4.3.2: same ratios as Table 7.6.1.1, on Ag. The earlier 20% of main steel is the
         // ECP 203 rule (6-2-1-2-3 item 7); no SBC clause supplies it, so it is not used.
         // Area is mm2 per metre of flight length; bars run across the width, spacing is along the flight.
         val distAreaFinal = distributionAreaPerM(input.fy, waistThickness)
@@ -468,7 +472,7 @@ class SBCStaircase : StaircaseDesign {
 
     /**
      * اختيار أسياخ رئيسية
-     * Candidates are ES 262-2/2021 Table 2 (printed 8) diameters: 12, 16, 20, 25, 28, 32, plus 22, which clause 5
+     * Candidates are ES 262-2/2021 Table 2 diameters: 12, 16, 20, 25, 28, 32, plus 22, which clause 5
      * permits by agreement between producer and purchaser. 19 and 29 were ASTM No. 6 and No. 9 in millimetres; ES
      * 262 prints neither and no Saudi producer rolls them.
      */
@@ -487,7 +491,7 @@ class SBCStaircase : StaircaseDesign {
         return "Ø${barDia.toInt()} @ ${spacing.toInt()} mm c/c"
     }
 
-    /** SBC 304-CR-18 Table 7.6.1.1 (printed 48) / Table 24.4.3.2 (printed 197), checked on the page images. */
+    /** SBC 304-CR-18 Table 7.6.1.1 / Table 24.4.3.2, checked on the page images. */
     internal fun minSteelRatioFor(fy: Double): Double =
         if (fy < 420.0) SBC_MIN_STEEL_RATIO else max(0.0018 * 420.0 / fy, 0.0014)
 
@@ -496,7 +500,7 @@ class SBCStaircase : StaircaseDesign {
 
     /**
      * Distribution (shrinkage and temperature) bars, mm2 per metre of flight length, spacing along the flight.
-     * Spacing may not exceed the lesser of 4h and 300 mm: SBC 304-CR-18 24.4.3.3 (printed 194).
+     * Spacing may not exceed the lesser of 4h and 300 mm: SBC 304-CR-18 24.4.3.3.
      * This differs from the ACI 318-14 translation (5h, 450), so the two engines carry their own limits.
      */
     internal fun selectDistBars(requiredAreaPerM: Double, hMm: Double): String {

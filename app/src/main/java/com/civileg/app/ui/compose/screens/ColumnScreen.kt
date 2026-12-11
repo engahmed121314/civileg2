@@ -316,8 +316,8 @@ fun ColumnScreen(
 
             item {
                 // ECP slenderness inputs. No default on purpose: a default bracing condition or end restraint would be a
-                // design decision taken for the engineer. Blank means the slenderness row reads not assessed and says so;
-                // every other check on the page still runs.
+                // design decision taken for the engineer. Blank means the column is not designed: the slenderness row says
+                // which input is missing, and no verdict is reported until both are entered.
                 if (uiState.designCode == DesignCode.ECP) {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
@@ -358,6 +358,67 @@ fun ColumnScreen(
                             }
                             Spacer(Modifier.height(8.dp))
                             AppText(stringResource(R.string.column_slenderness_alpha_note), style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
+            }
+
+            item {
+                // ECP cover: the class of the tension surface and the environment row, both from the print. Each chip
+                // carries the condition the table states, because that is what the engineer is choosing between, and
+                // the answer prints the table and the row it read. No default is preselected: a class nobody chose is a
+                // fabricated input, and on a cover it stays silent because 40 mm looks plausible.
+                if (uiState.designCode == DesignCode.ECP) {
+                    val exposureClasses = com.civileg.app.domain.calculations.exposure.EcpExposureClass.entries
+                    val durabilityTables = com.civileg.app.domain.calculations.exposure.EcpDurabilityTable.entries
+                    val durabilityRows = com.civileg.app.domain.calculations.exposure.EcpDurabilityRow.entries
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.4f)),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            AppText(stringResource(R.string.column_cover_title), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                            AppText(stringResource(R.string.column_cover_sub), style = MaterialTheme.typography.labelSmall)
+                            Spacer(Modifier.height(8.dp))
+                            AppText(stringResource(R.string.column_cover_class), style = MaterialTheme.typography.labelMedium)
+                            ChipRow {
+                                exposureClasses.forEach { cls ->
+                                    val key = cls.number.toString()
+                                    FilterChip(
+                                        selected = uiState.ecpExposureClass == key,
+                                        onClick = { viewModel.updateEcpExposureClass(if (uiState.ecpExposureClass == key) "" else key) },
+                                        label = { AppText("${cls.number} - ${cls.labelEn} / ${cls.labelAr}", fontSize = AppFontSize.Caption) }
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            AppText(stringResource(R.string.column_cover_environment), style = MaterialTheme.typography.labelMedium)
+                            durabilityTables.forEach { table ->
+                                AppText("Table ${table.number}: ${table.titleEn} / ${table.titleAr}", style = MaterialTheme.typography.labelSmall)
+                                ChipRow {
+                                    durabilityRows.filter { it.table == table }.forEach { row ->
+                                        FilterChip(
+                                            selected = uiState.ecpDurabilityRow == row.name,
+                                            onClick = { viewModel.updateEcpDurabilityRow(if (uiState.ecpDurabilityRow == row.name) "" else row.name) },
+                                            label = { AppText("${row.labelEn} - ${row.coverMm.toInt()} mm / ${row.labelAr}", fontSize = AppFontSize.Caption) }
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.height(6.dp))
+                            }
+                            uiState.result?.let { result ->
+                                val row = result.coverRow
+                                if (row != null) {
+                                    Spacer(Modifier.height(6.dp))
+                                    AppText(
+                                        stringResource(R.string.column_cover_answer) + " " +
+                                            "${(result.coverMm ?: 0.0).toInt()} mm - ${result.coverTable}: $row",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -668,11 +729,11 @@ fun ColumnScreen(
                                     result.reinforcement.numBars,
                                     result.reinforcement.diameter.toDouble(),
                                     result.columnType.contains("CIRCULAR", ignoreCase = true),
-                                    com.civileg.app.domain.calculations.column.ColumnCover.mm(result.code)
+                                    com.civileg.app.domain.calculations.column.ColumnCover.of(result)
                                 ),
                                 tieDia = result.stirrups.diameter.toDouble(),
                                 tieSpacing = result.stirrups.spacing.toDouble(),
-                                cover = com.civileg.app.domain.calculations.column.ColumnCover.mm(result.code),
+                                cover = com.civileg.app.domain.calculations.column.ColumnCover.of(result),
                                 isSpiral = false,
                                 sectionType = if (result.columnType.contains("CIRCULAR", ignoreCase = true)) "Circular" else "Rectangular",
                                 zones = result.stirrups.zones.map { com.civileg.app.domain.entities.StirrupZone(it.name, it.startLocation, it.endLocation, it.spacing, it.numLegs, it.diameter, it.description) },
@@ -713,11 +774,11 @@ fun ColumnScreen(
                             result.reinforcement.numBars,
                             result.reinforcement.diameter.toDouble(),
                             result.columnType.contains("CIRCULAR", ignoreCase = true),
-                            com.civileg.app.domain.calculations.column.ColumnCover.mm(result.code)
+                            com.civileg.app.domain.calculations.column.ColumnCover.of(result)
                         ),
                         tieDia = result.stirrups.diameter.toDouble(),
                         tieSpacing = result.stirrups.spacing.toDouble(),
-                        cover = com.civileg.app.domain.calculations.column.ColumnCover.mm(result.code),
+                        cover = com.civileg.app.domain.calculations.column.ColumnCover.of(result),
                         isSpiral = false,
                         sectionType = if (result.columnType.contains("CIRCULAR", ignoreCase = true)) "Circular" else "Rectangular",
                         zones = result.stirrups.zones.map { StirrupZone(it.name, it.startLocation, it.endLocation, it.spacing, it.numLegs, it.diameter, it.description) },
@@ -852,7 +913,13 @@ private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
             HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f))
             
             ResultDataRow(stringResource(R.string.column_applied_pu), "${String.format("%.1f", result.appliedAxial)} kN")
-            ResultDataRow(stringResource(R.string.column_axial_capacity), result.axialCapacityLabel)
+            // The not-assessed state comes from a resource, in the user's language: a domain string carrying English on an
+            // Arabic page reads as a bug, and as a different state from the Arabic row above it that says the same thing.
+            ResultDataRow(
+                stringResource(R.string.column_axial_capacity),
+                if (result.axialAssessed) result.axialCapacityLabel
+                else stringResource(R.string.common_not_assessed)
+            )
             if (!result.slendernessAssessed) {
                 // Not assessed is a state of its own: printing a lambda and a "short" tag from a result that was never
                 // checked is the failure this row exists to prevent. The sentence is built from string resources, so it
@@ -1051,6 +1118,10 @@ private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
     }
 }
 
+/**
+ * One row of the safety-check list. A check that did not run states its reason and prints no numbers: a zero against a
+ * limit reads as a computed value, which is the failure this row exists to prevent.
+ */
 @Composable
 private fun ResultCheckRow(check: CalculatorEngine.DesignSafetyCheck) {
     Row(
@@ -1060,28 +1131,47 @@ private fun ResultCheckRow(check: CalculatorEngine.DesignSafetyCheck) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         AppText(
-            if (check.isSafe) stringResource(R.string.safe_check) else stringResource(R.string.unsafe_check),
-            color = if (check.isSafe) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+            when {
+                check.notAssessed -> stringResource(R.string.check_did_not_run)
+                check.isSafe -> stringResource(R.string.safe_check)
+                else -> stringResource(R.string.unsafe_check)
+            },
+            color = when {
+                check.notAssessed -> MaterialTheme.colorScheme.onSurfaceVariant
+                check.isSafe -> MaterialTheme.colorScheme.primary
+                else -> MaterialTheme.colorScheme.error
+            },
             fontWeight = FontWeight.Bold,
             fontSize = AppFontSize.Body
         )
         Spacer(modifier = Modifier.width(16.dp))
         Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
             AppText(
+                // The biaxial label names the method that produced the verdict. Only the ECP lane has one today, so an
+                // assessed biaxial row is the ECP 6-4-6 contour, and a row that did not run names no method.
                 when (check.name) {
                     "Axial Capacity" -> stringResource(R.string.column_axial_capacity)
-                    "Biaxial Moment" -> stringResource(R.string.column_check_biaxial)
+                    "Biaxial Moment" -> if (check.notAssessed) stringResource(R.string.column_check_biaxial)
+                        else stringResource(R.string.column_check_biaxial_ecp)
                     "Reinforcement Ratio" -> stringResource(R.string.column_check_reinf_ratio)
                     "Slenderness" -> stringResource(R.string.column_slenderness)
                     else -> check.name
                 },
                 fontSize = AppFontSize.Body, fontWeight = FontWeight.Medium
             )
-            AppText(
-                "\u2066${String.format("%.2f", check.value)} / ${String.format("%.2f", check.limit)} ${check.unit}\u2069",
-                fontSize = AppFontSize.Caption,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            if (check.notAssessed) {
+                AppText(
+                    check.reason.orEmpty(),
+                    fontSize = AppFontSize.Caption,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                AppText(
+                    "\u2066${String.format("%.2f", check.value)} / ${String.format("%.2f", check.limit)} ${check.unit}\u2069",
+                    fontSize = AppFontSize.Caption,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
 }

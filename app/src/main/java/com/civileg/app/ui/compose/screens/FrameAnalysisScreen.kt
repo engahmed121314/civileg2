@@ -44,6 +44,7 @@ import com.civileg.app.db.Project
 import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.calculations.SteelFrameDesign
 import com.civileg.app.domain.calculations.JointClassifier
+import com.civileg.app.domain.calculations.sbc.SbcCh18MemberLimits
 import com.civileg.app.domain.calculations.MemberTypeClassifier
 import com.civileg.app.domain.calculations.SlendernessClassifier
 import com.civileg.app.domain.calculations.ecp.EcpColumnRules
@@ -56,6 +57,7 @@ import com.civileg.app.ui.theme.CivilEngineerTheme
 import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
+import com.civileg.app.ui.theme.AppFontSize
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
 import com.civileg.app.domain.frameview.FrameResultCsv
@@ -217,7 +219,7 @@ fun FrameAnalysisScreen(
                                         val file = FrameAnalysisPdfExporter.generateFrameAnalysisPdf(
                                             context, inputs.nodes, inputs.members, inputs.nodalLoads,
                                             inputs.memberLoads, inputs.settings, inputs.result,
-                                            inputs.slabs, inputs.sceneView
+                                            inputs.slabs, inputs.sceneView, concreteResults
                                         )
                                         withContext(Dispatchers.Main) {
                                             val uri = androidx.core.content.FileProvider.getUriForFile(
@@ -685,6 +687,58 @@ private fun DrawingTab(
                     ),
                     fontSize = 11.sp,
                     color = Color(0xFF1565C0),
+                    modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 6.dp)
+                )
+                // Chapter 18 scope. Both are inputs, so they sit with the frame's other settings and are reachable
+                // before a solve: the engineer designates the frame, and nothing here infers the designation from the
+                // member types or from the SBC 301 seismic system. Both default to not designated and no system,
+                // which checks nothing.
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    AppText(
+                        stringResource(R.string.frame_ch18_scope_label),
+                        fontSize = AppFontSize.Small, fontWeight = FontWeight.Bold, color = Color(0xFF1565C0)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    WrappingChipRow(modifier = Modifier.weight(1f)) {
+                        FilterChip(
+                            selected = settingsVal.isPartOfSfrs,
+                            onClick = { viewModel.setSfrsDesignation(!settingsVal.isPartOfSfrs) },
+                            label = { AppText(stringResource(R.string.frame_ch18_sfrs), fontSize = AppFontSize.Caption) },
+                            modifier = Modifier.padding(end = 4.dp),
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = Color(0xFF1565C0),
+                                selectedLabelColor = Color.White
+                            )
+                        )
+                        // Tapping the selected system chip clears it, so "no system" is reachable without a
+                        // separate control.
+                        for (code in listOf("C4", "C5", "C6")) {
+                            FilterChip(
+                                selected = settingsVal.seismicSystemCode == code,
+                                onClick = {
+                                    viewModel.setSeismicSystemCode(
+                                        if (settingsVal.seismicSystemCode == code) "" else code
+                                    )
+                                },
+                                label = { AppText(code, fontSize = AppFontSize.Caption) },
+                                modifier = Modifier.padding(end = 4.dp),
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = Color(0xFF1565C0),
+                                    selectedLabelColor = Color.White
+                                )
+                            )
+                        }
+                    }
+                }
+                AppText(
+                    stringResource(R.string.frame_ch18_scope_note),
+                    fontSize = AppFontSize.Tiny,
+                    color = Color.Gray,
                     modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 6.dp)
                 )
             }
@@ -1671,6 +1725,10 @@ private fun ResultsTab(
         }
         Spacer(modifier = Modifier.height(8.dp))
         LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = 8.dp)) {
+        // Chapter 18 hangs off the solve, not off the concrete design subtab: a solved frame with no concrete member
+        // still gets the block, and the block says why it checked nothing.
+        item { Ch18Card(nodes, members, concreteResults, settings) }
+
         // === Displacements ===
         if (activeSubTab == 0) {
             item {
@@ -1996,6 +2054,66 @@ private fun FramePillBar(
 
 
 // ============================================================================
+// SBC 304 chapter 18 member limits: every row the engine formed, and a named
+// entry for every check it could not form. It hangs off the solve, not off any
+// one result card, so a solved frame with no concrete member still gets it and
+// it says why there is nothing to check. The row text comes from the engine, so
+// the sentence on the card is the sentence the check produced.
+// ============================================================================
+@Composable
+private fun Ch18Card(
+    nodes: List<FrameNode>,
+    members: List<FrameMember>,
+    concreteResults: List<ConcreteMemberDesignResult>,
+    settings: FrameAnalysisSettings
+) {
+    val ch18 = SbcCh18MemberLimits.check(
+        nodes = nodes, members = members, designs = concreteResults,
+        isPartOfSfrs = settings.isPartOfSfrs, seismicSystemCode = settings.seismicSystemCode
+    )
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(4.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFFF1F8E9))
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            AppText(stringResource(R.string.frame_ch18_title), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small)
+            Spacer(Modifier.height(4.dp))
+            AppText(
+                stringResource(
+                    R.string.frame_ch18_scope_readout,
+                    stringResource(if (settings.isPartOfSfrs) R.string.frame_ch18_yes else R.string.frame_ch18_no),
+                    settings.seismicSystemCode.ifBlank { stringResource(R.string.frame_ch18_no_system) }
+                ),
+                fontSize = AppFontSize.Caption,
+                color = Color(0xFF1565C0)
+            )
+            Spacer(Modifier.height(4.dp))
+            if (!ch18.assessed) {
+                AppText(
+                    stringResource(R.string.frame_ch18_not_checked, ch18.reason),
+                    fontSize = AppFontSize.Caption, color = Color(0xFFE65100)
+                )
+            } else {
+                for (row in ch18.rows) {
+                    AppText(
+                        "${row.memberName} - ${row.text()}",
+                        fontSize = AppFontSize.Caption,
+                        color = if (row.passes) Color(0xFF2E7D32) else Color(0xFFC62828)
+                    )
+                }
+                for (nf in ch18.notFormed) {
+                    AppText(
+                        stringResource(R.string.frame_ch18_not_formed, "${nf.memberName} - ${nf.item}: ${nf.reason}"),
+                        fontSize = AppFontSize.Caption, color = Color(0xFFE65100)
+                    )
+                }
+            }
+            AppText(stringResource(R.string.frame_ch18_still_missing), fontSize = AppFontSize.Tiny, color = Color.Gray)
+        }
+    }
+}
+
+// ============================================================================
 // Joints card: classification (Table 6-15) and joint shear (Eq 6-57, 6-58)
 // ============================================================================
 @Composable
@@ -2036,6 +2154,8 @@ private fun JointsCard(
             AppText(stringResource(R.string.frame_joint_face_note), fontSize = 11.sp, color = Color.Gray)
             AppText(stringResource(R.string.frame_joint_quc_zero), fontSize = 11.sp, color = Color.Gray)
             AppText(stringResource(R.string.frame_joint_app_grouping), fontSize = 11.sp, color = Color.Gray)
+
+
             for (j in joints) {
                 HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
                 val level = stringResource(if (j.columnContinuesAbove) R.string.frame_joint_floor else R.string.frame_joint_roof)

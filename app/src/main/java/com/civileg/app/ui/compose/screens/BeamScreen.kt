@@ -40,10 +40,12 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
 import com.civileg.app.domain.calculations.base.BeamSteelBasis
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
+import com.civileg.app.domain.calculations.ecp.ECP2025FlexureLimits
 import com.civileg.app.domain.calculations.beam.BeamNoteArabic
 import com.civileg.app.domain.calculations.utils.BbsGenerator
 import com.civileg.app.viewmodel.BeamViewModel
 import com.civileg.app.ui.compose.components.WrappingChipRow
+import com.civileg.app.ui.compose.components.SteelGradeSelectorRow
 import com.civileg.app.ui.compose.components.common.BbsTableCard
 import com.civileg.app.ui.compose.components.common.SteelBasisNote
 import com.civileg.app.ui.compose.components.common.BoqTableCard
@@ -125,7 +127,11 @@ fun BeamScreen(
     var deadLoad by remember { mutableStateOf("15.0") }
     var liveLoad by remember { mutableStateOf("10.0") }
     var fcu by remember { mutableStateOf("25") }
-    var fy by remember { mutableStateOf("360") }
+    // The steel grade is one of the seven grades Table 4-1 prints, and nothing starts selected: a grade the
+    // engineer did not choose must never reach the calculation, so the page opens with none and the Design
+    // button refuses until one is picked.
+    var fyGrade by remember { mutableStateOf<Double?>(null) }
+    var fyNotChosen by remember { mutableStateOf(false) }
     var barDiameter by remember { mutableStateOf("16") }
     var selectedSupport by remember { mutableStateOf(CalculatorEngine.SupportType.HINGED_HINGED) }
     var expandedSupport by remember { mutableStateOf(false) }
@@ -134,7 +140,7 @@ fun BeamScreen(
 
     val form = rememberFormValidationState()
     val listState = rememberLazyListState()
-    val fieldRows = mapOf("width" to 2,"height" to 2,"span" to 3,"deadLoad" to 4,"liveLoad" to 4,"fcu" to 6,"fy" to 6,"barDiameter" to 7)
+    val fieldRows = mapOf("width" to 2,"height" to 2,"span" to 3,"deadLoad" to 4,"liveLoad" to 4,"fcu" to 6,"fy" to 7,"barDiameter" to 8)
     fun touch(id: String) {
         form.clear(id)
         calculatedDiagramInputs = null
@@ -221,10 +227,22 @@ fun BeamScreen(
 
             item {
                 AppText(stringResource(R.string.beam_material_props), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ValidatedNumberField(form, "fcu", fcu, stringResource(R.string.beam_fcu_mpa), { fcu = it; touch("fcu") }, Modifier.weight(1f))
-                    ValidatedNumberField(form, "fy", fy, stringResource(R.string.beam_fy_mpa), { fy = it; touch("fy") }, Modifier.weight(1f))
-                }
+                ValidatedNumberField(form, "fcu", fcu, stringResource(R.string.beam_fcu_mpa), { fcu = it; touch("fcu") }, Modifier.fillMaxWidth())
+            }
+
+            item {
+                SteelGradeSelectorRow(
+                    grades = ECP2025FlexureLimits.PRINTED_GRADES,
+                    selectedGrade = fyGrade,
+                    onGradeSelected = {
+                        fyGrade = it
+                        fyNotChosen = false
+                        calculatedDiagramInputs = null
+                        viewModel.clearResult()
+                    },
+                    errorText = if (fyNotChosen) stringResource(R.string.beam_fy_choose_grade) else null,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
 
             item {
@@ -243,11 +261,18 @@ fun BeamScreen(
                             FieldSpec("width",width,FieldKind.POSITIVE),FieldSpec("height",height,FieldKind.POSITIVE),
                             FieldSpec("span",span,FieldKind.POSITIVE),FieldSpec("deadLoad",deadLoad,FieldKind.NON_NEGATIVE),
                             FieldSpec("liveLoad",liveLoad,FieldKind.NON_NEGATIVE),FieldSpec("fcu",fcu,FieldKind.POSITIVE),
-                            FieldSpec("fy",fy,FieldKind.POSITIVE),FieldSpec("barDiameter",barDiameter,FieldKind.POSITIVE_INT)
+                            FieldSpec("barDiameter",barDiameter,FieldKind.POSITIVE_INT)
                         ))
                         form.apply(checked)
                         if (!checked.isValid) {
                             scope.launch { form.focusFirstInvalid(checked) { id -> fieldRows[id]?.let { listState.scrollItemToCenter(it) } } }
+                            return@AppButton
+                        }
+                        // No grade chosen: refuse by name instead of designing with a grade nobody entered.
+                        val chosenFy = fyGrade
+                        if (chosenFy == null) {
+                            fyNotChosen = true
+                            scope.launch { listState.scrollItemToCenter(6) }
                             return@AppButton
                         }
                         val spanValue = checked.value("span")
@@ -267,7 +292,7 @@ fun BeamScreen(
                             deadLoadValue,
                             liveLoadValue,
                             checked.value("fcu"),
-                            checked.value("fy"),
+                            chosenFy,
                             checked.value("barDiameter").toInt(),
                             selectedCode,
                             selectedSupport
@@ -503,6 +528,7 @@ fun BeamScreen(
                                 viewMode = selectedViewMode,
                                 resultSummary = beamDrawingSummary(res),
                                 bentUp = res.bentUp,
+                                stirrupSpacingNominal = res.stirrups.spacingIsNominal,
                                 modifier = Modifier.fillMaxWidth()
                             )
             }
@@ -573,6 +599,7 @@ fun BeamScreen(
                         viewMode = 0,
                         resultSummary = beamDrawingSummary(res),
                         bentUp = res.bentUp,
+                        stirrupSpacingNominal = res.stirrups.spacingIsNominal,
                         modifier = Modifier.fillMaxWidth()
                     )
             }

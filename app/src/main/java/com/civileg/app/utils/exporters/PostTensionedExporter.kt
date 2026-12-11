@@ -255,7 +255,7 @@ object PostTensionedExporter {
                 ),
                 "REBAR", closed = true
             )
-            ex.addText(w / 2.0, d + 120.0, "SECTION", 90.0, "TEXT")
+            ex.addViewTitle(w / 2.0, d + 120.0, "SECTION", 90.0, "TEXT")
             ex.addText(w + 120.0, d / 2.0, "b = ${f(w, 0)}", 70.0, "DIMENSIONS", 90.0)
             ex.addText(-350.0, d / 2.0, "h = ${f(d, 0)}", 70.0, "DIMENSIONS", 90.0)
             ex.addText(w / 2.0, -180.0, "e = ${f(eMid, 0)} mm", 70.0, "DIMENSIONS")
@@ -277,7 +277,7 @@ object PostTensionedExporter {
             ex.addPolyline(tendonPts, "REBAR")
             ex.addCircle(0.0, y0 + endY, ductR * 1.5, "STIRRUPS")
             ex.addCircle(spanMm, y0 + endY, ductR * 1.5, "STIRRUPS")
-            ex.addText(spanMm / 2.0, y0 + d + 120.0, "ELEVATION — TENDON PROFILE", 90.0, "TEXT")
+            ex.addViewTitle(spanMm / 2.0, y0 + d + 120.0, "ELEVATION — TENDON PROFILE", 90.0, "TEXT")
             ex.addText(spanMm / 2.0, y0 - 220.0, "L = ${f(i.span)} m", 70.0, "DIMENSIONS")
             ex.addText(
                 spanMm / 2.0, y0 - 420.0,

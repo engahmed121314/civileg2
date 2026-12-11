@@ -67,6 +67,7 @@ internal fun designTypeLabel(design: Design): String = stringResource(
 internal fun designStatusLabel(design: Design): String? = when (design.assessment()) {
     DesignAssessment.PASS -> stringResource(R.string.project_page_status_safe)
     DesignAssessment.FAIL -> stringResource(R.string.project_page_status_failed)
+    DesignAssessment.NOT_ATTEMPTED -> stringResource(R.string.slab_no_design_produced)
     DesignAssessment.INCOMPLETE, DesignAssessment.NOT_TRACKED -> null
 }
 

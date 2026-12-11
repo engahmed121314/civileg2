@@ -53,6 +53,7 @@ import com.civileg.app.ui.theme.PremiumTypography
 import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
+import com.civileg.app.ui.components.AppTextBlock
 import com.civileg.app.ui.components.ContentDirection
 import com.civileg.app.ui.theme.PremiumColorsLight
 import com.civileg.app.ui.theme.PremiumColorsDark
@@ -401,7 +402,9 @@ fun ResultDataCard(
     results: List<Pair<String, String>>,
     modifier: Modifier = Modifier,
     icon: ImageVector = Icons.Default.Assessment,
-    accentColor: Color = PremiumColorsLight.primary
+    accentColor: Color = PremiumColorsLight.primary,
+    // A line under the rows, inside the card, for a qualification the reader needs beside the verdict.
+    note: String? = null
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -456,6 +459,14 @@ fun ResultDataCard(
                         )
                     }
                 }
+            }
+
+            note?.let {
+                HorizontalDivider(
+                    modifier = Modifier.padding(vertical = 10.dp),
+                    color = PremiumColorsLight.onSurface.copy(alpha = 0.1f)
+                )
+                AppTextBlock(it, style = MaterialTheme.typography.bodySmall, color = PremiumColorsLight.onSurfaceVariant)
             }
         }
     }

@@ -157,8 +157,8 @@ class SeismicViewModel @Inject constructor(
                     "Design Code" to state.designCode
                 )
                 val resultsMap = mapOf(
-                    "Base Shear V" to "${"%.1f".format(res.baseShear)} kN",
-                    "Zone Factor Z" to "${"%.3f".format(res.zoneFactor)}",
+                    "Base Shear Fb" to "${"%.1f".format(res.baseShear)} kN",
+                    "Zone Factor ag" to "${"%.3f".format(res.zoneFactor)}",
                     "Soil Factor S" to "${"%.3f".format(res.soilFactor)}",
                     "Importance Factor I" to "${"%.2f".format(res.importanceFactor)}",
                     "Response Modification R" to "${"%.1f".format(res.responseModification)}",

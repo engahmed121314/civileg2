@@ -33,6 +33,7 @@
     <string name="wfs_pass">PASS, scoped check only</string>
     <string name="wfs_incomplete">Listed checks passed: simply supported internal ribs and topping thickness only</string>
     <string name="wfs_x">Internal ribs along X</string>
+    <string name="wfs_rib_not_calculated">Rib reinforcement</string>
     <string name="wfc_rib_x_flex">Ribs along X: flexure</string>
     <string name="wfc_rib_y_flex">Ribs along Y: flexure</string>
     <string name="wfc_rib_x_mumax">Rib X: Mu &lt;= Mumax, web alone, flange not counted (ECP 203-2025 Eq 4-4, Table 4-1)</string>

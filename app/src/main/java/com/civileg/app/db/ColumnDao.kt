@@ -7,6 +7,10 @@ interface ColumnDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertColumn(column: ColumnEntity): Long
 
+    /** Replaces the row a recalculation is updating, matched on its primary key. */
+    @Update
+    suspend fun updateColumn(column: ColumnEntity)
+
     @Query("SELECT * FROM columns_table WHERE projectId = :projectId")
     suspend fun getColumnsForProject(projectId: Long): List<ColumnEntity>
 

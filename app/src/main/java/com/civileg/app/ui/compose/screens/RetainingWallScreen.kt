@@ -120,6 +120,23 @@ fun RetainingWallScreen(
     val rwErrFcu = stringResource(R.string.rw_err_fcu)
     val rwErrFy = stringResource(R.string.rw_err_fy)
 
+    // One wall length, one bar schedule and one steel total for the whole page. The BOQ rows, both drawing cards and the
+    // invisible PDF capture area read these three, so a wall cannot print one number on the page and another in its PDF.
+    // res.steelWeight is only the per-metre stem-main-bar estimate; it is shown with its own label when no schedule exists.
+    val wallLengthM = wallLength.toDoubleOrNull() ?: 10.0
+    val bbsEntries = remember(result, wallLengthM) {
+        result?.let { res ->
+            runCatching {
+                BbsGenerator.generateRetainingWallBbs(
+                    mark = "RW1",
+                    result = res,
+                    wallLengthM = wallLengthM
+                )
+            }.getOrDefault(emptyList())
+        }.orEmpty()
+    }
+    val scheduleSteelKg = bbsEntries.sumOf { it.totalWeightKg }.takeIf { bbsEntries.isNotEmpty() }
+
     Scaffold(
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
@@ -255,17 +272,6 @@ fun RetainingWallScreen(
                 }
 
 
-                // One steel total on the page: the bar schedule (whole wall), the same number the BOQ table and the PDF print. res.steelWeight is only
-                // the per-metre stem-main-bar estimate, shown with its own label when no schedule can be built.
-                val bbsEntries = runCatching {
-                    BbsGenerator.generateRetainingWallBbs(
-                        mark = "RW1",
-                        result = res,
-                        wallLengthM = wallLength.toDoubleOrNull() ?: 10.0
-                    )
-                }.getOrDefault(emptyList())
-                val scheduleSteelKg = bbsEntries.sumOf { it.totalWeightKg }.takeIf { bbsEntries.isNotEmpty() }
-
                 val ecoColor = when {
                     res.utilizationRatio > 1.0 -> Color.Red
                     res.utilizationRatio > 0.9 -> Color(0xFFFF9800)
@@ -356,7 +362,6 @@ fun RetainingWallScreen(
                     item { BbsTableCard(bbsEntries, title = "Retaining Wall Bar Bending Schedule") }
                 }
 
-                val wallLengthM = wallLength.toDoubleOrNull() ?: 10.0
                 val boqRows = runCatching {
                     BoqEstimator.retainingWallRows(
                         res, wallLengthM, "RW1",
@@ -516,7 +521,7 @@ fun RetainingWallScreen(
                                 maxBearingPressure = res.maxBearingPressure,
                                 allowableBearingPressure = 200.0,
                                 viewMode = selectedViewMode,
-                                resultSummary = retainingWallDrawingSummary(res),
+                                resultSummary = retainingWallDrawingSummary(res, wallLengthM, scheduleSteelKg),
                                 modifier = Modifier.fillMaxWidth()
                             )
                             }
@@ -566,7 +571,7 @@ fun RetainingWallScreen(
                         maxBearingPressure = res.maxBearingPressure,
                         allowableBearingPressure = 200.0,
                         viewMode = 0,
-                        resultSummary = retainingWallDrawingSummary(res),
+                        resultSummary = retainingWallDrawingSummary(res, wallLengthM, scheduleSteelKg),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }

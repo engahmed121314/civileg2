@@ -748,6 +748,8 @@ class SweepKit(
     }
 
     fun calculate(c: SweepCase): Boolean {
+        // The beam page's steel grade is a picker with no default, so it has to be chosen before Design.
+        if (c.pageId == "beam") BeamGradePicker.select(rule)
         val before = kit.screenTexts()
         val labels = labelsFor(c.pageId, PageLabels.calcRes, PageLabels.calcLiteral, c.calcLabels)
         val matcher = labels.firstNotNullOfOrNull { matcherFor(it) }

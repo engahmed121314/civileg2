@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.sp
 import com.civileg.app.R
 import com.civileg.app.domain.entities.FrameNode
 import com.civileg.app.domain.frameview.FrameResultView
+import com.civileg.app.domain.frameview.FrameViewType
 import com.civileg.app.domain.frameview.FrameViewScale
 import com.civileg.app.viewmodel.DiagramType
 
@@ -115,6 +116,15 @@ fun FrameResultLegend(view: FrameResultView, modifier: Modifier = Modifier) {
                 fontSize = 9.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            // Which side of the member the bending diagram is drawn on. The picture has always drawn positive moment on
+            // the tension side; until now nothing on the page said so, and the peak annotation printed a magnitude.
+            if (view.type == FrameViewType.BMD) {
+                Text(
+                    text = context.getString(R.string.frame_result_tension_side),
+                    fontSize = 9.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             // Not an error state: a member with no points in this view is a fact about the solve, stated plainly beside the
             // diagram that leaves it out, and it names them so the reader knows which ones are missing.
             if (view.notDrawn.isNotEmpty()) {

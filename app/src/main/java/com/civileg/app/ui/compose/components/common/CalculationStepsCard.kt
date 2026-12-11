@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
 import com.civileg.app.R
 import com.civileg.app.domain.entities.CalculationStep
+import com.civileg.app.domain.entities.CalculationStepList
 import com.civileg.app.domain.entities.StepStatus
 
 /**
@@ -50,9 +51,9 @@ fun CalculationStepsCard(
     title: String = "Calculation Steps"
 ) {
     if (steps.isEmpty()) return
-    // A step whose own text reports an assessment that was not made is not listed: the card states the
-    // computed results, not the checks the page left out.
-    val sorted = steps.filterNot { it.reportsNoAssessment() }.sortedBy { it.stepNumber }
+    // Every step is listed, including one that reports a check the engine did not make: the report prints that row,
+    // so the screen shows it too. Nothing is decided by what a row's text happens to say.
+    val sorted = CalculationStepList.shown(steps)
     if (sorted.isEmpty()) return
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -173,15 +174,6 @@ private fun rememberStepLocalizer(): (String) -> String {
     }
 }
 
-/**
- * True when the step's own text says the check behind it was not assessed. Such a step is a status
- * report, not a result, and the shared steps card leaves it out.
- */
-private fun CalculationStep.reportsNoAssessment(): Boolean {
-    val text = "$title $subtitle $formula $formulaWithValues $result"
-    return text.contains("not assessed", ignoreCase = true)
-}
-
 @Composable
 private fun StepRow(step: CalculationStep) {
     val loc = rememberStepLocalizer()
@@ -189,6 +181,8 @@ private fun StepRow(step: CalculationStep) {
         StepStatus.CHECK_PASS -> Color(0xFF2E7D32)
         StepStatus.CHECK_FAIL -> MaterialTheme.colorScheme.error
         StepStatus.WARNING -> Color(0xFFE67E22)
+        // Not run is neither a pass nor a warning about a number: it is a row that says a check was not made.
+        StepStatus.NOT_RUN -> MaterialTheme.colorScheme.onSurfaceVariant
         else -> MaterialTheme.colorScheme.primary
     }
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {

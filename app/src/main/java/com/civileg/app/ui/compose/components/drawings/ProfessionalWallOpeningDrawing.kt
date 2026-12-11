@@ -56,6 +56,9 @@ fun ProfessionalWallOpeningDrawing(
     stirrupDia: Double = 0.0,
     stirrupLegs: Int = 0,
     stirrupSpacing: Double = 0.0,
+    /** Opening trim bars the engine reports (diameter, count per side); 0 means the engine reported none. */
+    openingTrimDia: Double = 0.0,
+    openingTrimCount: Int = 0,
     verticalMeshSpacing: Double = 0.0,
     /** اسم صف جدول 6-14 المستخدم (بالإنجليزية) كما يقرره المحرك، يُطبع بجانب رقم الجدول في صف W1. */
     verticalRowEn: String = "",
@@ -184,6 +187,31 @@ fun ProfessionalWallOpeningDrawing(
                 drawLine(barColor, Offset(openLeft, barY), Offset(openRight, barY), cfg.strokeRebar * 1.2f, cap = StrokeCap.Butt)
             }
 
+            // opening trim bars: the engine's diameter and count, one closed line per bar around the opening,
+            // with the corner anchorage the schedule states. Drawn to a graphic size; no dimension is claimed.
+            if (openingTrimCount > 0 && openingTrimDia > 0.0) {
+                val barPx = (openingTrimDia * scale).toFloat().coerceAtLeast(cfg.strokeRebar)
+                for (i in 0 until openingTrimCount) {
+                    val inset = coverPx + barPx * (i + 0.5f)
+                    drawRect(barColor,
+                        Offset(openLeft - inset, openTop - inset),
+                        Size(openW + 2f * inset, openH + 2f * inset),
+                        style = Stroke(width = cfg.strokeRebar * 0.9f))
+                }
+                val hook = (barPx * 4f).coerceAtLeast(cfg.strokeRebar * 3f)
+                val ci = coverPx + barPx * 0.5f
+                for (sx in listOf(-1f, 1f)) {
+                    for (sy in listOf(-1f, 1f)) {
+                        val cx = if (sx < 0f) openLeft - ci else openRight + ci
+                        val cy = if (sy < 0f) openTop - ci else openBot + ci
+                        drawLine(barColor, Offset(cx, cy), Offset(cx + sx * hook, cy), cfg.strokeRebar * 0.9f)
+                        drawLine(barColor, Offset(cx, cy), Offset(cx, cy + sy * hook), cfg.strokeRebar * 0.9f)
+                    }
+                }
+                drawTextAnnotated("${openingTrimCount}T${openingTrimDia.toInt()} trim",
+                    openLeft + openW / 2f, openTop + openH * 0.72f, barColor, cfg.annotationTextSmall, center = true)
+            }
+
             // opening size, inside the void (not on any line)
             drawTextAnnotated("${oW.toInt()} x ${oH.toInt()}", openLeft + openW / 2f, openTop + openH / 2f,
                 textColor, cfg.annotationTextSmall, center = true)
@@ -251,6 +279,10 @@ fun ProfessionalWallOpeningDrawing(
             if (stirrupDia > 0.0 && stirrupSpacing > 0.0) {
                 rows.add(listOf("S1", "Lintel stirrups", "Ø${stirrupDia.toInt()}", "$stirrupLegs legs @ ${stirrupSpacing.toInt()}",
                     src("Eq.4-34, Eq.4-40")))
+            }
+            if (openingTrimCount > 0 && openingTrimDia > 0.0) {
+                rows.add(listOf("T1", "Opening trim bars, each side", "Ø${openingTrimDia.toInt()}",
+                    "$openingTrimCount", src("")))
             }
             if (verticalMeshSpacing > 0.0) {
                 rows.add(listOf("W1",

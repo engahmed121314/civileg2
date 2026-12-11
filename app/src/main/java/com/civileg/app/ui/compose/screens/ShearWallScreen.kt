@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.domain.calculations.shearwall.ShearWallNoteArabic
 import com.civileg.app.domain.entities.DesignCode
 
 import androidx.compose.foundation.background
@@ -86,6 +87,12 @@ fun ShearWallScreen(
             )
         }
     ) { padding ->
+        // Hoisted out of the LazyColumn's item scope on purpose: `remember` is @Composable and the item
+        // blocks are LazyListScope, which is not a composable context. The value and the guard below are
+        // unchanged; only the place it is computed moved.
+        val codeNotesAr = remember(uiState.result?.codeNotes) {
+            ShearWallNoteArabic.notes(uiState.result?.codeNotes.orEmpty())
+        }
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -227,6 +234,24 @@ fun ShearWallScreen(
                 }
             }
 
+            if (uiState.wallType != WallType.ORDINARY && uiState.designCode == "ECP") {
+                item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        DesignInputField(uiState.endBarCount, "End bars per end - optional",
+                            { viewModel.updateEndZone(count = it) }, Modifier.weight(1f), isError = uiState.endZoneError)
+                        DesignInputField(uiState.endBarDiameter, "End bar dia (mm) - optional",
+                            { viewModel.updateEndZone(diameter = it) }, Modifier.weight(1f), isError = uiState.endZoneError)
+                    }
+                }
+                item {
+                    DesignInputField(uiState.endZoneLength, "End zone length (mm) - optional",
+                        { viewModel.updateEndZone(length = it) }, Modifier.fillMaxWidth(),
+                        isError = uiState.endZoneError,
+                        supportingText = if (uiState.endZoneError) "Enter all three, or leave all blank"
+                            else "Concentrated end steel (6-8-3-3-3). Without these three the flexure of a ductile wall is not calculated")
+                }
+            }
+
             // ── Loads ───────────────────────────────────────────────
             item { DesignSectionHeader(stringResource(R.string.sw_loads_section), Icons.Default.ArrowDownward) }
 
@@ -265,21 +290,21 @@ fun ShearWallScreen(
                 }
             }
 
-            // ── Coupling Beam (for Coupled walls) ───────────────────
+            // ── Coupling beam: not collected, because this page does not design it ──
+            // Three dimensions for a beam the page does not design read as a design that happened. The beam is its own
+            // row of work (designed and printed, or stated as not designed); until then the page says so here.
             if (uiState.wallType == WallType.COUPLED) {
-                item { DesignSectionHeader(stringResource(R.string.sw_coupling_section), Icons.Default.CropSquare) }
-
                 item {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        DesignInputField(uiState.couplingBeamLength, stringResource(R.string.length_label),
-                            { viewModel.updateCoupling(couplingBeamLength = it) }, Modifier.weight(1f))
-                        DesignInputField(uiState.couplingBeamHeight, stringResource(R.string.height_label),
-                            { viewModel.updateCoupling(couplingBeamHeight = it) }, Modifier.weight(1f))
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        AppText(
+                            text = "The coupling beam is not designed on this page: this page designs the wall itself. Its dimensions are not collected, so nothing entered here can feed a check that does not run.",
+                            modifier = Modifier.padding(12.dp),
+                            style = MaterialTheme.typography.bodySmall
+                        )
                     }
-                }
-                item {
-                    DesignInputField(uiState.couplingBeamClearSpan, stringResource(R.string.sw_clear_span),
-                        { viewModel.updateCoupling(couplingBeamClearSpan = it) }, Modifier.fillMaxWidth())
                 }
             }
 
@@ -341,7 +366,7 @@ fun ShearWallScreen(
                                 Text("PRELIMINARY",
                                     fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                                 result.unassessed.forEach { reason ->
-                                    Text(reason, style = MaterialTheme.typography.bodySmall)
+                                    Text(ShearWallNoteArabic.reason(reason), style = MaterialTheme.typography.bodySmall)
                                 }
                             }
                         }
@@ -359,7 +384,7 @@ fun ShearWallScreen(
                                 Icon(Icons.Default.Warning, contentDescription = null,
                                     tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(20.dp))
                                 Spacer(Modifier.width(8.dp))
-                                AppTextBlock(warning, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                                AppTextBlock(ShearWallNoteArabic.reason(warning), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                             }
                         }
                     }
@@ -465,8 +490,9 @@ fun ShearWallScreen(
                     }
                 }
 
-                // Code Notes
-                if (result.codeNotes.isNotEmpty()) {
+                // Code Notes: the engine notes are English because the same engines feed the exports, so the
+                // page shows the worded ones and a line nobody has worded yet is caught by the coverage test.
+                if (codeNotesAr.isNotEmpty()) {
                     item { DesignSectionHeader("Code Notes", Icons.Outlined.Description) }
 
                     item {
@@ -477,7 +503,7 @@ fun ShearWallScreen(
                             )
                         ) {
                             Column(modifier = Modifier.padding(12.dp)) {
-                                result.codeNotes.forEach { note ->
+                                codeNotesAr.forEach { note ->
                                     AppTextBlock(note, style = MaterialTheme.typography.labelSmall,
                                         fontFamily = FontFamily.Monospace,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -604,7 +630,7 @@ private fun SafetyCheckRow(check: ShearWallSafetyCheck) {
         )
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-            AppText(check.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
+            AppText(ShearWallNoteArabic.checkName(check.name), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
             AppText(
                 "\u2066${"%.2f".format(check.value)} / ${"%.2f".format(check.limit)} ${check.unit}\u2069",
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant

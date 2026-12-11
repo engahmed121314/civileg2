@@ -21,8 +21,8 @@ import com.civileg.app.domain.entities.CheckDirection
  *
  * المراجع:
  * - SBC 304 البند 13 (القواعد والجدران الاستنادية)
- * - SBC 304 البند 9.3 (معاملات الاختزال)
- * - SBC 304 البند 4 (متطلبات عامة — غطاء خرساني)
+ * - SBC 304 البند 21.2 (معاملات الاختزال)
+ * - SBC 304 البند 20.6.1.3 (متطلبات عامة — غطاء خرساني)
  * - SBC 304 البند 18 (متطلبات زلزالية)
  */
 class SBCRetainingWall : RetainingWallDesign {
@@ -37,7 +37,7 @@ class SBCRetainingWall : RetainingWallDesign {
         private const val LF_LIVE = 1.7        // SBC 304 Table 5.3.1 eq (5.3.1b)
         private const val LF_LATERAL = 1.6     // §9.2 — ضغط الأرض
 
-        // ── SBC 304 الغطاء الخرساني (§4 — أكثر تحفظاً من ACI) ──
+        // ── SBC 304 الغطاء الخرساني (§20.6.1.3.1 — أكثر تحفظاً من ACI) ──
         private const val COVER_EARTH = 75.0       // mm — تلامس التربة
         private const val COVER_INTERIOR = 40.0    // mm — داخلية
         private const val COVER_EXTERIOR = 50.0    // mm — خارجية
@@ -89,7 +89,7 @@ class SBCRetainingWall : RetainingWallDesign {
         val fy = input.fy
         val mu = input.baseFrictionCoeff
 
-        // ── تحويل المقاومة: f'c = 0.8 × fcu — SBC 304 §4.1 ──
+        // ── تحويل المقاومة: f'c = 0.8 × fcu — SBC 304 §4.2 ──
         val fc = 0.8 * fcu
 
         // ══════════════════════════════════════════════════════════════
@@ -207,7 +207,7 @@ class SBCRetainingWall : RetainingWallDesign {
         val b = 1000.0  // mm — شريط بعرض 1m
         val d = tBase * 1000 - COVER_EARTH - 10.0
 
-        // طريقة Rn-ρ — φ من SBC 304 جدول 21.2.2 (مطبوع ص.169)
+        // طريقة Rn-ρ — φ من SBC 304 جدول 21.2.2
         val Rn = MuStem / (PHI_FLEXURE * b * d * d)
         val rho = 0.85 * fc / fy * (1 - sqrt(max(0.0, 1 - 2 * Rn / (0.85 * fc))))
         val rhoMin = MIN_STEEL_RATIO
@@ -222,7 +222,7 @@ class SBCRetainingWall : RetainingWallDesign {
         val distAs = max(rhoMin * b * d * 0.25, 100.0)
         val distBars = RetainingWallDesign.selectBars(distAs)
 
-        // فحص القص — SBC 304 §11
+        // فحص القص — SBC 304 §22.5
         val qu = VuStem * 1000 / (b * d)
         val phiVc = PHI_SHEAR * 0.17 * sqrt(fc) * b * d  // N
         val shearOk = VuStem * 1000 <= phiVc
@@ -231,7 +231,7 @@ class SBCRetainingWall : RetainingWallDesign {
         // 5. تصميم الإصبع (Toe) — SBC 304 §13
         // ══════════════════════════════════════════════════════════════
         // Design the toe on the FACTORED pressure: maxBP/minBP are service-level; lateral earth
-        // pressure carries 1.6 (SBC 304 5.3.8, printed pp.30-31 / ACI 318-14 5.3.1(e)); dead carries
+        // pressure carries 1.6 (SBC 304 5.3.8 / ACI 318-14 5.3.1(e)); dead carries
         // less, so LF_LATERAL is conservative for every component. Pre-fix demand was unfactored.
         val toeMu = max(0.0, (maxBP * toe * toe / 2 - minBP * toe * toe / 6)) * LF_LATERAL * 1e6
         val toeD = tFooting * 1000 - COVER_EARTH - 10.0
@@ -279,11 +279,11 @@ class SBCRetainingWall : RetainingWallDesign {
         // ══════════════════════════════════════════════════════════════
         val notes = mutableListOf(
             "SBC 304-CR-2018: جدران الاستناد",
-            "SBC 304 جدول 21.2.1 (ص 169): \u03C6f=${PHI_FLEXURE}, \u03C6v=${PHI_SHEAR}",
-            "SBC 304 جدول 5.3.1 (ص 32): \u03B3D=${LF_DEAD}, \u03B3L=${LF_LIVE}, \u03B3Lat=${LF_LATERAL}",
+            "SBC 304 جدول 21.2.1: \u03C6f=${PHI_FLEXURE}, \u03C6v=${PHI_SHEAR}",
+            "SBC 304 جدول 5.3.1: \u03B3D=${LF_DEAD}, \u03B3L=${LF_LIVE}, \u03B3Lat=${LF_LATERAL}",
             "f'c = 0.8\u00D7fcu = ${"%.0f".format(fc)} MPa",
             "Ka = ${"%.3f".format(Ka)} (Rankine)",
-            "Cover = ${COVER_EARTH}mm (تلامس التربة — SBC §4)",
+            "Cover = ${COVER_EARTH}mm (تلامس التربة — SBC §20.6.1.3)",
             "Min \u03C1 = ${MIN_STEEL_RATIO} (مناخ حار — متانة)",
             "FS_OT ≥ ${otLimit}, FS_Slide ≥ ${slideLimit} (${soilLabel}; geotechnical practice values, not code values)"
         )
@@ -299,7 +299,7 @@ class SBCRetainingWall : RetainingWallDesign {
             notes.add("SBC 304 §18: ضع في الاعتبار زيادة ضغط الأرض الزلزالي (0.5\u00D7Ka) في المناطق الزلزالية")
         }
 
-        // SBC 304 §4: اعتبارات البيئة المالحة
+        // SBC 304 §19.3: اعتبارات البيئة المالحة
         notes.add("بيئة مالحة: غطاء ${COVER_EXTERIOR}mm خارجي / ${COVER_COASTAL}mm ساحلي")
 
         return RetainingWallResult(

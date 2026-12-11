@@ -22,6 +22,19 @@ data class DrawingResultSummary(
     val utilizationRatio: Double = 0.0,
     val concreteVolume: Double = 0.0,       // m³
     val steelWeight: Double = 0.0,          // kg
+    /**
+     * The sentence that says what [steelWeight] is, taken from the element's own basis object (BeamSteelBasis.NOTE and
+     * its siblings). That is the same object the BOQ row takes its sentence from, so the sheet and the BOQ cannot
+     * describe one figure two ways. Null means no basis was recorded for the figure.
+     */
+    val steelBasis: String? = null,
+    /**
+     * True only when [steelWeight] is a figure a reader may take as a quantity: the design's own bar weight, in the
+     * shape its basis sentence describes. False for a ratio estimate (the tank's kg per m3) and for a figure no
+     * sentence describes (a per-metre figure where the sentence describes a whole-member total). False prints no
+     * steel figure at all: a number with a hedge is worse than no number.
+     */
+    val steelIsQuantity: Boolean = false,
     val safetyChecks: List<GenericSafetyCheck> = emptyList(),
     val codeNotes: List<String> = emptyList(),
     val designCodeLabel: String = "",        // e.g. "ECP 203", "ACI 318", "SBC 304"
@@ -37,6 +50,25 @@ data class DrawingResultSummary(
     /** A listed check actually failed. Independent of [codeAcceptanceComplete]: a failure outranks an incomplete assessment on the label. */
     val listedChecksFailed: Boolean = false
 ) {
+    /**
+     * The title block's steel row, or null when the figure may not be printed as a quantity. One place decides, so the
+     * three title-block layouts cannot disagree about whether a steel figure is issued.
+     */
+    val steelLine: String? get() = if (steelIsQuantity) String.format(java.util.Locale.US, "STEEL: %.1f kg", steelWeight) else null
+
+    /**
+     * The basis sentence, wrapped for the sheet: the words that say what the number is. Empty when no figure is issued.
+     *
+     * The sheet prints these lines in the same box as the figure, directly under it, so the number and the sentence
+     * that qualifies it are read together; a note in a separate block leaves the reader matching one to the other.
+     */
+    val steelBasisLines: List<String>
+        get() {
+            val basis = steelBasis ?: return emptyList()
+            if (!steelIsQuantity) return emptyList()
+            return wrapNote("BASIS: $basis", SHEET_BLOCK_CHARS)
+        }
+
     /** Formatted utilization percentage, e.g. "65.3%" */
     val utilizationPercent: String get() = "%.1f%%".format(utilizationRatio * 100.0)
 
@@ -77,4 +109,60 @@ data class DrawingResultSummary(
         crackWidth <= 0.3 -> "OK (%.2f mm)".format(crackWidth)
         else -> "EXCESSIVE (%.2f mm)".format(crackWidth)
     }
+}
+
+/** Rows in the result summary strip (one short text line per row), when every row is drawn. */
+const val SUMMARY_STRIP_ROWS = 6
+
+/** Rows the stacked strip actually occupies for this summary: the steel row exists only when the figure may be printed. */
+fun stackedSummaryStripRows(summary: DrawingResultSummary): Int =
+    SUMMARY_STRIP_ROWS - (if (summary.steelLine == null) 1 else 0)
+
+/**
+ * The measured sheet block's lines, in draw order, each with whether it is the bold status row. Public so a test can
+ * read the block's text without rendering the sheet, and so the sheet and the test cannot disagree about what it says.
+ *
+ * The steel row is added only when [DrawingResultSummary.steelLine] exists: a figure whose basis is an indicative ratio,
+ * or a different quantity from the one its sentence describes, is not printed at all.
+ */
+fun sheetBlockLines(
+    summary: DrawingResultSummary?,
+    drawingTitle: String,
+    designCode: String
+): List<Pair<String, Boolean>> {
+    val us = java.util.Locale.US
+    val lines = mutableListOf<Pair<String, Boolean>>() // text, bold/status row
+    if (summary != null) {
+        val status = if (summary.listedChecksFailed) "UNSAFE" else if (summary.acceptanceIncomplete) "UNVERIFIED" else if (summary.isSafe) "SAFE" else "UNSAFE"
+        // Nov 29 rule: a check that is not computed is not counted or named on the sheet; the plain note carries it.
+        val total = summary.safetyChecks.size - summary.notAssessedCheckCount
+        val passed = total - summary.failedCheckCount
+        lines += "STATUS: $status" to true
+        lines += (if (total == 0) "CHECKS: N/A"
+            else if (!summary.codeAcceptanceComplete) "CHECKS: $passed/$total PASS (LISTED ONLY)" else "CHECKS: $passed/$total PASS") to false
+        lines += (summary.utilizationText ?: String.format(us, "UTIL: %.1f%%", summary.utilizationRatio * 100.0)) to false
+        lines += String.format(us, "CONC: %.2f m3", summary.concreteVolume) to false
+        summary.steelLine?.let { lines += it to false }
+        summary.steelBasisLines.forEach { lines += it to false }
+    }
+    lines += "CivilEG - $drawingTitle" to true
+    if (designCode.isNotBlank()) lines += "CODE: $designCode" to false
+    lines += "SCALE: NTS" to false
+    return lines
+}
+
+/** Characters per line in the measured sheet block at the small annotation size. */
+internal const val SHEET_BLOCK_CHARS = 46
+
+/** Greedy word wrap by character count (pure, unit-tested). */
+internal fun wrapNote(text: String, maxChars: Int): List<String> {
+    val out = mutableListOf<String>()
+    var cur = StringBuilder()
+    for (word in text.split(' ')) {
+        if (cur.isNotEmpty() && cur.length + 1 + word.length > maxChars) { out.add(cur.toString()); cur = StringBuilder() }
+        if (cur.isNotEmpty()) cur.append(' ')
+        cur.append(word)
+    }
+    if (cur.isNotEmpty()) out.add(cur.toString())
+    return out
 }

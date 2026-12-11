@@ -8,12 +8,12 @@ import org.junit.Test
 
 /**
  * Findings 10+11: a raft cannot be designed from a total load and area alone.
- * SBC 304-CR-18 13.3.4.3 (printed p.96, same text as ACI 318-14 13.3.4.3) makes the
+ * SBC 304-CR-18 13.3.4.3 (same text as ACI 318-14 13.3.4.3) makes the
  * pressure distribution depend on the soil properties, so mat moments and punching
  * need a plate analysis. The engines must not invent a "15% of total" max column
  * load, a "sqrt(A)/20" column, or a "q.(sqrt(A)/3)^2/10" moment: the result is the
  * bearing check plus the minimum mat reinforcement of 13.3.4.4 (Table 7.6.1.1:
- * 0.0020.Ag for fy<420, gross b x h, printed p.47), with punching failed loud.
+ * 0.0020.Ag for fy<420, gross b x h), with punching failed loud.
  *
  * Hand calc: fcu=25, fy=400, P=10000 kN, A=100 m2, soil=150 kPa, t=600 mm.
  *   q = 10000/100 = 100 kPa <= 150 -> bearing safe.

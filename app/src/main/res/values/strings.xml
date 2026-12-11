@@ -458,6 +458,24 @@
     <!-- BOQ -->
     <string name="boq_title">Design Quantity Survey</string>
     <string name="boq_subtitle">Smart Estimator Pro</string>
+    <string name="takeoff_title">Takeoff Sheet</string>
+    <string name="takeoff_add_row">Add row</string>
+    <string name="takeoff_add_sheet">Add sheet</string>
+    <string name="takeoff_item_no">Item no.</string>
+    <string name="takeoff_description">Item</string>
+    <string name="takeoff_note">Notes</string>
+    <string name="takeoff_addition">Addition</string>
+    <string name="takeoff_deduction">Deduction</string>
+    <string name="takeoff_additions_total">Additions</string>
+    <string name="takeoff_deductions_total">Deductions</string>
+    <string name="takeoff_net_total">Net</string>
+    <string name="takeoff_unit_m3">m³</string>
+    <string name="takeoff_deductions_exceed">Deductions are larger than the additions, so this sheet has no net to print.</string>
+    <string name="takeoff_refused_rows">%1$d row(s) not measured</string>
+    <string name="takeoff_missing">Missing: %1$s</string>
+    <string name="takeoff_no_rows">No rows yet. Add a row to start.</string>
+    <string name="takeoff_nothing_measured">Nothing measured on this sheet yet.</string>
+    <string name="takeoff_delete_row">Delete row</string>
     <string name="boq_what_to_calculate">What would you like to calculate today?</string>
     <string name="boq_currency">Currency</string>
     <string name="boq_full_project">Full Project</string>
@@ -645,13 +663,16 @@
     <string name="wind_wind_terrain">Wind &amp; Terrain</string>
     <string name="wind_speed">Basic Speed</string>
     <string name="wind_terrain_cat">Terrain Category</string>
-    <string name="wind_shape">Building Shape</string>
     <string name="wind_floors">No. of Floors</string>
     <string name="wind_tbl_z">z (m)</string>
+    <string name="wind_tbl_kz">Kz</string>
     <string name="wind_tbl_vz">Vz (m/s)</string>
-    <string name="wind_topo">Topography</string>
+    <string name="wind_topo">Topography Kzt (1.0 = flat ground)</string>
     <string name="wind_roof_openings">Roof &amp; Openings</string>
     <string name="wind_windward_openings">Windward Openings</string>
+    <string name="wind_openings_enclosed">Enclosed, GCpi ±0.18</string>
+    <string name="wind_openings_partial">Partially enclosed, GCpi ±0.55</string>
+    <string name="wind_basis_title">Basis</string>
     <string name="wind_flexible">Flexible Structure</string>
     <string name="wind_freq">Nat. Frequency (Hz)</string>
     <string name="wind_damping">Damping Ratio</string>
@@ -864,7 +885,7 @@
     <string name="sw_shear_force">Shear Vu (kN)</string>
     <string name="sw_bending_moment">Moment Mu (kN.m)</string>
     <string name="sw_materials_section">Materials</string>
-    <string name="sw_fcu">f\'cu (MPa)</string>
+    <string name="sw_fcu">fcu (MPa)</string>
     <string name="sw_fc_cyl">f\'c cylinder (MPa)</string>
     <string name="wo_fc_cylinder">f\'c (cylinder) (MPa)</string>
     <string name="sw_fy">fy (MPa)</string>
@@ -901,7 +922,7 @@
     <string name="seismic_est_height">Total building height ≈ %.1f m</string>
     <string name="seismic_calc_button">Analyze Base Shear</string>
     <string name="seismic_results">Seismic Analysis Results</string>
-    <string name="seismic_base_shear_v">Base Shear (V)</string>
+    <string name="seismic_base_shear_v">Base Shear (Fb)</string>
     <string name="seismic_fundamental_period">Fund. Period (T)</string>
     <string name="seismic_spectral_accel">Spectral Accel. (Sd)</string>
     <string name="seismic_zone_factor">Zone Factor (ag)</string>
@@ -914,7 +935,7 @@
     <string name="seismic_floor">Floor</string>
     <string name="seismic_force_kn">Force Fi (kN)</string>
     <string name="seismic_shear_kn">Shear Vi (kN)</string>
-    <string name="seismic_moment_knm">Moment Mi (kNm)</string>
+    <string name="seismic_moment_knm">Moment Mo (kNm)</string>
     <string name="seismic_floor_n">Floor %d</string>
     <string name="seismic_total">TOTAL</string>
     <string name="seismic_response_spectrum">Design Response Spectrum</string>
@@ -926,8 +947,10 @@
     <string name="seismic_pdf_title">Seismic Analysis Report</string>
     <string name="seismic_reference_equations">Reference Equations</string>
     <string name="seismic_formula_period">Fundamental Period: T = Ct * H^0.75</string>
-    <string name="seismic_formula_v">Base Shear: V = (Sd(T1) * W * λ) / g</string>
-    <string name="seismic_formula_mot">Overturning Moment: Mo = Σ (Fi * hi)</string>
+    <string name="seismic_formula_v">Base Shear: Fb = Sd(T1) * λ * W / g  (Eq. 8-16)</string>
+    <string name="seismic_formula_mot">Overturning Moment (derived from Fi): Mo = Σ (Fi * hi)</string>
+    <string name="seismic_derived_columns_note">Fi is the height-proportional share of the base shear (Eq. 8-18); the shear and moment columns are the app\'s own running totals of Fi.</string>
+    <string name="seismic_vw_ratio_label">V/W ratio (app\'s own ratio, not a code quantity)</string>
     <string name="seismic_save_dialog_title">Save Seismic Analysis</string>
     <string name="seismic_design_name_hint">Project/Analysis Name</string>
 
@@ -1155,6 +1178,7 @@
     <string name="frame_unit_kn_m">kN.m</string>
     <string name="frame_unit_kn">kN</string>
     <string name="frame_result_base_solve">base solve</string>
+    <string name="frame_result_tension_side">bending moment drawn on the tension side</string>
     <string name="frame_result_no_scale">no computed range for this view</string>
     <string name="frame_result_not_drawn">Not drawn: members %1$s have no %2$s points in this solve.</string>
     <string name="frame_result_span_format">%1$s x %2$s m</string>
@@ -1214,6 +1238,8 @@
     <string name="beam_material_props">Material Properties</string>
     <string name="beam_fcu_mpa">Concrete fcu (MPa)</string>
     <string name="beam_fy_mpa">Steel fy (MPa)</string>
+    <string name="beam_fy_grade">Steel grade fy (MPa)</string>
+    <string name="beam_fy_choose_grade">Choose the steel grade</string>
     <string name="beam_rebar_selection">Rebar Selection</string>
     <string name="beam_design_now">Design Beam Now</string>
     <string name="beam_results_economy">Economy Check</string>
@@ -1412,6 +1438,7 @@
     <string name="footing_safe_economical">Safe &amp; Economical</string>
     <string name="footing_safe_review">Listed checks passed</string>
     <string name="footing_unsafe_review">UNSAFE - one or more checks failed, review design</string>
+    <string name="footing_incomplete_review">ASSESSMENT INCOMPLETE - a check was not performed, review design</string>
     <string name="footing_dims">Foundation Dims</string>
     <string name="footing_thickness_label2">Thickness (t) mm</string>
     <string name="footing_drawing_title">Reinforcement Plan</string>
@@ -1536,6 +1563,7 @@
     <string name="slab_equations_title">Design Equations</string>
     <string name="slab_reinforcement_subtitle">Reinforcement Detail</string>
     <string name="slab_name_hint">Slab Name</string>
+    <string name="slab_save_as_new">Save as new</string>
     <string name="slab_safe">Slab is Safe</string>
     <string name="slab_unsafe">Slab is Unsafe</string>
     <string name="slab_thickness_label2">Thickness (t) mm</string>
@@ -2647,7 +2675,7 @@
     <string name="column_seismic_confinement_title">Seismic Confinement</string>
     <string name="column_seismic_confinement_sub">Enable special detailing for earthquake zones</string>
     <string name="column_slenderness_title">Slenderness (ECP 203-2025 6-4-5)</string>
-    <string name="column_slenderness_required">Required: without these two choices the slenderness row is not assessed; the rest of the design still runs</string>
+    <string name="column_slenderness_required">Required: without these two choices the column is not designed. ECP 203-2025 6-4-5 needs both to form the effective length He, and He decides whether a second-order moment exists.</string>
     <string name="column_bracing">Frame bracing</string>
     <string name="column_bracing_braced">Braced</string>
     <string name="column_bracing_unbraced">Unbraced</string>
@@ -2656,7 +2684,14 @@
     <string name="column_end_fixed_pinned">Fixed - Pinned</string>
     <string name="column_end_pinned_pinned">Pinned - Pinned</string>
     <string name="column_slenderness_alpha_note">alpha from Eq 6-35: 1 at a fixed end, 10 at a pinned end. The effective length comes from Eq 6-33 / 6-34 in EcpColumnRules.</string>
+    <string name="column_cover_title">Concrete cover</string>
+    <string name="column_cover_sub">The cover is the largest of Table 4-13 read by exposure class and fcu, the largest bar diameter, and the durability floor of Tables 2-21 to 2-23 under clause 2-4-3-2-7. Choose the class of the tension surface and the environment of the element; the answer prints the table and the row it read.</string>
+    <string name="column_cover_class">Exposure class of the tension surface (Table 4-11)</string>
+    <string name="column_cover_environment">Environment of the element (Tables 2-21 to 2-23)</string>
+    <string name="column_cover_answer">Cover from</string>
     <string name="column_slenderness_not_assessed">Not assessed</string>
+    <!-- One word for one state, used wherever a value was not derived. Same Arabic as the slenderness row. -->
+    <string name="common_not_assessed">Not assessed</string>
     <string name="column_slenderness_missing_prefix">Not assessed: </string>
     <string name="column_slenderness_missing_suffix"> not entered.</string>
     <string name="column_slenderness_missing_join"> and </string>
@@ -2717,6 +2752,8 @@
     <string name="column_applied_mxmy">Applied Mx / My</string>
     <string name="column_cost_unavailable">Unavailable (no price basis)</string>
     <string name="column_check_biaxial">Biaxial moment</string>
+    <!-- The biaxial verdict names the method that produced it: ECP 203-2025 6-4-6 load contour, Eq [6-47]. -->
+    <string name="column_check_biaxial_ecp">Biaxial moment (ECP 6-4-6 load contour)</string>
     <string name="column_check_reinf_ratio">Reinforcement ratio</string>
     <string name="column_load_combo_dead_live_wind">Dead + Live + Wind</string>
     <string name="column_load_combo_dead_live_eq">Dead + Live + Earthquake</string>
@@ -2784,25 +2821,23 @@
     <string name="lbl_fos_overturning">FOS Overturning</string>
     <string name="lbl_fos_sliding">FOS Sliding</string>
     <string name="lbl_cost">Cost</string>
-    <string name="note_col_use_emin">ECP 203 §4-2-3: Actual e=%1$smm &lt; e_min=%2$smm → using e_min for design</string>
-    <string name="note_col_section_exceeds">Section capacity exceeds demand — minimum reinforcement applied</string>
-    <string name="note_col_pm_design">ECP 203: P-M interaction design with e=%1$smm, moment factor %2$s</string>
+    <string name="note_col_use_emin">ECP 203 §4-2-1-3 (ج), Eq 4-11: Actual e=%1$smm &lt; e_min=%2$smm → using e_min for design</string>
+    <string name="note_col_section_exceeds">Minimum reinforcement governs</string>
     <string name="note_cover_min">Cover: %1$smm minimum</string>
     <string name="note_col_pm_within">Strain-compatibility P-M check at e=%1$smm: within the diagram</string>
     <string name="note_col_pm_outside">Strain-compatibility P-M check at e=%1$smm: outside the diagram</string>
     <string name="note_col_pm_limitation">Limitation: the moment capacity is a simplified strain-compatibility check that places half of the steel on each face. It does not use the real bar positions, so it can overestimate capacity for layouts with many intermediate bars. Treat the safe/unsafe label as a screening result, not a final interaction check.</string>
     <string name="note_col_pm_limitation_placed">Limitation: the moment capacity is a strain-compatibility screening check on the bars at their layout positions, not a full interaction-diagram check. Treat the safe/unsafe label as a screening result.</string>
     <string name="note_col_short">Short column (λ=%1$s ≤ %2$s) — no moment magnification needed</string>
-    <string name="note_col_long">Long column (λ=%1$s > %2$s) — moment magnification required per ECP 203 §4-2-3</string>
-    <string name="note_col_shear_title">ECP 203 §4-2-5: Column Shear Design</string>
-    <string name="note_col_vc">Vc = 0.24√fcu·b·d / γc = %1$s kN  (design capacity, γc=%2$s)</string>
+    <string name="note_col_long">Long column (λ=%1$s > %2$s) — moment magnification required per ECP 203-2025 Table 6-7</string>
+    <string name="note_col_shear_title">%1$s: Column Shear Design</string>
+    <string name="note_col_vc">%1$s: Vc = 0.17√f\'c·b·d = %2$s kN</string>
     <string name="note_col_stirrups_required">Vu (%1$s kN) > Vc → Stirrups required</string>
     <string name="note_col_asv_s">Asv/s = %1$s mm²/mm</string>
     <string name="note_col_ties">%1$smm ties @ %2$smm c/c</string>
     <string name="note_col_concrete_alone">Vu (%1$s kN) ≤ Vc → Concrete alone sufficient</string>
     <string name="note_min_reinf_applied">Minimum reinforcement applied</string>
-    <string name="note_reinf_exceeds_max">WARNING: Reinforcement exceeds maximum limit! Consider increasing section size.</string>
-    <string name="note_col_outside_domain">OUTSIDE FORMULA DOMAIN: e=%1$s mm exceeds max(0.05t, 20 mm)=%2$s mm. ECP 203-2025 Eq 4-12-a does not apply; the reinforcement shown is the minimum. Design by the full P-M check.</string>
+    <string name="note_reinf_exceeds_max">Provided steel %1$s mm2 exceeds the %2$s%% limit: increase the section</string>
     <string name="note_col_axial_ref">ECP 203-2025 4-2-1-3 (ج), Eq 4-12-a (valid for e &lt;= max(0.05t, 20 mm))</string>
     <string name="note_col_rho_min_ref" formatted="false">ECP 203-2025 Sec. 6-4-7 (a): ρmin = 0.80% of the required area, not below 0.60% of the actual area (applied to the gross area)</string>
     <string name="note_col_rho_max_ref" formatted="false">ECP 203-2025 Sec. 6-4-7 (b): ρmax = 4% middle, 5% edge, 6% corner columns (8% only at laps)</string>
@@ -2814,7 +2849,7 @@
     <string name="agg_steel_beam" formatted="false">Beam steel from the design engine: top, bottom and stirrup bar weights from the designed bars over the span, with no laps, hooks or anchorage; no beam bar schedule is issued.</string>
     <string name="agg_steel_slab" formatted="false">Slab steel from the design engine: provided steel per square metre x the panel area for the main, secondary and top mesh bars, with no laps, cranks or hooks.</string>
     <string name="agg_steel_other" formatted="false">Steel as the design engine stored it for this member: designed bars over the member\'s own dimensions, with no laps or hooks added here, and not a take-off from a bar schedule. The member\'s own page states its basis.</string>
-    <string name="stair_steel_basis" formatted="false">net flight bars only (main along the slope, distribution across the width), not a take-off from the bar schedule (no stair bar schedule is issued)</string>
+    <string name="stair_steel_basis" formatted="false">net flight bars over the net flight length: no hooks, bends, laps, top or landing steel. The bar review schedule in this report counts cut lengths and is larger for that reason</string>
     <string name="rw_steel_basis_schedule" formatted="false">bar schedule total for the whole wall (designed bars from that schedule), not a designed-bar area product</string>
     <string name="rw_steel_basis_estimate" formatted="false">stem main bars per metre run x wall length, not the bar schedule total (no schedule could be built for this wall)</string>
     <string name="tank_steel_basis" formatted="false">indicative ratio of 120 kg/m3 of concrete volume, not designed bars and not a take-off from a bar schedule</string>
@@ -3079,6 +3114,10 @@
     <string name="plan2d_pick_create">Create and open</string>
     <string name="plan2d_load_failed">This project\'s saved plan could not be read. Nothing will be saved over it.</string>
     <string name="plan2d_save_failed">This change could not be saved. The last saved plan is unchanged.</string>
+    <string name="plan2d_canvas_fit">Fit</string>
+    <string name="plan2d_legend_row">%1$s (%2$s): %3$s, %4$d off</string>
+    <string name="plan2d_missing_footing_note">Columns with no footing: %1$s</string>
+    <string name="plan2d_unconfirmed_note">* design not a confirmed pass: %1$s</string>
     <string name="plan2d_chip_column">%1$s %2$sx%3$s</string>
     <string name="plan2d_chip_footing">%1$s P=%2$s</string>
     <string name="plan2d_f_b">b mm</string>
@@ -3588,9 +3627,6 @@
     <string name="wind_terrain_open">Open Terrain</string>
     <string name="wind_terrain_suburban">Suburban</string>
     <string name="wind_terrain_urban">Urban</string>
-    <string name="wind_shape_rect">Rectangular</string>
-    <string name="wind_shape_circ">Circular</string>
-    <string name="wind_shape_l">L-Shaped</string>
     <string name="wind_roof_flat">Flat</string>
     <string name="wind_roof_gabled">Gabled</string>
     <string name="wind_roof_hip">Hip</string>
@@ -3606,8 +3642,9 @@
     <string name="raft_soil">Allowable soil (kPa)</string>
     <string name="raft_cover_optional">Cover (optional)</string>
     <string name="raft_esoil_optional">Soil modulus Esoil (MPa, optional)</string>
+    <string name="raft_stock_required">Stock bar length (mm) - sets the bar lengths, the lap count and the tonnage</string>
     <string name="raft_subgrade_optional">Subgrade modulus K (kN/m3, optional)</string>
-    <string name="raft_rigidity_not_rigid">Not rigid: 6-7-5-2 conditions are not met</string>
+    <string name="raft_rigidity_not_rigid">Not rigid: 6-7-3-2 conditions are not met</string>
     <string name="raft_rigidity_enter_esoil">Enter the soil modulus Esoil to complete the rigidity check</string>
     <string name="raft_rigidity_enter_k">Enter the subgrade modulus K to complete the rigidity check</string>
     <string name="raft_rigidity_enter_esoil_k">Enter the soil modulus Esoil and the subgrade modulus K to complete the rigidity check</string>
@@ -3640,9 +3677,9 @@
     <string name="strip_wall_hint">Wall on the whole length (leave all three blank for none): line loads in kN per metre</string>
     <string name="strip_esoil">Soil modulus Esoil (MPa, optional)</string>
     <string name="strip_k_subgrade">Subgrade modulus K (kN/m3, optional)</string>
-    <string name="strip_rigidity">Rigid-method check (6-7-5-2)</string>
+    <string name="strip_rigidity">Rigid-method check (6-7-3-2)</string>
     <string name="strip_rigidity_rigid">Rigid</string>
-    <string name="strip_rigidity_not_rigid">Not rigid: 6-7-5-2 conditions are not met; the strip is flexible and needs an elastic-foundation analysis (6-7-5-3)</string>
+    <string name="strip_rigidity_not_rigid">Not rigid: 6-7-3-2 conditions are not met; the strip is flexible and needs an elastic-foundation analysis (6-7-3-3)</string>
     <string name="strip_rigidity_enter_esoil">Enter the soil modulus Esoil to complete the rigidity check</string>
     <string name="strip_rigidity_enter_k">Enter the subgrade modulus K to complete the rigidity check</string>
     <string name="strip_rigidity_enter_esoil_k">Enter the soil modulus Esoil and the subgrade modulus K to complete the rigidity check</string>
@@ -3898,4 +3935,51 @@
     <string name="beam_stirrup_branches">%1$d branches</string>
     <string name="steel_anchor_bolt_dia">Bolt diameter (mm)</string>
     <string name="steel_anchor_hole_dia">Hole diameter (mm)</string>
+    <string name="slab_no_design_produced">No design produced</string>
+    <string name="frame_ch18_title">SBC 304 chapter 18 - special moment frame limits</string>
+    <string name="frame_ch18_sfrs">Part of the seismic-force-resisting system</string>
+    <string name="frame_ch18_not_checked">Chapter 18 is not checked: %1$s</string>
+    <string name="frame_ch18_not_formed">Not formed: %1$s</string>
+    <string name="frame_ch18_still_missing">Still not done here: the strong-column/weak-beam ratio (18.7.3.2), joint shear (18.8), confinement and detailing, and the 18.14 consequence of a failed ratio.</string>
+    <string name="frame_ch18_scope_label">Chapter 18 scope</string>
+    <string name="frame_ch18_scope_readout">Part of the seismic-force-resisting system: %1$s · Seismic system: %2$s</string>
+    <string name="frame_ch18_yes">yes</string>
+    <string name="frame_ch18_no">no</string>
+    <string name="frame_ch18_no_system">none</string>
+    <string name="frame_ch18_scope_note">Input, never inferred: chapter 18 is checked only when this frame is part of the seismic-force-resisting system and its seismic system is a special reinforced concrete moment frame (C4).</string>
+    <string name="boqbu_tab">Build-up</string>
+    <string name="boqbu_region">Project region</string>
+    <string name="boqbu_region_hint">The country and the currency are decided once for the whole project. A rate stamped in another region does not price its row.</string>
+    <string name="boqbu_structure">Structure</string>
+    <string name="boqbu_import_hint">Rates come from an .xlsx you already have, or are typed against the row that owns them. A row the file cannot give a value, currency, region and date to is refused, with its reason.</string>
+    <string name="boqbu_import_rates">Import rates (.xlsx)</string>
+    <string name="boqbu_import_structure">Import workbook structure</string>
+    <string name="boqbu_imported">Imported %1$s: %2$d row(s) taken, %3$d refused</string>
+    <string name="boqbu_unreadable">The file could not be read</string>
+    <string name="boqbu_empty">Nothing to price yet</string>
+    <string name="boqbu_empty_sheet">This sheet has no lines</string>
+    <string name="boqbu_sheet_counts">%1$d of %2$d priced · %3$d open</string>
+    <string name="boqbu_quantity">Quantity</string>
+    <string name="boqbu_amount">Amount</string>
+    <string name="boqbu_rate_dialog">Unit rate</string>
+    <string name="boqbu_rate_basis">Per %1$s, in %2$s</string>
+    <string name="boqbu_rate_value">Rate</string>
+    <string name="boqbu_rate_date">Price date (yyyy-mm-dd)</string>
+    <string name="boqbu_rate_advanced">Advanced</string>
+    <string name="boqbu_rate_note">Where the rate came from</string>
+    <string name="boqbu_rate_origin">Entered %1$s</string>
+    <string name="boqbu_rate_save">Save the rate</string>
+    <string name="boqbu_rate_clear">Clear</string>
+    <string name="boqbu_cancel">Cancel</string>
+    <string name="boqbu_subtotal">Subtotal</string>
+    <string name="boqbu_total">Total</string>
+    <string name="boqbu_total_none">No total: the priced rows are not all in one currency</string>
+    <string name="boqbu_unpriced_count">%1$d row(s) with no rate</string>
+    <string name="boqbu_priced_not_measured_count">%1$d priced row(s) with no quantity</string>
+    <string name="boqbu_gaps">Gaps</string>
+    <string name="boqbu_price_row">From the price table</string>
+    <string name="boqbu_price_row_title">Price row</string>
+    <string name="boqbu_price_row_label">Row number in the imported table</string>
+    <string name="boqws_price_value">The rate</string>
+    <string name="boqws_price_old_date">The day it was priced (yyyy-mm-dd)</string>
 </resources>

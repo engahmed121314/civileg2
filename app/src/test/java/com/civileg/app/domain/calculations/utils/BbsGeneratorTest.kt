@@ -533,8 +533,41 @@ class BbsGeneratorTest {
         val wall = entries.first { it.barMark == "01" }
         // perimeter 14000 / 200 + 1 = 71 per face, two faces
         assertEquals(142, wall.count)
-        assertEquals((2500.0 + 40 * 12).toInt(), wall.totalLengthPerBar.toInt())
+        // No coverMm on this result, so the floor applies: (2500 - 50) + 40d(480) = 2930.
+        assertEquals((2500.0 - 50.0 + 40 * 12).toInt(), wall.totalLengthPerBar.toInt())
         assertTrue(entries.drop(1).all { it.count > 0 && it.totalWeightKg > 0.0 })
+    }
+
+    @Test
+    fun `tank bbs takes the cover the tank was designed with`() {
+        val result = TankResult(
+            type = TankType.UNDERGROUND,
+            length = 4.0,
+            width = 3.0,
+            height = 2.5,
+            wallThickness = 0.25,
+            baseThickness = 0.30,
+            wallReinforcement = ReinforcementBar(diameter = 12, spacing = 200.0, numBars = 0),
+            baseReinforcement = ReinforcementBar(diameter = 12, spacing = 200.0, numBars = 0),
+            isSafe = true,
+            concreteVolume = 12.0,
+            steelWeight = 600.0,
+            cost = 0.0,
+            code = DesignCode.ECP
+        )
+        // The ECP engine records 35 mm (Table 2-21 water contact over Table 4-13 crack control).
+        val designed = result.copy(coverMm = 35.0)
+        val floorBase = BbsGenerator.generateTankBbs("T1", result).first { it.barMark == "02" }
+        val designedBase = BbsGenerator.generateTankBbs("T1", designed).first { it.barMark == "02" }
+        val designedWall = BbsGenerator.generateTankBbs("T1", designed).first { it.barMark == "01" }
+        // 4000 - 2 x 50 + 2 x 9d(216) = 4116 against 4000 - 2 x 35 + 216 = 4146.
+        assertEquals(4116.0, floorBase.totalLengthPerBar, 1e-6)
+        assertEquals(4146.0, designedBase.totalLengthPerBar, 1e-6)
+        // Wall bar: one cover below the top face, then 40d into the base: 2500 - 35 + 480 = 2945.
+        assertEquals(2945.0, designedWall.totalLengthPerBar, 1e-6)
+        // An explicit override still wins, so a caller can schedule a cover the result does not carry.
+        val overridden = BbsGenerator.generateTankBbs("T1", designed, coverMmOverride = 40.0).first { it.barMark == "02" }
+        assertEquals(4136.0, overridden.totalLengthPerBar, 1e-6)
     }
 
     @Test

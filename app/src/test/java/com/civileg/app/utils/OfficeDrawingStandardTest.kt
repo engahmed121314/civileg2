@@ -72,6 +72,30 @@ class OfficeDrawingStandardTest {
     }
 
     @Test
+    fun theExporterDefaultStirrupKeyIsTheOfficeStirrupLayer() {
+        // addStirrupWithHooks defaults to 0_STIRRUPS_OUTER, so a stirrup drawn without an explicit layer used to
+        // land on a name this app invented. The office layer for a stirrup is SD-Stirrups, and that is where it goes.
+        val stirrups = OfficeLayers.forKey("0_STIRRUPS_OUTER")
+        assertNotNull(stirrups)
+        assertEquals("SD-Stirrups", stirrups!!.name)
+        assertEquals(OfficeLayers.stirrups, stirrups)
+    }
+
+    @Test
+    fun aScheduleTheTemplatesDoNotCarryGetsALayerOfItsOwn() {
+        // The templates carry no splice layer, and their A-SYMB holds the office's own symbols: a splice mark on
+        // A-SYMB would select together with their symbols in their AutoCAD. So the splice schedule gets its own
+        // layer instead of borrowing one, and A-SYMB keeps a single meaning.
+        val splices = OfficeLayers.forKey("SPLICES")
+        assertNotNull(splices)
+        assertEquals("SPLICES", splices!!.name)
+        assertEquals(OfficeLayers.splices, splices)
+        assertTrue("SPLICES must not borrow the office's symbol layer", splices != OfficeLayers.aSymb)
+        assertTrue(OfficeLayers.all.any { it.name == "SPLICES" })
+        assertEquals("SPLICES", OfficeLayers.nameOf("SPLICES"))
+    }
+
+    @Test
     fun everyOfficeLayerInTheFamilyIsListedOnce() {
         val names = OfficeLayers.all.map { it.name }
         assertEquals(names.size, names.distinct().size)
@@ -250,17 +274,52 @@ class OfficeDrawingStandardTest {
         listOf("RBCT DIM 10", "RBCT DIM 20", "RBCT DIM 25", "RBCT DIM 33", "RBCT DIM 50").forEach {
             assertTrue("missing $it", dxf.contains("2\n$it\n"))
         }
-        // RBCT DIM 25: 62.5 text, 62.5 arrow, 3.125 beyond, 8.75 baseline, 187.5 offset, 31.25 gap, 62.5 centre.
+        // RBCT DIM 25: 2.5 mm text at 1:25, scaled by DIMSCALE to 62.5 mm on the model. The record holds
+        // the paper values and declares its scale, which is the DIMSTYLE contract: DIMSCALE multiplies every
+        // variable that sizes a dimension, so a reader that honours it gets 62.5 mm of text, and one that
+        // does not still has the scale in front of it. Baking the scale into the variables and writing
+        // DIMSCALE 0, as this record did, reads as 62.5 on the model and scales a second time on a layout.
         val block = dxf.substringAfter("2\nRBCT DIM 25\n").substringBefore("0\nDIMSTYLE")
-        assertTrue(block.contains("140\n62.5\n"))
-        assertTrue(block.contains("41\n62.5\n"))
-        assertTrue(block.contains("42\n3.125\n"))
-        assertTrue(block.contains("43\n8.75\n"))
-        assertTrue(block.contains("44\n187.5\n"))
-        assertTrue(block.contains("147\n31.25\n"))
-        assertTrue(block.contains("141\n62.5\n"))
+        assertTrue(block.contains("40\n25\n"))
+        assertTrue(block.contains("41\n2.5\n"))
+        assertTrue(block.contains("42\n0.125\n"))
+        assertTrue(block.contains("43\n0.35\n"))
+        assertTrue(block.contains("44\n7.5\n"))
+        assertTrue(block.contains("140\n2.5\n"))
+        assertTrue(block.contains("147\n1.25\n"))
+        assertTrue(block.contains("141\n2.5\n"))
+        // The number the sheet is judged by is the product: 2.5 mm of text at 1:25 is 62.5 mm on the model.
+        // The raw values above catch a record that drifts; these catch a scale that drifts.
+        fun dimValue(code: String): Double = block.substringAfter("\n$code\n").substringBefore("\n").toDouble()
+        assertEquals(62.5, dimValue("40") * dimValue("140"), 1e-9)
+        assertEquals(62.5, dimValue("40") * dimValue("41"), 1e-9)
         // Green dimension and extension lines, yellow text.
         assertTrue(block.contains("176\n3\n") && block.contains("177\n3\n") && block.contains("178\n2\n"))
+    }
+
+    @Test
+    fun aViewTitleIsSetInRomansAndANoteStaysInTheWorkingStyle() {
+        // The office keeps two styles on its sheets: arial_5.ttf for notes and dimensions, ROMANS for view titles,
+        // levels and section marks. The style names the role of the text, so it is chosen at the call site.
+        val drawing = DxfDrawable { ex ->
+            ex.addViewTitle(0.0, 500.0, "SECTION A-A", 50.0, "TEXT")
+            ex.addText(0.0, 400.0, "NOTE", 40.0, "TEXT")
+        }
+        val dxf = DxfExporter().renderToString(drawing)
+        assertTrue("the view title is ROMANS", dxf.contains("1\nSECTION A-A\n50\n0\n7\nROMANS\n"))
+        assertTrue("a note stays on the working style", dxf.contains("1\nNOTE\n50\n0\n7\nstyle1\n"))
+        assertTrue(
+            "a title must not also be written in the working style",
+            !dxf.contains("1\nSECTION A-A\n50\n0\n7\nstyle1\n")
+        )
+    }
+
+    @Test
+    fun aLayerTheTemplatesDoNotCarryIsWrittenWithItsOwnName() {
+        val drawing = DxfDrawable { ex -> ex.addText(0.0, 0.0, "SPLICE 1", 40.0, "SPLICES") }
+        val dxf = DxfExporter().renderToString(drawing)
+        assertTrue(dxf.contains("2\nSPLICES\n70\n0\n62\n7\n6\nCONTINUOUS\n370\n-3\n"))
+        assertTrue(dxf.contains("\n8\nSPLICES\n"))
     }
 
     @Test

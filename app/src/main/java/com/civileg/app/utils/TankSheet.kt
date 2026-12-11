@@ -26,13 +26,14 @@ object TankSheet {
      */
     fun drawing(
         res: CalculatorEngine.TankResult,
-        view: ElementDxfDrawings.SheetView = ElementDxfDrawings.SheetView.ALL
+        view: ElementDxfDrawings.SheetView = ElementDxfDrawings.SheetView.ALL,
+        title: String = "TANK ${res.type.displayNameEn}"
     ): DxfDrawable? {
         if (res.coverMm <= 0.0) return null
         val base = res.baseReinforcement
         val baseCount = if (base.spacing > 0.0) Math.round(1000.0 / base.spacing).toInt() else base.numBars
         return ElementDxfDrawings.tankSection(
-            title = "TANK ${res.type.displayNameEn}",
+            title = title,
             widthMm = res.width * 1000.0,
             heightMm = res.height * 1000.0,
             wallThicknessMm = res.wallThickness,

@@ -465,8 +465,11 @@ fun FootingScreen(
                 
                 item {
                     // isOptimal is an unassessed default, never a verdict; the header follows the real safety checks only.
-                    // same rule as the drawing status box: a failing listed check outranks the engine's overall flag
+                    // same rule as the drawing status box: a failing listed check outranks the engine's overall flag, and a check that
+                    // was not performed is its own state - it is neither "passed" nor "unsafe", so the header says the assessment is incomplete.
                     val footingFailed = com.civileg.app.ui.compose.components.drawings.footingListedChecksFailed(res)
+                    val footingIncomplete = !footingFailed &&
+                        com.civileg.app.ui.compose.components.drawings.footingAssessmentIncomplete(res)
                     val ecoColor = if (!footingFailed) Color(0xFFF57C00) else Color(0xFFC62828)
                     Card(
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)),
@@ -484,8 +487,9 @@ fun FootingScreen(
                                             contentDescription = null, tint = ecoColor)
                                         Spacer(Modifier.width(8.dp))
                                         AppText(
-                                            if (!footingFailed) stringResource(R.string.footing_safe_review)
-                                            else stringResource(R.string.footing_unsafe_review),
+                                            if (footingFailed) stringResource(R.string.footing_unsafe_review)
+                                            else if (footingIncomplete) stringResource(R.string.footing_incomplete_review)
+                                            else stringResource(R.string.footing_safe_review),
                                             fontWeight = FontWeight.Bold,
                                             color = ecoColor
                                         )

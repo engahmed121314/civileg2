@@ -7,6 +7,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
+import androidx.test.espresso.Espresso
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.util.Locale
@@ -16,7 +17,7 @@ import java.util.Locale
  * screenshots, full-page text dumps, real PDF export and DXF pickup. Failures inside a step are collected so
  * one run reports every case; call finish() at the end of the test to assert them together.
  */
-class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folder: String) {
+class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, private val folder: String) {
     val instrumentation get() = InstrumentationRegistry.getInstrumentation()
     val context: Context get() = instrumentation.targetContext
     val out = File(context.filesDir, "drawing-samples/$folder").apply { mkdirs() }
@@ -24,18 +25,59 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
     val failures = ArrayList<String>()
     var lastDump: String = ""
 
+    /**
+     * The build every artifact came from, read once from the instrumentation argument CI passes.
+     *
+     * A file forwarded without its manifest still names its tree, so a row written from it can be checked
+     * by anyone who has the repository. Before this, a dump that travelled on its own was a row nobody
+     * could anchor: run 48076371437's page text arrived here with its build known only from a log line.
+     */
+    val sha: String = InstrumentationRegistry.getArguments().getString(SHA_ARG) ?: "unknown"
+    val shaSource: String =
+        if (sha == "unknown") "not supplied: CI did not pass GITHUB_SHA as " + SHA_ARG
+        else "instrumentation argument " + SHA_ARG
+
+    /** The lines every text artifact starts with: which build, which page folder, which device, when. */
+    private fun header(name: String): String =
+        "# sha=" + sha + "\n" +
+            "# sha_source=" + shaSource + "\n" +
+            "# artifact=" + name + "\n" +
+            "# folder=" + folder + "\n" +
+            "# captured_ms=" + System.currentTimeMillis() + "\n" +
+            "# device=" + android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL +
+            " sdk=" + android.os.Build.VERSION.SDK_INT +
+            " density=" + context.resources.displayMetrics.densityDpi + "\n"
+
+    /**
+     * Writes a text artifact with its header. Every text file this kit produces goes through here, because
+     * the one thing that cannot be recovered after a run is which tree the file came from.
+     */
+    fun write(name: String, body: String): File {
+        val f = File(out, name)
+        f.writeText(header(name) + body)
+        return f
+    }
+
     private fun localized(l: Locale): Context {
         val c = Configuration(context.resources.configuration); c.setLocale(l)
         return context.createConfigurationContext(c)
     }
     /** English string value to its Arabic value, from every string resource, so a label given in English also matches the Arabic UI. */
-    private val enToAr: Map<String, String> by lazy {
+    /**
+     * Every Arabic text that carries the same English text, because one English label can be translated several
+     * ways: "Concrete fcu (MPa)" is the English of nine resources and has three distinct Arabic renderings
+     * ("fcu للخرسانة (MPa)" on the strap page, "مقاومة الخرسانة fcu (MPa)" on the beam, column and rebar pages,
+     * and "fcu (ميجاباسكال)" on the pile page). A map that keeps one value keeps whichever resource the iteration
+     * reached last, so a matcher built from it looked for a translation the page under test does not show and
+     * timed out on a field that was on screen the whole time. Every variant is kept here and all of them match.
+     */
+    private val enToAr: Map<String, Set<String>> by lazy {
         val en = localized(Locale.ENGLISH); val ar = localized(Locale("ar"))
-        val m = HashMap<String, String>()
+        val m = HashMap<String, MutableSet<String>>()
         for (f in R.string::class.java.fields) {
             runCatching {
                 val id = f.getInt(null)
-                m[en.getString(id)] = ar.getString(id)
+                m.getOrPut(en.getString(id)) { LinkedHashSet() }.add(ar.getString(id))
             }
         }
         m
@@ -43,9 +85,11 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
     fun res(name: String): Int = R.string::class.java.getField(name).getInt(null)
     /** Matcher for a visible label given in English, also matching its Arabic translation. */
     fun L(en: String, substring: Boolean = false): SemanticsMatcher {
-        val a = enToAr[en] ?: if (substring) enToAr.entries.firstOrNull { it.key.contains(en) }?.value else null
-        val base = hasText(en, substring = substring)
-        return if (a != null && a != en) base or hasText(a, substring = substring) else base
+        val variants = enToAr[en]
+            ?: if (substring) enToAr.entries.firstOrNull { it.key.contains(en) }?.value else null
+        var m = hasText(en, substring = substring)
+        variants?.filter { it != en }?.forEach { m = m or hasText(it, substring = substring) }
+        return m
     }
     fun R_(name: String): SemanticsMatcher = L(localized(Locale.ENGLISH).getString(res(name)))
 
@@ -53,9 +97,9 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
      *  Icon content descriptions are localized too, so an English literal never matches the Arabic UI. */
     fun RD(name: String): SemanticsMatcher {
         val en = localized(Locale.ENGLISH).getString(res(name))
-        val a = enToAr[en]
-        val base = hasContentDescription(en)
-        return if (a != null && a != en) base or hasContentDescription(a) else base
+        var m = hasContentDescription(en)
+        enToAr[en]?.filter { it != en }?.forEach { m = m or hasContentDescription(it) }
+        return m
     }
 
     /**
@@ -90,7 +134,28 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
             }
         }
         rule.waitForIdle()
+        // Asking for the keyboard to go is not the same as it being gone: hideSoftInputFromWindow returns
+        // at once and the IME animates out over the next frames, so the next capture can still photograph
+        // it over the page. Run 48416168920 did: the keypad was up, the walk never got past it, and the
+        // case was recorded as "card not on this screen" for a card that was there.
+        val deadline = System.currentTimeMillis() + 3000
+        while (System.currentTimeMillis() < deadline) {
+            if (!imeVisible()) return
+            runCatching { Espresso.closeSoftKeyboard() }
+            rule.waitForIdle()
+            android.os.SystemClock.sleep(120)
+        }
     }
+
+    /**
+     * True while the input method window is up. It resizes the app window, so a capture taken with it up is
+     * short of the page however far the walk scrolls: the swipes end inside the keyboard, not in the page.
+     */
+    private fun imeVisible(): Boolean = runCatching {
+        val insets = rule.activity.window.decorView.rootWindowInsets ?: return@runCatching false
+        if (android.os.Build.VERSION.SDK_INT >= 30) insets.isVisible(android.view.WindowInsets.Type.ime())
+        else insets.systemWindowInsetBottom > 0
+    }.getOrDefault(false)
 
     /** After an export the viewer/chooser can cover the app; press Back until the compose hierarchy is there again. */
     fun heal() {
@@ -134,8 +199,25 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         }
         rule.waitForIdle()
     }
+    /**
+     * Which scrollable node a vertical walk should swipe: the tallest one on screen. Index 0 is whatever Compose
+     * emits first, and a chip row or a horizontal formula strip is scrollable too - swiping one of those leaves the
+     * page where it was, the walk then reads the same text eight times, calls it quiet and stops, and every card
+     * below the fold is missing from the dump while the page is showing it. The tallest scrollable node is the page
+     * column. Falls back to index 0 when nothing scrollable is on screen.
+     */
+    private fun pageScrollerIndex(): Int {
+        val nodes = runCatching { rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes() }.getOrDefault(emptyList())
+        var best = 0
+        var bestHeight = -1f
+        nodes.forEachIndexed { i, n ->
+            val h = n.boundsInRoot.height
+            if (h > bestHeight) { bestHeight = h; best = i }
+        }
+        return best
+    }
     /** Short upward swipe (30% of the viewport) so LazyColumn items are never skipped between two reads. */
-    fun smallUp() { runCatching { rule.onAllNodes(hasScrollAction())[0].performTouchInput { swipeUp(startY = height * 0.65f, endY = height * 0.35f, durationMillis = 250) } } }
+    fun smallUp() { runCatching { rule.onAllNodes(hasScrollAction())[pageScrollerIndex()].performTouchInput { swipeUp(startY = height * 0.65f, endY = height * 0.35f, durationMillis = 250) } } }
     fun exists(m: SemanticsMatcher) = rule.onAllNodes(m).fetchSemanticsNodes().isNotEmpty()
     fun tap(m: SemanticsMatcher) { scrollTo(m); rule.onAllNodes(m)[0].performClick(); rule.waitForIdle() }
     fun tapClickable(m: SemanticsMatcher) {
@@ -168,10 +250,13 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
      * dump reported it missing on a screen that showed it. Swipe until the visible text stops changing.
      */
     fun toTop() {
+        // Every capture in this kit goes through here or through dump(), and a swipe with the keyboard up
+        // scrolls the keyboard rather than the page. Dismiss it before the walk, not after it.
+        hideKeyboard()
         var last: Set<String>? = null
         for (i in 0 until 60) {
             runCatching {
-                rule.onAllNodes(hasScrollAction())[0]
+                rule.onAllNodes(hasScrollAction())[pageScrollerIndex()]
                     .performTouchInput { swipeDown(startY = height * 0.15f, endY = height * 0.85f, durationMillis = 200) }
             }
             rule.waitForIdle()
@@ -225,7 +310,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
 
     /** Records a finding with no frame beside it. A missing card must leave no frame of its own. */
     fun noteOnly(name: String, reason: String) {
-        File(out, "$name-note.txt").writeText(reason)
+        write("$name-note.txt", reason)
     }
 
     /**
@@ -250,6 +335,22 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
     fun shotCard(name: String, anchor: SemanticsMatcher) {
         val before = lastShotHash
         if (!runCatching { scrollTo(anchor); true }.getOrDefault(false)) {
+            // A card that was not reached is not a card that is not there. When the capture stopped short -
+            // the keyboard still up, the page still moving under the last place the walk reached - the note
+            // must say so, because "not on this screen" sent the next reader hunting a defect that did not
+            // exist in run 48416168920 and would one day hide a card that really is missing.
+            val ime = imeVisible()
+            val here = screenTexts()
+            smallUp(); rule.waitForIdle()
+            val moved = screenTexts() != here
+            if (ime || moved) {
+                val why = if (ime) "the soft keyboard was still up over the page"
+                          else "the page still had more below the last place the search reached"
+                failures += "CAPTURE $name: the card was not reached and the capture stopped short: " + why +
+                    ". That is a truncated capture, not a page without the card."
+                noteOnly(name, "capture stopped short, the card was not reached: " + why + ". Not a finding about the page, and no frame is written for it.")
+                return
+            }
             // The card is not on this screen. A frame here would be the form again, and a frame that
             // repeats another viewport reads as evidence for a card that was never drawn, so the note
             // is the whole finding.
@@ -296,17 +397,32 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
      * assertion reading the dump then reported "text not found" for a screen that showed the value.
      * Hence the wider swipes, the longer quiet tolerance, and the final jump to the last item so
      * the tail is captured even if the middle of the walk stalls.
+     *
+     * Each line carries the position the string was found at, and the lines are written in page order, because a
+     * dump is evidence for a row and a row is a label with the value under it. The returned text is the same list
+     * without coordinates: the input-change pair compares those, and a page that only moved its layout must not
+     * read as a page that responded.
      */
     fun dump(name: String): String {
-        val seen = LinkedHashSet<String>()
+        // text -> (top, left) in the page's own coordinates. A text seen at two scroll offsets - a sticky
+        // header, a column heading repeated down a table - keeps the topmost sighting, which is the one that
+        // orders the page.
+        val seen = LinkedHashMap<String, Pair<Float, Float>?>()
+        fun sample() {
+            for ((t, pos) in positioned()) {
+                val have = seen[t]
+                if (pos != null && (have == null || pos.first < have.first)) seen[t] = pos
+                else if (!seen.containsKey(t)) seen[t] = null
+            }
+        }
         toTop()
         // Small steps, sampled after every one: a swipe over most of the viewport can carry a short
         // card - the utilization card is about one card tall - past the sample points between two
-        // reads, and its text then never enters the union even though it is on the page.
+        // reads, and its text then never enters the walk even though it is on the page.
         var quiet = 0
         for (pass in 0 until 220) {
             val before = seen.size
-            seen.addAll(allTexts().filter { it.isNotBlank() })
+            sample()
             quiet = if (seen.size == before) quiet + 1 else 0
             if (quiet >= 8) break
             smallUp()
@@ -315,16 +431,93 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         // One jump to the last item, then collect what is on screen: the tail must be in the dump
         // whatever the walk did in the middle.
         runCatching {
-            rule.onAllNodes(hasScrollAction())[0]
+            rule.onAllNodes(hasScrollAction())[pageScrollerIndex()]
                 .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.ScrollToIndex) { it(5000) }
         }
         rule.waitForIdle()
-        seen.addAll(allTexts().filter { it.isNotBlank() })
+        sample()
+        // A dump is a claim that this is what the page holds, so it is only written when the walk covered
+        // the page. Run 48416168920 wrote "card not on this screen" for a card that was there: the soft
+        // keyboard was up, the walk could not get past it, and the dump stopped at the keyboard's top edge.
+        assertCaptureComplete(name)
         // Leave the page at the top: the next case's dump must not start from the bottom.
         toTop()
-        lastDump = seen.joinToString("\n")
-        File(out, "$name.txt").writeText(lastDump)
+        // Page order, top to bottom then left to right. A set of strings could not say which value sat under
+        // which label, and a page that prints the same label in two places collapsed into one line, so a row
+        // could not be cited at all - which is the shape of half the defects this ledger records.
+        // A string whose node reported no bounds has no place in page order, so it is listed last, kept and
+        // marked rather than dropped.
+        val ordered = seen.entries.sortedWith(
+            compareBy({ it.value?.first ?: Float.MAX_VALUE }, { it.value?.second ?: Float.MAX_VALUE })
+        )
+        lastDump = ordered.joinToString("\n") { it.key }
+        write(
+            "$name.txt",
+            "# one line per distinct string, in page order. top and left are the node's own coordinates in the\n" +
+                "# page, not in the viewport, so the line under a label is the value that label carries.\n" +
+                "# A string whose node reported no bounds is kept and marked bounds=missing, and is listed last:\n" +
+                "# a text that vanished because its node could not be measured makes a page read clean when it is not.\n" +
+                "# A string that contains a newline continues on the following line with no top= prefix.\n" +
+                ordered.joinToString("\n") {
+                    val at = it.value
+                    if (at == null) "bounds=missing " + it.key
+                    else "top=" + at.first.toInt() + " left=" + at.second.toInt() + " " + it.key
+                }
+        )
         return lastDump
+    }
+
+    /**
+     * Every string on screen with where it sits in the page's own coordinates: the scrollable's offset plus the
+     * node's top. boundsInRoot is the viewport's frame, so without the offset a card scrolled past and a card not
+     * yet reached read as the same position and the dump cannot be put back in order.
+     *
+     * A node that reports no bounds is kept with a null position rather than skipped. Dropping it would lose its
+     * text from the dump, and a dump that is missing a text reads as a page that does not print it.
+     */
+    private fun positioned(): List<Pair<String, Pair<Float, Float>?>> {
+        val offset = runCatching {
+            rule.onAllNodes(hasScrollAction())[0].fetchSemanticsNode()
+                .config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.value?.invoke() ?: 0f
+        }.getOrDefault(0f)
+        val rows = ArrayList<Pair<String, Pair<Float, Float>?>>()
+        for (n in rule.onAllNodes(SemanticsMatcher("any") { true }).fetchSemanticsNodes()) {
+            val b = runCatching { n.boundsInRoot }.getOrNull()
+            val texts = (n.config.getOrNull(SemanticsProperties.Text)?.map { it.text } ?: emptyList()) +
+                (n.config.getOrNull(SemanticsProperties.EditableText)?.let { listOf(it.text) } ?: emptyList())
+            for (t in texts) if (t.isNotBlank()) rows.add(t to b?.let { Pair(offset + it.top, it.left) })
+        }
+        return rows
+    }
+
+    /** Where the page is scrolled to, and how far it can go, in the scroll container's own units. */
+    private fun scrollRange(): Pair<Float, Float> = runCatching {
+        val range = rule.onAllNodes(hasScrollAction())[0].fetchSemanticsNode()
+            .config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)
+        (range?.value?.invoke() ?: 0f) to (range?.maxValue?.invoke() ?: 0f)
+    }.getOrDefault(0f to 0f)
+
+    /**
+     * Fails the case when a capture did not cover the page.
+     *
+     * A dump that stops short is not a page with less on it, and a note that says a card is absent when the
+     * walk never reached it is worse than no artifact at all: it is a claim about the harness wearing the
+     * words of a claim about the app. The page is at its end when a further swipe leaves the composed text
+     * unchanged; if it still moves, or the keyboard is up over it, the capture is truncated and the case
+     * says so in those words.
+     */
+    private fun assertCaptureComplete(name: String) {
+        val ime = imeVisible()
+        val before = screenTexts()
+        smallUp(); rule.waitForIdle()
+        val moved = screenTexts() != before
+        val (value, maxValue) = scrollRange()
+        if (ime || moved) {
+            val why = if (ime) "the soft keyboard was still up over the page"
+                      else "a swipe at the end still moved the page (offset " + value.toInt() + " of " + maxValue.toInt() + ")"
+            failures += "CAPTURE $name: truncated, the walk did not reach the end of the page: " + why +
+                ". A text missing from this dump is not evidence that the page omits it."
+        }
     }
 
     /** Texts currently composed, without scrolling. */
@@ -353,7 +546,8 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
     private fun norm(t: String) = t.replace(Regex("\\s+"), "")
     /** True when the dump holds the text, its Arabic resource translation, a known verdict alias, or the same text ignoring whitespace (T10@195 vs T10 @ 195 mm is a prefix match here). */
     fun dumpHas(p: String): Boolean {
-        val cands = listOfNotNull(p, enToAr[p]) + aliases.filter { p.startsWith(it.first) }.map { p.replace(it.first, it.second) }
+        val cands = listOf(p) + (enToAr[p] ?: emptySet()) +
+            aliases.filter { p.startsWith(it.first) }.map { p.replace(it.first, it.second) }
         val nd = norm(lastDump)
         return cands.any { lastDump.contains(it) || nd.contains(norm(it)) }
     }
@@ -380,6 +574,13 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
                 tapClickable(button)
                 val deadline = System.currentTimeMillis() + waitMs / 2
                 while (System.currentTimeMillis() < deadline) {
+                    // Pump the compose clock while waiting. A page that captures its drawing before writing suspends
+                    // on withFrameNanos (GraphicsLayer.captureToAndroidBitmap awaits two frames, then toImageBitmap),
+                    // and a test frame clock does not advance on its own: a bare sleep loop parks that coroutine, the
+                    // export never starts, and the 60 s then measures nothing. waitForIdle advances the clock under the
+                    // default autoAdvance, so the capture resumes and the writer runs.
+                    rule.mainClock.advanceTimeByFrame()
+                    rule.waitForIdle()
                     val f = newFile(existing, ext)
                     if (f != null) { android.os.SystemClock.sleep(1500); val g = newFile(existing, ext) ?: f; g.copyTo(File(out, "$name.$ext"), overwrite = true); settleForeground(); return File(out, "$name.$ext") }
                     android.os.SystemClock.sleep(1000)
@@ -398,7 +599,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         }
     }
     fun finish() {
-        File(out, "failures.txt").writeText(if (failures.isEmpty()) "none" else failures.joinToString("\n"))
+        write("failures.txt", if (failures.isEmpty()) "none" else failures.joinToString("\n"))
         if (failures.isNotEmpty()) throw AssertionError(failures.joinToString("\n"))
     }
     fun declineDonation() {
@@ -423,9 +624,19 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         rule.waitForIdle()
         // Written only when a recovery happened, so the file's absence means nothing was recovered.
         if (recovered) {
-            File(out, "recovered.txt").appendText(
+            val recoveredFile = File(out, "recovered.txt")
+            if (!recoveredFile.exists()) recoveredFile.appendText(header("recovered.txt"))
+            recoveredFile.appendText(
                 "open " + homeStringName + ": the exact-match tap missed, the substring tap opened the page\n"
             )
         }
+    }
+
+    companion object {
+        /**
+         * Instrumentation argument carrying GITHUB_SHA, so every artifact names the tree that produced it.
+         * PageArtifactTest reads the same constant; there is one spelling of it in the suite.
+         */
+        const val SHA_ARG = "pageArtifactSha"
     }
 }
