@@ -46,6 +46,9 @@ class ECPTankHandCheckTest {
         // here so a later lane reads the deletion as a decision and not as something lost.
         assertTrue("the cover reading is on the sheet: " + r.codeRefs,
             r.codeRefs.any { it.startsWith("COVER:") && it.contains("CONSERVATIVE DECISION") && it.contains("25 mm") })
+        // An absence guard over an empty list is true of nothing: the engine must first be shown to have written
+        // recommendations at all, so an engine that emitted none fails here instead of passing quietly.
+        assertTrue("the engine must write its recommendations: " + r.recommendations, r.recommendations.isNotEmpty())
         assertTrue("and no second copy of it in the recommendations: " + r.recommendations,
             r.recommendations.none { it.startsWith("الغطاء") })
     }
@@ -153,6 +156,10 @@ class ECPTankHandCheckTest {
     @Test fun theElevatedRowsAreGoneWithTheElevatedCase() {
         val res = tank()
         assertTrue(
+            "the engine must emit its check rows, or the absence below proves nothing: " + res.safetyChecks.map { it.name },
+            res.safetyChecks.size >= 6
+        )
+        assertTrue(
             "no floor-model or floor-support row may remain: " + res.safetyChecks.map { it.name },
             res.safetyChecks.none { it.name.startsWith("Floor Model") || it.name == "Floor Support Confirmation" }
         )
@@ -182,6 +189,8 @@ class ECPTankHandCheckTest {
             5000.0, 5000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.RECTANGULAR_GROUND,
             com.civileg.app.domain.calculations.base.TankSiteInputs(allowableBearingKpa = 150.0)
         )
+        assertTrue("the engine must emit its check rows: " + res.safetyChecks.map { it.name },
+            res.safetyChecks.size >= 6)
         assertTrue("no row may still claim the base is not assessed: " + res.safetyChecks.map { it.name },
             res.safetyChecks.none { it.name == "Base Model (floor on wall supports)" })
         val bearing = check(res, "Base Bearing Pressure")
@@ -196,6 +205,8 @@ class ECPTankHandCheckTest {
         // assessed and states the absence. The page refuses the run before it gets here; this holds the engine to the
         // same rule for a result reached another way, such as a restored record.
         val res = ECPTank().calculateTank(5000.0, 5000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.RECTANGULAR_GROUND)
+        assertTrue("the engine must emit its check rows: " + res.safetyChecks.map { it.name },
+            res.safetyChecks.size >= 6)
         assertTrue(res.safetyChecks.none { it.name == "Base Bearing Pressure" })
         assertTrue("the absence is stated: " + res.codeRefs,
             res.codeRefs.any { it.contains("NO ALLOWABLE SOIL BEARING WAS SUPPLIED") })
@@ -222,6 +233,8 @@ class ECPTankHandCheckTest {
 
     @Test fun upliftWithNoGroundwaterLevelIsNotComputed() {
         val res = ECPTank().calculateTank(5000.0, 5000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.RECTANGULAR_UNDERGROUND)
+        assertTrue("the engine must emit its check rows: " + res.safetyChecks.map { it.name },
+            res.safetyChecks.size >= 6)
         assertTrue(res.safetyChecks.none { it.name.startsWith("Uplift") })
         assertTrue("the absence is stated: " + res.codeRefs,
             res.codeRefs.any { it.contains("NO GROUNDWATER LEVEL WAS SUPPLIED") })
@@ -243,6 +256,10 @@ class ECPTankHandCheckTest {
             val res = eng.designTank(
                 type, capacity = 50.0, heightM = 3.0, freeboardMm = 300.0, fcu = 30.0, fy = 420.0,
                 allowableBearingKpa = 150.0, groundwaterLevelM = 1.5
+            )
+            assertTrue(
+                "the engine must emit its check rows for " + type + ": " + res.safetyChecks.map { it.name },
+                res.safetyChecks.size >= 6
             )
             assertTrue(
                 "no confirmation row may remain for " + type + ": " + res.safetyChecks.map { it.name },

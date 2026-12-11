@@ -44,6 +44,8 @@ class SheetSteelRowTest {
         val s = summary(1200.0, "indicative ratio, not designed bars", false)
         assertNull(s.steelLine)
         val block = sheetBlockLines(s, "Tank Detail", "ECP 203")
+        // Guarded, not vacuous: the exact line count on the next line fails if the block is empty, so the none{}
+        // above cannot pass for the empty reason.
         assertTrue("no steel row: $block", block.none { it.first.startsWith("STEEL:") })
         assertEquals(7, block.size)
     }
@@ -65,6 +67,7 @@ class SheetSteelRowTest {
         val basisLines = block.drop(steelAt + 1).map { it.first }.take(s.steelBasisLines.size)
         assertTrue("the basis starts on the line after the figure: $block", basisLines.first().startsWith("BASIS: "))
         assertEquals(basis, basisLines.joinToString(" ").removePrefix("BASIS: "))
+        assertTrue("the basis must wrap to at least one line: $basisLines", basisLines.isNotEmpty())
         assertTrue("every wrapped line fits the block: $basisLines", basisLines.all { it.length <= SHEET_BLOCK_CHARS })
     }
 
