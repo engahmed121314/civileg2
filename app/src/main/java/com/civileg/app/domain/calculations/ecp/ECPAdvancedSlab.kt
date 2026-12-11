@@ -541,8 +541,24 @@ class ECPAdvancedSlab {
     }
 
     private fun designSolidSlab(slab: SlabType.Solid, fcu: Double, fy: Double, totalLoad: Double, loadCombination: LoadCombination): SlabDesignResult {
-        return baseSlab.designOneWaySlab(fcu, fy, slab.thickness, slab.shortSpan * 1000, 
-            totalLoad * slab.shortSpan * slab.shortSpan / 8, totalLoad * slab.shortSpan / 2, loadCombination)
+        // ECP 203-2025 6-2-1-2-1-3 (printed 6-3): a slab carried on its four edges is one-way only when its
+        // rectangularity ratio r exceeds 2, and two-way when it does not; 6-2-1-2-6 (printed 6-4) repeats the test
+        // for the one-way kind and designs it as a unit-width strip in the short direction.
+        // This page took the short-span strip for every solid panel, so a panel with r <= 2 - which is every case
+        // the page's own default and every test in the tree supply - was designed on a moment the code reserves for
+        // an elongated panel. A square panel got 1/8 w a^2 where the two-way model gives 0.04375 w a^2.
+        // r is taken as b/a, which is Eq 6-1b with both moment coefficients at 1.00 (Table 6-2 (a), the simply
+        // supported panel). Eq 6-1a weights the ratio by the continuous-edge coefficients, which this page does not
+        // collect; the support conditions travel to the two-way model, which reads them for its span denominators.
+        val lx = min(slab.shortSpan, slab.longSpan)
+        val ly = max(slab.shortSpan, slab.longSpan)
+        return if (ly / lx > 2.0) {
+            baseSlab.designOneWaySlab(fcu, fy, slab.thickness, lx * 1000,
+                totalLoad * lx * lx / 8, totalLoad * lx / 2, loadCombination)
+        } else {
+            baseSlab.designTwoWaySlab(fcu, fy, slab.thickness, lx * 1000, ly * 1000,
+                slab.supportConditions, totalLoad, loadCombination).shortDirection
+        }
     }
 
     private fun designOneWaySlabType(slab: SlabType.OneWay, fcu: Double, fy: Double, totalLoad: Double, loadCombination: LoadCombination): SlabDesignResult {
