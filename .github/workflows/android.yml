@@ -224,7 +224,7 @@ jobs:
           echo "ROBOLECTRIC_DEPS_DIR=$DIR" >> "$GITHUB_ENV"
 
       - name: Run unit tests
-        run: ./gradlew testFreeDebugUnitTest testPlayDebugUnitTest --no-daemon
+        run: ./gradlew testFreeDebugUnitTest testPlayDebugUnitTest :core:calculations:testDebugUnitTest --no-daemon
 
       - name: Generate JaCoCo coverage report
         run: ./gradlew :app:jacocoTestReport --no-daemon
@@ -412,3 +412,84 @@ jobs:
             fi
           done
           echo "CI Gate: all required jobs succeeded"
+
+  # ─── Job: equation/table/figure guard (NOT a CI Gate input) ───────────
+  # tools/guards/eqref_citations.py existed and nothing invoked it, so a green suite read as print
+  # coverage it did not have. This job invokes it.
+  #
+  # What it covers: equation numbers, table numbers and figure numbers written in the code, checked
+  # against the ECP print's extracted text. What it does NOT cover: clause numbers. The book prints
+  # clause numbers in Arabic-Indic digits in the body, the OCR of the scan turns them into noise and a
+  # text search cannot see them; covering them needs a rendered-and-read index of all 445 pages, which
+  # does not exist yet. A green run of this job says nothing about a clause number.
+  #
+  # It is deliberately NOT in the CI Gate's needs list: the print is a copyrighted book that is not in
+  # the repo, so this job can be unable to run for a reason no lane can fix, and a red master would
+  # block the press queue.
+  #
+  # One red is allowed to become a green, and only one: the print was not supplied to this machine.
+  # That case reports "checked 0 of N references - print not supplied" so the zero cannot be missed and
+  # can only go down. If ECP_TEXT_DIR IS set and the guard still exits 2, the text is unreadable - a
+  # broken build input, not a missing one - and the job fails. The missing-print case must not become a
+  # general green that swallows a guard which could not run for any other reason.
+  eqref-guard:
+    name: Equation/Table/Figure Guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Self-test the guard
+        run: python3 tools/guards/eqref_citations.py --self-test
+
+      - name: Run the guard against the print
+        env:
+          ECP_TEXT_DIR: ${{ vars.ECP_TEXT_DIR }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -uo pipefail
+          # A push carries the previous tip and a pull_request carries its base. A workflow_dispatch carries
+          # neither, and that is the case this run hit: the job failed with "no base commit to diff against"
+          # before it ever reached the print. The base for a dispatch is the merge-base with master, which is
+          # the same thing the guard would choose on its own; it is resolved here so the run says which commit
+          # it diffed against instead of failing with nothing to report.
+          BASE="${BASE_SHA:-}"
+          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then
+            git fetch -q origin master:refs/remotes/origin/master || true
+            BASE=$(git merge-base refs/remotes/origin/master HEAD || true)
+            if [ -z "$BASE" ]; then
+              echo "::error::could not resolve a base commit to diff against; refusing to report a green that checked nothing"
+              exit 2
+            fi
+            echo "no event base on this trigger; diffing against the merge-base with master: $BASE"
+          fi
+          if [ -z "${ECP_TEXT_DIR:-}" ]; then
+            checked=$(python3 tools/guards/eqref_citations.py --count-only --since "$BASE")
+            rc=$?
+            if [ "$rc" != "0" ]; then
+              echo "::error::could not count the references on this diff (exit $rc); that is a broken run, not a missing print"
+              exit "$rc"
+            fi
+            {
+              echo "### Equation/Table/Figure Guard: checked 0 of ${checked} references - print not supplied"
+              echo ""
+              echo "ECP_TEXT_DIR is unset on this build machine, so no citation was examined. This is the one case where a missing input is reported as a pass: the zero is written here so it cannot be mistaken for coverage, and it can only go down."
+              echo ""
+              echo "When the print IS supplied this job checks equation, table and figure numbers written in the code."
+              echo "It never checks clause numbers: the book prints them in Arabic-Indic digits, the OCR cannot read them reliably, and covering them needs a rendered-and-read index of all 445 pages."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "checked 0 of ${checked} references - print not supplied"
+            exit 0
+          fi
+          set +e
+          python3 tools/guards/eqref_citations.py --since "$BASE"
+          rc=$?
+          set -e
+          if [ "$rc" = "2" ]; then
+            echo "::error::ECP_TEXT_DIR is set but the guard still could not run: the text is unreadable. That is a broken build input, not a missing print, and it fails here."
+          fi
+          exit "$rc"
+

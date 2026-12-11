@@ -40,7 +40,7 @@ EXIT CODES, three and no fourth:
 
 Usage:
   ECP_TEXT_DIR=/path/to/ecp-ocr-text [SBC_TEXT_DIR=/path/to/sbc-text] \
-      python3 tools/guards/eqref_citations.py [--since REV] [--json] [--whole-tree] [--self-test]
+      python3 tools/guards/eqref_citations.py [--since REV] [--json] [--whole-tree] [--self-test] [--count-only]
 
   ECP_TEXT_DIR is the ECP print's extracted text, one .txt per page. It is required, and a
   page file that is empty stops the run rather than counting as a page with no hits.
@@ -309,6 +309,16 @@ def self_test():
             [sys.executable, os.path.abspath(__file__), "--since", base, "--repo", repo],
             capture_output=True, text=True, env=noenv,
         )
+        # --count-only answers without the print: it reports the size of the diff, never coverage
+        counted = subprocess.run(
+            [sys.executable, os.path.abspath(__file__), "--since", base, "--repo", repo, "--count-only"],
+            capture_output=True, text=True, env=noenv,
+        )
+        assert counted.returncode == 0, \
+            "self-test: --count-only must not need the print, got %d" % counted.returncode
+        assert counted.stdout.strip().isdigit(), \
+            "self-test: --count-only must print a number, got %r" % counted.stdout
+
         assert bare.returncode == 2, \
             "self-test: a run without the print must exit 2, got %d" % bare.returncode
 
@@ -321,6 +331,21 @@ def self_test():
 def main():
     if "--self-test" in sys.argv:
         return self_test()
+    # --count-only answers the question a build machine can still answer without the print: how many
+    # references would this run have examined. It never touches the print and never reports coverage;
+    # it exists so a job whose print is missing can say "checked 0 of N" instead of a bare zero.
+    if "--count-only" in sys.argv:
+        if "--whole-tree" in sys.argv:
+            refs = source_refs(ROOT)
+        else:
+            since = sys.argv[sys.argv.index("--since") + 1] if "--since" in sys.argv else default_base(ROOT)
+            if not since:
+                print("eqref guard: COULD NOT RUN - no merge-base with master. Exit 2 is not a pass.",
+                      file=sys.stderr)
+                return 2
+            refs = added_refs(ROOT, since)
+        print(len(refs))
+        return 0
     ecp = load_text(os.environ.get("ECP_TEXT_DIR", ""))
     if ecp is None:
         print("eqref guard: COULD NOT RUN - ECP_TEXT_DIR unset, missing, empty or unreadable. "
