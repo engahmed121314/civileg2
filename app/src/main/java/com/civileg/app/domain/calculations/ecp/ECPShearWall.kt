@@ -84,14 +84,18 @@ class ECPShearWall : ShearWallDesign {
         val safetyChecks = mutableListOf<ShearWallSafetyCheck>()
 
         codeNotes.add(CodeReference.ECP.SW_SHEAR)
-        codeNotes.add("ECP 203-2025 §6-8: Shear Wall Design")
-        codeNotes.add("Wall Type: ${input.wallType.displayName}")
+        // The section that gives the wall itself is 6-5 (الحوائط / Walls). 6-8 is the special requirements for
+        // resisting earthquake loads and covers both the wall and the frame systems, so it is named only where a
+        // seismic requirement is actually being applied, never as the title of the design. The code, the wall type
+        // and the two partial factors are the page's basis: they are held as a field on the result and printed from
+        // there, not written into the notes as prose.
+        val basisCode = if (input.wallType == WallType.ORDINARY) "ECP 203 §6-5: Walls"
+                        else "ECP 203 §6-8: special requirements for resisting earthquake loads"
         // A coupled wall is designed here as a wall. The beam that couples it is not designed on this page, and saying so
         // is the difference between a page that did less and a page that pretends it did not.
         if (input.wallType == WallType.COUPLED) {
             codeNotes.add("Coupling beam: not designed on this page (the wall itself is designed; the beam between the walls is not part of this page's output).")
         }
-        codeNotes.add("γc = $GAMMA_C, γs = $GAMMA_S")
 
         // ── Effective section properties ───────────────────────────
         val Lw = input.wallLength
@@ -133,7 +137,8 @@ class ECPShearWall : ShearWallDesign {
         }
 
         // ── 3. Vertical reinforcement selection ────────────────────
-        val vertRebar = designVerticalReinforcement(input, a, d, c)
+        val vertLayout = designVerticalReinforcement(input, a, d, c)
+        val vertRebar = vertLayout.rebar
         codeNotes.add(String.format("Vertical: %dΦ%d @ %d mm c/c (As = %.0f mm², req = %.0f mm²)",
             vertRebar.bars, vertRebar.diameter, vertRebar.spacing,
             vertRebar.providedArea, vertRebar.requiredArea))
@@ -152,7 +157,8 @@ class ECPShearWall : ShearWallDesign {
         val ws = wallShearEval(input)
 
         // Horizontal reinforcement (sized for shear when the Eq 6-65 row runs and qu is within the 0.55 sqrt cap)
-        val horzRebar = designHorizontalReinforcement(input, ws?.let { if (it.qu <= it.cap) it.muReq else 0.0 } ?: 0.0)
+        val horzLayout = designHorizontalReinforcement(input, ws?.let { if (it.qu <= it.cap) it.muReq else 0.0 } ?: 0.0)
+        val horzRebar = horzLayout.rebar
         ws?.let {
             it.muProv = horzRebar.providedArea / (bw * 1000.0)   // mu_st = Ast/(b s), Eq 4-34
             // qu above 0.55 sqrt(fcu/gc): no steel can raise qumax past the Eq 6-65 cap, so the cap is the limit shown
@@ -226,10 +232,10 @@ class ECPShearWall : ShearWallDesign {
             // fy 400 wall most pages hold. The band's own note stays where it belongs, inside the band.
             codeNotes.add("6-5-2-2-1 also sets a floor of 0.50 % of the concrete area required by design (Ac,req); this page does not compute Ac,req, so that floor is not applied here.")
             if (input.fy != 240.0 && input.fy < 350.0) {
-                codeNotes.add("Vertical steel minimum (Table 6-14): fy = %.0f MPa takes the 240 column, %.2f %% tension-side steel in bending".format(input.fy, tensionSideRatio(input) * 100.0))
+                codeNotes.add("Vertical steel minimum (Table 6-14): the entered grade takes the 240 column, %.2f %% tension-side steel in bending".format(tensionSideRatio(input) * 100.0))
             }
             if (input.fyv != 240.0 && input.fyv < 350.0) {
-                codeNotes.add("Horizontal steel minimum (6-5-2-2-2): fyv = %.0f MPa takes the 240 column, %.2f %% of the section".format(input.fyv, minHorizontalRatio(input) * 100.0))
+                codeNotes.add("Horizontal steel minimum (6-5-2-2-2): the entered grade takes the 240 column, %.2f %% of the section".format(minHorizontalRatio(input) * 100.0))
             }
             // Table 6-14 gives a minimum per stress state, and the section's own state selects the row. The all-tension row
             // cannot apply: Pu is entered as compression. Total steel is 0.40 % in both remaining rows (compression, and
@@ -281,13 +287,13 @@ class ECPShearWall : ShearWallDesign {
         if (thicknessRuleApplies(input)) {
             val hu = input.clearHeight
             if (hu == null || hu <= 0.0) {
-                unassessed.add("Wall thickness bw >= hu/10 (ECP 203-2025 6-8-3-2): clear storey height hu not entered")
+                unassessed.add("Wall thickness bw >= hu/10 (ECP 203 6-8-3-2): clear storey height hu not entered")
             } else {
                 safetyChecks.add(ShearWallSafetyCheck(
                     "Thickness (hu/bw <= 10)", slendernessRatio, 10.0, "ratio", slenderOk
                 ))
                 codeNotes.add(String.format(
-                    "bw >= hu/10 (ECP 203-2025 6-8-3-2): hu = %.0f mm, hu/10 = %.0f mm, bw = %.0f mm",
+                    "bw >= hu/10 (ECP 203 6-8-3-2): hu = %.0f mm, hu/10 = %.0f mm, bw = %.0f mm",
                     hu, hu / 10.0, bw))
             }
         }
@@ -301,6 +307,18 @@ class ECPShearWall : ShearWallDesign {
         val horzLength = horzBarsCount * Lw / 1000.0
         val horzWeight = horzLength * PI * (horzRebar.diameter / 2.0).pow(2) / 1e6 * 7850.0
         val totalWeight = vertWeight + horzWeight
+
+        // The member is the whole wall: Hw above is wallHeight x numberOfStories, and every check in this
+        // function is made on it. What a project total may add is therefore the full-height quantity. The
+        // horizontal layers are counted at Hw rather than multiplying the per-storey count by the number of
+        // storeys: the "+1" above puts a layer at the top of every storey, so a multiplication would count the
+        // layer at each floor level twice, once as the top of the storey below and once as the bottom of the one
+        // above. The vertical bars are the same bars continued over the full height; laps are not counted.
+        val concreteVolTotal = Lw * bw * Hw / 1e9  // m³
+        val vertWeightTotal = vertBarsCount * Hw / 1000.0 * PI * (vertRebar.diameter / 2.0).pow(2) / 1e6 * 7850.0
+        val horzBarsTotal = 2.0 * ((Hw / horzRebar.spacing) + 1)
+        val horzWeightTotal = horzBarsTotal * Lw / 1000.0 * PI * (horzRebar.diameter / 2.0).pow(2) / 1e6 * 7850.0
+        val totalWeightAll = vertWeightTotal + horzWeightTotal
 
         // ── 9. Overall safety ──────────────────────────────────────
         val beOk = beRebar?.let { it.providedArea >= it.requiredArea } ?: true
@@ -323,6 +341,14 @@ class ECPShearWall : ShearWallDesign {
         val maxUtil = assessedRatios.maxOrNull() ?: Double.NaN
 
         return ShearWallResult(
+            basis = ShearWallBasis(
+                code = basisCode,
+                wallType = input.wallType,
+                gammaC = GAMMA_C,
+                gammaS = GAMMA_S,
+                fy = input.fy,
+                fyv = input.fyv
+            ),
             isSafe = overallSafe,
             utilizationRatio = maxUtil,
             flexuralOk = flexOk,
@@ -331,17 +357,21 @@ class ECPShearWall : ShearWallDesign {
             compressionDepth = a,
             neutralAxisDepth = c,
             verticalReinforcement = vertRebar,
+            verticalBarsSizedFromDemand = vertLayout.sizedFromDemand,
             boundaryElementType = beType,
             boundaryElementReinforcement = beRebar,
             shearCapacity = Vn,
             concreteShearCapacity = Vc,
             steelShearCapacity = Vs,
             horizontalReinforcement = horzRebar,
+            horizontalBarsSizedFromDemand = horzLayout.sizedFromDemand,
             slendernessOk = slenderOk,
             slendernessRatio = slendernessRatio,
             couplingBeamResult = null,  // invented coupling-beam estimate removed (see unassessed)
             concreteVolumePerStory = concreteVolPerStory,
             steelWeightPerStory = totalWeight,
+            concreteVolumeTotal = concreteVolTotal,
+            steelWeightTotal = totalWeightAll,
             warnings = warnings,
             codeNotes = codeNotes,
             safetyChecks = safetyChecks,
@@ -377,12 +407,18 @@ class ECPShearWall : ShearWallDesign {
     /** Neutral axis c (mm), Mn at the applied Pu (kN.m), pMax = axial force at a = Lw (kN). */
     internal data class FlexureResult(val c: Double, val mn: Double, val pMax: Double)
 
+    /** Bars laid out by this engine, with the fact the page has to print beside them: were they sized from a
+     *  required area, or are they the code's minimum ratio with the app choosing the bar? The flag is set inside
+     *  the function that makes the choice, so the screen reads a fact instead of inferring one from whether a
+     *  check ran. */
+    private data class WallBarLayout(val rebar: RebarResult, val sizedFromDemand: Boolean)
+
     /** Distributed bars of the laid-out wall (two curtains, evenly spread between the covers). Ordinary walls only:
      *  the coordinates of the concentrated end steel of ductile walls are not specified by the code (Fig 6-43
      *  gives no placement), so ductile flexure is not assessed. */
     internal fun layersFor(input: ShearWallInput): List<Pair<Double, Double>> {
         val Lw = input.wallLength
-        val vert = designVerticalReinforcement(input, 0.0, 0.0, 0.0)
+        val vert = designVerticalReinforcement(input, 0.0, 0.0, 0.0).rebar
         val perCurtain = vert.bars / 2
         val area = 2.0 * PI * vert.diameter * vert.diameter / 4.0
         val span = Lw - 2 * input.clearCover
@@ -755,7 +791,7 @@ class ECPShearWall : ShearWallDesign {
      */
     private fun designVerticalReinforcement(
         input: ShearWallInput, a: Double, d: Double, c: Double
-    ): RebarResult {
+    ): WallBarLayout {
         val Lw = input.wallLength
         val bw = input.wallThickness
         val reqTotal = minVerticalRatio(input) * bw * Lw                       // mm2
@@ -765,10 +801,16 @@ class ECPShearWall : ShearWallDesign {
         val perCurtain = Math.floor((Lw - 2 * input.clearCover) / s).toInt() + 1
         val bars = 2 * perCurtain
         val prov = bars * PI * dia * dia / 4.0
-        return RebarResult(
-            bars = bars, diameter = dia.toInt(), spacing = s.toInt(),
-            providedArea = prov, requiredArea = reqTotal,
-            ratio = if (reqTotal > 0) prov / reqTotal else 1.0
+        // a, d and c are not used: the area is the minimum ratio and the bar is the app's pick. The bars this
+        // function returns are therefore never sized from a required area, and it says so here rather than
+        // leaving the page to infer it from whether some other check ran.
+        return WallBarLayout(
+            RebarResult(
+                bars = bars, diameter = dia.toInt(), spacing = s.toInt(),
+                providedArea = prov, requiredArea = reqTotal,
+                ratio = if (reqTotal > 0) prov / reqTotal else 1.0
+            ),
+            sizedFromDemand = false
         )
     }
 
@@ -803,20 +845,26 @@ class ECPShearWall : ShearWallDesign {
 
     private fun designHorizontalReinforcement(
         input: ShearWallInput, shearRatio: Double = 0.0
-    ): RebarResult {
+    ): WallBarLayout {
         val bw = input.wallThickness
-        val vert = designVerticalReinforcement(input, 0.0, 0.0, 0.0)
+        val vert = designVerticalReinforcement(input, 0.0, 0.0, 0.0).rebar
         val ordinary = input.wallType == WallType.ORDINARY
         val minDia = if (ordinary) max(8.0, 0.25 * vert.diameter) else 10.0
         val sMax = if (ordinary) min(15.0 * vert.diameter, 200.0) else 200.0
-        val reqPerM = max(minHorizontalRatio(input), shearRatio) * bw * 1000.0   // mm2/m, both faces
+        val minRatio = minHorizontalRatio(input)
+        val reqPerM = max(minRatio, shearRatio) * bw * 1000.0   // mm2/m, both faces
         val (dia, s) = pickCurtain(reqPerM / 2.0, sMax, minDia, listOf(8.0) + SMALL_BAR_DIAMETERS)
         val perM = 2 * Math.ceil(1000.0 / s).toInt()
         val prov = 2.0 * PI * dia * dia / 4.0 * 1000.0 / s
-        return RebarResult(
-            bars = perM, diameter = dia.toInt(), spacing = s.toInt(),
-            providedArea = prov, requiredArea = reqPerM,
-            ratio = if (reqPerM > 0) prov / reqPerM else 1.0
+        // The demand sized the bars only when it set the required area, i.e. when it is above the minimum ratio.
+        // At or below it the minimum governs, and the bars are the code's minimum laid out by the app.
+        return WallBarLayout(
+            RebarResult(
+                bars = perM, diameter = dia.toInt(), spacing = s.toInt(),
+                providedArea = prov, requiredArea = reqPerM,
+                ratio = if (reqPerM > 0) prov / reqPerM else 1.0
+            ),
+            sizedFromDemand = shearRatio > minRatio + 1e-12
         )
     }
 

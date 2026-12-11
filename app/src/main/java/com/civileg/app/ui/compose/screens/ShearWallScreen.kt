@@ -48,6 +48,7 @@ import com.civileg.app.viewmodel.ShearWallUiState
 import com.civileg.app.viewmodel.inputsChanged
 import com.civileg.app.viewmodel.ShearWallViewModel
 import com.civileg.app.utils.ComposeDrawingCaptureUtil
+import com.civileg.app.utils.LocaleHelper
 import com.civileg.app.utils.captureToAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalConfiguration
@@ -458,12 +459,32 @@ fun ShearWallScreen(
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
+                            // The labels read "Total ...", so the figure is the whole wall over every storey.
                             DesignResultRow(stringResource(R.string.concrete_vol),
-                                "${"%.3f".format(result.concreteVolumePerStory)} m³")
+                                "${"%.3f".format(result.concreteVolumeTotal)} m³")
                             DesignResultRow(stringResource(R.string.steel_weight),
-                                "${"%.1f".format(result.steelWeightPerStory)} kg")
-                            if (result.unassessed.isNotEmpty()) {
-                                Text("Indicative bar layout, not designed bars",
+                                "${"%.1f".format(result.steelWeightTotal)} kg")
+                            // A fact about the bars, not about whether a check ran. The bars are stated as what they
+                            // are, in both languages, whichever checks are missing: the vertical distributed bars are
+                            // the code's minimum with the app choosing the bar, and the horizontal bars say whether the
+                            // shear demand sized them. Neither is called indicative (the checks run on them) nor
+                            // designed to a demand (the vertical ones are not).
+                            val arabicUi = LocaleHelper.isArabic()
+                            if (result.verticalBarsSizedFromDemand == false) {
+                                AppText(
+                                    if (arabicUi) "التسليح الرأسي الموزع على الوجهين عند الحد الأدنى الذي يحدده الكود، والتطبيق يختار القطر والتباعد، وليس مقطعاً محسوباً من حمل. الفحوص في هذه الصفحة تُجرى على هذه الأسياخ كما هي."
+                                    else "The distributed vertical bars on the two faces are at the code's minimum ratio, with the app choosing the bar and the spacing; they are not sized from a required area. The checks on this page run on these bars as they stand.",
+                                    style = MaterialTheme.typography.bodySmall)
+                            }
+                            if (result.horizontalBarsSizedFromDemand == true) {
+                                AppText(
+                                    if (arabicUi) "التسليح الأفقي مقاس على طلب القص."
+                                    else "The horizontal bars are sized from the shear demand.",
+                                    style = MaterialTheme.typography.bodySmall)
+                            } else if (result.horizontalBarsSizedFromDemand == false) {
+                                AppText(
+                                    if (arabicUi) "التسليح الأفقي عند الحد الأدنى الذي يحدده الكود، والتطبيق يختار القطر والتباعد، ولم يحدده طلب قص. الفحوص في هذه الصفحة تُجرى على هذه الأسياخ كما هي."
+                                    else "The horizontal bars are at the code's minimum ratio, with the app choosing the bar and the spacing; a shear demand did not set them. The checks on this page run on these bars as they stand.",
                                     style = MaterialTheme.typography.bodySmall)
                             }
                         }

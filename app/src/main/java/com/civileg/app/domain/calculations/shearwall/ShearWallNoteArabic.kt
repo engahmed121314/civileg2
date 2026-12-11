@@ -48,7 +48,10 @@ object ShearWallNoteArabic {
         },
 
         // ── ECP ─────────────────────────────────────────────────────────────────────────
-        rule("""^ECP 203(-\d{4})? §6-8: Shear Wall Design$""") { "ECP 203 بند 6-8: تصميم حوائط القص" },
+        rule("""^ECP 203(-\d{4})? §6-5: Walls$""") { "ECP 203 بند 6-5: الحوائط" },
+        rule("""^ECP 203(-\d{4})? §6-8: special requirements for resisting earthquake loads$""") {
+            "ECP 203 بند 6-8: الاشتراطات الخاصة لمقاومة أحمال الزلازل"
+        },
         rule("""^Wall Type: (.+)$""") { "نوع الحائط: " + wallType(it.groupValues[1]) },
         rule("""^γc = (\S+), γs = (\S+)$""") { "γc = ${it.groupValues[1]}، γs = ${it.groupValues[2]}" },
         rule("""^Flange: (\S+) × (\S+) mm, effective bw = (\S+) mm$""") {
@@ -76,13 +79,13 @@ object ShearWallNoteArabic {
             "البند 6-5-2-2-1 يضع كذلك حداً أدنى 0.50 % من مساحة الخرسانة المطلوبة بالتصميم (Ac,req)؛ " +
                 "وهذه الصفحة لا تحسب Ac,req، فلا يُطبق ذلك الحد هنا."
         },
-        rule("""^Vertical steel minimum \(Table 6-14\): fy = (\S+) MPa takes the 240 column, (\S+) % tension-side steel in bending$""") {
-            "الحد الأدنى للتسليح الرأسي (جدول 6-14): fy = ${it.groupValues[1]} ميجاباسكال يأخذ عمود 240، " +
-                "بنسبة ${it.groupValues[2]} % تسليحاً على جانب الشد في الانحناء"
+        rule("""^Vertical steel minimum \(Table 6-14\): the entered grade takes the 240 column, (\S+) % tension-side steel in bending$""") {
+            "الحد الأدنى للتسليح الرأسي (جدول 6-14): الرتبة المُدخلة تأخذ عمود 240، " +
+                "بنسبة ${it.groupValues[1]} % تسليحاً على جانب الشد في الانحناء"
         },
-        rule("""^Horizontal steel minimum \(6-5-2-2-2\): fyv = (\S+) MPa takes the 240 column, (\S+) % of the section$""") {
-            "الحد الأدنى للتسليح الأفقي (6-5-2-2-2): fyv = ${it.groupValues[1]} ميجاباسكال يأخذ عمود 240، " +
-                "بنسبة ${it.groupValues[2]} % من المقطع"
+        rule("""^Horizontal steel minimum \(6-5-2-2-2\): the entered grade takes the 240 column, (\S+) % of the section$""") {
+            "الحد الأدنى للتسليح الأفقي (6-5-2-2-2): الرتبة المُدخلة تأخذ عمود 240، " +
+                "بنسبة ${it.groupValues[1]} % من المقطع"
         },
         rule("""^Table 6-14 row: section wholly in compression \(c >= Lw\), minimum 0\.40 % of the section, total of both faces\.$""") {
             "صف جدول 6-14: المقطع في ضغط كامل (c ≥ Lw)، الحد الأدنى 0.40 % من المقطع مجموع الوجهين."

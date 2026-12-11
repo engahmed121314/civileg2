@@ -21,6 +21,7 @@ class ECPOrdinaryWallVerdictTest {
     private val engine = ECPShearWall()
 
     private fun ordinary(fy: Double = 360.0, fyv: Double = 250.0) = ShearWallInput(
+        numberOfStories = 10,
         wallType = WallType.ORDINARY, fy = fy, fyv = fyv
     )
 

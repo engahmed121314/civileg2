@@ -15,6 +15,7 @@ import org.junit.Test
 class ECPTable614StateTest {
     private val engine = ECPShearWall()
     private fun wall(pu: Double, fy: Double = 400.0, fcu: Double = 30.0) = ShearWallInput(
+        numberOfStories = 10,
         wallType = WallType.ORDINARY, wallLength = 4000.0, wallThickness = 300.0,
         axialLoad = pu, bendingMoment = 1000.0, fcu = fcu, fy = fy, fyv = 400.0
     )

@@ -30,7 +30,12 @@ data class ShearWallInput(
     val wallLength: Double = 4000.0,       // mm (total length)
     val wallThickness: Double = 300.0,    // mm
     val wallHeight: Double = 3000.0,      // mm (story height)
-    val numberOfStories: Int = 10,
+    /**
+     * Required, with no default. The storey count multiplies the quantities the page saves (the whole-wall steel and
+     * concrete), so a default here would turn a caller who forgot it into a wall ten times the size rather than a
+     * compile error. The page asks for it and refuses to design without it.
+     */
+    val numberOfStories: Int,
     val axialLoad: Double = 5000.0,       // kN (at base)
     val shearForce: Double = 800.0,       // kN (at base)
     val bendingMoment: Double = 3000.0,   // kN.m (at base)
@@ -74,6 +79,20 @@ data class CouplingBeamResult(
 // COMPLETE SHEAR WALL RESULT
 // ══════════════════════════════════════════════════════════════
 
+/**
+ * The page's basis as values: the code the design follows, the wall type it was designed as, the two partial
+ * factors and the two steel grades. Held as a field so the sheet prints them from the result rather than parsing a
+ * prose list, and so a basis can be checked, translated and compared across pages.
+ */
+data class ShearWallBasis(
+    val code: String,
+    val wallType: WallType,
+    val gammaC: Double,
+    val gammaS: Double,
+    val fy: Double,
+    val fyv: Double
+)
+
 data class ShearWallResult(
     val isSafe: Boolean,
     val utilizationRatio: Double,
@@ -84,6 +103,14 @@ data class ShearWallResult(
     val compressionDepth: Double,          // mm (a = 0.8c, NaN if flexure not assessed)
     val neutralAxisDepth: Double = Double.NaN, // mm (c, NaN if flexure not assessed)
     val verticalReinforcement: RebarResult,
+    /**
+     * true only when the distributed vertical bars were sized from a required area. False means they are the
+     * code's minimum ratio with the app choosing the bar and the spacing, which is what the page has to print
+     * beside them: the checks run on these bars as they stand, so they are neither indicative nor designed to a
+     * demand. null means the engine that produced this result does not state it, and the page says nothing rather
+     * than guess; an engine not yet taught to state it is a gap to close, not a licence to assume.
+     */
+    val verticalBarsSizedFromDemand: Boolean? = null,
     val boundaryElementType: BoundaryElementType?,
     val boundaryElementReinforcement: RebarResult?,
     // Shear
@@ -91,14 +118,28 @@ data class ShearWallResult(
     val concreteShearCapacity: Double,     // kN
     val steelShearCapacity: Double,        // kN
     val horizontalReinforcement: RebarResult,
+    /** true when the horizontal bars were sized from the shear demand, false when the minimum ratio set them,
+     *  null when the engine that produced this result does not state it. */
+    val horizontalBarsSizedFromDemand: Boolean? = null,
     // Stability
     val slendernessOk: Boolean,
     val slendernessRatio: Double,
     // Coupling beam (if applicable)
     val couplingBeamResult: CouplingBeamResult?,
     // Quantities
+    /** One storey: the unit the bar layout repeats in. Not a figure a project total may add. */
     val concreteVolumePerStory: Double,    // m³
+    /** One storey: see [concreteVolumePerStory]. */
     val steelWeightPerStory: Double,       // kg
+    /**
+     * The whole wall over every storey (numberOfStories x wallHeight), which is the member the checks in this
+     * result are made on. This is the pair a project total adds, beside the whole-member figures of the other
+     * pages. Vertical bars are counted over the full height with no laps, and the horizontal layers at the full
+     * height, not as the per-storey count times the number of storeys: the per-storey count carries a layer at
+     * the top of every storey, so multiplying it would count each floor level twice.
+     */
+    val concreteVolumeTotal: Double,       // m³
+    val steelWeightTotal: Double,          // kg
     // Warnings & notes
     val warnings: List<String> = emptyList(),
     val codeNotes: List<String> = emptyList(),
@@ -116,7 +157,9 @@ data class ShearWallResult(
     val verdict: ShearWallVerdict =
         if (safetyChecks.any { !it.isSafe }) ShearWallVerdict.FAIL
         else if (!isSafe || !sourceVerified || unassessed.isNotEmpty()) ShearWallVerdict.INCOMPLETE
-        else ShearWallVerdict.PASS
+        else ShearWallVerdict.PASS,
+    /** The basis the page was designed on, as values; null when the engine that produced this result does not state it. */
+    val basis: ShearWallBasis? = null
 )
 
 data class ShearWallSafetyCheck(
