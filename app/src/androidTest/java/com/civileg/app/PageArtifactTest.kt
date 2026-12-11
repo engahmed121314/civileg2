@@ -150,6 +150,17 @@ class PageArtifactTest {
     }
 
     /**
+     * The inputs the footing sheet's pre-registration was written for, frozen.
+     *
+     * A pre-registration that follows its case predicts nothing, so this sentence is not derived from the
+     * typed list: if the case's inputs change, the two disagree, 08-direction.txt prints both, and the case
+     * fails. That is how the fcu 39.5 error was caught the first time - by a person noticing the prediction
+     * described a case that no longer existed - and it should not depend on a person noticing.
+     */
+    private val footingPreregisteredInputs =
+        "colWidth 300, colLength 600, fcu 37, fy 360, soilCapacity 150, axialLoad 1260, axialServiceLoad 840"
+
+    /**
      * Isolated footings. The page reported for a notes block drawn on top of itself and a schedule
      * total row overlapping a bar row, in both the DXF and the PDF. These artifacts are the evidence;
      * reading them is check-sheet-overlaps.py's job, not this case's.
@@ -220,6 +231,12 @@ class PageArtifactTest {
                 if (s.parseError != null || s.entities <= 0) {
                     k.failures += "DXF: the drawing has no readable entities (" + (s.parseError ?: "0 entities") + ")"
                 }
+                val caseInputs = typed.joinToString(", ") { it.first + " " + it.second }
+                if (caseInputs != footingPreregisteredInputs) {
+                    k.failures += "the footing pre-registration in 08-direction.txt was written for " +
+                        footingPreregisteredInputs + " and this case typed " + caseInputs +
+                        ", so the prediction cannot judge this sheet"
+                }
                 k.write("08-direction.txt", directionStatement(dxf, typed))
             }
         }
@@ -227,7 +244,18 @@ class PageArtifactTest {
         k.step("input change") {
             val before = k.dump("04-before-input-change")
             val beforeLines = before.lines().filter { it.isNotBlank() }.toSet()
-            setTaggedField("axialLoad", "1800")
+            // The record is the page's own value, not a literal. 04-before-input-change and 06-input-change
+            // describe one instant, and a hardcoded from= made them disagree while both read as measurements:
+            // 04-before said Pu 1260 and 06 said from=1500, because the case typed 1260 and the literal was
+            // left over from the version that typed 1500. The value the case typed is read from the typed
+            // list, checked against the page, and printed as the page showed it.
+            val typedValue = typed.first { it.first == "axialLoad" }.second
+            val from = fieldShows("axialLoad")
+            if (from.trim() != typedValue) {
+                k.failures += "input change: axialLoad was typed " + typedValue + " and the page holds " + from
+            }
+            val to = "1800"
+            setTaggedField("axialLoad", to)
             k.hideKeyboard()
             val beforeDesign = k.screenTexts()
             k.tap(k.R_("footing_design_now"))
@@ -235,13 +263,16 @@ class PageArtifactTest {
             val after = k.dump("05-after-input-change")
             val changed = after.lines().filter { it.isNotBlank() && it !in beforeLines }
             k.write("06-input-change.txt",
-                "field=axialLoad\nfrom=1500\nto=1800\nlines_before=" + beforeLines.size +
+                "field=axialLoad\nfrom=" + from + "\nto=" + to +
+                    "\nshows_after_typing=" + fieldShows("axialLoad") +
+                    "\nlines_before=" + beforeLines.size +
                     "\nlines_changed=" + changed.size + "\nresponded=" + changed.isNotEmpty() +
                     "\n\n" + changed.joinToString("\n")
             )
             k.shot("07-input-change")
             if (changed.isEmpty()) {
-                k.failures += "input change: axialLoad 1500 -> 1800 left every visible line of the page unchanged"
+                k.failures += "input change: axialLoad " + from + " -> " + to +
+                    " left every visible line of the page unchanged"
             }
         }
     }
@@ -460,7 +491,8 @@ class PageArtifactTest {
         text.appendLine("# 4. the pre-registration this image is checked against, quoted with the commit that holds it")
         text.appendLine("prediction_commit=475870b66, in this base. Its body carries the superseded numbers: fcu 39.5, 26 bars of dia 18 at 125 mm, 21 of dia 16 at 100 mm, and the 38.13 to 40.90 window. Read the amendment below before reading that body")
         text.appendLine("prediction_engine_commit=93e003818, footing sheet: each mark carries the direction it belongs to, and the three frames are named. It introduces barDiaMmMark2 and yb2 = cover + dia1 + dia2 / 2.0, and it is an ancestor of the base a96fcd398")
-        text.appendLine("prediction_inputs=colWidth 300, colLength 600, fcu 37, fy 360, soilCapacity 150, axialLoad 1260, axialServiceLoad 840, rebar diameter and spacing chosen by the engine, which the page takes as no input and prints on the result card")
+        text.appendLine("prediction_inputs=" + footingPreregisteredInputs + ", rebar diameter and spacing chosen by the engine, which the page takes as no input and prints on the result card")
+        text.appendLine("case_inputs=" + typed.joinToString(", ") { it.first + " " + it.second })
         text.appendLine("prediction_plan=2050 by 3150 mm at a net 135 kPa")
         text.appendLine("prediction_mark1=29 bars of dia 18 at 111 mm: the short direction, running along the width and spaced across the length")
         text.appendLine("prediction_mark2=21 bars of dia 16 at 100 mm: the long direction, running along the length and spaced across the width")
@@ -838,7 +870,7 @@ class PageArtifactTest {
 
     private fun setTaggedField(id: String, value: String) {
         val tag = hasTestTag("field_" + id)
-        rule.waitUntil(20000) {
+        rule.waitUntil(SampleKit.COMPOSE_WAIT_MS) {
             runCatching { rule.onAllNodes(hasScrollAction())[0].performScrollToNode(tag) }
             rule.onAllNodes(tag).fetchSemanticsNodes().isNotEmpty()
         }
