@@ -51,10 +51,10 @@ object BeamNoteArabic {
                 "ECP 203-2025 جدول 4-1 ومعادلة 4-4). مطلوب حديد ضغط (معادلتا 4-6 و4-7)"
         }
         if (text.startsWith("Lever arm discriminant")) {
-            return "مميز ذراع العزم ≤ 0 — يُستخدم z = 0.7d (ECP 203-2025 البند 4-2-1-2-4-د؛ مطلوب تسليح مزدوج)"
+            return "مميز ذراع العزم ≤ 0 — يُستخدم z = 0.7d (ECP 203-2025 البند 4-2-1-2-د؛ مطلوب تسليح مزدوج)"
         }
         if (text.startsWith("Minimum reinforcement applied per ECP 203-2025")) {
-            return "طُبِّق أقل حديد وفق ECP 203-2025 البند 4-2-1-2-4-ح فقرة 1 ومعادلة 4-9 (النسب على b×d)"
+            return "طُبِّق أقل حديد وفق ECP 203-2025 البند 4-2-1-2-ح فقرة 1 ومعادلة 4-9 (النسب على b×d)"
         }
 
         // ── Bar layout: an app rule, said as one ──

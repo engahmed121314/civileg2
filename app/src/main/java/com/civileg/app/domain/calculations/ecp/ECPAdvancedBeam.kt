@@ -791,7 +791,7 @@ class ECPAdvancedBeam {
         val leverArm = d * 0.5
         var astFlexure = Mu / (fsDesign * leverArm)
 
-        // حد أدنى للتسليح الطولي (ECP 203-2025 6-3-2-4-أ: نسبة التسليح الرئيسي لا تقل عما ورد في 4-2-1-2-4-ح)
+        // حد أدنى للتسليح الطولي (ECP 203-2025 6-3-2-4-أ: نسبة التسليح الرئيسي لا تقل عما ورد في 4-2-1-2-ح)
         val Ag = width * d
         val minLongSteel = 0.0025 * Ag
         astFlexure = max(astFlexure, minLongSteel)
