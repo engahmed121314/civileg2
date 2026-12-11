@@ -45,8 +45,6 @@ class FlatSlabViewModel @Inject constructor(
     fun setUnitPrices(concrete: Double?, steel: Double?) { unitPriceConcrete = concrete; unitPriceSteel = steel }
     private var lastCode: DesignCode = DesignCode.ECP   // code the shown result was computed with; the PDF header names it
 
-    // Pending drawing bitmap for PDF export (set by UI before export)
-    var pendingDrawingBitmap: android.graphics.Bitmap? = null
 
 
     /**
@@ -96,7 +94,6 @@ class FlatSlabViewModel @Inject constructor(
 
         viewModelScope.launch {
             _isLoading.value = true
-            pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
             _error.value = null
             _errorMessage.value = null
             try {
@@ -282,20 +279,19 @@ class FlatSlabViewModel @Inject constructor(
 
                 // One detailing pass per export: the same rows feed the sheet and the report's BBS page.
                 val bbsEntries = flatSlabBbsEntries(res, input)
-                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing(bbsEntries)) ?: pendingDrawingBitmap ?: runCatching {
-                    com.civileg.app.shared.reporting.PdfDrawingGenerator.generateSlabDrawingByType(
-                        slabType = com.civileg.app.domain.calculations.utils.CalculatorEngine.SlabType.FLAT,
-                        spanX = input.lx, spanY = input.ly, spansInMm = true, thickness = input.slabThickness,
-                        mainDia = res.columnStripBotRebar.diameter.toDouble(),
-                        mainSpacing = res.columnStripBotRebar.spacing.toDouble(),
-                        distDia = res.middleStripBotRebar.diameter.toDouble(),
-                        distSpacing = res.middleStripBotRebar.spacing.toDouble(),
-                        cover = input.clearCover,
-                        dropPanelSize = maxOf(input.dropSizeX, input.dropSizeY),
-                        dropPanelThickness = input.dropThickness,
-                        columnSize = input.columnWidth
-                    )
-                }.getOrNull()
+                // The report carries the sheet drawing, or it carries no drawing at all. Behind this used to stand
+                // two more drawings - a capture of the card, then an iText sketch - so a failed render silently
+                // printed a different picture of the same design.
+                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing(bbsEntries))
+                if (drawingBitmap == null) {
+                    kotlinx.coroutines.withContext(Dispatchers.Main) {
+                        _error.value = "PDF not produced: the drawing could not be rendered. The design is unaffected"
+                        _errorMessage.value = "PDF not produced: the drawing could not be rendered. The design is unaffected / لم يتم إنشاء التقرير: تعذر رسم اللوحة. التصميم نفسه سليم."
+                        _isExporting.value = false
+                        onComplete(null)
+                    }
+                    return@launch
+                }
 
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير تصميم البلاطة المسطحة",
@@ -317,7 +313,6 @@ class FlatSlabViewModel @Inject constructor(
                     drawingBitmap = drawingBitmap,
                     outputPath = file.absolutePath
                 ).pdfFile
-                pendingDrawingBitmap = null  // consume after use
 
                 kotlinx.coroutines.withContext(Dispatchers.Main) {
                     generated?.let { com.civileg.app.utils.ExportUtils.openPdf(context, it) }

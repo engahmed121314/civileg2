@@ -3443,6 +3443,7 @@
     <string name="fs_view_sec_a">قطاع A-A</string>
     <string name="fs_view_sec_b">قطاع B-B</string>
     <string name="fs_view_bbs">جدول الحديد</string>
+    <string name="fs_view_sheet">اللوحة</string>
     <string name="fs_panel_plan_subtitle">مسقط لوحة البلاطة المسطحة</string>
     <string name="chk_fs_punch_conc_318">القص الثاقب، الخرسانة فقط (Table 22.6.5.2): يلزم مسامير قص</string>
     <string name="chk_fs_punch_studs_318">القص الثاقب مع مسامير القص (22.6.6, 22.6.8)</string>
