@@ -40,6 +40,14 @@ class ShearWallBlankDefaultsTest {
     }
 
     @Test
+    fun theWallClassStartsUnanswered() {
+        // No class, no answer to the two questions it comes from: an unanswered class is not an ordinary wall.
+        assertNull(fresh.lateralSystemWall)
+        assertNull(fresh.coupledByBeams)
+        assertNull(fresh.wallType)
+    }
+
+    @Test
     fun nothingIsDesignedBeforeAnythingIsEntered() {
         assertNull(fresh.result)
         assertFalse("an empty page cannot hold a stale result", fresh.inputsChanged())

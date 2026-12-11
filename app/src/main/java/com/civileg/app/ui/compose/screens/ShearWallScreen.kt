@@ -135,19 +135,54 @@ fun ShearWallScreen(
                         AppText(stringResource(R.string.sw_wall_type), style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                         Spacer(Modifier.height(8.dp))
+                        // The code asks for the wall's role, not for a name: ECP 203-2025 6-8-3-1 applies 6-8-3 to
+                        // ductile structural walls that are part of the structural system resisting the lateral
+                        // earthquake loads, and limits 6-5 to walls outside that system. So the page asks the role
+                        // and the engine takes the class the answers give. Nothing is selected at the start, and an
+                        // unanswered class is not an ordinary wall.
+                        AppText("Is this wall part of the lateral earthquake-resisting system? / هل هذا الحائط جزء من نظام مقاومة الزلازل الجانبي؟",
+                            style = MaterialTheme.typography.bodySmall)
+                        Spacer(Modifier.height(6.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                            WallType.entries.forEach { type ->
-                        FilterChip(
-                            selected = uiState.wallType == type,
-                            onClick = { viewModel.updateWallType(type) },
-                            label = {
-                                AppText(type.name, style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = if (uiState.wallType == type) FontWeight.Bold else FontWeight.Normal)
-                            },
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
+                            listOf(true to "Yes / نعم", false to "No / لا").forEach { (answer, label) ->
+                                FilterChip(
+                                    selected = uiState.lateralSystemWall == answer,
+                                    onClick = { viewModel.updateLateralSystemWall(answer) },
+                                    label = {
+                                        AppText(label, style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = if (uiState.lateralSystemWall == answer) FontWeight.Bold else FontWeight.Normal)
+                                    },
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                        if (uiState.lateralSystemWall == true) {
+                            Spacer(Modifier.height(8.dp))
+                            AppText("Linked to an adjacent wall by coupling beams? (6-8-3-7) / هل الحائط مرتبط بحائط مجاور بكمرات ربط؟",
+                                style = MaterialTheme.typography.bodySmall)
+                            Spacer(Modifier.height(6.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                listOf(true to "Yes / نعم", false to "No / لا").forEach { (answer, label) ->
+                                    FilterChip(
+                                        selected = uiState.coupledByBeams == answer,
+                                        onClick = { viewModel.updateCoupledByBeams(answer) },
+                                        label = {
+                                            AppText(label, style = MaterialTheme.typography.labelLarge,
+                                                fontWeight = if (uiState.coupledByBeams == answer) FontWeight.Bold else FontWeight.Normal)
+                                        },
+                                        shape = RoundedCornerShape(10.dp),
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                            }
+                        }
+                        // The class the answers give, in the print's words: a reader sees which basis the numbers
+                        // come from without having to know what the page calls it.
+                        uiState.wallType?.let { type ->
+                            Spacer(Modifier.height(6.dp))
+                            AppText("Wall class: ${type.sheetBasis}", style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary)
                         }
 
                         Spacer(Modifier.height(12.dp))
@@ -225,7 +260,7 @@ fun ShearWallScreen(
                         else "Clear storey height hu for the bw >= hu/10 rule (6-8-3-2)")
             }
 
-            if (uiState.wallType != WallType.ORDINARY) {
+            if (uiState.isDuctileWall) {
                 item {
                     DesignInputField(uiState.shearDepth, "d for shear (mm) - optional",
                         { viewModel.updateShearDepth(it) }, Modifier.fillMaxWidth(),
@@ -235,7 +270,7 @@ fun ShearWallScreen(
                 }
             }
 
-            if (uiState.wallType != WallType.ORDINARY && uiState.designCode == "ECP") {
+            if (uiState.isDuctileWall && uiState.designCode == "ECP") {
                 item {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         DesignInputField(uiState.endBarCount, "End bars per end - optional",
@@ -294,7 +329,7 @@ fun ShearWallScreen(
             // ── Coupling beam: not collected, because this page does not design it ──
             // Three dimensions for a beam the page does not design read as a design that happened. The beam is its own
             // row of work (designed and printed, or stated as not designed); until then the page says so here.
-            if (uiState.wallType == WallType.COUPLED) {
+            if (uiState.isCoupledWall) {
                 item {
                     Card(
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
