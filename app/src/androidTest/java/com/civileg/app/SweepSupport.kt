@@ -389,6 +389,11 @@ object PageLabels {
         "stairs" to listOf("pdf_report"),
         "retaining_wall" to listOf("pdf_report"),
         "seismic" to listOf("pdf_report"),
+        // The steel warehouse page: the artifact case used to reach this label through a fallback that happened to
+        // land on it, which is not the same as the page being known to have it. Named here so the two id sets can
+        // be checked against each other; the warehouse screen's own export control still needs a read to confirm
+        // it is this one and not the member tab's.
+        "steel" to listOf("pdf_report"),
         "pile_foundation" to listOf("pile_pdf_report"),
         "strip_foundation" to listOf("export_pdf"),
         "raft_foundation" to listOf("export_pdf"),

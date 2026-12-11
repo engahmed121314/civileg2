@@ -147,7 +147,7 @@ class PageArtifactTest {
             )
         }
 
-        k.step("declared continuity report") { pdfStep(k, "08-continuity-report") }
+        k.step("declared continuity report") { pdfStep(k, "08-continuity-report", "pdf_report", null, "stairs") }
     }
 
     /**
@@ -268,7 +268,7 @@ class PageArtifactTest {
         // export also starts from a settled foreground, so no step inherits the previous step's sheet.
         k.step("dxf") { dxfStep(k, hasText("DXF")) }
         k.settleForeground()
-        k.step("pdf") { pdfStep(k) }
+        k.step("pdf") { pdfStep(k, "02-report", "pdf_report", null, "seismic") }
 
         k.step("input change") {
             // Re-open the page before probing it. The export steps recover the foreground by going back,
@@ -489,10 +489,20 @@ class PageArtifactTest {
     private fun pdfStep(
         k: SampleKit,
         name: String = "02-report",
-        label: String = "pdf_report",
-        literal: String? = null
+        label: String? = null,
+        literal: String? = null,
+        id: String = ""
     ) {
-        val pdf = k.export(name, if (literal != null) k.L(literal) else k.R_(label))
+        // No default label. The fallback that used to be here read PageLabels by the artifact case id, missed for
+        // every case whose id is not the sweep's page id, and then spent 20 s waiting for "pdf_report" on a page
+        // that never had it - so the run reported the strip page had no export while both its buttons were on
+        // screen. A case that names nothing now says so in one line, with what the sweep's table knows.
+        if (label == null && literal == null) {
+            k.failures += "PDF: the case for \"" + id + "\" names no report control, so the step looked for nothing " +
+                "and waited for nothing. Name it in the spec's pdfRes or pdfText." + pageLabelsHint(id)
+            return
+        }
+        val pdf = k.export(name, if (literal != null) k.L(literal) else k.R_(label!!))
         if (pdf != null) {
             val pages = pdfPageCount(pdf)
             val readable = pdf.length() > 1000 && pages > 0
@@ -525,22 +535,37 @@ class PageArtifactTest {
      * failure exactly as before. waffle_slab, hordi_slab, post_tensioned and steel carry no DXF control on the
      * page at all, and one of them is the negative case for this check.
      */
-    private fun dxfButtonMissing(k: SampleKit, name: String, button: SemanticsMatcher): Boolean {
-        if (rule.onAllNodes(button).fetchSemanticsNodes().isNotEmpty()) return false
+    private fun dxfButtonMissing(
+        k: SampleKit, name: String, button: SemanticsMatcher,
+        what: String = "the shared drawing toolbar icon (drawing_export_dxf_desc)"
+    ): Boolean {
         // The walk, not a look: scrollTo throws when it reaches the end of the page without finding the control.
         runCatching { k.scrollTo(button) }
         rule.waitForIdle()
         if (rule.onAllNodes(button).fetchSemanticsNodes().isNotEmpty()) return false
         k.write(name + ".txt",
-            "file=none\nreason=the page offers no export button, and its contract still asks for " + name + "\n"
+            "file=none\nreason=the page offers no export button, and its contract still asks for " + name +
+                "\nlooked_for=" + what + "\n"
         )
-        k.failures += "DXF: the page offers no export button, and its contract still asks for " + name
+        k.failures += "DXF: the page offers no export button, and its contract still asks for " + name +
+            ". Looked for " + what + "."
         return true
     }
 
+    /** What the sweep's own table says about a page id, so a failure can name the label it looked for. */
+    private fun pageLabelsHint(id: String): String {
+        val res = PageLabels.pdfRes[id]?.firstOrNull()
+        val lit = PageLabels.pdfLiteral[id]?.firstOrNull()
+        return when {
+            res != null -> " PageLabels carries \"" + res + "\" under \"" + id + "\"."
+            lit != null -> " PageLabels carries the literal \"" + lit + "\" under \"" + id + "\"."
+            else -> " PageLabels has no entry for \"" + id + "\" either, so this page's report button has never been named anywhere."
+        }
+    }
+
     /** The page's exported DXF: taps its export button and records what the drawing contains. */
-    private fun dxfStep(k: SampleKit, button: SemanticsMatcher) {
-        if (dxfButtonMissing(k, "03-drawing", button)) return
+    private fun dxfStep(k: SampleKit, button: SemanticsMatcher, what: String = "the shared drawing toolbar icon (drawing_export_dxf_desc)") {
+        if (dxfButtonMissing(k, "03-drawing", button, what)) return
         val dxf = exportDxf(k, "03-drawing", button)
         if (dxf == null) {
             k.failures += "DXF: no .dxf file appeared in the app documents folder"
@@ -727,6 +752,19 @@ class PageArtifactTest {
          */
         val dxfText: String? = null,
         /**
+         * The page's report control, named by the case rather than looked up: the string resource name, or the
+         * literal text for a page that labels its button in the screen source. Null on both means the case has
+         * not named one, and the PDF step fails saying so instead of guessing.
+         *
+         * The fallback this replaces read PageLabels.pdfRes[id], missed for every case whose id is not the
+         * sweep's page id ("strip" against "strip_foundation", and the same for raft and pile), fell back to
+         * "pdf_report", and then waited 20 s for a label the page never had. Run 48817203927 reported the strip
+         * page had no export while both its buttons were in the dump at top=11022.
+         */
+        val pdfRes: String? = null,
+        /** The report control's literal text, for a page whose button carries no string resource. */
+        val pdfText: String? = null,
+        /**
          * What the drawing frame is captured around. Null anchors it on the DXF control, which sits on the
          * drawing card of the interactive pages. A page whose drawing is a card in the result list names a text
          * that sits on that card instead.
@@ -734,10 +772,67 @@ class PageArtifactTest {
         val drawingAnchor: String? = null
     )
 
+    /**
+     * Every page the artifact matrix runs, in the matrix's own order (.github/workflows/page-artifacts.yml
+     * PAGES). Stairs, footing and seismic have their own case functions rather than a PageSpec, and their report
+     * controls are named there; the rest are checked against specFor below.
+     */
+    private val CASE_IDS = listOf(
+        "stairs", "footing", "seismic", "beam", "column", "slab", "strip", "raft", "strap_footing", "pile",
+        "retaining_wall", "shear_wall", "tank", "steel", "hordi_slab", "flat_slab", "waffle_slab", "post_tensioned"
+    )
+    private val DEDICATED_CASES = setOf("stairs", "footing", "seismic")
+
+    /**
+     * Every case names the report control it drives.
+     *
+     * The lookup this replaces read PageLabels.pdfRes[caseId], which keys the sweep's page ids: "strip" against
+     * "strip_foundation", "raft" against "raft_foundation", "pile" against "pile_foundation". Every one of those
+     * missed, fell back to "pdf_report", and waited 20 s for a label the page never had, so run 48817203927
+     * reported the strip page had no export while its own dump carried both buttons. A fallback that lands on
+     * something real for one page (steel, whose button does say pdf_report) is not evidence that it lands for
+     * another, so no case may lean on one.
+     */
+    @Test
+    fun everyArtifactCaseNamesItsOwnReportControl() {
+        val problems = ArrayList<String>()
+        for (id in CASE_IDS) {
+            if (id in DEDICATED_CASES) continue
+            val s = runCatching { specFor(id) }.getOrNull()
+            if (s == null) { problems += id + ": no PageSpec, and not one of the dedicated cases"; continue }
+            if (s.pdfRes == null && s.pdfText == null) problems += id + ": names no report control." + pageLabelsHint(id)
+        }
+        assertEquals("every artifact case must name the report control it drives:\n" + problems.joinToString("\n"),
+            0, problems.size)
+    }
+
+    /**
+     * The artifact case ids and the sweep's page ids are two name spaces, and the three places they differ are
+     * declared here rather than left to a fallback. A case id added to the matrix without either an entry in
+     * PageLabels or a line in this map fails here, before a run spends twenty minutes finding out.
+     */
+    @Test
+    fun theArtifactIdsAndTheSweepIdsAreDeclaredNotGuessed() {
+        val sweepIdOf = mapOf("strip" to "strip_foundation", "raft" to "raft_foundation", "pile" to "pile_foundation")
+        val problems = ArrayList<String>()
+        for (id in CASE_IDS) {
+            if (sweepIdOf.containsKey(id)) continue
+            if (PageLabels.pdfRes.containsKey(id) || PageLabels.pdfLiteral.containsKey(id)) continue
+            problems += id + ": no PageLabels entry and no declared sweep id"
+        }
+        for ((artifact, sweep) in sweepIdOf) {
+            if (!PageLabels.pdfRes.containsKey(sweep) && !PageLabels.pdfLiteral.containsKey(sweep))
+                problems += artifact + ": declared as \"" + sweep + "\", which PageLabels does not carry"
+        }
+        assertEquals("the two id sets must be joined by a declared map, not by a fallback:\n" + problems.joinToString("\n"),
+            0, problems.size)
+    }
+
     /** The page ids of this batch, each with the recipe its case runs. */
     private fun specFor(id: String): PageSpec = when (id) {
         // Tagged forms (ValidatedNumberField): the same tags the footing and stairs cases use.
         "beam" -> PageSpec(
+            pdfRes = "pdf_report",
             open = "home_beam", design = "beam_design_now",
             tagged = listOf(
                 "span" to "6.0", "width" to "300", "height" to "500", "deadLoad" to "15",
@@ -756,6 +851,7 @@ class PageArtifactTest {
             grade = 420
         )
         "column" -> PageSpec(
+            pdfRes = "pdf_report",
             open = "home_column_biaxial", design = "column_design_now",
             tagged = listOf(
                 "width" to "300", "depth" to "300", "height" to "3.0", "deadLoad" to "350",
@@ -764,6 +860,7 @@ class PageArtifactTest {
             changeTag = "deadLoad", changeFrom = "350", changeTo = "450"
         )
         "slab" -> PageSpec(
+            pdfRes = "pdf_report",
             open = "home_slab", design = "slab_design_now",
             tagged = listOf(
                 "shortSpan" to "4.0", "longSpan" to "5.0", "thickness" to "150", "deadLoad" to "6.0",
@@ -774,6 +871,8 @@ class PageArtifactTest {
         // Label-driven forms: the labels and values StripSampleUiTest, RaftSampleUiTest, TankSampleUiTest
         // and FlatSlabSampleUiTest already drive on a device, reused here rather than guessed.
         "strip" -> PageSpec(
+            pdfRes = "export_pdf",
+            dxfText = "DXF",
             open = "strip_title", design = "calculate",
             labels = listOf(
                 "Width B (mm, across)" to "1000", "Thickness (mm)" to "700",
@@ -783,6 +882,7 @@ class PageArtifactTest {
             changeLabel = "Thickness (mm)", changeFrom = "700", changeTo = "800"
         )
         "raft" -> PageSpec(
+            pdfRes = "export_pdf",
             open = "raft_title", design = "calculate",
             labels = listOf("Length L (mm, y)" to "3000", "Cover (optional)" to "50"),
             rows = listOf(
@@ -794,11 +894,13 @@ class PageArtifactTest {
             changeLabel = "Length L (mm, y)", changeFrom = "3000", changeTo = "3600"
         )
         "tank" -> PageSpec(
+            pdfRes = "pdf_report",
             open = "home_tank", design = "tank_start_design",
             labels = listOf("Height (m)" to "3.5", "Steel fy (MPa)" to "400"),
             changeLabel = "Height (m)", changeFrom = "3.5", changeTo = "4.0"
         )
         "flat_slab" -> PageSpec(
+            pdfText = "PDF Report",
             open = "home_flat_slab", design = "fs_design_button",
             labels = listOf("Slab Thk (mm)" to "250"),
             changeLabel = "Slab Thk (mm)", changeFrom = "250", changeTo = "200"
@@ -807,6 +909,7 @@ class PageArtifactTest {
         // component (DesignInputField, StrapInputField, NumberField) rather than a tagged form. The label
         // text below is the English string each screen passes to that component.
         "retaining_wall" -> PageSpec(
+            pdfRes = "pdf_report",
             open = "home_retaining_wall", design = "rw_analyze",
             labels = listOf(
                 "Height (m)" to "3.0", "Wall Length (m)" to "6.0", "Soil Density (kN/m\u00b3)" to "18",
@@ -816,6 +919,7 @@ class PageArtifactTest {
             changeLabel = "Height (m)", changeFrom = "3.0", changeTo = "4.0"
         )
         "waffle_slab" -> PageSpec(
+            pdfText = "Export PDF",
             open = "home_waffle_slab", design = "waffle_slab_design_button",
             labels = listOf("Lx (mm)" to "5000", "Ly (mm)" to "6000"),
             changeLabel = "Lx (mm)", changeFrom = "5000", changeTo = "5500"
@@ -836,6 +940,8 @@ class PageArtifactTest {
         // carries drawing_export_dxf_desc: the report button is export_pdf (PageLabels already records that), the
         // DXF button is the literal "DXF", and the drawing the case frames is the card the view-mode chips sit on.
         "strap_footing" -> PageSpec(
+            pdfRes = "export_pdf",
+            dxfText = "DXF",
             open = "home_strap_footing", design = "calculate",
             labels = listOf(
                 "P1 (Edge) kN" to "600", "P2 (Int) kN" to "900", "Distance C/C (m)" to "4.0",
@@ -847,6 +953,8 @@ class PageArtifactTest {
             dxfText = "DXF", drawingAnchor = "Plan"
         )
         "shear_wall" -> PageSpec(
+            pdfRes = "sw_export_pdf",
+            dxfText = "DXF",
             open = "home_shear_wall", design = "sw_design_button",
             labels = listOf(
                 "Wall Length (mm)" to "3000", "Wall Thk (mm)" to "200",
@@ -857,6 +965,8 @@ class PageArtifactTest {
         // The post-tensioned page's labels are one literal bilingual string per field ("Span (m) / \u0627\u0644\u0628\u062d\u0631"),
         // so it is matched on the English half, and its design control is a literal too.
         "post_tensioned" -> PageSpec(
+            pdfText = "PDF",
+            dxfText = "DXF",
             open = "home_post_tensioned", designText = "Calculate",
             labelsSub = listOf(
                 "Span (m)" to "8.0", "Width (mm)" to "3000", "Depth (mm)" to "250",
@@ -867,6 +977,7 @@ class PageArtifactTest {
         // The hordi page has no numeric field to change: its inputs are dropdowns. The input change is a
         // selection, which is still a change of input the page has to respond to.
         "hordi_slab" -> PageSpec(
+            pdfRes = "hordi_btn_export_pdf",
             open = "home_hordi_slab", design = "hordi_slab_design_button",
             pickLabel = "Support condition (deflection check)", pickOption = "Simply supported",
             changeFrom = "the page default support condition", changeTo = "Simply supported"
@@ -874,8 +985,13 @@ class PageArtifactTest {
         // Left for the first run's dumps: the steel page is seventeen fields with labels split between
         // stringResource and a literal parameter, and the pile page keeps its selectors in read-only
         // dropdowns and its numbers in PileInputField. A read against a real 01-page dump beats a guess.
-        "pile" -> PageSpec(open = "home_pile", design = "pile_design_button")
-        "steel" -> PageSpec(open = "home_steel", design = "steel_design_warehouse")
+        "pile" -> PageSpec(open = "home_pile", design = "pile_design_button",
+            pdfRes = "pile_pdf_report")
+        // The steel page names pdf_report because that is the label the old fallback resolved to and its
+        // step passed on; it is named here rather than looked up, so a change on the page shows up as a
+        // failing case instead of as a fallback that happens to keep working.
+        "steel" -> PageSpec(open = "home_steel", design = "steel_design_warehouse",
+            pdfRes = "pdf_report")
         else -> throw AssertionError(
             "no artifact case is wired for page '" + id + "': add it to specFor() in PageArtifactTest " +
                 "and to the matrix in .github/workflows/page-artifacts.yml"
@@ -918,6 +1034,8 @@ class PageArtifactTest {
         // the interactive ones carry drawing_export_dxf_desc on a toolbar icon, the label-driven ones export from
         // buttons of their own, and a page whose drawing is a card in the result list anchors the frame on it.
         val dxfButton = s.dxfText?.let { hasText(it) and hasClickAction() } ?: k.RD("drawing_export_dxf_desc")
+        val dxfWhat = s.dxfText?.let { "the button whose text is \"" + it + "\"" }
+            ?: "the shared drawing toolbar icon (drawing_export_dxf_desc)"
         val drawingAnchor = s.drawingAnchor?.let { k.L(it) } ?: dxfButton
 
         k.step("drawing frame") {
@@ -929,15 +1047,11 @@ class PageArtifactTest {
         // pages label the button with a literal instead of a resource. Reading the table here is what keeps this
         // case and the sweep from disagreeing about where a page's report button is.
         k.step("pdf") {
-            pdfStep(
-                k, "02-report",
-                label = PageLabels.pdfRes[id]?.firstOrNull() ?: "pdf_report",
-                literal = PageLabels.pdfLiteral[id]?.firstOrNull()
-            )
+            pdfStep(k, "02-report", s.pdfRes, s.pdfText, id)
         }
 
         k.step("dxf") {
-            if (dxfButtonMissing(k, "03-drawing", dxfButton)) return@step
+            if (dxfButtonMissing(k, "03-drawing", dxfButton, dxfWhat)) return@step
             val dxf = exportDxf(k, "03-drawing", dxfButton)
             if (dxf == null) {
                 k.failures += "DXF: no .dxf file appeared in the app documents folder"
