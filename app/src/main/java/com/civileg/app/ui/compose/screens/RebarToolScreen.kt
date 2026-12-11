@@ -226,7 +226,7 @@ private fun WeightCalculatorTab(viewModel: RebarToolViewModel) {
             val context = androidx.compose.ui.platform.LocalContext.current
 
             AppButton(
-                label = "تصدير تقرير PDF برو (3 قطاعات)",
+                label = stringResource(R.string.export_pdf_pro_report),
                 onClick = { viewModel.exportToPdf(context, barDiameter = r.diameter) },
                 modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                 icon = Icons.Default.PictureAsPdf,
@@ -360,7 +360,7 @@ private fun DevelopmentLengthTab(viewModel: RebarToolViewModel) {
             val context = androidx.compose.ui.platform.LocalContext.current
 
             AppButton(
-                label = "تصدير تقرير PDF برو (3 قطاعات)",
+                label = stringResource(R.string.export_pdf_pro_report),
                 onClick = { viewModel.exportToPdf(context, barDiameter = diameter.toDoubleOrNull() ?: 16.0) },
                 modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                 icon = Icons.Default.PictureAsPdf,
@@ -487,7 +487,7 @@ private fun LapSpliceTab(viewModel: RebarToolViewModel) {
             val context = androidx.compose.ui.platform.LocalContext.current
 
             AppButton(
-                label = "تصدير تقرير PDF برو (3 قطاعات)",
+                label = stringResource(R.string.export_pdf_pro_report),
                 onClick = { viewModel.exportToPdf(context, barDiameter = diameter.toDoubleOrNull() ?: 16.0) },
                 modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                 icon = Icons.Default.PictureAsPdf,
