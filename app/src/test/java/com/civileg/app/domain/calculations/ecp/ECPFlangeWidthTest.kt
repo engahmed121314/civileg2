@@ -69,8 +69,11 @@ class ECPFlangeWidthTest {
             FlangeEquation.L_SECTION, FlangeContinuity.SIMPLY_SUPPORTED, 4000.0, false
         )
         assertEquals(970.0, l.value, 0.5)
+        // The T section takes a flange width above its slab term on purpose: b is one of the four printed
+        // candidates, so with b = 2000 the minimum is b and the assertion would test b, not 16 t_s. At
+        // b = 3000 the slab term 16 x 120 + 250 = 2170 is the smallest of 3000, 4250, 2170 and 2250.
         val t = engine.effectiveFlangeWidth(
-            2000.0, 120.0, 250.0, 20000.0,
+            3000.0, 120.0, 250.0, 20000.0,
             FlangeEquation.T_SECTION, FlangeContinuity.SIMPLY_SUPPORTED, 4000.0, false
         )
         assertEquals(2170.0, t.value, 0.5)
