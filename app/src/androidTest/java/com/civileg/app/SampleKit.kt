@@ -583,8 +583,16 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
     fun expect(case: String, vararg parts: String) {
         for (p in parts) if (!dumpHas(p)) failures += "EXPECT $case: text not found: $p"
     }
+    /**
+     * Asserts the page does not show these, translating each literal the way [expect] does.
+     *
+     * It used to compare the English literal against the dump directly, while [expect] and [dumpHas] both
+     * go through the en/ar map. On an Arabic page - which is every page in this suite - a literal that has
+     * an Arabic value could therefore never be found, so the assertion passed whatever the page showed. An
+     * absence check that cannot fail is worse than no check: it reads as evidence.
+     */
     fun expectAbsent(case: String, vararg parts: String) {
-        for (p in parts) if (lastDump.contains(p)) failures += "EXPECT $case: text unexpectedly present: $p"
+        for (p in parts) if (dumpHas(p)) failures += "EXPECT $case: text unexpectedly present: $p"
     }
 
     private fun pdfNames() = exportDirs.flatMap { it.listFiles().orEmpty().asIterable() }.map { it.name }.toSet()
