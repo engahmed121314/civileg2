@@ -238,7 +238,7 @@ object BeamDesignEngine {
             safetyChecks.add(SafetyCheckItem("Crack Width", crackResult.calculated, crackResult.allowable, "mm", crackResult.calculated <= crackResult.allowable, when(code) { DesignCode.ECP -> "ECP 203-2025 4-3-2" else -> "ACI 318 §24.5" }))
         }
         if (torsionalMoment > 0) {
-            safetyChecks.add(SafetyCheckItem("Torsion + Shear", torsionResult.combinedStress, torsionResult.combinedCapacity, "MPa", torsionResult.combinedStress <= torsionResult.combinedCapacity, when(code) { DesignCode.ECP -> "ECP 203 §4-2-7" else -> "ACI 318 §22.7" }))
+            safetyChecks.add(SafetyCheckItem("Torsion + Shear", torsionResult.combinedStress, torsionResult.combinedCapacity, "MPa", torsionResult.combinedStress <= torsionResult.combinedCapacity, when(code) { DesignCode.ECP -> "ECP 203 torsion with shear" else -> "ACI 318 §22.7" }))
         }
 
         val allWarnings = mutableListOf<String>()

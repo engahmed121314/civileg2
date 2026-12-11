@@ -224,7 +224,7 @@ object BeamDesignEnginePart2 {
 
         steps.add(CalculationStep(
             1, "Torsion Design",
-            codeReference = when(code) { DesignCode.ECP -> "ECP 203 §4-2-7" else -> "ACI 318 §22.7" },
+            codeReference = when(code) { DesignCode.ECP -> "ECP 203 torsion" else -> "ACI 318 §22.7" },
             formula = "τt + τv ≤ τmax\nAt/s = Tu/(2×Ao×fs×sinθ)\nAl = At/s × 2×(b+d)×(fs_t/fs_l)",
             formulaWithValues = "τv = ${String.format("%.3f", qu)} MPa\nτt = ${String.format("%.3f", vt)} MPa\nτv + τt = ${String.format("%.3f", combined)} MPa ≤ ${String.format("%.3f", capacity)} MPa → ${if (combined <= capacity) "OK" else "FAIL"}",
             result = "Torsion stirrups: additional legs required\nLongitudinal torsion: ${longBarCount}Ø${longBarDia}",
@@ -243,7 +243,7 @@ object BeamDesignEnginePart2 {
         )
     }
 
-    /** ECP 203-2025 4-2-3 torsion (Eq 4-27, 4-28, 4-57 to 4-63), see [com.civileg.app.domain.calculations.ecp.ECPTorsion]. */
+    /** ECP 203-2025 torsion (Eq 4-27, 4-28, 4-57 to 4-63), see [com.civileg.app.domain.calculations.ecp.ECPTorsion]. */
     private fun designTorsionEcp(
         b: Double, h: Double, d: Double, Tu: Double, Vu: Double, fcu: Double, fy: Double, cover: Double
     ): TorsionDesignResult {

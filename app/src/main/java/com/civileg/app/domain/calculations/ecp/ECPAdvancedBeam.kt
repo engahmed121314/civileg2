@@ -1463,7 +1463,7 @@ class ECPAdvancedBeam {
         InputGuard.positive("depth", depth)
         InputGuard.notNull("loadCombination", loadCombination)
 
-        // ECP 203-2025 4-2-3 (Eq 4-28, 4-57 to 4-63, printed pp.4-18, 4-43..4-47) via ECPTorsion.
+        // ECP 203-2025 torsion (Eq 4-28, 4-57 to 4-63) via ECPTorsion.
         val b = min(width, depth)
         val h = max(width, depth)
         val r = ECPTorsion.design(designTorque, 0.0, b, h, COVER, fcu, fy)
