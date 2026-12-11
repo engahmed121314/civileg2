@@ -2711,6 +2711,24 @@ object ElementDxfDrawings {
         val panelLeft = csx + strapWidthMm * k + th * 8.0
         val sheetH = planCy + maxW / 2.0 + th * 8.0
         barShapesPanel(ex, panelLeft, sheetH, panelW, sheetH, shapes, "BAR SHAPES")
+        // Anchorage of the pad bars, from the column face to the bar end less cover, in the direction the bar runs. Pad 1
+        // is flush with the property line, so the property-line side has no length at all and the note says so instead of
+        // printing a number; the far side is checked normally. Pad 2 is centred on its column, so both sides are equal and
+        // the governing direction is the smaller of the two.
+        val padBars = ArrayList<FootingDevelopmentNote.Bar>()
+        if (pad1.bars > 0) {
+            padBars += FootingDevelopmentNote.Bar("pad 1 at the property line", pad1.diaMm, 0.0 - c)
+            padBars += FootingDevelopmentNote.Bar(
+                "pad 1 away from the property line", pad1.diaMm,
+                minOf(pad1.lengthMm - c - col1DepthMm, pad1.widthMm / 2.0 - col1WidthMm / 2.0 - c)
+            )
+        }
+        if (pad2.bars > 0) {
+            padBars += FootingDevelopmentNote.Bar(
+                "pad 2", pad2.diaMm,
+                minOf(pad2.lengthMm / 2.0 - col2DepthMm / 2.0 - c, pad2.widthMm / 2.0 - col2WidthMm / 2.0 - c)
+            )
+        }
         ex.notes(
             title, panelLeft + panelW, sheetH,
             "STRAP FOOTING",
@@ -2719,7 +2737,7 @@ object ElementDxfDrawings {
                 "COVER ${fmt(c)} mm AS USED IN THE CALC (CODE COVER NOT VERIFIED).",
                 "PAD BARS: ${pad1.bars} EACH WAY IN PAD 1, ${pad2.bars} EACH WAY IN PAD 2, STRAIGHT BETWEEN COVERS.",
                 "STRAP BARS RUN THE COLUMN SPACING, NO ANCHORAGE DRAWN: DETAILER. PRELIMINARY."
-            ) + (if (topRefusalNote.isNullOrBlank()) emptyList() else listOf(
+            ) + FootingDevelopmentNote.notes(code, fyMpa, fcuMpa, padBars) + (if (topRefusalNote.isNullOrBlank()) emptyList() else listOf(
                 "TOP MAT NOT PLACED - REFUSED BY THE BAR PLACEMENT CHECK: " + topRefusalNote
             )),
             topGap = th * 4.0

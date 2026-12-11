@@ -83,6 +83,29 @@ class FootingDevelopmentNoteTest {
     }
 
     @Test
+    fun `a bar with no length to develop gets the reason and no number`() {
+        for (available in listOf(0.0, -75.0)) {
+            val s = one("ECP", fy = 400.0, fcu = 30.0, db = 16.0, available = available)
+            assertTrue("the reason is named: $s", s.contains("no length to develop"))
+            assertTrue("the geometry is named: $s", s.contains("the column face is at the bar's end"))
+            assertFalse("no length is offered: $s", s.contains("required ld"))
+            assertFalse("no comparison is offered: $s", s.contains("OK"))
+            assertFalse("no comparison is offered: $s", s.contains("NOT SATISFIED"))
+        }
+    }
+
+    @Test
+    fun `the clamp does not silence the bars that do have a length`() {
+        val lines = FootingDevelopmentNote.notes(
+            "ECP", 400.0, 30.0,
+            listOf(Bar("pad 1 at the property line", 16.0, -75.0), Bar("pad 1 away from it", 16.0, 900.0))
+        )
+        assertEquals(2, lines.size)
+        assertTrue(lines[0].contains("no length to develop"))
+        assertTrue("the far side is still checked: ${lines[1]}", lines[1].contains("required ld 778 mm") && lines[1].endsWith("OK"))
+    }
+
+    @Test
     fun `no materials means no sentence at all`() {
         assertTrue(FootingDevelopmentNote.notes("ECP", 0.0, 30.0, listOf(Bar("1", 16.0, 900.0))).isEmpty())
         assertTrue(FootingDevelopmentNote.notes("ECP", 400.0, 0.0, listOf(Bar("1", 16.0, 900.0))).isEmpty())

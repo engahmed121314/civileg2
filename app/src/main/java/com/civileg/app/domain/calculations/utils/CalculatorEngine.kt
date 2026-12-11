@@ -428,7 +428,11 @@ class CalculatorEngine @Inject constructor(
         val stirrupSpacingMm: Double = 0.0,
         val col1WidthMm: Double = 0.0, val col1DepthMm: Double = 0.0,
         val col2WidthMm: Double = 0.0, val col2DepthMm: Double = 0.0,
-        val distanceMm: Double = 0.0
+        val distanceMm: Double = 0.0,
+        /** Cube strength the design was run at, MPa; 0 = not recorded and the sheet prints no anchorage note. */
+        val fcuMpa: Double = 0.0,
+        /** Steel yield the design was run at, MPa; 0 = not recorded, as [fcuMpa]. */
+        val fyMpa: Double = 0.0
     ) : Parcelable
 
     @Parcelize
@@ -3525,7 +3529,8 @@ class CalculatorEngine @Inject constructor(
                     formula = "", formulaWithValues = "", result = line,
                     codeReference = if (code == DesignCode.ECP) "ECP 203-2025 (strap: Eq 4-46 punching, Eq 4-30 shear, Table 4-1 K-method; other clauses not compared)" else codeNoteRef(code)
                 )
-            }
+            },
+            fcuMpa = fcu, fyMpa = fy
         )
     }
 

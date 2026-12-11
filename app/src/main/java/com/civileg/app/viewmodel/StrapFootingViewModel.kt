@@ -135,7 +135,10 @@ class StrapFootingViewModel @Inject constructor(
             topDiaMm = r.strapTopReinforcement.diameter.toDouble(),
             bottomBars = r.strapBottomReinforcement.numBars, bottomDiaMm = r.strapBottomReinforcement.diameter.toDouble(),
             stirrupDiaMm = r.stirrupDiaMm, stirrupSpacingMm = r.stirrupSpacingMm,
-            fyMpa = lastFy, fcuMpa = lastFcu,
+            // The design's own materials, carried on the result; the screen's values are the fallback for a result saved
+            // before the result carried them.
+            fyMpa = r.fyMpa.takeIf { it > 0.0 } ?: lastFy,
+            fcuMpa = r.fcuMpa.takeIf { it > 0.0 } ?: lastFcu,
             code = when (r.code) {
                 DesignCode.ACI -> "ACI"
                 DesignCode.SBC -> "SBC"
