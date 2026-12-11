@@ -1,6 +1,10 @@
 package com.civileg.app.domain.calculations.utils
 
 import com.civileg.app.domain.calculations.sbc.SBCColumn
+import com.civileg.app.domain.entities.CrackWidthCheckResult
+import com.civileg.app.domain.entities.CrackWidthNotComputedReason
+import com.civileg.app.domain.calculations.beam.EcpCrackWidth
+import com.civileg.app.domain.calculations.exposure.EcpExposureClass
 import com.civileg.app.utils.LocaleHelper
 import com.civileg.app.utils.SettingsManager
 import com.civileg.app.utils.SteelTables
@@ -231,7 +235,12 @@ class CalculatorEngine @Inject constructor(
         val shearCodeReview: @RawValue BeamShearCodeReview.Review? = null,
         val codeAcceptanceComplete: Boolean = false,
         /** Bent-up bars of a simply supported beam, placed by code rules; stirrups above are NOT reduced for them. */
-        val bentUp: com.civileg.app.domain.calculations.beam.BeamBentUpBars.Result? = null
+        val bentUp: com.civileg.app.domain.calculations.beam.BeamBentUpBars.Result? = null,
+        /**
+         * ECP 203 4-3-2 crack width at the service moment, or the reason it was not computed. Null only on a
+         * record saved before this field existed; a live design always sets it.
+         */
+        val crackWidthCheck: CrackWidthCheckResult? = null
     ) : Parcelable
 
     @Parcelize
@@ -2159,7 +2168,10 @@ class CalculatorEngine @Inject constructor(
         // The combination the beam is designed for. It defaults to gravity because every existing caller
         // designs gravity, and it is threaded to the engine instead of being assumed inside it: a seismic
         // combination reaches the 18.6.4.4 hoop requirements, and the result says which one was applied.
-        loadCombination: LoadCombination = LoadCombination.DEAD_LIVE
+        loadCombination: LoadCombination = LoadCombination.DEAD_LIVE,
+        // Table 4-11 class of the tension surface. Null means the engineer has not entered it: the crack-width
+        // limit is then unknown, so the check reports that it did not run instead of assuming a class.
+        exposureClass: EcpExposureClass? = null
     ): BeamResult {
         InputGuard.positive("width", width)
         InputGuard.positive("height", height)
@@ -2284,6 +2296,39 @@ class CalculatorEngine @Inject constructor(
         val rho = maxOf(
             topRes.astProvided, bottomRes.astProvided
         ) / (width * effectiveDepth)
+
+        // ── Crack width, ECP 203 4-3-2 ──
+        // A serviceability check reads the load the section carries, so this is the unfactored pair on the same
+        // face the flexure design reinforced - not the factored moment, which would report a width the beam never
+        // sees. The steel is the steel the design chose, so the row describes the section as built.
+        val serviceLoad = wDl + wLl
+        val serviceMoment = when (supportType) {
+            SupportType.CANTILEVER -> serviceLoad * lM.pow(2) / 2.0
+            SupportType.FIXED_FIXED -> serviceLoad * lM.pow(2) / 24.0
+            SupportType.FIXED_HINGED -> 9.0 * serviceLoad * lM.pow(2) / 128.0
+            SupportType.HINGED_HINGED, SupportType.ROLLER_HINGED -> serviceLoad * lM.pow(2) / 8.0
+        }
+        val tensionFace = if (supportType == SupportType.CANTILEVER) topRes else bottomRes
+        val crackWidthCheck: CrackWidthCheckResult =
+            if (code != DesignCode.ECP) {
+                CrackWidthCheckResult(
+                    notComputed = CrackWidthNotComputedReason.OUT_OF_SCOPE_FOR_SECTION,
+                    clause = EcpCrackWidth.CLAUSE
+                )
+            } else {
+                EcpCrackWidth.check(
+                    EcpCrackWidth.Inputs(
+                        sectionWidthMm = width,
+                        sectionDepthMm = height,
+                        effectiveDepthMm = effectiveDepth,
+                        steelAreaMm2 = tensionFace.astProvided,
+                        barDiameterMm = tensionFace.barDiameter,
+                        fcuMpa = fcu,
+                        serviceMomentKnm = serviceMoment,
+                        exposureClass = exposureClass
+                    )
+                )
+            }
         val defCheck = beamEngine.checkDeflection(
             span = span, totalDepth = height, reinforcementRatio = rho,
             supportCondition = supportType.toDomain(), fy = fy
@@ -2629,7 +2674,8 @@ class CalculatorEngine @Inject constructor(
             warnings = warnings + "\u062a\u0631\u0643\u064a\u0628 \u0627\u0644\u0623\u062d\u0645\u0627\u0644 \u0627\u0644\u0645\u0633\u062a\u062e\u062f\u0645 \u0641\u064a \u0627\u0644\u062a\u0635\u0645\u064a\u0645: " + loadCombination.description,
             codeNotes = codeNotes + "Design load combination applied: " + loadCombination.description + " (" + loadCombination.name + ")",
             calculationSteps = steps,
-            bentUp = bentUp
+            bentUp = bentUp,
+            crackWidthCheck = crackWidthCheck
         )
     }
 

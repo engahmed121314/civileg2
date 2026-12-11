@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import com.civileg.app.db.DesignRepository
 import com.civileg.app.domain.calculations.utils.BoqEstimator
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
+import com.civileg.app.domain.calculations.exposure.EcpExposureClass
 import com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter
 import com.civileg.app.shared.reporting.PdfDrawingGenerator
 import com.civileg.app.domain.calculations.ValidationNotes
@@ -96,7 +97,8 @@ class BeamViewModel @Inject constructor(
         fy: Double,
         preferredDiameter: Int,
         code: DesignCode,
-        supportType: CalculatorEngine.SupportType
+        supportType: CalculatorEngine.SupportType,
+        exposureClass: EcpExposureClass? = null
     ) {
         InputGuard.positive("width", width)
         InputGuard.positive("height", height)
@@ -133,7 +135,8 @@ class BeamViewModel @Inject constructor(
                     preferredDiameter = preferredDiameter,
                     code = code,
                     supportType = supportType,
-                    autoIncludeSelfWeight = true
+                    autoIncludeSelfWeight = true,
+                    exposureClass = exposureClass
                 )
                 
                 // Validate results for consistency & dead load logic
