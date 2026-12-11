@@ -61,7 +61,7 @@ class SlabVerdictPhrasePurgeTest {
         }
         val ecp = slab(DesignCode.ECP)
         assertTrue("the ECP note must name its clause",
-            ecp.suggestions.any { it.startsWith("Deflection: ") && it.contains("4-3-1-3-1") })
+            ecp.suggestions.any { it.startsWith("Deflection: ") && it.contains("4-3-1-3-4") })
     }
 
     @Test
