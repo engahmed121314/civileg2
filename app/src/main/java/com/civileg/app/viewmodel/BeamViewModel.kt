@@ -20,6 +20,8 @@ import com.civileg.app.domain.entities.GenericSafetyCheck
 import com.civileg.app.domain.calculations.InputGuard
 import javax.inject.Inject
 import com.civileg.app.utils.LocaleHelper
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @HiltViewModel
 class BeamViewModel @Inject constructor(
@@ -123,7 +125,7 @@ class BeamViewModel @Inject constructor(
                 lastFy = fy
                 lastSupportType = supportType
 
-                val res = calculatorEngine.designBeam(
+                val res = withContext(Dispatchers.Default) { calculatorEngine.designBeam(
                     width = width,
                     height = height,
                     span = span,
@@ -135,7 +137,7 @@ class BeamViewModel @Inject constructor(
                     code = code,
                     supportType = supportType,
                     autoIncludeSelfWeight = true
-                )
+                ) }
                 
                 // Validate results for consistency & dead load logic
                 val report = CalculationValidator.validateBeam(res)
