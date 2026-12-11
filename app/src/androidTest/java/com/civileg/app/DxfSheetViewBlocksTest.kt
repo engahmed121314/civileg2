@@ -18,8 +18,15 @@ import org.junit.Test
  */
 class DxfSheetViewBlocksTest {
 
-    private fun dxf(blocks: String, entities: String) = "\n0\nSECTION\n2\nBLOCKS\n" + blocks +
-        "\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n" + entities + "\n0\nENDSEC\n0\nEOF\n"
+    // No leading newline: the reader pairs lines two at a time, and a leading blank line shifts every pair by one,
+    // so the fixture would be parsed as garbage and the test would fail for its own reason rather than the reader's.
+    private fun dxf(blocks: String, entities: String) = buildString {
+        append("0\nSECTION\n2\nBLOCKS\n")
+        if (blocks.isNotBlank()) { append(blocks.trim('\n')); append("\n") }
+        append("0\nENDSEC\n0\nSECTION\n2\nENTITIES\n")
+        if (entities.isNotBlank()) { append(entities.trim('\n')); append("\n") }
+        append("0\nENDSEC\n0\nEOF\n")
+    }
 
     private val dimBlock = "\n0\nBLOCK\n2\n*D1\n70\n1\n10\n0.0\n20\n0.0\n" +
         "\n0\nLINE\n8\nDIMENSIONS\n10\n0.0\n20\n0.0\n11\n2050.0\n21\n0.0\n" +
