@@ -20,6 +20,7 @@ import com.civileg.app.domain.entities.GenericSafetyCheck
 import com.civileg.app.domain.calculations.InputGuard
 import javax.inject.Inject
 import com.civileg.app.utils.LocaleHelper
+import com.civileg.app.utils.ExportWarnings
 
 @HiltViewModel
 class SlabViewModel @Inject constructor(
@@ -232,7 +233,7 @@ class SlabViewModel @Inject constructor(
                 // The engine's warnings change how a reader uses this sheet, so they print here; the sheet is
                 // English-only, so it reads the English projection. With no pair list (a branch not migrated, or a
                 // design restored from before the field) exportWarnings prints what this line printed before.
-                ) + com.civileg.app.domain.calculations.exportWarnings(res.warnings, res.warningsEn)
+                ) + ExportWarnings.logged(res.warnings, res.warningsEn, "slab")
             )
         }
         return com.civileg.app.utils.ElementDxfDrawings.slabSection(
@@ -387,7 +388,7 @@ class SlabViewModel @Inject constructor(
                     inputWarnings = inputWarnings,
                     // The engine's findings, in their English projection: the report is English-only and prints them
                     // in their own section, so a check that failed on the page is a line in the filed report too.
-                    designWarnings = com.civileg.app.domain.calculations.exportWarnings(res.warnings, res.warningsEn),
+                    designWarnings = ExportWarnings.logged(res.warnings, res.warningsEn, "slab"),
                     drawingBitmap = drawingBitmap,
                     outputPath = file.absolutePath
                 ).pdfFile

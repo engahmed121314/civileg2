@@ -22,6 +22,7 @@ import com.civileg.app.domain.entities.GenericSafetyCheck
 import com.civileg.app.domain.calculations.InputGuard
 import javax.inject.Inject
 import com.civileg.app.utils.LocaleHelper
+import com.civileg.app.utils.ExportWarnings
 
 @HiltViewModel
 class TankViewModel @Inject constructor(
@@ -181,7 +182,7 @@ class TankViewModel @Inject constructor(
             waterDepthMm = (res.height - 0.3) * 1000.0,   // the engine's water depth = height - 300 mm freeboard
             basePressureKpa = res.waterPressure,
             codeRefs = tankCodeRefs(res),
-            warnings = com.civileg.app.domain.calculations.exportWarnings(res.warnings, res.warningsEn)
+            warnings = ExportWarnings.logged(res.warnings, res.warningsEn, "tank")
         )
     }
 
