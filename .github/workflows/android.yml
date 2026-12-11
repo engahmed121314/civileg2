@@ -451,12 +451,23 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           set -uo pipefail
-          if [ -z "${BASE_SHA:-}" ] || [ "${BASE_SHA}" = "0000000000000000000000000000000000000000" ]; then
-            echo "::error::no base commit to diff against; refusing to report a green that checked nothing"
-            exit 2
+          # A push carries the previous tip and a pull_request carries its base. A workflow_dispatch carries
+          # neither, and that is the case this run hit: the job failed with "no base commit to diff against"
+          # before it ever reached the print. The base for a dispatch is the merge-base with master, which is
+          # the same thing the guard would choose on its own; it is resolved here so the run says which commit
+          # it diffed against instead of failing with nothing to report.
+          BASE="${BASE_SHA:-}"
+          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then
+            git fetch -q origin master:refs/remotes/origin/master || true
+            BASE=$(git merge-base refs/remotes/origin/master HEAD || true)
+            if [ -z "$BASE" ]; then
+              echo "::error::could not resolve a base commit to diff against; refusing to report a green that checked nothing"
+              exit 2
+            fi
+            echo "no event base on this trigger; diffing against the merge-base with master: $BASE"
           fi
           if [ -z "${ECP_TEXT_DIR:-}" ]; then
-            checked=$(python3 tools/guards/eqref_citations.py --count-only --since "$BASE_SHA")
+            checked=$(python3 tools/guards/eqref_citations.py --count-only --since "$BASE")
             rc=$?
             if [ "$rc" != "0" ]; then
               echo "::error::could not count the references on this diff (exit $rc); that is a broken run, not a missing print"
@@ -474,7 +485,7 @@ jobs:
             exit 0
           fi
           set +e
-          python3 tools/guards/eqref_citations.py --since "$BASE_SHA"
+          python3 tools/guards/eqref_citations.py --since "$BASE"
           rc=$?
           set -e
           if [ "$rc" = "2" ]; then
