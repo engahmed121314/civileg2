@@ -27,6 +27,10 @@ MUST_CATCH = {
     "Arabic page word, Latin digits": "// \u0635\u0641\u062d\u0629 4-10",
     "Arabic page word, Arabic-Indic digits": "// \u0635\u0641\u062d\u0629 \u0664-\u0661\u0660",
     "bare printed page": "// SBC 304-CR-18 Table 7.6.1.1 (printed 48): As,min",
+    # Dec 11: the shape that sat in the baseline. A citation string that names the table and then the page, printed
+    # to a bar row as "ES 262-2/2021 Table 2, printed 8: area 201 mm2, mass 1.58 kg/m". The pattern caught it; the
+    # baseline was what let it through, so this case keeps the pattern honest while the baseline is emptied.
+    "printed page inside a citation string": "ES 262-2/2021 Table 2, printed 8: area 201 mm2, mass 1.58 kg/m",
     "printed page with words between": "// as printed on page 6-46.",
     "printed dotted page range": "// (Table B4.1b case 10, printed 16.1-18)",
     "printed page of a translation": "// 24.4.3.3 (printed 636 of the supplied translation).",
