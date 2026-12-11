@@ -1330,6 +1330,11 @@ object ElementDxfDrawings {
         horizontalBarDiaMm: Double,
         horizontalSpacingMm: Double,
         thicknessMm: Double = 0.0,
+        /**
+         * The boundary-element tie spacing the result reports, 0 when the wall has no boundary element or the result
+         * carries no spacing. Ties are drawn only when this is positive: an absent spacing is not a guessed one.
+         */
+        boundaryTieSpacingMm: Double = 0.0,
         summaryLines: List<String> = emptyList()
     ): DxfDrawable = DxfDrawable { ex ->
         ex.sheetFrame(widthMm, heightMm)
@@ -1344,6 +1349,18 @@ object ElementDxfDrawings {
             ex.hLine(coverMm, y, widthMm - coverMm, "STIRRUPS")
             y += horizontalSpacingMm.coerceAtLeast(50.0)
         }
+        // Boundary-element ties, over the full height of each end zone at the spacing the result reports. The zone
+        // width is the same fifth of the wall the section drawing uses; the concentrated end steel and its ties run
+        // the height of the wall, which is why this needs no critical-zone length the result does not carry.
+        if (boundaryTieSpacingMm > 0.0) {
+            val zoneW = widthMm * 0.2
+            var ty = coverMm
+            while (ty <= heightMm - coverMm) {
+                ex.hLine(coverMm, ty, coverMm + zoneW, "TIES")
+                ex.hLine(widthMm - coverMm - zoneW, ty, widthMm - coverMm, "TIES")
+                ty += boundaryTieSpacingMm.coerceAtLeast(20.0)
+            }
+        }
         dimensionOutline(ex, widthMm, heightMm)
         ex.notes(
             title,
@@ -1351,7 +1368,9 @@ object ElementDxfDrawings {
             heightMm,
             "VERT Ø${fmt(verticalBarDiaMm)} @ ${fmt(verticalSpacingMm)}",
             "HORZ Ø${fmt(horizontalBarDiaMm)} @ ${fmt(horizontalSpacingMm)}",
-            (if (thicknessMm > 0.0) listOf("WALL THICKNESS ${fmt(thicknessMm)} mm") else emptyList()) + summaryLines
+            (if (thicknessMm > 0.0) listOf("WALL THICKNESS ${fmt(thicknessMm)} mm") else emptyList()) +
+                (if (boundaryTieSpacingMm > 0.0) listOf("BE TIES @ ${fmt(boundaryTieSpacingMm)} mm") else emptyList()) +
+                summaryLines
         )
     }
 

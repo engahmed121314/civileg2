@@ -458,7 +458,12 @@ class ShearWallViewModel @Inject constructor(
             verticalBarDiaMm = res.verticalReinforcement.diameter.toDouble(),
             verticalSpacingMm = res.verticalReinforcement.spacing.toDouble(),
             horizontalBarDiaMm = res.horizontalReinforcement.diameter.toDouble(),
-            horizontalSpacingMm = res.horizontalReinforcement.spacing.toDouble()
+            horizontalSpacingMm = res.horizontalReinforcement.spacing.toDouble(),
+            // The ties the page designs, at the spacing it reports; 0 when there is no boundary element, and the
+            // drawing then draws none rather than a guessed spacing.
+            boundaryTieSpacingMm = if (res.boundaryElementType != null &&
+                res.boundaryElementType != com.civileg.app.domain.BoundaryElementType.NONE)
+                res.boundaryElementReinforcement?.spacing?.toDouble() ?: 0.0 else 0.0
         )
     }
 
