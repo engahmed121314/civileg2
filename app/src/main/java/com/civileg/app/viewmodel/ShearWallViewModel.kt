@@ -16,6 +16,7 @@ import kotlinx.coroutines.launch
 import java.io.File
 import javax.inject.Inject
 import com.civileg.app.utils.LocaleHelper
+import kotlinx.coroutines.withContext
 
 data class ShearWallUiState(
     // Wall type & shape
@@ -371,7 +372,7 @@ class ShearWallViewModel @Inject constructor(
                 }
                 val designer = CalculationFactory.getShearWallDesign(domainCode)
 
-                val result = designer.designWall(input)
+                val result = withContext(Dispatchers.Default) { designer.designWall(input) }
                 lastInput = input
                 _uiState.update { it.copy(result = result, resultInput = input, calcSnapshot = state.copy(result = null, resultInput = null, calcSnapshot = null, isLoading = false, isExporting = false, errors = emptyList()), isLoading = false, errors = emptyList()) }
             } catch (e: Exception) {

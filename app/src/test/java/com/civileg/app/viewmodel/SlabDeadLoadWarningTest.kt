@@ -1,17 +1,16 @@
 package com.civileg.app.viewmodel
 
-import android.os.Looper
 import com.civileg.app.db.DesignRepository
 import com.civileg.app.domain.calculations.utils.CalculationValidator
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.testing.AwaitState
 import io.mockk.mockk
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
@@ -55,9 +54,9 @@ class SlabDeadLoadWarningTest {
     fun `dead load 2_5 against a 3_75 self weight reaches the screen and the report with both numbers`() {
         val vm = viewModel()
         calculate(vm, 2.5)
-        shadowOf(Looper.getMainLooper()).idle()
 
-        val warnings = vm.validationReport.value?.warnings?.map { it.en }.orEmpty()
+        val warnings = AwaitState.value("the validation report the card and the PDF both read") { vm.validationReport }
+            .warnings.map { it.en }
         val w = warnings.firstOrNull { it.contains("own weight") }
         assertNotNull("the dead-load comparison must reach validationReport: $warnings", w)
         assertTrue("the entered dead load must be in the warning: $w", w!!.contains("2.50"))
@@ -69,9 +68,9 @@ class SlabDeadLoadWarningTest {
     fun `a dead load at the slab self weight raises nothing`() {
         val vm = viewModel()
         calculate(vm, 3.75)
-        shadowOf(Looper.getMainLooper()).idle()
 
-        val warnings = vm.validationReport.value?.warnings?.map { it.en }.orEmpty()
+        val warnings = AwaitState.value("the validation report for the 3.75 case") { vm.validationReport }
+            .warnings.map { it.en }
         assertTrue(
             "3.75 entered against a 3.75 self-weight is not a defect: $warnings",
             warnings.none { it.contains("own weight") }

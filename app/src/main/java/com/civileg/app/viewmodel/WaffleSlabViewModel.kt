@@ -19,6 +19,7 @@ import kotlinx.coroutines.launch
 import java.io.File
 import javax.inject.Inject
 import com.civileg.app.utils.LocaleHelper
+import kotlinx.coroutines.withContext
 
 @HiltViewModel
 class WaffleSlabViewModel @Inject constructor(
@@ -112,7 +113,7 @@ class WaffleSlabViewModel @Inject constructor(
                 lastInput = input
 
                 val designer: WaffleSlabDesign = CalculationFactory.getWaffleSlabDesign(code)
-                val result = designer.design(input)
+                val result = withContext(Dispatchers.Default) { designer.design(input) }
                 _result.value = result
             } catch (e: Exception) {
                 _error.value = LocaleHelper.pickLanguage(e.message.orEmpty())

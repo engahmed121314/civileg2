@@ -20,6 +20,8 @@ import com.civileg.app.domain.entities.GenericSafetyCheck
 import com.civileg.app.domain.calculations.InputGuard
 import javax.inject.Inject
 import com.civileg.app.utils.LocaleHelper
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @HiltViewModel
 class SlabViewModel @Inject constructor(
@@ -126,8 +128,8 @@ class SlabViewModel @Inject constructor(
                     supportCondition
                 )
 
-                val res = calculatorEngine.designSlab(
-                    lx = lx, ly = ly, deadLoad = deadLoad, liveLoad = liveLoad,
+                val res = withContext(Dispatchers.Default) { calculatorEngine.designSlab(
+                    lxM = lx, lyM = ly, deadLoad = deadLoad, liveLoad = liveLoad,
                     fcu = fcu, fy = fy, ts = ts, preferredDiameter = preferredDiameter,
                     code = code, type = type, prestressForce = prestressForce,
                     dropPanelThickness = dropPanelThickness, columnSize = columnSize,
@@ -136,7 +138,7 @@ class SlabViewModel @Inject constructor(
                     deflectionConditionsConfirmed = deflectionConditionsConfirmed,
                     unitPriceConcrete = unitPriceConcrete, unitPriceSteel = unitPriceSteel,
                     supportCondition = supportCondition
-                )
+                ) }
                 
                 // Validate consistency & Dead Load logic
                 val report = CalculationValidator.validateSlab(res)
