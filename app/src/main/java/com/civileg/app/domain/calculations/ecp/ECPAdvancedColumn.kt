@@ -434,7 +434,9 @@ class ECPAdvancedColumn : ColumnDesign {
         val GAMMA_S = 1.15
         val ALPHA = 0.8
         // ECP 203 does NOT use a separate phi factor - gamma_c and gamma_s are sufficient
-        val ast = if (Ast > 0) Ast.coerceAtMost(Ag * EcpColumnRules.maxSteelRatio(EcpColumnRules.Position.MIDDLE)) else 0.008 * Ag
+        // The steel the caller provides, not a clamped area - same rule as ECPColumn.calculateAxialCapacity. The 4%
+        // maximum of 6-4-7 is a limit on the section and is checked where the steel is chosen; the guard here is physical.
+        val ast = if (Ast > 0) Ast.coerceAtMost(Ag) else 0.008 * Ag
         val concreteStress = 0.67 * fcu / GAMMA_C
         val steelStress = fy / GAMMA_S
         val designCapacity = ALPHA * (concreteStress * (Ag - ast) + steelStress * ast)
