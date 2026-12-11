@@ -1,5 +1,7 @@
 package com.civileg.app.viewmodel
 
+import kotlinx.coroutines.Dispatchers
+
 import com.civileg.app.domain.entities.DesignCode
 
 import androidx.lifecycle.LiveData
@@ -68,7 +70,7 @@ class TankViewModel @Inject constructor(
         InputGuard.positive("fy", fy)
         InputGuard.positive("preferredDiameter", preferredDiameter)
 
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.Default) {
             _isLoading.value = true
             pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
             try {
