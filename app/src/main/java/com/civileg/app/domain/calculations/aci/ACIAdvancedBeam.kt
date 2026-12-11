@@ -330,7 +330,7 @@ class ACIAdvancedBeam {
         // === حساب الانحراف الفوري (Immediate Deflection) ===
         // δi = α × w × L⁴ / (E × Ie)
         // حيث α يعتمد على نوع الدعامات
-        val w = serviceLoad / 1000.0  // kN/m → N/mm (1 kN/m = 1 N/mm)
+        val w = serviceLoad  // kN/m is N/mm: 1 kN/m = 1000 N / 1000 mm = 1 N/mm, so no conversion
         val L = span * 1000.0  // m → mm
 
         // معامل الشكل حسب نوع الكمرة
