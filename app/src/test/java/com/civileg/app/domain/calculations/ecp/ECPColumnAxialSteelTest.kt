@@ -29,6 +29,28 @@ class ECPColumnAxialSteelTest {
         assertTrue(r.isSafe)
     }
 
+    /**
+     * Eq 4-12-a is a guard in this engine, not a live rule, and these are the two pairs the source comment quotes.
+     *
+     * The arithmetic is done here from the clause rather than read off the engine: fcu 25, fy 400, 300 x 300, so
+     * 0.35 fcu Ag = 787 500 N and each mm2 of steel buys 0.67 x 400 - 0.35 x 25 = 259.25 N. On both pairs the figure
+     * is below what the P-M diagram at e_min requires, which is why the branch does not bind. If a future change moves
+     * either side, one of these assertions goes red instead of the source comment quietly becoming untrue.
+     */
+    @Test fun `Eq 4-12-a figure stays below the P-M requirement on both measured pairs`() {
+        fun eq412a(puKn: Double): Double = (puKn * 1000.0 - 787_500.0) / 259.25
+        assertEquals(856.1, eq412a(1009.45), 0.5)
+        assertEquals(1627.6, eq412a(1209.45), 0.5)
+        assertTrue(
+            "at 1009.45 kN the axial figure ${eq412a(1009.45)} must stay below the diagram's requirement",
+            eq412a(1009.45) < run(300.0, 300.0, 1009.45).astRequired
+        )
+        assertTrue(
+            "at 1209.45 kN the axial figure ${eq412a(1209.45)} must stay below the diagram's requirement",
+            eq412a(1209.45) < run(300.0, 300.0, 1209.45).astRequired
+        )
+    }
+
     @Test fun `moment above Pu e_min keeps the P-M steel`() {
         // 300 x 400, Pu 1012.6, M = 50 kN.m: e = 49 mm > e_min = 20 mm, so Eq 4-12-a does not apply.
         val r = run(300.0, 400.0, 1012.6, 40.0, 30.0)

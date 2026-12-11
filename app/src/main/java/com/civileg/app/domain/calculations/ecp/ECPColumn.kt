@@ -154,6 +154,12 @@ class ECPColumn : ColumnDesign {
         // The P-M diagram alone can accept less steel than Eq 4-12-a needs, so the larger of the two governs.
         if (materialFactors.applied) codeNotes.add(materialFactors.note())
         val axialOnly = eccentricity <= minEccentricity + 1e-9
+        // Measured, and stated here because a silent guard is what let a wrong reading of this branch be written down: it
+        // does not fire on any case we can construct, because the P-M diagram at e_min needs at least as much steel as
+        // Eq 4-12-a does. On 300 x 300 at fcu 25 and fy 400: at 1009.45 kN Eq 4-12-a gives 856 mm2 against the diagram's
+        // 1035; at 1209.45 kN it gives 1628 against 1890. ECPColumnAxialSteelTest pins both pairs, so if a future change
+        // ever makes the axial figure govern, the test says so rather than this comment going stale.
+        // The branch stays. A clause check that does not fire on today's cases is not the same as one that cannot fire.
         var axialSteelBinding = false
         var axialSteelDemand = 0.0
         if (axialOnly) {
