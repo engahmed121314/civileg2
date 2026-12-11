@@ -995,7 +995,15 @@ object ElementDxfDrawings {
         /** Uniform soil pressure from the calc, kPa; > 0 draws the pressure diagram under the section. 0 = not drawn. */
         soilPressureKpa: Double = 0.0,
         /** Selected design code as the user sees it (ECP, ACI, SBC); printed on the sheet. Blank = no line. */
-        codeLabel: String = ""
+        codeLabel: String = "",
+        /** Compression bond length of the dowels, mm, with the clause that governs it. Null = none formed, and the
+         *  dowel panel prints NOT COMPUTED rather than borrowing another equation's number. */
+        dowelLdMm: Double? = null,
+        dowelLdClause: String? = null,
+        /** The form's excavation depth, working space and blinding, metres. 0 = not entered, printed NOT DEFINED. */
+        excavationDepthM: Double = 0.0,
+        workingSpaceM: Double = 0.0,
+        blindingThicknessM: Double = 0.0
     ): DxfDrawable = DxfDrawable { ex ->
         require(widthMm > 0 && lengthMm > 0 && thicknessMm > 0 && barDiaMm > 0 && barSpacingMm > 0)
         val r = (minOf(widthMm, lengthMm) / 14.0).coerceIn(50.0, 110.0)
@@ -1021,7 +1029,12 @@ object ElementDxfDrawings {
         val detailOn = colW > 0.0 && (dowelsOk || tiesOk)
         val kd = 2.5
         val detBase = planY + lengthMm + 700.0
-        val H = planY + lengthMm + 500.0 + (if (detailOn) (thicknessMm + stub) * kd + 900.0 else 0.0)
+        val H0 = planY + lengthMm + 500.0 + (if (detailOn) (thicknessMm + stub) * kd + 900.0 else 0.0)
+        // The three detail panels take a band across the top of the sheet. Everything below keeps its own
+        // coordinates, so nothing already on the sheet moves: the band is added above, and the notes block stays
+        // anchored where it was, below the band.
+        val bandH = 2600.0
+        val H = H0 + bandH
         val panelLeft = widthMm + 1600.0
         val panelW = maxOf(2400.0, widthMm * 1.1)
         ex.sheetFrame(panelLeft + panelW, H)
@@ -1238,7 +1251,7 @@ object ElementDxfDrawings {
         val shapes = ArrayList<BarShape>()
         shapes += BarShape("1", pathW, barDiaMm, sp, nW, cutMm = wire1.first?.totalCutMm ?: cutW, stock = wire1.first, basis = listOfNotNull(wire1.second))
         shapes += BarShape("2", pathL, barDiaMm, sp, nL, cutMm = wire2.first?.totalCutMm ?: cutL, stock = wire2.first, basis = listOfNotNull(wire2.second))
-        barShapesPanel(ex, panelLeft, H - 100.0, panelW, H - 100.0, shapes, "BAR SHAPES")
+        barShapesPanel(ex, panelLeft, H0 - 100.0, panelW, H0 - 100.0, shapes, "BAR SHAPES")
         val anchorNotes = ArrayList<String>()
         val perM = abar * 1000.0 / sp
         val clear = sp - barDiaMm
@@ -1298,7 +1311,144 @@ object ElementDxfDrawings {
         }
         anchorNotes += if (tiesOk) "Column ties Ø${fmt(cdat.tieDiaMm)} @ ${fmt(cdat.tieSpacingMm)} mm continue through the footing depth down to the dowel foot (spacing from the column data)" else "Column ties in the footing: NOT DEFINED (no tie data entered). Not drawn."
         anchorNotes += if (cdat.heightDefined) "Column height Hc = ${fmt(cdat.columnHeightMm)} mm (stub on the sheet is drawn broken, not to scale)" else "Column height: NOT DEFINED"
-        ex.notes(title, panelLeft + panelW, H, "${fmt(widthMm)} x ${fmt(lengthMm)} x ${fmt(thicknessMm)}", "", (if (codeLabel.isNotBlank()) listOf("DESIGN CODE: $codeLabel (clause numbers on this sheet are those cited in each note)") else emptyList()) + reviewNotes + anchorNotes)
+        // ══════════════════════════════════════════════════════════
+        //  DETAIL BAND: COLUMN SECTION, DOWEL, EXCAVATION
+        //  Three panels across the top of the sheet, each with its own bounded text column: a line too long
+        //  wraps inside its panel instead of running into the neighbour, and the band takes the extra height
+        //  rather than crowding the type. Every number is the calc's or a value typed on the form; anything the
+        //  app does not have prints NOT DEFINED with its reason.
+        // ══════════════════════════════════════════════════════════
+        run {
+            val sheetW = panelLeft + panelW
+            val gap = 420.0
+            val boxW = (sheetW - 4.0 * gap) / 3.0
+            val pad = 150.0
+            val colW = boxW - 2.0 * pad
+            val y0 = H0 + 320.0
+            val yTop = H - 260.0
+            val ts = r * 0.62
+
+            // A panel's text column: nothing may cross colW, so a long line wraps here rather than reaching
+            // the next panel. wrapToWidth is the same wrapper the notes block uses.
+            fun wrapFor(text: String, size: Double): List<String> {
+                val maxChars = ((colW - 60.0) / (size * 0.58)).toInt().coerceAtLeast(10)
+                return wrapToWidth(text, maxChars)
+            }
+
+            // Draws one wrapped block inside a panel's column and returns the y the next block starts at.
+            fun block(x: Double, yFrom: Double, text: String, size: Double = ts): Double {
+                var y = yFrom
+                for (line in wrapFor(text, size)) {
+                    ex.addText(x, y, line, size, "TEXT")
+                    y -= size * 2.0
+                }
+                return y
+            }
+
+            // Panel edges: a column line each, so three panels read as three columns and not as one run of text.
+            for (i in 1..2) {
+                val sx = gap + i * (boxW + gap) - gap / 2.0
+                ex.addLine2D(sx, y0, sx, yTop, "SHEET")
+            }
+
+            // ── 1. Column section: the cage as entered, cover stated as not defined ──
+            run {
+                val bx = gap + pad
+                ex.addViewTitle(gap, yTop - 60.0, "COLUMN SECTION (TYP.)", r * 0.8, "TEXT")
+                val side = minOf(colW * 0.38, (yTop - y0) * 0.24)
+                val cx = bx + (colW - side) / 2.0
+                val cy = yTop - 260.0 - side
+                if (colW > 0.0 && colD > 0.0) {
+                    ex.rect(cx, cy, side, side, "COLUMNS")
+                    val tieIn = side * 0.10
+                    if (tiesOk) ex.rect(cx + tieIn, cy + tieIn, side - 2.0 * tieIn, side - 2.0 * tieIn, "STIRRUPS")
+                    if (dowelsOk) {
+                        val insetS = tieIn + (if (tiesOk) cdat.tieDiaMm else 0.0) + cdat.barDiaMm / 2.0
+                        val posS = columnBarPositions(cdat.barCount, cx + insetS, cy + insetS, cx + side - insetS, cy + side - insetS)
+                        if (posS != null && side - 2.0 * insetS > 0.0) {
+                            for ((px2, py2) in posS) ex.rebar(px2, py2, cdat.barDiaMm, "0_DOWEL")
+                        } else {
+                            ex.addText(bx, cy - 160.0, "COLUMN BAR ARRANGEMENT: NOT DEFINED", ts * 0.9, "TEXT")
+                        }
+                    }
+                }
+                var ty = cy - 300.0
+                ty = block(bx, ty, if (dowelsOk) "MAIN BARS: ${cdat.barCount} Ø${fmt(cdat.barDiaMm)}" else "MAIN BARS: NOT DEFINED (NO COLUMN BAR DATA)")
+                ty = block(bx, ty - 80.0, if (tiesOk) "TIES: Ø${fmt(cdat.tieDiaMm)} @ ${fmt(cdat.tieSpacingMm)}" else "TIES: NOT DEFINED (NO COLUMN TIE DATA)")
+                block(bx, ty - 80.0, "CLEAR COVER: NOT DEFINED (THE FOOTING CALC DOES NOT DESIGN THE COLUMN)")
+            }
+
+            // ── 2. Dowel: the bar and its compression bond length, or why there is none ──
+            run {
+                val bx = gap * 2.0 + boxW + pad
+                ex.addViewTitle(gap * 2.0 + boxW, yTop - 60.0, "STARTER BAR (DOWEL) DETAIL", r * 0.8, "TEXT")
+                val xBar = bx + colW * 0.22
+                val yFoot = yTop - 260.0 - (yTop - y0) * 0.26
+                val yUp = yTop - 260.0
+                ex.addLine2D(bx, yFoot, bx + colW * 0.55, yFoot, "FOOTINGS")
+                ex.addText(bx, yFoot - 170.0, "FOOTING TOP", ts * 0.9, "TEXT")
+                if (dowelsOk) ex.addLine2D(xBar, yFoot, xBar, yUp, "0_DOWEL")
+                var ty = yFoot - 330.0
+                if (dowelLdMm != null && dowelsOk) {
+                    ex.addDimensionV(yFoot, yUp, xBar - 170.0, "", offset = 90.0)
+                    ty = block(bx, ty, "Ld = ${fmt(dowelLdMm)} mm")
+                    block(bx, ty - 60.0, dowelLdClause ?: "")
+                } else {
+                    ty = block(bx, ty, "Ld = NOT COMPUTED")
+                    block(bx, ty - 60.0, if (!dowelsOk) "NO DOWEL ENTERED, SO NO BOND LENGTH IS FORMED"
+                        else "NO COMPRESSION BOND EQUATION FOR THIS CODE IN THE CALC")
+                }
+                // At the foot of the column: the wrapped fallback above it can run to two lines, and at 620 the
+                // second line landed on this one (04-overlaps.txt, the pair the checker listed as "other").
+                block(bx, y0 + 160.0, if (dowelsOk) "DOWEL: ${cdat.barCount} Ø${fmt(cdat.barDiaMm)}, SAME SIZE AS THE COLUMN BARS" else "DOWEL: NOT DEFINED")
+            }
+
+            // ── 3. Excavation, formwork and blinding: the form's own three values ──
+            run {
+                val bx = gap * 3.0 + 2.0 * boxW + pad
+                ex.addViewTitle(gap * 3.0 + 2.0 * boxW, yTop - 60.0, "EXCAVATION, FORMWORK AND BLINDING", r * 0.8, "TEXT")
+                val wsMm = workingSpaceM * 1000.0
+                val exMm = excavationDepthM * 1000.0
+                val blMm = blindingThicknessM * 1000.0
+                val drawn = wsMm > 0.0 || exMm > 0.0 || blMm > 0.0
+                var pitBottomY = yTop - 320.0
+                if (drawn) {
+                    val pitW = widthMm + 2.0 * wsMm
+                    val pitH = exMm + blMm + thicknessMm
+                    // The pit takes the panel's full column width across the top, and the three values sit as a
+                    // short list under it: squeezed into half the column it read as a sketch with labels loose
+                    // around it, which is the panel the owner called the weak one.
+                    val kx = (colW - 260.0) / pitW.coerceAtLeast(1.0)
+                    val ky = ((yTop - y0) * 0.26) / pitH.coerceAtLeast(1.0)
+                    val k = minOf(kx, ky)
+                    val px = bx + (colW - pitW * k) / 2.0
+                    val groundY = yTop - 320.0
+                    val bottomY = groundY - pitH * k
+                    pitBottomY = bottomY
+                    val fw = widthMm * k
+                    val fx = px + wsMm * k
+                    ex.addLine2D(px - 200.0, groundY, px, groundY, "SOIL")
+                    ex.addLine2D(px + pitW * k, groundY, px + pitW * k + 200.0, groundY, "SOIL")
+                    if (blMm > 0.0) ex.rect(fx, bottomY, fw, blMm * k, "PC")
+                    ex.rect(fx, bottomY + blMm * k, fw, thicknessMm * k, "FOOTINGS")
+                    ex.addLine2D(fx, groundY, fx, bottomY + blMm * k + thicknessMm * k, "COLUMNS")
+                    ex.addLine2D(fx + fw, groundY, fx + fw, bottomY + blMm * k + thicknessMm * k, "COLUMNS")
+                    // Below the pit, not above the ground line: above it the dimension's number landed on the
+                    // panel title (04-overlaps.txt, 59 percent).
+                    if (wsMm > 0.0) ex.addDimensionH(px, fx, bottomY - 220.0, fmt(wsMm), offset = 80.0)
+                    if (exMm > 0.0) ex.addDimensionV(groundY, bottomY + blMm * k + thicknessMm * k, fx + fw + 150.0, fmt(exMm), offset = 80.0)
+                    if (blMm > 0.0) ex.addText(fx + fw + 120.0, bottomY + blMm * k * 0.5, "PC ${fmt(blMm)}", ts * 0.85, "TEXT")
+                }
+                // The list starts under the pit, so a taller drawing pushes it down instead of growing into it.
+                var ty = pitBottomY - 300.0
+                ty = block(bx, ty, if (exMm > 0.0) "EXCAVATION DEPTH: ${fmt(exMm)} mm" else "EXCAVATION DEPTH: NOT DEFINED")
+                ty = block(bx, ty - 80.0, if (wsMm > 0.0) "WORKING SPACE: ${fmt(wsMm)} mm EACH SIDE" else "WORKING SPACE: NOT DEFINED")
+                ty = block(bx, ty - 80.0, if (blMm > 0.0) "BLINDING: ${fmt(blMm)} mm" else "BLINDING: NOT DEFINED")
+                block(bx, ty - 80.0, "AS TYPED ON THE FORM; THE SHEET DOES NOT DERIVE ONE FROM ANOTHER", ts * 0.9)
+            }
+        }
+
+        ex.notes(title, panelLeft + panelW, H0, "${fmt(widthMm)} x ${fmt(lengthMm)} x ${fmt(thicknessMm)}", "", (if (codeLabel.isNotBlank()) listOf("DESIGN CODE: $codeLabel (clause numbers on this sheet are those cited in each note)") else emptyList()) + reviewNotes + anchorNotes)
     }
 
     /**
