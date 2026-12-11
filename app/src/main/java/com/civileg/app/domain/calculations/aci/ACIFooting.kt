@@ -174,8 +174,13 @@ class ACIFooting : FootingDesign {
         codeNotes.add(String.format("B=%.0fxL=%.0f mm, d=%.0f mm", B, L, d))
         codeNotes.add(String.format("q_avg=%.1f, q_max=%.1f, q_min=%.1f kPa", q_avg, q_max, q_min))
         codeNotes.add(String.format("Mu_x=%.1f, Mu_y=%.1f kN.m", Mu_x, Mu_y))
+        // Each direction is designed and checked on its own, but this result returns one reinforcement set: the larger
+        // of the two. Say which one that is, so the two direction lines are not read as two bar sets on the footing
+        // while the table beside them carries a single set.
         codeNotes.add(String.format("Short dir: %s", reinfX.barString))
         codeNotes.add(String.format("Long dir: %s", reinfY.barString))
+        codeNotes.add(String.format("Reinforcement returned: %s - the %s direction's requirement, the larger of the two",
+            mainReinf.barString, if (reinfX.astRequired >= reinfY.astRequired) "short" else "long"))
         if (distBarsPerMeter > 0) {
             codeNotes.add(String.format("Distribution: %dØ%d @ %dmm", 
                 distBarsPerMeter, distBarDia.toInt(), distSpacing.toInt()

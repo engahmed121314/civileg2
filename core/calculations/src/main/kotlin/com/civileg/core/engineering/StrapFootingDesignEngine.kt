@@ -416,7 +416,11 @@ object StrapFootingDesignEngine {
         val punchingOk = punch1.first <= punch1.second && punch2.first <= punch2.second
         val flexureOk = bar1.isSafe && bar2.isSafe && strapTop.isSafe && strapBottom.isSafe && flexFails.isEmpty()
         val shearOk = vs <= totalStrapShearCapacity
-        val isSafe = bearingOk && punchingOk && flexureOk && shearOk
+        // Every one of those four checks is measured against the reactions. When a reaction had to be substituted for a
+        // geometry the equilibrium does not resolve, the four are being checked against pressures nobody computed, so
+        // the verdict cannot be a pass. CalculatorEngine already guards its own verdict on reactionsComputed; a caller
+        // that reads this field alone (the page's "Is Safe" row does) needs the same guard here.
+        val isSafe = reactionsComputed && bearingOk && punchingOk && flexureOk && shearOk
 
         if (!bearingOk) warn("ضغط التربة يتجاوز المسموح — زد أبعاد القواعد.",
             "Soil pressure exceeds the allowable - increase the footing dimensions.")

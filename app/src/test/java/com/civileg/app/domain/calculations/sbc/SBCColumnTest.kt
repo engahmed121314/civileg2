@@ -335,7 +335,10 @@ class SBCColumnTest {
     }
 
     @Test
-    fun `min cover is 40mm`() {
-        assertEquals("Min cover should be 40mm", 40.0, engine.getMinCover(), 0.1)
+    fun `min cover is the cover the class designs at`() {
+        // 50, not 40: this class designs SBC columns at 50 mm (its ACIColumn path is constructed with that cover, and
+        // ColumnCover.mm(SBC) reports it). The 40 that stood here was a third value the class never designed with, and
+        // a schedule reading it cut every tie at a cover no design used.
+        assertEquals("Min cover is the cover this class designs at", 50.0, engine.getMinCover(), 0.1)
     }
 }

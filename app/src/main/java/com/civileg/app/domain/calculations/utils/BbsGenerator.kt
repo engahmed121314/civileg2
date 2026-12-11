@@ -101,10 +101,19 @@ object BbsGenerator {
      * What the column schedule does not cover, shown next to the table. A non-empty list is a withheld allowance, not a
      * quantity: the bars are real and their count is right, and the steel is short by one lap per bar.
      */
-    fun columnBbsWithheld(lapIssued: Boolean): List<String> = if (lapIssued) emptyList() else listOf(
-        "Longitudinal lap not issued: a lap length needs fcu and fy, and this design record carries neither. Each main " +
-            "bar is one story height, so the steel shown is short of one lap per bar."
-    )
+    fun columnBbsWithheld(lapIssued: Boolean, tieCoverIssued: Boolean = true): List<String> = buildList {
+        if (!lapIssued) add(
+            "Longitudinal lap not issued: a lap length needs fcu and fy, and this design record carries neither. Each " +
+                "main bar is one story height, so the steel shown is short of one lap per bar."
+        )
+        if (!tieCoverIssued) add(
+            "Ties not issued: a tie is cut between the cover lines, and this design record does not carry the cover it " +
+                "was designed with. The main bars above are cut and counted; the steel shown is short of every tie."
+        )
+    }
+
+    /** Whether a tie can be cut: it needs the cover the column was designed with. False is the state [columnBbsWithheld] names. */
+    fun columnTieCoverIssued(coverMm: Double?): Boolean = coverMm != null && coverMm > 0.0
 
     /** Whether a lap can be issued for these strengths. False is the state [columnBbsWithheld] explains in words. */
     fun columnLapIssued(fcuMpa: Double?, fyMpa: Double?): Boolean =
@@ -127,7 +136,8 @@ object BbsGenerator {
         result: ColumnResult,
         storyHeight_mm: Double = 3000.0,
         fcuMpa: Double? = null,
-        fyMpa: Double? = null
+        fyMpa: Double? = null,
+        coverMm: Double? = null
     ): List<BbsEntry> {
         // ── InputGuard: حراس المدخلات — لا حساب على مدخلات غير صالحة ──
         InputGuard.notBlank("memberMark", mark)
@@ -157,30 +167,41 @@ object BbsGenerator {
             totalWeightKg = result.reinforcement.numBars * mainLen / 1000.0 * (result.reinforcement.diameter.toDouble().pow(2)/162.0)
         ))
 
-        // Ties: perimeter between the 40 mm cover lines plus two hooks. The hook tail is the app's sourced rule
+        // Ties: perimeter between the cover lines plus two hooks. The cover is the one the caller states, the cover the
+        // column was designed with; the flat 40 mm this replaced cut every tie at a cover that belongs to no code and no
+        // design (SBCColumn designs at 50, its own getMinCover said 40). The hook tail is the app's sourced rule
         // (CombinedTopBar.HOOK_TAIL_FACTOR, 12 phi, ECP 203-2025 Table 4-7) applied to both ends of the closed tie.
-        // The flat 200 mm this replaced was the same shape of unsourced constant the beam schedule was withheld for.
-        val a = result.width - 80.0
-        val b = result.depth - 80.0
-        InputGuard.require(a > 0.0, "Tie clear width must be positive (width=${result.width} > 80mm)")
-        InputGuard.require(b > 0.0, "Tie clear depth must be positive (depth=${result.depth} > 80mm)")
-        val tieHookMm = 2 * CombinedTopBar.HOOK_TAIL_FACTOR * result.stirrups.diameter
-        val tieLen = 2 * (a + b) + tieHookMm
-        var tieCount = 0
-        result.stirrups.zones.forEach { zone ->
-            val zoneLen = zone.endLocation - zone.startLocation
-            if (zoneLen > 0 && zone.spacing > 0) {
-                tieCount += (zoneLen / zone.spacing).toInt() + 1
+        // Without a cover the ties are not issued: [columnBbsWithheld] names it.
+        val tieCoverMm = coverMm?.takeIf { it > 0.0 }
+        if (tieCoverMm != null) {
+            val tieLen = BarScheduleAllowances.closedTieMm(
+                widthMm = result.width,
+                depthMm = result.depth,
+                coverMm = tieCoverMm,
+                tieDiaMm = result.stirrups.diameter,
+                hookTailFactor = CombinedTopBar.HOOK_TAIL_FACTOR
+            )
+            InputGuard.require(
+                tieLen > 0.0,
+                "Tie clear perimeter must be positive (a ${tieCoverMm.toInt()} mm cover leaves none in ${result.width} x ${result.depth} mm)"
+            )
+            var tieCount = 0
+            result.stirrups.zones.forEach { zone ->
+                val zoneLen = zone.endLocation - zone.startLocation
+                if (zoneLen > 0 && zone.spacing > 0) {
+                    tieCount += (zoneLen / zone.spacing).toInt() + 1
+                }
             }
+            if (tieCount == 0) tieCount = 1  // Minimum 1 tie
+            entries.add(BbsEntry(
+                memberMark = mark, barMark = "02",
+                diameter = result.stirrups.diameter,
+                shapeCode = 51, count = tieCount,
+                lengthA = result.width - 2.0 * tieCoverMm, lengthB = result.depth - 2.0 * tieCoverMm,
+                totalLengthPerBar = tieLen,
+                totalWeightKg = tieCount * tieLen / 1000.0 * (result.stirrups.diameter.toDouble().pow(2)/162.0)
+            ))
         }
-        if (tieCount == 0) tieCount = 1  // Minimum 1 tie
-        entries.add(BbsEntry(
-            memberMark = mark, barMark = "02",
-            diameter = result.stirrups.diameter,
-            shapeCode = 51, count = tieCount,
-            lengthA = a, lengthB = b, totalLengthPerBar = tieLen,
-            totalWeightKg = tieCount * tieLen / 1000.0 * (result.stirrups.diameter.toDouble().pow(2)/162.0)
-        ))
         return entries
     }
 
@@ -246,9 +267,13 @@ object BbsGenerator {
         // It was an unsourced allowance that made the schedule 35 per cent heavier than the quantity table on a
         // 2000 x 2000 x 500 footing. The bent-up-bar row brings it back from a sourced rule; an under-stated schedule
         // is honest, an invented allowance is not.
-        val coverMm = if (result.coverMm > 0.0) result.coverMm else 75.0
-        val lenX = (lx - 2 * coverMm).coerceAtLeast(0.0)
-        val lenY = (ly - 2 * coverMm).coerceAtLeast(0.0)
+        // The cover the design ran on (FootingResult.coverMm), never a default: the 75 mm this replaced cut every bar
+        // 50 mm short on an ECP footing designed at 50, and it cut them without a word. A record that does not carry its
+        // cover issues no schedule, and [footingBbsWithheld] says so.
+        if (result.coverMm <= 0.0) return emptyList()
+        val coverMm = result.coverMm
+        val lenX = BarScheduleAllowances.straightBarMm(lx, coverMm)
+        val lenY = BarScheduleAllowances.straightBarMm(ly, coverMm)
         InputGuard.require(lenX > 0.0 && lenY > 0.0, "Footing bar length must be positive (plan dimension > 2 x cover)")
         entries.add(BbsEntry(
             memberMark = mark, barMark = "01",
@@ -268,6 +293,12 @@ object BbsGenerator {
         ))
         return entries
     }
+
+    /** Why [generateFootingBbs] issued no schedule: the cover the bars are cut between was not recorded on the result. */
+    fun footingBbsWithheld(result: FootingResult): List<String> = if (result.coverMm > 0.0) emptyList() else listOf(
+        "Footing bar schedule not issued: the bars are cut between the cover lines, and this design record does not " +
+            "carry the cover it was designed with. No length is cut at a cover nobody chose."
+    )
 
     /**
      * Field crank (takreeb) of a solid slab, as the page declares it. Half the bottom (farmat) bars of

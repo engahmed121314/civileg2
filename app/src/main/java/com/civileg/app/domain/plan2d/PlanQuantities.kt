@@ -1,6 +1,7 @@
 package com.civileg.app.domain.plan2d
 
 import com.civileg.app.domain.calculations.utils.BbsEntry
+import com.civileg.app.domain.calculations.column.ColumnCover
 import com.civileg.app.domain.calculations.utils.BbsGenerator
 import com.civileg.app.domain.calculations.utils.BoqEstimator
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
@@ -61,7 +62,10 @@ class PlanQuantities(private val engine: CalculatorEngine) {
                     val res = colCache.getOrPut(t.id) { runCatching { designColumn(t) } }
                     res.onFailure { addFailure(failures, t.name, it) }
                     val r = res.getOrNull() ?: continue
-                    val entries = runCatching { BbsGenerator.generateColumnBbs(mark, r, t.clearHeightMm, fcuMpa = t.fcuMpa, fyMpa = t.fyMpa) }
+                    // The cover the design just ran on, from the code it was designed under: the schedule cuts the ties
+                    // between those cover lines. No cover is defaulted here.
+                    val cover = runCatching { ColumnCover.mm(r.code) }.getOrNull()
+                    val entries = runCatching { BbsGenerator.generateColumnBbs(mark, r, t.clearHeightMm, fcuMpa = t.fcuMpa, fyMpa = t.fyMpa, coverMm = cover) }
                         .onFailure { addFailure(failures, t.name, it) }.getOrNull() ?: continue
                     val boq = BoqEstimator.columnRows(r, t.clearHeightMm / 1000.0, mark)
                     bbs += entries
