@@ -38,6 +38,9 @@ object ECP2025FlexureLimits {
     /** The row of the next higher tabulated grade; a grade above 700 takes the 700 row. */
     private fun rowFor(fy: Double): Row = TABLE_4_1.firstOrNull { fy <= it.fy } ?: TABLE_4_1.last()
 
+    /** The tabulated grade that governs [fy]: the next higher row, or 700 above the last row. */
+    fun rowGrade(fy: Double): Double = rowFor(fy).fy
+
     /** Printed c_max/d of Table 4-1. */
     fun cMaxOverD(fy: Double): Double = rowFor(fy).cMaxOverD
 
