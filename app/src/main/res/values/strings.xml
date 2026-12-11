@@ -902,6 +902,8 @@
     <string name="sw_limit">Limit</string>
     <string name="sw_quantities_story">Quantities (Per Story)</string>
     <string name="sw_wall_drawing">Wall Drawing</string>
+    <string name="sw_view_drawing">Drawing</string>
+    <string name="sw_view_sheet">Sheet</string>
     <string name="sw_export_pdf">Export PDF</string>
 
     <!-- Seismic -->
@@ -1443,6 +1445,7 @@
     <string name="footing_thickness_label2">Thickness (t) mm</string>
     <string name="footing_drawing_title">Reinforcement Plan</string>
     <string name="footing_reinforcement_detail">Section Detail</string>
+    <string name="footing_view_sheet">Sheet</string>
     <string name="slab_view_plan">Plan View</string>
     <string name="footing_name_hint">Footing Name</string>
 

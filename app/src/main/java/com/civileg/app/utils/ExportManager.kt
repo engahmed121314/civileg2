@@ -178,7 +178,9 @@ class ExportManager(private val context: Context) {
         includeDiagnosticDrawing: Boolean = false,
         assessmentPending: Boolean = false,
         /** FALSE when the engine behind this report runs none of the default slab calculation steps. */
-        defaultCalculationSteps: Boolean = true
+        defaultCalculationSteps: Boolean = true,
+        /** Printed under the drawing heading when there is no drawing, in place of the reporter's generic line. */
+        drawingMissingNote: String? = null
     ): ExportBundle {
         val pdfFile = try {
             ProfessionalEnglishPdfReporter.generateReportLegacy(
@@ -191,6 +193,7 @@ class ExportManager(private val context: Context) {
                 safetyChecks = safetyChecks,
                 isSafe = isSafe,
                 drawingBitmap = drawingBitmap,
+                drawingMissingNote = drawingMissingNote,
                 outputPath = outputPath,
                 boqRows = boqRows,
                 bbsNotes = bbsNotes,

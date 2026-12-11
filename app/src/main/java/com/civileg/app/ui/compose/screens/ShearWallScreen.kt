@@ -47,11 +47,6 @@ import com.civileg.app.ui.theme.onColorFor
 import com.civileg.app.viewmodel.ShearWallUiState
 import com.civileg.app.viewmodel.inputsChanged
 import com.civileg.app.viewmodel.ShearWallViewModel
-import com.civileg.app.utils.ComposeDrawingCaptureUtil
-import com.civileg.app.utils.captureToAndroidBitmap
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalConfiguration
-import kotlinx.coroutines.launch
 import kotlin.math.max
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -62,13 +57,9 @@ fun ShearWallScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
+    // Which of the two drawings the page shows: the labelled one, or the sheet the report and the DXF carry.
+    var showSheet by remember { mutableStateOf(false) }
 
-    val pdfCaptureLayer = ComposeDrawingCaptureUtil.rememberDrawingCaptureLayer()
-    val scope = rememberCoroutineScope()
-    val density = LocalDensity.current
-    val config = LocalConfiguration.current
-    val screenWidthPx = (config.screenWidthDp * density.density).toInt()
-    val screenHeightPx = (config.screenHeightDp * density.density).toInt()
 
     Scaffold(
         topBar = {
@@ -522,6 +513,26 @@ fun ShearWallScreen(
                 item { DesignSectionHeader(stringResource(R.string.sw_wall_drawing), Icons.Outlined.Edit) }
 
                 item {
+                    // Two views of the same wall: the labelled drawing this page has always shown, and the sheet the
+                    // report and the DXF now carry. The sheet is what the user hands over, so it has to be visible on
+                    // the page rather than only inside the PDF.
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AppButton(
+                            label = stringResource(R.string.sw_view_drawing),
+                            onClick = { showSheet = false },
+                            style = if (showSheet) AppButtonStyle.Outline else AppButtonStyle.Primary,
+                            modifier = Modifier.weight(1f)
+                        )
+                        AppButton(
+                            label = stringResource(R.string.sw_view_sheet),
+                            onClick = { showSheet = true },
+                            style = if (showSheet) AppButtonStyle.Primary else AppButtonStyle.Outline,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+
+                item {
                     Card(
                         shape = RoundedCornerShape(16.dp),
                         colors = CardDefaults.cardColors(
@@ -529,20 +540,18 @@ fun ShearWallScreen(
                         ),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        ShearWallSheet(uiState, result)
-                    }
-                }
-
-                // Invisible capture layer for PDF export
-                item {
-                    ComposeDrawingCaptureUtil.DrawingCaptureArea(
-                        captureLayer = pdfCaptureLayer,
-                        widthPx = screenWidthPx,
-                        heightPx = screenHeightPx
-                    ) {
-                        Box(modifier = Modifier.background(Color(0xFF1A1A2E))) {
-                            ShearWallSheet(uiState, result)
-                        }
+                        if (showSheet) {
+                            val sheet = remember(result) { viewModel.buildDxfDrawing() }
+                            if (sheet != null) {
+                                com.civileg.app.ui.compose.components.drawings.DxfSheetView(
+                                    sheet, Modifier.fillMaxWidth().height(520.dp)
+                                )
+                            } else AppText(
+                                stringResource(R.string.footing_drawing_needs_solved_inputs),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(16.dp)
+                            )
+                        } else ShearWallSheet(uiState, result)
                     }
                 }
 
@@ -551,15 +560,7 @@ fun ShearWallScreen(
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AppButton(
                             label = stringResource(R.string.sw_export_pdf),
-                            onClick = {
-                                scope.launch {
-                                    val captureBitmap = try {
-                                        pdfCaptureLayer.captureToAndroidBitmap()
-                                    } catch (_: Exception) { null }
-                                    viewModel.pendingDrawingBitmap = captureBitmap
-                                    viewModel.exportToPdf(context) { /* done */ }
-                                }
-                            },
+                            onClick = { viewModel.exportToPdf(context) { /* done */ } },
                             modifier = Modifier.weight(1f),
                             fontWeight = FontWeight.Bold,
                             icon = Icons.Default.PictureAsPdf

@@ -282,20 +282,10 @@ class FlatSlabViewModel @Inject constructor(
 
                 // One detailing pass per export: the same rows feed the sheet and the report's BBS page.
                 val bbsEntries = flatSlabBbsEntries(res, input)
-                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing(bbsEntries)) ?: pendingDrawingBitmap ?: runCatching {
-                    com.civileg.app.shared.reporting.PdfDrawingGenerator.generateSlabDrawingByType(
-                        slabType = com.civileg.app.domain.calculations.utils.CalculatorEngine.SlabType.FLAT,
-                        spanX = input.lx, spanY = input.ly, spansInMm = true, thickness = input.slabThickness,
-                        mainDia = res.columnStripBotRebar.diameter.toDouble(),
-                        mainSpacing = res.columnStripBotRebar.spacing.toDouble(),
-                        distDia = res.middleStripBotRebar.diameter.toDouble(),
-                        distSpacing = res.middleStripBotRebar.spacing.toDouble(),
-                        cover = input.clearCover,
-                        dropPanelSize = maxOf(input.dropSizeX, input.dropSizeY),
-                        dropPanelThickness = input.dropThickness,
-                        columnSize = input.columnWidth
-                    )
-                }.getOrNull()
+                // The sheet, or the captured Compose drawing behind it. The generated sketch that used to stand
+                // third was deleted with the slab family's: a second drawing of the same panel, with its own schedule
+                // beside the BBS this report already carries.
+                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing(bbsEntries)) ?: pendingDrawingBitmap
 
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير تصميم البلاطة المسطحة",

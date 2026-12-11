@@ -148,10 +148,6 @@ class ShearWallViewModel @Inject constructor(
     val uiState: StateFlow<ShearWallUiState> = _uiState.asStateFlow()
 
 
-    // Pending drawing bitmap for PDF export (set by UI before export)
-    var pendingDrawingBitmap: android.graphics.Bitmap? = null
-
-
     fun updateWallType(type: WallType) {
         _uiState.update { it.copy(wallType = type) }
         calculate()
@@ -335,7 +331,6 @@ class ShearWallViewModel @Inject constructor(
         InputGuard.positive("clearCover", cover)
 
         viewModelScope.launch {
-            pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
             _uiState.update { it.copy(isLoading = true) }
             try {
                 val input = ShearWallInput(
@@ -382,9 +377,20 @@ class ShearWallViewModel @Inject constructor(
     /** Standalone DXF sheet for the shown result. Everything comes from the calculated input and snapshot, never the live text fields. */
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
         val state = _uiState.value
-        val snap = state.calcSnapshot ?: return null
-        val res = state.result ?: return null
-        val inp = state.resultInput ?: return null
+        return sheetFor(state.calcSnapshot, state.result, state.resultInput)
+    }
+
+    /**
+     * The sheet for one design, built from the calculated snapshot and its result, never the live text fields. The
+     * export calls this with the triple it read at the top, so an input change during the export cannot take the
+     * drawing out from under it.
+     */
+    private fun sheetFor(
+        snap: ShearWallUiState?,
+        res: ShearWallResult?,
+        inp: ShearWallInput?
+    ): com.civileg.app.utils.DxfDrawable? {
+        if (snap == null || res == null || inp == null) return null
         val lines = mutableListOf("ONE STORY ELEVATION. BOUNDARY ELEMENT AND COUPLING BEAM STEEL NOT DRAWN.")
         lines.add("CODE: ${snap.designCode}" + (if (snap.designCode == "ACI") " (ACI 318-14 EVALUATED FROM SBC 304-CR-18 TEXT)" else ""))
         lines.add("VERDICT: " + if (res.verdict == com.civileg.app.domain.ShearWallVerdict.INCOMPLETE) "PRELIMINARY" else res.verdict.name)
@@ -429,10 +435,11 @@ class ShearWallViewModel @Inject constructor(
     }
 
     fun exportToPdf(context: Context, onComplete: (File?) -> Unit) {
-        if (blockIfStale()) { pendingDrawingBitmap = null; onComplete(null); return }
+        if (blockIfStale()) { onComplete(null); return }
         val live = _uiState.value
         val state = live.calcSnapshot!!   // every input shown comes from the calculated snapshot
         val res = live.result ?: return
+        val inp = live.resultInput ?: return
 
         _uiState.update { it.copy(isExporting = true) }
         viewModelScope.launch(Dispatchers.IO) {
@@ -453,6 +460,8 @@ class ShearWallViewModel @Inject constructor(
                     )
                 }
 
+                val sheetBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(sheetFor(state, res, inp))
+
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير تصميم حائط قص",
                     titleEn = "Shear Wall Design Report",
@@ -463,11 +472,16 @@ class ShearWallViewModel @Inject constructor(
                     safetyChecks = safetyChecks,
                     isSafe = res.verdict == com.civileg.app.domain.ShearWallVerdict.PASS,
                     assessmentPending = res.verdict == com.civileg.app.domain.ShearWallVerdict.INCOMPLETE,
-                    drawingBitmap = pendingDrawingBitmap,
+                    // The sheet, not a capture of the screen: the same drawing the DXF button writes. When it does not
+                    // render, the report says so in words - an empty numbered drawing section reads as one that was
+                    // not needed, which is the failure the capture used to hide.
+                    drawingBitmap = sheetBitmap,
+                    drawingMissingNote = if (sheetBitmap == null)
+                        "The drawing sheet could not be rendered, so this report carries no drawing page. The design and its checks are unaffected."
+                    else null,
                     calculationSteps = res.calculationSteps,
                     outputPath = file.absolutePath
                 ).pdfFile
-                pendingDrawingBitmap = null  // consume after use
 
                 kotlinx.coroutines.withContext(Dispatchers.Main) {
                     _uiState.update { it.copy(isExporting = false) }
