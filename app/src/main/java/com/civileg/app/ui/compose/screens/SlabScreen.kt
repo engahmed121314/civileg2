@@ -107,7 +107,7 @@ fun SlabScreen(
     var preferredDiameter by remember { mutableStateOf("12") }
     // ECP 203-2025 Table 4-13 exposure class (1 to 4); sets the cover. Class 1 is the previous implicit assumption (20 mm).
     var exposureClass by remember { mutableStateOf(1) }
-    // User confirmation of the ECP 4-3-1-3-1 conditions for skipping the deflection check; unconfirmed leaves the deflection check out of the verdict.
+    // User confirmation of the ECP 4-3-1-3-4 conditions for skipping the deflection check; unconfirmed leaves the deflection check out of the verdict.
     var deflectionConditionsConfirmed by remember { mutableStateOf(false) }
 
     var columnSize by remember { mutableStateOf("400") }
@@ -376,7 +376,7 @@ fun SlabScreen(
                             }
                             AppText(stringResource(R.string.slab_sup_hint), style = MaterialTheme.typography.bodySmall)
                         }
-                        run {  // all codes: the user answer feeds the ECP 4-3-1-3-1 and the SBC/ACI 7.3.1.1 deflection exemptions
+                        run {  // all codes: the user answer feeds the ECP 4-3-1-3-4 and the SBC/ACI 7.3.1.1 deflection exemptions
                             AppText(stringResource(if (selectedCode == DesignCode.ECP) R.string.slab_deflection_condition_note else R.string.slab_deflection_condition_note_sbc), style = MaterialTheme.typography.bodySmall)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 FilterChip(
@@ -675,7 +675,7 @@ fun SlabScreen(
                         SafetyChecksCard(
                             title = stringResource(R.string.safety_checks),
                             // The deflection and cracking rows are the ones this page used to drop. They are required checks that
-                            // did not run, and each row now states the exemption clause it failed (4-3-1-3-1, 4-3-2-6, Table 4-10)
+                            // did not run, and each row now states the exemption clause it failed (4-3-1-3-4, 4-3-2-6, Table 4-10)
                             // or the input the test was missing, so the card never reads as a full set of checks.
                             rows = rows
                         )

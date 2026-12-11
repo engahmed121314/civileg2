@@ -3351,7 +3351,7 @@
     <string name="ed_status_zoom">Zoom: %1$s× | Grid: %2$s</string>
     <string name="ed_status_counts">Joints: %1$s | Members: %2$s | %3$s</string>
     <string name="slab_exposure_cover">Exposure class (ECP 203-2025 Table 4-13): cover %1$s mm</string>
-    <string name="slab_deflection_condition_note">Deflection check can be skipped only if (ECP 203-2025 4-3-1-3-1): normal building, uniform non-heavy loads, nothing carried by the slab that deflection can damage (brittle partitions, finishes)</string>
+    <string name="slab_deflection_condition_note">Deflection check can be skipped only if (ECP 203-2025 4-3-1-3-4): normal building, uniform non-heavy loads, nothing carried by the slab that deflection can damage (brittle partitions, finishes)</string>
     <string name="slab_not_confirmed">Not confirmed</string>
     <string name="slab_confirmed">Confirmed</string>
     <string name="slab_material_assessment">Material assessment (bar surface/bond)</string>

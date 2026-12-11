@@ -3352,7 +3352,7 @@
     <string name="ed_status_zoom">التكبير: %1$s× | الشبكة: %2$s</string>
     <string name="ed_status_counts">العقد: %1$s | الأعضاء: %2$s | %3$s</string>
     <string name="slab_exposure_cover">فئة التعرض (ECP 203-2025 جدول 4-13): الغطاء الخرساني %1$s مم</string>
-    <string name="slab_deflection_condition_note">يمكن تخطي فحص الترخيم فقط إذا (ECP 203-2025 بند 4-3-1-3-1): مبنى عادي، أحمال منتظمة غير ثقيلة، ولا يوجد ما تحمله البلاطة ويتضرر من الترخيم (حوائط فاصلة هشة، تشطيبات)</string>
+    <string name="slab_deflection_condition_note">يمكن تخطي فحص الترخيم فقط إذا (ECP 203-2025 بند 4-3-1-3-4): مبنى عادي، أحمال منتظمة غير ثقيلة، ولا يوجد ما تحمله البلاطة ويتضرر من الترخيم (حوائط فاصلة هشة، تشطيبات)</string>
     <string name="slab_not_confirmed">غير مؤكد</string>
     <string name="slab_confirmed">مؤكد</string>
     <string name="slab_material_assessment">تقييم المواد (سطح الحديد/الترابط)</string>

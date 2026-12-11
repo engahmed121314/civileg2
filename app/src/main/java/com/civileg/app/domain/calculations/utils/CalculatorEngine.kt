@@ -475,7 +475,7 @@ class CalculatorEngine @Inject constructor(
         val topMeshRequired: Double = 0.0,
         /** SBC/ACI two-way: the long direction carries no designed moment and As,min governs (Table 8.6.1.1). False for every one-way slab and for ECP, so the page never says "As,min governs" where it is not true. */
         val longAsMinGoverns: Boolean = false,
-        /** The user answer used for the ECP deflection-exemption conditions (4-3-1-3-1); false = not confirmed. Kept so a saved result shows what it was computed with. */
+        /** The user answer used for the ECP deflection-exemption conditions (4-3-1-3-4); false = not confirmed. Kept so a saved result shows what it was computed with. */
         val deflectionConditionsConfirmed: Boolean = false,
         /** Structured assessed-failure flag from the hordi engine (see SlabDesignResult.assessedFailure). NULL = not reported. */
         val assessedFailure: Boolean? = null
@@ -2909,7 +2909,7 @@ class CalculatorEngine @Inject constructor(
             val serviceChecks = buildList {
                 // The name names the check. Whether the exemption was met is carried by isSafe/notAssessed
                 // and printed in the status column, never folded into the name. The reason is the exemption
-                // test's own sentence: it names the clause (4-3-1-3-1, 4-3-2-6, Table 4-10) or the input the test was missing.
+                // test's own sentence: it names the clause (4-3-1-3-4, 4-3-2-6, Table 4-10) or the input the test was missing.
                 if (defl != null) add(DesignSafetyCheck("Deflection", defl.value, defl.limit, defl.unit, defl.exempt, notAssessed = !defl.exempt, reason = if (defl.exempt) "" else defl.text))
                 if (crack != null) add(DesignSafetyCheck("Cracking", crack.value, crack.limit, crack.unit, crack.exempt, notAssessed = !crack.exempt, reason = if (crack.exempt) "" else crack.text))
             }

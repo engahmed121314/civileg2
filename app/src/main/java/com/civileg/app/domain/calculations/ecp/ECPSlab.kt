@@ -38,9 +38,20 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
         }
 
         /**
-         * Deflection-check exemption, ECP 203-2025 4-3-1-3-1. Applies only to ordinary buildings with live load <= 5 kN/m2.
+         * The segment the deflection exemption sits under, cited from one place so the next correction is one edit.
+         *
+         * The printed page carries two headings: the four-segment 4-3-1-3 over the Ln/t rule that governs Table 4-10, and
+         * beneath it the five-segment 4-3-1-3-4 over beams, one-way slabs and cantilevers, which is where exemption
+         * item أ sits. There is no 4-3-1-3-1 on the page. The item letters ب and ج have not been read, so no letter is
+         * cited here: a wrong letter is worse than none, and a letter hanging off a segment that does not exist is
+         * worse than both.
+         */
+        const val DEFLECTION_EXEMPTION_CLAUSE = "ECP 203-2025 4-3-1-3-4"
+
+        /**
+         * Deflection-check exemption, ECP 203-2025 4-3-1-3-4. Applies only to ordinary buildings with live load <= 5 kN/m2.
          * Span limit, from the source texts: Table 4-10 title says "<= 6 m" and item d excludes spans "exceeding 6 m", so one-way is exempt up to and including 6.000 m;
-         * the two-way text of 4-3-1-3-2 says "less than 6 m", so two-way requires span < 6 m. (4-3-1-3-1 item a, also says "less than 6 m" for beams and one-way slabs; the table title and item d are the operative table rules.)
+         * the two-way text of 4-3-1-3-2 says "less than 6 m", so two-way requires span < 6 m. (the exemption segment also says "less than 6 m" for beams and one-way slabs; the table title and its span note are the operative table rules.)
          * [conditionsConfirmed] is the user's answer that the building is normal, loads are uniform and not heavy (item d) and no element carried by the slab can be damaged by deflection (item c, 4-3-1-3-2).
          * Not confirmed means the exemption cannot be used: the check is required and not assessed (not a failure).
          * One-way, simply supported solid slab: Ln/t <= 25 (Table 4-10), DIVIDED by (0.40 + fy/700) (Eq 4-81, item b: "the table values are divided by the factor"; factor = 1.0 at fy 420), fy <= 500.
@@ -62,8 +73,8 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
          * (printed 4-65) divided by Eq 4-81. An undeclared condition does not get a row.
          */
         fun deflectionExemption(oneWay: Boolean, shortSpanMm: Double, longSpanMm: Double, thicknessMm: Double, fy: Double, liveLoad: Double, conditionsConfirmed: Boolean, condition: com.civileg.app.domain.calculations.base.SlabSupportCondition): Exemption {
-            if (!conditionsConfirmed) return Exemption(false, 0.0, 0.0, "", "exemption conditions not confirmed (normal building, uniform non-heavy loads, no deflection-sensitive elements, 4-3-1-3-1 items c and d)")
-            if (liveLoad > 5.0) return Exemption(false, 0.0, 0.0, "", "live load > 5 kN/m2 (4-3-1-3-1 item a)")
+            if (!conditionsConfirmed) return Exemption(false, 0.0, 0.0, "", "exemption conditions not confirmed (normal building, uniform non-heavy loads, no deflection-sensitive elements, $DEFLECTION_EXEMPTION_CLAUSE)")
+            if (liveLoad > 5.0) return Exemption(false, 0.0, 0.0, "", "live load > 5 kN/m2 ($DEFLECTION_EXEMPTION_CLAUSE)")
             if (fy > 500.0) return Exemption(false, 0.0, 0.0, "", "fy > 500 N/mm2 (Table 4-10 note b)")
             if (!oneWay) return deflectionExemption(false, shortSpanMm, longSpanMm, thicknessMm, fy, liveLoad, conditionsConfirmed)
             val deemed = com.civileg.app.domain.calculations.base.SolidSlabDeemedToSatisfy.ecp(
@@ -78,8 +89,8 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
         }
 
         fun deflectionExemption(oneWay: Boolean, shortSpanMm: Double, longSpanMm: Double, thicknessMm: Double, fy: Double, liveLoad: Double, conditionsConfirmed: Boolean): Exemption {
-            if (!conditionsConfirmed) return Exemption(false, 0.0, 0.0, "", "exemption conditions not confirmed (normal building, uniform non-heavy loads, no deflection-sensitive elements, 4-3-1-3-1 items c and d)")
-            if (liveLoad > 5.0) return Exemption(false, 0.0, 0.0, "", "live load > 5 kN/m2 (4-3-1-3-1 item a)")
+            if (!conditionsConfirmed) return Exemption(false, 0.0, 0.0, "", "exemption conditions not confirmed (normal building, uniform non-heavy loads, no deflection-sensitive elements, $DEFLECTION_EXEMPTION_CLAUSE)")
+            if (liveLoad > 5.0) return Exemption(false, 0.0, 0.0, "", "live load > 5 kN/m2 ($DEFLECTION_EXEMPTION_CLAUSE)")
             if (if (oneWay) shortSpanMm > 6000.0 else shortSpanMm >= 6000.0) return Exemption(false, 0.0, 0.0, "", if (oneWay) "span > 6 m (Table 4-10 item d)" else "span >= 6 m (4-3-1-3-2)")
             if (fy > 500.0) return Exemption(false, 0.0, 0.0, "", "fy > 500 N/mm2 (Table 4-10 note b)")
             return if (oneWay) {
