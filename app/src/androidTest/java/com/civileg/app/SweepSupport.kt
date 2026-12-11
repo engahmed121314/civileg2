@@ -406,7 +406,8 @@ object PageLabels {
      * is composed at that scroll position. The tag names the control the case means, and the page sets it.
      */
     val pdfTag: Map<String, List<String>> = mapOf(
-        "steel" to listOf("steel_pdf_report_bolt")
+        "steel" to listOf("steel_pdf_report_bolt"),
+        "raft" to listOf("raft_pdf_report")
     )
 
     val pdfLiteral: Map<String, List<String>> = mapOf(
