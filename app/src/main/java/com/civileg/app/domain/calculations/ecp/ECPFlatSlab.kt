@@ -424,7 +424,7 @@ class ECPFlatSlab : FlatSlabDesign {
                         "Outer section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14): bo = %.0f mm, capacity = %.1f kN against Vu = %.1f kN -> %s"),
                     outerBo, outerVc, punchingResult.vu, outerStatus))
             } else {
-                codeNotes.add(fsT("مقطع الثقب على d/2 بعد منطقة التسليح (4-2-2-3 البند 3-b, Fig 4-14): NOT ASSESSED (غير مُقيَّم)", "Punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14): NOT ASSESSED"))
+                codeNotes.add(fsT("مقطع الثقب على d/2 بعد منطقة التسليح (4-2-2-3 البند 3-b، Fig 4-14): تعذّر تكوين مقاومة هذا المقطع، فلا نسبة له", "Punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14): the capacity of this section could not be formed, so it has no ratio"))
             }
             val positionNote = when (input.panelType) {
                 PanelType.INTERIOR -> fsT("عمود داخلي: المقطع الخارجي مضلّع بأربعة رؤوس على d/2 بعد أطراف الأذرع", "Interior column: the outer outline is the four-vertex polygon d/2 beyond the arm ends")
@@ -609,15 +609,27 @@ class ECPFlatSlab : FlatSlabDesign {
         // panel from reading SAFE.
         val item3bOpen = studsDesigned && !outerSectionPassed
         val overallSafe = !knownFail && applicable && !item3bOpen
+        // Each part is a sentence that says what was not calculated and why. There is no state prefix: the card
+        // cannot be read as a verdict, and the reader gets the reason rather than a label.
         val naParts = mutableListOf<String>()
-        if (!applicable) naParts.add(fsT("الطريقة التجريبية (ECP 203-2025 6-2-5-5-a) غير قابلة للتطبيق (", "the empirical method (ECP 203-2025 6-2-5-5-a) does not apply (") + notApplicableReasons.joinToString(", ") + fsT("); لذلك لا تُحسب عزوم الشرائح والانحناء والترخيم", "); strip moments, flexure and deflection are not computed"))
-        if (item3bOpen) naParts.add(fsT("مقطع الثقب على d/2 بعد منطقة التسليح (4-2-2-3 البند 3-ب، شكل 4-14) غير مُقيَّم (البند 3-ب)", "the punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14) is not assessed"))
-        val notAssessedReason = if (!knownFail && naParts.isNotEmpty()) fsT("غير مُقيَّم: ", "Not assessed: ") + naParts.joinToString("; ") else null
+        if (!applicable) naParts.add(fsT("لا تُحسب عزوم الشرائح والانحناء والترخيم: الطريقة التجريبية (ECP 203-2025 6-2-5-5-a) غير قابلة للتطبيق (", "strip moments, flexure and deflection are not calculated: the empirical method (ECP 203-2025 6-2-5-5-a) does not apply (") + notApplicableReasons.joinToString(", ") + ")")
+        if (item3bOpen) naParts.add(
+            if (outerBo == null || outerVc == null)
+                fsT("تعذّر تكوين مقاومة المقطع على d/2 بعد منطقة التسليح (4-2-2-3 البند 3-ب، شكل 4-14)، فلا نسبة له", "the capacity of the section d/2 beyond the reinforced zone could not be formed (4-2-2-3 item 3-b, Fig 4-14), so it has no ratio")
+            else
+                fsT("المسامير المصممة لا تحقق المقطع على d/2 بعد منطقة التسليح (4-2-2-3 البند 3-ب، شكل 4-14)", "the designed studs do not satisfy the section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14)")
+        )
+        val notAssessedReason = if (!knownFail && naParts.isNotEmpty()) naParts.joinToString("; ") else null
         // English mirror for the English-only PDF report (the string above follows the device locale).
         val naPartsEn = mutableListOf<String>()
-        if (!applicable) naPartsEn.add("the empirical method (ECP 203-2025 6-2-5-5-a) does not apply (" + notApplicableReasonsEn.joinToString(", ") + "); strip moments, flexure and deflection are not computed")
-        if (item3bOpen) naPartsEn.add("the punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14) is not assessed")
-        val notAssessedReasonEn = if (!knownFail && naPartsEn.isNotEmpty()) "Not assessed: " + naPartsEn.joinToString("; ") else null
+        if (!applicable) naPartsEn.add("strip moments, flexure and deflection are not calculated: the empirical method (ECP 203-2025 6-2-5-5-a) does not apply (" + notApplicableReasonsEn.joinToString(", ") + ")")
+        if (item3bOpen) naPartsEn.add(
+            if (outerBo == null || outerVc == null)
+                "the capacity of the section d/2 beyond the reinforced zone could not be formed (4-2-2-3 item 3-b, Fig 4-14), so it has no ratio"
+            else
+                "the designed studs do not satisfy the section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14)"
+        )
+        val notAssessedReasonEn = if (!knownFail && naPartsEn.isNotEmpty()) naPartsEn.joinToString("; ") else null
         // Wording: the basis names the member that governs, the same string on the screen and in the report.
         // It never labels the set of checks that ran: a check that cannot be formed is left out of the
         // comparison rather than named by a prefix on the basis.
