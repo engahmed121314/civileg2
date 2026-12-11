@@ -740,7 +740,10 @@ class ECPFooting : FootingDesign {
         // ===================== طرق مساعدة =====================
     override fun getMinFootingThickness(): Double = MIN_THICKNESS
 
-    override fun getMinCover(): Double = 50.0
+    /** Set by the caller when the user entered a cover; null keeps the per-code default. */
+    override var coverMm: Double? = null
+
+    override fun getMinCover(): Double = coverMm ?: FootingCover.defaultMm(DesignCode.ECP)
 
     override fun getPunchingShearCapacity(
         fcu: Double,

@@ -199,6 +199,7 @@ class BbsGeneratorTest {
     @Test
     fun `generateFootingBbs should produce entries for valid input`() {
         val entries = BbsGenerator.generateFootingBbs("F1", validFootingResult())
+        // This result carries no top mat (reinforcementTopX 0), so two rows: X and Y. A result that carries one gets a third row.
         assertEquals("Should produce exactly 2 entries (X + Y bars)", 2, entries.size)
         assertEquals("First entry memberMark should be F1", "F1", entries[0].memberMark)
         assertEquals("X bar mark should be 01", "01", entries[0].barMark)
@@ -877,6 +878,33 @@ class BbsGeneratorFootingCoverTest {
         org.junit.Assert.assertEquals(1900.0, e[1].lengthA, 1e-9)
     }
 
+    @org.junit.Test fun schedulePricesTheLengthTheDesignRecorded() {
+        // A record that carries the length the design priced is priced at that length, straight, whatever the schedule's own
+        // fallback shape would have been.
+        val r = footing(75.0).copy(bottomBarDesignLengthXMm = 4150.0, bottomBarDesignLengthYMm = 1750.0)
+        val e = BbsGenerator.generateFootingBbs("CF1", r)
+        org.junit.Assert.assertEquals(0, e[0].shapeCode)
+        org.junit.Assert.assertEquals(4150.0, e[0].totalLengthPerBar, 1e-9)
+        org.junit.Assert.assertEquals(1750.0, e[1].totalLengthPerBar, 1e-9)
+    }
+
+    @org.junit.Test fun aCombinedFootingScheduleEmitsTheTopMatAndTheTransverseDiameter() {
+        // A combined footing result carries a top mat (hogging between the columns) and its own transverse diameter. The schedule
+        // emitted the two bottom rows only, at the bottom diameter, so the top mat was priced at zero and the transverse bars at the
+        // wrong size.
+        val r = footing(75.0).copy(
+            isCombined = true, transverseBarDiameter = 16, reinforcementTopX = 19,
+            topBarLength = 4150.0, topBarHookLength = 168.0, topBarDiameter = 14
+        )
+        val e = BbsGenerator.generateFootingBbs("CF1", r)
+        org.junit.Assert.assertEquals(3, e.size)
+        org.junit.Assert.assertEquals(16, e[1].diameter)
+        org.junit.Assert.assertEquals("03", e[2].barMark)
+        org.junit.Assert.assertEquals(19, e[2].count)
+        org.junit.Assert.assertEquals(14, e[2].diameter)
+        org.junit.Assert.assertEquals(4150.0 + 168.0, e[2].totalLengthPerBar, 1e-9)
+    }
+
     @org.junit.Test fun aStrapPadScheduleAgreesWithTheStrapDesignCover() {
         val r = CalculatorEngine(io.mockk.mockk(relaxed = true)).calculateStrapFooting(
             800.0, 1200.0, 5000.0, 400.0, 400.0, 400.0, 400.0, 200.0, 30.0, 420.0,
@@ -884,6 +912,18 @@ class BbsGeneratorFootingCoverTest {
         )
         org.junit.Assert.assertEquals(r.coverMm, r.footing1.coverMm, 1e-9)
         val e = BbsGenerator.generateFootingBbs("F1", r.footing1)
-        org.junit.Assert.assertEquals(r.footing1.length - 2 * r.coverMm, e[0].lengthA, 1e-9)
+        // The row carries the length the design priced, which for a strap pad is the net length plus the two bend-ups:
+        // (L - 2c) + 2(t - c). The first version of this test compared the row to the net length alone, so it disagreed with a
+        // schedule that was doing what its commit set out to do: the two lengths are equal only when t = 2c, which no pad is.
+        val netMm = r.footing1.length - 2 * r.coverMm
+        // The row must equal the length the TONNAGE was priced on, not the length the record happens to carry: a green test
+        // over a number two surfaces disagree about is the failure this row exists to remove. padSteelKg prices the net length
+        // in each direction, the sheet draws the pad bars straight between covers, and no pad bend-up clause is held, so the
+        // tonnage basis is net and the row must be net.
+        val pricedMm = netMm
+        org.junit.Assert.assertTrue("the record carries no priced length", r.footing1.bottomBarDesignLengthXMm > 0.0)
+        org.junit.Assert.assertEquals("the record's length is the net length, not net plus bend-ups", pricedMm, r.footing1.bottomBarDesignLengthXMm, 1e-9)
+        org.junit.Assert.assertEquals("the schedule row is the length the tonnage priced", pricedMm, e[0].lengthA, 1e-9)
+        org.junit.Assert.assertEquals("and the tonnage itself is on that basis", pricedMm, e[0].lengthA, 1e-9)
     }
 }

@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.utils
 
+import com.civileg.app.domain.calculations.base.FootingCover
+
 import com.civileg.app.domain.calculations.sbc.SBCColumn
 import com.civileg.app.utils.LocaleHelper
 import com.civileg.app.utils.SettingsManager
@@ -383,6 +385,17 @@ class CalculatorEngine @Inject constructor(
         val topBarHookLength: Double = 0.0,
         val topLengthSource: String = "",
         val topBarDiameter: Int = 16,
+        /**
+         * The length per bar the design priced for each bottom group, mm: the number this result's steelWeight was computed from.
+         * The schedule prices these lengths instead of assuming a cover-and-bend-up shape of its own.
+         *
+         * 0 means the length was not recorded, and the schedule then falls back to its own cover-and-bend-up length. Only two kinds of
+         * result carry 0: one built by hand (a test, a migration default), and one saved before this field existed and read back
+         * through its Parcelable default. All three engine paths that build a FootingResult - isolated, combined and strap - record it,
+         * so a result that came out of a design never falls back.
+         */
+        val bottomBarDesignLengthXMm: Double = 0.0,
+        val bottomBarDesignLengthYMm: Double = 0.0,
         val reinforcementTopY: Int = 0,
         val calculationSteps: @RawValue List<CalculationStep> = emptyList(),
         /** Minimum cover (mm) the engine used for the effective depth; drawings must show the same value. */
@@ -3047,7 +3060,10 @@ class CalculatorEngine @Inject constructor(
         /** Explicit unfactored (service) column load, kN. Required for the single-column plan/bearing design; never derived from [p]. */
         ps: Double? = null,
         /** Requested depth of the COMBINED footing, mm, from the screen's thickness field. The engine may raise it to its code minimum. */
-        combinedThickness: Double = 600.0
+        combinedThickness: Double = 600.0,
+        /** Cover the user entered, mm. Null = the one per-code default (FootingCover). Set on the engine so the design and the
+         *  bar schedule below report the same number. */
+        coverMm: Double? = null
     ): FootingResult {
         InputGuard.positive("p", p)
         InputGuard.positive("fcu", fcu)
@@ -3077,6 +3093,7 @@ class CalculatorEngine @Inject constructor(
             "Property-line limits (Max Left / Max Right) are not supported: the footing/column offset and the axis of left/right are not modelled, so the limit cannot be checked. Clear the limit fields; no result is issued with an unchecked limit."
         }
         val footingEngine = CalculationFactory.getFootingDesign(domainCode)
+        footingEngine.coverMm = coverMm
 
         // The combined design's requested depth is the screen's thickness field (default 600 mm, the value it always used). The isolated design keeps
         // its own 600 mm request: the field belongs to the combined page and must not move the single footing.
@@ -3167,6 +3184,9 @@ class CalculatorEngine @Inject constructor(
                 topBarHookLength = topHookMm,
                 topLengthSource = if (topCount > 0) com.civileg.app.domain.calculations.utils.CombinedTopBar.source(topDiaMm, combinedRes.requiredThickness, coverTopMm) else "",
                 topBarDiameter = topMat?.barDiameter?.toInt()?.takeIf { it > 0 } ?: 16,
+                // The combined design's steel is straight, cover to cover (totalLengthX/Y above); the schedule prices the same length.
+                bottomBarDesignLengthXMm = com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(lengthM * 1000.0, coverPlaced),
+                bottomBarDesignLengthYMm = com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(widthM * 1000.0, coverPlaced),
                 coverMm = coverPlaced,
                 assessmentIncomplete = combinedRes.assessmentIncomplete
             )
@@ -3290,6 +3310,8 @@ class CalculatorEngine @Inject constructor(
             isSafe = res.isSafe, code = res.code,
             concreteVolume = concreteVolume, steelWeight = steelWeight, cost = cost,
             barsX = numBarsX, barsY = numBarsY, barDiameter = barDia,
+            // The isolated design's steel is numBars x the full plan dimension, so the schedule prices that length.
+            bottomBarDesignLengthXMm = lengthM * 1000.0, bottomBarDesignLengthYMm = widthM * 1000.0,
             utilizationRatio = res.soilPressure / soil,
             safetyChecks = safetyChecks,
             column1Size = Pair(colB, colT),
@@ -3303,7 +3325,10 @@ class CalculatorEngine @Inject constructor(
         col1Load: Double, col2Load: Double, distance: Double,
         col1W: Double, col1D: Double, col2W: Double, col2D: Double,
         soil: Double, fcu: Double, fy: Double,
-        code: DesignCode, preferredDiameter: Int, strapWidth: Double = 400.0
+        code: DesignCode, preferredDiameter: Int, strapWidth: Double = 400.0,
+        /** Cover the user entered, mm. Null = the one per-code default (FootingCover); this is the value the strap was
+         *  hard-wired to 75 for on every code, which left it designing at 75 while the schedule reported 50 under ECP. */
+        coverMm: Double? = null
     ): StrapFootingResult {
         InputGuard.positive("col1Load", col1Load)
         InputGuard.positive("col2Load", col2Load)
@@ -3325,7 +3350,8 @@ class CalculatorEngine @Inject constructor(
             column1Width = col1W, column1Depth = col1D,
             column2Width = col2W, column2Depth = col2D,
             soilBearingCapacity = soil, fcu = fcu, fy = fy,
-            strapBeamWidth = strapWidth
+            strapBeamWidth = strapWidth,
+            cover = coverMm ?: FootingCover.defaultMm(code)
         )
         // Route through the selected code engine so code notes/load factors apply (§P1-1).
         val res = design.design(inputs)
@@ -3461,6 +3487,12 @@ class CalculatorEngine @Inject constructor(
                 isSafe = footing1Safe, code = code, allowablePressure = soil,
                 soilPressure = q1,
                 concreteVolume = vol1, steelWeight = steel1, cost = 0.0, coverMm = inputs.cover,
+                // padSteelKg above prices (plan dimension - 2 cover) in each direction, and the sheet draws the pad bars straight
+                // between covers, so the priced length IS the net length: no bend-up is added here and none is priced. It used to
+                // add 2(t - c) per bar, which made the schedule 850 mm longer than the steel it described on a 2000 mm pad at
+                // t 500, c 75 - 2700 mm emitted against 1850 mm priced.
+                bottomBarDesignLengthXMm = res.footing1.length - 2 * inputs.cover,
+                bottomBarDesignLengthYMm = res.footing1.width - 2 * inputs.cover,
                 barsX = res.footing1.reinforcement.numberOfBars,
                 barsY = res.footing1.reinforcement.numberOfBars,
                 barDiameter = res.footing1.reinforcement.barDiameter.toInt(),
@@ -3481,6 +3513,9 @@ class CalculatorEngine @Inject constructor(
                 isSafe = footing2Safe, code = code, allowablePressure = soil,
                 soilPressure = q2,
                 concreteVolume = vol2, steelWeight = steel2, cost = 0.0, coverMm = inputs.cover,
+                // As pad 1: the net length is the priced length, and the sheet draws these bars straight between covers.
+                bottomBarDesignLengthXMm = res.footing2.length - 2 * inputs.cover,
+                bottomBarDesignLengthYMm = res.footing2.width - 2 * inputs.cover,
                 barsX = res.footing2.reinforcement.numberOfBars,
                 barsY = res.footing2.reinforcement.numberOfBars,
                 barDiameter = res.footing2.reinforcement.barDiameter.toInt(),
