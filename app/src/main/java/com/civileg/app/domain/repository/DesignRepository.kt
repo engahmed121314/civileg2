@@ -36,5 +36,4 @@ interface DesignRepository {
     suspend fun saveRetainingWallDesign(projectId: Long, name: String, result: Any, codeUsed: String)
     suspend fun saveSteelMemberDesign(projectId: Long, name: String, result: SteelMemberResult)
     suspend fun saveSteelWarehouseDesign(projectId: Long, name: String, result: SteelWarehouseAnalysisResult)
-    suspend fun saveSeismicDesign(projectId: Long, name: String, result: Any, codeUsed: String)
 }

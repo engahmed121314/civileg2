@@ -351,23 +351,6 @@ class DesignRepository @Inject constructor(
         return SavedRows(designId)
     }
 
-    suspend fun saveSeismicDesign(projectId: Long, name: String, result: CalculatorEngine.SeismicResult, id: Long = 0L): SavedRows {
-        val inputData = JSONObject().apply {
-            put("zone", result.zone)
-            put("importance", result.importance)
-            put("reductionFactor", result.reductionFactor)
-            put("totalWeight", result.totalWeight)
-            put("height", result.height)
-            put("baseShear", result.baseShear)
-            put("storyDrift", result.storyDrift)
-            put("timePeriod", result.timePeriod)
-            put("spectralAcceleration", result.spectralAcceleration)
-            put("status", result.status)
-        }.toString()
-        val designId = saveGeneralDesign(projectId, DesignType.SEISMIC, name, result.isSafe, 0.0, 0.0, 0.0, 0.0, result, result.code.displayName, inputData, id = id)
-        return SavedRows(designId)
-    }
-
     suspend fun savePileFoundationDesign(projectId: Long, name: String, result: com.civileg.app.domain.PileDesignResult, id: Long = 0L): SavedRows {
         val inputData = JSONObject().apply {
             put("pileType", result.pileType)
@@ -402,8 +385,9 @@ class DesignRepository @Inject constructor(
         val inputData = JSONObject().apply {
             put("panelMomentX", result.panelMomentX)
             put("panelMomentY", result.panelMomentY)
-            // COMPLETE / INCOMPLETE / FAIL, same key as the slab rows: isSafe=false alone cannot tell incomplete from failed
-            put("assessment", if (result.isSafe) "COMPLETE" else if (result.notAssessedReason != null) "INCOMPLETE" else "FAIL")
+            // COMPLETE / INCOMPLETE / FAIL, same key as the slab rows: isSafe=false alone cannot tell incomplete from failed.
+            // The result carries the three states as one value, so the store cannot derive a state the engine did not reach.
+            put("assessment", result.assessment.key)
             // user-typed unit prices only; a saved row is priced only when both keys are present
             if (unitPriceConcrete != null && unitPriceSteel != null) { put("unitPriceConcrete", unitPriceConcrete); put("unitPriceSteel", unitPriceSteel) }
         }.toString()

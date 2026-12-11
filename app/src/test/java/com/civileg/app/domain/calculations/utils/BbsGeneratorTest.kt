@@ -613,7 +613,7 @@ class BbsGeneratorTest {
             providedArea = 1340.0, requiredArea = 1200.0, ratio = 0.9
         )
         val result = com.civileg.app.domain.FlatSlabResult(
-            isSafe = true,
+            assessment = com.civileg.app.domain.FlatSlabAssessment.Complete,
             utilizationRatio = 0.9,
             totalDeadLoad = 7.0,
             totalFactoredLoad = 14.0,
@@ -677,7 +677,8 @@ class BbsGeneratorTest {
             providedArea = 1340.0, requiredArea = 1200.0, ratio = 0.9
         )
         val result = com.civileg.app.domain.FlatSlabResult(
-            isSafe = true, utilizationRatio = 0.9, totalDeadLoad = 7.0, totalFactoredLoad = 14.0,
+            assessment = com.civileg.app.domain.FlatSlabAssessment.Complete,
+            utilizationRatio = 0.9, totalDeadLoad = 7.0, totalFactoredLoad = 14.0,
             panelMomentX = 200.0, panelMomentY = 180.0,
             columnStripMomentPos = 80.0, columnStripMomentNeg = 90.0,
             middleStripMomentPos = 50.0, middleStripMomentNeg = 55.0,

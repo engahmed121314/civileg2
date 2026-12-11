@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations
 
 import com.civileg.app.domain.DesignMethod
+import com.civileg.app.domain.FlatSlabAssessment
 import com.civileg.app.domain.FlatSlabInput
 import com.civileg.app.domain.FlatSlabResult
 import com.civileg.app.domain.PanelType
@@ -442,7 +443,7 @@ internal class FlatSlab318Core(
 
         if (input.lx <= input.columnWidth || input.ly <= input.columnDepth) {
             return FlatSlabResult(
-                isSafe = false, utilizationRatio = 2.0, totalDeadLoad = 0.0, totalFactoredLoad = 0.0,
+                assessment = FlatSlabAssessment.Failed, utilizationRatio = 2.0, totalDeadLoad = 0.0, totalFactoredLoad = 0.0,
                 // The geometry gate: nothing was compared to a limit, so the 2.0 is not a calculation. The check name
                 // repeats the words the warning below already prints on this page, and the basis says what the ratio
                 // stands for, so the n/a on the card cannot read as a comparison that was made.
@@ -658,7 +659,6 @@ internal class FlatSlab318Core(
         val headlineBasis = if (punchMarkerGoverns) null
             else assessedMembers.firstOrNull { it.second == assessedMaxUtil }?.first
         val knownFail = (punchAssessed && !punchRes.isSafe) || punchCertainFail || !outerOk || !minThkOk || (applicable && (!flexOk || !deflOk))
-        val overallSafe = !knownFail && applicable && punchAssessed
         val naParts = mutableListOf<String>()
         if (!applicable) naParts.add(fsT("طريقة التصميم المباشر (8.10.2) غير قابلة للتطبيق (", "the direct design method (8.10.2) does not apply (") + reasons.joinToString(", ") + fsT("), لذلك لا تُحسب عزوم الشرائح والانحناء والترخيم", "), so strip moments, flexure and deflection are not computed"))
         if (!punchAssessed) naParts.add(fsT("الثقب عند عمود طرفي/ركني غير مُقيَّم: اصطلاح إشارة نقل العزم غير محدد في نص SBC 304 المتاح", "punching at an edge/corner column is not assessed: the moment-transfer sign convention is not fixed in the supplied SBC 304 text"))
@@ -671,7 +671,7 @@ internal class FlatSlab318Core(
         } else null
 
         return FlatSlabResult(
-            isSafe = overallSafe, utilizationRatio = maxUtil, totalDeadLoad = dead, totalFactoredLoad = wu,
+            assessment = FlatSlabAssessment.of(knownFail, notAssessed, null), utilizationRatio = maxUtil, totalDeadLoad = dead, totalFactoredLoad = wu,
             utilizationBasis = headlineBasis,
             utilizationIsFailureMarker = punchMarkerGoverns,
             utilizationMeasuredRatio = if (punchMarkerGoverns) assessedMaxUtil.takeIf { it.isFinite() && it > 0.0 } else null,
@@ -698,7 +698,7 @@ internal class FlatSlab318Core(
             ),
             columnStripTopRebarY = dirY.colTop, columnStripBotRebarY = dirY.colBot,
             middleStripTopRebarY = dirY.midTop, middleStripBotRebarY = dirY.midBot,
-            deflectionAssessed = true, notAssessedReason = notAssessed
+            deflectionAssessed = true
         )
     }
 }

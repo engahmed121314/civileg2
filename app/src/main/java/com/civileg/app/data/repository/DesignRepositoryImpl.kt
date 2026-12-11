@@ -195,11 +195,6 @@ class DesignRepositoryImpl(
         retainingWallDao.insertRetainingWall(wall)
     }
 
-    override suspend fun saveSeismicDesign(projectId: Long, name: String, result: Any, codeUsed: String) {
-        val f = extractFields(result)
-        saveGeneralDesign(projectId, DesignType.SEISMIC, name, f.isSafe, 0.0, 0.0, 0.0, 0.0, result, codeUsed)
-    }
-
     // ── Steel Designs ────────────────────────────────────────────────────
 
     override suspend fun saveSteelMemberDesign(projectId: Long, name: String, result: SteelMemberResult) {
