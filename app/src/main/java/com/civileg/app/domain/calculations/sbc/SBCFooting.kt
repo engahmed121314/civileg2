@@ -164,6 +164,7 @@ class SBCFooting : FootingDesign {
         codeNotes.add(CodeReference.SBC.FOOTING_BEARING)
         codeNotes.add(CodeReference.SBC.FOOTING_SHEAR_PUNCHING)
         codeNotes.add(CodeReference.SBC.FOOTING_REINFORCEMENT)
+        codeNotes.add(CodeReference.SBC.FOOTING_COVER)
         codeNotes.add(String.format("B=%.0fxL=%.0f mm, d=%.0f mm", roundedWidth, roundedLength, d))
         codeNotes.add(String.format("q_avg=%.1f, q_max=%.1f, q_min=%.1f kPa", q_avg, q_max, q_min))
         codeNotes.add(String.format("Mu_x=%.1f, Mu_y=%.1f kN.m", Mu_x, Mu_y))
@@ -402,6 +403,8 @@ class SBCFooting : FootingDesign {
         
         val utilization = if (asProvided > 0.0) asRequired / asProvided else 2.0
         codeNotes.add(String.format("SBC 304/ACI 318: %dØ%d @ %dmm", actualBars, barDiameter.toInt(), finalSpacing.toInt()))
+        // The section this reinforcement sits in was sized with getMinCover(); the note says which cover row that is.
+        codeNotes.add(CodeReference.SBC.FOOTING_COVER)
         
         return ReinforcementResult(
             astRequired = asRequired,
@@ -575,6 +578,7 @@ class SBCFooting : FootingDesign {
 
         codeNotes.add("SBC 304 (ACI 318-14 13.2.6.2 basis) inverted beam: M+ = ${"%.1f".format(mPos)} kN.m, M- = ${"%.1f".format(mNeg)} kN.m")
         codeNotes.add(CodeReference.SBC.FOOTING_REINFORCEMENT)
+        codeNotes.add(CodeReference.SBC.FOOTING_COVER)
 
         return FootingDesignResult(
             code = DesignCode.SBC,
@@ -658,7 +662,7 @@ class SBCFooting : FootingDesign {
             punchingShearCheck = punchingCheck,
             isSafe = soilPressure <= soilBearingCapacity,
             warnings = listOf("SBC: raft moments and punching require a plate analysis per 13.3.4.3; result covers bearing and minimum reinforcement only / عزوم وقص اختراق اللبشة يحتاجان تحليل صفيحة حسب 13.3.4.3؛ النتيجة للتحمل والحد الأدنى للتسليح فقط"),
-            codeNotes = listOf("SBC 304-CR-18 13.3.4.3/13.3.4.4: bearing + minimum mat reinforcement only")
+            codeNotes = listOf("SBC 304-CR-18 13.3.4.3/13.3.4.4: bearing + minimum mat reinforcement only", CodeReference.SBC.FOOTING_COVER)
         )
     }
 

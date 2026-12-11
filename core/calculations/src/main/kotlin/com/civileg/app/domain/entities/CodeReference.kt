@@ -123,6 +123,12 @@ object CodeReference {
         const val FOOTING_BEARING = "ACI 318: Section 22.8 (clause not verified)"
         const val FOOTING_SHEAR_PUNCHING = "ACI 318: Section 22.6 (clause not verified)"
         const val FOOTING_REINFORCEMENT = "ACI 318: Section 13.3 (clause not verified)"
+        /**
+         * The cover row a footing falls in. Read off the page image 11 December: the table has five rows and the footing
+         * is the first, concrete cast against and permanently in contact with ground. The sheet says the row and the value
+         * and stops; the other rows belong to the elements that use them.
+         */
+        const val FOOTING_COVER = "Cover 75 mm: ACI 318-14 Table 20.6.1.3.1, concrete cast against and permanently in contact with ground."
         
         // الزلازل
         const val SEISMIC_BASE_SHEAR = "ACI seismic method: governing seismic code not supplied, indicative only"
@@ -219,6 +225,13 @@ object CodeReference {
         const val FOOTING_BEARING = "SBC 304: 13.3.1.1 minimum base area from unfactored forces and moments and permissible bearing pressure"
         const val FOOTING_SHEAR_PUNCHING = "SBC 304: 22.6 two-way shear strength"
         const val FOOTING_REINFORCEMENT = "SBC 304: 13.3 shallow foundations (13.3.2 one-way, 13.3.3 two-way isolated)"
+        /**
+         * The cover row a footing falls in, from the SBC 304-CR-2018 print read on 11 December (PDF p.184, printed p.165):
+         * 75 cast against ground, 40 beams/columns/pedestals/tension ties, 50 exposed, and 20 for slabs, joists and walls
+         * not exposed - that last row up to Dia 36 only, with Dia 40 and 50 at 40 mm. A footing is the first row, and the
+         * sheet prints only that row.
+         */
+        const val FOOTING_COVER = "Cover 75 mm: SBC 304-CR-2018 Table 20.6.1.3.1, concrete cast against and permanently in contact with ground."
         
         // الزلازل
         const val SEISMIC_BASE_SHEAR = "SBC seismic method: governing seismic code not supplied, indicative only"
