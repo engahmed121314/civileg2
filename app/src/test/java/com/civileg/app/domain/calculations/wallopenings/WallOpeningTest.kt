@@ -3,6 +3,7 @@ package com.civileg.app.domain.calculations.wallopenings
 import com.civileg.app.domain.calculations.base.WallOpeningDesign
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -174,14 +175,24 @@ class WallOpeningTest {
         assertTrue(res.warnings.any { it.contains("Mu,max") })
     }
 
-    // A lintel strip too shallow to hold cover + stirrup + bar is a real failure, not "unverified".
+    // A lintel strip too shallow to hold cover + stirrup + bar is refused at the input, not designed around.
+    // h = 3000 - 50 - 2940 = 10 mm, and the smallest trial pair the engine uses is stirrup 8 with bar 12, so
+    // d = 10 - 25 - 8 - 12/2 = -29.0 mm: there is no section and no number to report. The engine raises
+    // IllegalArgumentException (InputGuard, ADR-010); WallOpeningViewModel catches it around the engine call and
+    // posts the message to the card, so the refusal reaches the screen as a reason and not as a crash.
     @Test
-    fun ecpImpossibleSectionFails() {
-        val res = ECPWallOpening().design(baseInputs.copy(
-            openingHeightMm = 2940.0, openingFromBaseMm = 50.0)) // h = 10 mm < cover + stirrup + bar
-        assertEquals("NO_SECTION", res.lintel!!.mode)
-        assertEquals(WallOpeningDesign.Status.FAIL, res.status)
-        assertFalse(res.isSafe)
+    fun ecpImpossibleSectionIsRefusedAtTheInput() {
+        val ex = assertThrows(IllegalArgumentException::class.java) {
+            ECPWallOpening().design(baseInputs.copy(
+                openingHeightMm = 2940.0, openingFromBaseMm = 50.0))
+        }
+        val m = ex.message.orEmpty()
+        // The reason names the three inputs that produced h, the cover, both diameters and the resulting d.
+        assertTrue("h from its three inputs: $m", m.contains("h = wallHeight 3000 - openingFromBase 50 - openingHeight 2940 = 10 mm"))
+        assertTrue("cover, stirrup, bar and the negative depth: $m", m.contains("cover 25") && m.contains("stirrup 8") && m.contains("bar 12/2 = -29.0 mm"))
+        assertTrue("the remedy: $m", m.contains("Reduce the opening height or raise the wall"))
+        // The same reason in Arabic, so the card reads in the user's language.
+        assertTrue("Arabic twin: $m", m.contains("لا يترك عمقاً فعالاً") && m.contains("قلّل ارتفاع الفتحة أو ارفع الحائط"))
     }
 
     // The ACI/SBC lanes are now sourced implementations (ACI 318M-14 / SBC 304-CR-18,
@@ -283,5 +294,27 @@ class WallOpeningTest {
         assertEquals(0.176, ECPWallOpening.rMax(480.0), 1e-12)
         assertEquals(0.165, ECPWallOpening.rMax(550.0), 1e-12)
         assertEquals(0.155, ECPWallOpening.rMax(800.0), 1e-12)
+    }
+
+    /**
+     * A lintel strip too shallow to hold its own cover and bars is refused at the input, not designed. The reason
+     * names the three inputs that produced h, the cover, the smallest trial stirrup and bar, and the resulting d -
+     * in both languages. Before this guard the slab reached the engine, which returned NO_SECTION and left the
+     * screen printing a 0 % utilization for a section that does not exist.
+     */
+    @Test
+    fun aLintelWithNoEffectiveDepthIsRefusedAtTheInput() {
+        val thrown = try {
+            ECPWallOpening().design(baseInputs.copy(openingHeightMm = 2080.0))
+            null
+        } catch (ex: IllegalArgumentException) {
+            ex
+        }
+
+        assertTrue("a lintel with no effective depth must be refused, not designed", thrown != null)
+        val message = thrown!!.message ?: ""
+        assertTrue(message, message.contains("h = wallHeight 3000 - openingFromBase 900 - openingHeight 2080 = 20 mm"))
+        assertTrue(message, message.contains("d = h - cover 25 - stirrup 8 - bar 12/2 = -19.0 mm"))
+        assertTrue(message, message.contains("لا يترك عمقاً فعالاً"))
     }
 }
