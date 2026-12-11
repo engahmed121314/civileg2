@@ -163,6 +163,52 @@ object SlendernessClassifier {
     }
 
     /**
+     * The same ECP check in BOTH directions of a rectangular section, which is what 6-4-4 asks for: lambda_t = He/t in
+     * one direction and lambda_b = He/b in the other, each with the effective length in its own direction, and the class
+     * taken from the larger of the two.
+     *
+     * [tMm] is the side in the direction of the entered bending and [bMm] the other side; [heInPlaneMm] and
+     * [heOutOfPlaneMm] are the effective lengths resolved for those directions by the caller, which owns Ho and the
+     * alpha factors. A caller with one length for both passes it twice and gets the same answer as the single-direction
+     * entry, with the second direction stated rather than assumed.
+     *
+     * A circular section has one direction: it is delegated to [classifyStandalone] and the out-of-plane fields stay zero.
+     */
+    fun classifyStandaloneBothDirections(
+        hoMm: Double,
+        heInPlaneMm: Double,
+        tMm: Double,
+        heOutOfPlaneMm: Double,
+        bMm: Double,
+        braced: Boolean,
+        exemptSmallAxial: Boolean = false,
+        circular: Boolean = false
+    ): SlendernessCheck {
+        if (circular) return classifyStandalone(hoMm, heInPlaneMm, tMm, braced, exemptSmallAxial, circular = true)
+        val bracing = if (braced) ColumnBracing.Braced else ColumnBracing.Unbraced
+        if (tMm <= 0.0 || bMm <= 0.0 || heInPlaneMm <= 0.0 || heOutOfPlaneMm <= 0.0 || hoMm <= 0.0) {
+            return SlendernessCheck(0, assessed = false, reason = SlendernessReason.NoGeometry, bracing = bracing)
+        }
+        val lambdaIn = heInPlaneMm / tMm
+        val lambdaOut = heOutOfPlaneMm / bMm
+        val outGoverns = lambdaOut > lambdaIn + 1e-9
+        val lambda = maxOf(lambdaIn, lambdaOut)
+        val short = shortLimit(braced, false)
+        val maxL = maxLimit(braced, false)
+        return SlendernessCheck(
+            memberId = 0, assessed = true, bracing = bracing, exemptSmallAxial = exemptSmallAxial,
+            hoMm = hoMm, alphaI = 0.0, alphaJ = 0.0,
+            heFormulaAMm = if (outGoverns) heOutOfPlaneMm else heInPlaneMm,
+            heFormulaBMm = if (outGoverns) heOutOfPlaneMm else heInPlaneMm,
+            heMm = if (outGoverns) heOutOfPlaneMm else heInPlaneMm,
+            tMm = if (outGoverns) bMm else tMm,
+            lambda = lambda, shortLimit = short, maxLimit = maxL,
+            slendernessClass = classOf(lambda, braced, false),
+            lambdaInPlane = lambdaIn, lambdaOutOfPlane = lambdaOut, outOfPlaneGoverns = outGoverns
+        )
+    }
+
+    /**
      * Table 6-7 short-column limit and Table 6-8 upper limit, from the ONE selection in EcpColumnRules (rectangular
      * 15/10 and 30/23, circular 12/8 and 25/18, braced or unbraced). These two functions held their own copies of the
      * numbers, which is how the frame path and the columns page could have drifted apart; they are now the only way this
