@@ -22,6 +22,17 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
     val context: Context get() = instrumentation.targetContext
     val out = File(context.filesDir, "drawing-samples/$folder").apply { mkdirs() }
     private val documents: File = context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS)!!.apply { mkdirs() }
+    /**
+     * Every folder an exporter of this app writes into. Most pages write into Documents, but the frames page's
+     * PDF and DXF exporters write to getExternalFilesDir(null), one folder above it: a search that read only
+     * Documents reported "no file appeared" for an export that had written its file.
+     */
+    private val exportDirs: List<File> = listOfNotNull(
+        documents,
+        context.getExternalFilesDir(null),
+        File(documents, "DXF"),
+        context.cacheDir
+    ).distinct()
     val failures = ArrayList<String>()
     var lastDump: String = ""
 
@@ -92,6 +103,24 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         return m
     }
     fun R_(name: String): SemanticsMatcher = L(localized(Locale.ENGLISH).getString(res(name)))
+
+    /**
+     * Matcher for a label named by its string resource, read in the language the page is drawing in.
+     *
+     * R_ resolves the English string and then looks its Arabic twin up in a map keyed by English text, and that map
+     * keeps one entry per English string: two resources that share an English string leave the pair ambiguous, and a
+     * case that names one of them can land on the other.
+     *
+     * The language has to come from the activity, not from the target context. The app's language is a per-app
+     * locale, and the application context keeps the system locale while the activity draws in the chosen one: reading
+     * the target context resolved the mode switch to "View & results" while the page printed العرض والنتائج, and the
+     * case waited twenty seconds for a control that was on the screen. The activity's own resources are what the page
+     * was composed with, so they are what a case reads.
+     */
+    fun RN(name: String): SemanticsMatcher {
+        val r = runCatching { rule.activity.resources }.getOrElse { context.resources }
+        return hasText(r.getString(res(name)))
+    }
 
     /** Matcher for a content description given by its string resource name, matching either locale.
      *  Icon content descriptions are localized too, so an English literal never matches the Arabic UI. */
@@ -558,8 +587,8 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         for (p in parts) if (lastDump.contains(p)) failures += "EXPECT $case: text unexpectedly present: $p"
     }
 
-    private fun pdfNames() = documents.listFiles()?.map { it.name }?.toSet() ?: emptySet()
-    private fun newFile(existing: Set<String>, ext: String) = documents.listFiles().orEmpty()
+    private fun pdfNames() = exportDirs.flatMap { it.listFiles().orEmpty().asIterable() }.map { it.name }.toSet()
+    private fun newFile(existing: Set<String>, ext: String) = exportDirs.flatMap { it.listFiles().orEmpty().asIterable() }
         .filter { it.extension == ext && it.name !in existing && it.length() > 100 }
         .sortedByDescending { it.lastModified() }.firstOrNull()
 

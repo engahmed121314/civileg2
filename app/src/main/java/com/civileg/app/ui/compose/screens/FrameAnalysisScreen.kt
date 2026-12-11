@@ -648,30 +648,37 @@ private fun DrawingTab(
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
+                // The label and the steel grade take one line, and the code chips take the next one at full width.
+                // Sharing a line put three chips in the width left between the label and the grade, which wrapped
+                // them onto three rows on a phone: the selector grew by about 250 dp, the canvas below it lost that
+                // height, and the start panel's template cards were cut off the bottom of the canvas.
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                        .padding(start = 12.dp, end = 12.dp, top = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     AppText(stringResource(R.string.frame_design_code_label), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1565C0))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    WrappingChipRow(modifier = Modifier.weight(1f)) {
-                        for (code in DesignCode.entries) {
-                            FilterChip(
-                                selected = settingsVal.designCode == code,
-                                onClick = { viewModel.updateDesignCode(code) },
-                                label = { AppText(code.displayName, fontSize = 11.sp) },
-                                modifier = Modifier.padding(end = 4.dp),
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = Color(0xFF1565C0),
-                                    selectedLabelColor = Color.White
-                                )
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.weight(1f))
                     AppText("fy=${String.format(java.util.Locale.ROOT, "%.0f", steelFyVal)} MPa", fontSize = 11.sp, color = Color.Gray)
+                }
+                WrappingChipRow(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 12.dp, end = 12.dp, top = 2.dp)
+                ) {
+                    for (code in DesignCode.entries) {
+                        FilterChip(
+                            selected = settingsVal.designCode == code,
+                            onClick = { viewModel.updateDesignCode(code) },
+                            label = { AppText(code.displayName, fontSize = 11.sp) },
+                            modifier = Modifier.padding(end = 4.dp),
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = Color(0xFF1565C0),
+                                selectedLabelColor = Color.White
+                            )
+                        )
+                    }
                 }
                 // One chip, two materials: the selection runs a concrete code and a steel code, so the page names
                 // both instead of leaving the engineer to infer which steel code came with the chip.
@@ -693,18 +700,24 @@ private fun DrawingTab(
                 // before a solve: the engineer designates the frame, and nothing here infers the designation from the
                 // member types or from the SBC 301 seismic system. Both default to not designated and no system,
                 // which checks nothing.
-                Row(
+                // The label takes its own line and the chips take the next one at full width. Sharing a line gave the
+                // flow only the width left between the label and the margin: on a phone the four chips wrapped onto a
+                // second row, and the label - centred beside a two-row block - landed between the rows, so the block
+                // read as a heading with a stray chip under it instead of one question with four answers.
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .padding(start = 12.dp, end = 12.dp, top = 2.dp)
                 ) {
                     AppText(
                         stringResource(R.string.frame_ch18_scope_label),
                         fontSize = AppFontSize.Small, fontWeight = FontWeight.Bold, color = Color(0xFF1565C0)
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    WrappingChipRow(modifier = Modifier.weight(1f)) {
+                    WrappingChipRow(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 2.dp)
+                    ) {
                         FilterChip(
                             selected = settingsVal.isPartOfSfrs,
                             onClick = { viewModel.setSfrsDesignation(!settingsVal.isPartOfSfrs) },
@@ -811,20 +824,25 @@ private fun DrawingTab(
                 )
             }
 
-            // Info card
-            Card(
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(8.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.9f))
-            ) {
-                Column(modifier = Modifier.padding(8.dp)) {
-                    AppText("${stringResource(R.string.frame_tab_nodes)}: ${nodes.size}  |  ${stringResource(R.string.frame_tab_members)}: ${members.size}", fontSize = 11.sp, color = Color.Gray)
-                    if (result?.hasResults == true) {
-                        AppText(
-                            stringResource(R.string.frame_info_solved, memberLoads.size + nodalLoads.size),
-                            fontSize = 11.sp, color = Color(0xFF1565C0), fontWeight = FontWeight.Bold
-                        )
+            // Counters for the model on the canvas, drawn only once there is a model. While the canvas is empty both
+            // counts are zero, the start panel already says there is no model, and this card sits in the same
+            // top-start corner the panel's own title occupies, so on a short canvas it covered that title instead of
+            // adding anything.
+            if (nodes.isNotEmpty()) {
+                Card(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(8.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.9f))
+                ) {
+                    Column(modifier = Modifier.padding(8.dp)) {
+                        AppText("${stringResource(R.string.frame_tab_nodes)}: ${nodes.size}  |  ${stringResource(R.string.frame_tab_members)}: ${members.size}", fontSize = 11.sp, color = Color.Gray)
+                        if (result?.hasResults == true) {
+                            AppText(
+                                stringResource(R.string.frame_info_solved, memberLoads.size + nodalLoads.size),
+                                fontSize = 11.sp, color = Color(0xFF1565C0), fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
                 }
             }
