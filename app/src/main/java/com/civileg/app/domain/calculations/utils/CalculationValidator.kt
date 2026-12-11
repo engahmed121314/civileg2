@@ -71,13 +71,6 @@ object CalculationValidator {
             "نسبة حديد التسليح عالية (${n2(rhoPct)}%). قد يحدث تكدس أثناء الصب.",
             "Steel ratio is high (${n2(rhoPct)}%). Congestion may occur during casting.")
         
-        // 4. Professional Audit: Utilization > 90%
-        if (result.utilizationRatio > 0.90 && result.isSafe) {
-            warn(warnings,
-                "التصميم عالي الكفاءة (90%+). تحقق من تفاوتات التنفيذ بالموقع.",
-                "The design is highly efficient (90%+). Verify site execution tolerances.")
-        }
-
         return ValidationReport(errors.isEmpty(), errors, warnings)
     }
 
