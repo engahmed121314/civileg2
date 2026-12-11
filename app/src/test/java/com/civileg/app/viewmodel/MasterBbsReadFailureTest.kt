@@ -1,5 +1,6 @@
 package com.civileg.app.viewmodel
 
+import android.os.Looper
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import com.civileg.app.db.Design
@@ -12,22 +13,17 @@ import com.civileg.app.utils.SettingsManager
 import com.google.gson.Gson
 import com.google.gson.JsonParser
 import io.mockk.mockk
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.setMain
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Before
+import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
@@ -44,17 +40,17 @@ import org.robolectric.annotation.Config
  *
  * Footings, not beams: `BbsGenerator.generateBeamBbs` issues no beam schedule by design, so a beam is the one member
  * type that cannot produce bars however well its record reads.
+ *
+ * Nothing here replaces `Dispatchers.Main`. `loadProjectBbs` launches on `Dispatchers.IO` and publishes through
+ * `withContext(Dispatchers.Main)`, so the test drains the real main looper and waits for the load to finish; asserting
+ * straight after the call would read the LiveData's initial values - empty entries, no failures, no error - which
+ * looks exactly like a load that found nothing to say.
  */
-@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class MasterBbsReadFailureTest {
 
-    private val dispatcher = UnconfinedTestDispatcher()
     private val gson = Gson()
-
-    @Before fun setUp() = Dispatchers.setMain(dispatcher)
-    @After fun tearDown() = Dispatchers.resetMain()
 
     /** The rows a save actually writes, kept in memory so the repository's save path can be driven from a unit test. */
     private class InMemoryDesignDao : DesignDao {
@@ -107,22 +103,50 @@ class MasterBbsReadFailureTest {
 
     /** What the screen would print, so a failure says why it failed instead of only that it did. */
     private fun describe(vm: MasterBbsViewModel): String =
-        "entries=${vm.bbsEntries.value.orEmpty().size} " +
+        "designs=${vm.designCount.value} loading=${vm.isLoading.value} " +
+            "entries=${vm.bbsEntries.value.orEmpty().size} " +
             "failures=${vm.readFailures.value.orEmpty().map { "${it.member}/${it.type}: ${it.reason}" }} " +
             "error=${vm.errorMessage.value}"
 
+    /**
+     * Run the load the way the screen does and wait for it to finish.
+     *
+     * `loadProjectBbs` sets the design count first and clears `isLoading` last, so the pair says when the whole
+     * coroutine is done: the count is not yet [expectedDesigns] until the first main-thread hop, and `isLoading` is
+     * still true between then and the last one.
+     */
+    private fun loadAndSettle(vm: MasterBbsViewModel, projectId: Long, expectedDesigns: Int) {
+        vm.loadProjectBbs(projectId)
+        val deadline = System.currentTimeMillis() + 10_000
+        while (System.currentTimeMillis() < deadline) {
+            shadowOf(Looper.getMainLooper()).idle()
+            if (vm.errorMessage.value != null) return
+            if (vm.designCount.value == expectedDesigns && vm.isLoading.value == false) return
+            Thread.sleep(5)
+        }
+        fail("loadProjectBbs did not finish within 10 s: ${describe(vm)}")
+    }
+
     @Test
-    fun aRecordWrittenByTheRealSavePathReadsBackAndStillProducesBars() = runBlocking {
+    fun aRecordWrittenByTheRealSavePathReadsBackAndStillProducesBars() {
         val dao = InMemoryDesignDao()
-        repository(dao).saveFootingDesign(1L, "F2", footing(), 25.0, 360.0)
+        runBlocking { repository(dao).saveFootingDesign(1L, "F2", footing(), 25.0, 360.0) }
+
+        // The save path is pinned first, so a failure below is about reading and not about writing.
+        assertEquals(
+            "the repository's save path must leave exactly one row in the store",
+            1, dao.rows.size
+        )
+        assertEquals(DesignType.FOOTING, dao.rows[0].type)
+        assertEquals(1L, dao.rows[0].projectId)
 
         val vm = MasterBbsViewModel(dao)
-        vm.loadProjectBbs(1L)
+        loadAndSettle(vm, 1L, expectedDesigns = 1)
 
         assertTrue(
-            "a footing saved through the repository must read back and produce bars. If this is empty, the record " +
-                "the app itself writes cannot be read by the app, and the per-design catch is hiding every design " +
-                "rather than the occasional bad one. ${describe(vm)}",
+            "a footing saved through the repository must read back and produce bars. If this is empty while the " +
+                "row above exists, the record the app itself writes cannot be read by the app, and the per-design " +
+                "catch is hiding every design rather than the occasional bad one. ${describe(vm)}",
             vm.bbsEntries.value.orEmpty().isNotEmpty()
         )
         assertTrue(
@@ -137,20 +161,23 @@ class MasterBbsReadFailureTest {
     }
 
     @Test
-    fun aRowThatPredatesARequiredFieldIsNamedAndTheRestOfTheScheduleStillPrints() = runBlocking {
+    fun aRowThatPredatesARequiredFieldIsNamedAndTheRestOfTheScheduleStillPrints() {
         val dao = InMemoryDesignDao()
         val saved = footing()
-        repository(dao).saveFootingDesign(1L, "F2", saved, 25.0, 360.0)
-        dao.insertDesign(
-            Design(
-                projectId = 1L, type = DesignType.FOOTING, name = "F1", inputData = "{}",
-                results = payloadWithout(gson.toJson(saved), "reinforcementBottom"),
-                isSafe = true, codeUsed = DesignCode.ECP.name
+        runBlocking { repository(dao).saveFootingDesign(1L, "F2", saved, 25.0, 360.0) }
+        runBlocking {
+            dao.insertDesign(
+                Design(
+                    projectId = 1L, type = DesignType.FOOTING, name = "F1", inputData = "{}",
+                    results = payloadWithout(gson.toJson(saved), "reinforcementBottom"),
+                    isSafe = true, codeUsed = DesignCode.ECP.name
+                )
             )
-        )
+        }
+        assertEquals("both rows must be in the store before the load", 2, dao.rows.size)
 
         val vm = MasterBbsViewModel(dao)
-        vm.loadProjectBbs(1L)
+        loadAndSettle(vm, 1L, expectedDesigns = 2)
 
         assertTrue(
             "the good footing's bars must still be in the schedule: the catch's whole job is that one bad record " +
