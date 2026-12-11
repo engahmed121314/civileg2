@@ -733,6 +733,18 @@ private fun BeamResultCard(result: CalculatorEngine.BeamResult) {
                 }
             }
 
+            // A check that did not run is not a check that passed. Crack width is not computed on this path at all:
+            // the page does not ask for the exposure class, and Table 4-12's limit is set by exposure (first 0.30,
+            // second 0.20, third 0.15, fourth 0.10 mm), so there is no limit to compare a width against. The row says
+            // so instead of leaving the verdict green with nothing on it. Torsion is different and stays absent: with
+            // no torsional moment there is nothing to check.
+            AppText(
+                stringResource(R.string.beam_crack_width_not_run),
+                fontSize = AppFontSize.Small,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+
             result.shearCodeReview?.let { review ->
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
                 AppText(stringResource(R.string.beam_shear_checks_format, BeamNoteArabic.basis(review.basis)), fontWeight = FontWeight.Bold)
