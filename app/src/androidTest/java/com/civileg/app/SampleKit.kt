@@ -62,24 +62,35 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         val c = Configuration(context.resources.configuration); c.setLocale(l)
         return context.createConfigurationContext(c)
     }
-    /** English string value to its Arabic value, from every string resource, so a label given in English also matches the Arabic UI. */
-    private val enToAr: Map<String, String> by lazy {
+    /**
+     * English string value to every Arabic value a resource gives it, so a label given in English also matches
+     * the Arabic UI.
+     *
+     * Every value, not one: three resources share the English text "Axial Pu (kN)" (the shear-wall load, a
+     * steel hint and the steel member's own label) and their Arabic differs. A single-value map kept whichever
+     * field the reflection reached last, so on an Arabic device the steel member field was matched against the
+     * shear wall's Arabic and never found. Run 48739126697, page steel_member.
+     */
+    private val enToArAll: Map<String, Set<String>> by lazy {
         val en = localized(Locale.ENGLISH); val ar = localized(Locale("ar"))
-        val m = HashMap<String, String>()
+        val m = HashMap<String, MutableSet<String>>()
         for (f in R.string::class.java.fields) {
             runCatching {
                 val id = f.getInt(null)
-                m[en.getString(id)] = ar.getString(id)
+                m.getOrPut(en.getString(id)) { LinkedHashSet() }.add(ar.getString(id))
             }
         }
         m
     }
+    private val enToAr: Map<String, String> by lazy { enToArAll.mapValues { it.value.first() } }
     fun res(name: String): Int = R.string::class.java.getField(name).getInt(null)
     /** Matcher for a visible label given in English, also matching its Arabic translation. */
     fun L(en: String, substring: Boolean = false): SemanticsMatcher {
-        val a = enToAr[en] ?: if (substring) enToAr.entries.firstOrNull { it.key.contains(en) }?.value else null
-        val base = hasText(en, substring = substring)
-        return if (a != null && a != en) base or hasText(a, substring = substring) else base
+        val variants = enToArAll[en]
+            ?: if (substring) enToArAll.entries.firstOrNull { it.key.contains(en) }?.value else null
+        var m = hasText(en, substring = substring)
+        for (a in variants.orEmpty()) if (a != en) m = m or hasText(a, substring = substring)
+        return m
     }
     fun R_(name: String): SemanticsMatcher = L(localized(Locale.ENGLISH).getString(res(name)))
 
@@ -87,9 +98,9 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
      *  Icon content descriptions are localized too, so an English literal never matches the Arabic UI. */
     fun RD(name: String): SemanticsMatcher {
         val en = localized(Locale.ENGLISH).getString(res(name))
-        val a = enToAr[en]
-        val base = hasContentDescription(en)
-        return if (a != null && a != en) base or hasContentDescription(a) else base
+        var m = hasContentDescription(en)
+        for (a in enToArAll[en].orEmpty()) if (a != en) m = m or hasContentDescription(a)
+        return m
     }
 
     /**

@@ -2,6 +2,7 @@ package com.civileg.app.utils
 
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 import android.widget.Toast
 import androidx.core.content.FileProvider
 import com.civileg.app.R
@@ -27,13 +28,22 @@ object DxfQuickExport {
             .trim('_')
             .ifBlank { "Drawing" }
 
+    private const val TAG = "DxfQuickExport"
+
     private fun write(context: Context, drawing: DxfDrawable, baseName: String, bbsEntries: List<BbsEntry> = emptyList()): File? {
         val directory = File(
             context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS) ?: context.cacheDir,
             "DXF"
         ).apply { mkdirs() }
-        val file = File(directory, "${safeName(baseName)}_${System.currentTimeMillis()}.dxf")
-        return DxfExporter.forExport(context).exportDxf(drawing, file.absolutePath, bbsEntries)
+        val target = File(directory, "${safeName(baseName)}_${System.currentTimeMillis()}.dxf")
+        val written = DxfExporter.forExport(context).exportDxf(drawing, target.absolutePath, bbsEntries)
+        // A toast disappears with the screen; this line is what a log, a bug report or a test can read. The
+        // exporter returns null without throwing when the trial drawing quota refuses, and logs its own throw.
+        if (written == null) {
+            Log.e(TAG, "no dxf written for $baseName at ${target.absolutePath}: the exporter returned null " +
+                "(trial drawing quota refused, or the write threw - DxfExporter logs the throw)")
+        }
+        return written
     }
 
     private fun share(context: Context, file: File, baseName: String) {
@@ -70,6 +80,9 @@ object DxfQuickExport {
         onComplete: (File?) -> Unit = {}
     ) {
         if (drawing == null) {
+            // The page had nothing to draw: a result that is missing or refused. Recorded here as well as
+            // reported by the page, so an export that produces no file always leaves a reason behind.
+            Log.w(TAG, "no dxf written for $baseName: the page passed no drawing")
             onComplete(null)
             return
         }
@@ -85,6 +98,7 @@ object DxfQuickExport {
                     ).show()
                 } else {
                     // A failed write must be visible; the drawing == null case is reported by the calling page.
+                    Log.e(TAG, "no dxf file for $baseName: the write returned null (see the line above)")
                     Toast.makeText(context, context.getString(R.string.plan2d_dxf_failed), Toast.LENGTH_LONG).show()
                 }
                 onComplete(file)
