@@ -2978,9 +2978,9 @@ object ElementDxfDrawings {
          *
          * No call site passes a grade today, so the 4 db row is available and unused: that is a gap to close, not
          * a decision to keep. Closing it means deciding, per call site, whether the element's steel is known
-         * there - the app designs one grade per element and prints it on the sheet, so most of them can. Above 36 mm the app keeps 10 db, a
-         * band ECP's row does not reach; it comes from SBC 304-CR-2018 Table 25.3.1 and it stays stricter than the
-         * code until someone finds a source for loosening it.
+         * there - the app designs one grade per element and prints it on the sheet, so most of them can. Above 36 mm the app keeps 10 db: SBC 304-CR-2018
+         * Table 25.3.1 gives 10 db for Dia 45 and Dia 60 and has no row between Dia 36 and Dia 45, so 40 and 43 mm
+         * keep the stricter 10 db rather than a row the table does not carry.
          */
         fun mainBendDia(db: Double, fyMpa: Double? = null) = db * when {
             fyMpa != null && fyMpa <= 250.0 -> 4.0
