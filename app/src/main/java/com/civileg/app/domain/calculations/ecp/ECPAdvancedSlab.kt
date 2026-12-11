@@ -327,7 +327,7 @@ class ECPAdvancedSlab {
             is SlabType.OneWay -> slab.thickness
             is SlabType.TwoWay -> slab.thickness
             is SlabType.Waffle -> slab.totalThickness * 0.6
-            is SlabType.FlatSlab -> slab.thickness + (slab.dropPanelThickness * 0.2)
+            is SlabType.FlatSlab -> slab.thickness + SlabTakeOff.dropShareThicknessMm(slab)
             is SlabType.FlatPlate -> slab.thickness
             is SlabType.PostTensioned -> slab.thickness
             is SlabType.Precast -> slab.thickness + slab.toppingThickness

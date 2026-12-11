@@ -1100,7 +1100,7 @@ class ACIAdvancedSlab {
             is SlabType.OneWay -> slab.thickness
             is SlabType.TwoWay -> slab.thickness
             is SlabType.Waffle -> slab.totalThickness * 0.55
-            is SlabType.FlatSlab -> slab.thickness + slab.dropPanelThickness * 0.15
+            is SlabType.FlatSlab -> slab.thickness + SlabTakeOff.dropShareThicknessMm(slab)
             is SlabType.Precast -> slab.thickness + slab.toppingThickness
             is SlabType.FlatPlate -> slab.thickness
             is SlabType.PostTensioned -> slab.thickness
