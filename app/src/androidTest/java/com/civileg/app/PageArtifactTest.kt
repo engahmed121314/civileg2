@@ -857,11 +857,51 @@ class PageArtifactTest {
                     android.os.SystemClock.sleep(1000)
                 }
             }
+            // No file after both attempts: leave the evidence behind. Before this, the failure path wrote nothing -
+            // 03-drawing.txt was written only on success - so the artifact set could not say which folders were
+            // watched, what was in them, or what the app logged while the button was pressed.
+            k.write(name + ".txt", dxfFailureReport(name))
             return null
         } finally {
             instrumentation.removeMonitor(chooser)
             instrumentation.removeMonitor(send)
         }
+    }
+
+    /**
+     * What the harness saw when no DXF appeared: the folders it watches, what each one holds, and the app's own
+     * export lines from the device log. The harness writes this itself, so the evidence is in the artifact set even
+     * if the process dies before anything is uploaded.
+     */
+    private fun dxfFailureReport(name: String): String {
+        val sb = StringBuilder()
+        sb.appendLine("file=none")
+        sb.appendLine("step=" + name)
+        sb.appendLine("reason=no .dxf file appeared in the app documents folder")
+        val documents = context.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS) ?: context.cacheDir
+        for (d in listOf(documents, File(documents, "DXF"), context.cacheDir)) {
+            sb.appendLine(
+                "dir=" + d.absolutePath + " exists=" + d.exists() + " files=" +
+                    d.listFiles().orEmpty().joinToString("|") { it.name + ":" + it.length() }
+            )
+        }
+        val log = exportLogLines()
+        sb.appendLine("log_lines=" + log.size)
+        log.forEach { sb.appendLine("  " + it) }
+        return sb.toString()
+    }
+
+    /** The app's export lines from the device log. Never throws: this must not hide the failure it describes. */
+    private fun exportLogLines(): List<String> = try {
+        val process = ProcessBuilder("logcat", "-d", "-t", "800").redirectErrorStream(true).start()
+        val text = process.inputStream.bufferedReader().readText()
+        process.waitFor()
+        val hits = text.lineSequence()
+            .filter { it.contains("DxfQuickExport") || it.contains("DxfExporter") || it.contains("TrialQuota") }
+            .toList().takeLast(60)
+        hits.ifEmpty { listOf("(no DxfQuickExport, DxfExporter or TrialQuota line in the last 800 logcat lines)") }
+    } catch (t: Throwable) {
+        listOf("(logcat unreadable: " + t.javaClass.simpleName + ": " + t.message + ")")
     }
 
     private fun pdfPageCount(f: File): Int = runCatching {
