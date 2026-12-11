@@ -226,4 +226,44 @@ class SeismicDemandHandCheckTest {
         assertEquals(ECPStoreyDrift.ThetaBand.NEGLIGIBLE, ECPStoreyDrift.band(rows.first().theta!!))
         assertEquals(4, drift.storeyDrifts.size)
     }
+
+    /**
+     * The elastic upper bound on ds of 8-7-4 item 1 (printed 146) cannot govern for any system in Table 8-4, and
+     * that is a property of the code's own arithmetic, not a defect in the app.
+     *
+     * The print defines dc on the DESIGN spectrum (8-4-2-5) and then caps ds = 0.7 R dc at the displacement from
+     * the ELASTIC spectrum (8-4-2-2). The two spectra differ by exactly R eta: Sd carries 2.5/R and no eta, Se
+     * carries 2.5 eta and no R. So the cap is met whenever 0.7 R dc <= R eta dc, which reduces to 0.7 <= eta, and
+     * Table 8-4's smallest eta is 0.95. With R taken at 85% the test is 0.7 <= 0.85 eta, which needs eta < 0.824
+     * and is equally unreachable. The check stays because the code prints it; what this pin stops is anyone
+     * reading a sheet line about the bound as a check that fired, or "fixing" the cap by moving a factor.
+     */
+    @Test
+    fun theElasticUpperBoundOnDsCannotGovernForAnySystemInTableEightFour() {
+        for (system in com.civileg.app.domain.calculations.base.SeismicStructuralSystem.entries) {
+            for (detailing in listOf(true, false)) {
+                val e = ECPSeismic(
+                    ct = ct,
+                    storeys = nFloors,
+                    meetsLimitedDuctilityDetailing = detailing,
+                    spectrumType = SeismicSpectrumType.TYPE_1,
+                    structuralSystem = system
+                )
+                val base = e.calculateBaseShear(
+                    totalWeight = totalWeightKn,
+                    seismicZone = zone,
+                    soilType = soil,
+                    importanceFactor = importance,
+                    responseModificationFactor = r,
+                    buildingHeight = 12.8
+                )
+                assertTrue(
+                    "${system.name} eta=${system.eta} detailing=$detailing: 0.7 R dc " +
+                        "(${base.designRoofDisplacementMm} mm) must stay under the elastic bound " +
+                        "(${base.roofElasticDisplacementMm} mm)",
+                    base.designRoofDisplacementMm < base.roofElasticDisplacementMm
+                )
+            }
+        }
+    }
 }
