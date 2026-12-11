@@ -119,8 +119,13 @@ object ElementDxfDrawings {
         val showElev = part == BeamSheetPart.ALL || part == BeamSheetPart.ELEVATION
         val showSec = part == BeamSheetPart.ALL || part == BeamSheetPart.SECTION
         val r = (depthMm / 9.0).coerceIn(50.0, 110.0)
-        val sSup = supportSpacingMm.coerceAtLeast(50.0)
-        val sMid = (if (midSpacingMm > 0.0) midSpacingMm else supportSpacingMm).coerceAtLeast(50.0)
+        // No engineering floor on a drawn spacing: the spacing the calc gives is the spacing drawn. The 1 mm
+        // guards on these lines only keep a spacing loop finite. The floors belong to the engine and it has its
+        // own: beam stirrups at maxOf(75, 100 for SBC) in BeamDesignEngine_Part2, slab spacing at 50 in
+        // FlatSlab318Core. A drawing that repeated a second, different floor showed a spacing the design does
+        // not have, which is the same defect as a clamped dimension.
+        val sSup = supportSpacingMm.coerceAtLeast(1.0)
+        val sMid = (if (midSpacingMm > 0.0) midSpacingMm else supportSpacingMm).coerceAtLeast(1.0)
         val zone = if (supportZoneMm > 0.0) supportZoneMm.coerceAtMost(spanMm / 2.0) else spanMm / 4.0
         val f = 3.0 // section drawn at 3:1 so the bars are readable next to the full-span elevation; labels keep true mm
         val secBottom = 800.0
@@ -431,7 +436,7 @@ object ElementDxfDrawings {
         val drawSec = part == 0 || part == 2
         require(widthMm > 0 && depthMm > 0 && heightMm > 0 && barCount >= 4 && barDiaMm > 0 && tieDiaMm > 0)
         val r = (widthMm / 5.0).coerceIn(60.0, 120.0)
-        val sT = tieSpacingMm.coerceAtLeast(50.0)
+        val sT = tieSpacingMm.coerceAtLeast(1.0)
         val f = 3.0
         val lap = if (fyMpa > 0.0) maxOf(if (fyMpa <= 420.0) 0.071 * fyMpa * barDiaMm else (0.13 * fyMpa - 24.0) * barDiaMm, 300.0) else 0.0
         val hook = 12.0 * barDiaMm
@@ -622,7 +627,7 @@ object ElementDxfDrawings {
         var s = coverMm
         while (s <= spanMm - coverMm) {
             ex.vLine(s, coverMm, depthMm - coverMm, "STIRRUPS")
-            s += stirrupSpacingMm.coerceAtLeast(50.0)
+            s += stirrupSpacingMm.coerceAtLeast(1.0)
         }
         ex.notes(title, spanMm, depthMm, "SPAN ${fmt(spanMm)} mm", "MAIN Ø${fmt(mainBarDiaMm)}")
     }
@@ -732,7 +737,7 @@ object ElementDxfDrawings {
         while (x <= spanMm - coverMm) {
             ex.rebar(x, botY, mainBarDiaMm)
             if (temperatureBarDiaMm > 0.0) ex.rebar(x, topY, temperatureBarDiaMm)
-            x += mainSpacingMm.coerceAtLeast(50.0)
+            x += mainSpacingMm.coerceAtLeast(1.0)
         }
         dimensionOutline(ex, spanMm, thicknessMm)
         ex.notes(
@@ -778,8 +783,8 @@ object ElementDxfDrawings {
         val sec = if (secDiaMm > 0.0 && secSpacingMm > 0.0) secDiaMm else mainDiaMm
         val secSp = if (secDiaMm > 0.0 && secSpacingMm > 0.0) secSpacingMm else mainSpacingMm
         val r = (minOf(lxMm, lyMm) / 16.0).coerceIn(50.0, 110.0)
-        val spM = mainSpacingMm.coerceAtLeast(50.0)
-        val spS = secSp.coerceAtLeast(50.0)
+        val spM = mainSpacingMm.coerceAtLeast(1.0)
+        val spS = secSp.coerceAtLeast(1.0)
         val nMain = kotlin.math.floor((lyMm - 2.0 * coverMm) / spM).toInt() + 1 // bars along lx, spread across ly
         val nSec = kotlin.math.floor((lxMm - 2.0 * coverMm) / spS).toInt() + 1  // bars along ly, spread across lx
         val secY = 2900.0
@@ -946,7 +951,7 @@ object ElementDxfDrawings {
         var x = coverMm
         while (x <= widthMm - coverMm) {
             ex.rebar(x, barY, barDiaMm)
-            x += barSpacingMm.coerceAtLeast(50.0)
+            x += barSpacingMm.coerceAtLeast(1.0)
         }
         dimensionOutline(ex, widthMm, thicknessMm + columnStubHeightMm)
         // When the pressure diagram is drawn, reserve the room it takes so the notes and the
@@ -1333,12 +1338,12 @@ object ElementDxfDrawings {
         var x = coverMm
         while (x <= widthMm - coverMm) {
             ex.vLine(x, coverMm, heightMm - coverMm, "REBAR")
-            x += verticalSpacingMm.coerceAtLeast(50.0)
+            x += verticalSpacingMm.coerceAtLeast(1.0)
         }
         var y = coverMm
         while (y <= heightMm - coverMm) {
             ex.hLine(coverMm, y, widthMm - coverMm, "STIRRUPS")
-            y += horizontalSpacingMm.coerceAtLeast(50.0)
+            y += horizontalSpacingMm.coerceAtLeast(1.0)
         }
         dimensionOutline(ex, widthMm, heightMm)
         ex.notes(
@@ -1420,7 +1425,7 @@ object ElementDxfDrawings {
             for (i in 0 until transCount) ex.rebar(if (transCount > 1) coverMm + i * step else lengthMm / 2.0, y, transDiaMm)
         } else if (!hasCounts) {
             var x = coverMm
-            while (x <= lengthMm - coverMm) { ex.rebar(x, barY, barDiaMm); x += barSpacingMm.coerceAtLeast(50.0) }
+            while (x <= lengthMm - coverMm) { ex.rebar(x, barY, barDiaMm); x += barSpacingMm.coerceAtLeast(1.0) }
         }
         val th = (maxOf(lengthMm, thicknessMm * 1.2) / 95.0).coerceIn(15.0, 150.0)
         if (hasCounts) {
@@ -1848,7 +1853,7 @@ object ElementDxfDrawings {
         var x = coverMm
         while (x <= L - coverMm) {
             ex.vLine(x, coverMm, D - coverMm, "STIRRUPS")
-            x += tieSpacingMm.coerceAtLeast(50.0)
+            x += tieSpacingMm.coerceAtLeast(1.0)
         }
         val th = (L / 95.0).coerceIn(20.0, 150.0)
         val k = 4.0
@@ -2200,7 +2205,7 @@ object ElementDxfDrawings {
         // Distribution bars: sections (dots) just above the main bar, at the adopted spacing.
         if (distBarDiaMm > 0.0 && distBarSpacingMm > 0.0) {
             var d = coverMm
-            val step = distBarSpacingMm.coerceAtLeast(50.0)
+            val step = distBarSpacingMm.coerceAtLeast(1.0)
             val o2 = off + barDiaMm / 2.0 + distBarDiaMm / 2.0
             while (d <= barLen - coverMm) {
                 ex.rebar(d * ux + o2 * nx, d * uy + o2 * ny, distBarDiaMm)
@@ -2622,7 +2627,7 @@ object ElementDxfDrawings {
         ex.addLine2D(x1 + c, yBot, x2 - c, yBot, "REBAR")
         if (stirrupSpacingMm > 0.0) {
             var sx = x1 + c
-            while (sx <= x2 - c) { ex.vLine(sx, c, dBeam - c, "STIRRUPS"); sx += stirrupSpacingMm.coerceAtLeast(50.0) }
+            while (sx <= x2 - c) { ex.vLine(sx, c, dBeam - c, "STIRRUPS"); sx += stirrupSpacingMm.coerceAtLeast(1.0) }
         }
         ex.addDimensionV(0.0, dBeam, x1 - th * 3.0, fmt(dBeam), offset = th * 3.0)
 

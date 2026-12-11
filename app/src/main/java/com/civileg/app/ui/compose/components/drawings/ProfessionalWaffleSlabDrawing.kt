@@ -86,14 +86,30 @@ fun ProfessionalWaffleSlabDrawing(
         val H = size.height
 
         // ── Safe Dimensions (mm) ──────────────────────────────────────────
-        val safeLx = (if (lx < 50.0) lx * 1000.0 else lx).coerceAtLeast(1000.0)
-        val safeLy = (if (ly < 50.0) ly * 1000.0 else ly).coerceAtLeast(1000.0)
-        val safeRibSpacing = ribSpacing.coerceAtLeast(300.0)
-        val safeRibWidth = ribWidth.coerceAtLeast(80.0)
-        val safeRibHeight = ribHeight.coerceAtLeast(150.0)
-        val safeTopping = toppingThickness.coerceAtLeast(40.0)
-        val safeSolidHead = solidHeadSize.coerceInMin(400.0, min(safeLx, safeLy) * 0.45)
-        val safeColW = columnWidth.coerceInMin(200.0, safeSolidHead * 0.7)
+        // The span is drawn as the calc gives it. The 1000 mm floor that used to sit here drew a 900 mm slab
+        // and dimensioned it as 1000, and the engine designs a span under a metre without complaint: its only
+        // refusals on this page are about the support case, so the drawing was the only thing lying. The unit
+        // conversion stays, and the 1 mm guard keeps the geometry finite.
+        val safeLx = (if (lx < 50.0) lx * 1000.0 else lx).coerceAtLeast(1.0)
+        val safeLy = (if (ly < 50.0) ly * 1000.0 else ly).coerceAtLeast(1.0)
+        // The rib dimensions and the topping are drawn as the calc gives them. The old floors, 300 for the
+        // spacing and 80 / 150 / 40 for the rib and the topping, were the drawing's own idea of a minimum: on a
+        // ribbed slab smaller than those the section showed ribs the design does not have. The 1 mm guards only
+        // keep the geometry finite.
+        val safeRibSpacing = ribSpacing.coerceAtLeast(1.0)
+        val safeRibWidth = ribWidth.coerceAtLeast(1.0)
+        val safeRibHeight = ribHeight.coerceAtLeast(1.0)
+        val safeTopping = toppingThickness.coerceAtLeast(1.0)
+        // The engine sizes the solid head and floors it at 400 mm. This drawing used to cap it at 0.45 of the
+        // short span as well, so on a short span it shrank a head the engine had designed and the plan showed
+        // the smaller one with no note. The head is drawn as designed; where the sheet cannot hold it at this
+        // scale the dimension states the designed head beside the one that was drawn.
+        val solidHeadDesigned = solidHeadSize.coerceAtLeast(400.0)
+        val solidHeadFitsSheet = min(safeLx, safeLy) * 0.45
+        val safeSolidHead = minOf(solidHeadDesigned, maxOf(solidHeadFitsSheet, 1.0))
+        // Same for the column inside the head: no 200 mm floor and no cap tied to the head, both of which could
+        // only make the column look bigger or the head look better supported than the calc says.
+        val safeColW = columnWidth.coerceAtLeast(1.0)
         val totalDepth = safeRibHeight + safeTopping
 
         // ── Color Palette ──────────────────────────────────────────────────
@@ -133,7 +149,7 @@ fun ProfessionalWaffleSlabDrawing(
                     totalDepth,
                     concreteFill, concreteStroke, toppingFill, ribFill, cofferVoidFill,
                     cofferBorder, solidHeadFill, colFill, colStroke, shearPerimColor,
-                    dimColor, textColor, cfg
+                    dimColor, textColor, cfg, solidHeadDesignedMm = solidHeadDesigned
                 )
             }
             2 -> {
@@ -190,7 +206,7 @@ fun ProfessionalWaffleSlabDrawing(
                     totalDepth,
                     concreteFill, concreteStroke, toppingFill, ribFill, cofferVoidFill,
                     cofferBorder, solidHeadFill, colFill, colStroke, shearPerimColor,
-                    dimColor, textColor, cfg
+                    dimColor, textColor, cfg, solidHeadDesignedMm = solidHeadDesigned
                 )
 
                 // Top-Right: Section A-A
@@ -279,7 +295,8 @@ private fun DrawScope.drawWafflePlanView(
     concreteFill: Color, concreteStroke: Color, toppingFill: Color, ribFill: Color,
     cofferVoidFill: Color, cofferBorder: Color, solidHeadFill: Color, colFill: Color,
     colStroke: Color, shearPerimColor: Color,
-    dimColor: Color, textColor: Color, cfg: DrawingDimensionsConfig
+    dimColor: Color, textColor: Color, cfg: DrawingDimensionsConfig,
+    solidHeadDesignedMm: Double = 0.0
 ) {
     val pad = 35f
     val avW = width - 2 * pad
@@ -369,8 +386,15 @@ private fun DrawScope.drawWafflePlanView(
         "Lx = ${safeLx.toInt()} mm", dimColor, cfg.dimTextSize * 0.85f, 14f, cfg)
     drawVerticalDimension(pY, pY + drawLy, pX + drawLx + 6f,
         "Ly = ${safeLy.toInt()} mm", dimColor, cfg.dimTextSize * 0.85f, 18f, cfg)
+    // The drawn head, and beside it the designed head whenever this scale could not hold all of it: the sheet
+    // never shows a smaller solid head without saying that it did.
+    val headLabel = if (solidHeadDesignedMm > 0.0 && safeSolidHead < solidHeadDesignedMm - 0.5) {
+        "SH/2 = ${safeSolidHead.toInt()} mm (of ${solidHeadDesignedMm.toInt()} designed)"
+    } else {
+        "SH/2 = ${safeSolidHead.toInt()} mm"
+    }
     drawHorizontalDimension(pX, pX + headSizePx / 2f, pY - 6f,
-        "SH/2 = ${safeSolidHead.toInt()} mm", dimColor.copy(alpha = 0.85f), cfg.annotationTextSmall * 0.8f, -14f, cfg)
+        headLabel, dimColor.copy(alpha = 0.85f), cfg.annotationTextSmall * 0.8f, -14f, cfg)
 }
 
 // ============================================================================

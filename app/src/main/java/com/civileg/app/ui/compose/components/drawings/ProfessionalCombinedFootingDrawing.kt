@@ -79,11 +79,17 @@ fun ProfessionalCombinedFootingDrawing(
         // ── Safety checks ─────────────────────────────────────────
         val safeLen = footingLength.coerceAtLeast(1.0)
         val safeWid = footingWidth.coerceAtLeast(0.5)
-        val safeThick = footingThickness.coerceAtLeast(300.0)
-        val safeC1W = col1Width.coerceAtLeast(200.0)
-        val safeC1D = col1Depth.coerceAtLeast(200.0)
-        val safeC2W = col2Width.coerceAtLeast(200.0)
-        val safeC2D = col2Depth.coerceAtLeast(200.0)
+        // The section draws the thickness the calc gives. The old 300 mm floor drew a 250 mm footing at 300,
+        // which is a section that does not match the number the engineer signs; the guard here only keeps a
+        // zero or negative input from collapsing the geometry.
+        val safeThick = footingThickness.coerceAtLeast(1.0)
+        // The columns are drawn at the size the calc gives. The old 200 mm floors drew a 150 mm column bigger
+        // than the design, which makes the punching perimeter on the sheet look shorter than the one that was
+        // checked; the guards here only keep a zero or negative input from collapsing the geometry.
+        val safeC1W = col1Width.coerceAtLeast(1.0)
+        val safeC1D = col1Depth.coerceAtLeast(1.0)
+        val safeC2W = col2Width.coerceAtLeast(1.0)
+        val safeC2D = col2Depth.coerceAtLeast(1.0)
 
         // Normalize to mm
         val lenMm = if (safeLen < 50.0) safeLen * 1000.0 else safeLen
@@ -293,12 +299,22 @@ fun ProfessionalCombinedFootingDrawing(
             drawHatchPattern(c2Left, sTop - colHpx, c2Wpx, colHpx, spacing = 5f, angleDeg = -45f, color = Color(0x66666666))
             drawTextAnnotated("C2", c2Left + c2Wpx / 2f, sTop - colHpx / 2f + 3f, textColor, cfg.annotationTextSmall, center = true)
 
-            // Bottom reinforcement
-            val barCountSec = longBottomCount.coerceIn(3, 18)
-            val barStepSec = (secSpanPx - 16f) / (barCountSec - 1)
+            // Bottom reinforcement. The section draws the count the calc gives, like the top bars below it: the
+            // schedule on this same sheet prints that count, and the old 3..18 clamp drew 18 bars under a
+            // schedule that said 24. Where the bars cannot be separated at this scale the section says so
+            // rather than dropping the ones that do not fit.
+            val barCountSec = longBottomCount
+            val barStepSec = if (barCountSec > 1) (secSpanPx - 16f) / (barCountSec - 1) else 0f
             for (i in 0 until barCountSec) {
-                val bx = sLeft + 8f + i * barStepSec
+                val bx = if (barCountSec > 1) sLeft + 8f + i * barStepSec else sLeft + secSpanPx / 2f
                 drawRebarCircle(bx, sBottom - 5f, longBottomDia.toFloat(), secScale / 2f, barLongColor)
+            }
+            if (barCountSec > 1 && barStepSec < longBottomDia.toFloat() * secScale / 2f + 1.5f) {
+                drawTextAnnotated(
+                    "$barCountSec bars, merged at this scale",
+                    sLeft + secSpanPx / 2f, sBottom - 16f,
+                    barLongColor, cfg.annotationTextSmall, center = true
+                )
             }
             drawTextAnnotated("\u2460", sLeft + secSpanPx / 2f, sBottom + 12f, barLongColor, cfg.dimTextSize, center = true, bold = true)
 
