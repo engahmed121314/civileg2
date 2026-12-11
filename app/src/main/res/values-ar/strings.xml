@@ -785,6 +785,7 @@
     <string name="fs_slab_thk">سمك البلاطة (مم)</string>
     <string name="fs_col_width">عرض العمود (مم)</string>
     <string name="fs_col_depth">عمق العمود (مم)</string>
+    <string name="fs_drop_section_closed">قسم لوحة السقوط مغلق: لم تُدخَل لوحة سقوط، لذلك أُجري فحص القص الثاقب في هذه النتيجة على البلاطة بدون لوحة سقوط.</string>
     <string name="fs_drop_panel">سقوط البلاطة (Drop)</string>
     <string name="fs_drop_thk">سمك السقوط (مم)</string>
     <string name="fs_drop_size_x">عرض السقوط X (مم)</string>
