@@ -32,6 +32,23 @@ private object RebarSectionColors {
     val Caption = Color(0xFF455A64)
 }
 
+/**
+ * The two labels at the bottom of the section. They are file-level so the band reserved for each one is measured with
+ * the same style that draws it: a band measured with one size and drawn with another is how the two labels ended up on
+ * one line.
+ */
+private val CalloutStyle = TextStyle(
+    color = RebarSectionColors.Caption,
+    fontSize = 10.sp,
+    fontWeight = FontWeight.Medium
+)
+
+private val DimensionLabelStyle = TextStyle(
+    color = RebarSectionColors.Dimension,
+    fontSize = 9.sp,
+    fontWeight = FontWeight.Medium
+)
+
 @Composable
 fun FrameRebarSectionDrawing(
     result: ConcreteMemberDesignResult,
@@ -99,11 +116,21 @@ private fun DrawScope.drawRebarSection(
     val depthMm = result.section.depth.coerceAtLeast(1.0)
     val coverMm = result.section.cover.coerceAtLeast(0.0)
 
-    val calloutHeight = 30f
     val dimSpace = 58f
     val padding = 12f
+    // Both bottom labels are measured before the section is scaled, because both take room the section must not use.
+    // The width dimension's own number sits 16 px under its dimension line and the bar callout sits at the bottom edge;
+    // with only the callout's band reserved the section filled the canvas, the number landed inside the callout's band,
+    // and since both are centred the two strings printed over each other - one line of collided glyphs, which is what
+    // the page showed.
+    val labelWidth = (size.width - padding * 2f).coerceAtLeast(24f)
+    val calloutLines = splitCallout(callout, labelWidth) { textMeasurer.measure(it, CalloutStyle).size.width.toFloat() }
+    val calloutLayouts = calloutLines.map { textMeasurer.measure(it, CalloutStyle) }
+    val calloutBand = calloutLayouts.sumOf { it.size.height.toDouble() }.toFloat() +
+        (calloutLayouts.size - 1).coerceAtLeast(0) * 2f + 4f
+    val dimLabelBand = 16f + textMeasurer.measure("${widthMm.toInt()}", DimensionLabelStyle).size.height + 6f
     val availableWidth = (size.width - padding * 2f - dimSpace).coerceAtLeast(24f)
-    val availableHeight = (size.height - padding * 2f - calloutHeight).coerceAtLeast(24f)
+    val availableHeight = (size.height - padding * 2f - calloutBand - dimLabelBand).coerceAtLeast(24f)
     val scale = min(availableWidth / widthMm.toFloat(), availableHeight / depthMm.toFloat())
     val drawWidth = widthMm.toFloat() * scale
     val drawHeight = depthMm.toFloat() * scale
@@ -186,19 +213,36 @@ private fun DrawScope.drawRebarSection(
     drawWidthDimension(left, left + drawWidth, top + drawHeight, widthMm, textMeasurer)
     drawDepthDimension(left + drawWidth, top, top + drawHeight, depthMm, textMeasurer)
 
-    val calloutStyle = TextStyle(
-        color = RebarSectionColors.Caption,
-        fontSize = 10.sp,
-        fontWeight = FontWeight.Medium
-    )
-    val calloutLayout = textMeasurer.measure(callout, calloutStyle)
-    drawText(
-        textLayoutResult = calloutLayout,
-        topLeft = Offset(
-            x = ((size.width - calloutLayout.size.width) / 2f).coerceAtLeast(padding),
-            y = size.height - calloutHeight
+    // Drawn one measured line at a time inside its own band, from the top of the band down, so a callout too wide for
+    // the canvas wraps onto a second line instead of running off the right edge and being clipped.
+    var calloutTop = size.height - padding - calloutBand + 4f
+    for (layout in calloutLayouts) {
+        drawText(
+            textLayoutResult = layout,
+            topLeft = Offset(
+                x = ((size.width - layout.size.width) / 2f).coerceAtLeast(padding),
+                y = calloutTop
+            )
         )
-    )
+        calloutTop += layout.size.height + 2f
+    }
+}
+
+/**
+ * The bar callout on one line when it fits and on two when it does not, split at the " + " the callout is built from,
+ * so the split never lands inside a bar group. A callout that still does not fit is drawn as it came: the caller clips
+ * it rather than dropping a group, because a label that loses a group reads as a section without those bars.
+ */
+private fun splitCallout(text: String, maxWidth: Float, widthOf: (String) -> Float): List<String> {
+    if (widthOf(text) <= maxWidth) return listOf(text)
+    val parts = text.split(" + ")
+    if (parts.size < 2) return listOf(text)
+    for (index in 1 until parts.size) {
+        val first = parts.take(index).joinToString(" + ")
+        val second = parts.drop(index).joinToString(" + ")
+        if (widthOf(first) <= maxWidth && widthOf(second) <= maxWidth) return listOf(first, second)
+    }
+    return listOf(text)
 }
 
 private fun DrawScope.drawBarRow(
@@ -263,12 +307,7 @@ private fun DrawScope.drawWidthDimension(
         Offset(right, dimensionY + 4f),
         strokeWidth = 1.2f
     )
-    val style = TextStyle(
-        color = RebarSectionColors.Dimension,
-        fontSize = 9.sp,
-        fontWeight = FontWeight.Medium
-    )
-    val label = textMeasurer.measure("${widthMm.toInt()}", style)
+    val label = textMeasurer.measure("${widthMm.toInt()}", DimensionLabelStyle)
     drawText(
         textLayoutResult = label,
         topLeft = Offset(
@@ -304,12 +343,7 @@ private fun DrawScope.drawDepthDimension(
         Offset(dimensionX, bottom),
         strokeWidth = 1.2f
     )
-    val style = TextStyle(
-        color = RebarSectionColors.Dimension,
-        fontSize = 9.sp,
-        fontWeight = FontWeight.Medium
-    )
-    val label = textMeasurer.measure("h=${depthMm.toInt()}", style)
+    val label = textMeasurer.measure("h=${depthMm.toInt()}", DimensionLabelStyle)
     drawText(
         textLayoutResult = label,
         topLeft = Offset(
