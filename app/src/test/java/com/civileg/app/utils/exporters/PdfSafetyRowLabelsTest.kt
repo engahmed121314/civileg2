@@ -94,7 +94,8 @@ class PdfSafetyRowLabelsTest {
     }
 
     @Test fun titleCaseVerdictPhraseIsAlsoStripped() {
-        // The flat-slab engine opens its sentence "Not assessed: ..." while the tank and stair engines use capitals.
+        // A reason that opens with the title-case phrase is stripped too: the tank and stair engines write capitals,
+        // and a reason from any other engine still has to be handled whoever wrote it.
         assertEquals(
             "punching section d/2 beyond the studs, ECP 203-2025 4-2-2-3 item 3-b",
             ProfessionalEnglishPdfReporter.safetyReasonLabel(

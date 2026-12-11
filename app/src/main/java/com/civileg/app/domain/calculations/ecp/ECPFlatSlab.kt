@@ -407,6 +407,10 @@ class ECPFlatSlab : FlatSlabDesign {
                 // taken it; no part of the load inside that outline is deducted.
                 // A row whose text says REFUSED may not carry passed = true: the cap refuses the arrangement even
                 // when the outer section itself would resist on the zone that was formed.
+                // This row sizes the stud rows rather than deciding a verdict: outerSectionRows raises the count
+                // until the outline resists, and the outline resists at or before the row cap for every input
+                // checked, so the row reads false only through the quarter-span cap below, never through the
+                // section itself. A green row here is not evidence that a marginal check ran.
                 safetyChecks.add(SafetyCheckItem("Punching d/2 beyond the studs (Eq 4-46)", punchingResult.vu, outerVc, "kN", outerSectionPassed && !studZonePastCeiling))
                 val outerStatus = when {
                     studZonePastCeiling -> fsT(
@@ -423,8 +427,6 @@ class ECPFlatSlab : FlatSlabDesign {
                     fsT("المقطع الخارجي على d/2 بعد منطقة التسليح (4-2-2-3 البند 3-b، Fig 4-14): bo = %.0f mm، السعة = %.1f kN مقابل Vu = %.1f kN -> %s",
                         "Outer section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14): bo = %.0f mm, capacity = %.1f kN against Vu = %.1f kN -> %s"),
                     outerBo, outerVc, punchingResult.vu, outerStatus))
-            } else {
-                codeNotes.add(fsT("مقطع الثقب على d/2 بعد منطقة التسليح (4-2-2-3 البند 3-b, Fig 4-14): NOT ASSESSED (غير مُقيَّم)", "Punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14): NOT ASSESSED"))
             }
             val positionNote = when (input.panelType) {
                 PanelType.INTERIOR -> fsT("عمود داخلي: المقطع الخارجي مضلّع بأربعة رؤوس على d/2 بعد أطراف الأذرع", "Interior column: the outer outline is the four-vertex polygon d/2 beyond the arm ends")
@@ -605,19 +607,20 @@ class ECPFlatSlab : FlatSlabDesign {
         val knownFail = !punchingResult.isSafe || !outerOk || !minThkOk || studZonePastCeiling ||
             (applicable && (!flexureOk || !deflOk))
         // Item 3-b (the section d/2 beyond the reinforced zone, Fig 4-14) IS implemented - that is the outer-section
-        // check above. This flag covers only the case where that section cannot be formed at all, and keeps such a
-        // panel from reading SAFE.
+        // check above. This flag covers only the case where that section cannot be formed at all. The current
+        // constructors cannot produce that case: the studded return of punchingCheck always sets outerBo and
+        // outerVc, and outerSectionRows raises the row count until the outline resists, so the section is formed
+        // and passes for every input checked. The flag stays as a guard - a future constructor that leaves the
+        // outer section out must not carry a panel to SAFE - and it is not a live case today.
         val item3bOpen = studsDesigned && !outerSectionPassed
         val overallSafe = !knownFail && applicable && !item3bOpen
         val naParts = mutableListOf<String>()
         if (!applicable) naParts.add(fsT("الطريقة التجريبية (ECP 203-2025 6-2-5-5-a) غير قابلة للتطبيق (", "the empirical method (ECP 203-2025 6-2-5-5-a) does not apply (") + notApplicableReasons.joinToString(", ") + fsT("); لذلك لا تُحسب عزوم الشرائح والانحناء والترخيم", "); strip moments, flexure and deflection are not computed"))
-        if (item3bOpen) naParts.add(fsT("مقطع الثقب على d/2 بعد منطقة التسليح (4-2-2-3 البند 3-ب، شكل 4-14) غير مُقيَّم (البند 3-ب)", "the punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14) is not assessed"))
-        val notAssessedReason = if (!knownFail && naParts.isNotEmpty()) fsT("غير مُقيَّم: ", "Not assessed: ") + naParts.joinToString("; ") else null
+        val notAssessedReason = if (!knownFail && naParts.isNotEmpty()) naParts.joinToString("; ") else null
         // English mirror for the English-only PDF report (the string above follows the device locale).
         val naPartsEn = mutableListOf<String>()
         if (!applicable) naPartsEn.add("the empirical method (ECP 203-2025 6-2-5-5-a) does not apply (" + notApplicableReasonsEn.joinToString(", ") + "); strip moments, flexure and deflection are not computed")
-        if (item3bOpen) naPartsEn.add("the punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14) is not assessed")
-        val notAssessedReasonEn = if (!knownFail && naPartsEn.isNotEmpty()) "Not assessed: " + naPartsEn.joinToString("; ") else null
+        val notAssessedReasonEn = if (!knownFail && naPartsEn.isNotEmpty()) naPartsEn.joinToString("; ") else null
         // Wording: the basis names the member that governs, the same string on the screen and in the report.
         // It never labels the set of checks that ran: a check that cannot be formed is left out of the
         // comparison rather than named by a prefix on the basis.

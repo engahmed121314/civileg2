@@ -105,4 +105,41 @@ class ECPFlatSlabPunchingVerdictTest {
     fun `outerSection_lowShear_keepsTwoRowMinimum`() {
         assertEquals(2, ECPFlatSlab().outerSectionLines(846.0, 219.0, 105.0, 400.0, 400.0, 1.0, Math.sqrt(20.0), 400.0, 400.0))
     }
+
+    /**
+     * The reason the panel is incomplete states why in words and carries no status word in front of it.
+     * The panel below takes the empirical method's non-applicability branch only - aspect ratio 1.5 > 1.3,
+     * ECP 203-2025 6-2-5-5-a - and fails nothing else, so its reason is the sentence the card shows.
+     */
+    @Test
+    fun notAssessedReason_statesTheReason_andCarriesNoStatusPrefix() {
+        val r = engine.design(FlatSlabInput(lx = 6000.0, ly = 9000.0, slabThickness = 450.0, columnWidth = 700.0, columnDepth = 700.0))
+        val reason = r.notAssessedReason
+        assertNotNull("aspect ratio 1.5 > 1.3 must leave the panel incomplete with a reason; isSafe=${r.isSafe}", reason)
+        assertFalse("the panel must not read SAFE while a reason is shown; isSafe=${r.isSafe}", r.isSafe)
+        assertTrue("the reason must name the clause it comes from, 6-2-5-5-a; reason=$reason", reason!!.contains("6-2-5-5-a"))
+        assertFalse("the reason must not be prefixed with a status word; reason=$reason",
+            reason.startsWith("غير مُقيَّم") || reason.startsWith("Not assessed"))
+        assertFalse("no status word may appear anywhere in the reason; reason=$reason",
+            reason.contains("غير مُقيَّم") || reason.contains("NOT ASSESSED") || reason.contains("Not assessed"))
+        val reasonEn = r.notAssessedReasonEn
+        assertNotNull("the English mirror must be set with the Arabic one; reasonEn=$reasonEn", reasonEn)
+        assertTrue("the English mirror must name the clause; reasonEn=$reasonEn", reasonEn!!.contains("6-2-5-5-a"))
+        assertFalse("the English mirror must not carry a status word; reasonEn=$reasonEn", reasonEn.contains("Not assessed"))
+    }
+
+    /**
+     * A panel with a known failure carries no reason at all. That is what keeps a saved design from being
+     * recorded as INCOMPLETE while it is failing: DesignRepository reads the reason to choose INCOMPLETE,
+     * and a failure has to reach FAIL.
+     */
+    @Test
+    fun knownFailure_carriesNoReason() {
+        val r = engine.design(FlatSlabInput(lx = 6000.0, ly = 9000.0, slabThickness = 150.0, columnWidth = 300.0, columnDepth = 300.0))
+        assertFalse("punching must fail for this input; isSafe=${r.isSafe}", r.isSafe)
+        assertNull("a failing panel must not carry a reason; reason=${r.notAssessedReason}", r.notAssessedReason)
+        assertNull("a failing panel must not carry an English reason either; reasonEn=${r.notAssessedReasonEn}", r.notAssessedReasonEn)
+        assertTrue("no code note may carry the phrase any more; notes=${r.codeNotes}",
+            r.codeNotes.none { it.contains("NOT ASSESSED") || it.contains("غير مُقيَّم") })
+    }
 }
