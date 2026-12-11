@@ -1411,15 +1411,20 @@ object ElementDxfDrawings {
                 val exMm = excavationDepthM * 1000.0
                 val blMm = blindingThicknessM * 1000.0
                 val drawn = wsMm > 0.0 || exMm > 0.0 || blMm > 0.0
+                var pitBottomY = yTop - 320.0
                 if (drawn) {
                     val pitW = widthMm + 2.0 * wsMm
                     val pitH = exMm + blMm + thicknessMm
-                    val kx = (colW * 0.72) / pitW.coerceAtLeast(1.0)
-                    val ky = ((yTop - y0) * 0.22) / pitH.coerceAtLeast(1.0)
+                    // The pit takes the panel's full column width across the top, and the three values sit as a
+                    // short list under it: squeezed into half the column it read as a sketch with labels loose
+                    // around it, which is the panel the owner called the weak one.
+                    val kx = (colW - 260.0) / pitW.coerceAtLeast(1.0)
+                    val ky = ((yTop - y0) * 0.26) / pitH.coerceAtLeast(1.0)
                     val k = minOf(kx, ky)
                     val px = bx + (colW - pitW * k) / 2.0
-                    val groundY = yTop - 260.0 - (yTop - y0) * 0.06
+                    val groundY = yTop - 320.0
                     val bottomY = groundY - pitH * k
+                    pitBottomY = bottomY
                     val fw = widthMm * k
                     val fx = px + wsMm * k
                     ex.addLine2D(px - 200.0, groundY, px, groundY, "SOIL")
@@ -1434,7 +1439,8 @@ object ElementDxfDrawings {
                     if (exMm > 0.0) ex.addDimensionV(groundY, bottomY + blMm * k + thicknessMm * k, fx + fw + 150.0, fmt(exMm), offset = 80.0)
                     if (blMm > 0.0) ex.addText(fx + fw + 120.0, bottomY + blMm * k * 0.5, "PC ${fmt(blMm)}", ts * 0.85, "TEXT")
                 }
-                var ty = y0 + 900.0
+                // The list starts under the pit, so a taller drawing pushes it down instead of growing into it.
+                var ty = pitBottomY - 300.0
                 ty = block(bx, ty, if (exMm > 0.0) "EXCAVATION DEPTH: ${fmt(exMm)} mm" else "EXCAVATION DEPTH: NOT DEFINED")
                 ty = block(bx, ty - 80.0, if (wsMm > 0.0) "WORKING SPACE: ${fmt(wsMm)} mm EACH SIDE" else "WORKING SPACE: NOT DEFINED")
                 ty = block(bx, ty - 80.0, if (blMm > 0.0) "BLINDING: ${fmt(blMm)} mm" else "BLINDING: NOT DEFINED")
