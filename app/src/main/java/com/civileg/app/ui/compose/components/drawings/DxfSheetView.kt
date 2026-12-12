@@ -73,54 +73,121 @@ internal class DxfSheetEntity(
 internal fun parseDxfSheet(dxf: String): List<DxfSheetEntity> {
     val lines = dxf.split('\n').map { it.trimEnd('\r') }
     val out = ArrayList<DxfSheetEntity>()
-    var inEntities = false
-    var type = ""
-    var data = ArrayList<Pair<Int, String>>()
-    fun flush() {
-        if (type.isEmpty()) return
-        val layer = data.firstOrNull { it.first == 8 }?.second?.trim() ?: "0"
-        fun num(code: Int) = data.firstOrNull { it.first == code }?.second?.trim()?.toDoubleOrNull() ?: 0.0
-        when (type) {
-            "LINE" -> out.add(DxfSheetEntity('L', doubleArrayOf(num(10), num(11)), doubleArrayOf(num(20), num(21)), layer = layer))
-            "LWPOLYLINE" -> {
-                val xs = data.filter { it.first == 10 }.mapNotNull { it.second.trim().toDoubleOrNull() }
-                val ys = data.filter { it.first == 20 }.mapNotNull { it.second.trim().toDoubleOrNull() }
-                val n = min(xs.size, ys.size)
-                if (n >= 2) {
-                    val flags = data.firstOrNull { it.first == 70 }?.second?.trim()?.toIntOrNull() ?: 0
-                    out.add(DxfSheetEntity('L', xs.take(n).toDoubleArray(), ys.take(n).toDoubleArray(), layer = layer, closed = (flags and 1) == 1))
+
+    // ── Records ────────────────────────────────────────────────────────────────────────────────────
+    // (type, codes) for every entity, in both sections. A DIMENSION keeps its geometry in the anonymous block it
+    // names and an INSERT places a block, so neither is drawable from the ENTITIES section alone: this parser used
+    // to walk that section only and drew neither, which is why the sheet on screen and the sheet in the PDF came
+    // out undimensioned while the DXF itself carried every dimension.
+    data class Rec(val type: String, val codes: MutableList<Pair<Int, String>>)
+    val blocks = HashMap<String, MutableList<Rec>>()
+    val entities = ArrayList<Rec>()
+    var section = ""
+    var current: Rec? = null
+    var blockName: String? = null
+    var i = 0
+    while (i + 1 < lines.size) {
+        val code = lines[i].trim().toIntOrNull()
+        val value = lines[i + 1].trim()
+        i += 2
+        if (code == null) continue
+        if (code == 0) {
+            current?.let { rec ->
+                when {
+                    section == "BLOCKS" && blockName != null && rec.type != "BLOCK" && rec.type != "ENDBLK" ->
+                        blocks.getOrPut(blockName!!) { ArrayList() }.add(rec)
+                    section == "ENTITIES" -> entities.add(rec)
                 }
             }
-            "CIRCLE" -> out.add(DxfSheetEntity('C', doubleArrayOf(num(10)), doubleArrayOf(num(20)), r = num(40), layer = layer))
-            "ARC" -> out.add(DxfSheetEntity('A', doubleArrayOf(num(10)), doubleArrayOf(num(20)), r = num(40), a0 = num(50), a1 = num(51), layer = layer))
+            current = Rec(value, ArrayList<Pair<Int, String>>())
+            when (value) {
+                "SECTION" -> section = ""
+                "ENDSEC" -> section = ""
+                "ENDBLK" -> blockName = null
+                else -> {}
+            }
+            continue
+        }
+        if (code == 2 && current?.type == "SECTION") { section = value; continue }
+        if (code == 2 && current?.type == "BLOCK" && section == "BLOCKS") { blockName = value; continue }
+        current?.codes?.add(code to value)
+    }
+    current?.let { rec -> if (section == "ENTITIES") entities.add(rec) }
+
+    // ── Drawing ────────────────────────────────────────────────────────────────────────────────────
+    fun emit(rec: Rec, tx: Double, ty: Double, sx: Double, sy: Double, rot: Double, depth: Int) {
+        val layer = rec.codes.firstOrNull { it.first == 8 }?.second ?: "0"
+        fun num(c: Int) = rec.codes.firstOrNull { it.first == c }?.second?.toDoubleOrNull() ?: 0.0
+        fun px(x: Double, y: Double): Pair<Double, Double> {
+            val c = kotlin.math.cos(rot); val s = kotlin.math.sin(rot)
+            val xr = x * c - y * s; val yr = x * s + y * c
+            return Pair(tx + xr * sx, ty + yr * sy)
+        }
+        when (rec.type) {
+            "LINE" -> {
+                val a = px(num(10), num(20)); val b = px(num(11), num(21))
+                out.add(DxfSheetEntity('L', doubleArrayOf(a.first, b.first), doubleArrayOf(a.second, b.second), layer = layer))
+            }
+            "LWPOLYLINE" -> {
+                val xs = rec.codes.filter { it.first == 10 }.mapNotNull { it.second.toDoubleOrNull() }
+                val ys = rec.codes.filter { it.first == 20 }.mapNotNull { it.second.toDoubleOrNull() }
+                val n = min(xs.size, ys.size)
+                if (n >= 2) {
+                    val flags = rec.codes.firstOrNull { it.first == 70 }?.second?.toIntOrNull() ?: 0
+                    val pts = (0 until n).map { px(xs[it], ys[it]) }
+                    out.add(DxfSheetEntity('L', pts.map { it.first }.toDoubleArray(), pts.map { it.second }.toDoubleArray(),
+                        layer = layer, closed = (flags and 1) == 1))
+                }
+            }
+            "CIRCLE" -> {
+                val c0 = px(num(10), num(20))
+                out.add(DxfSheetEntity('C', doubleArrayOf(c0.first), doubleArrayOf(c0.second), r = num(40) * kotlin.math.abs(sx), layer = layer))
+            }
+            "ARC" -> {
+                val c0 = px(num(10), num(20))
+                out.add(DxfSheetEntity('A', doubleArrayOf(c0.first), doubleArrayOf(c0.second), r = num(40) * kotlin.math.abs(sx),
+                    a0 = num(50), a1 = num(51), layer = layer))
+            }
+            "SOLID" -> {
+                val pts = ArrayList<Pair<Double, Double>>()
+                for (k in 0..3) {
+                    val a = rec.codes.firstOrNull { it.first == 10 + k }?.second?.toDoubleOrNull()
+                    val b = rec.codes.firstOrNull { it.first == 20 + k }?.second?.toDoubleOrNull()
+                    if (a != null && b != null) pts.add(px(a, b))
+                }
+                if (pts.size >= 3) {
+                    out.add(DxfSheetEntity('L', pts.map { it.first }.toDoubleArray(), pts.map { it.second }.toDoubleArray(),
+                        layer = layer, closed = true))
+                }
+            }
             "TEXT", "MTEXT" -> {
-                val t = data.firstOrNull { it.first == 1 }?.second ?: ""
+                val t = rec.codes.firstOrNull { it.first == 1 }?.second ?: ""
                 if (t.isNotBlank()) {
                     val clean = t.replace("%%c", "\u00D8").replace("%%C", "\u00D8").replace("%%d", "\u00B0").replace("%%p", "\u00B1")
                         .replace("\\P", " ")
                         .let { u -> Regex("\\\\U\\+([0-9A-Fa-f]{4})").replace(u) { m -> m.groupValues[1].toInt(16).toChar().toString() } }
-                    out.add(DxfSheetEntity('T', doubleArrayOf(num(10)), doubleArrayOf(num(20)), text = clean, height = num(40), rotation = num(50), layer = layer))
+                    val p0 = px(num(10), num(20))
+                    out.add(DxfSheetEntity('T', doubleArrayOf(p0.first), doubleArrayOf(p0.second), text = clean,
+                        height = num(40) * kotlin.math.abs(sx), rotation = num(50) + Math.toDegrees(rot), layer = layer))
+                }
+            }
+            "INSERT", "DIMENSION" -> {
+                val name = rec.codes.firstOrNull { it.first == 2 }?.second
+                val body = name?.let { blocks[it] }
+                if (body != null && depth < 4) {
+                    // A DIMENSION's block is written in the sheet's own coordinates; an INSERT places its block.
+                    val isDim = rec.type == "DIMENSION"
+                    val bx = if (isDim) 0.0 else num(10)
+                    val by = if (isDim) 0.0 else num(20)
+                    val isx = if (isDim) 1.0 else (rec.codes.firstOrNull { it.first == 41 }?.second?.toDoubleOrNull() ?: 1.0)
+                    val isy = if (isDim) 1.0 else (rec.codes.firstOrNull { it.first == 42 }?.second?.toDoubleOrNull() ?: 1.0)
+                    val rot2 = if (isDim) 0.0 else Math.toRadians(num(50))
+                    body.forEach { child -> emit(child, bx, by, isx, isy, rot2, depth + 1) }
                 }
             }
         }
     }
-    var i = 0
-    while (i + 1 < lines.size) {
-        val code = lines[i].trim().toIntOrNull()
-        val value = lines[i + 1]
-        i += 2
-        if (code == null) continue
-        if (code == 0) {
-            if (inEntities) flush()
-            type = value.trim()
-            data = ArrayList()
-            if (type == "ENDSEC") { inEntities = false; type = "" }
-        } else if (code == 2 && value.trim() == "ENTITIES" && !inEntities && type == "SECTION") {
-            inEntities = true; type = ""
-        } else if (type.isNotEmpty()) {
-            data.add(code to value)
-        }
-    }
+    entities.forEach { emit(it, 0.0, 0.0, 1.0, 1.0, 0.0, 0) }
     return out
 }
 
