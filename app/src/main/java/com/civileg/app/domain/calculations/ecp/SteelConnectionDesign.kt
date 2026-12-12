@@ -703,8 +703,9 @@ class SteelConnectionDesign {
             warningsEn.add("⚠️ Bolt spacing (${finalSpacing.toInt()} mm) exceeds the maximum (${maxSpacing.toInt()} mm) per AISC J3.5")
         }
 
-        codeNotes.add(CodeReference.ECP.STEEL_BOLTED_CONNECTION)
-        codeNotesEn.add(CodeReference.ECP.STEEL_BOLTED_CONNECTION)
+        // No code citation on this line. This function serves every selection and computes the AISC J3 form, so a
+        // citation here would name a reference the numbers below do not follow; the AISC notes carry their own clause
+        // numbers and the card states the adopted basis (SteelCodeEdition.boltedBasisOf).
         codeNotes.add("📌 AISC 360-J3.4: المسافة الدنيا من الحافة = ${minEdgeDist.toInt()} مم")
         codeNotesEn.add("📌 AISC 360-J3.4: minimum edge distance = ${minEdgeDist.toInt()} mm")
         codeNotes.add("📌 AISC 360-J3.3: المسافة الدنيا بين المسامير = 3×Ø = ${minSpacing.toInt()} مم")

@@ -1800,6 +1800,7 @@
     <string name="tank_drawing_subtitle">Cross Section Detail</string>
     <string name="tank_name_hint">Tank Name</string>
     <string name="steel_design_connection">Design Connection</string>
+    <string name="steel_design_basis">Design Basis</string>
     <string name="steel_bolted_results">Bolted Connection Results</string>
     <string name="steel_total_capacity">Total Capacity (φRn)</string>
     <string name="steel_welded_results">Welded Connection Results</string>

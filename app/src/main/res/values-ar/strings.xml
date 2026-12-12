@@ -2056,6 +2056,7 @@
 
     <!-- Steel Design Module -->
     <string name="steel_design_connection">تصميم الوصلة</string>
+    <string name="steel_design_basis">الأساس التصميمي</string>
     <string name="steel_bolted_results">نتائج الوصلة بالمسامير</string>
     <string name="steel_total_capacity">المقاومة الكلية (φRn)</string>
     <string name="steel_welded_results">نتائج الوصلة باللحام</string>
