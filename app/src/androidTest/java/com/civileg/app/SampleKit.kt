@@ -650,7 +650,12 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         .sortedByDescending { it.lastModified() }.firstOrNull()
 
     /** Taps an export button and copies the file the app wrote, as <name>.<ext>. Returns null if none appeared. */
-    fun export(name: String, button: SemanticsMatcher, ext: String = "pdf", waitMs: Long = 60000): File? {
+    /** How long one export gets before the test calls the file missing. The two attempts below share it, so each gets half.
+     *  60 s was below what this emulator delivers: raftOwnerCases took 50.7 s on a green run, and three unrelated branches
+     *  failed on that same test with "no .pdf file appeared within 60s" while their change was nowhere near the export path.
+     *  180 s leaves the measured time a factor of three, and the emulator's own GL errors ("bad color buffer handle") show
+     *  the capture is what runs slow under load, not the writer. */
+    fun export(name: String, button: SemanticsMatcher, ext: String = "pdf", waitMs: Long = 180_000): File? {
         val existing = pdfNames()
         val monitor = instrumentation.addMonitor(android.content.IntentFilter(android.content.Intent.ACTION_VIEW).apply { addDataType("application/pdf") }, null, true)
         try {
