@@ -57,8 +57,8 @@ fun Plan2DScreen(
     val selectedId by viewModel.selectedTypeId.collectAsState()
     val context = LocalContext.current
     var exportError by remember { mutableStateOf<String?>(null) }
-    val dxfFailed = stringResource(R.string.plan2d_dxf_failed)
-    val dxfFailedFmt = stringResource(R.string.plan2d_dxf_failed_detail)
+    val dxfFailed = stringResource(R.string.export_dxf_failed)
+    val dxfFailedFmt = stringResource(R.string.export_dxf_failed_detail)
     val unknownText = stringResource(R.string.plan2d_unknown)
 
     Scaffold(topBar = {

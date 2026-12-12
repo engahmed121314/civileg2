@@ -85,7 +85,7 @@ object DxfQuickExport {
                     ).show()
                 } else {
                     // A failed write must be visible; the drawing == null case is reported by the calling page.
-                    Toast.makeText(context, context.getString(R.string.plan2d_dxf_failed), Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, context.getString(R.string.export_dxf_failed), Toast.LENGTH_LONG).show()
                 }
                 onComplete(file)
             }
