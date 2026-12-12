@@ -118,6 +118,7 @@ import com.civileg.app.domain.calculations.settlement.SettlementAnalysis
 import com.civileg.app.domain.calculations.settlement.SettlementInput
 import com.civileg.app.domain.calculations.settlement.SettlementResult
 import com.civileg.app.utils.LocaleHelper
+import com.civileg.app.domain.validation.ArabicDigits
 
 private enum class AdvancedModule(val title: String, val titleAr: String) {
     Beam("Beam", "كمرة"),
@@ -2249,35 +2250,15 @@ internal fun requireValidColumnGeometry(widthMm: Double, depthMm: Double) {
     require(depthMm > 0.0) { "column depth must be positive" }
 }
 
-/** Western digits and a dot decimal separator, from Arabic-Indic digits and Arabic/comma separators. */
-internal fun normalizeNumericText(raw: String): String {
-    val sb = StringBuilder()
-    for (c in raw.trim()) {
-        val piece: String = when (c) {
-            in '\u0660'..'\u0669' -> ('0' + (c - '\u0660')).toString()
-            in '\u06F0'..'\u06F9' -> ('0' + (c - '\u06F0')).toString()
-            '\u066B' -> "."
-            '\u066C' -> ""
-            else -> c.toString()
-        }
-        sb.append(piece)
-    }
-    val t = sb.toString()
-    // A single comma with no dot: "2,5" is a decimal comma. "1,250" is ambiguous (1.25 or 1250), so it is
-    // left unchanged and fails to parse instead of silently guessing. With a dot, commas are thousands separators.
-    if (t.contains('.')) {
-        // Dot decimal with comma thousands only: every comma group must be exactly 3 digits and precede the dot.
-        // "1.250,5" (European) or "1,25.0" is ambiguous or malformed, so it is left unchanged and fails to parse.
-        val intPart = t.substringBefore('.')
-        val ok = !t.substringAfter('.').contains(',') && intPart.split(',').drop(1).all { it.length == 3 }
-        return if (ok) t.replace(",", "") else t
-    }
-    if (t.count { it == ',' } == 1) {
-        val after = t.substringAfter(',')
-        return if (after.length == 3) t else t.replace(',', '.')
-    }
-    return t
-}
+/**
+ * Western digits, a dot decimal separator and no grouping, from Arabic-Indic digits and either separator.
+ *
+ * The rules live in [ArabicDigits]; this is the text-shaped view of the same conversion, kept because the
+ * parsers below and the screen's fields both pass text through it. Text that is not a number comes back as
+ * typed, so [num] refuses it by name rather than the converter guessing.
+ */
+internal fun normalizeNumericText(raw: String): String =
+    ArabicDigits.canonicalNumber(raw) ?: raw.trim()
 
 internal fun String.numOrNull(): Double? =
     if (normalizeNumericText(this).isEmpty()) null else num("this input")

@@ -1,23 +1,17 @@
 package com.civileg.app.ui.compose.components
 
+import com.civileg.app.domain.validation.ArabicDigits
+
 /**
- * Normalizes what a user types into a numeric field so every screen's plain parse works:
- * Arabic-Indic and Extended Arabic-Indic digits become Western digits, the Arabic decimal
- * separator and a single comma (when there is no dot) become a dot. Nothing else is changed,
- * so invalid text stays invalid and is reported by the validator, never silently fixed.
+ * Normalizes what a user types into a numeric field so every screen's plain parse works.
+ *
+ * The rules live in [ArabicDigits], one home for all of them; this is the text-shaped view of the same
+ * conversion. Text that is not a number comes back unchanged, so invalid input stays invalid and is
+ * reported by the validator, never silently repaired.
+ *
+ * One behaviour changed when the rules were unified: a single comma is no longer read as a decimal point.
+ * "2,5" used to become 2.5 here and is now left as typed, because a comma is a thousands separator and
+ * "2,5" is not a well-formed grouping - a refusal rather than a guess.
  */
-internal fun normalizeNumericInput(raw: String): String {
-    val sb = StringBuilder(raw.length)
-    for (ch in raw) {
-        sb.append(
-            when (ch) {
-                in '\u0660'..'\u0669' -> '0' + (ch - '\u0660')
-                in '\u06F0'..'\u06F9' -> '0' + (ch - '\u06F0')
-                '\u066B' -> '.'
-                else -> ch
-            }
-        )
-    }
-    val s = sb.toString()
-    return if (s.count { it == ',' } == 1 && !s.contains('.')) s.replace(',', '.') else s
-}
+internal fun normalizeNumericInput(raw: String): String =
+    ArabicDigits.canonicalNumber(raw) ?: raw
