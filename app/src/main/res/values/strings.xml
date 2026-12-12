@@ -918,6 +918,12 @@
     <string name="seismic_avg_floor_height">Avg Floor Height (m)</string>
     <string name="seismic_total_weight">Total Seismic Weight (kN)</string>
     <string name="seismic_importance_factor">Importance Factor (I)</string>
+    <string name="seismic_i_special_study">An importance factor from another document (not Table 8-9)</string>
+    <string name="seismic_i_special_value">I from that document</string>
+    <string name="seismic_i_special_basis">Basis (the document it comes from)</string>
+    <string name="seismic_i_special_note">Use this row only where a document other than the code gives the importance factor for this structure. The result and the sheet will say the factor is not a Table 8-9 value and will name the basis you give. The drift group factor of Table 8-10 is set by the four categories only, so a factor from here leaves the drift limit undetermined.</string>
+    <string name="seismic_i_not_table_9">I = %1$s is not a value of Table 8-9. Basis: %2$s</string>
+    <string name="seismic_importance_non_structural_note">This factor applies to the structure. Non-structural elements have their own rule, 8-7-5-3: gamma_a not below 1.50 where their failure is hazardous, with Ra of Table 8-8. This page does not compute their seismic force.</string>
     <string name="seismic_response_modification">Response Mod. (R)</string>
     <string name="seismic_r_special_study">A factor from a special study (not Table 8-A)</string>
     <string name="seismic_r_special_value">R from the study</string>

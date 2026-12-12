@@ -915,6 +915,12 @@
     <string name="seismic_avg_floor_height">متوسط ارتفاع الدور (م)</string>
     <string name="seismic_total_weight">إجمالي الوزن الزلزالي (kN)</string>
     <string name="seismic_importance_factor">معامل الأهمية (I)</string>
+    <string name="seismic_i_special_study">معامل أهمية من مستند آخر (ليس من جدول 8-9)</string>
+    <string name="seismic_i_special_value">I من ذلك المستند</string>
+    <string name="seismic_i_special_basis">المصدر (المستند الذي أخذ منه)</string>
+    <string name="seismic_i_special_note">استخدم هذا البند فقط إذا أعطى مستند غير الكود معامل الأهمية لهذا المنشأ. ستذكر النتيجة واللوحة أن المعامل ليس قيمة من جدول 8-9، وستذكر المصدر الذي تكتبه. معامل مجموعة الإزاحة في جدول 8-10 تحدده الفئات الأربع فقط، لذا يبقى حد الإزاحة غير محدد عند استخدام هذا البند.</string>
+    <string name="seismic_i_not_table_9">I = %1$s ليس قيمة من جدول 8-9. المصدر: %2$s</string>
+    <string name="seismic_importance_non_structural_note">هذا المعامل يخص المنشأ. العناصر غير الإنشائية لها حكمها في البند 8-7-5-3: gamma_a لا تقل عن 1.50 حيث يكون انهيارها خطِراً، مع Ra من جدول 8-8. هذه الصفحة لا تحسب قواها الزلزالية.</string>
     <string name="seismic_response_modification">معامل تعديل الاستجابة (R)</string>
     <string name="seismic_r_special_study">معامل من دراسة خاصة (ليس من جدول 8-أ)</string>
     <string name="seismic_r_special_value">R من الدراسة</string>

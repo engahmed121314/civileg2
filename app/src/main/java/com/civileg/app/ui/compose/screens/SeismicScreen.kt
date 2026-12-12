@@ -63,6 +63,7 @@ import com.civileg.app.utils.PdfExportHelper
 import com.civileg.app.viewmodel.ProjectViewModel
 import com.civileg.app.domain.calculations.CalculationFactory
 import com.civileg.app.domain.calculations.ecp.ECPSeismic
+import com.civileg.app.domain.calculations.ecp.EcpImportanceCategory
 import com.civileg.app.domain.calculations.ecp.EcpRSystem
 import com.civileg.app.domain.calculations.ecp.ECPStoreyDrift
 import com.civileg.app.viewmodel.SeismicViewModel
@@ -149,7 +150,9 @@ private data class SeismicUiResult(
     val code: DesignCode,
     val sbcElf: SbcElfResult? = null,
     /** The engineer's basis for an R taken from a special study; null when R is a Table 8-A row. */
-    val rBasis: String? = null
+    val rBasis: String? = null,
+    /** The engineer's basis for an I that is not a Table 8-9 category; null when I is one of the four. */
+    val iBasis: String? = null
 )
 
 /**
@@ -181,6 +184,7 @@ private fun SeismicUiResult.toSheetData(
     // confirmed), never the value typed in: a shear at R 4.25 is not the same structure as one at R 5.00.
     responseModification = baseShearResult.responseModification,
     responseModificationBasis = rBasis,
+    importanceBasis = iBasis,
     fundamentalPeriodS = fundamentalPeriod,
     spectralAccelAtT1G = spectralAccel,
     buildingHeightM = buildingHeightM,
@@ -223,7 +227,19 @@ fun SeismicScreen(
     var numFloors by remember { mutableStateOf("") }
     var avgFloorHeight by remember { mutableStateOf("") }
     var totalWeight by remember { mutableStateOf("") }
-    var importanceFactor by remember { mutableStateOf("") }
+    // The importance factor is a value ECP 201 Table 8-9 (8-7-6) tabulates for four categories and nowhere in
+    // between, so the page offers the categories and does not take a number: a field accepting 0.5 to 2.0 let a run
+    // print "Importance I 1.70", which the table does not contain, and the drift check's group factor 8-8-3-2 Table
+    // 8-10 (0.4 for groups I and II, 0.5 for III and IV) silently found no group for it. What the code asks the
+    // engineer to decide is the category, from what the structure has to do during and after the earthquake.
+    var selectedImportance by remember { mutableStateOf<EcpImportanceCategory?>(null) }
+    var iFromSpecialStudy by remember { mutableStateOf(false) }
+    var specialStudyI by remember { mutableStateOf("") }
+    var specialStudyIBasis by remember { mutableStateOf("") }
+    val importanceFactor: String = when {
+        iFromSpecialStudy -> specialStudyI
+        else -> selectedImportance?.let { formatRFactor(it.factor) } ?: ""
+    }
     // R is a factor the code tabulates (ECP 201 Table 8-A, Annex 8-A), so the page offers the table's twelve rows
     // and takes no typed number: a free field accepts any value above 1.0, and an R the code does not tabulate
     // computes a base shear nothing in the code supports. No row is preselected - until the engineer names the
@@ -335,6 +351,10 @@ fun SeismicScreen(
 
             // A factor from a special study is only usable with its basis on record: the result and the sheet then
             // name the study instead of claiming a Table 8-A row the engineer did not choose.
+            if (iFromSpecialStudy && specialStudyIBasis.isBlank())
+                throw IllegalArgumentException(
+                    "An importance factor that is not a Table 8-9 category needs a one-line basis: the document it comes from, so the result and the sheet can name it instead of Table 8-9 / معامل أهمية ليس من فئات جدول 8-9 يحتاج سطراً يوضح مصدره"
+                )
             if (rFromSpecialStudy && specialStudyBasis.isBlank())
                 throw IllegalArgumentException(
                     "A factor taken from a special study needs a one-line basis: the study it comes from, so the result and the sheet can name it instead of Table 8-A / معامل من دراسة خاصة يحتاج سطراً يوضح مصدره"
@@ -391,8 +411,14 @@ fun SeismicScreen(
             val soil = requireNotNull(selectedSoil)
             val ct = requireNotNull(selectedCt)
 
-            val I = importanceFactor.toDoubleOrNull()?.takeIf { it in 0.5..2.0 }
-                ?: throw IllegalArgumentException("Importance factor must be a number from 0.5 to 2.0 / معامل الأهمية من 0.5 إلى 2.0")
+            // The factor the base shear is computed at: the chosen category's own table value, or the
+            // special-study number. Both the spectrum and the drift group factor read this value.
+            val I = if (iFromSpecialStudy) {
+                specialStudyI.toDoubleOrNull()?.takeIf { it > 0.0 }
+                    ?: throw IllegalArgumentException("An importance factor from a special study must be a positive number / معامل الأهمية من الدراسة الخاصة يجب أن يكون رقماً موجباً")
+            } else {
+                requireNotNull(selectedImportance).factor
+            }
             // The factor the base shear is computed at. A chosen row gives the table's own number, not a value read
             // back from a display string, so what the engine uses is what the print states.
             val R = if (rFromSpecialStudy) {
@@ -489,7 +515,8 @@ fun SeismicScreen(
                 code = selectedCode.designCode,
                 // Carried by the result, not read off the form: the result and the sheet keep saying where the
                 // factor came from even after the engineer changes the selection.
-                rBasis = if (rFromSpecialStudy) specialStudyBasis.trim() else null
+                rBasis = if (rFromSpecialStudy) specialStudyBasis.trim() else null,
+                iBasis = if (iFromSpecialStudy) specialStudyIBasis.trim() else null
             )
             result = ecpResult
             // The drawing is built from this result, so it is handed over in the same breath.
@@ -797,7 +824,7 @@ fun SeismicScreen(
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     SeismicInputField(totalWeight, stringResource(R.string.seismic_total_weight), { totalWeight = it }, Modifier.weight(1f).testTag("field_totalWeight"))
-                    if (selectedCode != SeismicCodeOption.SBC_301) SeismicInputField(importanceFactor, stringResource(R.string.seismic_importance_factor), { importanceFactor = it }, Modifier.weight(1f).testTag("field_importanceFactor"))
+                    if (selectedCode != SeismicCodeOption.SBC_301) Spacer(Modifier.weight(1f))
                 }
             }
 
@@ -844,6 +871,59 @@ fun SeismicScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                }
+            }
+
+            if (selectedCode != SeismicCodeOption.SBC_301) item {
+                val arabic = com.civileg.app.utils.LocaleHelper.isArabic()
+                val categories = EcpImportanceCategory.entries
+                val categoryLabels = categories.map { it.label(arabic) }
+                val specialLabel = stringResource(R.string.seismic_i_special_study)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SbcSeismicDropdown(
+                        stringResource(R.string.seismic_importance_factor),
+                        when {
+                            iFromSpecialStudy -> specialLabel
+                            selectedImportance != null -> categoryLabels[categories.indexOf(selectedImportance)]
+                            else -> stringResource(R.string.seismic_not_selected)
+                        },
+                        categoryLabels + specialLabel,
+                        tag = "field_importanceFactor"
+                    ) { index ->
+                        iFromSpecialStudy = index == categories.size
+                        if (!iFromSpecialStudy) {
+                            selectedImportance = categories[index]
+                            specialStudyI = ""
+                            specialStudyIBasis = ""
+                        }
+                        result = null
+                    }
+                    if (iFromSpecialStudy) {
+                        SeismicInputField(
+                            specialStudyI,
+                            stringResource(R.string.seismic_i_special_value),
+                            { specialStudyI = it; result = null },
+                            Modifier.fillMaxWidth().testTag("field_specialStudyI")
+                        )
+                        SeismicInputField(
+                            specialStudyIBasis,
+                            stringResource(R.string.seismic_i_special_basis),
+                            { specialStudyIBasis = it; result = null },
+                            Modifier.fillMaxWidth().testTag("field_specialStudyIBasis")
+                        )
+                        AppText(
+                            stringResource(R.string.seismic_i_special_note),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    // 8-7-5-3 is a different rule for a different thing, and this page does not compute it. Said
+                    // here so nobody reads the structural selector as covering non-structural elements.
+                    AppText(
+                        stringResource(R.string.seismic_importance_non_structural_note),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
 
@@ -1023,6 +1103,14 @@ fun SeismicScreen(
                             ResultRow(stringResource(R.string.seismic_response_mod_val), "${"%.1f".format(res.baseShearResult.responseModification)}")
                             // Where the factor came from, on the result itself: an R that is not a Table 8-A row is
                             // labelled as such next to the number, never left to look like a code value.
+                            res.iBasis?.let { basis ->
+                                AppText(
+                                    stringResource(R.string.seismic_i_not_table_9, "${"%.2f".format(res.baseShearResult.importanceFactor)}", basis),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.padding(top = 4.dp)
+                                )
+                            }
                             res.rBasis?.let { basis ->
                                 AppText(
                                     stringResource(R.string.seismic_r_not_table_8a, "${"%.2f".format(res.baseShearResult.responseModification)}", basis),

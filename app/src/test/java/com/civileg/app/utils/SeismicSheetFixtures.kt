@@ -17,20 +17,20 @@ import java.util.Locale
 object SeismicSheetFixtures {
 
     fun ecpFiveStoreys(spectrumType: SeismicSpectrumType = SeismicSpectrumType.TYPE_1,
-                       rBasis: String? = null): SeismicSheetData =
-        ecp(storeys = 5, storeyHeightM = 3.0, weightKn = 5000.0, spectrumType = spectrumType, rBasis = rBasis)
+                       rBasis: String? = null, iBasis: String? = null): SeismicSheetData =
+        ecp(storeys = 5, storeyHeightM = 3.0, weightKn = 5000.0, spectrumType = spectrumType, rBasis = rBasis, iBasis = iBasis)
 
     fun ecp(storeys: Int, storeyHeightM: Double, weightKn: Double,
             spectrumType: SeismicSpectrumType = SeismicSpectrumType.TYPE_1,
             nonStructural: com.civileg.app.domain.calculations.ecp.ECPStoreyDrift.NonStructuralElements? = null,
-            rBasis: String? = null): SeismicSheetData =
-        ecpVariedHeights(List(storeys) { storeyHeightM }, weightKn, spectrumType, nonStructural, rBasis)
+            rBasis: String? = null, iBasis: String? = null): SeismicSheetData =
+        ecpVariedHeights(List(storeys) { storeyHeightM }, weightKn, spectrumType, nonStructural, rBasis, iBasis)
 
     /** A building whose storeys are not all the same height, for the case where the sheet must say they vary. */
     fun ecpVariedHeights(storeyHeightsM: List<Double>, weightKn: Double,
                          spectrumType: SeismicSpectrumType = SeismicSpectrumType.TYPE_1,
                          nonStructural: com.civileg.app.domain.calculations.ecp.ECPStoreyDrift.NonStructuralElements? = null,
-                         rBasis: String? = null): SeismicSheetData {
+                         rBasis: String? = null, iBasis: String? = null): SeismicSheetData {
         val storeys = storeyHeightsM.size
         val engine = ECPSeismic(ct = 0.075, storeys = storeys, meetsLimitedDuctilityDetailing = false,
             spectrumType = spectrumType)
@@ -82,6 +82,7 @@ object SeismicSheetFixtures {
             importanceFactor = result.importanceFactor,
             responseModification = r,
             responseModificationBasis = rBasis,
+            importanceBasis = iBasis,
             fundamentalPeriodS = result.fundamentalPeriod,
             spectralAccelAtT1G = engine.designSpectrumSd(result.fundamentalPeriod, SeismicZone.ZONE_3, SoilType.C, 1.0, r),
             buildingHeightM = height,

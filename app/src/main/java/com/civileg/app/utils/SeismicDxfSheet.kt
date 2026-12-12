@@ -50,6 +50,11 @@ data class SeismicSheetData(
      * the code tabulates at most 7.00 has to say where the 8.00 came from.
      */
     val responseModificationBasis: String? = null,
+    /**
+     * The engineer's basis for an importance factor that is not one of Table 8-9's four categories. Null when the
+     * factor is a table value; the sheet then marks the factor's own row as not from the table.
+     */
+    val importanceBasis: String? = null,
     val fundamentalPeriodS: Double,
     /** Sd(T1), in g, from the same spectrum the base shear came from. */
     val spectralAccelAtT1G: Double,
@@ -415,7 +420,8 @@ object SeismicDxfSheet {
             "SEISMIC WEIGHT W" to n(data.totalWeightKn, 1) + " kN",
             zoneLabel to n(data.zoneFactor, 3) + " g",
             soilLabel to n(data.soilFactor, 3),
-            "IMPORTANCE FACTOR I" to n(data.importanceFactor, 2),
+            "IMPORTANCE FACTOR I" to n(data.importanceFactor, 2) +
+                if (data.importanceBasis != null) " (NOT TABLE 8-9)" else "",
             "RESPONSE MODIFICATION R" to n(data.responseModification, 2) +
                 if (data.responseModificationBasis != null) " (NOT TABLE 8-A)" else "",
             "PERIOD T1" to n(data.fundamentalPeriodS, 3) + " s",
@@ -428,6 +434,10 @@ object SeismicDxfSheet {
             data.responseModificationBasis?.let { basis ->
                 "R BASIS" to (basis.takeIf { text -> text.all { it.code < 128 } }
                     ?: "SPECIAL STUDY, NOT TABLE 8-A; the basis is on the page")
+            },
+            data.importanceBasis?.let { basis ->
+                "I BASIS" to (basis.takeIf { text -> text.all { it.code < 128 } }
+                    ?: "NOT TABLE 8-9; the basis is on the page")
             }
         )
     }

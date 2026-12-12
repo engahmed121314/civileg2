@@ -101,18 +101,38 @@ class SeismicDxfSheetTest {
     @Test
     fun `a factor outside Table 8-A is marked as such on the sheet and carries the basis`() {
         // A Table 8-A row needs no marker: the sheet already prints the table's own number.
-        assertTrue(
-            "a table row is not marked as an exception",
-            !render().contains("NOT TABLE 8-A")
-        )
+        assertTrue("a table row is not marked as an exception", !render().contains("NOT TABLE 8-A"))
+        assertTrue("a table row carries no basis row", !render().contains("R BASIS"))
 
+        // The result table draws every row as two texts, the label in the left column and the value in the right, so
+        // the assertions read the two the way the rest of this file reads its rows: the marker travels on the value
+        // beside the factor, and the basis sits in the value column of its own labelled row.
         val dxf = render(SeismicSheetFixtures.ecpFiveStoreys(rBasis = "Wind tunnel study, 2024"))
-        assertTrue("the factor's row says it is not the table's", dxf.contains("(NOT TABLE 8-A)"))
-        assertTrue("the basis the engineer gave is on the sheet", dxf.contains("R BASIS = Wind tunnel study, 2024"))
+        assertTrue("the factor's own value says it is not the table's", dxf.contains("(NOT TABLE 8-A)"))
+        assertTrue("the basis has a labelled row", dxf.contains("R BASIS"))
+        assertTrue("the basis the engineer gave is on the sheet", dxf.contains("Wind tunnel study, 2024"))
 
         // ADR-009: the sheet is ASCII, so a basis written in Arabic is named rather than printed as question marks.
         val arabic = render(SeismicSheetFixtures.ecpFiveStoreys(rBasis = "دراسة خاصة بالرياح"))
         assertTrue(arabic.contains("(NOT TABLE 8-A)"))
+        assertTrue(arabic.contains("R BASIS"))
+        assertTrue(arabic.contains("the basis is on the page"))
+        assertTrue("the Arabic basis is not mangled onto the sheet", !arabic.contains("???"))
+    }
+
+    @Test
+    fun `an importance factor outside Table 8-9 is marked as such on the sheet and carries the basis`() {
+        assertTrue("a table category is not marked", !render().contains("NOT TABLE 8-9"))
+        assertTrue("a table category carries no basis row", !render().contains("I BASIS"))
+
+        val dxf = render(SeismicSheetFixtures.ecpFiveStoreys(iBasis = "Client specification, 2025"))
+        assertTrue("the factor's own value says it is not the table's", dxf.contains("(NOT TABLE 8-9)"))
+        assertTrue("the basis has a labelled row", dxf.contains("I BASIS"))
+        assertTrue("the basis the engineer gave is on the sheet", dxf.contains("Client specification, 2025"))
+
+        val arabic = render(SeismicSheetFixtures.ecpFiveStoreys(iBasis = "مواصفات العميل"))
+        assertTrue(arabic.contains("(NOT TABLE 8-9)"))
+        assertTrue(arabic.contains("I BASIS"))
         assertTrue(arabic.contains("the basis is on the page"))
         assertTrue("the Arabic basis is not mangled onto the sheet", !arabic.contains("???"))
     }
