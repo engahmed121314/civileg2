@@ -463,8 +463,16 @@ private fun DrawScope.drawWaffleSectionAA(
 
     // Callout
     val midRibX = secL + ribSpacingPx / 2f
-    drawTextAnnotated("${ribBottomCount}Ø${ribBottomDia.toInt()}", midRibX, secBotY + 12f,
+    drawTextAnnotated("${ribBottomCount}Ø${ribBottomDia.toInt()} BOTTOM", midRibX, secBotY + 12f,
         barBottomColor, cfg.annotationTextSmall, center = true, bold = true)
+    // A caller that supplies topping steel is told, on the sheet, that this drawing does not draw it. Silence here was the
+    // defect: the parameter looked like a drawn bar. The rib bars carry no spacing because rib bars are not at a spacing;
+    // the topping mesh, when it is drawn, will carry one.
+    if (ribTopCount > 0 && ribTopDia > 0.0) {
+        drawTextAnnotated("TOP MESH ${ribTopCount}Ø${ribTopDia.toInt()} SUPPLIED, NOT DRAWN BY THIS SHEET",
+            midRibX, meshY + cfg.annotationTextSmall * 0.8f,
+            barTopColor, cfg.annotationTextSmall * 0.8f, center = true)
+    }
 
     // Dimensions
     drawVerticalDimension(secY, secBotY, secL + totalDrawW + 6f,
@@ -517,11 +525,20 @@ private fun DrawScope.drawWaffleSolidHeadDetail(
     drawTextAnnotated("Critical bo (d/2)", cX + colWPx / 2f, cY - dPx - 8f,
         shearPerimColor, cfg.annotationTextSmall * 0.85f, center = true, bold = true)
 
-    // Solid head flexural steel is not computed by the engine, so none is drawn (drawing equals calc).
+    // Solid head flexural steel is not computed by the engine, so none is drawn (drawing equals calc). A caller that
+    // supplies it is told so on the sheet rather than left to assume the head detail carries it.
+    if (headBottomCount > 0 && headBottomDia > 0.0) {
+        drawTextAnnotated("HEAD BARS ${headBottomCount}Ø${headBottomDia.toInt()} SUPPLIED, NOT DRAWN BY THIS SHEET",
+            hLeft + headSizePx / 2f, hTop + headSizePx + cfg.annotationTextSmall * 1.6f,
+            barHeadColor, cfg.annotationTextSmall * 0.8f, center = true)
+    }
 
-    // Dimensions
+    // Dimensions. The head size and the column width are the two the sheet was drawn with, printed so a reader is not
+    // left to measure them: neither is on the waffle result yet, and until it is, the sheet states both.
     drawHorizontalDimension(hLeft, hLeft + headSizePx, hTop - 6f,
         "SH = ${safeSolidHead.toInt()} mm", dimColor, cfg.annotationTextSmall, -12f, cfg)
+    drawHorizontalDimension(cX, cX + colWPx, hTop + headSizePx + 18f,
+        "COL = ${safeColW.toInt()} mm", dimColor, cfg.annotationTextSmall * 0.85f, 10f, cfg)
 }
 
 // ============================================================================
