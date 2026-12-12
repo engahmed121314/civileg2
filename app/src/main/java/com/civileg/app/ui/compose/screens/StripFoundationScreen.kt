@@ -10,6 +10,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -263,7 +264,7 @@ fun StripFoundationScreen(
                         AppButton(
                             label = stringResource(R.string.export_pdf),
                             onClick = { viewModel.exportToPdf(context) { file -> if (file != null) ExportUtils.openPdf(context, file) } },
-                            modifier = Modifier.weight(1f), icon = Icons.Default.PictureAsPdf
+                            modifier = Modifier.weight(1f).testTag("strip_pdf_report"), icon = Icons.Default.PictureAsPdf
                         )
                         AppButton(label = "DXF", onClick = { viewModel.exportToDxf(context) }, modifier = Modifier.weight(1f), style = AppButtonStyle.Outline, fontWeight = FontWeight.Bold)
                     }

@@ -4027,6 +4027,8 @@
     <string name="boqbu_price_row_label">رقم الصف في الجدول المستورد</string>
     <string name="boqws_price_value">السعر</string>
     <string name="boqws_price_old_date">تاريخ السعر (سنة-شهر-يوم)</string>
+    <!-- Shear wall: printed wherever the basis field is null, which is every lane that does not state one. -->
+    <string name="shear_wall_basis_not_stated">أساس التصميم غير مذكور.</string>
     <string name="beam_crack_width_not_run">عرض الشقوق: لم يُحسب. الصفحة لا تسأل عن فئة التعرض، وحد الجدول 4-12 يتحدد بفئة التعرض (0.30، 0.20، 0.15، 0.10 مم)، فلا يوجد حد تُقارن به الشقوق هنا.</string>
     <string name="rebar_crack_form">wk = beta × s_rm × eps_sm، والحد من جدول 4-12 حسب فئة التعرض</string>
     <string name="rebar_section_width">عرض القطاع b (مم)</string>

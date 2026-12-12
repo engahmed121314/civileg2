@@ -135,19 +135,54 @@ fun ShearWallScreen(
                         AppText(stringResource(R.string.sw_wall_type), style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                         Spacer(Modifier.height(8.dp))
+                        // The code asks for the wall's role, not for a name: ECP 203-2025 6-8-3-1 applies 6-8-3 to
+                        // ductile structural walls that are part of the structural system resisting the lateral
+                        // earthquake loads, and limits 6-5 to walls outside that system. So the page asks the role
+                        // and the engine takes the class the answers give. Nothing is selected at the start, and an
+                        // unanswered class is not an ordinary wall.
+                        AppText(LocaleHelper.text("هل هذا الحائط جزء من نظام مقاومة الزلازل الجانبي؟", "Is this wall part of the lateral earthquake-resisting system?"),
+                            style = MaterialTheme.typography.bodySmall)
+                        Spacer(Modifier.height(6.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                            WallType.entries.forEach { type ->
-                        FilterChip(
-                            selected = uiState.wallType == type,
-                            onClick = { viewModel.updateWallType(type) },
-                            label = {
-                                AppText(type.name, style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = if (uiState.wallType == type) FontWeight.Bold else FontWeight.Normal)
-                            },
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
+                            listOf(true to LocaleHelper.text("نعم", "Yes"), false to LocaleHelper.text("لا", "No")).forEach { (answer, label) ->
+                                FilterChip(
+                                    selected = uiState.lateralSystemWall == answer,
+                                    onClick = { viewModel.updateLateralSystemWall(answer) },
+                                    label = {
+                                        AppText(label, style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = if (uiState.lateralSystemWall == answer) FontWeight.Bold else FontWeight.Normal)
+                                    },
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                        if (uiState.lateralSystemWall == true) {
+                            Spacer(Modifier.height(8.dp))
+                            AppText(LocaleHelper.text("هل الحائط مرتبط بحائط مجاور بكمرات ربط؟ (6-8-3-7)", "Linked to an adjacent wall by coupling beams? (6-8-3-7)"),
+                                style = MaterialTheme.typography.bodySmall)
+                            Spacer(Modifier.height(6.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                listOf(true to LocaleHelper.text("نعم", "Yes"), false to LocaleHelper.text("لا", "No")).forEach { (answer, label) ->
+                                    FilterChip(
+                                        selected = uiState.coupledByBeams == answer,
+                                        onClick = { viewModel.updateCoupledByBeams(answer) },
+                                        label = {
+                                            AppText(label, style = MaterialTheme.typography.labelLarge,
+                                                fontWeight = if (uiState.coupledByBeams == answer) FontWeight.Bold else FontWeight.Normal)
+                                        },
+                                        shape = RoundedCornerShape(10.dp),
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                            }
+                        }
+                        // The class the answers give, in the print's words: a reader sees which basis the numbers
+                        // come from without having to know what the page calls it.
+                        uiState.wallType?.let { type ->
+                            Spacer(Modifier.height(6.dp))
+                            AppText("Wall class: ${type.sheetBasis}", style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary)
                         }
 
                         Spacer(Modifier.height(12.dp))
@@ -218,14 +253,14 @@ fun ShearWallScreen(
             }
 
             item {
-                DesignInputField(uiState.clearHeight, "hu (mm) - optional",
+                DesignInputField(uiState.clearHeight, LocaleHelper.text("hu (مم) - اختياري", "hu (mm) - optional"),
                     { viewModel.updateClearHeight(it) }, Modifier.fillMaxWidth(),
                     isError = uiState.clearHeightError,
-                    supportingText = if (uiState.clearHeightError) "hu must be > 0, or leave blank"
-                        else "Clear storey height hu for the bw >= hu/10 rule (6-8-3-2)")
+                    supportingText = if (uiState.clearHeightError) LocaleHelper.text("hu يجب أن يكون > 0، أو اتركه فارغًا", "hu must be > 0, or leave blank")
+                        else LocaleHelper.text("ارتفاع الدور الصافي hu لقاعدة bw >= hu/10 (6-8-3-2)", "Clear storey height hu for the bw >= hu/10 rule (6-8-3-2)"))
             }
 
-            if (uiState.wallType != WallType.ORDINARY) {
+            if (uiState.isDuctileWall) {
                 item {
                     DesignInputField(uiState.shearDepth, "d for shear (mm) - optional",
                         { viewModel.updateShearDepth(it) }, Modifier.fillMaxWidth(),
@@ -235,7 +270,7 @@ fun ShearWallScreen(
                 }
             }
 
-            if (uiState.wallType != WallType.ORDINARY && uiState.designCode == "ECP") {
+            if (uiState.isDuctileWall && uiState.designCode == "ECP") {
                 item {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         DesignInputField(uiState.endBarCount, "End bars per end - optional",
@@ -250,6 +285,13 @@ fun ShearWallScreen(
                         isError = uiState.endZoneError,
                         supportingText = if (uiState.endZoneError) "Enter all three, or leave all blank"
                             else "Concentrated end steel (6-8-3-3-3). Without these three the flexure of a ductile wall is not calculated")
+                }
+                item {
+                    DesignInputField(uiState.tieBarDiameter, "Tie bar diameter (mm) - optional",
+                        { viewModel.updateTieBarDiameter(it) }, Modifier.fillMaxWidth(),
+                        isError = uiState.tieBarDiameterError,
+                        supportingText = if (uiState.tieBarDiameterError) "Tie bar diameter must be > 0 mm, or leave blank"
+                            else "Ties around the end bars (6-8-3-3-3 item د refers them to 6-8-2-3-2). Entered, the 24 x tie diameter term of s0 is computed; blank, s0 is an upper bound")
                 }
             }
 
@@ -294,7 +336,7 @@ fun ShearWallScreen(
             // ── Coupling beam: not collected, because this page does not design it ──
             // Three dimensions for a beam the page does not design read as a design that happened. The beam is its own
             // row of work (designed and printed, or stated as not designed); until then the page says so here.
-            if (uiState.wallType == WallType.COUPLED) {
+            if (uiState.isCoupledWall) {
                 item {
                     Card(
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
@@ -427,7 +469,7 @@ fun ShearWallScreen(
                     item {
                         ResultCard(isSafe = be.ratio >= 1.0) {
                             DesignResultRow("End bars (each end)", "${be.bars}Φ${be.diameter}")
-                            DesignResultRow("Ties spacing s0 (upper bound - tie dia not clause-defined)", "${be.spacing} mm")
+                            DesignResultRow("Ties spacing s0 (6-8-2-3-2 (ي)): upper bound, tie diameter not entered", "${be.spacing} mm")
                             DesignResultRow("As Provided", "${"%.0f".format(be.providedArea)} mm²")
                             DesignResultRow("As min (0.2% Ac)", "${"%.0f".format(be.requiredArea)} mm²")
                         }
@@ -459,10 +501,11 @@ fun ShearWallScreen(
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
+                            // The labels read "Total ...", so the figure is the whole wall over every storey.
                             DesignResultRow(stringResource(R.string.concrete_vol),
-                                "${"%.3f".format(result.concreteVolumePerStory)} m³")
+                                "${"%.3f".format(result.concreteVolumeTotal)} m³")
                             DesignResultRow(stringResource(R.string.steel_weight),
-                                "${"%.1f".format(result.steelWeightPerStory)} kg")
+                                "${"%.1f".format(result.steelWeightTotal)} kg")
                             // A fact about the bars, not about whether a check ran. The bars are stated as what they
                             // are, in both languages, whichever checks are missing: the vertical distributed bars are
                             // the code's minimum with the app choosing the bar, and the horizontal bars say whether the
@@ -473,6 +516,12 @@ fun ShearWallScreen(
                                 AppText(
                                     if (arabicUi) "التسليح الرأسي الموزع على الوجهين عند الحد الأدنى الذي يحدده الكود، والتطبيق يختار القطر والتباعد، وليس مقطعاً محسوباً من حمل. الفحوص في هذه الصفحة تُجرى على هذه الأسياخ كما هي."
                                     else "The distributed vertical bars on the two faces are at the code's minimum ratio, with the app choosing the bar and the spacing; they are not sized from a required area. The checks on this page run on these bars as they stand.",
+                                    style = MaterialTheme.typography.bodySmall)
+                            }
+                            if (result.verticalBarsSizedFromDemand == true) {
+                                AppText(
+                                    if (arabicUi) "التسليح الرأسي الموزع على الوجهين هو أقل توزيع في المدى المبحوث (أقطار Φ10 إلى Φ20 مم بخطوات تباعد 5 مم من 250 مم حتى 50 مم) يغطي عزم الانحناء المُدخل، بالأولوية للتباعد الأوسع ثم أقل قطر. المدى وترتيبه اختيار التطبيق، والفحوص في هذه الصفحة تُجرى على هذه الأسياخ."
+                                    else "The distributed vertical bars on the two faces are the least layout in the searched range (Φ10 to Φ20 mm, spacing in 5 mm steps from 250 mm down to 50 mm) that covers the entered bending moment, taking the widest spacing and then the smallest bar. The range and the order are the app's choice, and the checks on this page run on these bars.",
                                     style = MaterialTheme.typography.bodySmall)
                             }
                             if (result.horizontalBarsSizedFromDemand == true) {

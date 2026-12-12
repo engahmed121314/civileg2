@@ -62,12 +62,15 @@ class ShearWallPdfRowsTest {
         assertEquals("3000 mm", shearWallPdfInputs(st)["Clear storey height hu"])
     }
 
-    @Test fun steelRowStatesItsBasisWhateverIsLeftBlank() {
-        // The layout is minimum steel, never a designed schedule, so the row says so even with hu left blank.
+    @Test fun steelRowIsTheWeightAndCarriesNoDisownedQualifier() {
+        // The row used to say "(indicative bar layout, not designed bars)" whatever the inputs, on the premise
+        // that the engine never designs a schedule. It does design: the tension-side vertical row is a design
+        // against Mu and the bars the row weighs are its outcome. So the row is a weight and nothing else, and
+        // where the engine did not design the verdict row already prints PRELIMINARY.
         val st = ShearWallUiState(designCode = "ECP", shearDepth = "3200")
         val res = com.civileg.app.domain.calculations.ecp.ECPShearWall().designWall(ecpInput)
-        assertTrue(shearWallPdfResults(st, res)["Steel/Story"].orEmpty()
-            .endsWith("kg (indicative bar layout, not designed bars)"))
+        val row = shearWallPdfResults(st, res)["Steel/Story"].orEmpty()
+        assertTrue("the row is a weight: " + row, Regex("""^\d+(\.\d+)? kg$""").matches(row))
     }
 
     @Test fun sbcAndAciHaveNoEcpOnlyRows() {

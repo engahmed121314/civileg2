@@ -867,7 +867,10 @@ class PageArtifactTest {
                 "Wall Length (mm)" to "3000", "Wall Thk (mm)" to "200",
                 "Story Height (m)" to "3.0", "No. of Stories" to "5"
             ),
-            changeLabel = "Wall Thk (mm)", changeFrom = "200", changeTo = "250"
+            changeLabel = "Wall Thk (mm)", changeFrom = "200", changeTo = "250",
+            // The page exports from an ordinary button labelled "DXF", not from the shared drawing toolbar icon,
+            // so the case names that text. drawingAnchor stays unset: the sheet's own anchor is revealed by a run.
+            dxfText = "DXF"
         )
         // The post-tensioned page's labels are one literal bilingual string per field ("Span (m) / \u0627\u0644\u0628\u062d\u0631"),
         // so it is matched on the English half, and its design control is a literal too.

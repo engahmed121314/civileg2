@@ -159,7 +159,11 @@ class ACIShearWall : ShearWallDesign {
 
         // Horizontal reinforcement
         // ACI 318-14 evaluated from the SBC 304-CR-18 text (11.5.4 / 18.10.4); the entered strength is f'c.
-        val aciShear = SBCShearWall().sbcWallShear(input, "ACI 318-14 via SBC 304")
+        // The wall shear row for this page is built in SBCShearWall.sbcWallShear, not here: this engine sets
+        // shearCapacity = NaN and hands the demand to the shared SBC 304 function, which owns the row, the note and
+        // the 21.2.4.1 phi condition. The nominal moment strength that condition needs is this engine's own, at the
+        // entered axial load, so it is passed in rather than recomputed there.
+        val aciShear = SBCShearWall().sbcWallShear(input, "ACI 318-14 via SBC 304", mnAtPu = Mn)
         val horzRebar = aciShear?.rebar ?: designHorizontalReinforcement(input, Vc, d)
         codeNotes.add(String.format("Horizontal: %dΦ%d @ %d mm (As = %.0f, req = %.0f mm²)",
             horzRebar.bars, horzRebar.diameter, horzRebar.spacing,
@@ -193,6 +197,14 @@ class ACIShearWall : ShearWallDesign {
         val vertWeight = vertBars * input.wallHeight / 1000.0 * PI * (vertRebar.diameter / 2.0).pow(2) / 1e6 * 7850.0
         val horzBars = (input.wallHeight / horzRebar.spacing) + 1
         val horzWeight = horzBars * Lw / 1000.0 * PI * (horzRebar.diameter / 2.0).pow(2) / 1e6 * 7850.0
+        // The whole wall over every storey, the member the checks above are made on. See the same block in
+        // ECPShearWall: the horizontal layers are counted at Hw, not as the per-storey count times the storeys.
+        val concreteVolTotal = Lw * bw * Hw / 1e9
+        val vertBarsTotal = (Lw / vertRebar.spacing) + 1
+        val vertWeightTotal = vertBarsTotal * Hw / 1000.0 * PI * (vertRebar.diameter / 2.0).pow(2) / 1e6 * 7850.0
+        val horzBarsTotal = (Hw / horzRebar.spacing) + 1
+        val horzWeightTotal = horzBarsTotal * Lw / 1000.0 * PI * (horzRebar.diameter / 2.0).pow(2) / 1e6 * 7850.0
+        val totalWeightAll = vertWeightTotal + horzWeightTotal
 
         // ── 9. Overall ──────────────────────────────────────────────
         // Rows built above from sources we do not hold are cleared here; what follows is the SBC 304-CR-18
@@ -248,12 +260,17 @@ class ACIShearWall : ShearWallDesign {
             axialCapacity = fr?.phiPnMax ?: 0.0,
             compressionDepth = fr?.a ?: Double.NaN,
             neutralAxisDepth = fr?.c ?: Double.NaN,
+            // Whether the bars were sized from the demand is a fact about the bars, not a reading of whether some
+            // check ran: the same comparison the design function made between its demand term and its minimum, taken
+            // from the numbers it returned, so the two can never disagree.
+            verticalBarsSizedFromDemand = vertRebar.requiredArea > RHO_V_MIN * bw * 1000.0 * Lw / 1000.0,
             verticalReinforcement = vertRebar,
             boundaryElementType = null,
             boundaryElementReinforcement = null,
             shearCapacity = Double.NaN,
             concreteShearCapacity = Double.NaN,
             steelShearCapacity = Double.NaN,
+            horizontalBarsSizedFromDemand = horzRebar.requiredArea > RHO_H_MIN * bw * 1000.0,
             horizontalReinforcement = horzRebar,
             // No slenderness is assessed here, so no pass is claimed and no ratio is reported.
             slendernessOk = false,
@@ -261,6 +278,8 @@ class ACIShearWall : ShearWallDesign {
             couplingBeamResult = null,
             concreteVolumePerStory = concreteVol,
             steelWeightPerStory = vertWeight + horzWeight,
+            concreteVolumeTotal = concreteVolTotal,
+            steelWeightTotal = totalWeightAll,
             warnings = warnings,
             codeNotes = codeNotes,
             safetyChecks = safetyChecks,

@@ -42,13 +42,15 @@ class ShearWallNoteArabicCoverageTest {
 
     /** Emissions whose argument is a variable, with the text each variable can carry. */
     private val variableSamples = mapOf(
-        "tieNote" to listOf(
-            "Cross ties (6-5-2-2-2): required where the distributed vertical steel exceeds 1% of the section " +
-                "or the whole section is in compression (1.25 % provided); cross ties are not part of this page's output",
-            "Cross ties (6-8-3-3-2 ج): required where the whole section is in compression (c >= Lw); " +
-                "flexure did not run, and cross ties are not part of this page's output"
-        ),
         "note" to shearNoteSamples,
+        // The wall shear row's name is built at run time because it carries the factor 21.2.4.1 selected.
+        "rowName" to listOf(
+            "Wall shear Vu <= phi Vn (SBC 18.10.4, phi 0.60 per 21.2.4.1)",
+            "Wall shear Vu <= phi Vn (ACI 318-14 via SBC 304 18.10.4, phi 0.75 per 21.2.4.1)",
+            // A special or coupled wall that already fails at the table's 0.75 keeps its failing row when 21.2.4.1
+            // could not be evaluated, so this name reaches the page as well.
+            "Wall shear Vu <= phi Vn (SBC 18.10.4, phi 0.75; 21.2.4.1 not evaluated)"
+        ),
         "it" to shearNoteSamples,
         "SW_SHEAR" to listOf(
             "ECP 203: Section 8-3 (Shear Walls) (clause not verified)",
@@ -63,7 +65,16 @@ class ShearWallNoteArabicCoverageTest {
         "Flexure and axial: " to
             "Flexure and axial: special wall: placement of the concentrated end steel is not specified",
         "Cross ties not required (" to "Cross ties not required (6-5-2-2-2)",
-        "Wall shear Vu <= phi Vn (" to "Wall shear Vu <= phi Vn (ACI 318-14 via SBC 304 18.10.4)"
+        "Wall shear Vu <= phi Vn (" to "Wall shear Vu <= phi Vn (ACI 318-14 via SBC 304 18.10.4)",
+        // The tie-spacing note is built from a value chosen at run time (the tie term is computed or not, depending on
+        // whether the user entered a diameter), so the sample has to be a real note of the shape the scan reads: the
+        // blank-diameter shape. The entered-diameter shape is worded by the same rule family and is pinned by
+        // ECPTieSpacingTermsTest, which builds both notes from the engine.
+        "  Tie spacing s0 (6-8-2-3-2): " to
+            "  Tie spacing s0 (6-8-2-3-2): the least of 8 x the smallest longitudinal bar = 128 mm, " +
+            "24 x the tie bar diameter (not applied: no tie diameter is entered on this page), " +
+            "half the smallest section dimension = 150 mm, and 150 mm. Of those, " +
+            "8 x the smallest longitudinal bar governs, so 128 mm is an upper bound on s0."
     )
 
     private val root: File = generateSequence(File(System.getProperty("user.dir"))) { it.parentFile }
@@ -144,9 +155,12 @@ class ShearWallNoteArabicCoverageTest {
         val ar = ShearWallNoteArabic.note("Lw = 3000 mm, bw = 200 mm, Hw = 9000 mm (3 stories)")
         assertNotNull(ar)
         assertTrue(ar!!, ar.contains("3000") && ar.contains("200") && ar.contains("9000"))
-        val min = ShearWallNoteArabic.note("Minimum wall thickness 120 mm (6-5-1-1)")
+        val min = ShearWallNoteArabic.note("Minimum wall thickness 120 mm (6-5-1 item 1)")
         assertNotNull(min)
-        assertTrue(min!!, min.contains("120") && min.contains("6-5-1-1"))
+        // The clause is kept in the form the page uses: the number as printed and the item worded in Arabic, not the
+        // English "item 1". Asserting the English spelling would push a later reader to put it back, which is how a
+        // citation gets lost; what has to survive is the clause number and the item.
+        assertTrue(min!!, min.contains("120") && min.contains("6-5-1") && min.contains("فقرة 1"))
     }
 
     @Test
@@ -212,8 +226,32 @@ class ShearWallNoteArabicCoverageTest {
      * replaced by sample values, and concatenation joined; anything else is returned as its own expression
      * text so the caller can look it up.
      */
-    private fun argument(src: String, from: Int): Arg {
+    /**
+     * Leading whitespace and comments are not part of the argument. A comment can carry the very comma the scan
+     * splits on, so skipping it here is what keeps a commented argument resolvable.
+     */
+    private fun skipSpaceAndComments(src: String, from: Int): Int {
         var i = from
+        while (i < src.length) {
+            when {
+                src[i].isWhitespace() -> i++
+                src.startsWith("//", i) -> {
+                    val e = src.indexOf('\n', i)
+                    i = if (e < 0) src.length else e + 1
+                }
+                src.startsWith("/*", i) -> {
+                    val e = src.indexOf("*/", i)
+                    i = if (e < 0) src.length else e + 2
+                }
+                else -> return i
+            }
+        }
+        return i
+    }
+
+    private fun argument(src: String, from: Int): Arg {
+        var i = skipSpaceAndComments(src, from)
+        val start = i
         val sb = StringBuilder()
         var depth = 0
         var inString = false
@@ -241,7 +279,10 @@ class ShearWallNoteArabicCoverageTest {
                 }
                 sb.append(c); i++; continue
             }
-            if (justClosed && depth == 0 && (c == ',' || c == ')')) break
+            // A bare variable in first position ends at the same top-level comma a literal does. Without this the
+            // scan slid past the variable and checked the next literal argument instead, so a name built at run
+            // time was checked as the unit string next to it.
+            if (depth == 0 && (c == ',' || c == ')')) break
             when (c) {
                 '"' -> { inString = true; sawString = true; i++ }
                 '(' -> { depth++; i++ }
@@ -249,6 +290,6 @@ class ShearWallNoteArabicCoverageTest {
                 else -> i++
             }
         }
-        return Arg(sawString, sampleValues(sb.toString()), src.substring(from, i).trim())
+        return Arg(sawString, sampleValues(sb.toString()), src.substring(start, i).trim())
     }
 }

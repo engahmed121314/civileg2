@@ -313,6 +313,52 @@ class ECPShearWallTest {
     }
 
     // ═══════════════════════════════════════════════════════════════
+    // Quantities: the saved figure is the whole wall, not one storey
+    // ═══════════════════════════════════════════════════════════════
+
+    /** kg per metre of one bar of this diameter: area (m²) x 7850 kg/m³. */
+    private fun kgPerM(diameter: Double): Double =
+        Math.PI * (diameter / 2.0) * (diameter / 2.0) / 1e6 * 7850.0
+
+    @Test
+    fun `quantities_sixStoreys_totalIsTheWholeWallAndTheHorizontalLayersAreCountedAtHw`() {
+        val stories = 6
+        val storyHeight = 3000.0
+        val wallLength = 4000.0
+        val hw = storyHeight * stories
+        val r = wall.designWall(defaultInput(numberOfStories = stories, wallHeight = storyHeight, wallLength = wallLength))
+
+        val v = r.verticalReinforcement
+        val h = r.horizontalReinforcement
+        assertTrue("a vertical bar and a horizontal bar are placed", v.bars > 0 && h.spacing > 0.0)
+
+        // One storey, as the engine defines it: the bars crossing one storey height, and the layers over one
+        // storey height on both faces.
+        val layersPerStory = 2.0 * ((storyHeight / h.spacing) + 1)
+        val vPerStory = v.bars * storyHeight / 1000.0 * kgPerM(v.diameter.toDouble())
+        val hPerStory = layersPerStory * wallLength / 1000.0 * kgPerM(h.diameter.toDouble())
+        assertEquals("per-storey steel is the storey's own bars", vPerStory + hPerStory, r.steelWeightPerStory, 1e-6)
+
+        // The whole wall: the same bars over Hw, and the layers at Hw - not the per-storey count times the
+        // storeys. The per-storey count carries a layer at the top of every storey, so multiplying it would count
+        // the layer at each floor level twice: (stories - 1) x 2 faces too many.
+        val layersAtHw = 2.0 * ((hw / h.spacing) + 1)
+        val vTotal = v.bars * hw / 1000.0 * kgPerM(v.diameter.toDouble())
+        val hTotal = layersAtHw * wallLength / 1000.0 * kgPerM(h.diameter.toDouble())
+        assertEquals("total steel is the whole wall", vTotal + hTotal, r.steelWeightTotal, 1e-6)
+
+        val boundaryLayers = (stories - 1) * 2.0
+        assertEquals(
+            "multiplying the per-storey figure would over-count by (stories - 1) x 2 layers",
+            stories * r.steelWeightPerStory - boundaryLayers * wallLength / 1000.0 * kgPerM(h.diameter.toDouble()),
+            r.steelWeightTotal, 1e-6)
+        assertTrue("the total is not the per-storey figure", r.steelWeightTotal > r.steelWeightPerStory)
+
+        // Concrete: one storey against the whole wall.
+        assertEquals("total concrete is the whole wall",
+            stories * r.concreteVolumePerStory, r.concreteVolumeTotal, 1e-9)
+    }
+
     // 10. Were the bars sized, or are they the code's minimum?
     // ═══════════════════════════════════════════════════════════════
 
@@ -320,10 +366,15 @@ class ECPShearWallTest {
     // not a reading of whether some check ran. The two directions differ, which is why one flag cannot carry both.
 
     @Test
-    fun `bars_ordinaryWall_areTheCodeMinimumInBothDirections`() {
+    fun `bars_ordinaryWall_bothAreTheCodeMinimumOnTheDefaultWall`() {
         val result = wall.designWall(defaultInput(wallType = WallType.ORDINARY))
-        // Not null: the engine states both, so the page can print them instead of guessing.
-        assertEquals("vertical bars are the minimum layout", false, result.verticalBarsSizedFromDemand)
+        // The two flags answer different questions and the page prints both. On this wall the minimum ratio sets
+        // both: the default moment is under the minimum layout's capacity, so the search stops at the minimum
+        // layout and nothing was sized from a required area - which is the flag's own contract on ShearWallResult,
+        // "true only when the distributed vertical bars were sized from a required area". The case where the moment
+        // does add steel is pinned in ShearWallVerticalSteelSearchTest, at the boundary either side of the
+        // minimum layout's capacity.
+        assertEquals("the vertical bars are the minimum layout on this wall", false, result.verticalBarsSizedFromDemand)
         assertEquals("horizontal bars are the minimum layout", false, result.horizontalBarsSizedFromDemand)
         // 6-5-2-2-2: fyv = 250 takes the 0.30 % column, 0.003 x 300 x 1000 = 900 mm2/m on both faces.
         assertEquals(900.0, result.horizontalReinforcement.requiredArea, 1e-6)
@@ -344,12 +395,35 @@ class ECPShearWallTest {
         // The pair a single "bars are designed" boolean could not express, and the case that catches anyone who
         // collapses the two flags later: the horizontal bars are sized from the Eq 6-65 demand while the distributed
         // vertical bars are still the code's minimum, which no function on this page sizes from a required area.
-        val input = defaultInput(wallType = WallType.SPECIAL, numberOfStories = 1, shearForce = 800.0)
+        //
+        // Pu = 1000 kN is below 0.05 fcu Ac = 0.05 x 30 x 1.2e6 = 1800 kN, so 6-8-3-5 item (ج) neglects the concrete
+        // term and the demand carries the whole stress: qu = 1.25 x 800e3 / (300 x 3600) = 0.9259 N/mm2,
+        // mu_req = 0.9259 / (250/1.15 = 217.39) = 0.004259, over the 0.0025 minimum, so the required area is
+        // 0.004259 x 300 x 1000 = 1277.8 mm2/m against the 750 floor. This test used to run at Pu 5000 kN, where
+        // the concrete term counts and the wall came to the 750 minimum - the flag was right and the premise was
+        // stale, which the test below now states as its own case.
+        val input = defaultInput(wallType = WallType.SPECIAL, numberOfStories = 1, shearForce = 800.0, axialLoad = 1000.0)
             .copy(shearDepth = 3600.0)
         val result = wall.designWall(input)
         assertEquals("the shear demand set the horizontal required area", true, result.horizontalBarsSizedFromDemand)
-        assertTrue("the demand put the required area above the 750 mm2/m minimum",
-            result.horizontalReinforcement.requiredArea > 750.0)
+        assertEquals("the demand put the required area above the 750 mm2/m minimum",
+            1277.8, result.horizontalReinforcement.requiredArea, 0.1)
         assertEquals("the vertical distributed bars are still the minimum", false, result.verticalBarsSizedFromDemand)
+    }
+
+    @Test
+    fun `bars_ductileWallAboveTheNeglectThreshold_keepsTheMinimumHorizontalSteel`() {
+        // The mirror case, and the one 6-8-3-5 item (ج) puts on the page: at Pu = 5000 kN, above 0.05 fcu Ac =
+        // 1800 kN, the concrete term is not neglected. qu = 0.9259 N/mm2, qc = 0.5353 N/mm2, so
+        // mu_req = (0.9259 - 0.5353) / 217.39 = 0.001797, under the 0.0025 minimum, and the horizontal steel is the
+        // 750 mm2/m floor. The flag says the minimum sized it, which is true; a wall this well axially loaded does
+        // not need shear steel beyond the code floor at this demand.
+        val input = defaultInput(wallType = WallType.SPECIAL, numberOfStories = 1, shearForce = 800.0)
+            .copy(shearDepth = 3600.0)
+        val result = wall.designWall(input)
+        assertEquals("the concrete term counted, so the demand did not size the bars", false, result.horizontalBarsSizedFromDemand)
+        assertEquals("the horizontal steel is the 750 mm2/m minimum",
+            750.0, result.horizontalReinforcement.requiredArea, 1e-6)
+        assertEquals("the vertical distributed bars are the minimum too", false, result.verticalBarsSizedFromDemand)
     }
 }

@@ -16,8 +16,8 @@ import com.civileg.app.domain.entities.CheckDirection
  *  - ECP 203-2025 §4-2-2: Shear limit state
  *  - No ECP 201 text is held; the special and ordinary wall requirements are ECP 203-2025 6-8-3
  *  - Ties and confinement: 6-8-3-3-3 item (د) refers the concentrated end bars to the column-tie rule of
- *    6-8-2-3-2, whose item (ي) prints the s0 limits below; the grade branch the app applies is the app's
- *    own, not the column rule's
+ *    6-8-2-3-2, whose item (ي) prints the four s0 terms below; that item carries no steel grade, so no grade
+ *    branch is applied to this spacing
  *
  * Material safety factors: γc = 1.5, γs = 1.15
  *
@@ -51,12 +51,25 @@ class ECPShearWall : ShearWallDesign {
         // ECP 203-2025 4-2-2-1-6 item (هـ): "يجب ألا تؤخذ قيمة إجهاد الخضوع لصلب
         // التسليح الجذعي أكبر من ٤٢٠ ن/مم2" - the yield stress of web reinforcement steel shall not be taken
         // greater than 420 N/mm2. One value, with no bar-type condition in that item.
+        // Scope: this is the print's GENERAL web-reinforcement limit, not a wall requirement. The item itself
+        // carries no beam qualifier, but its siblings أ, ب and ج are each written «في الكمرات», and the two
+        // clauses before it are 4-2-2-1-4 «مقاومة صلب التسليح الجذعي للقص في الكمرات» and 4-2-2-1-5
+        // «التسليح الجذعي في الكمرات». The value the page applies is the print's; this comment is where the
+        // page says which limit it is applying, since a wall page has no wall-specific web limit to cite.
         private const val FY_WEB_MAX = 420.0
 
         // Available bar diameters (mm)
         private val BAR_DIAMETERS = listOf(10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0, 28.0, 32.0)
         // Distributed bars >= 10 mm: ECP 203-2025 6-8-3-3-1 (b) and 6-8-3-3-2 (b)
         private val SMALL_BAR_DIAMETERS = listOf(10.0, 12.0, 14.0, 16.0)
+
+        // The diameters the vertical-steel demand search walks. The bottom is the clause minimum (10 mm, the same
+        // two items plus 6-5-2-2-1). The top, 20 mm, is this app's ceiling: no clause read so far sets a maximum
+        // distributed bar diameter, so the note on the page says the range is the app's and names both ends.
+        private val SEARCH_BAR_DIAMETERS = listOf(10.0, 12.0, 14.0, 16.0, 18.0, 20.0)
+        // Spacing walk: 5 mm steps down from the clause ceiling to a buildability floor. Both are the app's.
+        private const val SEARCH_SPACING_STEP = 5.0
+        private const val SEARCH_SPACING_FLOOR = 50.0
     }
 
     // ══════════════════════════════════════════════════════════════════
@@ -79,19 +92,49 @@ class ECPShearWall : ShearWallDesign {
         InputGuard.notNull("wallType", input.wallType)
         input.shearDepth?.let { InputGuard.positive("shearDepth", it) }
 
+        // ── The member has to be a wall before it is designed as one ──
+        // ECP 203 6-5-1 item 1: a wall is a vertical plate member whose section's longer
+        // dimension exceeds five times the smaller one, and whose thickness is at least 120 mm. A member
+        // outside that is not a wall under the clause this page implements, so it is refused here, before
+        // any design runs: no result, no sheet, no numbers. The thickness half stays a check on the page
+        // ("Minimum wall thickness 120 mm (6-5-1 item 1)"), which is the same clause.
+        // The condition is on the section, so it is the longer dimension against five times the smaller.
+        // The SBC and ACI engines carry the narrower form, Lw against 5 bw, which agrees for a normal wall
+        // and disagrees with the print for a section wider than it is long; the print's form is the one
+        // applied here.
+        val longerDim = max(input.wallLength, input.wallThickness)
+        val smallerDim = min(input.wallLength, input.wallThickness)
+        require(longerDim > 5.0 * smallerDim) {
+            String.format(
+                "Not a wall under 6-5-1 item 1: the longer dimension of the section must exceed five times the " +
+                    "smaller, and the thickness must be at least 120 mm. Lw = %.0f mm against bw = %.0f mm: " +
+                    "the longer dimension is %.0f mm and would have to exceed %.0f mm. Design it on the column page.",
+                input.wallLength, input.wallThickness, longerDim, 5.0 * smallerDim) +
+                String.format(
+                    " / ليس حائطاً طبقاً للبند 6-5-1 فقرة 1: يجب أن يزيد البعد الأطول للمقطع على خمسة أضعاف " +
+                        "البعد الأصغر، وألا يقل السمك عن 120 مم. Lw = %.0f مم وbw = %.0f مم: البعد الأطول " +
+                        "%.0f مم وكان يجب أن يزيد على %.0f مم. يُصمم هذا العنصر في صفحة الأعمدة.",
+                    input.wallLength, input.wallThickness, longerDim, 5.0 * smallerDim)
+        }
+
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
         val safetyChecks = mutableListOf<ShearWallSafetyCheck>()
 
         codeNotes.add(CodeReference.ECP.SW_SHEAR)
-        codeNotes.add("ECP 203-2025 §6-8: Shear Wall Design")
-        codeNotes.add("Wall Type: ${input.wallType.displayName}")
+        // The section that gives the wall itself is 6-5 (الحوائط / Walls). 6-8 is the special requirements for
+        // resisting earthquake loads and covers both the wall and the frame systems, so it is named only where a
+        // seismic requirement is actually being applied, never as the title of the design. The code, the wall type
+        // and the two partial factors are the page's basis: they are held as a field on the result and printed from
+        // there, not written into the notes as prose.
+        val basisCode = if (input.wallType == WallType.ORDINARY) "ECP 203 §6-5: Walls"
+                        else "ECP 203 §6-8: special requirements for resisting earthquake loads"
         // A coupled wall is designed here as a wall. The beam that couples it is not designed on this page, and saying so
         // is the difference between a page that did less and a page that pretends it did not.
         if (input.wallType == WallType.COUPLED) {
-            codeNotes.add("Coupling beam: not designed on this page (the wall itself is designed; the beam between the walls is not part of this page's output).")
+            codeNotes.add("Coupling beam: not designed on this page (the wall itself is designed; the beam between the walls is not part of this page's output). " +
+                "ECP 203-2025 6-8-3-7 prints rules for it, none of which this page checks: the span to depth limit, the diagonal reinforcement route and its bar requirements.")
         }
-        codeNotes.add("γc = $GAMMA_C, γs = $GAMMA_S")
 
         // ── Effective section properties ───────────────────────────
         val Lw = input.wallLength
@@ -115,7 +158,10 @@ class ECPShearWall : ShearWallDesign {
                 flangeW, flangeT, effectiveBw))
         }
 
-        // (Removed: "Lw < 5 bw" and "bw < 150 mm" warnings had no ECP 203-2025 source.)
+        // (Removed earlier: a "bw < 150 mm" warning had no ECP 203 source. A "Lw < 5 bw" warning was removed
+        // here too, as unsourced, and that was wrong: 6-5-1 item 1 defines a wall by exactly that ratio, with
+        // the 120 mm thickness. It is not a warning now - designWall refuses the member before any
+        // design runs.)
 
         // ── 1-2. Flexure: strain compatibility, ECP 203-2025 4-2-1-1 ─────────
         // Rectangular stress block 0.67 fcu/gamma_c over a = 0.8 c, ecu = 0.003, Es = 200 kN/mm2, steel fy/gamma_s.
@@ -130,6 +176,20 @@ class ECPShearWall : ShearWallDesign {
             safetyChecks.add(ShearWallSafetyCheck("Flexure Mu <= Mn (strain compatibility)", input.bendingMoment, Mn, "kN.m", flexOk))
             codeNotes.add(String.format("Neutral axis c = %.1f mm at Pu = %.0f kN, a = 0.8c = %.1f mm, Mn = %.1f kN.m (Mu = %.1f kN.m)",
                 c, input.axialLoad, a, Mn, input.bendingMoment))
+            // 6-8-3-4 item (ج) is two requirements, not one: the maximum flexural resistance must be not less than
+            // the greater of the cracking resistance and the moments applied to the section. The row above checks the
+            // applied moment; this one checks the other half, so a wall whose Mn sits below Mcr fails here instead of
+            // passing unremarked. The capacity is not clamped to Mcr: Mn stays the number the section gives and the
+            // row reports whether it clears the floor.
+            val mcr = crackingMomentKn(input)
+            val flexFloor = maxOf(mcr, input.bendingMoment)
+            safetyChecks.add(ShearWallSafetyCheck(
+                "Flexural resistance >= greater of Mcr and Mu (6-8-3-4)", Mn, flexFloor, "kN.m", Mn >= flexFloor))
+            codeNotes.add(String.format(
+                "Cracking moment (4-3-1 Eq 4-71): f_ctr = %.3f N/mm2 from %s, Ig = %.0f mm4 about the centroid, " +
+                    "y_t = %.0f mm, so Mcr = %.1f kN.m; Mn = %.1f kN.m against the floor of %.1f kN.m that 6-8-3-4 " +
+                    "requires, which is the greater of Mcr and Mu.",
+                fCtr(input), fCtrClause(input), grossInertia(input), input.wallLength / 2.0, mcr, Mn, flexFloor))
         }
 
         // ── 3. Vertical reinforcement selection ────────────────────
@@ -138,6 +198,32 @@ class ECPShearWall : ShearWallDesign {
         codeNotes.add(String.format("Vertical: %dΦ%d @ %d mm c/c (As = %.0f mm², req = %.0f mm²)",
             vertRebar.bars, vertRebar.diameter, vertRebar.spacing,
             vertRebar.providedArea, vertRebar.requiredArea))
+        // The basis for sizing the vertical steel from the moment at all. The clause's own title is printed on the
+        // page; the clause range it sends the reader to is not printed, because that range has not been read with
+        // certainty from the scan and a number this page cannot stand behind is worse than no number.
+        codeNotes.add("Vertical steel basis (6-5-2-1-1 (a)): the wall section is designed as a column section under " +
+            "bending moment accompanied by axial compression, and the distributed vertical bars are sized from the " +
+            "entered moment by the strain-compatibility section design this page applies.")
+        if (vertLayout.sizedFromDemand && !vertLayout.chosenMn.isNaN()) {
+            if (vertLayout.searchCovered) {
+                codeNotes.add(String.format(
+                    "Vertical steel search: the least layout covering Mu = %.1f kN.m, widest spacing and smallest bar " +
+                        "first, over Φ%d to Φ%d mm at %.0f mm spacing steps from %.0f mm down to %.0f mm; " +
+                        "%dΦ%d @ %d mm gives Mn = %.1f kN.m. The searched range and the order are this app's choice " +
+                        "(no clause read here sets a maximum distributed bar diameter), and the flexure row above is " +
+                        "this layout's own capacity rather than a second opinion.",
+                    input.bendingMoment,
+                    SEARCH_BAR_DIAMETERS.first().toInt(), SEARCH_BAR_DIAMETERS.last().toInt(),
+                    SEARCH_SPACING_STEP, vertLayout.searchedToSpacing, SEARCH_SPACING_FLOOR,
+                    vertRebar.bars, vertRebar.diameter, vertRebar.spacing, vertLayout.chosenMn))
+            } else {
+                codeNotes.add(String.format(
+                    "Vertical steel search: no layout in the searched range covers Mu = %.1f kN.m. The largest this " +
+                        "page can place, %dΦ%d @ %d mm, gives Mn = %.1f kN.m; the section or the load has to change, " +
+                        "or the vertical steel has to be given outside this page.",
+                    input.bendingMoment, vertRebar.bars, vertRebar.diameter, vertRebar.spacing, vertLayout.chosenMn))
+            }
+        }
 
         // ── 4. Shear design ────────────────────────────────────────
         // No kN shear capacity is reported. The only sourced wall-shear evaluation is the Eq 6-65 stress
@@ -174,6 +260,20 @@ class ECPShearWall : ShearWallDesign {
             codeNotes.add(String.format("Boundary element: %s", beType.displayName))
             beRebar?.let {
                 codeNotes.add(String.format("  BE rebar: %dΦ%d @ %d mm", it.bars, it.diameter, it.spacing))
+                // The row above is an upper bound on s0. Without the line below a reader sees a spacing and cannot
+                // tell which of the clause's four terms set it, or that the tie-diameter term was never applied.
+                val terms = tieSpacingTerms(input, it.diameter.toDouble())
+                val governing = terms.filter { t -> t.valueMm != null }.minByOrNull { t -> t.valueMm!! }!!
+                // Every term that can be computed is printed with its own value: a reader checking the work needs the
+                // four numbers, and the term that governed is the conclusion drawn from them, not the evidence.
+                val tieTerm = terms[1].valueMm?.let { v -> String.format("24 x the tie bar diameter = %.0f mm", v) }
+                    ?: "24 x the tie bar diameter (not applied: no tie diameter is entered on this page)"
+                codeNotes.add(String.format(
+                    "  Tie spacing s0 (6-8-2-3-2): the least of 8 x the smallest longitudinal bar = %.0f mm, " +
+                        "%s, half the smallest section dimension = %.0f mm, and 150 mm. Of those, %s governs, so %s.",
+                    terms[0].valueMm, tieTerm, terms[2].valueMm, governing.name,
+                    if (terms[1].valueMm != null) String.format("s0 = %.0f mm", governing.valueMm)
+                    else String.format("%.0f mm is an upper bound on s0", governing.valueMm)))
             }
         }
 
@@ -191,9 +291,30 @@ class ECPShearWall : ShearWallDesign {
             safetyChecks.add(ShearWallSafetyCheck(
                 "Axial load within what the block model carries in compression (ECP 4-2-1-1)", input.axialLoad, pMaxKn, "kN", false))
         }
-        // An ordinary wall has no shear row on this page: 6-5-2 sets its minimum steel only, so there is
-        // no shear strength clause to check, and a row or a note about a clause that does not exist is not
-        // written. Ductile walls are checked by Eq 6-65 below.
+        // An ordinary wall has no shear STRENGTH clause to check: 6-5-2 sets its minimum steel only. What 6-5
+        // does give is 6-5-3-6 المقاومة للقص, a waiver with two conditions. Both are
+        // printed: (أ) is computed, (ب) needs a service shear stress this page does not hold and is printed with
+        // its status rather than skipped, because a reader who sees only (أ) would conclude the exemption is gone.
+        // (ب) is not in the unassessed list: it could only make the design easier, so it informs without holding
+        // the verdict.
+        if (input.wallType == WallType.ORDINARY) {
+            val quarterAxial = 0.25 * input.axialLoad
+            val exemptA = input.shearForce <= quarterAxial + 1e-9
+            safetyChecks.add(ShearWallSafetyCheck(
+                "6-5-3-6 (a) Vu <= 0.25 Nu: the shear check may be dispensed with",
+                input.shearForce, quarterAxial, "kN", exemptA, direction = CheckDirection.CAPACITY))
+            codeNotes.add("6-5-3-6 (b) mean service shear stress <= 0.40 N/mm2: not evaluated - this page holds the factored shear force only, and no service load case is entered here")
+            if (!exemptA) {
+                // The silence was the defect: an ordinary wall correctly gets no shear row, and used to say nothing
+                // about why, which reads as a gap. The reason is the scope clause, not a missing read: the wall shear
+                // provision sits in 6-8-3, and 6-8-3-1 limits that whole section to ductile structural walls forming
+                // part of the seismic-force-resisting system. Chapter 4's shear family is beams, slabs, footings,
+                // punching, shear friction and short cantilevers; 6-8-3-6 covers elements outside the seismic system
+                // with ductility and design-force requirements and gives no shear strength equation. So the print
+                // gives no wall shear clause outside 6-8-3, and no equation is invented to fill the gap.
+                codeNotes.add("Not exempt under 6-5-3-6 (a), and this page does not design ordinary wall shear: ECP 203-2025's wall shear provision sits in 6-8-3, whose scope clause limits it to ductile structural walls forming part of the seismic-force-resisting system, and the print gives no wall shear clause outside that section, so the wall's shear capacity is not established here and the next step is the engineer's.")
+            }
+        }
         if (input.wallType != WallType.ORDINARY) {
             if (ws == null) {
                 unassessed.add("Wall shear capacity (ECP Eq 6-65): effective depth d not entered (the code gives no wall d for qu = Q/(bw d), Eq 4-24)")
@@ -202,23 +323,37 @@ class ECPShearWall : ShearWallDesign {
                 safetyChecks.add(ShearWallSafetyCheck("Wall shear qu <= qumax (Eq 6-65)", ws.qu, ws.qumax, "N/mm2", ok))
                 codeNotes.add(String.format(
                     "Wall shear (ECP 203 Eq 6-65), critical zone: qu = 1.25 Q/(bw d) = %.3f N/mm2; " +
-                    "concrete term 0.9 ac sqrt(fcu/gc) = %.3f (ac = %.3f, hw/Lw = %.2f%s); mu_st = %.4f; qumax = %.3f N/mm2. " +
+                    "concrete term 0.9 ac sqrt(fcu/gc) = %.3f (ac = %.3f, hw/Lw = %.2f); mu_st = %.4f; qumax = %.3f N/mm2. " +
                     "Vu entered is taken as the shear from earthquake loads.",
-                    ws.qu, ws.qc, ws.alphaC, ws.hwOverLw,
-                    if (ws.qc == 0.0) ", Pu >= 0.05 fcu Ac: concrete term neglected, 6-8-3-5 c" else "",
-                    ws.muProv, ws.qumax))
+                    ws.qu, ws.qc, ws.alphaC, ws.hwOverLw, ws.muProv, ws.qumax))
+                // Which side of the 6-8-3-5 threshold the entered axial load is on, with both values, so a reader
+                // can see why the concrete term is in the total or not. The clause neglects it BELOW 0.05 fcu Ac.
+                val thresholdKn = 0.05 * input.fcu * input.wallThickness * input.wallLength / 1000.0
+                if (ws.qc == 0.0) {
+                    codeNotes.add(String.format(
+                        "Pu = %.0f kN is below 0.05 fcu Ac = %.0f kN, so 6-8-3-5 neglects the concrete term in the " +
+                            "critical regions and the design shear is carried by the reinforcement alone.",
+                        input.axialLoad, thresholdKn))
+                } else {
+                    codeNotes.add(String.format(
+                        "Pu = %.0f kN is at or above 0.05 fcu Ac = %.0f kN, so 6-8-3-5 does not neglect the concrete " +
+                            "term in the critical regions.",
+                        input.axialLoad, thresholdKn))
+                }
             }
         }
-        // Three statements of absence stood here and are deleted rather than kept as open items: the coupling
-        // beam shear demand (6-8-3-7), the minimum flexural strength (6-8-3-4 c) and the 24 x tie diameter term
-        // of s0 (6-8-3-3-3 d). None of them was a computation this page could ever complete, so each held every
-        // ductile and coupled wall at PRELIMINARY for the life of the page while claiming nothing. The page now
-        // says nothing about them, which is true, instead of saying something is missing, which reads as a check
-        // that a user could satisfy. The axial-load case above the solved range is NOT deleted: that one is a
-        // missing computation that would move a flexure result, and it stays reported.
+        // Two statements of absence stood here and are deleted rather than kept as open items: the coupling beam
+        // shear demand (6-8-3-7) and the 24 x tie diameter term of s0 (6-8-3-3-3 d). Neither is a computation this
+        // page can complete, so each held every ductile and coupled wall at PRELIMINARY for the life of the page
+        // while claiming nothing; the page says nothing about them, which is true, instead of saying something is
+        // missing, which reads as a check a user could satisfy. The third statement that stood here, the minimum
+        // flexural strength of 6-8-3-4, was deleted on the same ground and that ground was wrong: Mcr = f_ctr Ig / y_t
+        // is two lines on geometry this page already has, so the requirement is now a row above rather than a
+        // statement of absence. The axial-load case above the solved range is NOT deleted: that one is a missing
+        // computation that would move a flexure result, and it stays reported.
         if (input.wallType == WallType.ORDINARY) {
-            // ECP 203-2025 6-5-1-1 / 6-5-3: wall thickness >= 120 mm.
-            safetyChecks.add(ShearWallSafetyCheck("Minimum wall thickness 120 mm (6-5-1-1)", bw, 120.0, "mm", bw >= 120.0, direction = CheckDirection.MINIMUM))
+            // ECP 203-2025 6-5-1 item 1 / 6-5-3: wall thickness >= 120 mm.
+            safetyChecks.add(ShearWallSafetyCheck("Minimum wall thickness 120 mm (6-5-1 item 1)", bw, 120.0, "mm", bw >= 120.0, direction = CheckDirection.MINIMUM))
             // No slenderness row: no second-order rule for an ordinary wall is held, so none is claimed.
             // A grade with no column in the tables takes the 240 column, which is the larger of the two and
             // therefore the conservative one; the note names the column the layout used.
@@ -228,10 +363,10 @@ class ECPShearWall : ShearWallDesign {
             // fy 400 wall most pages hold. The band's own note stays where it belongs, inside the band.
             codeNotes.add("6-5-2-2-1 also sets a floor of 0.50 % of the concrete area required by design (Ac,req); this page does not compute Ac,req, so that floor is not applied here.")
             if (input.fy != 240.0 && input.fy < 350.0) {
-                codeNotes.add("Vertical steel minimum (Table 6-14): fy = %.0f MPa takes the 240 column, %.2f %% tension-side steel in bending".format(input.fy, tensionSideRatio(input) * 100.0))
+                codeNotes.add("Vertical steel minimum (Table 6-14): the entered grade takes the 240 column, %.2f %% tension-side steel in bending".format(tensionSideRatio(input) * 100.0))
             }
             if (input.fyv != 240.0 && input.fyv < 350.0) {
-                codeNotes.add("Horizontal steel minimum (6-5-2-2-2): fyv = %.0f MPa takes the 240 column, %.2f %% of the section".format(input.fyv, minHorizontalRatio(input) * 100.0))
+                codeNotes.add("Horizontal steel minimum (6-5-2-2-2): the entered grade takes the 240 column, %.2f %% of the section".format(minHorizontalRatio(input) * 100.0))
             }
             // Table 6-14 gives a minimum per stress state, and the section's own state selects the row. The all-tension row
             // cannot apply: Pu is entered as compression. Total steel is 0.40 % in both remaining rows (compression, and
@@ -259,23 +394,54 @@ class ECPShearWall : ShearWallDesign {
             }
         }
 
-        // ── Cross ties: 6-8-3-3-2 ج (ductile) / 6-5-2-2-2 (ordinary) ──
-        // The code requires closed cross ties (>= 4/m2, tying both faces) when distributed vertical
-        // steel exceeds 1% of the section or (ordinary) the wall is entirely in compression (c >= Lw).
-        // This app does not schedule cross ties, so the row states the requirement instead of a design.
-        val crossTieClause = if (input.wallType == WallType.ORDINARY) "6-5-2-2-2" else "6-8-3-3-2 ج"
+        // ── Cross ties: 6-8-3-3-2 (ج) ductile / 6-5-2-2-2 ordinary ──
+        // Two clauses carry two rules, and the page prints them apart so it says which one this wall met
+        // and by how much. Ductile, 6-8-3-3-2 (ج): distributed vertical steel above 1 % of the section
+        // requires closed hoops. Ordinary, 6-5-2-2-2: distributed vertical steel above 1 % of the section,
+        // OR stresses on the wall all compressive, requires closed hoops. The hoop size is not the same in
+        // the two clauses: 8 mm or 0.25 x the vertical bar diameter for a ductile wall, 6 mm or 0.25 x for
+        // an ordinary one, whichever is greater, tying the vertical and horizontal steel together on both
+        // faces through the wall thickness, at least four points per square metre. This app does not
+        // schedule the hoops, so the page states the requirement instead of a design.
+        val ordinaryWall = input.wallType == WallType.ORDINARY
+        val crossTieClause = if (ordinaryWall) "6-5-2-2-2" else "6-8-3-3-2 (ج)"
+        val hoopDiaFloor = if (ordinaryWall) 6 else 8
         val rhoVProv = vertRebar.providedArea / (input.wallThickness * input.wallLength)
+        // The 1 % branch below is now REACHED, and it was unreached until the vertical steel was sized from the
+        // moment: while the distributed steel was the minimum ratio laid out as whole bars, a member that is a
+        // wall under 6-5-1 item 1 could not get above 1 % that way. The row that sizes the steel from the moment
+        // made it reachable and this commit brings the test it owed (ShearWallHoopTriggerReachedTest): a 4000 x
+        // 300 wall at Mu = 15000 lands on 2.09 % of the section and the note below prints.
         val rhoTrigger = rhoVProv > 0.01 + 1e-9
-        val allCompUnknown = input.wallType == WallType.ORDINARY && (flex == null || c.isNaN())
-        if (rhoTrigger || (!allCompUnknown && input.wallType == WallType.ORDINARY && c >= input.wallLength)) {
-            // A limitation, not a failed design: the code requires the ties, this app does not schedule them.
-            val tieNote = "Cross ties ($crossTieClause): required where the distributed vertical steel exceeds 1%% of the section or the whole section is in compression (%.2f %% provided); cross ties are not part of this page's output".format(rhoVProv * 100.0)
-            codeNotes.add(tieNote)
-        } else if (allCompUnknown) {
-            val tieNote = "Cross ties ($crossTieClause): required where the whole section is in compression (c >= Lw); " +
-                "flexure did not run, and cross ties are not part of this page's output"
-            codeNotes.add(tieNote)
-        } else {
+        // The compression condition is the ordinary wall's own; a ductile wall is held to the 1 % test alone.
+        val compressionKnown = !ordinaryWall || (flex != null && !c.isNaN())
+        val compressionMet = ordinaryWall && compressionKnown && c >= input.wallLength
+        val tieRequired = rhoTrigger || compressionMet
+        if (rhoTrigger) {
+            codeNotes.add(String.format(
+                "Cross ties (%s): the distributed vertical steel is %.2f %% of the section, above the 1.00 %% that requires closed hoops.",
+                crossTieClause, rhoVProv * 100.0))
+        }
+        if (compressionMet) {
+            codeNotes.add(String.format(
+                "Cross ties (%s): c = %.0f mm against Lw = %.0f mm, so the whole section is in compression, which requires closed hoops.",
+                crossTieClause, c, input.wallLength))
+        }
+        if (ordinaryWall && !compressionKnown) {
+            // The condition did not run, so the page says that rather than what its answer would have been.
+            codeNotes.add(String.format(
+                "Cross ties (%s): whether the whole section is in compression could not be determined, because flexure did not run, and closed hoops are required where it is.",
+                crossTieClause))
+        }
+        if (tieRequired) {
+            codeNotes.add(String.format(
+                "Closed hoops not less than %d mm or 0.25 x the vertical bar diameter, whichever is greater, " +
+                    "tying the vertical and horizontal steel together on both faces through the wall thickness, " +
+                    "at least four points per square metre; this page does not schedule them.",
+                hoopDiaFloor))
+        } else if (compressionKnown) {
+            // The row prints only when both conditions were evaluated, so it never reports "not required"
+            // for a wall whose compression condition did not run.
             safetyChecks.add(ShearWallSafetyCheck(
                 "Cross ties not required ($crossTieClause)",
                 rhoVProv * 100.0, 1.0, "%", true))
@@ -283,13 +449,13 @@ class ECPShearWall : ShearWallDesign {
         if (thicknessRuleApplies(input)) {
             val hu = input.clearHeight
             if (hu == null || hu <= 0.0) {
-                unassessed.add("Wall thickness bw >= hu/10 (ECP 203-2025 6-8-3-2): clear storey height hu not entered")
+                unassessed.add("Wall thickness bw >= hu/10 (ECP 203 6-8-3-2): clear storey height hu not entered")
             } else {
                 safetyChecks.add(ShearWallSafetyCheck(
                     "Thickness (hu/bw <= 10)", slendernessRatio, 10.0, "ratio", slenderOk
                 ))
                 codeNotes.add(String.format(
-                    "bw >= hu/10 (ECP 203-2025 6-8-3-2): hu = %.0f mm, hu/10 = %.0f mm, bw = %.0f mm",
+                    "bw >= hu/10 (ECP 203 6-8-3-2): hu = %.0f mm, hu/10 = %.0f mm, bw = %.0f mm",
                     hu, hu / 10.0, bw))
             }
         }
@@ -304,6 +470,18 @@ class ECPShearWall : ShearWallDesign {
         val horzWeight = horzLength * PI * (horzRebar.diameter / 2.0).pow(2) / 1e6 * 7850.0
         val totalWeight = vertWeight + horzWeight
 
+        // The member is the whole wall: Hw above is wallHeight x numberOfStories, and every check in this
+        // function is made on it. What a project total may add is therefore the full-height quantity. The
+        // horizontal layers are counted at Hw rather than multiplying the per-storey count by the number of
+        // storeys: the "+1" above puts a layer at the top of every storey, so a multiplication would count the
+        // layer at each floor level twice, once as the top of the storey below and once as the bottom of the one
+        // above. The vertical bars are the same bars continued over the full height; laps are not counted.
+        val concreteVolTotal = Lw * bw * Hw / 1e9  // m³
+        val vertWeightTotal = vertBarsCount * Hw / 1000.0 * PI * (vertRebar.diameter / 2.0).pow(2) / 1e6 * 7850.0
+        val horzBarsTotal = 2.0 * ((Hw / horzRebar.spacing) + 1)
+        val horzWeightTotal = horzBarsTotal * Lw / 1000.0 * PI * (horzRebar.diameter / 2.0).pow(2) / 1e6 * 7850.0
+        val totalWeightAll = vertWeightTotal + horzWeightTotal
+
         // ── 9. Overall safety ──────────────────────────────────────
         val beOk = beRebar?.let { it.providedArea >= it.requiredArea } ?: true
         if (beRebar != null) {
@@ -315,7 +493,11 @@ class ECPShearWall : ShearWallDesign {
         // isSafe means every required check ran and passed; unassessed items keep it false (verdict INCOMPLETE).
         // The thickness rule covers ductile walls only (6-8-3-1), so a wall outside it is not held to a
         // slenderness result it never had; every wall it does cover still has to pass the pair.
-        val overallSafe = unassessed.isEmpty() && (!thicknessRuleApplies(input) || slenderOk) && beOk
+        // A failed row is a failure here too: without the first term a wall whose flexure row failed came back
+        // isSafe = true (the verdict was right, since it reads the rows itself, but the field is what a report or
+        // an export would read next). SBC and ACI both carry this term; this lane did not.
+        val overallSafe = safetyChecks.none { !it.isSafe } &&
+            unassessed.isEmpty() && (!thicknessRuleApplies(input) || slenderOk) && beOk
         // Utilization only from assessed checks (thickness ratio/10, end-zone steel req/prov).
         // NaN when no ratio was assessed: never a fake zero.
         val assessedRatios = listOfNotNull(
@@ -325,6 +507,14 @@ class ECPShearWall : ShearWallDesign {
         val maxUtil = assessedRatios.maxOrNull() ?: Double.NaN
 
         return ShearWallResult(
+            basis = ShearWallBasis(
+                code = basisCode,
+                wallType = input.wallType,
+                gammaC = GAMMA_C,
+                gammaS = GAMMA_S,
+                fy = input.fy,
+                fyv = input.fyv
+            ),
             isSafe = overallSafe,
             utilizationRatio = maxUtil,
             flexuralOk = flexOk,
@@ -346,6 +536,8 @@ class ECPShearWall : ShearWallDesign {
             couplingBeamResult = null,  // invented coupling-beam estimate removed (see unassessed)
             concreteVolumePerStory = concreteVolPerStory,
             steelWeightPerStory = totalWeight,
+            concreteVolumeTotal = concreteVolTotal,
+            steelWeightTotal = totalWeightAll,
             warnings = warnings,
             codeNotes = codeNotes,
             safetyChecks = safetyChecks,
@@ -385,14 +577,27 @@ class ECPShearWall : ShearWallDesign {
      *  required area, or are they the code's minimum ratio with the app choosing the bar? The flag is set inside
      *  the function that makes the choice, so the screen reads a fact instead of inferring one from whether a
      *  check ran. */
-    private data class WallBarLayout(val rebar: RebarResult, val sizedFromDemand: Boolean)
+    private data class WallBarLayout(
+        val rebar: RebarResult,
+        val sizedFromDemand: Boolean,
+        /** true when the search found a layout whose Mn covers Mu; false when it ran out (the largest is placed). */
+        val searchCovered: Boolean = true,
+        /** Mn of the chosen layout, kN.m, when the section solver could run; NaN otherwise. */
+        val chosenMn: Double = Double.NaN,
+        /** The clause spacing ceiling the search walked down from, mm. */
+        val searchedToSpacing: Double = Double.NaN
+    )
 
     /** Distributed bars of the laid-out wall (two curtains, evenly spread between the covers). Ordinary walls only:
      *  the coordinates of the concentrated end steel of ductile walls are not specified by the code (Fig 6-43
      *  gives no placement), so ductile flexure is not assessed. */
-    internal fun layersFor(input: ShearWallInput): List<Pair<Double, Double>> {
+    internal fun layersFor(input: ShearWallInput): List<Pair<Double, Double>> =
+        layersForLayout(input, designVerticalReinforcement(input, 0.0, 0.0, 0.0).rebar)
+
+    /** The layers a given distributed layout produces. Split out so the demand search can evaluate a candidate
+     *  layout without going back through [designVerticalReinforcement], which would search again inside the search. */
+    private fun layersForLayout(input: ShearWallInput, vert: RebarResult): List<Pair<Double, Double>> {
         val Lw = input.wallLength
-        val vert = designVerticalReinforcement(input, 0.0, 0.0, 0.0).rebar
         val perCurtain = vert.bars / 2
         val area = 2.0 * PI * vert.diameter * vert.diameter / 4.0
         val span = Lw - 2 * input.clearCover
@@ -634,20 +839,21 @@ class ECPShearWall : ShearWallDesign {
         if (entered) { beBarCount = bn!!; beBarDia = bd!! }
         val provAsBe = beBarCount * PI * beBarDia * beBarDia / 4
 
-        // Ties: 6-8-3-3-3 (d) is a pure referral. It states no tie spacing of its own: the concentrated
-        // vertical bars are tied with ties meeting 6-8-2-3-2, and the whole spacing rule lives in that
-        // clause, item (ي):
-        // s0 = min(bar-dia term, 24 x tie dia, half the smaller section dimension, 150 mm).
-        // The referred column rule gives the bar-dia term as 8 x the smallest bar dia, flat, with no
-        // grade condition. The 8 at 420 steel / 6 at 500 steel split is the beam clause's (6-8-2-3-1 e),
-        // not this one: the app applies it here as its own conservative choice, since a spacing tighter
-        // than the clause demands is always permitted. The 6 branch is the smaller, tighter spacing.
-        // The tie-diameter rule below is the app's: UNVERIFIED, listed in the patch notes.
-        // The 24 x tie-diameter term is in the clause and is not applied because the tie diameter is not an
-        // input: the value is an upper bound on s0.
-        val smallerDim = if (input.endZoneLength > 0) min(input.endZoneLength, bw) else bw
-        val barDiaTerm = if (input.fy > 420.0) 6.0 * beBarDia else 8.0 * beBarDia
-        val tieSpacing = minOf(barDiaTerm, smallerDim / 2.0, 150.0)
+        // Ties: 6-8-3-3-3 item (د) is a pure referral. It states no tie spacing of its own: the concentrated
+        // vertical bars are tied with ties meeting 6-8-2-3-2, whose item (ي) prints the whole rule, as the least
+        // of four terms - eight times the smallest longitudinal bar of the column, 24 times the tie bar diameter,
+        // half the smallest dimension of the column section, and 150 mm. The print puts no steel grade in that
+        // item, so this spacing does not branch on grade: the eight-times term applies at every grade. A
+        // six-times term at 500 steel belongs to the beam item 6-8-2-3-1, which is not the clause that governs
+        // these ties, and the app does not apply it here.
+        // The "column section" is the boundary element itself: its depth is the entered end-zone length and its
+        // width is the wall thickness, so the section term is half the smaller of the two. With no end-zone
+        // length entered only the thickness is known, and half of it is what that term can give.
+        // The 24 x tie-diameter term is printed and not applied: the tie bar diameter is not an input on this
+        // page, and a diameter the user did not enter may not be supplied. Leaving one term out of a least-of set
+        // can only raise the value, so the spacing returned is an upper bound on s0, and the note beside the row
+        // prints all four terms with the one that governed named.
+        val tieSpacing = tieSpacingS0(input, beBarDia)
 
         val rebarResult = RebarResult(
             bars = beBarCount,
@@ -660,14 +866,50 @@ class ECPShearWall : ShearWallDesign {
         return Pair(BoundaryElementType.SPECIAL, rebarResult)
     }
 
+    /** One printed term of s0 (6-8-2-3-2 item (ي)): the clause's own words for it and its value in mm, or null
+     *  when the term cannot be computed from what the user entered. No value is supplied for a term the page has
+     *  no input for. */
+    internal data class TieSpacingTerm(val name: String, val valueMm: Double?)
+
+    /** The four s0 terms in the order item (ي) prints them. The "column section" is the boundary element: its
+     *  depth is the entered end-zone length and its width is the wall thickness. */
+    internal fun tieSpacingTerms(input: ShearWallInput, smallestBarDia: Double): List<TieSpacingTerm> {
+        val bw = input.wallThickness
+        val smallerDim = if (input.endZoneLength > 0) min(input.endZoneLength, bw) else bw
+        return listOf(
+            TieSpacingTerm("8 x the smallest longitudinal bar", 8.0 * smallestBarDia),
+            // The user's own tie diameter, when he entered one. Nothing is supplied for a diameter he did not enter.
+            TieSpacingTerm("24 x the tie bar diameter", input.tieBarDiameter?.let { 24.0 * it }),
+            TieSpacingTerm("half the smallest section dimension", smallerDim / 2.0),
+            TieSpacingTerm("150 mm", 150.0)
+        )
+    }
+
+    /** s0 as far as the entered inputs allow: the least of the terms that can be computed. With every term computed
+     *  this is s0 itself; a term that cannot be computed can only reduce s0, so the value is then an upper bound. */
+    internal fun tieSpacingS0(input: ShearWallInput, smallestBarDia: Double): Double =
+        tieSpacingTerms(input, smallestBarDia).mapNotNull { t -> t.valueMm }.minOrNull()!!
+
     // ══════════════════════════════════════════════════════════════════
     // 5. COUPLING BEAM DESIGN
     // ══════════════════════════════════════════════════════════════════
 
-    // Coupling beams (ECP 203-2025 6-8-7): no sourced rule is implemented, so the function
-    // returns null and the coupled-wall case is reported in the unassessed list. The former
-    // body (0.15 diagonal trigger, 30% shear redistribution, transverse spacing rule) was
-    // unsourced and is deleted rather than kept behind a null.
+    // Coupling beams: ECP 203-2025 6-8-3-7 is the clause (not 6-8-7: the numbering runs 6-8-3-1 to 6-8-3-7 and then
+    // opens 6-9 precast). It prints six items and none of them is implemented here.
+    //  (أ) a beam whose clear span to total depth is 4 or more meets the requirements of 6-8-2-3-1.
+    //  (ب) a beam at 2 or less is reinforced with two intersecting groups of diagonal bars about mid-span, as Fig 6-44.
+    //  (ج) between 2 and 4 either route is permitted.
+    //  (د) the diagonal route needs at least four bars in each group, each group tied as 6-8-2-2-3 says, the bars
+    //      extended into the wall by the development length, and the shear stress limited by Eq 6-66:
+    //      qu = (2 Asd / (b d)) (fy / gamma_s) sin(alpha) <= 0.7 sqrt(fcu / gamma_c), Asd the area of one group of
+    //      diagonal bars and alpha their angle to the beam axis.
+    //  (ه) the ultimate flexural resistance of the beam counts the diagonal bars.
+    //  (و) the longitudinal and transverse steel meet the minimum steel requirements of the two chapter 4 clauses
+    //      the item names.
+    // Items (أ) and (ب) are on the first page of the clause, and the figure, (ج) to (و) and Eq 6-66 on the next.
+    // So the function returns null, and the wall page says on the sheet that the beam is not designed and that the
+    // clause prints rules this page does not check. The former body (0.15 diagonal trigger, 30% shear redistribution,
+    // transverse spacing rule) was unsourced and is deleted rather than kept behind a null.
     override fun designCouplingBeam(input: ShearWallInput): CouplingBeamResult? = null
 
     // ══════════════════════════════════════════════════════════════════
@@ -763,14 +1005,100 @@ class ECPShearWall : ShearWallDesign {
      * Not a capacity result: flexure is not assessed. Ordinary: Table 6-14 total 0.40 %, bars >= 10 mm,
      * spacing <= 250 mm (6-5-2-2-1). Ductile: 0.25 %, bars >= 10 mm, spacing <= 200 mm (6-8-3-3-1/2).
      */
+    /**
+     * The distributed vertical bars, sized from the entered moment.
+     *
+     * ECP 203-2025 6-5-2-1-1 (أ), whose own title is "التصميم كقطاع عمود معرض لعزوم انحناء مصحوبة بقوى ضغط
+     * محورية", lets a wall section be designed as a column section under bending moment accompanied by axial
+     * compression. That is the basis for choosing the vertical steel from the moment at all, and the section
+     * design this page applies to the entered layout (strain compatibility) is the same design, so the search
+     * below runs the page's own solver on each candidate layout.
+     *
+     * The walk order and the range are this app's choice, not the code's: widest spacing first and smallest bar
+     * first, diameters 10 to 20 mm in 5 mm spacing steps from the clause ceiling down to a 50 mm floor. The page
+     * prints that range so a reader can see what was searched.
+     *
+     * a, d and c are not used: the capacity comes from the section solver, not from a lever arm.
+     */
     private fun designVerticalReinforcement(
         input: ShearWallInput, a: Double, d: Double, c: Double
     ): WallBarLayout {
         val Lw = input.wallLength
         val bw = input.wallThickness
+        val reqMinTotal = minVerticalRatio(input) * bw * Lw                       // mm2
+        val sMax = if (input.wallType == WallType.ORDINARY) 250.0 else 200.0
+        val endLayers = endZoneLayers(input)
+        // The solver needs a section it can model: a flanged wall is not modelled, and a ductile wall without its
+        // end-zone bars has no known layout. Where it cannot run there is no capacity to compare with, so the
+        // minimum layout is placed and the result says the bars were not sized from demand.
+        if (input.flangeThickness > 0.0 || (input.wallType != WallType.ORDINARY && endLayers == null)) {
+            return minimumLayout(input, sMax, sizedFromDemand = false)
+        }
+        val extra = endLayers ?: emptyList()
+        val puN = input.axialLoad * 1000.0
+        // The layout the minimum ratio alone produces. The search walks from the widest spacing down, so its first
+        // ratio-satisfying candidate can be exactly this one: when it is, the demand did not set the bars and the flag
+        // must say so, because the page prints the bars as the code's minimum only when this flag is false.
+        val minOnly = minimumLayout(input, sMax, sizedFromDemand = false)
+        var s = sMax
+        while (s >= SEARCH_SPACING_FLOOR - 1e-9) {
+            for (dia in SEARCH_BAR_DIAMETERS) {
+                val candidate = layoutAt(input, dia, s)
+                if (candidate.rebar.providedArea < reqMinTotal - 1e-9) continue
+                val r = solveFlexure(Lw, bw, input.fcu, input.fy, layersForLayout(input, candidate.rebar) + extra, puN)
+                    ?: continue
+                if (r.mn + 1e-9 >= input.bendingMoment) {
+                    return WallBarLayout(
+                        candidate.rebar,
+                        sizedFromDemand = candidate.rebar.providedArea > minOnly.rebar.providedArea + 1e-9,
+                        searchCovered = true,
+                        chosenMn = r.mn, searchedToSpacing = sMax
+                    )
+                }
+            }
+            s -= SEARCH_SPACING_STEP
+        }
+        // Nothing in the range covers the moment. The largest layout the range allows is placed so the flexure row
+        // prints the real shortfall against a capacity this page can actually place, and the page says so.
+        val largest = layoutAt(input, SEARCH_BAR_DIAMETERS.last(), SEARCH_SPACING_FLOOR)
+        val mnLargest = solveFlexure(
+            Lw, bw, input.fcu, input.fy, layersForLayout(input, largest.rebar) + extra, puN
+        )?.mn ?: Double.NaN
+        if (mnLargest.isNaN()) {
+            // The axial load is above the range the solver covers: that is the reason nothing was sized, and the
+            // flexure line already reports it. Placing the minimum layout is the honest answer here.
+            return minimumLayout(input, sMax, sizedFromDemand = false)
+        }
+        return WallBarLayout(
+            largest.rebar, sizedFromDemand = true, searchCovered = false,
+            chosenMn = mnLargest, searchedToSpacing = sMax
+        )
+    }
+
+    /** The distributed layout for one diameter and one spacing: two curtains, bars spread evenly between the covers. */
+    private fun layoutAt(input: ShearWallInput, dia: Double, s: Double): WallBarLayout {
+        val Lw = input.wallLength
+        val bw = input.wallThickness
+        val perCurtain = Math.floor((Lw - 2 * input.clearCover) / s).toInt() + 1
+        val bars = 2 * perCurtain
+        val prov = bars * PI * dia * dia / 4.0
+        val reqMinTotal = minVerticalRatio(input) * bw * Lw
+        return WallBarLayout(
+            RebarResult(
+                bars = bars, diameter = dia.toInt(), spacing = s.toInt(),
+                providedArea = prov, requiredArea = reqMinTotal,
+                ratio = if (reqMinTotal > 0) prov / reqMinTotal else 1.0
+            ),
+            sizedFromDemand = false
+        )
+    }
+
+    /** The minimum-ratio layout: the bars this page places when there is no moment to size against. */
+    private fun minimumLayout(input: ShearWallInput, sMax: Double, sizedFromDemand: Boolean): WallBarLayout {
+        val Lw = input.wallLength
+        val bw = input.wallThickness
         val reqTotal = minVerticalRatio(input) * bw * Lw                       // mm2
         val perCurtainPerM = minVerticalRatio(input) * bw * 1000.0 / 2.0         // mm2/m
-        val sMax = if (input.wallType == WallType.ORDINARY) 250.0 else 200.0
         val (dia, s) = pickCurtain(perCurtainPerM, sMax, 10.0, SMALL_BAR_DIAMETERS)
         val perCurtain = Math.floor((Lw - 2 * input.clearCover) / s).toInt() + 1
         val bars = 2 * perCurtain
@@ -784,7 +1112,7 @@ class ECPShearWall : ShearWallDesign {
                 providedArea = prov, requiredArea = reqTotal,
                 ratio = if (reqTotal > 0) prov / reqTotal else 1.0
             ),
-            sizedFromDemand = false
+            sizedFromDemand = sizedFromDemand
         )
     }
 
@@ -846,9 +1174,26 @@ class ECPShearWall : ShearWallDesign {
     // 12. MAXIMUM SHEAR CAPACITY CHECK
     // ══════════════════════════════════════════════════════════════════
 
-    /** Eq 6-65 upper cap qumax <= 0.55 √(fcu/γc), as force in kN with d = 0.8 Lw (no source for d). */
-    fun maxWallShearKn(input: ShearWallInput): Double =
-        ECP2025WallShear.maxShearStress(input.fcu, GAMMA_C) * input.wallThickness * 0.8 * input.wallLength / 1000.0
+    /** Cracking tensile stress f_ctr, N/mm2: ECP 203-2025 4-3-1 Eq 4-71-b for fy <= 500 and Eq 4-71-c above it.
+     *  The branch is the wall's own steel grade, not its concrete: 0.37 is 62 per cent of 0.6, so taking the wrong
+     *  one makes the cracking moment smaller than the print says and lets a section pass that should not. */
+    internal fun fCtr(input: ShearWallInput): Double =
+        if (input.fy > 500.0) 0.37 * sqrt(input.fcu) else 0.6 * sqrt(input.fcu)
+
+    /** Which printed branch [fCtr] took, for the page to print beside the value. */
+    internal fun fCtrClause(input: ShearWallInput): String =
+        if (input.fy > 500.0) "Eq 4-71-c, fy above 500" else "Eq 4-71-b, fy 500 or below"
+
+    /** Gross moment of inertia of the wall section about its centroid axis, mm4: Eq 4-71-a's Ig, cracks ignored and
+     *  steel neglected, so bw Lw^3 / 12 on the rectangle. */
+    internal fun grossInertia(input: ShearWallInput): Double =
+        input.wallThickness * input.wallLength * input.wallLength * input.wallLength / 12.0
+
+    /** Cracking moment, kN.m: Eq 4-71-a Mcr = f_ctr Ig / y_t with y_t from the centroid axis to the extreme tension
+     *  fibre, Lw / 2 on the rectangle, cracks ignored and steel neglected. Rectangular section only: on a flanged
+     *  wall both Ig and y_t move to the flange, which is the same reason the flexure refuses there. */
+    internal fun crackingMomentKn(input: ShearWallInput): Double =
+        fCtr(input) * grossInertia(input) / (input.wallLength / 2.0) / 1.0e6
 
     /** Concrete shear stress of the wall, N/mm2 (see calculateShearStrength for sources). */
     fun wallConcreteShearStress(input: ShearWallInput): Double {

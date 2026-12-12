@@ -9,12 +9,6 @@ import kotlin.math.*
 /**
  * SBC 304 Shear Wall Design Implementation
  *
- * References:
- *  - SBC 304 §11: Structural walls (general provisions)
- *  - SBC 304 §22.3: Flexural design (K-method with fcu directly)
- *  - SBC 304 §22.5: Shear design
- *  - SBC 304 §4-2-6: Ties and confinement
- *
  * Key SBC differences from ACI 318:
  *  - Uses fcu directly (cube strength), not f'c = 0.8×fcu
  *  - Material safety factors: γc = 1.5, γs = 1.15
@@ -41,6 +35,9 @@ class SBCShearWall : ShearWallDesign {
         // Strength reduction factors — SBC 304
         private const val PHI_FLEXURE = 0.9
         private const val PHI_SHEAR = 0.75
+        /** 21.2.4.1: a member designed to resist E whose nominal shear strength is below the shear at its
+         *  nominal moment strength takes this instead of the table value. */
+        internal const val PHI_SHEAR_EARTHQUAKE = 0.60
         private const val PHI_AXIAL = 0.65
 
         // Stress block parameters
@@ -195,6 +192,15 @@ class SBCShearWall : ShearWallDesign {
         val horzWeight = horzLength * PI * (horzRebar.diameter / 2.0).pow(2) / 1e6 * 7850.0
         val totalWeight = vertWeight + horzWeight
 
+        // The whole wall over every storey, the member the checks above are made on. See the same block in
+        // ECPShearWall: the horizontal layers are counted at Hw, not as the per-storey count times the storeys.
+        val concreteVolTotal = Lw * bw * Hw / 1e9
+        val vertBarsTotal = (Lw / vertRebar.spacing) + 1
+        val vertWeightTotal = vertBarsTotal * Hw / 1000.0 * PI * (vertRebar.diameter / 2.0).pow(2) / 1e6 * 7850.0
+        val horzBarsTotal = (Hw / horzRebar.spacing) + 1
+        val horzWeightTotal = horzBarsTotal * Lw / 1000.0 * PI * (horzRebar.diameter / 2.0).pow(2) / 1e6 * 7850.0
+        val totalWeightAll = vertWeightTotal + horzWeightTotal
+
         // ── 9. Overall safety ──────────────────────────────────────
         // Derived from the rows that render and the gaps that remain, never set by hand: a failing row is a
         // failure, an open gap keeps the wall short of safe, and only a clean list with no gaps is safe.
@@ -208,10 +214,16 @@ class SBCShearWall : ShearWallDesign {
             boundaryElementType = BoundaryElementType.NONE, boundaryElementReinforcement = null,
             shearCapacity = Double.NaN,
             concreteShearCapacity = Double.NaN, steelShearCapacity = Double.NaN,
+            // Whether the bars were sized from the demand is a fact about the bars, not a reading of whether some
+            // check ran: the same comparison the design function made between its demand term and its minimum, taken
+            // from the numbers it returned, so the two can never disagree.
+            verticalBarsSizedFromDemand = vertRebar.requiredArea > RHO_V_MIN * bw * 1000.0 * Lw / 1000.0,
+            horizontalBarsSizedFromDemand = horzRebar.requiredArea > RHO_H_MIN * bw * 1000.0,
             horizontalReinforcement = horzRebar,
             slendernessOk = slenderOk, slendernessRatio = slendernessRatio,
             couplingBeamResult = couplingResult,
             concreteVolumePerStory = concreteVolPerStory, steelWeightPerStory = totalWeight,
+            concreteVolumeTotal = concreteVolTotal, steelWeightTotal = totalWeightAll,
             warnings = warnings, codeNotes = codeNotes, safetyChecks = safetyChecks,
             unassessed = unassessed
         )
@@ -364,7 +376,16 @@ class SBCShearWall : ShearWallDesign {
      *   moment strength. That shear is not computed on this page, so a special or coupled wall that passes at 0.75
      *   returns no row and the note states the limit in words.
      */
-    internal fun sbcWallShear(input: ShearWallInput, label: String = "SBC"): SbcShear? {
+    internal fun sbcWallShear(
+        input: ShearWallInput,
+        label: String = "SBC",
+        /**
+         * Nominal moment strength at the entered factored axial load, for the 21.2.4.1 phi condition. null means the
+         * caller's engine cannot compute one for this wall, and the condition is then not evaluated rather than
+         * assumed: the row is not reported and the note says why.
+         */
+        mnAtPu: Double? = null
+    ): SbcShear? {
         val lw = input.wallLength; val h = input.wallThickness
         val fc = input.fcu; val rootFc = sqrt(fc)
         val d = 0.8 * lw
@@ -381,44 +402,99 @@ class SBCShearWall : ShearWallDesign {
         // bars. The flexural steel of the wall keeps the entered fy.
         val fyt = minOf(input.fyv, 420.0)
         val minRatio = 0.0025
-        // Required total horizontal steel ratio (Av/(h s)) so that phi Vn >= Vu with phi = 0.75
-        val needVn = vu / PHI_SHEAR
-        val ratioReq = if (needVn > capVn) minRatio else if (ordinary) {
-            max(minRatio, max(0.0, needVn - vc) * 1000.0 / (fyt * d) / h)
-        } else {
-            max(minRatio, (needVn * 1000.0 / acv - alphaC * rootFc) / fyt)
-        }
         val sMax = Math.floor(minOf(lw / 5.0, 3 * h, 450.0) / 5.0) * 5.0
-        val reqPerM = ratioReq * h * 1000.0      // mm2/m, both curtains
-        var dia = 16.0; var s = 50.0
-        var found = false
-        for (cand in listOf(10.0, 12.0, 14.0, 16.0)) {
-            val sc = minOf(sMax, Math.floor(2.0 * PI * cand * cand / 4.0 * 1000.0 / reqPerM / 5.0) * 5.0)
-            if (sc >= 150.0) { dia = cand; s = sc; found = true; break }
+
+        /** The nominal shear strength the wall has with [prov] mm2/m of horizontal steel, both curtains. */
+        fun vnOf(prov: Double): Double {
+            val rho = prov / (h * 1000.0)
+            val vs = prov / 1000.0 * fyt * d / 1000.0     // Av/s (mm2/mm) x fyt x d, kN
+            return if (ordinary) min(vc + vs, capVn)
+                   else min(acv * (alphaC * rootFc + rho * fyt) / 1000.0, capVn)
         }
-        if (!found) { s = minOf(sMax, Math.floor(2.0 * PI * 16.0 * 16.0 / 4.0 * 1000.0 / reqPerM / 5.0) * 5.0).coerceAtLeast(50.0) }
-        val prov = 2.0 * PI * dia * dia / 4.0 * 1000.0 / s
+
+        /** The bar layout the wall needs at strength reduction factor [phi]: (diameter, spacing, provided mm2/m). */
+        fun layoutAt(phi: Double): Triple<Double, Double, Double> {
+            val needVn = vu / phi
+            val ratioReq = if (needVn > capVn) minRatio else if (ordinary) {
+                max(minRatio, max(0.0, needVn - vc) * 1000.0 / (fyt * d) / h)
+            } else {
+                max(minRatio, (needVn * 1000.0 / acv - alphaC * rootFc) / fyt)
+            }
+            val reqPerM = ratioReq * h * 1000.0      // mm2/m, both curtains
+            var dia = 16.0; var s = 50.0
+            var found = false
+            for (cand in listOf(10.0, 12.0, 14.0, 16.0)) {
+                val sc = minOf(sMax, Math.floor(2.0 * PI * cand * cand / 4.0 * 1000.0 / reqPerM / 5.0) * 5.0)
+                if (sc >= 150.0) { dia = cand; s = sc; found = true; break }
+            }
+            if (!found) { s = minOf(sMax, Math.floor(2.0 * PI * 16.0 * 16.0 / 4.0 * 1000.0 / reqPerM / 5.0) * 5.0).coerceAtLeast(50.0) }
+            val prov = 2.0 * PI * dia * dia / 4.0 * 1000.0 / s
+            return Triple(dia, s, prov)
+        }
+
+        // ── Strength reduction factor for shear, 21.2.4.1 ────────────────────────────────
+        // Table 21.2.1 row (b) gives 0.75, with its exception column sending a structure designed to resist earthquake
+        // effects to 21.2.4. 21.2.4.1 then gives 0.60 where the nominal shear strength of the member is less than the
+        // shear corresponding to the development of its nominal moment strength, taken at the most critical factored
+        // axial load including E. 21.2.4 names special structural walls; an ordinary wall is not in its list and keeps
+        // 0.75.
+        //
+        // The print gives that sentence and no formation, so the formation is the demand ratio the analysis already
+        // produced: V = Mn x Vu / Mu, the nominal moment carried by the entered shear-to-moment ratio. It assumes no
+        // boundary condition the page never asks about. When Mu is zero the ratio does not exist, and when the caller
+        // has no nominal moment there is nothing to compare, so in both cases the condition is not evaluated and the
+        // page says so instead of picking a factor.
+        val vnAt075 = vnOf(layoutAt(PHI_SHEAR).third)
+        val vAtMn = if (mnAtPu != null && !mnAtPu.isNaN() && input.bendingMoment > 0.0)
+            mnAtPu * vu / input.bendingMoment else null
+        val phi: Double? = when {
+            ordinary -> PHI_SHEAR
+            vAtMn == null -> null
+            vnAt075 < vAtMn -> PHI_SHEAR_EARTHQUAKE
+            else -> PHI_SHEAR
+        }
+        // Sized at 0.75 first, then once more at 0.60 when the condition selects it. One direct solve: Vn is linear in
+        // rho_t at a fixed phi, and the larger steel can only raise Vn, which can only make the condition false and
+        // phi x Vn larger still, so nothing about the second pass can make the wall less safe.
+        val (dia, s, prov) = if (phi == PHI_SHEAR_EARTHQUAKE) layoutAt(PHI_SHEAR_EARTHQUAKE) else layoutAt(PHI_SHEAR)
         val rebar = RebarResult(
             bars = 2 * Math.ceil(1000.0 / s).toInt(), diameter = dia.toInt(), spacing = s.toInt(),
-            providedArea = prov, requiredArea = reqPerM, ratio = if (reqPerM > 0) prov / reqPerM else 1.0)
-        val rhoT = prov / (h * 1000.0)
-        val vs = prov / 1000.0 * fyt * d / 1000.0     // Av/s (mm2/mm) x fyt x d, kN
-        val vn = if (ordinary) min(vc + vs, capVn)
-                 else min(acv * (alphaC * rootFc + rhoT * fyt) / 1000.0, capVn)
-        val phiVn = PHI_SHEAR * vn
+            providedArea = prov, requiredArea = prov, ratio = 1.0)
+        val vn = vnOf(prov)
+        val phiUsed = phi ?: PHI_SHEAR
+        val phiVn = phiUsed * vn
         val ref = if (ordinary) "SBC 304-CR-18 11.5.4" else "SBC 304-CR-18 18.10.4"
         val note = String.format(
-            "Wall shear, %s: d = 0.8 lw = %.0f mm, Vn = %.1f kN (cap %.1f kN), phi*Vn(0.75) = %.1f kN vs Vu = %.1f kN. Entered strength used as f'c, lambda = 1.",
-            ref, d, vn, capVn, phiVn, vu) +
-            (if (ordinary) "" else " The wall is taken as one of a group of vertical segments sharing a common lateral force, so the group cap 0.66 Acv governs (18.10.4.4); the per-segment cap 0.83 Acw of the same clause is not applied.")
+            "Wall shear, %s: d = 0.8 lw = %.0f mm, Vn = %.1f kN (cap %.1f kN), phi*Vn(%.2f) = %.1f kN vs Vu = %.1f kN. Entered strength used as f'c, lambda = 1.",
+            ref, d, vn, capVn, phiUsed, phiVn, vu) +
+            (if (ordinary) "" else " The wall is taken as one of a group of vertical segments sharing a common lateral force, so the group cap 0.66 Acv governs (18.10.4.4); the per-segment cap 0.83 Acw of the same clause is not applied.") +
+            (if (ordinary) "" else if (phi == PHI_SHEAR_EARTHQUAKE) String.format(
+                " SBC 304-CR-18 21.2.4.1: Vn = %.1f kN is below the shear at the nominal moment strength, Mn x Vu / Mu = %.1f x %.1f / %.1f = %.1f kN, so phi = 0.60, and the steel was sized at 0.60 because the condition held at the 0.75 design.",
+                vn, mnAtPu!!, vu, input.bendingMoment, vAtMn!!)
+            else if (phi != null) String.format(
+                " SBC 304-CR-18 21.2.4.1 evaluated: Vn = %.1f kN is not below the shear at the nominal moment strength, Mn x Vu / Mu = %.1f x %.1f / %.1f = %.1f kN, so phi = 0.75.",
+                vn, mnAtPu!!, vu, input.bendingMoment, vAtMn!!)
+            else "")
         val fails = vu > phiVn + 1e-9
+        val reason = if (phi == null) {
+            "Special/coupled wall shear (SBC 304 18.10.4, phi per 21.2.4.1): phi could not be selected. 21.2.4.1 needs the shear at the nominal moment strength, and that needs a nominal moment strength at the entered axial load and a non-zero design moment: " +
+                (if (mnAtPu == null || mnAtPu.isNaN()) "this engine computes no nominal moment strength for this wall" else "the entered design moment is zero") +
+                ", so the 0.60 case is not covered by this result and no pass is reported."
+        } else null
+        // A wall that fails at the table's 0.75 fails at 0.60 as well, so the row is reported even when the factor
+        // could not be fixed: withholding it would leave a failing wall with no failing row, which is the one outcome
+        // worse than a red test. A wall that passes at 0.75 is not reported at all when the factor is unknown, because
+        // 0.60 could still fail it and the page must not imply a pass it cannot stand behind.
         return if (ordinary) {
             SbcShear(rebar, ShearWallSafetyCheck("Wall shear Vu <= phi Vn ($label 11.5.4)", vu, phiVn, "kN", !fails), note, null)
-        } else if (fails) {
-            SbcShear(rebar, ShearWallSafetyCheck("Wall shear Vu <= phi Vn ($label 18.10.4)", vu, phiVn, "kN", false), note, null)
+        } else if (phi == null && !fails) {
+            SbcShear(rebar, null, note, reason)
         } else {
-            SbcShear(rebar, null, note,
-                "Special/coupled wall shear (SBC 304 18.10.4, phi per 21.2.4.1): phi = 0.75 used. 21.2.4.1 sets phi = 0.60 where the nominal shear strength is less than the shear at the nominal moment strength; that shear is not computed here, so the 0.60 case is not covered by this result and no row is reported.")
+            val rowName = if (phi != null)
+                "Wall shear Vu <= phi Vn ($label 18.10.4, phi " + String.format("%.2f", phiUsed) + " per 21.2.4.1)"
+            else
+                "Wall shear Vu <= phi Vn ($label 18.10.4, phi 0.75; 21.2.4.1 not evaluated)"
+            SbcShear(rebar, ShearWallSafetyCheck(rowName, vu, phiVn, "kN", !fails), note, reason)
         }
     }
 
