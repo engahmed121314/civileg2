@@ -53,7 +53,11 @@ class BOQViewModel @Inject constructor(
         viewModelScope.launch {
             _isLoading.value = true
             try {
-                val items = boqWithUserPrices(generateBoqFromDesign(design, prices), withContext(Dispatchers.Default) { design.userUnitPrices() })
+                // The take-off and the unit-price query are one job: generateBoqFromDesign reaches
+                // CalculateElementBoq, so wrapping only the Room call left the maths on the UI thread.
+                val items = withContext(Dispatchers.Default) {
+                    boqWithUserPrices(generateBoqFromDesign(design, prices), design.userUnitPrices())
+                }
                 _elementBoqItems.value = items
                 _elementBoqTotal.value = items.sumOf { it.total }
             } catch (e: Exception) {
@@ -253,7 +257,8 @@ if (spanX > 0 && spanY > 0 && thickness > 0 && mainDia > 0 && mainSpacing > 0 &&
                     val tieSp = input.optDouble("tiesSpacing", input.optDouble("s3", 0.0))
                     // A saved beam with no stirrup spacing cannot be weighed: say so, never fall back to a default.
                     if (w > 0 && d > 0 && span > 0 && stirSp <= 0.0) {
-                        _errorMessage.value = com.civileg.app.domain.calculations.utils.BeamSteelTakeoff.Reason.STIRRUP_SPACING.message
+                        // postValue: this line runs inside the take-off, which is on Dispatchers.Default.
+                        _errorMessage.postValue(com.civileg.app.domain.calculations.utils.BeamSteelTakeoff.Reason.STIRRUP_SPACING.message)
                     }
                                         // Sweep: no invented bars. A branch that substitutes a bar size or spacing when the saved
                     // input has no rebar keys shows steel the engine never designed; missing keys now return
