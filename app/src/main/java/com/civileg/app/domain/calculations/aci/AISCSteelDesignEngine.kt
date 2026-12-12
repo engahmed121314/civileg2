@@ -27,7 +27,14 @@ data class SectionClassification(
     val flangeSlenderness: Double,
     val webSlenderness: Double,
     val flangeCompactLimit: Double,
-    val flangeSlenderLimit: Double
+    val flangeSlenderLimit: Double,
+    /**
+     * What the classification found that a reader has to know. It was composed inside classifySection and dropped at
+     * the return, so the one note this function writes - a slender section and the Q reduction it needs - reached no
+     * one. [warningsEn] is the English twin, one entry per warning; empty for a section with nothing to report.
+     */
+    val warnings: List<String> = emptyList(),
+    val warningsEn: List<String> = emptyList()
 ) : Parcelable
 
 @Parcelize
@@ -84,7 +91,9 @@ data class CombinedLoadingResult(
     val equation: String,
     val isSafe: Boolean,
     val warnings: List<String>,
-    val codeNotes: List<String>
+    val codeNotes: List<String>,
+    /** English twin of [warnings], one entry per warning. Composed here so the member path can keep both. */
+    val warningsEn: List<String> = emptyList()
 ) : Parcelable
 
 @Parcelize
@@ -437,7 +446,6 @@ class AISCSteelDesignEngine {
         InputGuard.notNull("section", section)
         InputGuard.notNull("grade", grade)
         val Fy = grade.fy
-        val warnings = mutableListOf<String>()
 
         when (section) {
             is SteelSectionType.ISection -> {
@@ -474,10 +482,8 @@ class AISCSteelDesignEngine {
                     else -> "Compact"
                 }
 
-                if (overall == "Slender") {
-                    warnings.add("المقطع نحيف (Slender) — يجب تطبيق عوامل تخفيض Q")
-                }
-
+                // Carried out, not dropped: the caller is the one that knows whether Q is applied on its path.
+                val slender = overall == "Slender"
                 return SectionClassification(
                     flangeStatus = flangeStatus,
                     webStatus = webStatus,
@@ -485,7 +491,9 @@ class AISCSteelDesignEngine {
                     flangeSlenderness = lambdaF,
                     webSlenderness = lambdaW,
                     flangeCompactLimit = lambdaFp,
-                    flangeSlenderLimit = lambdaFr
+                    flangeSlenderLimit = lambdaFr,
+                    warnings = if (slender) listOf("المقطع نحيف (Slender) — يجب تطبيق عوامل تخفيض Q") else emptyList(),
+                    warningsEn = if (slender) listOf("Section is slender - apply the Q reduction factors") else emptyList()
                 )
             }
 
@@ -1157,6 +1165,8 @@ class AISCSteelDesignEngine {
     ): Pair<Double, Double> {
         val Fy = grade.fy
 
+        // The classification's own note ("apply the Q reduction") is not a finding on this path: Qs and Qa are what
+        // this function computes, from the same classification. It is read where it is a finding - designFlexuralMember.
         val classification = classifySection(section, grade)
 
         // If section is compact or noncompact, Qs = Qa = 1.0
@@ -1279,6 +1289,8 @@ class AISCSteelDesignEngine {
         val Fy = grade.fy
 
         val classification = classifySection(section, grade)
+        warnings.addAll(classification.warnings)
+        warningsEn.addAll(classification.warningsEn)
         codeNotes.add(CodeReference.ACI.STEEL_BEAM_FLEXURE)
         codeNotesEn.add(CodeReference.ACI.STEEL_BEAM_FLEXURE)
         codeNotes.add("AISC 360-16 Chapter F: تصميم الكمرة")
@@ -1839,6 +1851,7 @@ class AISCSteelDesignEngine {
         InputGuard.positive("Cb", Cb)
 
         val warnings = mutableListOf<String>()
+        val warningsEn = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
         // --- Calculate individual capacities ---
@@ -1907,9 +1920,11 @@ class AISCSteelDesignEngine {
 
         if (interactionRatio > 1.0) {
             warnings.add("معادلة التفاعل تتجاوز 1.0 (η = ${"%.3f".format(interactionRatio)}) — زِد المقطع أو قلل الأحمال")
+            warningsEn.add("Interaction equation exceeds 1.0 (η = ${"%.3f".format(interactionRatio)}) - increase the section or reduce the loads")
         }
         if (isSwayFrame) {
             warnings.add("إطار جانبي — فحص الاستقرار الكلي مطلوب (AISC C2)")
+            warningsEn.add("Sway frame - an overall stability check is required (AISC C2)")
         }
 
         return CombinedLoadingResult(
@@ -1920,7 +1935,8 @@ class AISCSteelDesignEngine {
             equation = equation,
             isSafe = interactionRatio <= 1.0,
             warnings = warnings,
-            codeNotes = codeNotes
+            codeNotes = codeNotes,
+            warningsEn = warningsEn
         )
     }
 

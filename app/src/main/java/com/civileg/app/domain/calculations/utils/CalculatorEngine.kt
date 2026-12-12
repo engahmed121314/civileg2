@@ -940,14 +940,18 @@ class CalculatorEngine @Inject constructor(
         val axialRatio = if (axialCapacity > 0) Pu / axialCapacity else 0.0
         val flexRatio = if (flexuralCapacity > 0) Mu / flexuralCapacity else 0.0
         val shearRatio = if (shearCapacity > 0) Vu / shearCapacity else 0.0
-        val utilization = if (Pu > 0 && Mu > 0)
-            engine.checkCombinedLoading(Pu, Mu, 0.0, section, grade, 1.0, 1.0, Lmm, Lmm).interactionRatio
-        else max(axialRatio, max(flexRatio, shearRatio))
+        // Kept whole: the ratio was read out of this result and the notes the engine wrote beside it were dropped.
+        val combined = if (Pu > 0 && Mu > 0)
+            engine.checkCombinedLoading(Pu, Mu, 0.0, section, grade, 1.0, 1.0, Lmm, Lmm)
+        else null
+        val utilization = combined?.interactionRatio ?: max(axialRatio, max(flexRatio, shearRatio))
 
         warnings.addAll(flex.warnings)
         warnings.addAll(comp.warnings)
+        combined?.let { warnings.addAll(it.warnings) }
         warningsEn.addAll(flex.warningsEn)
         warningsEn.addAll(comp.warningsEn)
+        combined?.let { warningsEn.addAll(it.warningsEn) }
         codeNotes.addAll(flex.codeNotes)
         codeNotes.addAll(comp.codeNotes)
         codeNotes.add("AISC 360-16 — utilization = ${"%.3f".format(utilization)}")
@@ -1007,14 +1011,18 @@ class CalculatorEngine @Inject constructor(
         val axialRatio = if (axialCapacity > 0) Pu / axialCapacity else 0.0
         val flexRatio = if (flexuralCapacity > 0) Mu / flexuralCapacity else 0.0
         val shearRatio = if (shearCapacity > 0) Vu / shearCapacity else 0.0
-        val utilization = if (Pu > 0 && Mu > 0)
-            engine.checkCombinedLoading(Pu, Mu, 0.0, section, grade, 1.0, 1.0, Lmm, Lmm).interactionRatio
-        else max(axialRatio, max(flexRatio, shearRatio))
+        // Kept whole, as on the ACI path: the ratio was read out of this result and its notes were dropped.
+        val combined = if (Pu > 0 && Mu > 0)
+            engine.checkCombinedLoading(Pu, Mu, 0.0, section, grade, 1.0, 1.0, Lmm, Lmm)
+        else null
+        val utilization = combined?.interactionRatio ?: max(axialRatio, max(flexRatio, shearRatio))
 
         warnings.addAll(beam.warnings)
         warnings.addAll(col.warnings)
+        combined?.let { warnings.addAll(it.warnings) }
         warningsEn.addAll(beam.warningsEn)
         warningsEn.addAll(col.warningsEn)
+        combined?.let { warningsEn.addAll(it.warningsEn) }
         codeNotes.addAll(beam.codeNotes)
         codeNotes.addAll(col.codeNotes)
         codeNotes.add("SBC 306 — utilization = ${"%.3f".format(utilization)}")

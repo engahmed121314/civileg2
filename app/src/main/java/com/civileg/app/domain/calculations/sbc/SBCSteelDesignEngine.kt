@@ -185,7 +185,9 @@ class SBCSteelDesignEngine {
         val phiMny: Double,              // kN.m - قدرة الانحناء حول Y
         val isSafe: Boolean,
         val warnings: List<String>,
-        val codeNotes: List<String>
+        val codeNotes: List<String>,
+        /** English twin of [warnings], one entry per warning. Composed here so the member path can keep both. */
+        val warningsEn: List<String> = emptyList()
     ) : Parcelable
 
     /**
@@ -657,6 +659,7 @@ class SBCSteelDesignEngine {
         InputGuard.positive("Ly", Ly)
 
         val warnings = mutableListOf<String>()
+        val warningsEn = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
         codeNotes.add("SBC 306 / AISC 360-16 H1: فحص التحميل المركب (محور + انحناء)")
@@ -690,6 +693,7 @@ class SBCSteelDesignEngine {
 
         if (!isSafe) {
             warnings.add("معادلة التفاعل تتجاوز 1.0 (${equation}): ${String.format("%.3f", interactionRatio)} > 1.0 - زِد المقطع")
+            warningsEn.add("Interaction equation exceeds 1.0 (${equation}): ${String.format("%.3f", interactionRatio)} > 1.0 - increase the section")
         }
         if (isCoastal) {
             codeNotes.add("SBC 306: معامل التآكل الساحلي مُطبّق على القدرات")
@@ -706,7 +710,8 @@ class SBCSteelDesignEngine {
             phiMny = phiMny,
             isSafe = isSafe,
             warnings = warnings,
-            codeNotes = codeNotes
+            codeNotes = codeNotes,
+            warningsEn = warningsEn
         )
     }
 

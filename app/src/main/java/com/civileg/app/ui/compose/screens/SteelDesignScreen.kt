@@ -1204,6 +1204,15 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
 
             item { SteelResultCard(res) }
 
+            // What the engine found about the member it produced - a failed check, a section the code treats as
+            // slender, an interaction equation over 1.0. Shown only when the engine wrote the finding as a pair,
+            // Arabic for the page and English for the sheet, so this page never prints one language's note under the
+            // other language's header; a finding whose twin is missing still reaches the exported sheet.
+            val engineWarnings = res.warnings
+            if (engineWarnings.isNotEmpty() && res.warningsEn.orEmpty().size == engineWarnings.size) {
+                item { EngineWarningsCard(engineWarnings) }
+            }
+
             val flexRes = res.detailedResults["flexRes"] as? SteelFlexuralResult
             if (flexRes != null && flexRes.calculationTrace.isNotEmpty()) {
                 item {
