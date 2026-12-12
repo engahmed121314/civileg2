@@ -1187,7 +1187,8 @@ class SBCAdvancedBeam {
      * (c) projection of the beam width beyond the column width on each side, (bw - c2) / 2,
      *     not more than min(c2, 0.75 c1). c1 is the column dimension parallel to the beam, c2 the one
      *     perpendicular to it. The clause as read does not define the pairing; this is the one used.
-     * A null c1 or c2 is taken as the beam width, and the returned note says so.
+     * A null c1 or c2 means the column is not entered: both limits are then reported as not run, and neither
+     * contributes a pass. Substituting the beam width made the projection zero and passed every beam.
      */
     fun checkSpecialMomentFrameDimensions(
         widthMm: Double,
@@ -1198,15 +1199,21 @@ class SBCAdvancedBeam {
     ): Pair<List<String>, List<String>> {
         val warnings = mutableListOf<String>()
         val notes = mutableListOf<String>()
-        val c1 = supportC1Mm ?: widthMm
-        val c2 = supportC2Mm ?: widthMm
         fun f(v: Double) = "%.1f".format(v)
-        if (supportC1Mm == null || supportC2Mm == null) {
+
+        // Neither limit is assessed against a substituted dimension. Taking a missing column as the beam width
+        // made the projection (bw - bw)/2 = 0 against a positive limit, so every special moment frame beam passed
+        // 18.6.2.1(c) by construction - a pass that proved nothing about the column the beam actually frames into.
+        // A missing dimension is now reported as not run, with the reason, and contributes no pass.
+        val c1 = supportC1Mm
+        val c2 = supportC2Mm
+        if (c1 == null || c2 == null) {
             val which = listOfNotNull(
-                if (supportC1Mm == null) "c1" else null,
-                if (supportC2Mm == null) "c2" else null
+                if (c1 == null) "c1" else null,
+                if (c2 == null) "c2" else null
             ).joinToString(" and ")
-            notes.add("SBC 304-CR-18 18.6.2.1: supporting column $which not entered, taken as the beam width ${f(widthMm)} mm")
+            notes.add("SBC 304-CR-18 18.6.2.1: supporting column $which not entered - (a) and (c) not run for this beam")
+            return warnings to notes
         }
 
         val ln = spanMm - c1

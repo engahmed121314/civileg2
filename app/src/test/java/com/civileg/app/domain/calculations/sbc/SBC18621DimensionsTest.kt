@@ -32,9 +32,19 @@ class SBC18621DimensionsTest {
     @Test fun c_passes_at_075c1_limit() = assertTrue(!has(check(9000.0, 200.0, 300.0, bw = 600.0), "18.6.2.1(c)"))
     @Test fun c_fails_just_over_075c1_limit() = assertTrue(has(check(9000.0, 199.0, 300.0, bw = 600.0), "18.6.2.1(c)"))
 
-    @Test fun missing_columns_are_stated_on_the_page() {
+    // A missing column dimension is named and the limits are not run. Nothing is substituted, so a beam whose
+    // columns were never entered cannot show a pass.
+    @Test fun missing_columns_are_not_run() {
         val notes = engine.checkSpecialMomentFrameDimensions(300.0, 500.0, 6000.0, null, null).second
-        assertTrue(notes.any { it.contains("c1 and c2 not entered, taken as the beam width 300.0 mm") })
+        assertTrue(notes.any { it.contains("supporting column c1 and c2 not entered - (a) and (c) not run") })
+        assertTrue(notes.none { it.contains("18.6.2.1(a): ln") })
+        assertTrue(notes.none { it.contains("18.6.2.1(c)") })
+    }
+
+    @Test fun one_missing_column_is_named() {
+        val notes = engine.checkSpecialMomentFrameDimensions(300.0, 500.0, 6000.0, 600.0, null).second
+        assertTrue(notes.any { it.contains("supporting column c2 not entered") })
+        assertTrue(notes.none { it.contains("18.6.2.1(a): ln") })
     }
 
     private fun design(combo: LoadCombination, c1: Double?) = engine.designBeam(
