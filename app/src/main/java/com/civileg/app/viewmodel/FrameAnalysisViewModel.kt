@@ -12,6 +12,7 @@ import androidx.lifecycle.Observer
 import androidx.lifecycle.viewModelScope
 import com.civileg.app.db.DesignRepository
 import com.civileg.app.db.DesignType
+import com.civileg.app.db.FrameSettingsCodec
 import com.civileg.app.domain.calculations.ConcreteFrameDesign
 import com.civileg.app.domain.calculations.FrameAnalysisEngine
 import com.civileg.app.domain.calculations.SteelFrameDesign
@@ -370,6 +371,48 @@ class FrameAnalysisViewModel @Inject constructor(
 
     private val _designNotice = MutableLiveData<FrameDesignNotice?>()
     val designNotice: LiveData<FrameDesignNotice?> get() = _designNotice
+
+    /**
+     * The record that was just opened, as far as its settings go: which keys it states, which it never wrote, and
+     * which it wrote in a form that could not be read. Null when the record stated every setting.
+     *
+     * The frames page shows these so the engineer reviews what is missing before trusting a verdict; until it does,
+     * [verdictTrusted] stays false and nothing should present a recomputed verdict as the record's.
+     */
+    private val _settingsReview = MutableLiveData<FrameSettingsCodec.Decoded?>(null)
+    val settingsReview: LiveData<FrameSettingsCodec.Decoded?> get() = _settingsReview
+
+    /**
+     * False while a reopened record's load-bearing settings are unreviewed, and false again after a confirmation
+     * until a fresh solve runs. A page must read this before it shows a verdict as valid: the analysis can still be
+     * run, but until then its result is not the one the record was designed under.
+     */
+    private val _verdictTrusted = MutableLiveData(true)
+    val verdictTrusted: LiveData<Boolean> get() = _verdictTrusted
+
+    /** True once the engineer confirmed or corrected the settings a record did not state. */
+    private val _settingsConfirmed = MutableLiveData(false)
+    val settingsConfirmed: LiveData<Boolean> get() = _settingsConfirmed
+
+    /**
+     * The engineer has seen what the record does not state and confirms the settings now in use, or has corrected
+     * them on the page. This does not invent the missing values and it is not a verdict: it leaves [verdictTrusted]
+     * false, because the result on screen was computed before the confirmation. Only a fresh solve marks the
+     * recomputed verdict valid.
+     */
+    fun confirmSettingsReviewed() {
+        if (_settingsReview.value == null) return
+        _settingsConfirmed.value = true
+        _verdictTrusted.value = false
+    }
+
+    /** A settings edit after an incomplete record is a correction of it: still needs a fresh solve to be trusted. */
+    private fun noteSettingsEdited() {
+        if (_settingsReview.value != null) {
+            _settingsConfirmed.value = true
+            _verdictTrusted.value = false
+        }
+    }
 
     private val _modelLoadVersion = MutableLiveData(0)
     val modelLoadVersion: LiveData<Int> get() = _modelLoadVersion
@@ -753,6 +796,7 @@ class FrameAnalysisViewModel @Inject constructor(
         val current = _settings.value ?: FrameAnalysisSettings()
         if (current.columnBracing == bracing) return
         _settings.value = current.copy(columnBracing = bracing)
+        noteSettingsEdited()
         invalidateResults()
     }
 
@@ -775,6 +819,7 @@ class FrameAnalysisViewModel @Inject constructor(
         val current = _settings.value ?: FrameAnalysisSettings()
         if (current.columnBracingMinor == bracing) return
         _settings.value = current.copy(columnBracingMinor = bracing)
+        noteSettingsEdited()
         invalidateResults()
     }
 
@@ -897,6 +942,11 @@ class FrameAnalysisViewModel @Inject constructor(
                     _selectedCombination.value = null
                     _concreteResults.value = concreteDesignResults
                     _steelResults.value = steelDesignResults
+                    // The recomputed verdict is trusted only when the record stated its settings, or the engineer
+                    // confirmed or corrected the ones it did not, and this solve is the one that ran after that.
+                    if (_settingsReview.value == null || _settingsConfirmed.value == true) {
+                        _verdictTrusted.value = true
+                    }
                 }
 
             } catch (e: Exception) {
@@ -989,6 +1039,8 @@ class FrameAnalysisViewModel @Inject constructor(
                     result = res.copy(combinationSolves = emptyList()),
                     designCode = st.designCode.displayName,
                     steelFy = _steelFy.value ?: 355.0,
+                    // The settings the analysis was run with, so the record states what produced its verdict.
+                    settingsJson = FrameSettingsCodec.encode(st),
                     // A saved record carries the verdict its members reached, not a constant. An unassessed member
                     // leaves the record without a verdict rather than green.
                     isSafe = res.frameVerdict() == FrameVerdict.SAFE,
@@ -1035,6 +1087,19 @@ class FrameAnalysisViewModel @Inject constructor(
                 val steelFy = data.optDouble("steelFy", _steelFy.value ?: 355.0)
                 val code = DesignCode.entries.firstOrNull { it.displayName == design.codeUsed }
                     ?: (_settings.value?.designCode ?: DesignCode.ECP)
+                // A record written before the settings block existed carries none, and that is a different fact from
+                // a block that is present but incomplete: decode reports both, and names the keys, rather than
+                // handing back today's defaults as if they were the record's.
+                val settingsRaw = data.optJSONObject(FrameSettingsCodec.KEY)?.toString()
+                    ?: data.optString(FrameSettingsCodec.KEY, "").ifBlank { null }
+                val decoded = FrameSettingsCodec.decode(settingsRaw)
+                // The record's settings replace the session's. Otherwise a braced frame reopens unbraced, and an
+                // unbraced one inherits a braced choice made on a different frame earlier in the same session.
+                val restored = if ("designCode" in decoded.missing || "designCode" in decoded.invalid) {
+                    decoded.settings.copy(designCode = code)
+                } else {
+                    decoded.settings
+                }
                 withContext(Dispatchers.Main) {
                     _nodes.value = loadedNodes
                     _members.value = loadedMembers
@@ -1042,7 +1107,12 @@ class FrameAnalysisViewModel @Inject constructor(
                     _memberLoads.value = loadedMemberLoads
                     _slabs.value = loadedSlabs
                     _dimensions.value = loadedDimensions
-                    _settings.value = (_settings.value ?: FrameAnalysisSettings()).copy(designCode = code)
+                    _settings.value = restored
+                    // Which settings the record does not state, so the page can ask for a review instead of letting
+                    // a recomputed verdict pass as the record's. Cleared by acknowledgeSettingsReview().
+                    _settingsReview.value = if (decoded.needsReview) decoded else null
+                    _settingsConfirmed.value = false
+                    _verdictTrusted.value = !decoded.blocksVerdict
                     _steelFy.value = steelFy
                     _result.value = null
                     _concreteResults.value = emptyList()
