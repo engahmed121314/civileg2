@@ -144,7 +144,13 @@ fun SteelGradeSelectorRow(
     selectedGrade: Double?,
     onGradeSelected: (Double) -> Unit,
     modifier: Modifier = Modifier,
-    errorText: String? = null
+    errorText: String? = null,
+    /**
+     * The clause and the printed page the grades come from, printed under the chips. A choice is only a code bound
+     * if the reader can see which sentence it rests on, so a page that offers these grades passes this in rather
+     * than leaving the source inside the code.
+     */
+    boundCaption: String? = null
 ) {
     Column(modifier = modifier) {
         AppText(
@@ -182,6 +188,13 @@ fun SteelGradeSelectorRow(
                 repeat(4 - rowGrades.size) { Spacer(modifier = Modifier.weight(1f)) }
             }
             Spacer(modifier = Modifier.height(8.dp))
+        }
+        if (boundCaption != null) {
+            AppText(
+                boundCaption,
+                fontSize = 10.sp,
+                color = MaterialTheme.colorScheme.primary
+            )
         }
         if (errorText != null) {
             AppText(

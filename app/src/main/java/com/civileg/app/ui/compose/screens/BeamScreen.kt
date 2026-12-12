@@ -73,6 +73,7 @@ import com.civileg.app.ui.theme.onColorFor
 import com.civileg.app.domain.validation.FieldSpec
 import com.civileg.app.domain.validation.FieldKind
 import com.civileg.app.domain.validation.FormValidator
+import com.civileg.app.domain.validation.BeamCodeBounds
 import com.civileg.app.ui.compose.validation.*
 import androidx.compose.foundation.lazy.rememberLazyListState
 
@@ -271,9 +272,16 @@ fun BeamScreen(
                 AdaptiveTwoPane(
                     firstWeight = 0.46f,
                     secondWeight = 0.54f,
+                    // On a phone the fields come first and the section and elevation follow them: the drawing is
+                    // feedback on what was entered, and an engineer who opens this page to change a span should meet
+                    // the span, not a picture of a beam he has not described yet. Side by side is unchanged.
+                    narrowOrderSwaps = true,
                     firstPane = { BeamInputSketch(data = sketch) },
                     secondPane = {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            if (selectedCode == DesignCode.ECP) {
+                                CodeBoundsLegend()
+                            }
                             BeamTabStrip(
                                 selected = selectedTab,
                                 onSelected = { selectedTab = it },
@@ -313,10 +321,16 @@ fun BeamScreen(
                     onClick = {
                         viewModel.clearResult()
                         calculatedDiagramInputs = null
+                        // The concrete grade carries the code's own bound when the selected code has one: an
+                        // out-of-range value is refused here, at the field, and never moved to the nearest allowed
+                        // one. Under a code whose concrete-grade clause has not been read, the bound is absent and
+                        // the field is only checked for being a positive number.
+                        val fcuBound = if (selectedCode == DesignCode.ECP) BeamCodeBounds.FCU else null
                         val checked = FormValidator.validate(listOf(
                             FieldSpec("width",width,FieldKind.POSITIVE),FieldSpec("height",height,FieldKind.POSITIVE),
                             FieldSpec("span",span,FieldKind.POSITIVE),FieldSpec("deadLoad",deadLoad,FieldKind.NON_NEGATIVE),
-                            FieldSpec("liveLoad",liveLoad,FieldKind.NON_NEGATIVE),FieldSpec("fcu",fcu,FieldKind.POSITIVE),
+                            FieldSpec("liveLoad",liveLoad,FieldKind.NON_NEGATIVE),
+                            FieldSpec("fcu",fcu,FieldKind.POSITIVE, min = fcuBound?.min, max = fcuBound?.max),
                             FieldSpec("barDiameter",barDiameter,FieldKind.POSITIVE_INT)
                         ))
                         form.apply(checked)

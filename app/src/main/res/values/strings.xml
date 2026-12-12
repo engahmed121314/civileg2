@@ -1241,6 +1241,21 @@
     <string name="beam_fy_mpa">Steel fy (MPa)</string>
     <string name="beam_fy_grade">Steel fy (MPa)</string>
     <string name="beam_fy_choose_grade">Choose the steel grade</string>
+    <!-- Code-bounded inputs: the bound, its clause, and the refusal that replaces a clamp -->
+    <string name="code_bound_range">Code bound %1$s to %2$s MPa</string>
+    <string name="code_bound_clause">%1$s · clause %2$s</string>
+    <string name="code_bound_info_desc">Where this bound comes from</string>
+    <string name="code_bound_dialog_title">%1$s: the code\'s bound</string>
+    <string name="code_bound_allowed">Allowed: %1$s to %2$s</string>
+    <string name="code_bound_source_note">Read from the code and recorded in the approved census of code bounds. A value outside it is refused at this field with the clause as the reason; it is never moved to the nearest allowed value.</string>
+    <string name="code_bound_refusal">Outside the code: %3$s allows %1$s to %2$s only</string>
+    <string name="code_bound_entry_label">Value inside the bound</string>
+    <string name="code_bound_step_up">Step up</string>
+    <string name="code_bound_step_down">Step down</string>
+    <string name="code_bound_close">Close</string>
+    <string name="code_bound_no_source">No bound is sourced for this code, so this stays a free entry</string>
+    <string name="code_bounds_legend_bounded">Inputs the code bounds: a choice, and an entry with its limit printed</string>
+    <string name="code_bounds_legend_free">Inputs the code does not bound: free, your value</string>
     <string name="beam_rebar_selection">Rebar Selection</string>
     <string name="beam_design_now">Design Beam Now</string>
     <string name="beam_results_economy">Economy Check</string>

@@ -21,8 +21,10 @@ import com.civileg.app.R
 import com.civileg.app.domain.calculations.ecp.ECP2025FlexureLimits
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.domain.validation.BeamCodeBounds
 import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.compose.components.SteelGradeSelectorRow
+import com.civileg.app.ui.compose.validation.CodeBoundedNumberField
 import com.civileg.app.ui.compose.validation.FormValidationState
 import com.civileg.app.ui.compose.validation.ValidatedNumberField
 import com.civileg.app.ui.theme.AppFontSize
@@ -164,6 +166,13 @@ fun BeamTabContent(
                     selectedGrade = selectedGrade,
                     onGradeSelected = onGradeSelected,
                     errorText = if (gradeNotChosen) stringResource(R.string.beam_fy_choose_grade) else null,
+                    // The grades are a code set, so the sentence they come from is printed under them: the page
+                    // must not offer seven numbers with no way to see where they came from.
+                    boundCaption = if (code == DesignCode.ECP) stringResource(
+                        R.string.code_bound_clause,
+                        BeamCodeBounds.FY.code,
+                        BeamCodeBounds.FY.clause
+                    ) else null,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -243,9 +252,20 @@ fun BeamTabContent(
             }
 
             BeamInputTab.ADDITIONAL -> {
-                ValidatedNumberField(
-                    form, "fcu", values.fcu, stringResource(R.string.beam_fcu_mpa),
-                    { onField("fcu", it) }, Modifier.fillMaxWidth()
+                // The concrete grade is the page's second bounded input: 20 to 60 MPa for reinforced concrete by
+                // clause 2-3-2-1-2, with the bound on the screen and the clause beside it. Under a code whose
+                // concrete-grade clause has not been read, no bound is passed in and the field stays free and says
+                // so, rather than borrowing the Egyptian number.
+                CodeBoundedNumberField(
+                    form = form,
+                    id = "fcu",
+                    value = values.fcu,
+                    label = stringResource(R.string.beam_fcu_mpa),
+                    bound = if (code == DesignCode.ECP) BeamCodeBounds.FCU else null,
+                    onValueChange = { onField("fcu", it) },
+                    modifier = Modifier.fillMaxWidth(),
+                    step = 5.0,
+                    unboundedReason = if (code == DesignCode.ECP) null else stringResource(R.string.code_bound_no_source)
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     ValidatedNumberField(
