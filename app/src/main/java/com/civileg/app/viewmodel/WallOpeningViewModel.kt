@@ -197,7 +197,10 @@ class WallOpeningViewModel @Inject constructor(
                     results = resultsMap,
                     isSafe = res.isSafe,
                     drawingBitmap = drawingBitmap,
-                    calculationNotes = res.calculationSteps,
+                    // The report is English and draws through a Latin font: an Arabic step loses its words there
+                    // and keeps only its numbers, so the export prints the English twins. A restored design written
+                    // before that field falls back to whatever it stored.
+                    calculationNotes = res.calculationStepsEn?.takeIf { it.isNotEmpty() } ?: res.calculationSteps,
                     outputPath = file.absolutePath,
                     openPdfOnComplete = true,
                     assessmentPending = res.status == WallOpeningDesign.Status.NOT_ASSESSED
