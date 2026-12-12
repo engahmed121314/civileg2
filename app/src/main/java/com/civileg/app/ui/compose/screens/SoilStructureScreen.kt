@@ -29,6 +29,7 @@ import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
+import androidx.compose.ui.res.stringResource
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -204,7 +205,7 @@ fun SoilStructureScreen(
                         val context = androidx.compose.ui.platform.LocalContext.current
 
                         AppButton(
-                            label = "تصدير تقرير PDF برو (3 قطاعات)",
+                            label = stringResource(R.string.export_pdf_pro_report),
                             onClick = {
                                 viewModel.exportToPdf(
                                     context = context,
