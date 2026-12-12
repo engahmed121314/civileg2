@@ -1,5 +1,11 @@
 package com.civileg.app.ui.compose.screens
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.PaddingValues
 import com.civileg.app.ui.theme.FrameCanvasColors
 import com.civileg.app.ui.theme.FrameCanvasType
 import android.widget.Toast
@@ -57,6 +63,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -306,106 +313,116 @@ fun FrameWorkspaceScreen(
         Scaffold(
             containerColor = PageBackground,
             topBar = {
-                TopAppBar(
-                    title = {
-                        AppText(
-                            text = stringResource(R.string.frame_title),
-                            fontWeight = FontWeight.Bold,
-                            fontSize = FrameCanvasType.appBar,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                // The bar is a plain row rather than a TopAppBar, so the page's one action keeps its own size
+                // whatever the title is doing. With the title in the title slot, a long Arabic title pushed the Solve
+                // pill off the measured width on a phone, and the control was in the tree but not on the glass.
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(AccentBlue)
+                        .statusBarsPadding()
+                        .padding(horizontal = 6.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = onNavigateBack) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.back),
+                            tint = FrameCanvasColors.onDark
                         )
-                    },
-                    navigationIcon = {
-                        IconButton(onClick = onNavigateBack) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = stringResource(R.string.back),
-                                tint = FrameCanvasColors.onDark
-                            )
-                        }
-                    },
-                    actions = {
-                        IconButton(onClick = { showTables = true }) {
-                            Icon(
-                                Icons.Default.TableChart,
-                                contentDescription = stringResource(R.string.frame_tab_results),
-                                tint = FrameCanvasColors.onDark
-                            )
-                        }
-                        IconButton(onClick = { showMoreMenu = true }) {
-                            Icon(
-                                Icons.Default.MoreVert,
-                                contentDescription = stringResource(R.string.frame_more_actions),
-                                tint = FrameCanvasColors.onDark
-                            )
-                        }
-                        Surface(
-                            modifier = Modifier
-                                .padding(end = 8.dp)
-                                .height(38.dp)
-                                .clickable(enabled = nodes.size >= 2 && members.isNotEmpty()) {
-                                    viewModel.solveFrame()
-                                },
-                            color = AccentBlue,
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    Icons.Default.PlayArrow,
-                                    contentDescription = null,
-                                    tint = FrameCanvasColors.onDark,
-                                    modifier = Modifier.size(17.dp)
-                                )
-                                Spacer(Modifier.width(4.dp))
-                                AppText(
-                                    text = t("حل", "Solve"),
-                                    color = FrameCanvasColors.onDark,
-                                    fontSize = FrameCanvasType.subtitle,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
-                        DropdownMenu(expanded = showMoreMenu, onDismissRequest = { showMoreMenu = false }) {
-                            DropdownMenuItem(
-                                text = { AppText(t("المدخلات والجداول", "Inputs and tables")) },
-                                onClick = { showMoreMenu = false; showDataPanel = true }
-                            )
-                            DropdownMenuItem(
-                                text = { AppText(t("حفظ", "Save")) },
-                                onClick = { showMoreMenu = false; showSaveDialog = true }
-                            )
-                            DropdownMenuItem(
-                                text = { AppText(t("فتح", "Open")) },
-                                onClick = { showMoreMenu = false; showOpenDialog = true }
-                            )
-                            DropdownMenuItem(
-                                text = { AppText(t("تراجع", "Undo")) },
-                                onClick = { showMoreMenu = false; viewModel.undo() }
-                            )
-                            DropdownMenuItem(
-                                text = { AppText(t("إعادة", "Redo")) },
-                                onClick = { showMoreMenu = false; viewModel.redo() }
-                            )
-                            DropdownMenuItem(
-                                text = { AppText(stringResource(R.string.frame_export_pdf)) },
-                                onClick = { showMoreMenu = false; exportPdf() }
-                            )
-                            DropdownMenuItem(
-                                text = { AppText(stringResource(R.string.frame_export_csv)) },
-                                onClick = { showMoreMenu = false; exportCsv() }
-                            )
-                            DropdownMenuItem(
-                                text = { AppText(stringResource(R.string.frame_export_dxf)) },
-                                onClick = { showMoreMenu = false; exportDxf() }
-                            )
-                        }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = AccentBlue)
-                )
+                    }
+                    AppText(
+                        text = stringResource(R.string.frame_title),
+                        color = FrameCanvasColors.onDark,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = FrameCanvasType.appBar,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(horizontal = 4.dp)
+                    )
+                    IconButton(onClick = { showTables = true }) {
+                        Icon(
+                            Icons.Default.TableChart,
+                            contentDescription = stringResource(R.string.frame_tab_results),
+                            tint = FrameCanvasColors.onDark
+                        )
+                    }
+                    IconButton(onClick = { showMoreMenu = true }) {
+                        Icon(
+                            Icons.Default.MoreVert,
+                            contentDescription = stringResource(R.string.frame_more_actions),
+                            tint = FrameCanvasColors.onDark
+                        )
+                    }
+                    // One clickable node carrying the label: a press and a label on separate nodes is a control a
+                    // screen reader and a device test both have to guess at.
+                    Button(
+                        onClick = { viewModel.solveFrame() },
+                        enabled = nodes.size >= 2 && members.isNotEmpty(),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = FrameCanvasColors.accentDeep,
+                            contentColor = FrameCanvasColors.onDark,
+                            disabledContainerColor = FrameCanvasColors.accentDeep.copy(alpha = 0.55f),
+                            disabledContentColor = FrameCanvasColors.onDark.copy(alpha = 0.7f)
+                        ),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier
+                            .height(38.dp)
+                            .padding(end = 4.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.PlayArrow,
+                            contentDescription = null,
+                            modifier = Modifier.size(17.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        AppText(
+                            text = stringResource(R.string.frame_solve),
+                            color = FrameCanvasColors.onDark,
+                            fontSize = FrameCanvasType.subtitle,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
+                        )
+                    }
+                    DropdownMenu(expanded = showMoreMenu, onDismissRequest = { showMoreMenu = false }) {
+                        DropdownMenuItem(
+                            text = { AppText(t("المدخلات والجداول", "Inputs and tables")) },
+                            onClick = { showMoreMenu = false; showDataPanel = true }
+                        )
+                        DropdownMenuItem(
+                            text = { AppText(t("حفظ", "Save")) },
+                            onClick = { showMoreMenu = false; showSaveDialog = true }
+                        )
+                        DropdownMenuItem(
+                            text = { AppText(t("فتح", "Open")) },
+                            onClick = { showMoreMenu = false; showOpenDialog = true }
+                        )
+                        DropdownMenuItem(
+                            text = { AppText(t("تراجع", "Undo")) },
+                            onClick = { showMoreMenu = false; viewModel.undo() }
+                        )
+                        DropdownMenuItem(
+                            text = { AppText(t("إعادة", "Redo")) },
+                            onClick = { showMoreMenu = false; viewModel.redo() }
+                        )
+                        DropdownMenuItem(
+                            text = { AppText(stringResource(R.string.frame_export_pdf)) },
+                            onClick = { showMoreMenu = false; exportPdf() }
+                        )
+                        DropdownMenuItem(
+                            text = { AppText(stringResource(R.string.frame_export_csv)) },
+                            onClick = { showMoreMenu = false; exportCsv() }
+                        )
+                        DropdownMenuItem(
+                            text = { AppText(stringResource(R.string.frame_export_dxf)) },
+                            onClick = { showMoreMenu = false; exportDxf() }
+                        )
+                    }
+                }
             }
         ) { padding ->
             Column(modifier = Modifier.padding(padding).fillMaxSize()) {
@@ -818,10 +835,15 @@ private fun FrameCanvasOverlay(
     Column(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp)) {
             Row(verticalAlignment = Alignment.Top) {
+                // The model summary carries a stable description of its own. It is drawn only when a model exists, so it
+                // is the page's positive statement that there is one - the tool hint beside it is drawn on an unsolved
+                // page whether or not anything has been drawn yet, so it can never stand for that.
+                val summaryLabel = stringResource(R.string.frame_model_summary)
                 Surface(
                     color = ChipBackground,
                     shape = RoundedCornerShape(10.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, ChipBorder)
+                    border = androidx.compose.foundation.BorderStroke(1.dp, ChipBorder),
+                    modifier = Modifier.semantics { contentDescription = summaryLabel }
                 ) {
                     AppText(
                         text = summary,
