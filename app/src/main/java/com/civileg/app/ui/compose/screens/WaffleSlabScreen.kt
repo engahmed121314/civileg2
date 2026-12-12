@@ -308,7 +308,19 @@ fun WaffleSlabScreen(
                 // ── Results ───────────────────────────────────────────
                 result?.let { res ->
                     item {
-                        ResultDataCard(stringResource(R.string.wfs_review), listOf(stringResource(R.string.wfs_status) to stringResource(if (res.hasFailedChecks) R.string.wfs_fail else R.string.wfs_incomplete)), icon = Icons.Default.Info)
+                        // The status line carries the result's own verdict, in the same precedence the exported report
+                        // uses. It used to print "Listed checks passed" whenever no check had failed, which is true of a
+                        // case the page refused to design: no check failed because no check ran. A refusal now says it
+                        // was not designed, with the reason the engine gave, and a result carrying no check at all says
+                        // that rather than passing over an empty set.
+                        val statusText = when {
+                            res.hasFailedChecks -> stringResource(R.string.wfs_fail)
+                            res.refusalReason != null ->
+                                stringResource(R.string.wfs_not_designed, res.refusalReason.orEmpty())
+                            res.safetyChecks.isEmpty() -> stringResource(R.string.wfs_no_checks)
+                            else -> stringResource(R.string.wfs_incomplete)
+                        }
+                        ResultDataCard(stringResource(R.string.wfs_review), listOf(stringResource(R.string.wfs_status) to statusText), icon = Icons.Default.Info)
                     }
 
                     // ── Drawing ───────────────────────────────────────────
