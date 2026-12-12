@@ -48,10 +48,16 @@ class CombinedFootingRefusalStateTest {
      * fixed time, and the caller's assertion then runs against a settled state.
      */
     private fun CombinedFootingViewModel.awaitSettled(timeoutMs: Long = 15_000) {
+        // Wait for a CHANGE, not for a settled-looking state: after a refusal the previous result is still in place
+        // until the coroutine clears it, so "result != null" would return on the stale value and the assertion would
+        // read the old design.
+        val start = uiState.value
         val deadline = System.currentTimeMillis() + timeoutMs
         while (System.currentTimeMillis() < deadline) {
             val s = uiState.value
-            if (s.result != null || s.footingDesignResult != null || s.errors.isNotEmpty()) return
+            if (s.errors.isNotEmpty() || s.result !== start.result ||
+                s.footingDesignResult !== start.footingDesignResult
+            ) return
             Thread.sleep(20)
         }
     }
