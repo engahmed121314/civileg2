@@ -54,7 +54,11 @@ class BeamSteelTakeoffRefusalTest {
     @Test fun validInputsStillWeighSoTheRefusalDoesNotCreep() {
         assertEquals(70.3, of().totalKg, 0.05)
         assertEquals(25, of().line("3")!!.count) // an omitted mid spacing means one spacing over one zone, not 50 mm
-        assertEquals(83.2, of(supportSpacing = 100.0, midSpacing = 200.0, zone = 1250.0).totalKg, 0.1)
+        // 5000 span, 250x600, 5Ø16 / 2Ø12 / Ø10 over a 1250 zone at 100 and 200: bottom 5 x 4.90 m x 1.578 kg/m =
+        // 38.67, top 2 x 4.90 x 0.888 = 8.70, stirrups 37 x 1.49 m x 0.617 = 33.99, and the three add to 81.35. The
+        // count is 37 because that is what the elevation draws; the closed form counted 39 and this line read 83.19,
+        // the two extra stirrups being the boundary one it charged to both runs.
+        assertEquals(81.35, of(supportSpacing = 100.0, midSpacing = 200.0, zone = 1250.0).totalKg, 0.1)
         // a beam with no top set is valid: no line, not a refusal
         assertEquals(2, of(topDia = 0.0, topCount = 0).lines.size)
     }

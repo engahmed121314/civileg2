@@ -115,17 +115,30 @@ class DesignRepositoryImpl(
     }
 
     override suspend fun saveBeamDesign(projectId: Long, name: String, result: Any, codeUsed: String) {
-        val f = extractFields(result)
+        // A beam's reinforcement is a bar object in the result, not a string. extractFields declares text, so Gson met
+        // an object and threw "Expected a string but was BEGIN_OBJECT" before anything was saved: no beam could be
+        // saved at all, and the record's own test could not reopen one. The typed result is here, so the row's text is
+        // asked of the bar itself - its own barString and the stirrup's own description - and the shared extractor is
+        // not asked for a shape a beam does not have. Every other element still goes through extractFields unchanged.
+        val beamResult = result as? CalculatorEngine.BeamResult
+        val f = if (beamResult == null) extractFields(result) else ResultFields(
+            isSafe = beamResult.isSafe, utilizationRatio = beamResult.utilizationRatio,
+            concreteVolume = beamResult.concreteVolume, steelWeight = beamResult.steelWeight,
+            cost = beamResult.cost, width = beamResult.width, depth = beamResult.depth,
+            span = beamResult.span, appliedMoment = beamResult.appliedMoment,
+            reinforcementBottom = beamResult.reinforcementBottom.barString,
+            stirrups = beamResult.stirrups.description
+        )
         saveGeneralDesign(projectId, DesignType.BEAM, name, f.isSafe, f.utilizationRatio,
             f.concreteVolume, f.steelWeight, f.cost, result, codeUsed, beamInputData(result))
-        val beam = Beam(
+        val beamRow = Beam(
             projectId = projectId, span = 5.0, load = f.appliedMoment, fcu = 25.0, fy = 360.0,
             width = f.width, depth = f.depth,
             reinforcement = f.reinforcementBottom, stirrups = f.stirrups,
             concreteVolume = f.concreteVolume, steelWeight = f.steelWeight, cost = f.cost,
             utilizationRatio = f.utilizationRatio
         )
-        beamDao.insertBeam(beam)
+        beamDao.insertBeam(beamRow)
     }
 
     override suspend fun saveSlabDesign(projectId: Long, name: String, result: Any, codeUsed: String) {

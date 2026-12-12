@@ -12,6 +12,7 @@ import com.civileg.app.domain.calculations.SlendernessClassifier
 import com.civileg.app.domain.calculations.column.ColumnSlendernessInputs
 import com.civileg.app.domain.calculations.ecp.EcpColumnRules
 import com.civileg.app.domain.calculations.BeamDesignEngine
+import com.civileg.app.domain.calculations.beam.BeamBarCurtailment
 import com.civileg.app.domain.calculations.aci.AISCSteelDesignEngine
 import com.civileg.app.domain.calculations.aci.PhiFlexure
 import com.civileg.app.domain.calculations.aci.SteelWindEngine
@@ -213,7 +214,17 @@ class CalculatorEngine @Inject constructor(
         val shearCodeReview: @RawValue BeamShearCodeReview.Review? = null,
         val codeAcceptanceComplete: Boolean = false,
         /** Bent-up bars of a simply supported beam, placed by code rules; stirrups above are NOT reduced for them. */
-        val bentUp: com.civileg.app.domain.calculations.beam.BeamBentUpBars.Result? = null
+        val bentUp: com.civileg.app.domain.calculations.beam.BeamBentUpBars.Result? = null,
+        /**
+         * Bottom-bar curtailment of the span: which bars stop short of the supports and where. Null on a result saved
+         * before this field existed, which is not the same as a beam whose bars all run through.
+         */
+        val curtailment: com.civileg.app.domain.calculations.beam.BeamBarCurtailment.Result? = null,
+        /**
+         * The hanger bars: the top steel in the span that holds the stirrup cage, the As it was sized off, and whether
+         * the designed top steel already covers it. Null on a result saved before this field existed.
+         */
+        val hanger: com.civileg.app.domain.calculations.beam.BeamHanger? = null
     ) : Parcelable
 
     @Parcelize
@@ -2403,6 +2414,102 @@ class CalculatorEngine @Inject constructor(
             val bentAngle = Math.toRadians(bentUpScheduled!!.angleDeg)
             bentUpInclines * bentUpScheduled.riseMm * (1.0 / kotlin.math.sin(bentAngle) - 1.0 / kotlin.math.tan(bentAngle))
         } else 0.0
+        // Bottom-bar curtailment: the bars that are not needed at the support stop where the bars that stay carry the
+        // moment, extended by the larger of d and 0.3 d + 10 db. The cut-off is solved on this case's own actions (the
+        // same moment at the support and shear at it the bends are placed against) and with the design's own flexure
+        // formula, so the length is the one this beam's reinforcement was designed from rather than a second opinion
+        // about it. No span fraction stands in for a length that could not be solved: a case that cannot be solved says
+        // so, and the sheet prints the reason.
+        // The hanger group: top steel in the span holding the stirrup cage, sized off the bottom steel provided at
+        // mid-span rather than off a fraction of the bottom bar count. Reported, not applied - raising the top layer
+        // moves a capacity check and a weight, and that is its own step.
+        val hanger = com.civileg.app.domain.calculations.beam.BeamHanger.of(
+            mainAsMm2 = bottomRes.astProvided,
+            barDiaMm = maxOf(12.0, preferredDiameter - 4.0),
+            asDesignedTopMm2 = topRes.astProvided
+        )
+
+        val curtailment = run {
+            val staying = (bottomRes.numberOfBars - bentUpCount).coerceAtLeast(0)
+            val kept = BeamBarCurtailment.keptFullLength(staying)
+            val curtailedBars = staying - kept
+            val asKept = if (bottomRes.numberOfBars > 0) bottomRes.astProvided * kept / bottomRes.numberOfBars else 0.0
+            // The sagging moment on the case's own diagram, x in metres from the support axis the bends are measured from.
+            fun saggingMomentKnM(x: Double) = -topMoment + vu * x - wu * x * x / 2.0
+            val halfSpanM = span / 2.0
+            val xMaxM = if (wu > 0.0) minOf(vu / wu, span) else halfSpanM
+            val maxMoment = maxOf(0.0, saggingMomentKnM(xMaxM))
+            // The extension past the cut-off. ECP 203/2025 4-2-5-4 (a) prints it for a point of zero moment as the
+            // larger of (0.3 d + 10 db), (0.3 d + L/20) and d; the figure numbered 25-4 labels the same distance as
+            // (0.7 d or 10 db) or L/20. The print disagrees about one distance, so the greater of every term either
+            // reading carries is taken and the sheet says which two it chose between. None of it is 4-2-5-3's own:
+            // the positive-moment clause prints no extension.
+            val ext = maxOf(
+                effectiveDepth,
+                0.3 * effectiveDepth + 10.0 * bottomRes.barDiameter,
+                0.3 * effectiveDepth + span * 1000.0 / 20.0,
+                0.7 * effectiveDepth,
+                10.0 * bottomRes.barDiameter,
+                span * 1000.0 / 20.0
+            )
+            val nought = "%.0f"
+            when {
+                // A propped cantilever has a hogging moment at one end and none at the other, and a cantilever is in
+                // hogging over its whole length: neither has the symmetric sagging cut-off this row prices, so neither
+                // gets a number here.
+                supportType == SupportType.FIXED_HINGED || supportType == SupportType.CANTILEVER ->
+                    BeamBarCurtailment.notComputable(
+                        "The span is not symmetric about mid-span (a propped cantilever carries hogging at one end only, a cantilever over its whole length), so the two cut-offs are not the same length and this row is not computed.",
+                        kept, ext, maxMoment
+                    )
+                staying <= 0 || curtailedBars <= 0 -> BeamBarCurtailment.noneNeeded(
+                    "All $staying bottom bars run into the support: at least one third of the layer, and never fewer than two, must, so no bar is free to stop short.",
+                    kept, maxMoment
+                )
+                asKept <= 0.0 -> BeamBarCurtailment.notComputable(
+                    "The bars that stay have no steel area to solve a cut-off against.", kept, ext, maxMoment
+                )
+                else -> {
+                    // The steel this section requires at x, from the design's own flexure formula. It rises from the
+                    // support to the point of maximum moment, so the largest x at which it is still within the area of
+                    // the bars that stay is the point past which those bars carry the moment on their own.
+                    fun requiredAsAt(x: Double) = designFlexure(saggingMomentKnM(x), effectiveDepth).astRequired
+                    val asAtSupport = requiredAsAt(0.0)
+                    if (asKept < asAtSupport) BeamBarCurtailment.notComputable(
+                        "The $kept bars that stay are below the minimum steel at the support face (" + nought.format(asKept) +
+                            " against " + nought.format(asAtSupport) + " mm2), so no bar may stop short of it.",
+                        kept, ext, maxMoment
+                    ) else if (requiredAsAt(halfSpanM) <= asKept) BeamBarCurtailment.noneNeeded(
+                        "The $kept bars that stay carry the moment over the whole span (" + nought.format(asKept) +
+                            " mm2 against " + nought.format(requiredAsAt(halfSpanM)) + " mm2 required at mid-span), so every bar runs the full length.",
+                        kept, maxMoment, saggingMomentKnM(halfSpanM)
+                    ) else {
+                        var lo = 0.0
+                        var hi = halfSpanM
+                        repeat(60) {
+                            val mid = (lo + hi) / 2.0
+                            if (requiredAsAt(mid) <= asKept) lo = mid else hi = mid
+                        }
+                        val cutMm = lo * 1000.0 + ext
+                        val barMm = span * 1000.0 - 2.0 * cutMm
+                        if (cutMm >= span * 1000.0 / 2.0 || barMm <= 0.0) BeamBarCurtailment.noneNeeded(
+                            "The cut-off falls at " + nought.format(cutMm) + " mm from the support axis, at or past mid-span, so a curtailed bar would be no shorter than a full one.",
+                            kept, maxMoment, saggingMomentKnM(lo)
+                        ) else BeamBarCurtailment.Result(
+                            status = BeamBarCurtailment.Status.CURTAILED,
+                            barsKeptFullLength = kept,
+                            barsCurtailed = curtailedBars,
+                            cutFromSupportAxisMm = cutMm,
+                            curtailedBarLengthMm = barMm,
+                            extensionMm = ext,
+                            momentAtCutKnM = saggingMomentKnM(lo),
+                            maxMomentKnM = maxMoment
+                        )
+                    }
+                }
+            }
+        }
+
         val steelTakeoff = BeamSteelTakeoff.of(
             spanMm = span * 1000.0,
             widthMm = width,
@@ -2421,11 +2528,13 @@ class CalculatorEngine @Inject constructor(
             fcuMpa = fcu,
             bentUpCount = bentUpCount,
             bentUpDiaMm = bentUpScheduled?.barDiaMm ?: 0.0,
-            bentUpExtraMm = bentUpExtraMm
+            bentUpExtraMm = bentUpExtraMm,
+            curtailment = curtailment
         )
-        val bottomBarWeight = steelTakeoff.kg("1") + steelTakeoff.kg("5")
-        val topBarWeight = steelTakeoff.kg("2")
-        val stirrupWeight = steelTakeoff.kg("3") + steelTakeoff.kg("4")
+        val bottomBarWeight = steelTakeoff.kg(BeamSteelTakeoff.Marks.BOTTOM) +
+            steelTakeoff.kg(BeamSteelTakeoff.Marks.BENT_UP) + steelTakeoff.kg(BeamSteelTakeoff.Marks.BOTTOM_CURTAILED)
+        val topBarWeight = steelTakeoff.kg(BeamSteelTakeoff.Marks.TOP)
+        val stirrupWeight = steelTakeoff.kg(BeamSteelTakeoff.Marks.STIRRUP) + steelTakeoff.kg(BeamSteelTakeoff.Marks.INTERNAL_LEGS)
         val totalSteelWeight = steelTakeoff.totalKg
         val cost = 0.0  // not priced: no verified unit rates; a cost exists only from user-entered prices
 
@@ -2558,7 +2667,9 @@ class CalculatorEngine @Inject constructor(
             warnings = warnings + "\u062a\u0631\u0643\u064a\u0628 \u0627\u0644\u0623\u062d\u0645\u0627\u0644 \u0627\u0644\u0645\u0633\u062a\u062e\u062f\u0645 \u0641\u064a \u0627\u0644\u062a\u0635\u0645\u064a\u0645: " + loadCombination.description,
             codeNotes = codeNotes + "Design load combination applied: " + loadCombination.description + " (" + loadCombination.name + ")",
             calculationSteps = steps,
-            bentUp = bentUp
+            bentUp = bentUp,
+            curtailment = curtailment,
+            hanger = hanger
         )
     }
 
