@@ -3602,6 +3602,11 @@ object ElementDxfDrawings {
         }
         val fit = SheetPaper.fit(SheetPaper.A4_LANDSCAPE, widthMm + 2.0 * pad, band.extentHeightMm)
         val th = band.th
+        // The text the builders wrote before this point is still queued, because its size depends on the scale this
+        // fit just settled. Writing it here does two things: it puts the sheet's body text at 2.5 mm on the paper,
+        // and it lets the frame be placed on a content box that includes that text instead of one that stops short
+        // of it.
+        flushSheetText(fit.denominator)
         flushDimensionText(th * 0.85)
         val noteTextH = th * 0.78
         val notePitch = th * 1.45
@@ -3618,7 +3623,8 @@ object ElementDxfDrawings {
             // printed as two TEXT records. line1 stays one string here, and the scale a client reads is the field.
             subtitle = line1,
             scaleText = fit.scaleLabel,
-            extraBottom = band.extra
+            extraBottom = band.extra,
+            denominator = fit.denominator
         )
         var y = band.notesTop
         if (line2.isNotBlank()) addText(widthMm * 0.55, y, line2, th * 0.8, "TEXT")
