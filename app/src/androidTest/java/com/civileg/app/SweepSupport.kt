@@ -407,7 +407,11 @@ object PageLabels {
      */
     val pdfTag: Map<String, List<String>> = mapOf(
         "steel" to listOf("steel_pdf_report_bolt"),
-        "raft" to listOf("raft_pdf_report")
+        "raft" to listOf("raft_pdf_report"),
+        // The strip page's button reads export_pdf, whose Arabic is "\u062a\u0635\u062f\u064a\u0631 \u062a\u0642\u0631\u064a\u0631 \u0627\u0644\u062a\u0635\u0645\u064a\u0645 (PDF)". It was matched on the
+        // default "\u062a\u0642\u0631\u064a\u0631 PDF", which is not a substring of that, so its PDF step would have timed out the first
+        // time anyone ran it. Tagged rather than given a literal: a tag does not move when the copy does.
+        "strip" to listOf("strip_pdf_report")
     )
 
     val pdfLiteral: Map<String, List<String>> = mapOf(
