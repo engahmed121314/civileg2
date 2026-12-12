@@ -8,10 +8,7 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onRoot
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -41,21 +38,30 @@ class TestTagResourceIdTest {
 
     private val probeTag = "field_probe"
 
-    /** Every resource id the accessibility tree below [host] publishes, the root node included. */
+    /**
+     * Every resource id the accessibility tree below [host] publishes, the root node included.
+     *
+     * The walk starts at the provider's host node and descends with [AccessibilityNodeInfo.getChild], which is the only
+     * way to reach a child: a node carries no child id to look up, so the queue holds nodes, not virtual view ids.
+     */
     private fun publishedResourceIds(host: View): Set<String> {
         val provider: AccessibilityNodeProvider = checkNotNull(host.accessibilityNodeProvider) {
             "the compose view publishes no accessibility node provider"
         }
         val found = LinkedHashSet<String>()
-        val pending = ArrayDeque<Int>()
-        val visited = HashSet<Int>()
-        pending.add(AccessibilityNodeProvider.HOST_VIEW_ID)
+        val root: AccessibilityNodeInfo = checkNotNull(
+            provider.createAccessibilityNodeInfo(AccessibilityNodeProvider.HOST_VIEW_ID)
+        ) { "the accessibility provider returned no host node" }
+        val pending = ArrayDeque<AccessibilityNodeInfo>()
+        val visited = HashSet<AccessibilityNodeInfo>()
+        pending.add(root)
         while (pending.isNotEmpty()) {
-            val id = pending.removeFirst()
-            if (!visited.add(id)) continue
-            val info: AccessibilityNodeInfo = provider.createAccessibilityNodeInfo(id) ?: continue
+            val info = pending.removeFirst()
+            if (!visited.add(info)) continue
             info.viewIdResourceName?.let { found.add(it) }
-            for (index in 0 until info.childCount) pending.add(info.getChildId(index))
+            for (index in 0 until info.childCount) {
+                info.getChild(index)?.let { pending.add(it) }
+            }
         }
         return found
     }
@@ -74,14 +80,19 @@ class TestTagResourceIdTest {
         }
         rule.waitForIdle()
 
-        val rootConfig = rule.onRoot().fetchSemanticsNode().config
-        assertTrue(
-            "the composition root does not carry testTagsAsResourceId",
-            rootConfig.getOrNull(SemanticsProperties.TestTagsAsResourceId) == true
-        )
+        // No assertion on the root's semantics config here: the key behind `testTagsAsResourceId` is not reachable from
+        // a test in this Compose version, and the property that would be read is the same one the modifier sets. The
+        // behavioural pair below is the evidence instead - with the modifier the tag is published, without it nothing is.
         val ids = publishedResourceIds(checkNotNull(host) { "the composition published no host view" })
         assertTrue(
-            "the test tag is not published as a resource id; ids published: $ids",
+            "the test tag is not published as a resource id; ids published: $ids" +
+                if (ids.isEmpty()) {
+                    " - an empty set with the modifier applied means this environment is not publishing accessibility" +
+                        " nodes at all (a Robolectric limitation), not that the app is missing the flag: check that" +
+                        " before changing the app"
+                } else {
+                    ""
+                },
             ids.contains(probeTag)
         )
     }
