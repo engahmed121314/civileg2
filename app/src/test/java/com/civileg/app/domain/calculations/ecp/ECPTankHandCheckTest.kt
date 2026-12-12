@@ -240,6 +240,28 @@ class ECPTankHandCheckTest {
         assertTrue(atThirty.codeRefs.none { it.contains("WALL VERTICAL MINIMUM") })
     }
 
+    /** Ac,req as this app reads it: b x d_req at Table 4-1's kMax, so the 0.50% floor is 0.005 x that area. */
+    @Test fun verticalFloorFollowsAcReqFromTable41KMax() {
+        val e = ECPTank()
+        // Mu 100 kN.m/m, fcu 35, fy 400: kMax = 0.189 / 1.5 = 0.126, d_req = sqrt(100e6 / (0.126 x 35 x 1000)) = 150.6 mm
+        assertEquals(753.0, e.verticalFloorAcReq(1000.0, 100e6, 35.0, 400.0), 0.5)
+        assertEquals(14000.0, e.verticalCapGross(1000.0, 350.0), 1e-9)   // 4% of b.t at t = 350
+    }
+
+    /** The four limits 6-5-2-2-1 puts on the vertical steel are rows on the page, and the hand case passes all four. */
+    @Test fun theFourVerticalClauseLimitsAreRowsAndPassOnTheHandCase() {
+        val c = ECPTank().calculateTank(6000.0, 6000.0, 4000.0, 3500.0, 35.0, 400.0, TankType.CIRCULAR_ELEVATED)
+        val floor = c.safetyChecks.first { it.name == "Wall Vertical Steel, Both Faces vs 0.50% of Ac,req" }
+        assertEquals(471.8, floor.limit, 1.0)      // 0.005 x 1000 x d_req, d_req = sqrt(39.26e6 / (0.126 x 35 x 1000))
+        assertEquals(1570.8, floor.value, 1.0)     // 2 x 785.4 provided, ten 10 mm bars a metre on each face
+        assertTrue(floor.isSafe)
+        assertTrue(c.safetyChecks.first { it.name == "Wall Vertical Steel, Both Faces vs 4% of b.t" }.isSafe)
+        assertTrue(c.safetyChecks.first { it.name == "Wall Vertical Bar Diameter" }.isSafe)
+        assertTrue(c.safetyChecks.first { it.name == "Wall Vertical Spacing" }.isSafe)
+        // The floor does not govern on this case: the 0.40% two-face rule and the 4-3-2-7 band are both above it.
+        assertTrue(floor.value > floor.limit)
+    }
+
     @Test fun circularIsNeverUnqualifiedSafe() {
         val res = ECPTank().calculateTank(5000.0, 5000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.CIRCULAR_GROUND, ECP_TEST_COVER)
         assertFalse(res.assessmentComplete)
