@@ -923,13 +923,23 @@ class PageArtifactTest {
         }
         for ((label, value) in s.labels) k.setField(label, value)
         for (text in s.preDesignTexts) {
-            // The label is not the control and has no clickable ancestor: the waffle page puts a RadioButton and its
-            // label side by side in a Row, so the clickable node is the label's SIBLING. tapClickable looks for an
-            // ancestor and then falls back to clicking the text itself, which is a no-op - the first attempt at this
-            // page tapped nothing and the page was never asked to design.
+            // The label is not the control: the waffle page puts a RadioButton and its label side by side in a Row,
+            // so the clickable node is the label's SIBLING, not an ancestor. Tapping the text itself is a no-op that
+            // fails silently, which is how the first two runs of this page blamed the page for the case's mistake.
             val label = k.L(text)
             val sibling = androidx.compose.ui.test.hasAnySibling(label) and hasClickAction()
-            if (k.exists(sibling)) k.tap(sibling) else k.tapClickable(label)
+            val ancestor = hasClickAction() and hasAnyDescendant(label)
+            when {
+                k.exists(sibling) -> k.tap(sibling)
+                k.exists(ancestor) -> k.tap(ancestor)
+                // No clickable node at all: say so and stop. Falling back to a tap on the label is a tap that cannot
+                // work, and it fails silently - the page simply never designs and the run blames the page.
+                else -> {
+                    k.failures += "PRE-DESIGN: '" + text + "' has no clickable node, so the page was never asked to " +
+                        "design and nothing after this point is evidence about it"
+                    return
+                }
+            }
         }
         for ((label, value) in s.labelsSub) setFieldSub(k, label, value)
         for ((label, index, value) in s.rows) setFieldAt(k, label, index, value)
