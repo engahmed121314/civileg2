@@ -60,6 +60,12 @@ jobs:
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
+        with:
+          # No transforms cache: a stale instrumented bcprov-jdk18on 1.85 entry failed every Gradle
+          # invocation at configuration, on every branch and on master. See the commit that added this.
+          gradle-home-cache-excludes: |
+            caches/*/transforms
+            caches/transforms-*
 
       # The androidTest Kotlin task is named explicitly rather than left to the assemble task's own
       # dependencies. It is the task that broke a lane at 19:26 with one unresolved reference, and a job
@@ -87,6 +93,12 @@ jobs:
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
+        with:
+          # No transforms cache: a stale instrumented bcprov-jdk18on 1.85 entry failed every Gradle
+          # invocation at configuration, on every branch and on master. See the commit that added this.
+          gradle-home-cache-excludes: |
+            caches/*/transforms
+            caches/transforms-*
 
       # Lint always runs to completion so the report exists for the budget
       # check and the uploaded artifacts, even when errors are found.
@@ -158,6 +170,12 @@ jobs:
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
+        with:
+          # No transforms cache: a stale instrumented bcprov-jdk18on 1.85 entry failed every Gradle
+          # invocation at configuration, on every branch and on master. See the commit that added this.
+          gradle-home-cache-excludes: |
+            caches/*/transforms
+            caches/transforms-*
 
       # Pin the one Robolectric runtime artifact (android-all-instrumented for
       # SDK 34, the only SDK the unit tests configure) into a local directory
@@ -270,6 +288,12 @@ jobs:
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
+        with:
+          # No transforms cache: a stale instrumented bcprov-jdk18on 1.85 entry failed every Gradle
+          # invocation at configuration, on every branch and on master. See the commit that added this.
+          gradle-home-cache-excludes: |
+            caches/*/transforms
+            caches/transforms-*
 
       - name: Build debug APK
         run: ./gradlew assembleFreeDebug assemblePlayDebug --no-daemon
@@ -303,6 +327,12 @@ jobs:
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
+        with:
+          # No transforms cache: a stale instrumented bcprov-jdk18on 1.85 entry failed every Gradle
+          # invocation at configuration, on every branch and on master. See the commit that added this.
+          gradle-home-cache-excludes: |
+            caches/*/transforms
+            caches/transforms-*
 
       - name: Enable KVM
         run: |
