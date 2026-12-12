@@ -13,6 +13,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -301,7 +302,7 @@ private fun PlanCanvas(
                 }
             }
 
-        Canvas(Modifier.fillMaxSize().then(gesture)) {
+        Canvas(Modifier.fillMaxSize().then(gesture).testTag("plan_2d_canvas")) {
             fun pt(xMm: Double, yMm: Double) = Offset(
                 (size.width / 2f + pan.x + (xMm - midX) * scale).toFloat(),
                 (size.height / 2f + pan.y - (yMm - midY) * scale).toFloat()
