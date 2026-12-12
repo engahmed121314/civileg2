@@ -1286,7 +1286,7 @@ class AISCSteelDesignEngine {
         trace.add("   λw = ${"%.2f".format(classification.webSlenderness)} (Limit λp = 3.76√(E/Fy) = 106.3)")
 
         // ---- Strong axis flexure (F2, F3, F4, F6, F7) ----
-        val Mnx = calculateNominalMomentX(section, grade, Lb, Cb, isLaterallyBraced, classification, warnings, codeNotes)
+        val Mnx = calculateNominalMomentX(section, grade, Lb, Cb, isLaterallyBraced, classification, warnings, codeNotes, codeNotesEn)
         val phiMnx = PHI_FLEXURE * Mnx
         trace.add("2. العزم الإسمي Mn_x = ${"%.1f".format(Mnx)} kN.m")
         trace.add("   φMn_x = 0.9 × Mn_x = ${"%.1f".format(phiMnx)} kN.m")
@@ -1297,12 +1297,12 @@ class AISCSteelDesignEngine {
         trace.add("3. العزم الإسمي Mn_y = ${"%.1f".format(Mny)} kN.m")
 
         // ---- Shear (Chapter G) ----
-        val phiVnx = calculateShearCapacityX(section, grade, warnings, codeNotes)
+        val phiVnx = calculateShearCapacityX(section, grade, warnings, codeNotes, codeNotesEn)
         trace.add("4. مقاومة القص φVn_x = ${"%.1f".format(phiVnx)} kN")
 
         // ---- LTB capacity (reported separately) ----
         val ltbCapacity = if (Lb > 0 && !isLaterallyBraced) {
-            calculateLTBCapacity(section, grade, Lb, Cb, classification, codeNotes)
+            calculateLTBCapacity(section, grade, Lb, Cb, classification, codeNotes, codeNotesEn)
         } else {
             Mnx  // No LTB concern
         }
@@ -1359,16 +1359,17 @@ class AISCSteelDesignEngine {
         isLaterallyBraced: Boolean,
         classification: SectionClassification,
         warnings: MutableList<String>,
-        codeNotes: MutableList<String>
+        codeNotes: MutableList<String>,
+        codeNotesEn: MutableList<String>
     ): Double {
         val Fy = grade.fy
 
         return when (section) {
             is SteelSectionType.ISection -> {
-                calculateMomentISection(section, Fy, Lb, Cb, isLaterallyBraced, classification, codeNotes)
+                calculateMomentISection(section, Fy, Lb, Cb, isLaterallyBraced, classification, codeNotes, codeNotesEn)
             }
             is SteelSectionType.CSection -> {
-                calculateMomentCSection(section, Fy, Lb, Cb, isLaterallyBraced, classification, codeNotes)
+                calculateMomentCSection(section, Fy, Lb, Cb, isLaterallyBraced, classification, codeNotes, codeNotesEn)
             }
             is SteelSectionType.RHS -> {
                 // AISC F6: Rectangular HSS
@@ -1391,7 +1392,7 @@ class AISCSteelDesignEngine {
             }
             is SteelSectionType.TSection -> {
                 // AISC F4: Singly symmetric I-shapes (T-sections)
-                calculateMomentTSection(section, Fy, Lb, Cb, isLaterallyBraced, classification, codeNotes)
+                calculateMomentTSection(section, Fy, Lb, Cb, isLaterallyBraced, classification, codeNotes, codeNotesEn)
             }
             is SteelSectionType.BuiltUp -> {
                 section.zx * Fy / 1e6  // Simplified
@@ -1408,7 +1409,8 @@ class AISCSteelDesignEngine {
         Cb: Double,
         isLaterallyBraced: Boolean,
         classification: SectionClassification,
-        codeNotes: MutableList<String>
+        codeNotes: MutableList<String>,
+        codeNotesEn: MutableList<String>
     ): Double {
         val Zx = section.zx
         val Sx = section.sx
@@ -1484,7 +1486,8 @@ class AISCSteelDesignEngine {
         Cb: Double,
         isLaterallyBraced: Boolean,
         classification: SectionClassification,
-        codeNotes: MutableList<String>
+        codeNotes: MutableList<String>,
+        codeNotesEn: MutableList<String>
     ): Double {
         val Zx = section.zx
         val Sx = section.sx
@@ -1586,7 +1589,8 @@ class AISCSteelDesignEngine {
         Cb: Double,
         isLaterallyBraced: Boolean,
         classification: SectionClassification,
-        codeNotes: MutableList<String>
+        codeNotes: MutableList<String>,
+        codeNotesEn: MutableList<String>
     ): Double {
         val Zx = section.zx
         val Sx = section.sx
@@ -1619,11 +1623,12 @@ class AISCSteelDesignEngine {
         Lb: Double,
         Cb: Double,
         classification: SectionClassification,
-        codeNotes: MutableList<String>
+        codeNotes: MutableList<String>,
+        codeNotesEn: MutableList<String>
     ): Double {
         return calculateNominalMomentX(
             section, grade, Lb, Cb, false, classification,
-            mutableListOf(), codeNotes
+            mutableListOf(), codeNotes, codeNotesEn
         )
     }
 
@@ -1662,16 +1667,17 @@ class AISCSteelDesignEngine {
         section: SteelSectionType,
         grade: SteelGrade,
         warnings: MutableList<String>,
-        codeNotes: MutableList<String>
+        codeNotes: MutableList<String>,
+        codeNotesEn: MutableList<String>
     ): Double {
         val Fy = grade.fy
 
         return when (section) {
             is SteelSectionType.ISection -> {
-                calculateWebShear(section.h, section.tw, section.tf, Fy, codeNotes)
+                calculateWebShear(section.h, section.tw, section.tf, Fy, codeNotes, codeNotesEn)
             }
             is SteelSectionType.CSection -> {
-                calculateWebShear(section.h, section.tw, section.tf, Fy, codeNotes)
+                calculateWebShear(section.h, section.tw, section.tf, Fy, codeNotes, codeNotesEn)
             }
             is SteelSectionType.TSection -> {
                 // Shear through the stem
@@ -1718,7 +1724,8 @@ class AISCSteelDesignEngine {
         tw: Double,
         tf: Double,
         Fy: Double,
-        codeNotes: MutableList<String>
+        codeNotes: MutableList<String>,
+        codeNotesEn: MutableList<String>
     ): Double {
         val hw = (h - 2.0 * tf).coerceAtLeast(0.001)
         val Aw = hw * tw  // mm²
