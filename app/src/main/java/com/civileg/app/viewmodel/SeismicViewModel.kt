@@ -119,7 +119,7 @@ class SeismicViewModel @Inject constructor(
             // nothing is the failure this whole change exists to remove.
             android.widget.Toast.makeText(
                 context,
-                context.getString(com.civileg.app.R.string.plan2d_dxf_failed),
+                context.getString(com.civileg.app.R.string.export_dxf_failed),
                 android.widget.Toast.LENGTH_LONG
             ).show()
             onComplete(null)
