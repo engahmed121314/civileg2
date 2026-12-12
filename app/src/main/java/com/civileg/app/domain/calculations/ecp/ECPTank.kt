@@ -187,6 +187,11 @@ class ECPTank : TankDesign {
         if (isCircular) {
             codeRefs.add("CIRCULAR WALL AND BASE MODEL (HOOP TENSION, t = H/12, M = gw h^3/15) IS THE APP'S OWN MODEL, NOT A CODE RULE.")
         }
+        // ECP 203-2025 clause 6-5-2-2-1 gives the vertical ratio at fcu 30 and at fcu 40 and takes it between them from
+        // the linear relation. When this run falls between the two, the sheet names the value that relation produced.
+        if (fy >= 350.0 && fcu > 30.0 && fcu < 40.0) {
+            codeRefs.add("WALL VERTICAL MINIMUM AT fcu ${fcu.toInt()}: ECP 203-2025 CLAUSE 6-5-2-2-1 GIVES 0.15% AT fcu 30 AND 0.18% AT fcu 40 AND TAKES THE RATIO BETWEEN THEM FROM THE LINEAR RELATION; ${"%.3f".format(table614TensionFace(fy, fcu) * 100)}% IS APPLIED.")
+        }
 
         val wallDesignResult = if (isCircular) {
             designCircularWall(L, B, H, hW, fcu, fy, wallThickness, warnList, codeNotes, safetyChecks, codeRefs, coverSel)
@@ -333,7 +338,7 @@ class ECPTank : TankDesign {
         val asProvided = des.asProvided
         val barsPerMeter = ceil(1000.0 / spacing).toInt()
 
-        // Horizontal steel, ECP 203-2025 clause 6-5-2-2: the TOTAL of the two faces is not less than 0.25 % of the gross
+        // Horizontal steel, ECP 203-2025 clause 6-5-2-2-2: the TOTAL of the two faces is not less than 0.25 % of the gross
         // section at fy >= 350 (0.30 % at fy 240); the bar diameter is not less than 0.25 x the vertical bar diameter and
         // not less than 8 mm (5 mm for welded mesh); the spacing is not more than 15 x the vertical bar diameter or 200 mm,
         // whichever is smaller. The 4-3-2-7 band still applies to each face on its own.
@@ -354,13 +359,13 @@ class ECPTank : TankDesign {
         safetyChecks.add(TankSafetyCheck(
             "Wall Horizontal Steel, Both Faces", rhoHorizontalBothFaces * 100.0, rhoHorizontalTotal * 100.0, "%",
             rhoHorizontalBothFaces >= rhoHorizontalTotal - 1e-9,
-            "ECP 203-2025 clause 6-5-2-2: total horizontal steel of the two faces not less than 0.25% (fy >= 350) or 0.30% (fy 240) of b·t",
+            "ECP 203-2025 clause 6-5-2-2-2: total horizontal steel of the two faces not less than 0.25% (fy >= 350) or 0.30% (fy 240) of b·t",
             direction = CheckDirection.MINIMUM
         ))
         safetyChecks.add(TankSafetyCheck(
             "Wall Horizontal Spacing", hSpacing, hSpacingCap, "mm",
             hSpacing <= hSpacingCap + 1e-9,
-            "ECP 203-2025 clause 6-5-2-2: spacing not more than 15 x the vertical bar diameter or 200 mm, whichever is smaller; horizontal bar diameter not less than ${hDiaMin.toInt()} mm"
+            "ECP 203-2025 clause 6-5-2-2-2: spacing not more than 15 x the vertical bar diameter or 200 mm, whichever is smaller; horizontal bar diameter not less than ${hDiaMin.toInt()} mm"
         ))
 
         val qcu = 0.16 * sqrt(fcu / GAMMA_C)  // ECP 203-2025 Eq 4-29 (printed 4-19)
@@ -392,7 +397,7 @@ class ECPTank : TankDesign {
         safetyChecks.add(TankSafetyCheck(
             "Wall Reinforcement Ratio", rho * 100.0, rhoFaceMin * 100.0, "%",
             rho >= rhoFaceMin - 1e-9,
-            "ECP 203-2025: each face not less than max(4-3-2-7 band 0.15% (t<200) to 0.30% (t≥600), Table 6-14 tension-face value, half of the Table 6-14 0.40% two-face total)",
+            "ECP 203-2025 clause 6-5-2-2-1: each face not less than max(4-3-2-7 band 0.15% (t<200) to 0.30% (t≥600), the Table 6-14 tension-face value, half of the Table 6-14 0.40% two-face total)",
             direction = CheckDirection.MINIMUM
         ))
         // Table 6-14 puts a floor on the sum of the two faces, not on one face. The wall carries the same bars on both
@@ -401,16 +406,16 @@ class ECPTank : TankDesign {
         safetyChecks.add(TankSafetyCheck(
             "Wall Vertical Steel, Both Faces", rhoBothFaces * 100.0, table614BothFacesTotal() * 100.0, "%",
             rhoBothFaces >= table614BothFacesTotal() - 1e-9,
-            "ECP 203-2025 Table 6-14, bending row footnote: total of the two faces not less than 0.40%",
+            "ECP 203-2025 clause 6-5-2-2-1 and Table 6-14 bending row footnote: total of the two faces not less than 0.40%",
             direction = CheckDirection.MINIMUM
         ))
 
         codeNotes.add(CodeReference.ECP.TANK_HYDROSTATIC)
         codeNotes.add("Wall: cantilever, M = γw·h³/6, Mu = 1.4·M (the tank design notes; factor ECP 203-2025 Eq 3-3)")
         codeNotes.add("As = Mu/(βcr·fy/γs·z), βcr = ${"%.2f".format(des.beta)} (ECP 203-2025 Table 4-14/4-15); cover ${cover.toInt()} mm (Table 2-21 over Table 4-13)")
-        codeNotes.add("Vertical, each face: ${barsPerMeter}Ø${barDiameter.toInt()} @ ${spacing.toInt()}mm = ${"%.3f".format(rho * 100)}%; minimum for the face ${"%.3f".format(rhoFaceMin * 100)}% (ECP 203-2025 clause 4-3-2-7, Table 6-14 tension face, half the 0.40% two-face total)")
-        codeNotes.add("Vertical, both faces: ${"%.3f".format(rhoBothFaces * 100)}% of b·t, not less than 0.40% (ECP 203-2025 Table 6-14 bending row footnote)")
-        codeNotes.add("Horizontal, each face: ${hBarsPerMeter}Ø${hBarDia.toInt()} @ ${hSpacing.toInt()}mm = ${"%.3f".format(asHorizontalProvided / (b * wallThickness) * 100)}%; both faces ${"%.3f".format(rhoHorizontalBothFaces * 100)}% of b·t (ECP 203-2025 clause 6-5-2-2: total not less than ${"%.2f".format(rhoHorizontalTotal * 100)}%, bar diameter not less than ${hDiaMin.toInt()} mm, spacing not more than ${hSpacingCap.toInt()} mm)")
+        codeNotes.add("Vertical, each face: ${barsPerMeter}Ø${barDiameter.toInt()} @ ${spacing.toInt()}mm = ${"%.3f".format(rho * 100)}%; minimum for the face ${"%.3f".format(rhoFaceMin * 100)}% (ECP 203-2025 clause 6-5-2-2-1, Table 6-14 tension face, half the 0.40% two-face total)")
+        codeNotes.add("Vertical, both faces: ${"%.3f".format(rhoBothFaces * 100)}% of b·t, not less than 0.40% (ECP 203-2025 clause 6-5-2-2-1, Table 6-14 bending row footnote)")
+        codeNotes.add("Horizontal, each face: ${hBarsPerMeter}Ø${hBarDia.toInt()} @ ${hSpacing.toInt()}mm = ${"%.3f".format(asHorizontalProvided / (b * wallThickness) * 100)}%; both faces ${"%.3f".format(rhoHorizontalBothFaces * 100)}% of b·t (ECP 203-2025 clause 6-5-2-2-2: total not less than ${"%.2f".format(rhoHorizontalTotal * 100)}%, bar diameter not less than ${hDiaMin.toInt()} mm, spacing not more than ${hSpacingCap.toInt()} mm)")
 
         return ReinforcementResult(
             astRequired = asRequired,
@@ -487,7 +492,7 @@ class ECPTank : TankDesign {
 
         // Two layers (inside and outside face). No clause read states how hoop tension steel is distributed between the
         // faces, so the required total is split equally: an app decision with no clause behind it. Each layer is chosen alone.
-        // ECP 203-2025 clause 6-5-2-2 governs these bars as the horizontal direction: the diameter is not less than 0.25 x
+        // ECP 203-2025 clause 6-5-2-2-2 governs these bars as the horizontal direction: the diameter is not less than 0.25 x
         // the vertical bar diameter and not less than 8 mm, and the spacing is not more than 15 x the vertical bar diameter
         // or 200 mm, whichever is smaller. Both are applied to the chosen bars, and the two layers are checked against the
         // clause's percentage.
@@ -504,19 +509,19 @@ class ECPTank : TankDesign {
         safetyChecks.add(TankSafetyCheck(
             "Wall Hoop Steel, Two Layers", rhoHoopTotal * 100.0, horizontalTotalMin(fy) * 100.0, "%",
             rhoHoopTotal >= horizontalTotalMin(fy) - 1e-9,
-            "ECP 203-2025 clause 6-5-2-2: total horizontal steel of the wall not less than 0.25% (fy >= 350) or 0.30% (fy 240) of b·t",
+            "ECP 203-2025 clause 6-5-2-2-2: total horizontal steel of the wall not less than 0.25% (fy >= 350) or 0.30% (fy 240) of b·t",
             direction = CheckDirection.MINIMUM
         ))
         safetyChecks.add(TankSafetyCheck(
             "Wall Hoop Bar Diameter", hoopBarDia, hoopDiaMin, "mm",
             hoopBarDia >= hoopDiaMin - 1e-9,
-            "ECP 203-2025 clause 6-5-2-2: horizontal bar diameter not less than 0.25 x the vertical bar diameter and not less than 8 mm",
+            "ECP 203-2025 clause 6-5-2-2-2: horizontal bar diameter not less than 0.25 x the vertical bar diameter and not less than 8 mm",
             direction = CheckDirection.MINIMUM
         ))
         safetyChecks.add(TankSafetyCheck(
             "Wall Hoop Spacing", hoopSpacing, hoopSpacingCap, "mm",
             hoopSpacing <= hoopSpacingCap + 1e-9,
-            "ECP 203-2025 clause 6-5-2-2: spacing not more than 15 x the vertical bar diameter or 200 mm, whichever is smaller"
+            "ECP 203-2025 clause 6-5-2-2-2: spacing not more than 15 x the vertical bar diameter or 200 mm, whichever is smaller"
         ))
 
 
@@ -539,7 +544,7 @@ class ECPTank : TankDesign {
         codeNotes.add("Max Hoop Tension T = γw×H×R = ${String.format("%.1f", maxHoopTension)} kN/m")
         // On the clause lines, not on codeNotes: this list is what the sheet's notes block and the report's design notes
         // print, and the percentage below is not derivable from the three rows without arithmetic.
-        codeRefs.add("WALL HOOP BARS, TWO LAYERS EACH (INSIDE AND OUTSIDE FACE): ${hoopBarsPerMeter}Ø${hoopBarDia.toInt()} @ ${hoopSpacing.toInt()}mm = ${"%.3f".format(asHoopLayer / (b * wallThickness) * 100)}% PER LAYER, BOTH LAYERS ${"%.3f".format(rhoHoopTotal * 100)}% OF b.t (ECP 203-2025 CLAUSE 6-5-2-2: TOTAL NOT LESS THAN ${"%.2f".format(horizontalTotalMin(fy) * 100)}%, DIAMETER NOT LESS THAN ${hoopDiaMin.toInt()} mm, SPACING NOT MORE THAN ${hoopSpacingCap.toInt()} mm)")
+        codeRefs.add("WALL HOOP BARS, TWO LAYERS EACH (INSIDE AND OUTSIDE FACE): ${hoopBarsPerMeter}Ø${hoopBarDia.toInt()} @ ${hoopSpacing.toInt()}mm = ${"%.3f".format(asHoopLayer / (b * wallThickness) * 100)}% PER LAYER, BOTH LAYERS ${"%.3f".format(rhoHoopTotal * 100)}% OF b.t (ECP 203-2025 CLAUSE 6-5-2-2-2: TOTAL NOT LESS THAN ${"%.2f".format(horizontalTotalMin(fy) * 100)}%, DIAMETER NOT LESS THAN ${hoopDiaMin.toInt()} mm, SPACING NOT MORE THAN ${hoopSpacingCap.toInt()} mm)")
         codeNotes.add("The required hoop area is split equally between the two faces. This is an app decision: no clause read states how hoop tension steel is distributed between the two faces.")
         codeNotes.add("حديد الحلقات في طبقتين (الوجه الداخلي والخارجي)، كل طبقة: ${hoopBarsPerMeter}Ø${hoopBarDia.toInt()} @ ${hoopSpacing.toInt()}mm")
         codeNotes.add("المساحة الحلقية المطلوبة مقسومة بالتساوي بين الوجهين. هذا قرار من التطبيق: لم يُقرأ بند ينص على توزيع حديد شد الحلقات بين الوجهين")
@@ -735,17 +740,23 @@ class ECPTank : TankDesign {
      * tension-face value: 0.25 %, 0.15 %, 0.18 %. A grade between 240 and 350 takes the mild column (onerous): an app
      * decision, the print has no column for it.
      */
+    /**
+     * ECP 203-2025 clause 6-5-2-2-1 with Table 6-14: the minimum vertical ratio on the tension face. Mild steel takes
+     * 0.25%. High-strength steel takes 0.15% at fcu <= 30 and 0.18% at fcu >= 40, and the clause says the ratio between
+     * the two is taken from the linear relation of the two, so the gap is the print's rule and not an app choice.
+     */
     internal fun table614TensionFace(fy: Double, fcu: Double): Double = when {
         fy < 350.0 -> 0.0025
-        fcu >= 40.0 -> 0.0015
-        else -> 0.0018
+        fcu <= 30.0 -> 0.0015
+        fcu >= 40.0 -> 0.0018
+        else -> 0.0015 + (fcu - 30.0) / 10.0 * (0.0018 - 0.0015)
     }
 
     /** ECP 203-2025 Table 6-14, bending row footnote: the total of the two faces is not less than 0.40 %. */
     internal fun table614BothFacesTotal(): Double = 0.0040
 
     /**
-     * ECP 203-2025 clause 6-5-2-2: the TOTAL horizontal steel of a wall is not less than 0.30 % of the gross section at
+     * ECP 203-2025 clause 6-5-2-2-2: the TOTAL horizontal steel of a wall is not less than 0.30 % of the gross section at
      * fy = 240 and 0.25 % at fy >= 350. A grade between 240 and 350 takes the mild column (onerous): an app decision.
      */
     internal fun horizontalTotalMin(fy: Double): Double = if (fy < 350.0) 0.0030 else 0.0025

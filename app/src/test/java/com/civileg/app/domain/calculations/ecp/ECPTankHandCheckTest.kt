@@ -215,6 +215,31 @@ class ECPTankHandCheckTest {
         assertTrue(c.wallReinforcement.codeNotes.none { it.contains("WALL HOOP BARS") })
     }
 
+    /**
+     * Table 6-14's bending row read with the clause's own rule for the gap: 0.25% for mild steel, 0.15% at fcu 30 and
+     * 0.18% at fcu 40 for high-strength steel, and the linear relation between the two grades in between.
+     */
+    @Test fun table614TensionFaceFollowsThePrintAcrossBothGrades() {
+        val e = ECPTank()
+        assertEquals(0.0025, e.table614TensionFace(240.0, 30.0), 1e-12)   // mild steel: the 0.25% row, whatever the grade
+        assertEquals(0.0025, e.table614TensionFace(240.0, 45.0), 1e-12)
+        assertEquals(0.0015, e.table614TensionFace(400.0, 30.0), 1e-12)   // high-strength, fcu <= 30
+        assertEquals(0.0018, e.table614TensionFace(400.0, 40.0), 1e-12)   // high-strength, fcu >= 40
+        assertEquals(0.00165, e.table614TensionFace(400.0, 35.0), 1e-12)  // halfway between the two grades
+        assertEquals(0.00156, e.table614TensionFace(400.0, 32.0), 1e-12)  // a fifth of the way
+    }
+
+    /** Between the two tabulated grades the sheet names the ratio the linear relation produced, not just the two ends. */
+    @Test fun theSheetNamesTheInterpolatedVerticalRatioBetweenTheGrades() {
+        val between = ECPTank().calculateTank(6000.0, 6000.0, 4000.0, 3500.0, 35.0, 400.0, TankType.CIRCULAR_ELEVATED, ECP_TEST_COVER)
+        val line = between.codeRefs.firstOrNull { it.contains("WALL VERTICAL MINIMUM") }
+        assertNotNull("no vertical-minimum line on the sheet at fcu 35", line)
+        assertTrue(line!!, line.contains("LINEAR RELATION"))
+        assertTrue(line, line.contains("0.165%"))
+        val atThirty = ECPTank().calculateTank(6000.0, 6000.0, 4000.0, 3500.0, 30.0, 400.0, TankType.CIRCULAR_ELEVATED, ECP_TEST_COVER)
+        assertTrue(atThirty.codeRefs.none { it.contains("WALL VERTICAL MINIMUM") })
+    }
+
     @Test fun circularIsNeverUnqualifiedSafe() {
         val res = ECPTank().calculateTank(5000.0, 5000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.CIRCULAR_GROUND, ECP_TEST_COVER)
         assertFalse(res.assessmentComplete)
