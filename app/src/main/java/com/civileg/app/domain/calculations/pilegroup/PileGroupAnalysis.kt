@@ -5,6 +5,7 @@ import kotlin.math.abs
 import kotlin.math.atan
 import kotlin.math.exp
 import kotlin.math.max
+import com.civileg.app.utils.LocaleHelper
 
 /**
  * مدخلات تحليل مجموعة الخوازيق.
@@ -227,11 +228,11 @@ class PileGroupAnalysis {
         require(input.spacingX > 0.0 && input.spacingY > 0.0) {
             "spacing must be positive / التباعد يجب أن يكون موجباً"
         }
-        require(input.pileDiameter > 0.0) { "pileDiameter must be positive / قطر الخازوق موجب" }
-        require(input.pileLength > 0.0) { "pileLength must be positive / طول الخازوق موجب" }
-        require(input.pileCapacity > 0.0) { "pileCapacity must be positive / قدرة الخازوق موجبة" }
-        require(input.verticalLoad >= 0.0) { "verticalLoad must be non-negative / الحمل الرأسي غير سالب" }
-        require(input.pileModulus > 0.0) { "pileModulus must be positive / معامل مرونة الخازوق موجب" }
+        require(input.pileDiameter > 0.0) { LocaleHelper.text("قطر الخازوق موجب", "pileDiameter must be positive") }
+        require(input.pileLength > 0.0) { LocaleHelper.text("طول الخازوق موجب", "pileLength must be positive") }
+        require(input.pileCapacity > 0.0) { LocaleHelper.text("قدرة الخازوق موجبة", "pileCapacity must be positive") }
+        require(input.verticalLoad >= 0.0) { LocaleHelper.text("الحمل الرأسي غير سالب", "verticalLoad must be non-negative") }
+        require(input.pileModulus > 0.0) { LocaleHelper.text("معامل مرونة الخازوق موجب", "pileModulus must be positive") }
         require(input.columnWidth >= 0.0 && input.columnDepth >= 0.0) {
             "column dimensions must be non-negative / أبعاد العمود غير سالبة"
         }
@@ -244,7 +245,7 @@ class PileGroupAnalysis {
             input.horizontalLoad, input.pileModulus, input.columnWidth,
             input.columnDepth, input.allowableSettlement
         ).forEach {
-            require(it.isFinite()) { "inputs must be finite / المدخلات يجب أن تكون منتهية" }
+            require(it.isFinite()) { LocaleHelper.text("المدخلات يجب أن تكون منتهية", "inputs must be finite") }
         }
     }
 }
