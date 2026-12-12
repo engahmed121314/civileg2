@@ -256,7 +256,7 @@ class ECPTankHandCheckTest {
         assertEquals("0.15% of b.t, the same at every thickness", 0.0015, ECPTank.BASE_BOTTOM_RHO_MIN, 1e-12)
 
         // A base deep enough that the ramp would read 0.30% still takes 0.15% on its bottom face.
-        val deep = e.calculateTank(10000.0, 10000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.RECTANGULAR_GROUND)
+        val deep = e.calculateTank(10000.0, 10000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.RECTANGULAR_GROUND, ECP_TEST_COVER)
         val bottom = deep.baseReinforcement.codeNotes.firstOrNull { it.startsWith("Base minimum steel, bottom face:") }
         assertNotNull("the base must schedule its bottom face", bottom)
         assertTrue("at 625 mm the bottom face reads 0.15%, not the ramp: $bottom", bottom!!.contains("0.15%"))
