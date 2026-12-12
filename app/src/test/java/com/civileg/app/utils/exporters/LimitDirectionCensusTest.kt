@@ -47,7 +47,14 @@ class LimitDirectionCensusTest {
         // the provided steel, so both are floors: two rows joined the file and the census follows them.
         "domain/calculations/ecp/ECPShearWall.kt" to 4,
         "domain/calculations/ecp/ECPStaircase.kt" to 6,
-        "domain/calculations/ecp/ECPTank.kt" to 1,
+        // ECPTank.kt marks nine floors and every one of them is a provided >= required comparison: the two cover rows
+        // (Table 4-13 and Table 2-21 both set minima, and the cover is in no case less than the largest bar), the
+        // horizontal steel of both faces and the circular wall's two hoop layers (clause 6-5-2-2-2, 0.25 % or 0.30 % of
+        // b.t), the face reinforcement ratio and the vertical steel of both faces (clause 6-5-2-2-1 with Table 6-14,
+        // 0.40 % on the two faces), the 0.50 % of Ac,req floor, and the vertical and hoop bar diameter minimums. Eight of
+        // the nine joined with the horizontal-steel, hoop-row and vertical-limit commits, which raised the count without
+        // raising the census; this line follows them.
+        "domain/calculations/ecp/ECPTank.kt" to 9,
         "domain/calculations/sbc/SBCRetainingWall.kt" to 2,
         "domain/calculations/sbc/SBCStaircase.kt" to 2,
         "domain/calculations/sbc/SBCTank.kt" to 3,
