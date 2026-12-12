@@ -37,6 +37,7 @@ import com.civileg.app.ui.compose.components.common.SteelBasisNote
 import com.civileg.app.domain.calculations.base.PileSteelBasis
 import com.civileg.app.ui.compose.components.common.BoqTableCard
 import com.civileg.app.ui.compose.components.common.CalculationStepsCard
+import com.civileg.app.ui.compose.components.drawings.DxfSheetView
 import com.civileg.app.ui.compose.components.drawings.InteractiveDrawingScreen
 import com.civileg.app.ui.compose.components.drawings.ProfessionalPileDrawing
 import com.civileg.app.ui.compose.components.drawings.pileDrawingSummary
@@ -74,9 +75,6 @@ fun PileFoundationScreen(
     val config = LocalConfiguration.current
     val screenWidthPx = (config.screenWidthDp * density.density).toInt()
     val screenHeightPx = (config.screenHeightDp * density.density).toInt()
-    // Hoisted out of the drawing item so the invisible capture area (below the list) can
-    // render the same tab the user has selected.
-    var selectedViewMode by remember { mutableStateOf(0) }
 
     // Show errors via Snackbar
     val snackbarHostState = remember { SnackbarHostState() }
@@ -974,11 +972,17 @@ fun PileFoundationScreen(
                         title = stringResource(R.string.pile_detail_drawing),
                         subtitle = stringResource(R.string.pile_drawing_sub),
                         drawingHeightDp = drawingHeight,
-                        viewModes = listOf(stringResource(R.string.view_all), stringResource(R.string.slab_view_plan), stringResource(R.string.view_section), stringResource(R.string.view_elevation)),
-                        selectedViewMode = selectedViewMode,
-                        onViewModeChanged = { selectedViewMode = it },
+                        // No view chips: the sheet below already carries every view they used to switch
+                        // to - cap plan, the pile section at 4x the elevation, and the elevation itself
+                        // with its bars and ties - so a chip here would change nothing on the screen.
+                        showViewModes = false,
                         drawingContent = {
-                            ProfessionalPileDrawing(
+                            // One sheet in two places, the way the beam, column and isolated footing pages
+                            // already do it: the screen draws the same DXF sheet the export writes, so what
+                            // the user checks here is what leaves the office. The Compose drawing below is the
+                            // fallback for a result that has no sheet, not a second drawing of the page.
+                            val sheet = remember(res) { viewModel.buildDxfDrawing() }
+                            if (sheet != null) DxfSheetView(sheet, Modifier.fillMaxSize()) else ProfessionalPileDrawing(
                                 pileDiameter = res.pileDiameterMm,
                                 pileLength = res.pileLengthM,
                                 numberOfPiles = res.numberOfPiles,
@@ -996,7 +1000,7 @@ fun PileFoundationScreen(
                                 capRebarDia = cap.flexuralReinforcement.diameter,
                                 capRebarCount = cap.flexuralReinforcement.bars,
                                 soilType = res.soilType,
-                                viewMode = selectedViewMode,
+                                viewMode = 0,
                                 designCode = calculatedCode,
                                 resultSummary = pileDrawingSummary(res),
                                 modifier = Modifier.fillMaxWidth()
@@ -1040,7 +1044,7 @@ fun PileFoundationScreen(
                         capRebarDia = cap.flexuralReinforcement.diameter,
                         capRebarCount = cap.flexuralReinforcement.bars,
                         soilType = res.soilType,
-                        viewMode = selectedViewMode,
+                        viewMode = 0,
                         designCode = calculatedCode,
                         resultSummary = pileDrawingSummary(res),
                         modifier = Modifier.fillMaxSize()
