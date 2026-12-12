@@ -3978,6 +3978,11 @@
     <string name="beam_steel_weight">وزن الحديد</string>
     <string name="beam_stirrup_legs">عدد فروع الكانة</string>
     <string name="beam_stirrup_branches">%1$d فرع</string>
+    <string name="beam_stirrup_support_zone">منطقة الكانات عند الركيزة</string>
+    <string name="beam_stirrup_support_zone_value">%1$s مم من وش الركيزة على تباعد %2$s مم</string>
+    <string name="beam_stirrup_mid_spacing">تباعد الكانات عند منتصف البحر</string>
+    <string name="beam_stirrup_mid_spacing_cap">%1$s مم: الحد الأقصى للتباعد في البند هو الحاكم هنا</string>
+    <string name="beam_stirrup_mid_spacing_min">%1$s مم: الحد الأدنى لحديد الكانات هو الحاكم هنا، لا الحد الأقصى للتباعد</string>
     <string name="steel_anchor_bolt_dia">قطر البرغي (مم)</string>
     <string name="steel_anchor_hole_dia">قطر الخرم (مم)</string>
     <string name="slab_no_design_produced">لم يُنتج تصميم</string>
