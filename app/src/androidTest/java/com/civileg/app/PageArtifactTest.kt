@@ -922,7 +922,15 @@ class PageArtifactTest {
             setTaggedField(tag, value)
         }
         for ((label, value) in s.labels) k.setField(label, value)
-        for (text in s.preDesignTexts) k.tapClickable(k.L(text))
+        for (text in s.preDesignTexts) {
+            // The label is not the control and has no clickable ancestor: the waffle page puts a RadioButton and its
+            // label side by side in a Row, so the clickable node is the label's SIBLING. tapClickable looks for an
+            // ancestor and then falls back to clicking the text itself, which is a no-op - the first attempt at this
+            // page tapped nothing and the page was never asked to design.
+            val label = k.L(text)
+            val sibling = androidx.compose.ui.test.hasAnySibling(label) and hasClickAction()
+            if (k.exists(sibling)) k.tap(sibling) else k.tapClickable(label)
+        }
         for ((label, value) in s.labelsSub) setFieldSub(k, label, value)
         for ((label, index, value) in s.rows) setFieldAt(k, label, index, value)
         k.hideKeyboard()
