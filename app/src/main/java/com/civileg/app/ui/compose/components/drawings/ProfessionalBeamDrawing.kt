@@ -825,6 +825,16 @@ private fun DrawScope.drawCutawayReinforcement(
     // --- Rebar label inside cutaway ---
     val labelX = cutLeft + (cutRight - cutLeft) / 2f - 40f
     val labelY = beamBottom + 44f
+    // The Arabic note at the bottom bars. It resolves DrawingUtils.drawTextAnnotated in this package, which hands Arabic
+    // to StaticLayout for BIDI reordering and HarfBuzz shaping; rotation is 0, so the helper takes that shaping path and
+    // not the plain Canvas.drawText one it falls back to for rotated text. The run is mixed on purpose - digits, the
+    // diameter sign and Arabic in one string - because that is the case a site callout is. It is Arabic on every locale
+    // for this proof run: putting it behind the app's language is the feature step, not this one.
+    drawTextAnnotated(
+        text = "${mainRebarCount}Ø${mainRebarDia.toInt()} قضبان سفلية",
+        x = beamLeft + 10f, y = beamBottom + 22f,
+        color = RebarBlue, size = 17f
+    )
     drawTextAnnotated(
         text = "${mainRebarCount}Ø${mainRebarDia.toInt()}",
         x = labelX, y = labelY,
