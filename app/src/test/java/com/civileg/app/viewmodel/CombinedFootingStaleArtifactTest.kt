@@ -37,7 +37,7 @@ import java.util.concurrent.TimeUnit
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33])
+@Config(sdk = [34]) // CI pins the SDK 34 android-all jar; SDK 33 is not provisioned offline
 class CombinedFootingStaleArtifactTest {
 
     private val dispatcher = UnconfinedTestDispatcher()
