@@ -3876,7 +3876,12 @@ class CalculatorEngine @Inject constructor(
     }
 
     /** [heightM] is the wall height in METRES (as entered on the screen); the result length/width/height are metres too. */
-    fun designTank(type: TankType, capacity: Double, heightM: Double, fcu: Double, fy: Double, preferredDiameter: Int = 12, code: DesignCode = DesignCode.ECP): TankResult {
+    fun designTank(
+        type: TankType, capacity: Double, heightM: Double, fcu: Double, fy: Double,
+        preferredDiameter: Int = 12, code: DesignCode = DesignCode.ECP,
+        /** The two cover conditions. Null = not supplied: an engine that needs them refuses instead of picking one. */
+        coverInputs: com.civileg.app.domain.calculations.base.TankCoverInputs? = null
+    ): TankResult {
         InputGuard.positive("height", heightM)
         InputGuard.positive("capacity", capacity)
         InputGuard.positive("fcu", fcu)
@@ -3906,7 +3911,7 @@ class CalculatorEngine @Inject constructor(
             else -> com.civileg.app.domain.calculations.base.TankType.RECTANGULAR_GROUND
         }
 
-        val res = tankEngine.calculateTank(sideMm, sideMm, height, waterDepthMm, fcu, fy, baseType)
+        val res = tankEngine.calculateTank(sideMm, sideMm, height, waterDepthMm, fcu, fy, baseType, coverInputs)
 
         val wallBar = ReinforcementBar(
             numBars = res.wallReinforcement.numberOfBars,

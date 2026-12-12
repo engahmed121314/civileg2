@@ -28,8 +28,15 @@ import org.junit.Test
  *     d = 325-35-6 = 284 ; As,flex = 534.7 ; rho_min = 0.19688% -> 639.8 governs ; n = 6 -> 160 -> 706.9
  */
 class ECPTankHandCheckTest {
-    private val r = ECPTank().calculateTank(5000.0, 5000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.RECTANGULAR_GROUND)
+    private val r = ECPTank().calculateTank(5000.0, 5000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.RECTANGULAR_GROUND, ECP_TEST_COVER)
     private fun check(res: com.civileg.app.domain.calculations.base.TankResult, name: String) = res.safetyChecks.first { it.name == name }
+
+    // The ECP tank needs both cover conditions. A water tank is class 3 of Table 4-11 by the print's own item, and a full
+    // tank sits in the near-continuous wetting row of Table 2-21, so this is the case every hand check below was run on.
+    private val ECP_TEST_COVER = com.civileg.app.domain.calculations.base.TankCoverInputs(
+        com.civileg.app.domain.calculations.base.TankExposureClass.THREE,
+        com.civileg.app.domain.calculations.base.TankEnvironment.NEAR_CONTINUOUS_WETTING
+    )
 
     @Test fun thicknessAndCover() {
         assertEquals(300.0, r.wallThickness, 1e-9)
@@ -58,7 +65,7 @@ class ECPTankHandCheckTest {
 
     /** Same wall, shallower water: the flexural area falls to ~315 and the Table 6-14 face minimum decides the bars. */
     @Test fun wallVerticalMinimumGovernsAtLowMoment() {
-        val low = ECPTank().calculateTank(5000.0, 5000.0, 3000.0, 2200.0, 30.0, 420.0, TankType.RECTANGULAR_GROUND)
+        val low = ECPTank().calculateTank(5000.0, 5000.0, 3000.0, 2200.0, 30.0, 420.0, TankType.RECTANGULAR_GROUND, ECP_TEST_COVER)
         assertEquals(600.0, low.wallReinforcement.astRequired, 0.5)
         assertEquals(12.0, low.wallReinforcement.barDiameter, 1e-9)
         assertEquals(160.0, low.wallReinforcement.spacing, 1e-9)
@@ -101,7 +108,7 @@ class ECPTankHandCheckTest {
     }
 
     private fun tank(h: Double = 3000.0, hw: Double = 2700.0, fy: Double = 420.0) =
-        ECPTank().calculateTank(5000.0, 5000.0, h, hw, 30.0, fy, TankType.RECTANGULAR_GROUND)
+        ECPTank().calculateTank(5000.0, 5000.0, h, hw, 30.0, fy, TankType.RECTANGULAR_GROUND, ECP_TEST_COVER)
 
     @Test fun groundCaseHasNoFailedCheckButIsNotFullyAssessed() {
         // The base model (a floor slab carried on the four wall lines) has no sourced counterpart for a base bearing on
@@ -138,7 +145,7 @@ class ECPTankHandCheckTest {
     }
 
     @Test fun baseOnSoilIsNotAssessedNotAFailure() {
-        val res = ECPTank().calculateTank(5000.0, 5000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.RECTANGULAR_GROUND)
+        val res = ECPTank().calculateTank(5000.0, 5000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.RECTANGULAR_GROUND, ECP_TEST_COVER)
         assertFalse(res.hasFailedCheck)
         assertFalse(res.assessmentComplete)
         assertTrue(check(res, "Base Model (floor on wall supports)").notAssessed)
@@ -146,7 +153,7 @@ class ECPTankHandCheckTest {
 
     @Test fun upliftIsInformationalNotAFailure() {
         // The 1.25 limit has no printed source: the computed ratio is shown but never passes or fails the tank.
-        val res = ECPTank().calculateTank(5000.0, 5000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.RECTANGULAR_UNDERGROUND)
+        val res = ECPTank().calculateTank(5000.0, 5000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.RECTANGULAR_UNDERGROUND, ECP_TEST_COVER)
         val up = check(res, "Uplift Safety Factor (informational)")
         assertTrue(up.notAssessed)
         assertTrue(up.value > 0.0)
@@ -166,7 +173,7 @@ class ECPTankHandCheckTest {
 
     @Test fun theEngineCarriesNoFloorSupportConfirmation() {
         val eng = com.civileg.app.domain.calculations.utils.CalculatorEngine(io.mockk.mockk(relaxed = true))
-        for (type in listOf(EngTankType.RECTANGULAR_GROUND, EngTankType.UNDERGROUND)) {
+        for (type in listOf(EngTankType.RECTANGULAR_GROUND, EngTankType.UNDERGROUND, ECP_TEST_COVER)) {
             val res = eng.designTank(type, capacity = 50.0, heightM = 3.0, fcu = 30.0, fy = 420.0)
             assertTrue(
                 "no confirmation row may remain for " + type + ": " + res.safetyChecks.map { it.name },
@@ -177,7 +184,7 @@ class ECPTankHandCheckTest {
 
     /** Circular 6 m x 4 m, hW 3.5, fcu 35, fy 400: t = 350, vertical and hoop both 10 mm bars, hoop 10 mm @ 100. */
     @Test fun circularHoopCarriesClause6522() {
-        val c = ECPTank().calculateTank(6000.0, 6000.0, 4000.0, 3500.0, 35.0, 400.0, TankType.CIRCULAR_ELEVATED)
+        val c = ECPTank().calculateTank(6000.0, 6000.0, 4000.0, 3500.0, 35.0, 400.0, TankType.CIRCULAR_ELEVATED, ECP_TEST_COVER)
         val hoop = c.safetyChecks.first { it.name == "Wall Hoop Steel, Two Layers" }
         assertEquals(0.25, hoop.limit, 1e-9)                 // fy 400 is the fy >= 350 column of clause 6-5-2-2
         assertEquals(0.4488, hoop.value, 1e-3)               // 2 x 785.4 / (1000 x 350)
@@ -209,7 +216,7 @@ class ECPTankHandCheckTest {
     }
 
     @Test fun circularIsNeverUnqualifiedSafe() {
-        val res = ECPTank().calculateTank(5000.0, 5000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.CIRCULAR_GROUND)
+        val res = ECPTank().calculateTank(5000.0, 5000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.CIRCULAR_GROUND, ECP_TEST_COVER)
         assertFalse(res.assessmentComplete)
         assertTrue(check(res, "Circular Tank Method").notAssessed)
     }

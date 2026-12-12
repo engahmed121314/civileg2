@@ -9,6 +9,9 @@ import com.civileg.app.domain.calculations.base.TankSteelBasis
 import com.civileg.app.domain.calculations.base.TankResult
 import com.civileg.app.domain.calculations.base.TankSafetyCheck
 import com.civileg.app.domain.calculations.base.TankType
+import com.civileg.app.domain.calculations.base.TankCoverInputs
+import com.civileg.app.domain.calculations.base.TankEnvironment
+import com.civileg.app.domain.calculations.base.TankExposureClass
 import com.civileg.app.domain.entities.CodeReference
 import com.civileg.app.domain.entities.ReinforcementResult
 import kotlin.math.*
@@ -26,11 +29,6 @@ class ECPTank : TankDesign {
         private const val GAMMA_S = 1.15      // معامل أمان الحديد
         private const val GAMMA_W = 9.81      // وزن وحدة الحجم للماء kN/m³
         private const val CONCRETE_DENSITY = 25.0 // كثافة الخرسانة kN/m³
-        /**
-         * ECP 203-2025 Table 2-21: min cover for concrete under near-continuous wetting and drying, 35 mm. The
-         * permanently wet row of the same table gives 25 mm, so the row this constant comes from is the wetting-and-drying one.
-         */
-        internal const val WATER_CONTACT_COVER = 35.0
         /**
          * ECP 203-2025 clause 4-3-2-7 item 2: the bottom face of a slab fixed on the ground takes 0.15% of b.t for every
          * thickness; its top face takes item 1. One rule for both base shapes.
@@ -88,8 +86,17 @@ class ECPTank : TankDesign {
         waterDepth: Double, // mm
         fcu: Double,
         fy: Double,
-        type: TankType
+        type: TankType,
+        coverInputs: TankCoverInputs?
     ): TankResult {
+        // Two site conditions decide the cover and neither has a default. A blank one stops the design here rather than
+        // letting the engine pick a class on the engineer's behalf.
+        val coverChoice = coverInputs ?: throw IllegalArgumentException(
+            "Cover needs two site inputs and neither has a default: the exposure class (ECP 203-2025 Table 4-11, which " +
+                "sets the minimum cover from Table 4-13 at this fcu) and the environmental condition (Table 2-21, which " +
+                "sets the durability cover). Choose both and run the design again."
+        )
+        val coverSel = coverSelection(fcu, coverChoice)
         InputGuard.positive("length", length)
         InputGuard.positive("width", width)
         InputGuard.positive("height", height)
@@ -157,11 +164,11 @@ class ECPTank : TankDesign {
                 "The base is designed as a floor slab carried on the four wall lines, the model the tank design notes print; a base bearing on soil has no sourced model in the references held, so the app does not judge the base",
                 notAssessed = true
             ))
-            codeNotes.add("Exposure: water-retaining tank = Section 3 (ECP 203-2025 Table 4-11 item ج); seawater/aggressive exposure (Section 4) is not modelled")
+            codeNotes.add("Exposure: class ${coverChoice.exposureClass.label} (ECP 203-2025 Table 4-11, chosen on the page); environmental condition ${coverChoice.environment.label} (Table 2-21)")
         } else {
             safetyChecks.add(TankSafetyCheck(
                 "Circular Tank Method", 0.0, 1.0, "-", false,
-                "NOT ASSESSED: circular wall/base model (hoop M = γh³/15, H/12 thickness) has no printed source; factor 1.40 (Eq 3-3) and min steel (printed 6-61) are applied",
+                "NOT ASSESSED: circular wall/base model (hoop M = γh³/15, H/12 thickness) has no printed source; factor 1.40 (Eq 3-3) and the clause 6-5-2-2 minimum steel are applied",
                 notAssessed = true
             ))
         }
@@ -170,7 +177,7 @@ class ECPTank : TankDesign {
         // where a per-run line is written, and this list is the only one the sheet and the report read: the wall's own
         // codeNotes list has no field on TankResult to reach a surface through.
         val codeRefs = mutableListOf(
-            "COVER ${tankCover(fcu).toInt()} mm: ECP 203-2025 TABLE 2-21 (CONCRETE IN NEAR-CONTINUOUS WETTING AND DRYING), ABOVE TABLE 4-13 SECTION 3.",
+            "COVER ${coverSel.mm.toInt()} mm: ECP 203-2025 ${coverSel.governingTable.uppercase()} (TABLE 4-13 BY EXPOSURE CLASS OF THE TENSION SURFACE, TABLE 2-21 BY ENVIRONMENTAL CONDITION), GREATER GOVERNS.",
             "LIQUID LOAD FACTOR 1.40: ECP 203-2025 EQ 3-3.",
             "WALL MINIMUM STEEL: ECP 203-2025 CLAUSE 4-3-2-7 ITEM 1 (BAND PER FACE, EACH DIRECTION).",
             "CRACK CONTROL: ECP 203-2025 TABLES 4-14 / 4-15 (SERVICE STEEL STRESS), NOT A CRACK-WIDTH CALCULATION.",
@@ -182,16 +189,35 @@ class ECPTank : TankDesign {
         }
 
         val wallDesignResult = if (isCircular) {
-            designCircularWall(L, B, H, hW, fcu, fy, wallThickness, warnList, codeNotes, safetyChecks, codeRefs)
+            designCircularWall(L, B, H, hW, fcu, fy, wallThickness, warnList, codeNotes, safetyChecks, codeRefs, coverSel)
         } else {
-            designRectangularWall(L, B, H, hW, fcu, fy, wallThickness, warnList, codeNotes, safetyChecks)
+            designRectangularWall(L, B, H, hW, fcu, fy, wallThickness, warnList, codeNotes, safetyChecks, coverSel)
         }
 
         // 5. تصميم القاعدة
         val baseDesignResult = designBase(
             L, B, H, hW, fcu, fy, baseThickness, wallThickness,
-            isCircular, isUnderground, warnList, codeNotes, safetyChecks
+            isCircular, isUnderground, warnList, codeNotes, safetyChecks, coverSel
         )
+
+        // The cover the design used, and the table it came from. Table 4-13 sets a minimum by exposure class and Table
+        // 2-21 by environmental condition; both apply at once, so the greater governs and the row names it.
+        safetyChecks.add(TankSafetyCheck(
+            "Concrete Cover", coverSel.mm, coverSel.mm, "mm", true,
+            "Table 4-13 class ${coverChoice.exposureClass.label} gives ${coverSel.table413Mm.toInt()} mm; Table 2-21 " +
+                "${coverChoice.environment.label} gives ${coverSel.table221Mm.toInt()} mm on the normal-concrete column; " +
+                "${coverSel.governingTable} governs",
+            direction = CheckDirection.MINIMUM
+        ))
+        val largestBar = listOf(
+            wallDesignResult.barDiameter, wallDesignResult.tiesDiameter,
+            baseDesignResult.barDiameter, baseDesignResult.tiesDiameter
+        ).maxOrNull() ?: 0.0
+        safetyChecks.add(TankSafetyCheck(
+            "Cover vs Largest Bar", coverSel.mm, largestBar, "mm", coverSel.mm >= largestBar - 1e-9,
+            "ECP 203-2025 Table 4-13 footnote: the cover is in no case less than the largest bar diameter in use",
+            direction = CheckDirection.MINIMUM
+        ))
 
         // 6. حساب الكميات
         val wallThicknessM = wallThickness / 1000.0
@@ -228,8 +254,8 @@ class ECPTank : TankDesign {
 
         // 9. التوصيات
         recommendations.add("استخدام SBR أو Water-stop في المفاصل الإنشائية")
-        recommendations.add("الغطاء ${tankCover(fcu).toInt()}mm: يحكمه صف البلل شبه المستمر والجفاف في جدول 2-21 (نسبة ماء/أسمنت 0.55، أسمنت 350 كجم/م3، مقاومة 30، غطاء 35 و45 لسابقة الإجهاد)، وهو أكبر من غطاء التحكم في الشروخ (جدول 4-13، القسم 3) وأكبر منه عند كل مقاومة يقبلها المحرك. تطبيق ${tankCover(fcu).toInt()}mm على كل الأوجه قرار من التطبيق (محافظ) لأن النص قُرئ على أنه يخص وجه الماء فقط، ووجه خزان ممتلئ دائمًا يقع تحت صف البلل الدائم في الجدول نفسه ويعطي 25 مم. القيمة لخزانات المياه العذبة من القسم 3 فقط.")
-        codeNotes.add("Cover ${tankCover(fcu).toInt()} mm: the durability row that governs is the near-continuous wetting and drying row of Table 2-21 (w/c 0.55, cement 350 kg/m3, strength 30, cover 35 and 45 for prestressed), which exceeds the crack-control cover (Table 4-13, Section 3) and exceeds it at every fcu this engine accepts. ${tankCover(fcu).toInt()} mm on every face is an app decision (conservative): the print was read as applying to the water-side face only, and the face of a permanently full tank falls under the permanently wet row of the same table, which gives 25 mm. The value covers fresh-water Section 3 tanks only.")
+        recommendations.add("الغطاء ${coverSel.mm.toInt()} مم: القسم ${coverChoice.exposureClass.labelAr} في جدول 4-13 يعطي ${coverSel.table413Mm.toInt()} مم، والحالة البيئية ${coverChoice.environment.labelAr} في جدول 2-21 تعطي ${coverSel.table221Mm.toInt()} مم للخرسانة العادية، والأكبر هو المعتمد (${coverSel.governingTable}).")
+        codeNotes.add("Cover ${coverSel.mm.toInt()} mm: Table 4-13 class ${coverChoice.exposureClass.label} gives ${coverSel.table413Mm.toInt()} mm at fcu ${fcu.toInt()}; Table 2-21 ${coverChoice.environment.label} gives ${coverSel.table221Mm.toInt()} mm on the normal-concrete column; ${coverSel.governingTable} governs. The cover is applied on every face: the print was read as applying it to the water-side face, and applying it to both is the app's conservative reading.")
         recommendations.add("معالجة بمياه نظيفة لمدة 7 أيام على الأقل")
         recommendations.add("اختبار التسريب قبل الردم (للخزانات تحت الأرض)")
         if (isUnderground) recommendations.add("توفير طبقة ردم نظيفة حول الخزان")
@@ -269,7 +295,7 @@ class ECPTank : TankDesign {
             recommendations = recommendations,
             safetyChecks = safetyChecks,
             warnings = warnList.map { it.display }, warningsEn = warnList.map { it.en },
-            coverMm = tankCover(fcu),
+            coverMm = coverSel.mm,
             codeRefs = codeRefs
         )
     }
@@ -286,10 +312,10 @@ class ECPTank : TankDesign {
         L: Double, B: Double, H: Double, hW: Double,
         fcu: Double, fy: Double, wallThickness: Double,
         warnList: MutableList<Warn>, codeNotes: MutableList<String>,
-        safetyChecks: MutableList<TankSafetyCheck>
+        safetyChecks: MutableList<TankSafetyCheck>, coverSel: CoverSelection
     ): ReinforcementResult {
         val b = 1000.0
-        val cover = tankCover(fcu)
+        val cover = coverSel.mm
         val maxMoment = GAMMA_W * hW * hW * hW / 6.0      // kN.m/m working
         val maxShear = GAMMA_W * hW * hW / 2.0            // kN/m working
         val Mu = maxMoment * LOAD_FACTOR_RECT
@@ -413,10 +439,11 @@ class ECPTank : TankDesign {
         warnList: MutableList<Warn>, codeNotes: MutableList<String>,
         safetyChecks: MutableList<TankSafetyCheck>,
         /** The clause lines the sheet and the report print. The hoop line goes here, not into codeNotes. */
-        codeRefs: MutableList<String>
+        codeRefs: MutableList<String>,
+        coverSel: CoverSelection
     ): ReinforcementResult {
         val radius = min(L, B) / 2.0
-        val d = wallThickness - tankCover(fcu) - 8.0
+        val d = wallThickness - coverSel.mm - 8.0
         val b = 1000.0 // 1m strip
 
         // أقصى إجهاد شد حلقي عند القاعدة
@@ -549,11 +576,11 @@ class ECPTank : TankDesign {
         fcu: Double, fy: Double, baseThickness: Double, wallThickness: Double,
         isCircular: Boolean, isUnderground: Boolean,
         warnList: MutableList<Warn>, codeNotes: MutableList<String>,
-        safetyChecks: MutableList<TankSafetyCheck>
+        safetyChecks: MutableList<TankSafetyCheck>, coverSel: CoverSelection
     ): ReinforcementResult {
         val b = 1000.0
-        if (!isCircular) return designRectBase(L, B, hW, fcu, fy, baseThickness, wallThickness, warnList, codeNotes)
-        val d = baseThickness - tankCover(fcu) - 8.0
+        if (!isCircular) return designRectBase(L, B, hW, fcu, fy, baseThickness, wallThickness, warnList, codeNotes, coverSel)
+        val d = baseThickness - coverSel.mm - 8.0
 
         // حمولة القاعدة: وزن الماء + الوزن الذاتي، كناتئ من وجه الجدار (نموذج محافظ؛ قاعدة الخزان الأرضي على التربة
         // لا تتعرض فعليًا لعزم بهذا الحجم). ملاحظة: حمولة التربة والمياه الجوفية للخزانات تحت الأرض غير مضافة (isUnderground
@@ -643,7 +670,57 @@ class ECPTank : TankDesign {
      * near-continuous wetting and drying row of Table 2-21 (the permanently wet row of the same table gives 25 mm).
      * Applying it on every face is an app decision (conservative): the print was read as applying to the water side only.
      */
-    internal fun tankCover(fcu: Double): Double = max(coverSection3(fcu), WATER_CONTACT_COVER)
+    /**
+     * ECP 203-2025 Table 4-13, minimum cover for a WALL, by the exposure class of the tension surface. The print gives a
+     * general column and a wall-and-solid-slab column at fcu <= 25 and fcu > 25; the wall column is used here: class one
+     * 20/20, two 25/20, three 30/25, four 40/35.
+     */
+    internal fun table413WallCover(cls: TankExposureClass, fcu: Double): Double {
+        val lowGrade = fcu <= 25.0
+        return when (cls) {
+            TankExposureClass.ONE -> 20.0
+            TankExposureClass.TWO -> if (lowGrade) 25.0 else 20.0
+            TankExposureClass.THREE -> if (lowGrade) 30.0 else 25.0
+            TankExposureClass.FOUR -> if (lowGrade) 40.0 else 35.0
+        }
+    }
+
+    /**
+     * ECP 203-2025 Table 2-21, minimum cover by environmental condition. The table prints a bracketed value for normal
+     * concrete and a second for prestressed concrete; a reinforced tank takes the bracketed one: 20, 25, 35, 35, 40 mm
+     * in the print's row order.
+     */
+    internal fun table221Cover(env: TankEnvironment): Double = when (env) {
+        TankEnvironment.SEVERE_DRY -> 20.0
+        TankEnvironment.DRY_OR_PERMANENTLY_WET -> 25.0
+        TankEnvironment.NEAR_CONTINUOUS_WETTING -> 35.0
+        TankEnvironment.MODERATE_HUMIDITY -> 35.0
+        TankEnvironment.WETTING_DRYING_CYCLES -> 40.0
+    }
+
+    /**
+     * The cover the design uses: the greater of the Section 3 crack-control floor of Table 4-13, the Table 4-13 class
+     * row and the Table 2-21 environmental row. The selection carries the table that governed, so the row and the sheet
+     * can name it instead of the engine carrying a constant.
+     */
+    internal fun coverSelection(fcu: Double, inputs: TankCoverInputs): CoverSelection {
+        val table413 = max(coverSection3(fcu), table413WallCover(inputs.exposureClass, fcu))
+        val table221 = table221Cover(inputs.environment)
+        val governing = when {
+            table221 > table413 -> "Table 2-21"
+            table413 > table221 -> "Table 4-13"
+            else -> "Tables 4-13 and 2-21 (equal)"
+        }
+        return CoverSelection(max(table413, table221), table413, table221, governing)
+    }
+
+    /** The cover a run used, both table values, and which table governed. */
+    internal data class CoverSelection(
+        val mm: Double,
+        val table413Mm: Double,
+        val table221Mm: Double,
+        val governingTable: String
+    )
 
     /** ECP 203-2025 clause 4-3-2-7 item 1: 0.15% (t < 200) .. 0.30% (t >= 600), linear between, per face, per direction. */
     internal fun rhoMinSection3(t: Double): Double = when {
@@ -758,9 +835,9 @@ class ECPTank : TankDesign {
      */
     private fun designRectBase(
         L: Double, B: Double, hW: Double, fcu: Double, fy: Double, baseThickness: Double, wallThickness: Double,
-        warnList: MutableList<Warn>, codeNotes: MutableList<String>
+        warnList: MutableList<Warn>, codeNotes: MutableList<String>, coverSel: CoverSelection
     ): ReinforcementResult {
-        val cover = tankCover(fcu)
+        val cover = coverSel.mm
         val ls = min(L, B)
         val r = max(L, B) / ls
         val alpha = if (r >= 2.0) 1.0 else r.pow(4) / (1.0 + r.pow(4))

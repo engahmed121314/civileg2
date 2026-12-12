@@ -2034,6 +2034,11 @@
     <string name="quality_tab_compliance">الامتثال</string>
     <string name="quality_control_screening_disclaimer">فحص استرشادي فقط وليس إثباتًا للامتثال للكود. على المهندس المسؤول مراجعة الإصدار المعتمد ومواصفات المشروع وظروف التعرض والاشتراطات غير الممثلة.</string>
     <string name="boq_site_title">الموقع والكميات</string>
+    <string name="tank_cover_section">شروط الغطاء الخرساني</string>
+    <string name="tank_exposure_class">قسم تعرض سطح الشد (جدول ٤-١١)</string>
+    <string name="tank_environment">الظروف البيئية المحيطة (جدول ٢-٢١)</string>
+    <string name="tank_cover_choose">اختر</string>
+    <string name="tank_cover_refusal">اختر شرطي الغطاء: قسم التعرض يحدد الحد الأدنى للغطاء من جدول ٤-١٣ عند مقاومة الخرسانة المدخلة، والظروف البيئية تحدد غطاء المتانة من جدول ٢-٢١. الأكبر هو المعتمد، ولا يوجد افتراضي لأي منهما.</string>
     <string name="boq_excavation_depth">عمق الحفر (م)</string>
     <string name="boq_working_space">مسافة العمل (م)</string>
     <string name="boq_blinding_thickness">سمك الخرسانة العادية (م)</string>

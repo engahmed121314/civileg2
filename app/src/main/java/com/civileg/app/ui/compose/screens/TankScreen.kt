@@ -9,6 +9,9 @@ import com.civileg.app.ui.theme.AppFontSize
 import com.civileg.app.ui.responsive.dimens
 
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.domain.calculations.base.TankCoverInputs
+import com.civileg.app.domain.calculations.base.TankEnvironment
+import com.civileg.app.domain.calculations.base.TankExposureClass
 import com.civileg.app.domain.calculations.ValidationNotes
 
 import androidx.compose.foundation.background
@@ -108,12 +111,16 @@ fun TankScreen(
     var fcu by remember { mutableStateOf("30") }
     var fy by remember { mutableStateOf("400") }
     var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
+    // ECP cover conditions: two site inputs, no default. A blank one stops the design (the refusal names both).
+    var exposureClass by remember { mutableStateOf<TankExposureClass?>(null) }
+    var environmentCondition by remember { mutableStateOf<TankEnvironment?>(null) }
+    var coverError by remember { mutableStateOf("") }
 
     // Site quantities (pit excavation / blinding)
     var excavationDepth by remember { mutableStateOf("2.0") }
     var blindingThickness by remember { mutableStateOf("0.1") }
     // An edited input makes the shown result stale: drop it so it cannot be read, exported or saved as the new case.
-    LaunchedEffect(selectedType, capacity, height, fcu, fy, selectedCode, excavationDepth, blindingThickness) { viewModel.clearResult() }
+    LaunchedEffect(selectedType, capacity, height, fcu, fy, selectedCode, excavationDepth, blindingThickness, exposureClass, environmentCondition) { viewModel.clearResult() }
 
     // Input validation states
     var capacityError by remember { mutableStateOf("") }
@@ -122,6 +129,7 @@ fun TankScreen(
     var fyError by remember { mutableStateOf("") }
 
     // Validation messages (captured in composable scope)
+    val coverRefusal = stringResource(R.string.tank_cover_refusal)
     val tankErrInvalid = stringResource(R.string.tank_err_invalid_number)
     val tankErrGtZero = stringResource(R.string.tank_err_gt_zero)
     val tankErrMax10000 = stringResource(R.string.tank_err_max_10000)
@@ -273,6 +281,29 @@ fun TankScreen(
                 )
             }
 
+            // The cover conditions exist on the ECP page only: a control that appears on the ACI or SBC tank and does
+            // nothing would read as if it had done something.
+            if (selectedCode == DesignCode.ECP) {
+                item {
+                    AppText(stringResource(R.string.tank_cover_section), fontWeight = FontWeight.Bold)
+                    CoverChoice(
+                        label = stringResource(R.string.tank_exposure_class),
+                        value = exposureClass?.let { "${it.label} / ${it.labelAr}" } ?: stringResource(R.string.tank_cover_choose),
+                        options = TankExposureClass.entries.map { "${it.label} / ${it.labelAr}" },
+                        onSelect = { exposureClass = TankExposureClass.entries[it]; coverError = "" }
+                    )
+                    CoverChoice(
+                        label = stringResource(R.string.tank_environment),
+                        value = environmentCondition?.let { "${it.label} / ${it.labelAr}" } ?: stringResource(R.string.tank_cover_choose),
+                        options = TankEnvironment.entries.map { "${it.label} / ${it.labelAr}" },
+                        onSelect = { environmentCondition = TankEnvironment.entries[it]; coverError = "" }
+                    )
+                    if (coverError.isNotEmpty()) {
+                        AppText(coverError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+
             item {
                 AppText(stringResource(R.string.boq_site_title), fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -285,6 +316,10 @@ fun TankScreen(
                 AppButton(
                     label = stringResource(R.string.tank_start_design),
                     onClick = {
+                        if (selectedCode == DesignCode.ECP && (exposureClass == null || environmentCondition == null)) {
+                            coverError = coverRefusal
+                            return@AppButton
+                        }
                         if (!validateInputs()) return@AppButton
                         viewModel.excavationDepthM = excavationDepth.toDoubleOrNull() ?: 0.0
                         viewModel.blindingThicknessM = blindingThickness.toDoubleOrNull() ?: 0.0
@@ -295,7 +330,8 @@ fun TankScreen(
                             fcu = fcu.toDoubleOrNull() ?: 30.0,
                             fy = fy.toDoubleOrNull() ?: 400.0,
                             preferredDiameter = 12,
-                            code = selectedCode
+                            code = selectedCode,
+                            coverInputs = exposureClass?.let { cls -> environmentCondition?.let { env -> TankCoverInputs(cls, env) } }
                         )
                     },
                     modifier = Modifier.fillMaxWidth(),
@@ -742,4 +778,35 @@ internal fun undergroundTypeOf(type: CalculatorEngine.TankType): CalculatorEngin
     CalculatorEngine.TankType.CIRCULAR_UNDERGROUND,
     CalculatorEngine.TankType.CIRCULAR_ELEVATED -> CalculatorEngine.TankType.CIRCULAR_UNDERGROUND
     else -> CalculatorEngine.TankType.UNDERGROUND
+}
+
+/**
+ * One cover condition, chosen from the print's own names. A blank value reads as "Choose" and stops the design, so the
+ * field has no preselected row: the engine refuses rather than the screen defaulting on the engineer's behalf.
+ */
+@Composable
+private fun CoverChoice(
+    label: String,
+    value: String,
+    options: List<String>,
+    onSelect: (Int) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        AppText(label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+        Spacer(modifier = Modifier.height(4.dp))
+        Box {
+            OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
+                AppText(value)
+            }
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                options.forEachIndexed { index, option ->
+                    DropdownMenuItem(
+                        text = { AppText(option) },
+                        onClick = { onSelect(index); expanded = false }
+                    )
+                }
+            }
+        }
+    }
 }
