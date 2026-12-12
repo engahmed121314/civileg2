@@ -156,12 +156,16 @@ fun FrameCheckTable(view: FrameResultView, modifier: Modifier = Modifier) {
                         BodyCell(
                             text = when {
                                 row.utilisation.isNaN() -> context.getString(R.string.frame_result_verdict_none)
+                                // A check that never ran is not a failure: the row says so rather than printing UNSAFE
+                                // beside a member whose compression design passed.
+                                row.incomplete -> context.getString(R.string.frame_result_verdict_incomplete)
                                 row.safe -> context.getString(R.string.frame_result_verdict_safe)
                                 else -> context.getString(R.string.frame_result_verdict_unsafe)
                             },
                             1f,
                             colour = when {
                                 row.utilisation.isNaN() -> MaterialTheme.colorScheme.onSurfaceVariant
+                                row.incomplete -> Color(0xFFE65100)
                                 row.safe -> Color(0xFF2E7D32)
                                 else -> Color(0xFFC62828)
                             }

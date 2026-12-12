@@ -1182,6 +1182,7 @@
     <string name="frame_result_col_verdict">الحكم</string>
     <string name="frame_result_verdict_safe">آمن</string>
     <string name="frame_result_verdict_unsafe">غير آمن</string>
+    <string name="frame_result_verdict_incomplete">تقييم غير مكتمل</string>
     <string name="frame_result_verdict_none">لا حكم</string>
     <string name="frame_result_not_evaluated">لم يُقيَّم بواسطة المحرك</string>
     <string name="frame_result_sum">Σ</string>

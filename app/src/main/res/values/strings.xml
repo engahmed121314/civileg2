@@ -1192,6 +1192,7 @@
     <string name="frame_result_col_verdict">Verdict</string>
     <string name="frame_result_verdict_safe">SAFE</string>
     <string name="frame_result_verdict_unsafe">UNSAFE</string>
+    <string name="frame_result_verdict_incomplete">INCOMPLETE</string>
     <string name="frame_result_verdict_none">no verdict</string>
     <string name="frame_result_not_evaluated">Not evaluated by the engine</string>
     <string name="frame_result_sum">Σ</string>

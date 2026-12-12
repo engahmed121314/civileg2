@@ -56,6 +56,12 @@ data class FrameUtilisationRow(
     val utilisation: Double,
     val safe: Boolean,
     val basis: String,
+    /**
+     * True when the row's verdict is an unfinished assessment rather than a computed failure: a check that never ran
+     * (a net-tension combination this page has no tension check for) is neither a pass nor a fail, and the table has
+     * to be able to say so. Defaulted false so every existing row keeps its two-state reading.
+     */
+    val incomplete: Boolean = false,
     /** True when the row's forces came from the load envelope, false when from the base solve. */
     val fromEnvelope: Boolean = false
 )
@@ -209,9 +215,10 @@ object FrameResultViews {
                     rows += FrameUtilisationRow(cr.memberId, Double.NaN, false, "no verdict: ${col.reason}", cr.forcesFromEnvelope)
                 } else {
                     rows += FrameUtilisationRow(
-                        cr.memberId, col.pmUtilization, col.isSafe,
+                        cr.memberId, col.pmUtilization, col.status == com.civileg.app.domain.calculations.column.ColumnStatus.SAFE,
                         "P-M ${col.axialKn} kN / ${col.momentKnM} kN.m at ${col.governingCombination} end ${col.governingEnd}",
-                        cr.forcesFromEnvelope
+                        fromEnvelope = cr.forcesFromEnvelope,
+                        incomplete = col.status == com.civileg.app.domain.calculations.column.ColumnStatus.PRELIMINARY
                     )
                 }
             } else {
