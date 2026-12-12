@@ -3595,9 +3595,12 @@ object ElementDxfDrawings {
         flushDimensionText(th * 0.85)
         val noteTextH = th * 0.78
         val notePitch = th * 1.45
+        // The frame is the PAPER, not the content: A4 at the scale the fit settled on, so the drawing sits inside its
+        // margins and the rest of the page is the page. Drawing the frame around the content is what made every sheet
+        // content-shaped and let the page shrink it.
         addSheetFrame(
-            contentWidth = widthMm,
-            contentHeight = heightMm,
+            contentWidth = fit.paper.widthMm * fit.denominator,
+            contentHeight = fit.paper.heightMm * fit.denominator,
             title = title,
             subtitle = if (line1.isBlank()) "SCALE ${fit.scaleLabel}" else "$line1   SCALE ${fit.scaleLabel}",
             extraBottom = band.extra
