@@ -2,6 +2,8 @@ package com.civileg.app.domain.calculations
 
 import com.civileg.app.domain.entities.ConcreteMemberDesignResult
 import com.civileg.app.domain.entities.ConcreteSectionProps
+import com.civileg.app.domain.calculations.column.ColumnStatus
+import com.civileg.app.domain.calculations.column.ColumnVerdictText
 import com.civileg.app.domain.entities.ConcurrentEndForces
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.FrameMaterialType
@@ -334,6 +336,85 @@ class FrameColumnDesignTest {
             "the verdict must read as an incomplete assessment, not a tension failure",
             col.warnings.any { it.contains("tension check this page does not do") }
         )
+    }
+
+    // ── The verdict in words: a skipped check is not a failure ──────────────────────────────────────────────────
+    //
+    // isSafe is one boolean, so the card and the sheet had only SAFE and UNSAFE to print and a member whose tension
+    // combination was never checked came out UNSAFE. The status carries the third case; these tests pin the mapping and
+    // the containment rule (a computed failure outranks a skipped check).
+
+    @Test
+    fun `a compression-only design is safe, not merely not-unsafe`() {
+        val col = design(compressionOnly())
+        assertNotNull(col)
+        assertEquals(ColumnStatus.SAFE, col!!.status)
+        assertEquals("SAFE", ColumnVerdictText.label(col.status))
+    }
+
+    @Test
+    fun `a mixed envelope with no computed failure reads as incomplete, not as a failure`() {
+        val col = design(mixedEnvelope())
+        assertNotNull(col)
+        assertEquals(
+            "a skipped check with nothing failed is an incomplete assessment",
+            ColumnStatus.PRELIMINARY, col!!.status
+        )
+        assertEquals("PRELIMINARY - UNVERIFIED", ColumnVerdictText.label(col.status))
+    }
+
+    @Test
+    fun `a mixed envelope with a computed failure stays a failure and still discloses the skipped tension`() {
+        // 5000 kN on a 300 x 300 / fcu 30 section is far past the axial capacity, so the P-M check fails on its own
+        // numbers; the tension combination is a separate, skipped check and must not be swallowed by that failure.
+        val env = envelope(
+            pair("1.4DL + 1.6LL", m = 200.0, compression = 5000.0, v = 20.0),
+            ConcurrentEndForces("1.2DL + 1.0WL", true, 30.0, +150.0, 12.0)
+        )
+        val col = design(env)
+        assertNotNull(col)
+        assertFalse("a computed failure must not be softened by the skipped check", col!!.isSafe)
+        assertEquals("a computed failure outranks a skipped check", ColumnStatus.FAIL, col.status)
+        assertEquals("UNSAFE", ColumnVerdictText.label(col.status))
+        assertTrue(
+            "the skipped tension combination must still be disclosed beside the failure",
+            col.warnings.any { it.contains("1.2DL + 1.0WL") && it.contains("net tension") }
+        )
+    }
+
+    @Test
+    fun `a result saved before the status existed is not printed as a pass`() {
+        assertEquals("PRELIMINARY - NOT RECORDED", ColumnVerdictText.label(null))
+        assertEquals("SAFE", ColumnVerdictText.label(ColumnStatus.SAFE))
+        assertEquals("UNSAFE", ColumnVerdictText.label(ColumnStatus.FAIL))
+    }
+
+    @Test
+    fun `an unevaluated out-of-plane direction reads as incomplete, not as a failure`() {
+        // He_b is blank on this member, so the minor axis never ran. The in-plane design is still issued, and nothing
+        // that ran failed: the verdict is an unfinished assessment, not a computed failure.
+        val col = FrameColumnDesigner.design(
+            columnMember(outOfPlaneHeMm = null), nodes(), compressionOnly(),
+            slenderness(SlendernessClass.Short), DesignCode.ECP, ColumnBracing.Braced
+        )
+        assertNotNull(col)
+        assertTrue("the in-plane design is still issued", col!!.assessed)
+        assertFalse("a check that never ran is not a pass", col.isSafe)
+        assertEquals(ColumnStatus.PRELIMINARY, col.status)
+        assertEquals("PRELIMINARY - UNVERIFIED", ColumnVerdictText.label(col.status))
+    }
+
+    @Test
+    fun `a computed out-of-plane failure stays a failure`() {
+        // lambda_b = He_b / b = 20000 / 300 is far above the Table 6-8 limit, so the section is not permitted on that
+        // axis. That is a check that ran and failed, and it must not be softened into an incomplete assessment.
+        val col = FrameColumnDesigner.design(
+            columnMember(outOfPlaneHeMm = 20000.0), nodes(), compressionOnly(),
+            slenderness(SlendernessClass.Short), DesignCode.ECP, ColumnBracing.Braced
+        )
+        assertNotNull(col)
+        assertEquals(ColumnStatus.FAIL, col!!.status)
+        assertEquals("UNSAFE", ColumnVerdictText.label(col.status))
     }
 
     @Test

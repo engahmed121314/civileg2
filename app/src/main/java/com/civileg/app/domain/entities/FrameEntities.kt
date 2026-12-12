@@ -4,6 +4,7 @@ import android.os.Parcelable
 import kotlinx.parcelize.Parcelize
 import kotlinx.parcelize.RawValue
 import com.civileg.app.R
+import com.civileg.app.domain.calculations.column.ColumnStatus
 import com.civileg.app.utils.LocaleHelper
 import kotlin.math.*
 
@@ -374,7 +375,13 @@ data class FrameColumnDesign(
     val outOfPlaneNote: String = "",
     val codeNotes: List<String> = emptyList(),
     val warnings: List<String> = emptyList(),
-    val isSafe: Boolean = false
+    val isSafe: Boolean = false,
+    /**
+     * The three-state verdict the card and the sheet print, and the only field they may read for it: a computed failure
+     * outranks a check that was skipped, and a pass is SAFE only when nothing was skipped. Null on a result saved before
+     * this field existed, which is printed as preliminary rather than as a pass.
+     */
+    val status: ColumnStatus? = null
 ) : Parcelable
 
 /**

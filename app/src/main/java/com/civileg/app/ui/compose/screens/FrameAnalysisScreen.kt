@@ -2555,15 +2555,26 @@ private fun ColumnResultCard(
     Card(
         modifier = Modifier.fillMaxWidth().padding(4.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (col.isSafe) Color(0xFFE8F5E9) else Color(0xFFFFEBEE)
+            // The three-state verdict, not the boolean: a pass that skipped a check is amber, not green and not red.
+            containerColor = when (col.status) {
+                com.civileg.app.domain.calculations.column.ColumnStatus.SAFE -> Color(0xFFE8F5E9)
+                com.civileg.app.domain.calculations.column.ColumnStatus.FAIL -> Color(0xFFFFEBEE)
+                else -> Color(0xFFFFF3E0)
+            }
         )
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                // The icon follows the three-state verdict: green tick only for a pass that skipped nothing.
                 Icon(
-                    if (col.isSafe) Icons.Default.CheckCircle else Icons.Default.Warning,
+                    if (col.status == com.civileg.app.domain.calculations.column.ColumnStatus.SAFE)
+                        Icons.Default.CheckCircle else Icons.Default.Warning,
                     contentDescription = null,
-                    tint = if (col.isSafe) Color(0xFF4CAF50) else Color(0xFFF44336),
+                    tint = when (col.status) {
+                        com.civileg.app.domain.calculations.column.ColumnStatus.SAFE -> Color(0xFF4CAF50)
+                        com.civileg.app.domain.calculations.column.ColumnStatus.FAIL -> Color(0xFFF44336)
+                        else -> Color(0xFFFB8C00)
+                    },
                     modifier = Modifier.size(20.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
@@ -2574,6 +2585,17 @@ private fun ColumnResultCard(
                 Spacer(modifier = Modifier.width(8.dp))
                 AppText(stringResource(R.string.frame_column_tag), fontSize = 11.sp, color = Color.Gray)
             }
+            Spacer(Modifier.height(4.dp))
+            // The verdict in words, so an incomplete assessment is never read as a computed failure.
+            AppText(
+                com.civileg.app.domain.calculations.column.ColumnVerdictText.label(col.status),
+                fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                color = when (col.status) {
+                    com.civileg.app.domain.calculations.column.ColumnStatus.SAFE -> Color(0xFF2E7D32)
+                    com.civileg.app.domain.calculations.column.ColumnStatus.FAIL -> Color(0xFFC62828)
+                    else -> Color(0xFFE65100)
+                }
+            )
             Spacer(Modifier.height(4.dp))
 
             if (!col.assessed) {

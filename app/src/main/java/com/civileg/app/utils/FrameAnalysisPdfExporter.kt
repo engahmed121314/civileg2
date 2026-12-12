@@ -8,6 +8,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import com.civileg.app.R
+import com.civileg.app.domain.calculations.column.ColumnVerdictText
 import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.frameview.DiagramLabels
 import com.civileg.app.domain.calculations.sbc.SbcCh18MemberLimits
@@ -333,7 +334,7 @@ object FrameAnalysisPdfExporter {
                             " | Shear: ${fmt(col.shearKn)} kN, ${String.format("%.0f", col.shearUtilization * 100)}%"
                         else ""
                         document.add(styledEnglishParagraph(
-                            "Utilization - P-M: ${String.format("%.0f", col.pmUtilization * 100)}%$axialRow$shearRow | ${if (col.isSafe) "SAFE" else "UNSAFE"}",
+                            "Utilization - P-M: ${String.format("%.0f", col.pmUtilization * 100)}%$axialRow$shearRow | ${ColumnVerdictText.label(col.status)}",
                             arabicFont, 9f))
                         for (w in col.warnings) document.add(styledEnglishParagraph(w, arabicFont, 8f))
                         continue

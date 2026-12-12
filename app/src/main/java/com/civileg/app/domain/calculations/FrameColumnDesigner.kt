@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations
 
 import com.civileg.app.domain.calculations.aci.ACIColumn
+import com.civileg.app.domain.calculations.column.ColumnStatus
 import com.civileg.app.domain.calculations.column.EcpColumnShear
 import com.civileg.app.domain.calculations.ecp.EcpColumnRules
 import com.civileg.app.domain.calculations.sbc.SBCColumn
@@ -256,7 +257,11 @@ object FrameColumnDesigner {
                 heOutOfPlaneMm = heOutMm, lambdaOutOfPlane = lambdaOut, outOfPlaneShortLimit = outShortLimit,
                 outOfPlaneMaxLimit = outMaxLimit, outOfPlaneSlender = outSlender, outOfPlaneNote = outNote,
                 warnings = warn,
-                isSafe = false
+                isSafe = false,
+                // A computed failure, not an unfinished one: the section is outside the Table 6-8 limit on the axis
+                // named in the warning above, in plane or out of plane. Nothing was designed because the member is
+                // not permitted there, which is what FAIL means here.
+                status = ColumnStatus.FAIL
             )
         }
 
@@ -314,6 +319,7 @@ object FrameColumnDesigner {
                     axialKn = un.third,
                     slendernessClass = klass, slendernessBasis = basis, lambda = lambda, heMm = heMm, hoMm = hoMm,
                     inPlaneSideMm = tInPlane, isSafe = false,
+                    status = ColumnStatus.FAIL,
                     warnings = listOf(
                         "N = ${fmt(un.third)} kN is not below 0.75 Pc: no finite second-order magnifier exists and the member is unstable"
                     )
@@ -327,6 +333,8 @@ object FrameColumnDesigner {
                 axialKn = -(tp?.axialKn ?: 0.0), momentKnM = abs(tp?.momentKnM ?: 0.0),
                 slendernessClass = klass, slendernessBasis = basis, lambda = lambda, heMm = heMm, hoMm = hoMm,
                 inPlaneSideMm = tInPlane, isSafe = false,
+                // Every combination is in net tension, so nothing was designed. Preliminary, not a computed failure.
+                status = ColumnStatus.PRELIMINARY,
                 warnings = listOf(
                     "Combination ${tp?.combinationName ?: ""} puts this member in net tension (N = +${fmt(tp?.axialKn ?: 0.0)} kN). " +
                         "The check on this page is a compression check; a tensioned member needs a tension check it does not do."
@@ -477,7 +485,18 @@ object FrameColumnDesigner {
             // A combination that puts the member in net tension is not a passed member: this page designs the
             // compression pairs and has no tension check, so the verdict is withheld and the warning below says which
             // combination and why. Not a computed tension failure - an assessment this page does not do.
-            isSafe = pmOk && axialOk && steelOk && shearOk && outEvaluated && !outSlender && tensionPair == null
+            isSafe = pmOk && axialOk && steelOk && shearOk && outEvaluated && !outSlender && tensionPair == null,
+            // A computed failure outranks a skipped check; a pass is SAFE only when nothing was skipped. The two are
+            // separated by what actually ran, not by the boolean above: shearOk is false both when the shear check ran
+            // and failed and when it never ran at all (a net-tension pair), and outEvaluated is false when He_b was
+            // never entered. Counting either as a failure would print an unrun check as a failed one.
+            status = ColumnStatus.of(
+                computedFailure = !pmOk || !axialOk || !steelOk ||
+                    (shearComputed && !shearOnTensionPair && !shear.isSafe),
+                // The checks that did not run, and the minor axis this page does not design. A computed out-of-plane
+                // failure never reaches here: lambda_b above the Table 6-8 limit returns above with FAIL.
+                incomplete = tensionPair != null || shearOnTensionPair || !outEvaluated || outSlender
+            )
         )
     }
 

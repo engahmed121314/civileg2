@@ -48,6 +48,7 @@ import com.civileg.app.domain.entities.ConcreteMemberDesignResult
 import com.civileg.app.domain.entities.FrameMember
 import com.civileg.app.domain.entities.FrameMemberType
 import com.civileg.app.domain.entities.FrameNode
+import com.civileg.app.domain.calculations.column.ColumnStatus
 import com.civileg.app.domain.entities.SteelMemberDesignResult
 import com.civileg.app.ui.components.AppText
 import java.util.Locale
@@ -187,7 +188,14 @@ private fun FrameMemberCard(
     onExpand: () -> Unit
 ) {
     val utilisation = governingUtilisation(card)
-    val safe = card.steel?.isSafe ?: card.concrete?.isSafe ?: false
+    // A frame column carries a three-state verdict, and the card reads it rather than the one boolean: a check that
+    // never ran (a net-tension pair, a shear on that pair, an out-of-plane direction with no He_b) is not a failure of
+    // the member, and printing it as one is what made an incomplete assessment read as UNSAFE.
+    val columnStatus = card.concrete?.column?.status
+    val incomplete = card.concrete?.column != null &&
+        (columnStatus == null || columnStatus == ColumnStatus.PRELIMINARY)
+    val safe = if (card.concrete?.column != null) columnStatus == ColumnStatus.SAFE
+        else card.steel?.isSafe ?: card.concrete?.isSafe ?: false
     Surface(
         modifier = modifier
             .height(150.dp)
@@ -211,7 +219,8 @@ private fun FrameMemberCard(
                     Icon(
                         Icons.Default.Warning,
                         contentDescription = null,
-                        tint = BarWatch,
+                        // Amber for an assessment that is not finished, red for one that ran and failed.
+                        tint = if (incomplete) BarWatch else BarOver,
                         modifier = Modifier.size(13.dp)
                     )
                 }
@@ -533,10 +542,14 @@ fun FrameMemberExpandedCard(
                                     "Φ${column.tiesDia.roundToText()} @ ${column.tiesSpacingMm.roundToText()} mm"
                                 )
                                 Spacer(Modifier.height(6.dp))
-                                UtilisationRow("الانحناء", column.pmUtilization, column.isSafe)
-                                UtilisationRow("القص", column.shearUtilization, column.isSafe)
+                                // The rows follow the three-state verdict: red only where a check ran and failed.
+                                val rowsIncomplete = column.status == null ||
+                                    column.status == ColumnStatus.PRELIMINARY
+                                val rowsSafe = column.status != ColumnStatus.FAIL
+                                UtilisationRow("الانحناء", column.pmUtilization, rowsSafe, rowsIncomplete)
+                                UtilisationRow("القص", column.shearUtilization, rowsSafe, rowsIncomplete)
                                 if (column.axialAssessed) {
-                                    UtilisationRow("المحوري", column.axialUtilization, column.isSafe)
+                                    UtilisationRow("المحوري", column.axialUtilization, rowsSafe, rowsIncomplete)
                                 } else {
                                     AppText(
                                         text = "المحوري غير محقق (e > max(0.05t, 20 mm))",
@@ -631,8 +644,9 @@ private fun DesignValueRow(label: String, unit: String, value: String) {
 }
 
 @Composable
-private fun UtilisationRow(label: String, ratio: Double, safe: Boolean) {
-    val color = utilisationColor(ratio, safe)
+private fun UtilisationRow(label: String, ratio: Double, safe: Boolean, incomplete: Boolean = false) {
+    // A check that did not run is drawn as a warning, never as a red failure and never as a green pass.
+    val color = if (incomplete) BarWatch else utilisationColor(ratio, safe)
     Row(
         modifier = Modifier
             .fillMaxWidth()

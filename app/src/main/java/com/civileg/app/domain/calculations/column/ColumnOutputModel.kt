@@ -28,6 +28,17 @@ enum class ColumnStatus(val label: String) {
     SAFE("SAFE");
 
     companion object {
+        /**
+         * The frames column, which knows which of the two happened: a check that ran and failed outranks a check that was
+         * skipped, and a pass is SAFE only when nothing was skipped. Same containment rule and the same three words as the
+         * standalone column page, so the two pages cannot drift apart on what a verdict means.
+         */
+        fun of(computedFailure: Boolean, incomplete: Boolean): ColumnStatus = when {
+            computedFailure -> FAIL
+            incomplete -> PRELIMINARY
+            else -> SAFE
+        }
+
         fun of(r: ColumnResult): ColumnStatus {
             // The slenderness row is informational (a slender column is magnified, not failed).
             val failed = r.safetyChecks.any { !it.isSafe && !it.notAssessed && it.name != "Slenderness" }
