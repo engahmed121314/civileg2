@@ -85,6 +85,10 @@ fun WaffleSlabScreen(
 
     // Show errors via Snackbar
     val snackbarHostState = remember { SnackbarHostState() }
+
+    // Which view the drawing shows. Hoisted here, above the list: a remember inside a LazyColumn item is legal only
+    // inside item { }, and a state held in a row is lost the moment that row scrolls out of composition.
+    var drawingViewMode by remember { mutableStateOf(0) }
     LaunchedEffect(errorMsg) {
         errorMsg?.let {
             snackbarHostState.showSnackbar(it, duration = SnackbarDuration.Long)
@@ -323,8 +327,7 @@ fun WaffleSlabScreen(
                     val rib = res.ribDesign
                     if (rib != null && drawLx != null && drawLy != null && drawRibSpacing != null &&
                         drawRibWidth != null && drawRibHeight != null && drawTopping != null && drawCover != null
-                    ) {
-                        var selectedViewMode by remember { mutableStateOf(0) }
+                    ) item {
                         InteractiveDrawingScreen(
                             title = stringResource(R.string.waffle_drawing_title),
                             // Said in words, not left to a gap: the engine designs the rib bottom steel and no top mesh.
@@ -336,8 +339,8 @@ fun WaffleSlabScreen(
                                 stringResource(R.string.view_section),
                                 stringResource(R.string.slab_view_detail)
                             ),
-                            selectedViewMode = selectedViewMode,
-                            onViewModeChanged = { selectedViewMode = it },
+                            selectedViewMode = drawingViewMode,
+                            onViewModeChanged = { drawingViewMode = it },
                             onExportDxf = { viewModel.exportToDxf(context) },
                             drawingContent = {
                                 ProfessionalWaffleSlabDrawing(
@@ -358,7 +361,7 @@ fun WaffleSlabScreen(
                                     headBottomDia = rib.flexureReinforcement.diameter.toDouble(),
                                     headBottomCount = rib.flexureReinforcement.bars.coerceAtLeast(2),
                                     cover = drawCover,
-                                    viewMode = selectedViewMode,
+                                    viewMode = drawingViewMode,
                                     designCode = DesignCode.valueOf(designCode),
                                     modifier = Modifier.fillMaxWidth()
                                 )
