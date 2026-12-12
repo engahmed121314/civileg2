@@ -187,7 +187,7 @@ class ECPTank : TankDesign {
         if (isCircular) {
             codeRefs.add("CIRCULAR WALL AND BASE MODEL (HOOP TENSION, t = H/12, M = gw h^3/15) IS THE APP'S OWN MODEL, NOT A CODE RULE.")
         }
-        codeRefs.add("WALL VERTICAL MINIMUM: ECP 203-2025 CLAUSE 6-5-2-2-1 ALSO FLOORS THE TOTAL AT 0.50% OF Ac,req, THE SECTION THE DESIGN REQUIRED. Ac,req IS TAKEN HERE AS b x d_req, THE DEPTH THE GOVERNING MOMENT REQUIRES AT TABLE 4-1's kMax - AN APP READING: THE PRINT NAMES Ac,req AND DOES NOT DEFINE IT.")
+        codeRefs.add("WALL VERTICAL FLOOR: ECP 203-2025 CLAUSE 6-5-2-2-1 ALSO FLOORS THE TOTAL AT 0.50% OF Ac,req, THE SECTION THE DESIGN REQUIRED. Ac,req IS TAKEN HERE AS b x d_req, THE DEPTH THE GOVERNING MOMENT REQUIRES AT TABLE 4-1's kMax - AN APP READING: THE PRINT NAMES Ac,req AND DOES NOT DEFINE IT.")
         // ECP 203-2025 clause 6-5-2-2-1 gives the vertical ratio at fcu 30 and at fcu 40 and takes it between them from
         // the linear relation. When this run falls between the two, the sheet names the value that relation produced.
         if (fy >= 350.0 && fcu > 30.0 && fcu < 40.0) {

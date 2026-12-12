@@ -28,15 +28,15 @@ import org.junit.Test
  *     d = 325-35-6 = 284 ; As,flex = 534.7 ; rho_min = 0.19688% -> 639.8 governs ; n = 6 -> 160 -> 706.9
  */
 class ECPTankHandCheckTest {
-    private val r = ECPTank().calculateTank(5000.0, 5000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.RECTANGULAR_GROUND, ECP_TEST_COVER)
-    private fun check(res: com.civileg.app.domain.calculations.base.TankResult, name: String) = res.safetyChecks.first { it.name == name }
-
     // The ECP tank needs both cover conditions. A water tank is class 3 of Table 4-11 by the print's own item, and a full
     // tank sits in the near-continuous wetting row of Table 2-21, so this is the case every hand check below was run on.
     private val ECP_TEST_COVER = com.civileg.app.domain.calculations.base.TankCoverInputs(
         com.civileg.app.domain.calculations.base.TankExposureClass.THREE,
         com.civileg.app.domain.calculations.base.TankEnvironment.NEAR_CONTINUOUS_WETTING
     )
+    private val r = ECPTank().calculateTank(5000.0, 5000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.RECTANGULAR_GROUND, ECP_TEST_COVER)
+    private fun check(res: com.civileg.app.domain.calculations.base.TankResult, name: String) = res.safetyChecks.first { it.name == name }
+
 
     @Test fun thicknessAndCover() {
         assertEquals(300.0, r.wallThickness, 1e-9)
@@ -173,8 +173,8 @@ class ECPTankHandCheckTest {
 
     @Test fun theEngineCarriesNoFloorSupportConfirmation() {
         val eng = com.civileg.app.domain.calculations.utils.CalculatorEngine(io.mockk.mockk(relaxed = true))
-        for (type in listOf(EngTankType.RECTANGULAR_GROUND, EngTankType.UNDERGROUND, ECP_TEST_COVER)) {
-            val res = eng.designTank(type, capacity = 50.0, heightM = 3.0, fcu = 30.0, fy = 420.0)
+        for (type in listOf(EngTankType.RECTANGULAR_GROUND, EngTankType.UNDERGROUND)) {
+            val res = eng.designTank(type, capacity = 50.0, heightM = 3.0, fcu = 30.0, fy = 420.0, coverInputs = ECP_TEST_COVER)
             assertTrue(
                 "no confirmation row may remain for " + type + ": " + res.safetyChecks.map { it.name },
                 res.safetyChecks.none { it.name == "Floor Support Confirmation" }
@@ -204,7 +204,7 @@ class ECPTankHandCheckTest {
      * to the wall result's codeNotes, which TankResult has no field for, so nothing printed it.
      */
     @Test fun circularHoopLineIsOnTheClauseLinesTheSheetPrints() {
-        val c = ECPTank().calculateTank(6000.0, 6000.0, 4000.0, 3500.0, 35.0, 400.0, TankType.CIRCULAR_ELEVATED)
+        val c = ECPTank().calculateTank(6000.0, 6000.0, 4000.0, 3500.0, 35.0, 400.0, TankType.CIRCULAR_ELEVATED, ECP_TEST_COVER)
         val line = c.codeRefs.firstOrNull { it.contains("WALL HOOP BARS") }
         assertNotNull("no hoop line on codeRefs, which is the list the sheet and the report print", line)
         val l = line!!
@@ -232,12 +232,14 @@ class ECPTankHandCheckTest {
     /** Between the two tabulated grades the sheet names the ratio the linear relation produced, not just the two ends. */
     @Test fun theSheetNamesTheInterpolatedVerticalRatioBetweenTheGrades() {
         val between = ECPTank().calculateTank(6000.0, 6000.0, 4000.0, 3500.0, 35.0, 400.0, TankType.CIRCULAR_ELEVATED, ECP_TEST_COVER)
-        val line = between.codeRefs.firstOrNull { it.contains("WALL VERTICAL MINIMUM") }
+        // Discriminated by the interpolation sentence, not by a shared prefix: another clause line beginning "WALL
+        // VERTICAL" must not be able to satisfy or defeat this test.
+        val line = between.codeRefs.firstOrNull { it.contains("TAKES THE RATIO BETWEEN THEM") }
         assertNotNull("no vertical-minimum line on the sheet at fcu 35", line)
         assertTrue(line!!, line.contains("LINEAR RELATION"))
         assertTrue(line, line.contains("0.165%"))
         val atThirty = ECPTank().calculateTank(6000.0, 6000.0, 4000.0, 3500.0, 30.0, 400.0, TankType.CIRCULAR_ELEVATED, ECP_TEST_COVER)
-        assertTrue(atThirty.codeRefs.none { it.contains("WALL VERTICAL MINIMUM") })
+        assertTrue(atThirty.codeRefs.none { it.contains("TAKES THE RATIO BETWEEN THEM") })
     }
 
     /** Ac,req as this app reads it: b x d_req at Table 4-1's kMax, so the 0.50% floor is 0.005 x that area. */
@@ -250,7 +252,7 @@ class ECPTankHandCheckTest {
 
     /** The four limits 6-5-2-2-1 puts on the vertical steel are rows on the page, and the hand case passes all four. */
     @Test fun theFourVerticalClauseLimitsAreRowsAndPassOnTheHandCase() {
-        val c = ECPTank().calculateTank(6000.0, 6000.0, 4000.0, 3500.0, 35.0, 400.0, TankType.CIRCULAR_ELEVATED)
+        val c = ECPTank().calculateTank(6000.0, 6000.0, 4000.0, 3500.0, 35.0, 400.0, TankType.CIRCULAR_ELEVATED, ECP_TEST_COVER)
         val floor = c.safetyChecks.first { it.name == "Wall Vertical Steel, Both Faces vs 0.50% of Ac,req" }
         assertEquals(471.8, floor.limit, 1.0)      // 0.005 x 1000 x d_req, d_req = sqrt(39.26e6 / (0.126 x 35 x 1000))
         assertEquals(1570.8, floor.value, 1.0)     // 2 x 785.4 provided, ten 10 mm bars a metre on each face
@@ -329,7 +331,7 @@ class ECPTankHandCheckTest {
         assertEquals("0.15% of b.t, the same at every thickness", 0.0015, ECPTank.BASE_BOTTOM_RHO_MIN, 1e-12)
 
         // A base deep enough that the ramp would read 0.30% still takes 0.15% on its bottom face.
-        val deep = e.calculateTank(10000.0, 10000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.RECTANGULAR_GROUND)
+        val deep = e.calculateTank(10000.0, 10000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.RECTANGULAR_GROUND, ECP_TEST_COVER)
         val note = deep.baseReinforcement.codeNotes.firstOrNull { it.startsWith("Base minimum steel:") }
         assertNotNull("the base must say which face governs and at what ratio", note)
         assertTrue(
