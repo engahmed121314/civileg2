@@ -13,6 +13,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -265,7 +266,10 @@ private fun PlanCanvas(
         val density = LocalDensity.current
         val widthPx = with(density) { maxWidth.toPx() }
         val heightPx = with(density) { maxHeight.toPx() }
-        val marginPx = with(density) { 76.dp.toPx() }
+        // The fit margin has to hold what hangs off the grid: the axis letters at both ends, the bay dimensions outside
+        // them and the overall dimension outside those. 76 dp fitted the grid and let the outer band fall outside the box,
+        // where it was clipped away (or, before the clip, drawn over the page).
+        val marginPx = with(density) { 104.dp.toPx() }
         val baseScale = remember(drawing, widthPx, heightPx, marginPx) {
             PlanDrawing.fitScale(drawing, widthPx, heightPx, marginPx)
         }
@@ -301,7 +305,10 @@ private fun PlanCanvas(
                 }
             }
 
-        Canvas(Modifier.fillMaxSize().then(gesture)) {
+        // clipToBounds: a Compose Canvas does not clip its own drawing, so the axis letters and dimension bands it
+        // draws below the grid were painting over the Quantities text underneath it in the same column. Nothing this
+        // canvas draws may leave its box.
+        Canvas(Modifier.fillMaxSize().then(gesture).clipToBounds()) {
             fun pt(xMm: Double, yMm: Double) = Offset(
                 (size.width / 2f + pan.x + (xMm - midX) * scale).toFloat(),
                 (size.height / 2f + pan.y - (yMm - midY) * scale).toFloat()
@@ -477,7 +484,13 @@ private fun QuantitiesTable(t: PlanQuantities.PlanQuantityTable) {
             Text(String.format(Locale.US, rowDiaFmt, d.diameterMm, d.barCount, d.lengthM, d.weightKg),
                 style = MaterialTheme.typography.bodySmall)
         }
-        Text(String.format(Locale.US, rowTotalFmt,
-            t.totalConcreteM3, t.totalFormworkM2, t.totalBbsSteelKg), style = MaterialTheme.typography.bodyMedium)
+        // A total of zeros is a claim that nothing has any quantity, which is not the same as nothing having been
+        // designed: with no element placed there is nothing to total, and the page says that instead of totalling it.
+        if (t.elements.isEmpty()) {
+            Text(stringResource(R.string.plan2d_nothing_designed), style = MaterialTheme.typography.bodyMedium)
+        } else {
+            Text(String.format(Locale.US, rowTotalFmt,
+                t.totalConcreteM3, t.totalFormworkM2, t.totalBbsSteelKg), style = MaterialTheme.typography.bodyMedium)
+        }
     }
 }
