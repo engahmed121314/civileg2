@@ -9,7 +9,7 @@ import org.junit.Test
  * Every edge condition a page can produce either designs or refuses by name, in [SBCAdvancedSlab].
  *
  * The engine carries its own three-row ribbed type (simply supported, continuous, cantilever), so the
- * one-end-continuous row of the SBC 304 §8.12 table is not part of it: there is no dead row and no
+ * one-end-continuous row of the engine's own ribbed-slab coefficient table is not part of it: there is no dead row and no
  * refusal for a row nothing can reach. These tests enter through the public designSlab with every edge
  * condition, so a change to that mapping that starts producing a fourth row fails here instead of
  * crashing a user.
