@@ -49,8 +49,7 @@ fun Plan2DProjectPickerScreen(
         }
     ) { padding ->
         Column(
-            modifier = Modifier.testTag("plan_2d_picker"),
-            Modifier.padding(padding).fillMaxSize().padding(12.dp),
+            Modifier.padding(padding).fillMaxSize().padding(12.dp).testTag("plan_2d_picker"),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(stringResource(R.string.plan2d_pick_hint), style = MaterialTheme.typography.bodySmall)
