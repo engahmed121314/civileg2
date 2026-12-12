@@ -22,6 +22,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -153,7 +154,7 @@ fun ShearWallScreen(
                                             fontWeight = if (uiState.lateralSystemWall == answer) FontWeight.Bold else FontWeight.Normal)
                                     },
                                     shape = RoundedCornerShape(10.dp),
-                                    modifier = Modifier.weight(1f)
+                                    modifier = Modifier.weight(1f).testTag(if (answer) "sw_wall_class_yes" else "sw_wall_class_no")
                                 )
                             }
                         }

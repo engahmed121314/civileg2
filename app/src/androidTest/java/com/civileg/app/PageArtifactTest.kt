@@ -717,6 +717,12 @@ class PageArtifactTest {
         val labels: List<Pair<String, String>> = emptyList(),
         val labelsSub: List<Pair<String, String>> = emptyList(),
         val rows: List<Triple<String, Int, String>> = emptyList(),
+        /**
+         * Test tags of controls to tap before the Design tap: a chip, a shape selector, a code selector. A tag rather
+         * than a label because the label is copy and the tag is not, and a pre-design choice is the same shape on
+         * every page that has one.
+         */
+        val tapTags: List<String> = emptyList(),
         val pickLabel: String? = null,
         val pickOption: String? = null,
         val changeTag: String? = null,
@@ -863,11 +869,15 @@ class PageArtifactTest {
         )
         "shear_wall" -> PageSpec(
             open = "home_shear_wall", design = "sw_design_button",
+            // Wall A from the wall lane's gate: ordinary wall outside the lateral system, every row passing.
+            tapTags = listOf("sw_wall_class_no"),
             labels = listOf(
-                "Wall Length (mm)" to "3000", "Wall Thk (mm)" to "200",
-                "Story Height (m)" to "3.0", "No. of Stories" to "5"
+                "Wall Length (mm)" to "4000", "Wall Thk (mm)" to "300",
+                "Story Height (m)" to "3.0", "No. of Stories" to "10",
+                "Axial Pu (kN)" to "5000", "Shear Vu (kN)" to "800", "Moment Mu (kN.m)" to "3000",
+                "fcu (MPa)" to "30", "fy (MPa)" to "400", "fyv (MPa)" to "250", "Cover (mm)" to "25"
             ),
-            changeLabel = "Wall Thk (mm)", changeFrom = "200", changeTo = "250",
+            changeLabel = "Wall Thk (mm)", changeFrom = "300", changeTo = "350",
             // The page exports from an ordinary button labelled "DXF", not from the shared drawing toolbar icon,
             // so the case names that text. drawingAnchor stays unset: the sheet's own anchor is revealed by a run.
             dxfText = "DXF"
@@ -921,6 +931,7 @@ class PageArtifactTest {
             BeamGradePicker.select(rule, it)
         }
 
+        for (tag in s.tapTags) k.tap(hasTestTag(tag))
         val design = designMatcher(k, s)
         val beforeDesign = k.screenTexts()
         if (design != null) {
