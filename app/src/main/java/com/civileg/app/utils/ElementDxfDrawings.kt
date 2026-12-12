@@ -348,7 +348,10 @@ object ElementDxfDrawings {
             val developedMm = pathBent.zipWithNext { p1, p2 -> kotlin.math.hypot(p2.first - p1.first, p2.second - p1.second) }.sum()
             val kgPerMmBent = if (bottomLine != null && bottomLine.count > 0 && bottomLine.cutMm > 0)
                 bottomLine.kg / (bottomLine.cutMm * bottomLine.count) else 0.0
-            shapes += BarShape("4", pathBent, bent.barDiaMm, 0.0, bentN, cutMm = developedMm,
+            // Mark 5, the same number the takeoff gives the bent bars and the number the elevation legend already
+            // prints ("MARK 5 BENT BARS LEAVE THE BOTTOM"). It was 4 here while the note below said mark 4 was the
+            // internal legs, so the table and the note on one sheet disagreed.
+            shapes += BarShape("5", pathBent, bent.barDiaMm, 0.0, bentN, cutMm = developedMm,
                 weightKg = kgPerMmBent * developedMm * bentN,
                 basis = listOf("DRAWN DEVELOPED LENGTH ${fmt(developedMm)} mm: NO BEND ALLOWANCE AND NO HOOK EXTENSION, SO THE CUT BAR IS LONGER (APP VALUE, NOT A CODE LENGTH)"))
         }
@@ -365,7 +368,10 @@ object ElementDxfDrawings {
         // the same length rule as the takeoff and CalculateElementBoq.calculateStirrupsWeight. No hook or bend is added.
         val internalLegCount = ((stirrupLegs - 2).coerceAtLeast(0)) * stirrupSets
         takeoff.line("4")?.let { l ->
-            shapes += BarShape("5", listOf(0.0 to 0.0, l.cutMm to 0.0), stirrupDiaMm, l.spacingMm, l.count, cutMm = l.cutMm, weightKg = l.kg,
+            // Mark 4, the internal legs, which is what the note beside this table says and what BeamSteelTakeoff calls
+            // them. It was 5 here, so a reader matching row 4 on the drawing to mark 4 in the schedule matched the
+            // bent bars.
+            shapes += BarShape("4", listOf(0.0 to 0.0, l.cutMm to 0.0), stirrupDiaMm, l.spacingMm, l.count, cutMm = l.cutMm, weightKg = l.kg,
                 basis = listOf("INTERNAL LEGS OF THE MULTI-LEG STIRRUP"))
         }
         val panelW = maxOf(1800.0, spanMm * 0.3)
