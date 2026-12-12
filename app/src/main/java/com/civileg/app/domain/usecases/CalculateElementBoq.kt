@@ -118,7 +118,7 @@ class CalculateElementBoq @Inject constructor() {
             bottomDiaMm = bottomDiaMm, bottomCount = bottomCount,
             topDiaMm = topDiaMm, topCount = topCount,
             stirrupDiaMm = stirrupDiaMm, stirrupLegs = stirrupLegs,
-            supportSpacingMm = sSup, midSpacingMm = sMid, supportZoneMm = zone,
+            zones = BeamSteelTakeoff.zones(spanMm, sSup, sMid, zone, stirrupLegs, stirrupDiaMm),
             code = code, fyMpa = fyMpa, fcuMpa = fcuMpa
         )
         val wasteFactor = 1.10 // Beams typically have higher lap waste (10%)

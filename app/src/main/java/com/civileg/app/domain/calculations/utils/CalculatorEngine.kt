@@ -2539,17 +2539,11 @@ class CalculatorEngine @Inject constructor(
         }
         val supportSpacingMm = stirrupSpacing
         // One zone when the face spacing already is the midspan spacing: the degenerate case is a list of one, not a
-        // mode, and a zone length of zero is priced as one length over the span.
-        val stirrupZones: List<StirrupZone> = if (supportZoneMm > 0.0) listOf(
-            StirrupZone("Support", 0.0, supportZoneMm, supportSpacingMm, shearRes.numLegs, stirrupDia.toInt(),
-                "s = ${supportSpacingMm} mm over ${supportZoneMm} mm from the face"),
-            StirrupZone("Middle", supportZoneMm, span * 1000.0 - supportZoneMm, spacingAtMidspanMm, shearRes.numLegs,
-                stirrupDia.toInt(), "governing spacing ${spacingAtMidspanMm} mm at midspan"),
-            StirrupZone("Support", span * 1000.0 - supportZoneMm, span * 1000.0, supportSpacingMm, shearRes.numLegs,
-                stirrupDia.toInt(), "s = ${supportSpacingMm} mm over ${supportZoneMm} mm from the face")
-        ) else listOf(
-            StirrupZone("Full span", 0.0, span * 1000.0, supportSpacingMm, shearRes.numLegs, stirrupDia.toInt(),
-                "one spacing of ${supportSpacingMm} mm over the span: the face spacing already is the midspan spacing")
+        // mode, and a zone length of zero is priced as one length over the span. BeamSteelTakeoff builds the list, so
+        // the drawing, the card and the count read one construction of it rather than three.
+        val stirrupZones: List<StirrupZone> = BeamSteelTakeoff.zones(
+            span * 1000.0, supportSpacingMm, spacingAtMidspanMm, supportZoneMm,
+            shearRes.numLegs, stirrupDia
         )
         // One steel takeoff for the beam: the same lines, cut lengths and counts the sheet schedules, so the
         // results card, the schedule total and the BOQ print one number (BeamSteelTakeoff). It weighs what is
@@ -2582,9 +2576,7 @@ class CalculatorEngine @Inject constructor(
             topCount = topRes.numberOfBars,
             stirrupDiaMm = stirrupDia,
             stirrupLegs = shearRes.numLegs,
-            supportSpacingMm = supportSpacingMm,
-            midSpacingMm = spacingAtMidspanMm,
-            supportZoneMm = supportZoneMm,
+            zones = stirrupZones,
             code = code.name,
             fyMpa = fy,
             fcuMpa = fcu,

@@ -20,7 +20,7 @@ class BeamSteelTakeoffTest {
         bottomDiaMm = 16.0, bottomCount = 5,
         topDiaMm = 12.0, topCount = 2,
         stirrupDiaMm = 10.0, stirrupLegs = 2,
-        supportSpacingMm = 200.0, midSpacingMm = 200.0, supportZoneMm = 0.0,
+        zones = BeamSteelTakeoff.zones(5000.0, 200.0, 200.0, 0.0, 2, 10.0),
         code = "SBC", fyMpa = 400.0, fcuMpa = 30.0
     )
 

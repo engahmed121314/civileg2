@@ -23,12 +23,14 @@ class CalculateElementBoqBeamSteelTest {
     )
 
     // The use case passes the sheet's quarter-span zone explicitly when it is handed none (CalculateElementBoq:115), so
-    // this fixture does the same: 2 x ceil(1250 / 200) + ceil(2500 / 200) = 27 stirrups, the number the page prints.
+    // this fixture does the same. One spacing over three lengths is still one spacing: the walk puts a stirrup at the
+    // first cover, then one per 200 mm to the far cover, which is 25 stations - the count the elevation draws and the
+    // number the page prints. The 27 this fixture used to assert was the closed form counting from the axis.
     private val takeoff = BeamSteelTakeoff.of(
         spanMm = 5000.0, widthMm = 250.0, depthMm = 600.0,
         bottomDiaMm = 16.0, bottomCount = 5, topDiaMm = 12.0, topCount = 2,
-        stirrupDiaMm = 10.0, stirrupLegs = 2, supportSpacingMm = 200.0, midSpacingMm = 200.0,
-        supportZoneMm = 1250.0
+        stirrupDiaMm = 10.0, stirrupLegs = 2,
+        zones = BeamSteelTakeoff.zones(5000.0, 200.0, 200.0, 1250.0, 2, 10.0)
     )
 
     @Test fun quantitiesSteelIsTheTakeoffTimesTheStatedWaste() {
@@ -50,6 +52,6 @@ class CalculateElementBoqBeamSteelTest {
     @Test fun stirrupLineIsTheTakeoffStirrups() {
         val stir = beamItems().first { it.itemId == "BEAM_STIR_001" }
         assertEquals((takeoff.kg("3") + takeoff.kg("4")) * 1.10 / 1000.0, stir.quantity, 1e-9)
-        assertTrue(stir.description.contains("27 sets"))
+        assertTrue(stir.description.contains("25 sets"))
     }
 }
