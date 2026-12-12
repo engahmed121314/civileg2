@@ -2279,8 +2279,18 @@ internal fun normalizeNumericText(raw: String): String {
     return t
 }
 
+/**
+ * An optional numeric field: null when the field is empty, and null when what is in it is not a number.
+ *
+ * It used to call [num] for anything non-empty, and num throws on text it cannot read. This is the reader for
+ * fields the page may leave undeclared, so an unreadable entry aborted the whole design with "Invalid number for
+ * this input" - a message that names neither the field nor the reason, on a field the user was allowed to leave
+ * empty. An entry that cannot be read is now treated as the undeclared value it effectively is. num keeps its own
+ * strictness for the fields that are required, and [numOrNull] keeps it too: "2.5f", hex and NaN are not numbers
+ * here either, they are simply not values.
+ */
 internal fun String.numOrNull(): Double? =
-    if (normalizeNumericText(this).isEmpty()) null else num("this input")
+    normalizeNumericText(this).takeIf { it.isNotEmpty() }?.let { runCatching { num("this input") }.getOrNull() }
 
 internal fun String.num(name: String): Double {
     val n = normalizeNumericText(this)
