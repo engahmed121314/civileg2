@@ -22,7 +22,7 @@ on:
   workflow_dispatch:
     inputs:
       page:
-        description: 'Page id from the matrix (e.g. stair). "all" or empty runs every page.'
+        description: 'Page id from the matrix: stairs, footing, seismic, beam, column, slab, strip, raft, strap_footing, pile, retaining_wall, shear_wall, tank, steel, hordi_slab, flat_slab, waffle_slab, post_tensioned, frame, wind_load, concrete_mix. "all" or empty runs every page.'
         required: false
         default: 'all'
         type: string
