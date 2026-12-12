@@ -857,9 +857,11 @@ class DxfExporter {
             closed = true
         )
 
-        // Title block rows
-        val bx = right - blockWidth
-        val by = bottom
+        // Title block rows, one margin inside the paper. Placing it at the border's own corner put its two outer
+        // lines exactly on the paper edge, which reads as a block that fell off the sheet.
+        val marginModel = if (unit > 0.0) com.civileg.app.domain.drawing.SheetPaper.MARGIN_MM * unit else 0.0
+        val bx = right - marginModel - blockWidth
+        val by = bottom + marginModel
         addPolyline(
             listOf(bx to by, right to by, right to by + blockHeight, bx to by + blockHeight),
             "TITLE",
@@ -903,7 +905,8 @@ class DxfExporter {
         fun fieldLine(label: String, value: String): String =
             if (value.isBlank()) "$label:" else "$label: $value"
         fun fieldHeight(s: String): Double =
-            minOf(titleHeight * 0.56, blockWidth * 0.50 / (s.length.coerceAtLeast(1) * 0.62))
+            maxOf(if (unit > 0.0) MIN_TEXT_MM * unit else 0.0,
+                minOf(titleHeight * 0.56, blockWidth * 0.50 / (s.length.coerceAtLeast(1) * 0.62)))
         val projectLine = fieldLine("PROJECT", project.ifBlank { sheetProject })
         addText(bx + blockWidth * 0.02, by + blockHeight * 0.13, projectLine, fieldHeight(projectLine), "TITLE")
         val engineerLine = fieldLine("ENGINEER", engineer.ifBlank { sheetEngineer })

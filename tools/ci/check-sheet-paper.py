@@ -130,23 +130,26 @@ def check(path):
     # border has a box that still fits the paper and prints off the sheet entirely - that sheet passed an earlier
     # version of this check, which is why it now asks the question this way.
     if content is not None:
+        # Distances are reported from the BORDER EDGE, because that is the line a reader sees on the paper. A margin
+        # is how far inside that edge the content has to stay, so a failure reads "38.0 mm outside the bottom edge"
+        # rather than as an absolute coordinate the reader has to subtract the border from.
         margin = MARGIN_MM * denominator
         tol = TOL_MM * denominator
-        checks = (
-            ("left", content[0], border[0] + margin, lambda got, need: got >= need - tol,
-             lambda got, need: (need - got) / denominator),
-            ("right", content[1], border[1] - margin, lambda got, need: got <= need + tol,
-             lambda got, need: (got - need) / denominator),
-            ("below", content[2], border[2] + margin, lambda got, need: got >= need - tol,
-             lambda got, need: (need - got) / denominator),
-            ("above", content[3], border[3] - margin, lambda got, need: got <= need + tol,
-             lambda got, need: (got - need) / denominator),
+        edges = (
+            ("left", content[0], border[0], 1.0),
+            ("right", content[1], border[1], -1.0),
+            ("bottom", content[2], border[2], 1.0),
+            ("top", content[3], border[3], -1.0),
         )
-        for name, got, need, ok, over in checks:
-            if not ok(got, need):
-                problems.append("the sheet's own geometry runs %.1f mm past the %s margin: it reaches %.1f mm of "
-                                "paper where the margin is at %.1f" % (over(got, need), name, got / denominator,
-                                                                      need / denominator))
+        for name, got, edge, inward in edges:
+            inside = (got - edge) * inward / denominator          # mm inside the border, negative = outside
+            if inside < MARGIN_MM - TOL_MM:
+                if inside < 0:
+                    problems.append("the sheet's own geometry is %.1f mm outside the border's %s edge" %
+                                    (-inside, name))
+                else:
+                    problems.append("the sheet's own geometry is %.1f mm inside the border's %s edge, and the margin "
+                                    "is %.0f mm" % (inside, name, MARGIN_MM))
 
     body = None
     all_heights = collections.Counter()

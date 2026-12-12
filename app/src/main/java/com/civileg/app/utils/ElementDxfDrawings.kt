@@ -3519,7 +3519,12 @@ object ElementDxfDrawings {
             if (c < colX.size - 1) colX[c + 1] - colX[c] else (left + width) - colX[c]
         }
         fun cellSize(text: String, c: Int): Double =
-            if (text.isEmpty()) tsz else minOf(tsz, colWidths[c] * 0.97 / (text.length * 0.75))
+            if (text.isEmpty()) tsz else maxOf(
+                // A cell that has to shrink to fit its column still may not print below the 2 mm floor: 2.0 mm of
+                // paper at this table's size, which is 0.8 of it when the table is set at the 2.5 mm body.
+                tsz * 0.8,
+                minOf(tsz, colWidths[c] * 0.97 / (text.length * 0.75))
+            )
         ex.addLine2D(left, tTop, left + width, tTop, "DIMENSIONS")
         heads.forEachIndexed { c, h -> ex.addText(colX[c] + tsz * 0.4, tTop - rowH * 0.7, h, cellSize(h, c), "TEXT") }
         ex.addLine2D(left, tTop - rowH, left + width, tTop - rowH, "DIMENSIONS")
@@ -3566,8 +3571,6 @@ object ElementDxfDrawings {
         // prints, fits the paper. That condition is monotone in the denominator, so the first scale that fits is the
         // answer and it cannot overshoot.
         val pad = (maxOf(widthMm, heightMm) * 0.08).coerceIn(40.0, maxOf(260.0, widthMm * 0.03))
-        val blockWidth = (widthMm * 0.55).coerceIn(150.0, maxOf(2100.0, widthMm * 0.30))
-        val blockH = blockWidth * 0.28
         val contentBottom = minOf(0.0, contentMinY())
 
         data class Band(
@@ -3578,6 +3581,11 @@ object ElementDxfDrawings {
         )
 
         fun bandFor(textHeight: Double): Band {
+            // The title block the frame will draw: 13 mm of paper tall, which at this text height is 5.2 x the body
+            // text. The band used to size its own block from the model width, so the rectangle it reserved and the
+            // one addSheetFrame drew were different, and the paper was placed on the wrong one.
+            val blockH = 5.2 * textHeight
+            val blockWidth = blockH / 0.28
             val noteTextH = textHeight * 0.78
             val notePitch = textHeight * 1.45
             val notesWidth = (widthMm + pad * 0.55).coerceAtLeast(widthMm * 0.5)
@@ -3618,9 +3626,13 @@ object ElementDxfDrawings {
         // it, the notes band and the title block, each at the size it prints - and the paper is then placed on that
         // stack with one margin above and one below. Sizing the page from widthMm and heightMm alone is what put a
         // sheet's own notes 34 mm below its border: the paper was placed on the drawing and the stack was not.
-        val stackLeft = minOf(0.0, contentMinX())
-        val stackRight = maxOf(widthMm, contentMaxX())
-        val stackTop = maxOf(heightMm, contentMaxY())
+        // The dimension strings and their lines are written after this point and sit outside the geometry, so the
+        // stack reserves a band for them: measuring only the drawn geometry put the paper's left margin 8.9 mm from a
+        // dimension that had not been written yet.
+        val annotationBand = band.th * 2.0
+        val stackLeft = minOf(0.0, contentMinX()) - annotationBand
+        val stackRight = maxOf(widthMm, contentMaxX()) + annotationBand
+        val stackTop = maxOf(heightMm, contentMaxY()) + annotationBand
         val stackBottom = band.blockBottomMm
         // SheetPaper.fit already reserves the margins: it compares the model against the paper less two margins, so
         // the stack is passed as it measures and the margin is added once, when the paper is placed.
