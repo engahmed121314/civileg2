@@ -105,30 +105,64 @@ class CombinedFootingViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Stop the design and drop the result it would have replaced.
+     *
+     * The previous design stays on screen only while it is the design the inputs describe. Once a run is refused,
+     * the result still in state describes inputs the user has already changed, and both consumers read it: export
+     * returns early only when both result fields are null, and saveDesign returns early on a null result. So every
+     * refusal - an unreadable field, a value the guard rejects before the engine is called, or an engine refusal -
+     * goes through here and leaves the error as the only thing to show.
+     */
+    private fun refuse(message: String) {
+        _uiState.update {
+            it.copy(
+                result = null,
+                footingDesignResult = null,
+                isLoading = false,
+                isExporting = false,
+                errors = listOf(message)
+            )
+        }
+    }
+
+    // English, like the rest of this flow's messages: the bilingual treatment is scoped to the engine's new width
+    // refusal in CombinedFootingWidthSupport, not extended to the state messages here.
+    private fun notANumber(field: String): String = "Enter a valid number for '$field'"
+
     fun calculate() {
         val state = _uiState.value
-        val p1 = state.p1.toDoubleOrNull() ?: return
-        val p2 = state.p2.toDoubleOrNull() ?: return
-        val c1w = state.col1Width.toDoubleOrNull() ?: return
-        val c1d = state.col1Depth.toDoubleOrNull() ?: return
-        val c2w = state.col2Width.toDoubleOrNull() ?: return
-        val c2d = state.col2Depth.toDoubleOrNull() ?: return
-        val dist = state.distanceBetweenColumns.toDoubleOrNull() ?: return
-        val qAll = state.soilBearingCapacity.toDoubleOrNull() ?: return
+        val p1 = state.p1.toDoubleOrNull() ?: return refuse(notANumber("p1"))
+        val p2 = state.p2.toDoubleOrNull() ?: return refuse(notANumber("p2"))
+        val c1w = state.col1Width.toDoubleOrNull() ?: return refuse(notANumber("col1Width"))
+        val c1d = state.col1Depth.toDoubleOrNull() ?: return refuse(notANumber("col1Depth"))
+        val c2w = state.col2Width.toDoubleOrNull() ?: return refuse(notANumber("col2Width"))
+        val c2d = state.col2Depth.toDoubleOrNull() ?: return refuse(notANumber("col2Depth"))
+        val dist = state.distanceBetweenColumns.toDoubleOrNull() ?: return refuse(notANumber("distanceBetweenColumns"))
+        val qAll = state.soilBearingCapacity.toDoubleOrNull() ?: return refuse(notANumber("soilBearingCapacity"))
         val tFtg = state.footingThickness.toDoubleOrNull() ?: 500.0
         val fcu = state.fcu.toDoubleOrNull() ?: 25.0
         val fy = state.fy.toDoubleOrNull() ?: 360.0
 
-        InputGuard.positive("p1", p1)
-        InputGuard.positive("p2", p2)
-        InputGuard.positive("col1Width", c1w)
-        InputGuard.positive("col1Depth", c1d)
-        InputGuard.positive("col2Width", c2w)
-        InputGuard.positive("col2Depth", c2d)
-        InputGuard.positive("distanceBetweenColumns", dist)
-        InputGuard.positive("soilBearingCapacity", qAll)
-        InputGuard.positive("fcu", fcu)
-        InputGuard.positive("fy", fy)
+        // These guards run before the engine is called and used to throw straight out of calculate() into the
+        // button that called it, leaving the previous result on screen with no message. A refusal is now a state
+        // transition like any other.
+        val invalidInput = runCatching {
+            InputGuard.positive("p1", p1)
+            InputGuard.positive("p2", p2)
+            InputGuard.positive("col1Width", c1w)
+            InputGuard.positive("col1Depth", c1d)
+            InputGuard.positive("col2Width", c2w)
+            InputGuard.positive("col2Depth", c2d)
+            InputGuard.positive("distanceBetweenColumns", dist)
+            InputGuard.positive("soilBearingCapacity", qAll)
+            InputGuard.positive("fcu", fcu)
+            InputGuard.positive("fy", fy)
+        }.exceptionOrNull()
+        if (invalidInput != null) {
+            refuse(invalidInput.message ?: "Invalid input")
+            return
+        }
 
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
@@ -178,7 +212,8 @@ class CombinedFootingViewModel @Inject constructor(
                     }
                 }
             } catch (e: Exception) {
-                _uiState.update { it.copy(isLoading = false, errors = listOf(e.message ?: "Error")) }
+                // The engine refused: the previous result no longer describes these inputs, so it goes too.
+                refuse(e.message ?: "Design failed")
             }
         }
     }
