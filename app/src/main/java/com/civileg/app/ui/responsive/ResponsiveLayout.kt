@@ -90,8 +90,12 @@ fun FormContent(
 /**
  * Two-pane layout used on tablets and landscape phones.
  *
- * - Wide windows: panes are placed side-by-side.
+ * - Wide windows: panes are placed side-by-side, first pane on the leading side.
  * - Narrow windows: panes are stacked, so nothing is squeezed.
+ *
+ * [narrowOrderSwaps] exists for a page whose panes are not in the same order in the two layouts: a design page that
+ * shows its drawing beside its fields puts the fields FIRST on a phone, because the drawing is feedback on what was
+ * entered and should follow the entry rather than precede it. The wide layout keeps the drawing on the leading side.
  */
 @Composable
 fun AdaptiveTwoPane(
@@ -100,6 +104,7 @@ fun AdaptiveTwoPane(
     spacing: Dp = MaterialTheme.dimens.sectionSpacing,
     firstWeight: Float = 0.45f,
     secondWeight: Float = 0.55f,
+    narrowOrderSwaps: Boolean = false,
     firstPane: @Composable () -> Unit,
     secondPane: @Composable () -> Unit
 ) {
@@ -118,8 +123,13 @@ fun AdaptiveTwoPane(
             modifier = modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(spacing)
         ) {
-            firstPane()
-            secondPane()
+            if (narrowOrderSwaps) {
+                secondPane()
+                firstPane()
+            } else {
+                firstPane()
+                secondPane()
+            }
         }
     }
 }

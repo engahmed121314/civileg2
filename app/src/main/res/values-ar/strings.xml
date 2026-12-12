@@ -1237,6 +1237,21 @@
     <string name="beam_fy_mpa">مقاومة الحديد fy (MPa)</string>
     <string name="beam_fy_grade">مقاومة الحديد fy (MPa)</string>
     <string name="beam_fy_choose_grade">اختر رتبة الصلب</string>
+    <!-- المدخلات ذات الحدود الكودية: الحد وبنده والرفض الذي يحل محل التعديل الصامت -->
+    <string name="code_bound_range">حد الكود من %1$s إلى %2$s ميجا باسكال</string>
+    <string name="code_bound_clause">%1$s · البند %2$s</string>
+    <string name="code_bound_info_desc">من أين جاء هذا الحد</string>
+    <string name="code_bound_dialog_title">%1$s: حد الكود</string>
+    <string name="code_bound_allowed">المسموح: من %1$s إلى %2$s</string>
+    <string name="code_bound_source_note">مقروء من الكود ومسجل في حصر حدود الكود المعتمد. القيمة الخارجة عن الحد ترفض في هذه الخانة والبند هو السبب، ولا تُنقل أبدا إلى أقرب قيمة مسموحة.</string>
+    <string name="code_bound_refusal">خارج الكود: %3$s يسمح من %1$s إلى %2$s فقط</string>
+    <string name="code_bound_entry_label">قيمة داخل الحد</string>
+    <string name="code_bound_step_up">أعلى</string>
+    <string name="code_bound_step_down">أقل</string>
+    <string name="code_bound_close">إغلاق</string>
+    <string name="code_bound_no_source">لا يوجد حد مأخوذ من كود لهذا الاختيار، فتبقى الخانة حرة</string>
+    <string name="code_bounds_legend_bounded">مدخلات لها حد في الكود: اختيار، وخانة مطبوع عليها حدها</string>
+    <string name="code_bounds_legend_free">مدخلات بلا حد كودي: حرة، قيمتك أنت</string>
     <string name="beam_rebar_selection">اختيار حديد التسليح</string>
     <string name="beam_design_now">تصميم الكمرة الآن</string>
     <string name="beam_results_economy">تحقق الاقتصاد</string>
