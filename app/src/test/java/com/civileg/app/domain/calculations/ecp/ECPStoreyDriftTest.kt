@@ -96,7 +96,7 @@ class ECPStoreyDriftTest {
             totalWeight = 5000.0, seismicZone = SeismicZone.ZONE_3, soilType = SoilType.C,
             importanceFactor = 1.0, responseModificationFactor = 5.0, buildingHeight = 15.0
         )
-        // R in Eq. 8-25 is the Table 8-1 value typed, not the 85% penalty, so with the detailing confirmed the
+        // R in Eq. 8-25 is the Table 8-A value typed, not the 85% penalty, so with the detailing confirmed the
         // two are the same number and the relation is exact.
         assertEquals(0.7 * 5.0 * result.roofDisplacement, result.designRoofDisplacementMm, 1e-6)
         assertTrue("the elastic-spectrum displacement is computed", result.roofElasticDisplacementMm > 0.0)
@@ -110,7 +110,7 @@ class ECPStoreyDriftTest {
             importanceFactor = 1.0, responseModificationFactor = 5.0, buildingHeight = 15.0
         )
         assertEquals("the base shear used 85% of R", 0.85 * 5.0, result.responseModification, 1e-9)
-        assertEquals("ds uses the typed Table 8-1 R", 0.7 * 5.0 * result.roofDisplacement,
+        assertEquals("ds uses the typed Table 8-A R", 0.7 * 5.0 * result.roofDisplacement,
             result.designRoofDisplacementMm, 1e-6)
     }
 

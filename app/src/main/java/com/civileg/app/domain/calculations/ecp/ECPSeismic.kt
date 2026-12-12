@@ -79,7 +79,7 @@ class ECPSeismic(
     private data class SoilParameters(val s: Double, val tb: Double, val tc: Double, val td: Double)
 
     companion object {
-        // عجلة الأرض التصميمية ag (بنسبة من g) — ECP 201 Table 8-1 (المذكرة)
+        // عجلة الأرض التصميمية ag (بنسبة من g) — ECP 201 Table 8-2-a (المذكرة)
         private val ZONE_FACTORS = mapOf(
             SeismicZone.ZONE_1 to 0.10,
             SeismicZone.ZONE_2 to 0.125,
@@ -194,18 +194,18 @@ class ECPSeismic(
         // الإزاحة من الطيف المرن (بند 8-4-2-2): الحد الأعلى الذي لا يجوز أن تتجاوزه ds في البند 8-7-4
         val selAtT1 = getResponseSpectrum(period, 0.05, soilType, ag, importanceFactor).spectralAcceleration
         val deltaElasticRoof = if (sdValue > 0.0) deltaRoof * (selAtT1 / sdValue) else 0.0             // m
-        // ds = 0.7 R dc (معادلة 8-25): R من الجدول 8-1 وهو القيمة المُدخلة نفسها، لا 85% التي حُسب بها القص
+        // ds = 0.7 R dc (معادلة 8-25): R من الجدول (8-أ) بالملحق (8-أ) وهو القيمة المُدخلة نفسها، لا 85% التي حُسب بها القص
         val dsRoofUncapped = 0.7 * responseModificationFactor * deltaRoof                              // m
         val dsRoof = minOf(dsRoofUncapped, deltaElasticRoof)                                          // m
         notes += Warn(
             "الإزاحة المقدرة للقمة من الطيف التصميمي dc = ${"%.1f".format(deltaRoof * 1000.0)} مم، تقدير بنموذج " +
                 "المذبذب المكافئ وليس تحليلاً إنشائياً. والإزاحة التصميمية ds = 0.7 R dc (بند 8-7-4، معادلة 8-25) " +
-                "بـ R = ${"%.2f".format(responseModificationFactor)} من الجدول 8-1 (القيمة المُدخلة، لا الـ 85% التي " +
+                "بـ R = ${"%.2f".format(responseModificationFactor)} من الجدول (8-أ) بالملحق (8-أ) (القيمة المُدخلة، لا الـ 85% التي " +
                 "حُسب بها القص) = ${"%.1f".format(dsRoofUncapped * 1000.0)} مم، وحدُّها الأعلى الإزاحة من الطيف المرن " +
                 "${"%.1f".format(deltaElasticRoof * 1000.0)} مم (بند 8-4-2-2)، فـ ds = ${"%.1f".format(dsRoof * 1000.0)} مم",
             "Roof displacement dc = ${"%.1f".format(deltaRoof * 1000.0)} mm from the design spectrum, an " +
                 "equivalent-SDOF estimate and not a structural analysis. The design displacement ds = 0.7 R dc " +
-                "(8-7-4, Eq. 8-25) with R = ${"%.2f".format(responseModificationFactor)} from Table 8-1 (the typed " +
+                "(8-7-4, Eq. 8-25) with R = ${"%.2f".format(responseModificationFactor)} from Table 8-A of Annex 8-A (the typed " +
                 "value, not the 85% the base shear was computed with) = ${"%.1f".format(dsRoofUncapped * 1000.0)} mm, " +
                 "and its upper bound is the elastic-spectrum displacement ${"%.1f".format(deltaElasticRoof * 1000.0)} mm " +
                 "(8-4-2-2), so ds = ${"%.1f".format(dsRoof * 1000.0)} mm"
@@ -285,7 +285,7 @@ class ECPSeismic(
         levelHeightsM: List<Double>,
         nonStructural: ECPStoreyDrift.NonStructuralElements? = null
     ): SeismicBaseShearResult {
-        // R في معادلة 8-25 هو قيمة الجدول 8-1 المُدخلة، والنتيجة تحمل R بعد تخفيض 85% عند عدم إثبات المطاوعة
+        // R في معادلة 8-25 هو قيمة الجدول (8-أ) بالملحق (8-أ) المُدخلة، والنتيجة تحمل R بعد تخفيض 85% عند عدم إثبات المطاوعة
         val tableR = if (meetsLimitedDuctilityDetailing) base.responseModification else base.responseModification / 0.85
         val chain = ECPStoreyDrift.chain(
             roofDcMm = base.roofDisplacement,

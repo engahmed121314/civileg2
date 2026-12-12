@@ -255,7 +255,7 @@ class ECPSeismicTest {
 
     @Test
     fun `getZoneFactors_returnsAllFactors`() {
-        // ECP 201 Table 8-1 (ECP 201-2012): six zones incl. 5A/5B
+        // ECP 201 Table 8-2-a (ECP 201-2012): six zones incl. 5A/5B
         val factors = seismic.getZoneFactors()
         assertEquals(6, factors.size)
         assertEquals(0.10, factors[SeismicZone.ZONE_1]!!, 1e-9)

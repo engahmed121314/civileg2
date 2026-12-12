@@ -305,7 +305,7 @@ class SeismicViewModelTest {
 
     @Test
     fun `ECP provides all 6 seismic zones`() {
-        // ECP 201 Table 8-1 (ECP 201-2012): Zones 1-4, 5A, 5B
+        // ECP 201 Table 8-2-a (ECP 201-2012): Zones 1-4, 5A, 5B
         val zones = ecpSeismic.getSeismicZones()
         assertEquals("ECP should define 6 seismic zones", 6, zones.size)
         assertTrue("Should contain ZONE_1", zones.contains(SeismicZone.ZONE_1))

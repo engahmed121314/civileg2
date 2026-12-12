@@ -9,7 +9,7 @@ import java.util.Locale
  * The chain, in the code's own order (clause 8-7-4):
  *  - dc is the displacement of a point computed with the DESIGN response spectrum (8-7-4 item 1, per 8-4-2-5).
  *    This engine's equivalent-SDOF roof displacement is that quantity at the roof.
- *  - ds = 0.7 R dc (Eq. 8-25), R being the response modification factor of Table 8-1 of Annex 8-A, and ds may not
+ *  - ds = 0.7 R dc (Eq. 8-25), R being the response modification factor of Table 8-A of Annex 8-A, and ds may not
  *    exceed the displacement computed with the ELASTIC horizontal spectrum of 8-4-2-2 (8-7-4 item 1, last line).
  *  - dr is the difference between the average lateral movement at the top of a storey and at its bottom (the
  *    definition of dr under 8-7-4), which on the shape below is ds at the level minus ds at the level under it.
@@ -45,7 +45,7 @@ object ECPStoreyDrift {
      * Builds the chain on the linear shape of 8-7-2-3-3.
      *
      * @param roofDcMm dc at the roof, mm: the design-spectrum displacement the engine already reports.
-     * @param roofDsUncappedMm 0.7 R dc at the roof, mm, with R from Table 8-1 of Annex 8-A.
+     * @param roofDsUncappedMm 0.7 R dc at the roof, mm, with R from Table 8-A of Annex 8-A.
      * @param roofElasticMm the roof displacement from the elastic horizontal spectrum, mm (8-4-2-2).
      * @param levelHeightsM each floor level's height above the base, m, ascending, the last being the building
      *        height. Returns null when any of these cannot carry the chain, so the caller can say why instead of
@@ -104,7 +104,7 @@ object ECPStoreyDrift {
         val storeyH = governing?.storeyHeightM ?: 0.0
         val ar = String.format(
             Locale.US,
-            "الإزاحة التصميمية ds = 0.7 R dc (بند 8-7-4، معادلة 8-25) وR = %.2f من الجدول 8-1 قبل تخفيض 85%% " +
+            "الإزاحة التصميمية ds = 0.7 R dc (بند 8-7-4، معادلة 8-25) وR = %.2f من الجدول (8-أ) بالملحق (8-أ) قبل تخفيض 85%% " +
                 "الذي حُسب به القص، وdc من الطيف التصميمي. ds عند القمة = %.1f مم قبل الحد الأعلى، وحدُّها الأعلى " +
                 "الإزاحة من الطيف المرن %.1f مم (بند 8-4-2-2)%s. حُسبت إزاحات المستويات والإزاحة النسبية للدور " +
                 "على الشكل الخطي المتزايد على كامل الارتفاع الذي يسمح به البند 8-7-2-3-3 (وهو الشكل نفسه الذي " +
@@ -116,7 +116,7 @@ object ECPStoreyDrift {
         )
         val en = String.format(
             Locale.US,
-            "Design displacement ds = 0.7 R dc (8-7-4, Eq. 8-25) with R = %.2f from Table 8-1, before the 85%% " +
+            "Design displacement ds = 0.7 R dc (8-7-4, Eq. 8-25) with R = %.2f from Table 8-A of Annex 8-A, before the 85%% " +
                 "reduction the base shear was computed with, and dc from the design spectrum. ds at the roof = %.1f mm " +
                 "before the upper bound, and its upper bound is the elastic-spectrum displacement %.1f mm (8-4-2-2)%s. " +
                 "The level displacements and the storey drifts are computed on the horizontal displacements increasing " +
