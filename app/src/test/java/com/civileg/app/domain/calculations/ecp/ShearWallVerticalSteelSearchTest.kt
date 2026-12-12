@@ -34,7 +34,8 @@ class ShearWallVerticalSteelSearchTest {
 
     @Test
     fun `a searched layout covers the moment it was sized for`() {
-        val r = design(3000.0)
+        // Mu 15000 is above the minimum layout's 8708 kN.m, so the demand sets the bars: 80 T20 @ 100, 2.09 per cent.
+        val r = design(15000.0)
         assertTrue("the bars were not sized from demand", r.verticalBarsSizedFromDemand == true)
         val flexure = r.safetyChecks.first { it.name.startsWith("Flexure Mu <= Mn") }
         assertTrue("the chosen layout does not cover Mu: ${flexure.value} / ${flexure.limit}", flexure.isSafe)
@@ -75,7 +76,8 @@ class ShearWallVerticalSteelSearchTest {
 
     @Test
     fun `the basis and the search notes carry an Arabic twin`() {
-        val r = design(3000.0)
+        // Mu 15000: a moment the minimum layout does not cover, so the search note is the one that prints.
+        val r = design(15000.0)
         val basis = r.codeNotes.first { it.startsWith("Vertical steel basis (6-5-2-1-1 (a))") }
         val search = r.codeNotes.first { it.startsWith("Vertical steel search: the least layout") }
         listOf(basis, search).forEach { english ->
@@ -83,5 +85,25 @@ class ShearWallVerticalSteelSearchTest {
             assertNotEquals("no Arabic twin for: $english", english, arabic)
             assertTrue("the Arabic twin is empty for: $english", arabic != null && arabic.isNotBlank())
         }
+    }
+
+    @Test
+    fun `the flag turns at the minimum layout's own capacity, both ways`() {
+        // The minimum layout on this wall is 32 T14 @ 250, 0.41 per cent, and it covers 8708 kN.m. Below that the
+        // minimum ratio set the bars and the flag must be false, because the page then prints "at the code's minimum
+        // ratio ... not sized from a required area". Above it the demand adds steel - the same 250 mm spacing, a
+        // 16 mm bar instead of a 14 - and the flag must be true, because the page then prints the searched-range
+        // sentence instead. Both sentences are on the sheet, so this is the case that decides which one a reader sees.
+        val below = design(8000.0)
+        assertFalse("a wall under the minimum layout's capacity reports a demand-sized layout",
+            below.verticalBarsSizedFromDemand == true)
+        assertEquals(14, below.verticalReinforcement.diameter)
+        assertEquals(250, below.verticalReinforcement.spacing)
+
+        val above = design(9000.0)
+        assertTrue("a wall over the minimum layout's capacity does not report the demand-sized layout",
+            above.verticalBarsSizedFromDemand == true)
+        assertEquals(16, above.verticalReinforcement.diameter)
+        assertEquals(250, above.verticalReinforcement.spacing)
     }
 }

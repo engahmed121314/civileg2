@@ -1036,6 +1036,10 @@ class ECPShearWall : ShearWallDesign {
         }
         val extra = endLayers ?: emptyList()
         val puN = input.axialLoad * 1000.0
+        // The layout the minimum ratio alone produces. The search walks from the widest spacing down, so its first
+        // ratio-satisfying candidate can be exactly this one: when it is, the demand did not set the bars and the flag
+        // must say so, because the page prints the bars as the code's minimum only when this flag is false.
+        val minOnly = minimumLayout(input, sMax, sizedFromDemand = false)
         var s = sMax
         while (s >= SEARCH_SPACING_FLOOR - 1e-9) {
             for (dia in SEARCH_BAR_DIAMETERS) {
@@ -1045,7 +1049,9 @@ class ECPShearWall : ShearWallDesign {
                     ?: continue
                 if (r.mn + 1e-9 >= input.bendingMoment) {
                     return WallBarLayout(
-                        candidate.rebar, sizedFromDemand = true, searchCovered = true,
+                        candidate.rebar,
+                        sizedFromDemand = candidate.rebar.providedArea > minOnly.rebar.providedArea + 1e-9,
+                        searchCovered = true,
                         chosenMn = r.mn, searchedToSpacing = sMax
                     )
                 }

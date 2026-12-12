@@ -366,15 +366,15 @@ class ECPShearWallTest {
     // not a reading of whether some check ran. The two directions differ, which is why one flag cannot carry both.
 
     @Test
-    fun `bars_ordinaryWall_horizontalIsTheCodeMinimumAndTheVerticalIsSearched`() {
+    fun `bars_ordinaryWall_bothAreTheCodeMinimumOnTheDefaultWall`() {
         val result = wall.designWall(defaultInput(wallType = WallType.ORDINARY))
-        // The two flags answer different questions and the page prints both. The distributed vertical bars are the
-        // least layout that covers the moment (6-5-2-1-1 (a), sized from the demand), so the vertical flag is true
-        // and the page must say the flexure row is that layout's own capacity. The horizontal bars are still the
-        // minimum ratio, because shear steel is chosen from the shear demand and this wall's is the floor. A test
-        // that asserted false for the vertical flag was asserting the pre-search behaviour and is why the flag is
-        // asserted here at all: a later change that silently stops searching has to break this line.
-        assertEquals("vertical bars are the searched layout, not the minimum", true, result.verticalBarsSizedFromDemand)
+        // The two flags answer different questions and the page prints both. On this wall the minimum ratio sets
+        // both: the default moment is under the minimum layout's capacity, so the search stops at the minimum
+        // layout and nothing was sized from a required area - which is the flag's own contract on ShearWallResult,
+        // "true only when the distributed vertical bars were sized from a required area". The case where the moment
+        // does add steel is pinned in ShearWallVerticalSteelSearchTest, at the boundary either side of the
+        // minimum layout's capacity.
+        assertEquals("the vertical bars are the minimum layout on this wall", false, result.verticalBarsSizedFromDemand)
         assertEquals("horizontal bars are the minimum layout", false, result.horizontalBarsSizedFromDemand)
         // 6-5-2-2-2: fyv = 250 takes the 0.30 % column, 0.003 x 300 x 1000 = 900 mm2/m on both faces.
         assertEquals(900.0, result.horizontalReinforcement.requiredArea, 1e-6)
