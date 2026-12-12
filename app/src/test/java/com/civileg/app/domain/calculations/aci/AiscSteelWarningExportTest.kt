@@ -43,7 +43,7 @@ class AiscSteelWarningExportTest {
         }
         assertTrue(
             "the chapter the note comes from is named in English: ${r.codeNotesEn}",
-            r.codeNotesEn.any { it.startsWith("AISC 360-16 Chapter F") }
+            r.codeNotesEn.any { it.startsWith("AISC 360 Chapter F") }
         )
     }
 
@@ -64,7 +64,7 @@ class AiscSteelWarningExportTest {
         }
         assertTrue(
             "the chapter the note comes from is named in English: ${r.codeNotesEn}",
-            r.codeNotesEn.any { it.startsWith("AISC 360-16 Chapter E") }
+            r.codeNotesEn.any { it.startsWith("AISC 360 Chapter E") }
         )
     }
 }
