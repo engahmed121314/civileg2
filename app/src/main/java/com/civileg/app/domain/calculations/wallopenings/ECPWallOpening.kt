@@ -179,6 +179,10 @@ class ECPWallOpening : WallOpeningDesign {
         // page and carried on the PDF. It says what the page does, not that the code has no such clause: absence of a
         // clause we have not found is not the same claim as an absence of a clause.
         val steps = mutableListOf<String>()
+        // The English side of every step below, written from the same clause. The PDF is English-only and Standard-14
+        // Helvetica cannot encode Arabic: this engine's steps used to reach the report as Arabic and come out as
+        // fragments, which is how "Φ14" became "14" and a clause's item letter became "()".
+        val stepsEn = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
         val t = inputs.wallThicknessMm
@@ -198,7 +202,9 @@ class ECPWallOpening : WallOpeningDesign {
         val pierRight = inputs.wallLengthMm - offset - clear
         val cToC = clear + pierLeft / 2.0 + pierRight / 2.0   // بند 6-3-1-2 (أ)
         steps.add("ارتفاع العتب h = ${fmt(inputs.wallHeightMm)} - ${fmt(inputs.openingFromBaseMm)} - ${fmt(inputs.openingHeightMm)} = ${fmt(h)} مم، عرضه b = ${fmt(t)} مم")
+        stepsEn.add("Lintel depth h = ${fmt(inputs.wallHeightMm)} - ${fmt(inputs.openingFromBaseMm)} - ${fmt(inputs.openingHeightMm)} = ${fmt(h)} mm, width b = ${fmt(t)} mm")
         steps.add("البحر الصافي Ln = عرض الفتحة = ${fmt(clear)} مم، قطاعا الارتكاز ${fmt(pierLeft)} / ${fmt(pierRight)} مم، الحمل النهائي w = ${fmt1(w)} ك.ن/م")
+        stepsEn.add("Clear span Ln = opening width = ${fmt(clear)} mm, bearing piers ${fmt(pierLeft)} / ${fmt(pierRight)} mm, factored load w = ${fmt1(w)} kN/m")
 
         // ───────── جدول 6-14: الحد الأدنى لتسليح الحائط (مستقل عن العتب) ─────────
         // جدول 6-14: الصف يُختار من حالة الإجهاد المُدخلة؛ وحين لا تُذكر تُؤخذ النسبة الحاكمة
@@ -250,6 +256,7 @@ class ECPWallOpening : WallOpeningDesign {
         val asHFace = rhoH * t * 1000.0 / 2.0
         val hSpacing = min(min(15.0 * vDia, 200.0), floorTo5(area(hDia) * 1000.0 / asHFace))
         steps.add("شبكة الحائط (جدول 6-14، ${vRow.ar}): رأسي ${fmt1(rhoV * 100)}% = ${fmt(asVFace)} مم²/م لكل وجه → Φ${vDia.toInt()}@${fmt(vSpacing)}، أفقي ${fmt1(rhoH * 100)}% = ${fmt(asHFace)} مم²/م لكل وجه → Φ${hDia.toInt()}@${fmt(hSpacing)}")
+        stepsEn.add("Wall mesh (Table 6-14, ${vRow.en}): vertical ${fmt1(rhoV * 100)}% = ${fmt(asVFace)} mm2/m each face -> Ø${vDia.toInt()}@${fmt(vSpacing)}, horizontal ${fmt1(rhoH * 100)}% = ${fmt(asHFace)} mm2/m each face -> Ø${hDia.toInt()}@${fmt(hSpacing)}")
 
         // ───────── الحكم الوحيد للصفحة ─────────
         var util = 0.0
@@ -276,19 +283,28 @@ class ECPWallOpening : WallOpeningDesign {
 
         if (mode == "DEEP" || mode == "BEAM") {
             steps.add("البحر الفعال (بند 6-3-1-2): Le = min(مراكز الدعامات = ${fmt1(cToC)}، الصافي + d = ${fmt1(clear + d)}، 1.05×الصافي = ${fmt1(1.05 * clear)}) = ${fmt1(le)} مم")
+            stepsEn.add("Effective span (clause 6-3-1-2): Le = min(centre-to-centre = ${fmt1(cToC)}, clear + d = ${fmt1(clear + d)}, 1.05 x clear = ${fmt1(1.05 * clear)}) = ${fmt1(le)} mm")
             steps.add("d = ${fmt(h)} - ${fmt(cover)} - ${fmt(tr.stirrupDia)} - ${fmt(tr.barDia)}/2 = ${fmt1(d)} مم، Le/d = ${fmt1(ratio)} → " +
                 if (mode == "DEEP") "كمرة عميقة (Eq.6-29a)" else "كمرة عادية (Le/d > 4، بند 6-3-1-1)")
+            stepsEn.add("d = ${fmt(h)} - ${fmt(cover)} - ${fmt(tr.stirrupDia)} - ${fmt(tr.barDia)}/2 = ${fmt1(d)} mm, Le/d = ${fmt1(ratio)} -> " +
+                if (mode == "DEEP") "deep beam (Eq. 6-29a)" else "ordinary beam (Le/d > 4, clause 6-3-1-1)")
             val leM = le / 1000.0
             steps.add("Mu = w·Le²/8 = ${fmt1(w)}×${"%.2f".format(leM)}²/8 = ${"%.2f".format(tr.mu)} ك.ن.م")
+            stepsEn.add("Mu = w.Le^2/8 = ${fmt1(w)} x ${"%.2f".format(leM)}^2/8 = ${"%.2f".format(tr.mu)} kN.m")
             if (mode == "DEEP") {
                 val ya = min(0.86 * le, 0.87 * d)
                 steps.add("ذراع العزم yα = min(0.86Le, 0.87d) = ${fmt1(ya)} مم (Eq.6-30a) → As = Mu/((fy/γs)·yα) = ${fmt1(tr.asReq)} مم²")
+                stepsEn.add("Lever arm y-alpha = min(0.86Le, 0.87d) = ${fmt1(ya)} mm (Eq. 6-30a) -> As = Mu/((fy/gamma_s).y-alpha) = ${fmt1(tr.asReq)} mm2")
             } else {
                 steps.add("a = d - √(d² - 2Mu/(0.67fcu/γc·b)) ، As = (0.67fcu/γc)·b·a/(fy/γs) = ${fmt1(tr.asReq)} مم² (Eq.4-1, 4-2)، Mu,max = Rmax·fcu·b·d²/γc = ${"%.2f".format(tr.muMax)} ك.ن.م (Eq.4-4، Rmax = ${rMax(fy)} من Table 4-1)")
+                stepsEn.add("a = d - sqrt(d^2 - 2Mu/(0.67fcu/gamma_c.b)), As = (0.67fcu/gamma_c).b.a/(fy/gamma_s) = ${fmt1(tr.asReq)} mm2 (Eq. 4-1, 4-2), Mu,max = Rmax.fcu.b.d^2/gamma_c = ${"%.2f".format(tr.muMax)} kN.m (Eq. 4-4, Rmax = ${rMax(fy)} from Table 4-1)")
             }
             steps.add("تسليح سفلي: ${tr.bars.numberOfBars}Φ${tr.barDia.toInt()} = ${fmt1(tr.bars.areaProvidedMm2)} مم² (يشمل الحد الأدنى Eq.4-9)")
+            stepsEn.add("Bottom steel: ${tr.bars.numberOfBars}Ø${tr.barDia.toInt()} = ${fmt1(tr.bars.areaProvidedMm2)} mm2 (includes the minimum of Eq. 4-9)")
             steps.add("القص: Qu = ${"%.2f".format(tr.qUkn)} ك.ن، qu = Qu/(b·d) = ${"%.3f".format(tr.qu)} MPa، qu,max = ${"%.2f".format(tr.qumax)} MPa (Eq.4-24, 4-27)")
+            stepsEn.add("Shear: Qu = ${"%.2f".format(tr.qUkn)} kN, qu = Qu/(b.d) = ${"%.3f".format(tr.qu)} MPa, qu,max = ${"%.2f".format(tr.qumax)} MPa (Eq. 4-24, 4-27)")
             steps.add("كانات Φ${tr.stirrupDia.toInt()} ${tr.legs} أفرع @ ${fmt(tr.s)} مم (qsu = ${"%.3f".format(tr.qsu)} MPa، Eq.4-33/4-34، الحد الأدنى Eq.4-40)")
+            stepsEn.add("Stirrups Ø${tr.stirrupDia.toInt()} ${tr.legs} legs @ ${fmt(tr.s)} mm (qsu = ${"%.3f".format(tr.qsu)} MPa, Eq. 4-33/4-34, minimum Eq. 4-40)")
         }
 
         codeNotes.add("ECP 203-2025: تصميم العتب فوق الفتحة بالانحناء والقص على البحر الفعال (بند 6-3-1-2)، وتسليح الحائط الأدنى (جدول 6-14)")
@@ -341,6 +357,7 @@ class ECPWallOpening : WallOpeningDesign {
             warningsEn = warnList.map { it.en },
             codeNotes = codeNotes,
             calculationSteps = steps,
+            calculationStepsEn = stepsEn,
             lintel = detail
         )
     }
