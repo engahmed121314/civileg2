@@ -43,7 +43,11 @@ class SBC18621ProjectionTest {
     fun missingColumnDimensionsAreNotRunRatherThanAPass() {
         val r = engine.checkSpecialMomentFrameDimensions(300.0, 400.0, 6000.0, null, null)
         assertTrue("the note must say the check did not run", r.second.any { it.contains("not run") })
-        assertFalse("no limit may report satisfied without the column", r.second.any { it.contains("satisfied") })
+        // (a) takes no column dimension and runs here, so it may report satisfied. The claim is that (c) cannot.
+        assertFalse(
+            "(c) may not report satisfied without the column",
+            r.second.any { it.contains("18.6.2.1(c)") && it.contains("satisfied") }
+        )
         assertTrue("and it must not warn either, because nothing was assessed", r.first.isEmpty())
     }
 
@@ -52,6 +56,9 @@ class SBC18621ProjectionTest {
     fun oneMissingDimensionIsAlsoNotRun() {
         val r = engine.checkSpecialMomentFrameDimensions(300.0, 400.0, 6000.0, 600.0, null)
         assertTrue(r.second.any { it.contains("not run") })
-        assertFalse(r.second.any { it.contains("satisfied") })
+        assertFalse(
+            "(c) may not report satisfied with one dimension missing",
+            r.second.any { it.contains("18.6.2.1(c)") && it.contains("satisfied") }
+        )
     }
 }
