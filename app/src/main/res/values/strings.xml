@@ -4042,4 +4042,7 @@
     <string name="rebar_exposure_second">Second - unprotected</string>
     <string name="rebar_exposure_third">Third - harmful factors</string>
     <string name="rebar_exposure_fourth">Fourth - damage to steel</string>
+    <string name="waffle_drawing_title" formatted="false">Waffle slab drawing</string>
+    <string name="waffle_drawing_subtitle" formatted="false">Rib layout, a section through the ribs and the topping, and the head detail.</string>
+    <string name="waffle_drawing_no_top_mesh" formatted="false">The engine designs the rib bottom steel; no top mesh is designed, so none is drawn.</string>
 </resources>

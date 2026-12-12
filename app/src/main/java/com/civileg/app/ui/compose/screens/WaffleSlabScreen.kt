@@ -18,6 +18,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.domain.validation.FormValidator
+import com.civileg.app.ui.compose.components.drawings.InteractiveDrawingScreen
+import com.civileg.app.ui.compose.components.drawings.ProfessionalWaffleSlabDrawing
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -301,6 +305,65 @@ fun WaffleSlabScreen(
                 result?.let { res ->
                     item {
                         ResultDataCard(stringResource(R.string.wfs_review), listOf(stringResource(R.string.wfs_status) to stringResource(if (res.hasFailedChecks) R.string.wfs_fail else R.string.wfs_incomplete)), icon = Icons.Default.Info)
+                    }
+
+                    // ── Drawing ───────────────────────────────────────────
+                    // The member the engine designs, drawn: plan coffer grid and solid heads, a section through the ribs
+                    // with the topping, the head detail, and the bar schedule. Every dimension is the page's own input and
+                    // every bar is the result's own: nothing here is a number the design did not produce, except the solid
+                    // head and column sizes, which the waffle result does not carry and which the slab page draws with the
+                    // same two constants, so both pages draw the same member.
+                    val drawLx = FormValidator.parseNumber(lx)
+                    val drawLy = FormValidator.parseNumber(ly)
+                    val drawRibSpacing = FormValidator.parseNumber(ribSpacing)
+                    val drawRibWidth = FormValidator.parseNumber(ribWidth)
+                    val drawRibHeight = FormValidator.parseNumber(ribHeight)
+                    val drawTopping = FormValidator.parseNumber(toppingThickness)
+                    val drawCover = FormValidator.parseNumber(clearCover)
+                    val rib = res.ribDesign
+                    if (rib != null && drawLx != null && drawLy != null && drawRibSpacing != null &&
+                        drawRibWidth != null && drawRibHeight != null && drawTopping != null && drawCover != null
+                    ) {
+                        var selectedViewMode by remember { mutableStateOf(0) }
+                        InteractiveDrawingScreen(
+                            title = stringResource(R.string.waffle_drawing_title),
+                            // Said in words, not left to a gap: the engine designs the rib bottom steel and no top mesh.
+                            subtitle = stringResource(R.string.waffle_drawing_subtitle) + " " +
+                                stringResource(R.string.waffle_drawing_no_top_mesh),
+                            viewModes = listOf(
+                                stringResource(R.string.view_all),
+                                stringResource(R.string.slab_view_plan),
+                                stringResource(R.string.view_section),
+                                stringResource(R.string.slab_view_detail)
+                            ),
+                            selectedViewMode = selectedViewMode,
+                            onViewModeChanged = { selectedViewMode = it },
+                            onExportDxf = { viewModel.exportToDxf(context) },
+                            drawingContent = {
+                                ProfessionalWaffleSlabDrawing(
+                                    lx = drawLx,
+                                    ly = drawLy,
+                                    ribSpacing = drawRibSpacing,
+                                    ribWidth = drawRibWidth,
+                                    ribHeight = drawRibHeight,
+                                    toppingThickness = drawTopping,
+                                    solidHeadSize = res.solidPartXMm.takeIf { it > 0.0 } ?: 800.0,
+                                    columnWidth = res.solidPartYMm.takeIf { it > 0.0 } ?: 400.0,
+                                    ribBottomDia = rib.flexureReinforcement.diameter.toDouble(),
+                                    ribBottomCount = rib.flexureReinforcement.bars.coerceAtLeast(2),
+                                    // The waffle engine designs no top mesh, so none is drawn: passing the rib's shear
+                                    // links here would put a bar on the sheet that the design never chose.
+                                    ribTopDia = 0.0,
+                                    ribTopCount = 0,
+                                    headBottomDia = rib.flexureReinforcement.diameter.toDouble(),
+                                    headBottomCount = rib.flexureReinforcement.bars.coerceAtLeast(2),
+                                    cover = drawCover,
+                                    viewMode = selectedViewMode,
+                                    designCode = DesignCode.valueOf(designCode),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        )
                     }
 
                     // Rib Design
