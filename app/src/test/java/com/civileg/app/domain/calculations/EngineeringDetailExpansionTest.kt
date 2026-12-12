@@ -259,10 +259,10 @@ class EngineeringDetailExpansionTest {
 
     @Test
     fun `tank delivers the requested capacity at the design water depth`() {
-        val rect = engine.designTank(CalculatorEngine.TankType.RECTANGULAR_GROUND, capacity = 50.0, heightM = 3.0, fcu = 25.0, fy = 360.0)
+        val rect = engine.designTank(CalculatorEngine.TankType.RECTANGULAR_GROUND, capacity = 50.0, heightM = 3.0, fcu = 25.0, fy = 360.0, coverInputs = ECP_TEST_COVER)
         assertEquals(50.0, rect.capacity, 0.01)
         assertEquals(50.0, rect.length * rect.width * 2.7, 0.01)
-        val circ = engine.designTank(CalculatorEngine.TankType.CIRCULAR_GROUND, capacity = 50.0, heightM = 3.0, fcu = 25.0, fy = 360.0)
+        val circ = engine.designTank(CalculatorEngine.TankType.CIRCULAR_GROUND, capacity = 50.0, heightM = 3.0, fcu = 25.0, fy = 360.0, coverInputs = ECP_TEST_COVER)
         val d = circ.length
         assertEquals(50.0, Math.PI * d * d / 4.0 * 2.7, 0.01)
         assertEquals(50.0, circ.capacity, 0.01)
@@ -271,14 +271,14 @@ class EngineeringDetailExpansionTest {
 
     @Test
     fun `tank quantities agree with the same engine result in metres`() {
-        val rect = engine.designTank(CalculatorEngine.TankType.RECTANGULAR_GROUND, capacity = 50.0, heightM = 3.0, fcu = 25.0, fy = 360.0)
+        val rect = engine.designTank(CalculatorEngine.TankType.RECTANGULAR_GROUND, capacity = 50.0, heightM = 3.0, fcu = 25.0, fy = 360.0, coverInputs = ECP_TEST_COVER)
         val rows = com.civileg.app.domain.calculations.utils.BoqEstimator.tankRows(rect, "T")
         assertEquals(2 * (rect.length + rect.width) * rect.height, rows[2].quantity, 1e-6)
         assertEquals(rect.length * rect.width, rows[3].quantity, 1e-6)
         assertTrue("plan side is metres, not millimetres", rect.length in 1.0..30.0)
         val bbs = com.civileg.app.domain.calculations.utils.BbsGenerator.generateTankBbs("T", rect)
         assertTrue(bbs.isNotEmpty() && bbs.all { it.totalWeightKg.isFinite() && it.totalWeightKg > 0.0 })
-        val circ = engine.designTank(CalculatorEngine.TankType.CIRCULAR_GROUND, capacity = 50.0, heightM = 3.0, fcu = 25.0, fy = 360.0)
+        val circ = engine.designTank(CalculatorEngine.TankType.CIRCULAR_GROUND, capacity = 50.0, heightM = 3.0, fcu = 25.0, fy = 360.0, coverInputs = ECP_TEST_COVER)
         val crows = com.civileg.app.domain.calculations.utils.BoqEstimator.tankRows(circ, "T")
         assertEquals(Math.PI * circ.length * circ.height, crows[2].quantity, 1e-6)
         assertEquals(Math.PI * circ.length * circ.length / 4.0, crows[3].quantity, 1e-6)
@@ -350,7 +350,7 @@ class EngineeringDetailExpansionTest {
     @Test
     fun `tank height not above freeboard is rejected`() {
         org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
-            engine.designTank(CalculatorEngine.TankType.RECTANGULAR_GROUND, capacity = 50.0, heightM = 0.3, fcu = 25.0, fy = 360.0)
+            engine.designTank(CalculatorEngine.TankType.RECTANGULAR_GROUND, capacity = 50.0, heightM = 0.3, fcu = 25.0, fy = 360.0, coverInputs = ECP_TEST_COVER)
         }
     }
 
@@ -576,7 +576,8 @@ class EngineeringDetailExpansionTest {
         val r = engine.designTank(
             type = CalculatorEngine.TankType.RECTANGULAR_GROUND,
             capacity = 100.0, heightM = 3.0, fcu = 30.0, fy = 420.0,
-            preferredDiameter = 12, code = DesignCode.ECP
+            preferredDiameter = 12, code = DesignCode.ECP,
+            coverInputs = ECP_TEST_COVER
         )
         assertEquals("six design steps; the base punching row is removed (no source), the note stays in codeNotes", 6, r.calculationSteps.size)
         assertTrue("steps must carry code references", r.calculationSteps.all { it.codeReference.isNotBlank() })
@@ -610,7 +611,8 @@ class EngineeringDetailExpansionTest {
             val r = engine.designTank(
                 type = CalculatorEngine.TankType.RECTANGULAR_GROUND,
                 capacity = 100.0, heightM = 3.0, fcu = 30.0, fy = 420.0,
-                preferredDiameter = 12, code = code
+                preferredDiameter = 12, code = code,
+                coverInputs = ECP_TEST_COVER
             )
             val verdict = r.calculationSteps.last()
             assertEquals("Safety Checks", verdict.title)

@@ -41,7 +41,7 @@ class StaleResultViewModelTest {
         val vm = TankViewModel(repo, e)
         vm.calculateTankPro(CalculatorEngine.TankType.RECTANGULAR_GROUND, 50.0, 3.5, 30.0, 400.0, 12, DesignCode.ECP)
         AwaitState.value("the result") { vm.result }
-        every { e.designTank(any(), any(), any(), any(), any(), any(), any()) } throws IllegalStateException("boom")
+        every { e.designTank(any(), any(), any(), any(), any(), any(), any(), any()) } throws IllegalStateException("boom")
         vm.calculateTankPro(CalculatorEngine.TankType.RECTANGULAR_GROUND, 60.0, 3.5, 30.0, 400.0, 12, DesignCode.ECP)
         AwaitState.until("the failed attempt to clear the tank result") { vm.result.value == null }
         assertNull(vm.result.value)

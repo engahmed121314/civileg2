@@ -1,5 +1,6 @@
 package com.civileg.app.utils
 
+import com.civileg.app.domain.calculations.ECP_TEST_COVER
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.entities.DesignCode
 import io.mockk.mockk
@@ -26,7 +27,8 @@ class TankSheetAgreementTest {
         code: DesignCode,
         type: CalculatorEngine.TankType = CalculatorEngine.TankType.RECTANGULAR_GROUND,
         fy: Double = 420.0
-    ) = engine.designTank(type, capacity = 50.0, heightM = 3.0, fcu = 30.0, fy = fy, code = code)
+    ) = engine.designTank(type, capacity = 50.0, heightM = 3.0, fcu = 30.0, fy = fy, code = code,
+        coverInputs = ECP_TEST_COVER)
 
     private fun sheet(res: CalculatorEngine.TankResult): String =
         DxfExporter().renderToString(TankSheet.drawing(res)!!)
