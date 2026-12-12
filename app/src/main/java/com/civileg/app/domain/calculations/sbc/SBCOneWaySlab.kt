@@ -8,6 +8,7 @@ import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.calculations.sbc.SBCSlabCommon.f
 import kotlin.math.max
 import kotlin.math.min
+import com.civileg.app.utils.LocaleHelper
 
 /**
  * One-way solid slab strip, SBC 304-CR-2018. Every number comes from the user's inputs: thickness, span, width, end condition, loads, fy, f'c.
@@ -30,7 +31,7 @@ internal object SBCOneWaySlab {
         InputGuard.nonNegative("deadLoad", dead)
         InputGuard.nonNegative("liveLoad", live)
         require(slab.endCondition != EdgeCondition.FREE) {
-            "One-way slab: a FREE end makes the slab a cantilever, use the Cantilever kind / نهاية حرة تعني كابولي: استخدم نوع الكابولي"
+            LocaleHelper.text("نهاية حرة تعني كابولي: استخدم نوع الكابولي", "One-way slab: a FREE end makes the slab a cantilever, use the Cantilever kind")
         }
 
         val h = slab.thickness

@@ -77,6 +77,7 @@
     <string name="calculate">تحليل وحساب</string>
     <string name="reset">مسح المدخلات</string>
     <string name="export_pdf">تصدير تقرير التصميم (PDF)</string>
+    <string name="export_pdf_pro_report">تصدير تقرير PDF برو</string>
     <string name="export_dxf_created">تم حفظ مخطط DXF: %1$s</string>
     <string name="save_to_project">حفظ في خزنة المشاريع</string>
     <string name="save_design">حفظ التصميم</string>
@@ -4047,4 +4048,23 @@
     <string name="rebar_exposure_second">الثاني - غير محمي</string>
     <string name="rebar_exposure_third">الثالث - عوامل ضارة</string>
     <string name="rebar_exposure_fourth">الرابع - ضرر يصيب الحديد</string>
+    <string name="soil_ss_title">تفاعل المنشأ مع التربة</string>
+    <string name="soil_ss_data_section">بيانات الأساس والتربة</string>
+    <string name="soil_ss_basis_note">ضغط التربة وفحص عدم الشد يُحسبان بالاتزان الستاتيكي مقابل الضغط المسموح الذي تدخله أنت. الكود المختار لا يغيّر هذه النتائج. أبعاد العمود والتماسك ومنسوب المياه الجوفية للرسم فقط.</string>
+    <string name="soil_ss_length">طول الأساس (مم)</string>
+    <string name="soil_ss_width">عرض الأساس (مم)</string>
+    <string name="soil_ss_thickness">سماكة الأساس (مم)</string>
+    <string name="soil_ss_column_load">حمل العمود (kN)</string>
+    <string name="soil_ss_soil_capacity">سعة التربة المسموحة (kPa)</string>
+    <string name="soil_ss_horizontal_force">القوة الأفقية H (kN) - اختياري، لفحص الانزلاق</string>
+    <string name="soil_ss_column_width">عرض العمود للرسم فقط (مم)</string>
+    <string name="soil_ss_column_depth">عمق العمود للرسم فقط (مم)</string>
+    <string name="soil_ss_embedment">عمق الدفن (مم)</string>
+    <string name="soil_ss_groundwater">عمق المياه الجوفية تحت سطح الأرض (m) - اختياري، للرسم فقط</string>
+    <string name="soil_ss_error_numbers">أدخل أرقامًا صحيحة في كل الحقول (العزم والقوة الأفقية والتماسك والمياه الجوفية اختيارية).</string>
+    <string name="soil_ss_drawing_title">الرسم الهندسي لتفاعل المنشأ مع التربة</string>
+    <string name="soil_ss_overall_result">النتيجة النهائية</string>
+    <string name="soil_ss_max_soil_pressure">أقصى ضغط تربة</string>
+    <string name="soil_ss_min_soil_pressure">أقل ضغط تربة</string>
+    <string name="soil_ss_pressure_ratio">نسبة الضغط المسموح / الأقصى</string>
 </resources>

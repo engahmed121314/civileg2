@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.base.posttensioned
 
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.utils.LocaleHelper
 
 /**
  * واجهة تصميم العناصر مسبقة الإجهاد (Post-Tensioned) وفق ECP 203 / ACI 318 / SBC 304.
@@ -79,39 +80,39 @@ data class PostTensionedInput(
     fun tendonTotalArea(): Double = numTendons * tendonArea
 
     fun validate() {
-        require(span > 0) { "Span must be positive / يجب أن يكون البحر موجباً" }
-        require(width > 0) { "Width must be positive / يجب أن يكون العرض موجباً" }
-        require(depth > 0) { "Depth must be positive / يجب أن يكون العمق موجباً" }
-        require(fcu > 0) { "fcu must be positive / يجب أن تكون مقاومة الخرسانة موجبة" }
-        require(fy > 0) { "fy must be positive / يجب أن تكون مقاومة الحديد موجبة" }
-        require(fpk > 0) { "fpk must be positive / يجب أن تكون مقاومة الكابل موجبة" }
-        require(fp01k > 0) { "fp01k must be positive / يجب أن تكون مقاومة الكابل 0.1% موجبة" }
-        require(fp01k <= fpk) { "fp01k must not exceed fpk / fp01k يجب ألا يتجاوز fpk" }
-        require(tendonArea > 0) { "tendonArea must be positive / مساحة الكابل يجب أن تكون موجبة" }
-        require(numTendons > 0) { "numTendons must be positive / عدد الكابلات يجب أن يكون موجباً" }
-        require(deadLoad >= 0) { "deadLoad must be non-negative / الحمل الميت يجب أن يكون غير سالب" }
-        require(liveLoad >= 0) { "liveLoad must be non-negative / الحمل الحي يجب أن يكون غير سالب" }
-        require(cover >= 0) { "cover must be non-negative / الغطاء يجب أن يكون غير سالب" }
-        require(cover < depth) { "cover must be less than depth / الغطاء يجب أن يقل عن العمق" }
+        require(span > 0) { LocaleHelper.text("يجب أن يكون البحر موجباً", "Span must be positive") }
+        require(width > 0) { LocaleHelper.text("يجب أن يكون العرض موجباً", "Width must be positive") }
+        require(depth > 0) { LocaleHelper.text("يجب أن يكون العمق موجباً", "Depth must be positive") }
+        require(fcu > 0) { LocaleHelper.text("يجب أن تكون مقاومة الخرسانة موجبة", "fcu must be positive") }
+        require(fy > 0) { LocaleHelper.text("يجب أن تكون مقاومة الحديد موجبة", "fy must be positive") }
+        require(fpk > 0) { LocaleHelper.text("يجب أن تكون مقاومة الكابل موجبة", "fpk must be positive") }
+        require(fp01k > 0) { LocaleHelper.text("يجب أن تكون مقاومة الكابل 0.1% موجبة", "fp01k must be positive") }
+        require(fp01k <= fpk) { LocaleHelper.text("fp01k يجب ألا يتجاوز fpk", "fp01k must not exceed fpk") }
+        require(tendonArea > 0) { LocaleHelper.text("مساحة الكابل يجب أن تكون موجبة", "tendonArea must be positive") }
+        require(numTendons > 0) { LocaleHelper.text("عدد الكابلات يجب أن يكون موجباً", "numTendons must be positive") }
+        require(deadLoad >= 0) { LocaleHelper.text("الحمل الميت يجب أن يكون غير سالب", "deadLoad must be non-negative") }
+        require(liveLoad >= 0) { LocaleHelper.text("الحمل الحي يجب أن يكون غير سالب", "liveLoad must be non-negative") }
+        require(cover >= 0) { LocaleHelper.text("الغطاء يجب أن يكون غير سالب", "cover must be non-negative") }
+        require(cover < depth) { LocaleHelper.text("الغطاء يجب أن يقل عن العمق", "cover must be less than depth") }
         require(flangeWidth >= 0 && flangeThickness >= 0) {
-            "flange dimensions must be non-negative / أبعاد الشفة يجب أن تكون غير سالبة"
+            LocaleHelper.text("أبعاد الشفة يجب أن تكون غير سالبة", "flange dimensions must be non-negative")
         }
         require(frictionCoefficient >= 0 && wobbleCoefficient >= 0 && anchorageSlip >= 0) {
-            "prestress loss parameters must be non-negative / معاملات الفقد يجب أن تكون غير سالبة"
+            LocaleHelper.text("معاملات الفقد يجب أن تكون غير سالبة", "prestress loss parameters must be non-negative")
         }
         require(leftSpan >= 0 && rightSpan >= 0) {
-            "adjacent spans must be non-negative / البحور المجاورة يجب أن تكون غير سالبة"
+            LocaleHelper.text("البحور المجاورة يجب أن تكون غير سالبة", "adjacent spans must be non-negative")
         }
         require(leftSupportWidth >= 0 && rightSupportWidth >= 0) {
-            "support widths must be non-negative / عروض الاستناد يجب أن تكون غير سالبة"
+            LocaleHelper.text("عروض الاستناد يجب أن تكون غير سالبة", "support widths must be non-negative")
         }
-        require(relaxationClass in 1..2) { "relaxationClass must be 1 or 2 / فئة الاسترخاء يجب أن تكون 1 أو 2" }
+        require(relaxationClass in 1..2) { LocaleHelper.text("فئة الاسترخاء يجب أن تكون 1 أو 2", "relaxationClass must be 1 or 2") }
         listOf(
             span, width, depth, fcu, fy, fpk, fp01k, tendonArea, deadLoad, liveLoad,
             cover, flangeWidth, flangeThickness, frictionCoefficient, wobbleCoefficient,
             anchorageSlip, leftSpan, rightSpan, leftSupportWidth, rightSupportWidth
         ).forEach {
-            require(it.isFinite()) { "Inputs must be finite / المدخلات يجب أن تكون أرقاماً منتهية" }
+            require(it.isFinite()) { LocaleHelper.text("المدخلات يجب أن تكون أرقاماً منتهية", "Inputs must be finite") }
         }
     }
 }

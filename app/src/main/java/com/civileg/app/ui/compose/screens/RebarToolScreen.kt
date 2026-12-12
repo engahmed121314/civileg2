@@ -143,7 +143,7 @@ fun RebarToolScreen(
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     AppText(
-                        "\u2066Calculating... / \u2067جاري الحساب...\u2069\u2069",
+                        AdvancedLocale.loc("\u2066Calculating... / \u2067جاري الحساب...\u2069\u2069"),
                         fontSize = 14.sp,
                         color = Color.Gray
                     )
@@ -228,7 +228,7 @@ private fun WeightCalculatorTab(viewModel: RebarToolViewModel) {
             val context = androidx.compose.ui.platform.LocalContext.current
 
             AppButton(
-                label = "تصدير تقرير PDF برو (3 قطاعات)",
+                label = stringResource(R.string.export_pdf_pro_report),
                 onClick = { viewModel.exportToPdf(context, barDiameter = r.diameter) },
                 modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                 icon = Icons.Default.PictureAsPdf,
@@ -362,7 +362,7 @@ private fun DevelopmentLengthTab(viewModel: RebarToolViewModel) {
             val context = androidx.compose.ui.platform.LocalContext.current
 
             AppButton(
-                label = "تصدير تقرير PDF برو (3 قطاعات)",
+                label = stringResource(R.string.export_pdf_pro_report),
                 onClick = { viewModel.exportToPdf(context, barDiameter = diameter.toDoubleOrNull() ?: 16.0) },
                 modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                 icon = Icons.Default.PictureAsPdf,
@@ -489,7 +489,7 @@ private fun LapSpliceTab(viewModel: RebarToolViewModel) {
             val context = androidx.compose.ui.platform.LocalContext.current
 
             AppButton(
-                label = "تصدير تقرير PDF برو (3 قطاعات)",
+                label = stringResource(R.string.export_pdf_pro_report),
                 onClick = { viewModel.exportToPdf(context, barDiameter = diameter.toDoubleOrNull() ?: 16.0) },
                 modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                 icon = Icons.Default.PictureAsPdf,

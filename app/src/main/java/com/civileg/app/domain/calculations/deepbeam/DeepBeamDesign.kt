@@ -5,6 +5,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.math.tan
+import com.civileg.app.utils.LocaleHelper
 
 /**
  * كود تصميم الكمرات العميقة.
@@ -373,29 +374,29 @@ class DeepBeamDesign {
     }
 
     private fun validate(input: DeepBeamInput) {
-        require(input.span > 0.0) { "span must be positive / البحر يجب أن يكون موجباً" }
-        require(input.width > 0.0) { "width must be positive / العرض يجب أن يكون موجباً" }
-        require(input.depth > 0.0) { "depth must be positive / العمق يجب أن يكون موجباً" }
-        require(input.fcu > 0.0) { "fcu must be positive / مقاومة الخرسانة يجب أن تكون موجبة" }
-        require(input.fy > 0.0) { "fy must be positive / مقاومة الحديد يجب أن تكون موجبة" }
+        require(input.span > 0.0) { LocaleHelper.text("البحر يجب أن يكون موجباً", "span must be positive") }
+        require(input.width > 0.0) { LocaleHelper.text("العرض يجب أن يكون موجباً", "width must be positive") }
+        require(input.depth > 0.0) { LocaleHelper.text("العمق يجب أن يكون موجباً", "depth must be positive") }
+        require(input.fcu > 0.0) { LocaleHelper.text("مقاومة الخرسانة يجب أن تكون موجبة", "fcu must be positive") }
+        require(input.fy > 0.0) { LocaleHelper.text("مقاومة الحديد يجب أن تكون موجبة", "fy must be positive") }
         require(input.clearCover >= 0.0 && input.clearCover < input.depth) {
-            "clearCover must be non-negative and less than depth / الغطاء غير صالح"
+            LocaleHelper.text("الغطاء غير صالح", "clearCover must be non-negative and less than depth")
         }
-        require(input.bearingPlateWidth > 0.0) { "bearingPlateWidth must be positive / عرض لوح الاستناد موجب" }
+        require(input.bearingPlateWidth > 0.0) { LocaleHelper.text("عرض لوح الاستناد موجب", "bearingPlateWidth must be positive") }
         require(input.deadLoad >= 0.0 && input.liveLoad >= 0.0 && input.pointLoad >= 0.0) {
-            "loads must be non-negative / الأحمال يجب أن تكون غير سالبة"
+            LocaleHelper.text("الأحمال يجب أن تكون غير سالبة", "loads must be non-negative")
         }
         require(input.providedTieArea >= 0.0 && input.providedStirrupArea >= 0.0) {
-            "reinforcement areas must be non-negative / مساحات التسليح غير سالبة"
+            LocaleHelper.text("مساحات التسليح غير سالبة", "reinforcement areas must be non-negative")
         }
-        require(input.stirrupSpacing > 0.0) { "stirrupSpacing must be positive / تباعد الكانات موجب" }
+        require(input.stirrupSpacing > 0.0) { LocaleHelper.text("تباعد الكانات موجب", "stirrupSpacing must be positive") }
         listOf(
             input.span, input.width, input.depth, input.fcu, input.fy,
             input.deadLoad, input.liveLoad, input.pointLoad, input.clearCover,
             input.bearingPlateWidth, input.providedTieArea, input.providedStirrupArea,
             input.stirrupSpacing
         ).forEach {
-            require(it.isFinite()) { "inputs must be finite / المدخلات يجب أن تكون منتهية" }
+            require(it.isFinite()) { LocaleHelper.text("المدخلات يجب أن تكون منتهية", "inputs must be finite") }
         }
     }
 }

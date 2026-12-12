@@ -10,6 +10,7 @@ import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
+import com.civileg.app.utils.LocaleHelper
 
 /**
  * Shared ACI 318M-14 / SBC 304-CR-2018 engine for a wall opening lintel.
@@ -148,17 +149,17 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
         InputGuard.nonNegative("coverMm", inputs.coverMm)
         InputGuard.require(
             inputs.openingWidthMm < inputs.wallLengthMm,
-            "Opening width must be less than wall length / يجب أن يكون عرض الفتحة أقل من طول الحائط"
+            LocaleHelper.text("يجب أن يكون عرض الفتحة أقل من طول الحائط", "Opening width must be less than wall length")
         )
         InputGuard.require(
             inputs.openingFromBaseMm + inputs.openingHeightMm < inputs.wallHeightMm,
-            "Opening must fit within wall height / يجب أن تقع الفتحة بالكامل داخل ارتفاع الحائط"
+            LocaleHelper.text("يجب أن تقع الفتحة بالكامل داخل ارتفاع الحائط", "Opening must fit within wall height")
         )
         val offset = inputs.openingOffsetFromLeftMm
             ?: ((inputs.wallLengthMm - inputs.openingWidthMm) / 2.0)
         InputGuard.require(
             offset >= 0.0 && offset + inputs.openingWidthMm <= inputs.wallLengthMm,
-            "Opening must fit within wall length / يجب أن تقع الفتحة داخل طول الحائط"
+            LocaleHelper.text("يجب أن تقع الفتحة داخل طول الحائط", "Opening must fit within wall length")
         )
 
         val warnList = mutableListOf<Warn>()
@@ -343,6 +344,8 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
             warningsEn = warnList.map { it.en },
             codeNotes = codeNotes,
             calculationSteps = steps,
+            // This lane already writes its steps in English, so the same list is the export's list.
+            calculationStepsEn = steps,
             lintel = detail
         )
     }

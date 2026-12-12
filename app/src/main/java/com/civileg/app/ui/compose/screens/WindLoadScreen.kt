@@ -309,7 +309,7 @@ fun WindLoadScreen(
                 val context = androidx.compose.ui.platform.LocalContext.current
 
                 AppButton(
-                    label = "تصدير تقرير PDF برو (3 قطاعات)",
+                    label = stringResource(R.string.export_pdf_pro_report),
                     onClick = { viewModel.exportToPdf(context) },
                     modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                     containerOverride = MaterialTheme.colorScheme.tertiary,

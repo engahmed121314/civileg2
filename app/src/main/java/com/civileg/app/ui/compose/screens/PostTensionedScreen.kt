@@ -144,7 +144,7 @@ fun PostTensionedScreen(
 
             item {
                 EnumDropdown(
-                    label = "\u2066Element Type / \u2067نوع العنصر\u2069\u2069",
+                    label = AdvancedLocale.loc("\u2066Element Type / \u2067نوع العنصر\u2069\u2069"),
                     options = PostTensionedElementType.entries,
                     selected = elementType,
                     display = { AdvancedLocale.loc(it.displayName) },
@@ -153,14 +153,14 @@ fun PostTensionedScreen(
             }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    NumberField("\u2066Span (m) / \u2067البحر\u2069\u2069", span, Modifier.weight(1f)) { span = it }
-                    NumberField("\u2066Width (mm) / \u2067العرض\u2069\u2069", width, Modifier.weight(1f)) { width = it }
+                    NumberField(AdvancedLocale.loc("\u2066Span (m) / \u2067البحر\u2069\u2069"), span, Modifier.weight(1f)) { span = it }
+                    NumberField(AdvancedLocale.loc("\u2066Width (mm) / \u2067العرض\u2069\u2069"), width, Modifier.weight(1f)) { width = it }
                 }
             }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    NumberField("\u2066Depth (mm) / \u2067العمق\u2069\u2069", depth, Modifier.weight(1f)) { depth = it }
-                    NumberField("\u2066Cover (mm) / \u2067الغطاء\u2069\u2069", cover, Modifier.weight(1f)) { cover = it }
+                    NumberField(AdvancedLocale.loc("\u2066Depth (mm) / \u2067العمق\u2069\u2069"), depth, Modifier.weight(1f)) { depth = it }
+                    NumberField(AdvancedLocale.loc("\u2066Cover (mm) / \u2067الغطاء\u2069\u2069"), cover, Modifier.weight(1f)) { cover = it }
                 }
             }
             item {
@@ -177,7 +177,7 @@ fun PostTensionedScreen(
             }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    NumberField("\u2066Tendons / \u2067عدد الكابلات\u2069\u2069", numTendons, Modifier.weight(1f)) { numTendons = it }
+                    NumberField(AdvancedLocale.loc("\u2066Tendons / \u2067عدد الكابلات\u2069\u2069"), numTendons, Modifier.weight(1f)) { numTendons = it }
                     NumberField("Dead (kN/m)", deadLoad, Modifier.weight(1f)) { deadLoad = it }
                 }
             }
@@ -189,7 +189,7 @@ fun PostTensionedScreen(
             }
             item {
                 EnumDropdown(
-                    label = "\u2066Tendon Type / \u2067نوع الكابل\u2069\u2069",
+                    label = AdvancedLocale.loc("\u2066Tendon Type / \u2067نوع الكابل\u2069\u2069"),
                     options = PTTendonType.entries,
                     selected = tendonType,
                     display = { it.description },
@@ -198,7 +198,7 @@ fun PostTensionedScreen(
             }
             item {
                 EnumDropdown(
-                    label = "\u2066Support / \u2067الاستناد\u2069\u2069",
+                    label = AdvancedLocale.loc("\u2066Support / \u2067الاستناد\u2069\u2069"),
                     options = PTSupportType.entries,
                     selected = supportType,
                     display = { AdvancedLocale.loc(it.displayName) },
@@ -207,7 +207,7 @@ fun PostTensionedScreen(
             }
             item {
                 EnumDropdown(
-                    label = "\u2066Exposure Class / \u2067فئة التعرض\u2069\u2069",
+                    label = AdvancedLocale.loc("\u2066Exposure Class / \u2067فئة التعرض\u2069\u2069"),
                     options = PTExposureClass.entries,
                     selected = exposureClass,
                     display = { AdvancedLocale.loc(it.displayName) },
@@ -360,7 +360,7 @@ private fun PostTensionedResultContent(
         PostTensionedSectionDrawing(input = result.input, result = result)
         PostTensionedElevationDrawing(input = result.input, result = result)
 
-        ResultCard("\u2066Prestress Design / \u2067تصميم الإجهاد المسبق\u2069\u2069") {
+        ResultCard(AdvancedLocale.loc("\u2066Prestress Design / \u2067تصميم الإجهاد المسبق\u2069\u2069")) {
             ResultRow("Required force", "${fmt(result.prestressDesign.requiredForce)} kN")
             ResultRow("Jacking force", "${fmt(result.prestressDesign.jackingForce)} kN")
             ResultRow("Initial stress", "${fmt(result.prestressDesign.initialStress)} MPa")
@@ -369,7 +369,7 @@ private fun PostTensionedResultContent(
             ResultRow("Tendons", "${result.prestressDesign.numTendons} × ${result.input.tendonType.description}")
         }
 
-        ResultCard("\u2066Prestress Losses / \u2067فقد الإجهاد\u2069\u2069") {
+        ResultCard(AdvancedLocale.loc("\u2066Prestress Losses / \u2067فقد الإجهاد\u2069\u2069")) {
             ResultRow("Elastic shortening", "${fmt(result.losses.elasticShortening)} MPa")
             ResultRow("Creep", "${fmt(result.losses.creep)} MPa")
             ResultRow("Shrinkage", "${fmt(result.losses.shrinkage)} MPa")
@@ -380,7 +380,7 @@ private fun PostTensionedResultContent(
             ResultRow("Total losses", "${fmt(result.losses.total)} MPa (${fmt(result.losses.totalPercent)}%)", bold = true)
         }
 
-        ResultCard("\u2066Stress Check / \u2067فحص الإجهادات\u2069\u2069") {
+        ResultCard(AdvancedLocale.loc("\u2066Stress Check / \u2067فحص الإجهادات\u2069\u2069")) {
             ResultRow("Transfer top", stressText(result.stressCheck.transferTopCompression, result.stressCheck.transferTopTension))
             ResultRow("Transfer bottom", stressText(result.stressCheck.transferBottomCompression, result.stressCheck.transferBottomTension))
             ResultRow("Service top", stressText(result.stressCheck.serviceTopCompression, result.stressCheck.serviceTopTension))
@@ -390,7 +390,7 @@ private fun PostTensionedResultContent(
             ResultRow("Service safe", yesNo(result.stressCheck.isServiceSafe))
         }
 
-        ResultCard("\u2066Ultimate Strength / \u2067المقاومة القصوى\u2069\u2069") {
+        ResultCard(AdvancedLocale.loc("\u2066Ultimate Strength / \u2067المقاومة القصوى\u2069\u2069")) {
             ResultRow("φMn", "${fmt(result.ultimateStrength.flexuralCapacity)} kN.m")
             ResultRow("Mu required", "${fmt(result.ultimateStrength.requiredMoment)} kN.m")
             ResultRow("Flexure utilization", "${fmt(result.ultimateStrength.flexuralUtilization * 100)}%")
@@ -401,14 +401,14 @@ private fun PostTensionedResultContent(
             }
         }
 
-        ResultCard("\u2066Anchorage Zone / \u2067منطقة التثبيت\u2069\u2069") {
+        ResultCard(AdvancedLocale.loc("\u2066Anchorage Zone / \u2067منطقة التثبيت\u2069\u2069")) {
             ResultRow("Bursting force", "${fmt(result.anchorageZone.burstingForce)} kN")
             ResultRow("Spalling force", "${fmt(result.anchorageZone.spallingForce)} kN")
             ResultRow("Bursting steel", "${fmt(result.anchorageZone.burstingReinforcement)} mm²")
             ResultRow("Provide", "${result.anchorageZone.stirrupLegs}Ø${result.anchorageZone.stirrupDiameter.toInt()} @ ${fmt(result.anchorageZone.stirrupSpacing)} mm")
         }
 
-        ResultCard("\u2066Deflection / \u2067الترخيم\u2069\u2069") {
+        ResultCard(AdvancedLocale.loc("\u2066Deflection / \u2067الترخيم\u2069\u2069")) {
             ResultRow("Dead load", "${fmt(result.deflection.deadLoadDeflection)} mm")
             ResultRow("Live load", "${fmt(result.deflection.liveLoadDeflection)} mm")
             ResultRow("Prestress (upward)", "${fmt(result.deflection.prestressDeflection)} mm")
@@ -418,7 +418,7 @@ private fun PostTensionedResultContent(
             ResultRow("Safe", yesNo(result.deflection.isSafe))
         }
 
-        ResultCard("\u2066Quantities / \u2067الكميات\u2069\u2069") {
+        ResultCard(AdvancedLocale.loc("\u2066Quantities / \u2067الكميات\u2069\u2069")) {
             ResultRow("Concrete", "${fmt(result.quantity.concreteVolume)} m³")
             ResultRow("Mild steel", "${fmt(result.quantity.rebarWeight)} kg")
             ResultRow("PT tendons", "${fmt(result.quantity.ptTendonWeight)} kg")
@@ -428,7 +428,7 @@ private fun PostTensionedResultContent(
         }
 
         if (result.warnings.isNotEmpty()) {
-            ResultCard("\u2066Warnings / \u2067تحذيرات\u2069\u2069") {
+            ResultCard(AdvancedLocale.loc("\u2066Warnings / \u2067تحذيرات\u2069\u2069")) {
                 result.warnings.forEach { w ->
                     AppText(
                         "• $w",
@@ -441,7 +441,7 @@ private fun PostTensionedResultContent(
         }
 
         if (result.codeNotes.isNotEmpty()) {
-            ResultCard("\u2066Code Notes / \u2067ملاحظات الكود\u2069\u2069") {
+            ResultCard(AdvancedLocale.loc("\u2066Code Notes / \u2067ملاحظات الكود\u2069\u2069")) {
                 result.codeNotes.forEach { n ->
                     AppText(
                         "• $n",
@@ -494,7 +494,7 @@ private fun StatusBanner(isSafe: Boolean) {
                 tint = color
             )
             AppText(
-                AdvancedLocale.loc(if (isSafe) "\u2066PRELIMINARY: checks run passed; assessment not complete / \u2067أولي: الفحوص المنفذة اجتازت والتقييم غير مكتمل\u2069\u2069" else "\u2066A check did not pass / \u2067أحد الفحوص لم يجتز\u2069\u2069"),
+                AdvancedLocale.loc(if (isSafe) AdvancedLocale.loc("\u2066PRELIMINARY: checks run passed; assessment not complete / \u2067أولي: الفحوص المنفذة اجتازت والتقييم غير مكتمل\u2069\u2069") else AdvancedLocale.loc("\u2066A check did not pass / \u2067أحد الفحوص لم يجتز\u2069\u2069")),
                 color = color,
                 fontWeight = FontWeight.Bold
             )
@@ -600,7 +600,7 @@ private fun <T> EnumDropdown(
 
 private fun fmt(value: Double): String = "%.2f".format(value)
 
-private fun yesNo(value: Boolean): String = if (value) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069"
+private fun yesNo(value: Boolean): String = if (value) AdvancedLocale.loc("\u2066Yes / \u2067نعم\u2069\u2069") else AdvancedLocale.loc("\u2066No / \u2067لا\u2069\u2069")
 
 private fun stressText(compression: Double, tension: Double): String {
     return if (compression > 0.0) {

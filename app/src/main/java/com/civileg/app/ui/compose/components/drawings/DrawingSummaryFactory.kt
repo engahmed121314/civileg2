@@ -61,9 +61,9 @@ fun columnDrawingSummary(result: CalculatorEngine.ColumnResult): DrawingResultSu
         steelBasis = ColumnSteelBasis.NOTE,
         steelIsQuantity = true,
         codeNotes = (if (!result.axialAssessed)
-            listOf("AXIAL CAPACITY: on the governing axis, e = ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityMm)} mm > its own e_min = max(0.05t, 20 mm) = ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityLimitMm)} mm, outside the ECP 203 4-2-1-3, Eq 4-12-a domain - no axial capacity is derived / القدرة المحورية على المحور الحاكم، اللامركزية = ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityMm)} مم > الحد الأدنى لنفس المحور ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityLimitMm)} مم: خارج نطاق المعادلة 4-12-أ، لا تُشتق قدرة محورية")
+            listOf("AXIAL CAPACITY: on the governing axis, e = ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityMm)} mm > its own e_min = max(0.05t, 20 mm) = ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityLimitMm)} mm, outside the ECP 203 4-2-1-3, Eq 4-12-a domain - no axial capacity is derived"
             else emptyList()) + (if (result.isSafe && !result.assessmentComplete)
-            listOf("PRELIMINARY - NOT FULLY CHECKED / نتيجة أولية لم يكتمل التحقق منها: the moment capacity is not confirmed for this column, and the moment capacity basis note gives the reason / لم تُعتمد قدرة العزم لهذا العمود، وملاحظة أساس حساب العزم تذكر السبب")
+            listOf("PRELIMINARY - NOT FULLY CHECKED: the moment capacity is not confirmed for this column, and the moment capacity basis note gives the reason")
             else emptyList()) + result.codeNotes,
         designCodeLabel = result.code.version + (if (!result.axialAssessed) " (axial outside 4-12-a)" else if (result.isSafe && !result.assessmentComplete) " (preliminary)" else ""),
         axialLoadRatio = if (result.axialCapacity > 0.0) result.appliedAxial / result.axialCapacity else 0.0

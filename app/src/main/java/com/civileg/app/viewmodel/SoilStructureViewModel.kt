@@ -139,7 +139,7 @@ class SoilStructureViewModel @Inject constructor() : ViewModel() {
                     "Min Soil Pressure" to "${"%.1f".format(res.bearing.minPressureKpa)} kPa",
                     "Average Pressure" to "${"%.1f".format(res.bearing.averagePressureKpa)} kPa",
                     "F.S Overturning" to com.civileg.app.domain.calculations.soilstructure.SoilStructureCommonText.fs(res.stability.factorOfSafetyOverturning),
-                    "Verdict" to res.verdict,
+                    "Verdict" to res.verdictEn.ifEmpty { res.verdict },
                     "Basis" to "Statics vs entered allowable pressure; selected design code not applied",
                     "F.S Sliding" to (if (res.stability.factorOfSafetySliding.isInfinite()) "-" else "%.2f".format(res.stability.factorOfSafetySliding)),
                     "q_allow / q_max" to "${"%.2f".format(res.stability.factorOfSafetyBearing)}"
@@ -160,7 +160,9 @@ class SoilStructureViewModel @Inject constructor() : ViewModel() {
                     // A failed bearing/no-tension check prints UNSAFE; otherwise the banner says "not confirmed", never SAFE.
                     assessmentPending = res.bearingChecksPass,
                     drawingBitmap = drawingBitmap,
-                    calculationNotes = res.calculationSteps,
+                    // The report is English and draws through a Latin font: an Arabic step loses its words there
+                    // and keeps only its numbers, so the export prints the English twins.
+                    calculationNotes = res.calculationStepsEn?.takeIf { it.isNotEmpty() } ?: res.calculationSteps,
                     outputPath = file.absolutePath,
                     openPdfOnComplete = true
                 )
