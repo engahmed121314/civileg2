@@ -150,7 +150,7 @@ class SBCAdvancedBeam {
             warnings.addAll(seismicWarnings.first)
             codeNotes.addAll(seismicWarnings.second)
             // 18.6.2.1 (a) and (c): gated on isSeismic, the page's special-moment-frame flag.
-            // Span is entered in m and is taken as centre to centre; the shortest span of a continuous beam governs (a).
+            // The span is entered in m as the clear span ln; the shortest span of a continuous beam governs (a).
             val governingSpanM = when (beamType) {
                 is BeamType.SimplySupported -> beamType.span
                 is BeamType.Fixed -> beamType.span
@@ -1182,13 +1182,14 @@ class SBCAdvancedBeam {
 
     /**
      * SBC 304-CR-18 18.6.2.1 (a) and (c), for beams of special moment frames (18.6.1.1).
-     * (a) clear span ln >= 4d, with ln = span - c1 (span centre to centre, one support width c1 at each end
-     *     taken as c1 / 2 on each side).
+     * (a) clear span ln >= 4d, compared directly: the page's span field is the clear span ln, so there is no
+     *     derivation between the input and the clause.
      * (c) projection of the beam width beyond the column width on each side, (bw - c2) / 2,
      *     not more than min(c2, 0.75 c1). c1 is the column dimension parallel to the beam, c2 the one
      *     perpendicular to it. The clause as read does not define the pairing; this is the one used.
-     * A null c1 or c2 means the column is not entered: both limits are then reported as not run, and neither
-     * contributes a pass. Substituting the beam width made the projection zero and passed every beam.
+     * A null c1 or c2 means the column is not entered: (c) is then reported as not run and contributes no pass.
+     * (a) needs no column dimension, so it still runs. Substituting the beam width made the projection zero and
+     * passed every beam.
      */
     fun checkSpecialMomentFrameDimensions(
         widthMm: Double,
@@ -1201,10 +1202,19 @@ class SBCAdvancedBeam {
         val notes = mutableListOf<String>()
         fun f(v: Double) = "%.1f".format(v)
 
-        // Neither limit is assessed against a substituted dimension. Taking a missing column as the beam width
-        // made the projection (bw - bw)/2 = 0 against a positive limit, so every special moment frame beam passed
-        // 18.6.2.1(c) by construction - a pass that proved nothing about the column the beam actually frames into.
-        // A missing dimension is now reported as not run, with the reason, and contributes no pass.
+        // (a) compares the clear span to 4d and takes no column dimension, so it runs first and on its own.
+        val ln = spanMm
+        val limitA = 4.0 * effectiveDepthMm
+        val okA = ln >= limitA
+        notes.add("SBC 304-CR-18 18.6.2.1(a): ln = ${f(ln)} mm, 4d = ${f(limitA)} mm, " +
+                if (okA) "ln >= 4d, satisfied" else "ln < 4d, not satisfied")
+        if (!okA) warnings.add("SBC 304-CR-18 18.6.2.1(a): ln = ${f(ln)} mm is less than 4d = ${f(limitA)} mm")
+
+        // (c) is assessed against the column, and it is not assessed against a substituted dimension. Taking a
+        // missing column as the beam width made the projection (bw - bw)/2 = 0 against a positive limit, so every
+        // special moment frame beam passed 18.6.2.1(c) by construction - a pass that proved nothing about the
+        // column the beam actually frames into. A missing dimension is reported as not run, with the reason, and
+        // contributes no pass.
         val c1 = supportC1Mm
         val c2 = supportC2Mm
         if (c1 == null || c2 == null) {
@@ -1212,16 +1222,9 @@ class SBCAdvancedBeam {
                 if (c1 == null) "c1" else null,
                 if (c2 == null) "c2" else null
             ).joinToString(" and ")
-            notes.add("SBC 304-CR-18 18.6.2.1: supporting column $which not entered - (a) and (c) not run for this beam")
+            notes.add("SBC 304-CR-18 18.6.2.1: supporting column $which not entered - (c) not run for this beam")
             return warnings to notes
         }
-
-        val ln = spanMm - c1
-        val limitA = 4.0 * effectiveDepthMm
-        val okA = ln >= limitA
-        notes.add("SBC 304-CR-18 18.6.2.1(a): ln = span - c1 = ${f(spanMm)} - ${f(c1)} = ${f(ln)} mm, 4d = ${f(limitA)} mm, " +
-                if (okA) "ln >= 4d, satisfied" else "ln < 4d, not satisfied")
-        if (!okA) warnings.add("SBC 304-CR-18 18.6.2.1(a): ln = ${f(ln)} mm is less than 4d = ${f(limitA)} mm")
 
         val projection = maxOf(0.0, (widthMm - c2) / 2.0)
         val limitC = minOf(c2, 0.75 * c1)
