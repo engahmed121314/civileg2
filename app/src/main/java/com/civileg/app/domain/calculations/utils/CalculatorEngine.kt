@@ -850,7 +850,9 @@ class CalculatorEngine @Inject constructor(
                     axialCapacity = 0.0, flexuralCapacity = 0.0, shearCapacity = 0.0, utilizationRatio = 0.0,
                     isSafe = false, connectionDesign = null, bucklingCheck = null,
                     weight = section.weight, cost = 0.0,
-                    warnings = listOf(ar), warningsEn = listOf(en), codeNotes = listOf(ar),
+                    warnings = listOf(ar), warningsEn = listOf(en),
+                    // A refusal cites nothing; see the same change on the connection refusal path.
+                    codeNotes = emptyList(),
                     refusal = ar
                 )
             }

@@ -1320,8 +1320,11 @@ class SteelConnectionDesign {
             EcpGradeBridge.refusal(grade, plateThickness)?.let { (ar, en) ->
                 return ConnectionDesignResult(
                     connectionType = connectionType, capacity = 0.0, appliedForce = appliedForce, utilizationRatio = 0.0,
-                    isSafe = false, detailedCalculations = ar, warnings = listOf(ar), codeNotes = listOf(en),
-                    warningsEn = listOf(en),
+                    isSafe = false, detailedCalculations = ar, warnings = listOf(ar),
+                    // A refusal cites nothing: the sentence that says why is the warning and its twin, and codeNotes
+                    // holds the code citations behind a result. It used to hold the English refusal sentence here and
+                    // the Arabic one on the member path, which left the field meaning two different things.
+                    codeNotes = emptyList(), warningsEn = listOf(en),
                     endPlateThickness = plateThickness
                 )
             }
