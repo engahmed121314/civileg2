@@ -6,12 +6,9 @@ import com.civileg.app.domain.calculations.base.WaffleSlabDesign
 import com.civileg.app.domain.calculations.base.WaffleSlabDesign.WaffleSlabResult
 import com.civileg.app.domain.calculations.base.WaffleSlabDesign.WaffleSlabInput
 import com.civileg.app.domain.calculations.base.WaffleSlabDesign.RibDesignResult
-import com.civileg.app.domain.calculations.base.WaffleSlabDesign.SolidHeadDesignResult
 import com.civileg.app.domain.calculations.base.WaffleSlabDesign.PunchingShearCheck
 import com.civileg.app.domain.RebarResult
 import com.civileg.app.domain.SafetyCheckItem
-import com.civileg.app.domain.entities.CodeProvisions
-import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.LoadCombination
 import com.civileg.app.domain.entities.CodeReference
 import com.civileg.app.domain.entities.ShearReinforcementResult
@@ -135,35 +132,6 @@ class ECPWaffleSlabDesign : WaffleSlabDesign {
         )
     }
 
-    // ════════════════════════════════════════════════════════════════════════════════════
-    // SOLID HEAD DESIGN
-    // ═══════════════════════════════════════════════════════════════════════════════════
-
-    override fun designSolidHead(
-        fcu: Double, fy: Double, solidHeadSize: Double, ribWidth: Double, columnSize: Double,
-        axialLoad: Double, moment: Double, totalDepth: Double
-    ): WaffleSlabDesign.SolidHeadDesignResult {
-        InputGuard.positive("fcu", fcu)
-        InputGuard.positive("solidHeadSize", solidHeadSize)
-        InputGuard.positive("columnSize", columnSize)
-        InputGuard.nonNegative("axialLoad", axialLoad)
-        // Head flexure is not computed: no sourced procedure. Zero reinforcement, never safe.
-        val punching = checkPunchingShear(fcu, fy, solidHeadSize, columnSize, axialLoad, axialLoad, totalDepth)
-        return WaffleSlabDesign.SolidHeadDesignResult(RebarResult(0, 0, 0, 0.0, 0.0, 0.0), punching, false)
-    }
-
-    override fun checkPunchingShear(
-        fcu: Double, fy: Double, solidHeadSize: Double, columnSize: Double,
-        axialLoad: Double, shear: Double, totalDepth: Double
-    ): WaffleSlabDesign.PunchingShearCheck {
-        InputGuard.positive("fcu", fcu)
-        InputGuard.positive("solidHeadSize", solidHeadSize)
-        InputGuard.positive("columnSize", columnSize)
-        InputGuard.nonNegative("axialLoad", axialLoad)
-        return com.civileg.app.domain.calculations.base.WaffleHeadCalc.punching(
-            com.civileg.app.domain.calculations.base.WaffleHeadCalc.Code.ECP, fcu, solidHeadSize, columnSize, totalDepth, max(axialLoad, shear))
-    }
-
     /** Not computed: no sourced waffle deflection procedure. Reports zero and not safe, never a pass. */
     override fun checkDeflection(
         span: Double, totalDepth: Double, ribWidth: Double, ribHeight: Double,
@@ -173,9 +141,4 @@ class ECPWaffleSlabDesign : WaffleSlabDesign {
         return FlatSlabDesign.DeflectionResult(immediate = 0.0, longTerm = 0.0, allowable = 0.0, isSafe = false, ratio = 0.0)
     }
 
-    private fun getFactoredLoad(deadLoad: Double, liveLoad: Double): Double {
-        // ECP 203 3-2-1-1 Eq [3-1], read from CodeProvisions, the one object that holds the pair.
-        val gravity = CodeProvisions.forCode(DesignCode.ECP)
-        return gravity.loadFactorDead * deadLoad + gravity.loadFactorLive * liveLoad
-    }
 }

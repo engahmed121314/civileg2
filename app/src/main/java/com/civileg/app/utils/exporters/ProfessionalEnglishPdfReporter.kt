@@ -279,8 +279,8 @@ object ProfessionalEnglishPdfReporter {
 
         // Project Info Table
         val infoTable = Table(UnitValue.createPercentArray(floatArrayOf(40f, 60f))).useAllAvailableWidth()
-        infoTable.addCell(labelCell("Project Name:")).addCell(valueCell(config.projectName.ifBlank { "Not entered" }))
-        infoTable.addCell(labelCell("Engineer:")).addCell(valueCell(config.engineerName.ifBlank { "Not entered" }))
+        infoTable.addCell(labelCell("Project Name:")).addCell(valueCell(config.projectName.ifBlank { "[ project not set ]" }))
+        infoTable.addCell(labelCell("Engineer:")).addCell(valueCell(config.engineerName.ifBlank { "[ engineer not set ]" }))
         infoTable.addCell(labelCell("Date:")).addCell(valueCell(config.date))
         infoTable.addCell(labelCell("Revision:")).addCell(valueCell(config.revision))
         if (config.projectNumber.isNotEmpty()) {
@@ -317,12 +317,15 @@ object ProfessionalEnglishPdfReporter {
                                           /** Steps an engine wrote as text lines. Printed as text: splitting a line into a
                                            *  formula and a value would be a guess about which half is which. */
                                           notes: List<String> = emptyList(),
-                                          heading: String = "2. Calculation Methodology & Verification") {
+                                          /** The report's section counter. The number is taken inside, after the check that
+                                           *  decides whether this section prints at all: a caller that numbered it first
+                                           *  spent a number on a heading nobody wrote, and the report ran 1 then 3. */
+                                          sections: SectionCounter) {
         // A report whose engine ran none of the default steps gets no methodology section at all,
         // rather than an empty heading or a list of steps that were never executed.
         val defaults = if (steps.isEmpty() && allowDefaultSteps) getDefaultCalculationSteps(reportType, designCode) else emptyList()
         if (steps.isEmpty() && notes.isEmpty() && defaults.isEmpty()) return
-        document.add(sectionTitle(heading))
+        document.add(sectionTitle(sections.label("Calculation Methodology & Verification")))
         document.add(separator())
         document.add(Paragraph().add(text("Applicable design basis: $designCode", createPdfFont(), 10f, SECONDARY)))
         document.add(emptyLine())
@@ -780,7 +783,7 @@ object ProfessionalEnglishPdfReporter {
         if (check.limit.isNaN() || check.limit.isInfinite()) "---"
         else check.direction.symbol + String.format(Locale.US, "%.2f", check.limit)
 
-    private fun addSafetyChecks(document: Document, safetyChecks: List<SafetyCheck>, isSafe: Boolean, assessmentPending: Boolean = false, heading: String = "4. Safety Verification") {
+    private fun addSafetyChecks(document: Document, safetyChecks: List<SafetyCheck>, isSafe: Boolean, assessmentPending: Boolean = false, heading: String) {
         // A report with no checks has no safety section: no heading, no verdict banner, no line explaining what was
         // not assessed. The section either carries checks or it does not exist - a banner over an empty table is a
         // claim nothing produced, and a sentence about what was not assessed is still a hedge on a filed sheet.
@@ -931,7 +934,7 @@ object ProfessionalEnglishPdfReporter {
         document.add(emptyLine())
     }
 
-    private fun addBoqSection(document: Document, rows: List<BoqRow>, incompleteReview: Boolean = false, sectionNumber: Int = 7) {
+    private fun addBoqSection(document: Document, rows: List<BoqRow>, incompleteReview: Boolean = false, sectionNumber: Int) {
         if (rows.isEmpty()) return
         document.add(sectionTitle("$sectionNumber. Bill of Quantities").setKeepWithNext(true))
         document.add(separator().setKeepWithNext(true))
@@ -953,7 +956,7 @@ object ProfessionalEnglishPdfReporter {
         document.add(emptyLine())
     }
 
-    private fun addDrawingSection(document: Document, bitmap: Bitmap?, title: String, diagnostic: Boolean = false, heading: String = "5. Engineering Drawing") {
+    private fun addDrawingSection(document: Document, bitmap: Bitmap?, title: String, diagnostic: Boolean = false, heading: String) {
         document.add(sectionTitle(if (diagnostic) "Captured Screen Review" else heading))
         document.add(separator())
 
@@ -1024,7 +1027,8 @@ object ProfessionalEnglishPdfReporter {
         document.add(sectionTitle("Approval & Signature"))
         document.add(separator())
         val table = Table(UnitValue.createPercentArray(floatArrayOf(50f, 50f))).useAllAvailableWidth()
-        table.addCell(signatureCell("Prepared by (Inspector)", config.engineerName))
+        // A signature line with nothing under it is worse than a placeholder: there is nothing there to read at all.
+        table.addCell(signatureCell("Prepared by (Inspector)", config.engineerName.ifBlank { "[ engineer not set ]" }))
         table.addCell(signatureCell("Reviewed / Approved by (Engineer)", ""))
         document.add(table)
     }
@@ -1101,7 +1105,7 @@ object ProfessionalEnglishPdfReporter {
             } else {
                 addCalculationMethodology(document, designCode, reportType, calculationSteps,
                     defaultCalculationSteps, calculationNotes,
-                    sections.label("Calculation Methodology & Verification"))
+                    sections)
             }
 
             // Results
@@ -1141,7 +1145,10 @@ object ProfessionalEnglishPdfReporter {
                 document.add(Paragraph("No adopted reinforcement geometry has been verified. No construction design is issued."))
                 if(config.includeDiagnosticDrawing && drawingBitmap != null) {
                     document.add(Paragraph("Captured screen review only. Unverified geometry and reinforcement, not for fabrication or construction."))
-                    addDrawingSection(document,drawingBitmap,"Captured screen review - NOT FOR CONSTRUCTION",diagnostic=true)
+                    // A capture for review, not a numbered section of the report: it prints its own title, and taking a
+                    // number here would leave a gap on the page for a section that was never written.
+                    addDrawingSection(document,drawingBitmap,"Captured screen review - NOT FOR CONSTRUCTION",diagnostic=true,
+                        heading = "Captured Screen Review")
                 }
             } else {
                 // The drawing section prints its heading even with no image, so it always takes a number.

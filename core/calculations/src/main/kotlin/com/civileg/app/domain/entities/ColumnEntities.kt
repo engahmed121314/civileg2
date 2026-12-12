@@ -115,7 +115,28 @@ data class AdvancedColumnResult(
     val secondOrderOk: Boolean = true,
     val secondOrderStable: Boolean = true,
     val designMomentX: Double? = null,
-    val designMomentY: Double? = null
+    val designMomentY: Double? = null,
+    /**
+     * The longitudinal steel ratio against the maximum that applies to this member, and the clause that sets it.
+     * Null on an engine that has no ratio limit to report (ECP and ACI keep theirs inside the sizing), and on a
+     * result saved before this field existed.
+     */
+    val longitudinalSteelCheck: SteelRatioCheck? = null
+) : Parcelable
+
+/**
+ * A longitudinal-steel ratio compared with a maximum, with the clause it is compared against.
+ *
+ * The row this carries has a verdict: [isSafe] is false when the provided ratio is over the limit, so a page that
+ * shows it can fail. A row that only restated the limit would tell a reader nothing the sizing had not already
+ * applied.
+ */
+@Parcelize
+data class SteelRatioCheck(
+    val ratioPercent: Double,
+    val limitPercent: Double,
+    val clause: String,
+    val isSafe: Boolean
 ) : Parcelable
 
 /**

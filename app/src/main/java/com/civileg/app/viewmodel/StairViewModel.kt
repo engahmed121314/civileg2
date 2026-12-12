@@ -23,6 +23,8 @@ import javax.inject.Inject
 import com.civileg.app.domain.calculations.base.StairAnalysisStatus
 import com.civileg.app.domain.calculations.base.StairSupportCondition
 import com.civileg.app.utils.LocaleHelper
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @HiltViewModel
 class StairViewModel @Inject constructor(
@@ -105,7 +107,7 @@ class StairViewModel @Inject constructor(
             _isLoading.value = true
             pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
             try {
-                val res = calculatorEngine.designStaircase(
+                val res = withContext(Dispatchers.Default) { calculatorEngine.designStaircase(
                     type = type,
                     span = span,
                     riser = riser,
@@ -121,7 +123,7 @@ class StairViewModel @Inject constructor(
                     landingWidthMm = landingWidthMm, landingThicknessMm = landingThicknessMm,
                     manualMainDia = manualMainDia, manualMainSpacing = manualMainSpacing,
                     manualTopDia = manualTopDia, manualTopSpacing = manualTopSpacing
-                )
+                ) }
                 
                 // Validate result for engineering consistency
                 val report = CalculationValidator.validateStair(res)

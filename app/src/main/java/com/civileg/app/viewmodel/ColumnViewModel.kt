@@ -93,9 +93,29 @@ data class ColumnUiState(
     val rebarChoiceNote: String = ""
 ) {
     val rebarDraftKey: String get() = "$autoOptimize|$manualNumBars|$preferredDiameter"
+    /**
+     * Every input the shown result depends on, as one value: the field text, the flags, the slenderness and cover
+     * choices, the code and the combination. The rebar draft is not in it - [rebarDraftKey] owns that, because a draft
+     * edit is adopted by an explicit Update and is stale on purpose until then.
+     *
+     * It reads the field text rather than the parsed numbers. Two texts that parse to the same number are the same
+     * input, but a text edit that skipped the recompute is the defect this exists to catch, so the text is what the
+     * key reads. The snapshot stores the key it was solved with, which makes staleness a property of the state and not
+     * of the call sites that happen to recalculate.
+     */
+    val inputKey: List<Any?> get() = listOf(
+        width, depth, height, fcu, fy, deadLoad, liveLoad, mxD, mxL, myD, myL,
+        isSeismic, bracing, endCondition, ecpExposureClass, ecpDurabilityRow,
+        inclinationDeg, leanAgainstH, horizontalKn, isCircular, connectedSlab, hasCap,
+        designCode, loadCombination
+    )
     val solvedHeightM: Double? get() = snapshot?.heightM
-    /** True while the rebar draft differs from the adopted result: design/export/save must not use it. */
-    val resultIsStale: Boolean get() = result != null && (snapshot == null || snapshot.rebarKey != rebarDraftKey)
+    /**
+     * True while the shown result no longer matches the page: the rebar draft differs from the adopted result, or an
+     * input, the code or the combination is not the one the result was solved with. Design/export/save must not use it.
+     */
+    val resultIsStale: Boolean get() = result != null &&
+        (snapshot == null || snapshot.rebarKey != rebarDraftKey || snapshot.inputKey != inputKey)
 }
 
 /** Everything the shown ColumnResult was computed from. Exports, BBS/BOQ and save read this, never live UI state. */
@@ -118,7 +138,9 @@ data class ColumnCalcSnapshot(
     val gammaD: Double, val gammaL: Double,
     val adjustedPu: Double,
     val autoOptimize: Boolean, val manualNumBars: Int?, val preferredDiameter: Int,
-    val rebarKey: String
+    val rebarKey: String,
+    /** [ColumnUiState.inputKey] at the moment this was solved: the inputs, code and combination it is a result of. */
+    val inputKey: List<Any?>
 )
 
 @HiltViewModel
@@ -342,7 +364,7 @@ class ColumnViewModel @Inject constructor(
             designCode = state.designCode, loadCombination = state.loadCombination,
             gammaD = gammaD, gammaL = gammaL, adjustedPu = adjustedPu,
             autoOptimize = state.autoOptimize, manualNumBars = manualBars, preferredDiameter = dia,
-            rebarKey = state.rebarDraftKey
+            rebarKey = state.rebarDraftKey, inputKey = state.inputKey
         )
 
         // The page's two slenderness choices, as the engine's inputs. A blank choice stays null: the engine then reports
@@ -626,7 +648,7 @@ class ColumnViewModel @Inject constructor(
 
     fun exportToPdf(context: Context, onComplete: (File?) -> Unit) {
         val state = _uiState.value
-        if (state.resultIsStale) return  // rebar draft not yet adopted by Update
+        if (state.resultIsStale) return  // the result no longer matches the inputs or the rebar draft
         val res = state.result ?: return
         val snap = state.snapshot ?: return
         _uiState.update { it.copy(isExporting = true) }

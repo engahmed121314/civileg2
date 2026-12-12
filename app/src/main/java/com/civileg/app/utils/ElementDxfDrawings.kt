@@ -433,7 +433,7 @@ object ElementDxfDrawings {
         val r = (widthMm / 5.0).coerceIn(60.0, 120.0)
         val sT = tieSpacingMm.coerceAtLeast(50.0)
         val f = 3.0
-        val lap = if (fyMpa > 0.0) maxOf(if (fyMpa <= 420.0) 0.071 * fyMpa * barDiaMm else (0.13 * fyMpa - 24.0) * barDiaMm, 300.0) else 0.0
+        val lap = if (fyMpa > 0.0) Detailing.lsc(barDiaMm, fyMpa) else 0.0
         val hook = 12.0 * barDiaMm
         val elevX = 1400.0
         val secX = elevX + widthMm + 1800.0
@@ -862,7 +862,10 @@ object ElementDxfDrawings {
         } else {
             // ECP pages pass cube fcu with fcCylMpa = 0 (see the fcCylMpa doc): the ECP path splits bars longer than
             // the 12 m stock with ECP lap splices and prints the segment line; the f'c path (SBC/ACI) is unchanged.
-            val slabCode = if (fcCylMpa <= 0.0) "ECP" else "SBC"
+            // The sheet's own design code decides the lap path. Deriving it from the strength fields labelled an ACI
+            // slab SBC and put a string in front of the one branch that reads it (Detailing.ecpStockWire) that no
+            // caller could correct: the code is already a parameter, and it is what this sheet prints everywhere else.
+            val slabCode = code.name
             val wire1 = Detailing.ecpStockWire(slabCode, "1", lenMain, mainDiaMm, fyMpa, fcuMpa, false)
             val wire2 = Detailing.ecpStockWire(slabCode, "2", lenSec, sec, fyMpa, fcuMpa, false)
             shapes += BarShape("1", listOf(0.0 to 0.0, lenMain to 0.0), mainDiaMm, spM, nMain, cutMm = wire1.first?.totalCutMm ?: Detailing.withLaps(lenMain, mainDiaMm, fyMpa, fcCylMpa, false).first, stock = wire1.first, basis = listOfNotNull(wire1.second))
@@ -992,7 +995,15 @@ object ElementDxfDrawings {
         /** Uniform soil pressure from the calc, kPa; > 0 draws the pressure diagram under the section. 0 = not drawn. */
         soilPressureKpa: Double = 0.0,
         /** Selected design code as the user sees it (ECP, ACI, SBC); printed on the sheet. Blank = no line. */
-        codeLabel: String = ""
+        codeLabel: String = "",
+        /** Compression bond length of the dowels, mm, with the clause that governs it. Null = none formed, and the
+         *  dowel panel prints NOT COMPUTED rather than borrowing another equation's number. */
+        dowelLdMm: Double? = null,
+        dowelLdClause: String? = null,
+        /** The form's excavation depth, working space and blinding, metres. 0 = not entered, printed NOT DEFINED. */
+        excavationDepthM: Double = 0.0,
+        workingSpaceM: Double = 0.0,
+        blindingThicknessM: Double = 0.0
     ): DxfDrawable = DxfDrawable { ex ->
         require(widthMm > 0 && lengthMm > 0 && thicknessMm > 0 && barDiaMm > 0 && barSpacingMm > 0)
         val r = (minOf(widthMm, lengthMm) / 14.0).coerceIn(50.0, 110.0)
@@ -1009,15 +1020,21 @@ object ElementDxfDrawings {
         val cdat = column ?: ColumnStarterData()
         val dowelsOk = cdat.dowelsDefined && colW > 0.0 && colD > 0.0
         val tiesOk = cdat.tiesDefined && colW > 0.0 && colD > 0.0
-        // Compression lap, SBC 304-CR-2018 25.5.5.1(a), valid for fy up to 420 MPa only; no lap value is invented otherwise.
-        val lapMm: Double? = if (dowelsOk && code != "ECP" && fyMpa > 0.0 && fyMpa <= 420.0) Detailing.lsc(cdat.barDiaMm, fyMpa) else null
+        // Compression lap, SBC 304-CR-2018 25.5.5.1(a). The clause covers every grade: the low expression up to
+        // 420 MPa and the (0.13 fy - 24) db row above it, so no grade is left without a lap value.
+        val lapMm: Double? = if (dowelsOk && code != "ECP" && fyMpa > 0.0) Detailing.lsc(cdat.barDiaMm, fyMpa) else null
         val stub = if (lapMm != null) maxOf(600.0, lapMm + 300.0) else 600.0
         val planY = thicknessMm + stub + 1900.0
         // Enlarged starter detail (same numbers, drawn at kd times the section scale) sits in a band above the plan.
         val detailOn = colW > 0.0 && (dowelsOk || tiesOk)
         val kd = 2.5
         val detBase = planY + lengthMm + 700.0
-        val H = planY + lengthMm + 500.0 + (if (detailOn) (thicknessMm + stub) * kd + 900.0 else 0.0)
+        val H0 = planY + lengthMm + 500.0 + (if (detailOn) (thicknessMm + stub) * kd + 900.0 else 0.0)
+        // The three detail panels take a band across the top of the sheet. Everything below keeps its own
+        // coordinates, so nothing already on the sheet moves: the band is added above, and the notes block stays
+        // anchored where it was, below the band.
+        val bandH = 2600.0
+        val H = H0 + bandH
         val panelLeft = widthMm + 1600.0
         val panelW = maxOf(2400.0, widthMm * 1.1)
         ex.sheetFrame(panelLeft + panelW, H)
@@ -1234,7 +1251,7 @@ object ElementDxfDrawings {
         val shapes = ArrayList<BarShape>()
         shapes += BarShape("1", pathW, barDiaMm, sp, nW, cutMm = wire1.first?.totalCutMm ?: cutW, stock = wire1.first, basis = listOfNotNull(wire1.second))
         shapes += BarShape("2", pathL, barDiaMm, sp, nL, cutMm = wire2.first?.totalCutMm ?: cutL, stock = wire2.first, basis = listOfNotNull(wire2.second))
-        barShapesPanel(ex, panelLeft, H - 100.0, panelW, H - 100.0, shapes, "BAR SHAPES")
+        barShapesPanel(ex, panelLeft, H0 - 100.0, panelW, H0 - 100.0, shapes, "BAR SHAPES")
         val anchorNotes = ArrayList<String>()
         val perM = abar * 1000.0 / sp
         val clear = sp - barDiaMm
@@ -1294,7 +1311,144 @@ object ElementDxfDrawings {
         }
         anchorNotes += if (tiesOk) "Column ties Ø${fmt(cdat.tieDiaMm)} @ ${fmt(cdat.tieSpacingMm)} mm continue through the footing depth down to the dowel foot (spacing from the column data)" else "Column ties in the footing: NOT DEFINED (no tie data entered). Not drawn."
         anchorNotes += if (cdat.heightDefined) "Column height Hc = ${fmt(cdat.columnHeightMm)} mm (stub on the sheet is drawn broken, not to scale)" else "Column height: NOT DEFINED"
-        ex.notes(title, panelLeft + panelW, H, "${fmt(widthMm)} x ${fmt(lengthMm)} x ${fmt(thicknessMm)}", "", (if (codeLabel.isNotBlank()) listOf("DESIGN CODE: $codeLabel (clause numbers on this sheet are those cited in each note)") else emptyList()) + reviewNotes + anchorNotes)
+        // ══════════════════════════════════════════════════════════
+        //  DETAIL BAND: COLUMN SECTION, DOWEL, EXCAVATION
+        //  Three panels across the top of the sheet, each with its own bounded text column: a line too long
+        //  wraps inside its panel instead of running into the neighbour, and the band takes the extra height
+        //  rather than crowding the type. Every number is the calc's or a value typed on the form; anything the
+        //  app does not have prints NOT DEFINED with its reason.
+        // ══════════════════════════════════════════════════════════
+        run {
+            val sheetW = panelLeft + panelW
+            val gap = 420.0
+            val boxW = (sheetW - 4.0 * gap) / 3.0
+            val pad = 150.0
+            val colW = boxW - 2.0 * pad
+            val y0 = H0 + 320.0
+            val yTop = H - 260.0
+            val ts = r * 0.62
+
+            // A panel's text column: nothing may cross colW, so a long line wraps here rather than reaching
+            // the next panel. wrapToWidth is the same wrapper the notes block uses.
+            fun wrapFor(text: String, size: Double): List<String> {
+                val maxChars = ((colW - 60.0) / (size * 0.58)).toInt().coerceAtLeast(10)
+                return wrapToWidth(text, maxChars)
+            }
+
+            // Draws one wrapped block inside a panel's column and returns the y the next block starts at.
+            fun block(x: Double, yFrom: Double, text: String, size: Double = ts): Double {
+                var y = yFrom
+                for (line in wrapFor(text, size)) {
+                    ex.addText(x, y, line, size, "TEXT")
+                    y -= size * 2.0
+                }
+                return y
+            }
+
+            // Panel edges: a column line each, so three panels read as three columns and not as one run of text.
+            for (i in 1..2) {
+                val sx = gap + i * (boxW + gap) - gap / 2.0
+                ex.addLine2D(sx, y0, sx, yTop, "SHEET")
+            }
+
+            // ── 1. Column section: the cage as entered, cover stated as not defined ──
+            run {
+                val bx = gap + pad
+                ex.addViewTitle(gap, yTop - 60.0, "COLUMN SECTION (TYP.)", r * 0.8, "TEXT")
+                val side = minOf(colW * 0.38, (yTop - y0) * 0.24)
+                val cx = bx + (colW - side) / 2.0
+                val cy = yTop - 260.0 - side
+                if (colW > 0.0 && colD > 0.0) {
+                    ex.rect(cx, cy, side, side, "COLUMNS")
+                    val tieIn = side * 0.10
+                    if (tiesOk) ex.rect(cx + tieIn, cy + tieIn, side - 2.0 * tieIn, side - 2.0 * tieIn, "STIRRUPS")
+                    if (dowelsOk) {
+                        val insetS = tieIn + (if (tiesOk) cdat.tieDiaMm else 0.0) + cdat.barDiaMm / 2.0
+                        val posS = columnBarPositions(cdat.barCount, cx + insetS, cy + insetS, cx + side - insetS, cy + side - insetS)
+                        if (posS != null && side - 2.0 * insetS > 0.0) {
+                            for ((px2, py2) in posS) ex.rebar(px2, py2, cdat.barDiaMm, "0_DOWEL")
+                        } else {
+                            ex.addText(bx, cy - 160.0, "COLUMN BAR ARRANGEMENT: NOT DEFINED", ts * 0.9, "TEXT")
+                        }
+                    }
+                }
+                var ty = cy - 300.0
+                ty = block(bx, ty, if (dowelsOk) "MAIN BARS: ${cdat.barCount} Ø${fmt(cdat.barDiaMm)}" else "MAIN BARS: NOT DEFINED (NO COLUMN BAR DATA)")
+                ty = block(bx, ty - 80.0, if (tiesOk) "TIES: Ø${fmt(cdat.tieDiaMm)} @ ${fmt(cdat.tieSpacingMm)}" else "TIES: NOT DEFINED (NO COLUMN TIE DATA)")
+                block(bx, ty - 80.0, "CLEAR COVER: NOT DEFINED (THE FOOTING CALC DOES NOT DESIGN THE COLUMN)")
+            }
+
+            // ── 2. Dowel: the bar and its compression bond length, or why there is none ──
+            run {
+                val bx = gap * 2.0 + boxW + pad
+                ex.addViewTitle(gap * 2.0 + boxW, yTop - 60.0, "STARTER BAR (DOWEL) DETAIL", r * 0.8, "TEXT")
+                val xBar = bx + colW * 0.22
+                val yFoot = yTop - 260.0 - (yTop - y0) * 0.26
+                val yUp = yTop - 260.0
+                ex.addLine2D(bx, yFoot, bx + colW * 0.55, yFoot, "FOOTINGS")
+                ex.addText(bx, yFoot - 170.0, "FOOTING TOP", ts * 0.9, "TEXT")
+                if (dowelsOk) ex.addLine2D(xBar, yFoot, xBar, yUp, "0_DOWEL")
+                var ty = yFoot - 330.0
+                if (dowelLdMm != null && dowelsOk) {
+                    ex.addDimensionV(yFoot, yUp, xBar - 170.0, "", offset = 90.0)
+                    ty = block(bx, ty, "Ld = ${fmt(dowelLdMm)} mm")
+                    block(bx, ty - 60.0, dowelLdClause ?: "")
+                } else {
+                    ty = block(bx, ty, "Ld = NOT COMPUTED")
+                    block(bx, ty - 60.0, if (!dowelsOk) "NO DOWEL ENTERED, SO NO BOND LENGTH IS FORMED"
+                        else "NO COMPRESSION BOND EQUATION FOR THIS CODE IN THE CALC")
+                }
+                // At the foot of the column: the wrapped fallback above it can run to two lines, and at 620 the
+                // second line landed on this one (04-overlaps.txt, the pair the checker listed as "other").
+                block(bx, y0 + 160.0, if (dowelsOk) "DOWEL: ${cdat.barCount} Ø${fmt(cdat.barDiaMm)}, SAME SIZE AS THE COLUMN BARS" else "DOWEL: NOT DEFINED")
+            }
+
+            // ── 3. Excavation, formwork and blinding: the form's own three values ──
+            run {
+                val bx = gap * 3.0 + 2.0 * boxW + pad
+                ex.addViewTitle(gap * 3.0 + 2.0 * boxW, yTop - 60.0, "EXCAVATION, FORMWORK AND BLINDING", r * 0.8, "TEXT")
+                val wsMm = workingSpaceM * 1000.0
+                val exMm = excavationDepthM * 1000.0
+                val blMm = blindingThicknessM * 1000.0
+                val drawn = wsMm > 0.0 || exMm > 0.0 || blMm > 0.0
+                var pitBottomY = yTop - 320.0
+                if (drawn) {
+                    val pitW = widthMm + 2.0 * wsMm
+                    val pitH = exMm + blMm + thicknessMm
+                    // The pit takes the panel's full column width across the top, and the three values sit as a
+                    // short list under it: squeezed into half the column it read as a sketch with labels loose
+                    // around it, which is the panel the owner called the weak one.
+                    val kx = (colW - 260.0) / pitW.coerceAtLeast(1.0)
+                    val ky = ((yTop - y0) * 0.26) / pitH.coerceAtLeast(1.0)
+                    val k = minOf(kx, ky)
+                    val px = bx + (colW - pitW * k) / 2.0
+                    val groundY = yTop - 320.0
+                    val bottomY = groundY - pitH * k
+                    pitBottomY = bottomY
+                    val fw = widthMm * k
+                    val fx = px + wsMm * k
+                    ex.addLine2D(px - 200.0, groundY, px, groundY, "SOIL")
+                    ex.addLine2D(px + pitW * k, groundY, px + pitW * k + 200.0, groundY, "SOIL")
+                    if (blMm > 0.0) ex.rect(fx, bottomY, fw, blMm * k, "PC")
+                    ex.rect(fx, bottomY + blMm * k, fw, thicknessMm * k, "FOOTINGS")
+                    ex.addLine2D(fx, groundY, fx, bottomY + blMm * k + thicknessMm * k, "COLUMNS")
+                    ex.addLine2D(fx + fw, groundY, fx + fw, bottomY + blMm * k + thicknessMm * k, "COLUMNS")
+                    // Below the pit, not above the ground line: above it the dimension's number landed on the
+                    // panel title (04-overlaps.txt, 59 percent).
+                    if (wsMm > 0.0) ex.addDimensionH(px, fx, bottomY - 220.0, fmt(wsMm), offset = 80.0)
+                    if (exMm > 0.0) ex.addDimensionV(groundY, bottomY + blMm * k + thicknessMm * k, fx + fw + 150.0, fmt(exMm), offset = 80.0)
+                    if (blMm > 0.0) ex.addText(fx + fw + 120.0, bottomY + blMm * k * 0.5, "PC ${fmt(blMm)}", ts * 0.85, "TEXT")
+                }
+                // The list starts under the pit, so a taller drawing pushes it down instead of growing into it.
+                var ty = pitBottomY - 300.0
+                ty = block(bx, ty, if (exMm > 0.0) "EXCAVATION DEPTH: ${fmt(exMm)} mm" else "EXCAVATION DEPTH: NOT DEFINED")
+                ty = block(bx, ty - 80.0, if (wsMm > 0.0) "WORKING SPACE: ${fmt(wsMm)} mm EACH SIDE" else "WORKING SPACE: NOT DEFINED")
+                ty = block(bx, ty - 80.0, if (blMm > 0.0) "BLINDING: ${fmt(blMm)} mm" else "BLINDING: NOT DEFINED")
+                block(bx, ty - 80.0, "AS TYPED ON THE FORM; THE SHEET DOES NOT DERIVE ONE FROM ANOTHER", ts * 0.9)
+            }
+        }
+
+        ex.notes(title, panelLeft + panelW, H0, "${fmt(widthMm)} x ${fmt(lengthMm)} x ${fmt(thicknessMm)}", "", (if (codeLabel.isNotBlank()) listOf("DESIGN CODE: $codeLabel (clause numbers on this sheet are those cited in each note)") else emptyList()) + reviewNotes + anchorNotes)
     }
 
     /**
@@ -2983,7 +3137,9 @@ object ElementDxfDrawings {
      * PRELIMINARY: the fabricator confirms bend allowances.
      */
     object Detailing {
-        const val STOCK_MM = 12000.0 // 12 m commercial stock bar length, the project owner's rule (Dec 3); not a code value
+        // 12 m commercial stock bar length, the project owner's rule (Dec 3); not a code value. One home:
+        // SlabBarDetailing's schedules cut at the same number, so the lap drawn here is the lap the schedule prices.
+        const val STOCK_MM = com.civileg.app.domain.calculations.detailing.StockLength.DEFAULT_MM
         /**
          * Minimum inside bend diameter for a main bar: D in ECP 203-2025 clause 4-2-5-1 and the footnote to its
          * Table 4-7 - 4 db for plain steel 240, 6 db for 6 < db <= 25 and 8 db above 25. The office's workbook
@@ -3123,8 +3279,17 @@ object ElementDxfDrawings {
         /** Compression development length ldc, SBC 304-CR-2018 25.4.9.1 and 25.4.9.2 (psi_r = 1.0 as 25.4.9.3 permits, lambda = 1.0), printed pp.203-204 and 214; sqrt(f'c) not above 8.3 MPa (25.4.1.4). */
         fun ldc(db: Double, fyMpa: Double, fcPrimeMpa: Double): Double =
             maxOf(0.24 * fyMpa * db / minOf(kotlin.math.sqrt(fcPrimeMpa), 8.3), 0.043 * fyMpa * db, 200.0)
-        /** Compression lap splice ls, SBC 304-CR-2018 25.5.5.1(a), fy up to 420 MPa. */
-        fun lsc(db: Double, fyMpa: Double): Double = maxOf(0.071 * fyMpa * db, 300.0)
+        /**
+         * Compression lap splice ls, SBC 304-CR-2018 25.5.5.1(a). Two rows: 0.071 fy db for fy up to 420 MPa, and
+         * for fy above 420 the greater of (0.13 fy - 24) db and 300 mm. Both rows carry the 300 mm floor. The
+         * boundary belongs to the low expression: 420 takes 0.071 fy db, so a test at 420 pins the branch direction.
+         * The high row is not the low row continued - at 420 they differ (596 mm and 612 mm at db 20) - so an
+         * implementation that evaluates one expression at every grade is wrong on both sides of the boundary.
+         * Every caller that prints a compression lap prints this number: the footing sheet, the footing card and
+         * the column sheet.
+         */
+        fun lsc(db: Double, fyMpa: Double): Double =
+            maxOf(if (fyMpa <= 420.0) 0.071 * fyMpa * db else (0.13 * fyMpa - 24.0) * db, 300.0)
         /** Minimum flexural steel ratio, SBC 304-CR-2018 Table 8.6.1.1 (deformed bars). */
         fun minRatio(fyMpa: Double): Double = if (fyMpa < 420.0) 0.0020 else maxOf(0.0018 * 420.0 / fyMpa, 0.0014)
     }
@@ -3396,7 +3561,12 @@ object ElementDxfDrawings {
         // Text base: the sheet width, not the element height. A tall detail (a footing with its starter detail is
         // 8 m high) used to inflate every label to 120 mm, which grew the notes block to metres of sheet and
         // shrank the whole drawing on a phone page.
-        val th = (widthMm / 75.0).coerceIn(15.0, 150.0)
+        // The three caps below (text, margin, title block) were absolute millimetres chosen for a footing sheet. On a
+        // sheet that is metres wide - a footing plan 14 m across, a raft, a large plan - they held the notes at a
+        // footing's size while the drawing's own labels were several times larger, so the notes read as a footnote
+        // pinned to the corner and the title block shrank to a stamp. Each now grows with the sheet past the size the
+        // old cap was written for; below that size nothing changes.
+        val th = (widthMm / 75.0).coerceIn(15.0, maxOf(150.0, widthMm / 100.0))
         flushDimensionText(th * 0.85)
         // Three regions, one sheet: the drawing (everything already drawn), the notes band under it, and the
         // title block at the bottom. Each owns its own space, so nothing is laid over anything else.
@@ -3404,8 +3574,8 @@ object ElementDxfDrawings {
         // Notes column: it ends at the title block's real left edge (addSheetFrame puts the block at
         // widthMm + pad - blockWidth) and wraps at a glyph factor 10% wider than the 0.62 the rest of the sheet
         // assumes, so a note carrying an ECP or ACI clause number cannot print into the block or past the border.
-        val pad = (maxOf(widthMm, heightMm) * 0.08).coerceIn(40.0, 260.0)
-        val blockWidth = (widthMm * 0.55).coerceIn(150.0, 2100.0)
+        val pad = (maxOf(widthMm, heightMm) * 0.08).coerceIn(40.0, maxOf(260.0, widthMm * 0.03))
+        val blockWidth = (widthMm * 0.55).coerceIn(150.0, maxOf(2100.0, widthMm * 0.30))
         val blockH = blockWidth * 0.28
         val blockLeft = widthMm + pad - blockWidth
         // The notes sit in their own band above the title block, so they may use the full sheet width; only the

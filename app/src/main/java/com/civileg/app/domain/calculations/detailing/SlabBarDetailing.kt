@@ -36,8 +36,8 @@ import kotlin.math.sqrt
  */
 object SlabBarDetailing {
 
-    /** Stock bar length delivered to site, mm. No issued bar may be longer than this. */
-    const val DEFAULT_STOCK_MM = 12000.0
+    /** Stock bar length delivered to site, mm. No issued bar may be longer than this. One home: [StockLength.DEFAULT_MM]. */
+    const val DEFAULT_STOCK_MM = StockLength.DEFAULT_MM
 
     /** Field crank angle, degrees. At 45 deg the extra length is 2*(sqrt(2)-1)*rise. */
     const val FIELD_CRANK_ANGLE_DEG = 45.0

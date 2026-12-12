@@ -98,6 +98,16 @@ fun FootingScreen(
     // The report's findings, in the same words the report prints.
     val validationReport by viewModel.validationReport.observeAsState()
     val solvedInputs by viewModel.solvedInputs.observeAsState()
+    // The dowel bond length is formed from this design's own fcu, fy and dowel diameter; null when the code has
+    // no compression equation or no dowel was entered, and the dowel panel then says not computed.
+    val dowelDev = solvedInputs?.let { si ->
+        com.civileg.app.domain.calculations.base.FootingDowelDevelopment.forDowel(
+            code = si.code,
+            fcuMpa = si.fcu,
+            fyMpa = si.fy,
+            dowelDiaMm = si.column?.barDiaMm ?: 0.0
+        )
+    }
     val isLoading by viewModel.isLoading.observeAsState(false)
     val isExporting by viewModel.isExporting.observeAsState(false)
     val projects by projectViewModel.allProjects.observeAsState(emptyList())
@@ -746,6 +756,11 @@ fun FootingScreen(
                                     soilPressureMin = res.soilPressure,
                                     column = solvedInputs?.column,
                                     fyMpa = solvedInputs?.fy ?: 0.0,
+                                    excavationDepthM = solvedInputs?.excavationDepthM ?: 0.0,
+                                    workingSpaceM = solvedInputs?.workingSpaceM ?: 0.0,
+                                    blindingThicknessM = solvedInputs?.blindingThicknessM ?: 0.0,
+                                    dowelLengthMm = dowelDev?.lengthMm,
+                                    dowelClause = dowelDev?.clause,
                                     viewMode = selectedViewMode,
                                     resultSummary = footingDrawingSummary(res),
                                     modifier = Modifier.fillMaxWidth()
@@ -826,6 +841,11 @@ fun FootingScreen(
                             soilPressureMin = res.soilPressure,
                             column = solvedInputs?.column,
                             fyMpa = solvedInputs?.fy ?: 0.0,
+                            excavationDepthM = solvedInputs?.excavationDepthM ?: 0.0,
+                            workingSpaceM = solvedInputs?.workingSpaceM ?: 0.0,
+                            blindingThicknessM = solvedInputs?.blindingThicknessM ?: 0.0,
+                            dowelLengthMm = dowelDev?.lengthMm,
+                            dowelClause = dowelDev?.clause,
                             viewMode = 0,
                             resultSummary = footingDrawingSummary(res),
                             modifier = Modifier.fillMaxWidth()

@@ -44,7 +44,7 @@ class TypographySampleUiTest {
     private fun isArabic(text: String) = text.any { Character.UnicodeScript.of(it.code) == Character.UnicodeScript.ARABIC }
 
     private fun scroll(text: String) {
-        rule.waitUntil(20000) {
+        rule.waitUntil(SampleKit.COMPOSE_WAIT_MS) {
             runCatching { rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText(text)) }
             rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
         }
@@ -158,7 +158,7 @@ class TypographySampleUiTest {
         try {
             rule.activity.runOnUiThread { rule.activity.setLocale("en") }
             val enTitle = str("en", R.string.nav_design_hub)
-            rule.waitUntil(20000) { rule.onAllNodesWithText(enTitle).fetchSemanticsNodes().isNotEmpty() }
+            rule.waitUntil(SampleKit.COMPOSE_WAIT_MS) { rule.onAllNodesWithText(enTitle).fetchSemanticsNodes().isNotEmpty() }
             rule.waitForIdle()
             assertEquals("en", prefLang())
             shot("language-en")
@@ -174,7 +174,7 @@ class TypographySampleUiTest {
 
             rule.activity.runOnUiThread { rule.activity.setLocale("ar") }
             val arTitle = ar(R.string.nav_design_hub)
-            rule.waitUntil(20000) { rule.onAllNodesWithText(arTitle).fetchSemanticsNodes().isNotEmpty() }
+            rule.waitUntil(SampleKit.COMPOSE_WAIT_MS) { rule.onAllNodesWithText(arTitle).fetchSemanticsNodes().isNotEmpty() }
             rule.waitForIdle()
             assertEquals("ar", prefLang())
             shot("language-ar")

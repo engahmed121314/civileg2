@@ -44,11 +44,11 @@ class ECPBeam : BeamDesign {
         InputGuard.positive("effectiveDepth", effectiveDepth)
         InputGuard.positive("totalDepth", totalDepth)
 
-        // ECP 203-2025 clause 2-5-2-1 lists the bar grades: plain bars at 240 N/mm2, ribbed bars at 350, 400,
+        // ECP 203-2025 clause 2-2-5-1 lists the bar grades: plain bars at 240 N/mm2, ribbed bars at 350, 400,
         // 420, 500, 600 and 700. No grade lies between 240 and 350, so a value in that band is refused here
         // instead of being classified as ordinary mild steel and given a floor no legal bar can receive.
         require(fy <= 240.0 || fy >= 350.0) {
-            "ECP 203-2025 clause 2-5-2-1 lists no bar grade between 240 and 350 N/mm2 " +
+            "ECP 203-2025 clause 2-2-5-1 lists no bar grade between 240 and 350 N/mm2 " +
                 "(plain 240; ribbed 350, 400, 420, 500, 600, 700): fy = $fy N/mm2 is not a code grade"
         }
 
@@ -77,16 +77,16 @@ class ECPBeam : BeamDesign {
                 "this grade needs fcu >= $minFcuForGrade N/mm2"
         }
         
-        // K-method حسب ECP 203-2025 البند 4-2-1-2-4-أ (مطبوع ص.4-4 و4-5)
+        // K-method حسب ECP 203-2025 البند 4-2-1-2-أ (مطبوع ص.4-4 و4-5)
         // K = Mu / (fcu × b × d²) - نستخدم fcu مباشرة وليس fc
         val K_denom = fcu * width * effectiveDepth * effectiveDepth
         val K = if (K_denom > 0) Mu / K_denom else 0.0
         InputGuard.finite("K", K)
-        // K_bal ديناميكي حسب fcu و fy (ECP 203-2025 البند 4-2-1-2-4-ب، مطبوع ص.4-5)
+        // K_bal ديناميكي حسب fcu و fy (ECP 203-2025 البند 4-2-1-2-ب، مطبوع ص.4-5)
         val K_bal = calculateKBal(fcu, fy)
         
         // التحقق من أن المقطع غير مفرط التسليح
-        // ECP 203-2025 4-2-1-2-4-د: when K > K_bal, doubly-reinforced design is required
+        // ECP 203-2025 4-2-1-2-د: when K > K_bal, doubly-reinforced design is required
         if (K > K_bal) {
             warnings.add("Section is over the single-reinforcement limit (K=${"%.4f".format(K)} > K_max=${"%.4f".format(K_bal)} = Rmax/gamma_c, ECP 203-2025 Table 4-1 and Eq 4-4; fy between table rows interpolated). Compression steel required (Eq 4-6, 4-7) ")
             codeNotes.add(CodeReference.ECP.BEAM_REINFORCEMENT_MAX)
@@ -99,12 +99,12 @@ class ECPBeam : BeamDesign {
         var leverArm = if (discriminant > 0) {
             effectiveDepth * (0.5 + sqrt(discriminant))
         } else {
-            // ECP 203-2025 4-2-1-2-4-د: when the discriminant <= 0, the section is over-reinforced.
+            // ECP 203-2025 4-2-1-2-د: when the discriminant <= 0, the section is over-reinforced.
             // Use maximum lever arm = 0.7d as safe fallback
             warnings.add("Lever arm discriminant ≤ 0 — using z = 0.7d (doubly-reinforced required)")
             effectiveDepth * 0.7
         }
-        // ECP 203-2025 4-2-1-2-4-أ: a/d not less than 0.1, i.e. lever arm z not more than 0.95 d
+        // ECP 203-2025 4-2-1-2-أ: a/d not less than 0.1, i.e. lever arm z not more than 0.95 d
         leverArm = min(leverArm, 0.95 * effectiveDepth)
         InputGuard.finite("leverArm", leverArm)
         
@@ -115,7 +115,7 @@ class ECPBeam : BeamDesign {
         
         // تطبيق حدود التسليح
         val Ag = width * effectiveDepth
-        // ECP 203-2025 4-2-1-2-4-ح item 1: Eq 4-9's ratio is a ratio on b x d - mu is the same
+        // ECP 203-2025 4-2-1-2-ح item 1: Eq 4-9's ratio is a ratio on b x d - mu is the same
         // As/(b d) that Eq 4-5 prints - while the percentage floors on the same page are stated as a share of the
         // actual concrete area Ac, 0.25% for ordinary mild steel and 0.15% to 0.18% for high-grade ribbed steel.
         // Ac is the gross section b x h, so the two minimums are measured on different areas and the larger governs.
@@ -124,7 +124,7 @@ class ECPBeam : BeamDesign {
         val maxSteel = getMaxReinforcementRatioDynamic(fcu, fy) * Ag
         
         if (astRequired < minSteel) {
-            // ECP 203-2025 4-2-1-2-4-ح item 1: when the calculated steel is below the minimum, 1.3 x calculated may be
+            // ECP 203-2025 4-2-1-2-ح item 1: when the calculated steel is below the minimum, 1.3 x calculated may be
             // provided, and that relief may not exceed the Eq 4-9 value; separately the section's reinforcement ratio
             // may not fall below the percentage floors, which the same page states on Ac and not on b x d.
             // (The former cite, 4-1-2-2-h, does not appear in the 2025 text's minimum-steel clause.)
@@ -132,7 +132,7 @@ class ECPBeam : BeamDesign {
             val relief = max(floorSteel, min(minSteel, 1.3 * astRequired))
             astRequired = relief
             warnings.add(
-                "Minimum reinforcement applied per ECP 203-2025 4-2-1-2-4-ح item 1: Eq 4-9 on b x d, " +
+                "Minimum reinforcement applied per ECP 203-2025 4-2-1-2-ح item 1: Eq 4-9 on b x d, " +
                     "the percentage floor on the gross area Ac = b x h"
             )
         }
@@ -188,7 +188,7 @@ class ECPBeam : BeamDesign {
         codeNotes.add(CodeReference.ECP.BEAM_REINFORCEMENT_MIN)
         
         // حساب عمق المحور المحايد: c = 2*(d - z) / β1
-        // ECP 203-2025 4-2-1-2-4-أ: neutral axis depth from the compression face
+        // ECP 203-2025 4-2-1-2-أ: neutral axis depth from the compression face
         val beta1 = BLOCK_DEPTH_FACTOR   // a = 0.8 c, ECP 203-2025 4-1-2-1 item 9 (p.4-4)
         val neutralAxisDepth = if (beta1 > 0) 2.0 * (effectiveDepth - leverArm) / beta1 else 0.0
         
@@ -418,7 +418,7 @@ class ECPBeam : BeamDesign {
     
     /**
      * حساب K_bal ديناميكياً حسب fcu و fy
-     * ECP 203-2025 البند 4-2-1-2-4-ب (مطبوع ص.4-5): يعتمد على نسبة المحور المحايد عند التوازن
+     * ECP 203-2025 البند 4-2-1-2-ب (مطبوع ص.4-5): يعتمد على نسبة المحور المحايد عند التوازن
      * K_bal = (0.67/γc) × (a/d) × (1 - a/(2d))
      * حيث a/d = 0.9 × εcu/(εcu + fy/(Es×γs))
      * التحقيق: fcu=25, fy=360 → K_bal=0.186
@@ -426,7 +426,7 @@ class ECPBeam : BeamDesign {
     private fun calculateKBal(fcu: Double, fy: Double): Double = kMax(fy)   // ECP 203-2025 Table 4-1 / Eq 4-4: K,max = Rmax / gamma_c
 
     // دالة مساعدة لحساب قدرة العزم
-    // ECP 203-2025 4-2-1-2-4-أ / Eq 4-4: moment capacity of a singly reinforced section
+    // ECP 203-2025 4-2-1-2-أ / Eq 4-4: moment capacity of a singly reinforced section
     private fun calculateMomentCapacity(
         fcu: Double, fy: Double,
         width: Double, effectiveDepth: Double,
@@ -436,7 +436,7 @@ class ECPBeam : BeamDesign {
         // ECP 203-2025 Table 4-1 / Eq 4-4: design concrete stress is 0.67*fcu/gamma_c,
         // consistent with the K and K_max used by the design routine above.
         val a = (ast * fs) / (0.67 * fcu / GAMMA_C * width)
-        // ECP 203-2025 4-2-1-2-4-د: if a > effective depth the section is over-reinforced;
+        // ECP 203-2025 4-2-1-2-د: if a > effective depth the section is over-reinforced;
         // cap a to 0.9*d to prevent negative lever arm
         val aCapped = min(a, 0.9 * effectiveDepth)
         val leverArm = effectiveDepth - aCapped / 2
@@ -450,7 +450,7 @@ class ECPBeam : BeamDesign {
      * تصميم كمرة مضاعفة التسليح (Doubly-Reinforced Beam) حسب ECP 203
      * يُستخدم عندما K > K_bal (المقطع يحتاج حديد ضغط)
      *
-     * ECP 203-2025 البند 4-2-1-2-4-د (مطبوع ص.4-8):
+     * ECP 203-2025 البند 4-2-1-2-د (مطبوع ص.4-8):
      * - Mu1 = K_bal × fcu × b × d² (العزم المتوازن)
      * - As1 = Mu1 / (fs × z1) (حديد الشد للعزم المتوازن)
      * - Mu2 = Mu - Mu1 (العزم الزائد)
@@ -524,7 +524,7 @@ class ECPBeam : BeamDesign {
         // تحويل العزم إلى نيوتن.مم
         val Mu = designMoment * 1e6
         
-        // حساب K و K_bal حسب ECP 203-2025 البند 4-2-1-2-4-أ (مطبوع ص.4-4)
+        // حساب K و K_bal حسب ECP 203-2025 البند 4-2-1-2-أ (مطبوع ص.4-4)
         val K = Mu / (fcu * b * d * d)
         val kBal = calculateKBal(fcu, fy)
         
@@ -662,7 +662,7 @@ class ECPBeam : BeamDesign {
         notes.add("As' (compression) = ${String.format("%.0f", AsPrime)} mm²")
         notes.add("Neutral axis depth c = ${String.format("%.1f", neutralAxisDepth)} mm")
         notes.add(CodeReference.ECP.BEAM_FLEXURE)
-        notes.add("ECP 203-2025 4-2-1-2-4-د: doubly reinforced")
+        notes.add("ECP 203-2025 4-2-1-2-د: doubly reinforced")
         
         return DoublyReinforcedResult(
             needsCompressionSteel = true,

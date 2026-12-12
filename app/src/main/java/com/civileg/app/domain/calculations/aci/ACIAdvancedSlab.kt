@@ -25,6 +25,8 @@ import kotlin.math.*
  *
  * ملاحظة: استخدام طريقة Rn-ρ حسب ACI 318 (وليس طريقة K الخاصة بـ ECP)
  */
+private const val PHI_SHEAR_TOPPING = 0.75  // ACI 318 21.2.1, shear for nonprestressed members
+
 class ACIAdvancedSlab {
 
     private val baseSlab = ACISlab()
@@ -516,6 +518,9 @@ class ACIAdvancedSlab {
         val toppingResult = designToppingSlab(toppingH, fcPrime, fy, wu, slab.ribSpacing)
         toppingResult.codeNotes.forEach { codeNotes.add(it) }
         toppingResult.warnings.forEach { warnings.add(it) }
+        // The topping's own verdict used to be dropped here: only its notes and warnings were merged, so even a topping
+        // that failed its thickness or its shear left the ribbed slab reading safe.
+        val toppingSafe = toppingResult.isSafe
 
         // فحص القص في الكمريتات - ACI 22.5.5.1
         val Vu = loadPerRib * span / 2.0  // kN (عند الدعامة)
@@ -533,7 +538,7 @@ class ACIAdvancedSlab {
             barSpacing = slab.ribSpacing,  // spacing = rib spacing for ribbed slabs
             minThickness = totalH,
             shearCapacity = Vc,
-            isSafe = discriminant > 0 && Vu <= phiVc,
+            isSafe = discriminant > 0 && Vu <= phiVc && toppingSafe,
             utilizationRatio = Rn / (0.85 * fcPrime * 0.375).coerceAtLeast(0.01),
             warnings = warnings,
             codeNotes = codeNotes
@@ -544,7 +549,7 @@ class ACIAdvancedSlab {
      * تصميم طبقة التغطية (Topping Slab) كبلاطة اتجاه واحد
      * الحمل ينتقل من طبقة التغطية إلى الكمريتات
      */
-    private fun designToppingSlab(
+    internal fun designToppingSlab(
         toppingThickness: Double,
         fcPrime: Double,
         fy: Double,
@@ -552,9 +557,46 @@ class ACIAdvancedSlab {
         ribSpacing: Double  // مم - المسافة بين الكمريتات (البحر الفعال)
     ): SlabDesignResult {
         val codeNotes = mutableListOf<String>()
+        val warnings = mutableListOf<String>()
         val d = toppingThickness - 20.0 - 3.0  // عمق فعال صغير (cover + bar/2)
         val b = 1000.0
         val span_m = ribSpacing / 1000.0
+
+        // ACI 318 Table 7.3.1.1: the topping spans between ribs and is designed as continuous over them, which is what
+        // Mu = wu L²/10 assumes, so the continuous row (l/28) is the requirement the provided thickness is tested
+        // against. The row used to carry the provided thickness back as its own requirement, which cannot fail.
+        // One place applies the table's fy modifier: ACISlab.requiredMinThickness. Writing the modifier again here
+        // would be the same defect as computing one rule twice, which is what this whole row is about.
+        val requiredThickness = ACISlab().requiredMinThickness(ribSpacing, SupportCondition.CONTINUOUS, fy)
+        val isThicknessSafe = toppingThickness >= requiredThickness - 1e-9
+        if (!isThicknessSafe) {
+            warnings.add(String.format(
+                "ACI 318 Table 7.3.1.1: topping h=%.0f mm provided against %.0f mm required over a rib spacing of %.0f mm at fy=%.0f",
+                toppingThickness, requiredThickness, ribSpacing, fy))
+        }
+
+        // A topping that leaves no effective depth cannot be detailed at all: there is no bar to select and no shear
+        // capacity to form, and asking selectEconomicalBar for one is what produced an empty coerceIn range - its
+        // maximum spacing is 3h and its minimum is 100 mm, and at h = 15 those cross. The clamp is right and the value
+        // reaching it is wrong: this section does not exist, so it is refused before any bar is chosen rather than
+        // clamped into looking like a design.
+        if (d <= 0.0) {
+            warnings.add(String.format(
+                "ACI 318 Table 7.3.1.1: a topping of %.0f mm leaves no effective depth (h - 20 mm cover - db/2), so no bar can be detailed and no shear capacity exists. %.0f mm is required here and nothing is designed",
+                toppingThickness, requiredThickness))
+            return SlabDesignResult(
+                requiredReinforcement = Double.NaN,
+                providedReinforcement = Double.NaN,
+                barDiameter = Double.NaN,
+                barSpacing = Double.NaN,
+                minThickness = requiredThickness,
+                shearCapacity = Double.NaN,
+                isSafe = false,
+                utilizationRatio = Double.NaN,
+                warnings = warnings,
+                codeNotes = codeNotes
+            )
+        }
 
         // عزم التغطية: Mu = wu × L² / 10 (مستمرة)
         val Mu = wu * span_m * span_m / 10.0  // kN.m/m
@@ -562,19 +604,37 @@ class ACIAdvancedSlab {
         val (rho, asRequired, Rn) = computeRnRho(Mu, fcPrime, fy, d)
         val (ecoBar, ecoSpacing, ecoAs) = selectEconomicalBar(asRequired, toppingThickness)
 
-        codeNotes.add(String.format("Topping: h=%.0fmm, Mu=%.2f kN.m/m, As=%.1f mm²/m", 
+        // ACI 318 22.5.5.1: the shear the topping carries into the rib, against the capacity it was given. Vu was
+        // computed nowhere before, so the capacity had nothing to be compared with and the result said safe anyway.
+        val shearCapacityKnPerM = if (d > 0.0) 0.17 * sqrt(fcPrime) * b * d / 1000.0 else 0.0
+        val phiVc = PHI_SHEAR_TOPPING * shearCapacityKnPerM
+        val vu = wu * span_m / 2.0  // kN/m at the rib, continuous strip
+        val isShearSafe = d > 0.0 && vu <= phiVc
+        if (!isShearSafe) {
+            warnings.add(String.format(
+                "ACI 318 22.5.5.1: topping Vu=%.1f kN/m against phiVc=%.1f kN/m (d=%.0f mm) - thicken the topping or reduce the rib spacing",
+                vu, phiVc, d))
+        }
+
+        codeNotes.add(String.format("Topping: h=%.0fmm, Mu=%.2f kN.m/m, As=%.1f mm²/m",
             toppingThickness, Mu, asRequired))
         codeNotes.add(String.format("Topping steel: Φ%.0f @ %.0fmm (ACI 7.6.1.1)", ecoBar, ecoSpacing))
+        codeNotes.add(String.format("Topping thickness: %.0f mm required by Table 7.3.1.1 (continuous, l/28), %.0f mm provided",
+            requiredThickness, toppingThickness))
 
         return SlabDesignResult(
             requiredReinforcement = asRequired,
             providedReinforcement = ecoAs,
             barDiameter = ecoBar,
             barSpacing = ecoSpacing,
-            minThickness = toppingThickness,
-            shearCapacity = 0.17 * sqrt(fcPrime) * b * d / 1000.0,
-            isSafe = true,
-            utilizationRatio = 0.5,
+            minThickness = requiredThickness,
+            shearCapacity = shearCapacityKnPerM,
+            isSafe = isThicknessSafe && isShearSafe,
+            utilizationRatio = maxOf(
+                if (phiVc > 0.0) vu / phiVc else Double.POSITIVE_INFINITY,
+                if (toppingThickness > 0.0) requiredThickness / toppingThickness else Double.POSITIVE_INFINITY
+            ),
+            warnings = warnings,
             codeNotes = codeNotes
         )
     }
@@ -1093,14 +1153,18 @@ class ACIAdvancedSlab {
             is SlabType.FlatPlate -> slab.panelLength * slab.panelWidth
             is SlabType.FlatSlab -> slab.panelLength * slab.panelWidth
         }
+        // A printed volume is the geometry the page collects. The fallback this replaces was 200 mm for every kind
+        // the when did not name, so a 400 mm flat plate printed half its concrete on the quantities card.
         val effectiveThickness = when (slab) {
             is SlabType.Solid -> slab.thickness
             is SlabType.OneWay -> slab.thickness
             is SlabType.TwoWay -> slab.thickness
             is SlabType.Waffle -> slab.totalThickness * 0.55
-            is SlabType.FlatSlab -> slab.thickness + slab.dropPanelThickness * 0.15
+            is SlabType.FlatSlab -> slab.thickness + SlabTakeOff.dropShareThicknessMm(slab)
             is SlabType.Precast -> slab.thickness + slab.toppingThickness
-            else -> 200.0
+            is SlabType.FlatPlate -> slab.thickness
+            is SlabType.PostTensioned -> slab.thickness
+            is SlabType.Hordi -> throw IllegalStateException("Hordi is returned before this when")
         }
         // The page enters plan dimensions in metres and thickness in mm: m² x mm / 1000 = m³.
         return area * effectiveThickness / 1000.0  // m³

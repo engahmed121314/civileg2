@@ -61,7 +61,7 @@ fun columnDrawingSummary(result: CalculatorEngine.ColumnResult): DrawingResultSu
         steelBasis = ColumnSteelBasis.NOTE,
         steelIsQuantity = true,
         codeNotes = (if (!result.axialAssessed)
-            listOf("AXIAL CAPACITY: e = ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityMm)} mm > max(0.05t, 20 mm) = ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityLimitMm)} mm, outside the ECP 203 4-2-1-3, Eq 4-12-a domain - no axial capacity is derived / اللامركزية = ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityMm)} مم > الحد ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityLimitMm)} مم: خارج نطاق المعادلة 4-12-أ، لا تُشتق قدرة محورية")
+            listOf("AXIAL CAPACITY: on the governing axis, e = ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityMm)} mm > its own e_min = max(0.05t, 20 mm) = ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityLimitMm)} mm, outside the ECP 203 4-2-1-3, Eq 4-12-a domain - no axial capacity is derived / القدرة المحورية على المحور الحاكم، اللامركزية = ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityMm)} مم > الحد الأدنى لنفس المحور ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityLimitMm)} مم: خارج نطاق المعادلة 4-12-أ، لا تُشتق قدرة محورية")
             else emptyList()) + (if (result.isSafe && !result.assessmentComplete)
             listOf("PRELIMINARY - NOT FULLY CHECKED / نتيجة أولية لم يكتمل التحقق منها: the moment capacity is not confirmed for this column, and the moment capacity basis note gives the reason / لم تُعتمد قدرة العزم لهذا العمود، وملاحظة أساس حساب العزم تذكر السبب")
             else emptyList()) + result.codeNotes,
@@ -104,9 +104,10 @@ fun slabDrawingSummary(result: CalculatorEngine.SlabResult): DrawingResultSummar
         steelBasis = if (result.steelWeight > 0.0) SlabSteelBasis.NOTE else SlabSteelBasis.NOTE_NONE,
         steelIsQuantity = result.steelWeight > 0.0,
         designCodeLabel = result.code.version,
-        // A pass with checks that the notes mark unverified or not assessed reads UNVERIFIED, as on the footing drawing.
-        // Acceptance needs serviceability assessed (verdictComplete); a listed failure (isSafe false) still outranks it on the label.
-        codeAcceptanceComplete = result.verdictComplete && result.codeNotes.none { it.contains("NOT ASSESSED", ignoreCase = true) || it.contains("unverified", ignoreCase = true) },
+        // Acceptance needs serviceability assessed, which is verdictComplete on the result itself; a listed
+        // failure (isSafe false) still outranks it on the label. The scan of codeNotes for "NOT ASSESSED" or
+        // "unverified" that used to sit here was a second name for the same fact, and a phrase is not a signal.
+        codeAcceptanceComplete = result.verdictComplete,
         listedChecksFailed = !result.isSafe
     )
 

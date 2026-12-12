@@ -510,11 +510,15 @@ object RebarCalculator {
         )
         items.add(topItem)
 
-        // Stirrups
-        val stirrupWidth = beamWidth - 2 * cover + 2 * stirrupDia
-        val stirrupHeight = beamDepth - 2 * cover + 2 * stirrupDia
-        val stirrupPerimeter = 2 * (stirrupWidth + stirrupHeight) + 2 * 10 * stirrupDia // 10d hook
-        val stirrupLengthMm = stirrupPerimeter
+        // Stirrups. The cut is the schedule's own rule, not a second formula: Detailing.stirrupCut is what the
+        // BBS and the sheets cut from, and it carries the four 90 degree bend deductions and the 135 degree
+        // hook (arc + the greater of 6 db and 75 mm). The formula this replaces - 2(w - 2c + 2d) + 2(h - 2c + 2d)
+        // + 20d, no bend deduction - read 1460 mm on a 250 x 500 beam at 40 cover with a 10 mm stirrup where the
+        // schedule cuts 1370, so the tool a user reaches for a fast check and the schedule disagreed on every
+        // stirrup by about 90 mm.
+        val stirrupLengthMm = ElementDxfDrawings.Detailing.stirrupCut(
+            beamWidth - 2 * cover, beamDepth - 2 * cover, stirrupDia.toDouble()
+        )
         val totalBeamLengthMm = beamLength * spanCount
         val numberOfStirrups = ceil(totalBeamLengthMm / stirrupSpacing).toInt() + 1
 
@@ -688,85 +692,6 @@ object RebarCalculator {
     // ══════════════════════════════════════════════════════════════
     //  CRACK WIDTH CALCULATION
     // ══════════════════════════════════════════════════════════════
-
-    /**
-     * Simplified crack width calculation.
-     * wk = 3.4 * εm * acr
-     *
-     * where:
-     *   εm = mean steel strain allowing for tension stiffening
-     *   acr = distance from the point considered to the surface of the nearest longitudinal bar
-     *
-     * Mean strain: εm = εs - (1 - As,req/As,prov) * (fctm/Es)
-     * Simplified: εm ≈ fs / Es (for design purposes)
-     *
-     * Limiting crack width: 0.3mm (normal) or 0.2mm (aggressive)
-     */
-    fun crackWidth(
-        steelStress: Double,       // N/mm² (service stress in reinforcement)
-        barDiameter: Double,       // mm
-        barSpacing: Double,        // mm (c/c)
-        coverToBarCenter: Double,  // mm (from concrete surface to bar center)
-        es: Double = 200000.0,     // N/mm² (steel modulus)
-        limitingWidth: Double = 0.3 // mm
-    ): CrackWidthResult {
-        val notes = mutableListOf<String>()
-
-        // Mean strain
-        val meanStrain = steelStress / es
-        notes.add("Mean strain εm = fs/Es = $steelStress/$es = ${"%.6f".format(meanStrain)}")
-
-        // Distance to nearest bar surface (acr)
-        val acr = coverToBarCenter
-        notes.add("Distance to bar center acr = $acr mm")
-
-        // Crack width: wk = 3.4 * εm * acr
-        val wk = 3.4 * meanStrain * acr
-        notes.add("Crack width wk = 3.4 × ${"%.6f".format(meanStrain)} × $acr = ${"%.3f".format(wk)} mm")
-
-        // Bar spacing check
-        if (barSpacing > 0) {
-            val maxSpacing = when {
-                steelStress > 200 -> 125.0
-                steelStress > 160 -> 150.0
-                steelStress > 120 -> 175.0
-                else -> 200.0
-            }
-            notes.add("Max spacing for fs=${"%.0f".format(steelStress)} N/mm²: ${"%.0f".format(maxSpacing)} mm")
-        }
-
-        // Bar diameter check
-        val maxDia = when {
-            steelStress > 200 -> 10.0
-            steelStress > 160 -> 12.0
-            steelStress > 120 -> 16.0
-            else -> 20.0
-        }
-        if (barDiameter > maxDia) {
-            notes.add("⚠ Bar diameter ${"%.0f".format(barDiameter)}mm > max recommended ${"%.0f".format(maxDia)}mm for this stress level")
-        }
-
-        val isAcceptable = wk <= limitingWidth
-        notes.add(
-            if (isAcceptable) {
-                "✓ Crack width ${"%.3f".format(wk)}mm ≤ limit ${limitingWidth}mm — OK"
-            } else {
-                "✗ Crack width ${"%.3f".format(wk)}mm > limit ${limitingWidth}mm — NOT OK"
-            }
-        )
-
-        return CrackWidthResult(
-            crackWidth = wk,
-            meanStrain = meanStrain,
-            effectiveModularRatio = es / 30000.0, // assuming Ec for reference
-            steelStress = steelStress,
-            barSpacing = barSpacing,
-            coverToBarCenter = coverToBarCenter,
-            isAcceptable = isAcceptable,
-            limitingCrackWidth = limitingWidth,
-            notes = notes
-        )
-    }
 
     // ══════════════════════════════════════════════════════════════
     //  HELPER FORMATTING

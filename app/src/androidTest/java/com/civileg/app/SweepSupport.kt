@@ -6,6 +6,16 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.test.platform.app.InstrumentationRegistry
+import android.content.Context
+import com.civileg.app.db.AppDatabase
+import com.civileg.app.db.Design
+import com.civileg.app.db.DesignType
+import com.civileg.app.db.InventoryItem
+import com.civileg.app.db.InventoryType
+import com.civileg.app.db.PourLog
+import com.civileg.app.db.Project
+import com.civileg.app.db.QualityRecord
+import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.util.concurrent.atomic.AtomicReference
 
@@ -129,11 +139,11 @@ class SweepIndex(val out: File, val shard: String) {
         "calc_label", "code_selected", "pdf_label", "input_change", "input_change_field", "input_change_dump",
         "rtl", "rtl_arabic_chars", "calc_keys_1", "calc_keys_2", "calc_dump_1", "calc_dump_2",
         "calc_history_opened", "calc_history_dump",
-        "started_at_ms", "ended_at_ms", "duration_ms", "timeout_ms", "severity", "band0", "check", "observed", "error", "note"
+        "started_at_ms", "ended_at_ms", "duration_ms", "timeout_ms", "severity", "band0", "check", "observed", "error", "note", "seed"
     )
     private val failureColumns = listOf(
         "shard", "page_id", "screen", "route", "code", "case_id", "severity", "status",
-        "check", "observed", "frame", "pdf", "dxf", "dump", "logcat", "note"
+        "check", "observed", "frame", "pdf", "dxf", "dump", "logcat", "note", "seed"
     )
     private val rows = LinkedHashMap<String, LinkedHashMap<String, String>>()
     private val indexFile = File(out, "index.csv")
@@ -260,6 +270,7 @@ class SweepIndex(val out: File, val shard: String) {
                     m["dxf"] = r["dxf"] ?: ""
                     m["dump"] = r["dump"] ?: ""
                     m["note"] = r["note"] ?: ""
+                    m["seed"] = r["seed"] ?: ""
                     m["logcat"] = (r["logcat"] ?: "") + (if ((r["band0"] ?: "").isNotBlank()) " || band0: " + r["band0"] else "")
                     appendLine(failureColumns.joinToString(",") { clean(m[it]) })
                 }
@@ -384,12 +395,28 @@ object PageLabels {
         "strap_footing" to listOf("export_pdf"),
         "hordi_slab" to listOf("hordi_btn_export_pdf"),
         "shear_wall" to listOf("sw_export_pdf"),
-        "wall_opening" to listOf("wo_export_pdf")
+        "wall_opening" to listOf("wo_export_pdf"),
+        "wind_load" to listOf("wind_calc_button"),
+        "concrete_mix" to listOf("mix_calc_button")
+    )
+
+    /**
+     * Pages whose export button cannot be identified by its label: SteelDesignScreen carries eight pdf_report buttons
+     * with no content description, so a text matcher matches all of them and tapClickable clicks index zero of whatever
+     * is composed at that scroll position. The tag names the control the case means, and the page sets it.
+     */
+    val pdfTag: Map<String, List<String>> = mapOf(
+        "steel" to listOf("steel_pdf_report_bolt"),
+        "raft" to listOf("raft_pdf_report")
     )
 
     val pdfLiteral: Map<String, List<String>> = mapOf(
         "flat_slab" to listOf("PDF Report"),          // PremiumActionButtons, ProfessionalComponents.kt
         "waffle_slab" to listOf("Export PDF"),
+        // Both pages label their report button with the same literal, so they are named by that literal rather than by
+        // a string resource. The text is the page's own and is not rewritten here.
+        "wind_load" to listOf("تصدير تقرير PDF برو (3 قطاعات)"),
+        "concrete_mix" to listOf("تصدير تقرير PDF برو (3 قطاعات)"),
         "post_tensioned" to listOf("PDF"),
         "soil_structure" to listOf("\u062a\u0635\u062f\u064a\u0631 \u062a\u0642\u0631\u064a\u0631 PDF")
     )
@@ -536,6 +563,124 @@ class SweepKit(
     fun markHarness(reason: String) { mark("band0", reason) }
     fun markCheck(check: String, observed: String) { mark("check", check); mark("observed", observed) }
 
+    /**
+     * Preference files a sweep run can write, and therefore the ones a case can inherit.
+     *
+     * "frame_modeler_draft" is written by FrameAnalysisViewModel on every edit and restored on open;
+     * "quality_compliance_checklist" is written by the quality engineer compliance tab. "app_settings" is
+     * deliberately not here: it holds the default design code and the unit prices, no case in the sweep
+     * changes either, and clearing it would change the code every page opens on, which is not this reset's job.
+     */
+    private val storesTheRunWrites = listOf("frame_modeler_draft", "quality_compliance_checklist")
+
+    /**
+     * Clears the storage a case could inherit, so each case starts from a state it created itself.
+     *
+     * The database is cleared through AppDatabase.getDatabase, which opens the same database file the app
+     * uses but is a second Room instance: Hilt builds its own in AppModule, and neither builder enables
+     * multi-instance invalidation. The rows are gone from the file before the page opens, which is the whole
+     * requirement here. The app's own instance is not told about the delete, so a page that is already open
+     * would keep showing the old rows - nothing is open when this runs, and the reset runs before openPage.
+     *
+     * clearAllTables() refuses to run on the main thread. This is called from the case's worker thread.
+     */
+    private fun resetStoredState() {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        AppDatabase.getDatabase(ctx).clearAllTables()
+        for (name in storesTheRunWrites) {
+            ctx.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().commit()
+        }
+    }
+
+    private val seedProjectName = "harness seed project (not a real project)"
+    private val seedDesignName = "harness seed design (not a design result)"
+    private val seedInventoryItemName = "harness seed item"
+    private val seedPourLogElement = "harness-seed-element"
+    private val seedQualityElement = "harness-seed-element"
+
+    /**
+     * The row a case needs in front of it to frame the page rather than its empty state.
+     *
+     * Only the cases whose page reads stored rows are listed. The design pages are not: they frame their own
+     * code state, and a seeded design would change what they show without making them more honest.
+     */
+    private enum class SeedRow { PROJECT_AND_DESIGN, PROJECT, INVENTORY_ITEM, POUR_LOG, QUALITY_RECORD }
+
+    private val seedByCase = mapOf(
+        // The design has to belong to the project: BOQ auto-selects projects.first() and then lists that
+        // project's designs, so a design in another project would leave the page as empty as before.
+        "home-open" to SeedRow.PROJECT_AND_DESIGN,
+        "projects-open" to SeedRow.PROJECT_AND_DESIGN,
+        "boq-default" to SeedRow.PROJECT_AND_DESIGN,
+        // The plan 2D tile opens a picker; the picker lists projects, so a project is the whole row it reads.
+        "plan_2d-default" to SeedRow.PROJECT,
+        "inventory-open" to SeedRow.INVENTORY_ITEM,
+        // This route opens with no id, so MainActivity falls back to projectId 0 and the page reads that project's logs.
+        "execution_log-open" to SeedRow.POUR_LOG,
+        // The counters live on the reports tab, which is the only tab that collects the stored records.
+        "quality_engineer-reports" to SeedRow.QUALITY_RECORD
+    )
+
+    /**
+     * Inserts the row the case's page reads, and says what was inserted.
+     *
+     * The seed is a row, not a result. The design is named as a seed, carries isSafe=false, no quantities and an
+     * empty result, and the quality record is stored with STATUS_NO_RESULT, so no page and no report can read
+     * either as something an engineer produced. What the frame proves is that the page renders a row; the index
+     * records which row, so the frame is never quoted as a page holding a real design.
+     */
+    private fun seedStoredState(c: SweepCase): String {
+        val kind = seedByCase[c.caseId] ?: return ""
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = AppDatabase.getDatabase(ctx)
+        return runBlocking {
+            when (kind) {
+                SeedRow.PROJECT_AND_DESIGN -> {
+                    val projectId = db.projectDao().insertProject(Project(name = seedProjectName))
+                    db.designDao().insertDesign(
+                        Design(
+                            projectId = projectId, type = DesignType.BEAM, name = seedDesignName,
+                            inputData = "{}", results = "{}", isSafe = false, codeUsed = "ECP"
+                        )
+                    )
+                    "seeded 1 project and 1 design in it (isSafe=false, no quantities, empty result)"
+                }
+                SeedRow.PROJECT -> {
+                    val projectId = db.projectDao().insertProject(Project(name = seedProjectName))
+                    "seeded 1 project (id " + projectId + "), which is what this picker lists"
+                }
+                SeedRow.INVENTORY_ITEM -> {
+                    db.inventoryDao().insertItem(
+                        InventoryItem(
+                            name = seedInventoryItemName, type = InventoryType.RAW_MATERIAL,
+                            quantity = 1.0, unit = "ton"
+                        )
+                    )
+                    "seeded 1 inventory item"
+                }
+                SeedRow.POUR_LOG -> {
+                    db.constructionDao().insertPourLog(
+                        PourLog(
+                            projectId = 0L, elementId = seedPourLogElement,
+                            volumeM3 = 1.0, slumpMm = 100.0
+                        )
+                    )
+                    "seeded 1 pour log against project 0, the id this route opens with"
+                }
+                SeedRow.QUALITY_RECORD -> {
+                    db.qualityDao().insertRecord(
+                        QualityRecord(
+                            category = "concrete", elementId = seedQualityElement,
+                            passed = false, status = QualityRecord.STATUS_NO_RESULT,
+                            summary = "harness seed row: no inspection was performed"
+                        )
+                    )
+                    "seeded 1 quality record with status no_result: the counters read 1 total, 0 passed, 0 failed"
+                }
+            }
+        }
+    }
+
     /** Runs one case on its own thread with a bounded wait. A case that does not return is a HANG with its timeout. */
     fun runCase(c: SweepCase, body: (SweepCase) -> Unit) {
         idx.register(c)
@@ -546,7 +691,20 @@ class SweepKit(
         val worker = Thread {
             try {
                 current = c
+                // A frame that may have inherited another case's rows must not be read as clean, so a reset
+                // that fails is recorded against this case rather than swallowed.
+                runCatching { resetStoredState() }.onFailure { failure ->
+                    markHarness("stored-state reset failed: " + failure.javaClass.simpleName + ": " + (failure.message ?: "").take(200))
+                }
+                runCatching { seedStoredState(c) }.onFailure { failure ->
+                    markHarness("stored-state seed failed, so this frame is the empty state: " + failure.javaClass.simpleName + ": " + (failure.message ?: "").take(200))
+                }.onSuccess { seed -> if (seed.isNotEmpty()) mark("seed", seed) }
                 body(c)
+                // The same reset removes the seeded rows, so a seeded row cannot outlive its case even where the
+                // DAO has no delete (pour_logs has none). The frame and the exports are already written.
+                runCatching { resetStoredState() }.onFailure { failure ->
+                    markHarness("stored-state cleanup failed after the frame: " + failure.javaClass.simpleName + ": " + (failure.message ?: "").take(200))
+                }
                 idx.set(c.caseId, "status", "DONE")
             } catch (t: Throwable) {
                 err.set(t.javaClass.simpleName + ": " + (t.message ?: "").take(400))
@@ -574,11 +732,23 @@ class SweepKit(
         idx.flush()
     }
 
+    /**
+     * The log the dump carries when a case is abandoned. A tail is not a filter: `logcat -d -t 200` is taken after the
+     * case has already spent its wait, and a line written at the tap can be thousands of lines upstream of that by
+     * then, so absence from it says nothing about the tap - which is how "the export logged nothing" was read off a
+     * capture that could not have shown it. The capture is scoped instead: this process, plus the export diagnostics
+     * tags by name, the same two captures BeamValidationUiTest already uses. A tag that was never logged costs nothing;
+     * a tag that was logged cannot fall out of the window.
+     */
     private fun logcatTail(lines: Int = 200): String {
         return runCatching {
-            val pfd = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("logcat -d -t $lines")
-            android.os.ParcelFileDescriptor.AutoCloseInputStream(pfd).bufferedReader().use { it.readText() }
-                .lines().filter { it.contains("civileg") || it.contains("FATAL") || it.contains("Exception") || it.contains("AndroidRuntime") }
+            val ia = InstrumentationRegistry.getInstrumentation().uiAutomation
+            fun sh(cmd: String): String = android.os.ParcelFileDescriptor.AutoCloseInputStream(ia.executeShellCommand(cmd))
+                .bufferedReader().use { it.readText() }
+            val mine = sh("logcat -d --pid=" + android.os.Process.myPid() + " -t $lines")
+            val tags = sh("logcat -d -s BeamExportDiag:V DxfQuickExport:V DxfExporter:V ExportManager:V EnglishPdfReporter:V TrialQuota:V")
+            (mine.lines().filter { it.contains("civileg") || it.contains("FATAL") || it.contains("Exception") || it.contains("AndroidRuntime") } +
+                tags.lines().filter { it.isNotBlank() })
                 .takeLast(25).joinToString(" | ")
         }.getOrDefault("logcat unavailable")
     }

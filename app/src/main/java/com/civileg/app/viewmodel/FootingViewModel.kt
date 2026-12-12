@@ -106,7 +106,7 @@ class FootingViewModel @Inject constructor(
             _isLoading.value = true
             pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
             try {
-                val res = calculatorEngine.calculateFooting(
+                val res = withContext(Dispatchers.Default) { calculatorEngine.calculateFooting(
                     type = type,
                     p = p,
                     ps = ps,
@@ -123,7 +123,7 @@ class FootingViewModel @Inject constructor(
                     maxLeft = maxLeft,
                     maxRight = maxRight,
                     combinedThickness = combinedThickness
-                )
+                ) }
                 
                 // Validate Footing
                 val report = CalculationValidator.validate(res)
@@ -187,6 +187,21 @@ class FootingViewModel @Inject constructor(
                 code = res.code.name,
                 column = solved?.column,
                 soilPressureKpa = res.soilPressure,
+                // The dowel bond length and the three excavation values are the same ones the panels read:
+                // formed from this design's own fcu, fy and dowel diameter, and taken from the solved snapshot.
+                dowelLdMm = solved?.let { si ->
+                    com.civileg.app.domain.calculations.base.FootingDowelDevelopment.forDowel(
+                        code = si.code, fcuMpa = si.fcu, fyMpa = si.fy, dowelDiaMm = si.column?.barDiaMm ?: 0.0
+                    )?.lengthMm
+                },
+                dowelLdClause = solved?.let { si ->
+                    com.civileg.app.domain.calculations.base.FootingDowelDevelopment.forDowel(
+                        code = si.code, fcuMpa = si.fcu, fyMpa = si.fy, dowelDiaMm = si.column?.barDiaMm ?: 0.0
+                    )?.clause
+                },
+                excavationDepthM = solved?.excavationDepthM ?: 0.0,
+                workingSpaceM = solved?.workingSpaceM ?: 0.0,
+                blindingThicknessM = solved?.blindingThicknessM ?: 0.0,
                 codeLabel = res.code.name,
                 reviewNotes = listOf(
                     "REVIEW ONLY - NOT A FABRICATION DETAIL",

@@ -307,6 +307,27 @@ class SBCAdvancedColumn : ColumnDesign {
             momentCapacityX
         }
 
+        // SBC 304-CR-18 18.7.4.1 (under 18.7, Columns of special moment frames): "Area of longitudinal reinforcement,
+        // Ast, shall be at least 0.01Ag and shall not exceed 0.06Ag." 10.6.1.1, for every other column: "area of
+        // longitudinal reinforcement shall be at least 0.01Ag but shall not exceed 0.08Ag." Both read as text from the
+        // SBC 304-CR-18 print, not from a table, and both are quoted in the commit body.
+        val steelRatioCheck = steelRatioCheck(
+            agMm2 = columnType.getGrossArea(),
+            astProvidedMm2 = reinforcementResult.astProvided,
+            isSeismicZone = isSeismicZone
+        )
+        codeNotes.add(
+            "Longitudinal steel " + "%.2f".format(steelRatioCheck.ratioPercent) + "% of Ag against the " +
+                "%.0f".format(steelRatioCheck.limitPercent) + "% maximum: " + steelRatioCheck.clause
+        )
+        if (!steelRatioCheck.isSafe) {
+            warnings.add(
+                "❌ " + steelRatioCheck.clause + " - provided " + "%.2f".format(steelRatioCheck.ratioPercent) +
+                    "% of Ag exceeds the " + "%.0f".format(steelRatioCheck.limitPercent) +
+                    "% limit: increase the section"
+            )
+        }
+
         return AdvancedColumnResult(
             columnType = columnType,
             axialCapacity = axialCapacity,
@@ -327,7 +348,8 @@ class SBCAdvancedColumn : ColumnDesign {
             secondOrderOk = secondOrderOk,
             secondOrderStable = secondOrderStable,
             designMomentX = if (isSlender) magnifiedMomentX else null,
-            designMomentY = if (isSlender) magnifiedMomentY else null
+            designMomentY = if (isSlender) magnifiedMomentY else null,
+            longitudinalSteelCheck = steelRatioCheck
         )
     }
 
@@ -1412,6 +1434,28 @@ class SBCAdvancedColumn : ColumnDesign {
     }
 
     override fun getMinReinforcementRatio(): Double = 0.01  // SBC 304-CR-18 10.6.1.1: at least 0.01 Ag
+    /**
+     * The longitudinal steel ratio against the maximum for this member, with the clause that sets it.
+     *
+     * A special moment frame column is capped at 0.06Ag by 18.7.4.1 and every other column at 0.08Ag by 10.6.1.1, so
+     * the same section can pass on one page and fail on the other unless both read the mode the same way: the general
+     * page keys it on the seismic switch, and so does this.
+     */
+    internal fun steelRatioCheck(agMm2: Double, astProvidedMm2: Double, isSeismicZone: Boolean): SteelRatioCheck {
+        val limit = if (isSeismicZone) 0.06 else 0.08
+        val clause = if (isSeismicZone)
+            "SBC 304-CR-18 18.7.4.1, column of a special moment frame: Ast at least 0.01Ag and not more than 0.06Ag"
+        else
+            "SBC 304-CR-18 10.6.1.1: Ast at least 0.01Ag and not more than 0.08Ag"
+        val ratio = if (agMm2 > 0.0) astProvidedMm2 / agMm2 else 0.0
+        return SteelRatioCheck(
+            ratioPercent = ratio * 100.0,
+            limitPercent = limit * 100.0,
+            clause = clause,
+            isSafe = ratio <= limit + 1e-9
+        )
+    }
+
     override fun getMaxReinforcementRatio(): Double = 0.08 // SBC 304-CR-18 10.6.1.1: not over 0.08 Ag (0.06 Ag in a special moment frame column, 18.7.4.1)
     override fun getMinSpacing(): Double = 40.0
     override fun getMaxSpacing(): Double = 300.0            // SBC 10.7.6: min(16db, 48dt, b, h, 300)

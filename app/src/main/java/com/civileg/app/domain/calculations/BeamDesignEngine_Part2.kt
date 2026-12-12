@@ -224,7 +224,7 @@ object BeamDesignEnginePart2 {
 
         steps.add(CalculationStep(
             1, "Torsion Design",
-            codeReference = when(code) { DesignCode.ECP -> "ECP 203 §4-2-7" else -> "ACI 318 §22.7" },
+            codeReference = when(code) { DesignCode.ECP -> "ECP 203 §4-2-3-3" else -> "ACI 318 §22.7" },
             formula = "τt + τv ≤ τmax\nAt/s = Tu/(2×Ao×fs×sinθ)\nAl = At/s × 2×(b+d)×(fs_t/fs_l)",
             formulaWithValues = "τv = ${String.format("%.3f", qu)} MPa\nτt = ${String.format("%.3f", vt)} MPa\nτv + τt = ${String.format("%.3f", combined)} MPa ≤ ${String.format("%.3f", capacity)} MPa → ${if (combined <= capacity) "OK" else "FAIL"}",
             result = "Torsion stirrups: additional legs required\nLongitudinal torsion: ${longBarCount}Ø${longBarDia}",

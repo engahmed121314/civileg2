@@ -16,12 +16,27 @@ import java.util.Locale
  * Shared helpers for the per-page sample tests: label matching in English or Arabic, field entry,
  * screenshots, full-page text dumps, real PDF export and DXF pickup. Failures inside a step are collected so
  * one run reports every case; call finish() at the end of the test to assert them together.
+ *
+ * The rule this file and every instrument beside it is held to: an instrument that carries a hardcoded number,
+ * a message that does not name what is missing, a field it cannot name, or a wait sized to a faster machine is
+ * not measuring the thing it claims to measure.
  */
 class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, private val folder: String) {
     val instrumentation get() = InstrumentationRegistry.getInstrumentation()
     val context: Context get() = instrumentation.targetContext
     val out = File(context.filesDir, "drawing-samples/$folder").apply { mkdirs() }
     private val documents: File = context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS)!!.apply { mkdirs() }
+    /**
+     * Every folder an exporter of this app writes into. Most pages write into Documents, but the frames page's
+     * PDF and DXF exporters write to getExternalFilesDir(null), one folder above it: a search that read only
+     * Documents reported "no file appeared" for an export that had written its file.
+     */
+    private val exportDirs: List<File> = listOfNotNull(
+        documents,
+        context.getExternalFilesDir(null),
+        File(documents, "DXF"),
+        context.cacheDir
+    ).distinct()
     val failures = ArrayList<String>()
     var lastDump: String = ""
 
@@ -92,6 +107,24 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         return m
     }
     fun R_(name: String): SemanticsMatcher = L(localized(Locale.ENGLISH).getString(res(name)))
+
+    /**
+     * Matcher for a label named by its string resource, read in the language the page is drawing in.
+     *
+     * R_ resolves the English string and then looks its Arabic twin up in a map keyed by English text, and that map
+     * keeps one entry per English string: two resources that share an English string leave the pair ambiguous, and a
+     * case that names one of them can land on the other.
+     *
+     * The language has to come from the activity, not from the target context. The app's language is a per-app
+     * locale, and the application context keeps the system locale while the activity draws in the chosen one: reading
+     * the target context resolved the mode switch to "View & results" while the page printed العرض والنتائج, and the
+     * case waited twenty seconds for a control that was on the screen. The activity's own resources are what the page
+     * was composed with, so they are what a case reads.
+     */
+    fun RN(name: String): SemanticsMatcher {
+        val r = runCatching { rule.activity.resources }.getOrElse { context.resources }
+        return hasText(r.getString(res(name)))
+    }
 
     /** Matcher for a content description given by its string resource name, matching either locale.
      *  Icon content descriptions are localized too, so an English literal never matches the Arabic UI. */
@@ -181,7 +214,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
     fun scrollTo(m: SemanticsMatcher) {
         last = "scrollTo " + m.description
         var spins = 0
-        rule.waitUntil(20000) {
+        rule.waitUntil(COMPOSE_WAIT_MS) {
             heal()
             if (rule.onAllNodes(m).fetchSemanticsNodes().isEmpty() && spins++ % 2 == 1) {
                 // nodes nested inside one lazy item cannot be reached by performScrollToNode: swipe in small steps, rewind when at the end
@@ -216,6 +249,16 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         }
         return best
     }
+    /**
+     * How many places one string may be listed at. A sticky header is the same element at every offset the walk
+     * sampled; the cap keeps it from becoming the dump, and the last line of a capped text says how many more
+     * places it was seen at, so nothing is dropped silently.
+     */
+    private val SIGHTINGS_PER_TEXT = 8
+
+    /** Positions are compared to 10 mm: the sheet's own grid, and far finer than the gap between two fields. */
+    private fun roundTo10(v: Float): Float = kotlin.math.round(v / 10f) * 10f
+
     /** Short upward swipe (30% of the viewport) so LazyColumn items are never skipped between two reads. */
     fun smallUp() { runCatching { rule.onAllNodes(hasScrollAction())[pageScrollerIndex()].performTouchInput { swipeUp(startY = height * 0.65f, endY = height * 0.35f, durationMillis = 250) } } }
     fun exists(m: SemanticsMatcher) = rule.onAllNodes(m).fetchSemanticsNodes().isNotEmpty()
@@ -233,7 +276,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         rule.waitForIdle()
     }
     /** Waits until a node exists, scrolling down while waiting: LazyColumn only composes the visible items. */
-    fun waitVisible(m: SemanticsMatcher, timeoutMs: Long = 30000) {
+    fun waitVisible(m: SemanticsMatcher, timeoutMs: Long = COMPOSE_WAIT_MS) {
         val deadline = System.currentTimeMillis() + timeoutMs
         while (System.currentTimeMillis() < deadline) {
             if (exists(m)) { rule.waitForIdle(); return }
@@ -361,7 +404,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         for (i in 0 until 8) {
             val top = runCatching { rule.onAllNodes(anchor)[0].fetchSemanticsNode().boundsInRoot.top }.getOrNull() ?: break
             val viewport = runCatching {
-                rule.onAllNodes(hasScrollAction())[0].fetchSemanticsNode().boundsInRoot.height
+                rule.onAllNodes(hasScrollAction())[pageScrollerIndex()].fetchSemanticsNode().boundsInRoot.height
             }.getOrDefault(1f)
             if (top <= viewport * 0.2f || top >= prevTop) break
             prevTop = top
@@ -404,15 +447,19 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
      * read as a page that responded.
      */
     fun dump(name: String): String {
-        // text -> (top, left) in the page's own coordinates. A text seen at two scroll offsets - a sticky
-        // header, a column heading repeated down a table - keeps the topmost sighting, which is the one that
-        // orders the page.
-        val seen = LinkedHashMap<String, Pair<Float, Float>?>()
+        // text -> every place it was found, in the page's own coordinates. One line per sighting, because a value
+        // that repeats down a page - 400 under the depth label and 400 under fy, a bar size repeated down a
+        // schedule column - used to collapse into a single line under whichever sighting survived, and that line
+        // then sat under a label it did not come from. A dump that shows one 400 under the wrong label reads as a
+        // page with one field filled and one empty, which is how a refusal story got built on a page where
+        // nothing was wrong.
+        val seen = LinkedHashMap<String, LinkedHashSet<Pair<Float, Float>?>>()
         fun sample() {
             for ((t, pos) in positioned()) {
-                val have = seen[t]
-                if (pos != null && (have == null || pos.first < have.first)) seen[t] = pos
-                else if (!seen.containsKey(t)) seen[t] = null
+                // Rounded to 10 mm so one element seen at several scroll offsets - a sticky header, a column
+                // heading repeated down a table - does not become one line per pass. Two fields are never 10 mm
+                // apart, so no real repeat is merged.
+                seen.getOrPut(t) { LinkedHashSet() }.add(pos?.let { Pair(roundTo10(it.first), roundTo10(it.second)) })
             }
         }
         toTop()
@@ -442,26 +489,42 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         assertCaptureComplete(name)
         // Leave the page at the top: the next case's dump must not start from the bottom.
         toTop()
-        // Page order, top to bottom then left to right. A set of strings could not say which value sat under
-        // which label, and a page that prints the same label in two places collapsed into one line, so a row
-        // could not be cited at all - which is the shape of half the defects this ledger records.
-        // A string whose node reported no bounds has no place in page order, so it is listed last, kept and
-        // marked rather than dropped.
-        val ordered = seen.entries.sortedWith(
-            compareBy({ it.value?.first ?: Float.MAX_VALUE }, { it.value?.second ?: Float.MAX_VALUE })
+        // Page order, top to bottom then left to right, one line per sighting. A set of strings could not say
+        // which value sat under which label, and a page that prints the same value in two places collapsed into
+        // one line, so a row could not be cited at all - which is the shape of half the defects this ledger
+        // records. A string whose node reported no bounds has no place in page order, so it is listed last,
+        // kept and marked rather than dropped.
+        val lines = ArrayList<Pair<String, Pair<Float, Float>?>>()
+        val moreAt = HashMap<String, Int>()
+        for ((t, positions) in seen) {
+            val listed = positions.take(SIGHTINGS_PER_TEXT)
+            if (positions.size > listed.size) moreAt[t] = positions.size - listed.size
+            for (pos in listed) lines.add(t to pos)
+        }
+        val marked = HashSet<String>()
+        val ordered = lines.sortedWith(
+            compareBy({ it.second?.first ?: Float.MAX_VALUE }, { it.second?.second ?: Float.MAX_VALUE }, { it.first })
         )
-        lastDump = ordered.joinToString("\n") { it.key }
+        // The returned text stays one line per distinct string in page order: the input-change pair compares
+        // these, and a page that only moved its layout must not read as a page that responded.
+        lastDump = ordered.map { it.first }.distinct().joinToString("\n")
         write(
             "$name.txt",
-            "# one line per distinct string, in page order. top and left are the node's own coordinates in the\n" +
-                "# page, not in the viewport, so the line under a label is the value that label carries.\n" +
+            "# one line per sighting, in page order. top and left are the node's own coordinates in the page,\n" +
+                "# not in the viewport, so the line under a label is the value that label carries. A value that\n" +
+                "# appears on the page more than once is written more than once, at each place it was found.\n" +
+                "# A line carrying [+N more] is the first of that text's lines; N further places it was seen at are\n" +
+                "# not listed, because a sticky header is the same element at every offset the walk sampled.\n" +
                 "# A string whose node reported no bounds is kept and marked bounds=missing, and is listed last:\n" +
                 "# a text that vanished because its node could not be measured makes a page read clean when it is not.\n" +
+                "# A line beginning error: is a field's error, which is not a text node and is otherwise invisible.\n" +
                 "# A string that contains a newline continues on the following line with no top= prefix.\n" +
                 ordered.joinToString("\n") {
-                    val at = it.value
-                    if (at == null) "bounds=missing " + it.key
-                    else "top=" + at.first.toInt() + " left=" + at.second.toInt() + " " + it.key
+                    val at = it.second
+                    val base = if (at == null) "bounds=missing " + it.first
+                               else "top=" + at.first.toInt() + " left=" + at.second.toInt() + " " + it.first
+                    val more = moreAt[it.first]
+                    if (more != null && marked.add(it.first)) base + " [+" + more + " more]" else base
                 }
         )
         return lastDump
@@ -474,25 +537,40 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
      *
      * A node that reports no bounds is kept with a null position rather than skipped. Dropping it would lose its
      * text from the dump, and a dump that is missing a text reads as a page that does not print it.
+     *
+     * A field's error is added as its own line, read from the unmerged tree where the node carries it: it is a
+     * semantics Error and not a Text, so the walk below cannot see it and a field in error reads as a field that
+     * is merely labelled.
      */
     private fun positioned(): List<Pair<String, Pair<Float, Float>?>> {
         val offset = runCatching {
-            rule.onAllNodes(hasScrollAction())[0].fetchSemanticsNode()
+            rule.onAllNodes(hasScrollAction())[pageScrollerIndex()].fetchSemanticsNode()
                 .config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.value?.invoke() ?: 0f
         }.getOrDefault(0f)
+        fun posOf(n: androidx.compose.ui.semantics.SemanticsNode): Pair<Float, Float>? =
+            runCatching { n.boundsInRoot }.getOrNull()?.let { Pair(offset + it.top, it.left) }
         val rows = ArrayList<Pair<String, Pair<Float, Float>?>>()
         for (n in rule.onAllNodes(SemanticsMatcher("any") { true }).fetchSemanticsNodes()) {
-            val b = runCatching { n.boundsInRoot }.getOrNull()
             val texts = (n.config.getOrNull(SemanticsProperties.Text)?.map { it.text } ?: emptyList()) +
                 (n.config.getOrNull(SemanticsProperties.EditableText)?.let { listOf(it.text) } ?: emptyList())
-            for (t in texts) if (t.isNotBlank()) rows.add(t to b?.let { Pair(offset + it.top, it.left) })
+            for (t in texts) if (t.isNotBlank()) rows.add(t to posOf(n))
+        }
+        // A field's error is set with semantics { error(reason) } and is not a text node, so a walk that reads
+        // only Text and EditableText cannot see it: a field in error and a field that is merely labelled read
+        // the same, and a page that refused on one field read as a page that was fine. It is read from the
+        // unmerged tree, which is where the node carrying it is its own node rather than a merged one, and it
+        // is written as its own line so a reader can tell it from the field's value.
+        for (n in rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Error), useUnmergedTree = true)
+            .fetchSemanticsNodes()) {
+            val e = n.config.getOrNull(SemanticsProperties.Error)?.takeIf { it.isNotBlank() } ?: continue
+            rows.add("error: " + e to posOf(n))
         }
         return rows
     }
 
     /** Where the page is scrolled to, and how far it can go, in the scroll container's own units. */
     private fun scrollRange(): Pair<Float, Float> = runCatching {
-        val range = rule.onAllNodes(hasScrollAction())[0].fetchSemanticsNode()
+        val range = rule.onAllNodes(hasScrollAction())[pageScrollerIndex()].fetchSemanticsNode()
             .config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)
         (range?.value?.invoke() ?: 0f) to (range?.maxValue?.invoke() ?: 0f)
     }.getOrDefault(0f to 0f)
@@ -554,12 +632,20 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
     fun expect(case: String, vararg parts: String) {
         for (p in parts) if (!dumpHas(p)) failures += "EXPECT $case: text not found: $p"
     }
+    /**
+     * Asserts the page does not show these, translating each literal the way [expect] does.
+     *
+     * It used to compare the English literal against the dump directly, while [expect] and [dumpHas] both
+     * go through the en/ar map. On an Arabic page - which is every page in this suite - a literal that has
+     * an Arabic value could therefore never be found, so the assertion passed whatever the page showed. An
+     * absence check that cannot fail is worse than no check: it reads as evidence.
+     */
     fun expectAbsent(case: String, vararg parts: String) {
-        for (p in parts) if (lastDump.contains(p)) failures += "EXPECT $case: text unexpectedly present: $p"
+        for (p in parts) if (dumpHas(p)) failures += "EXPECT $case: text unexpectedly present: $p"
     }
 
-    private fun pdfNames() = documents.listFiles()?.map { it.name }?.toSet() ?: emptySet()
-    private fun newFile(existing: Set<String>, ext: String) = documents.listFiles().orEmpty()
+    private fun pdfNames() = exportDirs.flatMap { it.listFiles().orEmpty().asIterable() }.map { it.name }.toSet()
+    private fun newFile(existing: Set<String>, ext: String) = exportDirs.flatMap { it.listFiles().orEmpty().asIterable() }
         .filter { it.extension == ext && it.name !in existing && it.length() > 100 }
         .sortedByDescending { it.lastModified() }.firstOrNull()
 
@@ -638,5 +724,27 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
          * PageArtifactTest reads the same constant; there is one spelling of it in the suite.
          */
         const val SHA_ARG = "pageArtifactSha"
+
+        /**
+         * The one wait every Compose condition in this harness is given, in milliseconds.
+         *
+         * It was 20000, and 20000 is below what this emulator delivers under load. Master run 48119677896 on
+         * f5683d91f: ColumnSampleUiTest.columnOwnerCases passed in 1m29.92s and FlatSlabSampleUiTest
+         * .flatSlabOwnerCases in 1m56.94s. On b23876117 the same two took 2m10.34s and 2m48.28s and failed with
+         * ComposeTimeoutException at 20000 ms waiting to scroll to a control, and PR #707 and #896 failed the
+         * same family the same way while master's emulator job was green. So the box delivered the same work in
+         * 1.45x and 1.44x the wall time, and a condition that crossed 20 s under load was at least 20 / 1.45 =
+         * 13.8 s on the green box.
+         *
+         * 45000 is 3.3x that 13.8 s floor and 2.25x the wait that failed, which absorbs a slowdown worse than
+         * any measured so far. It is deliberately one constant rather than a number per test: a test that needs
+         * a longer wait than the harness's is measuring a slower machine, not a different page. If the box gets
+         * slower still, this is the one line to move, and moving it is a change to the instrument that every
+         * green verdict then depends on - not a fix to a single red test.
+         *
+         * The cost of the raise is on red runs only: a control that is genuinely absent now takes 45 s to
+         * report instead of 20 s.
+         */
+        const val COMPOSE_WAIT_MS = 45_000L
     }
 }

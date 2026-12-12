@@ -1,6 +1,7 @@
 package com.civileg.app.ui.compose.screens
 
 import com.civileg.app.ui.responsive.dimens
+import com.civileg.app.ui.responsive.AdaptiveTwoPane
 import com.civileg.app.ui.theme.AppFontSize
 
 import com.civileg.app.domain.entities.DesignCode
@@ -40,17 +41,17 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
 import com.civileg.app.domain.calculations.base.BeamSteelBasis
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
-import com.civileg.app.domain.calculations.ecp.ECP2025FlexureLimits
 import com.civileg.app.domain.calculations.beam.BeamNoteArabic
 import com.civileg.app.domain.calculations.utils.BbsGenerator
 import com.civileg.app.viewmodel.BeamViewModel
 import com.civileg.app.ui.compose.components.WrappingChipRow
-import com.civileg.app.ui.compose.components.SteelGradeSelectorRow
 import com.civileg.app.ui.compose.components.common.BbsTableCard
 import com.civileg.app.ui.compose.components.common.SteelBasisNote
 import com.civileg.app.ui.compose.components.common.BoqTableCard
 import com.civileg.app.domain.calculations.utils.BoqEstimator
 import com.civileg.app.ui.compose.components.drawings.beamDrawingSummary
+import com.civileg.app.ui.compose.components.drawings.BeamInputSketch
+import com.civileg.app.ui.compose.components.drawings.BeamSketchInput
 import com.civileg.app.ui.compose.components.drawings.ProfessionalBeamDrawing
 import androidx.compose.foundation.layout.fillMaxSize
 import com.civileg.app.ui.compose.components.drawings.InteractiveDrawingScreen
@@ -74,6 +75,15 @@ import com.civileg.app.domain.validation.FieldKind
 import com.civileg.app.domain.validation.FormValidator
 import com.civileg.app.ui.compose.validation.*
 import androidx.compose.foundation.lazy.rememberLazyListState
+
+/**
+ * The cover the page draws its section and its sheet with, mm.
+ *
+ * One constant because the live sketch and the exported sheet have to show the same section. The cover the
+ * design itself applies is chosen inside the engine, per code, and is not carried on the result, so the page
+ * cannot read it and does not print a cover of its own anywhere.
+ */
+private const val BEAM_DRAWING_COVER_MM = 50.0
 
 private data class BeamDiagramInputSnapshot(
     val span: Double,
@@ -140,7 +150,9 @@ fun BeamScreen(
 
     val form = rememberFormValidationState()
     val listState = rememberLazyListState()
-    val fieldRows = mapOf("width" to 2,"height" to 2,"span" to 3,"deadLoad" to 4,"liveLoad" to 4,"fcu" to 6,"fy" to 7,"barDiameter" to 8)
+    // Which input tab is open. Held here, above the tab content, so switching tabs composes a different
+    // body over the same state instead of dropping the fields of the tab being left.
+    var selectedTab by remember { mutableStateOf(BeamInputTab.MAIN_BARS) }
     fun touch(id: String) {
         form.clear(id)
         calculatedDiagramInputs = null
@@ -212,53 +224,86 @@ fun BeamScreen(
             }
 
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ValidatedNumberField(form, "width", width, stringResource(R.string.section_width_b_mm), { width = it; touch("width") }, Modifier.weight(1f))
-                    ValidatedNumberField(form, "height", height, stringResource(R.string.beam_depth_h_mm), { height = it; touch("height") }, Modifier.weight(1f))
-                }
-            }
-
-            item {
-                ValidatedNumberField(form, "span", span, stringResource(R.string.beam_effective_length), { span = it; touch("span") }, Modifier.fillMaxWidth())
-            }
-
-            item {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ValidatedNumberField(form, "deadLoad", deadLoad, stringResource(R.string.beam_dead_load_kn_m), { deadLoad = it; touch("deadLoad") }, Modifier.weight(1f))
-                    ValidatedNumberField(form, "liveLoad", liveLoad, stringResource(R.string.beam_live_load_kn_m), { liveLoad = it; touch("liveLoad") }, Modifier.weight(1f))
-                }
-            }
-
-            item {
                 DesignCodeSelectorRow(
                     selectedCode = selectedCode,
                     onCodeSelected = { selectedCode = it; touch("code") }
                 )
             }
 
-            item {
-                AppText(stringResource(R.string.beam_material_props), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                ValidatedNumberField(form, "fcu", fcu, stringResource(R.string.beam_fcu_mpa), { fcu = it; touch("fcu") }, Modifier.fillMaxWidth())
-            }
-
-            item {
-                SteelGradeSelectorRow(
-                    grades = ECP2025FlexureLimits.PRINTED_GRADES,
-                    selectedGrade = fyGrade,
-                    onGradeSelected = {
-                        fyGrade = it
-                        fyNotChosen = false
-                        calculatedDiagramInputs = null
-                        viewModel.clearResult()
-                    },
-                    errorText = if (fyNotChosen) stringResource(R.string.beam_fy_choose_grade) else null,
-                    modifier = Modifier.fillMaxWidth()
+            item(key = "beam_input") {
+                // One field handler for the whole page: the value goes back to the screen's own state and the
+                // field's stale error and the stale result are cleared, exactly as typing in the long form did.
+                val onField: (String, String) -> Unit = { id, value ->
+                    when (id) {
+                        "width" -> width = value
+                        "height" -> height = value
+                        "span" -> span = value
+                        "deadLoad" -> deadLoad = value
+                        "liveLoad" -> liveLoad = value
+                        "fcu" -> fcu = value
+                        "barDiameter" -> barDiameter = value
+                    }
+                    touch(id)
+                }
+                val res = result
+                // Every field change clears the result, so a result on screen is always the design of the
+                // inputs above it: the sketch can draw its bars without checking whether they are stale.
+                val sketch = BeamSketchInput(
+                    widthMm = FormValidator.parseNumber(width) ?: Double.NaN,
+                    depthMm = FormValidator.parseNumber(height) ?: Double.NaN,
+                    spanMm = (FormValidator.parseNumber(span) ?: Double.NaN) * 1000.0,
+                    coverMm = BEAM_DRAWING_COVER_MM,
+                    supportType = selectedSupport,
+                    bottomBars = res?.reinforcementBottom?.numBars ?: 0,
+                    bottomDiaMm = res?.reinforcementBottom?.diameter ?: 0,
+                    topBars = res?.reinforcementTop?.numBars ?: 0,
+                    topDiaMm = res?.reinforcementTop?.diameter ?: 0,
+                    stirrupDiaMm = res?.stirrups?.diameter ?: 0,
+                    stirrupSpacingMm = res?.stirrups?.spacing ?: 0.0,
+                    zoneLengthsMm = res?.stirrups?.zones?.map { it.endLocation - it.startLocation }.orEmpty(),
+                    designed = res != null
                 )
-            }
-
-            item {
-                AppText(stringResource(R.string.beam_rebar_selection), fontWeight = FontWeight.Bold)
-                ValidatedNumberField(form, "barDiameter", barDiameter, stringResource(R.string.column_bar_diameter_label), { barDiameter = it; touch("barDiameter") }, Modifier.fillMaxWidth())
+                // A red field on a tab that is not open still has to say so, or the tabs hide the error.
+                val tabIssues = BeamInputTab.values().associateWith { tab ->
+                    form.issues.keys.count { tabOfField(it) == tab } +
+                        if (tab == BeamInputTab.MAIN_BARS && fyNotChosen) 1 else 0
+                }
+                AdaptiveTwoPane(
+                    firstWeight = 0.46f,
+                    secondWeight = 0.54f,
+                    firstPane = { BeamInputSketch(data = sketch) },
+                    secondPane = {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            BeamTabStrip(
+                                selected = selectedTab,
+                                onSelected = { selectedTab = it },
+                                issues = tabIssues
+                            )
+                            BeamTabContent(
+                                tab = selectedTab,
+                                values = BeamInputValues(width, height, span, deadLoad, liveLoad, fcu, barDiameter),
+                                onField = onField,
+                                form = form,
+                                selectedGrade = fyGrade,
+                                gradeNotChosen = fyNotChosen,
+                                onGradeSelected = {
+                                    fyGrade = it
+                                    fyNotChosen = false
+                                    calculatedDiagramInputs = null
+                                    viewModel.clearResult()
+                                },
+                                result = res,
+                                developmentLengthMm = res?.let {
+                                    viewModel.drawingDevelopmentLengthMm(it.code, it.reinforcementBottom.diameter.toDouble())
+                                } ?: 0.0,
+                                lapLengthMm = res?.let {
+                                    viewModel.drawingLapLengthMm(it.code, it.reinforcementBottom.diameter.toDouble())
+                                } ?: 0.0,
+                                code = selectedCode
+                            )
+                        }
+                    }
+                )
             }
 
             item { FormErrorSummary(form) }
@@ -276,14 +321,18 @@ fun BeamScreen(
                         ))
                         form.apply(checked)
                         if (!checked.isValid) {
-                            scope.launch { form.focusFirstInvalid(checked) { id -> fieldRows[id]?.let { listState.scrollItemToCenter(it) } } }
+                            // The field may be on a tab that is not open: open it first, so the red field is
+                            // on screen when focus lands on it. The tab badge said it was there either way.
+                            checked.firstInvalidId?.let { selectedTab = tabOfField(it) }
+                            scope.launch { form.focusFirstInvalid(checked) { listState.scrollItemToCenter("beam_input") } }
                             return@AppButton
                         }
                         // No grade chosen: refuse by name instead of designing with a grade nobody entered.
                         val chosenFy = fyGrade
                         if (chosenFy == null) {
                             fyNotChosen = true
-                            scope.launch { listState.scrollItemToCenter(6) }
+                            selectedTab = BeamInputTab.MAIN_BARS
+                            scope.launch { listState.scrollItemToCenter("beam_input") }
                             return@AppButton
                         }
                         val spanValue = checked.value("span")
@@ -527,7 +576,7 @@ fun BeamScreen(
                                 mainRebarCount = res.reinforcementBottom.numBars,
                                 stirrupDia = res.stirrups.diameter.toDouble(),
                                 stirrupSpacing = res.stirrups.spacing.toDouble(),
-                                cover = 50.0,
+                                cover = res.coverMm ?: 50.0,
                                 developmentLength = viewModel.drawingDevelopmentLengthMm(res.code, res.reinforcementBottom.diameter.toDouble()),
                                 lapLength = viewModel.drawingLapLengthMm(res.code, res.reinforcementBottom.diameter.toDouble()),
                                 isContinuous = res.supportType == CalculatorEngine.SupportType.FIXED_FIXED || res.supportType == CalculatorEngine.SupportType.FIXED_HINGED,
@@ -598,7 +647,7 @@ fun BeamScreen(
                         mainRebarCount = res.reinforcementBottom.numBars,
                         stirrupDia = res.stirrups.diameter.toDouble(),
                         stirrupSpacing = res.stirrups.spacing.toDouble(),
-                        cover = 50.0,
+                        cover = res.coverMm ?: 50.0,
                         developmentLength = viewModel.drawingDevelopmentLengthMm(res.code, res.reinforcementBottom.diameter.toDouble()),
                                 lapLength = viewModel.drawingLapLengthMm(res.code, res.reinforcementBottom.diameter.toDouble()),
                         isContinuous = res.supportType == CalculatorEngine.SupportType.FIXED_FIXED || res.supportType == CalculatorEngine.SupportType.FIXED_HINGED,
@@ -743,6 +792,18 @@ private fun BeamResultCard(result: CalculatorEngine.BeamResult) {
                     AppText(if (check.isSafe) stringResource(R.string.safe_check) else stringResource(R.string.unsafe_check), color = if (check.isSafe) Color(0xFF2E7D32) else Color.Red, fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small)
                 }
             }
+
+            // A check that did not run is not a check that passed. Crack width is not computed on this path at all:
+            // the page does not ask for the exposure class, and Table 4-12's limit is set by exposure (first 0.30,
+            // second 0.20, third 0.15, fourth 0.10 mm), so there is no limit to compare a width against. The row says
+            // so instead of leaving the verdict green with nothing on it. Torsion is different and stays absent: with
+            // no torsional moment there is nothing to check.
+            AppText(
+                stringResource(R.string.beam_crack_width_not_run),
+                fontSize = AppFontSize.Small,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(top = 4.dp)
+            )
 
             result.shearCodeReview?.let { review ->
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))

@@ -1259,6 +1259,9 @@
     <string name="pdf_report">PDF Report</string>
     <string name="beam_drawing_subtitle">Reinforcement Detail</string>
     <string name="view_all">View All</string>
+    <string name="footing_view_column">Column section</string>
+    <string name="footing_view_dowel">Dowel</string>
+    <string name="footing_view_excavation">Excavation</string>
     <string name="drawing_view_all">All</string>
     <string name="drawing_view_longitudinal">Longitudinal</string>
     <string name="drawing_view_cross_section">Cross Section</string>
@@ -2648,13 +2651,25 @@
     <string name="steel_err_weld_size">Enter the weld size (above zero) before designing the weld.</string>
     <string name="steel_err_weld_length">Enter the weld length (above zero) before designing the weld.</string>
     <string name="seismic_stability_title">Building Stability &amp; Story Drift</string>
+    <string name="seismic_stability_roof_only_title">Story drift and stability</string>
+    <string name="seismic_roof_displacement_estimate">Roof displacement (equivalent-SDOF estimate)</string>
+    <string name="seismic_drift_needs_analysis">An interstorey drift check (ECP 201 Eqs 8-30, 8-31 and 8-32; SBC 301 12.8.6, Eq 12-26, Table 12-8) and P-delta (12.8.7) need the storey-top and storey-bottom displacements from a structural analysis. No drift limit and no drift verdict is shown here.</string>
     <string name="seismic_max_story_drift">Indicative drift estimate (Δ)</string>
     <string name="seismic_allowable_drift">Reference limit (unverified)</string>
     <string name="seismic_drift_passed">Drift requirement passed</string>
     <string name="seismic_drift_exceeded">Drift limit exceeded - check stiffness</string>
-    <string name="seismic_drift_unverified">Preliminary estimate only. The drift value comes from an equivalent single-degree-of-freedom approximation and the limit is an unverified reference, not a code drift check. No pass or fail is stated.</string>
-    <string name="seismic_drift_above_reference">The estimate is above this reference. A full structural analysis is needed.</string>
+    <string name="seismic_drift_check_within">Conditional comparison: if the conditions below hold, the interstorey drift is within the limit of ECP 201 8-8-3-2. This is one comparison, not approval of the seismic design.</string>
+    <string name="seismic_drift_check_exceeds">Conditional comparison: if the conditions below hold, the interstorey drift exceeds the limit of ECP 201 8-8-3-2. This is one comparison; the other seismic checks are not covered by it.</string>
+    <string name="seismic_drift_check_basis">The drift is drv = dr x nu on the linear displacement shape the code permits (8-7-2-3-3), compared with the limit for the non-structural elements you stated. It is not the result of a structural analysis.</string>
+    <string name="seismic_drift_check_fallback">The comparison holds only if the structure is regular in plan and elevation and T1 is within the limits of 8-7-3-2-1 (this page does not confirm either), and the design codes of the materials set no interstorey drift limit (8-8-3-2 is a fallback). Confirm all three; where a material code sets a limit, that limit governs.</string>
     <string name="seismic_ecp_ct">Ct (structural system, ECP 201)</string>
+    <string name="seismic_ecp_non_structural">Non-structural elements (ECP 201, 8-8-3-2)</string>
+    <string name="seismic_ecp_non_structural_brittle">Brittle, such as unreinforced masonry infill</string>
+    <string name="seismic_ecp_non_structural_ductile">Ductile</string>
+    <string name="seismic_ecp_non_structural_free">Fixed so they do not interfere with the building\'s movement</string>
+    <string name="seismic_ct_steel_moment">0.085 - Steel moment-resisting frames</string>
+    <string name="seismic_ct_rc_and_braced_steel">0.075 - Reinforced concrete frames and braced steel frames</string>
+    <string name="seismic_ct_all_other">0.050 - All other structures</string>
     <string name="seismic_ecp_detailing_met">The frame meets the limited-ductility detailing of clause 6-8-2-2</string>
     <string name="seismic_ecp_detailing_rule">When that detailing is not confirmed, R is taken as 85% of the value entered here and the spectrum and base shear are computed with it (clause 6-8-2-1), which allows the reduction only where the structure is analysed, designed and detailed to chapters 3, 4, 6 and 7.</string>
     <string name="seismic_sbc_ss">Ss (g)</string>
@@ -3389,7 +3404,13 @@
     <string name="hordi_load_combination_label">Load combination</string>
     <string name="hordi_card_rib_reinforcement">Rib reinforcement (engine result)</string>
     <string name="hordi_card_shear">Shear (concrete-only basis)</string>
-    <string name="hordi_card_drawing_not_issued">Reinforcement drawing not issued</string>
+    <string name="hordi_card_drawing_scope">What the drawing carries</string>
+    <string name="hordi_row_drawn">Drawn</string>
+    <string name="hordi_row_not_drawn">Not drawn</string>
+    <string name="hordi_row_across_ribs">Across ribs</string>
+    <string name="hordi_drawing_drawn_detail">One panel: the ribs both ways, the rib elevation, the T-section with the adopted main bars, the mark callouts and a bar schedule</string>
+    <string name="hordi_drawing_not_drawn_detail">Links (link spacing is not computed), anchorage, laps, support-strip steel, solid-zone steel and topping mesh</string>
+    <string name="hordi_drawing_across_ribs_detail">The ribs spanning the other direction are drawn as concrete only and marked not designed</string>
     <string name="hordi_card_panel_takeoff_na">Partial panel takeoff not available</string>
     <string name="hordi_row_failed_check">Failed check</string>
     <string name="hordi_row_status">Status</string>
@@ -3432,6 +3453,35 @@
     <string name="beam_bent_anchorage_format">%1$d mm</string>
     <string name="beam_bent_stirrups_note">The stirrups are designed for the shear the bent bars leave. The 45° angle is a choice made by this app; the code allows 30° or more.</string>
     <string name="beam_bent_none">No bar is bent: under the code rules no bottom bar is free to bend (one third and at least two stay straight, the bars left must carry the moment, spacing not above d).</string>
+    <!-- Beam input page: the four input tabs, the live section sketch, and the stirrup and splice read-outs. -->
+    <string name="beam_tab_main_bars">Main bars</string>
+    <string name="beam_tab_stirrups">Stirrups</string>
+    <string name="beam_tab_additional">Additional</string>
+    <string name="beam_tab_lap_splice">Lap splice</string>
+    <string name="beam_stirrups_uniform">Uniform distribution</string>
+    <string name="beam_stirrups_uniform_undesigned">Design the beam: the spacing comes out of the shear design.</string>
+    <string name="beam_stirrups_uniform_equal">One spacing for the whole span.</string>
+    <string name="beam_stirrups_uniform_differ">The zone spacings differ, so the distribution is not uniform.</string>
+    <string name="beam_stirrups_design_first">Design the beam to see the stirrup diameter, spacing and legs.</string>
+    <string name="beam_stirrups_readout_label">Stirrup</string>
+    <string name="beam_stirrups_readout">\u00d8%1$d @ %2$d mm, %3$d legs</string>
+    <string name="beam_stirrups_support_label">Spacing at the support</string>
+    <string name="beam_stirrups_midspan_label">Spacing at mid-span</string>
+    <string name="beam_stirrups_zone_row">\u00d8%1$d @ %2$d mm, %3$d mm long</string>
+    <string name="beam_stirrups_nominal">The demand did not exceed the concrete capacity, so this is the code maximum spacing and not a spacing the stirrups were sized for.</string>
+    <string name="beam_stirrups_from_design">The diameter, the spacing and the legs come from the shear design. Nothing in this tab is typed.</string>
+    <string name="beam_additional_cover">Cover to the stirrup</string>
+    <string name="beam_additional_cover_why">Not an input on this page yet: the design takes the cover from the code rule inside the engine and the result does not report it, so a cover typed here would not reach the design. The drawing and the sketch use the cover the sheet uses.</string>
+    <string name="beam_lap_design_first">Design the beam to see the development and lap lengths.</string>
+    <string name="beam_lap_ld">Development length Ld</string>
+    <string name="beam_lap_length">Lap length</string>
+    <string name="beam_lap_basis">Both are the ECP tension values for the bottom bar, computed for the case this app covers; this is not a Class A or Class B splice choice.</string>
+    <string name="beam_lap_not_computed">Not computed for %1$s: the formula needs the cylinder strength fc\', and the input on this page is not confirmed to be fc\'.</string>
+    <string name="beam_sketch_section">Section A-A</string>
+    <string name="beam_sketch_elevation">Elevation</string>
+    <string name="beam_sketch_enter_dimensions">Enter the width, the depth and the span to draw the section.</string>
+    <string name="beam_sketch_bars_after_design">The bars, the stirrups and the cover appear once the beam is designed.</string>
+    <string name="beam_sketch_cut_at_midspan">Section A-A is taken at mid-span.</string>
     <string name="column_view_all">All</string>
     <string name="column_view_side">Side view</string>
     <string name="column_view_section">Section</string>
@@ -3974,4 +4024,24 @@
     <string name="boqws_price_old_date">The day it was priced (yyyy-mm-dd)</string>
     <!-- Shear wall: printed wherever the basis field is null, which is every lane that does not state one. -->
     <string name="shear_wall_basis_not_stated">The design basis is not stated.</string>
+    <string name="beam_crack_width_not_run">Crack width: not run. The page does not ask for the exposure class, and the Table 4-12 limit is set by exposure (0.30, 0.20, 0.15, 0.10 mm), so there is no limit to compare a width against here.</string>
+    <string name="rebar_crack_form">wk = beta x s_rm x eps_sm, ECP 203 Table 4-12 limit by exposure class</string>
+    <string name="rebar_section_width">Section width b (mm)</string>
+    <string name="rebar_section_depth">Section depth h (mm)</string>
+    <string name="rebar_effective_depth">Effective depth d (mm)</string>
+    <string name="rebar_steel_area">Tension steel As (mm2)</string>
+    <string name="rebar_service_moment">Service moment (kN.m)</string>
+    <string name="rebar_exposure_class">Exposure class (Table 4-11)</string>
+    <string name="rebar_crack_result_row">Crack width w_k = %1$s mm, limit %2$s mm: %3$s</string>
+    <string name="rebar_crack_not_run_row">Crack width: not run - %1$s</string>
+    <string name="rebar_crack_reason_no_steel">no tension steel entered, so there is no bar to stress</string>
+    <string name="rebar_crack_reason_no_depth">the effective depth is missing or deeper than the section</string>
+    <string name="rebar_crack_reason_zero_moment">the service moment is zero, so the section has no crack to measure</string>
+    <string name="rebar_crack_reason_no_class">the exposure class is not entered, so the Table 4-12 limit is unknown</string>
+    <string name="rebar_crack_reason_out_of_scope">this tool does not apply the ECP crack-width clause to this code</string>
+    <string name="rebar_crack_reason_not_recorded">no result yet</string>
+    <string name="rebar_exposure_first">First - protected</string>
+    <string name="rebar_exposure_second">Second - unprotected</string>
+    <string name="rebar_exposure_third">Third - harmful factors</string>
+    <string name="rebar_exposure_fourth">Fourth - damage to steel</string>
 </resources>

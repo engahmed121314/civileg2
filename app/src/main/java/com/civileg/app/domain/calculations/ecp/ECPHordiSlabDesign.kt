@@ -26,7 +26,7 @@ import kotlin.math.sqrt
  *    of the Table 4-1 rows and of the linear interpolation between them (the tank
  *    already reads it; ECPBeam still carries a private copy of the same rows and
  *    the same interpolation, so the rib and the beam agree on the same steel).
- *  - Minimum steel: §4-2-1-2-4-ح Eq. 4-9 via ECP2020JoistRules.
+ *  - Minimum steel: §4-2-1-2-ح Eq. 4-9 via ECP2020JoistRules.
  *  - Shear: §4-2-2-1 concrete-only basis Eq. 4-29 through
  *    ECP2020JoistRules, gated by the shallow-rib exception §4-2-2-1-6-د-2.
  *    The exception only waives the link requirement when eligible;
@@ -70,14 +70,14 @@ class ECPHordiSlabDesign : HordiSlabDesign {
         // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
-        // ECP 203-2025 clause 2-5-2-1 lists the bar grades: plain bars at 240 N/mm2, ribbed bars at 350, 400,
+        // ECP 203-2025 clause 2-2-5-1 lists the bar grades: plain bars at 240 N/mm2, ribbed bars at 350, 400,
         // 420, 500, 600 and 700; no grade lies between 240 and 350, and Table 2-13 permits no concrete grade
         // with fy above 700. A rib given a value outside those grades is refused here, before any limit is
         // computed, instead of being designed as if the section had a grade the code does not list.
         require(fy <= 240.0 || fy >= 350.0) {
-            "ECP 203-2025 clause 2-5-2-1 lists no bar grade between 240 and 350 N/mm2 " +
+            "ECP 203-2025 clause 2-2-5-1 lists no bar grade between 240 and 350 N/mm2 " +
                 "(plain 240; ribbed 350, 400, 420, 500, 600, 700): fy = $fy N/mm2 is not a code grade / " +
-                "البند 2-5-2-1: لا توجد درجة حديد بين 240 و350 N/mm2 (أملس 240؛ مشرشر 350، 400، 420، 500، 600، 700)، " +
+                "البند 2-2-5-1: لا توجد درجة حديد بين 240 و350 N/mm2 (أملس 240؛ مشرشر 350، 400، 420، 500، 600، 700)، " +
                 "والقيمة fy = $fy N/mm2 ليست درجة مدرجة"
         }
         require(fy <= 700.0) {
@@ -147,7 +147,7 @@ class ECPHordiSlabDesign : HordiSlabDesign {
             asCalc = solved
         }
 
-        // ── Minimum flexural steel — §4-2-1-2-4-ح, Eq. 4-9 ──
+        // ── Minimum flexural steel — §4-2-1-2-ح, Eq. 4-9 ──
         val asMin = if (asCalc.isFinite()) {
             ECP2020JoistRules.minimumFlexuralSteelMm2(fcu, fy, ribWidth, totalThickness, d, asCalc, deformed)
         } else Double.POSITIVE_INFINITY

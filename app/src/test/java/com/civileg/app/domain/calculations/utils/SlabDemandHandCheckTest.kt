@@ -41,8 +41,8 @@ class SlabDemandHandCheckTest {
     @Test
     fun `the one way moment comes from the factored load the page builds`() {
         val r = engine.designSlab(
-            lx = 3000.0,
-            ly = 7000.0,
+            lxM = 3000.0,
+            lyM = 7000.0,
             deadLoad = 2.5,
             liveLoad = 3.0,
             fcu = 30.0,

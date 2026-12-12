@@ -18,7 +18,7 @@ class SlabCheckNamesTest {
     private val engine = CalculatorEngine(mockk(relaxed = true))
 
     private fun slab(code: DesignCode) = engine.designSlab(
-        lx = 6.0, ly = 6.0, deadLoad = 4.0, liveLoad = 3.0,
+        lxM = 6.0, lyM = 6.0, deadLoad = 4.0, liveLoad = 3.0,
         fcu = 30.0, fy = 360.0, ts = 220.0, preferredDiameter = 16,
         code = code, type = CalculatorEngine.SlabType.SOLID,
         dropPanelThickness = 280.0, columnSize = 500.0, prestressForce = 1500.0

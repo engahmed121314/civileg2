@@ -6,8 +6,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * ECP 203-2025 clause 6-3-1-8. Two equations, each the smaller of 16 t_s + b and L2/divisor + b:
- * divisor 5 in Eq [6-27a] for a T section, divisor 10 in Eq [6-27b] for an L section. L2 is the
+ * ECP 203-2025 clause 6-3-1-8. Two equations, each the smaller of a slab term and a span term:
+ * Eq [6-27a] for a T section is 16 t_s + b or L2/5 + b, Eq [6-27b] for an L section is 6 t_s + b or
+ * L2/10 + b. Both the slab coefficient and the divisor are shape-dependent. L2 is the
  * distance between contraflexure points: the span when simply supported, 0.80 of it when continuous
  * at one end, 0.70 when continuous at both. The where-block caps the width at b plus half the
  * distance between the two adjacent beams, and asks t_s >= 80 mm where the slab is counted on shear.
@@ -55,6 +56,27 @@ class ECPFlangeWidthTest {
             FlangeEquation.T_SECTION, FlangeContinuity.CONTINUOUS_ONE_END, 4000.0, false
         )
         assertEquals(1260.0, r.value, 0.5)
+    }
+
+    @Test
+    fun L_section_slabTermGoverns_usesSixTimesTheSlab_notSixteen() {
+        // b = 250, t_s = 120, b_w = 250, L = 20000: L2/10 + b = 2250, 6 x 120 + 250 = 970,
+        // b + spacing/2 = 250 + 2000 = 2250. The slab term governs, so the six-times slab term shows: 970.
+        // The same inputs on a T section give 16 x 120 + 250 = 2170, which is what the L section
+        // returned while both equations shared the T section's slab coefficient.
+        val l = engine.effectiveFlangeWidth(
+            2000.0, 120.0, 250.0, 20000.0,
+            FlangeEquation.L_SECTION, FlangeContinuity.SIMPLY_SUPPORTED, 4000.0, false
+        )
+        assertEquals(970.0, l.value, 0.5)
+        // The T section takes a flange width above its slab term on purpose: b is one of the four printed
+        // candidates, so with b = 2000 the minimum is b and the assertion would test b, not 16 t_s. At
+        // b = 3000 the slab term 16 x 120 + 250 = 2170 is the smallest of 3000, 4250, 2170 and 2250.
+        val t = engine.effectiveFlangeWidth(
+            3000.0, 120.0, 250.0, 20000.0,
+            FlangeEquation.T_SECTION, FlangeContinuity.SIMPLY_SUPPORTED, 4000.0, false
+        )
+        assertEquals(2170.0, t.value, 0.5)
     }
 
     @Test

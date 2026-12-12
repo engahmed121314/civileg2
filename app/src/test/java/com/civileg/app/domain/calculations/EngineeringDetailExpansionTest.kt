@@ -224,7 +224,7 @@ class EngineeringDetailExpansionTest {
     @Test
     fun `slab result exposes calculation steps`() {
         val r = engine.designSlab(
-            lx = 4.0, ly = 5.0, deadLoad = 5.0, liveLoad = 3.0, fcu = 30.0, fy = 420.0,
+            lxM = 4.0, lyM = 5.0, deadLoad = 5.0, liveLoad = 3.0, fcu = 30.0, fy = 420.0,
             ts = 160.0, preferredDiameter = 12, code = DesignCode.ECP
         )
         assertEquals("six traceable design steps expected", 6, r.calculationSteps.size)

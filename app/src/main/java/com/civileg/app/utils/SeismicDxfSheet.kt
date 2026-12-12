@@ -22,7 +22,7 @@ import kotlin.math.pow
  */
 data class SeismicSheetData(
     val code: DesignCode,
-    /** The code as the page names it, e.g. "ECP 201-2012". */
+    /** The code as the page names it, e.g. "ECP 201". */
     val codeLabel: String,
     /**
      * Which spectrum of that code the numbers were computed on, e.g. "SPECTRUM TYPE 2"; empty where the code has no

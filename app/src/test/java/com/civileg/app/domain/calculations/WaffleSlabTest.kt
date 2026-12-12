@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations
 
+import com.civileg.app.domain.calculations.base.WaffleHeadCalc
 import com.civileg.app.domain.calculations.base.WaffleSlabDesign
 import com.civileg.app.domain.calculations.base.WaffleSlabDesign.WaffleSlabInput
 import com.civileg.app.domain.calculations.ecp.ECPWaffleSlabDesign
@@ -81,9 +82,9 @@ class WaffleSlabTest {
 
     @Test
     fun `Punching shear at head is sourced for all codes`() {
-        val ecp = ecpWaffle.checkPunchingShear(30.0, 400.0, 1200.0, 400.0, 200.0, 200.0, 350.0)
-        val aci = aciWaffle.checkPunchingShear(30.0, 60.0, 1200.0, 400.0, 200.0, 200.0, 350.0)
-        val sbc = sbcWaffle.checkPunchingShear(30.0, 400.0, 1200.0, 400.0, 200.0, 200.0, 350.0)
+        val ecp = WaffleHeadCalc.punching(WaffleHeadCalc.Code.ECP, 30.0, 1200.0, 400.0, 350.0, maxOf(200.0, 200.0))
+        val aci = WaffleHeadCalc.punching(WaffleHeadCalc.Code.SBC_ACI, 30.0, 1200.0, 400.0, 350.0, maxOf(200.0, 200.0))
+        val sbc = WaffleHeadCalc.punching(WaffleHeadCalc.Code.SBC_ACI, 30.0, 1200.0, 400.0, 350.0, maxOf(200.0, 200.0))
         assertEquals(1221.3, ecp.vc, 0.5)
         // ACI and SBC: hand calculation by the ACI 318 two-way shear table (edition not verified). f'c = 0.8 x 30 = 24 N/mm2, root = 4.8990;
         // d = 350 - 20 - 1.5 x 16 = 306 mm (22.6.2.1); bo = 4 x 400 + 4 x 306 = 2824 mm (22.6.4.1); beta = 1.

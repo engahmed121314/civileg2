@@ -232,7 +232,12 @@ class CalculatorEngine @Inject constructor(
         val shearCodeReview: @RawValue BeamShearCodeReview.Review? = null,
         val codeAcceptanceComplete: Boolean = false,
         /** Bent-up bars of a simply supported beam, placed by code rules; stirrups above are NOT reduced for them. */
-        val bentUp: com.civileg.app.domain.calculations.beam.BeamBentUpBars.Result? = null
+        val bentUp: com.civileg.app.domain.calculations.beam.BeamBentUpBars.Result? = null,
+        /**
+         * The cover the design actually used, so a drawing reads it instead of a constant of its own. 40 mm on
+         * ECP and ACI, 50 mm on SBC. Null only on a record saved before this field existed.
+         */
+        val coverMm: Double? = null
     ) : Parcelable
 
     @Parcelize
@@ -1081,6 +1086,7 @@ class CalculatorEngine @Inject constructor(
         InputGuard.nonNegative("ridgeHeight", inputs.ridgeHeight)
         InputGuard.nonNegative("slope", inputs.slope)
         InputGuard.nonNegative("deadLoad", inputs.deadLoad)
+        InputGuard.nonNegative("claddingWeight", inputs.claddingWeight)
         InputGuard.nonNegative("liveLoad", inputs.liveLoad)
         InputGuard.nonNegative("purlinSpacing", inputs.purlinSpacing)
 
@@ -1089,6 +1095,20 @@ class CalculatorEngine @Inject constructor(
         val ridge = inputs.ridgeHeight.takeIf { it > eave } ?: (eave + span * inputs.slope)
         val bay = inputs.baySpacing
         val length = inputs.length
+        val rafterLen = sqrt((span / 2.0).pow(2) + (ridge - eave).pow(2))
+        val numBays = max(1, (length / bay).roundToInt())
+        val numFrames = numBays + 1
+
+        // Roof dead load carried by the frame, kN/m2 of roof plan: the entered dead load, plus the cladding layer
+        // the entity declares, plus the rafter's own weight. The rafter weight is the takeoff's own number
+        // (rafWeightTons = 2 x rafterLen x A x 7850 kg/m3 for one frame, x numFrames), divided by the roof area it
+        // covers, so it follows the section instead of being a constant and cannot drift from the weight printed.
+        // It depends on the section, so the default-selection predicate below carries each candidate's own weight
+        // and the design checks carry the chosen section's. Purlin self-weight, wind and snow are still excluded
+        // (see notDesigned).
+        val cladding = inputs.claddingWeight
+        fun rafterSelfWeightKnM2(sec: SteelSectionType): Double =
+            2.0 * rafterLen * sec.area * 7850.0 / 1e9 * numFrames * 9.80665 / (span * length)
 
         // The portal frame's gravity pair, from CodeProvisions: SBC 304-CR-2018 Table 5.3.1 Eq 5.3.1b is 1.4D + 1.7L
         // (the reduced 1.2D + 1.6L of footnote [1] needs a special inspection professional the app cannot record),
@@ -1103,12 +1123,15 @@ class CalculatorEngine @Inject constructor(
         val rafSection = inputs.overrideRafterSection ?: run {
             fun ipe(sp: com.civileg.app.utils.SteelTables.SectionProperties) = SteelSectionType.ISection(
                 h = sp.depth, bf = sp.width, tf = sp.tf, tw = sp.tw, grade = SteelGrade.ST37, customName = sp.name)
-            val wuSel = (gravity.loadFactorDead * inputs.deadLoad + gravity.loadFactorLive * inputs.liveLoad) * inputs.baySpacing
-            val mSel = wuSel * inputs.span.pow(2) / 8.0
-            val vSel = wuSel * inputs.span / 2.0
             val allowSel = inputs.span * 1000.0 / 250.0
             val all = com.civileg.app.utils.SteelTables.ipeSections.map { ipe(it) }
             all.firstOrNull { sec ->
+                // Each candidate is checked under its own self-weight, so the default pick is not chosen on a
+                // lighter load than the one it is then verified against.
+                val wuSel = (gravity.loadFactorDead * (inputs.deadLoad + cladding + rafterSelfWeightKnM2(sec)) +
+                    gravity.loadFactorLive * inputs.liveLoad) * inputs.baySpacing
+                val mSel = wuSel * inputs.span.pow(2) / 8.0
+                val vSel = wuSel * inputs.span / 2.0
                 val defl = 5.0 * (inputs.liveLoad * inputs.baySpacing) * inputs.span.pow(4) * 1e12 / (384.0 * 200000.0 * sec.ix)
                 val (_, flex, shear) = steelMemberUtilizations(
                     sec, sec.grade, 0.0, mSel, vSel, inputs.span * 1000.0, inputs.baySpacing * 1000.0, inputs.code)
@@ -1118,16 +1141,15 @@ class CalculatorEngine @Inject constructor(
         // No default purlin: none entered means purlins are not designed.
         val purlinSection: SteelSectionType? = inputs.overridePurlinSection
 
-        val wu = (gravity.loadFactorDead * inputs.deadLoad + gravity.loadFactorLive * inputs.liveLoad) * bay
-        val rafterLen = sqrt((span / 2.0).pow(2) + (ridge - eave).pow(2))
+        val rafterSelf = rafterSelfWeightKnM2(rafSection)
+        val deadOnFrame = inputs.deadLoad + cladding + rafterSelf
+        val wu = (gravity.loadFactorDead * deadOnFrame + gravity.loadFactorLive * inputs.liveLoad) * bay
         val maxMoment = wu * span.pow(2) / 8.0
         val maxShear = wu * span / 2.0
         val maxAxial = wu * span / 2.0
         val maxDeflection = 5.0 * (inputs.liveLoad * bay) * span.pow(4) * 1e12 / (384.0 * 200000.0 * rafSection.ix)
         val allowableDef = span * 1000.0 / 250.0
 
-        val numBays = max(1, (length / bay).roundToInt())
-        val numFrames = numBays + 1
         val purlinSpacing = inputs.purlinSpacing.takeIf { it > 0 } ?: 1.5
         val purlinsPerRafter = ceil(rafterLen / purlinSpacing).toInt() * 2
         val totalPurlinLen = purlinsPerRafter * length
@@ -1186,12 +1208,16 @@ class CalculatorEngine @Inject constructor(
         val footing = if (soilQ == null || soilQ <= 0.0) {
             FootingPlanPreliminary(issued = false, reason = "NOT ISSUED: allowable soil bearing (kN/m2) is required")
         } else {
-            val pService = (inputs.deadLoad + inputs.liveLoad) * bay * span / 2.0 + (totalWeightTons * 9.80665 / numFrames) / 2.0
+            // Service load per column: the same dead layers the frame is designed on (dead + cladding) and the live
+            // load over the tributary roof, plus this column's share of the steel from the takeoff. The rafter weight
+            // is already inside totalWeightTons, so rafterSelf is not added a second time here.
+            val pService = (inputs.deadLoad + cladding + inputs.liveLoad) * bay * span / 2.0 + (totalWeightTons * 9.80665 / numFrames) / 2.0
             val area = pService / soilQ
             FootingPlanPreliminary(true, null, pService, soilQ, area, ceil(sqrt(area) * 1000.0 / 50.0) * 50.0)
         }
 
         val notDesigned = buildList {
+            add("Dead load on the frame is D.L %.3f kN/m2 = entered %.3f + cladding %.3f + rafter self-weight %.3f; purlin self-weight, wind and snow are NOT in it".format(deadOnFrame, inputs.deadLoad, cladding, rafterSelf))
             add("Wind: NOT DESIGNED (SBC 301-CR-2018 Ch.26-28 not implemented; the entered wind speed is not used)")
             if (inputs.snowLoad > 0.0) {
                 if (inputs.code == DesignCode.SBC) add("Snow input not used: SBC 301-CR-2018 Ch.7 states snow loads are not applicable to KSA")
@@ -1257,7 +1283,7 @@ class CalculatorEngine @Inject constructor(
         return SteelWarehouseProResult(
             codeName = inputs.code.displayName,
             tributaryAreaM2 = inputs.span * inputs.length,
-            serviceLoadKnM2 = inputs.deadLoad + inputs.liveLoad,
+            serviceLoadKnM2 = inputs.deadLoad + inputs.claddingWeight + inputs.liveLoad,
             frameReactionKn = basicRes.mainFrame.maxAxial,
             baseShearKn = basicRes.mainFrame.maxShear,
             maxMomentKnM = basicRes.mainFrame.maxMoment,
@@ -1475,15 +1501,19 @@ class CalculatorEngine @Inject constructor(
             // direction with He from Eq 6-33 / 6-34 (see heBasis above). The code design moment is the largest of M2,
             // M1 + Madd, M1 + Madd/2 and Pu e_min (Eq 6-38). One entered moment per axis means M1 is unknown: M1 = M2
             // (single curvature) is used, which is the conservative branch of that rule (M2 + Madd), not the rule itself.
-            // M2 is never below Pu e_min, e_min = max(0.05 t, 20 mm) (Eq 4-11). Applied per entered moment axis; with no moment
-            // entered, to the axis across the smaller dimension (the larger lambda).
+            // M2 is never below Pu e_min, e_min = max(0.05 t, 20 mm) (Eq 4-11 / 6-4-3), taken about BOTH axes from each
+            // axis's own dimension. 6-4-3 floors the eccentricity of the loads "in the direction of that dimension" in all
+            // cases, so the floor does not depend on whether a moment was entered about that axis; 6-4-6-1 lets a moment
+            // below the minimum be neglected precisely because the minimum then governs that direction, which leaves the
+            // direction at its minimum and not at zero; and 6-4-5-2 item (b) designs a column bent about one axis as
+            // biaxially loaded with the other axis's INITIAL moment zero. The additional moment is per direction too (Eq
+            // 6-37 uses that direction's t and lambda), so an axis that is itself slender is magnified about it. Gating
+            // either on the entered moment of the OTHER axis made the weak-axis moment depend on what was typed for the
+            // strong axis: the no-moment case got Madd about the weaker axis only, and the one-moment case got none.
             val puN = puDesign * 1000.0
             val tx = if (isCircular) width else depth
             val ty = width
             val limitLambda = slendernessLimit   // Table 6-7, from the classifier: the same line for both axes
-            val noMoment = designMx <= 0.0 && designMy <= 0.0
-            val applyX = designMx > 0.0 || (noMoment && depth < width)
-            val applyY = designMy > 0.0 || (noMoment && !(depth < width))
             fun additional(m: Double, t: Double): Pair<Double, Double> {
                 val m2 = max(m, puN * com.civileg.app.domain.calculations.ecp.EcpColumnRules.minEccentricity(t) / 1e6)
                 val lambda = effectiveLengthMm / t
@@ -1491,17 +1521,14 @@ class CalculatorEngine @Inject constructor(
                 val deltaMm = lambda * lambda * t / 2000.0
                 return Pair(m2, m2 + puN * deltaMm / 1e6)
             }
-            var ratio = 1.0
-            if (applyX) {
-                val (m2, mt) = additional(designMx, tx)
-                designMx = mt; ratio = max(ratio, mt / m2)
-            }
-            if (applyY) {
-                val (m2, mt) = additional(designMy, ty)
-                designMy = mt; ratio = max(ratio, mt / m2)
-            }
-            // Equivalent factor (design moment / M2) for reporting only.
-            momentMagnifier = ratio
+            val (m2x, mxDesign) = additional(designMx, tx)
+            val (m2y, myDesign) = additional(designMy, ty)
+            designMx = mxDesign
+            designMy = myDesign
+            // Growth of each axis on its own floor (design moment / M2), guarded at Pu = 0 where both are zero.
+            fun growth(m2: Double, mt: Double): Double = if (m2 > 0.0) mt / m2 else 1.0
+            // Equivalent factor for reporting only: the larger of the two axes.
+            momentMagnifier = max(1.0, max(growth(m2x, mxDesign), growth(m2y, myDesign)))
             res = designSteel(designMx, designMy)
         } else if (isSlender) {
             // ACI 318M-14 / SBC 304-CR-18, nonsway (braced) frame, k = 1.0 (6.6.4.4.3). M1/M2 is not an input, so Cm = 1.0
@@ -1563,11 +1590,26 @@ class CalculatorEngine @Inject constructor(
         // equivalent depth that reproduces πD²/4 instead of D².
         val axialDepth = if (isCircular) width * PI / 4.0 else depth
         // ECP 203-2025 Eq 4-12-a only covers e <= max(0.05t, 20 mm): outside it no axial capacity is derived.
-        val ecpEccentricityMm = if (puDesign > 0) sqrt(designMx * designMx + designMy * designMy) * 1e3 / puDesign else 0.0
-        // ECP 203-2025 Eq 4-11: max(0.05 t, 20 mm), t = bending-side dimension. ASSUMPTION: mx across depth, my across width.
-        val ecpEccentricityLimitMm = com.civileg.app.domain.calculations.ecp.EcpColumnRules.minEccentricity(
-            if (isCircular) width else if (abs(designMx) >= abs(designMy)) depth else width)
-        val axialAssessed = !(domainCode == DesignCode.ECP && ecpEccentricityMm > ecpEccentricityLimitMm + 1e-9)
+        // ECP 203-2025 Eq 4-11 / 6-4-3: max(0.05 t, 20 mm), t the dimension in the direction of that dimension, so each
+        // axis has its own minimum. ASSUMPTION: mx across depth, my across width.
+        val ecpMinEccentricityX = com.civileg.app.domain.calculations.ecp.EcpColumnRules.minEccentricity(if (isCircular) width else depth)
+        val ecpMinEccentricityY = com.civileg.app.domain.calculations.ecp.EcpColumnRules.minEccentricity(width)
+        // 4-2-1-3 (ج) tests the APPLIED moment on the axis it acts about against Pu e_min for that axis: a moment below the
+        // minimum is designed for the minimum and its resistance taken from Eq 4-12-a. The second-order additional moment
+        // is not part of that test - it is the moment check's demand, not the axial route's. Each axis is compared with
+        // its OWN minimum: the resultant of the two axes against one axis's minimum refused the axial route to a column
+        // sitting exactly on the minimum about both, and accepted a width-direction eccentricity above the width's
+        // minimum because the depth's minimum is larger.
+        val ecpEccentricityXMm = if (puDesign > 0) max(abs(mx), puDesign * ecpMinEccentricityX / 1e3) * 1e3 / puDesign else 0.0
+        val ecpEccentricityYMm = if (puDesign > 0) max(abs(my), puDesign * ecpMinEccentricityY / 1e3) * 1e3 / puDesign else 0.0
+        val ecpRatioX = if (ecpMinEccentricityX > 0) ecpEccentricityXMm / ecpMinEccentricityX else 0.0
+        val ecpRatioY = if (ecpMinEccentricityY > 0) ecpEccentricityYMm / ecpMinEccentricityY else 0.0
+        // The reported pair is the axis with the larger ratio, so the eccentricity and the limit printed beside it belong
+        // to the same direction; the other axis's pair is named in the note added to the code notes below.
+        val ecpEccentricityMm = if (ecpRatioX >= ecpRatioY) ecpEccentricityXMm else ecpEccentricityYMm
+        val ecpEccentricityLimitMm = if (ecpRatioX >= ecpRatioY) ecpMinEccentricityX else ecpMinEccentricityY
+        val axialAssessed = domainCode != DesignCode.ECP ||
+            (ecpEccentricityXMm <= ecpMinEccentricityX + 1e-9 && ecpEccentricityYMm <= ecpMinEccentricityY + 1e-9)
         val axialCapacity = if (!axialAssessed) 0.0 else engine.calculateAxialCapacity(
             fcu = fcu, fy = fy, width = width, depth = axialDepth,
             reinforcementArea = res.astProvided, loadCombination = LoadCombination.DEAD_LIVE
@@ -1920,6 +1962,10 @@ class CalculatorEngine @Inject constructor(
             momentBasisNote = momentBasisNote,
             astRequiredMm2 = res.astRequired,
             codeNotes = res.codeNotes + listOfNotNull(
+                if (domainCode == DesignCode.ECP) "ECP 203-2025 4-2-1-3 (ج) with Eq 4-11 / 6-4-3, each axis against its own minimum: about the depth, e = ${
+                    "%.1f".format(ecpEccentricityXMm)} mm against e_min = ${"%.1f".format(ecpMinEccentricityX)} mm; about the width, e = ${
+                    "%.1f".format(ecpEccentricityYMm)} mm against e_min = ${"%.1f".format(ecpMinEccentricityY)} mm. " +
+                    "The Eq 4-12-a axial route is taken only when neither axis is above its own minimum." else null,
                 momentReview.basis.takeIf { it.isNotBlank() },
                 if (placement.placed)
                     "Limitation: the moment capacity is a strain-compatibility screening check on the bars at their layout positions, not a full interaction-diagram check. Treat the safe/unsafe label as a screening result."
@@ -2630,13 +2676,14 @@ class CalculatorEngine @Inject constructor(
             warnings = warnings + "\u062a\u0631\u0643\u064a\u0628 \u0627\u0644\u0623\u062d\u0645\u0627\u0644 \u0627\u0644\u0645\u0633\u062a\u062e\u062f\u0645 \u0641\u064a \u0627\u0644\u062a\u0635\u0645\u064a\u0645: " + loadCombination.description,
             codeNotes = codeNotes + "Design load combination applied: " + loadCombination.description + " (" + loadCombination.name + ")",
             calculationSteps = steps,
-            bentUp = bentUp
+            bentUp = bentUp,
+            coverMm = cover
         )
     }
 
-    fun designSlab(lx: Double, ly: Double, deadLoad: Double, liveLoad: Double, fcu: Double, fy: Double, ts: Double, preferredDiameter: Int, code: DesignCode, type: SlabType = SlabType.SOLID, prestressForce: Double = 0.0, dropPanelThickness: Double = 0.0, columnSize: Double = 400.0, openingWidth: Double = 0.0, openingLength: Double = 0.0, ribWidth: Double = 100.0, ribSpacing: Double = 500.0, exposureClass: Int = 1, deflectionConditionsConfirmed: Boolean = false, unitPriceConcrete: Double? = null, unitPriceSteel: Double? = null, supportCondition: com.civileg.app.domain.calculations.base.SlabSupportCondition = com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED): SlabResult {
-        InputGuard.positive("lx", lx)
-        InputGuard.positive("ly", ly)
+    fun designSlab(lxM: Double, lyM: Double, deadLoad: Double, liveLoad: Double, fcu: Double, fy: Double, ts: Double, preferredDiameter: Int, code: DesignCode, type: SlabType = SlabType.SOLID, prestressForce: Double = 0.0, dropPanelThickness: Double = 0.0, columnSize: Double = 400.0, openingWidth: Double = 0.0, openingLength: Double = 0.0, ribWidth: Double = 100.0, ribSpacing: Double = 500.0, exposureClass: Int = 1, deflectionConditionsConfirmed: Boolean = false, unitPriceConcrete: Double? = null, unitPriceSteel: Double? = null, supportCondition: com.civileg.app.domain.calculations.base.SlabSupportCondition = com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED): SlabResult {
+        InputGuard.positive("lx", lxM)
+        InputGuard.positive("ly", lyM)
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
         InputGuard.positive("ts", ts)
@@ -2665,7 +2712,7 @@ class CalculatorEngine @Inject constructor(
                 val wu = (hordiProv.loadFactorDead * deadLoad + hordiProv.loadFactorLive * liveLoad)
                 val s = ribSpacing / 1000.0
                 val wuRib = wu * s
-                val span = max(lx, ly)
+                val span = max(lxM, lyM)
                 val muRib = wuRib * span.pow(2) / 8.0
                 val vuRib = wuRib * span / 2.0
                 
@@ -2683,8 +2730,8 @@ class CalculatorEngine @Inject constructor(
                 // voids as concrete, overstating both the volume and the cost on a page whose quantities are
                 // meant to be exact. The net section is the one HordiReviewTakeoff.concreteM3 uses for a
                 // 1 m strip; 50.0 is the topping thickness this branch passes to the engine above.
-                val concreteVol = HollowBlockSteel.concreteVolumeM3(lx, ly, ts, 50.0, ribWidth, ribSpacing)
-                    ?: (lx * ly * ts / 1000.0) // the engine above refuses a degenerate rib geometry, so this
+                val concreteVol = HollowBlockSteel.concreteVolumeM3(lxM, lyM, ts, 50.0, ribWidth, ribSpacing)
+                    ?: (lxM * lyM * ts / 1000.0) // the engine above refuses a degenerate rib geometry, so this
                     // is unreachable for a designed panel; it keeps the gross figure rather than a false zero.
                 // res.providedReinforcement is the steel of ONE rib: muRib above is wu per rib, so the engine's
                 // area is mm2 per rib. The weight needs mm2 per metre of width, which is that area times
@@ -2693,7 +2740,7 @@ class CalculatorEngine @Inject constructor(
                 // (SBC 9.8.1.7 -> Table 24.4.3.2), counted in both directions; where the engine designs none
                 // (ECP, ACI) it is absent and nothing is added for it.
                 val steelW = HollowBlockSteel.weightKg(
-                    res.providedReinforcement, ribSpacing, res.toppingMeshAreaPerMetre, lx, ly
+                    res.providedReinforcement, ribSpacing, res.toppingMeshAreaPerMetre, lxM, lyM
                 )
                 // Cost uses only the unit prices the user typed; with none, the design is unpriced (0.0), never a built-in rate.
                 val costVal = if (unitPriceConcrete != null && unitPriceSteel != null) concreteVol * unitPriceConcrete + steelW * unitPriceSteel else 0.0
@@ -2730,8 +2777,8 @@ class CalculatorEngine @Inject constructor(
                 val waffleDesign = CalculationFactory.getWaffleSlabDesign(domainCode)
 
                 val waffleInput = WaffleSlabDesign.WaffleSlabInput(
-                    lx = lx * 1000.0,
-                    ly = ly * 1000.0,
+                    lx = lxM * 1000.0,
+                    ly = lyM * 1000.0,
                     ribSpacing = ribSpacing,
                     ribWidth = ribWidth,
                     ribHeight = ts - 50.0,
@@ -2771,9 +2818,14 @@ class CalculatorEngine @Inject constructor(
                     steelWeight = steelW,
                     cost = costVal,
                     serviceabilityAssessed = false,
-                    // The ACI and SBC waffle engines produce no panel design; the ECP one does. Report that honestly
-                    // so the verdict reader can tell "nothing attempted" from "a check failed".
-                    assessedFailure = if (waffleResult.assessed) !waffleResult.isSafe else false,
+                    // A listed check that failed is a failure on every waffle engine, not only on the one that sets
+                    // assessed = true. The ECP engine (WaffleBeamDesign) hardcodes assessed = false and carries its
+                    // failures in safetyChecks, so keying on `assessed` alone stored a failed panel as NOT_ATTEMPTED:
+                    // the slabs page then printed "no design produced" where the waffle page printed FAIL for the same
+                    // panel. A scoped result with no failing check still reads NOT_ATTEMPTED, which `assessed` alone
+                    // cannot say either.
+                    assessedFailure = waffleResult.hasFailedChecks ||
+                        (waffleResult.assessed && !waffleResult.isSafe),
                     warnings = waffleResult.warnings,
                     safetyChecks = waffleResult.safetyChecks.map {
                         DesignSafetyCheck(it.name, it.calculated, it.limit, it.unit, it.passed, direction = it.direction)
@@ -2785,17 +2837,17 @@ class CalculatorEngine @Inject constructor(
             // The previous inline path applied ECP's 1.4D+1.6L load factors and an ECP-style
             // 0.87·fy lever arm to every code, so ACI and SBC silently returned ECP numbers.
             // The engine now owns the code-dependent design; this block only maps its result
-            // onto SlabResult. lx/ly are metres here, the engines work in mm.
+            // onto SlabResult. lxM/lyM are metres here, the engines work in mm.
             // ECP: cover from Table 4-13 for the chosen exposure class (never less than the bar diameter) and d from the real bar diameter.
             // SBC: SBC 304-CR-2018 Table 20.6.1.3.1, slab not exposed to weather or ground, 20 mm (exposure is not asked on this page; stated in the notes).
             val slabCover = if (domainCode == DesignCode.ECP) max(ECPSlab.slabCover(exposureClass, fcu), preferredDiameter.toDouble()) else com.civileg.app.domain.calculations.slab.SbcSolidSlab.COVER_NOT_EXPOSED
             val sbcAci = domainCode != DesignCode.ECP
             val fcCyl = fcu  // SBC: the input IS the cylinder strength f'c (the page labels it so); no cube conversion
             val slabEngine = if (domainCode == DesignCode.ECP) ECPSlab(slabCover, preferredDiameter.toDouble()) else CalculationFactory.getSlabDesign(domainCode)
-            val shortM = min(lx, ly)
-            val longM = max(lx, ly)
-            val shortSpan = shortM * 1000.0
-            val longSpan = longM * 1000.0
+            val shortM = min(lxM, lyM)
+            val longM = max(lxM, lyM)
+            val shortSpanMm = shortM * 1000.0
+            val longSpanMm = longM * 1000.0
             // kN/m² — D+L factored per code — P4-4: driven by CodeProvisions (§9.38)
             val prov = CodeProvisions.forCode(domainCode)
             val wu = prov.loadFactorDead * deadLoad + prov.loadFactorLive * liveLoad    // من CodeProvisions — ECP 203-2025 3-2-1-1 / ACI,SBC §5.3.1
@@ -2818,13 +2870,13 @@ class CalculatorEngine @Inject constructor(
                     // SBC 304-CR-2018 gives no coefficient table for a simply supported two-way panel (8.10 direct design needs column-supported continuous panels).
                     // 8.2.1 permits any procedure satisfying equilibrium: the short-direction strips carry the full load (wu lx^2/8), the long direction gets As,min (Table 8.6.1.1).
                     val sb = com.civileg.app.domain.calculations.slab.SbcSolidSlab
-                    mainRes = sb.strip(wu * shortM * shortM / 8.0, wu * shortM / 2.0, fcCyl, fy, ts, shortSpan, slabCover, preferredDiameter.toDouble(), "Short strip", "الشريط القصير")
-                    secondaryRes = sb.strip(0.0, 0.0, fcCyl, fy, ts, longSpan, slabCover, preferredDiameter.toDouble(), "Long strip (minimum steel)", "الشريط الطويل (حد أدنى للحديد)")
+                    mainRes = sb.strip(wu * shortM * shortM / 8.0, wu * shortM / 2.0, fcCyl, fy, ts, shortSpanMm, slabCover, preferredDiameter.toDouble(), "Short strip", "الشريط القصير")
+                    secondaryRes = sb.strip(0.0, 0.0, fcCyl, fy, ts, longSpanMm, slabCover, preferredDiameter.toDouble(), "Long strip (minimum steel)", "الشريط الطويل (حد أدنى للحديد)")
                     muX = wu * shortM * shortM / 8.0
                     muY = 0.0
                 } else {
                 val tw = slabEngine.designTwoWaySlab(
-                    fcu, fy, ts, shortSpan, longSpan, supports, wu, LoadCombination.DEAD_LIVE
+                    fcu, fy, ts, shortSpanMm, longSpanMm, supports, wu, LoadCombination.DEAD_LIVE
                 )
                 mainRes = tw.shortDirection
                 secondaryRes = tw.longDirection
@@ -2838,9 +2890,9 @@ class CalculatorEngine @Inject constructor(
                 }
             } else {
                 val mu = wu * shortM * shortM / 8.0
-                mainRes = if (sbcAci) com.civileg.app.domain.calculations.slab.SbcSolidSlab.strip(mu, wu * shortM / 2.0, fcCyl, fy, ts, shortSpan, slabCover, preferredDiameter.toDouble(), "Slab strip", "شريط البلاطة")
+                mainRes = if (sbcAci) com.civileg.app.domain.calculations.slab.SbcSolidSlab.strip(mu, wu * shortM / 2.0, fcCyl, fy, ts, shortSpanMm, slabCover, preferredDiameter.toDouble(), "Slab strip", "شريط البلاطة")
                 else slabEngine.designOneWaySlab(
-                    fcu, fy, ts, shortSpan, mu, wu * shortM / 2.0, LoadCombination.DEAD_LIVE
+                    fcu, fy, ts, shortSpanMm, mu, wu * shortM / 2.0, LoadCombination.DEAD_LIVE
                 )
                 secondaryRes = null
                 muX = mu
@@ -2886,8 +2938,8 @@ class CalculatorEngine @Inject constructor(
             val topMeshSafe = topMeshProv >= topMeshReq - 1e-6
             val topMeshBar = if (topMeshReq > 0.0) ReinforcementBar(spacing = topSpacing, diameter = topDia) else ReinforcementBar(spacing = 0.0)
 
-            val concreteVol = lx * ly * ts / 1000.0
-            val steelW = (mainProvided + secondaryProvided + topMeshProv * 2.0) * lx * ly * 7850.0 / 1e6
+            val concreteVol = lxM * lyM * ts / 1000.0
+            val steelW = (mainProvided + secondaryProvided + topMeshProv * 2.0) * lxM * lyM * 7850.0 / 1e6
             // Cost uses only the unit prices the user typed; with none, the design is unpriced (0.0), never a built-in rate.
             val costVal = if (unitPriceConcrete != null && unitPriceSteel != null) concreteVol * unitPriceConcrete + steelW * unitPriceSteel else 0.0
             val vu = wu * shortM / 2.0
@@ -2898,11 +2950,11 @@ class CalculatorEngine @Inject constructor(
             // (L/30 simply supported, L/35 continuous one end, L/40 continuous both ends, printed 6-4).
             // Undeclared keeps the engine's simply-supported value; nothing is presumed.
             val declaredMinT = if (isEcp && !isTwoWay && supportCondition != com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED)
-                ECPSlab.minSlabThickness(shortSpan, supportCondition) else mainRes.minThickness
+                ECPSlab.minSlabThickness(shortSpanMm, supportCondition) else mainRes.minThickness
             val thicknessSafe = sbcAci || ts >= declaredMinT
             // Serviceability: a check that is required but not implemented is NOT ASSESSED (incomplete), never a pass; a known numeric failure still outranks it.
-            val defl = if (isEcp) ECPSlab.deflectionExemption(!isTwoWay, shortSpan, longSpan, ts, fy, liveLoad, deflectionConditionsConfirmed, supportCondition)
-                else sbcSb.deflectionExemption(!isTwoWay, if (isTwoWay) shortSpan else shortSpan, ts, fy, deflectionConditionsConfirmed)
+            val defl = if (isEcp) ECPSlab.deflectionExemption(!isTwoWay, shortSpanMm, longSpanMm, ts, fy, liveLoad, deflectionConditionsConfirmed, supportCondition)
+                else sbcSb.deflectionExemption(!isTwoWay, if (isTwoWay) shortSpanMm else shortSpanMm, ts, fy, deflectionConditionsConfirmed)
             // SBC/ACI crack control is the spacing limit (checked below), so no separate exemption row.
             val crack = if (isEcp) ECPSlab.crackExemption(exposureClass, fy, liveLoad, ts) else null
             val serviceabilityDone = if (isEcp) (defl != null && crack != null && defl.exempt && crack.exempt) else defl.exempt
