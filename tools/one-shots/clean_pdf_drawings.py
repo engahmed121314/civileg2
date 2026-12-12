@@ -1,13 +1,15 @@
-"""One-shot migration, kept for the record. Not a check.
+"""One-shot migration, kept for the record. Not a check: it rewrites source and reports nothing.
 
-It was run once to collapse t(ar, en) calls in the drawing generator to English. Its work is done,
-and running it again does damage rather than nothing: against today's file it rewrites the surviving
-`fun t(ar: String, en: String)` line into a second `fun t(en: String)`, which is a duplicate
-signature, and it mangles a string interpolation into `"V = ${"} kN"`. Both were measured by running
-it on master, not guessed.
+Run once in 2025 to collapse t(ar, en) in the drawing generator to English. It is not idempotent and it
+is not harmless: run against today's file it writes a second `fun t(en: String)`, a duplicate signature,
+and breaks a string template into `"V = ${"} kN"`. Both measured, not guessed.
 
-So it fails by default. `--apply` runs the rewrite for the record. A path that is not there fails
-too, because a migration that prints "Cleaned ..." for a file it never opened is worse than none.
+So it refuses by default and rewrites only with --apply. It also fails when its path is absent, because
+a migration that prints "Cleaned ..." for a file it never opened is worse than none.
+
+What actually checks that a PDF drawing carries no Arabic is tools/guards/no_arabic_in_exports.py, which
+fails any export writer holding an Arabic literal, plus the page-artifacts step, which reads the produced
+DXF back. This file never checked anything.
 """
 import re, pathlib, sys
 
