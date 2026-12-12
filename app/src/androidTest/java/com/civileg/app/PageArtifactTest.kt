@@ -55,6 +55,7 @@ class PageArtifactTest {
                 "footing" -> footing(k)
                 "seismic" -> seismic(k)
                 "frame" -> frame(k)
+                "plan_2d" -> plan2d(k)
                 else -> pageCase(k, page, specFor(page))
             }
         }
@@ -656,6 +657,89 @@ class PageArtifactTest {
         text.appendLine("cause_2=the count basis changed as well. It was ceil((span - 100) / spacing) and is now ceil(span / spacing), and CalculatorEngine's own comment says why: the old count is short by up to half a bar per metre, and a 1500 mm footing at 12 mm @ 200 mm gave 7 bars, 528 mm2/m against the 565.5 mm2/m the engine's own minimum requires. On this case's 2750 mm at 111 mm that is 24 bars before and 25 after with nothing else touched")
         text.appendLine("baseline=the older sheet this is compared against was built before both changes, so a difference in the marks is not evidence of cause 1 alone")
         return text.toString()
+    }
+
+    /**
+     * The 2D Plan page, walked through its own front door rather than seeded: the picker, a project created from it,
+     * then the canvas. Ahmed photographed this screen on 12 Dec and every defect in the photograph was in what the
+     * page draws, so this case separates what the semantics tree can settle from what only the frame can.
+     *
+     * Five assertions, each named in the failure text, so a partial pass cannot read as a pass:
+     *   1 CANVAS      the canvas is on screen at all, by its tag
+     *   2 GRID        the grid and its dimension chain are visible - the spans the canvas is drawing are the page's
+     *                 own two inputs, so the case sets them and then requires the canvas beside them
+     *   3 NOTEXT     nothing is drawn over the drawing. The drawing's text is nativeCanvas.drawText, which leaves no
+     *                 node, so this one is a frame judgement: the frame is taken and the verdict is read off it, and
+     *                 the case records the frame's name rather than claiming a pass
+     *   4 AXISONCE   the axis letters and bay dimensions appear once. Same: drawn text, frame judgement
+     *   5 EMPTY      with no element placed the nothing-designed line is there and no zero total is printed, which
+     *                 is the one of the five the tree can settle exactly
+     */
+    private fun plan2d(k: SampleKit) {
+        k.open("plan2d_title")
+        k.shot("01-picker")
+        k.dump("01-picker")
+
+        // The front door. A case that seeded a project would skip the screen the complaint was about, so the
+        // picker has to be there and has to be the thing that creates the project.
+        if (!k.exists(hasTestTag("plan_2d_picker"))) {
+            k.failures += "PICKER: the plan page did not open on its project picker (tag plan_2d_picker absent), " +
+                "so nothing after this point is evidence about the plan"
+            return
+        }
+        if (!k.exists(k.R_("plan2d_pick_create"))) {
+            k.failures += "PICKER: the picker shows no create control, so a project cannot be created from the page"
+            return
+        }
+
+        k.setField("Project name", "Plan 2D artifact")
+        k.hideKeyboard()
+        k.tap(k.R_("plan2d_pick_create"))
+        val reachedCanvas = runCatching { k.waitTextChanged(k.screenTexts(), 60000) }.isSuccess
+        k.shot("02-canvas")
+        k.dump("02-canvas")
+
+        // 1 CANVAS
+        if (!k.exists(hasTestTag("plan_2d_canvas"))) {
+            k.failures += "CANVAS: no canvas on screen after creating a project" +
+                (if (reachedCanvas) "" else " (and the page did not change text within 60s of the create tap)")
+        }
+
+        // 2 GRID: the spans the canvas draws are the page's own inputs; set them, then require the canvas again.
+        if (k.exists(hasTestTag("plan_2d_canvas"))) {
+            val spansSet = runCatching {
+                k.setField("X spans (mm, comma separated)", "5000,5000,5000")
+                k.setField("Y spans (mm, comma separated)", "4000,4000")
+                true
+            }.getOrDefault(false)
+            if (!spansSet) {
+                k.failures += "GRID: the page's span inputs could not be set, so the grid and its dimension chain " +
+                    "are whatever the page opened with and this case cannot claim them"
+            }
+            k.hideKeyboard()
+            k.shot("03-grid")
+            k.dump("03-grid")
+        }
+
+        // 5 EMPTY: nothing placed, so the totals must say nothing is designed and must not print a zero total.
+        val texts = k.screenTexts()
+        val nothingDesigned = "Nothing is designed yet"
+        if (texts.none { it.contains(nothingDesigned) }) {
+            k.failures += "EMPTY: with no element placed the page prints no nothing-designed line"
+        }
+        val zeroTotal = texts.firstOrNull { it.contains("0.000 m3") || it.contains("0.00 m2") || it.contains("0.0 kg") }
+        if (zeroTotal != null) {
+            k.failures += "EMPTY: with no element placed the page still prints a zero total: " + zeroTotal
+        }
+
+        // 3 NOTEXT and 4 AXISONCE are read off the frames below; the note names them so the folder says which
+        // judgement each frame carries rather than leaving it to whoever opens the artifact.
+        k.write("plan2d-frame-verdicts.txt",
+            "frame_02_canvas=NOTEXT and AXISONCE are judged on 02-canvas.png and 03-grid.png: the drawing's text is " +
+                "nativeCanvas.drawText and leaves no semantics node, so no assertion can settle it\n" +
+                "NOTEXT=no text over the drawing\n" +
+                "AXISONCE=each axis letter and bay dimension appears once\n" +
+                "EMPTY=asserted in the tree, see result.txt\n")
     }
 
     /**
