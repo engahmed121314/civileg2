@@ -1044,9 +1044,11 @@ class SteelConnectionDesign {
             warningsEn.add("⚠️ Weld size (${weldSize.toInt()} mm) exceeds the maximum (${maxWeldSize.toInt()} mm) per AISC J2.2b")
         }
 
-        codeNotes.add(CodeReference.ECP.STEEL_WELDED_CONNECTION)
-        // A reference with no language in it is mirrored unchanged, so the two lists stay index-parallel.
-        codeNotesEn.add(CodeReference.ECP.STEEL_WELDED_CONNECTION)
+        // No code reference here on purpose. This function is the AISC 360 J2 form, and it is called for ACI and for
+        // SBC; the ECP reference it used to add named a code and a chapter this path does not compute with, and it
+        // printed on those cards. The five notes below each name their own AISC clause, which is the citation a reader
+        // of this card can act on. Swapping in the AISC reference instead would put an AISC citation on an SBC card,
+        // and the function cannot tell which of the two called it.
         codeNotes.add("📌 AISC 360-Table J2.4: الحجم الأدنى لللحام = ${minWeldSize.toInt()} مم (لسماكة ${plateThickness.toInt()} مم)")
         codeNotesEn.add("📌 AISC 360-Table J2.4: minimum weld size = ${minWeldSize.toInt()} mm (for a thickness of ${plateThickness.toInt()} mm)")
         codeNotes.add("📌 AISC 360-J2.2b: الحجم الأقصى لللحام = ${maxWeldSize.toInt()} مم")
