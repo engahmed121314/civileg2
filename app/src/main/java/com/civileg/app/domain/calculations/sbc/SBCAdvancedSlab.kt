@@ -55,6 +55,11 @@ class SBCAdvancedSlab {
         /** SBC 304-CR-2018 24.4 (Table 24.4.3.2) shrinkage and temperature ratio of the GROSS area, which
          *  18.12.7.1 makes the diaphragm minimum: 0.0020 for fy below 420, otherwise the greater of
          *  0.0018 x 420/fy and 0.0014. */
+        /** SBC 304-CR-18 Table 7.6.1.1 (one-way slabs) and Table 8.6.1.1 (two-way slabs), which print the same
+         *  values: 0.0020 of the gross area below fy 420, and the greater of 0.0018 x 420/fy and 0.0014 above it. */
+        fun slabMinRatio(fy: Double): Double =
+            if (fy < 420.0) 0.0020 else maxOf(0.0018 * 420.0 / fy, 0.0014)
+
         fun diaphragmMinRatio(fy: Double): Double =
             if (fy < 420.0) 0.0020 else maxOf(0.0018 * 420.0 / fy, 0.0014)
 
@@ -1077,18 +1082,24 @@ class SBCAdvancedSlab {
             0.025
         }
 
-        // Minimum reinforcement (SBC 304-8.4). A diaphragm minimum (18.12.7.1 with 24.4) is added
-        // beside it, never in place of it: for the same member a seismic minimum below the
-        // non-seismic one is not a clause outcome, so the non-seismic minimum stays a floor.
-        val rhoMin = max(MIN_REIN_RATIO, 0.25 * sqrt(fcPrime) / fy)
+        // Minimum reinforcement, SBC 304-CR-18 Table 7.6.1.1 for a one-way slab and Table 8.6.1.1 for a two-way
+        // one. Both tables print the same values, so one expression serves both: 0.0020 of the gross area below
+        // fy 420, and the greater of 0.0018 x 420/fy and 0.0014 at or above it. The beam expression of 9.6.1.2
+        // that stood beside this was not a slab rule and is no longer applied here; the ratio is on the GROSS area,
+        // which is what both tables print.
+        val rhoMin = slabMinRatio(fy)
+        codeNotes.add(String.format(
+            "Minimum reinforcement: SBC 304-CR-18 Table 7.6.1.1 / Table 8.6.1.1 (same values), rho = %.4f of the gross area at fy %.0f MPa%s",
+            rhoMin, fy,
+            if (fy < 420.0) " - 0.0020 below 420" else " - greater of 0.0018 x 420/fy and 0.0014"))
 
         val rhoFinal = rho.coerceIn(0.0, 0.025)
-        // SBC 304-CR-2018 18.12.7.1 with 24.4.3.2: the diaphragm minimum is a ratio of the GROSS
-        // area, so it is compared on b x h; the flexural minimum above is on b x d.
+        // SBC 304-CR-2018 18.12.7.1 with 24.4.3.2: the diaphragm minimum is also a ratio of the GROSS area.
         val asMinDiaphragm = if (isSeismic) diaphragmMinRatio(fy) * b * slabThickness else 0.0
+        val asMinFlexure = rhoMin * b * slabThickness
         val asRequired = maxOf(
             rhoFinal * b * effectiveDepth,
-            rhoMin * b * effectiveDepth,
+            asMinFlexure,
             asMinDiaphragm
         )
 
