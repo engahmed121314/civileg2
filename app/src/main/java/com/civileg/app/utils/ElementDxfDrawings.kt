@@ -3602,7 +3602,12 @@ object ElementDxfDrawings {
             contentWidth = fit.paper.widthMm * fit.denominator,
             contentHeight = fit.paper.heightMm * fit.denominator,
             title = title,
-            subtitle = if (line1.isBlank()) "SCALE ${fit.scaleLabel}" else "$line1   SCALE ${fit.scaleLabel}",
+            // The scale goes in the title block's own SCALE field, not appended to line1. Appending it made the
+            // subtitle longer than the frame wraps, and the frame wraps a long subtitle at the word boundary nearest
+            // its middle - which cut line1 itself in two, so a phrase a reader looks for ("14 risers / 13 treads") was
+            // printed as two TEXT records. line1 stays one string here, and the scale a client reads is the field.
+            subtitle = line1,
+            scaleText = fit.scaleLabel,
             extraBottom = band.extra
         )
         var y = band.notesTop
