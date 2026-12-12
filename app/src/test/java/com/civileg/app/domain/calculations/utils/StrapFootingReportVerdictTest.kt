@@ -54,7 +54,7 @@ class StrapFootingReportVerdictTest {
         assertTrue("the verdict is a failure: $text", text.startsWith("STATUS: UNSAFE"))
         assertTrue("it names the refused row: $text", text.contains("Strap Beam Top Bar Placement"))
         assertTrue("it gives the reason: $text", text.contains("cannot be placed in a 400 mm section"))
-        assertTrue("it carries the clause and the assumed aggregate: $text", text.contains("ECP 203-2025 7-3-2-7-1, 20 mm nominal maximum aggregate assumed"))
+        assertTrue("it carries the clause and the assumed aggregate: $text", text.contains("ECP 203-2025 7-3-3-1, 20 mm nominal maximum aggregate assumed"))
         assertFalse("it must not claim compliance: $text", text.contains("Complies"))
         assertFalse("it must not read SAFE: $text", text.contains("STATUS: SAFE"))
     }

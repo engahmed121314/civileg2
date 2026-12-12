@@ -19,8 +19,8 @@ class ECPStrapFooting : StrapFootingDesign {
         private const val LF_DEAD = 1.4
         private const val LF_LIVE = 1.6
         private const val GAMMA_S = 1.15
-        /** Nominal maximum aggregate, mm. The app's existing assumption, not a design input: ECP 203-2025 7-3-2-7-1
-         *  makes the clear bar distance depend on it, so the refusal sentence names it. */
+        /** Nominal maximum aggregate, mm. The app's existing assumption, not a design input: the minimum clear
+         *  distance between adjacent bars depends on it, so the refusal sentence names it. */
         private const val STRAP_AGGREGATE_MM = 20.0
     }
 
@@ -60,13 +60,13 @@ class ECPStrapFooting : StrapFootingDesign {
             footingMinSteelRatio = ECP2025FootingRules.minSteelSectionRatio(inputs.fcu, inputs.fy),
             footingMinSteelAreaPerM = ECP2025FootingRules.MIN_BARS_AS_PER_M,
             footingNotThinnerThanColumn = true,
-            // ECP 203-2025 7-3-2-7-1: the clear distance between adjacent bars is the greater of the largest bar
-            // diameter, the equivalent bundle diameter and 1.5 x the nominal maximum aggregate. The clause is recorded
-            // at ECPFooting.kt:423-429, which cites it and says it is not applied on that path because the aggregate is
-            // not an input; it was not re-read from the print for this patch. The 20 mm aggregate is the app's existing
-            // assumption, so the basis string carries it into the sentence the refusal prints.
+            // ECP 203-2025 7-3-3-1, the minimum clear distance between bars: the greater of the largest single-bar
+            // diameter, the equivalent bundle diameter and 1.5 x the nominal maximum aggregate, per figure 7-2-أ
+            // for single bars. The clause is recorded at ECPFooting.kt:423-429, which says it is not applied on that
+            // path because the aggregate is not an input. The 20 mm aggregate is the app's existing assumption, so
+            // the basis string carries it into the sentence the refusal prints.
             clearSpacingMm = { dia -> maxOf(dia, 1.5 * STRAP_AGGREGATE_MM) },
-            clearSpacingBasis = "ECP 203-2025 7-3-2-7-1, ${STRAP_AGGREGATE_MM.toInt()} mm nominal maximum aggregate assumed"
+            clearSpacingBasis = "ECP 203-2025 7-3-3-1, ${STRAP_AGGREGATE_MM.toInt()} mm nominal maximum aggregate assumed"
         )
 
         val result = StrapFootingDesignEngine.design(codeInputs)
