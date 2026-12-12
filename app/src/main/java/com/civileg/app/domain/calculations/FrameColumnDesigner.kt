@@ -474,7 +474,10 @@ object FrameColumnDesigner {
             outOfPlaneNote = outNote,
             codeNotes = notes,
             warnings = warnings,
-            isSafe = pmOk && axialOk && steelOk && shearOk && outEvaluated && !outSlender
+            // A combination that puts the member in net tension is not a passed member: this page designs the
+            // compression pairs and has no tension check, so the verdict is withheld and the warning below says which
+            // combination and why. Not a computed tension failure - an assessment this page does not do.
+            isSafe = pmOk && axialOk && steelOk && shearOk && outEvaluated && !outSlender && tensionPair == null
         )
     }
 

@@ -293,6 +293,61 @@ class FrameColumnDesignTest {
         assertEquals("1.2DL + 1.0WL", col.governingCombination)
     }
 
+
+    // ── A tension pair beside a compression pair ────────────────────────────────────────────────────────────────
+    //
+    // The gap the two tests above leave: there the tension pair carries the largest shear, so the shear path forces the
+    // verdict down. Here the compression pair carries the largest shear and the tension pair carries a smaller one, so
+    // nothing in the verdict knows the tension combination exists. A leeward column under 1.2DL + 1.0WL beside
+    // 1.4DL + 1.6LL is exactly this shape.
+
+    private fun compressionOnly() = envelope(pair("1.4DL + 1.6LL", m = 10.0, compression = 300.0, v = 20.0))
+
+    private fun mixedEnvelope() = envelope(
+        pair("1.4DL + 1.6LL", m = 10.0, compression = 300.0, v = 20.0),
+        ConcurrentEndForces("1.2DL + 1.0WL", true, 30.0, +150.0, 12.0)
+    )
+
+    private fun design(env: MemberForceEnvelope) = FrameColumnDesigner.design(
+        columnMember(), nodes(), env, slenderness(SlendernessClass.Short), DesignCode.ECP, ColumnBracing.Braced
+    )
+
+    @Test
+    fun `a compression pair alone is accepted`() {
+        val col = design(compressionOnly())
+        assertNotNull(col)
+        assertTrue("a member with no tension combination must still pass", col!!.isSafe)
+    }
+
+    @Test
+    fun `a tension pair beside a compression pair is not accepted`() {
+        val col = design(mixedEnvelope())
+        assertNotNull(col)
+        assertFalse("a member in net tension under one combination cannot come back accepted", col!!.isSafe)
+        assertTrue(
+            "the tension combination must be named",
+            col.warnings.any { it.contains("1.2DL + 1.0WL") && it.contains("net tension") }
+        )
+        // Not a computed tension failure: the member was designed on its compression pairs, and the tension is named as a
+        // check this page does not do.
+        assertTrue(
+            "the verdict must read as an incomplete assessment, not a tension failure",
+            col.warnings.any { it.contains("tension check this page does not do") }
+        )
+    }
+
+    @Test
+    fun `the compression design is unchanged by the tension pair`() {
+        val control = design(compressionOnly())!!
+        val mixed = design(mixedEnvelope())!!
+        assertEquals(control.governingCombination, mixed.governingCombination)
+        assertEquals(control.numBars, mixed.numBars)
+        assertEquals(control.barDia, mixed.barDia, 1e-9)
+        assertEquals(control.asProvidedMm2, mixed.asProvidedMm2, 1e-9)
+        assertEquals(control.pmUtilization, mixed.pmUtilization, 1e-9)
+        assertEquals(control.designMomentKnM, mixed.designMomentKnM, 1e-9)
+    }
+
     @Test
     fun `a column whose largest shear sits on a tension pair has no pass`() {
         val member = columnMember()
