@@ -21,7 +21,7 @@ class BeamSteelTakeoffRefusalTest {
         stirrupDia: Double = 10.0, legs: Int = 2,
         supportSpacing: Double = 200.0, midSpacing: Double? = null, zone: Double = 0.0
     ) = BeamSteelTakeoff.of(
-        spanMm = span, widthMm = width, depthMm = depth,
+        spanMm = span, widthMm = width, depthMm = depth, coverMm = 50.0,
         bottomDiaMm = bottomDia, bottomCount = bottomCount,
         topDiaMm = topDia, topCount = topCount,
         stirrupDiaMm = stirrupDia, stirrupLegs = legs,
@@ -65,6 +65,7 @@ class BeamSteelTakeoffRefusalTest {
                 width = 250.0, depth = 600.0, span = 5.0,
                 bottomDiaMm = 16.0, bottomCount = 5, topDiaMm = 12.0, topCount = 2,
                 stirrupDiaMm = 10.0, stirrupLegs = 2, stirrupSpacingMm = 0.0,
+                coverMm = 50.0,
                 prices = MaterialPrices()
             )
             fail("a beam with no stirrup spacing produced quantities")

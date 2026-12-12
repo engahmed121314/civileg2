@@ -198,13 +198,16 @@ class BeamViewModel @Inject constructor(
         // items the sheet and the PDF are stamped PRELIMINARY and print that list; they never show a safe status.
         if (!res.isSafe && !forScreen) return null
         if (res.reinforcementBottom.numBars <= 0 || res.span <= 0.0) return null
+        // The design's own cover. A record saved before it existed draws no sheet: the results card names coverMm,
+        // and a sheet drawn at a cover the design did not use would print cut lengths 10 mm short at each end.
+        val designCoverMm = res.coverMm ?: return null
         val supportSpacing = if (res.stirrups.spacingAtSupport > 0.0) res.stirrups.spacingAtSupport else res.stirrups.spacing
         val section = com.civileg.app.utils.ElementDxfDrawings.beamSheet(
             title = "BEAM ${lastSupportType.displayNameEn}",
             widthMm = res.width,
             depthMm = res.depth,
             spanMm = res.span * 1000.0,
-            coverMm = com.civileg.app.domain.calculations.utils.BeamSteelTakeoff.SHEET_COVER_MM,
+            coverMm = designCoverMm,
             bottomDiaMm = res.reinforcementBottom.diameter.toDouble(),
             bottomCount = res.reinforcementBottom.numBars,
             topDiaMm = res.reinforcementTop.diameter.toDouble(),

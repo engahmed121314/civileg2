@@ -16,7 +16,7 @@ import org.junit.Test
  */
 class BeamStirrupZoneTakeoffTest {
     private val takeoff = BeamSteelTakeoff.of(
-        spanMm = 5000.0, widthMm = 250.0, depthMm = 600.0,
+        spanMm = 5000.0, widthMm = 250.0, depthMm = 600.0, coverMm = 50.0,
         bottomDiaMm = 16.0, bottomCount = 5,
         topDiaMm = 12.0, topCount = 2,
         stirrupDiaMm = 10.0, stirrupLegs = 2,
@@ -33,6 +33,7 @@ class BeamStirrupZoneTakeoffTest {
             bottomDiaMm = 16.0, bottomCount = 5,
             topDiaMm = 12.0, topCount = 2,
             stirrupDiaMm = 10.0, stirrupLegs = 2, stirrupSpacingMm = 200.0,
+            coverMm = 50.0,
             prices = MaterialPrices(),
             supportSpacingMm = 100.0, midSpacingMm = 200.0, supportZoneMm = 1250.0
         )
@@ -44,7 +45,7 @@ class BeamStirrupZoneTakeoffTest {
 
     @Test fun uniformSpacingGivesADifferentCountSoTheTestCanFail() {
         val uniform = BeamSteelTakeoff.of(
-            spanMm = 5000.0, widthMm = 250.0, depthMm = 600.0,
+            spanMm = 5000.0, widthMm = 250.0, depthMm = 600.0, coverMm = 50.0,
             bottomDiaMm = 16.0, bottomCount = 5,
             topDiaMm = 12.0, topCount = 2,
             stirrupDiaMm = 10.0, stirrupLegs = 2,

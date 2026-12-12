@@ -2523,6 +2523,9 @@ class CalculatorEngine @Inject constructor(
             spanMm = span * 1000.0,
             widthMm = width,
             depthMm = height,
+            // The cover the beam was designed with, not the sheet's constant: the stored steelWeight is a number on
+            // this design and has to be weighed at the cover this design used.
+            coverMm = cover,
             bottomDiaMm = bottomRes.barDiameter,
             bottomCount = (bottomRes.numberOfBars - bentUpCount).coerceAtLeast(0),
             topDiaMm = topRes.barDiameter,

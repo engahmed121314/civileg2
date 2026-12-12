@@ -10,7 +10,8 @@ import org.junit.Test
  */
 class BeamSteelTakeoffTest {
     private val takeoff = BeamSteelTakeoff.of(
-        spanMm = 5000.0, widthMm = 250.0, depthMm = 600.0, coverMm = BeamSteelTakeoff.SHEET_COVER_MM,
+        // 50 mm is the SBC design cover and this fixture is an SBC beam: the takeoff is weighed at the design's cover.
+        spanMm = 5000.0, widthMm = 250.0, depthMm = 600.0, coverMm = 50.0,
         bottomDiaMm = 16.0, bottomCount = 5,
         topDiaMm = 12.0, topCount = 2,
         stirrupDiaMm = 10.0, stirrupLegs = 2,

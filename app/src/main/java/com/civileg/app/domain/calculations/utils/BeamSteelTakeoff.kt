@@ -24,9 +24,6 @@ import kotlin.math.ceil
  */
 object BeamSteelTakeoff {
 
-    /** The cover the beam sheet draws with. The takeoff weighs the drawn bar, so it uses the drawn cover. */
-    const val SHEET_COVER_MM = 50.0
-
     /**
      * Why a takeoff could not be produced. A missing input stops the quantity; it never becomes a default.
      * The page shows [message], which is the user's sentence, not an exception text.
@@ -68,12 +65,16 @@ object BeamSteelTakeoff {
      * The takeoff of the beam the sheet draws. The support-zone rule and the cover are the sheet's own, so
      * the schedule, its total, the results card and the BOQ are one arithmetic: the zone is L/4 when the
      * design gives none, exactly as the sheet has always drawn it.
+     *
+     * [coverMm] has no default: the cover is the design's own (BeamResult.coverMm, 40 mm on ECP and ACI and 50 mm on
+     * SBC), and a takeoff that quietly took a constant instead would weigh a different beam from the one designed. A
+     * caller that does not know the cover must say so by refusing, not by omitting the argument.
      */
     fun of(
         spanMm: Double,
         widthMm: Double,
         depthMm: Double,
-        coverMm: Double = SHEET_COVER_MM,
+        coverMm: Double,
         bottomDiaMm: Double,
         bottomCount: Int,
         topDiaMm: Double = 0.0,
