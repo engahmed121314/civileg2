@@ -67,7 +67,7 @@ class SBCAdvancedSlab {
 
         // SBC 304 Flat plate minimum thickness (mm) — Table 8.3.1.1
         private const val FLAT_PLATE_MIN_THICKNESS = 200.0
-        private const val RIB_MIN_WIDTH = 100.0                   // mm, SBC 304-8.12
+        private const val RIB_MIN_WIDTH = 100.0                   // mm, SBC 304-CR-18 9.8.1.2
         private const val RIB_MAX_SPACING = 900.0                 // mm center-to-center
         private const val TOPPING_MIN_THICKNESS = 50.0            // mm
 
@@ -669,7 +669,7 @@ class SBCAdvancedSlab {
         val fcPrime = FCU_TO_FC_PRIME_FACTOR * fcu
         codeNotes.add(String.format("fcu=%.0f MPa → fc'=%.1f MPa (SBC conversion)", fcu, fcPrime))
 
-        // SBC 304 §8.12: Validate rib dimensions
+        // SBC 304-CR-18 9.8.1.2 (rib width), 9.8.1.3 (rib depth against 3.5 x minimum width)
         if (ribWidth < RIB_MIN_WIDTH) {
             warnings.add(String.format("SBC 304 9.8.1.2: Rib width %.0f mm < minimum %.0f mm", ribWidth, RIB_MIN_WIDTH))
         }
@@ -677,15 +677,18 @@ class SBCAdvancedSlab {
             warnings.add(String.format("SBC 304 §8.12.1: Rib spacing %.0f mm > maximum %.0f mm", ribSpacing, RIB_MAX_SPACING))
         }
 
-        val ribDepth = totalThickness - blockHeight
-        val clearRibDepth = totalThickness - TOPPING_MIN_THICKNESS
-        if (ribDepth > 3.5 * ribWidth) {
-            warnings.add(String.format("SBC 304 9.8.1.3: Rib depth/h (%.1f) > 3.5 — design as beam", ribDepth / ribWidth))
+        // The web runs from the soffit to the underside of the topping, so its depth IS the block height.
+        // totalThickness - blockHeight is the topping, and it is computed once below under that name.
+        val ribDepth = blockHeight
+        // 9.8.1.3 limits the OVERALL depth of the rib, measured from the top of the slab to the soffit, which is
+        // the total thickness - not the stem depth the section is designed on.
+        if (totalThickness > 3.5 * ribWidth) {
+            warnings.add(String.format("SBC 304 9.8.1.3: Rib overall depth/h (%.1f) > 3.5 — design as beam", totalThickness / ribWidth))
         }
 
         val toppingThickness = totalThickness - blockHeight
         if (toppingThickness < TOPPING_MIN_THICKNESS) {
-            warnings.add("SBC 304 §8.12.1: Topping thickness %.0f mm < minimum %.0f mm"
+            warnings.add("SBC 304-CR-18 9.8.2.1.1: Topping thickness %.0f mm < minimum %.0f mm"
                 .format(toppingThickness, TOPPING_MIN_THICKNESS))
         }
 
@@ -743,7 +746,10 @@ class SBCAdvancedSlab {
         codeNotes.add(String.format("NA in %s: As_req = %.0f mm² per rib", 
             if (isInFlange) "flange" else "web", asRequired))
 
-        // Minimum reinforcement per rib (SBC 304-8.12)
+        // Minimum reinforcement per rib. SBC 304-CR-18 9.8 gives no rib minimum of its own: a rib is a
+        // one-way flexural member, and 9.8.1.8 sends joist construction that misses 9.8.1.1 to 9.8.1.4 to be
+        // designed as slabs and beams. The 0.0018 below is therefore an app floor on the web area, not a
+        // printed ratio, and no clause number is cited for it.
         val ribConcreteArea = ribWidth * ribDepth
         val asMinPerRib = max(MIN_REIN_RATIO * ribConcreteArea, 2.0 * PI * 10.0 * 10.0 / 4.0)
         val asRequiredPerRib = max(asRequired, asMinPerRib)
