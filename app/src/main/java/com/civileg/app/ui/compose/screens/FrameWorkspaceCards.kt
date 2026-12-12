@@ -1,0 +1,678 @@
+package com.civileg.app.ui.compose.screens
+
+import com.civileg.app.ui.theme.FrameCanvasColors
+import com.civileg.app.ui.theme.FrameCanvasType
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.civileg.app.domain.entities.ConcreteMemberDesignResult
+import com.civileg.app.domain.entities.FrameMember
+import com.civileg.app.domain.entities.FrameMemberType
+import com.civileg.app.domain.entities.FrameNode
+import com.civileg.app.domain.entities.SteelMemberDesignResult
+import com.civileg.app.ui.components.AppText
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.min
+
+/**
+ * The member cards of the frames workspace.
+ *
+ * One row, three cards, no scrolling: the collapsed card carries the member's name, its material and section, its
+ * governing moment and one utilisation bar, and expands over a scrim for the full design row set. Every number here
+ * is read off the design result the engine produced; a member the engine could not assess says so instead of
+ * printing a zero.
+ */
+
+/** One member with whichever design result the engine produced for it. */
+data class FrameMemberCardModel(
+    val member: FrameMember,
+    val concrete: ConcreteMemberDesignResult? = null,
+    val steel: SteelMemberDesignResult? = null
+)
+
+fun frameMemberCards(
+    members: List<FrameMember>,
+    concreteResults: List<ConcreteMemberDesignResult>,
+    steelResults: List<SteelMemberDesignResult>
+): List<FrameMemberCardModel> {
+    val cards = ArrayList<FrameMemberCardModel>()
+    for (member in members) {
+        val concrete = concreteResults.firstOrNull { it.memberId == member.id }
+        val steel = steelResults.firstOrNull { it.memberId == member.id }
+        if (concrete == null && steel == null) continue
+        cards.add(FrameMemberCardModel(member, concrete, steel))
+    }
+    return cards
+}
+
+private val CardBackground = FrameCanvasColors.card
+private val CardBorder = FrameCanvasColors.line
+private val CardValue = FrameCanvasColors.textOnDarkBright
+private val CardMuted = FrameCanvasColors.textMutedOnDark
+private val BarTrack = FrameCanvasColors.barTrack
+private val BarSafe = FrameCanvasColors.barSafe
+private val BarWatch = FrameCanvasColors.amber
+private val BarOver = FrameCanvasColors.barOver
+private val SafeGreen = FrameCanvasColors.success
+
+private fun utilisationColor(ratio: Double, safe: Boolean): Color = when {
+    !safe || ratio > 1.0 -> BarOver
+    ratio >= 0.85 -> BarWatch
+    else -> BarSafe
+}
+
+/** The material and section line under the member name. */
+private fun sectionLine(card: FrameMemberCardModel): String {
+    val steel = card.steel
+    if (steel != null) return "ستيل · ${steel.selectedSection}"
+    val concrete = card.concrete
+    val section = concrete?.section
+    if (section != null) {
+        return "خرسانة · ${section.width.roundToText()}×${section.depth.roundToText()}"
+    }
+    return "خرسانة"
+}
+
+private fun Double.roundToText(): String = String.format(Locale.ROOT, "%.0f", this)
+
+private fun governingMoment(card: FrameMemberCardModel): Double? {
+    card.steel?.let { return it.maxMoment }
+    card.concrete?.let { return it.maxMoment }
+    return null
+}
+
+private fun governingUtilisation(card: FrameMemberCardModel): Pair<Double, String>? {
+    val steel = card.steel
+    if (steel != null) {
+        val ratio = if (steel.combinedUtilization > 0.0) steel.combinedUtilization else steel.flexuralUtilization
+        return ratio to "مزدوج"
+    }
+    val concrete = card.concrete ?: return null
+    val column = concrete.column
+    if (column != null && column.assessed) {
+        val ratio = maxOf(column.pmUtilization, column.axialUtilization, column.shearUtilization)
+        return ratio to "الانحناء"
+    }
+    return concrete.momentUtilization to "الانحناء"
+}
+
+@Composable
+fun FrameMemberCardStrip(
+    cards: List<FrameMemberCardModel>,
+    nodes: List<FrameNode>,
+    hasResults: Boolean,
+    onExpand: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    if (!hasResults || cards.isEmpty()) {
+        Box(
+            modifier = modifier
+                .fillMaxWidth()
+                .height(76.dp)
+                .padding(horizontal = 12.dp)
+                .border(1.dp, CardBorder, RoundedCornerShape(14.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            AppText(
+                text = if (hasResults) "لا توجد أعضاء مصممة بعد" else "صف النتائج — يظهر بعد الحل",
+                color = CardMuted,
+                fontSize = FrameCanvasType.value
+            )
+        }
+        return
+    }
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        for (card in cards.take(3)) {
+            FrameMemberCard(
+                card = card,
+                nodes = nodes,
+                modifier = Modifier.weight(1f),
+                onExpand = { onExpand(card.member.id) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun FrameMemberCard(
+    card: FrameMemberCardModel,
+    nodes: List<FrameNode>,
+    modifier: Modifier = Modifier,
+    onExpand: () -> Unit
+) {
+    val utilisation = governingUtilisation(card)
+    val safe = card.steel?.isSafe ?: card.concrete?.isSafe ?: false
+    Surface(
+        modifier = modifier
+            .height(150.dp)
+            .clickable { onExpand() },
+        color = CardBackground,
+        shape = RoundedCornerShape(14.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, CardBorder)
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ExpandGlyph(color = CardMuted, modifier = Modifier.size(12.dp))
+                Spacer(Modifier.weight(1f))
+                if (safe) {
+                    Icon(
+                        Icons.Default.CheckCircle,
+                        contentDescription = null,
+                        tint = SafeGreen,
+                        modifier = Modifier.size(13.dp)
+                    )
+                } else {
+                    Icon(
+                        Icons.Default.Warning,
+                        contentDescription = null,
+                        tint = BarWatch,
+                        modifier = Modifier.size(13.dp)
+                    )
+                }
+                Spacer(Modifier.width(3.dp))
+                AppText(
+                    text = frameMemberDisplayName(card.member),
+                    color = CardValue,
+                    fontSize = FrameCanvasType.subtitle,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            AppText(
+                text = sectionLine(card),
+                color = CardMuted,
+                fontSize = FrameCanvasType.caption,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 1.dp)
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(38.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                MiniSectionGlyph(card = card, modifier = Modifier.fillMaxWidth(0.62f).height(36.dp))
+            }
+            Row(verticalAlignment = Alignment.Bottom) {
+                AppText(
+                    text = governingMoment(card)?.let { String.format(Locale.ROOT, "%.1f", it) } ?: "—",
+                    color = CardValue,
+                    fontSize = FrameCanvasType.value,
+                    fontWeight = FontWeight.Bold
+                )
+                AppText(
+                    text = " kN·m",
+                    color = CardMuted,
+                    fontSize = FrameCanvasType.micro
+                )
+                Spacer(Modifier.weight(1f))
+                AppText("M", color = CardMuted, fontSize = FrameCanvasType.micro)
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(top = 3.dp)
+            ) {
+                AppText(
+                    text = utilisation?.let { String.format(Locale.ROOT, "%.0f%%", it.first * 100) } ?: "—",
+                    color = if (utilisation == null) CardMuted
+                    else utilisationColor(utilisation.first, safe),
+                    fontSize = FrameCanvasType.label,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.width(4.dp))
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(4.dp)
+                        .background(BarTrack, RoundedCornerShape(2.dp))
+                ) {
+                    val fraction = (utilisation?.first ?: 0.0).coerceIn(0.0, 1.0).toFloat()
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(fraction)
+                            .fillMaxHeight()
+                            .background(
+                                if (utilisation == null) BarTrack
+                                else utilisationColor(utilisation.first, safe),
+                                RoundedCornerShape(2.dp)
+                            )
+                    )
+                }
+                Spacer(Modifier.width(4.dp))
+                AppText(
+                    text = utilisation?.second ?: "—",
+                    color = CardMuted,
+                    fontSize = FrameCanvasType.micro,
+                    maxLines = 1
+                )
+            }
+        }
+    }
+}
+
+/** The small section drawing on a collapsed card: a bar cage for concrete, an I shape for steel. */
+@Composable
+private fun MiniSectionGlyph(card: FrameMemberCardModel, modifier: Modifier = Modifier) {
+    val concrete = card.concrete
+    val steel = card.steel
+    Canvas(modifier = modifier) {
+        if (steel != null) {
+            val w = size.width * 0.55f
+            val h = size.height
+            val cx = size.width / 2f
+            val flange = h * 0.16f
+            val web = w * 0.22f
+            val path = Path().apply {
+                moveTo(cx - w / 2f, size.height - h)
+                lineTo(cx + w / 2f, size.height - h)
+                lineTo(cx + w / 2f, size.height - h + flange)
+                lineTo(cx + web / 2f, size.height - h + flange)
+                lineTo(cx + web / 2f, size.height - flange)
+                lineTo(cx + w / 2f, size.height - flange)
+                lineTo(cx + w / 2f, size.height)
+                lineTo(cx - w / 2f, size.height)
+                lineTo(cx - w / 2f, size.height - flange)
+                lineTo(cx - web / 2f, size.height - flange)
+                lineTo(cx - web / 2f, size.height - h + flange)
+                lineTo(cx - w / 2f, size.height - h + flange)
+                close()
+            }
+            drawPath(path, color = FrameCanvasColors.memberSteel, style = Stroke(width = 2.4f))
+            return@Canvas
+        }
+        val section = concrete?.section
+        val b = section?.width ?: 300.0
+        val d = section?.depth ?: 600.0
+        val isColumn = card.member.memberType == FrameMemberType.Column
+        val aspect = if (isColumn) 1f else (b / d).toFloat().coerceIn(0.35f, 2.4f)
+        val boxH = size.height * 0.92f
+        val boxW = min(size.width * 0.9f, boxH * aspect)
+        val left = size.width / 2f - boxW / 2f
+        val top = size.height / 2f - boxH / 2f
+        drawRoundRect(
+            color = FrameCanvasColors.memberConcrete,
+            topLeft = Offset(left, top),
+            size = Size(boxW, boxH),
+            cornerRadius = CornerRadius(3f, 3f),
+            style = Stroke(width = 2f)
+        )
+        // The bars the design result placed: corner bars plus one mid bar per face when the count allows.
+        val bars = concrete?.let { maxOf(it.numBarsTop, it.numBarsBot) } ?: 4
+        val corners = listOf(
+            Offset(left + boxW * 0.22f, top + boxH * 0.18f),
+            Offset(left + boxW * 0.78f, top + boxH * 0.18f),
+            Offset(left + boxW * 0.22f, top + boxH * 0.82f),
+            Offset(left + boxW * 0.78f, top + boxH * 0.82f)
+        )
+        for (point in corners) {
+            drawCircle(color = FrameCanvasColors.memberSteel, radius = 2.4f, center = point)
+        }
+        if (bars > 4) {
+            drawCircle(
+                color = FrameCanvasColors.memberSteel,
+                radius = 2.4f,
+                center = Offset(left + boxW * 0.5f, top + boxH * 0.82f)
+            )
+        }
+    }
+}
+
+/** The expanded card: the full design row set for one member, over a scrim that closes it. */
+@Composable
+fun FrameMemberExpandedCard(
+    card: FrameMemberCardModel,
+    nodes: List<FrameNode>,
+    onDismiss: () -> Unit
+) {
+    val geometry = frameGeometryOf(nodes)
+    val member = card.member
+    val nodeI = nodes.firstOrNull { it.id == member.nodeI }
+    val nodeJ = nodes.firstOrNull { it.id == member.nodeJ }
+    val storey = storeyIndex(listOfNotNull(nodeI?.y, nodeJ?.y).minOrNull() ?: 0.0, geometry.levels)
+    val kind = when (member.memberType) {
+        FrameMemberType.Column -> "عمود"
+        FrameMemberType.Brace -> "عنصر مائل"
+        else -> "كمرة"
+    }
+    val lengthMm = (member.getLength(nodes) * 1000.0).toInt()
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(FrameCanvasColors.scrim.copy(alpha = 0.55f))
+            .clickable { onDismiss() },
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth(0.94f)
+                .heightIn(max = 520.dp)
+                .pointerInput(Unit) { detectTapGestures { } },
+            color = FrameCanvasColors.panel,
+            shape = RoundedCornerShape(20.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, CardBorder)
+        ) {
+            Column(
+                modifier = Modifier
+                    .padding(14.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = FrameCanvasColors.raisedStrong,
+                        modifier = Modifier.size(30.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.Default.Close,
+                                contentDescription = "إغلاق",
+                                tint = CardValue,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Column(horizontalAlignment = Alignment.End) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            AppText(
+                                text = frameMemberDisplayName(member),
+                                color = CardValue,
+                                fontSize = FrameCanvasType.headline,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            AppText(
+                                text = "$kind · طابق $storey",
+                                color = CardMuted,
+                                fontSize = FrameCanvasType.body
+                            )
+                        }
+                        AppText(
+                            text = if (card.steel != null) {
+                                "ستيل · ${card.steel.selectedSection} · L $lengthMm مم"
+                            } else {
+                                val section = card.concrete?.section
+                                val fcu = section?.fcu ?: 0.0
+                                val width = section?.width ?: 0.0
+                                val depth = section?.depth ?: 0.0
+                                "خرسانة مسلحة · ${width.roundToText()}×${depth.roundToText()} · f'c ${fcu.roundToText()} MPa"
+                            },
+                            color = CardMuted,
+                            fontSize = FrameCanvasType.label
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(10.dp))
+
+                val steel = card.steel
+                val concrete = card.concrete
+                if (steel != null) {
+                    Row {
+                        Column(modifier = Modifier.weight(1f)) {
+                            DesignValueRow("M", "kN·m", String.format(Locale.ROOT, "%.1f", steel.maxMoment))
+                            DesignValueRow("V", "kN", String.format(Locale.ROOT, "%.1f", steel.maxShear))
+                            DesignValueRow("N", "kN", String.format(Locale.ROOT, "%.1f", steel.axialForce))
+                            DesignValueRow("الوزن", "kg/m", String.format(Locale.ROOT, "%.1f", steel.sectionWeight))
+                            DesignValueRow(
+                                "Ix / Sx",
+                                "",
+                                String.format(Locale.ROOT, "%.0f / %.0f", steel.sectionIx, steel.sectionSx)
+                            )
+                            DesignValueRow("المقطع", "", steel.selectedSection)
+                            Spacer(Modifier.height(6.dp))
+                            UtilisationRow("الانحناء", steel.flexuralUtilization, steel.isSafe)
+                            UtilisationRow("القص", steel.shearUtilization, steel.isSafe)
+                            UtilisationRow("المحوري", steel.axialUtilization, steel.isSafe)
+                            UtilisationRow("الإجهاد المزدوج", steel.combinedUtilization, steel.isSafe)
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        Surface(
+                            color = FrameCanvasColors.canvas,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .widthIn(min = 120.dp, max = 150.dp)
+                                .height(200.dp)
+                        ) {
+                            Box(modifier = Modifier.padding(6.dp)) {
+                                com.civileg.app.ui.compose.components.drawings.FrameSteelSectionDrawing(
+                                    result = steel,
+                                    memberLengthMm = lengthMm.toDouble(),
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+                        }
+                    }
+                    if (steel.warnings.isNotEmpty()) {
+                        Spacer(Modifier.height(8.dp))
+                        for (warning in steel.warnings) {
+                            AppText(
+                                text = "• $warning",
+                                color = BarWatch,
+                                fontSize = FrameCanvasType.caption,
+                                modifier = Modifier.padding(bottom = 2.dp)
+                            )
+                        }
+                    }
+                } else if (concrete != null) {
+                    val column = concrete.column
+                    Row {
+                        Column(modifier = Modifier.weight(1f)) {
+                            if (column != null && !column.assessed) {
+                                AppText(
+                                    text = "لم يتم تقييم هذا العمود: ${column.reason}",
+                                    color = BarWatch,
+                                    fontSize = FrameCanvasType.label
+                                )
+                            } else if (column != null) {
+                                DesignValueRow("M", "kN·m", String.format(Locale.ROOT, "%.1f", column.momentKnM))
+                                DesignValueRow("V", "kN", String.format(Locale.ROOT, "%.1f", column.shearKn))
+                                DesignValueRow("N", "kN", String.format(Locale.ROOT, "%.1f", column.axialKn))
+                                DesignValueRow(
+                                    "الحديد المطلوب",
+                                    "cm²",
+                                    String.format(Locale.ROOT, "%.1f", column.asRequiredMm2 / 100.0)
+                                )
+                                DesignValueRow(
+                                    "التسليح",
+                                    "",
+                                    "${column.numBars}Φ${column.barDia.roundToText()}"
+                                )
+                                DesignValueRow(
+                                    "الكانات",
+                                    "",
+                                    "Φ${column.tiesDia.roundToText()} @ ${column.tiesSpacingMm.roundToText()} mm"
+                                )
+                                Spacer(Modifier.height(6.dp))
+                                UtilisationRow("الانحناء", column.pmUtilization, column.isSafe)
+                                UtilisationRow("القص", column.shearUtilization, column.isSafe)
+                                if (column.axialAssessed) {
+                                    UtilisationRow("المحوري", column.axialUtilization, column.isSafe)
+                                } else {
+                                    AppText(
+                                        text = "المحوري غير محقق (e > max(0.05t, 20 mm))",
+                                        color = CardMuted,
+                                        fontSize = FrameCanvasType.caption
+                                    )
+                                }
+                            } else {
+                                DesignValueRow("M", "kN·m", String.format(Locale.ROOT, "%.1f", concrete.maxMoment))
+                                DesignValueRow("V", "kN", String.format(Locale.ROOT, "%.1f", concrete.maxShear))
+                                DesignValueRow("N", "kN", String.format(Locale.ROOT, "%.1f", concrete.axialForce))
+                                DesignValueRow(
+                                    "الحديد المطلوب",
+                                    "cm²",
+                                    String.format(Locale.ROOT, "%.1f", concrete.asRequired / 100.0)
+                                )
+                                DesignValueRow(
+                                    "سفلي / علوي",
+                                    "",
+                                    "${concrete.numBarsBot}Φ${concrete.barDia.roundToText()} / " +
+                                        "${concrete.numBarsTop}Φ${concrete.barDia.roundToText()}"
+                                )
+                                DesignValueRow(
+                                    "الكانات",
+                                    "",
+                                    "Φ${concrete.stirrupDia.roundToText()} @ ${concrete.stirrupSpacing.roundToText()} mm"
+                                )
+                                Spacer(Modifier.height(6.dp))
+                                UtilisationRow("الانحناء", concrete.momentUtilization, concrete.isSafe)
+                                UtilisationRow("القص", concrete.shearUtilization, concrete.isSafe)
+                            }
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        Surface(
+                            color = FrameCanvasColors.canvas,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .widthIn(min = 120.dp, max = 150.dp)
+                                .height(200.dp)
+                        ) {
+                            Box(modifier = Modifier.padding(6.dp)) {
+                                com.civileg.app.ui.compose.components.drawings.FrameRebarSectionDrawing(
+                                    result = concrete,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+                        }
+                    }
+                    if (concrete.warnings.isNotEmpty()) {
+                        Spacer(Modifier.height(8.dp))
+                        for (warning in concrete.warnings) {
+                            AppText(
+                                text = "• $warning",
+                                color = BarWatch,
+                                fontSize = FrameCanvasType.caption,
+                                modifier = Modifier.padding(bottom = 2.dp)
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                AppText(
+                    text = "اضغط على أي مكان خارج الكارت للإغلاق",
+                    color = CardMuted,
+                    fontSize = FrameCanvasType.caption,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DesignValueRow(label: String, unit: String, value: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        AppText(
+            text = value + if (unit.isBlank()) "" else " $unit",
+            color = CardValue,
+            fontSize = FrameCanvasType.body,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Spacer(Modifier.weight(1f))
+        AppText(text = label, color = CardMuted, fontSize = FrameCanvasType.caption, maxLines = 1)
+    }
+}
+
+@Composable
+private fun UtilisationRow(label: String, ratio: Double, safe: Boolean) {
+    val color = utilisationColor(ratio, safe)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        AppText(
+            text = String.format(Locale.ROOT, "%.0f%%", ratio * 100),
+            color = color,
+            fontSize = FrameCanvasType.label,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(Modifier.width(6.dp))
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(5.dp)
+                .background(BarTrack, RoundedCornerShape(3.dp))
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(ratio.coerceIn(0.0, 1.0).toFloat())
+                    .fillMaxHeight()
+                    .background(color, RoundedCornerShape(3.dp))
+            )
+        }
+        Spacer(Modifier.width(6.dp))
+        AppText(text = label, color = CardMuted, fontSize = FrameCanvasType.caption, maxLines = 1)
+    }
+}
+
+/** Two corner brackets: the card opens, drawn here so the page depends on no icon the app does not resolve. */
+@Composable
+private fun ExpandGlyph(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val arm = size.minDimension * 0.42f
+        val stroke = 1.6f
+        drawLine(color, Offset(0f, arm), Offset(0f, 0f), strokeWidth = stroke)
+        drawLine(color, Offset(0f, 0f), Offset(arm, 0f), strokeWidth = stroke)
+        drawLine(color, Offset(size.width - arm, size.height), Offset(size.width, size.height), strokeWidth = stroke)
+        drawLine(color, Offset(size.width, size.height), Offset(size.width, size.height - arm), strokeWidth = stroke)
+    }
+}
