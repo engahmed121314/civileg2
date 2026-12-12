@@ -29,6 +29,7 @@ import androidx.navigation.compose.rememberNavController
 import com.civileg.app.ui.compose.components.ProfessionalBottomNavBar
 import com.civileg.app.ui.compose.components.ProfessionalNavigationRail
 import com.civileg.app.ui.compose.screens.*
+import com.civileg.app.ui.publishTestTagsAsResourceIds
 import com.civileg.app.ui.responsive.LocalWindowSize
 import com.civileg.app.ui.responsive.WindowWidthClass
 import com.civileg.app.ui.responsive.dimens
@@ -110,7 +111,7 @@ class MainActivity : ComponentActivity() {
 
             CivilEngineerPremiumTheme(darkTheme = darkTheme) {
                 Surface(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().publishTestTagsAsResourceIds(),
                     color = MaterialTheme.colorScheme.background
                 ) {
                     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
