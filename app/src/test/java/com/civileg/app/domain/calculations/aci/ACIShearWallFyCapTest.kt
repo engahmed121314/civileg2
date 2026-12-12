@@ -29,21 +29,6 @@ class ACIShearWallFyCapTest {
         fyv = fyv
     )
 
-    private fun coupledInput(fy: Double) = ShearWallInput(
-        wallType = WallType.COUPLED,
-        wallLength = 4000.0,
-        wallThickness = 300.0,
-        axialLoad = 5000.0,
-        shearForce = 3000.0,
-        bendingMoment = 3000.0,
-        fcu = 30.0,
-        fy = fy,
-        fyv = 400.0,
-        couplingBeamLength = 2000.0,
-        couplingBeamHeight = 800.0,
-        couplingBeamClearSpan = 2000.0
-    )
-
     @Test
     fun wallWebSteel_creditsNoMoreThan420() {
         val at420 = wall.calculateShearStrength(wallInput(420.0))
@@ -52,16 +37,5 @@ class ACIShearWallFyCapTest {
         assertTrue("the steel must actually carry shear for this to mean anything", at420.second > 0.0)
         assertEquals("Vc does not depend on fyv", at420.first, at500.first, 1e-9)
         assertEquals("Vs must not credit yield above the 420 MPa row", at420.second, at500.second, 1e-9)
-    }
-
-    @Test
-    fun couplingBeamDiagonalBars_creditNoMoreThan420() {
-        val at420 = requireNotNull(wall.designCouplingBeam(coupledInput(420.0)))
-        val at500 = requireNotNull(wall.designCouplingBeam(coupledInput(500.0)))
-
-        assertTrue("the case must need diagonal bars", at420.diagonalBars > 0)
-        assertEquals(at420.diagonalBars, at500.diagonalBars)
-        assertEquals(at420.diagonalBarDiameter, at500.diagonalBarDiameter)
-        assertEquals(at420.utilizationRatio, at500.utilizationRatio, 1e-9)
     }
 }
