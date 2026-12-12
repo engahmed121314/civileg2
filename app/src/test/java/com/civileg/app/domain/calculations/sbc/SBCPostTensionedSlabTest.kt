@@ -103,7 +103,8 @@ class SBCPostTensionedSlabTest {
     @Test
     fun continuousEdges_areRefusedNotApproximated() {
         val msg = refusal { design(slab(sup = supports(EdgeCondition.CONTINUOUS))) }
-        assertTrue(msg.contains("8.6.2.4"))
+        assertTrue(msg.contains("secondary moments of the tendon profile"))
+        assertFalse(msg.contains("8.6.2.4"), "the refusal names the missing requirement and cites no clause for it")
     }
 
     @Test

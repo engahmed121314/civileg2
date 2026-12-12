@@ -18,7 +18,9 @@ import kotlin.math.sqrt
  * [SlabType.PostTensioned.eccentricity] is the tendon's distance below the section centroid at midspan, mm.
  *
  * Scope: one simply supported strip per metre across the short span. Continuous or fixed ends need the secondary moments of the actual tendon profile
- * (8.6.2.4, statically indeterminate prestress), which are not implemented, so they are refused rather than approximated.
+ * (statically indeterminate prestress), which are not implemented, so they are refused rather than approximated.
+ * No clause in the concrete code states this requirement, so none is cited for it: the requirement is named by
+ * subject and left without a number rather than given one it does not have.
  *
  * Checks, all from the entered values:
  *  - Geometry: the tendon must fit inside the section (h/2 - cover - 10 mm).
@@ -30,7 +32,8 @@ import kotlin.math.sqrt
  *    or 20.3.2.3.2 (unbonded, with the span/dp branches and the fpe + 420 and 0.90 fpu caps), phi from the tendon strain (Table 21.2.2), phi Mn >= Mu.
  *    Without the tendon area and fpu this is NOT ASSESSED and the verdict stays incomplete.
  *  - Bonded reinforcement for unbonded tendons: As = Table 7.6.1.1 minimum (24.4.3.2), designed as ordinary bars.
- *  - Shear: 22.5.6.1 for nonprestressed members with d = max(0.8h, dp); the prestress contribution of 22.5.5.2 is not taken (conservative).
+ *  - Shear: 22.5.6.1 for nonprestressed members with d = max(0.8h, dp); the prestress contribution of 22.5.8.2, which
+ *    is the Vc for prestressed members and carries Table 22.5.8.2, is not taken (conservative).
  *  - Balanced load 8 Pe e / l^2 and the elastic camber are reported as information. Deflection acceptance is NOT ASSESSED (24.2 not implemented).
  */
 internal object SBCPostTensionedSlab {
@@ -45,7 +48,7 @@ internal object SBCPostTensionedSlab {
         InputGuard.nonNegative("liveLoad", live)
         val edges = listOf(slab.supportConditions.edgeA, slab.supportConditions.edgeB, slab.supportConditions.edgeC, slab.supportConditions.edgeD)
         require(edges.all { it == EdgeCondition.SIMPLY_SUPPORTED }) {
-            "Post-tensioned slab: only simply supported edges are implemented; continuous or fixed ends need the secondary moments of the tendon profile (8.6.2.4) / الأطراف المستمرة تحتاج عزوم ثانوية غير مطبقة"
+            "Post-tensioned slab: only simply supported edges are implemented; continuous or fixed ends need the secondary moments of the tendon profile / الأطراف المستمرة تحتاج عزوم ثانوية غير مطبقة"
         }
         require(slab.tendonType != TendonType.EXTERNAL) {
             "Post-tensioned slab: external tendons are not implemented (no deviator geometry, no second-order effects) / الشد الخارجي غير مطبق"
@@ -166,8 +169,8 @@ internal object SBCPostTensionedSlab {
         val vu = maxOf(wu * lx / 2.0 - wu * dShear / 1000.0, 0.0)
         val shearFail = vu > phiVc
         if (shearFail) warn(failures,
-            "القص: Vu ${f(vu)} kN/m على مسافة d من وجه الركيزة يتجاوز phi Vc ${f(phiVc)} kN/m (22.5.6.1، جدول 21.2.1؛ ولا تُحسب مساهمة السبق 22.5.5.2): زِد السمك",
-            "Shear: Vu ${f(vu)} kN/m at d from the support face exceeds phi Vc ${f(phiVc)} kN/m (22.5.6.1, Table 21.2.1; the prestress contribution of 22.5.5.2 is not taken): increase the thickness")
+            "القص: Vu ${f(vu)} kN/m على مسافة d من وجه الركيزة يتجاوز phi Vc ${f(phiVc)} kN/m (22.5.6.1، جدول 21.2.1؛ ولا تُحسب مساهمة السبق 22.5.8.2): زِد السمك",
+            "Shear: Vu ${f(vu)} kN/m at d from the support face exceeds phi Vc ${f(phiVc)} kN/m (22.5.6.1, Table 21.2.1; the prestress contribution of 22.5.8.2 is not taken): increase the thickness")
 
         // 6. Balanced load and camber, information only
         val wBal = 8.0 * pe * (e / 1000.0) / (lx * lx)

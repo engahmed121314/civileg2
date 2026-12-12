@@ -1197,7 +1197,8 @@ class SBCAdvancedSlab {
         val vcBeta1 = 0.33 * sqrt(fcPrime)
         val phiVcBeta1 = PHI_SHEAR * vcBeta1 * bo * d / 1000.0
 
-        // Maximum shear capacity (SBC 304 §8.6.3): vn_max = 0.5√fc'
+        // Maximum shear capacity (SBC 304 Table 22.6.6.2): vn_max = 0.5√fc'. The cap is on Vu, not on vc -
+        // Table 22.6.6.1 is the vc cap and gives 0.17λ√fc' for stirrups, a different quantity.
         val vnMax = 0.5 * sqrt(fcPrime)
         val phiVnMax = PHI_SHEAR * vnMax * bo * d / 1000.0
 
