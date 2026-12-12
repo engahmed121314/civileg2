@@ -2984,6 +2984,8 @@
     <string name="stp_spacing" formatted="false">مم تباعد</string>
     <string name="stp_unsafe" formatted="false">غير آمن</string>
     <string name="stp_safe" formatted="false">آمن</string>
+    <string name="stp_base_top_two" formatted="false">السطح العلوي للقاعدة: عبارتان مطبوعتان للبلاطة المرتكزة على الأرض، البند 4-3-2-7 — العلاقة الخطية في البند 1 مقابل 0.25% للحديد العلوي في منحنى البند 2 — ويؤخذ الأكبر</string>
+    <string name="stp_not_run" formatted="false">لم يُنفَّذ: التحقق وراء هذا البند خارج الطرق الموثقة، فالبند ليس نجاحًا ولا إخفاقًا.</string>
     <string name="stp_mm2_at" formatted="false">مم²/م عند </string>
     <string name="stp_stem_moment" formatted="false">عزم الجذع</string>
     <string name="stp_stem_steel" formatted="false">حديد الجذع</string>

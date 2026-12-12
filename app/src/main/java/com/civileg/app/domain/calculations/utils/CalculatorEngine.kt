@@ -40,6 +40,11 @@ import com.civileg.app.domain.entities.CodeReference
 import com.civileg.app.domain.calculations.base.FootingDesignResult
 import com.civileg.app.domain.calculations.base.FootingBarSpacingCeiling
 import com.civileg.app.domain.calculations.base.WaffleSlabDesign
+// Two types in this app are called TankResult: this one, the engine's design result, and the nested
+// CalculatorEngine.TankResult that the screen, the optimizer and the saved record use. Inside this class the bare name
+// means the nested one, so a helper that takes the engine's result has to say so - without the alias the declaration
+// silently took the nested type and the call site failed to compile.
+import com.civileg.app.domain.calculations.base.TankResult as TankDesignResult
 import com.civileg.core.engineering.StrapFootingDesignEngine
 import kotlinx.parcelize.Parcelize
 import kotlinx.parcelize.RawValue
@@ -3824,6 +3829,18 @@ class CalculatorEngine @Inject constructor(
         }
     }
 
+    /**
+     * The base's top face carries two printed statements: clause 4-3-2-7 item 1's ramp, which item 2 refers back to, and
+     * the 0.25 per cent the same item's chart draws for the top steel of a slab resting on soil. They disagree below
+     * 466.7 mm, where the engine takes the greater. The card says which was taken, because a reader who checks the code
+     * will find the other statement and would otherwise read the app as having taken the wrong one.
+     */
+    private fun baseTopFaceStatement(res: TankDesignResult): String =
+        if (res.baseThickness < 466.7) {
+            "; base top face: two printed statements for a slab on the ground (clause 4-3-2-7: the linear relation " +
+                "in item 1 against the chart in item 2 at 0.25% for the top steel), the greater taken"
+        } else ""
+
     private fun parseBarSpec(spec: String, area: Double): ReinforcementBar {
         if (spec.isBlank() || spec.contains("None")) {
             return ReinforcementBar(description = spec)
@@ -3972,7 +3989,7 @@ class CalculatorEngine @Inject constructor(
             CalculationStep(
                 stepNumber = 5, title = "Base Reinforcement",
                 formula = "As = M / (0.87fy·j·d)",
-                formulaWithValues = "As,req = ${"%.0f".format(res.baseReinforcement.astRequired)} mm²/m; provided ${"%.0f".format(res.baseReinforcement.astProvided)} mm²/m at ${"%.0f".format(res.baseReinforcement.spacing)} mm spacing (${baseBar.barString})",
+                formulaWithValues = "As,req = ${"%.0f".format(res.baseReinforcement.astRequired)} mm²/m; provided ${"%.0f".format(res.baseReinforcement.astProvided)} mm²/m at ${"%.0f".format(res.baseReinforcement.spacing)} mm spacing (${baseBar.barString})" + baseTopFaceStatement(res),
                 result = baseBar.barString, unit = "",
                 codeReference = ref, isPass = res.baseReinforcement.astProvided >= res.baseReinforcement.astRequired - 1e-6,
                 status = if (res.baseReinforcement.astProvided >= res.baseReinforcement.astRequired - 1e-6) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
@@ -3983,7 +4000,10 @@ class CalculatorEngine @Inject constructor(
                 formulaWithValues = "${res.safetyChecks.count { it.isSafe }}/${res.safetyChecks.size} checks passed" + (res.safetyChecks.count { it.notAssessed }.let { n -> if (n > 0) ", $n not assessed" else "" }),
                 result = if (!res.isSafe || res.hasFailedCheck || (res.assessmentComplete && tankUtilization > 1.0 + 1e-9)) "UNSAFE" else if (!res.assessmentComplete) "NOT ASSESSED (outside sourced scope)" else "SAFE", unit = "",
                 codeReference = ref, isPass = res.isSafe && res.assessmentComplete,
-                status = if (!res.isSafe || res.hasFailedCheck) StepStatus.CHECK_FAIL else if (!res.assessmentComplete) StepStatus.WARNING else StepStatus.CHECK_PASS
+                // A check the sourced methods cannot answer is not a warning about a result: the step did not reach a
+                // verdict at all, so it carries the did-not-run state and the card prints that state as a sentence.
+                notAssessed = !res.assessmentComplete,
+                status = if (!res.isSafe || res.hasFailedCheck) StepStatus.CHECK_FAIL else if (!res.assessmentComplete) StepStatus.CALCULATION else StepStatus.CHECK_PASS
             )
             // Base punching shear has no verified clause: row removed, the engine's codeNotes carry the "not computed" line.
         )
@@ -4227,7 +4247,11 @@ class CalculatorEngine @Inject constructor(
                 formulaWithValues = "Embedment available: base ${"%.0f".format(baseThick * 1000.0 - (if (code == DesignCode.ECP) 50.0 else 75.0))} mm vertical + 12 phi hook leg. Development length not checked here",
                 result = "NOT ASSESSED", unit = "",
                 codeReference = ref,
-                status = StepStatus.WARNING
+                // The anchorage development length is not computed on this lane, so the step reports a state, not a
+                // result: a check that did not run is not a warning about one. The words stay as they are; what
+                // changes is that the row now says which state it is in, and the card prints it as a sentence.
+                notAssessed = true,
+                status = StepStatus.CALCULATION
             ),
             CalculationStep(
                 stepNumber = 8, title = "Heel Top Steel",

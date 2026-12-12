@@ -2983,6 +2983,8 @@
     <string name="stp_spacing" formatted="false">mm spacing</string>
     <string name="stp_unsafe" formatted="false">UNSAFE</string>
     <string name="stp_safe" formatted="false">SAFE</string>
+    <string name="stp_base_top_two" formatted="false">base top face: two printed statements for a slab on the ground (clause 4-3-2-7 item 1\'s ramp against item 2\'s chart of 0.25% for the top steel), the greater taken</string>
+    <string name="stp_not_run" formatted="false">Not run: the check behind this step is outside the sourced methods, so it is neither a pass nor a failure.</string>
     <string name="stp_mm2_at" formatted="false">mm²/m at </string>
     <string name="stp_stem_moment" formatted="false">Stem Moment</string>
     <string name="stp_stem_steel" formatted="false">Stem Steel</string>

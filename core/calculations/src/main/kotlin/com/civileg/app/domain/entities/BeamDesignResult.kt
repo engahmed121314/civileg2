@@ -198,8 +198,21 @@ data class CalculationStep(
     val unit: String = "",
     val codeReference: String = "", // e.g. "ECP 203 §4-2-2"
     val isPass: Boolean = true, // for checks
-    val status: StepStatus = StepStatus.CALCULATION
-) : Parcelable
+    val status: StepStatus = StepStatus.CALCULATION,
+    /**
+     * True when the check behind this step did not run, so the step reports a state rather than a result: it is neither
+     * a pass nor a failure. The row must still be shown - a check that did not run is the thing the reader opens the
+     * trace to find - and it must not wear WARNING, which is a result that needs attention. Same shape as the check
+     * list's own notAssessed flag, so the steps and the check rows cannot say different things about one run.
+     */
+    val notAssessed: Boolean = false
+) : Parcelable {
+    /**
+     * The row is a did-not-run row. A failure outranks it: when a check in the step actually failed, the step is a
+     * failing step and the missing checks are stated in its values line, not in place of its verdict.
+     */
+    val isNotRun: Boolean get() = notAssessed && status != StepStatus.CHECK_FAIL
+}
 
 @Parcelize
 enum class StepStatus : Parcelable {

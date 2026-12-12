@@ -23,7 +23,9 @@ import org.junit.Test
  *     shear: Vu = 1.4*9.81*2.7^2/2 = 50.06 ; Vc = 0.16*sqrt(30/1.5)*1000*259/1000 = 185.3
  *   Base floor: tf = 5000/16 = 312.5 -> 325 ; wf = 0.325*25 + 9.81*2.7 = 34.61 kN/m2 ; alpha = 0.5 (square)
  *     M_span = 0.5*34.61*25/8 - 32.18 = 21.90 ; M_support = 32.18 -> governs ; Mu = 45.05
- *     d = 325-35-6 = 284 ; As,flex = 534.7 ; rho_min = 0.19688% -> 639.8 governs ; n = 6 -> 160 -> 706.9
+ *     d = 325-35-6 = 284 ; As,flex = 534.7 ; the top-face minimum is the greater of item 1's ramp (0.19688%) and
+ *     item 2's chart for the top steel of a slab on the ground (0.25%), so 812.5 governs ; n = 8 -> 120 -> 942.5
+ *     (b = 1000 mm, a one-metre strip: 0.25% x 1000 x 325 = 812.5 mm2/m; 12 mm at 120 mm provides 1000/120 x 113.1 = 942.5)
  */
 class ECPTankHandCheckTest {
     private val r = ECPTank().calculateTank(5000.0, 5000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.RECTANGULAR_GROUND)
@@ -56,9 +58,23 @@ class ECPTankHandCheckTest {
 
     @Test fun baseFloorStripModel() {
         assertEquals(32.18, r.maxMomentBase, 0.01)   // support moment governs (span 21.90)
-        assertEquals(639.8, r.baseReinforcement.astRequired, 0.5)
+        // The top face carries two printed statements below 466.7 mm and the greater is taken: 0.25% of b.t = 812.5
+        // governs over the 639.8 the ramp would give.
+        assertEquals(812.5, r.baseReinforcement.astRequired, 0.5)
         assertEquals(12.0, r.baseReinforcement.barDiameter, 1e-9)
-        assertEquals(160.0, r.baseReinforcement.spacing, 1e-9)
+        assertEquals(120.0, r.baseReinforcement.spacing, 1e-9)
+    }
+
+    @Test fun baseTopFaceTakesTheGreaterOfTheTwoPrintedStatements() {
+        // The chart's 0.25 per cent governs wherever item 1's ramp is lower, which is below 466.7 mm; at that thickness
+        // the ramp reaches 0.25 and the two agree; above it the ramp governs, and from 600 mm the print agrees with itself.
+        val e = ECPTank()
+        assertEquals(0.0025, e.rhoMinBaseTopFace(200.0), 1e-12)
+        assertEquals(0.0025, e.rhoMinBaseTopFace(325.0), 1e-12)
+        assertEquals(0.0025, e.rhoMinBaseTopFace(466.7), 1e-6)
+        assertEquals(e.rhoMinSection3(500.0), e.rhoMinBaseTopFace(500.0), 1e-12)
+        assertEquals(0.0030, e.rhoMinBaseTopFace(600.0), 1e-12)
+        assertEquals(0.0030, e.rhoMinBaseTopFace(700.0), 1e-12)
     }
 
     private fun tank(h: Double = 3000.0, hw: Double = 2700.0, fy: Double = 420.0) =

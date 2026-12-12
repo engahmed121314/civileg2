@@ -124,7 +124,9 @@ private fun rememberStepLocalizer(): (String) -> String {
         "checks passed" to stringResource(R.string.stp_checks_passed),
         "mm²/m; provided" to stringResource(R.string.stp_provided),
         "mm²/m at " to stringResource(R.string.stp_mm2_at),
-        "mm spacing" to stringResource(R.string.stp_spacing)
+        "mm spacing" to stringResource(R.string.stp_spacing),
+        "base top face: two printed statements for a slab on the ground (clause 4-3-2-7: the linear relation " +
+            "in item 1 against the chart in item 2 at 0.25% for the top steel), the greater taken" to stringResource(R.string.stp_base_top_two)
     )
     val pairs2 = listOf(
         "Slab Calculation Steps" to stringResource(R.string.stp_slab_title),
@@ -243,15 +245,26 @@ private fun StepRow(step: CalculationStep) {
                     color = MaterialTheme.colorScheme.onSurface
                 )
             }
-            AppTextBlock(
-                text = buildString {
-                    append(loc(step.result))
-                    if (step.unit.isNotBlank()) append("  [${step.unit}]")
-                },
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-                color = statusColor
-            )
+            if (step.isNotRun) {
+                // The step reached a check the sourced methods cannot answer. It says so in a sentence, in the same
+                // place the result would sit, instead of disappearing from the screen and reappearing in the PDF.
+                AppTextBlock(
+                    text = stringResource(R.string.stp_not_run),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = statusColor
+                )
+            } else {
+                AppTextBlock(
+                    text = buildString {
+                        append(loc(step.result))
+                        if (step.unit.isNotBlank()) append("  [${step.unit}]")
+                    },
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = statusColor
+                )
+            }
             if (step.codeReference.isNotBlank()) {
                 AppTextBlock(
                     text = loc(step.codeReference),

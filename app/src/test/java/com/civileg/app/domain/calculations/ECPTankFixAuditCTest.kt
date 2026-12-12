@@ -3,9 +3,11 @@ package com.civileg.app.domain.calculations
 import com.civileg.app.domain.calculations.base.TankType
 import com.civileg.app.domain.calculations.ecp.ECPTank
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.max
 import kotlin.math.sqrt
 
 /**
@@ -55,6 +57,30 @@ class ECPTankFixAuditCTest {
         val r = engine.calculateTank(6000.0, 6000.0, 4000.0, 3500.0, 35.0, 240.0, TankType.CIRCULAR_ELEVATED)
         assertTrue("asRequired=${r.wallReinforcement.astRequired}", r.wallReinforcement.astRequired >= 1443.7)
         assertTrue("asRequired=${r.wallReinforcement.astRequired}", r.wallReinforcement.astRequired < 2800.0)
+    }
+
+    @Test
+    fun rectangularBaseReportsTheTopFaceMinimumAsACheck() {
+        // 2 m x 2 m at 3 m of water: the support moment at the wall exceeds the span moment, so the base's one bar set is
+        // the top face's and the greater of the two printed minima is a limit the row can be checked against, not a
+        // sentence in the notes. The 5 bars of 12 mm per metre floor sits above the greater minimum and only helps.
+        val r = engine.calculateTank(2000.0, 2000.0, 3000.0, 3000.0, 30.0, 420.0, TankType.RECTANGULAR_GROUND)
+        val row = r.safetyChecks.firstOrNull { it.name == "Base Top Face Steel" }
+        assertNotNull("the top face governs this base, so its minimum is a check", row)
+        val expected = max(ECPTank.rhoMinSection3(r.baseThickness), 0.0025) * 100.0
+        assertEquals(expected, row!!.limit, 1e-9)
+        assertTrue(row.isSafe)
+    }
+
+    @Test
+    fun rectangularBaseWithNoTopFaceBarsWritesNoTopFaceRow() {
+        // 6 m x 3 m at 2 m of water: the span moment exceeds the support moment, so the bars are the bottom face's. The top
+        // face carries no designed steel in this model, and a row about bars the drawing does not show is worse than the note.
+        val wide = engine.calculateTank(6000.0, 3000.0, 3000.0, 2000.0, 30.0, 420.0, TankType.RECTANGULAR_GROUND)
+        assertTrue(
+            "a bottom-governed base writes no top-face row: " + wide.safetyChecks.map { it.name },
+            wide.safetyChecks.none { it.name == "Base Top Face Steel" }
+        )
     }
 
     @Test

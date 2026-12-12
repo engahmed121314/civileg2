@@ -5,6 +5,7 @@ import com.civileg.app.domain.entities.DesignCode
 import io.mockk.mockk
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.pow
@@ -267,7 +268,12 @@ class RetainingWallReportConsistencyTest {
             val r = engine.designRetainingWall(4.0, 18.0, 30.0, 10.0, 25.0, 400.0, 16, c)
             val step7 = r.calculationSteps.first { it.stepNumber == 7 }
             assertEquals("NOT ASSESSED", step7.result)
-            assertEquals(com.civileg.app.domain.entities.StepStatus.WARNING, step7.status)
+            // A check that did not run is a state, not a warning: the row says so in its own flag and the card
+            // prints it in place of a result. WARNING means a result that needs attention, which this is not.
+            assertTrue("the step carries the did-not-run state ($c)", step7.notAssessed)
+            assertTrue("the row is a did-not-run row ($c)", step7.isNotRun)
+            assertNotEquals("not a warning about a result ($c)",
+                com.civileg.app.domain.entities.StepStatus.WARNING, step7.status)
             assertTrue("no anchorage row outside ECP", r.safetyChecks.none { it.name == "Stem Anchorage" })
         }
     }
