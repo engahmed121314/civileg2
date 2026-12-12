@@ -281,6 +281,22 @@ jobs:
           pdftoppm -r 110 -png -l 12 "$OUT/02-report.pdf" "$OUT/02-report-page"
           ls -l "$OUT"/02-report-page*.png
 
+      # The source guard cannot see Arabic that arrives as DATA, and it cannot see the produced file at
+      # all. Both holes were live in one beam DXF export: a whole Arabic heading printed inside an
+      # English sheet, and a clause cited as 4-2-1-2-<Arabic letter>, both as \U+XXXX escapes in TEXT
+      # records, which a terminal shows as an escape and a render shows as a glyph. So the produced
+      # files are read here, on the page that just produced them.
+      - name: No Arabic prose in the produced exports
+        if: always()
+        run: |
+          set -uo pipefail
+          OUT="app/build/page-artifacts/${{ matrix.page }}"
+          if [ ! -d "$OUT" ]; then
+            echo "::error::page ${{ matrix.page }} produced no output directory to read"
+            exit 1
+          fi
+          python3 tools/guards/no_arabic_in_produced_exports.py "$OUT"
+
       - name: Upload the page artifact
         if: always()
         uses: actions/upload-artifact@v7
