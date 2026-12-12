@@ -2657,8 +2657,8 @@
     <string name="seismic_stability_roof_only_title">الإزاحة النسبية بين الأدوار والاستقرار</string>
     <string name="seismic_roof_displacement_estimate">إزاحة القمة (تقدير بنموذج المذبذب المكافئ)</string>
     <string name="seismic_drift_needs_analysis">فحص الإزاحة النسبية بين الأدوار (ECP 201 المعادلات 8-30 و8-31 و8-32؛ SBC 301 البند 12.8.6 والمعادلة 12-26 والجدول 12-8) وتأثير P-delta (البند 12.8.7) يحتاجان إزاحتي أعلى الدور وأسفله من تحليل إنشائي. لا يُعرض هنا حد للإزاحة ولا حكم عليها.</string>
-    <string name="seismic_max_story_drift">تقدير إرشادي للإزاحة الطابقية (Δ)</string>
-    <string name="seismic_allowable_drift">الحد المرجعي (غير موثّق)</string>
+    <string name="seismic_max_story_drift">الإزاحة النسبية الحاكمة drv = dr·ν (بند 8-8-3-2)</string>
+    <string name="seismic_allowable_drift">حد الكود للعناصر غير الإنشائية المذكورة (المعادلات 8-30 إلى 8-32)</string>
     <string name="seismic_drift_passed">تحقق شرط الإزاحة</string>
     <string name="seismic_drift_exceeded">تجاوزت الإزاحة الحد المسموح - راجع الجساءة</string>
     <string name="seismic_drift_check_within">مقارنة مشروطة: إذا تحققت الشروط أدناه فإن الإزاحة النسبية بين الأدوار في حدود البند 8-8-3-2 من ECP 201. هذه مقارنة واحدة وليست اعتماداً للتصميم الزلزالي.</string>
