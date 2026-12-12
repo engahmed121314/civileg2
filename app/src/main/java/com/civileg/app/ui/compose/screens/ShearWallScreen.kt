@@ -140,11 +140,11 @@ fun ShearWallScreen(
                         // earthquake loads, and limits 6-5 to walls outside that system. So the page asks the role
                         // and the engine takes the class the answers give. Nothing is selected at the start, and an
                         // unanswered class is not an ordinary wall.
-                        AppText("Is this wall part of the lateral earthquake-resisting system? / هل هذا الحائط جزء من نظام مقاومة الزلازل الجانبي؟",
+                        AppText(LocaleHelper.text("هل هذا الحائط جزء من نظام مقاومة الزلازل الجانبي؟", "Is this wall part of the lateral earthquake-resisting system?"),
                             style = MaterialTheme.typography.bodySmall)
                         Spacer(Modifier.height(6.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                            listOf(true to "Yes / نعم", false to "No / لا").forEach { (answer, label) ->
+                            listOf(true to LocaleHelper.text("نعم", "Yes"), false to LocaleHelper.text("لا", "No")).forEach { (answer, label) ->
                                 FilterChip(
                                     selected = uiState.lateralSystemWall == answer,
                                     onClick = { viewModel.updateLateralSystemWall(answer) },
@@ -159,11 +159,11 @@ fun ShearWallScreen(
                         }
                         if (uiState.lateralSystemWall == true) {
                             Spacer(Modifier.height(8.dp))
-                            AppText("Linked to an adjacent wall by coupling beams? (6-8-3-7) / هل الحائط مرتبط بحائط مجاور بكمرات ربط؟",
+                            AppText(LocaleHelper.text("هل الحائط مرتبط بحائط مجاور بكمرات ربط؟ (6-8-3-7)", "Linked to an adjacent wall by coupling beams? (6-8-3-7)"),
                                 style = MaterialTheme.typography.bodySmall)
                             Spacer(Modifier.height(6.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                listOf(true to "Yes / نعم", false to "No / لا").forEach { (answer, label) ->
+                                listOf(true to LocaleHelper.text("نعم", "Yes"), false to LocaleHelper.text("لا", "No")).forEach { (answer, label) ->
                                     FilterChip(
                                         selected = uiState.coupledByBeams == answer,
                                         onClick = { viewModel.updateCoupledByBeams(answer) },
@@ -253,11 +253,11 @@ fun ShearWallScreen(
             }
 
             item {
-                DesignInputField(uiState.clearHeight, "hu (mm) - optional",
+                DesignInputField(uiState.clearHeight, LocaleHelper.text("hu (مم) - اختياري", "hu (mm) - optional"),
                     { viewModel.updateClearHeight(it) }, Modifier.fillMaxWidth(),
                     isError = uiState.clearHeightError,
-                    supportingText = if (uiState.clearHeightError) "hu must be > 0, or leave blank"
-                        else "Clear storey height hu for the bw >= hu/10 rule (6-8-3-2)")
+                    supportingText = if (uiState.clearHeightError) LocaleHelper.text("hu يجب أن يكون > 0، أو اتركه فارغًا", "hu must be > 0, or leave blank")
+                        else LocaleHelper.text("ارتفاع الدور الصافي hu لقاعدة bw >= hu/10 (6-8-3-2)", "Clear storey height hu for the bw >= hu/10 rule (6-8-3-2)"))
             }
 
             if (uiState.isDuctileWall) {
