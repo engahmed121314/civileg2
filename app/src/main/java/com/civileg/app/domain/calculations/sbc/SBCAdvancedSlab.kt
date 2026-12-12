@@ -70,7 +70,9 @@ class SBCAdvancedSlab {
         private const val RIB_MIN_WIDTH = 100.0                   // mm, SBC 304-8.12
         /** SBC 304-CR-18 9.8.1.4 caps the CLEAR spacing between ribs at 750 mm, not the centre-to-centre spacing. */
         private const val RIB_MAX_CLEAR_SPACING = 750.0            // mm, clear
-        private const val TOPPING_MIN_THICKNESS = 50.0            // mm
+        /** SBC 304-CR-18 9.8.3.1: with removable forms or fillers not complying with 9.8.2.1, the slab over the
+         *  ribs is at least the greater of one-twelfth the clear rib spacing and 50 mm. */
+        private const val TOPPING_MIN_THICKNESS = 50.0            // mm, 9.8.3.1
 
         // SBC 304 22.6: Punching shear
         private const val BETA_1_DEFAULT = 0.85                   // for fc' <= 28 MPa
@@ -689,9 +691,14 @@ class SBCAdvancedSlab {
         }
 
         val toppingThickness = totalThickness - blockHeight
-        if (toppingThickness < TOPPING_MIN_THICKNESS) {
-            warnings.add("SBC 304 §8.12.1: Topping thickness %.0f mm < minimum %.0f mm"
-                .format(toppingThickness, TOPPING_MIN_THICKNESS))
+        // 9.8.3.1: with removable forms, or fillers not complying with 9.8.2.1, the slab over the ribs is at least
+        // the greater of one-twelfth the clear distance between ribs and 50 mm. 9.8.2.1.1 gives 40 mm for permanent
+        // structural fillers, and this page takes no filler type, so it cannot claim that branch: the 50 mm value
+        // governs and clear/12 can raise it.
+        val minTopping = maxOf(TOPPING_MIN_THICKNESS, clearRibSpacing / 12.0)
+        if (toppingThickness < minTopping) {
+            warnings.add("SBC 304-CR-18 9.8.3.1: topping %.0f mm < minimum %.0f mm (greater of clear/12 = %.1f mm and %.0f mm; no filler type is entered, so the removable-forms value governs)"
+                .format(toppingThickness, minTopping, clearRibSpacing / 12.0, TOPPING_MIN_THICKNESS))
         }
 
         codeNotes.add(String.format("Rib: %.0f×%.0f mm, spacing: %.0f mm c/c", ribWidth, ribDepth, ribSpacing))
