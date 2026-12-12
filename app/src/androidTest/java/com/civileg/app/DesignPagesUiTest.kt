@@ -9,6 +9,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -117,8 +118,9 @@ class DesignPagesUiTest {
         // Top bar title is only composed if the drawing tab rendered.
         rule.onNodeWithText(arString(R.string.frame_title)).assertIsDisplayed()
 
-        // The results tab must also render at empty/default state.
-        rule.onNodeWithText(arString(R.string.frame_tab_results)).performClick()
+        // The results surface must also render at empty/default state. The canvas-first arrangement has no tab bar:
+        // the tables open from the app-bar icon, which carries the results label as its description.
+        rule.onNodeWithContentDescription(arString(R.string.frame_tab_results)).performClick()
         rule.waitForIdle()
         rule.onNodeWithText(arString(R.string.frame_title)).assertIsDisplayed()
     }

@@ -4047,4 +4047,5 @@
     <string name="rebar_exposure_second">الثاني - غير محمي</string>
     <string name="rebar_exposure_third">الثالث - عوامل ضارة</string>
     <string name="rebar_exposure_fourth">الرابع - ضرر يصيب الحديد</string>
+    <string name="frame_more_actions">المزيد</string>
 </resources>
