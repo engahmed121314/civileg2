@@ -61,6 +61,21 @@ class CombinedFootingStaleArtifactTest {
 
     private fun exportedNames(): Set<String> = exportDir().listFiles()?.map { it.name }?.toSet() ?: emptySet()
 
+    private fun CombinedFootingViewModel.awaitSettled(timeoutMs: Long = 15_000) {
+        // Wait for a CHANGE, not for a settled-looking state: calculate() runs off the test thread, so reading
+        // uiState straight after the call reads the state before the design lands - which is how the control case
+        // failed with a null result while the engine had designed the footing fine.
+        val start = uiState.value
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            val s = uiState.value
+            if (s.errors.isNotEmpty() || s.result !== start.result ||
+                s.footingDesignResult !== start.footingDesignResult
+            ) return
+            Thread.sleep(20)
+        }
+    }
+
     private fun CombinedFootingViewModel.designAnEcpFooting() {
         updateInputs(
             p1 = "1500", p2 = "2000",
@@ -69,11 +84,13 @@ class CombinedFootingStaleArtifactTest {
             footingThickness = "500", fcu = "25", fy = "360"
         )
         calculate()
+        awaitSettled()
     }
 
     private fun CombinedFootingViewModel.forceANarrowFooting() {
         updateInputs(p1 = "600", p2 = "200", distanceBetweenColumns = "2000", soilBearingCapacity = "800")
         calculate()
+        awaitSettled()
     }
 
     /** Control: the same two calls do act on a design that succeeded. Without this the refusal proves nothing. */
