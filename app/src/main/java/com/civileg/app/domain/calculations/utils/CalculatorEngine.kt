@@ -2681,6 +2681,12 @@ class CalculatorEngine @Inject constructor(
         )
     }
 
+    /**
+     * A gravity load factor as the code prints it: 1.4, 1.7, 1.6, 1.2 - no trailing zeros. Used where a step prints
+     * the pair its own number was computed on, so the words and the figure cannot come from different places.
+     */
+    private fun loadFactorText(v: Double): String = java.math.BigDecimal.valueOf(v).stripTrailingZeros().toPlainString()
+
     fun designSlab(lxM: Double, lyM: Double, deadLoad: Double, liveLoad: Double, fcu: Double, fy: Double, ts: Double, preferredDiameter: Int, code: DesignCode, type: SlabType = SlabType.SOLID, prestressForce: Double = 0.0, dropPanelThickness: Double = 0.0, columnSize: Double = 400.0, openingWidth: Double = 0.0, openingLength: Double = 0.0, ribWidth: Double = 100.0, ribSpacing: Double = 500.0, exposureClass: Int = 1, deflectionConditionsConfirmed: Boolean = false, unitPriceConcrete: Double? = null, unitPriceSteel: Double? = null, supportCondition: com.civileg.app.domain.calculations.base.SlabSupportCondition = com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED): SlabResult {
         InputGuard.positive("lx", lxM)
         InputGuard.positive("ly", lyM)
@@ -2991,7 +2997,9 @@ class CalculatorEngine @Inject constructor(
             val steps = listOf(
                 CalculationStep(
                     stepNumber = 1, title = "Factored Load",
-                    formula = if (domainCode == DesignCode.ECP) "wu = 1.4DL + 1.6LL" else "wu = 1.2DL + 1.6LL",
+                    // The pair printed is the pair the figure beside it was computed on: both read the same CodeProvisions
+                    // entry. Before this, an SBC slab printed the light ACI pair next to a number computed on 1.4/1.7.
+                    formula = "wu = " + loadFactorText(prov.loadFactorDead) + "DL + " + loadFactorText(prov.loadFactorLive) + "LL",
                     formulaWithValues = "wu = ${"%.2f".format(wu)} kN/m²",
                     result = "wu = ${"%.2f".format(wu)} kN/m²", unit = "kN/m²",
                     codeReference = ref
