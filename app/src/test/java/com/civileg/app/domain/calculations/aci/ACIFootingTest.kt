@@ -318,9 +318,23 @@ class ACIFootingTest {
                 LoadCombination.DEAD_LIVE, COL_W, COL_D
             )
         }
-        val message = e.message ?: ""
-        assertTrue("the refusal must name the computed width: " + message, message.contains("700"))
-        assertTrue("the refusal must name the width this check can assess: " + message, message.contains("715"))
+        assertTrue("the refusal must say why, not throw blank", (e.message ?: "").isNotBlank())
+        // The numbers are asserted on the geometry itself, not on the message: the message is localized and formats
+        // its figures in the device locale, so a digit match there would test the locale and not the arithmetic.
+        val verdict = CombinedFootingWidthSupport.assess(
+            footingWidthMm = 700.0, col1WidthMm = 300.0, col2WidthMm = 300.0, effectiveDepthMm = 415.0
+        )
+        assertTrue(
+            "a 700 mm footing on a 300 mm column with d = 415 has a 200 mm margin against d/2 = 207.5, so the " +
+                "interior perimeter is clipped and the check must refuse",
+            verdict is CombinedFootingWidthSupport.Verdict.PerimeterClippedBySideEdge
+        )
+        assertEquals(
+            "the narrowest width this check can assess is column + d",
+            715.0,
+            (verdict as CombinedFootingWidthSupport.Verdict.PerimeterClippedBySideEdge).neededWidthMm,
+            1e-9
+        )
     }
 
     /**
@@ -332,9 +346,11 @@ class ACIFootingTest {
      */
     @Test
     fun designCombinedFooting_validInputs_producesResult() {
+        // Column 2 is passed explicitly: the interface defaults it to 400 mm, which would put the guard's limit at
+        // 400 + 415 = 815 mm and refuse this width for a reason that has nothing to do with the case being tested.
         val result = footing.designCombinedFooting(
             FCU, FY, 600.0, 400.0, 4000.0, 180.0, FOOTING_D,
-            LoadCombination.DEAD_LIVE, COL_W, COL_D
+            LoadCombination.DEAD_LIVE, COL_W, COL_D, COL_W, COL_D
         )
         assertNotNull(result)
         assertEquals("the width is the bearing area rounded up to 50 mm", 750.0, result.requiredWidth, 1.0)
