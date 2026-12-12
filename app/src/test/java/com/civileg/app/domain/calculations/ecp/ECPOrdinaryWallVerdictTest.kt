@@ -42,17 +42,17 @@ class ECPOrdinaryWallVerdictTest {
     @Test
     fun ordinaryWallNotExemptUnder6_5_3_6NamesBothConditionsAndTheCode() {
         val r = engine.designWall(ordinary().copy(shearForce = 2000.0))
-        val rowA = r.safetyChecks.firstOrNull { it.name.contains("6-5-3-6 (أ)") }
-        assertTrue("the (أ) row is on the page", rowA != null)
-        assertFalse("(أ) does not hold for this wall", rowA!!.isSafe)
+        val rowA = r.safetyChecks.firstOrNull { it.name.contains("6-5-3-6 (a)") }
+        assertTrue("the (a) row is on the page", rowA != null)
+        assertFalse("(a) does not hold for this wall", rowA!!.isSafe)
         assertEquals(2000.0, rowA.value, 1e-9)
         assertEquals(1250.0, rowA.limit, 1e-9)
-        val noteB = r.codeNotes.firstOrNull { it.contains("6-5-3-6 (ب)") }
-        assertTrue("(ب) prints on a wall that is not exempt under (أ)", noteB != null)
-        assertTrue("(ب) carries its limit and units", noteB!!.contains("0.40 N/mm2"))
-        assertTrue("(ب) says it was not evaluated", noteB.contains("not evaluated"))
+        val noteB = r.codeNotes.firstOrNull { it.contains("6-5-3-6 (b)") }
+        assertTrue("(b) prints on a wall that is not exempt under (a)", noteB != null)
+        assertTrue("(b) carries its limit and units", noteB!!.contains("0.40 N/mm2"))
+        assertTrue("(b) says it was not evaluated", noteB.contains("not evaluated"))
         assertTrue("the sheet says which condition failed",
-            r.codeNotes.any { it.contains("Not exempt under 6-5-3-6 (أ)") })
+            r.codeNotes.any { it.contains("Not exempt under 6-5-3-6 (a)") })
         // The refusal used to say only that the capacity was not established, which reads as a missing read rather
         // than a scoped clause. It now names the reason: the wall shear provision is scoped by 6-8-3-1 to ductile
         // walls forming part of the seismic-force-resisting system, and the print gives no wall shear clause outside
@@ -62,9 +62,9 @@ class ECPOrdinaryWallVerdictTest {
         assertTrue("the sheet does not say why the capacity is not established",
             r.codeNotes.any { it.contains("6-8-3") && it.contains("seismic-force-resisting system") })
         val bare = (r.codeNotes + r.warnings).filter { it.contains("not exempt", ignoreCase = true) }
-            .filterNot { it.contains("under 6-5-3-6 (أ)") }
+            .filterNot { it.contains("under 6-5-3-6 (a)") }
         assertTrue("no line says not exempt without naming the condition: " + bare, bare.isEmpty())
-        assertTrue("(ب) is not an unassessed entry: " + r.unassessed, r.unassessed.isEmpty())
+        assertTrue("(b) is not an unassessed entry: " + r.unassessed, r.unassessed.isEmpty())
         assertFalse(r.verdict == ShearWallVerdict.INCOMPLETE)
     }
 

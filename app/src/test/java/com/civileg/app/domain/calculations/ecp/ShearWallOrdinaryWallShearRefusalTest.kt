@@ -64,7 +64,7 @@ class ShearWallOrdinaryWallShearRefusalTest {
 
     @Test
     fun `the exempt branch still says the check may be dispensed with`() {
-        // Vu 400 kN against 0.25 Nu = 500 kN: 6-5-3-6 (أ) applies and no refusal sentence should print.
+        // Vu 400 kN against 0.25 Nu = 500 kN: 6-5-3-6 (a) applies and no refusal sentence should print.
         val exempt = notExempt.copy(shearForce = 400.0)
         val r = engine.designWall(exempt)
         assertTrue(
