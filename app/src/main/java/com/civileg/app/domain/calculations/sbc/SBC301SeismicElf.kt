@@ -241,7 +241,7 @@ object SbcSeismic301 {
         val ctx = sys.periodSystem
         val ta = if (input.useTaFromStories) {
             require(ctx == SbcPeriodSystem.CONCRETE_MOMENT_FRAME || ctx == SbcPeriodSystem.STEEL_MOMENT_FRAME) {
-                "Ta = 0.1 N (12.8.2.4.2) applies only where the seismic force-resisting system is entirely concrete or steel moment frames / المعادلة 12-19 للإطارات فقط"
+                LocaleHelper.text("المعادلة 12-19 للإطارات فقط", "Ta = 0.1 N (12.8.2.4.2) applies only where the seismic force-resisting system is entirely concrete or steel moment frames")
             }
             require(input.storyWeights.size <= 12 && input.hn / input.storyWeights.size >= 3.0) { LocaleHelper.text("شروط 12-19 غير متحققة", "Ta = 0.1 N needs N <= 12 and average story height >= 3 m (12.8.2.4.2)") }
             0.1 * input.storyWeights.size

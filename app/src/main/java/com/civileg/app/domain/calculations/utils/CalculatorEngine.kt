@@ -3225,7 +3225,7 @@ class CalculatorEngine @Inject constructor(
         // isolated-footing design for any of them is wrong, so no substitute result is
         // issued (ADR-010 loud failure); each type has its dedicated screen.
         require(type == FootingType.ISOLATED) {
-            "This footing type ($type) is not designed from the single-column footing page: the inputs it needs are not collected here. Use its dedicated screen; no isolated-footing substitute is issued. / هذا النوع من القواعد لا يُصمَّم من شاشة القاعدة المنفصلة؛ استخدم الشاشة المخصصة له ولا تُصدر نتيجة بديلة."
+            LocaleHelper.text("هذا النوع من القواعد لا يُصمَّم من شاشة القاعدة المنفصلة؛ استخدم الشاشة المخصصة له ولا تُصدر نتيجة بديلة.", "This footing type ($type) is not designed from the single-column footing page: the inputs it needs are not collected here. Use its dedicated screen; no isolated-footing substitute is issued.")
         }
 
         // Plan size and bearing need the real unfactored load. No average factor or D/L split is assumed: without Ps no plan is designed.

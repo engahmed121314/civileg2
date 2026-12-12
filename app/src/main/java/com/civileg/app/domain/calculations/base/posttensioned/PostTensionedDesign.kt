@@ -95,16 +95,16 @@ data class PostTensionedInput(
         require(cover >= 0) { LocaleHelper.text("الغطاء يجب أن يكون غير سالب", "cover must be non-negative") }
         require(cover < depth) { LocaleHelper.text("الغطاء يجب أن يقل عن العمق", "cover must be less than depth") }
         require(flangeWidth >= 0 && flangeThickness >= 0) {
-            "flange dimensions must be non-negative / أبعاد الشفة يجب أن تكون غير سالبة"
+            LocaleHelper.text("أبعاد الشفة يجب أن تكون غير سالبة", "flange dimensions must be non-negative")
         }
         require(frictionCoefficient >= 0 && wobbleCoefficient >= 0 && anchorageSlip >= 0) {
-            "prestress loss parameters must be non-negative / معاملات الفقد يجب أن تكون غير سالبة"
+            LocaleHelper.text("معاملات الفقد يجب أن تكون غير سالبة", "prestress loss parameters must be non-negative")
         }
         require(leftSpan >= 0 && rightSpan >= 0) {
-            "adjacent spans must be non-negative / البحور المجاورة يجب أن تكون غير سالبة"
+            LocaleHelper.text("البحور المجاورة يجب أن تكون غير سالبة", "adjacent spans must be non-negative")
         }
         require(leftSupportWidth >= 0 && rightSupportWidth >= 0) {
-            "support widths must be non-negative / عروض الاستناد يجب أن تكون غير سالبة"
+            LocaleHelper.text("عروض الاستناد يجب أن تكون غير سالبة", "support widths must be non-negative")
         }
         require(relaxationClass in 1..2) { LocaleHelper.text("فئة الاسترخاء يجب أن تكون 1 أو 2", "relaxationClass must be 1 or 2") }
         listOf(
