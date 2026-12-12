@@ -247,6 +247,7 @@ class WaffleSlabViewModel @Inject constructor(
                             input.solidHeadSize, input.clearCover
                         )
                     }.getOrDefault(emptyList()),
+                    bbsNotes = com.civileg.app.domain.calculations.utils.BbsGenerator.waffleSlabBbsWithheld(res),
                     boqRows = com.civileg.app.domain.calculations.utils.BoqEstimator.waffleSlabRows(
                         res, input.lx / 1000.0, input.ly / 1000.0, "WS1"
                     ),

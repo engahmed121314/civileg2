@@ -893,10 +893,19 @@ object ProfessionalEnglishPdfReporter {
     }
 
     private fun addBbsSection(document: Document, rows: List<BbsRow>, sectionNumber: Int, incompleteReview: Boolean = false, bbsNotes: List<String> = emptyList()) {
-        if (rows.isEmpty()) return
+        if (rows.isEmpty() && bbsNotes.isEmpty()) return
         document.add(AreaBreak())
         document.add(sectionTitle(if (incompleteReview) "$sectionNumber. Partial Bar Review Schedule" else "$sectionNumber. Bar Bending Schedule"))
         document.add(separator())
+        if (rows.isEmpty()) {
+            // No rows and a note: the schedule is withheld and the note says why. Printing the heading with no
+            // table is the point - an absent section would read as "nothing to schedule".
+            bbsNotes.forEach { note ->
+                document.add(Paragraph().add(text(note, createPdfFont(), 8f, SECONDARY)))
+            }
+            document.add(emptyLine())
+            return
+        }
 
         val table = Table(UnitValue.createPercentArray(floatArrayOf(12f, 12f, 9f, 9f, 9f, 20f, 14f, 15f)))
             .useAllAvailableWidth()

@@ -1054,6 +1054,23 @@ object BbsGenerator {
      * rebar, and the solid head gets top bars both ways. Topping mesh is covered
      * by the solid-head schedule.
      */
+    /**
+     * Why a waffle slab's schedule carries no rib rows, as one line for the schedule's note list.
+     *
+     * A schedule with no rib rows reads as "there are no rib bars", which is not what a page that designs no rib
+     * means. The text is the engine's own reason, the same field the page card and the review sheet read, so the
+     * schedule cannot say something the page does not. Empty when the ribs were designed.
+     */
+    fun waffleSlabBbsWithheld(result: WaffleSlabResult): List<String> {
+        if (result.assessed && result.ribDesign != null) return emptyList()
+        // The schedule is withheld for two different reasons and they must not be confused: the page designs no rib
+        // at all, or it designed one on a page that is not a full design. The engine carries a sentence for each.
+        val why = result.refusalReason
+            ?: result.ribDesignNotComputedReason
+            ?: result.verdict
+        return listOf("Rib reinforcement not scheduled: " + why)
+    }
+
     fun generateWaffleSlabBbs(
         mark: String,
         result: WaffleSlabResult,
