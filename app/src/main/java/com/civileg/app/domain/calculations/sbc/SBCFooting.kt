@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.sbc
 
+import com.civileg.app.domain.calculations.aci.CombinedFootingWidthSupport
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.CodeReference
@@ -476,6 +477,13 @@ class SBCFooting : FootingDesign {
         // statics basis, returned no top steel at all, and one-way shear was measured
         // from midspan instead of d from the column faces).
         val effectiveDepth = footingDepth - getMinCover() - 10.0
+
+        // The same containment the ACI path enforces, in the same words: the width is an output of the bearing area and
+        // has no floor of its own, so a narrow bearing area can produce a footing narrower than the column standing on
+        // it. One answer whichever code the user picks.
+        CombinedFootingWidthSupport.assess(footingWidth, columnWidth, col2Width, effectiveDepth).let { support ->
+            InputGuard.require(support.refusal == null, support.refusal ?: "")
+        }
         val qu = (axialLoad1 + axialLoad2) / actualArea
         val wLin = qu * footingWidth / 1000.0            // kN/m along the length
         val a1 = (footingLength / 2.0 - xResultant) / 1000.0   // m, col1 center from left edge

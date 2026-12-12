@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.ecp
 
+import com.civileg.app.domain.calculations.aci.CombinedFootingWidthSupport
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.CodeReference
@@ -532,6 +533,16 @@ class ECPFooting : FootingDesign {
             fy = fy,
             serviceLoadFactor = factor
         )
+
+        // The same containment the ACI path enforces, in the same words: the width is an output of the bearing area and
+        // has no floor of its own, so a narrow bearing area can produce a footing narrower than the column standing on
+        // it. One answer whichever code the user picks, and one place that decides it.
+        CombinedFootingWidthSupport.assess(
+            footingWidthMm = r.footingWidth * 1000.0,   // the engine reports metres
+            col1WidthMm = columnWidth,
+            col2WidthMm = col2Width,
+            effectiveDepthMm = r.effectiveDepth
+        ).let { support -> InputGuard.require(support.refusal == null, support.refusal ?: "") }
 
         // The engine exposes bar selections as display strings ("31Φ22" / "None"); parse them back
         // for the ReinforcementResult counts. The format is owned by ECPCombinedFooting.selectFootingBars.
