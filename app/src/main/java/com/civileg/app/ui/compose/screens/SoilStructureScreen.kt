@@ -156,11 +156,12 @@ fun SoilStructureScreen(
                             .padding(vertical = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
+                        val errorNumbersLabel = stringResource(R.string.soil_ss_error_numbers)
                         AppButton(
                             label = stringResource(R.string.wo_calculate),
                             onClick = {
                                 if (!inputsValid) {
-                                    viewModel.setInputError(stringResource(R.string.soil_ss_error_numbers))
+                                    viewModel.setInputError(errorNumbersLabel)
                                     return@AppButton
                                 }
                                 viewModel.calculate(
