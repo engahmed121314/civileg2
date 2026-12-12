@@ -50,14 +50,14 @@ object CodeReference {
         const val TANK_HYDROSTATIC = "ECP 203: Section 6-4 (Liquid-Retaining Structures) (clause not verified)"
         
         // الهياكل المعدنية
-        const val STEEL_TENSION_MEMBER = "ECP 205: Chapter 5 (Tension Members) (clause not verified)"
-        const val STEEL_BEAM_FLEXURE = "ECP 205: Chapter 6 (Flexural Members) (clause not verified)"
-        const val STEEL_BEAM_SHEAR = "ECP 205: Chapter 6 (Shear) (clause not verified)"
-        const val STEEL_COLUMN_COMPRESSION = "ECP 205: Chapter 7 (Compression Members) (clause not verified)"
-        const val STEEL_COMBINED_STRESS = "ECP 205: Chapter 8 (Combined Forces) (clause not verified)"
+        const val STEEL_TENSION_MEMBER = "ECP 205: Tension Members (clause not verified)"
+        const val STEEL_BEAM_FLEXURE = "ECP 205: Flexural Members (clause not verified)"
+        const val STEEL_BEAM_SHEAR = "ECP 205: Shear (clause not verified)"
+        const val STEEL_COLUMN_COMPRESSION = "ECP 205: Compression Members (clause not verified)"
+        const val STEEL_COMBINED_STRESS = "ECP 205: Combined Forces (clause not verified)"
         const val STEEL_DEFLECTION = "ECP 205: Serviceability Limit State (Deflection) (clause not verified)"
         const val STEEL_BASE_PLATE = "ECP 205: Column Base Plates (clause not verified)"
-        const val STEEL_WELDED_CONNECTION = "ECP 205: Chapter 10 (Welded Connections) (clause not verified)"
+        const val STEEL_WELDED_CONNECTION = "ECP 205: Welded Connections (clause not verified)"
         const val STEEL_BLOCK_SHEAR = "ECP 205: Block Shear Rupture (clause not verified)"
         
         // الإطارات الخرسانية
