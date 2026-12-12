@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations.sbc
 
 import kotlin.math.abs
 import kotlin.math.min
+import com.civileg.app.utils.LocaleHelper
 
 /**
  * Story drift and P-delta checks, SBC 301-CR-2018 12.8.6, 12.8.7, 12.12.1 and Table 12-8.
@@ -90,19 +91,19 @@ object SbcDrift301 {
         /** beta = shear demand/capacity ratio (Eq 12-28); 1.0 is permitted as conservative (12.8.7.2). */
         beta: Double = 1.0
     ): SbcDriftResult {
-        require(stories.isNotEmpty()) { "Stories are required / الأدوار مطلوبة" }
-        require(cd.isFinite() && cd > 0.0) { "Cd (Table 12-1) must be positive / Cd يجب أن يكون موجباً" }
-        require(ie.isFinite() && ie > 0.0) { "Ie (Table 1-3) must be positive / Ie يجب أن يكون موجباً" }
-        require(beta.isFinite() && beta > 0.0) { "beta (12.8.7.2) must be positive / β يجب أن يكون موجباً" }
+        require(stories.isNotEmpty()) { LocaleHelper.text("الأدوار مطلوبة", "Stories are required") }
+        require(cd.isFinite() && cd > 0.0) { LocaleHelper.text("Cd يجب أن يكون موجباً", "Cd (Table 12-1) must be positive") }
+        require(ie.isFinite() && ie > 0.0) { LocaleHelper.text("Ie يجب أن يكون موجباً", "Ie (Table 1-3) must be positive") }
+        require(beta.isFinite() && beta > 0.0) { LocaleHelper.text("β يجب أن يكون موجباً", "beta (12.8.7.2) must be positive") }
         stories.forEachIndexed { i, s ->
-            require(s.hsxMm.isFinite() && s.hsxMm > 0.0) { "Story height hsx must be positive at level ${i + 1} / ارتفاع الدور موجب" }
-            require(s.vx.isFinite() && s.vx > 0.0) { "Story shear Vx must be positive at level ${i + 1} / قص الدور موجب" }
-            require(s.px.isFinite() && s.px >= 0.0) { "Story load Px must be non-negative at level ${i + 1} / حمل الدور غير سالب" }
-            require(s.deltaXeMm.isFinite()) { "Elastic deflection must be finite at level ${i + 1} / الانحراف المرن مطلوب" }
+            require(s.hsxMm.isFinite() && s.hsxMm > 0.0) { LocaleHelper.text("ارتفاع الدور موجب", "Story height hsx must be positive at level ${i + 1}") }
+            require(s.vx.isFinite() && s.vx > 0.0) { LocaleHelper.text("قص الدور موجب", "Story shear Vx must be positive at level ${i + 1}") }
+            require(s.px.isFinite() && s.px >= 0.0) { LocaleHelper.text("حمل الدور غير سالب", "Story load Px must be non-negative at level ${i + 1}") }
+            require(s.deltaXeMm.isFinite()) { LocaleHelper.text("الانحراف المرن مطلوب", "Elastic deflection must be finite at level ${i + 1}") }
         }
         val rhoEff: Double
         if (momentFramesOnlyInSdcDef) {
-            require(rho != null && rho.isFinite() && rho >= 1.0) { "12.12.1.1 needs the redundancy factor rho (12.3.4.2), entered by the user / معامل التكرار ρ مطلوب" }
+            require(rho != null && rho.isFinite() && rho >= 1.0) { LocaleHelper.text("معامل التكرار ρ مطلوب", "12.12.1.1 needs the redundancy factor rho (12.3.4.2), entered by the user") }
             rhoEff = rho
         } else {
             rhoEff = 1.0
