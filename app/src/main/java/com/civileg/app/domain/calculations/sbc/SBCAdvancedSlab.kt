@@ -75,7 +75,11 @@ class SBCAdvancedSlab {
         // this application's own, stricter than either, and every note that uses it says so.
         private const val FLAT_PLATE_MIN_THICKNESS = 200.0
         private const val RIB_MIN_WIDTH = 100.0                   // mm, SBC 304-CR-18 9.8.1.2
-        private const val RIB_MAX_SPACING = 900.0                 // mm center-to-center
+        /** SBC 304-CR-18 9.8.1.4 caps the CLEAR spacing between ribs at 750 mm, not the centre-to-centre spacing. */
+        private const val RIB_MAX_CLEAR_SPACING = 750.0            // mm, clear
+        /** SBC 304-CR-18 9.8.3.1: with removable forms or fillers not complying with 9.8.2.1, the slab over the
+         *  ribs is at least the greater of one-twelfth the clear rib spacing and 50 mm. */
+        private const val TOPPING_MIN_THICKNESS = 50.0            // mm, 9.8.3.1
         private const val TOPPING_MIN_THICKNESS = 50.0            // mm
 
         // SBC 304 22.6: Punching shear
@@ -736,8 +740,12 @@ class SBCAdvancedSlab {
         if (ribWidth < RIB_MIN_WIDTH) {
             warnings.add(String.format("SBC 304 9.8.1.2: Rib width %.0f mm < minimum %.0f mm", ribWidth, RIB_MIN_WIDTH))
         }
-        if (ribSpacing > RIB_MAX_SPACING) {
-            warnings.add(String.format("SBC 304 §8.12.1: Rib spacing %.0f mm > maximum %.0f mm", ribSpacing, RIB_MAX_SPACING))
+        val clearRibSpacing = ribSpacing - ribWidth
+        if (clearRibSpacing > RIB_MAX_CLEAR_SPACING) {
+            warnings.add(String.format(
+                "SBC 304-CR-18 9.8.1.4: clear rib spacing %.0f mm > %.0f mm (maximum) - the section is outside the " +
+                    "9.8.1 limits and is treated as slabs and beams per 9.8.1.8",
+                clearRibSpacing, RIB_MAX_CLEAR_SPACING))
         }
 
         // The web runs from the soffit to the underside of the topping, so its depth IS the block height.
