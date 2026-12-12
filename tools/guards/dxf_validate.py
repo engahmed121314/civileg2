@@ -1,4 +1,17 @@
 #!/usr/bin/env python3
+"""DXF structural validator. It currently validates nothing, and that is stated rather than hidden.
+
+guards.yml runs it as `dxf_validate.py tools/`, and this repository has no DXF file under tools/ - the
+DXFs that matter are produced by a page run and written to an artifact, never checked in. So the walk
+finds nothing, prints nothing and exits 0. A guard that walks nothing reads as a pass and is not one.
+
+Its intent is real: load a produced drawing, run ezdxf's audit, count layers and entities, and refuse a
+file that will not open. That intent now lives in the page-artifacts step, where tools/ci/dxf-sheet.py
+opens the produced 03-drawing.dxf and exits 2 - never a pass - when it cannot read it.
+
+Kept rather than deleted, deliberately: the audit itself is not yet in that step, so deleting this would
+lose the intent rather than move it. Delete it in the same change that adds the audit to dxf-sheet.py.
+"""
 import sys
 import pathlib
 
