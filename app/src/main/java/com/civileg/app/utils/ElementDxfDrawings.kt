@@ -2696,7 +2696,9 @@ object ElementDxfDrawings {
                 "WALL MAIN Ø${fmt(barDiaMm)} @ ${fmt(barSpacingMm)}, COVER ${fmt(c)} mm, EACH FACE (BARS DRAWN ON BOTH FACES).",
             ) + (if (hDraw) listOf("WALL HORIZONTAL Ø${fmt(wallHDiaMm!!)} @ ${fmt(wallHSpacingMm!!)} EACH FACE (SHOWN AS DOTS).") else emptyList()) + listOf(
                 "BARS ARE DRAWN STRAIGHT. ANCHORAGE, LAPS AND BENDS BY THE DETAILER. PRELIMINARY."
-            ) + codeRefs + warningLines(warnings),
+            ) + (if (baseBars != null && baseBars.countPerM > 0) listOf(
+                "BASE STEEL IS TWO-WAY. THIS SECTION CUTS ONE DIRECTION ONLY; THE SECOND DIRECTION IS IN THE BAR SCHEDULE (SHAPE 2), SAME BAR AND SPACING, AT THE SAME COVER."
+            ) else emptyList()) + codeRefs + warningLines(warnings),
             topGap = dim * 5.0
         )
     }

@@ -41,6 +41,21 @@ class RetainingWallTankSheetTest {
     }
 
     @Test
+    fun tankSheet_saysTheBaseIsTwoWayOnlyWhenItDrawsBaseBars() {
+        // The section cuts the base in one direction only, so a sheet that draws one direction and says nothing reads as
+        // one-way steel. The note is owed exactly when base bars are drawn.
+        val withBars = dxf(
+            ElementDxfDrawings.tankSection(
+                "TANK", 6000.0, 3500.0, 250.0, 50.0, 16.0, 150.0,
+                baseBars = ElementDxfDrawings.BarsPerM(16.0, 7)
+            )
+        )
+        assertTrue("base bars drawn, note owed", withBars.contains("BASE STEEL IS TWO-WAY"))
+        val withoutBars = dxf(ElementDxfDrawings.tankSection("TANK", 6000.0, 3500.0, 250.0, 50.0, 16.0, 150.0))
+        assertFalse("no base bars drawn, nothing to explain", withoutBars.contains("BASE STEEL IS TWO-WAY"))
+    }
+
+    @Test
     fun stairSheet_withoutTopBars_doesNotPrintZeroTopBars() {
         val s = dxf(ElementDxfDrawings.stairSection("STAIR", 2700.0, 170.0, 10, 150.0, 25.0, 12.0, 150.0, distBarDiaMm = 10.0, distBarSpacingMm = 200.0, stairWidthMm = 1200.0))
         assertFalse(s.contains("TOP \u00D80 @ 0"))
