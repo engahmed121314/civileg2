@@ -4048,4 +4048,5 @@
     <string name="rebar_exposure_third">الثالث - عوامل ضارة</string>
     <string name="rebar_exposure_fourth">الرابع - ضرر يصيب الحديد</string>
     <string name="frame_more_actions">المزيد</string>
+    <string name="plan2d_nothing_designed" formatted="false">لا يوجد تصميم بعد: لم يتم وضع أي عنصر، فلا توجد كمية لإجمالها.</string>
 </resources>
