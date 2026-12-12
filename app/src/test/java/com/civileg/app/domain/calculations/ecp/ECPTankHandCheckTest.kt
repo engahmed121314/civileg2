@@ -172,9 +172,9 @@ class ECPTankHandCheckTest {
 
     @Test fun theEngineCarriesNoFloorSupportConfirmation() {
         val eng = com.civileg.app.domain.calculations.utils.CalculatorEngine(io.mockk.mockk(relaxed = true))
-        // The cover is not a tank type: this loop varies the type only, and designTank takes no cover argument.
+        // The cover is not a tank type: this loop varies the type only, so the cover goes in as its own argument.
         for (type in listOf(EngTankType.RECTANGULAR_GROUND, EngTankType.UNDERGROUND)) {
-            val res = eng.designTank(type, capacity = 50.0, heightM = 3.0, fcu = 30.0, fy = 420.0)
+            val res = eng.designTank(type, capacity = 50.0, heightM = 3.0, fcu = 30.0, fy = 420.0, coverInputs = ECP_TEST_COVER)
             assertTrue(
                 "no confirmation row may remain for " + type + ": " + res.safetyChecks.map { it.name },
                 res.safetyChecks.none { it.name == "Floor Support Confirmation" }
@@ -209,7 +209,7 @@ class ECPTankHandCheckTest {
 
     @Test fun engineVerdictLabels() {
         val eng = com.civileg.app.domain.calculations.utils.CalculatorEngine(io.mockk.mockk(relaxed = true))
-        val ground = eng.designTank(com.civileg.app.domain.calculations.utils.CalculatorEngine.TankType.RECTANGULAR_GROUND, capacity = 50.0, heightM = 3.0, fcu = 30.0, fy = 420.0)
+        val ground = eng.designTank(com.civileg.app.domain.calculations.utils.CalculatorEngine.TankType.RECTANGULAR_GROUND, capacity = 50.0, heightM = 3.0, fcu = 30.0, fy = 420.0, coverInputs = ECP_TEST_COVER)
         assertEquals("NOT ASSESSED", ground.safetyCheck)
         assertFalse(ground.codeAcceptanceComplete)
     }

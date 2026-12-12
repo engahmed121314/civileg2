@@ -22,11 +22,18 @@ class TankSheetAgreementTest {
 
     private val engine = CalculatorEngine(mockk(relaxed = true))
 
+    // The ECP tank needs both cover conditions. A water tank is class 3 of Table 4-11 by the print's own item, and a
+    // full tank sits in the near-continuous wetting row of Table 2-21, so this is the case every sheet below is built on.
+    private val ECP_TEST_COVER = com.civileg.app.domain.calculations.base.TankCoverInputs(
+        com.civileg.app.domain.calculations.base.TankExposureClass.THREE,
+        com.civileg.app.domain.calculations.base.TankEnvironment.NEAR_CONTINUOUS_WETTING
+    )
+
     private fun design(
         code: DesignCode,
         type: CalculatorEngine.TankType = CalculatorEngine.TankType.RECTANGULAR_GROUND,
         fy: Double = 420.0
-    ) = engine.designTank(type, capacity = 50.0, heightM = 3.0, fcu = 30.0, fy = fy, code = code)
+    ) = engine.designTank(type, capacity = 50.0, heightM = 3.0, fcu = 30.0, fy = fy, code = code, coverInputs = ECP_TEST_COVER)
 
     private fun sheet(res: CalculatorEngine.TankResult): String =
         DxfExporter().renderToString(TankSheet.drawing(res)!!)
