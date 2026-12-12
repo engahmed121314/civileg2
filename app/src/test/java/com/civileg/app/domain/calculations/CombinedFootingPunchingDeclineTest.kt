@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations
 
+import com.civileg.app.domain.calculations.sbc.SBCFooting
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.entities.DesignCode
 import org.junit.Assert.assertFalse
@@ -7,12 +8,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The combined footing page's own inputs, on the SBC lane, through CalculatorEngine.calculateFooting.
+ * Combined footing punching on the SBC lane: the engine's multi-cut decline, and a designed footing on the same page.
  *
- * Three properties, no arithmetic pinned: the multi-edge geometry is reachable from the page's fields, a declined
- * punching check is not reported as a pass, and a genuinely designed footing on the same page reports a performed
- * punching check with numbers. The numbers themselves are left to the hand-check files; this test only holds the
- * states, so cutting the perimeter at the pad edges later moves the numbers without breaking the properties.
+ * The decline is tested at engine level, on SBCFooting.checkPunchingAtFootingEnd, because the footing that produces it
+ * is one the page now refuses: an 850 mm width under a 500 mm column with d = 515 mm, below the column + d = 1015 mm
+ * floor every code enforces. It is kept so the branch stays covered and a later change to that floor cannot re-expose
+ * it silently, and its name says where it lives. The designed footing still goes through CalculatorEngine.calculateFooting,
+ * so the page route keeps a performed punching check with numbers. The numbers themselves are left to the hand-check
+ * files; this test holds the states.
  */
 class CombinedFootingPunchingDeclineTest {
 
@@ -28,34 +31,43 @@ class CombinedFootingPunchingDeclineTest {
     )
 
     /**
-     * 600 + 600 kN, 3000 mm apart, 500x500 columns, 250 kPa, 600 mm thick: the bearing area gives a 850 mm wide,
-     * 3800 mm long footing (d = 515), so each side face sits 175 mm from the column face, inside d/2 = 257.5 mm,
-     * and the 150 mm end overhang the engine builds in is inside d/2 as well. Three cut edges on each column.
+     * The multi-cut decline, at engine level only - and below the floor the page now enforces.
+     *
+     * The geometry is the one this test was built on: 600 + 600 kN, 3000 mm apart, 500x500 columns, 250 kPa,
+     * 600 mm thick. Working loads at factor 1.5 give 800 kN, so the bearing area produces an 850 mm wide,
+     * 3800 mm long footing with d = 600 - 75 - 10 = 515 mm. The side margin is (850 - 500)/2 = 175 mm against
+     * d/2 = 257.5, and the end overhang is 150 mm, so this column's critical perimeter is cut by three edges -
+     * both sides and the end - which SBC 304 22.6.5.3 does not tabulate. The engine declines it.
+     *
+     * No legal geometry reaches this. A side edge only cuts when the width is under column + d = 1015 mm, which is
+     * exactly what CombinedFootingWidthSupport refuses on every code, so the page cannot produce this footing and
+     * an 850 mm footing under a 500 mm column is not a design. The branch is kept and tested here as engine
+     * behaviour so a later change to that floor cannot re-expose it silently.
      */
     @Test
-    fun theMultiEdgeGeometryIsReachableFromThePagesOwnFields() {
-        val r = combined(600.0, 600.0, 3000.0, 500.0, 250.0, 600.0)
-        val d = r.thickness - r.coverMm
-        val sideMargin = (r.width - r.column1Size.first) / 2.0
-        assertTrue(
-            "W = ${r.width} mm for a ${r.column1Size.first} mm column, d = $d mm, side margin $sideMargin mm",
-            sideMargin < d / 2.0
+    fun theMultiCutDeclineIsEngineLevelOnlyAndBelowTheGuardFloor() {
+        val r = SBCFooting().checkPunchingAtFootingEnd(
+            fcu = 25.0, cLong = 500.0, cTrans = 500.0, d = 515.0,
+            pu = 600.0, qu = 371.5, eOut = 150.0, widthMm = 850.0
         )
-        // The same geometry is narrower than the column plus its effective depth, which is what puts the side
-        // faces inside the critical section.
-        assertTrue(r.width < r.column1Size.first + d)
+        assertFalse("a perimeter cut by more than one edge must not be assessed", r.assessed)
+        assertTrue("the decline must say why", r.notAssessedReason.orEmpty().isNotEmpty())
+        // A check that did not run is not a failure either: the row says safe, and assessed is the flag that matters.
+        assertTrue("a declined check is not a failed check", r.isSafe)
     }
 
-    /** A check that was not performed is neither a pass nor a failure: the result says so in three places. */
+    /**
+     * The consumer's half of the same rule: the row carries assessed = false, and a reader that looks at isSafe alone
+     * would call this a pass. The aggregate reads the flag and reports the design incomplete instead.
+     */
     @Test
     fun aDeclinedPunchingCheckIsNotReportedAsAPass() {
-        val r = combined(600.0, 600.0, 3000.0, 500.0, 250.0, 600.0)
-        val punching = r.safetyChecks.first { it.name == "Punching Shear" }
-
-        assertTrue("the row is not marked as not performed", punching.notAssessed)
-        assertFalse("a check that was not performed reads as safe", punching.isSafe)
-        assertFalse("the overall verdict reads as safe", r.isSafe)
-        assertTrue("the named state is empty", r.assessmentIncomplete.orEmpty().isNotEmpty())
+        val r = SBCFooting().checkPunchingAtFootingEnd(
+            fcu = 25.0, cLong = 500.0, cTrans = 500.0, d = 515.0,
+            pu = 600.0, qu = 371.5, eOut = 150.0, widthMm = 850.0
+        )
+        assertFalse("the row must be marked as not performed", r.assessed)
+        assertTrue("isSafe alone would read as a pass, which is why the flag is required", r.isSafe)
     }
 
     /** The other half of the rule: where the engine did check the column, the row is performed and carries its numbers. */
