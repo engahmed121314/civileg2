@@ -418,7 +418,11 @@ object PageLabels {
         "wind_load" to listOf("تصدير تقرير PDF برو (3 قطاعات)"),
         "concrete_mix" to listOf("تصدير تقرير PDF برو (3 قطاعات)"),
         "post_tensioned" to listOf("PDF"),
-        "soil_structure" to listOf("\u062a\u0635\u062f\u064a\u0631 \u062a\u0642\u0631\u064a\u0631 PDF")
+        "soil_structure" to listOf("\u062a\u0635\u062f\u064a\u0631 \u062a\u0642\u0631\u064a\u0631 PDF"),
+        // The wall page's Arabic label grew a word - "\u062a\u0635\u062f\u064a\u0631 \u062a\u0642\u0631\u064a\u0631 PDF" - so the shared default list
+        // ("PDF Report", "Export PDF", "\u062a\u0635\u062f\u064a\u0631 PDF") cannot hit it. Named here rather than widened there: a
+        // page-specific string in a shared default is how the next page inherits a matcher that cannot match it.
+        "shear_wall" to listOf("\u062a\u0635\u062f\u064a\u0631 \u062a\u0642\u0631\u064a\u0631 PDF", "Export PDF")
     )
 
     /** pageId to resource name, for the startup check. */
