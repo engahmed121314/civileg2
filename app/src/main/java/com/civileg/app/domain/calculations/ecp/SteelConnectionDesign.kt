@@ -10,10 +10,11 @@ import kotlin.math.*
  * ============================
  *
  * فحص الوصلات المساميرية والملحومة حسب:
- * - الكود المصري ECP 205 (LRFD): لا رقم فصل متحقق منه، فلا يُكتب رقم فصل هنا. البنود التي يقتبسها
- *   الملف للمسامير هي 8.5.2 و 8.5.4 و 8.10.6، مقروءة على الصفحة المطبوعة 8-28 (974116e7d، على
- *   origin/fix/ecp205-reference-edition ولم يُدمج بعد)، وفصل اللحام لم يُقرأ. ولا تُنفَّذ في هذا
- *   الملف قواعد مسامير مصرية: حساب المسامير هنا هو AISC 360 الفصل J3.
+ * - الكود المصري ECP 205 (LRFD): فصل المسامير غير متحقق منه، فلا يُكتب رقمه هنا. البنود التي
+ *   يقتبسها الملف للمسامير هي 8.5.2 و 8.5.4 و 8.10.6، مقروءة على الصفحة المطبوعة 8-28 (974116e7d،
+ *   على origin/fix/ecp205-reference-edition ولم يُدمج بعد)، ولا تُنفَّذ في هذا الملف قواعد مسامير
+ *   مصرية: حساب المسامير هنا هو AISC 360 الفصل J3. أما اللحام فمقروء من الفصل 9 في 082cfaf82:
+ *   Eq 9.7، 9.6.4.2، Eq 9.6، Table 9.6، 9.6.3 c و d، وTable 1.1.
  * - الكود الأمريكي AISC 360 (الفصل J2 للوصلة الملحومة، الفصل J3 للوصلة المساميرية، الفصل J4 للقص الكتلي)
  *
  * يغطي الملف:
@@ -102,7 +103,7 @@ class SteelConnectionDesign {
     companion object {
         // ===================== معاملات المقاومة (Resistance Factors) =====================
 
-        // معامل المقاومة للوصلة المساميرية (تحمل / قص / شد) - AISC 360-J3 و ECP 205-5
+        // معامل المقاومة للوصلة المساميرية (تحمل / قص / شد) - AISC 360-J3 و بند ECP 205 غير مقروء
         private const val PHI_BEARING_CONNECTION = 0.75
         // معامل المقاومة للوصلة الانزلاقية عند أحمال الخدمة - AISC 360-J3.8
         private const val PHI_SLIP_CRITICAL = 1.0
@@ -140,7 +141,7 @@ class SteelConnectionDesign {
         )
 
         // ===================== جدول المسافات الدنيا من الحافة (مم) =====================
-        // حسب AISC 360 الجدول J3.4 و ECP 205 جدول (5.1)
+        // حسب AISC 360 الجدول J3.4 و جدول ECP 205 غير مقروء
         // القيمة: المسافة الدنيا من حافة القطاع لمركز المسمار
         // C-72: AISC 360-16 Table J3.4M, adopted basis
         // (ECP 205 text not available). Values below were unsourced and too large
@@ -156,7 +157,7 @@ class SteelConnectionDesign {
         )
 
         // ===================== جدول أحجام اللحام التفريغي الدنيا (مم) =====================
-        // حسب AISC 360 الجدول J2.4 و ECP 205 جدول (6.2)
+        // حسب AISC 360 الجدول J2.4 و جدول ECP 205 غير مقروء
         // المفتاح: أقصى سماكة للجزء الأرفع (مم)، القيمة: الحجم الأدنى لللحام التفريغي (مم)
         // الطول الفعال للقيم في النطاقات: الحد الأدنى ≤ السماكة < الحد الأعلى
         private val MIN_FILLET_WELD_SIZE = arrayOf(
@@ -170,7 +171,7 @@ class SteelConnectionDesign {
         )
 
         // ===================== معامل إجهاد القص الاسمي للمسمار (MPa) =====================
-        // حسب AISC 360-J3.6 و ECP 205-5.3
+        // حسب AISC 360-J3.6 و بند ECP 205 غير مقروء
         // Fn = إجهاد القص الاسمي - يعتمد على درجة المسمار وحالة السطح
         // للحساب: φ * Fn * Ab (قص بسيط) أو φ * Fn * Ab * 2 (قص مزدوج)
         // ===================== إجهاد القص الاسمي للمسمار Fnv (MPa) =====================
@@ -216,7 +217,7 @@ class SteelConnectionDesign {
         /**
          * حساب المساحة الاسمية للمسمار (مم²)
          * المساحة الاسمية = π/4 × d²
-         * [مرجع: AISC 360-J3.6 / ECP 205-5]
+         * [مرجع: AISC 360-J3.6 / بند ECP 205 غير مقروء]
          *
          * @param diameter قطر المسمار (مم)
          * @return المساحة الاسمية للمسمار (مم²)
@@ -236,7 +237,7 @@ class SteelConnectionDesign {
         /**
          * حساب مساحة المقطع المسماري (المساحة الفعالة للمسمار المقطوع) (مم²)
          * تُستخدم عند وجود القص في منطقة الخيوط
-         * [مرجع: AISC 360-J3.6 / ECP 205-5]
+         * [مرجع: AISC 360-J3.6 / بند ECP 205 غير مقروء]
          *
          * @param diameter قطر المسمار (مم)
          * @return مساحة المقطع المسماري (مم²)
@@ -258,7 +259,7 @@ class SteelConnectionDesign {
 
     /**
      * حساب المسافة الدنيا من حافة القطاع لمركز المسمار (مم)
-     * حسب AISC 360 الجدول J3.4 و ECP 205 جدول (5.1)
+     * حسب AISC 360 الجدول J3.4 و جدول ECP 205 غير مقروء
      * تعتمد على قطر المسمار
      *
      * @param boltDiameter قطر المسمار (مم)
@@ -279,20 +280,20 @@ class SteelConnectionDesign {
 
     /**
      * حساب المسافة الدنيا بين مراكز المسامير (مم)
-     * حسب AISC 360-J3.3 و ECP 205-5.2
+     * حسب AISC 360-J3.3 و بند ECP 205 غير مقروء
      * المسافة الدنيا = 3 × قطر المسمار (من المركز للمركز)
      *
      * @param boltDiameter قطر المسمار (مم)
      * @return المسافة الدنيا بين المسامير (مم)
      */
     fun getMinBoltSpacing(boltDiameter: Double): Double {
-        // 3 أضعاف قطر المسمار - AISC J3.3 و ECP 205-5.2
+        // 3 أضعاف قطر المسمار - AISC J3.3 و بند ECP 205 غير مقروء
         return 3.0 * boltDiameter
     }
 
     /**
      * حساب الحجم الأدنى لللحام التفريغي (مم)
-     * حسب AISC 360 الجدول J2.4 و ECP 205 جدول (6.2)
+     * حسب AISC 360 الجدول J2.4 و جدول ECP 205 غير مقروء
      * يعتمد على سماكة الجزء الأرفع من الوصلة
      *
      * @param plateThickness سماكة الجزء الأرفع (مم)
@@ -333,7 +334,7 @@ class SteelConnectionDesign {
 
     /**
      * حساب مقاومة القص لكل مسمار (كيلونيوتن)
-     * حسب AISC 360-J3.6 و ECP 205-5.3
+     * حسب AISC 360-J3.6 و بند ECP 205 غير مقروء
      *
      * الصيغة (LRFD):
      *   قص بسيط:  φRn = φ × Fn × Ab
@@ -371,7 +372,7 @@ class SteelConnectionDesign {
         // معامل القص (بسيط أو مزدوج)
         val shearMultiplier = if (isDoubleShear) 2.0 else 1.0
 
-        // حساب مقاومة القص - AISC J3.6 / ECP 205-5.3
+        // حساب مقاومة القص - AISC J3.6 / بند ECP 205 غير مقروء
         // φRn = φ × Fn × Ab × (معامل القص)
         val rn = PHI_BEARING_CONNECTION * fn * ab * shearMultiplier
 
@@ -381,7 +382,7 @@ class SteelConnectionDesign {
 
     /**
      * حساب مقاومة التحمل لكل مسمار (كيلونيوتن)
-     * حسب AISC 360-J3.10 و ECP 205-5.5
+     * حسب AISC 360-J3.10 و بند ECP 205 غير مقروء
      *
      * يتم أخذ الأقل من:
      *   1) φRn = φ × 1.2 × Lc × t × Fu  (عند حافة الثقب)
@@ -443,7 +444,7 @@ class SteelConnectionDesign {
 
     /**
      * حساب مقاومة الشد لكل مسمار (كيلونيوتن)
-     * حسب AISC 360-J3.5 و ECP 205-5.4
+     * حسب AISC 360-J3.5 و بند ECP 205 غير مقروء
      *
      * الصيغة (LRFD):
      *   φRn = φ × Ft × Ab
@@ -471,7 +472,7 @@ class SteelConnectionDesign {
         // إجهاد الشد الاسمي Ft
         val ft = getBoltTensionStress(boltGrade)
 
-        // حساب مقاومة الشد - AISC J3.5 / ECP 205-5.4
+        // حساب مقاومة الشد - AISC J3.5 / بند ECP 205 غير مقروء
         // φRn = φ × Ft × Ab
         val rn = PHI_BEARING_CONNECTION * ft * ab
 
@@ -481,7 +482,7 @@ class SteelConnectionDesign {
 
     /**
      * فحص القص المشترك مع الشد (Combined Shear and Tension)
-     * حسب AISC 360-J3.7 و ECP 205-5.6
+     * حسب AISC 360-J3.7 و بند ECP 205 غير مقروء
      *
      * معادلة التفاعل:
      *   (Vu / φVn)² + (Tu / φTn)² ≤ 1.0
@@ -518,7 +519,7 @@ class SteelConnectionDesign {
 
     /**
      * حساب مقاومة الوصلة الانزلاقية (Slip-Critical Connection)
-     * حسب AISC 360-J3.8 و ECP 205-5.7
+     * حسب AISC 360-J3.8 و بند ECP 205 غير مقروء
      *
      * الصيغة:
      *   φRn = φ × μ × Du × Ns × Tb
@@ -561,7 +562,7 @@ class SteelConnectionDesign {
 
     /**
      * فحص القص الكتلي (Block Shear Strength)
-     * حسب AISC 360-J4.3 و ECP 205-5.8
+     * حسب AISC 360-J4.3 و بند ECP 205 غير مقروء
      *
      * الصيغة (LRFD):
      *   φRn = φ × [0.6 × Fu × Anv + Ubs × Fu × Ant]
@@ -627,7 +628,7 @@ class SteelConnectionDesign {
      * تصميم وصلة مساميرية شاملة
      * يجمع كل فحوصات الوصلة المساميرية في نتيجة واحدة
      *
-     * [مرجع: ECP 205 الفصل الخامس / AISC 360 الفصل J3]
+     * [مرجع: AISC 360 الفصل J3 / بند ECP 205 غير مقروء]
      *
      * @param boltDiameter قطر المسمار (مم)
      * @param boltGrade درجة المسمار
@@ -687,13 +688,13 @@ class SteelConnectionDesign {
         val finalEdgeDistance = edgeDistance ?: max(minEdgeDist, 1.5 * boltDiameter)
         val finalSpacing = spacing ?: minSpacing
 
-        // التحقق من المسافة من الحافة - AISC J3.4 / ECP 205 جدول (5.1)
+        // التحقق من المسافة من الحافة - AISC J3.4 / جدول ECP 205 غير مقروء
         if (finalEdgeDistance < minEdgeDist) {
             warnings.add("⚠️ المسافة من الحافة (${finalEdgeDistance.toInt()} مم) أقل من الحد الأدنى (${minEdgeDist.toInt()} مم) حسب AISC J3.4")
             warningsEn.add("⚠️ Edge distance (${finalEdgeDistance.toInt()} mm) is below the minimum (${minEdgeDist.toInt()} mm) per AISC J3.4")
         }
 
-        // التحقق من المسافة بين المسامير - AISC J3.3 / ECP 205-5.2
+        // التحقق من المسافة بين المسامير - AISC J3.3 / بند ECP 205 غير مقروء
         if (finalSpacing < minSpacing) {
             warnings.add("⚠️ المسافة بين المسامير (${finalSpacing.toInt()} مم) أقل من الحد الأدنى (3×Ø = ${minSpacing.toInt()} مم) حسب AISC J3.3")
             warningsEn.add("⚠️ Bolt spacing (${finalSpacing.toInt()} mm) is below the minimum (3×Ø = ${minSpacing.toInt()} mm) per AISC J3.3")
@@ -718,7 +719,7 @@ class SteelConnectionDesign {
 
         // ===================== حساب مقاومة القص =====================
 
-        // مقاومة القص لكل مسمار - AISC J3.6 / ECP 205-5.3
+        // مقاومة القص لكل مسمار - AISC J3.6 / بند ECP 205 غير مقروء
         var shearCapacity = calculateBoltShearCapacity(
             boltGrade = boltGrade,
             boltDiameter = boltDiameter,
@@ -729,7 +730,7 @@ class SteelConnectionDesign {
 
         // ===================== حساب مقاومة التحمل =====================
 
-        // مقاومة التحمل لكل مسمار - AISC J3.10 / ECP 205-5.5
+        // مقاومة التحمل لكل مسمار - AISC J3.10 / بند ECP 205 غير مقروء
         val bearingCapacity = calculateBearingCapacity(
             boltDiameter = boltDiameter,
             plateThickness = plateThickness,
@@ -742,7 +743,7 @@ class SteelConnectionDesign {
 
         // ===================== حساب مقاومة الشد =====================
 
-        // مقاومة الشد لكل مسمار - AISC J3.5 / ECP 205-5.4
+        // مقاومة الشد لكل مسمار - AISC J3.5 / بند ECP 205 غير مقروء
         var tensionCapacity = calculateBoltTensionCapacity(
             boltGrade = boltGrade,
             boltDiameter = boltDiameter
@@ -769,7 +770,7 @@ class SteelConnectionDesign {
             }
 
             BoltConnectionType.SLIP_CRITICAL -> {
-                // وصلة انزلاقية - AISC J3.8 / ECP 205-5.7
+                // وصلة انزلاقية - AISC J3.8 / بند ECP 205 غير مقروء
                 val slipCapacity = calculateSlipCriticalCapacity(
                     boltGrade = boltGrade,
                     boltDiameter = boltDiameter,
@@ -797,7 +798,7 @@ class SteelConnectionDesign {
             }
 
             BoltConnectionType.COMBINED -> {
-                // وصلة مشتركة (قص + شد) - AISC J3.7 / ECP 205-5.6
+                // وصلة مشتركة (قص + شد) - AISC J3.7 / بند ECP 205 غير مقروء
                 val (combinedSafe, interactionRatio) = checkCombinedShearTension(
                     appliedShear = appliedShear / numberOfBolts,
                     appliedTension = appliedTension / numberOfBolts,
@@ -994,7 +995,7 @@ class SteelConnectionDesign {
      * تصميم وصلة ملحومة شاملة
      * يجمع كل فحوصات اللحام في نتيجة واحدة
      *
-     * [مرجع: AISC 360 الفصل J2 / ECP 205 الفصل السادس]
+     * [مرجع: AISC 360 الفصل J2 / فصل ECP 205 غير مقروء]
      *
      * @param weldType نوع اللحام
      * @param weldSize حجم اللحام (مم) - طول الضلع للتفريغي
@@ -1034,7 +1035,7 @@ class SteelConnectionDesign {
 
         // ===================== التحقق من حجم اللحام =====================
 
-        // الحجم الأدنى لللحام التفريغي - AISC Table J2.4 / ECP 205 جدول (6.2)
+        // الحجم الأدنى لللحام التفريغي - AISC Table J2.4 / جدول ECP 205 غير مقروء
         val minWeldSize = getMinFilletWeldSize(plateThickness)
         if (weldSize < minWeldSize) {
             warnings.add("⚠️ حجم اللحام (${weldSize.toInt()} مم) أقل من الحد الأدنى (${minWeldSize.toInt()} مم) حسب AISC Table J2.4")
