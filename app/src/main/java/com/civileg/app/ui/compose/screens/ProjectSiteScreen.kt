@@ -33,21 +33,10 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Date
 import java.util.Locale
+import com.civileg.app.domain.validation.ArabicDigits
 
 /** Parses a number typed on an Arabic or English keyboard. Blank or unreadable gives null. */
-internal fun parseSiteNumber(raw: String): Double? {
-    val sb = StringBuilder()
-    for (ch in raw.trim()) {
-        when (ch) {
-            in '\u0660'..'\u0669' -> sb.append('0' + (ch - '\u0660'))
-            in '\u06F0'..'\u06F9' -> sb.append('0' + (ch - '\u06F0'))
-            '\u066B', '\u060C', ',' -> sb.append('.')
-            else -> sb.append(ch)
-        }
-    }
-    val v = sb.toString().toDoubleOrNull() ?: return null
-    return if (v.isFinite()) v else null
-}
+internal fun parseSiteNumber(raw: String): Double? = ArabicDigits.toDoubleOrNull(raw)
 
 private fun fmt(v: Double): String = String.format(Locale.US, "%.2f", v)
 

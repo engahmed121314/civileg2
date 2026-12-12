@@ -60,28 +60,17 @@ object FormValidator {
     private val NUMBER = Regex("^[+-]?(\\d+(\\.\\d*)?|\\.\\d+)([eE][+-]?\\d+)?$")
 
     /**
-     * Strict decimal parse. Accepts Western, Arabic-Indic and Extended Arabic-Indic digits,
-     * the Arabic decimal separator, and a single comma as decimal mark. Rejects NaN, Infinity,
-     * hex floats, type suffixes ("5d"), thousands separators and anything non-finite.
+     * Strict decimal parse, through [ArabicDigits]: Western, Arabic-Indic and Extended Arabic-Indic digits,
+     * a dot or the Arabic decimal separator U+066B as the decimal point, U+2212 as a minus, a well-formed
+     * thousands grouping (stripped), leading zeros dropped, and an optional exponent. Rejects NaN, Infinity,
+     * hex floats, type suffixes ("5d"), a malformed grouping such as "1,25", the Arabic comma, and
+     * anything non-finite. A comma is never a decimal mark here.
      */
     fun parseNumber(raw: String): Double? {
-        var s = raw.trim()
-        if (s.isEmpty()) return null
-        val sb = StringBuilder(s.length)
-        for (ch in s) {
-            sb.append(
-                when (ch) {
-                    in '\u0660'..'\u0669' -> ('0' + (ch - '\u0660'))
-                    in '\u06F0'..'\u06F9' -> ('0' + (ch - '\u06F0'))
-                    '\u066B' -> '.'
-                    else -> ch
-                }
-            )
-        }
-        s = sb.toString()
-        if (s.count { it == ',' } == 1 && !s.contains('.')) s = s.replace(',', '.')
-        if (!NUMBER.matches(s)) return null
-        val v = s.toDoubleOrNull() ?: return null
+        // The conversion rules live in [ArabicDigits], shared with the screens that parse the same fields.
+        val canonical = ArabicDigits.canonicalNumber(raw) ?: return null
+        if (!NUMBER.matches(canonical)) return null
+        val v = canonical.toDoubleOrNull() ?: return null
         return if (v.isFinite()) v else null
     }
 
