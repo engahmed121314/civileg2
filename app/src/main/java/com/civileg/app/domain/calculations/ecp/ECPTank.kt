@@ -165,8 +165,24 @@ class ECPTank : TankDesign {
                 notAssessed = true
             ))
         }
+        // The clause lines the sheet and the report print: only rules this run applied, plus the one model that is the
+        // app's own. Each is a clause or table number, never a page. Built before the walls because the wall design is
+        // where a per-run line is written, and this list is the only one the sheet and the report read: the wall's own
+        // codeNotes list has no field on TankResult to reach a surface through.
+        val codeRefs = mutableListOf(
+            "COVER ${tankCover(fcu).toInt()} mm: ECP 203-2025 TABLE 2-21 (CONCRETE IN NEAR-CONTINUOUS WETTING AND DRYING), ABOVE TABLE 4-13 SECTION 3.",
+            "LIQUID LOAD FACTOR 1.40: ECP 203-2025 EQ 3-3.",
+            "WALL MINIMUM STEEL: ECP 203-2025 CLAUSE 4-3-2-7 ITEM 1 (BAND PER FACE, EACH DIRECTION).",
+            "CRACK CONTROL: ECP 203-2025 TABLES 4-14 / 4-15 (SERVICE STEEL STRESS), NOT A CRACK-WIDTH CALCULATION.",
+            "SHEAR: ECP 203-2025 EQ 4-29.",
+            "BASE MINIMUM STEEL: ECP 203-2025 CLAUSE 4-3-2-7 ITEM 1 (TOP FACE) AND ITEM 2 (BOTTOM FACE, 0.15%)."
+        )
+        if (isCircular) {
+            codeRefs.add("CIRCULAR WALL AND BASE MODEL (HOOP TENSION, t = H/12, M = gw h^3/15) IS THE APP'S OWN MODEL, NOT A CODE RULE.")
+        }
+
         val wallDesignResult = if (isCircular) {
-            designCircularWall(L, B, H, hW, fcu, fy, wallThickness, warnList, codeNotes)
+            designCircularWall(L, B, H, hW, fcu, fy, wallThickness, warnList, codeNotes, safetyChecks, codeRefs)
         } else {
             designRectangularWall(L, B, H, hW, fcu, fy, wallThickness, warnList, codeNotes, safetyChecks)
         }
@@ -218,20 +234,6 @@ class ECPTank : TankDesign {
         recommendations.add("اختبار التسريب قبل الردم (للخزانات تحت الأرض)")
         if (isUnderground) recommendations.add("توفير طبقة ردم نظيفة حول الخزان")
         if (wallThickness > 350) recommendations.add("اعتبار استخدام سائل إضافي بلاستيكي (Superplasticizer) للقذف")
-
-        // The clause lines the sheet and the report print: only rules this run applied, plus the one model that is the
-        // app's own. Each is a clause or table number, never a page.
-        val codeRefs = mutableListOf(
-            "COVER ${tankCover(fcu).toInt()} mm: ECP 203-2025 TABLE 2-21 (CONCRETE IN NEAR-CONTINUOUS WETTING AND DRYING), ABOVE TABLE 4-13 SECTION 3.",
-            "LIQUID LOAD FACTOR 1.40: ECP 203-2025 EQ 3-3.",
-            "WALL MINIMUM STEEL: ECP 203-2025 CLAUSE 4-3-2-7 ITEM 1 (BAND PER FACE, EACH DIRECTION).",
-            "CRACK CONTROL: ECP 203-2025 TABLES 4-14 / 4-15 (SERVICE STEEL STRESS), NOT A CRACK-WIDTH CALCULATION.",
-            "SHEAR: ECP 203-2025 EQ 4-29.",
-            "BASE MINIMUM STEEL: ECP 203-2025 CLAUSE 4-3-2-7 ITEM 1 (TOP FACE) AND ITEM 2 (BOTTOM FACE, 0.15%)."
-        )
-        if (isCircular) {
-            codeRefs.add("CIRCULAR WALL AND BASE MODEL (HOOP TENSION, t = H/12, M = gw h^3/15) IS THE APP'S OWN MODEL, NOT A CODE RULE.")
-        }
 
         return TankResult(
             wallThickness = wallThickness,
@@ -408,7 +410,10 @@ class ECPTank : TankDesign {
     private fun designCircularWall(
         L: Double, B: Double, H: Double, hW: Double,
         fcu: Double, fy: Double, wallThickness: Double,
-        warnList: MutableList<Warn>, codeNotes: MutableList<String>
+        warnList: MutableList<Warn>, codeNotes: MutableList<String>,
+        safetyChecks: MutableList<TankSafetyCheck>,
+        /** The clause lines the sheet and the report print. The hoop line goes here, not into codeNotes. */
+        codeRefs: MutableList<String>
     ): ReinforcementResult {
         val radius = min(L, B) / 2.0
         val d = wallThickness - tankCover(fcu) - 8.0
@@ -447,19 +452,46 @@ class ECPTank : TankDesign {
         asHoopRequired = max(asHoopRequired, 2.0 * rhoMinSection3(wallThickness) * b * wallThickness)
         asVerticalRequired = max(asVerticalRequired, asVertMinFace)
 
-        // Two layers (inside and outside face). No clause read states how hoop tension steel is distributed between the
-        // faces, so the required total is split equally: an app decision with no clause behind it. Each layer is chosen alone.
-        val (hoopBarDia, hoopSpacing) = selectBarsSafeECP(asHoopRequired / 2.0)
-        val hoopBarArea = PI * hoopBarDia * hoopBarDia / 4
-        val hoopBarsPerMeter = ceil(1000.0 / hoopSpacing).toInt()
-        val asHoopLayer = (1000.0 / hoopSpacing) * hoopBarArea
-        val asHoopProvided = 2.0 * asHoopLayer
-
         // اختيار الأسياخ العمودية
         val (vertBarDia, vertSpacing) = selectBarsSafeECP(asVerticalRequired)
         val vertBarArea = PI * vertBarDia * vertBarDia / 4
         val vertBarsPerMeter = ceil(1000.0 / vertSpacing).toInt()
         val asVertProvided = (1000.0 / vertSpacing) * vertBarArea
+
+        // Two layers (inside and outside face). No clause read states how hoop tension steel is distributed between the
+        // faces, so the required total is split equally: an app decision with no clause behind it. Each layer is chosen alone.
+        // ECP 203-2025 clause 6-5-2-2 governs these bars as the horizontal direction: the diameter is not less than 0.25 x
+        // the vertical bar diameter and not less than 8 mm, and the spacing is not more than 15 x the vertical bar diameter
+        // or 200 mm, whichever is smaller. Both are applied to the chosen bars, and the two layers are checked against the
+        // clause's percentage.
+        val (hoopSelDia, hoopSelSpacing) = selectBarsSafeECP(asHoopRequired / 2.0)
+        val hoopDiaMin = max(8.0, 0.25 * vertBarDia)
+        val hoopBarDia = max(hoopSelDia, hoopDiaMin)
+        val hoopSpacingCap = min(15.0 * vertBarDia, 200.0)
+        val hoopSpacing = min(hoopSelSpacing, hoopSpacingCap)
+        val hoopBarArea = PI * hoopBarDia * hoopBarDia / 4
+        val hoopBarsPerMeter = ceil(1000.0 / hoopSpacing).toInt()
+        val asHoopLayer = (1000.0 / hoopSpacing) * hoopBarArea
+        val asHoopProvided = 2.0 * asHoopLayer
+        val rhoHoopTotal = 2.0 * asHoopLayer / (b * wallThickness)
+        safetyChecks.add(TankSafetyCheck(
+            "Wall Hoop Steel, Two Layers", rhoHoopTotal * 100.0, horizontalTotalMin(fy) * 100.0, "%",
+            rhoHoopTotal >= horizontalTotalMin(fy) - 1e-9,
+            "ECP 203-2025 clause 6-5-2-2: total horizontal steel of the wall not less than 0.25% (fy >= 350) or 0.30% (fy 240) of b·t",
+            direction = CheckDirection.MINIMUM
+        ))
+        safetyChecks.add(TankSafetyCheck(
+            "Wall Hoop Bar Diameter", hoopBarDia, hoopDiaMin, "mm",
+            hoopBarDia >= hoopDiaMin - 1e-9,
+            "ECP 203-2025 clause 6-5-2-2: horizontal bar diameter not less than 0.25 x the vertical bar diameter and not less than 8 mm",
+            direction = CheckDirection.MINIMUM
+        ))
+        safetyChecks.add(TankSafetyCheck(
+            "Wall Hoop Spacing", hoopSpacing, hoopSpacingCap, "mm",
+            hoopSpacing <= hoopSpacingCap + 1e-9,
+            "ECP 203-2025 clause 6-5-2-2: spacing not more than 15 x the vertical bar diameter or 200 mm, whichever is smaller"
+        ))
+
 
         // إجهاد تشغيل الحديد الحلقي (شد خدمة غير مضروب في معاملات) - التحكم في التشرخ Table 4-15
         val steelStress = maxHoopTension * 1000.0 / asHoopProvided // (kN/m -> N/m) / (mm²/m) = MPa
@@ -478,7 +510,9 @@ class ECPTank : TankDesign {
         codeNotes.add(CodeReference.ECP.TANK_HYDROSTATIC)
         codeNotes.add("ECP 203-2025: hoop tension, loads per §3-2-1-1 Eq 3-3 note (printed 3-3); min steel clause 4-3-2-7 item 1; crack per Table 4-15 (printed 4-74)")
         codeNotes.add("Max Hoop Tension T = γw×H×R = ${String.format("%.1f", maxHoopTension)} kN/m")
-        codeNotes.add("Hoop, two layers (inside and outside face), each: ${hoopBarsPerMeter}Ø${hoopBarDia.toInt()} @ ${hoopSpacing.toInt()}mm")
+        // On the clause lines, not on codeNotes: this list is what the sheet's notes block and the report's design notes
+        // print, and the percentage below is not derivable from the three rows without arithmetic.
+        codeRefs.add("WALL HOOP BARS, TWO LAYERS EACH (INSIDE AND OUTSIDE FACE): ${hoopBarsPerMeter}Ø${hoopBarDia.toInt()} @ ${hoopSpacing.toInt()}mm = ${"%.3f".format(asHoopLayer / (b * wallThickness) * 100)}% PER LAYER, BOTH LAYERS ${"%.3f".format(rhoHoopTotal * 100)}% OF b.t (ECP 203-2025 CLAUSE 6-5-2-2: TOTAL NOT LESS THAN ${"%.2f".format(horizontalTotalMin(fy) * 100)}%, DIAMETER NOT LESS THAN ${hoopDiaMin.toInt()} mm, SPACING NOT MORE THAN ${hoopSpacingCap.toInt()} mm)")
         codeNotes.add("The required hoop area is split equally between the two faces. This is an app decision: no clause read states how hoop tension steel is distributed between the two faces.")
         codeNotes.add("حديد الحلقات في طبقتين (الوجه الداخلي والخارجي)، كل طبقة: ${hoopBarsPerMeter}Ø${hoopBarDia.toInt()} @ ${hoopSpacing.toInt()}mm")
         codeNotes.add("المساحة الحلقية المطلوبة مقسومة بالتساوي بين الوجهين. هذا قرار من التطبيق: لم يُقرأ بند ينص على توزيع حديد شد الحلقات بين الوجهين")
