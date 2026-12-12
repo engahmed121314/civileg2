@@ -3550,10 +3550,12 @@ object ElementDxfDrawings {
         // old cap was written for; below that size nothing changes.
         // ── The sheet is a piece of paper ────────────────────────────────────────────────────────────────
         // The plot scale depends on the sheet's extent, the extent on the notes band, the band on the text height,
-        // and the height on the scale. That is a fixed point, not a formula, so it is iterated: start from the old
-        // width-based text size, fit the sheet to A4, take the text height that prints at BODY_TEXT_MM at that scale,
-        // and repeat until the denominator stops changing. Three passes at most, and the denominator the loop settles
-        // on is the one the title block prints - a sheet that states a scale it was not drawn at cannot be measured.
+        // and the text height on the scale. Iterating that fixed point is what put a 2.0 x 2.0 m footing on A4 at
+        // 1:500: the text height grows with the denominator, the band grows with the text, the extent grows with the
+        // band, so every pass multiplied the denominator and the loop stopped wherever its third pass landed. It is
+        // solved instead of iterated: take the smallest standard scale at which the sheet, set in the text that scale
+        // prints, fits the paper. That condition is monotone in the denominator, so the first scale that fits is the
+        // answer and it cannot overshoot.
         val pad = (maxOf(widthMm, heightMm) * 0.08).coerceIn(40.0, maxOf(260.0, widthMm * 0.03))
         val blockWidth = (widthMm * 0.55).coerceIn(150.0, maxOf(2100.0, widthMm * 0.30))
         val blockH = blockWidth * 0.28
@@ -3570,28 +3572,36 @@ object ElementDxfDrawings {
             val notesTop = contentBottom - textHeight * 2.0 - topGap
             val notesHeight = (if (line2.isNotBlank()) textHeight * 1.8 else 0.0) + wrapped.size * notePitch + textHeight * 0.5
             val notesBottom = notesTop - notesHeight
-            val blockTopLimit = notesBottom - textHeight - blockH * 0.25
-            val extra = maxOf(0.0, -(pad + 40.0) - blockTopLimit) + (if (titleBelowNotes) blockH * 0.35 else 0.0)
-            // The sheet's own extent: the drawing, the gap down to the notes, the band, and the title block's overhang.
-            val extentHeight = heightMm + textHeight * 2.0 + topGap + notesHeight + extra + pad
+            val blockTop = notesBottom - textHeight - blockH * 0.25
+            val blockBottom = blockTop - blockH
+            // The frame's bottom sits at the nominal pad unless the title block had to go below it, in which case this
+            // is how far. It is the frame's overhang only: the band is already inside the extent below, and adding the
+            // band here as well counted it twice and made a 2.0 m drawing need 6 m of paper.
+            val extra = maxOf(0.0, -(pad + 40.0) - blockBottom) + (if (titleBelowNotes) blockH * 0.35 else 0.0)
+            // The sheet's own extent: the drawing from its top down to the bottom of the title block, with one margin
+            // at each end. The notes band is inside that distance, so it is counted once.
+            val extentHeight = heightMm - blockBottom + 2.0 * pad
             return Band(textHeight, wrapped, notesTop, extra, extentHeight)
         }
 
-        var th = (widthMm / 75.0).coerceIn(15.0, maxOf(150.0, widthMm / 100.0))
-        var band = bandFor(th)
-        var fit = SheetPaper.fit(SheetPaper.A4_LANDSCAPE, widthMm + 2.0 * pad, band.extentHeightMm)
-        var pass = 0
-        while (pass < 3) {
-            pass++
-            val nextTh = fit.modelTextMm(SheetPaper.BODY_TEXT_MM)
-            val nextBand = bandFor(nextTh)
-            val nextFit = SheetPaper.fit(SheetPaper.A4_LANDSCAPE, widthMm + 2.0 * pad, nextBand.extentHeightMm)
-            th = nextTh
-            band = nextBand
-            val settled = nextFit.denominator == fit.denominator
-            fit = nextFit
-            if (settled) break
+        val availableHeightMm = SheetPaper.A4_LANDSCAPE.heightMm - 2.0 * SheetPaper.MARGIN_MM
+        val availableWidthMm = SheetPaper.A4_LANDSCAPE.widthMm - 2.0 * SheetPaper.MARGIN_MM
+        // No sheet is set in text larger than a twentieth of its short side: on a 2.0 m footing that is 100 mm, so a
+        // dimension string reads against the drawing instead of swamping it. The bound only bites on small sheets,
+        // where the scale would otherwise inflate the text.
+        val textCeilingMm = minOf(widthMm, heightMm) / 20.0
+        fun bandAt(denominator: Int) = bandFor(minOf(SheetPaper.BODY_TEXT_MM * denominator, textCeilingMm))
+        var band = bandAt(SheetPaper.STANDARD_SCALES.last())
+        for (candidate in SheetPaper.STANDARD_SCALES) {
+            val candidateBand = bandAt(candidate)
+            if (candidateBand.extentHeightMm <= availableHeightMm * candidate &&
+                widthMm + 2.0 * pad <= availableWidthMm * candidate) {
+                band = candidateBand
+                break
+            }
         }
+        val fit = SheetPaper.fit(SheetPaper.A4_LANDSCAPE, widthMm + 2.0 * pad, band.extentHeightMm)
+        val th = band.th
         flushDimensionText(th * 0.85)
         val noteTextH = th * 0.78
         val notePitch = th * 1.45
