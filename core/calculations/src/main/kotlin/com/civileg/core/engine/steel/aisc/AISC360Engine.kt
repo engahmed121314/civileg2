@@ -315,7 +315,7 @@ object AISC360Engine {
     fun checkBoltCapacity(
         appliedLoadN: Double,
         designCapacityN: Double,
-        codeReference: String = "AISC 360-16 Chapter J"
+        codeReference: String = "AISC 360 Chapter J"
     ) {
         require(appliedLoadN >= 0.0) { "Applied load must be >= 0" }
         require(designCapacityN > 0.0) { "Design capacity must be > 0" }
