@@ -2004,12 +2004,12 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                         Spacer(modifier = Modifier.height(8.dp))
                         AppText(stringResource(R.string.steel_detailed_checks), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Medium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
-                        ResultRow(stringResource(R.string.steel_shear_capacity_label), "${String.format("%.1f", res.shearCapacity)} kN / مسمار")
-                        ResultRow(stringResource(R.string.steel_bearing_capacity), "${String.format("%.1f", res.bearingCapacity)} kN / مسمار")
-                        ResultRow(stringResource(R.string.steel_tension_capacity), "${String.format("%.1f", res.tensionCapacity)} kN / مسمار")
-                        ResultRow(stringResource(R.string.steel_controlling_capacity), "${String.format("%.1f", res.controllingCapacity)} kN / مسمار")
-                        ResultRow(stringResource(R.string.steel_edge_distance), "${res.edgeDistance.toInt()} مم")
-                        ResultRow(stringResource(R.string.steel_bolt_spacing_label), "${res.boltSpacing.toInt()} مم")
+                        ResultRow(stringResource(R.string.steel_shear_capacity_label), "${String.format("%.1f", res.shearCapacity)} kN / ${LocaleHelper.text("مسمار", "bolt")}")
+                        ResultRow(stringResource(R.string.steel_bearing_capacity), "${String.format("%.1f", res.bearingCapacity)} kN / ${LocaleHelper.text("مسمار", "bolt")}")
+                        ResultRow(stringResource(R.string.steel_tension_capacity), "${String.format("%.1f", res.tensionCapacity)} kN / ${LocaleHelper.text("مسمار", "bolt")}")
+                        ResultRow(stringResource(R.string.steel_controlling_capacity), "${String.format("%.1f", res.controllingCapacity)} kN / ${LocaleHelper.text("مسمار", "bolt")}")
+                        ResultRow(stringResource(R.string.steel_edge_distance), "${res.edgeDistance.toInt()} ${LocaleHelper.text("مم", "mm")}")
+                        ResultRow(stringResource(R.string.steel_bolt_spacing_label), "${res.boltSpacing.toInt()} ${LocaleHelper.text("مم", "mm")}")
 
                         // Block shear result
                         res.blockShearCheck?.let { bs ->
