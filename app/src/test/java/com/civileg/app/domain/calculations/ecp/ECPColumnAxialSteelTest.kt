@@ -29,6 +29,23 @@ class ECPColumnAxialSteelTest {
         assertTrue(r.isSafe)
     }
 
+    @Test fun `the Eq 4-12-a guard never binds, and the two pairs its comment carries are pinned`() {
+        // The comment on the Eq 4-12-a branch says it is a guard rather than a live rule and carries these two pairs. The
+        // demand is pinned here and the diagram's answer is pinned by the two tests above, so the comment cannot go stale
+        // without a test failing: 300 x 300 at fcu 25 and fy 400, 0.35 fcu Ag = 787500 N and 0.67 x 400 - 0.35 x 25 = 259.25 N
+        // per mm2, so (1 009 450 - 787 500) / 259.25 = 856.1 mm2 and (1 209 450 - 787 500) / 259.25 = 1627.6 mm2.
+        assertEquals(856.1, EcpColumnRules.eq412aAxialSteelDemand(1009.45 * 1000.0, 25.0, 90000.0, 400.0), 0.1)
+        assertEquals(1627.6, EcpColumnRules.eq412aAxialSteelDemand(1209.45 * 1000.0, 25.0, 90000.0, 400.0), 0.1)
+        assertTrue(
+            "the axial rule asks less than the diagram on the first pair",
+            EcpColumnRules.eq412aAxialSteelDemand(1009.45 * 1000.0, 25.0, 90000.0, 400.0) < 1035.0
+        )
+        assertTrue(
+            "the axial rule asks less than the diagram on the second pair",
+            EcpColumnRules.eq412aAxialSteelDemand(1209.45 * 1000.0, 25.0, 90000.0, 400.0) < 1890.0
+        )
+    }
+
     @Test fun `moment above Pu e_min keeps the P-M steel`() {
         // 300 x 400, Pu 1012.6, M = 50 kN.m: e = 49 mm > e_min = 20 mm, so Eq 4-12-a does not apply.
         val r = run(300.0, 400.0, 1012.6, 40.0, 30.0)

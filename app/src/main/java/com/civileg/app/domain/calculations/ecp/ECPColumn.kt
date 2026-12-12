@@ -157,9 +157,13 @@ class ECPColumn : ColumnDesign {
         var axialSteelBinding = false
         var axialSteelDemand = 0.0
         if (axialOnly) {
-            val fyEff = minOf(fy, 420.0)
-            val perMm2 = 0.67 * fyEff - 0.35 * fcu
-            val axialSteel = if (perMm2 > 0) max(0.0, (Pu - 0.35 * fcu * axialAreaMm2) / perMm2) else Double.POSITIVE_INFINITY
+            // A guard, not a live rule. The comparison below is correct and would fire if an input ever made the axial rule
+            // govern, but on every case constructed so far the P-M diagram at e_min already requires at least as much steel,
+            // so this branch never binds. The two pairs that show it, both 300 x 300 at fcu 25 and fy 400: at Pu = 1009.45 kN
+            // Eq 4-12-a asks 856 mm2 and the diagram needs 1035; at Pu = 1209.45 kN it asks 1628 and the diagram needs 1890.
+            // The only case that reaches the Eq 4-12-a figure is one where the P-M loop finds no steel that works at all.
+            // ECPColumnAxialSteelTest pins both pairs, so this comment cannot go stale unnoticed.
+            val axialSteel = EcpColumnRules.eq412aAxialSteelDemand(Pu, fcu, axialAreaMm2, fy)
             if (axialSteel > requiredSteelArea + 1e-9) {
                 requiredSteelArea = if (axialSteel.isFinite()) axialSteel else maxSteel
                 axialSteelBinding = true
