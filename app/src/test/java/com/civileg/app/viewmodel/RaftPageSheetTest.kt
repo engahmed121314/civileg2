@@ -11,6 +11,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /**
  * The raft page's drawing, asserted the way the fifth condition of done means it: the sheet the page builds is read
@@ -25,6 +26,7 @@ import org.robolectric.RobolectricTestRunner
  * each one is preceded by a guard that the calc produced bars to look for.
  */
 @RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class RaftPageSheetTest {
 
     /** 6000 x 3000 x 600 raft, two columns, ECP, cover 50, fcu 25, fy 360, 12 m stock so nothing is spliced. */
