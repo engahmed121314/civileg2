@@ -168,21 +168,10 @@ object ProfessionalEnglishPdfReporter {
     private fun createBoldFont(): PdfFont = getFont(bold = true)
 
     private fun text(text: String, font: PdfFont, size: Float = 10f, color: DeviceRgb? = null): Text {
-        // Android's Arabic locale formats numbers with Arabic-Indic digits.
-        // Reports are English-only; normalize digits before passing to Latin fonts.
-        val latinText = text.map { ch -> when (ch) {
-            in '\u0660'..'\u0669' -> ('0'.code + ch.code - '\u0660'.code).toChar()
-            in '\u06F0'..'\u06F9' -> ('0'.code + ch.code - '\u06F0'.code).toChar()
-            '\u066B' -> '.'
-            '\u066C' -> ','
-            // Every diameter glyph the engine writes - Greek capital phi, Greek small phi, the
-            // mathematical empty set used as a diameter sign, and the Latin O with stroke the
-            // drawing notes use - collapses to the one form Standard-14 Helvetica can encode.
-            // WinAnsi has U+00D8 and none of the other three, and iText drops an unencodable
-            // character silently, so without this a bar callout reaches the paper as "3214 @ 250".
-            '\u03A6', '\u03C6', '\u2300', '\u00D8' -> '\u00D8'
-            else -> ch
-        } }.joinToString("")
+        // One conversion for every writer: SheetGlyphs maps the diameter glyphs and the Arabic-Indic digits WinAnsi
+        // cannot carry, and marks anything else it cannot print instead of dropping it silently. This method used to
+        // carry its own copy of the mapping, which is why the four other PDF writers never got it.
+        val latinText = com.civileg.app.utils.SheetGlyphs.printable(text)
         val t = Text(latinText).setFont(font).setFontSize(size)
         color?.let { t.setFontColor(it) }
         return t

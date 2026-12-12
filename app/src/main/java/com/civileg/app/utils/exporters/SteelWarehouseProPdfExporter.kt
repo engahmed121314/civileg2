@@ -47,11 +47,11 @@ class SteelWarehouseProPdfExporter(private val context: Context) {
 
     private fun headerCell(text: String): Cell {
         return Cell().setPadding(5f).setBackgroundColor(HEADER_BG)
-            .add(Paragraph(text).setFont(helvetica(true)).setFontSize(8f).setFontColor(WHITE).setTextAlignment(TextAlignment.CENTER))
+            .add(Paragraph(com.civileg.app.utils.SheetGlyphs.printable(text)).setFont(helvetica(true)).setFontSize(8f).setFontColor(WHITE).setTextAlignment(TextAlignment.CENTER))
     }
 
     private fun dataCell(text: String, bold: Boolean = false, bg: DeviceRgb? = null, color: DeviceRgb? = null): Cell {
-        val p = Paragraph(text).setFont(helvetica(bold)).setFontSize(8f).setTextAlignment(TextAlignment.CENTER)
+        val p = Paragraph(com.civileg.app.utils.SheetGlyphs.printable(text)).setFont(helvetica(bold)).setFontSize(8f).setTextAlignment(TextAlignment.CENTER)
         color?.let { p.setFontColor(it) }
         val cell = Cell().setPadding(3f).add(p)
         bg?.let { cell.setBackgroundColor(it) }
