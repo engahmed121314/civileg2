@@ -3511,12 +3511,21 @@ object ElementDxfDrawings {
         // Monospace text is drawn about 0.72 of its height per character; shrink the text if the table is narrower than that.
         val tsz = minOf(th * 0.7, width * 0.97 / (sumChars * 0.75))
         val colX = DoubleArray(6).also { var acc = 0.0; for (c in 0 until 6) { it[c] = left + width * acc / sumChars; acc += chars[c] } }.toList()
+        // A cell is drawn at the table's size unless that would not fit its own column. The header row is the widest
+        // text in most schedules, and six headers at one size overlapped into a single string of letters on the strap
+        // footing sheet. Each cell is now capped by the column it sits in, so a schedule that has to share the page
+        // reflows to smaller cells instead of printing one row on top of the next.
+        val colWidths = DoubleArray(colX.size) { c ->
+            if (c < colX.size - 1) colX[c + 1] - colX[c] else (left + width) - colX[c]
+        }
+        fun cellSize(text: String, c: Int): Double =
+            if (text.isEmpty()) tsz else minOf(tsz, colWidths[c] * 0.97 / (text.length * 0.75))
         ex.addLine2D(left, tTop, left + width, tTop, "DIMENSIONS")
-        heads.forEachIndexed { c, h -> ex.addText(colX[c] + tsz * 0.4, tTop - rowH * 0.7, h, tsz, "TEXT") }
+        heads.forEachIndexed { c, h -> ex.addText(colX[c] + tsz * 0.4, tTop - rowH * 0.7, h, cellSize(h, c), "TEXT") }
         ex.addLine2D(left, tTop - rowH, left + width, tTop - rowH, "DIMENSIONS")
         rowsText.forEachIndexed { i, vals ->
             val y = tTop - rowH * (i + 1)
-            vals.forEachIndexed { c, v -> ex.addText(colX[c] + tsz * 0.4, y - rowH * 0.7, v, tsz, "TEXT") }
+            vals.forEachIndexed { c, v -> ex.addText(colX[c] + tsz * 0.4, y - rowH * 0.7, v, cellSize(v, c), "TEXT") }
             ex.addLine2D(left, y - rowH, left + width, y - rowH, "DIMENSIONS")
         }
         val yTot = tTop - rowH * (rows.size + 1)
@@ -3561,7 +3570,12 @@ object ElementDxfDrawings {
         val blockH = blockWidth * 0.28
         val contentBottom = minOf(0.0, contentMinY())
 
-        data class Band(val th: Double, val wrapped: List<String>, val notesTop: Double, val extra: Double, val extentHeightMm: Double)
+        data class Band(
+            val th: Double, val wrapped: List<String>, val notesTop: Double, val extra: Double,
+            val extentHeightMm: Double,
+            /** Where the title block's bottom sits. The paper's bottom margin is measured from here. */
+            val blockBottomMm: Double = 0.0
+        )
 
         fun bandFor(textHeight: Double): Band {
             val noteTextH = textHeight * 0.78
@@ -3581,7 +3595,7 @@ object ElementDxfDrawings {
             // The sheet's own extent: the drawing from its top down to the bottom of the title block, with one margin
             // at each end. The notes band is inside that distance, so it is counted once.
             val extentHeight = heightMm - blockBottom + 2.0 * pad
-            return Band(textHeight, wrapped, notesTop, extra, extentHeight)
+            return Band(textHeight, wrapped, notesTop, extra, extentHeight, blockBottom)
         }
 
         val availableHeightMm = SheetPaper.A4_LANDSCAPE.heightMm - 2.0 * SheetPaper.MARGIN_MM
@@ -3600,7 +3614,19 @@ object ElementDxfDrawings {
                 break
             }
         }
-        val fit = SheetPaper.fit(SheetPaper.A4_LANDSCAPE, widthMm + 2.0 * pad, band.extentHeightMm)
+        // The stack, not the nominal model size. What has to fit the paper is the drawing, the dimension lines under
+        // it, the notes band and the title block, each at the size it prints - and the paper is then placed on that
+        // stack with one margin above and one below. Sizing the page from widthMm and heightMm alone is what put a
+        // sheet's own notes 34 mm below its border: the paper was placed on the drawing and the stack was not.
+        val stackLeft = minOf(0.0, contentMinX())
+        val stackRight = maxOf(widthMm, contentMaxX())
+        val stackTop = maxOf(heightMm, contentMaxY())
+        val stackBottom = band.blockBottomMm
+        // SheetPaper.fit already reserves the margins: it compares the model against the paper less two margins, so
+        // the stack is passed as it measures and the margin is added once, when the paper is placed.
+        val stackW = stackRight - stackLeft
+        val stackH = stackTop - stackBottom
+        val fit = SheetPaper.fit(SheetPaper.A4_LANDSCAPE, stackW, stackH)
         val th = band.th
         // The text the builders wrote before this point is still queued, because its size depends on the scale this
         // fit just settled. Writing it here does two things: it puts the sheet's body text at 2.5 mm on the paper,
@@ -3624,7 +3650,11 @@ object ElementDxfDrawings {
             subtitle = line1,
             scaleText = fit.scaleLabel,
             extraBottom = band.extra,
-            denominator = fit.denominator
+            denominator = fit.denominator,
+            // The page starts one margin below the bottom of the stack, so the title block and the notes are inside
+            // the border rather than on it or under it.
+            paperLeft = stackLeft - SheetPaper.MARGIN_MM * fit.denominator,
+            paperBottom = stackBottom - SheetPaper.MARGIN_MM * fit.denominator
         )
         var y = band.notesTop
         if (line2.isNotBlank()) addText(widthMm * 0.55, y, line2, th * 0.8, "TEXT")

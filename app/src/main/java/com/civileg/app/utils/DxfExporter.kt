@@ -419,6 +419,15 @@ class DxfExporter {
      */
     fun contentMinY(): Double = if (boundsInitialized) minY else 0.0
 
+    /** Leftmost X the drawing has reached (0 when nothing is drawn yet). */
+    fun contentMinX(): Double = if (boundsInitialized) minX else 0.0
+
+    /** Rightmost X the drawing has reached (0 when nothing is drawn yet). */
+    fun contentMaxX(): Double = if (boundsInitialized) maxX else 0.0
+
+    /** Highest Y the drawing has reached (0 when nothing is drawn yet). */
+    fun contentMaxY(): Double = if (boundsInitialized) maxY else 0.0
+
     private val usedLayers = linkedSetOf("0")
     private var currentLayer = "0"
     private var handleCounter = FIRST_ENTITY_HANDLE
@@ -813,7 +822,13 @@ class DxfExporter {
          * extent in model millimetres and every height inside the block is set in paper millimetres. Without it the
          * block falls back to fractions of the content, which is what every frame used to do.
          */
-        denominator: Int = 0
+        denominator: Int = 0,
+        /**
+         * The paper's lower-left corner in model millimetres, when the sheet has already worked out where the page
+         * goes. NaN centres the paper on the content, which is what a frame with no layout above it does.
+         */
+        paperLeft: Double = Double.NaN,
+        paperBottom: Double = Double.NaN
     ) {
         // The frame is the PAPER, not a rectangle grown around the content. Growing it is what turned a 297 x 210 mm
         // sheet into 307 x 289 mm on strap footing: the paper was only a starting rectangle, and content below y = 0
@@ -826,9 +841,9 @@ class DxfExporter {
         val contentRight = if (maxX != Double.NEGATIVE_INFINITY) maxOf(contentWidth, maxX) else contentWidth
         val contentBottom = if (minY != Double.POSITIVE_INFINITY) minOf(0.0, minY) else 0.0
         val contentTop = if (maxY != Double.NEGATIVE_INFINITY) maxOf(contentHeight, maxY) else contentHeight
-        val left = (contentLeft + contentRight) / 2.0 - paperW / 2.0
+        val left = if (!paperLeft.isNaN()) paperLeft else (contentLeft + contentRight) / 2.0 - paperW / 2.0
         val right = left + paperW
-        val bottom = (contentBottom + contentTop) / 2.0 - paperH / 2.0
+        val bottom = if (!paperBottom.isNaN()) paperBottom else (contentBottom + contentTop) / 2.0 - paperH / 2.0
         val top = bottom + paperH
         // A title block sized in paper millimetres: 13 mm tall, a 4 mm title, and the fields at 0.56 of it, which is
         // 2.2 mm on the page - readable at any scale, which is the point of stating the size on paper.
