@@ -302,15 +302,49 @@ class ACIFootingTest {
     // 6. Combined Footing
     // ══════════════════════════════════════════════════════════════════════
 
+    /**
+     * The unsupported side-edge case, kept as a regression for the refusal rather than deleted.
+     *
+     * These inputs were accepted before the width guard existed: the bearing area gives B = 700 mm on a 300 mm column
+     * with d = 415 mm, so the column face stands 200 mm from the side edge where the interior punching perimeter needs
+     * d/2 = 207.5 mm. checkPunchingShear builds the interior perimeter only and takes no footing width, so it would
+     * draw a section that runs outside the concrete. The guard refuses and names the width it can assess.
+     */
+    @Test
+    fun designCombinedFooting_sideEdgeInsideThePunchingPerimeter_isRefused() {
+        val e = assertThrows(IllegalArgumentException::class.java) {
+            footing.designCombinedFooting(
+                FCU, FY, 600.0, 400.0, 4000.0, SBC, FOOTING_D,
+                LoadCombination.DEAD_LIVE, COL_W, COL_D
+            )
+        }
+        val message = e.message ?: ""
+        assertTrue("the refusal must name the computed width: " + message, message.contains("700"))
+        assertTrue("the refusal must name the width this check can assess: " + message, message.contains("715"))
+    }
+
+    /**
+     * The positive control for the same design, with the bearing capacity moved so the width clears the perimeter.
+     *
+     * Same loads, spacing, columns and depth; SBC 180 kPa instead of 200 gives required area 3.968 m2 and
+     * B = ceil(3.968e6 / 5400 / 50) x 50 = 750 mm, which is above the 715 mm this check needs. The width is computed
+     * here from the bearing area, not read back from the engine.
+     */
     @Test
     fun designCombinedFooting_validInputs_producesResult() {
         val result = footing.designCombinedFooting(
-            FCU, FY, 600.0, 400.0, 4000.0, SBC, FOOTING_D,
+            FCU, FY, 600.0, 400.0, 4000.0, 180.0, FOOTING_D,
             LoadCombination.DEAD_LIVE, COL_W, COL_D
         )
         assertNotNull(result)
+        assertEquals("the width is the bearing area rounded up to 50 mm", 750.0, result.requiredWidth, 1.0)
         assertTrue("Width must be positive", result.requiredWidth > 0)
         assertTrue("Length must be positive", result.requiredLength > 0)
+        // d = 500 - 75 - 10 = 415, so the guard needs at least 300 + 415 = 715 mm and this width clears it.
+        assertTrue(
+            "the positive control must clear the side-edge margin the guard needs",
+            result.requiredWidth >= COL_W + (FOOTING_D - 75.0 - 10.0)
+        )
     }
 
     /**
