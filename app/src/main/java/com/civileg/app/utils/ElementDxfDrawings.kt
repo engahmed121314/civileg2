@@ -2631,7 +2631,7 @@ object ElementDxfDrawings {
             ex.addLine2D(xr, c, xr, totalH - c, "REBAR")
         }
         val nWall = if (barSpacingMm > 0.0) Math.round(1000.0 / barSpacingMm).toInt() else 0
-        shapes += BarShape("1", listOf(0.0 to 0.0, 0.0 to lenW), barDiaMm, barSpacingMm, nWall, cutMm = lenW, basis = listOf("per 1 m run of wall, each wall"))
+        shapes += BarShape("1", listOf(0.0 to 0.0, 0.0 to lenW), barDiaMm, barSpacingMm, nWall, cutMm = lenW, basis = listOf("per 1 m run of wall, each face"))
         if (showBars) callout(ex, "1", xl + (xr - xl) * 0.5, totalH * 0.6, xl, totalH * 0.6, r)
         // Horizontal wall bars (run along the wall, so the section cuts them): dots on both faces, wall bottom to top between covers.
         val hDraw = wallHDiaMm != null && wallHSpacingMm != null && wallHDiaMm > 0.0 && wallHSpacingMm > 0.0
@@ -2693,10 +2693,12 @@ object ElementDxfDrawings {
             "WALL ${fmt(t)} BASE ${fmt(tb)} mm",
             "",
             listOf(
-                "WALL MAIN Ø${fmt(barDiaMm)} @ ${fmt(barSpacingMm)}, COVER ${fmt(c)} mm.",
+                "WALL MAIN Ø${fmt(barDiaMm)} @ ${fmt(barSpacingMm)}, COVER ${fmt(c)} mm, EACH FACE (BARS DRAWN ON BOTH FACES).",
             ) + (if (hDraw) listOf("WALL HORIZONTAL Ø${fmt(wallHDiaMm!!)} @ ${fmt(wallHSpacingMm!!)} EACH FACE (SHOWN AS DOTS).") else emptyList()) + listOf(
                 "BARS ARE DRAWN STRAIGHT. ANCHORAGE, LAPS AND BENDS BY THE DETAILER. PRELIMINARY."
-            ) + codeRefs + warningLines(warnings),
+            ) + (if (baseBars != null && baseBars.countPerM > 0) listOf(
+                "BASE STEEL IS TWO-WAY. THIS SECTION CUTS ONE DIRECTION ONLY; THE SECOND DIRECTION IS IN THE BAR SCHEDULE (SHAPE 2), SAME BAR AND SPACING, AT THE SAME COVER."
+            ) else emptyList()) + codeRefs + warningLines(warnings),
             topGap = dim * 5.0
         )
     }

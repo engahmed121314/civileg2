@@ -588,7 +588,12 @@ class CalculatorEngine @Inject constructor(
         val codeAcceptanceComplete: Boolean = true,
         /** Engine warnings (display) and their English twin for the sheet; index-parallel, English twin empty when not migrated. */
         val warnings: List<String> = emptyList(),
-        val warningsEn: List<String>? = emptyList() // null when the row predates the field (a restored design)
+        val warningsEn: List<String>? = emptyList(), // null when the row predates the field (a restored design)
+        /**
+         * The clause and table lines the engine applied, printed on the sheet and in the report. Null when the row
+         * predates the field (a restored design), which the sheet says in words rather than filling in a guess.
+         */
+        val codeRefs: List<String>? = emptyList()
     ) : Parcelable {
         val wallThick: Double get() = wallThickness
         val baseThick: Double get() = baseThickness
@@ -3871,7 +3876,12 @@ class CalculatorEngine @Inject constructor(
     }
 
     /** [heightM] is the wall height in METRES (as entered on the screen); the result length/width/height are metres too. */
-    fun designTank(type: TankType, capacity: Double, heightM: Double, fcu: Double, fy: Double, preferredDiameter: Int = 12, code: DesignCode = DesignCode.ECP): TankResult {
+    fun designTank(
+        type: TankType, capacity: Double, heightM: Double, fcu: Double, fy: Double,
+        preferredDiameter: Int = 12, code: DesignCode = DesignCode.ECP,
+        /** The two cover conditions. Null = not supplied: an engine that needs them refuses instead of picking one. */
+        coverInputs: com.civileg.app.domain.calculations.base.TankCoverInputs? = null
+    ): TankResult {
         InputGuard.positive("height", heightM)
         InputGuard.positive("capacity", capacity)
         InputGuard.positive("fcu", fcu)
@@ -3901,7 +3911,7 @@ class CalculatorEngine @Inject constructor(
             else -> com.civileg.app.domain.calculations.base.TankType.RECTANGULAR_GROUND
         }
 
-        val res = tankEngine.calculateTank(sideMm, sideMm, height, waterDepthMm, fcu, fy, baseType)
+        val res = tankEngine.calculateTank(sideMm, sideMm, height, waterDepthMm, fcu, fy, baseType, coverInputs)
 
         val wallBar = ReinforcementBar(
             numBars = res.wallReinforcement.numberOfBars,
@@ -4008,7 +4018,8 @@ class CalculatorEngine @Inject constructor(
             wallVerticalBar = if (isCircularWall) tiesBar else wallBar,
             wallHorizontalBar = if (isCircularWall) wallBar else tiesBar,
             warnings = res.warnings,
-            warningsEn = res.warningsEn
+            warningsEn = res.warningsEn,
+            codeRefs = res.codeRefs
         )
     }
 

@@ -42,6 +42,13 @@ class EngineeringDetailExpansionTest {
         strapBeamWidth = 400.0
     )
 
+    // The ECP tank needs both cover conditions. A water tank is class 3 of Table 4-11 by the print's own item, and a full
+    // tank sits in the near-continuous wetting row of Table 2-21, so this is the case every hand check below was run on.
+    private val ECP_TEST_COVER = com.civileg.app.domain.calculations.base.TankCoverInputs(
+        com.civileg.app.domain.calculations.base.TankExposureClass.THREE,
+        com.civileg.app.domain.calculations.base.TankEnvironment.NEAR_CONTINUOUS_WETTING
+    )
+
     @Test
     fun `strap footing produces real reactions, checks and steps`() {
         val r = ECPStrapFooting().design(strapInputs)
@@ -311,7 +318,7 @@ class EngineeringDetailExpansionTest {
         for (h in listOf(2500.0, 3000.0, 3500.0, 4000.0)) {
             val res = com.civileg.app.domain.calculations.ecp.ECPTank().calculateTank(
                 length = 4000.0, width = 4000.0, height = h, waterDepth = h - 300.0, fcu = 30.0, fy = 400.0,
-                type = com.civileg.app.domain.calculations.base.TankType.RECTANGULAR_GROUND
+                type = com.civileg.app.domain.calculations.base.TankType.RECTANGULAR_GROUND, ECP_TEST_COVER
             )
             for ((name, r) in listOf("wall" to res.wallReinforcement, "base" to res.baseReinforcement)) {
                 val capped = r.spacing <= 50.0
@@ -328,7 +335,7 @@ class EngineeringDetailExpansionTest {
         // (ECP 203-2025 Eq 4-29, printed 4-19), Vc = qsu x 1000 x d / 1000 kN/m.
         val r = com.civileg.app.domain.calculations.ecp.ECPTank().calculateTank(
             length = 4000.0, width = 4000.0, height = 3500.0, waterDepth = 3200.0, fcu = 30.0, fy = 400.0,
-            type = com.civileg.app.domain.calculations.base.TankType.CIRCULAR_GROUND
+            type = com.civileg.app.domain.calculations.base.TankType.CIRCULAR_GROUND, ECP_TEST_COVER
         )
         // Circular base only: the rectangular base is the floor-on-wall-supports strip model (no one-way shear row, the
         // punching/one-way models for floors have no sourced load path), so the d-from-face check lives in the circular base.

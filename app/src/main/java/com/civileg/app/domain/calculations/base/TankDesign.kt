@@ -13,9 +13,51 @@ interface TankDesign {
         waterDepth: Double, // mm
         fcu: Double,
         fy: Double,
-        type: TankType = TankType.RECTANGULAR
+        type: TankType = TankType.RECTANGULAR,
+        /**
+         * The two site conditions the cover depends on. Null means the caller did not supply them: an engine that needs
+         * them to design refuses rather than picking one, and an engine whose code does not derive its cover from an
+         * exposure class ignores them.
+         */
+        coverInputs: TankCoverInputs? = null
     ): TankResult
 }
+
+/**
+ * The exposure of the tension surface, in the four classes of ECP 203-2025 Table 4-11, which is the table that defines
+ * them for Tables 4-12 to 4-15. The print defines each class by what protects the tension surface, not by a severity
+ * rank: class one is protected, two is unprotected, three is exposed to harmful agents and names water tanks, four is
+ * exposed to agents with certain harmful effect on the steel (chemical vapours, sewers, sea water).
+ */
+enum class TankExposureClass(val label: String, val labelAr: String) {
+    ONE("1 - tension surfaces protected", "١ - أسطح الشد محمية"),
+    TWO("2 - tension surfaces unprotected", "٢ - أسطح الشد غير محمية"),
+    THREE("3 - tension surfaces exposed to harmful agents", "٣ - أسطح الشد معرضة لعوامل ضارة"),
+    FOUR("4 - tension surfaces exposed to agents that certainly harm the steel", "٤ - أسطح الشد معرضة لعوامل مؤكدة الضرر")
+}
+
+/**
+ * The environmental condition of ECP 203-2025 Table 2-21, in the print's own row order. These five conditions are a
+ * different key from the four exposure classes: Table 2-21 asks about the environment, Table 4-11 about the surface.
+ */
+enum class TankEnvironment(val label: String, val labelAr: String) {
+    SEVERE_DRY("severe dryness, RH below 30 %", "بيئة شديدة الجفاف، رطوبة نسبية أقل من ٣٠٪"),
+    DRY_OR_PERMANENTLY_WET("dryness RH 30-50 %, or permanently wet", "جفاف، رطوبة نسبية من ٣٠٪ إلى ٥٠٪، أو بلل دائم"),
+    NEAR_CONTINUOUS_WETTING("near-continuous wetting, rarely dry", "بلل شبه مستمر ونادر الجفاف"),
+    MODERATE_HUMIDITY("moderate humidity, RH 50-70 %", "رطوبة معتدلة، رطوبة نسبية من ٥٠٪ إلى ٧٠٪"),
+    WETTING_DRYING_CYCLES("wetting and drying cycles", "دورات من البلل والجفاف")
+}
+
+/**
+ * The two site conditions that set a tank's concrete cover, both user inputs with no default: a blank one stops the
+ * design. The exposure class selects a row of Table 4-13 (minimum cover by exposure of the tension surface) and the
+ * environmental condition selects a row of Table 2-21 (durability cover). The greater governs and the row says which
+ * table it came from.
+ */
+data class TankCoverInputs(
+    val exposureClass: TankExposureClass,
+    val environment: TankEnvironment
+)
 
 enum class TankType {
     RECTANGULAR_GROUND, CIRCULAR_GROUND,
@@ -47,7 +89,12 @@ data class TankResult(
     /** English twin of [warnings], index-parallel; empty when not migrated. */
     val warningsEn: List<String>? = emptyList(), // null when the row predates the field (a restored design)
     /** Cover the engine used (mm); 0 = not recorded. */
-    val coverMm: Double = 0.0
+    val coverMm: Double = 0.0,
+    /**
+     * The clause and table lines this run applied, in the engine's own words. The sheet and the report print this list,
+     * so neither can name a clause the calculation did not use.
+     */
+    val codeRefs: List<String> = emptyList()
 ) : Parcelable {
     /** A supported check actually failed (outranks any incomplete assessment). */
     val hasFailedCheck: Boolean get() = safetyChecks.any { !it.isSafe && !it.notAssessed }

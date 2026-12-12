@@ -16,6 +16,13 @@ class ECPTankTest {
         engine = ECPTank()
     }
 
+    // The ECP tank needs both cover conditions. A water tank is class 3 of Table 4-11 by the print's own item, and a full
+    // tank sits in the near-continuous wetting row of Table 2-21, so this is the case every hand check below was run on.
+    private val ECP_TEST_COVER = com.civileg.app.domain.calculations.base.TankCoverInputs(
+        com.civileg.app.domain.calculations.base.TankExposureClass.THREE,
+        com.civileg.app.domain.calculations.base.TankEnvironment.NEAR_CONTINUOUS_WETTING
+    )
+
     @Test
     fun testRectangularTank_goldenVector() {
         val result = engine.calculateTank(
@@ -25,7 +32,7 @@ class ECPTankTest {
             waterDepth = 2500.0,
             fcu = 30.0,
             fy = 400.0,
-            type = TankType.RECTANGULAR_GROUND
+            type = TankType.RECTANGULAR_GROUND, ECP_TEST_COVER
         )
 
         assertNotNull(result)
@@ -43,7 +50,7 @@ class ECPTankTest {
             waterDepth = -1000.0,
             fcu = 30.0,
             fy = 400.0,
-            type = TankType.RECTANGULAR_GROUND
+            type = TankType.RECTANGULAR_GROUND, ECP_TEST_COVER
         )
     }
 
@@ -56,7 +63,7 @@ class ECPTankTest {
             waterDepth = 3500.0,
             fcu = 35.0,
             fy = 420.0,
-            type = TankType.CIRCULAR_ELEVATED
+            type = TankType.CIRCULAR_ELEVATED, ECP_TEST_COVER
         )
 
         assertNotNull(result)

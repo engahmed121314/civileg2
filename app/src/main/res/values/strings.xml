@@ -2120,6 +2120,11 @@
     <string name="quality_tab_compliance">Compliance</string>
     <string name="quality_control_screening_disclaimer">Preliminary screening only—not proof of code compliance. Confirm the governing edition, project specifications, exposure conditions, and unmodeled requirements with the responsible engineer.</string>
     <string name="boq_site_title">Site &amp; Quantities</string>
+    <string name="tank_cover_section">Cover conditions</string>
+    <string name="tank_exposure_class">Exposure class of the tension surface (Table 4-11)</string>
+    <string name="tank_environment">Environmental condition (Table 2-21)</string>
+    <string name="tank_cover_choose">Choose</string>
+    <string name="tank_cover_refusal">Choose both cover conditions: the exposure class sets the Table 4-13 minimum cover at this fcu, and the environmental condition sets the Table 2-21 durability cover. The greater governs, and neither has a default.</string>
     <string name="boq_excavation_depth">Excavation Depth (m)</string>
     <string name="boq_working_space">Working Space (m)</string>
     <string name="boq_blinding_thickness">Blinding Thickness (m)</string>

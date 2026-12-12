@@ -538,6 +538,49 @@ class BbsGeneratorTest {
         assertTrue(entries.drop(1).all { it.count > 0 && it.totalWeightKg > 0.0 })
     }
 
+    private fun tankResultWithCover(cover: Double) = TankResult(
+        type = TankType.UNDERGROUND,
+        length = 4.0,
+        width = 3.0,
+        height = 2.5,
+        wallThickness = 0.25,
+        baseThickness = 0.30,
+        wallReinforcement = ReinforcementBar(diameter = 12, spacing = 200.0, numBars = 0),
+        baseReinforcement = ReinforcementBar(diameter = 12, spacing = 200.0, numBars = 0),
+        isSafe = true,
+        concreteVolume = 12.0,
+        steelWeight = 600.0,
+        cost = 0.0,
+        code = DesignCode.ECP,
+        coverMm = cover
+    )
+
+    @Test
+    fun `tank bbs cuts base bars on the cover the tank was designed with`() {
+        // 4000 - 2 x 25 = 3950 along the length; bars across the width = floor((3000 - 50) / 200) + 1 = 15.
+        val entries = BbsGenerator.generateTankBbs("T2", tankResultWithCover(25.0))
+        val base = entries.first { it.barMark == "02" }
+        assertEquals(3950.0, base.lengthA, 1e-6)
+        assertEquals(15, base.count)
+    }
+
+    @Test
+    fun `tank bbs schedules a result that carries no cover instead of refusing it`() {
+        // A design saved before TankResult recorded its cover: the generator applies the fallback the app documents
+        // rather than handing 0 mm to the cover guard, and the cut length stays inside the range that guard accepts.
+        // The value of that fallback is not pinned here: it is a cover decision, not a bar-schedule one.
+        val entries = BbsGenerator.generateTankBbs("T3", tankResultWithCover(0.0))
+        val base = entries.first { it.barMark == "02" }
+        assertTrue(base.lengthA in 4000.0 - 2 * 75.0..4000.0 - 2 * 20.0)
+        assertTrue(base.count > 0)
+    }
+
+    @Test
+    fun `tank bbs cover override wins over the recorded cover`() {
+        val entries = BbsGenerator.generateTankBbs("T4", tankResultWithCover(25.0), coverMmOverride = 50.0)
+        assertEquals(3900.0, entries.first { it.barMark == "02" }.lengthA, 1e-6)
+    }
+
     @Test
     fun `tank bbs takes the cover the tank was designed with`() {
         val result = TankResult(
