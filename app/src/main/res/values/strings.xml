@@ -4042,4 +4042,5 @@
     <string name="rebar_exposure_second">Second - unprotected</string>
     <string name="rebar_exposure_third">Third - harmful factors</string>
     <string name="rebar_exposure_fourth">Fourth - damage to steel</string>
+    <string name="plan2d_nothing_designed" formatted="false">Nothing is designed yet: no element is placed, so there is no quantity to total.</string>
 </resources>
