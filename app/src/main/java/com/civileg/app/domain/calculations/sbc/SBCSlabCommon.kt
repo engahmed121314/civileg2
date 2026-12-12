@@ -139,7 +139,9 @@ internal object SBCSlabCommon {
     /** ACI 318-14 25.4.2.3 (Eq 25.4.2.3a, SBC 304-CR-18 same number), cb + Ktr taken as cb (no transverse steel), ratio at most 2.5, ld at least 300 mm (25.4.2.1). */
     fun developmentLength(fc: Double, fy: Double, db: Double, cover: Double, spacing: Double, topBar: Boolean, h: Double): Double {
         val psiT = if (topBar && h > 300.0) 1.3 else 1.0      // 25.4.2.4: more than 300 mm of fresh concrete below the bar
-        val psiS = if (db <= 19.0) 0.8 else 1.0                // 25.4.2.4: 19 mm bars and smaller
+        // SBC 304-CR-18 Table 25.4.2.4, size factor: "Dia 22 and larger bars" 1.0, "Dia 20 and smaller bars
+        // and deformed wires" 0.8. The boundary is 20 mm, not ACI's 19 mm (No. 6).
+        val psiS = if (db <= 20.0) 0.8 else 1.0
         val cb = min(cover + db / 2.0, spacing / 2.0)
         val ratio = min(cb / db, 2.5)
         val ld = fy / (1.1 * sqrt(fc)) * psiT * psiS / ratio * db

@@ -1325,7 +1325,7 @@ class SBCAdvancedColumn : ColumnDesign {
      * معاملات التعديل:
      * - ψt = 1.3 (أسياخ علوية)
      * - ψe = 1.0 (غير مطلية) أو 1.5/1.2 (مطلية بالإيبوكسي)
-     * - ψs = 0.8 (أسياخ قطر ≤ 19mm)
+     * - ψs = 0.8 (أسياخ قطر ≤ 20mm، SBC 304-CR-18 جدول 25.4.2.4)
      * - λ = 1.0 (خرسانة عادية)
      *
      * @param barDiameter قطر السيخ (mm)
@@ -1347,7 +1347,8 @@ class SBCAdvancedColumn : ColumnDesign {
         // معاملات التعديل (ACI 25.4.2.4)
         val psiT = 1.0  // أسياخ سفلية (ليست علوية)
         val psiE = 1.0  // غير مطلية
-        val psiS = if (barDiameter <= 19.0) 0.8 else 1.0
+        // SBC 304-CR-18 Table 25.4.2.4: Dia 20 and smaller 0.8, Dia 22 and larger 1.0 - the boundary is 20 mm.
+        val psiS = if (barDiameter <= 20.0) 0.8 else 1.0
         val lambda = 1.0 // خرسانة عادية الوزن
 
         // ACI 25.4.2.2: ld = (fy × ψt × ψe × ψs) / (1.1 × λ × √fc') × db
