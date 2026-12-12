@@ -18,12 +18,44 @@ object SheetText {
         val out = mutableListOf<String>()
         val hang = if (line.startsWith("- ")) "    " else ""
         var cur = ""
-        line.split(' ').forEach { w ->
-            if (cur.isNotEmpty() && cur.length + 1 + w.length > maxChars) { out.add(cur); cur = hang + w }
-            else cur = if (cur.isEmpty()) w else "$cur $w"
+        // The line is wrapped in atoms, not words: a code citation is one atom, so a wrap cannot leave half of
+        // "ACI 318-14 TABLE 20.6.1.3.1" at the end of one line and half at the start of the next. An atom longer than
+        // [maxChars] still takes a line of its own rather than being broken.
+        atoms(line).forEach { atom ->
+            if (cur.isNotEmpty() && cur.length + 1 + atom.length > maxChars) { out.add(cur); cur = hang + atom }
+            else cur = if (cur.isEmpty()) atom else "$cur $atom"
         }
         if (cur.isNotEmpty()) out.add(cur)
         return out
+    }
+
+    /**
+     * The words of [line] grouped so a citation cannot be split: a code family, its edition, the word TABLE and the
+     * clause number that follows stay together, as does any clause number with the word before it.
+     */
+    internal fun atoms(line: String): List<String> {
+        val out = mutableListOf<String>()
+        for (word in line.split(' ')) {
+            if (out.isEmpty()) {
+                out.add(word)
+                continue
+            }
+            val previous = out.last()
+            val lastWord = previous.substringAfterLast(' ')
+            if (continuesCitation(lastWord, word)) out[out.lastIndex] = "$previous $word" else out.add(word)
+        }
+        return out
+    }
+
+    private val CODE_FAMILIES = setOf("ACI", "SBC", "ECP", "BS", "EN", "ISO", "ASTM", "AISC", "CSA")
+    private val CLAUSE = Regex("^[0-9]+([.-][0-9]+)+[.,:]?$")
+
+    private fun continuesCitation(previousWord: String, nextWord: String): Boolean = when {
+        previousWord in CODE_FAMILIES -> true
+        previousWord.equals("TABLE", ignoreCase = true) -> true
+        nextWord.equals("TABLE", ignoreCase = true) -> true
+        CLAUSE.matches(nextWord) -> true
+        else -> false
     }
 
     /** How many characters of [textHeightMm] text fit in [roomMm], on the same advance the notes are wrapped to. */

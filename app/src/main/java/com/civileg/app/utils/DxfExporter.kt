@@ -179,17 +179,54 @@ class DxfExporter {
         // A sheet states its annotation height once; the safety flush at the end of the document asks with 0 and
         // must use the same scale, or the last dimensions would come out at a different size from the rest.
         if (minHeight > 0.0) dimMinHeight = minHeight
+        // A dimension string has to fit between the dimension lines beside it. Two parallel dimensions 300 mm apart
+        // cannot carry 425 mm text, and no cap taken from the sheet's short side sees that: the spacing is what the
+        // text lives in. The style is chosen from the tightest such spacing, so every dimension on the sheet keeps one
+        // size, and a sheet whose dimensions are far apart is unaffected.
+        val tightestParallelGap = pendingDims.groupBy { it.vertical }.values.mapNotNull { group ->
+            group.map { it.base }.sorted().zipWithNext { a, b -> kotlin.math.abs(b - a) }.minOrNull()
+        }.minOrNull()
+        if (tightestParallelGap != null && tightestParallelGap > 0.0) {
+            dimMinHeight = minOf(dimMinHeight, tightestParallelGap * 0.5)
+        }
         val scale = if (dimMinHeight > 0.0)
             Math.round(dimMinHeight / RbctDimStyles.PAPER_TEXT_MM).toInt().coerceAtLeast(1) else 1
         val style = RbctDimStyles.at(scale)
         dimScalesUsed.add(scale)
         // The block name runs from the count already written, so a sheet that flushes twice does not reuse *D1.
-        pendingDims.forEach { d -> writeDimension(d, style, "*D" + (dimBlocks.size + 1)) }
+        // Every dimension's own lines are collected first, so a string is placed clear of the extension lines and the
+        // dimension lines beside it as well as of the leaders drawn before it. A string centred on its dimension line
+        // straddles the extension line that runs through it, which is a crossing a reader sees as a strike-through.
+        val dimLines = pendingDims.map { dimensionLines(it, style) }
+        pendingDims.forEachIndexed { index, d ->
+            val avoid = annotationSegments + dimLines.filterIndexed { i, _ -> i != index }.flatten()
+            writeDimension(d, style, "*D" + (dimBlocks.size + 1), avoid)
+        }
         pendingDims.clear()
     }
 
+    /**
+     * The three lines a dimension draws, in model coordinates: the two extension lines and the dimension line itself.
+     * Used only to keep a dimension string out of another dimension's lines, so it mirrors what writeDimension draws.
+     */
+    private fun dimensionLines(d: DimRequest, style: RbctDimStyle): List<DoubleArray> {
+        val beyond = style.extensionBeyond
+        val start = style.offsetFromOrigin
+        val dir = if (d.vertical) (if (d.base >= d.x1) 1.0 else -1.0) else (if (d.base >= d.y1) 1.0 else -1.0)
+        val elementGap = minOf(start, kotlin.math.abs(d.base - (if (d.vertical) d.x1 else d.y1)) * 0.5)
+        return if (d.vertical) listOf(
+            doubleArrayOf(d.x1 + dir * elementGap, d.y1, d.base + dir * beyond, d.y1),
+            doubleArrayOf(d.x2 + dir * elementGap, d.y2, d.base + dir * beyond, d.y2),
+            doubleArrayOf(d.base, d.y1, d.base, d.y2)
+        ) else listOf(
+            doubleArrayOf(d.x1, d.y1 + dir * elementGap, d.x1, d.base + dir * beyond),
+            doubleArrayOf(d.x2, d.y2 + dir * elementGap, d.x2, d.base + dir * beyond),
+            doubleArrayOf(d.x1, d.base, d.x2, d.base)
+        )
+    }
+
     /** Writes one dimension: its anonymous block first (so the entity can name it), then the DIMENSION itself. */
-    private fun writeDimension(d: DimRequest, style: RbctDimStyle, blockName: String) {
+    private fun writeDimension(d: DimRequest, style: RbctDimStyle, blockName: String, avoid: List<DoubleArray> = emptyList()) {
         val t = style.textHeight          // model units: 2.5 mm of paper at the sheet's scale
         val arrow = style.arrow
         val half = arrow / 4.0            // arrowhead width either side of the line
@@ -257,6 +294,36 @@ class DxfExporter {
         // line and left of a vertical one, one gap clear of the line - because a side that flips with the element's
         // side is a reading error waiting to happen, and because the gap is the style's own DIMGAP.
         val textOffset = gap
+        // A leader drawn before the dimensions cannot know where a dimension will put its string, and a dimension
+        // string a leader runs through is unreadable. So the string is placed where no line already drawn crosses it:
+        // along the span first, then just outside the extension lines, which is where a short dimension's text belongs.
+        val textRun = d.text.length * t * 0.62
+        val spanMin = if (d.vertical) minOf(d.y1, d.y2) else minOf(d.x1, d.x2)
+        val spanMax = if (d.vertical) maxOf(d.y1, d.y2) else maxOf(d.x1, d.x2)
+        fun clears(anchor: Double, push: Double): Boolean {
+            val bx0 = if (d.vertical) d.base - textOffset - push - t else anchor
+            val by0 = if (d.vertical) anchor else d.base + textOffset + push
+            val bx1 = if (d.vertical) d.base - textOffset - push else anchor + textRun
+            val by1 = if (d.vertical) anchor + textRun else d.base + textOffset + push + t
+            return avoid.none { segmentCrossesBox(it, bx0, by0, bx1, by1) }
+        }
+        // Along the dimension first, then the same positions pushed one text height clear of the dimension line, which
+        // is what lifts a string off an extension line running through it. The mid-span position is the one drafting
+        // uses, so it is tried first and kept whenever it is already clear.
+        val midAnchor = mid - d.text.length * t * 0.3
+        val placements = listOf(
+            midAnchor to 0.0,
+            midAnchor to t * 0.6,
+            (spanMin + (spanMax - spanMin) * 0.15) to 0.0,
+            (spanMin + (spanMax - spanMin) * 0.7) to 0.0,
+            (spanMin + (spanMax - spanMin) * 0.15) to t * 0.6,
+            (spanMin + (spanMax - spanMin) * 0.7) to t * 0.6,
+            (spanMax + t * 0.3) to 0.0,
+            (spanMin - t * 0.3 - textRun) to 0.0
+        )
+        val placement = placements.firstOrNull { clears(it.first, it.second) } ?: (midAnchor to 0.0)
+        val anchor = placement.first
+        val push = placement.second
         if (d.vertical) {
             // Extension lines from each measured point towards the dimension line, a gap at the element end and a
             // small overshoot past the line, both from the style.
@@ -265,8 +332,8 @@ class DxfExporter {
             blockLine(d.base, d.y1, d.base, d.y2)
             blockArrow(d.base, d.y1, 0.0, 1.0)
             blockArrow(d.base, d.y2, 0.0, -1.0)
-            textX = d.base - textOffset
-            textY = mid - d.text.length * t * 0.3
+            textX = d.base - textOffset - push
+            textY = anchor
             blockText(textX, textY, d.text, t, 90.0)
         } else {
             blockLine(d.x1, d.y1 + dir * elementGap, d.x1, d.base + dir * beyond)
@@ -274,8 +341,8 @@ class DxfExporter {
             blockLine(d.x1, d.base, d.x2, d.base)
             blockArrow(d.x1, d.base, 1.0, 0.0)
             blockArrow(d.x2, d.base, -1.0, 0.0)
-            textX = mid - d.text.length * t * 0.3
-            textY = d.base + textOffset
+            textX = anchor
+            textY = d.base + textOffset + push
             blockText(textX, textY, d.text, t, 0.0)
         }
 
@@ -314,6 +381,35 @@ class DxfExporter {
             updateBounds(textX, textY)
             updateBounds(textX + d.text.length * t * 0.62, textY + t)
         }
+    }
+
+    /**
+     * Whether the segment [x1,y1]-[x2,y2] passes through the rectangle ([x0],[y0])-([x1],[y1]), by Liang-Barsky. Used to
+     * keep a dimension string out of a leader's path.
+     */
+    private fun segmentCrossesBox(segment: DoubleArray, x0: Double, y0: Double, x1: Double, y1: Double): Boolean {
+        val (sx1, sy1, sx2, sy2) = segment
+        var enter = 0.0
+        var exit = 1.0
+        val dx = sx2 - sx1
+        val dy = sy2 - sy1
+        val p = doubleArrayOf(-dx, dx, -dy, dy)
+        val q = doubleArrayOf(sx1 - x0, x1 - sx1, sy1 - y0, y1 - sy1)
+        for (i in 0 until 4) {
+            if (p[i] == 0.0) {
+                if (q[i] < 0.0) return false
+            } else {
+                val r = q[i] / p[i]
+                if (p[i] < 0.0) {
+                    if (r > exit) return false
+                    if (r > enter) enter = r
+                } else {
+                    if (r < enter) return false
+                    if (r < exit) exit = r
+                }
+            }
+        }
+        return enter <= exit
     }
 
     /**
@@ -473,8 +569,14 @@ class DxfExporter {
     }
 
     fun addLine2D(x1: Double, y1: Double, x2: Double, y2: Double, layer: String = "0") {
+        // Kept so a dimension's text can be placed where no leader already runs: a leader is drawn before the
+        // dimensions are written, so the only way it can avoid a dimension string is for the string to move.
+        if (layer != "DIMENSIONS") annotationSegments.add(doubleArrayOf(x1, y1, x2, y2))
         addLine3D(x1, y1, 0.0, x2, y2, 0.0, layer)
     }
+
+    /** Straight annotation lines drawn so far (leaders and callouts), as x1, y1, x2, y2. */
+    private val annotationSegments = mutableListOf<DoubleArray>()
 
     fun addCircle(centerX: Double, centerY: Double, radius: Double, layer: String = "0") {
         header("CIRCLE", layer)

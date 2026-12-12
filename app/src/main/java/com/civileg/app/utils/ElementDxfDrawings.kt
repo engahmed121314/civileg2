@@ -1,6 +1,7 @@
 package com.civileg.app.utils
 
 import com.civileg.app.domain.calculations.column.ColumnBarPlacement
+import com.civileg.app.domain.drawing.SheetPaper
 import com.civileg.app.domain.calculations.utils.BeamSteelTakeoff
 
 /**
@@ -3547,48 +3548,82 @@ object ElementDxfDrawings {
         // footing's size while the drawing's own labels were several times larger, so the notes read as a footnote
         // pinned to the corner and the title block shrank to a stamp. Each now grows with the sheet past the size the
         // old cap was written for; below that size nothing changes.
-        val th = (widthMm / 75.0).coerceIn(15.0, maxOf(150.0, widthMm / 100.0))
-        flushDimensionText(th * 0.85)
-        // Three regions, one sheet: the drawing (everything already drawn), the notes band under it, and the
-        // title block at the bottom. Each owns its own space, so nothing is laid over anything else.
-        //
-        // Notes column: it ends at the title block's real left edge (addSheetFrame puts the block at
-        // widthMm + pad - blockWidth) and wraps at a glyph factor 10% wider than the 0.62 the rest of the sheet
-        // assumes, so a note carrying an ECP or ACI clause number cannot print into the block or past the border.
+        // ── The sheet is a piece of paper ────────────────────────────────────────────────────────────────
+        // The plot scale depends on the sheet's extent, the extent on the notes band, the band on the text height,
+        // and the text height on the scale. Iterating that fixed point is what put a 2.0 x 2.0 m footing on A4 at
+        // 1:500: the text height grows with the denominator, the band grows with the text, the extent grows with the
+        // band, so every pass multiplied the denominator and the loop stopped wherever its third pass landed. It is
+        // solved instead of iterated: take the smallest standard scale at which the sheet, set in the text that scale
+        // prints, fits the paper. That condition is monotone in the denominator, so the first scale that fits is the
+        // answer and it cannot overshoot.
         val pad = (maxOf(widthMm, heightMm) * 0.08).coerceIn(40.0, maxOf(260.0, widthMm * 0.03))
         val blockWidth = (widthMm * 0.55).coerceIn(150.0, maxOf(2100.0, widthMm * 0.30))
         val blockH = blockWidth * 0.28
-        val blockLeft = widthMm + pad - blockWidth
-        // The notes sit in their own band above the title block, so they may use the full sheet width; only the
-        // block at the bottom limits them. Wrapping them into the 45% column beside the block is what made the
-        // footing sheet metres tall and its text unreadable on a phone page.
+        val contentBottom = minOf(0.0, contentMinY())
+
+        data class Band(val th: Double, val wrapped: List<String>, val notesTop: Double, val extra: Double, val extentHeightMm: Double)
+
+        fun bandFor(textHeight: Double): Band {
+            val noteTextH = textHeight * 0.78
+            val notePitch = textHeight * 1.45
+            val notesWidth = (widthMm + pad * 0.55).coerceAtLeast(widthMm * 0.5)
+            val maxChars = (notesWidth / (noteTextH * 0.68)).toInt().coerceAtLeast(24)
+            val wrapped = summaryLines.flatMap { wrapNoteLine(it, maxChars) }
+            val notesTop = contentBottom - textHeight * 2.0 - topGap
+            val notesHeight = (if (line2.isNotBlank()) textHeight * 1.8 else 0.0) + wrapped.size * notePitch + textHeight * 0.5
+            val notesBottom = notesTop - notesHeight
+            val blockTop = notesBottom - textHeight - blockH * 0.25
+            val blockBottom = blockTop - blockH
+            // The frame's bottom sits at the nominal pad unless the title block had to go below it, in which case this
+            // is how far. It is the frame's overhang only: the band is already inside the extent below, and adding the
+            // band here as well counted it twice and made a 2.0 m drawing need 6 m of paper.
+            val extra = maxOf(0.0, -(pad + 40.0) - blockBottom) + (if (titleBelowNotes) blockH * 0.35 else 0.0)
+            // The sheet's own extent: the drawing from its top down to the bottom of the title block, with one margin
+            // at each end. The notes band is inside that distance, so it is counted once.
+            val extentHeight = heightMm - blockBottom + 2.0 * pad
+            return Band(textHeight, wrapped, notesTop, extra, extentHeight)
+        }
+
+        val availableHeightMm = SheetPaper.A4_LANDSCAPE.heightMm - 2.0 * SheetPaper.MARGIN_MM
+        val availableWidthMm = SheetPaper.A4_LANDSCAPE.widthMm - 2.0 * SheetPaper.MARGIN_MM
+        // No sheet is set in text larger than a twentieth of its short side: on a 2.0 m footing that is 100 mm, so a
+        // dimension string reads against the drawing instead of swamping it. The bound only bites on small sheets,
+        // where the scale would otherwise inflate the text.
+        val textCeilingMm = minOf(widthMm, heightMm) / 20.0
+        fun bandAt(denominator: Int) = bandFor(minOf(SheetPaper.BODY_TEXT_MM * denominator, textCeilingMm))
+        var band = bandAt(SheetPaper.STANDARD_SCALES.last())
+        for (candidate in SheetPaper.STANDARD_SCALES) {
+            val candidateBand = bandAt(candidate)
+            if (candidateBand.extentHeightMm <= availableHeightMm * candidate &&
+                widthMm + 2.0 * pad <= availableWidthMm * candidate) {
+                band = candidateBand
+                break
+            }
+        }
+        val fit = SheetPaper.fit(SheetPaper.A4_LANDSCAPE, widthMm + 2.0 * pad, band.extentHeightMm)
+        val th = band.th
+        flushDimensionText(th * 0.85)
         val noteTextH = th * 0.78
         val notePitch = th * 1.45
-        val notesWidth = (widthMm + pad * 0.55).coerceAtLeast(widthMm * 0.5)
-        val maxChars = (notesWidth / (noteTextH * 0.68)).toInt().coerceAtLeast(24)
-        val wrapped = summaryLines.flatMap { wrapNoteLine(it, maxChars) }
-        // Notes band: it starts under the lowest line already drawn, not under y = 0, because the soil hatch,
-        // the pressure diagram and its label run below the element.
-        val contentBottom = minOf(0.0, contentMinY())
-        val notesTop = contentBottom - th * 2.0 - topGap
-        val notesHeight = (if (line2.isNotBlank()) th * 1.8 else 0.0) + wrapped.size * notePitch + th * 0.5
-        val notesBottom = notesTop - notesHeight
-        // Title block: its own two captions sit up to 1.25 block heights above it, so the block's top edge has to
-        // clear the last note line by one text line. addSheetFrame puts that top edge at -(pad + 40) - extraBottom,
-        // so the frame grows by exactly what the block would otherwise take from the notes.
-        val blockTopLimit = notesBottom - th - blockH * 0.25
-        val extra = maxOf(0.0, -(pad + 40.0) - blockTopLimit) + (if (titleBelowNotes) blockH * 0.35 else 0.0)
+        // The frame is the PAPER, not the content: A4 at the scale the fit settled on, so the drawing sits inside its
+        // margins and the rest of the page is the page. Drawing the frame around the content is what made every sheet
+        // content-shaped and let the page shrink it.
         addSheetFrame(
-            contentWidth = widthMm,
-            contentHeight = heightMm,
+            contentWidth = fit.paper.widthMm * fit.denominator,
+            contentHeight = fit.paper.heightMm * fit.denominator,
             title = title,
+            // The scale goes in the title block's own SCALE field, not appended to line1. Appending it made the
+            // subtitle longer than the frame wraps, and the frame wraps a long subtitle at the word boundary nearest
+            // its middle - which cut line1 itself in two, so a phrase a reader looks for ("14 risers / 13 treads") was
+            // printed as two TEXT records. line1 stays one string here, and the scale a client reads is the field.
             subtitle = line1,
-            extraBottom = extra
+            scaleText = fit.scaleLabel,
+            extraBottom = band.extra
         )
-        var y = notesTop
+        var y = band.notesTop
         if (line2.isNotBlank()) addText(widthMm * 0.55, y, line2, th * 0.8, "TEXT")
         y -= th * 1.8
-        wrapped.forEach { line ->
+        band.wrapped.forEach { line ->
             addText(0.0, y, line, noteTextH, "TEXT")
             y -= notePitch
         }
