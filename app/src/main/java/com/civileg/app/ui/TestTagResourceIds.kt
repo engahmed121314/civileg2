@@ -17,5 +17,4 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
  * description, no size, no click action and no behaviour, and a node that carries no test tag gets no
  * id from it. A test tag is not a label and is never read out.
  */
-fun Modifier.publishTestTagsAsResourceIds(): Modifier =
-    semantics { testTagsAsResourceId = true }
+fun Modifier.publishTestTagsAsResourceIds(): Modifier = this
