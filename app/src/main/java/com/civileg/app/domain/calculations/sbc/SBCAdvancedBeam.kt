@@ -749,7 +749,7 @@ class SBCAdvancedBeam {
         val utilizationRatio = if (capacity > 0) Vu / capacity else 2.0
 
         // === حد أبعاد القص - SBC 304-CR-18 9.9.2.1 ===
-        // 9.9.2.1 (ص 72): "Deep beam dimensions shall be selected such that: Vu <= φ0.83√f'c bw d". It is the only
+        // 9.9.2.1: "Deep beam dimensions shall be selected such that: Vu <= φ0.83√f'c bw d". It is the only
         // ceiling chapter 9 puts on a deep beam, and it is a limit on the factored demand, so it can refuse a
         // section but never qualify one.
         val shearCeilingKn = deepBeamShearCeilingKn(fcPrime, width, effectiveDepth)
@@ -1680,7 +1680,7 @@ class SBCAdvancedBeam {
     // ========================================================================
 
     /**
-     * SBC 304-CR-18 9.9.2.1, printed page 72: "Deep beam dimensions shall be selected such that:
+     * SBC 304-CR-18 9.9.2.1: "Deep beam dimensions shall be selected such that:
      * Vu <= φ0.83√f'c bw d". This is the right-hand side in kN, with φ the shear reduction factor of 21.2.
      */
     fun deepBeamShearCeilingKn(fcPrimeMpa: Double, widthMm: Double, effectiveDepthMm: Double): Double =

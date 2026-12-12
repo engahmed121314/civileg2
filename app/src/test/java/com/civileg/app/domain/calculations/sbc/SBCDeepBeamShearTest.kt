@@ -8,7 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * SBC 304-CR-18 9.9.2.1, printed page 72: "Deep beam dimensions shall be selected such that:
+ * SBC 304-CR-18 9.9.2.1: "Deep beam dimensions shall be selected such that:
  * Vu <= φ0.83√f'c bw d".
  *
  * Hand: fc' = 0.8 x 30 = 24 MPa, √24 = 4.898979, 0.83 x that = 4.066153, x 300 mm x 828 mm = 1010.03 kN, and
