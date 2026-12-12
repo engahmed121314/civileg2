@@ -175,6 +175,12 @@ object ProfessionalEnglishPdfReporter {
             in '\u06F0'..'\u06F9' -> ('0'.code + ch.code - '\u06F0'.code).toChar()
             '\u066B' -> '.'
             '\u066C' -> ','
+            // Every diameter glyph the engine writes - Greek capital phi, Greek small phi, the
+            // mathematical empty set used as a diameter sign, and the Latin O with stroke the
+            // drawing notes use - collapses to the one form Standard-14 Helvetica can encode.
+            // WinAnsi has U+00D8 and none of the other three, and iText drops an unencodable
+            // character silently, so without this a bar callout reaches the paper as "3214 @ 250".
+            '\u03A6', '\u03C6', '\u2300', '\u00D8' -> '\u00D8'
             else -> ch
         } }.joinToString("")
         val t = Text(latinText).setFont(font).setFontSize(size)
