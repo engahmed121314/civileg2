@@ -14,7 +14,9 @@ import com.civileg.app.domain.entities.GenericSafetyCheck
 import com.civileg.app.domain.entities.ReinforcementResult
 import com.civileg.app.utils.ElementDxfDrawings
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import javax.inject.Inject
 import com.civileg.app.domain.entities.CheckDirection
@@ -114,52 +116,54 @@ class RaftFoundationViewModel @Inject constructor() : ViewModel() {
         viewModelScope.launch {
             _isExporting.value = true
             try {
-                val dir = context.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS) ?: context.cacheDir
-                val file = File(dir, "Raft_${System.currentTimeMillis()}.pdf")
-                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing()) ?: pendingDrawingBitmap
-                pendingDrawingBitmap = null
-                val codeName = when (inp.code) { DesignCode.ACI -> "ACI 318"; DesignCode.SBC -> "SBC 304"; else -> "ECP 203" }
-                val inputs = linkedMapOf(
-                    "Design Code" to codeName,
-                    "Raft" to "${inp.raftWidthMm.toInt()} x ${inp.raftLengthMm.toInt()} x ${inp.thicknessMm.toInt()} mm",
-                    "Allowable Soil Pressure" to "${inp.soilAllowableKpa} kPa",
-                    "fcu / fy" to "${inp.fcu} / ${inp.fy} MPa"
-                ) + (inp.stockLengthMm?.let { mapOf("Stock bar length" to "$it mm") } ?: emptyMap()) +
-                    (inp.esoilMpa?.let { mapOf("Soil modulus Esoil" to "$it MPa") } ?: emptyMap()) +
-                    (inp.subgradeKnM3?.let { mapOf("Subgrade modulus K" to "$it kN/m3") } ?: emptyMap()) +
-                    inp.columns.mapIndexed { i, c ->
-                    "Column ${i + 1}" to "x=${c.xMm.toInt()} y=${c.yMm.toInt()} ${c.widthMm.toInt()}x${c.depthMm.toInt()} mm, Pu=${c.puKn} kN, Ps=${c.psKn} kN"
+                val generated = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    val dir = context.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS) ?: context.cacheDir
+                    val file = File(dir, "Raft_${System.currentTimeMillis()}.pdf")
+                    val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing()) ?: pendingDrawingBitmap
+                    pendingDrawingBitmap = null
+                    val codeName = when (inp.code) { DesignCode.ACI -> "ACI 318"; DesignCode.SBC -> "SBC 304"; else -> "ECP 203" }
+                    val inputs = linkedMapOf(
+                        "Design Code" to codeName,
+                        "Raft" to "${inp.raftWidthMm.toInt()} x ${inp.raftLengthMm.toInt()} x ${inp.thicknessMm.toInt()} mm",
+                        "Allowable Soil Pressure" to "${inp.soilAllowableKpa} kPa",
+                        "fcu / fy" to "${inp.fcu} / ${inp.fy} MPa"
+                    ) + (inp.stockLengthMm?.let { mapOf("Stock bar length" to "$it mm") } ?: emptyMap()) +
+                        (inp.esoilMpa?.let { mapOf("Soil modulus Esoil" to "$it MPa") } ?: emptyMap()) +
+                        (inp.subgradeKnM3?.let { mapOf("Subgrade modulus K" to "$it kN/m3") } ?: emptyMap()) +
+                        inp.columns.mapIndexed { i, c ->
+                        "Column ${i + 1}" to "x=${c.xMm.toInt()} y=${c.yMm.toInt()} ${c.widthMm.toInt()}x${c.depthMm.toInt()} mm, Pu=${c.puKn} kN, Ps=${c.psKn} kN"
+                    }
+                    // A verdict is rendered only when one exists: SAFE, or NOT SAFE on a known numeric failure. Checks passing
+                    // with the rigid method not shown to apply (blank soil values or 6-7-3-2 unmet) is carried by the notes instead.
+                    val results = linkedMapOf(
+                        "Service pressure corners" to res.serviceCornerPressuresKpa.joinToString(" / ") { "%.1f".format(it) } + " kPa",
+                        "Allowable net of self-weight" to "%.1f kPa".format(res.allowableNetKpa),
+                        "Concrete Volume" to "%.2f m3".format(res.concreteVolumeM3),
+                        // With no strip design or no stock length there is no schedule, and a tonnage is priced off the schedule.
+                        "Steel Weight (estimate)" to if (res.strips.isEmpty() || inp.stockLengthMm == null) "withheld - see the note" else "%.0f kg".format(res.steelWeightKg)
+                    ) + (if (res.isSafe || !res.checksOk) mapOf("Verdict" to (if (res.isSafe) "SAFE" else "NOT SAFE")) else emptyMap<String, String>()
+                    ) + res.strips.map {
+                        "Strip ${it.axis.name}${it.index} (b=${it.bandWidthMm.toInt()} mm)" to "bottom ${barText(it.bottom)}, top ${barText(it.top)}, M+ ${"%.0f".format(it.mBottomKnM)} / M- ${"%.0f".format(it.mTopKnM)} kN.m"
+                    } + res.notes.mapIndexed { i, n -> "Note ${i + 1}" to n }
+                    val checks = ArrayList<GenericSafetyCheck>()
+                    checks += GenericSafetyCheck("Soil bearing (service, max)", res.serviceCornerPressuresKpa.max(), res.allowableNetKpa, "kPa", res.bearingOk)
+                    checks += GenericSafetyCheck("Contact (q min >= 0)", res.serviceCornerPressuresKpa.min(), 0.0, "kPa", res.contactOk, direction = CheckDirection.MINIMUM)
+                    res.punching.forEach { checks += GenericSafetyCheck("Punching C${it.columnIndex}", it.appliedMpa, it.capacityMpa, "MPa", it.ok) }
+                    res.strips.forEach { checks += GenericSafetyCheck("One-way shear ${it.axis.name}${it.index}", it.vMaxKn, it.oneWayCapacityKn, "kN", it.oneWayOk) }
+                    checks += GenericSafetyCheck("Thickness", res.thicknessMm, res.minThicknessMm, "mm", res.thicknessOk, direction = CheckDirection.MINIMUM)
+                    com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
+                        titleAr = "تقرير تصميم لبشة", titleEn = "Raft Foundation Design Report",
+                        subtitle = "Code: $codeName", designType = "Raft Foundation",
+                        inputs = inputs, results = results, safetyChecks = checks, isSafe = res.isSafe,
+                        drawingBitmap = drawingBitmap,
+                        bbsEntries = com.civileg.app.domain.calculations.utils.RaftTakeoff.bbs(inp, res),
+                        boqRows = com.civileg.app.domain.calculations.utils.RaftTakeoff.boq(inp, res),
+                        outputPath = file.absolutePath,
+                        // No methodology section rather than a canned one: the raft result carries no calculation steps.
+                        defaultCalculationSteps = false,
+                        assessmentPending = res.checksOk && !res.isSafe
+                    ).pdfFile
                 }
-                // A verdict is rendered only when one exists: SAFE, or NOT SAFE on a known numeric failure. Checks passing
-                // with the rigid method not shown to apply (blank soil values or 6-7-3-2 unmet) is carried by the notes instead.
-                val results = linkedMapOf(
-                    "Service pressure corners" to res.serviceCornerPressuresKpa.joinToString(" / ") { "%.1f".format(it) } + " kPa",
-                    "Allowable net of self-weight" to "%.1f kPa".format(res.allowableNetKpa),
-                    "Concrete Volume" to "%.2f m3".format(res.concreteVolumeM3),
-                    // With no strip design or no stock length there is no schedule, and a tonnage is priced off the schedule.
-                    "Steel Weight (estimate)" to if (res.strips.isEmpty() || inp.stockLengthMm == null) "withheld - see the note" else "%.0f kg".format(res.steelWeightKg)
-                ) + (if (res.isSafe || !res.checksOk) mapOf("Verdict" to (if (res.isSafe) "SAFE" else "NOT SAFE")) else emptyMap<String, String>()
-                ) + res.strips.map {
-                    "Strip ${it.axis.name}${it.index} (b=${it.bandWidthMm.toInt()} mm)" to "bottom ${barText(it.bottom)}, top ${barText(it.top)}, M+ ${"%.0f".format(it.mBottomKnM)} / M- ${"%.0f".format(it.mTopKnM)} kN.m"
-                } + res.notes.mapIndexed { i, n -> "Note ${i + 1}" to n }
-                val checks = ArrayList<GenericSafetyCheck>()
-                checks += GenericSafetyCheck("Soil bearing (service, max)", res.serviceCornerPressuresKpa.max(), res.allowableNetKpa, "kPa", res.bearingOk)
-                checks += GenericSafetyCheck("Contact (q min >= 0)", res.serviceCornerPressuresKpa.min(), 0.0, "kPa", res.contactOk, direction = CheckDirection.MINIMUM)
-                res.punching.forEach { checks += GenericSafetyCheck("Punching C${it.columnIndex}", it.appliedMpa, it.capacityMpa, "MPa", it.ok) }
-                res.strips.forEach { checks += GenericSafetyCheck("One-way shear ${it.axis.name}${it.index}", it.vMaxKn, it.oneWayCapacityKn, "kN", it.oneWayOk) }
-                checks += GenericSafetyCheck("Thickness", res.thicknessMm, res.minThicknessMm, "mm", res.thicknessOk, direction = CheckDirection.MINIMUM)
-                val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
-                    titleAr = "تقرير تصميم لبشة", titleEn = "Raft Foundation Design Report",
-                    subtitle = "Code: $codeName", designType = "Raft Foundation",
-                    inputs = inputs, results = results, safetyChecks = checks, isSafe = res.isSafe,
-                    drawingBitmap = drawingBitmap,
-                    bbsEntries = com.civileg.app.domain.calculations.utils.RaftTakeoff.bbs(inp, res),
-                    boqRows = com.civileg.app.domain.calculations.utils.RaftTakeoff.boq(inp, res),
-                    outputPath = file.absolutePath,
-                    // No methodology section rather than a canned one: the raft result carries no calculation steps.
-                    defaultCalculationSteps = false,
-                    assessmentPending = res.checksOk && !res.isSafe
-                ).pdfFile
                 onComplete(generated)
             } catch (e: Exception) {
                 onComplete(null)

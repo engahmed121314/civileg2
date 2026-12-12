@@ -162,55 +162,57 @@ class StrapFootingViewModel @Inject constructor(
         viewModelScope.launch {
             _isExporting.value = true
             try {
-                val fileName = "StrapFooting_${System.currentTimeMillis()}.pdf"
-                val dir = context.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS) ?: context.cacheDir
-                val file = File(dir, fileName)
+                val generated = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    val fileName = "StrapFooting_${System.currentTimeMillis()}.pdf"
+                    val dir = context.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS) ?: context.cacheDir
+                    val file = File(dir, fileName)
                 
-                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing()) ?: pendingDrawingBitmap
-                pendingDrawingBitmap = null  // consume after use
+                    val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing()) ?: pendingDrawingBitmap
+                    pendingDrawingBitmap = null  // consume after use
 
-                val codeName = when (res.code) {
-                    DesignCode.ACI -> "ACI 318"
-                    DesignCode.SBC -> "SBC 304"
-                    else -> "ECP 203"
+                    val codeName = when (res.code) {
+                        DesignCode.ACI -> "ACI 318"
+                        DesignCode.SBC -> "SBC 304"
+                        else -> "ECP 203"
+                    }
+                    val inputsMap = mapOf(
+                        "Design Code" to codeName
+                    ) + lastInputs.toMap()
+                    val resultsMap = mutableMapOf(
+                        "Footing 1 Width" to String.format("%.0f", res.footing1.width) + " mm",
+                        "Footing 1 Length" to String.format("%.0f", res.footing1.length) + " mm",
+                        "Footing 2 Width" to String.format("%.0f", res.footing2.width) + " mm",
+                        "Footing 2 Length" to String.format("%.0f", res.footing2.length) + " mm",
+                        "Strap Width" to String.format("%.0f", res.strapBeamWidth) + " mm",
+                        "Strap Depth" to String.format("%.0f", res.strapBeamDepth) + " mm",
+                        "Concrete Volume" to String.format("%.3f", res.concreteVolume) + " m³",
+                        "Steel Weight" to String.format("%.1f", res.steelWeight) + " kg - " + com.civileg.app.domain.calculations.base.StrapFootingSteelBasis.NOTE,
+                        "Utilization" to String.format("%.0f", res.utilizationRatio * 100) + "%",
+                        "Is Safe" to if (res.isSafe) "YES" else "NO"
+                    )
+                    val safetyChecks = res.safetyChecks.map {
+                        GenericSafetyCheck(it.name, it.value, it.limit, it.unit, it.isSafe, direction = it.direction)
+                    }
+                    com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
+                        titleAr = "تقرير تصميم قاعدة شريطية",
+                        titleEn = "Strap Footing Design Report",
+                        subtitle = "Code: $codeName",
+                        designType = "Strap Footing",
+                        inputs = inputsMap,
+                        results = resultsMap,
+                        safetyChecks = safetyChecks,
+                        isSafe = res.isSafe,
+                        calculationSteps = res.calculationSteps,
+                        bbsEntries = runCatching {
+                            com.civileg.app.domain.calculations.utils.BbsGenerator.generateStrapFootingBbs("SF1", res, lastDistanceMm)
+                        }.getOrDefault(emptyList()),
+                        boqRows = com.civileg.app.domain.calculations.utils.BoqEstimator.strapFootingRows(
+                            res, lastDistanceMm / 1000.0, "SF1"
+                        ),
+                        drawingBitmap = drawingBitmap,
+                        outputPath = file.absolutePath
+                    ).pdfFile
                 }
-                val inputsMap = mapOf(
-                    "Design Code" to codeName
-                ) + lastInputs.toMap()
-                val resultsMap = mutableMapOf(
-                    "Footing 1 Width" to String.format("%.0f", res.footing1.width) + " mm",
-                    "Footing 1 Length" to String.format("%.0f", res.footing1.length) + " mm",
-                    "Footing 2 Width" to String.format("%.0f", res.footing2.width) + " mm",
-                    "Footing 2 Length" to String.format("%.0f", res.footing2.length) + " mm",
-                    "Strap Width" to String.format("%.0f", res.strapBeamWidth) + " mm",
-                    "Strap Depth" to String.format("%.0f", res.strapBeamDepth) + " mm",
-                    "Concrete Volume" to String.format("%.3f", res.concreteVolume) + " m³",
-                    "Steel Weight" to String.format("%.1f", res.steelWeight) + " kg - " + com.civileg.app.domain.calculations.base.StrapFootingSteelBasis.NOTE,
-                    "Utilization" to String.format("%.0f", res.utilizationRatio * 100) + "%",
-                    "Is Safe" to if (res.isSafe) "YES" else "NO"
-                )
-                val safetyChecks = res.safetyChecks.map {
-                    GenericSafetyCheck(it.name, it.value, it.limit, it.unit, it.isSafe, direction = it.direction)
-                }
-                val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
-                    titleAr = "تقرير تصميم قاعدة شريطية",
-                    titleEn = "Strap Footing Design Report",
-                    subtitle = "Code: $codeName",
-                    designType = "Strap Footing",
-                    inputs = inputsMap,
-                    results = resultsMap,
-                    safetyChecks = safetyChecks,
-                    isSafe = res.isSafe,
-                    calculationSteps = res.calculationSteps,
-                    bbsEntries = runCatching {
-                        com.civileg.app.domain.calculations.utils.BbsGenerator.generateStrapFootingBbs("SF1", res, lastDistanceMm)
-                    }.getOrDefault(emptyList()),
-                    boqRows = com.civileg.app.domain.calculations.utils.BoqEstimator.strapFootingRows(
-                        res, lastDistanceMm / 1000.0, "SF1"
-                    ),
-                    drawingBitmap = drawingBitmap,
-                    outputPath = file.absolutePath
-                ).pdfFile
                 onComplete(generated)
             } catch (e: Exception) {
                 onComplete(null)
