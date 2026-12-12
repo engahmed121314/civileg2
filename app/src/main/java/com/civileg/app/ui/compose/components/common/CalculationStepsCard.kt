@@ -245,7 +245,7 @@ private fun StepRow(step: CalculationStep) {
                     color = MaterialTheme.colorScheme.onSurface
                 )
             }
-            if (notRun) {
+            if (step.isNotRun) {
                 // The step reached a check the sourced methods cannot answer. It says so in a sentence, in the same
                 // place the result would sit, instead of disappearing from the screen and reappearing in the PDF.
                 AppTextBlock(
