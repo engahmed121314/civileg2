@@ -171,7 +171,10 @@ fun AppNavigation(
     val useNavigationRail = windowSize.widthClass != WindowWidthClass.COMPACT
 
     // Map bottom nav tabs to routes
-    val bottomTabRoutes = listOf("home", "design_hub", "tools_hub", "building_designer", "more_hub")
+    // Tab 3 is the 2D plan feature itself (plan_2d: the project picker, then the plan canvas). It used to point at
+    // building_designer, so the tab labelled 2D Plan opened a different feature. The Building Designer keeps its own
+    // entry, under its own name, on the Tools Hub and the Home quick tools.
+    val bottomTabRoutes = listOf("home", "design_hub", "tools_hub", AppScreen.Plan2D.route, "more_hub")
 
     // Keep the selected tab in step with the destination actually shown. Writing it from inside
     // the Home composable body let Home reset it to 0 while the Design tab was opening.
