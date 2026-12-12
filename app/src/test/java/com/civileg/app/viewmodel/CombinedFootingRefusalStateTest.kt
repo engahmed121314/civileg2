@@ -39,6 +39,23 @@ class CombinedFootingRefusalStateTest {
     private fun viewModel() = CombinedFootingViewModel(mockk<DesignRepository>(relaxed = true))
 
     /** Inputs the ECP combined engine designs: 400 mm columns, 1500/2000 kN, 200 kPa, 500 mm thick. */
+    /**
+     * Wait for the design attempt to land.
+     *
+     * calculate() launches in viewModelScope and runs the engine in withContext(Dispatchers.Default). Dispatchers.setMain
+     * controls the launch's own dispatcher, not that withContext, so the assertion written straight after calculate()
+     * reads the state before the result or the error has been written. This waits for one of them instead of sleeping a
+     * fixed time, and the caller's assertion then runs against a settled state.
+     */
+    private fun CombinedFootingViewModel.awaitSettled(timeoutMs: Long = 15_000) {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            val s = uiState.value
+            if (s.result != null || s.footingDesignResult != null || s.errors.isNotEmpty()) return
+            Thread.sleep(20)
+        }
+    }
+
     private fun CombinedFootingViewModel.designAnEcpFooting() {
         updateInputs(
             p1 = "1500", p2 = "2000",
@@ -47,12 +64,14 @@ class CombinedFootingRefusalStateTest {
             footingThickness = "500", fcu = "25", fy = "360"
         )
         calculate()
+        awaitSettled()
     }
 
     /** Same columns, a bearing capacity that leaves a width narrower than the column: the engine refuses. */
     private fun CombinedFootingViewModel.forceANarrowFooting() {
         updateInputs(p1 = "600", p2 = "200", distanceBetweenColumns = "2000", soilBearingCapacity = "800")
         calculate()
+        awaitSettled()
     }
 
     @Test
@@ -97,6 +116,7 @@ class CombinedFootingRefusalStateTest {
         vm.updateInputs(p1 = "0")
         // Used to throw straight out of calculate() into the caller, with the old result left in state.
         vm.calculate()
+        vm.awaitSettled()
 
         assertNull(vm.uiState.value.result)
         assertTrue(vm.uiState.value.errors.isNotEmpty())
@@ -114,6 +134,7 @@ class CombinedFootingRefusalStateTest {
 
         vm.updateInputs(soilBearingCapacity = "2000")
         vm.calculate()
+        vm.awaitSettled()
 
         assertNull(vm.uiState.value.footingDesignResult)
         assertNull(vm.uiState.value.result)
