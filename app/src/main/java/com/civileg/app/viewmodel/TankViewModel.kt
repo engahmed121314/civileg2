@@ -119,6 +119,26 @@ class TankViewModel @Inject constructor(
     }
 
     /**
+     * The sheet title in words, not the type's display label read as two nouns: "TANK Rectangular Ground" reads as
+     * a label assembled from enum values, which is what it was.
+     */
+    private fun tankSheetTitle(type: com.civileg.app.domain.calculations.utils.CalculatorEngine.TankType): String =
+        when (type) {
+            com.civileg.app.domain.calculations.utils.CalculatorEngine.TankType.RECTANGULAR_GROUND ->
+                "RECTANGULAR GROUND WATER TANK"
+            com.civileg.app.domain.calculations.utils.CalculatorEngine.TankType.CIRCULAR_GROUND ->
+                "CIRCULAR GROUND WATER TANK"
+            com.civileg.app.domain.calculations.utils.CalculatorEngine.TankType.RECTANGULAR_ELEVATED ->
+                "RECTANGULAR ELEVATED WATER TANK"
+            com.civileg.app.domain.calculations.utils.CalculatorEngine.TankType.CIRCULAR_ELEVATED ->
+                "CIRCULAR ELEVATED WATER TANK"
+            com.civileg.app.domain.calculations.utils.CalculatorEngine.TankType.UNDERGROUND ->
+                "RECTANGULAR UNDERGROUND WATER TANK"
+            com.civileg.app.domain.calculations.utils.CalculatorEngine.TankType.CIRCULAR_UNDERGROUND ->
+                "CIRCULAR UNDERGROUND WATER TANK"
+        }
+
+    /**
      * Standalone DXF sheet for the current tank design (null when no result, or when the saved row predates the
      * recorded cover). The sheet's clause lines come off the result (TankSheet.codeNotes), not from a list kept here.
      */
