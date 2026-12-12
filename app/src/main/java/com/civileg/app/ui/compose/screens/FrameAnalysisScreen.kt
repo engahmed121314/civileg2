@@ -428,7 +428,7 @@ fun FrameAnalysisScreen(
 // Save / Open dialogs
 // ============================================================================
 @Composable
-private fun FrameSaveDesignDialog(
+internal fun FrameSaveDesignDialog(
     projects: List<Project>,
     defaultName: String,
     initialProjectId: Long,
@@ -504,7 +504,7 @@ private fun FrameSaveDesignDialog(
 }
 
 @Composable
-private fun FrameOpenDesignDialog(
+internal fun FrameOpenDesignDialog(
     designs: List<Design>,
     projects: List<Project>,
     onDismiss: () -> Unit,
@@ -854,7 +854,7 @@ private fun DrawingTab(
 // Tab 1: Nodes
 // ============================================================================
 @Composable
-private fun NodesTab(
+internal fun NodesTab(
     nodes: List<FrameNode>,
     members: List<FrameMember>,
     viewModel: FrameAnalysisViewModel
@@ -1053,7 +1053,7 @@ private fun NodesTab(
 // Tab 2: Members
 // ============================================================================
 @Composable
-private fun MembersTab(
+internal fun MembersTab(
     nodes: List<FrameNode>,
     members: List<FrameMember>,
     settings: FrameAnalysisSettings,
@@ -1391,7 +1391,7 @@ private fun MembersTab(
 // Tab 3: Loads
 // ============================================================================
 @Composable
-private fun LoadsTab(
+internal fun LoadsTab(
     nodes: List<FrameNode>,
     members: List<FrameMember>,
     nodalLoads: List<NodalLoad>,
@@ -1616,7 +1616,7 @@ private fun frameMemberLengthMm(memberId: Int, nodes: List<FrameNode>, members: 
 }
 
 @Composable
-private fun ResultsTab(
+internal fun ResultsTab(
     result: FrameAnalysisResult?,
     concreteResults: List<ConcreteMemberDesignResult>,
     steelResults: List<SteelMemberDesignResult>,
@@ -1695,7 +1695,7 @@ private fun CombinationSelector(
 }
 
 @Composable
-private fun ResultsTab(
+internal fun ResultsTab(
     result: FrameAnalysisResult?,
     concreteResults: List<ConcreteMemberDesignResult>,
     steelResults: List<SteelMemberDesignResult>,
@@ -1994,7 +1994,7 @@ private fun ResultsTabPreview() {
  * with the same handlers; Export PDF shows only when there are results, as the menu item did.
  */
 @Composable
-private fun FramePillBar(
+internal fun FramePillBar(
     canRun: Boolean,
     hasResults: Boolean,
     onRun: () -> Unit,

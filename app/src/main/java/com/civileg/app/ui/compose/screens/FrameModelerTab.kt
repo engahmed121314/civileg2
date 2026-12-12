@@ -1357,7 +1357,7 @@ private fun MemberInspector(
 }
 
 @Composable
-private fun MemberPropertiesDialog(
+internal fun MemberPropertiesDialog(
     member: FrameMember,
     memberLengthM: Double,
     onDismiss: () -> Unit,
@@ -1725,7 +1725,7 @@ private fun NumberField(
 }
 
 @Composable
-private fun NodalLoadDialog(
+internal fun NodalLoadDialog(
     nodeId: Int,
     initial: NodalLoad? = null,
     onDismiss: () -> Unit,
@@ -1785,7 +1785,7 @@ private fun NodalLoadDialog(
 }
 
 @Composable
-private fun MemberLoadDialog(
+internal fun MemberLoadDialog(
     memberId: Int,
     initial: MemberLoad? = null,
     onDismiss: () -> Unit,
@@ -1880,7 +1880,7 @@ private fun MemberLoadDialog(
 }
 
 @Composable
-private fun HingeDialog(
+internal fun HingeDialog(
     member: FrameMember,
     onDismiss: () -> Unit,
     onConfirm: (Boolean, Boolean) -> Unit

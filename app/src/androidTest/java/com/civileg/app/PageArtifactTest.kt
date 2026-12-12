@@ -348,11 +348,8 @@ class PageArtifactTest {
     private fun frame(k: SampleKit) {
         k.open("home_frame")
         k.hideKeyboard()
-        k.tap(k.RN("frame_modeler_view_tab"))
-        // The panel scrolls, so its second card is reachable; a capture of the top of it shows the first card's
-        // Create and not the second's, and a capture that does not show a control is not proof the control is
-        // there. The end of the panel is what 01-page.png has to show, so it is scrolled there first, and the top
-        // of the screen is kept as its own frame.
+        // The page opens on its canvas with the start panel over it. At zero nodes the two template cards are the only
+        // input there is, so they are what the first frame has to show.
         k.shot("09-start-panel-top")
         scrollStartPanel(k, toEnd = true)
         k.shot("01-page")
@@ -360,7 +357,7 @@ class PageArtifactTest {
 
         k.step("start panel") {
             // Presence, not layout: both card titles are in the tree. Whether the cards are on the glass with the
-            // hint above them is what 01-page.png answers, and no assertion over the semantics tree can answer it.
+            // canvas behind them is what 01-page.png answers, and no assertion over the semantics tree can answer it.
             for (name in listOf("frame_start_portal", "frame_start_two_story")) {
                 if (!k.exists(k.RN(name))) k.failures += "START PANEL: " + name + " is not on the canvas"
             }
@@ -390,39 +387,47 @@ class PageArtifactTest {
             }
         }
 
+        k.step("solve") {
+            // Solve is the app-bar button; it is always offered, and the page only paints diagrams and offers its
+            // result tables once the analysis has run.
+            k.tap(frameControl(k, k.R_("frame_solve")))
+            val tables = frameControl(k, k.RD("frame_tab_results"))
+            if (!runCatching { k.waitVisible(tables, 120000) }.isSuccess) {
+                k.write("08-toolbar.txt",
+                    "Solve left the page without a solved result. The page's text at that moment:\n\n" +
+                        k.screenTexts().joinToString("\n")
+                )
+                k.failures += "SOLVE: the page never reached a solved state after Solve; its text at that moment is in 08-toolbar.txt"
+            }
+            k.shot("10-solved-canvas")
+        }
+
         k.step("dxf") {
+            // Both exporters live in the page's app-bar menu; the drawing is exported from the model the solve read.
             k.settleForeground()
             dismissStrayDialog(k)
-            // The modeler is where this page exports its drawing, and it is the editor mode the page opens in.
-            k.tap(k.RN("frame_modeler_tab"))
-            bringIntoView(k.RD("frame_export_dxf"))
-            dxfStep(k, k.RD("frame_export_dxf"))
+            k.tap(frameControl(k, k.RD("frame_more_actions")))
+            val dxf = frameControl(k, k.R_("frame_export_dxf"))
+            bringIntoView(dxf)
+            dxfStep(k, dxf)
         }
 
         k.step("pdf") {
             k.settleForeground()
             dismissStrayDialog(k)
-            k.tap(k.RN("frame_modeler_view_tab"))
-            // Solve is a chip in the toolbar row, and that row scrolls horizontally: a chip scrolled out of view is
-            // still in the tree, and a press on it lands at coordinates the window does not have. The press is
-            // anchored on the row - the label the page prints for Solve, a click action, and a scrollable ancestor
-            // - and the row is scrolled to it first.
-            val solve = k.RN("frame_solve") and hasClickAction() and hasAnyAncestor(hasScrollAction())
-            bringIntoView(solve)
-            k.tap(solve)
-            // The page offers Export PDF only once it has results. A wait that ends in a timeout and writes nothing
-            // sends the next reader into the code, so what the toolbar held at that moment is recorded.
-            val exportPdf = k.RN("frame_export_pdf") and hasAnyAncestor(hasScrollAction())
-            if (!runCatching { k.waitVisible(exportPdf, 120000) }.isSuccess) {
-                k.write("08-toolbar.txt",
-                    "Export PDF did not appear on the toolbar after Solve. The page's text at that moment:\n\n" +
-                        k.screenTexts().joinToString("\n")
-                )
-                k.failures += "PDF: the toolbar offered no Export PDF after Solve; its text at that moment is in 08-toolbar.txt"
-                return@step
-            }
-            bringIntoView(exportPdf)
-            pdfStep(k, "02-report", label = "frame_export_pdf")
+            k.tap(frameControl(k, k.RD("frame_more_actions")))
+            val pdf = frameControl(k, k.R_("frame_export_pdf"))
+            bringIntoView(pdf)
+            pdfStep(k, "02-report", label = "frame_export_pdf", control = pdf)
+        }
+
+        k.step("result tables") {
+            // The tables open over the drawing from the app-bar table icon; the canvas keeps its size behind them.
+            k.settleForeground()
+            k.tap(frameControl(k, k.RD("frame_tab_results")))
+            k.settleForeground()
+            k.shot("11-result-tables")
+            k.dump("11-result-tables")
         }
     }
 
@@ -441,6 +446,18 @@ class PageArtifactTest {
             "the saved-model dialog was open over the page at the start of this step and was closed with Back\n"
         )
     }
+
+    /**
+     * The clickable control that carries this label, whichever node the label ended up on.
+     *
+     * A label and its press are not always one node. An Icon's description inside an IconButton may be merged into the
+     * button's node or stay on the icon, and a Text inside a clickable row is a child of the node that takes the press.
+     * A matcher that demands both on one node therefore times out on a control that is on screen and works - which is
+     * what happened to Solve and to the two app-bar icons on the first frames artifact run. This asks for either shape
+     * and never for the page to be rearranged to suit a test.
+     */
+    private fun frameControl(k: SampleKit, label: SemanticsMatcher): SemanticsMatcher =
+        (label and hasClickAction()) or (hasClickAction() and hasAnyDescendant(label))
 
     /**
      * The frames start panel's scroll container, found by its own title.
@@ -492,13 +509,14 @@ class PageArtifactTest {
         name: String = "02-report",
         label: String = "pdf_report",
         literal: String? = null,
-        tag: String? = null
+        tag: String? = null,
+        control: SemanticsMatcher? = null
     ) {
         // A tag names one control; a label names every control that carries it. Steel has eight pdf_report buttons, so
         // its case matches by tag and the rest keep matching by label.
         val pdf = k.export(
             name,
-            if (tag != null) hasTestTag(tag) else if (literal != null) k.L(literal) else k.R_(label)
+            control ?: if (tag != null) hasTestTag(tag) else if (literal != null) k.L(literal) else k.R_(label)
         )
         if (pdf != null) {
             val pages = pdfPageCount(pdf)
