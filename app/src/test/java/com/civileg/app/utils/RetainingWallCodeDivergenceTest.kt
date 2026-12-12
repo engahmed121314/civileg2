@@ -63,7 +63,7 @@ class RetainingWallCodeDivergenceTest {
 
     @Test
     fun `preferred diameter is honored with code-specific bar counts`() {
-        // ρmin-governed: ECP 0.26√fcu/fy·b·d (cover 50) > SBC 0.002·b·d > ACI 0.0018·b·d
+        // ρmin-governed: ECP Eq 4-9, max(0.225√fcu/fy, 1.1/fy) on b·d (cover 50) > SBC 0.002·b·d > ACI 0.0018·b·d
         val ecp = shortWall(DesignCode.ECP)
         val aci = shortWall(DesignCode.ACI)
         val sbc = shortWall(DesignCode.SBC)

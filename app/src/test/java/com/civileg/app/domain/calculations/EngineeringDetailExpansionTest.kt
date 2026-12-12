@@ -246,6 +246,10 @@ class EngineeringDetailExpansionTest {
         val r = engine.designColumn(width = 200.0, depth = 200.0, pu = 3000.0, fcu = 25.0, fy = 360.0, code = DesignCode.ECP, clearHeight = 6000.0)
         val nums = listOf(r.pu, r.mx, r.my, r.axialCapacity, r.mxCapacity, r.myCapacity, r.slenderness, r.utilizationRatio, r.steelWeight, r.cost)
         assertTrue(nums.all { it.isFinite() })
+        // all {} and none {} are true of an empty list: the unstable column has to have emitted its checks and its
+        // steps before either of the two assertions below says anything about them.
+        assertTrue("the unstable column must emit its safety checks", r.safetyChecks.isNotEmpty())
+        assertTrue("the unstable column must emit its calculation steps", r.calculationSteps.isNotEmpty())
         assertTrue(r.safetyChecks.all { it.value.isFinite() && it.limit.isFinite() })
         assertTrue(r.calculationSteps.none { it.formulaWithValues.contains("Infinity") || it.result.contains("Infinity") })
     }
@@ -332,6 +336,9 @@ class EngineeringDetailExpansionTest {
         )
         // Circular base only: the rectangular base is the floor-on-wall-supports strip model (no one-way shear row, the
         // punching/one-way models for floors have no sourced load path), so the d-from-face check lives in the circular base.
+        // An engine that emitted no notes at all would satisfy the absence below: the circular base carries its
+        // notes (ECPTank.calculateTank on CIRCULAR_GROUND), so the notes are the subject the absence is asserted of.
+        assertTrue("the circular base must carry its code notes", r.baseReinforcement.codeNotes.isNotEmpty())
         assertTrue("no NOT ASSESSED surrogate remains",
             r.baseReinforcement.codeNotes.none { it.contains("NOT ASSESSED") })
         val check = r.safetyChecks.first { it.name.contains("Base One-Way Shear") }
