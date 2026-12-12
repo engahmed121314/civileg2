@@ -1,50 +1,26 @@
-#!/usr/bin/env python3
 """Equation, table and figure numbers written in the code must appear in the print's text.
 
-SCOPE, stated because a guard that silently skips something is worse than no guard:
+A check, not a migration - but it is in one-shots because it cannot run on a push, and a guard that can
+only report its own absence is in the wrong directory.
 
-  CHECKED   - equation numbers (Eq 4-12-a, Eq [6-47], Eqs 6-48/6-49)
-            - table numbers  (Table 4-13, جدول ٤-٢, Table 6-12-ج)
-            - figure numbers (Fig 6-12c, Figure 4-13, شكل ٤-١٣)
-  NOT CHECKED - clause numbers. This book prints clause numbers in Arabic-Indic digits in
-            the body, which the OCR of the scan turns into noise, so a text search cannot
-            see them. Covering them needs a rendered-and-read index of all 445 pages, which
-            is a separate job. A green run of this guard says NOTHING about clause numbers.
+  It needs ECP_TEXT_DIR: the print's extracted text, one .txt per page. That text cannot be committed.
+  The repository is public and the code is copyrighted, so shipping its text is not ours to do. Without
+  it the guard exits 2 - "COULD NOT RUN", never a pass - which is honest and is exactly why it is not in
+  tools/guards: it would fail every push, or someone would wire it to skip, and a skipped guard reads as
+  green.
 
-The text side is an OCR of the scan. Comparison is on the reference's number segments and
-its trailing Latin letter: segments order-insensitively, because OCR of a Latin-digit
-reference inside an RTL Arabic line returns them reversed, and the letter exactly, because
-4-13 and 4-13-a are different references.
+  So it is run by hand before a release, with the text mounted. If CI is ever given the text legally, it
+  becomes a guard again in one line: move it back and set ECP_TEXT_DIR in the workflow.
 
-SCOPE OF A RUN: by default the guard checks only references on lines added since the
-merge-base with master - what a change adds to master. It does not rule on references that
-were already there: a whole-tree run needs a baseline of everything ever written, which
-becomes a reading list that reports green without anyone having read it. A diff-scoped run
-has nothing to baseline, reports zero on a clean diff, and fires the moment a bad citation
-is introduced. --whole-tree exists to measure the backlog, not to gate a change.
+  WHAT IT DOES NOT CHECK, stated because a green run invites the wrong conclusion: clause numbers. This
+  book prints clause numbers in Arabic-Indic digits in the body, which the OCR of the scan turns into
+  noise, so a text search cannot see them. Covering them needs a rendered-and-read index of all 445
+  pages, which is a separate job. A green run of this guard says nothing about clause numbers.
 
-A citation the guard cannot parse is a failure with its own message, never a skip: the
-unrecognised shape is how a bad citation would otherwise get through.
-
-WHERE THIS RUNS: in the patch-verification ritual, not in CI. The print is a copyrighted
-book and is not in the repo, so a build machine cannot have it and would be red on every
-build for a reason nobody can fix. Before a patch is sent, it is applied in a worktree, this
-runs against the print's extracted text, and the exit code goes in the report.
-
-EXIT CODES, three and no fourth:
-  0  ran, references checked, nothing unverified
-  1  ran, something is wrong: a reference the print does not carry, a citation the guard
-     cannot read, or a letter the OCR cannot confirm
-  2  did not run: the print is absent, empty or unreadable, or the merge-base could not be
-     resolved. 2 is not a skip and not a pass - it is the guard saying it did not look.
-
-Usage:
-  ECP_TEXT_DIR=/path/to/ecp-ocr-text [SBC_TEXT_DIR=/path/to/sbc-text] \
-      python3 tools/guards/eqref_citations.py [--since REV] [--json] [--whole-tree] [--self-test]
-
-  ECP_TEXT_DIR is the ECP print's extracted text, one .txt per page. It is required, and a
-  page file that is empty stops the run rather than counting as a page with no hits.
-  SBC_TEXT_DIR is optional and holds the SBC print's text (pdftotext works on that file).
+  Its own logic is exercised by --self-test, which builds a throwaway repo and a throwaway page text:
+  quiet on a present 4-12-a and on a reversed 13-4 (OCR of an RTL line returns the segments reversed),
+  fires on an absent 4-99-z, on 5-99, on an unreadable shape and on a letter the OCR cannot read, splits
+  7-36/7-37, and exits 2 when the print is absent. Passing self-test is why it is kept rather than deleted.
 """
 import json
 import os
