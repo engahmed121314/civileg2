@@ -60,6 +60,24 @@ class SteelBoltedBasisTest {
     }
 
     @Test
+    fun `no bolted note prints an edition year`() {
+        // Every string this engine returns is printed on the card and in the report. The 7 Dec rule is that no
+        // sheet prints a year or an edition date, and AISC prints its edition as a two-digit suffix, so a
+        // four-digit search would pass over "AISC 360-16" - which is what it did for months.
+        val result = designer.designBoltedConnection(
+            boltDiameter = 20.0,
+            boltGrade = BoltGrade.GRADE_8_8,
+            numberOfBolts = 4,
+            boltPattern = BoltPattern.GRID,
+            boltConnectionType = BoltConnectionType.BEARING,
+            appliedShear = 100.0
+        )
+        val printed = result.codeNotes + result.codeNotesEn + result.warnings + result.warningsEn
+        val dated = printed.filter { Regex("-\\d{2,4}").containsMatchIn(it) }
+        assertTrue("no note carries an edition suffix: $dated", dated.isEmpty())
+    }
+
+    @Test
     fun `the bolted engine cites no code it does not compute with`() {
         val result = designer.designBoltedConnection(
             boltDiameter = 20.0,
