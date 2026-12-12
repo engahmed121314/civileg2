@@ -272,7 +272,7 @@ class SteelDesignEngine {
         val localBucklingCheck = checkLocalBuckling(section, grade)
 
         codeNotes.add(CodeReference.ECP.STEEL_BEAM_FLEXURE)
-        codeNotes.add("ECP 205 / AISC 360-22: LRFD Method")
+        codeNotes.add("ECP 205 / AISC 360: LRFD Method")
         codeNotes.add("Section: ${section.name} (${grade.getGradeName()})")
         codeNotes.add("Steel strength, ${grade.strength(governingThickness(section)).basis}")
         codeNotes.add("Ag=%.0f mm², Zx=%.0f mm³, Sx=%.0f mm³".format(section.A, section.Zx, section.Sx))

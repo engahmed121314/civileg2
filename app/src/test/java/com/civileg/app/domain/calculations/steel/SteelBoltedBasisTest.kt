@@ -23,14 +23,14 @@ class SteelBoltedBasisTest {
 
     @Test
     fun `an AISC selection states the AISC basis and nothing else`() {
-        assertEquals("AISC 360-16 J3", SteelCodeEdition.boltedBasisOf(DesignCode.ACI))
-        assertEquals("AISC 360-16 J3", SteelCodeEdition.boltedBasisArOf(DesignCode.ACI))
+        assertEquals("AISC 360 J3", SteelCodeEdition.boltedBasisOf(DesignCode.ACI))
+        assertEquals("AISC 360 J3", SteelCodeEdition.boltedBasisArOf(DesignCode.ACI))
     }
 
     @Test
     fun `an ECP selection names the AISC basis and says the ECP chapter is not implemented`() {
         val basis = SteelCodeEdition.boltedBasisOf(DesignCode.ECP)
-        assertTrue("the basis is the AISC J3 form: $basis", basis.startsWith("AISC 360-16 J3"))
+        assertTrue("the basis is the AISC J3 form: $basis", basis.startsWith("AISC 360 J3"))
         assertTrue("the missing ECP chapter is named: $basis", basis.contains("ECP 205 chapter 8 is not implemented"))
         assertFalse("no ECP 205 is claimed as the basis: $basis", basis.startsWith("ECP"))
         assertFalse("no decree year dressed as an edition: $basis", basis.contains("2007"))
@@ -39,14 +39,14 @@ class SteelBoltedBasisTest {
     @Test
     fun `an SBC selection names the AISC basis and says the SBC rules are not on this card`() {
         val basis = SteelCodeEdition.boltedBasisOf(DesignCode.SBC)
-        assertTrue("the basis is the AISC J3 form: $basis", basis.startsWith("AISC 360-16 J3"))
+        assertTrue("the basis is the AISC J3 form: $basis", basis.startsWith("AISC 360 J3"))
         assertTrue("the missing SBC rules are named: $basis", basis.contains("SBC 306 J3 is not wired to this card"))
     }
 
     @Test
     fun `the page's Arabic basis says the same thing in Arabic`() {
         val ar = SteelCodeEdition.boltedBasisArOf(DesignCode.ECP)
-        assertTrue("the AISC basis survives translation: $ar", ar.contains("AISC 360-16 J3"))
+        assertTrue("the AISC basis survives translation: $ar", ar.contains("AISC 360 J3"))
         assertTrue("the Arabic sentence is Arabic: $ar", ar.any { it in '\u0600'..'\u06FF' })
         assertFalse("no Latin code sentence left in the Arabic half: $ar", ar.contains("is not implemented"))
     }
@@ -55,7 +55,7 @@ class SteelBoltedBasisTest {
     fun `the member and weld paths still name the selected code`() {
         // Those paths are the selected code: ECP 205 has a member engine and, since 082cfaf82, a weld path.
         assertEquals("ECP 205", SteelCodeEdition.of(DesignCode.ECP))
-        assertEquals("AISC 360-16", SteelCodeEdition.of(DesignCode.ACI))
+        assertEquals("AISC 360", SteelCodeEdition.of(DesignCode.ACI))
         assertEquals("SBC 306", SteelCodeEdition.of(DesignCode.SBC))
     }
 
