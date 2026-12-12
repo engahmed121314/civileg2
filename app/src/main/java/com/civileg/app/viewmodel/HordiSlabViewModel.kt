@@ -21,6 +21,7 @@ import kotlinx.coroutines.launch
 import java.io.File
 import javax.inject.Inject
 import com.civileg.app.utils.LocaleHelper
+import com.civileg.app.utils.ExportWarnings
 import kotlinx.coroutines.withContext
 
 @HiltViewModel
@@ -197,7 +198,7 @@ class HordiSlabViewModel @Inject constructor(
             fyMpa = p.fy, fcuMpa = p.fcu,
             reviewNotes = listOf("Bars are the case's adopted main bars (diameter and count per rib), read as input; link spacing is not computed, so no links are drawn"),
             oneWay = true, ribCount = ribs,
-            warnings = com.civileg.app.domain.calculations.exportWarnings(snapshot.result.warnings, snapshot.result.warningsEn)
+            warnings = ExportWarnings.logged(snapshot.result.warnings, snapshot.result.warningsEn, "hordi slab")
         )
     }
 

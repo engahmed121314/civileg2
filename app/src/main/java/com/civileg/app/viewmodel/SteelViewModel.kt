@@ -23,6 +23,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import javax.inject.Inject
+import com.civileg.app.utils.ExportWarnings
 
 /**
  * Overall status label for a steel member result, shared by the PDF export. A failed check outranks
@@ -253,7 +254,7 @@ class SteelViewModel @Inject constructor(
                 "Utilization = ${(res.utilizationRatio * 100).toInt()}% - ${if (res.isSafe) "CHECK PASSES (PRELIMINARY)" else "CHECK FAILS"}"
             ),
             // Warnings change how a reader uses the sheet; the code notes stay in the report.
-            warnings = com.civileg.app.domain.calculations.exportWarnings(res.warnings, res.warningsEn)
+            warnings = ExportWarnings.logged(res.warnings, res.warningsEn, "steel")
         )
     }
 
