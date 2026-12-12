@@ -165,6 +165,14 @@ fun FrameWorkspaceScreen(
     var showOpenDialog by remember { mutableStateOf(false) }
     var showMoreMenu by remember { mutableStateOf(false) }
 
+    // System back leaves the page the same way the arrow does, and says so in the log first. The artifact lane has no
+    // logcat today, so this line is for the next run that does: a page that finds itself back on the design hub can
+    // then be told apart from a page that was popped by its own code.
+    androidx.activity.compose.BackHandler {
+        android.util.Log.i("FrameWorkspace", "system back on the frames page")
+        onNavigateBack()
+    }
+
     LaunchedEffect(modelLoadVersion) { fitRequest++ }
     LaunchedEffect(nodes.size) { if (nodes.isNotEmpty() && fitRequest == 0) fitRequest++ }
     LaunchedEffect(errorMsg) {

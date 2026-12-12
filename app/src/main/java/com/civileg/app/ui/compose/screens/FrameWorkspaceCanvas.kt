@@ -148,9 +148,10 @@ fun fitFrameViewport(
     val g = frameGeometryOf(nodes)
     val usableW = (widthPx - paddingPx * 2f).coerceAtLeast(40f)
     val usableH = (heightPx - paddingPx * 2f).coerceAtLeast(40f)
-    val scale = min(usableW / g.widthM.toFloat(), usableH / g.heightM.toFloat()).coerceIn(2f, 30000f)
-    val cx = (g.minX + g.maxX) / 2.0
-    val cy = (g.minY + g.maxY) / 2.0
+    val rawScale = min(usableW / g.widthM.toFloat(), usableH / g.heightM.toFloat())
+    val scale = if (rawScale.isFinite()) rawScale.coerceIn(2f, 30000f) else 60f
+    val cx = ((g.minX + g.maxX) / 2.0).let { if (it.isFinite()) it else 0.0 }
+    val cy = ((g.minY + g.maxY) / 2.0).let { if (it.isFinite()) it else 0.0 }
     return ModelerViewport(
         scale = scale,
         panX = widthPx / 2f - (cx * scale).toFloat(),
@@ -494,13 +495,15 @@ private fun DrawScope.drawWorkspaceGrid(vp: ModelerViewport, geometry: FrameGeom
     val step = gridStepMeters(vp.scale)
     val topLeft = vp.screenToWorld(Offset(0f, 0f))
     val bottomRight = vp.screenToWorld(Offset(size.width, size.height))
-    val minXWorld = min(topLeft.first, bottomRight.first)
-    val maxXWorld = max(topLeft.first, bottomRight.first)
-    val minYWorld = min(topLeft.second, bottomRight.second)
-    val maxYWorld = max(topLeft.second, bottomRight.second)
+    fun finite(v: Double, fallback: Double) = if (v.isFinite()) v else fallback
+    val minXWorld = finite(min(topLeft.first, bottomRight.first), -1000.0)
+    val maxXWorld = finite(max(topLeft.first, bottomRight.first), 1000.0)
+    val minYWorld = finite(min(topLeft.second, bottomRight.second), -1000.0)
+    val maxYWorld = finite(max(topLeft.second, bottomRight.second), 1000.0)
 
     var x = kotlin.math.floor(minXWorld / step) * step
-    while (x <= maxXWorld) {
+    var guard = 0
+    while (x <= maxXWorld && guard++ < 600) {
         val px = vp.worldToScreen(x, 0.0).x
         drawLine(
             color = GridMinor,
@@ -511,7 +514,8 @@ private fun DrawScope.drawWorkspaceGrid(vp: ModelerViewport, geometry: FrameGeom
         x += step
     }
     var y = kotlin.math.floor(minYWorld / step) * step
-    while (y <= maxYWorld) {
+    var guardY = 0
+    while (y <= maxYWorld && guardY++ < 600) {
         val py = vp.worldToScreen(0.0, y).y
         drawLine(
             color = GridMinor,
@@ -547,13 +551,16 @@ private fun DrawScope.drawWorkspaceGrid(vp: ModelerViewport, geometry: FrameGeom
 
 private fun gridStepMeters(scalePxPerMetre: Float): Double {
     val targetPx = 60f
-    val raw = (targetPx / scalePxPerMetre).toDouble()
-    val pow = Math.pow(10.0, kotlin.math.floor(kotlin.math.log10(raw)))
+    // A degenerate scale (zero, negative, NaN) used to make this return zero, and the grid loop then never advanced.
+    // The floor keeps the step a real length whatever the viewport says.
+    val scale = scalePxPerMetre.toDouble().let { if (it.isFinite() && it > 1e-3) it else 1.0 }
+    val raw = (targetPx / scale).coerceAtLeast(1e-4)
+    val pow = Math.pow(10.0, kotlin.math.floor(kotlin.math.log10(raw))).coerceAtLeast(1e-4)
     val candidates = listOf(1.0, 2.0, 5.0, 10.0)
     for (c in candidates) {
-        if (pow * c >= raw) return pow * c
+        if (pow * c >= raw) return (pow * c).coerceAtLeast(1e-4)
     }
-    return pow * 10.0
+    return (pow * 10.0).coerceAtLeast(1e-4)
 }
 
 private fun DrawScope.drawAxisBubbles(vp: ModelerViewport, geometry: FrameGeometry, textMeasurer: TextMeasurer) {
@@ -809,7 +816,7 @@ private fun DrawScope.drawMemberDiagrams(
         val a = vp.worldToScreen(ni.x, ni.y)
         val b = vp.worldToScreen(nj.x, nj.y)
         val lengthPx = (b - a).getDistance()
-        if (lengthPx < 12f) continue
+        if (!lengthPx.isFinite() || lengthPx < 12f) continue
         val dir = (b - a) / lengthPx
         val normal = Offset(-dir.y, dir.x)
 
