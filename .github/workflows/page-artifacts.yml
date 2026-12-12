@@ -92,6 +92,12 @@ jobs:
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
+        with:
+          # No transforms cache: a stale instrumented bcprov-jdk18on 1.85 entry failed every Gradle
+          # invocation at configuration, on every branch and on master. See the commit that added this.
+          gradle-home-cache-excludes: |
+            caches/*/transforms
+            caches/transforms-*
 
       - name: Build the app and the instrumentation APK
         run: ./gradlew assembleFreeDebugAndroidTest --no-daemon --stacktrace
@@ -116,6 +122,12 @@ jobs:
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
+        with:
+          # No transforms cache: a stale instrumented bcprov-jdk18on 1.85 entry failed every Gradle
+          # invocation at configuration, on every branch and on master. See the commit that added this.
+          gradle-home-cache-excludes: |
+            caches/*/transforms
+            caches/transforms-*
 
       # The sheet checker reads the exported PDF through pdftotext, and the runner image does not
       # guarantee it. Without it the checker exits 2 ("cannot read") and the run used to go green

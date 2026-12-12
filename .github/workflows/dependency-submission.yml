@@ -35,3 +35,9 @@ jobs:
 
       - name: Generate and submit dependency graph
         uses: gradle/actions/dependency-submission@v6
+        with:
+          # No transforms cache: a stale instrumented bcprov-jdk18on 1.85 entry failed every Gradle
+          # invocation at configuration, on every branch and on master. See the commit that added this.
+          gradle-home-cache-excludes: |
+            caches/*/transforms
+            caches/transforms-*
