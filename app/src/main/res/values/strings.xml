@@ -80,6 +80,7 @@
     <string name="calculate">Analyze &amp; Calculate</string>
     <string name="reset">Clear Inputs</string>
     <string name="export_pdf">Export Design Report (PDF)</string>
+    <string name="export_pdf_pro_report">Export PDF Pro Report</string>
     <string name="export_dxf_created">DXF drawing saved: %1$s</string>
     <string name="save_to_project">Save to Project Vault</string>
     <string name="save_design">Save Design</string>
