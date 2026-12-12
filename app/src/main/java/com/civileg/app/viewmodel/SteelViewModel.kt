@@ -591,7 +591,9 @@ class SteelViewModel @Inject constructor(
                     colDepth = dc,
                     boltDiameter = result.anchorBolts.boltDiameter,
                     boltCount = result.anchorBolts.numberOfBolts,
-                    isSafe = result.isSafe
+                    isSafe = result.isSafe,
+                    // The basis the anchor capacities are computed on, carried on the anchor result by the engine.
+                    notes = result.anchorBolts.notes
                 )
                 
                 val inputsMap = mapOf(
