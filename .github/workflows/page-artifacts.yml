@@ -293,6 +293,45 @@ jobs:
           pdftoppm -r 110 -png -l 12 "$OUT/02-report.pdf" "$OUT/02-report-page"
           ls -l "$OUT"/02-report-page*.png
 
+      # A page's required strings are declared by its case and checked here as well as on the device, because the
+      # report's text only exists after pdftotext reads the PDF back. Two lists, because the two surfaces owe
+      # different words: 07-required-strings.txt is what the page must show in the language it is showing, and
+      # 07-required-report-strings.txt is what the English-only report must print. The footing case declares the
+      # sentence that says its punching check covers an interior column only - the engine wrote it and the result
+      # type the page received could not carry it, so both surfaces printed nothing and every structural check
+      # stayed green. A string a case requires is a verdict, not a warning.
+      - name: Check the required strings
+        if: always()
+        run: |
+          set -uo pipefail
+          OUT="app/build/page-artifacts/${{ matrix.page }}"
+          MISSING=$(mktemp)
+          check_list() {
+            list="$1"; file="$2"
+            [ -s "$list" ] || return 0
+            while IFS= read -r s; do
+              [ -n "$s" ] || continue
+              case "$s" in \#*) continue ;; esac
+              if [ ! -s "$OUT/$file" ]; then
+                printf '%s is missing or empty, so this string could not be read: %s\n' "$file" "$s" >> "$MISSING"
+              elif ! grep -qF -- "$s" "$OUT/$file"; then
+                printf '%s does not print: %s\n' "$file" "$s" >> "$MISSING"
+              fi
+            done < "$list"
+          }
+          check_list "$OUT/07-required-strings.txt" 01-page.txt
+          check_list "$OUT/07-required-report-strings.txt" 02-report.txt
+          if [ -s "$MISSING" ]; then
+            echo "::error::page ${{ matrix.page }} does not print a string its case requires:"
+            cat "$MISSING"
+            exit 1
+          fi
+          if [ -s "$OUT/07-required-strings.txt" ] || [ -s "$OUT/07-required-report-strings.txt" ]; then
+            echo "required strings: every declared string is in the file it is owed by"
+          else
+            echo "page ${{ matrix.page }} declares no required strings"
+          fi
+
       # The source guard cannot see Arabic that arrives as DATA, and it cannot see the produced file at
       # all. Both holes were live in one beam DXF export: a whole Arabic heading printed inside an
       # English sheet, and a clause cited as 4-2-1-2-<Arabic letter>, both as \U+XXXX escapes in TEXT

@@ -4045,4 +4045,7 @@
     <string name="rebar_exposure_fourth">Fourth - damage to steel</string>
     <string name="frame_more_actions">More actions</string>
     <string name="frame_model_summary">Frame model</string>
+    <!-- Scope of the isolated footing's punching check. The engine states it on every isolated result; the page
+         prints this resource and the exported report prints the engine's English sentence. -->
+    <string name="footing_punching_interior_only">The punching check covers an interior column; an edge or corner column is not checked here.</string>
 </resources>

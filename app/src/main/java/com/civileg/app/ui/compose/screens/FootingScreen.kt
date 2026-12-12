@@ -3,6 +3,7 @@ package com.civileg.app.ui.compose.screens
 import androidx.compose.foundation.layout.fillMaxSize
 import com.civileg.app.ui.compose.components.SafetyChecksCard
 import com.civileg.app.domain.calculations.base.FootingBarSpacingCeiling
+import com.civileg.app.domain.calculations.ecp.ECPFooting
 import com.civileg.app.ui.compose.components.cardRow
 import com.civileg.app.ui.responsive.dimens
 
@@ -630,10 +631,19 @@ fun FootingScreen(
                             // The combined footing repeats each column's punching reason in assessmentIncomplete with a "Column 1:"
                             // tag. That reason is already on the Punching Shear row, so the tagged copy is not printed twice; a
                             // result-level reason no check carries (the ECP rigid-footing condition, 6-7-3-2) stays.
-                            notes = res.assessmentIncomplete.orEmpty().filterNot { note ->
-                                val body = note.substringAfter(": ", note)
-                                res.safetyChecks.any { it.notAssessed && body == it.reason.orEmpty() && body.isNotBlank() }
-                            }
+                            notes = res.assessmentIncomplete.orEmpty()
+                                .filterNot { note ->
+                                    val body = note.substringAfter(": ", note)
+                                    res.safetyChecks.any { it.notAssessed && body == it.reason.orEmpty() && body.isNotBlank() }
+                                }
+                                // The engine states a note in English because the report it also feeds is English. The
+                                // page is not English: a note this page knows is printed in the page's own language, and
+                                // a note it does not know is printed as the engine wrote it rather than dropped.
+                                .map { note ->
+                                    if (note == ECPFooting.PUNCHING_INTERIOR_ONLY)
+                                        stringResource(R.string.footing_punching_interior_only)
+                                    else note
+                                }
                         )
                     }
                 }

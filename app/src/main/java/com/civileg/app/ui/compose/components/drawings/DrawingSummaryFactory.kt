@@ -71,7 +71,13 @@ fun columnDrawingSummary(result: CalculatorEngine.ColumnResult): DrawingResultSu
 
 /** A check that was not performed is neither a pass nor a failure: it leaves the assessment incomplete, and the reasons travel in assessmentIncomplete. */
 fun footingAssessmentIncomplete(result: CalculatorEngine.FootingResult): Boolean =
-    !result.assessmentIncomplete.isNullOrEmpty() && result.safetyChecks.none { !it.isSafe && !it.notAssessed }
+    !result.assessmentIncomplete.isNullOrEmpty() &&
+        // Only a declined check makes an assessment incomplete. A note that states the SCOPE of a check that did run -
+        // the isolated footing's interior-column note - is not a check that was skipped, and counting it here would turn
+        // a result the engine called unsafe into "incomplete" on the drawing, which is a quieter word for the same
+        // footing. The combined footing's declined columns do carry a notAssessed row, so that path is unchanged.
+        result.safetyChecks.any { it.notAssessed } &&
+        result.safetyChecks.none { !it.isSafe && !it.notAssessed }
 
 /** One rule for the footing verdict: a failing listed check (not "not assessed") always counts as failed, whatever the engine's overall isSafe says. An isSafe = false that the declined checks explain is an incomplete assessment, not a failure. */
 fun footingListedChecksFailed(result: CalculatorEngine.FootingResult): Boolean =

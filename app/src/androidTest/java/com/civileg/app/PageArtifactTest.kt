@@ -177,6 +177,18 @@ class PageArtifactTest {
         k.dump("01-page")
         k.shot("01-page")
 
+        // The engine states this on every isolated footing it designs: the punching check is the interior case, and an
+        // edge or corner column is not checked. It is scope, not a fault, so it belongs where the verdict is. Both
+        // surfaces owe it: the page in the language it is showing, resolved from the resource, and the report in the
+        // engine's English. Until the engine's field reached FootingResult, neither printed it and every structural
+        // check stayed green, which is why the sentence is asserted by name rather than left to a screenshot.
+        val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        requireStrings(
+            k, "footing",
+            onPage = listOf(context.getString(com.civileg.app.R.string.footing_punching_interior_only)),
+            inReport = listOf(com.civileg.app.domain.calculations.ecp.ECPFooting.PUNCHING_INTERIOR_ONLY)
+        )
+
         k.step("drawing frame") {
             // 01-page is the top of the form. The drawing is a card further down and the two marks are
             // the whole question on this page, so the card gets its own frame rather than being left
@@ -850,8 +862,47 @@ class PageArtifactTest {
          * A page whose drawing card carries no resource-backed text cannot anchor here yet; leave it null and
          * name the reason in the page's own entry rather than passing a literal.
          */
-        val drawingAnchorRes: String? = null
+        val drawingAnchorRes: String? = null,
+        /**
+         * Strings this page must print, on the screen and in the report it exports.
+         *
+         * For a sentence an engine states as scope rather than as a verdict. A reason that is computed and then
+         * dropped between the engine and the page leaves every structural check green - the artifact case still
+         * finds its files and its input-change pair - so a page owes the sentence by name, not just a screenshot.
+         * The page side is asserted against the dump; the report side is written to 07-required-strings.txt and
+         * checked by the workflow after pdftotext has read the PDF back, because a PDF has no text on the device.
+         */
+        val requiredStrings: List<String> = emptyList(),
+        /** Strings the page's exported report must print. The report is English-only, so these are its own list. */
+        val requiredReportStrings: List<String> = emptyList()
     )
+
+    /**
+     * The strings a page must print, asserted on the page and declared for the report.
+     *
+     * The page side is asserted here, against the dump just taken. The report side cannot be asserted here: the
+     * PDF's text is produced by pdftotext in the workflow, not on the device, so the list is written to
+     * 07-required-strings.txt and the workflow checks both files against it.
+     */
+    private fun requireStrings(
+        k: SampleKit,
+        page: String,
+        onPage: List<String> = emptyList(),
+        inReport: List<String> = emptyList()
+    ) {
+        if (onPage.isEmpty() && inReport.isEmpty()) return
+        if (onPage.isNotEmpty()) {
+            k.expect(page + " required strings", *onPage.toTypedArray())
+            k.write("07-required-strings.txt",
+                "# strings " + page + " must print on the page, in the language the page is showing, one per line\n" +
+                    onPage.joinToString("\n") + "\n")
+        }
+        if (inReport.isNotEmpty()) {
+            k.write("07-required-report-strings.txt",
+                "# strings " + page + " must print in the exported report, one per line\n" +
+                    inReport.joinToString("\n") + "\n")
+        }
+    }
 
     /** The page ids of this batch, each with the recipe its case runs. */
     private fun specFor(id: String): PageSpec = when (id) {
@@ -1066,6 +1117,7 @@ class PageArtifactTest {
         }
         k.dump("01-page")
         k.shot("01-page")
+        requireStrings(k, id, s.requiredStrings, s.requiredReportStrings)
 
         // Where this page puts its export controls, named by the page rather than assumed from the drawing pages:
         // the interactive ones carry drawing_export_dxf_desc on a toolbar icon, the label-driven ones export from

@@ -3342,7 +3342,14 @@ class CalculatorEngine @Inject constructor(
             column1Size = Pair(colB, colT),
             calculationSteps = steps,
             coverMm = footingEngine.getMinCover(),
-            serviceLoadKn = ps
+            serviceLoadKn = ps,
+            // The engine states the scope of what it could not complete - for an isolated footing, that the punching
+            // check covers an interior column only (ECPFooting.PUNCHING_INTERIOR_ONLY). It was dropped here: the field
+            // had exactly one assignment in this file, on the combined path below, so an isolated result kept its empty
+            // default and neither the page's card nor the report's "Assessment notes" row could print it. The DXF
+            // already tells the reader that bearing and punching are assessed on the result page, so that pointer was
+            // to a page that did not say this.
+            assessmentIncomplete = res.assessmentIncomplete
         )
     }
 
