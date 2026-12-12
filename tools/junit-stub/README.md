@@ -5,8 +5,15 @@ runs only the Kotlin compiler over a named file set has no `org.junit` on the cl
 `unresolved reference 'Before'`, or, worse, with `cannot import on demand from object 'Assert'` when a Kotlin object is
 used as a stand-in.
 
-This directory is a Java stand-in for the JUnit 4 declarations the tests use. It is for TYPECHECKING a test file
-offline. It runs nothing: every assertion body is empty, and a test that typechecks here still has to run in CI.
+This directory is a Java stand-in for the JUnit 4 declarations the tests use. It is for typechecking a test file
+offline, and its assertions now throw.
+
+Every assertion here throws `AssertionError` when it does not hold, with JUnit's message shape. That matters: the bodies
+used to be empty, so a test compiled against this stub and then run reported a pass on a false assertion, and a lane that
+said "tests pass locally" through it gave a number that proved nothing. A stub that cannot fail is worse than no stub.
+
+There is still no runner in this directory. A test compiled against it runs only if something runs it, and CI remains the
+gate for anything that matters: this file makes a local run honest, not sufficient.
 
 ## Files
 
