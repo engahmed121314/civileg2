@@ -301,9 +301,9 @@ class ECPShearWall : ShearWallDesign {
             val quarterAxial = 0.25 * input.axialLoad
             val exemptA = input.shearForce <= quarterAxial + 1e-9
             safetyChecks.add(ShearWallSafetyCheck(
-                "6-5-3-6 (أ) Vu <= 0.25 Nu: the shear check may be dispensed with",
+                "6-5-3-6 (a) Vu <= 0.25 Nu: the shear check may be dispensed with",
                 input.shearForce, quarterAxial, "kN", exemptA, direction = CheckDirection.CAPACITY))
-            codeNotes.add("6-5-3-6 (ب) mean service shear stress <= 0.40 N/mm2: not evaluated - this page holds the factored shear force only, and no service load case is entered here")
+            codeNotes.add("6-5-3-6 (b) mean service shear stress <= 0.40 N/mm2: not evaluated - this page holds the factored shear force only, and no service load case is entered here")
             if (!exemptA) {
                 // The silence was the defect: an ordinary wall correctly gets no shear row, and used to say nothing
                 // about why, which reads as a gap. The reason is the scope clause, not a missing read: the wall shear
@@ -312,7 +312,7 @@ class ECPShearWall : ShearWallDesign {
                 // punching, shear friction and short cantilevers; 6-8-3-6 covers elements outside the seismic system
                 // with ductility and design-force requirements and gives no shear strength equation. So the print
                 // gives no wall shear clause outside 6-8-3, and no equation is invented to fill the gap.
-                codeNotes.add("Not exempt under 6-5-3-6 (أ), and this page does not design ordinary wall shear: ECP 203-2025's wall shear provision sits in 6-8-3, whose scope clause limits it to ductile structural walls forming part of the seismic-force-resisting system, and the print gives no wall shear clause outside that section, so the wall's shear capacity is not established here and the next step is the engineer's.")
+                codeNotes.add("Not exempt under 6-5-3-6 (a), and this page does not design ordinary wall shear: ECP 203-2025's wall shear provision sits in 6-8-3, whose scope clause limits it to ductile structural walls forming part of the seismic-force-resisting system, and the print gives no wall shear clause outside that section, so the wall's shear capacity is not established here and the next step is the engineer's.")
             }
         }
         if (input.wallType != WallType.ORDINARY) {

@@ -53,7 +53,7 @@ object ShearWallNoteArabic {
             "ECP 203 بند 6-8: الاشتراطات الخاصة لمقاومة أحمال الزلازل"
         },
         rule("""^Wall Type: (.+)$""") { "نوع الحائط: " + wallType(it.groupValues[1]) },
-        rule("""^Not exempt under 6-5-3-6 \(أ\), and this page does not design ordinary wall shear: ECP 203-2025's wall shear provision sits in 6-8-3, whose scope clause limits it to ductile structural walls forming part of the seismic-force-resisting system, and the print gives no wall shear clause outside that section, so the wall's shear capacity is not established here and the next step is the engineer's\.$""") {
+        rule("""^Not exempt under 6-5-3-6 \(a\), and this page does not design ordinary wall shear: ECP 203-2025's wall shear provision sits in 6-8-3, whose scope clause limits it to ductile structural walls forming part of the seismic-force-resisting system, and the print gives no wall shear clause outside that section, so the wall's shear capacity is not established here and the next step is the engineer's\.$""") {
             "غير معفى طبقاً للبند 6-5-3-6 (أ)، وهذه الصفحة لا تصمم قص الحوائط العادية: فبند مقاومة القص للحوائط في الكود المصري 203-2025 يقع داخل البند 6-8-3، " +
                 "وبند نطاقه يحصره في حوائط القص المطيلية التي تشكل جزءاً من نظام مقاومة الزلازل، ولا يعطي المطبوع بند مقاومة قص للحوائط خارج هذا القسم، " +
                 "لذا لا تُثبت مقاومة قص الحائط هنا والخطوة التالية للمهندس."
