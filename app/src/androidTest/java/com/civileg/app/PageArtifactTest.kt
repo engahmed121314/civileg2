@@ -148,7 +148,10 @@ class PageArtifactTest {
             )
         }
 
-        k.step("declared continuity report") { pdfStep(k, "08-continuity-report") }
+        // By tag, not by label: the label matcher found the text node inside the button and the scroll to it
+        // timed out on base 01a58b648 and on the head alike, which made the whole case red for a reason that had
+        // nothing to do with the stair it measures.
+        k.step("declared continuity report") { pdfStep(k, "08-continuity-report", tag = "stair_pdf_report") }
     }
 
     /**

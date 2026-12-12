@@ -40,6 +40,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
 import androidx.compose.ui.res.stringResource
@@ -704,7 +705,10 @@ fun StairScreen(
                                     viewModel.exportToPdf(context) { /* Handle complete */ }
                                 }
                             },
-                            modifier = Modifier.weight(1f),
+                            // A handle the page owns, so the artifact case never has to find this button by its text:
+                            // the text matcher matched the label node inside the button, and scrolling to that node
+                            // timed out at the case's report step on base and head alike.
+                            modifier = Modifier.weight(1f).testTag("stair_pdf_report"),
                             enabled = !isExporting && com.civileg.app.utils.StairResultGate.isDesignUsable(res),
                             loading = isExporting,
                             icon = Icons.Default.PictureAsPdf
