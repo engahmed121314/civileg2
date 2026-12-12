@@ -5,6 +5,8 @@ import android.content.IntentFilter
 import android.os.Build
 import android.os.Environment
 import android.os.ParcelFileDescriptor
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.hasTestTag
@@ -461,22 +463,172 @@ class PageArtifactTest {
         }
 
         k.step("solve") {
+            // Solve only. Every condition here is about the model that is on the glass, and none of them is satisfied
+            // by text changing anywhere on the page: a snackbar, a hint that clears, or a redraw of the summary would
+            // all pass a "the page changed" wait while the analysis never ran.
+            //
+            // Before the press: the frames workspace is on the glass, exactly one model summary is displayed, and the
+            // member strip is still showing its unsolved line. The press is made on the control itself, never through
+            // the kit's tap: that tap scrolls the matcher into view first, and scrollTo() heals a page that reports no
+            // scrollable by pressing Back. This canvas has no scrollable by design, so the heal can leave the page for
+            // the design hub before the press lands, which is one of the two ways a run has been found on the hub at
+            // this step. The attempt is written before the click and the outcome only after the click returns, so the
+            // artifact cannot claim a press that never happened.
             stamp(k, "04-before-solve")
-            val before = k.screenTexts()
-            // Solve is the app-bar button. Its label and its press are separate nodes on this page, so the control is
-            // resolved as whichever node carries both.
-            k.tap(frameControl(k, k.R_("frame_solve")))
-            // The solved state changes the page's text: the governing value appears, and the member cards replace the
-            // placeholder row. Waiting on that is waiting on the result itself, not on a control that is always there.
-            val solved = runCatching { k.waitTextChanged(before, 180000) }.isSuccess
+            val workspaceBefore = frameWorkspaceOnGlass(k)
+            val summaryBefore = frameSummary(k)
+            val placeholderBefore = existsText(frameUnsolvedLine)
+            val stripBefore = frameResultsStripTag()
+            k.write("08-solve-before.txt",
+                "workspace_displayed=" + workspaceBefore + "\n" +
+                    "model_summaries_displayed=" + summaryBefore.first + "\n" +
+                    "model_summary_content=" + summaryBefore.second + "\n" +
+                    "unsolved_placeholder=" + placeholderBefore + "\n" +
+                    "results_strip_tag=" + stripBefore + "\n" +
+                    "screen=" + frameScreenMark(k) + "\n"
+            )
+            val notReady = when {
+                !workspaceBefore -> "the frames workspace is not displayed"
+                summaryBefore.first != 1 ->
+                    "there are " + summaryBefore.first + " displayed model summaries, and exactly one is required"
+                summaryBefore.second.isBlank() -> "the displayed model summary carries no text, so the model cannot be identified"
+                !placeholderBefore ->
+                    "the strip is not showing its unsolved line, so the page is not in the state this step starts from"
+                stripBefore != FRAME_STRIP_UNSOLVED ->
+                    "the results strip reports \"" + stripBefore + "\" before the press, not the unsolved tag, so " +
+                        "there is already a result on the page that this press would not have produced"
+                else -> ""
+            }
+            if (notReady.isNotEmpty()) {
+                k.failures += "SOLVE: " + notReady + " before the press, so no press was made. 08-solve-before.txt holds the screen"
+                runCatching { k.dump("FAILED-solve-before") }
+                runCatching { k.shot("FAILED-solve-before") }
+                return@step
+            }
+
+            val control = frameSolveControl()
+            val unpressable = frameControlState(control)
+            k.write("08-solve-press-attempted.txt",
+                "control=" + control.description + "\n" +
+                    "state=" + (if (unpressable.isEmpty()) "displayed and enabled" else unpressable) + "\n" +
+                    "screen=" + frameScreenMark(k) + "\n" +
+                    "press=attempted, not yet performed\n"
+            )
+            if (unpressable.isNotEmpty()) {
+                k.failures += "PRESS solve: " + unpressable + ", so no press was made. 08-solve-press-attempted.txt holds the screen"
+                runCatching { k.dump("FAILED-solve-press") }
+                runCatching { k.shot("FAILED-solve-press") }
+                return@step
+            }
+            val clicked = runCatching { rule.onAllNodes(control)[0].performClick() }
+            rule.waitForIdle()
+            k.write("08-solve-press-performed.txt",
+                "press=performed=" + clicked.isSuccess + "\n" +
+                    "error=" + (clicked.exceptionOrNull()?.javaClass?.simpleName ?: "none") + "\n" +
+                    "screen=" + frameScreenMark(k) + "\n" +
+                    "note=a performed press is not a result: the result is asserted below, on the same workspace\n"
+            )
+
+            // After the press: still in this workspace, the same one model summary carrying the same content, both of
+            // the strip's placeholder lines gone, a result whose own member and node ids are this fixture's, and a
+            // designed card for a member that result designed. What this proves is a fresh Solve of this fixture's
+            // model: the ids do not change when an input changes, so it does not claim which revision was solved.
+            // The
+            // summary's content is the model's identity (joints, members, code), so an equal before and after says the
+            // page solved the model it was showing and did not swap to another. The strip's "no designed members" line
+            // is a distinct failure, not a slow one: it says the solve ran and designed nothing.
+            var workspace = false
+            var summaryCount = 0
+            var summaryText = ""
+            var stripTag = ""
+            var cardIds: List<String> = emptyList()
+            var unsolved = true
+            var noCards = false
+            val deadline = System.currentTimeMillis() + 180000
+            while (System.currentTimeMillis() < deadline) {
+                rule.mainClock.advanceTimeByFrame()
+                rule.waitForIdle()
+                workspace = frameWorkspaceOnGlass(k)
+                val summary = frameSummary(k)
+                summaryCount = summary.first
+                summaryText = summary.second
+                stripTag = frameResultsStripTag()
+                cardIds = frameDesignedCardIds()
+                unsolved = existsText(frameUnsolvedLine)
+                noCards = existsText(frameNoCardsLine)
+                if (!workspace || noCards) break
+                if (summaryCount == 1 && summaryText == summaryBefore.second && !unsolved &&
+                    frameStripIdentity(stripTag) != null && cardIds.isNotEmpty()
+                ) break
+                android.os.SystemClock.sleep(1000)
+            }
+            val identity = frameStripIdentity(stripTag)
+            val resultMembers = identity?.first ?: emptyList()
+            val resultNodes = identity?.second ?: emptyList()
+            // A card belongs to the result strip when its member is one the result designed. An empty identity cannot
+            // vouch for any card, so it vouches for none.
+            val strayCards = cardIds.filter { id -> resultMembers.none { it.toString() == id } }
+            k.write("08-solve-result.txt",
+                "press_performed=" + clicked.isSuccess + "\n" +
+                    "workspace_displayed=" + workspace + "\n" +
+                    "model_summaries_displayed=" + summaryCount + "\n" +
+                    "model_summary_content=" + summaryText + "\n" +
+                    "same_model=" + (summaryText == summaryBefore.second) + "\n" +
+                    "unsolved_placeholder=" + unsolved + "\n" +
+                    "empty_placeholder=" + noCards + "\n" +
+                    "results_strip_tag=" + stripTag + "\n" +
+                    "result_member_ids=" + resultMembers + "\n" +
+                    "result_node_ids=" + resultNodes + "\n" +
+                    "designed_cards_displayed=" + cardIds.size + "\n" +
+                    "designed_card_member_ids=" + cardIds + "\n" +
+                    "cards_outside_the_result=" + strayCards + "\n" +
+                    "identity_note=the ids are the result's own, and this fixture's portal is nodes " +
+                    FRAME_PORTAL_NODE_IDS + " and members " + FRAME_PORTAL_MEMBER_IDS +
+                    ". They name the fixture model, not an edited revision: an edit that keeps the ids keeps the " +
+                    "tag, so this is a fresh Solve smoke test on this model and not proof that a particular " +
+                    "edited revision was the one solved\n" +
+                    "screen=" + frameScreenMark(k) + "\n"
+            )
             stamp(k, "05-after-solve")
             k.shot("10-solved-canvas")
-            if (!solved) {
-                k.write("10-solved-canvas.txt",
-                    "Solve changed nothing on the page within 180 s. The page's text at that moment:\n\n" +
-                        k.screenTexts().joinToString("\n")
-                )
-                k.failures += "SOLVE: the page did not reach a solved state; its text at that moment is in 10-solved-canvas.txt"
+            when {
+                !workspace ->
+                    k.failures += "SOLVE: the case was not on the frames workspace after the press, so no result can " +
+                        "be attributed to it. 08-solve-result.txt holds the screen"
+                noCards ->
+                    k.failures += "SOLVE: the strip reports no designed members after the press, so the solve ran and " +
+                        "designed nothing. 08-solve-result.txt holds the screen"
+                summaryCount != 1 ->
+                    k.failures += "SOLVE: the model summary is not displayed exactly once after the press (" +
+                        summaryCount + "), so the workspace no longer shows the model it was solved for"
+                summaryText != summaryBefore.second ->
+                    k.failures += "SOLVE: the model summary changed from \"" + summaryBefore.second + "\" to \"" +
+                        summaryText + "\", so the page is no longer showing the model it solved"
+                unsolved ->
+                    k.failures += "SOLVE: the strip's unsolved line is still displayed after the press, so no " +
+                        "calculated result replaced it in this workspace"
+                identity == null ->
+                    k.failures += "SOLVE: the results strip reports \"" + stripTag + "\", not a solved result with " +
+                        "member and node ids, so no result is behind the page's solved state"
+                resultMembers.sorted() != FRAME_PORTAL_MEMBER_IDS ->
+                    k.failures += "SOLVE: the result behind the page designs members " + resultMembers +
+                        ", and this fixture's portal is members " + FRAME_PORTAL_MEMBER_IDS +
+                        ", so the result does not belong to the model this case built"
+                resultNodes.sorted() != FRAME_PORTAL_NODE_IDS ->
+                    k.failures += "SOLVE: the result behind the page carries nodes " + resultNodes +
+                        ", and this fixture's portal is nodes " + FRAME_PORTAL_NODE_IDS +
+                        ", so the result does not belong to the model this case built"
+                cardIds.isEmpty() ->
+                    k.failures += "SOLVE: no designed member card was displayed within 180 s, so no calculated result " +
+                        "replaced the unsolved line in this workspace. 08-solve-result.txt holds the screen"
+                strayCards.isNotEmpty() ->
+                    k.failures += "SOLVE: displayed member cards " + strayCards +
+                        " are for members the result behind the strip did not design (" + resultMembers + "), so a " +
+                        "card on the glass does not belong to that result"
+            }
+            if (!clicked.isSuccess) {
+                k.failures += "PRESS solve: the click on the displayed, enabled control did not return normally (" +
+                    (clicked.exceptionOrNull()?.javaClass?.simpleName ?: "unknown") + ")"
             }
             if (!k.exists(k.RD("frame_tab_results"))) {
                 k.failures += "SOLVE: the result-tables control is not on the page after Solve"
@@ -487,7 +639,7 @@ class PageArtifactTest {
             // The exporters live in the page's app-bar menu; both run against the model the solve read.
             k.settleForeground()
             dismissStrayDialog(k)
-            k.tap(frameControl(k, k.RD("frame_more_actions")))
+            if (!framePressInPlace(k, frameControl(k, k.RD("frame_more_actions")), "09-dxf-more")) return@step
             val dxf = frameControl(k, k.R_("frame_export_dxf"))
             bringIntoView(dxf)
             dxfStep(k, dxf)
@@ -497,7 +649,7 @@ class PageArtifactTest {
         k.step("pdf") {
             k.settleForeground()
             dismissStrayDialog(k)
-            k.tap(frameControl(k, k.RD("frame_more_actions")))
+            if (!framePressInPlace(k, frameControl(k, k.RD("frame_more_actions")), "09-pdf-more")) return@step
             val pdf = frameControl(k, k.R_("frame_export_pdf"))
             bringIntoView(pdf)
             pdfStep(k, "02-report", label = "frame_export_pdf", control = pdf)
@@ -508,7 +660,7 @@ class PageArtifactTest {
             // Last, because the sheet covers the app bar and the exports above need it. The drawing and the cards are
             // already captured, so a failure here cannot cost the frames Ahmed has to see.
             k.settleForeground()
-            k.tap(frameControl(k, k.RD("frame_tab_results")))
+            if (!framePressInPlace(k, frameControl(k, k.RD("frame_tab_results")), "09-tables-open")) return@step
             k.settleForeground()
             k.shot("11-result-tables")
             k.dump("11-result-tables")
@@ -530,6 +682,232 @@ class PageArtifactTest {
         k.write("08-dialog.txt",
             "the saved-model dialog was open over the page at the start of this step and was closed with Back\n"
         )
+    }
+
+    /** The two tag prefixes the frames page sets on its results strip; see frameResultsTag in FrameWorkspaceScreen. */
+    private val FRAME_STRIP_UNSOLVED = "frame_results_strip_unsolved"
+    private val FRAME_STRIP_SOLVED_PREFIX = "frame_results_strip_solved:"
+
+    /**
+     * The ids the start-panel portal actually has, from FrameAnalysisEngine.createSimplePortalFrame: nodes 1..4 and
+     * members 1..3. The solved strip tag carries the ids of the result on the screen, so comparing it to these says
+     * the result belongs to this fixture model rather than to some other frame that happens to have the same counts.
+     * They do not say which revision of the inputs was solved: an edit that keeps the ids keeps the tag, so the run is
+     * a fresh Solve on this fixture, not proof that a particular edited revision was the one solved.
+     */
+    private val FRAME_PORTAL_NODE_IDS = listOf(1, 2, 3, 4)
+    private val FRAME_PORTAL_MEMBER_IDS = listOf(1, 2, 3)
+
+    /** The strip's line before a solve has produced anything, and the line it shows when a solve designed nothing. */
+    private val frameUnsolvedLine = "\u0635\u0641 \u0627\u0644\u0646\u062a\u0627\u0626\u062c \u2014 \u064a\u0638\u0647\u0631 \u0628\u0639\u062f \u0627\u0644\u062d\u0644"
+    private val frameNoCardsLine = "\u0644\u0627 \u062a\u0648\u062c\u062f \u0623\u0639\u0636\u0627\u0621 \u0645\u0635\u0645\u0645\u0629 \u0628\u0639\u062f"
+
+    private fun existsText(text: String, substring: Boolean = false): Boolean =
+        runCatching { rule.onAllNodes(hasText(text, substring = substring)).fetchSemanticsNodes().isNotEmpty() }
+            .getOrDefault(false)
+
+    /** How many nodes matching this matcher are on the glass, not merely composed. */
+    private fun displayedCount(m: SemanticsMatcher): Int {
+        val viewport = runCatching { rule.onRoot().fetchSemanticsNode().boundsInRoot }.getOrNull() ?: return 0
+        return runCatching {
+            rule.onAllNodes(m).fetchSemanticsNodes().count { n ->
+                val b = n.boundsInRoot
+                b.width > 0f && b.height > 0f && b.top >= viewport.top - 1f && b.bottom <= viewport.bottom + 1f
+            }
+        }.getOrDefault(0)
+    }
+
+    /**
+     * The frames workspace is on the glass: its title and the Solve label are both drawn there, nowhere else.
+     *
+     * Both are counted as displayed, not as composed. A page that has scrolled its app bar away, or a hub behind a
+     * window that still answers the semantics tree, is not the workspace this step is about.
+     */
+    private fun frameWorkspaceOnGlass(k: SampleKit): Boolean =
+        displayedCount(k.R_("frame_title")) >= 1 && displayedCount(frameSolveLabel()) >= 1
+
+    private fun frameSolveLabel(): SemanticsMatcher = hasText("Solve") or hasText("\u062d\u0644")
+
+    /** Every text under a node, its own included, in the merged tree. */
+    private fun textsUnder(node: SemanticsNode): List<String> {
+        val out = ArrayList<String>()
+        fun walk(n: SemanticsNode) {
+            n.config.getOrNull(SemanticsProperties.Text)?.forEach { out.add(it.text) }
+            n.children.forEach { walk(it) }
+        }
+        walk(node)
+        return out
+    }
+
+    /**
+     * The displayed model summary: how many chips are on the glass, and the text the one chip carries.
+     *
+     * The chip is a Surface with a content description of its own (frame_model_summary) and the summary as its child
+     * text, so the count comes from the described node and the content from the text underneath it. The content is the
+     * model's shape - bay and storey counts, node and member counts, the design code - which is what lets the step say
+     * the page still shows the same shape of model after the press. It is not a revision: two models with the same
+     * counts and code read the same here, which is why the strip's ids are checked too.
+     */
+    private fun frameSummary(k: SampleKit): Pair<Int, String> {
+        val viewport = runCatching { rule.onRoot().fetchSemanticsNode().boundsInRoot }.getOrNull()
+            ?: return 0 to ""
+        val shown = runCatching {
+            rule.onAllNodes(k.RD("frame_model_summary")).fetchSemanticsNodes().filter { isDisplayed(it, viewport) }
+        }.getOrDefault(emptyList())
+        return shown.size to (if (shown.size == 1) textsUnder(shown[0]).joinToString(" | ") else "")
+    }
+
+    private fun isDisplayed(node: SemanticsNode, viewport: Rect): Boolean {
+        val b = runCatching { node.boundsInRoot }.getOrNull() ?: return false
+        return b.width > 0f && b.height > 0f &&
+            b.top >= viewport.top - 1f && b.bottom <= viewport.bottom + 1f
+    }
+
+    /**
+     * The displayed results strip's own tag, or an empty string when exactly one strip is not on the glass.
+     *
+     * The strip sets this tag itself, from the result that is on the screen (see frameResultsTag in
+     * FrameWorkspaceScreen): "frame_results_strip_unsolved" with no result behind the page, and
+     * "frame_results_strip_solved:<member ids>|<node ids>" when there is one. So the tag is not the page's opinion that
+     * it is solved: it is built from the result's own member and node ids, and the case can compare those to the ids
+     * this fixture's model has.
+     */
+    private fun frameResultsStripTag(): String {
+        val viewport = runCatching { rule.onRoot().fetchSemanticsNode().boundsInRoot }.getOrNull() ?: return ""
+        val m = SemanticsMatcher("the results strip's own tag") { node ->
+            node.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("frame_results_strip") == true
+        }
+        val shown = runCatching {
+            rule.onAllNodes(m).fetchSemanticsNodes().filter { isDisplayed(it, viewport) }
+        }.getOrDefault(emptyList())
+        if (shown.size != 1) return ""
+        return shown[0].config.getOrNull(SemanticsProperties.TestTag) ?: ""
+    }
+
+    /**
+     * How many designed member cards are displayed.
+     *
+     * Each card is tagged with the member the result designed for it, so a card on the glass is a member the solve
+     * designed, not a row the strip drew to fill the space. Displayed, not composed: a card in a strip scrolled off the
+     * page is not a result a reader has seen.
+     */
+    private fun frameDesignedCardIds(): List<String> {
+        val viewport = runCatching { rule.onRoot().fetchSemanticsNode().boundsInRoot }.getOrNull() ?: return emptyList()
+        val m = SemanticsMatcher("a designed member card") { node ->
+            node.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("frame_result_member_") == true
+        }
+        return runCatching {
+            rule.onAllNodes(m).fetchSemanticsNodes().filter { isDisplayed(it, viewport) }
+                .mapNotNull { it.config.getOrNull(SemanticsProperties.TestTag)?.removePrefix("frame_result_member_") }
+        }.getOrDefault(emptyList())
+    }
+
+    /**
+     * The solved strip tag's two id lists, or null when the tag is not a solved one carrying both.
+     *
+     * The format is the one frameResultsTag writes: "frame_results_strip_solved:<member ids>|<node ids>", ids comma
+     * separated. Parsing rather than prefix-matching is what lets the case compare the ids to the fixture's own.
+     */
+    private fun frameStripIdentity(tag: String): Pair<List<Int>, List<Int>>? {
+        if (!tag.startsWith(FRAME_STRIP_SOLVED_PREFIX)) return null
+        val parts = tag.removePrefix(FRAME_STRIP_SOLVED_PREFIX).split("|")
+        if (parts.size != 2) return null
+        fun ids(part: String) = part.split(",").filter { it.isNotBlank() }.mapNotNull { it.trim().toIntOrNull() }
+        val members = ids(parts[0])
+        val nodes = ids(parts[1])
+        if (members.isEmpty() || nodes.isEmpty()) return null
+        return members to nodes
+    }
+
+    /**
+     * Which screen the app is on, as the page's own texts.
+     *
+     * A route is not readable from outside the app, so the mark is what the glass shows. It is written beside every
+     * press so an artifact says which screen the press happened on instead of leaving it to be inferred.
+     */
+    private fun frameScreenMark(k: SampleKit): String {
+        val texts = k.screenTexts()
+        val onWorkspace = frameWorkspaceOnGlass(k)
+        return (if (onWorkspace) "frame_workspace" else "NOT the frame workspace") +
+            " | texts=" + texts.take(8).joinToString(" / ")
+    }
+
+    /**
+     * The frames Solve control: the app-bar surface that takes the press, with its label on the child text.
+     *
+     * Matched by the two words the control can print rather than by a string resource, because the page prints this
+     * label through its own t("Solve", "Solve") helper. Either shape is accepted - the label on the clickable node or
+     * on a child of it - because which one a Surface with a child AppText produces is the composable's business.
+     */
+    private fun frameSolveControl(): SemanticsMatcher {
+        val label = hasText("Solve") or hasText("\u062d\u0644")
+        return (label and hasClickAction()) or (hasClickAction() and hasAnyDescendant(label))
+    }
+
+    /**
+     * Why the Solve control cannot be pressed as it stands, or an empty string when it can.
+     *
+     * Three faults, three sentences: no node carries it, several do, or the one that does is off the glass or disabled.
+     * A disabled Solve is the page's own statement that the model has nothing to run, which is a different finding from
+     * a press that never landed, and a scroll timeout would have reported neither.
+     */
+    private fun frameControlState(control: SemanticsMatcher): String {
+        val nodes = runCatching { rule.onAllNodes(control).fetchSemanticsNodes() }.getOrDefault(emptyList())
+        if (nodes.isEmpty()) return "no node on the page carries the control"
+        if (nodes.size > 1) return nodes.size.toString() + " nodes carry the control, so it does not name one"
+        val n = nodes[0]
+        val viewport = runCatching { rule.onRoot().fetchSemanticsNode().boundsInRoot }.getOrNull()
+            ?: return "the page has no root to measure against"
+        val b = runCatching { n.boundsInRoot }.getOrNull() ?: return "the control reports no bounds"
+        val displayed = b.width > 0f && b.height > 0f && b.top >= viewport.top - 1f && b.bottom <= viewport.bottom + 1f
+        if (!displayed) return "the control is composed but outside the viewport"
+        if (n.config.contains(SemanticsProperties.Disabled)) {
+            return "the control is displayed but disabled, so the page has nothing to run"
+        }
+        return ""
+    }
+
+    /**
+     * Press a displayed control where it stands, and say where the press happened and what it changed.
+     *
+     * The kit's tap() scrolls the matcher into view first, and scrollTo() heals a page that reports no scrollable by
+     * pressing Back. This canvas has no scrollable by design, so that heal can leave the workspace for the design hub
+     * before the press lands - which is what the run after the first passing Solve capture did: all three later steps
+     * timed out inside scrollTo and every capture was the hub. The route is written before the press and after it, so an
+     * artifact says which screen the press happened on and whether the page changed, instead of leaving it inferred.
+     * Back is what the code path and the timing support, not something this run observed directly.
+     */
+    private fun framePressInPlace(k: SampleKit, control: SemanticsMatcher, label: String): Boolean {
+        val routeBefore = frameScreenMark(k)
+        val state = frameControlState(control)
+        k.write(label + "-press-attempted.txt",
+            "control=" + control.description + "\n" +
+                "state=" + (if (state.isEmpty()) "displayed and enabled" else state) + "\n" +
+                "route=" + routeBefore + "\n" +
+                "press=attempted, not yet performed\n"
+        )
+        if (state.isNotEmpty()) {
+            k.failures += label + ": " + state + ", so no press was made. " + label +
+                "-press-attempted.txt holds the route"
+            runCatching { k.dump("FAILED-" + label) }
+            runCatching { k.shot("FAILED-" + label) }
+            return false
+        }
+        val clicked = runCatching { rule.onAllNodes(control)[0].performClick() }
+        rule.waitForIdle()
+        val routeAfter = frameScreenMark(k)
+        k.write(label + "-press-performed.txt",
+            "press=performed=" + clicked.isSuccess + "\n" +
+                "error=" + (clicked.exceptionOrNull()?.javaClass?.simpleName ?: "none") + "\n" +
+                "route_before=" + routeBefore + "\n" +
+                "route_after=" + routeAfter + "\n" +
+                "route_changed=" + (routeAfter != routeBefore) + "\n"
+        )
+        if (!clicked.isSuccess) {
+            k.failures += label + ": the click on the displayed, enabled control did not return normally (" +
+                (clicked.exceptionOrNull()?.javaClass?.simpleName ?: "unknown") + ")"
+        }
+        return clicked.isSuccess
     }
 
     /**

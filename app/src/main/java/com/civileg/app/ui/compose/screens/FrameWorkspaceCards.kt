@@ -38,6 +38,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.text.font.FontWeight
@@ -191,7 +192,9 @@ private fun FrameMemberCard(
     Surface(
         modifier = modifier
             .height(150.dp)
-            .clickable { onExpand() },
+            .clickable { onExpand() }
+            // The card is a designed member, named by the member the result designed for. A person never hears a tag.
+            .testTag("frame_result_member_" + card.member.id),
         color = CardBackground,
         shape = RoundedCornerShape(14.dp),
         border = androidx.compose.foundation.BorderStroke(1.dp, CardBorder)

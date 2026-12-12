@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import com.civileg.app.R
 import com.civileg.app.domain.entities.ConcreteSectionProps
@@ -117,6 +118,25 @@ private val ChipText = FrameCanvasColors.textOnDark
 private val AccentBlue = FrameCanvasColors.accent
 
 @OptIn(ExperimentalMaterial3Api::class)
+private const val FRAME_RESULTS_UNSOLVED = "frame_results_strip_unsolved"
+private const val FRAME_RESULTS_SOLVED_PREFIX = "frame_results_strip_solved:"
+
+/**
+ * A non-user-facing identity for the result that is on the screen, for the artifact harness to read.
+ *
+ * It is derived from the result itself - the member and node ids the solve produced - and not from the model being
+ * edited, so it says which model was solved rather than which model is on the canvas now. A page that shows a solved
+ * state with no result behind it carries the unsolved tag, which is what lets the harness tell a page that solved from
+ * a page that only says so. It is a test tag: nothing reads it out to a user.
+ */
+private fun frameResultsTag(result: FrameAnalysisResult?): String {
+    if (result == null || !result.hasResults) return FRAME_RESULTS_UNSOLVED
+    val members = result.memberEndForces.map { it.memberId }.distinct().sorted()
+    val nodes = result.nodeResults.map { it.nodeId }.distinct().sorted()
+    if (members.isEmpty() && nodes.isEmpty()) return FRAME_RESULTS_UNSOLVED
+    return FRAME_RESULTS_SOLVED_PREFIX + members.joinToString(",") + "|" + nodes.joinToString(",")
+}
+
 @Composable
 fun FrameWorkspaceScreen(
     viewModel: FrameAnalysisViewModel = hiltViewModel(),
@@ -431,7 +451,9 @@ fun FrameWorkspaceScreen(
                     cards = cards,
                     nodes = nodes,
                     hasResults = solved,
-                    onExpand = { expandedMemberId = it }
+                    onExpand = { expandedMemberId = it },
+                    // The strip says which result is on the screen, in a tag a person never hears: see frameResultsTag.
+                    modifier = Modifier.testTag(frameResultsTag(result))
                 )
                 Spacer(Modifier.height(6.dp))
                 Box(
