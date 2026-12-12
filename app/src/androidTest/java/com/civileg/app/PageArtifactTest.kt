@@ -864,7 +864,7 @@ class PageArtifactTest {
         "shear_wall" -> PageSpec(
             open = "home_shear_wall", design = "sw_design_button",
             labels = listOf(
-                "Wall Length (mm)" to "3000", "Wall Thk (mm)" to "200",
+                "Wall Length (mm)" to "4321", "Wall Thk (mm)" to "200",
                 "Story Height (m)" to "3.0", "No. of Stories" to "5"
             ),
             changeLabel = "Wall Thk (mm)", changeFrom = "200", changeTo = "250",
