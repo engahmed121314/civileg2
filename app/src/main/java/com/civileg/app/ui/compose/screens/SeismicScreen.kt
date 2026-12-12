@@ -494,7 +494,9 @@ fun SeismicScreen(
     }
     LaunchedEffect(errorMessage) {
         errorMessage?.let { msg ->
-            snackbarHostState.showSnackbar("Error: $msg")
+            // The message already says what to do; a literal "Error: " in front of it is the one word the page
+            // should never print.
+            snackbarHostState.showSnackbar(msg)
             errorMessage = null
         }
     }
@@ -1226,7 +1228,7 @@ fun SeismicScreen(
                                         }
                                     } catch (e: Exception) {
                                         android.util.Log.e("SeismicScreen", "PDF export failed", e)
-                                        android.widget.Toast.makeText(context, "$labelError: ${e.message}", android.widget.Toast.LENGTH_LONG).show()
+                                        android.widget.Toast.makeText(context, "$labelError: ${com.civileg.app.utils.LocaleHelper.pickLanguage(e.message.orEmpty())}", android.widget.Toast.LENGTH_LONG).show()
                                     } finally {
                                         isExporting = false
                                     }
