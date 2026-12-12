@@ -15,46 +15,48 @@ class ACIFlatSlabClauseTest {
 
     @Test
     fun interior_punching_handCalc() {
-        // Loads: the ACI case is the SBC one (label "ACI 318-14 evaluated from SBC 304-CR-18 text"): wu = 1.4 D + 1.7 L, SBC 304-CR-18 Table 5.3.1 b.
-        //   D = 25 x 0.25 + 2 = 8.25 kN/m2 (25 kN/m3 is an app assumption, not printed); wu = 1.4 x 8.25 + 1.7 x 3 = 11.55 + 5.10 = 16.65 kN/m2.
-        // Q = wu x 6 x 7.5 = 16.65 x 45 = 749.25 kN.
+        // Loads: ACI 318's own gravity pair, 1.2D + 1.6L, read from CodeProvisions (this file used to type SBC's 1.4/1.7 here).
+        //   D = 25 x 0.25 + 2 = 8.25 kN/m2 (25 kN/m3 is an app assumption, not printed); wu = 1.2 x 8.25 + 1.6 x 3 = 9.90 + 4.80 = 14.70 kN/m2.
+        // Q = wu x 6 x 7.5 = 14.70 x 45 = 661.5 kN.
         // Section (22.6.4.1 a, d/2 from the column): b1 = b2 = 400 + 213 = 613 mm, bo = 4 x 613 = 2452 mm, bo d = 522,276 mm2.
         // vc, Table 22.6.5.2: min(0.33 sqrt(f'c) = 0.33 x 5.477 = 1.807; 0.17 (1 + 2/beta) sqrt(f'c) = 0.17 x 3 x 5.477 = 2.793;
         //   0.083 (2 + alpha_s d / bo) sqrt(f'c) = 0.083 x (2 + 40 x 213 / 2452 = 5.475) x 5.477 = 2.489) = 1.807 MPa.
         //   phi Vc = 0.75 x 1.807 x 522,276 = 707.8 kN (phi = 0.75, Table 21.2.1 b).
-        // Moment transfer (8.10.7.2, equal spans): Msc = 0.035 x qLu x l2 x ln^2, qLu = 1.7 x 3 = 5.10.
-        //   X: 0.035 x 5.10 x 7.5 x 5.6^2 = 41.98 kN.m; Y: 0.035 x 5.10 x 6.0 x 7.1^2 = 53.98 kN.m; sum 95.96 kN.m.
+        // Moment transfer (8.10.7.2, equal spans): Msc = 0.035 x qLu x l2 x ln^2, qLu = 1.6 x 3 = 4.80.
+        //   X: 0.035 x 4.80 x 7.5 x 5.6^2 = 39.51 kN.m; Y: 0.035 x 4.80 x 6.0 x 7.1^2 = 50.81 kN.m; sum 90.33 kN.m.
         // gamma_v = 1 - 1/(1 + 2/3 sqrt(b1/b2)) = 0.4 (8.4.4.2.2). J = d b1^3/6 + b1 d^3/6 + d b2 b1^2/2 = 8.177e9 + 0.987e9 + 24.532e9 = 3.3696e10 mm4 (R22.6.5.1).
-        // Stress at the corner (absolute-value sum): v = 749.25e3 / 522,276 + 0.4 x 95.96e6 x 306.5 / 3.3696e10 = 1.4346 + 0.3491 = 1.7837 MPa
-        //   -> equivalent Vu = 1.7837 x 522,276 = 931.6 kN > phi Vc = 707.8 kN: studs required.
-        // Studs (22.6.8, Table 22.6.6.1: vc,stud = 0.25 sqrt(f'c) = 1.369 MPa): phi16 x 6 per line @ 155 mm: Av = 6 x 201.06 = 1206.4 mm2,
-        //   vs = Av fyt / (s bo) = 1206.4 x 400 / (155 x 2452) = 1.270 MPa (>= 0.17 sqrt(f'c) = 0.931, 22.6.8.2).
-        //   phi Vn = 0.75 x (1.369 + 1.270) x 522,276 = 1033.7 kN >= 931.6 kN. Cap 0.66 sqrt(f'c) = 3.615 MPa (Table 22.6.6.2) >= 1.784 MPa.
+        // Stress at the corner (absolute-value sum): v = 661.5e3 / 522,276 + 0.4 x 90.33e6 x 306.5 / 3.3696e10 = 1.2654 + 0.3286 = 1.5941 MPa
+        //   -> equivalent Vu = 1.5941 x 522,276 = 832.5 kN > phi Vc = 707.8 kN: studs still required.
+        // Studs (22.6.8, Table 22.6.6.1: vc,stud = 0.25 sqrt(f'c) = 1.369 MPa): 6 per line @ 155 mm. vs required = 1.5941/0.75 - 1.369 = 0.756 MPa.
+        //   phi12: Av = 6 x 113.10 = 678.6 mm2, vs = 678.6 x 400 / (155 x 2452) = 0.714 MPa < 0.756 -> too light.
+        //   phi14: Av = 6 x 153.94 = 923.6 mm2, vs = 923.6 x 400 / (155 x 2452) = 0.972 MPa >= 0.756, and Av/s = 5.96 >= 0.17 sqrt(f'c) bo / fyt = 5.71 (22.6.8.3).
+        //   phi Vn = 0.75 x (1.369 + 0.972) x 522,276 = 917.1 kN >= 832.5 kN. Cap 0.66 sqrt(f'c) = 3.615 MPa (Table 22.6.6.2) >= 1.594 MPa.
+        //   The layout drops from phi16 to phi14 because the demand fell with the pair; the verdict does not move.
         // The numbers equal the SBC engine's because ACI uses the SBC load case and the same clauses.
         val r = engine.design(FlatSlabInput())
         // Concrete only: Vu 931.6 > phi Vc 707.8, so studs are needed. The comparison is an informational row (never a verdict);
         // the verdict row is the with-studs one below.
         val conc = check(r, "Punching, concrete only (Table 22.6.5.2): studs required")
-        assertEquals(931.6, conc.calculated, 931.6 * 0.01)
+        assertEquals(832.5, conc.calculated, 832.5 * 0.01)
         assertEquals(707.8, conc.limit, 707.8 * 0.01)
         assertFalse(conc.passed)
         assertTrue(conc.informational)
         assertTrue(r.safetyChecks.none { it.name == "Punching Shear" })
         val s = check(r, "Punching shear with studs (22.6.6, 22.6.8)")
         assertTrue(s.passed)
-        assertEquals(1033.7, s.limit, 1033.7 * 0.01)
+        assertEquals(917.1, s.limit, 917.1 * 0.01)
         assertTrue(r.codeNotes.any { it.contains("studs phi") })
         assertNull(r.notAssessedReason)
     }
 
     @Test
     fun interior_staticMoment_handCalc() {
-        // SBC 304-CR-18 8.10.3.2 (ACI 318-14): Mo = wu l2 ln^2 / 8. wu = 16.65 kN/m2 (Table 5.3.1 b: 1.4 x 8.25 + 1.7 x 3, see the punching test).
-        // X direction: ln = 6000 - 400 = 5600 mm (>= 0.65 x 6000 = 3900, 8.10.3.2.1), l2 = 7.5 m: Mo = 16.65 x 7.5 x 5.6^2 / 8 = 16.65 x 7.5 x 31.36 / 8 = 3916.0 / 8 = 489.5 kN.m.
-        // Y direction: ln = 7500 - 400 = 7100 mm, l2 = 6.0 m: Mo = 16.65 x 6.0 x 7.1^2 / 8 = 16.65 x 6.0 x 50.41 / 8 = 629.5 kN.m.
+        // SBC 304-CR-18 8.10.3.2 (ACI 318-14): Mo = wu l2 ln^2 / 8. wu = 14.70 kN/m2 (ACI 1.2D + 1.6L: 1.2 x 8.25 + 1.6 x 3, see the punching test).
+        // X direction: ln = 6000 - 400 = 5600 mm (>= 0.65 x 6000 = 3900, 8.10.3.2.1), l2 = 7.5 m: Mo = 14.70 x 7.5 x 5.6^2 / 8 = 14.70 x 7.5 x 31.36 / 8 = 3457.4 / 8 = 432.2 kN.m.
+        // Y direction: ln = 7500 - 400 = 7100 mm, l2 = 6.0 m: Mo = 14.70 x 6.0 x 7.1^2 / 8 = 14.70 x 6.0 x 50.41 / 8 = 4446.2 / 8 = 555.8 kN.m.
         val r = engine.design(FlatSlabInput())
-        assertEquals(489.5, r.panelMomentX, 489.5 * 0.005)
-        assertEquals(629.5, r.panelMomentY, 629.5 * 0.005)
+        assertEquals(432.2, r.panelMomentX, 432.2 * 0.005)
+        assertEquals(555.8, r.panelMomentY, 555.8 * 0.005)
     }
 
     @Test

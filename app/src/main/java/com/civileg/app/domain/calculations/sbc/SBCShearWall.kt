@@ -19,7 +19,8 @@ import kotlin.math.*
  *  - Uses fcu directly (cube strength), not f'c = 0.8×fcu
  *  - Material safety factors: γc = 1.5, γs = 1.15
  *  - Strength reduction: φ_flexure = 0.9, φ_shear = 0.75, φ_axial = 0.65
- *  - Load factors: 1.4DL + 1.6LL
+ *  - Load factors: 1.4DL + 1.7LL (SBC 304-CR-2018 Table 5.3.1 Eq 5.3.1b; the 1.2DL + 1.6LL pair is ACI's and SBC's
+ *    footnote case, not this file's)
  *
  * Key design rules:
  *  - Wall as column: flexural design using K-method or strain compatibility
