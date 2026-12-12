@@ -289,6 +289,35 @@ class StairViewModel @Inject constructor(
         )
     }
 
+    /**
+     * The record of a refusal: the one page an engineer can hand over when the app declines the case. Null for any
+     * design-usable result - this path is not a way round the design export, and [StairResultGate] decides.
+     */
+    fun exportRefusalRecord(context: android.content.Context, onComplete: (java.io.File?) -> Unit) {
+        val currentResult = _result.value
+        val record = currentResult?.let { com.civileg.app.domain.calculations.stair.StairRefusalRecord.of(it) }
+        if (record == null) {
+            onComplete(null)
+            return
+        }
+        viewModelScope.launch {
+            _isExporting.value = true
+            try {
+                val file = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    val directory = context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS)
+                        ?: context.cacheDir
+                    directory.mkdirs()
+                    com.civileg.app.utils.exporters.StairRefusalRecordPdf.write(
+                        record, java.io.File(directory, "Stair_Refusal_${System.currentTimeMillis()}.pdf")
+                    )
+                }
+                onComplete(file)
+            } finally {
+                _isExporting.value = false
+            }
+        }
+    }
+
     fun exportToPdf(context: android.content.Context, onComplete: (java.io.File?) -> Unit) {
         val currentResult = _result.value ?: return
         if (!com.civileg.app.utils.StairResultGate.isDesignUsable(currentResult)) {
