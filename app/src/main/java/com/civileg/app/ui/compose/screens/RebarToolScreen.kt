@@ -143,7 +143,7 @@ fun RebarToolScreen(
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     AppText(
-                        "\u2066Calculating... / \u2067جاري الحساب...\u2069\u2069",
+                        AdvancedLocale.loc("\u2066Calculating... / \u2067جاري الحساب...\u2069\u2069"),
                         fontSize = 14.sp,
                         color = Color.Gray
                     )

@@ -980,21 +980,21 @@ private fun androidx.compose.foundation.lazy.LazyListScope.beamContent(
             )
         }
         item {
-            ResultCard("\u2066Flexure / \u2067الانحناء\u2069\u2069") {
+            ResultCard(AdvancedLocale.loc("\u2066Flexure / \u2067الانحناء\u2069\u2069")) {
                 ResultRow("As required", "%.0f mm²".format(r.flexureResult.astRequired), bold = true)
                 ResultRow("As provided", "%.0f mm²".format(r.flexureResult.astProvided))
-                ResultRow("Bars", if (r.flexureResult.numberOfBars > 0) "${r.flexureResult.numberOfBars}Ø${r.flexureResult.barDiameter.toInt()}" else "\u2066No bar layout - see the note / \u2067لا يوجد توزيع - راجع الملاحظات\u2069\u2069")
+                ResultRow("Bars", if (r.flexureResult.numberOfBars > 0) "${r.flexureResult.numberOfBars}Ø${r.flexureResult.barDiameter.toInt()}" else AdvancedLocale.loc("\u2066No bar layout - see the note / \u2067لا يوجد توزيع - راجع الملاحظات\u2069\u2069"))
                 ResultRow("Utilization", "%.2f".format(r.flexureResult.utilizationRatio))
             }
         }
         item {
-            ResultCard("\u2066Shear / \u2067القص\u2069\u2069") {
+            ResultCard(AdvancedLocale.loc("\u2066Shear / \u2067القص\u2069\u2069")) {
                 ResultRow("Stirrups", "Ø${r.shearResult.stirrupDiameter.toInt()} @ ${r.shearResult.stirrupSpacing.toInt()} mm", bold = true)
                 ResultRow("Utilization", "%.2f".format(r.shearResult.utilizationRatio))
             }
         }
         item {
-            ResultCard("\u2066Deflection / \u2067الترخيم\u2069\u2069") {
+            ResultCard(AdvancedLocale.loc("\u2066Deflection / \u2067الترخيم\u2069\u2069")) {
                 if (r.deflectionCheck.allowableDeflection > 0.0) {
                     ResultRow("Calculated", "%.1f mm".format(r.deflectionCheck.calculatedDeflection), bold = true)
                     ResultRow("Allowable", "%.1f mm".format(r.deflectionCheck.allowableDeflection))
@@ -1010,7 +1010,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.beamContent(
         }
         r.crackWidthCheck?.let { cw ->
             item {
-                ResultCard("\u2066Crack width / \u2067عرض الشقوق\u2069\u2069") {
+                ResultCard(AdvancedLocale.loc("\u2066Crack width / \u2067عرض الشقوق\u2069\u2069")) {
                     val width = cw.calculatedWidth
                     val reason = cw.notComputed
                     if (width != null) {
@@ -1018,7 +1018,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.beamContent(
                         ResultRow("Allowable", "%.3f mm".format(cw.allowableWidth))
                         ResultRow("Check passed?", yesNo(cw.isSafe))
                     } else {
-                        ResultRow("Calculated", "\u2066Not computed / \u2067لم يُحسب\u2069\u2069", bold = true)
+                        ResultRow("Calculated", AdvancedLocale.loc("\u2066Not computed / \u2067لم يُحسب\u2069\u2069"), bold = true)
                         if (reason != null) {
                             ResultRow(
                                 "Reason",
@@ -1124,27 +1124,27 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
     item { CalculateButton(onCalculate) }
     result?.let { r ->
         item {
-            ResultCard("\u2066Status / \u2067الحالة\u2069\u2069") {
-                ResultRow("Overall", "\u2066PRELIMINARY - NOT FULLY CHECKED / \u2067نتيجة أولية: لم يكتمل التحقق\u2069\u2069", bold = true)
-                ResultRow("Reinforcement check", if (r.reinforcementResult.isSafe) "\u2066Passes engine check / \u2067يجتاز فحص المحرك\u2069\u2069" else "\u2066Fails engine check / \u2067لا يجتاز فحص المحرك\u2069\u2069")
+            ResultCard(AdvancedLocale.loc("\u2066Status / \u2067الحالة\u2069\u2069")) {
+                ResultRow("Overall", AdvancedLocale.loc("\u2066PRELIMINARY - NOT FULLY CHECKED / \u2067نتيجة أولية: لم يكتمل التحقق\u2069\u2069"), bold = true)
+                ResultRow("Reinforcement check", if (r.reinforcementResult.isSafe) AdvancedLocale.loc("\u2066Passes engine check / \u2067يجتاز فحص المحرك\u2069\u2069") else AdvancedLocale.loc("\u2066Fails engine check / \u2067لا يجتاز فحص المحرك\u2069\u2069"))
                 val secondOrderDelta = r.secondOrderDelta
                 if (secondOrderDelta != null || !r.secondOrderStable) {
                     ResultRow(
                         "Second-order moment (1.4 x first-order limit)",
                         when {
-                            !r.secondOrderStable -> "\u2066Design stops: Pu is not below 0.75 Pc, so no finite magnification factor exists and no capacity is shown / \u2067يتوقف التصميم: Pu ليس أقل من 0.75 Pc، فلا يوجد معامل تضخيم منته ولا قدرة تُعرض\u2069\u2069"
-                            r.secondOrderOk -> "\u2066delta = %.2f, not above the 1.4 limit / \u2067معامل التضخيم %.2f لا يزيد عن حد 1.4\u2069\u2069".format(secondOrderDelta, secondOrderDelta)
-                            else -> "\u2066delta = %.2f is above the 1.4 limit: fails / \u2067معامل التضخيم %.2f يزيد عن حد 1.4: لا يجتاز\u2069\u2069".format(secondOrderDelta, secondOrderDelta)
+                            !r.secondOrderStable -> AdvancedLocale.loc("\u2066Design stops: Pu is not below 0.75 Pc, so no finite magnification factor exists and no capacity is shown / \u2067يتوقف التصميم: Pu ليس أقل من 0.75 Pc، فلا يوجد معامل تضخيم منته ولا قدرة تُعرض\u2069\u2069")
+                            r.secondOrderOk -> AdvancedLocale.loc("\u2066delta = %.2f, not above the 1.4 limit / \u2067معامل التضخيم %.2f لا يزيد عن حد 1.4\u2069\u2069").format(secondOrderDelta, secondOrderDelta)
+                            else -> AdvancedLocale.loc("\u2066delta = %.2f is above the 1.4 limit: fails / \u2067معامل التضخيم %.2f يزيد عن حد 1.4: لا يجتاز\u2069\u2069").format(secondOrderDelta, secondOrderDelta)
                         },
                         bold = true
                     )
                 }
-                ResultRow("Note", "\u2066Moment capacity is not validated for the actual bar positions / \u2067لم تُراجع قدرة العزم على مواضع الأسياخ الفعلية\u2069\u2069")
+                ResultRow("Note", AdvancedLocale.loc("\u2066Moment capacity is not validated for the actual bar positions / \u2067لم تُراجع قدرة العزم على مواضع الأسياخ الفعلية\u2069\u2069"))
             }
         }
         if (r.secondOrderStable) {
             item {
-                ResultCard("\u2066Capacity / \u2067القدرة\u2069\u2069") {
+                ResultCard(AdvancedLocale.loc("\u2066Capacity / \u2067القدرة\u2069\u2069")) {
                     ResultRow("Axial capacity", "%.0f kN".format(r.axialCapacity), bold = true)
                     ResultRow("Moment capacity X", "%.1f kN.m".format(r.momentCapacityX))
                     ResultRow("Moment capacity Y", "%.1f kN.m".format(r.momentCapacityY))
@@ -1152,20 +1152,20 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
             }
         }
         item {
-            ResultCard("\u2066Slenderness / \u2067النحافة\u2069\u2069") {
+            ResultCard(AdvancedLocale.loc("\u2066Slenderness / \u2067النحافة\u2069\u2069")) {
                 ResultRow("Effective length", "%.2f m".format(r.effectiveLength))
                 ResultRow("Slenderness ratio", "%.1f".format(r.slendernessRatio), bold = true)
-                ResultRow("Slender?", if (r.isSlender) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
+                ResultRow("Slender?", if (r.isSlender) AdvancedLocale.loc("\u2066Yes / \u2067نعم\u2069\u2069") else AdvancedLocale.loc("\u2066No / \u2067لا\u2069\u2069"))
                 r.secondOrderDelta?.let { ResultRow("Magnification factor delta", "%.3f".format(it)) }
                 r.designMomentX?.let { ResultRow("Design moment X = delta x M2", "%.1f kN.m".format(it), bold = true) }
                 r.designMomentY?.let { ResultRow("Design moment Y = delta x M2", "%.1f kN.m".format(it), bold = true) }
             }
         }
         item {
-            ResultCard("\u2066Reinforcement / \u2067التسليح\u2069\u2069") {
+            ResultCard(AdvancedLocale.loc("\u2066Reinforcement / \u2067التسليح\u2069\u2069")) {
                 ResultRow("As required", "%.0f mm²".format(r.reinforcementResult.astRequired), bold = true)
                 ResultRow("As provided", "%.0f mm²".format(r.reinforcementResult.astProvided))
-                ResultRow("Bars", if (r.reinforcementResult.numberOfBars > 0) "${r.reinforcementResult.numberOfBars}Ø${r.reinforcementResult.barDiameter.toInt()}" else "\u2066No bar layout - see the note / \u2067لا يوجد توزيع - راجع الملاحظات\u2069\u2069")
+                ResultRow("Bars", if (r.reinforcementResult.numberOfBars > 0) "${r.reinforcementResult.numberOfBars}Ø${r.reinforcementResult.barDiameter.toInt()}" else AdvancedLocale.loc("\u2066No bar layout - see the note / \u2067لا يوجد توزيع - راجع الملاحظات\u2069\u2069"))
                 ResultRow("Utilization", "%.2f".format(r.reinforcementResult.utilizationRatio))
                 r.longitudinalSteelCheck?.let { c ->
                     ResultRow("Longitudinal steel", "%.2f %% of Ag".format(c.ratioPercent), bold = true)
@@ -1177,14 +1177,14 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
         }
         r.punchingCheck?.let { p ->
             item {
-                ResultCard("\u2066Punching shear / \u2067القص الاختراقي\u2069\u2069") {
+                ResultCard(AdvancedLocale.loc("\u2066Punching shear / \u2067القص الاختراقي\u2069\u2069")) {
                     if (p.assessed) {
                         ResultRow("Applied", "%.1f kN".format(p.appliedShear))
                         ResultRow("Capacity", "%.1f kN".format(p.capacity), bold = true)
                         ResultRow("Critical perimeter", "%.0f mm".format(p.criticalPerimeter))
-                        ResultRow("Check passed?", if (p.isSafe) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
+                        ResultRow("Check passed?", if (p.isSafe) AdvancedLocale.loc("\u2066Yes / \u2067نعم\u2069\u2069") else AdvancedLocale.loc("\u2066No / \u2067لا\u2069\u2069"))
                     } else {
-                        ResultRow("Not evaluated", p.note ?: "\u2066The check could not be evaluated / \u2067لم يُقيَّم الفحص\u2069\u2069", bold = true)
+                        ResultRow("Not evaluated", p.note ?: AdvancedLocale.loc("\u2066The check could not be evaluated / \u2067لم يُقيَّم الفحص\u2069\u2069"), bold = true)
                     }
                     p.note?.takeIf { p.assessed }?.let { ResultRow("Basis", it) }
                 }
@@ -1265,7 +1265,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.compositeContent(
             StatusBanner(result.flexureOk && result.shearConnectionOk && result.deflectionOk)
         }
         item {
-            ResultCard("\u2066Flexural design / \u2067التصميم للانحناء\u2069\u2069") {
+            ResultCard(AdvancedLocale.loc("\u2066Flexural design / \u2067التصميم للانحناء\u2069\u2069")) {
                 ResultRow("Effective width", "${fmt(result.effectiveWidthMm, 0)} mm")
                 ResultRow("Design moment", "${fmt(result.designMomentKNm)} kN·m")
                 ResultRow("Flexural capacity", "${fmt(result.flexuralCapacityKNm)} kN·m")
@@ -1274,7 +1274,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.compositeContent(
             }
         }
         item {
-            ResultCard("\u2066Shear connection / \u2067وصلة القص\u2069\u2069") {
+            ResultCard(AdvancedLocale.loc("\u2066Shear connection / \u2067وصلة القص\u2069\u2069")) {
                 ResultRow("Stud capacity", "${fmt(result.shearStudCapacityKN)} kN")
                 ResultRow("Required studs", "${result.requiredStuds}")
                 ResultRow("Required rows", "${result.requiredStudRows}")
@@ -1282,7 +1282,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.compositeContent(
             }
         }
         item {
-            ResultCard("\u2066Serviceability / \u2067الحدود الخدمية\u2069\u2069") {
+            ResultCard(AdvancedLocale.loc("\u2066Serviceability / \u2067الحدود الخدمية\u2069\u2069")) {
                 ResultRow("Modular ratio", fmt(result.modularRatio, 2))
                 ResultRow("Transformed inertia", "${fmt(result.transformedInertiaMm4, 0)} mm⁴")
                 ResultRow("Deflection", "${fmt(result.deflectionMm)} mm")
@@ -1340,7 +1340,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.fireContent(
     if (result != null) {
         item { StatusBanner(result.coverOk && result.dimensionOk && result.ratingOk) }
         item {
-            ResultCard("\u2066Fire performance / \u2067الأداء تحت الحريق\u2069\u2069") {
+            ResultCard(AdvancedLocale.loc("\u2066Fire performance / \u2067الأداء تحت الحريق\u2069\u2069")) {
                 ResultRow("Required rating", "${result.requiredRatingMinutes} min")
                 ResultRow("Achieved rating", "${result.achievedRatingMinutes} min")
                 ResultRow("ISO 834 temperature", "${fmt(result.iso834TemperatureC, 0)} °C")
@@ -1350,7 +1350,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.fireContent(
             }
         }
         item {
-            ResultCard("\u2066Detailing limits / \u2067حدود التفاصيل\u2069\u2069") {
+            ResultCard(AdvancedLocale.loc("\u2066Detailing limits / \u2067حدود التفاصيل\u2069\u2069")) {
                 ResultRow("Minimum cover", "${fmt(result.minimumCoverMm, 0)} mm")
                 ResultRow("Actual cover", "${fmt(result.actualCoverMm, 0)} mm")
                 ResultRow("Minimum dimension", "${fmt(result.minimumDimensionMm, 0)} mm")
@@ -1425,9 +1425,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.deepContent(
     if (result != null) {
         item { StatusBanner(result.isSafe) }
         item {
-            ResultCard("\u2066Analysis / \u2067التحليل\u2069\u2069") {
+            ResultCard(AdvancedLocale.loc("\u2066Analysis / \u2067التحليل\u2069\u2069")) {
                 ResultRow(
-                    "\u2066Factored load wu / \u2067الحمل المصمم wu\u2069\u2069",
+                    AdvancedLocale.loc("\u2066Factored load wu / \u2067الحمل المصمم wu\u2069\u2069"),
                     "${result.loadPair} = ${fmt(result.factoredLoad)} kN/m"
                 )
                 ResultRow("Classification ln/h", fmt(result.spanToDepthRatio, 2))
@@ -1441,7 +1441,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.deepContent(
             }
         }
         item {
-            ResultCard("\u2066Reinforcement / \u2067التسليح\u2069\u2069") {
+            ResultCard(AdvancedLocale.loc("\u2066Reinforcement / \u2067التسليح\u2069\u2069")) {
                 ResultRow("Tie force", "${fmt(result.tieForce)} kN")
                 ResultRow("Tie area required", "${fmt(result.tieAreaRequired, 0)} mm²")
                 ResultRow("Tie area provided", "${fmt(result.tieAreaProvided, 0)} mm²")
@@ -1524,7 +1524,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.pileContent(
             )
         }
         item {
-            ResultCard("\u2066Group capacity / \u2067قدرة المجموعة\u2069\u2069") {
+            ResultCard(AdvancedLocale.loc("\u2066Group capacity / \u2067قدرة المجموعة\u2069\u2069")) {
                 ResultRow("Number of piles", "${result.numberOfPiles}")
                 ResultRow("Efficiency Eg", fmt(result.efficiency, 3))
                 ResultRow("Group capacity", "${fmt(result.groupCapacity)} kN")
@@ -1535,7 +1535,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.pileContent(
             }
         }
         item {
-            ResultCard("\u2066Cap and settlement / \u2067القاعدة والهبوط\u2069\u2069") {
+            ResultCard(AdvancedLocale.loc("\u2066Cap and settlement / \u2067القاعدة والهبوط\u2069\u2069")) {
                 ResultRow("Cap moment Mx", "${fmt(result.capMomentX)} kN·m")
                 ResultRow("Cap moment My", "${fmt(result.capMomentY)} kN·m")
                 ResultRow("Interaction factor", fmt(result.interactionFactor, 3))
@@ -1618,7 +1618,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.settlementContent(
     if (result != null) {
         item { StatusBanner(result.isSafe) }
         item {
-            ResultCard("\u2066Settlement / \u2067الهبوط\u2069\u2069") {
+            ResultCard(AdvancedLocale.loc("\u2066Settlement / \u2067الهبوط\u2069\u2069")) {
                 ResultRow("Immediate settlement", "${fmt(result.immediateSettlement)} mm")
                 ResultRow("Consolidation settlement", "${fmt(result.consolidationSettlement)} mm")
                 ResultRow("Total settlement", "${fmt(result.totalSettlement)} mm")
@@ -1628,7 +1628,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.settlementContent(
             }
         }
         item {
-            ResultCard("\u2066Time rate / \u2067معدل الهبوط الزمني\u2069\u2069") {
+            ResultCard(AdvancedLocale.loc("\u2066Time rate / \u2067معدل الهبوط الزمني\u2069\u2069")) {
                 ResultRow("Degree of consolidation U", "${fmt(result.degreeOfConsolidation * 100.0, 1)} %")
                 ResultRow("Settlement at time t", "${fmt(result.settlementAtTime)} mm")
                 ResultRow("Time for 90% consolidation", "${fmt(result.timeFor90Consolidation)} years")
@@ -1695,7 +1695,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
         // no seismic design category input. The line names the clause and what would switch it on.
         item {
             Card(shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
-                AppTextBlock("\u2066SBC 304 18.12 applies to a slab acting as a diaphragm in seismic design category D, E or F. This page does not compute the seismic design category, so the diaphragm provisions are not applied to this result. / \u2067يطبق البند 18.12 من SBC 304 على البلاطة التي تعمل كحجاب في فئة التصميم الزلزالي D أو E أو F. هذه الصفحة لا تحسب فئة التصميم الزلزالي، ولذلك لا تطبق اشتراطات الحجاب على هذه النتيجة.\u2069\u2069",
+                AppTextBlock(AdvancedLocale.loc("\u2066SBC 304 18.12 applies to a slab acting as a diaphragm in seismic design category D, E or F. This page does not compute the seismic design category, so the diaphragm provisions are not applied to this result. / \u2067يطبق البند 18.12 من SBC 304 على البلاطة التي تعمل كحجاب في فئة التصميم الزلزالي D أو E أو F. هذه الصفحة لا تحسب فئة التصميم الزلزالي، ولذلك لا تطبق اشتراطات الحجاب على هذه النتيجة.\u2069\u2069"),
                     modifier = Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall)
             }
         }
@@ -1778,7 +1778,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
     }
     if (form.slabCode == DesignCode.SBC && (form.slabKind == SlabKind.FLAT_PLATE || form.slabKind == SlabKind.HORDI)) {
         item {
-            NumField("\u2066Hot-climate deflection multiplier / \u2067معامل الترخيم للمناخ الحار\u2069\u2069", form.slHotDeflection, Modifier.fillMaxWidth()) { form.slHotDeflection = it }
+            NumField(AdvancedLocale.loc("\u2066Hot-climate deflection multiplier / \u2067معامل الترخيم للمناخ الحار\u2069\u2069"), form.slHotDeflection, Modifier.fillMaxWidth()) { form.slHotDeflection = it }
             AppText(AdvancedLocale.loc("\u2066This is the engineer's choice for hot climate, not a code clause / \u2067هذا اختيار المهندس للمناخ الحار وليس اشتراطاً من الكود\u2069\u2069"))
         }
     }
@@ -1962,7 +1962,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
     result?.let { r ->
         item { StatusBanner(isSafe = r.flexureResult.isSafe) }
         item {
-            ResultCard("\u2066Flexure / \u2067الانحناء\u2069\u2069") {
+            ResultCard(AdvancedLocale.loc("\u2066Flexure / \u2067الانحناء\u2069\u2069")) {
                 ResultRow("As required", "%.0f mm²/m".format(r.flexureResult.requiredReinforcement), bold = true)
                 ResultRow("As provided", "%.0f mm²/m".format(r.flexureResult.providedReinforcement))
                 ResultRow("Bars", "Ø${r.flexureResult.barDiameter.toInt()} @ ${r.flexureResult.barSpacing.toInt()} mm")
@@ -1971,16 +1971,16 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
             }
         }
         item {
-            ResultCard("\u2066Shear per metre strip / \u2067القص لكل متر عرض\u2069\u2069") {
+            ResultCard(AdvancedLocale.loc("\u2066Shear per metre strip / \u2067القص لكل متر عرض\u2069\u2069")) {
                 ResultRow("Applied", "%.1f kN/m".format(r.shearCheck.appliedShear))
                 ResultRow("Capacity", "%.1f kN/m".format(r.shearCheck.shearCapacity), bold = true)
                 ResultRow("Utilization", "%.2f".format(r.shearCheck.utilizationRatio))
-                ResultRow("Check passed?", if (r.shearCheck.isSafe) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
+                ResultRow("Check passed?", if (r.shearCheck.isSafe) AdvancedLocale.loc("\u2066Yes / \u2067نعم\u2069\u2069") else AdvancedLocale.loc("\u2066No / \u2067لا\u2069\u2069"))
             }
         }
         r.postTensionCalculations?.takeIf { it.prestressForce > 0.0 }?.let { pt ->
             item {
-                ResultCard("\u2066Post-tensioning, information only / \u2067الشد المسبق، معلومات فقط\u2069\u2069") {
+                ResultCard(AdvancedLocale.loc("\u2066Post-tensioning, information only / \u2067الشد المسبق، معلومات فقط\u2069\u2069")) {
                     ResultRow("Effective prestress Pe", "%.0f kN/m".format(pt.prestressForce))
                     ResultRow("Balanced load 8 Pe e / l²", "%.2f kN/m²".format(pt.equivalentLoad))
                     ResultRow("Elastic camber, uncracked section", "%.2f mm".format(pt.camber))
@@ -1993,7 +1993,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
             // The check is optional. A member it did not run for has no deflection card at all, so no row here can
             // read as a verdict on a check that never ran.
             val defl = r.deflectionCheck ?: return@item
-            ResultCard("\u2066Deflection / \u2067الترخيم\u2069\u2069") {
+            ResultCard(AdvancedLocale.loc("\u2066Deflection / \u2067الترخيم\u2069\u2069")) {
                 ResultRow("Calculated", "%.2f mm".format(defl.calculatedDeflection), bold = true)
                 ResultRow("Allowable", "%.2f mm".format(defl.allowableDeflection))
                 ResultRow("Ratio", "%.2f".format(defl.ratio), bold = true)
@@ -2003,16 +2003,16 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
         }
         r.punchingShearCheck?.let { p ->
             item {
-                ResultCard("\u2066Punching shear / \u2067القص الاختراقي\u2069\u2069") {
+                ResultCard(AdvancedLocale.loc("\u2066Punching shear / \u2067القص الاختراقي\u2069\u2069")) {
                     ResultRow("Applied", "%.1f kN".format(p.appliedShear))
                     ResultRow("Capacity", "%.1f kN".format(p.shearCapacity), bold = true)
                     ResultRow("Utilization", "%.2f".format(p.utilizationRatio))
-                    ResultRow("Check passed?", if (p.isSafe) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
+                    ResultRow("Check passed?", if (p.isSafe) AdvancedLocale.loc("\u2066Yes / \u2067نعم\u2069\u2069") else AdvancedLocale.loc("\u2066No / \u2067لا\u2069\u2069"))
                     // SBC 304 18.14.5.1 is a drift-ratio test on a slab-column connection, and this
                     // page takes no drift ratio. The line names the clause, the threshold and the missing input.
                     if (form.slabCode == DesignCode.SBC &&
                         (form.slabKind == SlabKind.FLAT_PLATE || form.slabKind == SlabKind.FLAT_SLAB)) {
-                        AppTextBlock("\u2066SBC 304 18.14.5.1: for a two-way slab without beams, slab shear reinforcement is required at the slab-column connection where the drift ratio Δx/hsx ≥ 0.035 - (1/20)(vug / phi vc). This page takes no drift ratio, so that test does not run here. / \u2067البند 18.14.5.1 من SBC 304: في البلاطات ثنائية الاتجاه بدون كمرات، يشترط تسليح قص عند وصلة البلاطة بالعمود إذا كانت نسبة الإزاحة \u2066Δx/hsx ≥ 0.035 - (1/20)(vug / φvc)\u2069. هذه الصفحة لا تأخذ نسبة إزاحة، ولذلك لا ينفذ هذا الفحص هنا.\u2069\u2069",
+                        AppTextBlock(AdvancedLocale.loc("\u2066SBC 304 18.14.5.1: for a two-way slab without beams, slab shear reinforcement is required at the slab-column connection where the drift ratio Δx/hsx ≥ 0.035 - (1/20)(vug / phi vc). This page takes no drift ratio, so that test does not run here. / \u2067البند 18.14.5.1 من SBC 304: في البلاطات ثنائية الاتجاه بدون كمرات، يشترط تسليح قص عند وصلة البلاطة بالعمود إذا كانت نسبة الإزاحة \u2066Δx/hsx ≥ 0.035 - (1/20)(vug / φvc)\u2069. هذه الصفحة لا تأخذ نسبة إزاحة، ولذلك لا ينفذ هذا الفحص هنا.\u2069\u2069"),
                             style = MaterialTheme.typography.bodySmall)
                     }
                 }
@@ -2020,16 +2020,16 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
         }
         r.punchingOutsideDropCheck?.let { p ->
             item {
-                ResultCard("\u2066Punching at the drop edge / \u2067القص الاختراقي عند حد لوحة السقوط\u2069\u2069") {
+                ResultCard(AdvancedLocale.loc("\u2066Punching at the drop edge / \u2067القص الاختراقي عند حد لوحة السقوط\u2069\u2069")) {
                     ResultRow("Applied", "%.1f kN".format(p.appliedShear))
                     ResultRow("Capacity", "%.1f kN".format(p.shearCapacity), bold = true)
                     ResultRow("Utilization", "%.2f".format(p.utilizationRatio))
-                    ResultRow("Check passed?", if (p.isSafe) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
+                    ResultRow("Check passed?", if (p.isSafe) AdvancedLocale.loc("\u2066Yes / \u2067نعم\u2069\u2069") else AdvancedLocale.loc("\u2066No / \u2067لا\u2069\u2069"))
                 }
             }
         }
         item {
-            ResultCard("\u2066Quantities / \u2067الكميات\u2069\u2069") {
+            ResultCard(AdvancedLocale.loc("\u2066Quantities / \u2067الكميات\u2069\u2069")) {
                 // A strip page has a span and a section but no panel width, so its quantities are per metre of
                 // width: the label says so rather than letting a per-metre number sit under a bare m3.
                 val perM = if (r.perMetreOfWidth) "/m of width" else ""
