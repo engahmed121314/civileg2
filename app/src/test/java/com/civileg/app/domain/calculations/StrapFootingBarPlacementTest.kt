@@ -18,7 +18,7 @@ import org.junit.Test
  * at 80 mm" for a row that needs 288 mm of usable width in a beam that has 234.
  *
  * What decides the row now: the cited minimum CLEAR spacing of the code lane - SBC 304-CR 2018 25.2.1 / ACI 318M-14
- * 25.2.1, the greatest of 25 mm, the bar diameter and 4/3 dagg, and ECP 203-2025 7-3-2-7-1, the greatest of the largest
+ * 25.2.1, the greatest of 25 mm, the bar diameter and 4/3 dagg, and ECP 203-2025 7-3-3-1, the greatest of the largest
  * bar diameter, the equivalent bundle diameter and 1.5 dagg, both taken with the app's 20 mm aggregate - measured inside
  * cover and stirrup. A row that cannot be placed is refused: placeable is false, the area is not issued as a design, and
  * the sentence carries the section width each standard diameter would need and names the aggregate the rule assumed.
@@ -98,7 +98,7 @@ class StrapFootingBarPlacementTest {
 
     @Test
     fun theEcpLaneHoldsTheRowToTheRecordedClauseNotTwentyFiveMillimetres() {
-        // ECP 203-2025 7-3-2-7-1: the clear distance is the greater of the largest bar diameter, the equivalent bundle
+        // ECP 203-2025 7-3-3-1: the clear distance is the greater of the largest bar diameter, the equivalent bundle
         // diameter and 1.5 x the nominal maximum aggregate. With the app's 20 mm aggregate that is 30 mm for dia20 - not
         // the 25 mm of the design reference, which understates the clause. The clause is recorded at ECPFooting.kt:423-429
         // and was not re-read from the print for this patch, so the number and the aggregate it rests on are both printed.
@@ -108,7 +108,7 @@ class StrapFootingBarPlacementTest {
         assertEquals(6.75, top.clearSpacingMm, 0.1)
         assertFalse(top.placeable)
         val why = top.placementProblem ?: ""
-        assertTrue("the clause is named: $why", why.contains("7-3-2-7-1"))
+        assertTrue("the clause is named: $why", why.contains("7-3-3-1"))
         assertTrue("the assumed aggregate is named: $why", why.contains("20 mm nominal maximum aggregate assumed"))
         assertTrue(
             "the ECP remedy names the diameter that fits: $why",
