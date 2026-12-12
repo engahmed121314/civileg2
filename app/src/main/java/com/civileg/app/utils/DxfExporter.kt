@@ -194,12 +194,39 @@ class DxfExporter {
         val style = RbctDimStyles.at(scale)
         dimScalesUsed.add(scale)
         // The block name runs from the count already written, so a sheet that flushes twice does not reuse *D1.
-        pendingDims.forEach { d -> writeDimension(d, style, "*D" + (dimBlocks.size + 1)) }
+        // Every dimension's own lines are collected first, so a string is placed clear of the extension lines and the
+        // dimension lines beside it as well as of the leaders drawn before it. A string centred on its dimension line
+        // straddles the extension line that runs through it, which is a crossing a reader sees as a strike-through.
+        val dimLines = pendingDims.map { dimensionLines(it, style) }
+        pendingDims.forEachIndexed { index, d ->
+            val avoid = annotationSegments + dimLines.filterIndexed { i, _ -> i != index }.flatten()
+            writeDimension(d, style, "*D" + (dimBlocks.size + 1), avoid)
+        }
         pendingDims.clear()
     }
 
+    /**
+     * The three lines a dimension draws, in model coordinates: the two extension lines and the dimension line itself.
+     * Used only to keep a dimension string out of another dimension's lines, so it mirrors what writeDimension draws.
+     */
+    private fun dimensionLines(d: DimRequest, style: RbctDimStyle): List<DoubleArray> {
+        val beyond = style.extensionBeyond
+        val start = style.offsetFromOrigin
+        val dir = if (d.vertical) (if (d.base >= d.x1) 1.0 else -1.0) else (if (d.base >= d.y1) 1.0 else -1.0)
+        val elementGap = minOf(start, kotlin.math.abs(d.base - (if (d.vertical) d.x1 else d.y1)) * 0.5)
+        return if (d.vertical) listOf(
+            doubleArrayOf(d.x1 + dir * elementGap, d.y1, d.base + dir * beyond, d.y1),
+            doubleArrayOf(d.x2 + dir * elementGap, d.y2, d.base + dir * beyond, d.y2),
+            doubleArrayOf(d.base, d.y1, d.base, d.y2)
+        ) else listOf(
+            doubleArrayOf(d.x1, d.y1 + dir * elementGap, d.x1, d.base + dir * beyond),
+            doubleArrayOf(d.x2, d.y2 + dir * elementGap, d.x2, d.base + dir * beyond),
+            doubleArrayOf(d.x1, d.base, d.x2, d.base)
+        )
+    }
+
     /** Writes one dimension: its anonymous block first (so the entity can name it), then the DIMENSION itself. */
-    private fun writeDimension(d: DimRequest, style: RbctDimStyle, blockName: String) {
+    private fun writeDimension(d: DimRequest, style: RbctDimStyle, blockName: String, avoid: List<DoubleArray> = emptyList()) {
         val t = style.textHeight          // model units: 2.5 mm of paper at the sheet's scale
         val arrow = style.arrow
         val half = arrow / 4.0            // arrowhead width either side of the line
@@ -273,20 +300,30 @@ class DxfExporter {
         val textRun = d.text.length * t * 0.62
         val spanMin = if (d.vertical) minOf(d.y1, d.y2) else minOf(d.x1, d.x2)
         val spanMax = if (d.vertical) maxOf(d.y1, d.y2) else maxOf(d.x1, d.x2)
-        fun clears(anchor: Double): Boolean {
-            val bx0 = if (d.vertical) d.base - textOffset - t else anchor
-            val by0 = if (d.vertical) anchor else d.base + textOffset
-            val bx1 = if (d.vertical) d.base - textOffset else anchor + textRun
-            val by1 = if (d.vertical) anchor + textRun else d.base + textOffset + t
-            return annotationSegments.none { segmentCrossesBox(it, bx0, by0, bx1, by1) }
+        fun clears(anchor: Double, push: Double): Boolean {
+            val bx0 = if (d.vertical) d.base - textOffset - push - t else anchor
+            val by0 = if (d.vertical) anchor else d.base + textOffset + push
+            val bx1 = if (d.vertical) d.base - textOffset - push else anchor + textRun
+            val by1 = if (d.vertical) anchor + textRun else d.base + textOffset + push + t
+            return avoid.none { segmentCrossesBox(it, bx0, by0, bx1, by1) }
         }
-        val anchor = listOf(
-            mid - d.text.length * t * 0.3,
-            spanMin + (spanMax - spanMin) * 0.15,
-            spanMin + (spanMax - spanMin) * 0.7,
-            spanMax + t * 0.3,
-            spanMin - t * 0.3 - textRun
-        ).firstOrNull { clears(it) } ?: (mid - d.text.length * t * 0.3)
+        // Along the dimension first, then the same positions pushed one text height clear of the dimension line, which
+        // is what lifts a string off an extension line running through it. The mid-span position is the one drafting
+        // uses, so it is tried first and kept whenever it is already clear.
+        val midAnchor = mid - d.text.length * t * 0.3
+        val placements = listOf(
+            midAnchor to 0.0,
+            midAnchor to t * 0.6,
+            (spanMin + (spanMax - spanMin) * 0.15) to 0.0,
+            (spanMin + (spanMax - spanMin) * 0.7) to 0.0,
+            (spanMin + (spanMax - spanMin) * 0.15) to t * 0.6,
+            (spanMin + (spanMax - spanMin) * 0.7) to t * 0.6,
+            (spanMax + t * 0.3) to 0.0,
+            (spanMin - t * 0.3 - textRun) to 0.0
+        )
+        val placement = placements.firstOrNull { clears(it.first, it.second) } ?: (midAnchor to 0.0)
+        val anchor = placement.first
+        val push = placement.second
         if (d.vertical) {
             // Extension lines from each measured point towards the dimension line, a gap at the element end and a
             // small overshoot past the line, both from the style.
@@ -295,7 +332,7 @@ class DxfExporter {
             blockLine(d.base, d.y1, d.base, d.y2)
             blockArrow(d.base, d.y1, 0.0, 1.0)
             blockArrow(d.base, d.y2, 0.0, -1.0)
-            textX = d.base - textOffset
+            textX = d.base - textOffset - push
             textY = anchor
             blockText(textX, textY, d.text, t, 90.0)
         } else {
@@ -305,7 +342,7 @@ class DxfExporter {
             blockArrow(d.x1, d.base, 1.0, 0.0)
             blockArrow(d.x2, d.base, -1.0, 0.0)
             textX = anchor
-            textY = d.base + textOffset
+            textY = d.base + textOffset + push
             blockText(textX, textY, d.text, t, 0.0)
         }
 
