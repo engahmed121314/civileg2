@@ -369,9 +369,13 @@ class FlatSlabViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 val li = lastInput
-                val kg = if (li != null && lastCode == DesignCode.ECP)
-                    com.civileg.app.domain.calculations.utils.FlatSlabDetailing.scheduleSteelKg(res, li.lx, li.ly, li.clearCover, li.columnWidth, li.columnDepth, lapContext(li)) else null
-                val cost = BoqEstimator.flatSlabCost(res.concreteVolumePerPanel, kg, unitPriceConcrete, unitPriceSteel)
+                // The schedule is a take-off, not part of the save: it runs on the compute dispatcher so the
+                // main thread only carries the repository call.
+                val (kg, cost) = withContext(Dispatchers.Default) {
+                    val scheduleKg = if (li != null && lastCode == DesignCode.ECP)
+                        com.civileg.app.domain.calculations.utils.FlatSlabDetailing.scheduleSteelKg(res, li.lx, li.ly, li.clearCover, li.columnWidth, li.columnDepth, lapContext(li)) else null
+                    scheduleKg to BoqEstimator.flatSlabCost(res.concreteVolumePerPanel, scheduleKg, unitPriceConcrete, unitPriceSteel)
+                }
                 repository.saveFlatSlabDesign(projectId, name, res, lastCode.name, kg,
                     if (cost != null) unitPriceConcrete else null, if (cost != null) unitPriceSteel else null, cost ?: 0.0)
             } catch (e: Exception) {

@@ -128,9 +128,13 @@ class RetainingWallViewModel @Inject constructor(
         viewModelScope.launch {
             // Save the whole-wall schedule steel with the design so the BOQ page quotes the same designed
             // figure the screen, PDF and BOQ card show; no schedule -> 0 -> the BOQ falls back.
-            val scheduleSteelKg = runCatching {
-                BbsGenerator.generateRetainingWallBbs("RW1", result, wallLengthM).sumOf { it.totalWeightKg }
-            }.getOrDefault(0.0)
+            // The schedule is a take-off, not part of the save: it runs on the compute dispatcher so the
+            // main thread only carries the repository call.
+            val scheduleSteelKg = withContext(Dispatchers.Default) {
+                runCatching {
+                    BbsGenerator.generateRetainingWallBbs("RW1", result, wallLengthM).sumOf { it.totalWeightKg }
+                }.getOrDefault(0.0)
+            }
             repository.saveRetainingWallDesign(projectId, name, result, wallLengthM, scheduleSteelKg)
         }
     }
