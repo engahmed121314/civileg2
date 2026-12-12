@@ -394,6 +394,7 @@ object PageLabels {
         "raft_foundation" to listOf("export_pdf"),
         "strap_footing" to listOf("export_pdf"),
         "hordi_slab" to listOf("hordi_btn_export_pdf"),
+        "waffle_slab" to listOf("drawing_export_pdf_desc"),
         "shear_wall" to listOf("sw_export_pdf"),
         "wall_opening" to listOf("wo_export_pdf"),
         "wind_load" to listOf("wind_calc_button"),
@@ -412,7 +413,6 @@ object PageLabels {
 
     val pdfLiteral: Map<String, List<String>> = mapOf(
         "flat_slab" to listOf("PDF Report"),          // PremiumActionButtons, ProfessionalComponents.kt
-        "waffle_slab" to listOf("Export PDF"),
         // Both pages label their report button with the same literal, so they are named by that literal rather than by
         // a string resource. The text is the page's own and is not rewritten here.
         "wind_load" to listOf("تصدير تقرير PDF برو (3 قطاعات)"),

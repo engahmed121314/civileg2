@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -380,22 +381,30 @@ fun WaffleSlabScreen(
                     // Export & Save
                     item {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            // Both controls carry a tag the page owns, and their labels are resources: these were
+                            // hardcoded English literals on an Arabic page, which is the same defect the strap chips
+                            // and the stairs report button carried.
                             AppButton(
-                                label = "Export PDF",
+                                label = stringResource(R.string.drawing_export_pdf_desc),
                                 onClick = {
                                     scope.launch {
                                         viewModel.exportToPdf(context) { file -> }
                                     }
                                 },
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier.weight(1f).testTag("waffle_export_pdf"),
                                 enabled = !isExporting,
                                 loading = isExporting,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 13.sp,
                                 icon = Icons.Default.PictureAsPdf
                             )
+                            // No DXF button yet, on purpose: the page draws no sheet, so a control here would export a
+                            // drawing the user has never seen. The view model can build one (buildDxfDrawing, which
+                            // exportToDxf uses); what is missing is the preview that shows that same object - the shape
+                            // stairs, footing and the other drawing pages use, InteractiveDrawingScreen over
+                            // DxfSheetView of the one builder the exporter reads.
                             AppButton(
-                                label = "Save",
+                                label = stringResource(R.string.save),
                                 onClick = { /* save */ },
                                 modifier = Modifier.weight(1f),
                                 enabled = false,

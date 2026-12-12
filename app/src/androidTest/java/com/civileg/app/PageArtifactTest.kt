@@ -548,7 +548,8 @@ class PageArtifactTest {
      * The absent case stays reachable: [SampleKit.scrollTo] walks the page and throws when the walk ends
      * without the control, and that throw is caught here, so a page with no export control records this
      * failure exactly as before. waffle_slab, hordi_slab, post_tensioned and steel carry no DXF control on the
-     * page at all, and one of them is the negative case for this check.
+     * page at all, and one of them is the negative case for this check. On waffle_slab the export exists in the view
+     * model and the page draws nothing to preview, so the missing piece there is the sheet, not the button.
      */
     private fun dxfButtonMissing(k: SampleKit, name: String, button: SemanticsMatcher): Boolean {
         if (rule.onAllNodes(button).fetchSemanticsNodes().isNotEmpty()) return false
