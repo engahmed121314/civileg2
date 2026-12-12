@@ -75,6 +75,11 @@ class ECPTankHandCheckTest {
 
     @Test fun theElevatedRowsAreGoneWithTheElevatedCase() {
         val res = tank()
+        // An absence proved by iterating a list is true of an empty list as well, so an engine that emitted no
+        // check rows at all would satisfy this test perfectly. The ground case emits six checks
+        // (ECPTank.calculateTank on RECTANGULAR_GROUND: cantilever scope, crack-control grade, base model, wall
+        // shear, service steel stress, wall reinforcement ratio), so the absence below is asserted against six.
+        assertEquals("the ground tank emits its six safety checks", 6, res.safetyChecks.size)
         assertTrue(
             "no floor-model or floor-support row may remain: " + res.safetyChecks.map { it.name },
             res.safetyChecks.none { it.name.startsWith("Floor Model") || it.name == "Floor Support Confirmation" }
@@ -129,6 +134,9 @@ class ECPTankHandCheckTest {
         val eng = com.civileg.app.domain.calculations.utils.CalculatorEngine(io.mockk.mockk(relaxed = true))
         for (type in listOf(EngTankType.RECTANGULAR_GROUND, EngTankType.UNDERGROUND)) {
             val res = eng.designTank(type, capacity = 50.0, heightM = 3.0, fcu = 30.0, fy = 420.0)
+            // The absence below is true of an empty list too: the engine has to have emitted its checks before
+            // its silence about one of them means anything.
+            assertTrue("$type must emit its safety checks", res.safetyChecks.isNotEmpty())
             assertTrue(
                 "no confirmation row may remain for " + type + ": " + res.safetyChecks.map { it.name },
                 res.safetyChecks.none { it.name == "Floor Support Confirmation" }
