@@ -37,9 +37,12 @@ class BbsGeneratorTest {
         )
     )
 
+    /** A saved beam as the engine writes one: span, the design's own cover, and a stirrup spacing. */
     private fun validBeamResult(): BeamResult = BeamResult(
         width = 300.0,
         depth = 600.0,
+        span = 6.0,
+        coverMm = 40.0,
         mu = 200.0,
         vu = 150.0,
         reinforcementBottom = ReinforcementBar(
@@ -116,10 +119,77 @@ class BbsGeneratorTest {
     // ─── generateBeamBbs ─────────────────────────────────────────────────
 
     @Test
-    fun `generateBeamBbs issues no schedule because cutting lengths have no verified basis`() {
-        val entries = BbsGenerator.generateBeamBbs("B1", validBeamResult())
-        assertTrue("No beam schedule may be issued without a verified hook/anchorage/lap basis", entries.isEmpty())
-        assertTrue(BbsGenerator.BEAM_BBS_UNAVAILABLE_REASON.contains("no verified code basis"))
+    fun `generateBeamBbs schedules a saved beam, one row per takeoff line`() {
+        val res = validBeamResult()
+        val entries = BbsGenerator.generateBeamBbs("B1", res, fcuMpa = 25.0, fyMpa = 360.0)
+        assertTrue("A saved beam must produce rows", entries.isNotEmpty())
+        val takeoff = BbsGenerator.beamTakeoff(res, coverMm = 40.0, fcuMpa = 25.0, fyMpa = 360.0)
+        assertEquals("One row per takeoff line", takeoff.lines.size, entries.size)
+        // The rows are the takeoff, so their weight is the takeoff's own total and not a second arithmetic.
+        assertEquals(takeoff.totalKg, entries.sumOf { it.totalWeightKg }, 1e-6)
+        assertTrue("Every row carries weight", entries.all { it.totalWeightKg > 0.0 })
+        assertEquals("Member mark is on every row", setOf("B1"), entries.map { it.memberMark }.toSet())
+        val stirrup = entries.first { it.barMark == "3" }
+        assertEquals("Stirrup is the closed tie shape", 51, stirrup.shapeCode)
+        assertEquals("Stirrup width is the section less cover each side", 220.0, stirrup.lengthA, 1e-6)
+        assertEquals("Stirrup depth is the section less cover each side", 520.0, stirrup.lengthB, 1e-6)
+    }
+
+    @Test
+    fun `generateBeamBbs uses the design cover, not the sheet cover`() {
+        // The same beam at 40 mm (ECP) and at 50 mm (SBC): the cut lengths differ by 4 x 10 mm, and neither is the
+        // sheet's constant. A schedule that took 50 for both would be 10 mm short per bar at each end on the ECP beam.
+        val ecp = BbsGenerator.generateBeamBbs("B1", validBeamResult().copy(coverMm = 40.0))
+        val sbc = BbsGenerator.generateBeamBbs("B1", validBeamResult().copy(coverMm = 50.0))
+        val ecpBottom = ecp.first { it.barMark == "1" }
+        val sbcBottom = sbc.first { it.barMark == "1" }
+        assertEquals("20 mm of extra cover over two ends", 20.0, ecpBottom.lengthA - sbcBottom.lengthA, 1e-6)
+    }
+
+    @Test
+    fun `generateBeamBbs refuses a record with no cover and names coverMm`() {
+        // A row saved before coverMm existed. The sheet's 50 mm is not a substitute for it.
+        try {
+            BbsGenerator.generateBeamBbs("B1", validBeamResult().copy(coverMm = null))
+            fail("expected a refusal naming coverMm")
+        } catch (e: BbsGenerator.BeamBbsInputMissing) {
+            assertEquals("coverMm", e.field)
+            assertEquals("coverMm", e.message)
+        }
+    }
+
+    @Test
+    fun `generateBeamBbs refuses a non-positive cover and names coverMm`() {
+        try {
+            BbsGenerator.generateBeamBbs("B1", validBeamResult().copy(coverMm = 0.0))
+            fail("expected a refusal naming coverMm")
+        } catch (e: BbsGenerator.BeamBbsInputMissing) {
+            assertEquals("coverMm", e.field)
+        }
+    }
+
+    @Test
+    fun `generateBeamBbs passes the takeoff refusal through instead of printing a short schedule`() {
+        val noSpacing = validBeamResult().copy(
+            stirrups = StirrupReinforcement(diameter = 8, spacing = 0.0, zones = validStirrupZones())
+        )
+        try {
+            BbsGenerator.generateBeamBbs("B1", noSpacing)
+            fail("expected the takeoff's refusal")
+        } catch (e: BeamSteelTakeoff.TakeoffInputException) {
+            assertEquals(BeamSteelTakeoff.Reason.STIRRUP_SPACING, e.reason)
+        }
+    }
+
+    @Test
+    fun `generateBeamBbs refuses a beam with no span and names span`() {
+        // No span, no cut length: the guard stops it rather than scheduling a bar of zero length.
+        try {
+            BbsGenerator.generateBeamBbs("B1", validBeamResult().copy(span = 0.0))
+            fail("expected the input guard to stop a zero span")
+        } catch (e: IllegalArgumentException) {
+            assertTrue(e.message!!.contains("span"))
+        }
     }
 
     @Test(expected = IllegalArgumentException::class)
@@ -140,7 +210,7 @@ class BbsGeneratorTest {
     }
 
     @Test
-    fun `generateBeamBbs still rejects invalid input before returning empty`() {
+    fun `generateBeamBbs still rejects invalid input before scheduling`() {
         val bad = validBeamResult().copy(width = 0.0)
         try {
             BbsGenerator.generateBeamBbs("B1", bad)
@@ -291,11 +361,12 @@ class BbsGeneratorTest {
     @Test
     fun `combineProjectBbs should combine multiple element lists`() {
         val beamEntries = BbsGenerator.generateBeamBbs("B1", validBeamResult())
-        assertTrue("Beam BBS is not issued", beamEntries.isEmpty())
+        assertTrue("A saved beam is issued a schedule", beamEntries.isNotEmpty())
         val colEntries = BbsGenerator.generateColumnBbs("C1", validColumnResult())
         val combined = BbsGenerator.combineProjectBbs(listOf(beamEntries, colEntries))
         assertTrue("Combined list should have the column entries", combined.isNotEmpty())
-        assertTrue("Should have at least 2 column entries", combined.size >= 2)
+        assertTrue("Beam and column rows are both in the project schedule",
+            combined.size >= beamEntries.size + 1)
     }
 
     @Test

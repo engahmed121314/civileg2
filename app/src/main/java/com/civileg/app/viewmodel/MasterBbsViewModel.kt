@@ -27,9 +27,15 @@ class MasterBbsViewModel @Inject constructor(
     private val _bbsEntries = MutableLiveData<List<BbsEntry>>(emptyList())
     val bbsEntries: LiveData<List<BbsEntry>> = _bbsEntries
 
-    /** Saved beams in the project: their bar schedule is not issued, so they never add rows here. */
-    private val _beamsWithoutSchedule = MutableLiveData(0)
-    val beamsWithoutSchedule: LiveData<Int> = _beamsWithoutSchedule
+    /**
+     * Members the schedule refused, one line each: the member's name and the field or reason it is missing.
+     *
+     * A member that adds no rows is listed here, so a schedule that prints eleven of twelve beams says which one it
+     * left out and why, in the schedule where the engineer is reading, instead of looking complete. A beam saved
+     * before the cover travelled inside its result is the usual case: it names coverMm and is never given a default.
+     */
+    private val _refusedMembers = MutableLiveData<List<String>>(emptyList())
+    val refusedMembers: LiveData<List<String>> = _refusedMembers
 
     /**
      * Saved column designs whose schedule is issued without a lap splice.
@@ -61,19 +67,19 @@ class MasterBbsViewModel @Inject constructor(
             withContext(Dispatchers.Main) { _isLoading.value = true }
             try {
                 val designs = designDao.getDesignsForProjectList(projectId)
-                withContext(Dispatchers.Main) {
-                    _designCount.value = designs.size
-                    _beamsWithoutSchedule.value = designs.count { it.type == DesignType.BEAM }
-                }
+                withContext(Dispatchers.Main) { _designCount.value = designs.size }
                 val allEntries = mutableListOf<List<BbsEntry>>()
                 var columnsWithoutLap = 0
+                val refused = mutableListOf<String>()
                 
                 designs.forEach { design ->
                     try {
                         val entries = when (design.type) {
                             DesignType.BEAM -> {
                                 val res = gson.fromJson(design.results, CalculatorEngine.BeamResult::class.java)
-                                BbsGenerator.generateBeamBbs(design.name, res)
+                                // The strengths the beam was designed with: they reach the 12 m stock split only.
+                                val (fcu, fy) = savedStrengths(design.inputData)
+                                BbsGenerator.generateBeamBbs(design.name, res, fcuMpa = fcu, fyMpa = fy)
                             }
                             DesignType.COLUMN -> {
                                 val res = gson.fromJson(design.results, CalculatorEngine.ColumnResult::class.java)
@@ -92,7 +98,8 @@ class MasterBbsViewModel @Inject constructor(
                         if (entries.isNotEmpty()) allEntries.add(entries)
                     } catch (e: Exception) {
                         e.printStackTrace()
-                        // Track per-design errors but continue processing others
+                        // A refused member is named in the schedule, not dropped from it.
+                        refused.add(design.name + ": " + refusalReason(e))
                     }
                 }
                 
@@ -100,6 +107,7 @@ class MasterBbsViewModel @Inject constructor(
                 withContext(Dispatchers.Main) {
                     _bbsEntries.value = combined
                     _columnsWithoutLap.value = columnsWithoutLap
+                    _refusedMembers.value = refused
                 }
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {
@@ -116,6 +124,20 @@ class MasterBbsViewModel @Inject constructor(
      * db/DesignRepository.saveColumnDesign writes from the column page. Null when the row predates those keys: the
      * schedule then issues no lap rather than taking a strength nobody chose.
      */
+    /**
+     * One sentence for a member the schedule refused, saying what it is missing. The takeoff's own reasons are already
+     * the user's sentence; a record saved before the cover travelled inside its result names the field, and the
+     * schedule never substitutes a value for it.
+     */
+    private fun refusalReason(e: Throwable): String = when (e) {
+        is BbsGenerator.BeamBbsInputMissing -> LocaleHelper.text(
+            "الحقل ${e.field} غير محفوظ في هذا السجل، والجدول لا يستبدل له قيمة افتراضية",
+            "${e.field} is not in the saved record, and the schedule does not substitute a default for it"
+        )
+        is com.civileg.app.domain.calculations.utils.BeamSteelTakeoff.TakeoffInputException -> e.reason.message
+        else -> LocaleHelper.text("السجل غير قابل للقراءة", "the saved record cannot be read")
+    }
+
     private fun savedStrengths(inputData: String): Pair<Double?, Double?> = runCatching {
         val o = com.google.gson.JsonParser.parseString(inputData).asJsonObject
         val fcu = o.get("fcu")?.takeIf { !it.isJsonNull }?.asDouble?.takeIf { it > 0.0 }

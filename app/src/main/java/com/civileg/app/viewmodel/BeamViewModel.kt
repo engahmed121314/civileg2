@@ -266,9 +266,12 @@ class BeamViewModel @Inject constructor(
             return
         }
         val res = _result.value
-        val spanMm = ((if (res != null && res.span > 0) res.span else lastSpan) * 1000.0)
+        // The design's own fcu and fy, so a bar longer than the 12 m stock is split the way the sheet splits it.
+        // A refused record contributes no rows here; the results card names the field it is missing.
         val bbs = if (res != null) {
-            runCatching { com.civileg.app.domain.calculations.utils.BbsGenerator.generateBeamBbs("B1", res, spanMm) }.getOrDefault(emptyList())
+            runCatching {
+                com.civileg.app.domain.calculations.utils.BbsGenerator.generateBeamBbs("B1", res, lastFcu, lastFy)
+            }.getOrDefault(emptyList())
         } else {
             emptyList()
         }
@@ -362,7 +365,7 @@ class BeamViewModel @Inject constructor(
                     "Utilization" to "${(res.utilizationRatio * 100).toInt()}%",
                     "Concrete Volume" to "${String.format("%.3f", res.concreteVolume)} m³",
                     "Steel Weight (${com.civileg.app.domain.calculations.base.BeamSteelBasis.NOTE})" to "${String.format("%.1f", res.steelWeight)} kg",
-                    "Bar Bending Schedule" to com.civileg.app.domain.calculations.utils.BbsGenerator.BEAM_BBS_UNAVAILABLE_REASON
+                    "Bar Bending Schedule" to beamScheduleNote(res)
                 )
                 res.shearCodeReview?.unresolved?.forEachIndexed { i, u -> resultsMap["Unresolved code item ${i + 1}"] = u }
                 res.bentUp?.let { bu ->
@@ -425,7 +428,7 @@ class BeamViewModel @Inject constructor(
                     assessmentPending = !res.codeAcceptanceComplete,
                     calculationSteps = res.calculationSteps,
                     bbsEntries = runCatching {
-                        com.civileg.app.domain.calculations.utils.BbsGenerator.generateBeamBbs("B1", res, res.span * 1000.0)
+                        com.civileg.app.domain.calculations.utils.BbsGenerator.generateBeamBbs("B1", res, lastFcu, lastFy)
                     }.getOrDefault(emptyList()),
                     boqRows = BoqEstimator.beamRows(res, "B1"),
                     drawingBitmap = drawingBitmap,
@@ -454,5 +457,24 @@ class BeamViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    /**
+     * The schedule's line on the results card: what the rows cover when the schedule is issued, and which field the
+     * saved record is missing when it is refused. A refusal is named here rather than softened, because a beam whose
+     * schedule silently did not print is the same defect one row up from a wrong number.
+     */
+    private fun beamScheduleNote(
+        res: com.civileg.app.domain.calculations.utils.CalculatorEngine.BeamResult
+    ): String = runCatching {
+        val rows = com.civileg.app.domain.calculations.utils.BbsGenerator.generateBeamBbs("B1", res, lastFcu, lastFy)
+        "${rows.size} rows. " + com.civileg.app.domain.calculations.utils.BbsGenerator.BEAM_BBS_ALLOWANCES
+    }.getOrElse { e ->
+        val field = when (e) {
+            is com.civileg.app.domain.calculations.utils.BbsGenerator.BeamBbsInputMissing -> e.field
+            is com.civileg.app.domain.calculations.utils.BeamSteelTakeoff.TakeoffInputException -> e.reason.message
+            else -> e.message ?: "unreadable saved record"
+        }
+        LocaleHelper.text("الجدول مرفوض: $field", "Schedule refused: $field")
     }
 }

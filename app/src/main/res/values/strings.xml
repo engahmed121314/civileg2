@@ -1247,8 +1247,8 @@
     <string name="boq_not_priced">Not priced</string>
     <string name="boq_partial_suffix">(partial — unpriced lines excluded)</string>
     <string name="mbbs_no_schedule_rows">None of the saved designs in this project produces a bar schedule.</string>
-    <string name="beam_bbs_unavailable_title">Bar bending schedule not issued</string>
-    <string name="beam_bbs_unavailable_body">Cutting lengths depend on hook, anchorage, lap and bend rules of the selected code edition. Those rules are not verified yet, so no cutting lengths or bar weights are shown, and the drawing and PDF omit the schedule. Bar counts, diameters and stirrup spacing above are unaffected.</string>
+    <string name="bbs_refused_members_title">Members refused in this schedule</string>
+    <string name="bbs_refused_members_body">Each line names the member and the field it is missing. A refused member has no rows in the table, and the schedule does not substitute a default for the missing value.</string>
     <string name="column_bbs_lap_not_issued_title">Column bars: no lap splice issued</string>
     <string name="column_bbs_lap_not_issued_body">A lap length is a function of the concrete and steel strengths, and a saved column design does not record the strengths it was designed with. The main bars in this schedule are one story height each, so the steel is short of one lap per bar. The bar count, diameters and ties are unaffected.</string>
     <string name="beam_section_unsafe">Section is Unsafe</string>

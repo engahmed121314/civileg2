@@ -1243,8 +1243,8 @@
     <string name="boq_not_priced">بدون تسعير</string>
     <string name="boq_partial_suffix">(جزئي — بنود غير مسعّرة غير مشمولة)</string>
     <string name="mbbs_no_schedule_rows">لا يوجد تصميم محفوظ في هذا المشروع يُنتج جدول تفريد حديد.</string>
-    <string name="beam_bbs_unavailable_title">جدول تفريد الحديد غير مُصدَر</string>
-    <string name="beam_bbs_unavailable_body">أطوال القطع تعتمد على اشتراطات الخطاطيف والتثبيت والوصلات والتكسيح في إصدار الكود المختار، وهذه الاشتراطات لم يتم التحقق منها بعد، لذلك لا تُعرض أطوال قطع ولا أوزان حديد، ويخلو الرسم وملف PDF من الجدول. أعداد الأسياخ وأقطارها وتباعد الكانات أعلاه لا تتأثر.</string>
+    <string name="bbs_refused_members_title">عناصر مرفوضة في هذا الجدول</string>
+    <string name="bbs_refused_members_body">كل سطر يوضح العنصر والحقل الناقص فيه. العنصر المرفوض ليس له صفوف في الجدول، والجدول لا يستبدل القيمة الناقصة بقيمة افتراضية.</string>
     <string name="column_bbs_lap_not_issued_title">حديد الأعمدة: لا يوجد وصلة تراكب</string>
     <string name="column_bbs_lap_not_issued_body">طول وصلة التراكب دالة في مقاومة الخرسانة والحديد، والتصميم المحفوظ للعمود لا يسجل المقاومة التي صُمم بها. الأسياخ الرئيسية في هذا الجدول بطول دور واحد لكل سيخ، أي أن الحديد أقل بمقدار وصلة تراكب واحدة لكل سيخ. عدد الأسياخ وأقطارها والكانات لا تتأثر.</string>
     <string name="beam_section_unsafe">القطاع غير آمن</string>

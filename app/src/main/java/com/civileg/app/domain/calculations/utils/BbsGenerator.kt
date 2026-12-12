@@ -62,27 +62,149 @@ object BbsGenerator {
 
 
     /**
-     * Beam bar bending schedule. Currently always empty, see the comment in the body.
-     * @param storyHeight_mm Column/beam story height in mm (default 3000mm = 3m)
+     * Beam bar bending schedule, built from the one beam takeoff the sheet and the BOQ use ([BeamSteelTakeoff]).
+     *
+     * The rows are that takeoff's lines, one row per line and each row's weight its own line's, so the schedule total
+     * and the steel weight stored with the design are one arithmetic and cannot drift apart.
+     *
+     * The cover is the design's, read from the saved result ([BeamResult.coverMm]). A record saved before that field
+     * existed carries none, and the schedule refuses that member and names the field: substituting the sheet's 50 mm
+     * would shorten every bar on an ECP or ACI beam designed at 40 by 10 mm at each end, and a schedule that is
+     * quietly short is worse than one that is missing.
+     *
+     * @param fcuMpa [fyMpa] the strengths the beam was designed with, from the saved row's inputs. They reach only the
+     *   12 m stock split; with either missing the bar is scheduled in one piece and [BEAM_BBS_ALLOWANCES] says so.
+     *
+     * A record the takeoff refuses - a missing spacing, an incomplete geometry, a bar with no size - throws
+     * [BeamSteelTakeoff.TakeoffInputException], and the caller names the member and the reason. It never becomes a row
+     * of defaults and never an empty schedule that reads as complete.
      */
-    fun generateBeamBbs(mark: String, result: BeamResult, storyHeight_mm: Double = 3000.0): List<BbsEntry> {
+    fun generateBeamBbs(
+        mark: String,
+        result: BeamResult,
+        fcuMpa: Double? = null,
+        fyMpa: Double? = null
+    ): List<BbsEntry> {
         // ── InputGuard: حراس المدخلات — لا حساب على مدخلات غير صالحة ──
         InputGuard.notBlank("memberMark", mark)
         InputGuard.positive("width", result.width)               // mm
         InputGuard.positive("depth", result.depth)               // mm
+        InputGuard.positive("span", result.span)                 // m
         InputGuard.positive("reinforcementBottom.diameter", result.reinforcementBottom.diameter)
         InputGuard.positive("reinforcementBottom.numBars", result.reinforcementBottom.numBars)
         InputGuard.positive("stirrups.diameter", result.stirrups.diameter)
-        InputGuard.inRange("storyHeight", storyHeight_mm, 1000.0, 20000.0)  // mm
 
-        // No beam schedule is issued. Cutting lengths need verified hook, anchorage, lap and bend rules
-        // for the selected code edition (ECP 203-2020, ACI 318M-14, SBC 304-CR-2018), and the primary
-        // clauses have not been checked against the references. The earlier version applied a flat 9*phi hook
-        // labelled as an ECP clause, a fixed 40 mm cover that disagrees with the 50 mm used by the design and
-        // drawing, a flat 200 mm stirrup hook, and left out the top steel entirely, so it looked like a
-        // complete BBS and was not. Callers (screen, PDF, DXF) already treat an empty list as "no schedule".
-        return emptyList()
+        // The design's own cover, or a refusal that names the field. Never the sheet's.
+        val coverMm = result.coverMm?.takeIf { it > 0.0 } ?: throw BeamBbsInputMissing("coverMm")
+        val takeoff = beamTakeoff(result, coverMm, fcuMpa, fyMpa)
+        return beamScheduleRows(mark, takeoff, result.width, result.depth, coverMm)
     }
+
+    /**
+     * A saved beam record that cannot carry a schedule because a field it needs is missing. [field] is the name of
+     * that field, so the page can say which one: a member is refused by name, not by a sentence nobody can act on.
+     */
+    class BeamBbsInputMissing(val field: String) : IllegalArgumentException(field)
+
+    /**
+     * The takeoff of a saved beam result: the same call, with the same arguments, that the sheet and the BOQ make. A
+     * saved row is not recomputed, so this has to read the result back the way the engine wrote it, or the schedule
+     * total and the stored steel weight would be two numbers for one beam.
+     *
+     * The bent-up bars leave the bottom layer, so mark 1 schedules only the bars that stay there and mark 5 the ones
+     * that are cranked, the same split the sheet's legend prints. The drawn extra of a cranked end is the incline less
+     * the straight run it replaces: rise / sin(a) - rise / tan(a), one per end the drawing cranks.
+     */
+    fun beamTakeoff(
+        result: BeamResult,
+        coverMm: Double,
+        fcuMpa: Double? = null,
+        fyMpa: Double? = null
+    ): BeamSteelTakeoff.Takeoff {
+        val bent = result.bentUp?.takeIf {
+            it.status == com.civileg.app.domain.calculations.beam.BeamBentUpBars.Status.DESIGNED &&
+                it.bentBars.isNotEmpty() &&
+                it.ends != com.civileg.app.domain.calculations.beam.BeamBentUpBars.BentEnds.NONE
+        }
+        val bentUpCount = bent?.bentBars?.size ?: 0
+        val bentUpInclines = when (bent?.ends) {
+            com.civileg.app.domain.calculations.beam.BeamBentUpBars.BentEnds.BOTH -> 2
+            com.civileg.app.domain.calculations.beam.BeamBentUpBars.BentEnds.FIXED_ONLY -> 1
+            else -> 0
+        }
+        val bentUpExtraMm = if (bent != null && bentUpCount > 0 && bentUpInclines > 0) {
+            val angle = Math.toRadians(bent.angleDeg)
+            bentUpInclines * bent.riseMm * (1.0 / kotlin.math.sin(angle) - 1.0 / kotlin.math.tan(angle))
+        } else 0.0
+        return BeamSteelTakeoff.of(
+            spanMm = result.span * 1000.0,
+            widthMm = result.width,
+            depthMm = result.depth,
+            coverMm = coverMm,
+            bottomDiaMm = result.reinforcementBottom.diameter.toDouble(),
+            bottomCount = (result.reinforcementBottom.numBars - bentUpCount).coerceAtLeast(0),
+            topDiaMm = result.reinforcementTop.diameter.toDouble(),
+            topCount = result.reinforcementTop.numBars,
+            stirrupDiaMm = result.stirrups.diameter.toDouble(),
+            stirrupLegs = result.stirrups.numLegs,
+            // The same three stirrup inputs the sheet passes (ElementDxfDrawings.beamSheet), so the schedule's stirrup
+            // count is the count the drawing shows. A zone of 0 is the takeoff's own L/4 fallback, printed as derived.
+            supportSpacingMm = if (result.stirrups.spacingAtSupport > 0.0) result.stirrups.spacingAtSupport
+                else result.stirrups.spacing,
+            midSpacingMm = result.stirrups.spacing,
+            supportZoneMm = result.stirrups.condensationZoneLength,
+            code = result.code.name,
+            fyMpa = fyMpa ?: 0.0,
+            fcuMpa = fcuMpa ?: 0.0,
+            bentUpCount = bentUpCount,
+            bentUpDiaMm = bent?.barDiaMm ?: 0.0,
+            bentUpExtraMm = bentUpExtraMm
+        )
+    }
+
+    /**
+     * One schedule row per takeoff line, and every row's weight is its own line's weight, so the rows add up to the
+     * takeoff total by construction rather than by a second multiplication.
+     *
+     * Shape codes: 0 straight (marks 1, 2, and the internal stirrup legs 4, whose cut is one straight leg), 51 the
+     * closed stirrup with its 135 degree hooks (mark 3), the same code the column schedule gives a tie.
+     */
+    fun beamScheduleRows(
+        mark: String,
+        takeoff: BeamSteelTakeoff.Takeoff,
+        widthMm: Double,
+        depthMm: Double,
+        coverMm: Double
+    ): List<BbsEntry> = takeoff.lines.map { line ->
+        val dia = Math.round(line.diameterMm).toInt()
+        if (line.mark == "3") {
+            BbsEntry(
+                memberMark = mark, barMark = line.mark, diameter = dia,
+                shapeCode = 51, count = line.count,
+                lengthA = widthMm - 2.0 * coverMm, lengthB = depthMm - 2.0 * coverMm,
+                totalLengthPerBar = line.cutMm, totalWeightKg = line.kg
+            )
+        } else {
+            BbsEntry(
+                memberMark = mark, barMark = line.mark, diameter = dia,
+                shapeCode = 0, count = line.count,
+                lengthA = line.cutMm, totalLengthPerBar = line.cutMm, totalWeightKg = line.kg
+            )
+        }
+    }
+
+    /**
+     * What the beam schedule covers and what it does not, for any surface that prints it beside the table. It is one
+     * sentence about the cut the rows actually carry, so a reader can check the total against the bars: the cut is the
+     * span less cover at each end, with no end hook, no anchorage extension and no curtailment added, and the only
+     * splice in a row is the 12 m stock split under ECP.
+     */
+    const val BEAM_BBS_ALLOWANCES =
+        "Cut length is the span less cover at each end; no end hook, no anchorage extension and no curtailment is " +
+            "added, so a bar is scheduled as the drawing draws it. A bar longer than the 12 m stock is split with one " +
+            "lap splice of 1.3 x lb (ECP 203-2025 4-2-5-4-1) under ECP; under ACI 318 and SBC 304 no splice is added " +
+            "and the bar is scheduled in one piece. The 12 m stock length is the project's own commercial length, not " +
+            "a code value."
 
     /**
      * What the column schedule's allowances are, for any surface that prints it beside the table. The tie hooks are
@@ -109,10 +231,6 @@ object BbsGenerator {
     /** Whether a lap can be issued for these strengths. False is the state [columnBbsWithheld] explains in words. */
     fun columnLapIssued(fcuMpa: Double?, fyMpa: Double?): Boolean =
         fcuMpa != null && fyMpa != null && fcuMpa > 0.0 && fyMpa > 0.0
-
-    /** Why [generateBeamBbs] returns no schedule; shown to the user next to the missing table. */
-    const val BEAM_BBS_UNAVAILABLE_REASON =
-        "Beam bar bending schedule not issued: cutting lengths (hooks, anchorage, laps, bends) have no verified code basis yet."
 
     /**
      * Generates a Bar Bending Schedule for a designed Column.
