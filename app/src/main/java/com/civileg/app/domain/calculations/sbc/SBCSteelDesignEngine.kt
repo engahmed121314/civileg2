@@ -131,7 +131,7 @@ class SBCSteelDesignEngine {
         val sectionClassification: SectionClassification,
         val isSafe: Boolean,
         val warnings: List<String>,
-        val codeNotes: List<String>
+        val codeNotes: List<String>,
         val warningsEn: List<String> = emptyList(),
         val codeNotesEn: List<String> = emptyList()
     ) : Parcelable
@@ -165,7 +165,7 @@ class SBCSteelDesignEngine {
         val sectionClassification: SectionClassification,
         val isSafe: Boolean,
         val warnings: List<String>,
-        val codeNotes: List<String>
+        val codeNotes: List<String>,
         val warningsEn: List<String> = emptyList(),
         val codeNotesEn: List<String> = emptyList()
     ) : Parcelable
