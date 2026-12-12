@@ -200,9 +200,19 @@ class FlatSlabSampleUiTest {
             expectGauge("1s")
             k.tapClickable((k.L("Plan View") or hasText("مسقط أفقي"))); k.shot("1s-plan"); k.tapClickable(k.L("View All"))
         }
+        // The three ACI cases carry hand numbers, not values read off a run. ACI 318's gravity pair is 1.2D + 1.6L, so
+        // D = 25h + 2, wu = 1.2D + 1.6 x 3.0 and Q = wu x 6.0 x 7.5. The moment-transfer term is Msc = 0.035 x qLu x l2 x ln^2
+        // with qLu = 1.6 x 3.0 = 4.80, i.e. 39.51 + 50.81 = 90.33 kN.m, and the corner stress is
+        // v = Q/(bo d) + 0.4 x 90.33e6 x (b1/2)/J, with J = 3.3696e10 at h 250, 1.0294e10 at 150, 5.3108e10 at 300 mm4.
+        //   h 250: wu 14.70, Q 661.5 kN, bo d 522,276: v = 1.2666 + 0.3287 = 1.5952 -> Vu 833.1 kN; phi Vc 708.0 kN.
+        //   h 150: wu 11.70, Q 526.5 kN, bo d 231,876: v = 2.2706 + 0.9003 = 3.1709 -> Vu 735.3 kN; phi Vc 314.3 kN.
+        //   h 300: wu 16.20, Q 729.0 kN, bo d 697,476: v = 1.0452 + 0.2255 = 1.2707 -> Vu 886.3 kN; phi Vc 945.5 kN.
+        // The live deflection is the cracked-section chain of 24.2.3: Ec = 4700 sqrt(f'c) = 25,746 MPa, Mcr by 24.2.3.5b,
+        // Icr at the designed bar areas, Ie by 24.2.3.5a averaged over the positive and negative sections by 24.2.3.6:
+        // 1.54 mm at h 250, 19.22 mm at 150 and 0.43 mm at 300, against l/360 = 20.83 mm on the 7.5 m span.
         k.step("1-aci") {
             k.tapClickable(hasText("ACI 318")); design("1a")
-            k.expect("1a", "931.6 / 708.0 kN", "1.52", "ACI 318-14 evaluated from SBC 304-CR-18 text")
+            k.expect("1a", "833.1 / 708.0 kN", "1.54", "ACI 318-14 evaluated from SBC 304-CR-18 text")
             expectGauge("1a")
         }
         k.step("2-ecp-unsafe") {
@@ -214,7 +224,7 @@ class FlatSlabSampleUiTest {
             utilisationMatches("2-ecp-failing", k.lastDump, pdfText("2-ecp-failing"))
         }
         k.step("2-sbc") { k.tapClickable(hasText("SBC 304")); design("2s"); k.expect("2s", "813.6 / 314.3", "FAIL", "17.96", "20.83") }
-        k.step("2-aci") { k.tapClickable(hasText("ACI 318")); design("2a"); k.expect("2a", "813.6 / 314.3", "FAIL", "17.96", "20.83") }
+        k.step("2-aci") { k.tapClickable(hasText("ACI 318")); design("2a"); k.expect("2a", "735.3 / 314.3", "FAIL", "19.22", "20.83") }
         k.step("3-ecp-pair") {
             k.tapClickable(hasText("ECP 203")); k.setField("Slab Thk (mm)", "250"); design("3a"); k.expect("3a", "10.06")
             k.setField("Slab Thk (mm)", "300"); design("3b"); k.expect("3b", "936.7 / 1017.3 kN", "6.23"); k.shot("3b-viewall")
@@ -226,7 +236,7 @@ class FlatSlabSampleUiTest {
         }
         k.step("3-aci") {
             k.tapClickable(hasText("ACI 318")); design("3ac")
-            k.expect("3ac", "995.1 / 945.5 kN", "0.43"); expectGauge("3ac")
+            k.expect("3ac", "886.3 / 945.5 kN", "0.43"); expectGauge("3ac")
         }
         k.finish()
     }

@@ -21,24 +21,25 @@ class ACIFlatSlabClauseTest {
         // Section (22.6.4.1 a, d/2 from the column): b1 = b2 = 400 + 213 = 613 mm, bo = 4 x 613 = 2452 mm, bo d = 522,276 mm2.
         // vc, Table 22.6.5.2: min(0.33 sqrt(f'c) = 0.33 x 5.477 = 1.807; 0.17 (1 + 2/beta) sqrt(f'c) = 0.17 x 3 x 5.477 = 2.793;
         //   0.083 (2 + alpha_s d / bo) sqrt(f'c) = 0.083 x (2 + 40 x 213 / 2452 = 5.475) x 5.477 = 2.489) = 1.807 MPa.
-        //   phi Vc = 0.75 x 1.807 x 522,276 = 707.8 kN (phi = 0.75, Table 21.2.1 b).
+        //   phi Vc = 0.75 x 1.8075 x 522,276 = 708.0 kN (phi = 0.75, Table 21.2.1 b).
         // Moment transfer (8.10.7.2, equal spans): Msc = 0.035 x qLu x l2 x ln^2, qLu = 1.6 x 3 = 4.80.
         //   X: 0.035 x 4.80 x 7.5 x 5.6^2 = 39.51 kN.m; Y: 0.035 x 4.80 x 6.0 x 7.1^2 = 50.81 kN.m; sum 90.33 kN.m.
         // gamma_v = 1 - 1/(1 + 2/3 sqrt(b1/b2)) = 0.4 (8.4.4.2.2). J = d b1^3/6 + b1 d^3/6 + d b2 b1^2/2 = 8.177e9 + 0.987e9 + 24.532e9 = 3.3696e10 mm4 (R22.6.5.1).
-        // Stress at the corner (absolute-value sum): v = 661.5e3 / 522,276 + 0.4 x 90.33e6 x 306.5 / 3.3696e10 = 1.2654 + 0.3286 = 1.5941 MPa
-        //   -> equivalent Vu = 1.5941 x 522,276 = 832.5 kN > phi Vc = 707.8 kN: studs still required.
-        // Studs (22.6.8, Table 22.6.6.1: vc,stud = 0.25 sqrt(f'c) = 1.369 MPa): 6 per line @ 155 mm. vs required = 1.5941/0.75 - 1.369 = 0.756 MPa.
-        //   phi12: Av = 6 x 113.10 = 678.6 mm2, vs = 678.6 x 400 / (155 x 2452) = 0.714 MPa < 0.756 -> too light.
-        //   phi14: Av = 6 x 153.94 = 923.6 mm2, vs = 923.6 x 400 / (155 x 2452) = 0.972 MPa >= 0.756, and Av/s = 5.96 >= 0.17 sqrt(f'c) bo / fyt = 5.71 (22.6.8.3).
-        //   phi Vn = 0.75 x (1.369 + 0.972) x 522,276 = 917.1 kN >= 832.5 kN. Cap 0.66 sqrt(f'c) = 3.615 MPa (Table 22.6.6.2) >= 1.594 MPa.
+        // Stress at the corner (absolute-value sum): v = 661.5e3 / 522,276 + 0.4 x 90.33e6 x 306.5 / 3.3696e10 = 1.2666 + 0.3286 = 1.5952 MPa
+        //   -> equivalent Vu = 1.5952 x 522,276 = 833.1 kN > phi Vc = 708.0 kN: studs still required.
+        // Studs (22.6.8, Table 22.6.6.1: vc,stud = 0.25 sqrt(f'c) = 1.369 MPa): 6 per line @ 155 mm. vs required = 1.5952/0.75 - 1.369 = 0.758 MPa.
+        //   phi12: Av = 6 x 113.10 = 678.6 mm2, vs = 678.6 x 400 / (155 x 2452) = 0.714 MPa < 0.758 -> too light.
+        //   phi14: Av = 6 x 153.94 = 923.6 mm2, vs = 923.6 x 400 / (155 x 2452) = 0.972 MPa >= 0.758, and Av/s = 5.96 >= 0.17 sqrt(f'c) bo / fyt = 5.71 (22.6.8.3).
+        //   phi Vn = 0.75 x (1.369 + 0.972) x 522,276 = 917.1 kN >= 833.1 kN. Cap 0.66 sqrt(f'c) = 3.615 MPa (Table 22.6.6.2) >= 1.595 MPa.
         //   The layout drops from phi16 to phi14 because the demand fell with the pair; the verdict does not move.
-        // The numbers equal the SBC engine's because ACI uses the SBC load case and the same clauses.
+        // The capacities are the SBC engine's (same clauses, same section); the demand is not, because ACI's pair is lighter
+        // than SBC's 1.4D + 1.7L.
         val r = engine.design(FlatSlabInput())
-        // Concrete only: Vu 931.6 > phi Vc 707.8, so studs are needed. The comparison is an informational row (never a verdict);
+        // Concrete only: Vu 833.1 > phi Vc 708.0, so studs are needed. The comparison is an informational row (never a verdict);
         // the verdict row is the with-studs one below.
         val conc = check(r, "Punching, concrete only (Table 22.6.5.2): studs required")
-        assertEquals(832.5, conc.calculated, 832.5 * 0.01)
-        assertEquals(707.8, conc.limit, 707.8 * 0.01)
+        assertEquals(833.1, conc.calculated, 833.1 * 0.01)
+        assertEquals(708.0, conc.limit, 708.0 * 0.01)
         assertFalse(conc.passed)
         assertTrue(conc.informational)
         assertTrue(r.safetyChecks.none { it.name == "Punching Shear" })
