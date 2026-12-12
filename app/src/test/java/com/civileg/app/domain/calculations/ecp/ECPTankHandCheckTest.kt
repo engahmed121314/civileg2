@@ -20,7 +20,8 @@ import org.junit.Test
  *     As,flex = 45.05e6/(0.83*(420/1.15)*252.3) = 589.0 mm2 ; face minimum = max(0.1875% band (4-3-2-7),
  *       Table 6-14 tension face 0.18%, half of the Table 6-14 0.40% two-face total = 0.20%) = 0.20% -> 600 governs
  *     n = 6 -> spacing 160 -> provided 706.9
- *     horizontal: max(562.5, 5Φ10 = 392.7) = 562.5 -> Φ10 n = 8, spacing 120
+ *     horizontal: max(562.5, 5Φ10 = 392.7) = 562.5 -> Φ10 n = 8, spacing 120 (cap min(15x12, 200) = 180);
+ *       both faces 0.436% of b·t against the clause 6-5-2-2 total floor of 0.25%
  *     shear: Vu = 1.4*9.81*2.7^2/2 = 50.06 ; Vc = 0.16*sqrt(30/1.5)*1000*259/1000 = 185.3
  *   Base floor: tf = 5000/16 = 312.5 -> 325 ; wf = 0.325*25 + 9.81*2.7 = 34.61 kN/m2 ; alpha = 0.5 (square)
  *     M_span = 0.5*34.61*25/8 - 32.18 = 21.90 ; M_support = 32.18 -> governs ; Mu = 45.05
@@ -70,6 +71,19 @@ class ECPTankHandCheckTest {
     @Test fun wallHorizontalSteelIsTheSourcedMinimum() {
         assertEquals(10.0, r.wallReinforcement.tiesDiameter, 1e-9)
         assertEquals(120.0, r.wallReinforcement.tiesSpacing, 1e-9)
+    }
+
+    @Test fun wallHorizontalClause6522() {
+        // Total of the two faces: 2 x 654.5 / (1000 x 300) = 0.436% against the clause 6-5-2-2 floor of 0.25%.
+        val both = check(r, "Wall Horizontal Steel, Both Faces")
+        assertEquals(0.25, both.limit, 1e-9)
+        assertEquals(0.4363, both.value, 5e-4)
+        assertTrue(both.isSafe)
+        // Spacing ceiling is 15 x the 12 mm vertical bar = 180 mm, below the clause's 200 mm; the chosen 120 mm passes.
+        val sp = check(r, "Wall Horizontal Spacing")
+        assertEquals(180.0, sp.limit, 1e-9)
+        assertEquals(120.0, sp.value, 1e-9)
+        assertTrue(sp.isSafe)
     }
 
     @Test fun wallShear() {

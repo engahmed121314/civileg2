@@ -305,10 +305,35 @@ class ECPTank : TankDesign {
         val asProvided = des.asProvided
         val barsPerMeter = ceil(1000.0 / spacing).toInt()
 
-        // Horizontal steel, each face: rho_min*b*t
-        val asHorizontal = max(rhoMinSection3(wallThickness) * b * wallThickness, 5.0 * PI * 10.0 * 10.0 / 4.0)  // >= 5Φ10/m secondary steel (the tank design notes)
-        val (hBarDia, hSpacing) = selectBarsSafeECP(asHorizontal)
+        // Horizontal steel, ECP 203-2025 clause 6-5-2-2: the TOTAL of the two faces is not less than 0.25 % of the gross
+        // section at fy >= 350 (0.30 % at fy 240); the bar diameter is not less than 0.25 x the vertical bar diameter and
+        // not less than 8 mm (5 mm for welded mesh); the spacing is not more than 15 x the vertical bar diameter or 200 mm,
+        // whichever is smaller. The 4-3-2-7 band still applies to each face on its own.
+        val rhoHorizontalTotal = horizontalTotalMin(fy)
+        val asHorizontalFace = max(
+            max(rhoMinSection3(wallThickness) * b * wallThickness, rhoHorizontalTotal * b * wallThickness / 2.0),
+            5.0 * PI * 10.0 * 10.0 / 4.0   // >= 5Φ10/m secondary steel (the tank design notes)
+        )
+        val hDiaMin = max(8.0, 0.25 * barDiameter)
+        val hBarDia = max(selectBarsSafeECP(asHorizontalFace).first, hDiaMin)
+        val hBarArea = PI * hBarDia * hBarDia / 4.0
+        val hSpacingCap = min(15.0 * barDiameter, 200.0)
+        val hCount = max(5, ceil(asHorizontalFace / hBarArea).toInt())
+        val hSpacing = min((1000.0 / hCount).let { floor(it / 10.0) * 10.0 }, hSpacingCap)
         val hBarsPerMeter = ceil(1000.0 / hSpacing).toInt()
+        val asHorizontalProvided = (1000.0 / hSpacing) * hBarArea
+        val rhoHorizontalBothFaces = 2.0 * asHorizontalProvided / (b * wallThickness)
+        safetyChecks.add(TankSafetyCheck(
+            "Wall Horizontal Steel, Both Faces", rhoHorizontalBothFaces * 100.0, rhoHorizontalTotal * 100.0, "%",
+            rhoHorizontalBothFaces >= rhoHorizontalTotal - 1e-9,
+            "ECP 203-2025 clause 6-5-2-2: total horizontal steel of the two faces not less than 0.25% (fy >= 350) or 0.30% (fy 240) of b·t",
+            direction = CheckDirection.MINIMUM
+        ))
+        safetyChecks.add(TankSafetyCheck(
+            "Wall Horizontal Spacing", hSpacing, hSpacingCap, "mm",
+            hSpacing <= hSpacingCap + 1e-9,
+            "ECP 203-2025 clause 6-5-2-2: spacing not more than 15 x the vertical bar diameter or 200 mm, whichever is smaller; horizontal bar diameter not less than ${hDiaMin.toInt()} mm"
+        ))
 
         val qcu = 0.16 * sqrt(fcu / GAMMA_C)  // ECP 203-2025 Eq 4-29 (printed 4-19)
         val vuWall = maxShear * LOAD_FACTOR_RECT
@@ -357,7 +382,7 @@ class ECPTank : TankDesign {
         codeNotes.add("As = Mu/(βcr·fy/γs·z), βcr = ${"%.2f".format(des.beta)} (ECP 203-2025 Table 4-14/4-15); cover ${cover.toInt()} mm (Table 2-21 over Table 4-13)")
         codeNotes.add("Vertical, each face: ${barsPerMeter}Ø${barDiameter.toInt()} @ ${spacing.toInt()}mm = ${"%.3f".format(rho * 100)}%; minimum for the face ${"%.3f".format(rhoFaceMin * 100)}% (ECP 203-2025 clause 4-3-2-7, Table 6-14 tension face, half the 0.40% two-face total)")
         codeNotes.add("Vertical, both faces: ${"%.3f".format(rhoBothFaces * 100)}% of b·t, not less than 0.40% (ECP 203-2025 Table 6-14 bending row footnote)")
-        codeNotes.add("Horizontal (each face, ρmin·b·t): ${hBarsPerMeter}Ø${hBarDia.toInt()} @ ${hSpacing.toInt()}mm")
+        codeNotes.add("Horizontal, each face: ${hBarsPerMeter}Ø${hBarDia.toInt()} @ ${hSpacing.toInt()}mm = ${"%.3f".format(asHorizontalProvided / (b * wallThickness) * 100)}%; both faces ${"%.3f".format(rhoHorizontalBothFaces * 100)}% of b·t (ECP 203-2025 clause 6-5-2-2: total not less than ${"%.2f".format(rhoHorizontalTotal * 100)}%, bar diameter not less than ${hDiaMin.toInt()} mm, spacing not more than ${hSpacingCap.toInt()} mm)")
 
         return ReinforcementResult(
             astRequired = asRequired,
@@ -607,6 +632,12 @@ class ECPTank : TankDesign {
 
     /** ECP 203-2025 Table 6-14, bending row footnote: the total of the two faces is not less than 0.40 %. */
     internal fun table614BothFacesTotal(): Double = 0.0040
+
+    /**
+     * ECP 203-2025 clause 6-5-2-2: the TOTAL horizontal steel of a wall is not less than 0.30 % of the gross section at
+     * fy = 240 and 0.25 % at fy >= 350. A grade between 240 and 350 takes the mild column (onerous): an app decision.
+     */
+    internal fun horizontalTotalMin(fy: Double): Double = if (fy < 350.0) 0.0030 else 0.0025
 
     /**
      * The minimum for the vertical bars of one wall face: the 4-3-2-7 band, the Table 6-14 tension-face value, and half of
