@@ -117,74 +117,15 @@ class TankViewModel @Inject constructor(
         }
     }
 
-    /** Standalone DXF sheet for the current tank design (null when no result). */
-    /** Code lines printed in the sheet notes. Each names the clause or table the engine used, or says it is not a located clause. */
-    private fun tankCodeRefs(res: com.civileg.app.domain.calculations.utils.CalculatorEngine.TankResult): List<String> {
-        val rectangular = res.type.name.contains("RECTANGULAR")
-        return when (res.code) {
-            com.civileg.app.domain.entities.DesignCode.ECP -> listOfNotNull(
-                "COVER: ECP 203-2025 TABLE 4-13 (SECTION 3, WATER-RETAINING).",
-                "LIQUID LOAD FACTOR 1.4: ECP 203-2025 EQ 3-3.".takeIf { rectangular },
-                "MIN STEEL PER FACE AND DIRECTION: APP VALUE, ECP 203-2025 TABLE 6-14 HAS NO THICKNESS RULE.".takeIf { rectangular },
-                "MIN STEEL: APP VALUE, ECP 203-2025 CLAUSE NOT LOCATED.".takeIf { !rectangular },
-                "CRACK CONTROL BETA-CR: ECP 203-2025 TABLES 4-14 / 4-15.".takeIf { rectangular },
-                "CRACK WIDTH CHECK NOT COMPUTED (NO LOCATED CLAUSE).".takeIf { !rectangular }
-            )
-            com.civileg.app.domain.entities.DesignCode.SBC -> listOf(
-                "FLUID LOAD FACTOR 1.4: SBC 304-CR-18 5.3.7(a).",
-                "MIN STEEL: APP VALUE, NO SBC TANK RULE LOCATED."
-            )
-            else -> listOf(
-                "FLUID LOAD FACTOR 1.4: ACI 318-14 5.3.7(a).",
-                "MIN FLEXURAL STEEL: ACI 318-14 9.6.1.2.",
-                "MIN STEEL: APP VALUE, NO ACI 350 TANK RULE LOCATED."
-            )
-        }
-    }
-
     /**
-     * The sheet title in words, not the type's display label read as two nouns: "TANK Rectangular Ground" reads as
-     * a label assembled from enum values, which is what it was.
+     * Standalone DXF sheet for the current tank design (null when no result, or when the saved row predates the
+     * recorded cover). The sheet's clause lines come off the result (TankSheet.codeNotes), not from a list kept here.
      */
-    private fun tankSheetTitle(type: com.civileg.app.domain.calculations.utils.CalculatorEngine.TankType): String =
-        when (type) {
-            com.civileg.app.domain.calculations.utils.CalculatorEngine.TankType.RECTANGULAR_GROUND ->
-                "RECTANGULAR GROUND WATER TANK"
-            com.civileg.app.domain.calculations.utils.CalculatorEngine.TankType.CIRCULAR_GROUND ->
-                "CIRCULAR GROUND WATER TANK"
-            com.civileg.app.domain.calculations.utils.CalculatorEngine.TankType.RECTANGULAR_ELEVATED ->
-                "RECTANGULAR ELEVATED WATER TANK"
-            com.civileg.app.domain.calculations.utils.CalculatorEngine.TankType.CIRCULAR_ELEVATED ->
-                "CIRCULAR ELEVATED WATER TANK"
-            com.civileg.app.domain.calculations.utils.CalculatorEngine.TankType.UNDERGROUND ->
-                "RECTANGULAR UNDERGROUND WATER TANK"
-            com.civileg.app.domain.calculations.utils.CalculatorEngine.TankType.CIRCULAR_UNDERGROUND ->
-                "CIRCULAR UNDERGROUND WATER TANK"
-        }
-
     fun buildDxfDrawing(view: com.civileg.app.utils.ElementDxfDrawings.SheetView = com.civileg.app.utils.ElementDxfDrawings.SheetView.ALL): com.civileg.app.utils.DxfDrawable? {
         val res = _result.value ?: return null
-        if (res.coverMm <= 0.0) return null  // cover not recorded: no sheet, the screen keeps its fallback
-        val base = res.baseReinforcement
-        val baseCount = if (base.spacing > 0.0) Math.round(1000.0 / base.spacing).toInt() else base.numBars
-        return com.civileg.app.utils.ElementDxfDrawings.tankSection(
-            title = tankSheetTitle(res.type),
-            widthMm = res.width * 1000.0,
-            heightMm = res.height * 1000.0,
-            wallThicknessMm = res.wallThickness,
-            coverMm = res.coverMm,
-            barDiaMm = res.wallVerticalBar.diameter.toDouble(),
-            barSpacingMm = res.wallVerticalBar.spacing,
-            baseThicknessMm = res.baseThickness,
-            baseBars = if (baseCount > 0) com.civileg.app.utils.ElementDxfDrawings.BarsPerM(base.diameter.toDouble(), baseCount) else null,
-            wallHDiaMm = res.wallHorizontalBar.diameter.toDouble().takeIf { it > 0.0 },
-            wallHSpacingMm = res.wallHorizontalBar.spacing.takeIf { it > 0.0 },
-            view = view,
-            waterDepthMm = (res.height - 0.3) * 1000.0,   // the engine's water depth = height - 300 mm freeboard
-            basePressureKpa = res.waterPressure,
-            codeRefs = tankCodeRefs(res),
-            warnings = com.civileg.app.domain.calculations.exportWarnings(res.warnings, res.warningsEn)
-        )
+        // The sheet is built from the result alone, in TankSheet, so the DXF and the report print one list of clauses.
+        // The title stays the words this view model already used, passed in rather than changed by the move.
+        return com.civileg.app.utils.TankSheet.drawing(res, view, tankSheetTitle(res.type))
     }
 
     /** Export just the CAD drawing (no PDF) for the current design. */
@@ -279,6 +220,8 @@ class TankViewModel @Inject constructor(
                     titleAr = "تقرير تصميم خزان - $tankTypeEn",
                     // The report's findings, in English, in the section the screen's card mirrors.
                     inputWarnings = _validationReport.value?.warningsEn.orEmpty(),
+                    // The same clause lines the DXF notes carry: one list, so the report and the sheet cannot disagree.
+                    designNotes = com.civileg.app.utils.TankSheet.codeNotes(res),
                     titleEn = "Tank Design Report — $tankTypeEn",
                     subtitle = "Code: $codeName  •  ${String.format("%.2f", res.length)}×${String.format("%.2f", res.width)}×${String.format("%.2f", res.height)}m",
                     designType = "Tank ($tankTypeEn)",

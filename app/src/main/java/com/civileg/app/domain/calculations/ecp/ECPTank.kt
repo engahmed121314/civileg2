@@ -219,6 +219,20 @@ class ECPTank : TankDesign {
         if (isUnderground) recommendations.add("توفير طبقة ردم نظيفة حول الخزان")
         if (wallThickness > 350) recommendations.add("اعتبار استخدام سائل إضافي بلاستيكي (Superplasticizer) للقذف")
 
+        // The clause lines the sheet and the report print: only rules this run applied, plus the one model that is the
+        // app's own. Each is a clause or table number, never a page.
+        val codeRefs = mutableListOf(
+            "COVER ${tankCover(fcu).toInt()} mm: ECP 203-2025 TABLE 2-21 (CONCRETE IN NEAR-CONTINUOUS WETTING AND DRYING), ABOVE TABLE 4-13 SECTION 3.",
+            "LIQUID LOAD FACTOR 1.40: ECP 203-2025 EQ 3-3.",
+            "WALL MINIMUM STEEL: ECP 203-2025 CLAUSE 4-3-2-7 ITEM 1 (BAND PER FACE, EACH DIRECTION).",
+            "CRACK CONTROL: ECP 203-2025 TABLES 4-14 / 4-15 (SERVICE STEEL STRESS), NOT A CRACK-WIDTH CALCULATION.",
+            "SHEAR: ECP 203-2025 EQ 4-29.",
+            "BASE MINIMUM STEEL: ECP 203-2025 CLAUSE 4-3-2-7 ITEM 1 (TOP FACE) AND ITEM 2 (BOTTOM FACE, 0.15%)."
+        )
+        if (isCircular) {
+            codeRefs.add("CIRCULAR WALL AND BASE MODEL (HOOP TENSION, t = H/12, M = gw h^3/15) IS THE APP'S OWN MODEL, NOT A CODE RULE.")
+        }
+
         return TankResult(
             wallThickness = wallThickness,
             baseThickness = baseThickness,
@@ -253,7 +267,8 @@ class ECPTank : TankDesign {
             recommendations = recommendations,
             safetyChecks = safetyChecks,
             warnings = warnList.map { it.display }, warningsEn = warnList.map { it.en },
-            coverMm = tankCover(fcu)
+            coverMm = tankCover(fcu),
+            codeRefs = codeRefs
         )
     }
 
