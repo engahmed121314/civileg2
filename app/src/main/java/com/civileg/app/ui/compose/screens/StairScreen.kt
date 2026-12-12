@@ -517,6 +517,10 @@ fun StairScreen(
                                 AppButton(
                                     label = stringResource(R.string.st_refusal_record),
                                     onClick = { viewModel.exportRefusalRecord(context) { } },
+                                    // The page swaps its design exports for this one when the run is refused, so the
+                                    // artifact case cannot ask for pdf_report here: this control is the refusal's own
+                                    // export, and it carries a handle the page owns.
+                                    modifier = Modifier.testTag("stair_refusal_record"),
                                     enabled = !isExporting,
                                     loading = isExporting,
                                     icon = Icons.Default.PictureAsPdf
