@@ -748,11 +748,22 @@ class SBCAdvancedBeam {
         val capacity = PHI_FLEXURE * astProvided * fy * effectiveDepth / (tan(thetaDesignRad) * 1e6)  // kN
         val utilizationRatio = if (capacity > 0) Vu / capacity else 2.0
 
+        // === حد أبعاد القص - SBC 304-CR-18 9.9.2.1 ===
+        // 9.9.2.1 (ص 72): "Deep beam dimensions shall be selected such that: Vu <= φ0.83√f'c bw d". It is the only
+        // ceiling chapter 9 puts on a deep beam, and it is a limit on the factored demand, so it can refuse a
+        // section but never qualify one.
+        val shearCeilingKn = deepBeamShearCeilingKn(fcPrime, width, effectiveDepth)
+        codeNotes.add("SBC 304-CR-18 9.9.2.1: Vu = ${"%.1f".format(Vu)} kN against φ0.83√f'c bw d = ${"%.1f".format(shearCeilingKn)} kN")
+        require(Vu <= shearCeilingKn) {
+            "SBC 304-CR-18 9.9.2.1: Vu = ${"%.1f".format(Vu)} kN exceeds φ0.83√f'c bw d = ${"%.1f".format(shearCeilingKn)} kN, so the section is inadequate and the depth must increase. / " +
+                "البند 9.9.2.1: Vu = ${"%.1f".format(Vu)} ك.ن يزيد عن φ0.83√f'c bw d = ${"%.1f".format(shearCeilingKn)} ك.ن، فالقطاع غير كافٍ ويجب زيادة العمق."
+        }
+
         // === تسليح القص للكمرة العميقة ===
-        // Vc للكمرة العميقة = 2.5 × λ × √(fc') × bw × d (معزز)
-        // لكن SBC 304 §18.10 يحدد Vn ≤ 0.66 × √(fc') × bw × d
-        val VcDeep = 2.5 * LAMBDA * sqrt(fcPrime.coerceAtLeast(1.0)) * width * effectiveDepth / 1000.0  // kN
-        val VsMax = 0.66 * sqrt(fcPrime.coerceAtLeast(1.0)) * width * effectiveDepth / 1000.0  // kN
+        // Chapter 9 gives no Vc for a deep beam. 9.9.1.2 requires the design to account for the nonlinear
+        // distribution of longitudinal strain over the depth, and 9.9.1.3 deems a strut-and-tie model in accordance
+        // with Chapter 23 to satisfy it. This page does not implement that model, so it produces no shear strength:
+        // the minima below are the 9.9.3.1 side-face steel, and the strength fields of the result stay empty.
 
         // اختيار كانات الكمرة العميقة
         val stirrupDia = 10.0  // mm
@@ -809,17 +820,22 @@ class SBCAdvancedBeam {
         )
 
         val shearResult = ShearReinforcementResult(
-            concreteShearCapacity = VcDeep,
             requiredArea = minVertReinfPerFace,
             providedArea = stirrupArea * 1000.0 / stirrupSpacing,
             requiredShearReinforcement = minVertReinfPerFace,
             providedShearReinforcement = stirrupArea * 1000.0 / stirrupSpacing,
             stirrupDiameter = stirrupDia,
             stirrupSpacing = stirrupSpacing,
-            isSafe = Vu <= PHI_SHEAR * (VcDeep + VsMax),
-            utilizationRatio = if ((VcDeep + VsMax) > 0) Vu / (PHI_SHEAR * (VcDeep + VsMax)) else 2.0,
+            // No verdict and no strength: the shear design of a deep beam needs strut-and-tie.
+            isSafe = false,
+            utilizationRatio = 0.0,
+            notComputed = ShearNotComputedReason.DEEP_BEAM_STRUT_AND_TIE,
             warnings = listOf(),
-            codeNotes = listOf("SBC 304 §9.9: Deep Beam Shear Provisions")
+            codeNotes = listOf(
+                "SBC 304-CR-18 9.9.1.2: a deep beam is designed taking into account the nonlinear distribution of longitudinal strain over the depth",
+                "SBC 304-CR-18 9.9.1.3: a strut-and-tie model in accordance with Chapter 23 is deemed to satisfy 9.9.1.2",
+                "SBC 304-CR-18 9.9.2.1: the dimensional limit Vu <= φ0.83√f'c bw d is checked. The shear design itself needs strut-and-tie, which this page does not implement"
+            )
         )
 
         return AdvancedBeamResult(
@@ -1658,6 +1674,17 @@ class SBCAdvancedBeam {
                     "Ld_req=${"%.0f".format(ldRequired)}mm)"
         )
     }
+
+    // ========================================================================
+    //  حد أبعاد القص للكمرة العميقة - SBC 304-CR-18 9.9.2.1
+    // ========================================================================
+
+    /**
+     * SBC 304-CR-18 9.9.2.1, printed page 72: "Deep beam dimensions shall be selected such that:
+     * Vu <= φ0.83√f'c bw d". This is the right-hand side in kN, with φ the shear reduction factor of 21.2.
+     */
+    fun deepBeamShearCeilingKn(fcPrimeMpa: Double, widthMm: Double, effectiveDepthMm: Double): Double =
+        PHI_SHEAR * 0.83 * sqrt(fcPrimeMpa.coerceAtLeast(1.0)) * widthMm * effectiveDepthMm / 1000.0
 
     // ========================================================================
     //  فحص عرض الجناح الفعال لكمرة تي - SBC 304 البند 6.3.2.1
