@@ -1717,9 +1717,11 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                                         listOf("CLASS_A", "CLASS_B", "CLASS_C").forEach { cls ->
                                             DropdownMenuItem(
                                                 text = { AppText(when (cls) {
-                                                    "CLASS_A" -> "الفئة أ (سطح نظيف)"
-                                                    "CLASS_B" -> "الفئة ب (رملي / منزوع الصدأ)"
-                                                    "CLASS_C" -> "الفئة ج (مجلفن)"
+                                                    // The stored value stays "CLASS_A"; only the label a reader sees
+                                                    // follows the page language.
+                                                    "CLASS_A" -> LocaleHelper.text("الفئة أ (سطح نظيف)", "Class A (clean surface)")
+                                                    "CLASS_B" -> LocaleHelper.text("الفئة ب (رملي / منزوع الصدأ)", "Class B (blasted, rust removed)")
+                                                    "CLASS_C" -> LocaleHelper.text("الفئة ج (مجلفن)", "Class C (galvanized)")
                                                     else -> cls
                                                 }) },
                                                 onClick = { frictionClass = cls; frictionClassExpanded = false }
@@ -2842,7 +2844,8 @@ fun SteelResultCard(res: SteelMemberResult) {
     res.refusal?.let { reason ->
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                AppText("Member not designed / العنصر غير مُصمَّم", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
+                // One message written in both languages; the page shows the half it is in.
+                AppText(LocaleHelper.pickLanguage("Member not designed / العنصر غير مُصمَّم"), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
                 AppText(reason)
             }
         }
