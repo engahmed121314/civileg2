@@ -692,6 +692,7 @@ fun StairScreen(
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AppButton(
                             label = stringResource(R.string.pdf_report),
+                            testTag = "stairs_export_pdf",
                             onClick = {
                                 // A failed calculation has no sheet to capture: refuse before the bitmap is taken,
                                 // not after, so a reader added later cannot pick up a drawing that does not exist.

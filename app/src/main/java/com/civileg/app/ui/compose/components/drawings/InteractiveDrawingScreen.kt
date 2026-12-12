@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -222,7 +223,9 @@ private fun DrawingToolbar(
                 TextButton(
                     onClick = onExportDxf,
                     contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
-                    modifier = Modifier.height(buttonSize)
+                    // One tag for the drawing component's own DXF control, so every page that shows this
+                    // toolbar is matched the same way and no page has to name it.
+                    modifier = Modifier.height(buttonSize).testTag("drawing_export_dxf")
                 ) {
                     Icon(
                         Icons.Default.Architecture,
@@ -241,7 +244,7 @@ private fun DrawingToolbar(
             }
             // PDF Export button
             if (onExportPdf != null) {
-                IconButton(onClick = onExportPdf, modifier = Modifier.size(buttonSize)) {
+                IconButton(onClick = onExportPdf, modifier = Modifier.size(buttonSize).testTag("drawing_export_pdf")) {
                     Icon(
                         Icons.Default.PictureAsPdf,
                         contentDescription = stringResource(R.string.drawing_export_pdf_desc),

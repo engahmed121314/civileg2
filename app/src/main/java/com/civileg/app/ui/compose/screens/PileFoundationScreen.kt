@@ -948,6 +948,7 @@ fun PileFoundationScreen(
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AppButton(
                             label = stringResource(R.string.pile_pdf_report),
+                            testTag = "pile_export_pdf",
                             onClick = {
                                 captureScope.launch {
                                     val captureBitmap = try {

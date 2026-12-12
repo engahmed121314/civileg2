@@ -639,6 +639,7 @@ fun ColumnScreen(
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AppButton(
                             label = stringResource(R.string.pdf_report),
+                            testTag = "column_export_pdf",
                             onClick = {
                                 scope.launch {
                                     val captureBitmap = try {

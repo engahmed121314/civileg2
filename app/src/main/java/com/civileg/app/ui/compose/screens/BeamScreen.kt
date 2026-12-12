@@ -453,6 +453,7 @@ fun BeamScreen(
                         val beamPdfErrorMsg = stringResource(R.string.beam_pdf_error)
                         AppButton(
                             label = stringResource(R.string.pdf_report),
+                            testTag = "beam_export_pdf",
                             onClick = {
                                 scope.launch {
                                     val captureBitmap = try {

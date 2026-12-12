@@ -401,13 +401,63 @@ object PageLabels {
     )
 
     /**
-     * Pages whose export button cannot be identified by its label: SteelDesignScreen carries eight pdf_report buttons
-     * with no content description, so a text matcher matches all of them and tapClickable clicks index zero of whatever
-     * is composed at that scroll position. The tag names the control the case means, and the page sets it.
+     * The report control on every page that has one, by the tag the page sets on the control itself.
+     *
+     * One pattern, so the next page copies instead of deciding: <page>_export_pdf, where <page> is the page id the
+     * artifact matrix, the sweep and this table already share. A page with more than one report control adds the
+     * section it belongs to, because a tag that matches several controls is the defect this table exists to remove:
+     * SteelDesignScreen carries eight pdf_report buttons, and a text matcher on it clicked whichever one happened to
+     * be composed where the page was scrolled.
+     *
+     * Keyed by the page ids in .github/workflows/page-artifacts.yml. The frame page is absent: its controls live in
+     * FrameWorkspaceScreen.kt, which two open PRs are editing, so it keeps its text matchers until those land.
      */
-    val pdfTag: Map<String, List<String>> = mapOf(
-        "steel" to listOf("steel_pdf_report_bolt"),
-        "raft" to listOf("raft_pdf_report")
+    val pdfTag: Map<String, String> = mapOf(
+        "stairs" to "stairs_export_pdf",
+        "footing" to "footing_export_pdf",
+        "seismic" to "seismic_export_pdf",
+        "beam" to "beam_export_pdf",
+        "column" to "column_export_pdf",
+        "slab" to "slab_export_pdf",
+        "strip" to "strip_export_pdf",
+        "raft" to "raft_export_pdf",
+        "strap_footing" to "strap_footing_export_pdf",
+        "pile" to "pile_export_pdf",
+        "retaining_wall" to "retaining_wall_export_pdf",
+        "shear_wall" to "shear_wall_export_pdf",
+        "tank" to "tank_export_pdf",
+        "steel" to "steel_export_pdf_connection_bolt",
+        "hordi_slab" to "hordi_slab_export_pdf",
+        "flat_slab" to "flat_slab_export_pdf",
+        "waffle_slab" to "waffle_slab_export_pdf",
+        "post_tensioned" to "post_tensioned_export_pdf",
+        "wind_load" to "wind_load_export_pdf",
+        "concrete_mix" to "concrete_mix_export_pdf"
+    )
+
+    /**
+     * The drawing control on every page that has one, by the same pattern: <page>_export_dxf.
+     *
+     * Pages that draw through InteractiveDrawingScreen share one control, so they share one tag, drawing_export_dxf:
+     * the component owns that control and no page has to name it. A page absent here offers no DXF control at all,
+     * and its case records that absence rather than timing out on a matcher that can never match.
+     */
+    val dxfTag: Map<String, String> = mapOf(
+        "stairs" to "drawing_export_dxf",
+        "footing" to "drawing_export_dxf",
+        "seismic" to "seismic_export_dxf",
+        "beam" to "drawing_export_dxf",
+        "column" to "drawing_export_dxf",
+        "slab" to "drawing_export_dxf",
+        "strip" to "strip_export_dxf",
+        "raft" to "raft_export_dxf",
+        "strap_footing" to "strap_footing_export_dxf",
+        "pile" to "drawing_export_dxf",
+        "retaining_wall" to "drawing_export_dxf",
+        "shear_wall" to "shear_wall_export_dxf",
+        "tank" to "drawing_export_dxf",
+        "flat_slab" to "drawing_export_dxf",
+        "post_tensioned" to "post_tensioned_export_dxf"
     )
 
     val pdfLiteral: Map<String, List<String>> = mapOf(

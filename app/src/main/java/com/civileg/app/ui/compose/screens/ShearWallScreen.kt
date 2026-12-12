@@ -571,6 +571,7 @@ fun ShearWallScreen(
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AppButton(
                             label = stringResource(R.string.sw_export_pdf),
+                            testTag = "shear_wall_export_pdf",
                             onClick = {
                                 scope.launch {
                                     val captureBitmap = try {
@@ -586,6 +587,7 @@ fun ShearWallScreen(
                         )
                         AppButton(
                             label = "DXF",
+                            testTag = "shear_wall_export_dxf",
                             onClick = { viewModel.exportToDxf(context) },
                             modifier = Modifier.weight(1f),
                             style = AppButtonStyle.Outline,

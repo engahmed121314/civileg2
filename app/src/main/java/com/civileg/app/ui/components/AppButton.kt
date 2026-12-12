@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
@@ -75,7 +76,13 @@ fun AppButton(
     containerOverride: Color? = null,
     contentOverride: Color? = null,
     fontWeight: FontWeight? = null,
-    fontSize: TextUnit = TextUnit.Unspecified
+    fontSize: TextUnit = TextUnit.Unspecified,
+    /**
+     * The tag goes on the Button, not on the BoxWithConstraints around it. A tag on the wrapper matches a
+     * node that carries no click action: a case that matched it would find the control and still be unable
+     * to press it, which is how a tagged export button reads as a page that cannot export.
+     */
+    testTag: String? = null
 ) {
     val scheme = MaterialTheme.colorScheme
     val container = containerOverride ?: style.containerColor(scheme)
@@ -106,7 +113,8 @@ fun AppButton(
             onClick = onClick,
             enabled = enabled,
             modifier = (if (fillMaxWidth) Modifier.fillMaxWidth() else Modifier)
-                .heightIn(min = 48.dp),
+                .heightIn(min = 48.dp)
+                .then(testTag?.let { Modifier.testTag(it) } ?: Modifier),
             shape = RoundedCornerShape(12.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = container,

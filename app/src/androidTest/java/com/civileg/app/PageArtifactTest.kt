@@ -80,7 +80,7 @@ class PageArtifactTest {
         k.shot("01-page")
 
         k.step("pdf") {
-            val pdf = k.export("02-report", k.R_("pdf_report"))
+            val pdf = k.export("02-report", pdfControl("stairs"))
             if (pdf != null) {
                 val pages = pdfPageCount(pdf)
                 val readable = pdf.length() > 1000 && pages > 0
@@ -93,8 +93,8 @@ class PageArtifactTest {
         }
 
         k.step("dxf") {
-            if (dxfButtonMissing(k, "03-drawing", k.RD("drawing_export_dxf_desc"))) return@step
-            val dxf = exportDxf(k, "03-drawing", k.RD("drawing_export_dxf_desc"))
+            if (dxfButtonMissing(k, "03-drawing", dxfControl("stairs"))) return@step
+            val dxf = exportDxf(k, "03-drawing", dxfControl("stairs"))
             if (dxf == null) {
                 k.failures += "DXF: no .dxf file appeared in the app documents folder"
             } else {
@@ -194,7 +194,7 @@ class PageArtifactTest {
         }
 
         k.step("pdf") {
-            val pdf = k.export("02-report", k.R_("pdf_report"))
+            val pdf = k.export("02-report", pdfControl("footing"))
             if (pdf != null) {
                 val pages = pdfPageCount(pdf)
                 val readable = pdf.length() > 1000 && pages > 0
@@ -207,8 +207,8 @@ class PageArtifactTest {
         }
 
         k.step("dxf") {
-            if (dxfButtonMissing(k, "03-drawing", k.RD("drawing_export_dxf_desc"))) return@step
-            val dxf = exportDxf(k, "03-drawing", k.RD("drawing_export_dxf_desc"))
+            if (dxfButtonMissing(k, "03-drawing", dxfControl("footing"))) return@step
+            val dxf = exportDxf(k, "03-drawing", dxfControl("footing"))
             if (dxf == null) {
                 k.failures += "DXF: no .dxf file appeared in the app documents folder"
             } else {
@@ -267,9 +267,9 @@ class PageArtifactTest {
         // The drawing first, then the report: the report's export opens the platform share sheet, and a
         // DXF click that lands on that sheet writes nothing and reads as a page that cannot export. Each
         // export also starts from a settled foreground, so no step inherits the previous step's sheet.
-        k.step("dxf") { dxfStep(k, hasText("DXF")) }
+        k.step("dxf") { dxfStep(k, dxfControl("seismic")) }
         k.settleForeground()
-        k.step("pdf") { pdfStep(k) }
+        k.step("pdf") { pdfStep(k, tag = PageLabels.pdfTag.getValue("seismic")) }
 
         k.step("input change") {
             // Re-open the page before probing it. The export steps recover the foreground by going back,
@@ -821,10 +821,7 @@ class PageArtifactTest {
                 Triple("Pu (kN)", 0, "1200"), Triple("Pu (kN)", 1, "1200"),
                 Triple("Ps (kN)", 0, "800"), Triple("Ps (kN)", 1, "800")
             ),
-            changeLabel = "Length L (mm, y)", changeFrom = "3000", changeTo = "3600",
-            // The raft page's DXF control is a plain "DXF" button with no content description, so neither the shared
-            // drawing icon's description nor a label the case carries can find it. It is named by tag.
-            dxfTag = "raft_dxf_export"
+            changeLabel = "Length L (mm, y)", changeFrom = "3000", changeTo = "3600"
         )
         "tank" -> PageSpec(
             open = "home_tank", design = "tank_start_design",
@@ -877,7 +874,7 @@ class PageArtifactTest {
                 "Strap Beam Width (mm)" to "400", "Main Bar Diameter (mm)" to "18", "Cover (mm)" to "75"
             ),
             changeLabel = "Concrete fcu (MPa)", changeFrom = "28", changeTo = "30",
-            dxfText = "DXF", drawingAnchor = "Plan"
+            drawingAnchor = "Plan"
         )
         "shear_wall" -> PageSpec(
             open = "home_shear_wall", design = "sw_design_button",
@@ -951,10 +948,12 @@ class PageArtifactTest {
         k.dump("01-page")
         k.shot("01-page")
 
-        // Where this page puts its export controls, named by the page rather than assumed from the drawing pages:
-        // the interactive ones carry drawing_export_dxf_desc on a toolbar icon, the label-driven ones export from
-        // buttons of their own, and a page whose drawing is a card in the result list anchors the frame on it.
-        val dxfButton = s.dxfTag?.let { hasTestTag(it) }
+        // Where this page puts its export controls, read from the tag table rather than guessed from the drawing
+        // pages: the interactive ones share the drawing component's drawing_export_dxf, the label-driven ones set
+        // their own <page>_export_dxf, and a page with no drawing control is absent from the table and records that
+        // absence instead of timing out on a matcher that can never match.
+        val dxfButton = PageLabels.dxfTag[id]?.let { hasTestTag(it) }
+            ?: s.dxfTag?.let { hasTestTag(it) }
             ?: s.dxfText?.let { hasText(it) and hasClickAction() }
             ?: k.RD("drawing_export_dxf_desc")
         val drawingAnchor = s.drawingAnchor?.let { k.L(it) } ?: dxfButton
@@ -968,12 +967,8 @@ class PageArtifactTest {
         // pages label the button with a literal instead of a resource. Reading the table here is what keeps this
         // case and the sweep from disagreeing about where a page's report button is.
         k.step("pdf") {
-            pdfStep(
-                k, "02-report",
-                label = PageLabels.pdfRes[id]?.firstOrNull() ?: "pdf_report",
-                literal = PageLabels.pdfLiteral[id]?.firstOrNull(),
-                tag = PageLabels.pdfTag[id]?.firstOrNull()
-            )
+            // By tag, not by label: the page sets the tag on the control, and the table names it by the page id.
+            pdfStep(k, "02-report", tag = PageLabels.pdfTag[id])
         }
 
         k.step("dxf") {
@@ -1033,6 +1028,12 @@ class PageArtifactTest {
             }
         }
     }
+
+    /** The page's report control, by the tag the page sets on the control itself. */
+    private fun pdfControl(page: String): SemanticsMatcher = hasTestTag(PageLabels.pdfTag.getValue(page))
+
+    /** The page's drawing control, by the tag the page sets on the control itself. */
+    private fun dxfControl(page: String): SemanticsMatcher = hasTestTag(PageLabels.dxfTag.getValue(page))
 
     /** The page's design control, whether it is a string resource or a literal label. */
     private fun designMatcher(k: SampleKit, s: PageSpec): SemanticsMatcher? {
