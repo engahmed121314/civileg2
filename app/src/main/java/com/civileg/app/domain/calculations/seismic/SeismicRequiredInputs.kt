@@ -36,7 +36,7 @@ object SeismicRequiredInputs {
     const val AVG_FLOOR_HEIGHT = "Enter the average floor height in m / أدخل متوسط ارتفاع الدور (م)"
     const val TOTAL_WEIGHT = "Enter the total seismic weight in kN / أدخل الوزن الزلزالي الكلي (kN)"
     const val IMPORTANCE_FACTOR = "Enter the importance factor I / أدخل معامل الأهمية (I)"
-    const val RESPONSE_MODIFICATION = "Enter the response modification factor R / أدخل معامل تعديل الاستجابة (R)"
+    const val RESPONSE_MODIFICATION = "Choose the structural system that gives R in Table 8-A / اختر النظام الإنشائي الذي يعطي معامل تعديل الاستجابة (R) في جدول 8-أ"
     const val RISK_CATEGORY = "Select the risk category (SBC 301) / اختر فئة المخاطر"
 
     /**

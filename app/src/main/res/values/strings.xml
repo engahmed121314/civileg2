@@ -919,6 +919,11 @@
     <string name="seismic_total_weight">Total Seismic Weight (kN)</string>
     <string name="seismic_importance_factor">Importance Factor (I)</string>
     <string name="seismic_response_modification">Response Mod. (R)</string>
+    <string name="seismic_r_special_study">A factor from a special study (not Table 8-A)</string>
+    <string name="seismic_r_special_value">R from the study</string>
+    <string name="seismic_r_special_basis">Basis (the study it comes from)</string>
+    <string name="seismic_r_special_note">Use this row only where a special study gives a response modification factor for this structure. The result and the sheet will say the factor is not from Table 8-A and will name the basis you give.</string>
+    <string name="seismic_r_not_table_8a">R = %1$s is not a value of Table 8-A. Basis: %2$s</string>
     <string name="seismic_est_height">Total building height ≈ %.1f m</string>
     <string name="seismic_calc_button">Analyze Base Shear</string>
     <string name="seismic_results">Seismic Analysis Results</string>

@@ -916,6 +916,11 @@
     <string name="seismic_total_weight">إجمالي الوزن الزلزالي (kN)</string>
     <string name="seismic_importance_factor">معامل الأهمية (I)</string>
     <string name="seismic_response_modification">معامل تعديل الاستجابة (R)</string>
+    <string name="seismic_r_special_study">معامل من دراسة خاصة (ليس من جدول 8-أ)</string>
+    <string name="seismic_r_special_value">R من الدراسة</string>
+    <string name="seismic_r_special_basis">المصدر (الدراسة التي أخذ منها)</string>
+    <string name="seismic_r_special_note">استخدم هذا البند فقط إذا أعطت دراسة خاصة معامل تعديل استجابة لهذا المنشأ. ستذكر النتيجة واللوحة أن المعامل ليس من جدول 8-أ، وستذكر المصدر الذي تكتبه.</string>
+    <string name="seismic_r_not_table_8a">R = %1$s ليس قيمة من جدول 8-أ. المصدر: %2$s</string>
     <string name="seismic_est_height">ارتفاع المبنى التقديري ≈ %.1f م</string>
     <string name="seismic_calc_button">تحليل القص عند القاعدة</string>
     <string name="seismic_results">نتائج التحليل الزلزالي</string>

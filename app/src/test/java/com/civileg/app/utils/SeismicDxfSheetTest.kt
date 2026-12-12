@@ -98,6 +98,25 @@ class SeismicDxfSheetTest {
         )
     }
 
+    @Test
+    fun `a factor outside Table 8-A is marked as such on the sheet and carries the basis`() {
+        // A Table 8-A row needs no marker: the sheet already prints the table's own number.
+        assertTrue(
+            "a table row is not marked as an exception",
+            !render().contains("NOT TABLE 8-A")
+        )
+
+        val dxf = render(SeismicSheetFixtures.ecpFiveStoreys(rBasis = "Wind tunnel study, 2024"))
+        assertTrue("the factor's row says it is not the table's", dxf.contains("(NOT TABLE 8-A)"))
+        assertTrue("the basis the engineer gave is on the sheet", dxf.contains("R BASIS = Wind tunnel study, 2024"))
+
+        // ADR-009: the sheet is ASCII, so a basis written in Arabic is named rather than printed as question marks.
+        val arabic = render(SeismicSheetFixtures.ecpFiveStoreys(rBasis = "دراسة خاصة بالرياح"))
+        assertTrue(arabic.contains("(NOT TABLE 8-A)"))
+        assertTrue(arabic.contains("the basis is on the page"))
+        assertTrue("the Arabic basis is not mangled onto the sheet", !arabic.contains("???"))
+    }
+
     // ── The spectrum is drawn to scale ───────────────────────────────────────
 
     private fun curveOf(dxf: String): List<Pair<Double, Double>> {

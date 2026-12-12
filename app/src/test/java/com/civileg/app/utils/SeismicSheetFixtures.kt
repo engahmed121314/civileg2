@@ -16,18 +16,21 @@ import java.util.Locale
  */
 object SeismicSheetFixtures {
 
-    fun ecpFiveStoreys(spectrumType: SeismicSpectrumType = SeismicSpectrumType.TYPE_1): SeismicSheetData =
-        ecp(storeys = 5, storeyHeightM = 3.0, weightKn = 5000.0, spectrumType = spectrumType)
+    fun ecpFiveStoreys(spectrumType: SeismicSpectrumType = SeismicSpectrumType.TYPE_1,
+                       rBasis: String? = null): SeismicSheetData =
+        ecp(storeys = 5, storeyHeightM = 3.0, weightKn = 5000.0, spectrumType = spectrumType, rBasis = rBasis)
 
     fun ecp(storeys: Int, storeyHeightM: Double, weightKn: Double,
             spectrumType: SeismicSpectrumType = SeismicSpectrumType.TYPE_1,
-            nonStructural: com.civileg.app.domain.calculations.ecp.ECPStoreyDrift.NonStructuralElements? = null): SeismicSheetData =
-        ecpVariedHeights(List(storeys) { storeyHeightM }, weightKn, spectrumType, nonStructural)
+            nonStructural: com.civileg.app.domain.calculations.ecp.ECPStoreyDrift.NonStructuralElements? = null,
+            rBasis: String? = null): SeismicSheetData =
+        ecpVariedHeights(List(storeys) { storeyHeightM }, weightKn, spectrumType, nonStructural, rBasis)
 
     /** A building whose storeys are not all the same height, for the case where the sheet must say they vary. */
     fun ecpVariedHeights(storeyHeightsM: List<Double>, weightKn: Double,
                          spectrumType: SeismicSpectrumType = SeismicSpectrumType.TYPE_1,
-                         nonStructural: com.civileg.app.domain.calculations.ecp.ECPStoreyDrift.NonStructuralElements? = null): SeismicSheetData {
+                         nonStructural: com.civileg.app.domain.calculations.ecp.ECPStoreyDrift.NonStructuralElements? = null,
+                         rBasis: String? = null): SeismicSheetData {
         val storeys = storeyHeightsM.size
         val engine = ECPSeismic(ct = 0.075, storeys = storeys, meetsLimitedDuctilityDetailing = false,
             spectrumType = spectrumType)
@@ -78,6 +81,7 @@ object SeismicSheetFixtures {
             soilFactor = result.soilFactor,
             importanceFactor = result.importanceFactor,
             responseModification = r,
+            responseModificationBasis = rBasis,
             fundamentalPeriodS = result.fundamentalPeriod,
             spectralAccelAtT1G = engine.designSpectrumSd(result.fundamentalPeriod, SeismicZone.ZONE_3, SoilType.C, 1.0, r),
             buildingHeightM = height,

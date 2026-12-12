@@ -44,6 +44,12 @@ data class SeismicSheetData(
     val soilFactor: Double,
     val importanceFactor: Double,
     val responseModification: Double,
+    /**
+     * The engineer's basis for an R that is not a Table 8-A row, from a special study. Null when R is one of the
+     * table's twelve values; the sheet then says so on the factor's own row, because a drawing that shows 8.00 where
+     * the code tabulates at most 7.00 has to say where the 8.00 came from.
+     */
+    val responseModificationBasis: String? = null,
     val fundamentalPeriodS: Double,
     /** Sd(T1), in g, from the same spectrum the base shear came from. */
     val spectralAccelAtT1G: Double,
@@ -410,11 +416,19 @@ object SeismicDxfSheet {
             zoneLabel to n(data.zoneFactor, 3) + " g",
             soilLabel to n(data.soilFactor, 3),
             "IMPORTANCE FACTOR I" to n(data.importanceFactor, 2),
-            "RESPONSE MODIFICATION R" to n(data.responseModification, 2),
+            "RESPONSE MODIFICATION R" to n(data.responseModification, 2) +
+                if (data.responseModificationBasis != null) " (NOT TABLE 8-A)" else "",
             "PERIOD T1" to n(data.fundamentalPeriodS, 3) + " s",
             "Sd(T1)" to n(data.spectralAccelAtT1G, 4) + " g",
             "BASE SHEAR V" to n(data.baseShearKn, 2) + " kN",
             "V / W" to n(vOverW, 3)
+        ) + listOfNotNull(
+            // The basis the engineer gave for a factor outside the table. The sheet is ASCII only (ADR-009), so a
+            // basis written in Arabic is named rather than printed as question marks; the page shows it in full.
+            data.responseModificationBasis?.let { basis ->
+                "R BASIS" to (basis.takeIf { text -> text.all { it.code < 128 } }
+                    ?: "SPECIAL STUDY, NOT TABLE 8-A; the basis is on the page")
+            }
         )
     }
 

@@ -63,6 +63,7 @@ import com.civileg.app.utils.PdfExportHelper
 import com.civileg.app.viewmodel.ProjectViewModel
 import com.civileg.app.domain.calculations.CalculationFactory
 import com.civileg.app.domain.calculations.ecp.ECPSeismic
+import com.civileg.app.domain.calculations.ecp.EcpRSystem
 import com.civileg.app.domain.calculations.ecp.ECPStoreyDrift
 import com.civileg.app.viewmodel.SeismicViewModel
 import com.civileg.app.ui.compose.components.drawings.ProfessionalSeismicDrawing
@@ -146,7 +147,9 @@ private data class SeismicUiResult(
     val fundamentalPeriod: Double,
     val spectralAccel: Double,
     val code: DesignCode,
-    val sbcElf: SbcElfResult? = null
+    val sbcElf: SbcElfResult? = null,
+    /** The engineer's basis for an R taken from a special study; null when R is a Table 8-A row. */
+    val rBasis: String? = null
 )
 
 /**
@@ -177,6 +180,7 @@ private fun SeismicUiResult.toSheetData(
     // The R the base shear was actually computed with (the ECP lane reduces it to 85% while 6-8-2-2 is not
     // confirmed), never the value typed in: a shear at R 4.25 is not the same structure as one at R 5.00.
     responseModification = baseShearResult.responseModification,
+    responseModificationBasis = rBasis,
     fundamentalPeriodS = fundamentalPeriod,
     spectralAccelAtT1G = spectralAccel,
     buildingHeightM = buildingHeightM,
@@ -220,7 +224,23 @@ fun SeismicScreen(
     var avgFloorHeight by remember { mutableStateOf("") }
     var totalWeight by remember { mutableStateOf("") }
     var importanceFactor by remember { mutableStateOf("") }
-    var reductionFactor by remember { mutableStateOf("") }
+    // R is a factor the code tabulates (ECP 201 Table 8-A, Annex 8-A), so the page offers the table's twelve rows
+    // and takes no typed number: a free field accepts any value above 1.0, and an R the code does not tabulate
+    // computes a base shear nothing in the code supports. No row is preselected - until the engineer names the
+    // system, the factor is empty, the page refuses the calculation and no base shear is shown. A system chosen by
+    // default is a design decision the page would be making for them.
+    var selectedRSystem by remember { mutableStateOf<EcpRSystem?>(null) }
+    // The one factor outside the table: a value from a special study. It opens the two fields below, and the result
+    // and the sheet then say the factor is not from Table 8-A and name the basis the engineer gave.
+    var rFromSpecialStudy by remember { mutableStateOf(false) }
+    var specialStudyR by remember { mutableStateOf("") }
+    var specialStudyBasis by remember { mutableStateOf("") }
+    // The factor the inputs and the sheet read. It stays empty while no row is chosen, which is what makes the
+    // refusal fire; it is never filled with a system the engineer did not pick.
+    val reductionFactor: String = when {
+        rFromSpecialStudy -> specialStudyR
+        else -> selectedRSystem?.let { formatRFactor(it.r) } ?: ""
+    }
     // Ct of T1 = Ct x H^0.75 (ECP 201; ECP 201-2012) - ECP only
     var selectedCt by remember { mutableStateOf<Double?>(null) }
     // ECP 201 spectrum type (the Table 8-3 column; 8-4-2-1). The engineer states it for the site: Type (1) for
@@ -313,6 +333,13 @@ fun SeismicScreen(
             }
             if (missingInputs.isNotEmpty()) throw IllegalArgumentException(missingInputs.joinToString("\n"))
 
+            // A factor from a special study is only usable with its basis on record: the result and the sheet then
+            // name the study instead of claiming a Table 8-A row the engineer did not choose.
+            if (rFromSpecialStudy && specialStudyBasis.isBlank())
+                throw IllegalArgumentException(
+                    "A factor taken from a special study needs a one-line basis: the study it comes from, so the result and the sheet can name it instead of Table 8-A / معامل من دراسة خاصة يحتاج سطراً يوضح مصدره"
+                )
+
             val nFloors = numFloors.toIntOrNull()?.takeIf { it in 1..50 }
                 ?: throw IllegalArgumentException("Number of floors must be a whole number from 1 to 50 / عدد الأدوار عدد صحيح من 1 إلى 50")
             val floorH = avgFloorHeight.toDoubleOrNull()?.takeIf { it in 2.0..6.0 }
@@ -366,8 +393,14 @@ fun SeismicScreen(
 
             val I = importanceFactor.toDoubleOrNull()?.takeIf { it in 0.5..2.0 }
                 ?: throw IllegalArgumentException("Importance factor must be a number from 0.5 to 2.0 / معامل الأهمية من 0.5 إلى 2.0")
-            val R = reductionFactor.toDoubleOrNull()?.takeIf { it >= 1.0 }
-                ?: throw IllegalArgumentException("Response modification factor must be a number of at least 1 / معامل تعديل الاستجابة 1 أو أكبر")
+            // The factor the base shear is computed at. A chosen row gives the table's own number, not a value read
+            // back from a display string, so what the engine uses is what the print states.
+            val R = if (rFromSpecialStudy) {
+                specialStudyR.toDoubleOrNull()?.takeIf { it >= 1.0 }
+                    ?: throw IllegalArgumentException("A factor taken from a special study must be a number of at least 1 / المعامل من الدراسة الخاصة يجب أن يكون 1 أو أكبر")
+            } else {
+                requireNotNull(selectedRSystem).r
+            }
 
             // Floor weights distributed equally. The three derived values come from one function that the SBC
             // branch calls too, so the two codes cannot drift apart on the divisor, the level count or the height.
@@ -453,7 +486,10 @@ fun SeismicScreen(
                 floorForces = floorForces,
                 fundamentalPeriod = T,
                 spectralAccel = saAtT,
-                code = selectedCode.designCode
+                code = selectedCode.designCode,
+                // Carried by the result, not read off the form: the result and the sheet keep saying where the
+                // factor came from even after the engineer changes the selection.
+                rBasis = if (rFromSpecialStudy) specialStudyBasis.trim() else null
             )
             result = ecpResult
             // The drawing is built from this result, so it is handed over in the same breath.
@@ -766,7 +802,49 @@ fun SeismicScreen(
             }
 
             if (selectedCode != SeismicCodeOption.SBC_301) item {
-                SeismicInputField(reductionFactor, stringResource(R.string.seismic_response_modification), { reductionFactor = it }, Modifier.fillMaxWidth().testTag("field_reductionFactor"))
+                val arabic = com.civileg.app.utils.LocaleHelper.isArabic()
+                val systems = EcpRSystem.entries
+                val systemLabels = systems.map { it.label(arabic) }
+                val specialLabel = stringResource(R.string.seismic_r_special_study)
+                SbcSeismicDropdown(
+                    stringResource(R.string.seismic_response_modification),
+                    when {
+                        rFromSpecialStudy -> specialLabel
+                        selectedRSystem != null -> systemLabels[systems.indexOf(selectedRSystem)]
+                        else -> stringResource(R.string.seismic_not_selected)
+                    },
+                    systemLabels + specialLabel,
+                    tag = "field_reductionFactor"
+                ) { index ->
+                    rFromSpecialStudy = index == systems.size
+                    if (!rFromSpecialStudy) {
+                        selectedRSystem = systems[index]
+                        specialStudyR = ""
+                        specialStudyBasis = ""
+                    }
+                    result = null
+                }
+                if (rFromSpecialStudy) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SeismicInputField(
+                            specialStudyR,
+                            stringResource(R.string.seismic_r_special_value),
+                            { specialStudyR = it; result = null },
+                            Modifier.fillMaxWidth().testTag("field_specialStudyR")
+                        )
+                        SeismicInputField(
+                            specialStudyBasis,
+                            stringResource(R.string.seismic_r_special_basis),
+                            { specialStudyBasis = it; result = null },
+                            Modifier.fillMaxWidth().testTag("field_specialStudyBasis")
+                        )
+                        AppText(
+                            stringResource(R.string.seismic_r_special_note),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
             }
 
             // Total height info chip, shown only once the floors and the storey height are entered.
@@ -943,6 +1021,16 @@ fun SeismicScreen(
                             }
                             ResultRow(stringResource(R.string.seismic_importance_factor_val), "${"%.2f".format(res.baseShearResult.importanceFactor)}")
                             ResultRow(stringResource(R.string.seismic_response_mod_val), "${"%.1f".format(res.baseShearResult.responseModification)}")
+                            // Where the factor came from, on the result itself: an R that is not a Table 8-A row is
+                            // labelled as such next to the number, never left to look like a code value.
+                            res.rBasis?.let { basis ->
+                                AppText(
+                                    stringResource(R.string.seismic_r_not_table_8a, "${"%.2f".format(res.baseShearResult.responseModification)}", basis),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.padding(top = 4.dp)
+                                )
+                            }
                             // The spectrum type the numbers were computed on, carried by the result itself, so the
                             // page cannot name a type the base shear was not computed on.
                             res.baseShearResult.spectrumType?.let { type ->
@@ -1697,9 +1785,21 @@ private fun nonStructuralLabel(case: ECPStoreyDrift.NonStructuralElements): Int 
     ECPStoreyDrift.NonStructuralElements.NON_INTERFERING -> R.string.seismic_ecp_non_structural_free
 }
 
+/**
+ * A Table 8-A factor as the page and the sheet print it: two decimals, locale-independent, so the value read off
+ * the dropdown is the value in the result and on the drawing.
+ */
+private fun formatRFactor(value: Double): String = "%.2f".format(java.util.Locale.US, value)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SbcSeismicDropdown(label: String, value: String, options: List<String>, onSelect: (Int) -> Unit) {
+private fun SbcSeismicDropdown(
+    label: String,
+    value: String,
+    options: List<String>,
+    tag: String? = null,
+    onSelect: (Int) -> Unit
+) {
     var expanded by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = !expanded }, modifier = Modifier.fillMaxWidth()) {
         OutlinedTextField(
@@ -1708,7 +1808,9 @@ private fun SbcSeismicDropdown(label: String, value: String, options: List<Strin
             readOnly = true,
             label = { AppText(label) },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-            modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable, true).fillMaxWidth(),
+            modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable, true)
+                .then(if (tag != null) Modifier.testTag(tag) else Modifier)
+                .fillMaxWidth(),
             shape = RoundedCornerShape(12.dp)
         )
         ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
