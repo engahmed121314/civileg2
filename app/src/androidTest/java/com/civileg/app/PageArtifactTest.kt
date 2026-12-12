@@ -719,6 +719,15 @@ class PageArtifactTest {
         val rows: List<Triple<String, Int, String>> = emptyList(),
         val pickLabel: String? = null,
         val pickOption: String? = null,
+        /**
+         * Controls that have to be chosen before the design tap, named by their visible text.
+         *
+         * A radio group is not a field and carries no tag, so a case that only types the numbers reaches the
+         * design tap and gets nothing back: the waffle page refuses with "Not designed: Select the support case
+         * explicitly", and then its drawing, its DXF and its schedule cannot exist at all. Tapped through the
+         * nearest clickable ancestor, because the label text itself is not the clickable node.
+         */
+        val preDesignTexts: List<String> = emptyList(),
         val changeTag: String? = null,
         val changeLabel: String? = null,
         val changeSub: Boolean = false,
@@ -833,6 +842,10 @@ class PageArtifactTest {
         "waffle_slab" -> PageSpec(
             open = "home_waffle_slab", design = "waffle_slab_design_button",
             labels = listOf("Lx (mm)" to "5000", "Ly (mm)" to "6000"),
+            // The page refuses to design until the support case is chosen, and says so in its own report. Without
+            // this the design tap returns nothing, the drawing never renders, and the DXF the contract asks for
+            // cannot exist - which is exactly what the first run of this page found.
+            preDesignTexts = listOf("Simply supported on beams"),
             changeLabel = "Lx (mm)", changeFrom = "5000", changeTo = "5500"
         )
         // The strap page labels its fields through lbl_p1_edge, lbl_p2_int, lbl_distance_cc, lbl_width_b1 and its
@@ -909,6 +922,25 @@ class PageArtifactTest {
             setTaggedField(tag, value)
         }
         for ((label, value) in s.labels) k.setField(label, value)
+        for (text in s.preDesignTexts) {
+            // The label is not the control: the waffle page puts a RadioButton and its label side by side in a Row,
+            // so the clickable node is the label's SIBLING, not an ancestor. Tapping the text itself is a no-op that
+            // fails silently, which is how the first two runs of this page blamed the page for the case's mistake.
+            val label = k.L(text)
+            val sibling = androidx.compose.ui.test.hasAnySibling(label) and hasClickAction()
+            val ancestor = hasClickAction() and hasAnyDescendant(label)
+            when {
+                k.exists(sibling) -> k.tap(sibling)
+                k.exists(ancestor) -> k.tap(ancestor)
+                // No clickable node at all: say so and stop. Falling back to a tap on the label is a tap that cannot
+                // work, and it fails silently - the page simply never designs and the run blames the page.
+                else -> {
+                    k.failures += "PRE-DESIGN: '" + text + "' has no clickable node, so the page was never asked to " +
+                        "design and nothing after this point is evidence about it"
+                    return
+                }
+            }
+        }
         for ((label, value) in s.labelsSub) setFieldSub(k, label, value)
         for ((label, index, value) in s.rows) setFieldAt(k, label, index, value)
         k.hideKeyboard()
