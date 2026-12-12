@@ -15,6 +15,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.civileg.app.R
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.ui.compose.components.DesignInputField
 import com.civileg.app.ui.compose.components.DesignResultRow
