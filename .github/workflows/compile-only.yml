@@ -1,0 +1,75 @@
+# ============================================================================
+# Compile only
+#
+# The cheapest possible answer to one question: does this branch's tree compile?
+# Runs on every push to any branch, including branches with no pull request, and
+# stops at compilation. No lint, no unit-test execution, no emulator, no APK, no
+# artifact: a job that grows into a second matrix costs more than the reds it
+# prevents.
+#
+# It exists because three branches today were reported ready on a tree that could
+# not compile, and each was found by a full run twenty to forty minutes later:
+# an unresolved reference in a production call site, an unresolved reference in a
+# new test, and a test written against an API that does not exist. None of the
+# three needed a device, a test execution or a lint pass to be caught.
+#
+# It compiles the unit-test source set too, which the pipeline's own compile job
+# does not: that gap is why a broken test file reached the Unit Tests job instead
+# of being named in two minutes.
+#
+# Not a required check and not wired to pull_request: this is a fast signal for
+# whoever just pushed, not a gate on the merge.
+# ============================================================================
+
+name: Compile only
+
+on:
+  push:
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - '.gitignore'
+      - '.github/workflows/page-artifacts.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: compile-only-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  JAVA_VERSION: '17'
+  JAVA_DISTRIBUTION: 'temurin'
+
+permissions:
+  contents: read
+
+jobs:
+  compile-only:
+    name: Compile only (app, androidTest and unit-test sources)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up JDK ${{ env.JAVA_VERSION }}
+        uses: actions/setup-java@v6
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: ${{ env.JAVA_DISTRIBUTION }}
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      # Both flavors' unit-test source sets are named explicitly, for the same
+      # reason the pipeline's compile job names the androidTest task: a job whose
+      # log never shows the task name makes "did this compile the tests" a
+      # question someone has to answer from a job title.
+      - name: Compile debug, androidTest and unit-test sources
+        run: >
+          ./gradlew
+          :app:compileFreeDebugKotlin
+          :app:compileFreeDebugUnitTestKotlin
+          :app:compilePlayDebugUnitTestKotlin
+          :app:compileFreeDebugAndroidTestKotlin
+          --no-daemon
