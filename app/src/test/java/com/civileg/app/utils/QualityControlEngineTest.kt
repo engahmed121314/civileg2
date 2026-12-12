@@ -150,7 +150,7 @@ class QualityControlEngineTest {
         val expectedBases = mapOf(
             DesignCode.ECP to "ECP 205 (steel)",
             DesignCode.ACI to "AISC 360 (US steel; ACI 318 is concrete)",
-            DesignCode.SBC to "SBC 306-2018 (steel)"
+            DesignCode.SBC to "SBC 306 (steel)"
         )
 
         expectedBases.forEach { (code, basis) ->
