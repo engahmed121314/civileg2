@@ -305,17 +305,21 @@ class ECPShearWall : ShearWallDesign {
         val totalWeight = vertWeight + horzWeight
 
         // ── 9. Overall safety ──────────────────────────────────────
-        val beOk = beRebar?.let { it.providedArea >= it.requiredArea } ?: true
+        // Null means an ordinary wall: 6-8-3 (concentrated end steel) covers ductile walls only (6-8-3-1), so
+        // designBoundaryElements designs nothing and writes no row for it. The wall's verdict reads that as
+        // "no end-zone steel to fail", never as a check that passed.
+        val beOk = beRebar?.let { it.providedArea >= it.requiredArea }
         if (beRebar != null) {
             safetyChecks.add(ShearWallSafetyCheck(
                 // provided against the required area, in the order every other row uses: the limit cell is the floor.
-                "End-zone vertical steel (As,req <= As,prov)", beRebar.providedArea, beRebar.requiredArea, "mm2", beOk, direction = CheckDirection.MINIMUM
+                "End-zone vertical steel (As,req <= As,prov)", beRebar.providedArea, beRebar.requiredArea, "mm2",
+                beRebar.providedArea >= beRebar.requiredArea, direction = CheckDirection.MINIMUM
             ))
         }
         // isSafe means every required check ran and passed; unassessed items keep it false (verdict INCOMPLETE).
         // The thickness rule covers ductile walls only (6-8-3-1), so a wall outside it is not held to a
         // slenderness result it never had; every wall it does cover still has to pass the pair.
-        val overallSafe = unassessed.isEmpty() && (!thicknessRuleApplies(input) || slenderOk) && beOk
+        val overallSafe = unassessed.isEmpty() && (!thicknessRuleApplies(input) || slenderOk) && (beOk != false)
         // Utilization only from assessed checks (thickness ratio/10, end-zone steel req/prov).
         // NaN when no ratio was assessed: never a fake zero.
         val assessedRatios = listOfNotNull(

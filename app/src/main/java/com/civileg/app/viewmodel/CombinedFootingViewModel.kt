@@ -268,7 +268,19 @@ class CombinedFootingViewModel @Inject constructor(
                     }
                 }
 
-                val isSafe = ecpRes?.isSafe ?: footingRes?.isSafe ?: true
+                // calculate() sets one result and clears the other, and exportToPdf returns when neither is
+                // set, so one engine's verdict is always the answer here. No fallback verdict: a report with
+                // no engine result behind it must not print SAFE.
+                val isSafe = when {
+                    ecpRes != null -> ecpRes.isSafe
+                    footingRes != null -> footingRes.isSafe
+                    else -> {
+                        // Unreachable: the guard above returns when neither engine has a result. If it ever
+                        // stops holding, the export ends here rather than printing a verdict nothing computed.
+                        _uiState.update { it.copy(isExporting = false) }
+                        return@launch
+                    }
+                }
                 // FIX: Populate safety checks from punching shear results
                 val safetyChecks = if (ecpRes != null) {
                     listOf(

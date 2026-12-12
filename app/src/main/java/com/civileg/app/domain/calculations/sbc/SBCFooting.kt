@@ -566,12 +566,14 @@ class SBCFooting : FootingDesign {
         val shownPunching = listOf(punching1, punching2).let { l ->
             l.firstOrNull { it.assessed && !it.isSafe } ?: l.firstOrNull { !it.assessed } ?: l.maxByOrNull { it.utilizationRatio }!!
         }
+        // Top steel exists only where the diagram has hogging (mNeg < 0). Where it does not, there is no
+        // top-steel check to pass, and the conjunction below says so instead of reading a null as a pass.
         val isSafe = maxSoilPressure <= soilBearingCapacity * 1.05 &&  // allow 5% over for rounding
                      punching1.assessed && punching2.assessed &&
                      punching1.isSafe && punching2.isSafe &&
                      isOneWayShearSafe &&
                      bottomReinf.isSafe &&
-                     (topReinf?.isSafe ?: true)
+                     (topReinf == null || topReinf.isSafe)
 
         codeNotes.add("SBC 304 (ACI 318-14 13.2.6.2 basis) inverted beam: M+ = ${"%.1f".format(mPos)} kN.m, M- = ${"%.1f".format(mNeg)} kN.m")
         codeNotes.add(CodeReference.SBC.FOOTING_REINFORCEMENT)

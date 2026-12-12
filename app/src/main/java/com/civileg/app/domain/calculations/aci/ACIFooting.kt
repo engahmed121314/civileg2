@@ -502,11 +502,13 @@ class ACIFooting : FootingDesign {
         val punching1 = checkPunchingShear(fcu, columnWidth, columnDepth, effectiveDepth, axialLoad1, loadCombination)
         val punching2 = checkPunchingShear(fcu, col2Width, col2Depth, effectiveDepth, axialLoad2, loadCombination)
 
+        // Top steel exists only where the diagram has hogging (mNeg < 0). Where it does not, there is no
+        // top-steel check to pass, and the conjunction below says so instead of reading a null as a pass.
         val isSafe = maxSoilPressure <= soilBearingCapacity * 1.05 &&  // allow 5% over for rounding
                      punching1.isSafe && punching2.isSafe &&
                      isOneWayShearSafe &&
                      bottomReinf.isSafe &&
-                     (topReinf?.isSafe ?: true)
+                     (topReinf == null || topReinf.isSafe)
 
         codeNotes.add("ACI 318M-14 §13.2.6.2 inverted beam: M+ = ${"%.1f".format(mPos)} kN·m, M− = ${"%.1f".format(mNeg)} kN·m")
         codeNotes.add(CodeReference.ACI.FOOTING_REINFORCEMENT)
