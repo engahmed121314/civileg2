@@ -123,7 +123,10 @@ object BeamSteelTakeoff {
 
         val sSup = supportSpacingMm
         val sMid = midResolved
-        val zone = if (supportZoneMm > 0.0) supportZoneMm.coerceAtMost(spanMm / 2.0) else spanMm / 4.0
+        // Zero means zero: a caller that wants a quarter span passes a quarter span and says so. The former L/4
+        // fallback was a length nobody computed, priced into a weight, and it made 0.0 a sentinel for "default" on a
+        // money surface, where the engine's own one-zone case legitimately produces a boundary of zero.
+        val zone = supportZoneMm.coerceIn(0.0, spanMm / 2.0)
         val nSup = 2 * ceil(zone / sSup).toInt()
         val nMid = ceil((spanMm - 2.0 * zone) / sMid).toInt()
         val stirrupCount = nSup + nMid
