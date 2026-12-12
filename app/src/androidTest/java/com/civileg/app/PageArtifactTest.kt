@@ -227,23 +227,37 @@ class PageArtifactTest {
         }
 
         k.step("input change") {
+            // The value is read back from the field, never asserted from memory. This step printed from=1500 for a
+            // field the same case had set to 1260 six steps earlier, so the record claimed a value the page never
+            // held and the failure message sent the next reader after it. The record now prints what the page showed,
+            // and it is checked against the case's own declared input before anything is typed.
+            val field = "axialLoad"
+            val declared = typed.toMap()[field] ?: ""
+            val held = fieldShows(field).trim()
+            if (held != declared) {
+                k.failures += "input change: field_" + field + " holds \"" + held + "\", but this case declared \"" +
+                    declared + "\" for it, so the change below starts from a value the case did not set"
+            }
             val before = k.dump("04-before-input-change")
             val beforeLines = before.lines().filter { it.isNotBlank() }.toSet()
-            setTaggedField("axialLoad", "1800")
+            setTaggedField(field, "1800")
             k.hideKeyboard()
+            val typedNow = fieldShows(field).trim()
             val beforeDesign = k.screenTexts()
             k.tap(k.R_("footing_design_now"))
             k.waitTextChanged(beforeDesign, 60000)
             val after = k.dump("05-after-input-change")
             val changed = after.lines().filter { it.isNotBlank() && it !in beforeLines }
             k.write("06-input-change.txt",
-                "field=axialLoad\nfrom=1500\nto=1800\nlines_before=" + beforeLines.size +
+                "field=" + field + "\ndeclared=" + declared + "\nfrom=" + held + "\nto=" + typedNow +
+                    "\nlines_before=" + beforeLines.size +
                     "\nlines_changed=" + changed.size + "\nresponded=" + changed.isNotEmpty() +
                     "\n\n" + changed.joinToString("\n")
             )
             k.shot("07-input-change")
             if (changed.isEmpty()) {
-                k.failures += "input change: axialLoad 1500 -> 1800 left every visible line of the page unchanged"
+                k.failures += "input change: " + field + " " + held + " -> " + typedNow +
+                    " left every visible line of the page unchanged"
             }
         }
     }
@@ -267,9 +281,10 @@ class PageArtifactTest {
         // The drawing first, then the report: the report's export opens the platform share sheet, and a
         // DXF click that lands on that sheet writes nothing and reads as a page that cannot export. Each
         // export also starts from a settled foreground, so no step inherits the previous step's sheet.
-        k.step("dxf") { dxfStep(k, hasText("DXF")) }
+        // By tag, not by the visible word "DXF": that word belongs to no page contract and a page may relabel it.
+        k.step("dxf") { dxfStep(k, hasTestTag("seismic_export_dxf")) }
         k.settleForeground()
-        k.step("pdf") { pdfStep(k) }
+        k.step("pdf") { pdfStep(k, tag = "seismic_export_pdf") }
 
         k.step("input change") {
             // Re-open the page before probing it. The export steps recover the foreground by going back,
@@ -1089,7 +1104,7 @@ class PageArtifactTest {
 
     private fun setTaggedField(id: String, value: String) {
         val tag = hasTestTag("field_" + id)
-        rule.waitUntil(20000) {
+        rule.waitUntil(SampleKit.COMPOSE_WAIT_MS) {
             runCatching { rule.onAllNodes(hasScrollAction())[0].performScrollToNode(tag) }
             rule.onAllNodes(tag).fetchSemanticsNodes().isNotEmpty()
         }

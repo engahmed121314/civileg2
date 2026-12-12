@@ -1142,6 +1142,9 @@ fun SeismicScreen(
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AppButton(
                             label = stringResource(R.string.pdf_report),
+                            // The harness reached this control by its visible words ("PDF Report" / "تقرير PDF"),
+                            // which no page contract owns. The page gives it a handle of its own instead.
+                            modifier = Modifier.testTag("seismic_export_pdf"),
                             onClick = {
                                 if (isExporting) return@AppButton
                                 isExporting = true
@@ -1246,7 +1249,7 @@ fun SeismicScreen(
                         AppButton(
                             label = "DXF",
                             onClick = { viewModel.exportToDxf(context) },
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.weight(1f).testTag("seismic_export_dxf"),
                             style = AppButtonStyle.Outline,
                             fontWeight = FontWeight.Bold
                         )

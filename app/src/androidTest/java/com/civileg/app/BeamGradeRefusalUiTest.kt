@@ -48,7 +48,7 @@ class BeamGradeRefusalUiTest {
         rule.onNodeWithText(ar(R.string.nav_design_hub)).performClick()
         reveal(hasText(ar(R.string.home_beam)))
         rule.onNodeWithText(ar(R.string.home_beam)).performClick()
-        rule.waitUntil(20000) {
+        rule.waitUntil(SampleKit.COMPOSE_WAIT_MS) {
             runCatching { rule.onAllNodesWithText(ar(R.string.beam_section_support)).fetchSemanticsNodes().isNotEmpty() }
                 .getOrDefault(false)
         }
@@ -56,7 +56,7 @@ class BeamGradeRefusalUiTest {
     }
 
     private fun reveal(m: androidx.compose.ui.test.SemanticsMatcher) {
-        rule.waitUntil(20000) {
+        rule.waitUntil(SampleKit.COMPOSE_WAIT_MS) {
             runCatching { rule.onAllNodes(hasScrollAction())[0].performScrollToNode(m); true }.getOrDefault(false)
         }
         rule.waitForIdle()

@@ -47,7 +47,7 @@ class ReachabilityUiTest {
     }
 
     private fun scroll(text: String) {
-        rule.waitUntil(20000) {
+        rule.waitUntil(SampleKit.COMPOSE_WAIT_MS) {
             runCatching { rule.onAllNodes(hasScrollAction() and outsideNavigation)[0].performScrollToNode(hasText(text)) }
             rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
         }
@@ -345,7 +345,7 @@ class ReachabilityUiTest {
         val report = StringBuilder()
         var mismatches = 0
         try {
-            rule.waitUntil(20000) { rule.onAllNodesWithText(ar(R.string.nav_more)).fetchSemanticsNodes().isNotEmpty() }
+            rule.waitUntil(SampleKit.COMPOSE_WAIT_MS) { rule.onAllNodesWithText(ar(R.string.nav_more)).fetchSemanticsNodes().isNotEmpty() }
             for (landscape in listOf(false, true, false)) {
                 rotate(landscape)
                 val n = nav()

@@ -59,26 +59,26 @@ class QuickToolsReachabilityTest {
         val out = File(context.filesDir, "drawing-samples/quicktools").apply { mkdirs() }
         val report = StringBuilder()
         val failures = ArrayList<String>()
-        rule.waitUntil(20000) { rule.onAllNodesWithText(ar(R.string.toolbox_title)).fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(SampleKit.COMPOSE_WAIT_MS) { rule.onAllNodesWithText(ar(R.string.toolbox_title)).fetchSemanticsNodes().isNotEmpty() }
         rule.onAllNodesWithText(ar(R.string.toolbox_title))[0].performClick()
         rule.waitForIdle()
         for ((id, name) in tools) {
             val title = ar(id)
             val sub = ar(R.string::class.java.getField("qt_tool_${name}_sub").getInt(null))
             try {
-                rule.waitUntil(20000) {
+                rule.waitUntil(SampleKit.COMPOSE_WAIT_MS) {
                     runCatching { rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText(title)) }
                     rule.onAllNodesWithText(title).fetchSemanticsNodes().isNotEmpty()
                 }
                 rule.onAllNodesWithText(title)[0].performClick()
                 rule.waitForIdle()
                 // Page is open when the title shows and the hub card subtitle (hub only) is gone.
-                rule.waitUntil(20000) { rule.onAllNodesWithText(sub).fetchSemanticsNodes().isEmpty() }
+                rule.waitUntil(SampleKit.COMPOSE_WAIT_MS) { rule.onAllNodesWithText(sub).fetchSemanticsNodes().isEmpty() }
                 rule.onNodeWithText(title).assertIsDisplayed()
                 val calc = ar(R.string.qt_calculate)
                 val results = ar(R.string.qt_results)
                 // The page must show its selector as a normal field and a Calculate button, and nothing may be a result yet.
-                rule.waitUntil(20000) {
+                rule.waitUntil(SampleKit.COMPOSE_WAIT_MS) {
                     runCatching { rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText(calc) and hasClickAction()) }
                     rule.onAllNodes(hasText(calc) and hasClickAction()).fetchSemanticsNodes().isNotEmpty()
                 }
@@ -87,7 +87,7 @@ class QuickToolsReachabilityTest {
                 // Sample values are pre-filled by the tool itself; press Calculate and require a results card.
                 rule.onAllNodes(hasText(calc) and hasClickAction())[0].performClick()
                 rule.waitForIdle()
-                rule.waitUntil(20000) {
+                rule.waitUntil(SampleKit.COMPOSE_WAIT_MS) {
                     runCatching { rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText(results)) }
                     rule.onAllNodesWithText(results).fetchSemanticsNodes().isNotEmpty()
                 }
@@ -103,7 +103,7 @@ class QuickToolsReachabilityTest {
                     for (i in order) {
                         val before = pageText()
                         rule.onAllNodesWithTag("qt_select")[i].performScrollTo().performClick()
-                        rule.waitUntil(20000) { rule.onAllNodesWithTag("qt_option").fetchSemanticsNodes().size >= 2 }
+                        rule.waitUntil(SampleKit.COMPOSE_WAIT_MS) { rule.onAllNodesWithTag("qt_option").fetchSemanticsNodes().size >= 2 }
                         rule.onAllNodesWithTag("qt_option")[1].performClick()
                         rule.waitForIdle()
                         rule.onAllNodes(hasText(calc) and hasClickAction())[0].performScrollTo().performClick()
@@ -116,7 +116,7 @@ class QuickToolsReachabilityTest {
                 rule.onNodeWithContentDescription(ar(R.string.back)).performClick()
                 rule.waitForIdle()
                 // Back at the hub: the scrolling grid is there again and the card can be found.
-                rule.waitUntil(20000) {
+                rule.waitUntil(SampleKit.COMPOSE_WAIT_MS) {
                     runCatching { rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText(sub)) }
                     rule.onAllNodesWithText(sub).fetchSemanticsNodes().isNotEmpty()
                 }

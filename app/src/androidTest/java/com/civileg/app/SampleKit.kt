@@ -211,24 +211,49 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         rule.waitForIdle()
     }
     @Volatile var last = ""
+
+    /**
+     * Elapsed ms of every scrollTo and waitVisible, written into the artifact as 09-waits.txt.
+     *
+     * The constant below was raised on a guess once. This record is what the next raise has to be sized from: a
+     * timeout that fires now leaves the time it actually spent behind it, and a run that is merely slow shows up as
+     * long waits that still succeeded rather than as a red with no number in it.
+     */
+    private val waitRecords = StringBuilder()
+
+    private fun recordWait(what: String, startedAt: Long, timeoutMs: Long, ok: Boolean) {
+        waitRecords.append(what)
+            .append(" elapsed_ms=").append(System.currentTimeMillis() - startedAt)
+            .append(" timeout_ms=").append(timeoutMs)
+            .append(" ok=").append(ok).append('\n')
+        runCatching { write("09-waits.txt", waitRecords.toString()) }
+    }
+
     fun scrollTo(m: SemanticsMatcher) {
         last = "scrollTo " + m.description
         var spins = 0
-        rule.waitUntil(COMPOSE_WAIT_MS) {
-            heal()
-            if (rule.onAllNodes(m).fetchSemanticsNodes().isEmpty() && spins++ % 2 == 1) {
-                // nodes nested inside one lazy item cannot be reached by performScrollToNode: swipe in small steps, rewind when at the end
-                smallUp()
-                if (spins % 40 == 39) toTop()
-            }
-            if (rule.onAllNodes(m).fetchSemanticsNodes().isEmpty()) {
-                val n = runCatching { rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes().size }.getOrDefault(0)
-                for (i in 0 until n) {
-                    runCatching { rule.onAllNodes(hasScrollAction())[i].performScrollToNode(m) }
-                    if (rule.onAllNodes(m).fetchSemanticsNodes().isNotEmpty()) break
+        val startedAt = System.currentTimeMillis()
+        var reached = false
+        try {
+            rule.waitUntil(COMPOSE_WAIT_MS) {
+                heal()
+                if (rule.onAllNodes(m).fetchSemanticsNodes().isEmpty() && spins++ % 2 == 1) {
+                    // nodes nested inside one lazy item cannot be reached by performScrollToNode: swipe in small steps, rewind when at the end
+                    smallUp()
+                    if (spins % 40 == 39) toTop()
                 }
+                if (rule.onAllNodes(m).fetchSemanticsNodes().isEmpty()) {
+                    val n = runCatching { rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes().size }.getOrDefault(0)
+                    for (i in 0 until n) {
+                        runCatching { rule.onAllNodes(hasScrollAction())[i].performScrollToNode(m) }
+                        if (rule.onAllNodes(m).fetchSemanticsNodes().isNotEmpty()) break
+                    }
+                }
+                rule.onAllNodes(m).fetchSemanticsNodes().isNotEmpty()
             }
-            rule.onAllNodes(m).fetchSemanticsNodes().isNotEmpty()
+            reached = true
+        } finally {
+            recordWait(last, startedAt, COMPOSE_WAIT_MS, reached)
         }
         rule.waitForIdle()
     }
@@ -277,12 +302,18 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
     }
     /** Waits until a node exists, scrolling down while waiting: LazyColumn only composes the visible items. */
     fun waitVisible(m: SemanticsMatcher, timeoutMs: Long = COMPOSE_WAIT_MS) {
-        val deadline = System.currentTimeMillis() + timeoutMs
+        val startedAt = System.currentTimeMillis()
+        val deadline = startedAt + timeoutMs
         while (System.currentTimeMillis() < deadline) {
-            if (exists(m)) { rule.waitForIdle(); return }
+            if (exists(m)) {
+                rule.waitForIdle()
+                recordWait("waitVisible " + m.description, startedAt, timeoutMs, true)
+                return
+            }
             smallUp()
             rule.waitForIdle()
         }
+        recordWait("waitVisible " + m.description, startedAt, timeoutMs, false)
         throw AssertionError("waitVisible timeout (" + timeoutMs + "ms): " + m)
     }
     /**
@@ -831,9 +862,17 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
          * slower still, this is the one line to move, and moving it is a change to the instrument that every
          * green verdict then depends on - not a fix to a single red test.
          *
-         * The cost of the raise is on red runs only: a control that is genuinely absent now takes 45 s to
+         * The cost of the raise is on red runs only: a control that is genuinely absent now takes 90 s to
          * report instead of 20 s.
+         *
+         * 90000 is a second raise and it is a GUESS, made to unblock a box that is red now. The 45000 above was not
+         * enough: the drawing branch failed with ComposeTimeoutException waiting to scroll to "Plan View" inside a
+         * test that had already run 2m48s, so the step exceeded 45 s under load. What the guess buys is a run that
+         * either passes or leaves a measured failure behind; what it does not buy is knowledge of how long the step
+         * actually needs. That is why every scrollTo and waitVisible now writes its elapsed ms into 09-waits.txt. If
+         * anything still times out at 90 s, the answer is the suite split, not a third number here, and no third
+         * raise goes in without the elapsed record from a run that used it.
          */
-        const val COMPOSE_WAIT_MS = 45_000L
+        const val COMPOSE_WAIT_MS = 90_000L
     }
 }

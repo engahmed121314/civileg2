@@ -963,6 +963,18 @@ class SweepKit(
             mark("input_change_field", nodes.size.toString() + " editable fields, none numeric")
             return
         }
+        // Name the field. A position alone ("editable #3") is not a name: a page that gains one field above it
+        // silently moves the record onto a different control. The tag is the name when the page carries one; when it
+        // does not, the visible label nearest above the field is recorded beside the position, and when neither
+        // exists the record says that rather than inventing a name.
+        val chosenTag = runCatching { nodes[index].config.getOrNull(SemanticsProperties.TestTag) }.getOrNull()
+        val chosenLabel = runCatching { nearestLabelText(nodes[index].boundsInRoot) }.getOrNull()
+        val where = when {
+            chosenTag != null -> "tag=" + chosenTag
+            chosenLabel != null -> "label=\"" + chosenLabel + "\" (editable " + (index + 1) + " of " + nodes.size +
+                ", the page tags none of its inputs)"
+            else -> "unnamed field, editable " + (index + 1) + " of " + nodes.size + ", no label within reach"
+        }
         val v = before.toDoubleOrNull() ?: 0.0
         val decimals = before.substringAfter('.', "").length
         val fmt = "%." + decimals + "f"
@@ -979,7 +991,7 @@ class SweepKit(
         }.getOrDefault(false)
         if (!typed) {
             mark("input_change", "TYPING_FAILED")
-            mark("input_change_field", "field #" + index + " " + before + " -> " + stepped)
+            mark("input_change_field", where + ": " + before + " -> " + stepped + " (typing failed)")
             return
         }
         runCatching { kit.hideKeyboard() }
@@ -988,11 +1000,37 @@ class SweepKit(
         val changed = runCatching { kit.screenTexts() != beforeTexts }.getOrDefault(false)
         kit.dump(c.caseId + "-after-input-change")
         mark("input_change", if (changed) "CHANGED" else "NO_CHANGE")
-        mark("input_change_field", "editable #" + index + ": " + before + " -> " + stepped)
+        mark("input_change_field", where + ": " + before + " -> " + stepped)
         mark("input_change_dump", art(c.caseId + "-after-input-change.txt"))
         runCatching { rule.onAllNodes(editable)[index].performTextReplacement(before) }
         runCatching { kit.hideKeyboard() }
         rule.waitForIdle()
+    }
+
+    /**
+     * The visible text nearest above a field, for a page that gives its inputs no tag. Geometry, not tree order: the
+     * label is the text sitting just above the field and overlapping it horizontally, which is what a reader sees.
+     * Null when nothing is within reach, and the record then says so instead of inventing a name.
+     */
+    private fun nearestLabelText(f: androidx.compose.ui.geometry.Rect): String? {
+        val textNodes = runCatching {
+            rule.onAllNodes(SemanticsMatcher("carries text") { it.config.contains(SemanticsProperties.Text) })
+                .fetchSemanticsNodes()
+        }.getOrDefault(emptyList())
+        var best: String? = null
+        var bestGap = Float.MAX_VALUE
+        for (n in textNodes) {
+            val texts = runCatching { n.config.getOrNull(SemanticsProperties.Text) }.getOrNull() ?: continue
+            if (texts.isEmpty()) continue
+            val b = runCatching { n.boundsInRoot }.getOrNull() ?: continue
+            val gap = f.top - b.bottom
+            val overlap = minOf(f.right, b.right) - maxOf(f.left, b.left)
+            if (gap >= -4f && gap < 160f && overlap > 0f && gap < bestGap) {
+                bestGap = gap
+                best = texts.joinToString(" ") { it.text }
+            }
+        }
+        return best
     }
 
     /** Dump first, then the frame: the dump walks the page and leaves it at the top, which is what the frame should show. */
