@@ -98,8 +98,8 @@ def read_dxf(path):
                     dimstyle_scale[style_name] = float(value)
                 except ValueError:
                     pass
-    border = (max(border_x) - min(border_x), max(border_y) - min(border_y)) if border_x and border_y else None
-    content = (max(content_x) - min(content_x), max(content_y) - min(content_y)) if content_x and content_y else None
+    border = (min(border_x), max(border_x), min(border_y), max(border_y)) if border_x and border_y else None
+    content = (min(content_x), max(content_x), min(content_y), max(content_y)) if content_x and content_y else None
     denominator = None
     for text in texts:
         match = re.search(r"SCALE:\s*1\s*:\s*(\d+)", text)
@@ -122,15 +122,31 @@ def check(path):
     if problems:
         return page, None, None, None, problems
 
-    paper_w, paper_h = border[0] / denominator, border[1] / denominator
+    paper_w, paper_h = (border[1] - border[0]) / denominator, (border[3] - border[2]) / denominator
     if abs(paper_w - A4_W_MM) > TOL_MM or abs(paper_h - A4_H_MM) > TOL_MM:
         problems.append("the border is %.1f x %.1f mm of paper at 1:%d; A4 landscape is %.0f x %.0f, so the sheet "
                         "is not the paper it prints on" % (paper_w, paper_h, denominator, A4_W_MM, A4_H_MM))
+    # Containment is measured WHERE the geometry sits, not by the size of its box. A notes band 34 mm below the
+    # border has a box that still fits the paper and prints off the sheet entirely - that sheet passed an earlier
+    # version of this check, which is why it now asks the question this way.
     if content is not None:
-        cw, ch = content[0] / denominator, content[1] / denominator
-        if cw > A4_W_MM - 2 * MARGIN_MM + TOL_MM or ch > A4_H_MM - 2 * MARGIN_MM + TOL_MM:
-            problems.append("the drawing is %.1f x %.1f mm of paper, and A4 keeps %.0f x %.0f inside its margins: "
-                            "it runs off the paper" % (cw, ch, A4_W_MM - 2 * MARGIN_MM, A4_H_MM - 2 * MARGIN_MM))
+        margin = MARGIN_MM * denominator
+        tol = TOL_MM * denominator
+        checks = (
+            ("left", content[0], border[0] + margin, lambda got, need: got >= need - tol,
+             lambda got, need: (need - got) / denominator),
+            ("right", content[1], border[1] - margin, lambda got, need: got <= need + tol,
+             lambda got, need: (got - need) / denominator),
+            ("below", content[2], border[2] + margin, lambda got, need: got >= need - tol,
+             lambda got, need: (need - got) / denominator),
+            ("above", content[3], border[3] - margin, lambda got, need: got <= need + tol,
+             lambda got, need: (got - need) / denominator),
+        )
+        for name, got, need, ok, over in checks:
+            if not ok(got, need):
+                problems.append("the sheet's own geometry runs %.1f mm past the %s margin: it reaches %.1f mm of "
+                                "paper where the margin is at %.1f" % (over(got, need), name, got / denominator,
+                                                                      need / denominator))
 
     body = None
     all_heights = collections.Counter()
