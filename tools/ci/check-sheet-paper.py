@@ -4,9 +4,9 @@
 A sheet is a piece of paper. What makes it one is measurable in the DXF alone:
 
   paper    the SHEET-layer border is A4 landscape, 297 x 210 mm, divided by the scale the title block prints
-  inside   everything that is not the border or the title block sits inside the margins, 10 mm from each edge
+  inside   everything that is not the border (including the title block) sits inside the margins, 10 mm from each edge
   scale    the title block prints a scale, and it is a standard drafting denominator
-  text     every text prints at 2.5 mm or more on paper, and the body size is the sheet's own 2.5 mm
+  text     every text prints at 2.0 mm or more on paper, and the body size is the sheet's own 2.5 mm
   dims     every dimension style the file uses prints its text at the paper height its scale implies
 
 Those are the properties A4 paper and a printed scale are supposed to guarantee, and none of them is visible from
@@ -32,7 +32,7 @@ BODY_TEXT_MM = 2.5
 MIN_TEXT_MM = 2.0
 TOL_MM = 1.0
 STANDARD_SCALES = {1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000}
-BORDER_LAYERS = {"SHEET", "TITLE"}
+BORDER_LAYERS = {"SHEET"}
 
 
 def pairs(path):
@@ -50,18 +50,15 @@ def read_dxf(path):
     texts = []
     styles_used = set()
     dimstyle_text, dimstyle_scale = {}, {}
-    in_dimstyle = False
     style_name = None
     for code, value in pairs(path):
         if code == "0":
             cur = value
-            in_dimstyle = False
+            layer = None
             if cur == "DIMSTYLE":
                 style_name = None
         elif code == "2" and cur == "DIMSTYLE":
             style_name = value
-        elif code == "9" and value.startswith("$DIMSTYLE"):
-            in_dimstyle = True
         elif code == "8":
             layer = value or ""
         elif code == "3" and cur == "DIMENSION":
@@ -87,13 +84,13 @@ def read_dxf(path):
                 (border_x if layer in BORDER_LAYERS else content_x).append(v)
             else:
                 (border_y if layer in BORDER_LAYERS else content_y).append(v)
-        if in_dimstyle and style_name is not None:
-            if code == "40":
+        if cur == "DIMSTYLE" and style_name is not None:
+            if code == "140":
                 try:
                     dimstyle_text[style_name] = float(value)
                 except ValueError:
                     pass
-            elif code == "41":
+            elif code == "40":
                 try:
                     dimstyle_scale[style_name] = float(value)
                 except ValueError:
@@ -133,8 +130,6 @@ def check(path):
         # Distances are reported from the BORDER EDGE, because that is the line a reader sees on the paper. A margin
         # is how far inside that edge the content has to stay, so a failure reads "38.0 mm outside the bottom edge"
         # rather than as an absolute coordinate the reader has to subtract the border from.
-        margin = MARGIN_MM * denominator
-        tol = TOL_MM * denominator
         edges = (
             ("left", content[0], border[0], 1.0),
             ("right", content[1], border[1], -1.0),
@@ -143,13 +138,16 @@ def check(path):
         )
         for name, got, edge, inward in edges:
             inside = (got - edge) * inward / denominator          # mm inside the border, negative = outside
-            if inside < MARGIN_MM - TOL_MM:
+            if inside < MARGIN_MM - 0.05:
                 if inside < 0:
                     problems.append("the sheet's own geometry is %.1f mm outside the border's %s edge" %
                                     (-inside, name))
                 else:
                     problems.append("the sheet's own geometry is %.1f mm inside the border's %s edge, and the margin "
                                     "is %.0f mm" % (inside, name, MARGIN_MM))
+
+    else:
+        problems.append("no content geometry was measured")
 
     body = None
     all_heights = collections.Counter()
@@ -170,7 +168,9 @@ def check(path):
 
     for style in sorted(styles):
         paper_mm = style_text.get(style, 0.0) * style_scale.get(style, 1.0) / denominator
-        if paper_mm and paper_mm < MIN_TEXT_MM - 0.05:
+        if style not in style_text or style not in style_scale:
+            problems.append("dimension style %s has no measured text height or scale" % style)
+        elif paper_mm < MIN_TEXT_MM - 0.05:
             problems.append("dimension style %s prints its text at %.2f mm on paper" % (style, paper_mm))
     return page, denominator, (paper_w, paper_h), body, problems
 

@@ -623,60 +623,10 @@ class DxfExporter {
         }
     }
 
-    /**
-     * Text a sheet builder writes before the plot scale is known.
-     *
-     * A builder states its label in model millimetres, which is what made every sheet's lettering ~1 mm on paper: the
-     * height was fixed when it was written, and the sheet was then fitted to A4 by shrinking everything. The height
-     * cannot be right until the scale is settled, and the scale cannot be settled until the sheet's extent is known,
-     * which includes this text. So the text waits here, [flushSheetText] writes it once at the scale the sheet
-     * settled on, and the body size the builder asked for becomes the sheet's 2.5 mm on paper.
-     */
-    private class PendingText(
-        val x: Double, val y: Double, val text: String, val height: Double,
-        val layer: String, val rotation: Double, val style: String
-    )
-
-    private val pendingText = ArrayList<PendingText>()
-
-    /** The smallest text a sheet may print, in paper millimetres. */
-    private val MIN_TEXT_MM = 2.0
-
     fun addText(
         x: Double, y: Double, text: String,
         height: Double = 100.0, layer: String = "TEXT", rotation: Double = 0.0,
         style: String = OfficeTextStyles.WORKING
-    ) {
-        if (ascii(text).isBlank()) return
-        pendingText.add(PendingText(x, y, text, height, layer, rotation, style))
-    }
-
-    /**
-     * Writes the queued sheet text at [denominator].
-     *
-     * The size the builders used most is taken as the sheet's body text, and the whole sheet is written at the ratio
-     * that puts it at [SheetPaper.BODY_TEXT_MM] on the paper: the hierarchy a builder drew - headings larger, notes
-     * smaller - keeps its proportion to the body, and the body stops being whatever the model happened to be. With no
-     * sheet scale (0), the text is written exactly as the builder asked for it, which is what a bare DXF export needs.
-     */
-    fun flushSheetText(denominator: Int) {
-        if (pendingText.isEmpty()) return
-        val body = pendingText.groupingBy { it.height }.eachCount().maxByOrNull { it.value }?.key ?: 0.0
-        val factor = if (denominator > 0 && body > 0.0)
-            com.civileg.app.domain.drawing.SheetPaper.BODY_TEXT_MM * denominator / body else 1.0
-        // A drafting floor, in paper millimetres. Scaling the sheet to a 2.5 mm body keeps the hierarchy a builder
-        // drew, and a builder that wrote its smallest label at 0.6 of the body would print it at 1.5 mm, which is
-        // below what a sheet may carry. The smallest text is raised to the floor; nothing is shrunk to meet it.
-        val floorMm = if (denominator > 0) MIN_TEXT_MM * denominator else 0.0
-        pendingText.forEach {
-            writeText(it.x, it.y, it.text, maxOf(it.height * factor, floorMm), it.layer, it.rotation, it.style)
-        }
-        pendingText.clear()
-    }
-
-    private fun writeText(
-        x: Double, y: Double, text: String,
-        height: Double, layer: String, rotation: Double, style: String
     ) {
         val value = ascii(text)
         if (value.isBlank()) return
@@ -814,41 +764,27 @@ class DxfExporter {
         date: String = java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US).format(java.util.Date()),
         extraBottom: Double = 0.0,
         /** The engineer of record. Empty until the user fills it in: never defaulted to the app or to his name. */
-        engineer: String = "",
-        /**
-         * The plot scale the sheet settled on, as its denominator; 0 for a frame with no scale.
-         *
-         * It is what makes the frame a piece of paper. With it, [contentWidth] and [contentHeight] are the paper
-         * extent in model millimetres and every height inside the block is set in paper millimetres. Without it the
-         * block falls back to fractions of the content, which is what every frame used to do.
-         */
-        denominator: Int = 0,
-        /**
-         * The paper's lower-left corner in model millimetres, when the sheet has already worked out where the page
-         * goes. NaN centres the paper on the content, which is what a frame with no layout above it does.
-         */
-        paperLeft: Double = Double.NaN,
-        paperBottom: Double = Double.NaN
+        engineer: String = ""
     ) {
-        // The frame is the PAPER, not a rectangle grown around the content. Growing it is what turned a 297 x 210 mm
-        // sheet into 307 x 289 mm on strap footing: the paper was only a starting rectangle, and content below y = 0
-        // pushed the border past it. The sheet is placed on the content - centred on it - and is never larger than
-        // the paper it prints on. Content that does not fit is the fit's problem, not the border's.
-        val unit = if (denominator > 0) denominator.toDouble() else 0.0
-        val paperW = contentWidth
-        val paperH = contentHeight
-        val contentLeft = if (minX != Double.POSITIVE_INFINITY) minOf(0.0, minX) else 0.0
-        val contentRight = if (maxX != Double.NEGATIVE_INFINITY) maxOf(contentWidth, maxX) else contentWidth
-        val contentBottom = if (minY != Double.POSITIVE_INFINITY) minOf(0.0, minY) else 0.0
-        val contentTop = if (maxY != Double.NEGATIVE_INFINITY) maxOf(contentHeight, maxY) else contentHeight
-        val left = if (!paperLeft.isNaN()) paperLeft else (contentLeft + contentRight) / 2.0 - paperW / 2.0
-        val right = left + paperW
-        val bottom = if (!paperBottom.isNaN()) paperBottom else (contentBottom + contentTop) / 2.0 - paperH / 2.0
-        val top = bottom + paperH
-        // A title block sized in paper millimetres: 13 mm tall, a 4 mm title, and the fields at 0.56 of it, which is
-        // 2.2 mm on the page - readable at any scale, which is the point of stating the size on paper.
-        val blockHeight = if (unit > 0.0) 13.0 * unit else (paperW * 0.55 * 0.28).coerceIn(42.0, 588.0)
-        val blockWidth = if (unit > 0.0) blockHeight / 0.28 else (paperW * 0.55).coerceIn(150.0, 2100.0)
+        val pad = (maxOf(contentWidth, contentHeight) * 0.08).coerceIn(40.0, 260.0)
+        val blockWidth = (contentWidth * 0.55).coerceIn(150.0, 2100.0)
+        val blockHeight = blockWidth * 0.28
+        // Content (left-hand vertical dimensions, callout bubbles, wide labels) can reach past the nominal
+        // pad: the border must enclose it, not run through it.
+        var left = -pad
+        var right = contentWidth + pad
+        if (minX != Double.POSITIVE_INFINITY) {
+            left = minOf(left, minX - 0.3 * pad)
+            right = maxOf(right, maxX + 0.3 * pad)
+        }
+        // Content can extend below y=0 (dimension lines and text, soil bands, pressure diagrams).
+        // The frame and its notes must start below the real content bottom, not the nominal one.
+        var bottom = -pad - blockHeight - 40.0 - extraBottom
+        if (minY != Double.POSITIVE_INFINITY) {
+            bottom = minOf(bottom, minY - 1.25 * blockHeight - 0.5 * pad)
+        }
+        var top = contentHeight + pad
+        if (maxY != Double.NEGATIVE_INFINITY) top = maxOf(top, maxY + 0.3 * pad)
 
         // Sheet border
         addPolyline(
@@ -857,11 +793,9 @@ class DxfExporter {
             closed = true
         )
 
-        // Title block rows, one margin inside the paper. Placing it at the border's own corner put its two outer
-        // lines exactly on the paper edge, which reads as a block that fell off the sheet.
-        val marginModel = if (unit > 0.0) com.civileg.app.domain.drawing.SheetPaper.MARGIN_MM * unit else 0.0
-        val bx = right - marginModel - blockWidth
-        val by = bottom + marginModel
+        // Title block rows
+        val bx = right - blockWidth
+        val by = bottom
         addPolyline(
             listOf(bx to by, right to by, right to by + blockHeight, bx to by + blockHeight),
             "TITLE",
@@ -871,7 +805,7 @@ class DxfExporter {
         addLine2D(bx + blockWidth * 0.55, by, bx + blockWidth * 0.55, by + blockHeight * 0.42, "TITLE")
         addLine2D(bx + blockWidth * 0.55, by + blockHeight * 0.42, bx + blockWidth * 0.55, by + blockHeight, "TITLE")
 
-        val titleHeight = if (unit > 0.0) 4.0 * unit else (blockHeight * 0.16).coerceIn(6.0, 150.0)
+        val titleHeight = (blockHeight * 0.16).coerceIn(6.0, 150.0)
         addText(bx + blockWidth * 0.02, by + blockHeight * 0.68, title, minOf(titleHeight, blockWidth * 0.45 / (title.length.coerceAtLeast(1) * 0.62)), "TITLE")
         if (subtitle.isNotBlank()) {
             // The DATE cell divider sits at blockWidth * 0.55. Viewers measure glyphs wider than the app's
@@ -905,8 +839,7 @@ class DxfExporter {
         fun fieldLine(label: String, value: String): String =
             if (value.isBlank()) "$label:" else "$label: $value"
         fun fieldHeight(s: String): Double =
-            maxOf(if (unit > 0.0) MIN_TEXT_MM * unit else 0.0,
-                minOf(titleHeight * 0.56, blockWidth * 0.50 / (s.length.coerceAtLeast(1) * 0.62)))
+            minOf(titleHeight * 0.56, blockWidth * 0.50 / (s.length.coerceAtLeast(1) * 0.62))
         val projectLine = fieldLine("PROJECT", project.ifBlank { sheetProject })
         addText(bx + blockWidth * 0.02, by + blockHeight * 0.13, projectLine, fieldHeight(projectLine), "TITLE")
         val engineerLine = fieldLine("ENGINEER", engineer.ifBlank { sheetEngineer })
@@ -920,6 +853,31 @@ class DxfExporter {
         // Notes sit above the title block (they used to start left of it and run into its text).
         addText(bx + blockWidth * 0.02, by + blockHeight * 1.25, "ALL DIMENSIONS IN MILLIMETRES", titleHeight * 0.56, "TITLE")
         addText(bx + blockWidth * 0.02, by + blockHeight * 1.08, "DO NOT SCALE FROM DRAWING", titleHeight * 0.56, "TITLE")
+    }
+
+    // On migrated sheets all frame text is laid out first at its final paper height.
+    internal fun addA4SheetFrame(
+        paperLeft: Double, paperBottom: Double, denominator: Int, titleLines: List<String>
+    ) {
+        val paper = com.civileg.app.domain.drawing.SheetPaper.A4_LANDSCAPE
+        val margin = com.civileg.app.domain.drawing.SheetPaper.MARGIN_MM * denominator
+        val right = paperLeft + paper.widthMm * denominator
+        val top = paperBottom + paper.heightMm * denominator
+        addPolyline(listOf(paperLeft to paperBottom, right to paperBottom, right to top, paperLeft to top),
+            "SHEET", closed = true)
+        val textHeight = 2.5 * denominator
+        val pitch = 4.5 * denominator
+        val padding = 2.0 * denominator
+        val x0 = paperLeft + margin
+        val x1 = right - margin
+        val y0 = paperBottom + margin
+        val y1 = y0 + 2 * padding + titleLines.size * pitch
+        addPolyline(listOf(x0 to y0, x1 to y0, x1 to y1, x0 to y1), "TITLE", closed = true)
+        titleLines.forEachIndexed { i, line ->
+            val y = y1 - padding - i * pitch
+            addText(x0 + padding, y - (pitch + textHeight) / 2, line, textHeight, "TITLE")
+            if (i + 1 < titleLines.size) addLine2D(x0, y - pitch, x1, y - pitch, "TITLE")
+        }
     }
 
     // ───────────────────────────────────────────────────────────────────────────
@@ -1104,9 +1062,6 @@ class DxfExporter {
     // ───────────────────────────────────────────────────────────────────────────
 
     private fun buildDocument(): String {
-        // A sheet flushes its text when it settles its scale; anything still queued here belongs to a drawing with no
-        // sheet around it, and is written as the builder asked for it rather than silently dropped.
-        flushSheetText(0)
         flushDimensionText(0.0)
         usedLayers.add("0")
 
