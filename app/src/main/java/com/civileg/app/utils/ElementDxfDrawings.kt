@@ -77,7 +77,10 @@ object ElementDxfDrawings {
      * Beam sheet driven by the calc result: elevation with bottom bars (mark 1), top bars (mark 2) and stirrups (mark 3)
      * in the support and mid-span zones, section A-A with the bars placed in layers and the closed stirrup, mark callouts,
      * bar shapes panel and schedule (the design reference beam detailing, same method as the stair sheet).
-     * Support zone length L/4 and the stirrup tail 10 dia are DERIVED (code page pending); bars are drawn straight, hooks and laps not issued.
+     * Support zone length L/4 is DERIVED (the design reference); the stirrup tail is not derived: it is the printed
+     * extension of the 135-degree hook, the greater of 6db and 75 mm, from SBC 304-CR-2018 Table 25.3.2, whose
+     * 135-degree row gives that one extension for Dia 10 through Dia 25 with no bar-size branch. Bars are drawn
+     * straight; hooks and laps are not issued on this sheet.
      */
     fun beamSheet(
         title: String,

@@ -1145,7 +1145,11 @@ class SBCAdvancedColumn : ColumnDesign {
         val availableKsaDiameters = KSA_BAR_DIAMETERS.map { it.toInt() }
 
         // ===== هوك الكانات =====
-        // Table 25.3.2: the straight extension of a 135 degree hook is the greater of 6db and 75 mm, with no condition
+        // SBC 304-CR-2018 Table 25.3.2, the 135-degree hook row: the straight extension is the greater of 6db and
+        // 75 mm, one cell covering Dia 10 through Dia 25, so it does not branch with bar size. The 90-degree row in
+        // the same table does branch - greater of 6db and 75 mm up to Dia 16, 12db for Dia 18 through Dia 25 - and
+        // 12db belongs to that row, not to this hook. Ties here are Dia 10 or Dia 12, so the flat rule is the printed
+        // one for either size.
         val hookExtension = max(6.0 * tiesDiameter, 75.0)
         val seismicHookExtension = hookExtension
 
