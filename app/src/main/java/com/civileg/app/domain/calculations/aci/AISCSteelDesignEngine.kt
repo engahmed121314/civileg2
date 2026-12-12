@@ -201,6 +201,8 @@ class AISCSteelDesignEngine {
             isSafe = result.isSafe,
             detailedCalculations = result.detailedCalculations,
             warnings = result.warnings,
+            // The delegate composes the twin for the bolted and welded notes; it is carried through unchanged.
+            warningsEn = result.warningsEn,
             codeNotes = newNotes,
             endPlateThickness = result.endPlateThickness,
             requiredMinWeldSizeMm = result.requiredMinWeldSizeMm,

@@ -620,6 +620,12 @@ data class ConnectionDesignResult(
     val detailedCalculations: String,
     val warnings: List<String>,
     val codeNotes: List<String>,
+    /**
+     * English twin of [warnings]: one entry per warning, at the same position, empty when the engine that built this
+     * result composes only Arabic. A page shows [warnings] in Arabic and this list in English, and prints no note at
+     * all rather than one language's note on the other language's page.
+     */
+    val warningsEn: List<String> = emptyList(),
     // mm — thickness of the connected plate used in the capacity checks; drawn as the
     // end plate by ProfessionalSteelDrawing/PdfDrawingGenerator (AUDIT 9.20, P1-6).
     val endPlateThickness: Double = 12.0,

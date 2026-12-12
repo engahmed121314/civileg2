@@ -75,6 +75,7 @@ import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
 import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
+import com.civileg.app.ui.compose.components.EngineWarningsCard
 import com.civileg.app.ui.compose.components.ValidationWarningsCard
 import com.civileg.app.ui.components.AppTextBlock
 import com.civileg.app.ui.components.AppTextRole
@@ -2862,6 +2863,28 @@ fun SteelResultCard(res: SteelMemberResult) {
                 stringResource(R.string.status),
                 stringResource(if (res.isSafe) R.string.steel_status_safe else R.string.steel_status_unsafe)
             )
+
+            // The end connection the engine designed is part of this result: it is what the drawing below shows, and a
+            // connection that cannot carry the end force is a member that cannot. Its verdict and its own notes were
+            // composed by the engine and read by nothing, so a failed connection reached the drawing and stopped there.
+            res.connectionDesign?.let { conn ->
+                Spacer(modifier = Modifier.height(4.dp))
+                ResultRow(
+                    stringResource(R.string.steel_connection_design),
+                    "${String.format("%.1f", conn.capacity)} kN / ${String.format("%.1f", conn.appliedForce)} kN - " +
+                        stringResource(if (conn.isSafe) R.string.steel_status_safe else R.string.steel_status_unsafe)
+                )
+                // One language per page: Arabic reads the engine's Arabic, English reads the twin, and a result whose
+                // twin is missing (an engine that composes only Arabic) prints no note here rather than Arabic.
+                // orEmpty, because a design restored from JSON written before this field existed comes back null.
+                val connectionNotesEn = conn.warningsEn.orEmpty()
+                val connectionNotes = when {
+                    LocaleHelper.isArabic() -> conn.warnings
+                    connectionNotesEn.size == conn.warnings.size -> connectionNotesEn
+                    else -> emptyList()
+                }
+                EngineWarningsCard(connectionNotes)
+            }
         }
     }
 }

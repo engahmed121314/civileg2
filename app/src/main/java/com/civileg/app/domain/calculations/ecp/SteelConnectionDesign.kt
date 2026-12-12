@@ -1311,6 +1311,7 @@ class SteelConnectionDesign {
         InputGuard.positive("plateThickness", plateThickness)
 
         val warnings = mutableListOf<String>()
+        val warningsEn = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
         val calculations = StringBuilder()
 
@@ -1320,6 +1321,7 @@ class SteelConnectionDesign {
                 return ConnectionDesignResult(
                     connectionType = connectionType, capacity = 0.0, appliedForce = appliedForce, utilizationRatio = 0.0,
                     isSafe = false, detailedCalculations = ar, warnings = listOf(ar), codeNotes = listOf(en),
+                    warningsEn = listOf(en),
                     endPlateThickness = plateThickness
                 )
             }
@@ -1360,6 +1362,7 @@ class SteelConnectionDesign {
                     "المطلوب = ${"%.1f".format(appliedForce)} kN، نسبة الاستخدام = ${"%.2f".format(if (capacity > 0) appliedForce / capacity else 0.0)}\n"
                 )
                 warnings.addAll(r.warnings)
+                warningsEn.addAll(r.warningsEn)
                 codeNotes.addAll(r.codeNotes)
             }
 
@@ -1383,6 +1386,7 @@ class SteelConnectionDesign {
                     )
                 }
                 warnings.addAll(r.warnings)
+                warningsEn.addAll(r.warningsEn)
                 codeNotes.addAll(r.codeNotes)
             }
 
@@ -1392,7 +1396,10 @@ class SteelConnectionDesign {
                 calculations.append(
                     "=== وصلة ضغط (AISC 360-J7) ===\nالقدرة = ${"%.1f".format(capacity)} kN، المطلوب = ${"%.1f".format(appliedForce)} kN\n"
                 )
-                if (!isSafe) warnings.add("قوة الوصلة (${ "%.1f".format(capacity) } kN) أقل من الحمل المطلوب")
+                if (!isSafe) {
+                    warnings.add("قوة الوصلة (${ "%.1f".format(capacity) } kN) أقل من الحمل المطلوب")
+                    warningsEn.add("Connection strength (${ "%.1f".format(capacity) } kN) is below the required load")
+                }
                 codeNotes.add("AISC 360-J7: وصلة ضغط (Pressed)")
             }
 
@@ -1425,7 +1432,9 @@ class SteelConnectionDesign {
                     calculations.append("  الإجمالي = ${"%.1f".format(capacity)} kN، المطلوب = ${"%.1f".format(appliedForce)} kN\n")
                 }
                 warnings.addAll(bolted.warnings)
+                warningsEn.addAll(bolted.warningsEn)
                 warnings.addAll(welded.warnings)
+                warningsEn.addAll(welded.warningsEn)
                 codeNotes.addAll(bolted.codeNotes)
                 codeNotes.addAll(welded.codeNotes)
                 codeNotes.add("📌 AISC 360-J1.7 / ECP 205: وصلة مركبة (براغي + لحام)")
@@ -1447,6 +1456,7 @@ class SteelConnectionDesign {
             detailedCalculations = calculations.toString(),
             warnings = warnings,
             codeNotes = codeNotes,
+            warningsEn = warningsEn,
             endPlateThickness = plateThickness,
             requiredMinWeldSizeMm = weldSizeRefusedMin ?: 0.0,
             weldSizeBelowMinimum = weldSizeRefusedMin != null
