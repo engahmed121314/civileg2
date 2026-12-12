@@ -65,7 +65,7 @@ sealed class AppScreen(val route: String, val titleResId: Int, val iconRes: Int)
     object ConcreteMix : AppScreen("concrete_mix", R.string.home_concrete_mix, R.drawable.ic_calculator)
     object QualityEngineer : AppScreen("quality_engineer", R.string.home_quality_engineer, R.drawable.ic_verified)
     object WindLoad : AppScreen("wind_load", R.string.home_wind_load, R.drawable.ic_frame)
-    object BuildingDesigner : AppScreen("building_designer", R.string.building_plan_title, R.drawable.ic_design)
+    object BuildingDesigner : AppScreen("building_designer", R.string.bd_title, R.drawable.ic_design)
 
     // Structural Analysis — Wall Openings & Soil-Structure
     object WallOpening : AppScreen("wall_opening", R.string.home_wall_opening, R.drawable.ic_wall_opening)
