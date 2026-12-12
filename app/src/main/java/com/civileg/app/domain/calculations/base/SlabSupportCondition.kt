@@ -205,7 +205,7 @@ object SolidSlabDeemedToSatisfy {
     fun ecp(clearSpanMm: Double, thicknessMm: Double, fy: Double, cond: SlabSupportCondition,
             loading: DeflectionLoadingApplicability): DeemedToSatisfy {
         if (cond == SlabSupportCondition.UNSPECIFIED) {
-            return DeemedToSatisfy(false, true, "support condition not declared — Table 4-10 row not presumed; select the actual support system (ECP 203-2025 4-3-1-3-4)")
+            return DeemedToSatisfy(false, true, "support condition not declared — Table 4-10 row not presumed; select the actual support system (ECP 203-2025 4-3-1-3, Table 4-10)")
         }
         if (loading == DeflectionLoadingApplicability.UNDECLARED) {
             return DeemedToSatisfy(false, true, "ordinary-loading / no-damage-sensitive-elements applicability not declared (Table 4-10 notes ج/د) — waiver not performed")
