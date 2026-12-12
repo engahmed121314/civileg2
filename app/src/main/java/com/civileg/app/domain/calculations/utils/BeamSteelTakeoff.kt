@@ -192,13 +192,7 @@ object BeamSteelTakeoff {
         // the end run and the middle run. On a 5000 mm span at 200 mm with one spacing it priced 27 stirrups where the
         // elevation draws 25, and the sheet has always drawn 25. One walk, one number: this is the same loop the
         // elevation uses, so the two cannot drift again.
-        val firstStirrupMm = maxOf(coverMm, FIRST_STIRRUP_FROM_FACE_MM)
-        var stirrupCount = 0
-        var xMm = firstStirrupMm
-        while (xMm <= spanMm - coverMm) {
-            stirrupCount++
-            xMm += spacingAt(xMm, zones)
-        }
+        val stirrupCount = stirrupStations(spanMm, zones, coverMm).size
 
         val lines = ArrayList<Line>()
         lines += Line("1", bottomDiaMm, split1?.totalCutMm ?: barLen, bottomCount, stock = split1)
@@ -223,6 +217,43 @@ object BeamSteelTakeoff {
             lines += Line("5", bentUpDiaMm, barLen + bentUpExtraMm, bentUpCount)
         }
         return Takeoff(lines)
+    }
+
+    /**
+     * The stations the elevation draws, in mm from the support axis: the first stirrup at the cover, then a step of
+     * the spacing of the zone the position falls in, to the last position still inside the far cover.
+     *
+     * A step is clamped to a zone boundary. The spacing in force at a position is the last zone that starts at or
+     * before it, so without the clamp a step taken just inside the wider zone lands past the boundary and the tighter
+     * zone behind it opens with a gap of its own spacing plus that overshoot: on a 5000 mm span with 100 mm support
+     * lengths over 1250 and 200 mm between them, the station at 3725 stepped 200 mm to 3925 and left 175 mm of the
+     * 100 mm zone with no stirrup in it. The drawing and the count agreed with each other and both were wrong. With
+     * the clamp the boundary carries a station of its own and the next step uses the new zone's spacing, so no gap
+     * inside a zone is wider than that zone's spacing.
+     *
+     * This is the one walk. The takeoff counts these stations and the elevation draws them, so the schedule cannot
+     * price a bar the drawing does not show.
+     */
+    fun stirrupStations(spanMm: Double, zones: List<StirrupZone>, coverMm: Double = SHEET_COVER_MM): List<Double> {
+        if (zones.isEmpty()) return emptyList()
+        val lastMm = spanMm - coverMm
+        val out = ArrayList<Double>()
+        var xMm = maxOf(coverMm, FIRST_STIRRUP_FROM_FACE_MM)
+        while (xMm <= lastMm) {
+            out += xMm
+            val spacingMm = spacingAt(xMm, zones)
+            val nextMm = xMm + spacingMm
+            // Only a boundary the step overshoots INTO a tighter zone is clamped: that is the case where the overshoot
+            // would leave a gap wider than the tighter zone's spacing. A boundary into the same or a wider spacing is
+            // left alone, so three lengths at one spacing still cost exactly what one length costs.
+            val boundary = zones.firstOrNull { it.startLocation > xMm }
+            xMm = if (boundary != null && nextMm > boundary.startLocation && boundary.spacing < spacingMm) {
+                boundary.startLocation
+            } else {
+                nextMm
+            }
+        }
+        return out
     }
 
     /**

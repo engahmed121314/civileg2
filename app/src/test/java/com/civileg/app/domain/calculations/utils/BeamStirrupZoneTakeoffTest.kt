@@ -13,11 +13,12 @@ import org.junit.Test
  * all carry one count and one total.
  *
  * The count is the elevation's own walk: the first stirrup at the cover, then a step of 100 while the position is in
- * a support length and of 200 between them, to the last position inside the far cover. That is 20 stations in the two
- * support lengths and 17 in the middle, 37 in all. The closed form this replaced, 2 x ceil(1250/100) + ceil(2500/200)
- * = 26 + 13 = 39, counted from the axis and charged the boundary stirrup to both runs, so it priced two bars the
- * drawing never showed. A test on the sample beam proves nothing here: its two spacings are equal, which is exactly
- * the case where the branches collapse, so the pair below holds both ends.
+ * a support length and of 200 between them, to the last position inside the far cover, with a station placed on a
+ * boundary the step would otherwise overshoot into the tighter zone. That is 38 stations. The closed form this
+ * replaced, 2 x ceil(1250/100) + ceil(2500/200) = 26 + 13 = 39, counted from the axis and charged the boundary
+ * stirrup to both runs, so it priced bars the drawing never showed; the unclamped walk then counted 37 and left
+ * 175 mm of a 100 mm zone with no stirrup in it. A test on the sample beam proves nothing here: its two spacings are
+ * equal, which is exactly the case where the branches collapse, so the tests below hold both ends.
  */
 class BeamStirrupZoneTakeoffTest {
     private val takeoff = BeamSteelTakeoff.of(
@@ -28,8 +29,24 @@ class BeamStirrupZoneTakeoffTest {
         zones = BeamSteelTakeoff.zones(5000.0, 100.0, 200.0, 1250.0, 2, 10.0)
     )
 
-    @Test fun theZoneAndTheTighterSupportSpacingCount37() {
-        assertEquals(37, takeoff.line("3")!!.count)
+    @Test fun theZoneAndTheTighterSupportSpacingCount38() {
+        assertEquals(38, takeoff.line("3")!!.count)
+    }
+
+    @Test fun noGapInsideAZoneIsWiderThanThatZonesSpacing() {
+        // The assertion the count follows from, so it holds for any span and any set of spacings: between two
+        // consecutive stations, every zone the gap crosses allows at least that gap. A step taken inside the wider
+        // middle length and landing past the boundary used to leave 175 mm of a 100 mm zone with no stirrup in it,
+        // which a count cannot see: the drawing and the schedule agreed on 37 and both were wrong.
+        val zones = BeamSteelTakeoff.zones(5000.0, 100.0, 200.0, 1250.0, 2, 10.0)
+        val stations = BeamSteelTakeoff.stirrupStations(5000.0, zones)
+        assertTrue(stations.size > 2)
+        for ((a, b) in stations.zipWithNext()) {
+            val allowed = zones.filter { it.endLocation > a && it.startLocation < b }.minOf { it.spacing }
+            assertTrue("gap $a to $b is ${b - a} mm in a zone that allows $allowed mm", b - a <= allowed + 1e-9)
+        }
+        // The boundary at 3750 carries a station of its own, which is what closes the gap.
+        assertTrue(stations.contains(3750.0))
     }
 
     @Test fun theQuantitiesPageCarriesTheSameCountAndTheSameTotal() {
@@ -44,7 +61,7 @@ class BeamStirrupZoneTakeoffTest {
         val steel = items.filter { it.category == BoqCategory.REINFORCEMENT }
         val tons = steel.fold(0.0) { acc, item -> acc + item.quantity }
         assertEquals(takeoff.totalKg * 1.10 / 1000.0, tons, 1e-9)
-        assertTrue(steel.first { it.itemId == "BEAM_STIR_001" }.description.contains("37 sets"))
+        assertTrue(steel.first { it.itemId == "BEAM_STIR_001" }.description.contains("38 sets"))
     }
 
     @Test fun oneSpacingOverThreeLengthsCostsWhatOneSpacingOverOneLengthCosts() {
@@ -68,7 +85,7 @@ class BeamStirrupZoneTakeoffTest {
         assertEquals(oneLength.line("3")!!.count, threeLengths.line("3")!!.count)
         assertEquals(oneLength.totalKg, threeLengths.totalKg, 1e-9)
         // And the tighter support spacing is still counted as the tighter spacing, so the assertion above can fail.
-        assertEquals(37, takeoff.line("3")!!.count)
+        assertEquals(38, takeoff.line("3")!!.count)
         assertTrue(takeoff.totalKg > threeLengths.totalKg)
     }
 }

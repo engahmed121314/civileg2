@@ -152,12 +152,14 @@ object ElementDxfDrawings {
                 ex.addPolyline(pts, "0_REBAR_BOTTOM", closed = false)
             }
         }
-        var x = coverMm
+        // One walk: BeamSteelTakeoff.stirrupStations is the list the takeoff counts, so a station the schedule prices
+        // is a station the elevation draws, a zone boundary carries its own station, and no gap inside a zone is wider
+        // than that zone's spacing. The three lengths below are the same list the takeoff is handed.
+        val stirrupZones = BeamSteelTakeoff.zones(spanMm, sSup, sMid, zone, stirrupLegs, stirrupDiaMm)
         var nSt = 0
-        while (x <= spanMm - coverMm) {
+        for (x in BeamSteelTakeoff.stirrupStations(spanMm, stirrupZones, coverMm)) {
             ex.addLine2D(x, elevY + coverMm, x, elevY + depthMm - coverMm, "0_REBAR_STIRRUP")
             nSt++
-            x += if (x < zone || x > spanMm - zone) sSup else sMid
         }
         ex.addLine2D(zone, elevY - 120.0, zone, elevY - 40.0, "TEXT")
         ex.addLine2D(spanMm - zone, elevY - 120.0, spanMm - zone, elevY - 40.0, "TEXT")
@@ -313,7 +315,7 @@ object ElementDxfDrawings {
             bottomDiaMm = bottomDiaMm, bottomCount = bottomCount,
             topDiaMm = topDiaMm, topCount = topCount,
             stirrupDiaMm = stirrupDiaMm, stirrupLegs = stirrupLegs,
-            zones = BeamSteelTakeoff.zones(spanMm, sSup, sMid, zone, stirrupLegs, stirrupDiaMm),
+            zones = stirrupZones,
             code = code, fyMpa = fyMpa, fcuMpa = fcuMpa
         )
         // The stirrup count is the takeoff's, not a second copy of the rule (BeamSteelTakeoff owns it).
