@@ -1159,7 +1159,13 @@ class ACIAdvancedSlab {
             is SlabType.Solid -> slab.thickness
             is SlabType.OneWay -> slab.thickness
             is SlabType.TwoWay -> slab.thickness
-            is SlabType.Waffle -> slab.totalThickness * 0.55
+            // Unreachable: designSlab returns SBCWaffleReview.advanced for a waffle before this volume is computed, so
+            // no waffle reaches this when. A throw rather than 0.55, so a factor cannot quietly come back as a competing
+            // number the day a waffle is designed here; if that day comes, its volume is the topping plus the rib web
+            // fraction, as ECPAdvancedSlab.waffleEquivalentThicknessMm computes it.
+            is SlabType.Waffle -> throw IllegalStateException(
+                "Waffle never reaches the ACI concrete volume: designSlab returns SBCWaffleReview.advanced for a waffle before this point"
+            )
             is SlabType.FlatSlab -> slab.thickness + SlabTakeOff.dropShareThicknessMm(slab)
             is SlabType.Precast -> slab.thickness + slab.toppingThickness
             is SlabType.FlatPlate -> slab.thickness

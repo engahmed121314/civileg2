@@ -107,7 +107,7 @@ class ECPAdvancedSlab {
         }
         
         // حساب الكميات
-        val concreteVolume = calculateConcreteVolume(slabType)
+        val concreteVolume = calculateConcreteVolume(slabType, codeNotes)
         val formworkArea = calculateFormworkArea(slabType)
         formworkNote(slabType)?.let { codeNotes.add(it) }
         
@@ -296,7 +296,7 @@ class ECPAdvancedSlab {
         )
     }
 
-    private fun calculateConcreteVolume(slab: SlabType): Double {
+    private fun calculateConcreteVolume(slab: SlabType, notes: MutableList<String>): Double {
         if (slab is SlabType.Hordi) {
             // Per metre of width, from the section the page collects: topping (t - blockHeight) plus the rib web
             // fraction blockHeight x ribWidth / ribSpacing. This replaces an invented 10 m width (span * 10.0),
@@ -326,7 +326,7 @@ class ECPAdvancedSlab {
             is SlabType.Solid -> slab.thickness
             is SlabType.OneWay -> slab.thickness
             is SlabType.TwoWay -> slab.thickness
-            is SlabType.Waffle -> slab.totalThickness * 0.6
+            is SlabType.Waffle -> waffleEquivalentThicknessMm(slab, notes)
             is SlabType.FlatSlab -> slab.thickness + SlabTakeOff.dropShareThicknessMm(slab)
             is SlabType.FlatPlate -> slab.thickness
             is SlabType.PostTensioned -> slab.thickness
@@ -334,6 +334,43 @@ class ECPAdvancedSlab {
             is SlabType.Hordi -> throw IllegalStateException("Hordi is returned before this when")
         }
         return (area * thickness) / 1000.0
+    }
+
+    /**
+     * A waffle's equivalent thickness over its plan, in mm: the topping plus the rib webs' share of the depth.
+     *
+     * The page collects totalThickness, ribDepth, ribWidth and ribSpacing, and ribWidth is the rib web width. The
+     * waffle section drawing draws the web as a straight-sided rectangle at that width, and the page collects no
+     * taper anywhere: the tapered coffer pan in that drawing is the void former's shape, with no input behind it, so
+     * it cannot enter a quantity. A tapered rib would need the field to say which width it asks for and the taper to
+     * be entered, which is a page change and not something a volume may assume.
+     *
+     * So the section per metre of strip is the topping, totalThickness - ribDepth, plus ribDepth over the fraction of
+     * the strip the webs occupy, ribWidth / ribSpacing. The Hordi branch above reads the same way, with blockHeight in
+     * place of ribDepth, so the two hollow-block types agree instead of one reading geometry and the other a factor.
+     *
+     * This replaces totalThickness x 0.6, a void factor with no derivation: on a 350 mm waffle with 300 mm ribs and
+     * 150 mm webs at 600 mm centres the factor printed 210 mm of concrete where the section has 125 mm, 68 per cent
+     * high.
+     *
+     * Returns 0.0, and says which input is wrong, when the inputs do not describe a waffle section. Zero is the
+     * card's NOT COMPUTED state, so no factor and no clamp stands in for the geometry.
+     */
+    private fun waffleEquivalentThicknessMm(slab: SlabType.Waffle, notes: MutableList<String>): Double {
+        val topping = slab.totalThickness - slab.ribDepth
+        val wrong = when {
+            slab.ribDepth <= 0.0 -> "rib depth ${"%.0f".format(slab.ribDepth)} mm is not positive"
+            topping <= 0.0 -> "rib depth ${"%.0f".format(slab.ribDepth)} mm is not less than the total thickness ${"%.0f".format(slab.totalThickness)} mm, so the section has no topping"
+            slab.ribWidth <= 0.0 -> "rib width ${"%.0f".format(slab.ribWidth)} mm is not positive"
+            slab.ribSpacing <= 0.0 -> "rib spacing ${"%.0f".format(slab.ribSpacing)} mm is not positive"
+            slab.ribWidth > slab.ribSpacing -> "rib width ${"%.0f".format(slab.ribWidth)} mm is wider than the rib spacing ${"%.0f".format(slab.ribSpacing)} mm"
+            else -> null
+        }
+        if (wrong != null) {
+            notes.add("Waffle concrete volume not issued: $wrong. Enter the section the slab actually has; no factor stands in for it.")
+            return 0.0
+        }
+        return topping + slab.ribDepth * slab.ribWidth / slab.ribSpacing
     }
 
     /**
