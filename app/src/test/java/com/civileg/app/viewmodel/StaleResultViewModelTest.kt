@@ -1,6 +1,7 @@
 package com.civileg.app.viewmodel
 
 import com.civileg.app.db.DesignRepository
+import com.civileg.app.domain.calculations.ECP_TEST_COVER
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.testing.AwaitState
@@ -28,7 +29,7 @@ class StaleResultViewModelTest {
     @Test
     fun `tank result is dropped by clearResult`() {
         val vm = TankViewModel(repo, engine())
-        vm.calculateTankPro(CalculatorEngine.TankType.RECTANGULAR_GROUND, 50.0, 3.5, 30.0, 400.0, 12, DesignCode.ECP)
+        vm.calculateTankPro(CalculatorEngine.TankType.RECTANGULAR_GROUND, 50.0, 3.5, 30.0, 400.0, 12, DesignCode.ECP, ECP_TEST_COVER)
         AwaitState.value("the first result") { vm.result }
         vm.clearResult()
         assertNull(vm.result.value)
@@ -39,10 +40,10 @@ class StaleResultViewModelTest {
     fun `tank failed attempt does not keep the previous result`() {
         val e = engine()
         val vm = TankViewModel(repo, e)
-        vm.calculateTankPro(CalculatorEngine.TankType.RECTANGULAR_GROUND, 50.0, 3.5, 30.0, 400.0, 12, DesignCode.ECP)
+        vm.calculateTankPro(CalculatorEngine.TankType.RECTANGULAR_GROUND, 50.0, 3.5, 30.0, 400.0, 12, DesignCode.ECP, ECP_TEST_COVER)
         AwaitState.value("the result") { vm.result }
         every { e.designTank(any(), any(), any(), any(), any(), any(), any(), any()) } throws IllegalStateException("boom")
-        vm.calculateTankPro(CalculatorEngine.TankType.RECTANGULAR_GROUND, 60.0, 3.5, 30.0, 400.0, 12, DesignCode.ECP)
+        vm.calculateTankPro(CalculatorEngine.TankType.RECTANGULAR_GROUND, 60.0, 3.5, 30.0, 400.0, 12, DesignCode.ECP, ECP_TEST_COVER)
         AwaitState.until("the failed attempt to clear the tank result") { vm.result.value == null }
         assertNull(vm.result.value)
     }
