@@ -328,26 +328,33 @@ class PageArtifactTest {
     }
 
     /**
-     * The frames canvas (route "frame_analysis", Screen.kt; page id "frame", the name the contract and the
-     * matrix already use for it).
+     * The device's own clocks, written beside the artifact so a suspended emulator is visible in the run.
      *
-     * The screen this case exists for is the canvas before a model exists: the design-code chips and the two
-     * template cards are the only things on it, and that is what a first-time user meets. It is opened at zero
-     * nodes on purpose - a case that loaded a template first would photograph a drawing and never show the start
-     * panel at all.
+     * Both completed frames runs stopped at the solve step with the app on the design hub, and the wall clock across one
+     * of them jumped about 65 minutes inside a three-and-a-half minute test. A suspension that re-creates the activity
+     * explains that, and nothing in the artifact said when it happened. These stamps make the next occurrence a fact in
+     * the folder rather than an inference from a dump.
+     */
+    private fun stamp(k: SampleKit, name: String) {
+        k.write("clock-" + name + ".txt",
+            "wall_ms=" + System.currentTimeMillis() +
+                "\nelapsed_ms=" + android.os.SystemClock.elapsedRealtime() +
+                "\nuptime_ms=" + android.os.SystemClock.uptimeMillis() + "\n"
+        )
+    }
+
+    /**
+     * The frames page: empty canvas with the start panel, a template pressed, a solve, the two exports and the tables.
      *
-     * The code selector and the panel sit on the page's "View & results" editor mode. The page opens in "Draw
-     * model", which draws the modeler and shows neither, so the mode chip is the first tap. The page has no tagged
-     * form field, so the input change is the template card: at zero nodes the card is the only input there is, and
-     * what it changes is an empty canvas into a model.
-     *
-     * Both of this page's exporters (FrameAnalysisPdfExporter, FrameDxfExporter) write to
-     * getExternalFilesDir(null), one folder above the Documents folder the other pages' exporters use, which is why
-     * the PDF and DXF searches name that folder as well.
+     * The page must still be the frames page at the solve step. Two runs found it back on the design hub there, at the
+     * hub's own scroll position, with the device clock jumped - which is what an activity re-creation does to a
+     * navigation graph. So the case checks the page is still there, and if it is not it re-opens it once and says so in
+     * 12-recreated.txt. That is not a silent retry: a case that quietly recovers reports green over a defect.
      */
     private fun frame(k: SampleKit) {
         k.open("home_frame")
         k.hideKeyboard()
+        stamp(k, "01-open")
         // The page opens on its canvas with the start panel over it. At zero nodes the two template cards are the only
         // input there is, so they are what the first frame has to show.
         k.shot("09-start-panel-top")
@@ -385,31 +392,94 @@ class PageArtifactTest {
             if (!responded || changed.isEmpty()) {
                 k.failures += "INPUT CHANGE: the single-storey portal card left every visible line of the page unchanged"
             }
+            stamp(k, "02-after-input-change")
+        }
+
+        k.step("model on the page") {
+            // A model is proved by the page's own summary chip, which is drawn only when one exists, and never by the
+            // absence of something else: the tool hint beside it ("start with joint, then support, then member") is
+            // drawn on any unsolved page, with or without a model, and the Solve control is drawn on an empty page too,
+            // only disabled. Asking for a label that is drawn either way is what let an earlier guard pass on a page
+            // with nothing on it and leave the failure to surface three steps later.
+            if (!k.exists(k.RD("frame_model_summary"))) {
+                val here = k.screenTexts().take(12).joinToString(" | ")
+                k.shot("12-recreated-before")
+                if (!k.exists(k.R_("frame_title"))) {
+                    k.open("home_frame")
+                    k.hideKeyboard()
+                }
+                scrollStartPanel(k, toEnd = false)
+                // Three failures wear the same face here and the artifact has to name which one it was: a Create control
+                // that is not on the canvas, a card that ignores the press, and a card that takes the press and creates
+                // nothing. Only the last is a page defect.
+                val target = k.RN("frame_start_use") and hasClickAction() and hasAnyAncestor(startPanel(k))
+                val targetFound = rule.onAllNodes(target).fetchSemanticsNodes().isNotEmpty()
+                val before = k.screenTexts()
+                var responded = false
+                if (targetFound) {
+                    runCatching {
+                        k.tap(target)
+                        responded = runCatching { k.waitTextChanged(before, 60000) }.isSuccess
+                    }
+                }
+                rule.waitForIdle()
+                val after = k.screenTexts()
+                val changed = after - before
+                val modelNow = k.exists(k.RD("frame_model_summary"))
+                k.write("12-recreated.txt",
+                    "page_before: " + here + "\n" +
+                        "create_control_found=" + targetFound + "\n" +
+                        "press_registered=" + responded + "\n" +
+                        "lines_changed=" + changed.size + "\n" +
+                        "model_present_after=" + modelNow + "\n" +
+                        "changed: " + changed.take(8).joinToString(" | ") + "\n" +
+                        "action=re-opened the page if it was not the frames page, then pressed the same template card again\n"
+                )
+                k.shot("12-recreated-after")
+                stamp(k, "03-after-recreate")
+                when {
+                    !targetFound ->
+                        k.failures += "MODEL: the start panel's Create control was not on the canvas, so nothing could be created"
+                    !responded ->
+                        k.failures += "MODEL: the template card ignored the press - the page's text did not change at all"
+                    !modelNow ->
+                        k.failures += "MODEL: the card was pressed and the page changed, but no model appeared (no summary chip)"
+                }
+            }
         }
 
         k.step("solve") {
-            // Solve is the app-bar button; it is always offered, and the page only paints diagrams and offers its
-            // result tables once the analysis has run.
+            stamp(k, "04-before-solve")
+            val before = k.screenTexts()
+            // Solve is the app-bar button. Its label and its press are separate nodes on this page, so the control is
+            // resolved as whichever node carries both.
             k.tap(frameControl(k, k.R_("frame_solve")))
-            val tables = frameControl(k, k.RD("frame_tab_results"))
-            if (!runCatching { k.waitVisible(tables, 120000) }.isSuccess) {
-                k.write("08-toolbar.txt",
-                    "Solve left the page without a solved result. The page's text at that moment:\n\n" +
+            // The solved state changes the page's text: the governing value appears, and the member cards replace the
+            // placeholder row. Waiting on that is waiting on the result itself, not on a control that is always there.
+            val solved = runCatching { k.waitTextChanged(before, 180000) }.isSuccess
+            stamp(k, "05-after-solve")
+            k.shot("10-solved-canvas")
+            if (!solved) {
+                k.write("10-solved-canvas.txt",
+                    "Solve changed nothing on the page within 180 s. The page's text at that moment:\n\n" +
                         k.screenTexts().joinToString("\n")
                 )
-                k.failures += "SOLVE: the page never reached a solved state after Solve; its text at that moment is in 08-toolbar.txt"
+                k.failures += "SOLVE: the page did not reach a solved state; its text at that moment is in 10-solved-canvas.txt"
             }
-            k.shot("10-solved-canvas")
+            if (!k.exists(k.RD("frame_tab_results"))) {
+                k.failures += "SOLVE: the result-tables control is not on the page after Solve"
+            }
         }
 
         k.step("dxf") {
-            // Both exporters live in the page's app-bar menu; the drawing is exported from the model the solve read.
+            // The exporters live in the page's app-bar menu; both run against the model the solve read.
             k.settleForeground()
             dismissStrayDialog(k)
             k.tap(frameControl(k, k.RD("frame_more_actions")))
             val dxf = frameControl(k, k.R_("frame_export_dxf"))
             bringIntoView(dxf)
             dxfStep(k, dxf)
+            stamp(k, "06-after-dxf")
         }
 
         k.step("pdf") {
@@ -419,15 +489,18 @@ class PageArtifactTest {
             val pdf = frameControl(k, k.R_("frame_export_pdf"))
             bringIntoView(pdf)
             pdfStep(k, "02-report", label = "frame_export_pdf", control = pdf)
+            stamp(k, "07-after-pdf")
         }
 
         k.step("result tables") {
-            // The tables open over the drawing from the app-bar table icon; the canvas keeps its size behind them.
+            // Last, because the sheet covers the app bar and the exports above need it. The drawing and the cards are
+            // already captured, so a failure here cannot cost the frames Ahmed has to see.
             k.settleForeground()
             k.tap(frameControl(k, k.RD("frame_tab_results")))
             k.settleForeground()
             k.shot("11-result-tables")
             k.dump("11-result-tables")
+            stamp(k, "08-after-tables")
         }
     }
 
