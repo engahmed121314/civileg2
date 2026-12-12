@@ -67,6 +67,10 @@ data class WeldDesignResult(
     val utilizationRatio: Double,     // نسبة الإجهاد المستخدم
     val warnings: List<String>,       // تحذيرات التصميم
     val codeNotes: List<String>,      // ملاحظات الكود
+    /** English twin of [warnings]: one entry per warning, at the same position. The page and the sheet read this. */
+    val warningsEn: List<String> = emptyList(),
+    /** English twin of [codeNotes]: one entry per note, at the same position. */
+    val codeNotesEn: List<String> = emptyList(),
     // Table 9.6: the leg is below the minimum for the thicker part joined. A weld that small is not a
     // permitted weld, so no capacity is printed beside the refusal.
     val sizeBelowMinimum: Boolean = false,
@@ -1012,12 +1016,16 @@ class SteelConnectionDesign {
         InputGuard.positive("weldLength", weldLength)
         InputGuard.notNull("electrodeType", electrodeType)
 
-        // قائمة التحذيرات وملاحظات الكود
+        // قائمة التحذيرات وملاحظات الكود — both languages composed here, one entry each, so the page can show
+        // the language it is in and the sheet can print English. The two lists stay index-parallel.
         val warnings = mutableListOf<String>()
+        val warningsEn = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
+        val codeNotesEn = mutableListOf<String>()
 
         if (weldType != WeldType.FILLET) {
             warnings.add("⚠️ هذا الفحص مُصمم للحام التفريغي (Fillet Weld) فقط - لحامات أخرى تتطلب فحوصات مختلفة")
+            warningsEn.add("⚠️ This check is written for a fillet weld only - other weld types need different checks")
         }
 
         // ===================== التحقق من حجم اللحام =====================
@@ -1026,17 +1034,23 @@ class SteelConnectionDesign {
         val minWeldSize = getMinFilletWeldSize(plateThickness)
         if (weldSize < minWeldSize) {
             warnings.add("⚠️ حجم اللحام (${weldSize.toInt()} مم) أقل من الحد الأدنى (${minWeldSize.toInt()} مم) حسب AISC Table J2.4")
+            warningsEn.add("⚠️ Weld size (${weldSize.toInt()} mm) is below the minimum (${minWeldSize.toInt()} mm) per AISC Table J2.4")
         }
 
         // الحجم الأقصى لللحام التفريغي - AISC J2.2b
         val maxWeldSize = getMaxFilletWeldSize(plateThickness, isEdgeWeld)
         if (weldSize > maxWeldSize) {
             warnings.add("⚠️ حجم اللحام (${weldSize.toInt()} مم) يتجاوز الحد الأقصى (${maxWeldSize.toInt()} مم) حسب AISC J2.2b")
+            warningsEn.add("⚠️ Weld size (${weldSize.toInt()} mm) exceeds the maximum (${maxWeldSize.toInt()} mm) per AISC J2.2b")
         }
 
         codeNotes.add(CodeReference.ECP.STEEL_WELDED_CONNECTION)
+        // A reference with no language in it is mirrored unchanged, so the two lists stay index-parallel.
+        codeNotesEn.add(CodeReference.ECP.STEEL_WELDED_CONNECTION)
         codeNotes.add("📌 AISC 360-Table J2.4: الحجم الأدنى لللحام = ${minWeldSize.toInt()} مم (لسماكة ${plateThickness.toInt()} مم)")
+        codeNotesEn.add("📌 AISC 360-Table J2.4: minimum weld size = ${minWeldSize.toInt()} mm (for a thickness of ${plateThickness.toInt()} mm)")
         codeNotes.add("📌 AISC 360-J2.2b: الحجم الأقصى لللحام = ${maxWeldSize.toInt()} مم")
+        codeNotesEn.add("📌 AISC 360-J2.2b: maximum weld size = ${maxWeldSize.toInt()} mm")
 
         // ===================== حساب مقاومة اللحام =====================
 
@@ -1050,6 +1064,7 @@ class SteelConnectionDesign {
 
         if (isLongWeld) {
             codeNotes.add("📌 AISC 360-J2.2b: معامل تخفيض اللحام الطويل = ${"%.3f".format(lengthReductionFactor)}")
+            codeNotesEn.add("📌 AISC 360-J2.2b: long-weld reduction factor = ${"%.3f".format(lengthReductionFactor)}")
         }
 
         // حساب المقاومة - AISC J2.4
@@ -1068,8 +1083,11 @@ class SteelConnectionDesign {
         val fw = 0.60 * electrodeType.tensileStrength
         val throat = 0.707 * weldSize
         codeNotes.add("📌 AISC 360-J2.4: إجهاد اللحام Fw = 0.60 × FEXX = 0.60 × ${electrodeType.tensileStrength.toInt()} = ${fw.toInt()} MPa")
+        codeNotesEn.add("📌 AISC 360-J2.4: weld stress Fw = 0.60 × FEXX = 0.60 × ${electrodeType.tensileStrength.toInt()} = ${fw.toInt()} MPa")
         codeNotes.add("📌 AISC 360-J2.2a: الحلق الفعال = 0.707 × ${weldSize.toInt()} = ${"%.2f".format(throat)} مم")
+        codeNotesEn.add("📌 AISC 360-J2.2a: effective throat = 0.707 × ${weldSize.toInt()} = ${"%.2f".format(throat)} mm")
         codeNotes.add("📌 AISC 360-J2.4: مقاومة اللحام = φ × Fw × Aw = 0.75 × ${fw.toInt()} × ${throatArea.toInt()} = ${(capacity * 1000).toInt()} N")
+        codeNotesEn.add("📌 AISC 360-J2.4: weld capacity = φ × Fw × Aw = 0.75 × ${fw.toInt()} × ${throatArea.toInt()} = ${(capacity * 1000).toInt()} N")
 
         // ===================== فحص الأمان =====================
 
@@ -1083,10 +1101,12 @@ class SteelConnectionDesign {
 
         if (!isSafe) {
             warnings.add("⚠️ اللحام غير آمن - نسبة الاستخدام = ${"%.2f".format(utilizationRatio)} > 1.0")
+            warningsEn.add("⚠️ Weld is unsafe - utilization ratio = ${"%.2f".format(utilizationRatio)} > 1.0")
         }
 
         if (utilizationRatio > 0.9 && utilizationRatio <= 1.0) {
             warnings.add("⚡ نسبة الاستخدام عالية (${"%.2f".format(utilizationRatio)}) - يُنصح بزيادة حجم اللحام أو طوله")
+            warningsEn.add("⚡ Utilization ratio is high (${"%.2f".format(utilizationRatio)}) - a larger weld size or a longer weld is recommended")
         }
 
         // ===================== التحقق من الطول الأدنى =====================
@@ -1095,6 +1115,7 @@ class SteelConnectionDesign {
         val minWeldLength = 4.0 * weldSize
         if (weldLength < minWeldLength) {
             warnings.add("⚠️ طول اللحام (${weldLength.toInt()} مم) أقل من الحد الأدنى (4×w = ${minWeldLength.toInt()} مم) حسب AISC J2.2b")
+            warningsEn.add("⚠️ Weld length (${weldLength.toInt()} mm) is below the minimum (4×w = ${minWeldLength.toInt()} mm) per AISC J2.2b")
         }
 
         return WeldDesignResult(
@@ -1107,7 +1128,9 @@ class SteelConnectionDesign {
             isSafe = isSafe,
             utilizationRatio = utilizationRatio,
             warnings = warnings,
-            codeNotes = codeNotes
+            warningsEn = warningsEn,
+            codeNotes = codeNotes,
+            codeNotesEn = codeNotesEn
         )
     }
 
@@ -1140,49 +1163,88 @@ class SteelConnectionDesign {
         InputGuard.positive("baseMetalFuMpa", baseMetalFuMpa)
         InputGuard.positive("thinnerPartMm", thinnerPartMm)
         InputGuard.positive("thickerPartMm", thickerPartMm)
+        // Both languages composed here, one entry each, as designWeldedConnection does: the page shows the one it
+        // is in, the sheet prints English, and the two lists stay index-parallel.
         val warnings = mutableListOf<String>()
+        val warningsEn = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
+        val codeNotesEn = mutableListOf<String>()
         if (weldType != WeldType.FILLET) {
             warnings.add("⚠️ هذا الفحص مُصمم للحام التفريغي (Fillet Weld) فقط - لحامات أخرى تتطلب فحوصات مختلفة")
+            warningsEn.add("⚠️ This check is written for a fillet weld only - other weld types need different checks")
         }
         val thin = min(thinnerPartMm, thickerPartMm)
         val thick = max(thinnerPartMm, thickerPartMm)
         val effective = EcpFilletWeld.effectiveLengthMm(weldLength, weldSize)
         if (effective <= 0.0) {
             warnings.add("⚠️ طول اللحام (${weldLength.toInt()} مم) لا يزيد على ضعف حجم اللحام، فلا يوجد طول فعال (ECP 205 LRFD 9.6.4.2)")
-            return WeldDesignResult(weldType, weldSize, 0.0, electrodeType, 0.0, 0.0, false, Double.POSITIVE_INFINITY, warnings, codeNotes)
+            warningsEn.add("⚠️ Weld length (${weldLength.toInt()} mm) is not more than twice the weld size, so there is no effective length (ECP 205 LRFD 9.6.4.2)")
+            // Named, because the twin lists must be carried out of this branch too: a positional call would drop them
+            // and the page would fall back to Arabic for the one refusal a user is most likely to meet.
+            return WeldDesignResult(
+                weldType = weldType, weldSize = weldSize, weldLength = 0.0, electrodeType = electrodeType,
+                capacity = 0.0, throatArea = 0.0, isSafe = false, utilizationRatio = Double.POSITIVE_INFINITY,
+                warnings = warnings, warningsEn = warningsEn, codeNotes = codeNotes, codeNotesEn = codeNotesEn
+            )
         }
         val minSize = EcpFilletWeld.minSizeMm(thick)
         val sizeRefused = EcpFilletWeld.refusedMinimumSize(weldSize, thick)
         val maxSize = EcpFilletWeld.maxSizeMm(thin)
         val minLength = EcpFilletWeld.minEffectiveLengthMm(weldSize)
-        if (weldSize < minSize) warnings.add("⚠️ حجم اللحام (${weldSize.toInt()} مم) أقل من الحد الأدنى (${minSize.toInt()} مم) حسب ECP 205 LRFD Table 9.6 لسماكة الجزء الأسمك (${thick.toInt()} مم)")
-        if (weldSize > maxSize) warnings.add("⚠️ حجم اللحام (${weldSize.toInt()} مم) يتجاوز الحد الأقصى (${"%.1f".format(maxSize)} مم) حسب ECP 205 LRFD 9.6.3 c لسماكة الجزء الأرق (${thin.toInt()} مم)")
-        if (effective < minLength) warnings.add("⚠️ الطول الفعال (${effective.toInt()} مم) أقل من الحد الأدنى (${minLength.toInt()} مم) حسب ECP 205 LRFD 9.6.3 d")
+        if (weldSize < minSize) {
+            warnings.add("⚠️ حجم اللحام (${weldSize.toInt()} مم) أقل من الحد الأدنى (${minSize.toInt()} مم) حسب ECP 205 LRFD Table 9.6 لسماكة الجزء الأسمك (${thick.toInt()} مم)")
+            warningsEn.add("⚠️ Weld size (${weldSize.toInt()} mm) is below the minimum (${minSize.toInt()} mm) per ECP 205 LRFD Table 9.6 for the thicker part (${thick.toInt()} mm)")
+        }
+        if (weldSize > maxSize) {
+            warnings.add("⚠️ حجم اللحام (${weldSize.toInt()} مم) يتجاوز الحد الأقصى (${"%.1f".format(maxSize)} مم) حسب ECP 205 LRFD 9.6.3 c لسماكة الجزء الأرق (${thin.toInt()} مم)")
+            warningsEn.add("⚠️ Weld size (${weldSize.toInt()} mm) exceeds the maximum (${"%.1f".format(maxSize)} mm) per ECP 205 LRFD 9.6.3 c for the thinner part (${thin.toInt()} mm)")
+        }
+        if (effective < minLength) {
+            warnings.add("⚠️ الطول الفعال (${effective.toInt()} مم) أقل من الحد الأدنى (${minLength.toInt()} مم) حسب ECP 205 LRFD 9.6.3 d")
+            warningsEn.add("⚠️ Effective length (${effective.toInt()} mm) is below the minimum (${minLength.toInt()} mm) per ECP 205 LRFD 9.6.3 d")
+        }
         val matchingMpa = EcpFilletWeld.matchingDepositTensileMpa(baseMetalFuMpa)
         val matchingOk = EcpFilletWeld.fillerMetalMatches(electrodeType, baseMetalFuMpa)
-        if (!matchingOk) warnings.add("⚠️ معدن اللحام ${electrodeType.displayName} (${electrodeType.tensileStrength.toInt()} MPa) أقل من معدن اللحام المطابق (${"%.1f".format(matchingMpa)} MPa) حسب ECP 205 LRFD 9.6.4.1 وTable 9.2")
+        if (!matchingOk) {
+            warnings.add("⚠️ معدن اللحام ${electrodeType.displayName} (${electrodeType.tensileStrength.toInt()} MPa) أقل من معدن اللحام المطابق (${"%.1f".format(matchingMpa)} MPa) حسب ECP 205 LRFD 9.6.4.1 وTable 9.2")
+            warningsEn.add("⚠️ Filler metal ${electrodeType.displayName} (${electrodeType.tensileStrength.toInt()} MPa) is below the matching filler metal (${"%.1f".format(matchingMpa)} MPa) per ECP 205 LRFD 9.6.4.1 and Table 9.2")
+        }
         val (strengthLength, beta) = EcpFilletWeld.lengthForStrength(joint, weldLength, weldSize)
         val capacity = EcpFilletWeld.strengthNPerMm(weldSize, baseMetalFuMpa) * strengthLength * beta / 1000.0
         val perMm = EcpFilletWeld.strengthNPerMm(weldSize, baseMetalFuMpa)
         codeNotes.add("ECP 205 LRFD, Chapter 9 (Structural Welding), 9.6.4.2 Eq 9.7")
+        // No language in it: mirrored unchanged so the two lists stay index-parallel.
+        codeNotesEn.add("ECP 205 LRFD, Chapter 9 (Structural Welding), 9.6.4.2 Eq 9.7")
         codeNotes.add("📌 ECP 205 LRFD Eq 9.7: مقاومة التصميم لوحدة الطول = 0.7 s (0.4 Fu) = 0.7 × ${weldSize.toInt()} × (0.4 × ${"%.0f".format(baseMetalFuMpa)}) = ${"%.1f".format(perMm)} N/mm، Fu للمعدن الأساسي")
+        codeNotesEn.add("📌 ECP 205 LRFD Eq 9.7: design strength per unit length = 0.7 s (0.4 Fu) = 0.7 × ${weldSize.toInt()} × (0.4 × ${"%.0f".format(baseMetalFuMpa)}) = ${"%.1f".format(perMm)} N/mm, Fu of the base metal")
         codeNotes.add("📌 ECP 205 LRFD 9.6.4.2: الطول الفعال = ${weldLength.toInt()} − 2 × ${weldSize.toInt()} = ${effective.toInt()} مم")
+        codeNotesEn.add("📌 ECP 205 LRFD 9.6.4.2: effective length = ${weldLength.toInt()} − 2 × ${weldSize.toInt()} = ${effective.toInt()} mm")
         codeNotes.add("📌 ECP 205 LRFD 9.6.4.2: Fu هي أصغر مقاومة شد للمعدنين المتصلين، فأدخل الأصغر عند اختلافهما")
+        codeNotesEn.add("📌 ECP 205 LRFD 9.6.4.2: Fu is the smaller tensile strength of the two connected metals, so enter the smaller one where they differ")
         if (strengthLength < effective) {
             codeNotes.add("📌 ECP 205 LRFD 9.6.3 f: الطول الفعال المستخدم في المقاومة محدود بـ 70 s = ${"%.0f".format(70.0 * weldSize)} مم")
+            codeNotesEn.add("📌 ECP 205 LRFD 9.6.3 f: the effective length used for strength is limited to 70 s = ${"%.0f".format(70.0 * weldSize)} mm")
         }
         if (joint.lengthLimited) {
-            codeNotes.add(
-                if (beta < 1.0) "📌 ECP 205 LRFD 9.6.3 f وEq 9.6: وصلة تراكب أطول من 70 s = ${"%.0f".format(70.0 * weldSize)} مم، β = 1.2 − 0.2 L / (70 s) = ${"%.3f".format(beta)}"
-                else "📌 ECP 205 LRFD 9.6.3 f: وصلة تراكب طولها ${weldLength.toInt()} مم لا يزيد على 70 s = ${"%.0f".format(70.0 * weldSize)} مم، β = 1.000"
-            )
+            // Two branches, each one Arabic line and its twin under it, so a reader and the pair checker both see
+            // which English sentence belongs to which Arabic one.
+            if (beta < 1.0) {
+                codeNotes.add("📌 ECP 205 LRFD 9.6.3 f وEq 9.6: وصلة تراكب أطول من 70 s = ${"%.0f".format(70.0 * weldSize)} مم، β = 1.2 − 0.2 L / (70 s) = ${"%.3f".format(beta)}")
+                codeNotesEn.add("📌 ECP 205 LRFD 9.6.3 f and Eq 9.6: lap joint longer than 70 s = ${"%.0f".format(70.0 * weldSize)} mm, β = 1.2 − 0.2 L / (70 s) = ${"%.3f".format(beta)}")
+            } else {
+                codeNotes.add("📌 ECP 205 LRFD 9.6.3 f: وصلة تراكب طولها ${weldLength.toInt()} مم لا يزيد على 70 s = ${"%.0f".format(70.0 * weldSize)} مم، β = 1.000")
+                codeNotesEn.add("📌 ECP 205 LRFD 9.6.3 f: lap joint of length ${weldLength.toInt()} mm not more than 70 s = ${"%.0f".format(70.0 * weldSize)} mm, β = 1.000")
+            }
         } else {
             codeNotes.add("📌 ECP 205 LRFD 9.6.3 g: لا حد لطول اللحام في وصلة ${joint.displayName}، β = 1.000")
+            codeNotesEn.add("📌 ECP 205 LRFD 9.6.3 g: no weld-length limit in a ${joint.displayName} joint, β = 1.000")
         }
         codeNotes.add("📌 ECP 205 LRFD Table 9.6: الحد الأدنى للحجم = ${minSize.toInt()} مم من سماكة الجزء الأسمك (${thick.toInt()} مم)")
+        codeNotesEn.add("📌 ECP 205 LRFD Table 9.6: minimum size = ${minSize.toInt()} mm from the thickness of the thicker part (${thick.toInt()} mm)")
         codeNotes.add("📌 ECP 205 LRFD 9.6.3 c: الحد الأقصى للحجم = ${"%.1f".format(maxSize)} مم من سماكة الجزء الأرق (${thin.toInt()} مم)")
+        codeNotesEn.add("📌 ECP 205 LRFD 9.6.3 c: maximum size = ${"%.1f".format(maxSize)} mm from the thickness of the thinner part (${thin.toInt()} mm)")
         codeNotes.add("📌 ECP 205 LRFD 9.6.4.1 وTable 9.2: معدن اللحام المطابق لمعدن أساس Fu = ${"%.1f".format(baseMetalFuMpa)} MPa لا يقل عن ${"%.1f".format(matchingMpa)} MPa؛ ${electrodeType.displayName} = ${electrodeType.tensileStrength.toInt()} MPa${if (matchingOk) "" else " (أقل من المطابق)"}")
+        codeNotesEn.add("📌 ECP 205 LRFD 9.6.4.1 and Table 9.2: matching filler metal for a base metal Fu = ${"%.1f".format(baseMetalFuMpa)} MPa is not less than ${"%.1f".format(matchingMpa)} MPa; ${electrodeType.displayName} = ${electrodeType.tensileStrength.toInt()} MPa${if (matchingOk) "" else " (below the matching one)"}")
         val limitsOk = weldSize >= minSize && weldSize <= maxSize && effective >= minLength
         var isSafe = limitsOk && matchingOk
         var utilization = 0.0
@@ -1190,12 +1252,19 @@ class SteelConnectionDesign {
             utilization = appliedForce / capacity
             isSafe = isSafe && utilization <= 1.0
         }
-        if (utilization > 1.0) warnings.add("⚠️ اللحام غير آمن - نسبة الاستخدام = ${"%.2f".format(utilization)} > 1.0")
-        if (utilization > 0.9 && utilization <= 1.0) warnings.add("⚡ نسبة الاستخدام عالية (${"%.2f".format(utilization)}) - يُنصح بزيادة حجم اللحام أو طوله")
+        if (utilization > 1.0) {
+            warnings.add("⚠️ اللحام غير آمن - نسبة الاستخدام = ${"%.2f".format(utilization)} > 1.0")
+            warningsEn.add("⚠️ Weld is unsafe - utilization ratio = ${"%.2f".format(utilization)} > 1.0")
+        }
+        if (utilization > 0.9 && utilization <= 1.0) {
+            warnings.add("⚡ نسبة الاستخدام عالية (${"%.2f".format(utilization)}) - يُنصح بزيادة حجم اللحام أو طوله")
+            warningsEn.add("⚡ Utilization ratio is high (${"%.2f".format(utilization)}) - a larger weld size or a longer weld is recommended")
+        }
         return WeldDesignResult(
             weldType = weldType, weldSize = weldSize, weldLength = effective, electrodeType = electrodeType,
             capacity = capacity, throatArea = 0.7 * weldSize * effective, isSafe = isSafe,
-            utilizationRatio = utilization, warnings = warnings, codeNotes = codeNotes,
+            utilizationRatio = utilization, warnings = warnings, warningsEn = warningsEn,
+            codeNotes = codeNotes, codeNotesEn = codeNotesEn,
             sizeBelowMinimum = sizeRefused != null, requiredMinSizeMm = minSize
         )
     }

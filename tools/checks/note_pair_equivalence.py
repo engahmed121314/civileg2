@@ -34,10 +34,19 @@ ARABIC = re.compile('[\u0600-\u06FF]')
 ADD = re.compile(r'\b(\w+)\.add\("(.*)"\)\s*$')
 
 NUM = re.compile(r'\d+(?:\.\d+)?')
+# The Arabic unit مم, bounded on both sides. The two letters also sit inside an ordinary word - مُصمم (designed)
+# ends in them - and a plain replace read that word as a millimetre, which failed a twin that carries no unit at
+# all. A unit is a word of its own.
+# Arabic letters and their diacritics are the in-word class; the Arabic comma (، U+060C) and the other marks
+# are punctuation, so "مم،" is the unit followed by a comma and not part of a word.
+ARABIC_MM = re.compile('(?<![\u0621-\u0652])\u0645\u0645(?![\u0621-\u0652])')
 UNIT = re.compile(r'(?<![A-Za-z])(mm|kN\.m|kN|MPa|%)(?![A-Za-z])|mm[²³⁴234]')
 REF = re.compile(
     r'\b(?:SBC|AISC|ECP|ACI)\s*[-–]?\s*\d+(?:\.\d+)*[A-Za-z0-9.\-]*'
-    r'|\bTable\s+[A-Z]?\d[\w.\-]*'
+    # Not \bTable: the Arabic conjunction و is a word character, so "وTable 9.2" has no boundary before the
+    # name and the reference vanished from the Arabic side. The lookbehind asks only that no Latin letter runs
+    # into the name, which is what a word boundary was being used for.
+    r'|(?<![A-Za-z])Table\s+[A-Z]?\d[\w.\-]*'
     r'|\bChapter\s+[A-Z]\b'
     r'|\bEquation\s+[\w.\-]+'
 )
@@ -48,7 +57,7 @@ NAME_SIDE = re.compile(r'displayName(?:Ar|En)|description(?:Ar|En)?')
 
 def tokens(text):
     text = re.sub(r'per ?cent', '%', text, flags=re.IGNORECASE)
-    text = text.replace('\u0645\u0645', 'mm')
+    text = ARABIC_MM.sub('mm', text)
     # An interpolation may carry a word that is itself being translated
     # (${if (isDoubleShear) " x 2 (double shear)" else ""}); the expression must match and so must any
     # format specifier, but the word inside is the translation. Quoted literals that carry a % are
@@ -141,6 +150,14 @@ SELF_TEST = [
      '"Section classification: ${c.displayNameEn} (${c.codeRef})"', True),
     ('"الحد ${String.format("%.0f", a)} mm"', '"Limit ${String.format("%.1f", a)} mm"', False),
     ('"المسافة (${d} مم) أقل من ${m} مم"', '"Spacing (${d} mm) is below ${m} mm"', True),
+    # The word مُصمم ends in the two letters of the unit; a twin with no unit must not fail on it.
+    ('"هذا الفحص مُصمم للحام التفريغي فقط"', '"This check is written for a fillet weld only"', True),
+    # ... and the unit before an Arabic comma is still a unit.
+    ('"الحد 70 s = 14 مم، β = 1.000"', '"the limit 70 s = 14 mm, β = 1.000"', True),
+    # The Arabic conjunction attaches to the table name; the same table on the English side is the same reference.
+    ('"حسب ECP 205 LRFD 9.6.4.1 وTable 9.2"', '"per ECP 205 LRFD 9.6.4.1 and Table 9.2"', True),
+    # ... and a twin that drops the table still fails, so the two normalisations above did not open a hole.
+    ('"حسب ECP 205 LRFD 9.6.4.1 وTable 9.2"', '"per ECP 205 LRFD 9.6.4.1"', False),
 ]
 
 
