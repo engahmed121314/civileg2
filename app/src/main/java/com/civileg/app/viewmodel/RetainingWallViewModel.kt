@@ -185,10 +185,34 @@ class RetainingWallViewModel @Inject constructor(
         )
     }
 
+    /**
+     * Export diagnostics, one line per stage, written where the page-artifact harness can collect them.
+     *
+     * A press that produces no file has three possible causes and the page currently cannot tell them apart: the
+     * export was refused before it ran, it threw inside the writer and the throw was swallowed by the catch below,
+     * or it was still writing when the harness gave up waiting. The line records a stage, elapsed milliseconds and a
+     * size or a boolean - never an input, a result or any project value - so a diagnostic build carries no customer
+     * data and can be collected from a device run.
+     */
+    private fun exportDiag(context: android.content.Context, line: String) {
+        android.util.Log.i("WallExportDiag", line)
+        runCatching {
+            val dir = context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS) ?: context.cacheDir
+            dir.mkdirs()
+            java.io.File(dir, "WallExportDiag.txt").appendText(line + "\n")
+        }
+    }
+
     fun exportToPdf(context: android.content.Context, onComplete: (java.io.File?) -> Unit) {
         val currentResult = _result.value ?: return
         viewModelScope.launch {
             _isExporting.value = true
+            val diagStart = android.os.SystemClock.elapsedRealtime()
+            runCatching {
+                val dir = context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS) ?: context.cacheDir
+                java.io.File(dir, "WallExportDiag.txt").writeText("")
+            }
+            exportDiag(context, "press accepted: result present, start")
             try {
                 val exportedFile = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     // PDF + DXF via ExportManager.exportReportAndDxf (iText, EN-only per ADR-005/009).
@@ -199,6 +223,7 @@ class RetainingWallViewModel @Inject constructor(
                     val file = java.io.File(directory, fileName)
 
                     // Use captured Compose drawing bitmap if available, otherwise fallback to PdfDrawingGenerator
+                    val renderStart = android.os.SystemClock.elapsedRealtime()
                     val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing()) ?: pendingDrawingBitmap ?: try {
                         val toeMm = if (currentResult.toeLengthMm > 0.0) currentResult.toeLengthMm else currentResult.baseWidth * 0.3
                         val heelMm = if (currentResult.heelLengthMm > 0.0) currentResult.heelLengthMm else (currentResult.baseWidth - toeMm - currentResult.stemThickness).coerceAtLeast(0.0)
@@ -227,6 +252,8 @@ class RetainingWallViewModel @Inject constructor(
                         )
                     } catch (e: Exception) { null }
                     pendingDrawingBitmap = null  // consume after use
+                    exportDiag(context, "drawing ready after " + (android.os.SystemClock.elapsedRealtime() - renderStart) +
+                        " ms, bitmap=" + (drawingBitmap != null) + " bytes=" + (drawingBitmap?.allocationByteCount ?: 0))
 
                     val codeName = when(currentResult.code) {
                         DesignCode.ACI -> "ACI 318"
@@ -299,11 +326,19 @@ class RetainingWallViewModel @Inject constructor(
                         drawingBitmap = drawingBitmap,
                         outputPath = file.absolutePath
                     ).pdfFile
+                    exportDiag(context, "writer returned after " + (android.os.SystemClock.elapsedRealtime() - diagStart) +
+                        " ms, file=" + (generated != null) + " exists=" + (generated?.exists() ?: false) +
+                        " bytes=" + (generated?.length() ?: 0L))
                     generated
                 }
                 exportedFile?.let { com.civileg.app.utils.ExportUtils.openPdf(context, it) }
                 onComplete(exportedFile)
             } catch (e: Throwable) {
+                // Class name only. A truncated message is not a redacted message: an exception message can
+                // carry a file path, a value from the design, or a project name, and 160 characters is plenty
+                // of room for one. The class name plus the stage and elapsed time is what the diagnosis needs.
+                exportDiag(context, "threw after " + (android.os.SystemClock.elapsedRealtime() - diagStart) +
+                    " ms, class=" + e.javaClass.name)
                 e.printStackTrace()
                 _error.value = "PDF export failed: ${e.message ?: "Unknown error"}"
                 _errorMessage.value = LocaleHelper.errorText("فشل تصدير PDF: ", "PDF export failed: ", e.message ?: "Unknown error")
