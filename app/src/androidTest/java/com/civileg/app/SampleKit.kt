@@ -126,6 +126,17 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         return hasText(r.getString(res(name)))
     }
 
+    /**
+     * The text of a string resource in the language the page is drawing in.
+     *
+     * RN builds a matcher from the activity's resources; an artifact that has to carry the string itself - the
+     * required-strings list the workflow greps the dump and the report for - needs the same value as text. Reading
+     * the target context instead resolved the footing disclosure to its English wording while the page printed the
+     * Arabic twin, and the workflow reported the page as not printing a sentence that was on it.
+     */
+    fun pageText(name: String): String =
+        runCatching { rule.activity.resources }.getOrElse { context.resources }.getString(res(name))
+
     /** Matcher for a content description given by its string resource name, matching either locale.
      *  Icon content descriptions are localized too, so an English literal never matches the Arabic UI. */
     fun RD(name: String): SemanticsMatcher {

@@ -306,6 +306,10 @@ jobs:
           set -uo pipefail
           OUT="app/build/page-artifacts/${{ matrix.page }}"
           MISSING=$(mktemp)
+          # The report is read back with pdftotext -layout, which breaks a sentence at the column edge, so a string
+          # is matched on its words with runs of whitespace collapsed rather than on one source line. The words
+          # themselves are still required exactly; the footing disclosure is 95 characters and never fits one line.
+          flatten() { tr '\n' ' ' < "$1" | tr -s '[:space:]' ' '; }
           check_list() {
             list="$1"; file="$2"
             [ -s "$list" ] || return 0
@@ -314,7 +318,7 @@ jobs:
               case "$s" in \#*) continue ;; esac
               if [ ! -s "$OUT/$file" ]; then
                 printf '%s is missing or empty, so this string could not be read: %s\n' "$file" "$s" >> "$MISSING"
-              elif ! grep -qF -- "$s" "$OUT/$file"; then
+              elif ! flatten "$OUT/$file" | grep -qF -- "$(printf '%s' "$s" | tr -s '[:space:]' ' ')"; then
                 printf '%s does not print: %s\n' "$file" "$s" >> "$MISSING"
               fi
             done < "$list"
