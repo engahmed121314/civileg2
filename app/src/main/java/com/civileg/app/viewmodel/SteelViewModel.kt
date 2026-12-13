@@ -492,7 +492,9 @@ class SteelViewModel @Inject constructor(
                     "Weld Size" to "${size} mm",
                     "Weld Length" to "${length} mm",
                     "Electrode" to electrode.displayName,
-                    "Design Code" to SteelCodeEdition.of(code)
+                    // The basis, not the selection: this report prints the ECP weld rules when ECP was selected and the
+                    // AISC J2 form otherwise, so the sheet names the reference the numbers follow.
+                    "Design Basis" to SteelCodeEdition.weldedBasisOf(code)
                 )
                 // A refused weld has no capacity to report: the refusal carries the size that is required instead.
                 val resultsMap = buildMap<String, String> {
@@ -506,7 +508,7 @@ class SteelViewModel @Inject constructor(
                 val exported = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير تصميم وصلة ملحومة",
                     titleEn = "Welded Connection Design Report",
-                    subtitle = "Code: ${SteelCodeEdition.of(code)}  •  Electrode: ${electrode.displayName}",
+                    subtitle = "Basis: ${SteelCodeEdition.weldedBasisOf(code)}  •  Electrode: ${electrode.displayName}",
                     designType = "Welded Connection",
                     inputs = inputsMap,
                     results = resultsMap,

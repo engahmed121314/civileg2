@@ -36,4 +36,74 @@ object SteelCodeEdition {
         DesignCode.ECP -> "${of(DesignCode.ACI)} J3 (الأساس المعتمد؛ الفصل الثامن من الكود المصري 205 غير مُنفَّذ)"
         DesignCode.SBC -> "${of(DesignCode.ACI)} J3 (الأساس المعتمد؛ الفصل J3 من الكود السعودي 306 غير موصول بهذه البطاقة)"
     }
+
+    /**
+     * The reference the welded card actually computes with, which is not the same for every selection: the card runs
+     * `SteelConnectionDesign.designEcpWeldedConnection` when ECP is selected and `designWeldedConnection` (the AISC J2
+     * form) otherwise. SBC is the case that needed saying: the card printed SBC numbers under an SBC selection while
+     * every number on it was the AISC form.
+     */
+    fun weldedBasisOf(code: DesignCode): String = when (code) {
+        DesignCode.ACI -> "${of(DesignCode.ACI)} J2"
+        DesignCode.ECP -> "ECP 205 weld chapter (LRFD basis)"
+        DesignCode.SBC -> "${of(DesignCode.ACI)} J2 (adopted basis; SBC 306 weld rules are not wired to this card)"
+    }
+
+    /** The same welded basis on the page, in the app language. */
+    fun weldedBasisArOf(code: DesignCode): String = when (code) {
+        DesignCode.ACI -> "${of(DesignCode.ACI)} J2"
+        DesignCode.ECP -> "الفصل الخاص باللحام من الكود المصري 205 (أساس LRFD)"
+        DesignCode.SBC -> "${of(DesignCode.ACI)} J2 (الأساس المعتمد؛ قواعد اللحام في الكود السعودي 306 غير موصولة بهذه البطاقة)"
+    }
+
+    /**
+     * What the bolted card's numbers would read on the selected code's own basis, stated beside the basis line.
+     *
+     * These are the differences a reader of the card has to know before comparing this card with an ECP sheet: the
+     * ECP block shear clause selects one of two expressions at 0.70 where this card takes the smaller of two at 0.75,
+     * and it is the one check that can come out higher here or lower here depending on the tension area against the
+     * shear area; and the ECP rupture factors for the connected element are 0.70 where this card applies 0.75 to the
+     * same terms. Both come from the ECP 205 LRFD copy held in the reference folder, not from memory.
+     *
+     * Empty for ACI, whose basis these numbers already are, and for SBC, whose sentence is in the basis line itself.
+     */
+    fun boltedBasisNotesOf(code: DesignCode): List<String> = when (code) {
+        DesignCode.ECP -> listOf(
+            "ECP 205: block shear takes one of two expressions at 0.70; this card takes the smaller of two at 0.75, so block shear can read higher or lower here than on the ECP basis for the same geometry.",
+            "ECP 205: shear and tension rupture of the connected element are taken at 0.70; this card applies 0.75 to the same terms."
+        )
+        DesignCode.ACI, DesignCode.SBC -> emptyList()
+    }
+
+    /** The same notes on the page, index-parallel with [boltedBasisNotesOf]. */
+    fun boltedBasisNotesArOf(code: DesignCode): List<String> = when (code) {
+        DesignCode.ECP -> listOf(
+            "الكود المصري 205: مقاومة القص الكتلي تُؤخذ من تعبير واحد عند 0.70، وهذه البطاقة تأخذ أصغر تعبيرين عند 0.75، فقد تُقرأ هنا أعلى أو أقل من الأساس المصري لنفس الأبعاد.",
+            "الكود المصري 205: مقاومة التمزق في القص والشد للعنصر الموصول عند 0.70، وهذه البطاقة تطبق 0.75 على نفس الحدود."
+        )
+        DesignCode.ACI, DesignCode.SBC -> emptyList()
+    }
+
+    /**
+     * What the welded card's numbers would read on the selected code's own basis.
+     *
+     * On the ECP basis the electrode is not a strength input: the weld strength comes from 0.4 of the base metal
+     * strength and the electrode strength does not appear in it, so the electrode selected above is checked against
+     * the matching requirement only. On the AISC form it is the strength input. Same dropdown, opposite role, and the
+     * card says which one it is.
+     */
+    fun weldedBasisNotesOf(code: DesignCode): List<String> = when (code) {
+        DesignCode.ECP -> listOf(
+            "ECP 205: the weld strength is taken from 0.4 of the base metal strength, and the electrode strength does not enter it; the electrode selected here is checked for matching and is not a strength input."
+        )
+        DesignCode.ACI, DesignCode.SBC -> emptyList()
+    }
+
+    /** The same notes on the page, index-parallel with [weldedBasisNotesOf]. */
+    fun weldedBasisNotesArOf(code: DesignCode): List<String> = when (code) {
+        DesignCode.ECP -> listOf(
+            "الكود المصري 205: مقاومة اللحام تُؤخذ من 0.4 من مقاومة المعدن الأساس، ولا تدخل مقاومة القطب في الحساب؛ فالقطب المختار هنا يُفحص للمطابقة فقط وليس إدخال مقاومة."
+        )
+        DesignCode.ACI, DesignCode.SBC -> emptyList()
+    }
 }
