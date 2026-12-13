@@ -36,8 +36,12 @@
 # Where the pages stand today, against this contract:
 #   stairs, footing   write every file below (cases exist)
 #   seismic           writes all but 03-drawing.dxf: SeismicViewModel.buildDxfDrawing() returns null
-#   frame, wall_opening, quality_engineer
+#   wall_opening, quality_engineer
 #                     draw on screen and export a PDF, and export no DXF
+#   frame             draws its sheet on the canvas and exports both the PDF and the DXF, so it owes
+#                     08-drawing.png with them. The file is declared before it is written on purpose:
+#                     the case has no anchor for that frame yet, and a page that owes a frame it does
+#                     not produce is incomplete, which is what the gate should say.
 #   advanced_design   computes eight result modules on screen, has no view model and no export at all
 #   the other fourteen
 #                     have a DXF path and no case yet
@@ -60,7 +64,7 @@ flat_slab        01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-
 waffle_slab      01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 post_tensioned   01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 seismic          01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
-frame            01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
+frame            01-page.png 02-report.pdf 03-drawing.dxf 08-drawing.png 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 wall_opening     01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 quality_engineer 01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 advanced_design  01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
