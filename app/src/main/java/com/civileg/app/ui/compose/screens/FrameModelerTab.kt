@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.ui.compose.components.common.CollapsibleProse
 import android.content.Intent
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.semantics.Role
@@ -1491,24 +1492,20 @@ internal fun MemberPropertiesDialog(
                         }
                     }
                     Spacer(Modifier.height(4.dp))
-                    AppText(
+                    val sectionBasisLines = listOfNotNull(
                         t(
                             "تُؤخذ خصائص القطاع من جدول القطاعات القياسي.",
                             "Section properties are taken from the standard steel table."
                         ),
-                        fontSize = 9.sp,
-                        color = Color.Gray
+                        if (isAutoSection) t(
+                            "سيُختار القطاع الأمثل تلقائياً عند التحليل.",
+                            "The optimal section is selected automatically during analysis."
+                        ) else null
                     )
-                    if (isAutoSection) {
-                        AppText(
-                            t(
-                                "سيُختار القطاع الأمثل تلقائياً عند التحليل.",
-                                "The optimal section is selected automatically during analysis."
-                            ),
-                            fontSize = 9.sp,
-                            color = Color.Gray
-                        )
-                    }
+                    CollapsibleProse(
+                        title = stringResource(R.string.common_design_notes),
+                        lines = sectionBasisLines
+                    )
                     Spacer(Modifier.height(6.dp))
                     SteelSectionDrawing(
                         sectionName = if (isAutoSection) "IPE 300" else steelSectionName,
