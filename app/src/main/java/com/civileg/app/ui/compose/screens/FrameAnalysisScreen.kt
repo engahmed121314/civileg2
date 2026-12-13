@@ -145,10 +145,13 @@ fun FrameAnalysisScreen(
     val defaultDesignName = stringResource(R.string.frame_default_design_name)
     val savedMessage = stringResource(R.string.frame_design_saved)
     val loadedMessage = stringResource(R.string.frame_design_loaded)
+    val draftNotRestoredMessage = stringResource(R.string.frame_draft_not_restored)
     LaunchedEffect(designNotice) {
         when (designNotice) {
             FrameDesignNotice.SAVED -> Toast.makeText(context, savedMessage, Toast.LENGTH_SHORT).show()
             FrameDesignNotice.LOADED -> Toast.makeText(context, loadedMessage, Toast.LENGTH_SHORT).show()
+            FrameDesignNotice.DRAFT_NOT_RESTORED ->
+                Toast.makeText(context, draftNotRestoredMessage, Toast.LENGTH_LONG).show()
             null -> Unit
         }
         if (designNotice != null) viewModel.clearDesignNotice()
