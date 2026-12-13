@@ -66,14 +66,22 @@ fun ProfessionalWaffleSlabDrawing(
     modifier: Modifier = Modifier
 ) {
     // ── InputGuard ─────────────────────────────────────────────────────────
+    // A refusal stamps 0.0 in both the solid head and the column: the design ran on neither. The guards would trip
+    // on it, and worse, the clamps below would turn 0.0 into a 400 mm head - a member the design never had, printed
+    // as if it had been designed. So a 0.0 is read as NOT DESIGNED here, before the guards and before the clamps,
+    // and the sheet draws no head dimension at all. The two guards are skipped for exactly that case and for no
+    // other: any other non-positive value still reaches them and still reports.
+    val notDesigned = solidHeadSize <= 0.0 || columnWidth <= 0.0
     InputGuard.positive("lx", lx)
     InputGuard.positive("ly", ly)
     InputGuard.positive("ribSpacing", ribSpacing)
     InputGuard.positive("ribWidth", ribWidth)
     InputGuard.positive("ribHeight", ribHeight)
     InputGuard.positive("toppingThickness", toppingThickness)
-    InputGuard.positive("solidHeadSize", solidHeadSize)
-    InputGuard.positive("columnWidth", columnWidth)
+    if (!notDesigned) {
+        InputGuard.positive("solidHeadSize", solidHeadSize)
+        InputGuard.positive("columnWidth", columnWidth)
+    }
     InputGuard.positive("cover", cover)
 
     val codeLabel = designCode.version
@@ -84,6 +92,22 @@ fun ProfessionalWaffleSlabDrawing(
         if (isDegenerateForDrawing()) return@Canvas
         val W = size.width
         val H = size.height
+        if (notDesigned) {
+            // The band is painted here, not inherited from the container: this drawing is hosted in more than one
+            // place and will be exported, and a light host would make white text read as a blank sheet rather than as
+            // a refused design. A drawing that says NOT DESIGNED has to say it wherever it is drawn.
+            drawRect(color = Color(0xFF1A1A2E), topLeft = Offset.Zero, size = Size(W, H))
+            // One statement, no numbers: a sheet that printed a head here would be printing one nobody designed.
+            drawTextAnnotated(
+                "WAFFLE (TWO-WAY RIBBED) SLAB - NOT DESIGNED",
+                W / 2f, H * 0.45f, Color.White, 16f, center = true, bold = true
+            )
+            drawTextAnnotated(
+                "The design was refused, so no solid head or column dimension is drawn.",
+                W / 2f, H * 0.52f, Color(0xFFB0BEC5), 11f, center = true
+            )
+            return@Canvas
+        }
 
         // ── Safe Dimensions (mm) ──────────────────────────────────────────
         val safeLx = (if (lx < 50.0) lx * 1000.0 else lx).coerceAtLeast(1000.0)

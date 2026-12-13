@@ -739,8 +739,11 @@ fun SlabScreen(
                                         ribWidth = sol.ribWidth,
                                         ribHeight = res.thickness.toDouble() - 50.0,
                                         toppingThickness = 50.0,
-                                        solidHeadSize = 800.0,
-                                        columnWidth = 400.0,
+                                        // The head and the column the engine ran with, not literals: 800 here was never
+                                        // the design's head (WaffleSlabInput.solidHeadSize defaults to 1000), and a
+                                        // refusal stamps 0.0, which the drawing reads as NOT DESIGNED.
+                                        solidHeadSize = res.solidHeadSizeMm,
+                                        columnWidth = res.columnWidthMm,
                                         ribBottomDia = res.reinforcementMain.diameter.toDouble(),
                                         ribBottomCount = res.reinforcementMain.numBars.coerceAtLeast(2),
                                         ribTopDia = res.reinforcementSecondary.diameter.toDouble(),
@@ -831,8 +834,9 @@ fun SlabScreen(
                                 ribWidth = sol.ribWidth,
                                 ribHeight = res.thickness.toDouble() - 50.0,
                                 toppingThickness = 50.0,
-                                solidHeadSize = 800.0,
-                                columnWidth = 400.0,
+                                // Same rule as the panel above: the result's own head and column, 0.0 on a refusal.
+                                solidHeadSize = res.solidHeadSizeMm,
+                                columnWidth = res.columnWidthMm,
                                 ribBottomDia = res.reinforcementMain.diameter.toDouble(),
                                 ribBottomCount = res.reinforcementMain.numBars.coerceAtLeast(2),
                                 ribTopDia = res.reinforcementSecondary.diameter.toDouble(),
