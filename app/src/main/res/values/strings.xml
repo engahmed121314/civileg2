@@ -3515,6 +3515,8 @@
     <string name="fs_warnings_title">Warnings</string>
     <string name="pile_calc_steps_title">Pile Calculation Steps</string>
     <string name="pile_bbs_title">Pile Bar Bending Schedule</string>
+    <string name="pile_quantities_ratio_estimate">Quantities are a ratio estimate, not designed reinforcement</string>
+    <string name="pile_layout_check_not_run">The cap-holds-the-pile-layout check did not run: the spacing or the pattern is not on this result</string>
     <string name="pile_boq_title">Pile Bill of Quantities</string>
     <string name="pile_status_failed">Design is NOT SAFE</string>
     <string name="pile_dragload">Dragload per pile (negative skin friction)</string>
