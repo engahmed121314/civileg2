@@ -1,5 +1,6 @@
 package com.civileg.app.viewmodel
 
+import com.civileg.app.utils.LocaleHelper
 import android.content.Context
 import android.graphics.Bitmap
 import androidx.lifecycle.LiveData
@@ -136,7 +137,11 @@ class SeismicViewModel @Inject constructor(
 
     fun exportToPdf(context: Context, onComplete: (File?) -> Unit) {
         val state = _uiState.value
-        val res = state.result ?: return
+        val res = state.result ?: run {
+            _uiState.update { it.copy(errors = listOf(LocaleHelper.text("لا توجد نتيجة بعد: صمّم العنصر ثم صدّر", "No result yet: design the element, then export."))) }
+            onComplete(null)
+            return
+        }
 
         _uiState.update { it.copy(isExporting = true) }
         viewModelScope.launch(Dispatchers.IO) {

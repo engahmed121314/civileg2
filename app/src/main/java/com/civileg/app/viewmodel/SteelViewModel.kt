@@ -1,5 +1,6 @@
 package com.civileg.app.viewmodel
 
+import com.civileg.app.utils.LocaleHelper
 import android.content.Context
 import android.graphics.Bitmap
 import androidx.lifecycle.LiveData
@@ -188,8 +189,16 @@ class SteelViewModel @Inject constructor(
         clientName: String, projectName: String,
         onComplete: (java.io.File?) -> Unit
     ) {
-        val res = _warehouseResult.value ?: return
-        val inputs = lastWarehouseInputs ?: return
+        val res = _warehouseResult.value ?: run {
+            _errorMessage.value = LocaleHelper.text("لا توجد نتيجة بعد: صمّم العنصر ثم صدّر", "No result yet: design the element, then export.")
+            onComplete(null)
+            return
+        }
+        val inputs = lastWarehouseInputs ?: run {
+            _errorMessage.value = LocaleHelper.text("مدخلات الحساب التي تُبنى منها الورقة غير محفوظة: أعد التصميم ثم صدّر", "The inputs the sheet is built from are not saved: run the design again, then export.")
+            onComplete(null)
+            return
+        }
         // Consume the on-screen drawing captured by SteelDesignScreen just before this call,
         // so a later export can never show a stale view.
         val capturedDrawing = pendingDrawingBitmap
@@ -282,9 +291,24 @@ class SteelViewModel @Inject constructor(
     }
 
     fun exportToPdf(context: android.content.Context, onComplete: (java.io.File?) -> Unit) {
-        val res = _result.value ?: return
-        if (res.refusal != null) { onComplete(null); return } // no report for a member the code does not cover
-        val stored = lastMemberInputs ?: return
+        val res = _result.value ?: run {
+            _errorMessage.value = LocaleHelper.text("لا توجد نتيجة بعد: صمّم العنصر ثم صدّر", "No result yet: design the element, then export.")
+            onComplete(null)
+            return
+        }
+        if (res.refusal != null) { // no report for a member the code does not cover
+            _errorMessage.value = LocaleHelper.text(
+                "لا تقرير لعنصر لا يغطيه الكود: " + res.refusal,
+                "No report for a member the code does not cover: " + res.refusal
+            )
+            onComplete(null)
+            return
+        }
+        val stored = lastMemberInputs ?: run {
+            _errorMessage.value = LocaleHelper.text("مدخلات الحساب التي تُبنى منها الورقة غير محفوظة: أعد التصميم ثم صدّر", "The inputs the sheet is built from are not saved: run the design again, then export.")
+            onComplete(null)
+            return
+        }
         // Consume the on-screen drawing captured by SteelSectionTab just before this call,
         // so a later export can never show a stale view.
         val capturedDrawing = pendingDrawingBitmap

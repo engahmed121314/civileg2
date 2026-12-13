@@ -648,9 +648,21 @@ class ColumnViewModel @Inject constructor(
 
     fun exportToPdf(context: Context, onComplete: (File?) -> Unit) {
         val state = _uiState.value
-        if (state.resultIsStale) return  // the result no longer matches the inputs or the rebar draft
-        val res = state.result ?: return
-        val snap = state.snapshot ?: return
+        if (state.resultIsStale) {  // the result no longer matches the inputs or the rebar draft
+            _errorMessage.value = LocaleHelper.text("النتيجة قديمة: أعد التصميم قبل التصدير", "The result no longer matches the inputs: run the design again before exporting.")
+            onComplete(null)
+            return
+        }
+        val res = state.result ?: run {
+            _errorMessage.value = LocaleHelper.text("لا توجد نتيجة بعد: صمّم العنصر ثم صدّر", "No result yet: design the element, then export.")
+            onComplete(null)
+            return
+        }
+        val snap = state.snapshot ?: run {
+            _errorMessage.value = LocaleHelper.text("مدخلات الحساب التي تُبنى منها الورقة غير محفوظة: أعد التصميم ثم صدّر", "The inputs the sheet is built from are not saved: run the design again, then export.")
+            onComplete(null)
+            return
+        }
         _uiState.update { it.copy(isExporting = true) }
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             try {

@@ -1,5 +1,6 @@
 package com.civileg.app.viewmodel
 
+import com.civileg.app.utils.LocaleHelper
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
@@ -105,7 +106,11 @@ class WallOpeningViewModel @Inject constructor(
         coverMm: Double = 25.0,
         onComplete: (java.io.File?) -> Unit = {}
     ) {
-        val res = _result.value ?: return
+        val res = _result.value ?: run {
+            _error.value = LocaleHelper.text("لا توجد نتيجة بعد: صمّم العنصر ثم صدّر", "No result yet: design the element, then export.")
+            onComplete(null)
+            return
+        }
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             try {
                 val drawingBitmap = com.civileg.app.shared.reporting.PdfDrawingGenerator.generateWallOpeningDrawing(

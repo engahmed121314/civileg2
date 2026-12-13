@@ -264,7 +264,11 @@ class WindLoadViewModel @Inject constructor(
 
     /** Export Wind Load Analysis report to PDF with 3-view engineering drawings. */
     fun exportToPdf(context: android.content.Context, onComplete: (java.io.File?) -> Unit = {}) {
-        val res = _result.value ?: return
+        val res = _result.value ?: run {
+            _error.value = LocaleHelper.text("لا توجد نتيجة بعد: صمّم العنصر ثم صدّر", "No result yet: design the element, then export.")
+            onComplete(null)
+            return
+        }
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val input = buildInput()

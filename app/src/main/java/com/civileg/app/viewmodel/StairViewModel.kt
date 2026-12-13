@@ -319,7 +319,11 @@ class StairViewModel @Inject constructor(
     }
 
     fun exportToPdf(context: android.content.Context, onComplete: (java.io.File?) -> Unit) {
-        val currentResult = _result.value ?: return
+        val currentResult = _result.value ?: run {
+            _error.value = LocaleHelper.text("لا توجد نتيجة بعد: صمّم العنصر ثم صدّر", "No result yet: design the element, then export.")
+            onComplete(null)
+            return
+        }
         if (!com.civileg.app.utils.StairResultGate.isDesignUsable(currentResult)) {
             if (currentResult.calculationFailed) _error.value = CALCULATION_FAILED_REFUSAL
             pendingDrawingBitmap = null

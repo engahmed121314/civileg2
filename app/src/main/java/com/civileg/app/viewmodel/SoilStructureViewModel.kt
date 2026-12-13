@@ -101,7 +101,11 @@ class SoilStructureViewModel @Inject constructor() : ViewModel() {
         gwtDepthM: Double? = null,
         onComplete: (java.io.File?) -> Unit = {}
     ) {
-        val res = _result.value ?: return
+        val res = _result.value ?: run {
+            _error.value = LocaleHelper.text("لا توجد نتيجة بعد: صمّم العنصر ثم صدّر", "No result yet: design the element, then export.")
+            onComplete(null)
+            return
+        }
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             try {
                 // The caller passes only what the user entered or the engine computed.

@@ -434,7 +434,11 @@ class ShearWallViewModel @Inject constructor(
         if (blockIfStale()) { pendingDrawingBitmap = null; onComplete(null); return }
         val live = _uiState.value
         val state = live.calcSnapshot!!   // every input shown comes from the calculated snapshot
-        val res = live.result ?: return
+        val res = live.result ?: run {
+            _uiState.update { it.copy(errors = listOf(LocaleHelper.text("لا توجد نتيجة بعد: صمّم العنصر ثم صدّر", "No result yet: design the element, then export."))) }
+            onComplete(null)
+            return
+        }
 
         _uiState.update { it.copy(isExporting = true) }
         viewModelScope.launch(Dispatchers.IO) {
