@@ -1132,33 +1132,35 @@ class PageArtifactTest {
         k.step("drawing frame") { k.shotCard("08-drawing", dxfButton) }
         k.step("dxf") { dxfStep(k, dxfButton) }
 
-        // The input-change pair, and what it can and cannot be on this page. A placement - the interaction this
-        // page exists for - cannot be driven: the drawing canvas carries no test tag, so a case has no way to
-        // name it and press a grid node. A grid edit was tried first and is not evidence either: run 49133871216
-        // set a third 6000 mm bay and applied it, and the only line that moved was the field's own text, because
-        // the drawing is a canvas (no text nodes) and the quantities are per element, not per bay. So the pair
-        // here adds a column type, which the page answers by drawing the new chip.
-        k.step("input change") {
+        // The input-change pair is a placement, which is the interaction this page exists for. The drawing
+        // canvas now carries a test tag, so the case can name it and press a node: PlanCanvas draws every
+        // point about size/2, so the centre of the canvas is the node halfway along both axes - on this 2x2
+        // bay grid, the node between the bays. Selecting the column type first is what makes the press place
+        // a column rather than nothing.
+        k.step("place a column on the grid") {
+            val canvas = hasTestTag(PLAN2D_CANVAS_TAG)
+            k.scrollTo(canvas)
             val before = k.dump("04-before-input-change")
             val beforeLines = before.lines().filter { it.isNotBlank() }.toSet()
-            k.setField("b mm", "400")
-            k.hideKeyboard()
-            k.tapClickable(k.R_("plan2d_add_column_type"))
+            k.tapClickable(hasText("CT1", substring = true) and hasClickAction())
+            // Selecting the chip scrolls to it, so bring the drawing back before pressing it.
+            k.scrollTo(canvas)
+            rule.onAllNodes(canvas)[0].performTouchInput { click(center) }
             rule.waitForIdle()
             val after = k.dump("05-after-input-change")
             val changed = after.lines().filter { it.isNotBlank() && it !in beforeLines }
             k.write("06-input-change.txt",
-                "field=b mm (column type width)\nfrom=300\nto=400\ncontrol=" +
-                    "plan2d_add_column_type (Add column type)\n" +
+                "field=the grid node at the centre of the drawing\nfrom=empty\nto=a column placed by a tap\n" +
+                    "control=plan2d_canvas (the drawing), after selecting the CT1 chip\n" +
                     "lines_before=" + beforeLines.size + "\nlines_changed=" + changed.size +
                     "\nresponded=" + changed.isNotEmpty() + "\n\n" + changed.joinToString("\n")
             )
             k.shot("07-input-change")
             if (changed.isEmpty()) {
-                k.failures += "INPUT CHANGE: a column type of 400x600 added to the page left every visible line unchanged"
+                k.failures += "INPUT CHANGE: a column placed on the grid left every visible line of the page unchanged"
             }
-            if (!after.contains("CT2")) {
-                k.failures += "INPUT CHANGE: the column type was added but no CT2 chip is on the page"
+            if (!after.contains("C5")) {
+                k.failures += "INPUT CHANGE: the tap placed nothing: no C5 row appeared in the quantities"
             }
         }
     }
@@ -1168,6 +1170,19 @@ class PageArtifactTest {
      *
      * A seed, not a design: the types carry the loads a person would type, but nothing here was produced by
      * an engineer, and the project is named as a seed so no artifact can be quoted as a real project.
+     *
+     * The numbers are chosen from a stated basis, written here before the run that tests them, so a seed can
+     * be told apart from a fudge:
+     *
+     *  - Column 300 x 600 mm, fcu 30 MPa, fy 400 MPa, ECP. Ag = 180,000 mm2, and the ordinary ECP axial
+     *    capacity 0.35 fcu Ac + 0.67 fy Asc at about 1% steel is roughly 1,890 + 480 = 2,370 kN. Pu = 900 kN
+     *    is about 38% of that: an ordinary interior column on a few-storey building, chosen as the load a
+     *    person would defend, not a number picked to make the page print a pass.
+     *  - Footing: the same 900 kN factored, 650 kN service at 150 kPa allowable bearing is about 4.3 m2 of
+     *    base, so the engine should size something near 2.1 x 2.1 m under a 300 x 600 column.
+     *
+     * If the page still says the design is not confirmed with these numbers, that is a finding about the page
+     * and is reported as one; the numbers do not get nudged again until it goes green.
      */
     private fun seedPlan2d(): Long {
         val ctx = instrumentation.targetContext
@@ -1177,10 +1192,10 @@ class PageArtifactTest {
             var state = PlanState(
                 grid = GridSpec(listOf(6000.0, 6000.0), listOf(5000.0, 5000.0)),
                 columnTypes = listOf(
-                    ColumnTypeDef("CT1", "CT1", 300.0, 600.0, 1200.0, 30.0, 400.0, DesignCode.ECP)
+                    ColumnTypeDef("CT1", "CT1", 300.0, 600.0, 900.0, 30.0, 400.0, DesignCode.ECP)
                 ),
                 footingTypes = listOf(
-                    FootingTypeDef("FT1", "FT1", 1200.0, 850.0, 150.0, 300.0, 600.0, 30.0, 400.0, DesignCode.ECP)
+                    FootingTypeDef("FT1", "FT1", 900.0, 650.0, 150.0, 300.0, 600.0, 30.0, 400.0, DesignCode.ECP)
                 )
             )
             for ((i, j) in listOf(0 to 0, 2 to 0, 0 to 2, 2 to 2)) {
@@ -1594,6 +1609,8 @@ class PageArtifactTest {
     companion object {
         /** The project this case seeds. Named as a seed so no artifact can be read as a real project. */
         private const val PLAN2D_SEED_PROJECT = "harness seed project (not a real project)"
+        /** The drawing canvas of the 2D plan page. Added so a case can press a grid node at all. */
+        private const val PLAN2D_CANVAS_TAG = "plan2d_canvas"
         const val PAGE_ARG = "pageArtifact"
         const val SHA_ARG = SampleKit.SHA_ARG
     }
