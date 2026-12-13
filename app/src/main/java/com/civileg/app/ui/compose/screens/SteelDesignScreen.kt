@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.ui.compose.components.common.InfoDot
 import com.civileg.app.ui.compose.components.common.CollapsibleProse
 import android.content.Context
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -303,7 +304,10 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
         item {
             Card(elevation = CardDefaults.cardElevation(2.dp)) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AppText(stringResource(R.string.steel_loads_header), fontWeight = FontWeight.Bold)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        AppText(stringResource(R.string.steel_loads_header), fontWeight = FontWeight.Bold)
+                        InfoDot(title = stringResource(R.string.steel_loads_header), text = "The frame is designed on D.L + cladding + the rafter's own weight, so the D.L field is the roof dead load without the cladding. Wind and snow are not designed, and the result says so.")
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SteelInputField(deadLoad, stringResource(R.string.steel_dl_knm2), { deadLoad = it }, Modifier.weight(1f))
                         SteelInputField(liveLoad, stringResource(R.string.steel_ll_knm2), { liveLoad = it }, Modifier.weight(1f))
@@ -316,7 +320,6 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
                         SteelInputField(roofSlope, stringResource(R.string.steel_roof_slope_deg), { roofSlope = it }, Modifier.weight(1f))
                     }
                     AppText("Members: an entered section is NOT a checked design. Column: axial and shear only. Purlin: no check. Brace: issued only if its checks pass.", fontSize = AppFontSize.Caption)
-                    AppText("The frame is designed on D.L + cladding + the rafter's own weight, so the D.L field is the roof dead load without the cladding. Wind and snow are not designed, and the result says so.", fontSize = AppFontSize.Caption)
                     WarehouseSectionPicker("Column section (none = not designed)", columnPick, listOf(com.civileg.app.utils.SteelTables.heaSections, com.civileg.app.utils.SteelTables.hebSections).flatten().map { it.name }) { columnPick = it }
                     WarehouseSectionPicker("Purlin section (none = not designed)", purlinPick, com.civileg.app.utils.SteelTables.upnSections.map { it.name }) { purlinPick = it }
                     WarehouseSectionPicker("Brace section (none = bracing not issued)", bracePick, com.civileg.app.utils.SteelTables.angleSections.map { it.name }) { bracePick = it }
@@ -531,7 +534,12 @@ fun WarehouseResultSummary(res: SteelWarehouseAnalysisResult) {
             res.bracing?.let { br ->
                 if (br.issued) {
                     // The steel reference is the edition the bracing engine actually ran on, read from the one shared string.
-                    AppText(if (res.resultsByCode == DesignCode.ACI.displayName) "Selected design code: ${res.resultsByCode}. Steel reference: ${SteelCodeEdition.of(DesignCode.ACI)}, tension yielding/rupture (D2) only. Everything else on this sheet is geometry and statics." else if (res.resultsByCode == DesignCode.ECP.displayName) "Selected design code: ${res.resultsByCode}. Steel reference: ${SteelCodeEdition.of(DesignCode.ECP)}, tension yielding/fracture (3.1.1) and slenderness limit (Table 2.3) only. Everything else on this sheet is geometry and statics." else "Selected design code: ${res.resultsByCode}. No sourced steel code text is available for this code: geometry and statics only.", fontSize = AppFontSize.Caption)
+                    CollapsibleProse(
+                        title = stringResource(R.string.common_code_notes),
+                        lines = listOf(
+                            if (res.resultsByCode == DesignCode.ACI.displayName) "Selected design code: ${res.resultsByCode}. Steel reference: ${SteelCodeEdition.of(DesignCode.ACI)}, tension yielding/rupture (D2) only. Everything else on this sheet is geometry and statics." else if (res.resultsByCode == DesignCode.ECP.displayName) "Selected design code: ${res.resultsByCode}. Steel reference: ${SteelCodeEdition.of(DesignCode.ECP)}, tension yielding/fracture (3.1.1) and slenderness limit (Table 2.3) only. Everything else on this sheet is geometry and statics." else "Selected design code: ${res.resultsByCode}. No sourced steel code text is available for this code: geometry and statics only."
+                        )
+                    )
                     ResultRow("X-bracing B1 (bays ${br.bracedBays.joinToString(",")}${if (br.usedDefaultBays) ", default" else ""})", "${br.sectionName}, ${br.braceCount} diagonals")
                     ResultRow("Brace length / angle", "${String.format("%.2f", br.lengthM)} m / ${String.format("%.1f", br.angleDeg)} deg")
                     ResultRow("Bracing weight (geometry only)", "${String.format("%.0f", br.totalWeightKg)} kg")
