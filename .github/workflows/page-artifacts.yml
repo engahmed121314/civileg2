@@ -26,6 +26,19 @@ on:
         required: false
         default: 'all'
         type: string
+  # The nightly keeps the whole matrix current when nobody is merging. The pull_request trigger is
+  # the smoke subset - three pages that between them cover both exporters - because the wall time of
+  # a page run is set by the slowest page, so a full matrix on every PR would cost 126 runner-minutes
+  # for each one. A label runs the whole matrix on demand for a page the smoke set does not cover.
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+    paths:
+      - 'app/src/main/java/com/civileg/app/utils/exporters/**'
+      - 'app/src/main/java/com/civileg/app/utils/drawings/**'
+      - 'app/src/main/java/com/civileg/app/ui/compose/components/PageLabels.kt'
+      - 'app/src/androidTest/java/com/civileg/app/SampleKit.kt'
+      - 'app/src/androidTest/java/com/civileg/app/PageArtifactTest.kt'
+      - '.github/workflows/page-artifacts.yml'
   schedule:
     - cron: '20 1 * * *'
 
@@ -56,6 +69,12 @@ jobs:
           # and it must be the app's own route (Screen.kt) so the artifact, the sweep's pageId and the
           # row that closes all carry one name: stairs, footing, beam, column, slab, flat_slab, ...
           PAGES="stairs footing seismic beam column slab strip raft strap_footing pile retaining_wall shear_wall tank steel hordi_slab flat_slab waffle_slab post_tensioned frame wind_load concrete_mix"
+          # A pull request runs the smoke subset unless someone asks for the label, which means the
+          # whole matrix. Named in the job name so a reader knows a subset ran and does not read a
+          # green as the matrix being current.
+          if [ "${{ github.event_name }}" = "pull_request" ] && [ "${{ github.event.label.name }}" != "page-evidence" ]; then
+            PAGES="shear_wall beam flat_slab"
+          fi
           REQ="${REQUESTED:-all}"
           if [ -z "$REQ" ] || [ "$REQ" = "all" ]; then
             LIST="$PAGES"
@@ -394,3 +413,34 @@ jobs:
             echo "::error::page ${{ matrix.page }} is not complete (exit $CODE): 0 complete, 2 incomplete, 3 nothing came back, 4 text stacked on text on a tracked sheet, 5 the sheet questions were not answered (the checker was missing, could not read a file, or gave no verdict), 6 what this page owes was never declared in tools/ci/page-artifact-contract.txt. See result.txt and 04-overlaps.txt in the artifact."
             exit 1
           fi
+
+  # The run's own summary, and the reason the 12 December nightly was unreadable: fourteen pages were
+  # red and the run said "failure" without naming one of them. This prints one line per page with how
+  # many of the five conditions hold and which one did not, from the artifacts themselves.
+  summary:
+    name: Page matrix summary
+    runs-on: ubuntu-latest
+    if: always()
+    needs: [plan, page]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Download every page artifact
+        if: always()
+        uses: actions/download-artifact@v6
+        with:
+          path: pages
+
+      - name: Print one line per page
+        if: always()
+        run: |
+          mkdir -p pages-flat
+          # download-artifact puts each artifact in its own directory; the script reads that shape.
+          python3 tools/ci/page-artifacts-summary.py pages | tee pages-summary.txt
+          {
+            echo "## Page matrix"
+            echo '```'
+            cat pages-summary.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
