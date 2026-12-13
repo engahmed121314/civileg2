@@ -142,22 +142,35 @@ enum class ShearNotComputedReason(val labelEn: String, val labelAr: String) {
 data class CrackWidthCheckResult(
     val calculatedWidth: Double? = null,
     val allowableWidth: Double = 0.0,
-    /** Set exactly when [calculatedWidth] is null. */
+    /** Set exactly when the check produced neither a width nor a spacing. */
     val notComputed: CrackWidthNotComputedReason? = null,
     val codeReference: String = "",
     /** The clause the engine cites, in the code's own numbering, with no page locator. */
-    val clause: String = ""
+    val clause: String = "",
+    /**
+     * The bar spacing the section provides, in mm, when the code that governs it limits spacing instead of a
+     * calculated crack width (SBC 304-CR-18 and ACI 318-14 24.3.2). A spacing is not a width: this stays null on
+     * every result that has a width, and [calculatedWidth] stays null on every result that has this, so no page can
+     * print one in the other's row.
+     */
+    val spacingProvidedMm: Double? = null,
+    /** The spacing limit those codes set, in mm, from the same table and the same fs as [spacingProvidedMm]. */
+    val spacingMaxMm: Double? = null
 ) : Parcelable {
-    val isComputed: Boolean get() = calculatedWidth != null
+    val hasSpacing: Boolean get() = spacingProvidedMm != null && spacingMaxMm != null
+
+    val isComputed: Boolean get() = calculatedWidth != null || hasSpacing
 
     /** A check that did not run is not a check that passed. */
     val isSafe: Boolean
         get() {
+            if (notComputed != null) return false
+            if (hasSpacing) return spacingProvidedMm!! <= spacingMaxMm!!
             val width = calculatedWidth ?: return false
-            return notComputed == null && width <= allowableWidth
+            return width <= allowableWidth
         }
 
-    val isIncomplete: Boolean get() = calculatedWidth == null
+    val isIncomplete: Boolean get() = !isComputed
 }
 
 /**
