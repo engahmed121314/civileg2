@@ -195,6 +195,14 @@ class PageArtifactTest {
             k.shotCard("08-drawing", k.R_("footing_drawing_title"))
         }
 
+        k.step("safety card") {
+            // The safety card is the one surface where a row's unit and its label can disagree without the
+            // dump showing it: the dump carries the label and the value as separate nodes with their own
+            // coordinates, so a safety factor printed in metres reads as a correct number there. The card
+            // gets its own frame so the row, its unit and its value are read together by a person.
+            k.shotCard("09-safety", k.R_("safety_checks"))
+        }
+
         k.step("08 fields") {
             // What the page kept, not what the case typed. A field the page coerces or resets on the
             // tap looks accepted in a frame; the read-back is the only artifact that shows it.
