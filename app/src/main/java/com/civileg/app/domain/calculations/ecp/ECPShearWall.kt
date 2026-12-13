@@ -360,7 +360,11 @@ class ECPShearWall : ShearWallDesign {
         // isSafe means every required check ran and passed; unassessed items keep it false (verdict INCOMPLETE).
         // The thickness rule covers ductile walls only (6-8-3-1), so a wall outside it is not held to a
         // slenderness result it never had; every wall it does cover still has to pass the pair.
-        val overallSafe = unassessed.isEmpty() && (!thicknessRuleApplies(input) || slenderOk) && beOk
+        // The rows are read first: without that term a wall whose flexure row failed came back isSafe = true,
+        // because flexure is reported as a row and not as one of the three values beside it. SBC and ACI both
+        // carry the term; this lane did not.
+        val overallSafe = safetyChecks.none { !it.isSafe } &&
+            unassessed.isEmpty() && (!thicknessRuleApplies(input) || slenderOk) && beOk
         // Utilization only from assessed checks (thickness ratio/10, end-zone steel req/prov).
         // NaN when no ratio was assessed: never a fake zero.
         val assessedRatios = listOfNotNull(
