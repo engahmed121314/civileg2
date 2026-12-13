@@ -85,7 +85,12 @@ class ECPAdvancedBeam {
         inventory: RebarInventory?,
         loadCombination: LoadCombination,
         /** ECP Table 4-11 class of the tension surface. Null is an unanswered input, not the mildest class. */
-        exposureClass: EcpExposureClass? = null
+        exposureClass: EcpExposureClass? = null,
+        /**
+         * The anchorage length the detail actually provides, mm. Null is an unanswered input: the development
+         * length check is then reported as not assessed and named, never satisfied by a default.
+         */
+        availableAnchorageMm: Double? = null
     ): AdvancedBeamResult {
         // The engine designs one shape. Refusing the others by name is the point: echoing the
         // requested type into the result would stamp a T-Section on a rectangular design.
@@ -170,7 +175,7 @@ class ECPAdvancedBeam {
         val crackWidth = checkCrackWidth(flexureResult, fcu, serviceMoment, width, depth, depth - COVER, exposureClass)
         
         // التحقق من طول التماسك (Development Length)
-        val devLength = checkDevelopmentLength(flexureResult, fcu, fy)
+        val devLength = checkDevelopmentLength(flexureResult, fcu, fy, availableAnchorageMm)
         
         codeNotes.add(CodeReference.ECP.BEAM_FLEXURE)
         codeNotes.add(CodeReference.ECP.BEAM_SHEAR)
@@ -302,7 +307,12 @@ class ECPAdvancedBeam {
         dShiftMm: Double = 0.0,
         fitPass: Int = 0,
         /** ECP Table 4-11 class of the tension surface. Null is an unanswered input, not the mildest class. */
-        exposureClass: EcpExposureClass? = null
+        exposureClass: EcpExposureClass? = null,
+        /**
+         * The anchorage length the detail actually provides, mm. Null is an unanswered input: the development
+         * length check is then reported as not assessed and named, never satisfied by a default.
+         */
+        availableAnchorageMm: Double? = null
     ): AdvancedBeamResult {
         // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.positive("fcu", fcu)
@@ -480,7 +490,7 @@ class ECPAdvancedBeam {
 
         // ── التحقق من الشروخ ──
         val crackWidth = checkCrackWidth(dummyFlexResult, fcu, serviceMoment, webWidth, totalDepth, d, exposureClass)
-        val devLength = checkDevelopmentLength(dummyFlexResult, fcu, fy)
+        val devLength = checkDevelopmentLength(dummyFlexResult, fcu, fy, availableAnchorageMm)
 
         codeNotes.add(CodeReference.ECP.BEAM_FLEXURE)
         codeNotes.add(CodeReference.ECP.BEAM_SHEAR)
@@ -546,7 +556,12 @@ class ECPAdvancedBeam {
         dShiftMm: Double = 0.0,
         fitPass: Int = 0,
         /** ECP Table 4-11 class of the tension surface. Null is an unanswered input, not the mildest class. */
-        exposureClass: EcpExposureClass? = null
+        exposureClass: EcpExposureClass? = null,
+        /**
+         * The anchorage length the detail actually provides, mm. Null is an unanswered input: the development
+         * length check is then reported as not assessed and named, never satisfied by a default.
+         */
+        availableAnchorageMm: Double? = null
     ): AdvancedBeamResult {
         // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.positive("fcu", fcu)
@@ -702,7 +717,7 @@ class ECPAdvancedBeam {
             analyzeBeamInventory(dummyFlexResult, span, inv)
         }
         val crackWidth = checkCrackWidth(dummyFlexResult, fcu, serviceMoment, webWidth, totalDepth, d, exposureClass)
-        val devLength = checkDevelopmentLength(dummyFlexResult, fcu, fy)
+        val devLength = checkDevelopmentLength(dummyFlexResult, fcu, fy, availableAnchorageMm)
 
         codeNotes.add(CodeReference.ECP.BEAM_FLEXURE)
         codeNotes.add(CodeReference.ECP.BEAM_SHEAR)
@@ -967,7 +982,9 @@ class ECPAdvancedBeam {
         loadCombination: LoadCombination,
         chapter8QualityControlAsserted: Boolean = false,
         /** ECP Table 4-11 class of the tension surface. Null is an unanswered input, not the mildest class. */
-        exposureClass: EcpExposureClass? = null
+        exposureClass: EcpExposureClass? = null,
+        /** The anchorage length the detail actually provides, mm. Null means not answered, and then not assessed. */
+        availableAnchorageMm: Double? = null
     ): List<AdvancedBeamResult> {
         // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.positive("fcu", fcu)
@@ -1097,7 +1114,7 @@ class ECPAdvancedBeam {
                     analyzeBeamInventory(flexureResult, spanLength, inv)
                 }
                 val crackWidth = checkCrackWidth(flexureResult, fcu, serviceMoment, width, depth, d, exposureClass)
-                val devLength = checkDevelopmentLength(flexureResult, fcu, fy)
+                val devLength = checkDevelopmentLength(flexureResult, fcu, fy, availableAnchorageMm)
 
                 val codeNotes = mutableListOf<String>()
                 val sectionWarnings = mutableListOf<String>()
@@ -1684,18 +1701,38 @@ class ECPAdvancedBeam {
         )
     )
 
-    private fun checkDevelopmentLength(result: ReinforcementResult, fcu: Double, fy: Double, availableLength: Double = 0.0): DevelopmentLengthCheckResult {
+    private fun checkDevelopmentLength(
+        result: ReinforcementResult,
+        fcu: Double,
+        fy: Double,
+        availableLengthMm: Double?
+    ): DevelopmentLengthCheckResult {
         // ECP 203-2025 البند ٤-٢-٥-٤-١، المعادلتان (٤-٦٦) و(٤-٦٧) والجداول ٤-٧ إلى ٤-٩: the shared RcDevelopmentLength.ecpTension.
         // Replaces fbd = 0.3*sqrt(fcu) (no gammaC, no beta, minimum 10 phi) which over-stated Ld.
         val db = result.barDiameter
-        val ld_final = com.civileg.app.domain.calculations.beam.RcDevelopmentLength.ecpTension(fcu, fy, db).length
-        val effectiveAvailable = if (availableLength > 0) availableLength else ld_final * 1.5
+        val ldFinal = com.civileg.app.domain.calculations.beam.RcDevelopmentLength.ecpTension(fcu, fy, db).length
+        val clause = "ECP 203-2025 4-2-5-1 (printed 4-50), section 4-2-5-1 (printed 4-50), Tables 4-7/4-8/4-9"
+
+        // The available length used to default to 1.5 x Ld when nobody entered one, so this check could never fail:
+        // the default is always longer than the requirement it is compared with. A fabricated input is not a check,
+        // so a missing length is reported as not assessed and named, with the requirement still shown.
+        if (availableLengthMm == null || availableLengthMm <= 0.0) {
+            return DevelopmentLengthCheckResult(
+                requiredLength = ldFinal,
+                availableLength = 0.0,
+                isSafe = false,
+                codeReference = clause,
+                notAssessedReason = "Available anchorage length not entered: Ld = ${"%.0f".format(ldFinal)} mm is " +
+                    "required and this check compares it against the length the detail provides, so it is not " +
+                    "assessed. Enter the available anchorage length."
+            )
+        }
 
         return DevelopmentLengthCheckResult(
-            requiredLength = ld_final,
-            availableLength = effectiveAvailable,
-            isSafe = ld_final <= effectiveAvailable,
-            codeReference = "ECP 203-2025 4-2-5-1 (printed 4-50), section 4-2-5-1 (printed 4-50), Tables 4-7/4-8/4-9"
+            requiredLength = ldFinal,
+            availableLength = availableLengthMm,
+            isSafe = ldFinal <= availableLengthMm,
+            codeReference = clause
         )
     }
 

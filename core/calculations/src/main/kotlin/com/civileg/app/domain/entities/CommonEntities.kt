@@ -167,7 +167,13 @@ data class DevelopmentLengthCheckResult(
     val requiredLength: Double = 0.0,
     val availableLength: Double = 0.0,
     val isSafe: Boolean = true,
-    val codeReference: String = ""
+    val codeReference: String = "",
+    /**
+     * Set when the check could not be made because an input it needs was not supplied. [isSafe] is false in that
+     * state: an unassessed check is not a pass, and a page that prints it as one is printing a verdict nobody
+     * computed.
+     */
+    val notAssessedReason: String? = null
 ) : Parcelable
 
 /**
