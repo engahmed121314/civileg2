@@ -76,6 +76,13 @@ object FrameSettingsCodec {
         val blocksVerdict: Boolean get() = blocking.isNotEmpty()
     }
 
+    /**
+     * The blocking keys the engineer has not confirmed or corrected yet. Empty means every setting the record failed
+     * to state has been looked at, so a fresh solve may be trusted; anything left here keeps the verdict untrusted.
+     */
+    fun remainingBlocking(decoded: Decoded, confirmed: Set<String>): List<String> =
+        decoded.blocking.filter { it !in confirmed }
+
     fun encode(settings: FrameAnalysisSettings): String {
         val o = JsonObject()
         o.addProperty("designCode", settings.designCode.name)

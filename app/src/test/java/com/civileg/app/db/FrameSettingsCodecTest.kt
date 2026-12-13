@@ -146,6 +146,19 @@ class FrameSettingsCodecTest {
     }
 
     @Test
+    fun `confirming one key leaves the others blocking`() {
+        val decoded = FrameSettingsCodec.decode(null)
+
+        val afterOne = FrameSettingsCodec.remainingBlocking(decoded, setOf("columnBracing"))
+        assertFalse("the confirmed key drops out", afterOne.contains("columnBracing"))
+        assertTrue("the other bracing axis still blocks", afterOne.contains("columnBracingMinor"))
+        assertTrue("the ULS set still blocks", afterOne.contains("loadCombinations"))
+
+        val afterAll = FrameSettingsCodec.remainingBlocking(decoded, decoded.blocking.toSet())
+        assertTrue("every load-bearing key confirmed leaves nothing blocking", afterAll.isEmpty())
+    }
+
+    @Test
     fun `a damaged block is reported, not read as an empty one`() {
         val decoded = FrameSettingsCodec.decode("{not json")
 

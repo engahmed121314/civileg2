@@ -203,11 +203,16 @@ class FrameDesignSettingsReloadTest {
             false, vm.verdictTrusted.value
         )
 
-        vm.confirmSettingsReviewed()
+        // One confirmation is not a review of the record. This is the defect the gate exists for: a verdict that
+        // turns trusted on a single edited field while the others sit at their defaults is a wrong answer.
+        vm.confirmSetting("columnBracing")
 
-        assertEquals("the confirmation is recorded", true, vm.settingsConfirmed.value)
+        assertTrue(
+            "the other missing load-bearing keys are still unconfirmed",
+            vm.settingsReviewRemaining.value.orEmpty().contains("columnBracingMinor")
+        )
         assertEquals(
-            "a confirmation is not a verdict: the result on screen predates it, so only a fresh solve can trust it",
+            "one confirmed field must not make the verdict trusted",
             false, vm.verdictTrusted.value
         )
         assertEquals(
@@ -215,11 +220,43 @@ class FrameDesignSettingsReloadTest {
             FrameAnalysisSettings().columnBracing, vm.settings.value?.columnBracing
         )
 
-        // Correcting an input is the other half of the same gate, and it does not skip the fresh solve either.
+        // Correcting an input is the other half of the same gate: it confirms that key only, and the fresh solve is
+        // still required.
         vm.setColumnBracing(ColumnBracing.Braced)
         assertEquals(ColumnBracing.Braced, vm.settings.value?.columnBracing)
         assertEquals(
             "a correction still leaves the old verdict untrusted until a solve runs with it",
+            false, vm.verdictTrusted.value
+        )
+    }
+
+    @Test
+    fun `one confirmed setting does not confirm the settings the record never stated`() {
+        val legacy = insertRecord("legacy-two-keys", settings = null, code = DesignCode.ECP)
+        val vm = viewModel()
+
+        vm.loadFrameDesign(legacy)
+        AwaitState.until("the record to report what it never saved") { vm.settingsReview.value != null }
+
+        val blocking = requireNotNull(vm.settingsReview.value).blocking
+        assertTrue("this record is missing several load-bearing keys", blocking.size >= 2)
+        val first = blocking.first()
+        val second = blocking[1]
+
+        vm.confirmSetting(first)
+
+        assertFalse("the first key is confirmed", vm.settingsReviewRemaining.value.orEmpty().contains(first))
+        assertTrue("the second key is still unconfirmed", vm.settingsReviewRemaining.value.orEmpty().contains(second))
+        assertEquals(
+            "a verdict must not turn trusted while a load-bearing key the record never stated is unconfirmed",
+            false, vm.verdictTrusted.value
+        )
+
+        // Confirming the rest is a review of the rest: the list empties, and only a fresh solve can trust a verdict.
+        vm.confirmSettings(vm.settingsReviewRemaining.value.orEmpty())
+        assertTrue("every blocking key has now been looked at", vm.settingsReviewRemaining.value.orEmpty().isEmpty())
+        assertEquals(
+            "an empty review list is not a verdict either - the solve has not run yet",
             false, vm.verdictTrusted.value
         )
     }
