@@ -1916,7 +1916,7 @@ internal fun ResultsTab(
                         // The verdict in words, so a member this route could not check never reads as a computed failure.
                         AppText(
                             com.civileg.app.domain.calculations.SteelVerdictText.label(sr.assessed, sr.isSafe),
-                            fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                            fontSize = AppFontSize.Small, fontWeight = FontWeight.Bold,
                             color = when {
                                 !sr.assessed -> Color(0xFFE65100)
                                 sr.isSafe -> Color(0xFF2E7D32)
@@ -1924,12 +1924,12 @@ internal fun ResultsTab(
                             }
                         )
                         if (!sr.assessed && sr.reason.isNotBlank()) {
-                            AppText(sr.reason, fontSize = 11.sp, color = Color(0xFFE65100))
+                            AppText(sr.reason, fontSize = AppFontSize.Caption, color = Color(0xFFE65100))
                         }
                         if (sr.klMm > 0.0) {
                             // The length the compression check actually used, on the card, because it is an input the
                             // user entered and not an assumption the engine made.
-                            AppText("KL = ${sr.klMm.toInt()} mm", fontSize = 11.sp, color = Color.Gray)
+                            AppText("KL = ${sr.klMm.toInt()} mm", fontSize = AppFontSize.Caption, color = Color.Gray)
                         }
                         Spacer(Modifier.height(4.dp))
                         AppText(stringResource(R.string.frame_selected_section, sr.selectedSection), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE65100))
