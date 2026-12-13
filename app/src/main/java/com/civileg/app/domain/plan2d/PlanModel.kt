@@ -37,7 +37,14 @@ data class FootingTypeDef(
     val colTMm: Double,
     val fcuMpa: Double,
     val fyMpa: Double,
-    val code: DesignCode
+    val code: DesignCode,
+    /**
+     * The two printed choices an ECP cover is read from: the exposure class of the tension surface (Table 4-11, which
+     * keys Table 4-13) and the environment row of Tables 2-21 to 2-23. Null until the type's editor sets them, and a
+     * null refuses that type's design with both fields named rather than assuming a cover.
+     */
+    val ecpExposureClass: Int? = null,
+    val ecpDurabilityRow: com.civileg.app.domain.calculations.exposure.EcpDurabilityRow? = null
 )
 
 /** One placed element. [gridI] indexes the X axis line, [gridJ] the Y axis line (0-based). */
