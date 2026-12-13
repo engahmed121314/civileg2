@@ -382,6 +382,7 @@ fun WaffleSlabScreen(
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             AppButton(
                                 label = "Export PDF",
+                                testTag = "waffle_slab_export_pdf",
                                 onClick = {
                                     scope.launch {
                                         viewModel.exportToPdf(context) { file -> }
