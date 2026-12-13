@@ -345,6 +345,10 @@ data class FrameColumnDesign(
     val axialCapacityKn: Double = 0.0,
     val axialUtilization: Double = 0.0,
     val axialAssessed: Boolean = false,      // ECP Eq 4-12-a holds only for e <= max(0.05t, 20 mm)
+    // What the axial row states when the check did not hold: the eccentricity against its own limit, so the card names
+    // the two numbers instead of a bare verdict. 0 = the values were not derived (no axial demand, or no section).
+    val axialEccentricityMm: Double = 0.0,
+    val axialEccentricityLimitMm: Double = 0.0,
     val pmUtilization: Double = 0.0,
     val shearKn: Double = 0.0,
     val shearCapacityKn: Double = 0.0,

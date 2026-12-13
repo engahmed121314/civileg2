@@ -315,6 +315,9 @@ object FrameColumnDesigner {
                     slendernessClass = klass, slendernessBasis = basis, lambda = lambda, heMm = heMm, hoMm = hoMm,
                     inPlaneSideMm = tInPlane, isSafe = false,
                     warnings = listOf(
+                        "N = ${fmt(un.third)} ك.ن ليس أقل من 0.75 Pc: لا يوجد مُكبِّر من الدرجة الثانية منتهٍ، والعضو غير مستقر"
+                    ),
+                    warningsEn = listOf(
                         "N = ${fmt(un.third)} kN is not below 0.75 Pc: no finite second-order magnifier exists and the member is unstable"
                     )
                 )
@@ -328,6 +331,10 @@ object FrameColumnDesigner {
                 slendernessClass = klass, slendernessBasis = basis, lambda = lambda, heMm = heMm, hoMm = hoMm,
                 inPlaneSideMm = tInPlane, isSafe = false,
                 warnings = listOf(
+                    "التركيبة ${tp?.combinationName ?: ""} تضع هذا العضو في شد صافٍ (N = +${fmt(tp?.axialKn ?: 0.0)} ك.ن). " +
+                        "التحقق في هذه الصفحة تحقق ضغط؛ والعضو المشدود يحتاج تحقق شد لا تقوم به هذه الصفحة."
+                ),
+                warningsEn = listOf(
                     "Combination ${tp?.combinationName ?: ""} puts this member in net tension (N = +${fmt(tp?.axialKn ?: 0.0)} kN). " +
                         "The check on this page is a compression check; a tensioned member needs a tension check it does not do."
                 )
@@ -409,28 +416,76 @@ object FrameColumnDesigner {
                 "the compression check above does not cover it"
         }
 
-        val warnings = mutableListOf<String>()
-        warnings += governing.warnings
+        // Every warning is composed as a pair: the card prints the Arabic side (the page is Arabic), the sheet prints
+        // the English one. The engine's own warnings arrive as a display list plus its English twin, and both are kept
+        // so the sheet does not print Arabic. A finding states what was and was not checked and why; it never tells the
+        // engineer to fill in a field this page does not offer.
+        val warningPairs = mutableListOf<Warn>()
+        governing.warnings.forEachIndexed { i, display ->
+            warningPairs += Warn(display, governing.warningsEn?.getOrNull(i) ?: display)
+        }
         if (!outEvaluated) {
-            warnings += "The out-of-plane direction is not evaluated: He_b is not entered for this member, so this column " +
-                "has no pass. Enter its out-of-plane effective length to complete the check"
+            warn(
+                warningPairs,
+                ar = "الاتجاه خارج المستوى لم يُقيَّم: لا يوجد طول انبعاج خارج المستوى لهذا العضو، فلا حكم بالسلامة على " +
+                    "هذا الاتجاه",
+                en = "The out-of-plane direction was not evaluated: no out-of-plane buckling length is entered for this " +
+                    "member, so this direction has no verdict"
+            )
         } else if (outSlender) {
-            warnings += if (ecp)
-                "Out-of-plane slenderness lambda_b = ${fmt(lambdaOut)} is above the Table 6-7 short limit of " +
-                    "${fmt(outShortLimit)}: the minor-axis second-order moment is Madd_b = ${fmt(maddOut)} kN.m at the " +
-                    "governing pair, and this page designs one axis only, so the column is not safe until the " +
-                    "out-of-plane direction is designed"
-            else
-                "Out-of-plane slenderness lambda_b = ${fmt(lambdaOut)} is above 22 and this page magnifies one axis only"
+            if (ecp) {
+                warn(
+                    warningPairs,
+                    ar = "نحافة الاتجاه خارج المستوى λ_b = ${fmt(lambdaOut)} أعلى من حد الجدول 6-7 للعمود القصير " +
+                        "${fmt(outShortLimit)}: عزم الدرجة الثانية للمحور الصغرى Madd_b = ${fmt(maddOut)} ك.ن.م عند " +
+                        "تركيبة الحكم، وهذه الصفحة تصمم محورًا واحدًا فقط، فلا يكون العمود آمنًا قبل تصميم الاتجاه " +
+                        "خارج المستوى",
+                    en = "Out-of-plane slenderness lambda_b = ${fmt(lambdaOut)} is above the Table 6-7 short limit of " +
+                        "${fmt(outShortLimit)}: the minor-axis second-order moment is Madd_b = ${fmt(maddOut)} kN.m at the " +
+                        "governing pair, and this page designs one axis only, so the column is not safe until the " +
+                        "out-of-plane direction is designed"
+                )
+            } else {
+                warn(
+                    warningPairs,
+                    ar = "نحافة الاتجاه خارج المستوى λ_b = ${fmt(lambdaOut)} أعلى من 22، وهذه الصفحة تُكبّر محورًا واحدًا فقط",
+                    en = "Out-of-plane slenderness lambda_b = ${fmt(lambdaOut)} is above 22 and this page magnifies one axis only"
+                )
+            }
         }
-        if (shearComputed && !shear.isSafe) warnings += "V = ${fmt(vuKn)} kN is outside the section's shear capacity"
-        if (shearOnTensionPair) warnings += "The largest shear acts while the member is in net tension; the tension shear " +
-            "factor of Eq 4-32 is not implemented, so shear is not assessed for this member"
-        if (!steelOk) warnings += "Provided steel ${fmt(astProvided)} mm2 is outside the ${fmt(steelMin)} to ${fmt(steelMax)} mm2 limits"
+        if (shearComputed && !shear.isSafe) {
+            warn(
+                warningPairs,
+                ar = "V = ${fmt(vuKn)} ك.ن خارج مقاومة القص للمقطع",
+                en = "V = ${fmt(vuKn)} kN is outside the section's shear capacity"
+            )
+        }
+        if (shearOnTensionPair) {
+            warn(
+                warningPairs,
+                ar = "أكبر قص يحدث والعضو في شد صافٍ؛ معامل قص الشد للمعادلة 4-32 غير مُنفَّذ، فلا يُقيَّم القص لهذا العضو",
+                en = "The largest shear acts while the member is in net tension; the tension shear factor of Eq 4-32 is " +
+                    "not implemented, so shear is not assessed for this member"
+            )
+        }
+        if (!steelOk) {
+            warn(
+                warningPairs,
+                ar = "التسليح المُوفَّر ${fmt(astProvided)} مم2 خارج الحدود من ${fmt(steelMin)} إلى ${fmt(steelMax)} مم2",
+                en = "Provided steel ${fmt(astProvided)} mm2 is outside the ${fmt(steelMin)} to ${fmt(steelMax)} mm2 limits"
+            )
+        }
         tensionPair?.let {
-            warnings += "Combination ${it.combinationName} puts this member in net tension (N = +${fmt(it.axialKn)} kN); " +
-                "it needs a tension check this page does not do"
+            warn(
+                warningPairs,
+                ar = "التركيبة ${it.combinationName} تضع هذا العضو في شد صافٍ (N = +${fmt(it.axialKn)} ك.ن)؛ ويحتاج " +
+                    "تحقق شد لا تقوم به هذه الصفحة",
+                en = "Combination ${it.combinationName} puts this member in net tension (N = +${fmt(it.axialKn)} kN); " +
+                    "it needs a tension check this page does not do"
+            )
         }
+        val warnings = warningPairs.map { it.display }
+        val warningsEn = warningPairs.map { it.en }
 
         return FrameColumnDesign(
             memberId = member.id,
@@ -450,6 +505,10 @@ object FrameColumnDesigner {
             axialCapacityKn = axialCapacity,
             axialUtilization = axialUtilization,
             axialAssessed = axialAssessed,
+            // The two numbers the card prints when the axial check did not hold, so the row names what failed against
+            // which limit instead of a bare verdict.
+            axialEccentricityMm = if (eMm.isFinite()) eMm else 0.0,
+            axialEccentricityLimitMm = eLimit,
             pmUtilization = governing.utilizationRatio,
             shearKn = vuKn,
             shearCapacityKn = shearCapacity,
@@ -474,6 +533,7 @@ object FrameColumnDesigner {
             outOfPlaneNote = outNote,
             codeNotes = notes,
             warnings = warnings,
+            warningsEn = warningsEn,
             isSafe = pmOk && axialOk && steelOk && shearOk && outEvaluated && !outSlender
         )
     }
