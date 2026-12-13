@@ -1,6 +1,8 @@
 package com.civileg.app.domain.calculations.utils
 
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.utils.SettingsManager
+import io.mockk.mockk
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -17,11 +19,13 @@ import org.junit.Test
  */
 class StrapResultStrengthsTest {
 
+    private val engine = CalculatorEngine(mockk<SettingsManager>(relaxed = true))
+
     @Test
     fun `the result carries the strengths the design ran on`() {
         val fy = 400.0
         val fcu = 30.0
-        val r = CalculatorEngine.calculateStrapFooting(
+        val r = engine.calculateStrapFooting(
             col1Load = 800.0, col2Load = 1000.0, distance = 5000.0,
             col1W = 300.0, col1D = 600.0, col2W = 300.0, col2D = 600.0,
             soil = 150.0, fcu = fcu, fy = fy,
