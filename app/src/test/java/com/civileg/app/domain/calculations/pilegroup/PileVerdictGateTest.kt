@@ -44,6 +44,10 @@ class PileVerdictGateTest {
         // engine runs ECP util 0.300, SBC/ACI util 0.463, all SAFE.
         for (e in engines) {
             val r = e.designPile(PileInput(axialLoad = 600.0, spacing = 3.5, pileDiameter = 1200.0, embedmentDepth = 15.0, settlingLayerDepth = 5.0, soilModulusEsMpa = 20.0, allowableSettlementMm = 25.0))
+            // The absence below says "no prompt because the settlement check ran". Say the check ran: with Es and an
+            // allowable settlement both entered, a settlement result that did not compute is the case the absence is
+            // meant to exclude, and an engine that emitted no warnings at all would satisfy the absence for free.
+            assertTrue("the settlement check must have run for the absence to mean anything", r.settlementResult.computed)
             assertTrue(r.warnings.none { it.contains("soil modulus") || it.contains("allowable settlement") })
             assertTrue(r.isSafe)
         }
