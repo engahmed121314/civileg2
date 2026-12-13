@@ -17,7 +17,13 @@ class ECPCoupledWallNoteTest {
 
     @Test
     fun aWallThatIsNotCoupledCarriesNoSuchNote() {
-        assertTrue(engine.designWall(ShearWallInput(wallType = WallType.SPECIAL)).codeNotes.none { it.startsWith("Coupling beam:") })
-        assertTrue(engine.designWall(ShearWallInput(wallType = WallType.ORDINARY)).codeNotes.none { it.startsWith("Coupling beam:") })
+        // A none {} over the notes is true of an empty note list, and this test has no other assertion: both walls
+        // must first be shown to carry notes at all. ECPShearWall.kt:86-94 writes the code reference, the section
+        // title, the wall type and the two partial factors on every wall.
+        for (type in listOf(WallType.SPECIAL, WallType.ORDINARY)) {
+            val notes = engine.designWall(ShearWallInput(wallType = type)).codeNotes
+            assertTrue("$type must carry its notes: $notes", notes.isNotEmpty())
+            assertTrue("$type must not claim the coupling beam is designed here: $notes", notes.none { it.startsWith("Coupling beam:") })
+        }
     }
 }
