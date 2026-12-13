@@ -48,6 +48,10 @@ class LimitDirectionCensusTest {
         "domain/calculations/ecp/ECPShearWall.kt" to 4,
         "domain/calculations/ecp/ECPStaircase.kt" to 6,
         "domain/calculations/ecp/ECPTank.kt" to 1,
+        // SBCShearWall.kt marks one floor: the web reinforcement row, rho_l and rho_t >= 0.0025 (SBC 18.10.2.1),
+        // whose value is the smaller of the two provided ratios and whose limit is the 0.25 % the code sets. It
+        // arrived with the minimum-steel rows, and the spacing row beside it is a ceiling, so the count is one.
+        "domain/calculations/sbc/SBCShearWall.kt" to 1,
         "domain/calculations/sbc/SBCRetainingWall.kt" to 2,
         "domain/calculations/sbc/SBCStaircase.kt" to 2,
         "domain/calculations/sbc/SBCTank.kt" to 3,
