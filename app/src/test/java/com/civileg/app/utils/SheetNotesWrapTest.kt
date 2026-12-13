@@ -1,6 +1,7 @@
 package com.civileg.app.utils
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -28,5 +29,26 @@ class SheetNotesWrapTest {
         assertTrue("the note must wrap: $out", out.size > 1)
         assertTrue("a plain note gains no indent: $out", out.drop(1).none { it.startsWith(" ") })
         assertEquals("every word is kept", note.split(' '), out.joinToString(" ").split(' ').filter { it.isNotEmpty() })
+    }
+
+    /**
+     * The status sentence a footing sheet prints. At the wrong character budget the break used to land inside the
+     * phrase, and the notes block then held a line reading only "ISSUED" - a document status the sheet never wrote,
+     * beside a bar table reading TOTAL (PRELIMINARY). The phrase stays whole at every budget the block can choose.
+     */
+    @Test
+    fun aNegatedStatusIsNeverSplitFromItsNegation() {
+        val note = "Pile and footing calcs, bearing and punching are assessed on the result page, not by this drawing. Cut lengths PRELIMINARY; steel cost NOT ISSUED"
+        for (budget in 20..160) {
+            val out = ElementDxfDrawings.wrapNoteLine(note, budget)
+            assertTrue("the note must keep every word at budget $budget: $out",
+                out.joinToString(" ").split(' ').filter { it.isNotEmpty() } == note.split(' '))
+            assertTrue("NOT ISSUED is one atom, so it is never split at budget $budget: $out",
+                out.any { it.contains("NOT ISSUED") })
+            assertFalse("no line may be the bare word ISSUED at budget $budget: $out",
+                out.any { it.trim() == "ISSUED" })
+            assertFalse("no line may end at NOT and leave its word behind at budget $budget: $out",
+                out.any { it.trim() == "NOT" })
+        }
     }
 }
