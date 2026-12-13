@@ -219,7 +219,7 @@ fun BeamScreen(
             }
 
             item {
-                ValidatedNumberField(form, "span", span, stringResource(R.string.beam_effective_length), { span = it; touch("span") }, Modifier.fillMaxWidth())
+                ValidatedNumberField(form, "span", span, stringResource(R.string.beam_clear_span), { span = it; touch("span") }, Modifier.fillMaxWidth())
             }
 
             item {
