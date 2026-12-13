@@ -79,13 +79,19 @@ data class CombinedFootingResult(
     val transBottomBarDia: Int = 0,
     /**
      * Centre-to-centre spacing of the longitudinal bottom bars across the footing width, mm: the layout the selector
-     * placed them at, (width - 2 x MIN_COVER) / (count - 1). It is the design's own layout number, not a per-metre
+     * placed them at, (width - 2 x activeCoverMm) / (count - 1). It is the design's own layout number, not a per-metre
      * count and not a clause value. 0 = the design holds no bars for this group, the convention of the counts above.
      */
     val longBottomBarSpacing: Double = 0.0
 )
 
 class ECPCombinedFooting {
+
+    /**
+     * The cover the running design was handed, mm. The engine reads it here so the effective depth, the bar layout, the
+     * bar lengths and the steel weight all use the one value the sheet prints; no constant stands behind it.
+     */
+    private var activeCoverMm: Double = 0.0
 
     companion object {
         /** ECP 203-2025 printed: 6-7-3-1 forbids slab/beam-analysis of combined footings (the strip statics used here is a rigid-footing, linear-pressure model); 6-7-3-2 allows linear pressure only if Kr = Ec*Ib/(Esoil*b^3) >= 0.5 or the average column spacing < 1.75/beta (Eq 6-60a, 6-60b); otherwise 6-7-3-3 requires an elastic-foundation analysis. Both tests need the soil modulus, which is not an input. */
@@ -96,7 +102,6 @@ class ECPCombinedFooting {
         const val GAMMA_G = 1.4       // Dead load factor
         const val GAMMA_Q = 1.6       // Live load factor
         private const val MIN_THICKNESS = 300.0  // mm
-        const val MIN_COVER = 75.0       // mm - app value: SBC 304-CR-18 Table 20.6.1.3.1 cast against ground; ECP 203-2025 footing-cover clause not located
         // Footing min steel: ECP 203-2025 §4-2-1-2-ح Eq 4-9 via ECPFooting.minFootingSteelRatio
         private const val STEEL_DENSITY = 7850.0  // kg/m^3
     }
@@ -131,8 +136,20 @@ class ECPCombinedFooting {
         footingThickness: Double = 500.0,
         fcu: Double = 25.0,
         fy: Double = 360.0,
-        serviceLoadFactor: Double = (GAMMA_G + GAMMA_Q) / 2.0
+        serviceLoadFactor: Double = (GAMMA_G + GAMMA_Q) / 2.0,
+        /**
+         * The cover this design must use, mm, read from ECP 203-2025 Table 4-13 for the exposure class of the tension
+         * surface and fcu, floored by the durability values of Tables 2-21 and 2-22 and never less than the largest bar.
+         * It is required and has no default: there is no ECP clause that gives a combined footing one cover for every
+         * exposure, and the 75 this engine used to assume was an SBC value with an ECP label on it.
+         */
+        coverMm: Double
     ): CombinedFootingResult {
+        require(coverMm > 0.0) {
+            "ECP combined footing: the cover must be read from Table 4-13 with the Tables 2-21/2-22 floor for the " +
+                "exposure the page supplies; got $coverMm mm, which is not a cover this engine will design on."
+        }
+        activeCoverMm = coverMm
         // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -207,7 +224,7 @@ class ECPCombinedFooting {
         val col2X = col1X + Lcol                      // m, left edge to col2 centre
 
         // ==================== 6. Effective Depth ====================
-        val effectiveDepth = footingThickness - MIN_COVER - 10.0  // mm (cover + half bar)
+        val effectiveDepth = footingThickness - activeCoverMm - 10.0  // mm (cover + half bar)
         val d = effectiveDepth
 
         // ==================== 7. Soil Pressure (Ultimate Level) ====================
@@ -412,15 +429,15 @@ class ECPCombinedFooting {
 
         // Steel weight estimate
         val longBottomWeight = if (longBottomBarResult.count > 0) {
-            longBottomBarResult.count * PI * (longBottomBarResult.dia / 2.0).pow(2) / 1e6 * CombinedTopBar.straightMm(length * 1000.0, MIN_COVER) / 1000.0 * STEEL_DENSITY  // bar as placed: L - 2 cover, straight (one length for weight, sheet and BBS)
+            longBottomBarResult.count * PI * (longBottomBarResult.dia / 2.0).pow(2) / 1e6 * CombinedTopBar.straightMm(length * 1000.0, activeCoverMm) / 1000.0 * STEEL_DENSITY  // bar as placed: L - 2 cover, straight (one length for weight, sheet and BBS)
         } else 0.0
         val transWeight = if (transBottomBarResult.count > 0) {
-            transBottomBarResult.count * PI * (transBottomBarResult.dia / 2.0).pow(2) / 1e6 * CombinedTopBar.straightMm(width * 1000.0, MIN_COVER) / 1000.0 * STEEL_DENSITY  // bar as placed: B - 2 cover, straight
+            transBottomBarResult.count * PI * (transBottomBarResult.dia / 2.0).pow(2) / 1e6 * CombinedTopBar.straightMm(width * 1000.0, activeCoverMm) / 1000.0 * STEEL_DENSITY  // bar as placed: B - 2 cover, straight
         } else 0.0
         // Top (hogging) bars: cover to cover plus one hook (CombinedTopBar: the design reference, ECP 203-2025 Table 4-7). No cut-off is computed.
         val topDia = longTopBarResult.dia.toDouble()
-        val topStraightMm = if (longTopBarResult.count > 0) CombinedTopBar.straightMm(length * 1000.0, MIN_COVER) else 0.0
-        val topHookMm = if (longTopBarResult.count > 0) CombinedTopBar.hookMm(topDia, footingThickness, MIN_COVER) else 0.0
+        val topStraightMm = if (longTopBarResult.count > 0) CombinedTopBar.straightMm(length * 1000.0, activeCoverMm) else 0.0
+        val topHookMm = if (longTopBarResult.count > 0) CombinedTopBar.hookMm(topDia, footingThickness, activeCoverMm) else 0.0
         val longTopWeight = if (longTopBarResult.count > 0) {
             longTopBarResult.count * PI * (topDia / 2.0).pow(2) / 1e6 * (topStraightMm + topHookMm) / 1000.0 * STEEL_DENSITY
         } else 0.0
@@ -475,7 +492,7 @@ class ECPCombinedFooting {
             assessmentIncomplete = listOf(RIGIDITY_NOT_ASSESSED),
             topBarLength = topStraightMm,
             topBarHookLength = topHookMm,
-            topLengthSource = if (longTopBarResult.count > 0) CombinedTopBar.source(topDia, footingThickness, MIN_COVER) else ""
+            topLengthSource = if (longTopBarResult.count > 0) CombinedTopBar.source(topDia, footingThickness, activeCoverMm) else ""
         )
     }
 
@@ -685,19 +702,19 @@ class ECPCombinedFooting {
         var numBars = ceil(requiredArea / barArea).toInt().coerceAtLeast(3)
 
         // Verify spacing
-        val trialSpacing = (spreadingWidth - 2 * MIN_COVER) / (numBars - 1).coerceAtLeast(1)
+        val trialSpacing = (spreadingWidth - 2 * activeCoverMm) / (numBars - 1).coerceAtLeast(1)
         if (trialSpacing > maxSpacing) {
-            numBars = ceil((spreadingWidth - 2 * MIN_COVER) / maxSpacing + 1).toInt()
+            numBars = ceil((spreadingWidth - 2 * activeCoverMm) / maxSpacing + 1).toInt()
         }
         if (trialSpacing < minSpacing && numBars > 1) {
-            numBars = floor((spreadingWidth - 2 * MIN_COVER) / minSpacing + 1).toInt().coerceAtLeast(2)
+            numBars = floor((spreadingWidth - 2 * activeCoverMm) / minSpacing + 1).toInt().coerceAtLeast(2)
         }
 
         // The spacing the final count implies, at the cover the engine assumes: n bars over the clear width leave
         // (width - 2 cover) / (n - 1) between centres. That is the layout number, and it is the one the schedule and
         // the weight are drawn from. 1000 / n is not it: that is a per-metre count, and a per-metre count read as a
         // spacing across a fixed width is the shape of error this file has produced before.
-        val spacing = (spreadingWidth - 2 * MIN_COVER) / (numBars - 1).coerceAtLeast(1)
+        val spacing = (spreadingWidth - 2 * activeCoverMm) / (numBars - 1).coerceAtLeast(1)
 
         return BarSelection(numBars, "${numBars}\u03A6${barDia}", barDia, spacing)
     }
