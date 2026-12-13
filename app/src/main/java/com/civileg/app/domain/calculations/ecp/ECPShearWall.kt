@@ -182,9 +182,9 @@ class ECPShearWall : ShearWallDesign {
             "Horizontal bar spacing ($horzClause)", horzRebar.spacing.toDouble(), horzSMax, "mm",
             horzRebar.spacing <= horzSMax + 1e-9, direction = CheckDirection.MAXIMUM))
 
-        // Minimum-steel ratios are met by construction (see minVerticalRatio / minHorizontalRatio). The horizontal
-        // one is reported above. The vertical one is reported below, but only on an ordinary wall: the ductile
-        // wall's 0.25 % (6-8-3-3-1) still has no row, and that gap is not closed here.
+        // Minimum-steel ratios are met by construction (see minVerticalRatio / minHorizontalRatio), and each of the
+        // two directions reports its own: the horizontal one above, the vertical one below, on either wall type.
+        // Both rows can only pass, for the same reason: the layout is sized from the ratio the row states.
 
         // ── 5. Boundary element design ────────────────────────────
         val (beType, beRebar) = designBoundaryElements(input)
@@ -275,6 +275,18 @@ class ECPShearWall : ShearWallDesign {
                     codeNotes.add(String.format("Table 6-14: no flexure state is established (the axial load is above the force at a = Lw = %.0f kN, so the block model has no equilibrium depth), and no state row is selected. The total 0.40 %% row above still holds.", pMaxKn))
                 }
             }
+        }
+
+        // A ductile wall's vertical minimum is 6-8-3-3-1: 0.25 % of the section, total of both faces, which is the
+        // ratio designVerticalReinforcement sizes the distributed bars from. It is the same row as the ordinary
+        // wall's Table 6-14 total, in the same shape and with the same meaning, so the two wall types report the
+        // requirement the same way instead of one of them holding it silently.
+        if (input.wallType != WallType.ORDINARY) {
+            val totalPct = vertRebar.providedArea / (Lw * bw) * 100.0
+            val minPct = minVerticalRatio(input) * 100.0
+            safetyChecks.add(ShearWallSafetyCheck(
+                "Vertical steel, total of both faces (6-8-3-3-1)", totalPct, minPct, "%",
+                totalPct >= minPct - 1e-9, direction = CheckDirection.MINIMUM))
         }
 
         // ── Cross ties: 6-8-3-3-2 ج (ductile) / 6-5-2-2-2 (ordinary) ──
