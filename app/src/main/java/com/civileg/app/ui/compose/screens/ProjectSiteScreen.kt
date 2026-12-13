@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.ui.compose.components.common.CollapsibleProse
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -252,12 +253,18 @@ private fun SiteResultCard(r: EarthworksResult) {
             r.backfillCompactedM3?.let { SiteRow(stringResource(R.string.site_r_backfill), fmt(it) + " m\u00B3") }
             r.backfillLooseM3?.let { SiteRow(stringResource(R.string.site_r_backfill_loose), fmt(it) + " m\u00B3") }
             r.surplusLooseM3?.let { SiteRow(stringResource(R.string.site_r_surplus), fmt(it) + " m\u00B3") }
-            r.notes.forEach { n ->
+            val noteLines = r.notes.map { n ->
                 when (n.code) {
-                    NoteCode.CELLS -> AppText(stringResource(R.string.site_n_cells, n.a.toInt(), fmt(n.b), fmt(n.c)), style = MaterialTheme.typography.bodySmall)
-                    NoteCode.SLOPE_METHOD -> AppText(stringResource(R.string.site_n_slope_method), style = MaterialTheme.typography.bodySmall)
-                    NoteCode.FILL_BELOW_FORMATION -> AppText(stringResource(R.string.site_n_fill, fmt(n.a)), style = MaterialTheme.typography.bodySmall)
+                    NoteCode.CELLS -> stringResource(R.string.site_n_cells, n.a.toInt(), fmt(n.b), fmt(n.c))
+                    NoteCode.SLOPE_METHOD -> stringResource(R.string.site_n_slope_method)
+                    NoteCode.FILL_BELOW_FORMATION -> stringResource(R.string.site_n_fill, fmt(n.a))
                 }
+            }
+            if (noteLines.isNotEmpty()) {
+                CollapsibleProse(
+                    title = stringResource(R.string.common_design_notes),
+                    lines = noteLines
+                )
             }
             if (r.looseExcavationM3 == null) AppText(stringResource(R.string.site_n_no_swell), style = MaterialTheme.typography.bodySmall)
             if (r.backfillCompactedM3 == null) AppText(stringResource(R.string.site_n_no_structure), style = MaterialTheme.typography.bodySmall)

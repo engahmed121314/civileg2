@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.ui.compose.components.common.CollapsibleProse
 import com.civileg.app.domain.calculations.shearwall.ShearWallNoteArabic
 import com.civileg.app.domain.entities.DesignCode
 
@@ -374,20 +375,15 @@ fun ShearWallScreen(
                     }
                 }
 
-                // Safety checks warnings
-                result.warnings.forEach { warning ->
+                // Safety checks warnings: one control with every warning behind it.
+                if (result.warnings.isNotEmpty()) {
                     item {
-                        Card(
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.3f)),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.Warning, contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(20.dp))
-                                Spacer(Modifier.width(8.dp))
-                                AppTextBlock(ShearWallNoteArabic.reason(warning), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                            }
-                        }
+                        CollapsibleProse(
+                            title = stringResource(R.string.common_warnings),
+                            lines = result.warnings.map { ShearWallNoteArabic.reason(it) },
+                            tone = MaterialTheme.colorScheme.error,
+                            containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.3f)
+                        )
                     }
                 }
 

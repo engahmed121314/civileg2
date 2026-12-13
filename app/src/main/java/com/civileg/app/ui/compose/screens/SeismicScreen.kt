@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.ui.compose.components.common.CollapsibleProse
 import com.civileg.app.ui.responsive.dimens
 
 import androidx.compose.animation.core.animateFloatAsState
@@ -961,22 +962,12 @@ fun SeismicScreen(
                 // ── Warnings ─────────────────────────────────────────────────
                 if (res.baseShearResult.warnings.isNotEmpty()) {
                     item {
-                        Card(
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF3E0)),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Default.Warning, null, tint = Color(0xFFFF9800), modifier = Modifier.size(20.dp))
-                                    Spacer(Modifier.width(8.dp))
-                                    AppText(stringResource(R.string.seismic_code_warnings), fontWeight = FontWeight.Bold, color = Color(0xFFE65100))
-                                }
-                                Spacer(Modifier.height(4.dp))
-                                res.baseShearResult.warnings.forEach { w ->
-                                    AppTextBlock("• $w", style = MaterialTheme.typography.bodySmall, color = Color(0xFF795548))
-                                }
-                            }
-                        }
+                        CollapsibleProse(
+                            title = stringResource(R.string.seismic_code_warnings),
+                            lines = res.baseShearResult.warnings,
+                            tone = Color(0xFFE65100),
+                            containerColor = Color(0xFFFFF3E0)
+                        )
                     }
                 }
 
@@ -1461,12 +1452,11 @@ fun SeismicStabilityCard(res: SeismicBaseShearResult, totalHeight: Double) {
                 )
                 // Why no limit was applied (category not stated, method outside its stated scope, importance factor not
                 // in Table 8-9): the engine's own sentence, so the card never reads as silent about it.
-                res.driftWarnings.forEach { w ->
-                    AppTextBlock(
-                        "\u26A0 $w",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(top = 6.dp)
+                if (res.driftWarnings.isNotEmpty()) {
+                    CollapsibleProse(
+                        title = stringResource(R.string.common_warnings),
+                        lines = res.driftWarnings,
+                        tone = MaterialTheme.colorScheme.error
                     )
                 }
             }
@@ -1516,12 +1506,11 @@ fun SeismicStabilityCard(res: SeismicBaseShearResult, totalHeight: Double) {
                         )
                         AppText(stringResource(R.string.seismic_drift_check_basis), fontSize = 12.sp)
                         AppText(stringResource(R.string.seismic_drift_check_fallback), fontSize = 12.sp)
-                        res.driftWarnings.forEach { w ->
-                            AppTextBlock(
-                                "⚠ $w",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.padding(top = 6.dp)
+                        if (res.driftWarnings.isNotEmpty()) {
+                            CollapsibleProse(
+                                title = stringResource(R.string.common_warnings),
+                                lines = res.driftWarnings,
+                                tone = MaterialTheme.colorScheme.error
                             )
                         }
                     }

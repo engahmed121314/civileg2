@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.ui.compose.components.common.CollapsibleProse
 import com.civileg.app.ui.responsive.dimens
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.semantics.Role
@@ -2227,17 +2228,19 @@ private fun ChecksCard(checks: List<UiCheck>) {
 @Composable
 private fun NotesCard(warnings: List<String>, notes: List<String>) {
     if (warnings.isEmpty() && notes.isEmpty()) return
-    Card(shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (warnings.isNotEmpty()) {
-                AppText(AdvancedLocale.loc("\u2066Warnings / \u2067تحذيرات\u2069\u2069"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = Color(0xFFC62828))
-                warnings.forEach { AppTextBlock("• $it", style = MaterialTheme.typography.bodySmall) }
-                HorizontalDivider()
-            }
-            if (notes.isNotEmpty()) {
-                AppText(AdvancedLocale.loc("\u2066Notes / \u2067ملاحظات\u2069\u2069"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                notes.forEach { AppTextBlock("• $it", style = MaterialTheme.typography.bodySmall) }
-            }
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (warnings.isNotEmpty()) {
+            CollapsibleProse(
+                title = AdvancedLocale.loc("\u2066Warnings / \u2067تحذيرات\u2069\u2069"),
+                lines = warnings,
+                tone = Color(0xFFC62828)
+            )
+        }
+        if (notes.isNotEmpty()) {
+            CollapsibleProse(
+                title = AdvancedLocale.loc("\u2066Notes / \u2067ملاحظات\u2069\u2069"),
+                lines = notes
+            )
         }
     }
 }

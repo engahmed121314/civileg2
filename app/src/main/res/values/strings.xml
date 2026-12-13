@@ -585,6 +585,7 @@
     <string name="common_choose">Choose…</string>
     <string name="common_warnings">Warnings</string>
     <string name="common_code_notes">Code notes</string>
+    <string name="common_design_notes">Design notes</string>
 
     <string name="hub_design_tank_sub">Liquid retaining structures</string>
     <string name="hub_design_frame_sub">2D frame analysis</string>

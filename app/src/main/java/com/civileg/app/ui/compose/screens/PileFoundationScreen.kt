@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.ui.compose.components.common.CollapsibleProse
 import com.civileg.app.ui.responsive.dimens
 
 import com.civileg.app.domain.entities.DesignCode
@@ -758,19 +759,16 @@ fun PileFoundationScreen(
                                 }
                             }
 
-                            // Warnings
+                            // Warnings: the control names the block, and pressing it prints every line of it.
                             if (res.warnings.isNotEmpty()) {
                                 Spacer(Modifier.height(8.dp))
                                 HorizontalDivider()
                                 Spacer(Modifier.height(8.dp))
-                                res.warnings.forEach { w ->
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        AppText("⚠", color = Color(0xFFFF9800), fontSize = 13.sp)
-                                        Spacer(Modifier.width(4.dp))
-                                        AppTextBlock(w, fontSize = 12.sp, color = Color(0xFFFF9800))
-                                    }
-                                    Spacer(Modifier.height(2.dp))
-                                }
+                                CollapsibleProse(
+                                    title = stringResource(R.string.common_warnings),
+                                    lines = res.warnings,
+                                    tone = Color(0xFFFF9800)
+                                )
                             }
                         }
                     }
@@ -914,8 +912,11 @@ fun PileFoundationScreen(
                         if (cap.punchingReinforcement != null) {
                             ResultRow(stringResource(R.string.pile_punching_reinf), cap.punchingReinforcement!!.barString)
                         }
-                        cap.notes.forEach { n ->
-                            AppText(n, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (cap.notes.isNotEmpty()) {
+                            CollapsibleProse(
+                                title = stringResource(R.string.common_code_notes),
+                                lines = cap.notes
+                            )
                         }
                     }
                 }

@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.ui.compose.components.common.CollapsibleProse
 import android.content.Context
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.semantics.Role
@@ -2051,19 +2052,21 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                         // Warnings
                         if (res.warnings.isNotEmpty()) {
                             Spacer(modifier = Modifier.height(8.dp))
-                            AppText(stringResource(R.string.steel_warnings), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, color = Color(0xFFF57C00))
-                            res.warnings.forEach { warning ->
-                                AppTextBlock(warning, fontSize = AppFontSize.Caption, color = Color(0xFFF57C00), modifier = Modifier.padding(top = 2.dp))
-                            }
+                            CollapsibleProse(
+                                title = stringResource(R.string.steel_warnings),
+                                lines = res.warnings,
+                                tone = Color(0xFFF57C00)
+                            )
                         }
 
                         // Code notes
                         if (res.codeNotes.isNotEmpty()) {
                             Spacer(modifier = Modifier.height(8.dp))
-                            AppText(stringResource(R.string.steel_code_notes), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.primary)
-                            res.codeNotes.forEach { note ->
-                                AppTextBlock(note, fontSize = AppFontSize.Caption, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 2.dp))
-                            }
+                            CollapsibleProse(
+                                title = stringResource(R.string.steel_code_notes),
+                                lines = res.codeNotes,
+                                tone = MaterialTheme.colorScheme.primary
+                            )
                         }
 
                         // Calculation formulas
@@ -2159,19 +2162,21 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                         // Warnings
                         if (res.warnings.isNotEmpty()) {
                             Spacer(modifier = Modifier.height(8.dp))
-                            AppText(stringResource(R.string.steel_warnings), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, color = Color(0xFFF57C00))
-                            res.warnings.forEach { warning ->
-                                AppTextBlock(warning, fontSize = AppFontSize.Caption, color = Color(0xFFF57C00), modifier = Modifier.padding(top = 2.dp))
-                            }
+                            CollapsibleProse(
+                                title = stringResource(R.string.steel_warnings),
+                                lines = res.warnings,
+                                tone = Color(0xFFF57C00)
+                            )
                         }
 
                         // Code notes
                         if (res.codeNotes.isNotEmpty()) {
                             Spacer(modifier = Modifier.height(8.dp))
-                            AppText(stringResource(R.string.steel_code_notes), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.primary)
-                            res.codeNotes.forEach { note ->
-                                AppTextBlock(note, fontSize = AppFontSize.Caption, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 2.dp))
-                            }
+                            CollapsibleProse(
+                                title = stringResource(R.string.steel_code_notes),
+                                lines = res.codeNotes,
+                                tone = MaterialTheme.colorScheme.primary
+                            )
                         }
 
                         // Calculation formulas: the selected code decides which ones the card prints.
@@ -2531,14 +2536,11 @@ private fun BasePlateRefusalCard(warnings: List<String>) {
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            AppText(
-                stringResource(R.string.steel_bolt_count),
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFFF57C00)
+            CollapsibleProse(
+                title = stringResource(R.string.steel_warnings),
+                lines = warnings,
+                tone = Color(0xFFF57C00)
             )
-            warnings.forEach { warning ->
-                AppTextBlock(warning, fontSize = AppFontSize.Caption, color = Color(0xFFF57C00))
-            }
         }
     }
 }
@@ -2581,19 +2583,21 @@ private fun BasePlateConcentricResultCard(
 
             if (res.warnings.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(8.dp))
-                AppText(stringResource(R.string.steel_warnings), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, color = Color(0xFFF57C00))
-                res.warnings.forEach { warning ->
-                    AppTextBlock(warning, fontSize = AppFontSize.Caption, color = Color(0xFFF57C00), modifier = Modifier.padding(top = 2.dp))
-                }
+                CollapsibleProse(
+                    title = stringResource(R.string.steel_warnings),
+                    lines = res.warnings,
+                    tone = Color(0xFFF57C00)
+                )
             }
 
             // Code notes: the basis each printed number comes from
             if (res.codeNotes.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(8.dp))
-                AppText(stringResource(R.string.steel_code_notes), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.primary)
-                res.codeNotes.forEach { note ->
-                    AppTextBlock(note, fontSize = AppFontSize.Caption, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 2.dp))
-                }
+                CollapsibleProse(
+                    title = stringResource(R.string.steel_code_notes),
+                    lines = res.codeNotes,
+                    tone = MaterialTheme.colorScheme.primary
+                )
             }
 
             // Calculation formulas for concentric base plate
@@ -2675,19 +2679,21 @@ private fun BasePlateEccentricResultCard(
 
             if (res.warnings.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(8.dp))
-                AppText(stringResource(R.string.steel_warnings), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, color = Color(0xFFF57C00))
-                res.warnings.forEach { warning ->
-                    AppTextBlock(warning, fontSize = AppFontSize.Caption, color = Color(0xFFF57C00), modifier = Modifier.padding(top = 2.dp))
-                }
+                CollapsibleProse(
+                    title = stringResource(R.string.steel_warnings),
+                    lines = res.warnings,
+                    tone = Color(0xFFF57C00)
+                )
             }
 
             // Code notes: the basis each printed number comes from
             if (res.codeNotes.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(8.dp))
-                AppText(stringResource(R.string.steel_code_notes), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.primary)
-                res.codeNotes.forEach { note ->
-                    AppTextBlock(note, fontSize = AppFontSize.Caption, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 2.dp))
-                }
+                CollapsibleProse(
+                    title = stringResource(R.string.steel_code_notes),
+                    lines = res.codeNotes,
+                    tone = MaterialTheme.colorScheme.primary
+                )
             }
 
             // Calculation formulas for eccentric base plate
@@ -2758,19 +2764,21 @@ private fun BasePlatePocketResultCard(
 
             if (res.warnings.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(8.dp))
-                AppText(stringResource(R.string.steel_warnings), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, color = Color(0xFFF57C00))
-                res.warnings.forEach { warning ->
-                    AppTextBlock(warning, fontSize = AppFontSize.Caption, color = Color(0xFFF57C00), modifier = Modifier.padding(top = 2.dp))
-                }
+                CollapsibleProse(
+                    title = stringResource(R.string.steel_warnings),
+                    lines = res.warnings,
+                    tone = Color(0xFFF57C00)
+                )
             }
 
             // Code notes: the basis each printed number comes from
             if (res.codeNotes.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(8.dp))
-                AppText(stringResource(R.string.steel_code_notes), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.primary)
-                res.codeNotes.forEach { note ->
-                    AppTextBlock(note, fontSize = AppFontSize.Caption, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 2.dp))
-                }
+                CollapsibleProse(
+                    title = stringResource(R.string.steel_code_notes),
+                    lines = res.codeNotes,
+                    tone = MaterialTheme.colorScheme.primary
+                )
             }
 
             // Calculation formulas for pocket base plate
