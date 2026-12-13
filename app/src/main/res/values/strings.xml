@@ -4022,4 +4022,5 @@
     <!-- Scope of the isolated footing's punching check. The engine states it on every isolated result; the page
          prints this resource and the exported report prints the engine's English sentence. -->
     <string name="footing_punching_interior_only">The punching check covers an interior column; an edge or corner column is not checked here.</string>
+    <string name="preflight_fixture">Fixture As&#39; that aapt would refuse</string>
 </resources>
