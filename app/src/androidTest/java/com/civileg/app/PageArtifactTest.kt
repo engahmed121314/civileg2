@@ -1237,7 +1237,16 @@ class PageArtifactTest {
             k.waitTextChanged(emptySet(), 120000)
             k.shot("02b-special-wall")
             k.dump("02b-special-wall")
-            pdfStep(k, name = "02b-report-special-demand")
+            // The page has one PDF control, not one per wall: the export writes whatever wall the form
+            // currently holds, so the special wall is exported by pressing the same control again. The label
+            // comes from PageLabels, as the main flow takes it, so a page that moves the control is followed
+            // rather than a second control being invented for it.
+            pdfStep(
+                k, "02b-report-special-demand",
+                label = PageLabels.pdfRes["shear_wall"]?.firstOrNull() ?: "pdf_report",
+                literal = PageLabels.pdfLiteral["shear_wall"]?.firstOrNull(),
+                tag = PageLabels.pdfTag["shear_wall"]?.firstOrNull()
+            )
         }
     }
 
