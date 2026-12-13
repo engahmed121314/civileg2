@@ -1831,19 +1831,48 @@ internal fun ResultsTab(
                 Card(
                     modifier = Modifier.fillMaxWidth().padding(4.dp),
                     colors = CardDefaults.cardColors(
-                        containerColor = if (sr.isSafe) Color(0xFFE8F5E9) else Color(0xFFFFEBEE)
+                        // Three states: a member whose type needs a check this route cannot run is amber, not red and
+                        // not green, because neither a pass nor a failure was computed for it.
+                        containerColor = when {
+                            !sr.assessed -> Color(0xFFFFF3E0)
+                            sr.isSafe -> Color(0xFFE8F5E9)
+                            else -> Color(0xFFFFEBEE)
+                        }
                     )
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
-                                if (sr.isSafe) Icons.Default.CheckCircle else Icons.Default.Warning,
+                                if (sr.assessed && sr.isSafe) Icons.Default.CheckCircle else Icons.Default.Warning,
                                 null,
-                                tint = if (sr.isSafe) Color(0xFF4CAF50) else Color(0xFFF44336),
+                                tint = when {
+                                    !sr.assessed -> Color(0xFFFB8C00)
+                                    sr.isSafe -> Color(0xFF4CAF50)
+                                    else -> Color(0xFFF44336)
+                                },
                                 modifier = Modifier.size(20.dp)
                             )
                             Spacer(Modifier.width(8.dp))
                             AppText(stringResource(R.string.frame_result_member_id, sr.memberName, sr.memberId), fontWeight = FontWeight.Bold)
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        // The verdict in words, so a member this route could not check never reads as a computed failure.
+                        AppText(
+                            com.civileg.app.domain.calculations.SteelVerdictText.label(sr.assessed, sr.isSafe),
+                            fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                            color = when {
+                                !sr.assessed -> Color(0xFFE65100)
+                                sr.isSafe -> Color(0xFF2E7D32)
+                                else -> Color(0xFFC62828)
+                            }
+                        )
+                        if (!sr.assessed && sr.reason.isNotBlank()) {
+                            AppText(sr.reason, fontSize = 11.sp, color = Color(0xFFE65100))
+                        }
+                        if (sr.klMm > 0.0) {
+                            // The length the compression check actually used, on the card, because it is an input the
+                            // user entered and not an assumption the engine made.
+                            AppText("KL = ${sr.klMm.toInt()} mm", fontSize = 11.sp, color = Color.Gray)
                         }
                         Spacer(Modifier.height(4.dp))
                         AppText(stringResource(R.string.frame_selected_section, sr.selectedSection), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE65100))
