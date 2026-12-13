@@ -419,6 +419,15 @@ class DxfExporter {
      */
     fun contentMinY(): Double = if (boundsInitialized) minY else 0.0
 
+    /** Leftmost X the drawing has reached (0 when nothing is drawn yet). */
+    fun contentMinX(): Double = if (boundsInitialized) minX else 0.0
+
+    /** Rightmost X the drawing has reached (0 when nothing is drawn yet). */
+    fun contentMaxX(): Double = if (boundsInitialized) maxX else 0.0
+
+    /** Highest Y the drawing has reached (0 when nothing is drawn yet). */
+    fun contentMaxY(): Double = if (boundsInitialized) maxY else 0.0
+
     private val usedLayers = linkedSetOf("0")
     private var currentLayer = "0"
     private var handleCounter = FIRST_ENTITY_HANDLE
@@ -844,6 +853,31 @@ class DxfExporter {
         // Notes sit above the title block (they used to start left of it and run into its text).
         addText(bx + blockWidth * 0.02, by + blockHeight * 1.25, "ALL DIMENSIONS IN MILLIMETRES", titleHeight * 0.56, "TITLE")
         addText(bx + blockWidth * 0.02, by + blockHeight * 1.08, "DO NOT SCALE FROM DRAWING", titleHeight * 0.56, "TITLE")
+    }
+
+    // On migrated sheets all frame text is laid out first at its final paper height.
+    internal fun addA4SheetFrame(
+        paperLeft: Double, paperBottom: Double, denominator: Int, titleLines: List<String>
+    ) {
+        val paper = com.civileg.app.domain.drawing.SheetPaper.A4_LANDSCAPE
+        val margin = com.civileg.app.domain.drawing.SheetPaper.MARGIN_MM * denominator
+        val right = paperLeft + paper.widthMm * denominator
+        val top = paperBottom + paper.heightMm * denominator
+        addPolyline(listOf(paperLeft to paperBottom, right to paperBottom, right to top, paperLeft to top),
+            "SHEET", closed = true)
+        val textHeight = 2.5 * denominator
+        val pitch = 4.5 * denominator
+        val padding = 2.0 * denominator
+        val x0 = paperLeft + margin
+        val x1 = right - margin
+        val y0 = paperBottom + margin
+        val y1 = y0 + 2 * padding + titleLines.size * pitch
+        addPolyline(listOf(x0 to y0, x1 to y0, x1 to y1, x0 to y1), "TITLE", closed = true)
+        titleLines.forEachIndexed { i, line ->
+            val y = y1 - padding - i * pitch
+            addText(x0 + padding, y - (pitch + textHeight) / 2, line, textHeight, "TITLE")
+            if (i + 1 < titleLines.size) addLine2D(x0, y - pitch, x1, y - pitch, "TITLE")
+        }
     }
 
     // ───────────────────────────────────────────────────────────────────────────

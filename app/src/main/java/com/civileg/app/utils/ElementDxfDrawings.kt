@@ -2233,9 +2233,9 @@ object ElementDxfDrawings {
 
         val panelW = maxOf(1800.0, bw * 0.9)
         val panelLeft = bw + r * 14.0
-        if (showBars) barShapesPanel(ex, panelLeft, totalH, panelW, totalH, shapes, "BAR SHAPES (PER 1 m RUN OF WALL)")
+        if (showBars) barShapesPanel(ex, panelLeft, totalH, panelW, totalH, shapes, "BAR SHAPES (PER 1 m RUN OF WALL)", includeTable = false)
         val sheetW = if (showBars) panelLeft + panelW else bw + dim * 8.0
-        ex.notes(
+        ex.a4Notes(
             title, sheetW, totalH,
             "STEM H=${fmt(h)} ABOVE BASE",
             "BASE t=${fmt(tb)}, TOTAL H=${fmt(totalH)} mm",
@@ -2243,7 +2243,7 @@ object ElementDxfDrawings {
                 "STEM MAIN Ø${fmt(barDiaMm)} @ ${fmt(barSpacingMm)}, COVER ${fmt(c)} mm (EARTH FACE).",
                 "BARS ARE DRAWN STRAIGHT. ANCHORAGE, LAPS AND BENDS BY THE DETAILER. PRELIMINARY."
             ) + (if (maxBearingKpa > 0.0) listOf("BEARING UNDER BASE (ENGINE): QMAX=${"%.0f".format(maxBearingKpa)} kPa" + (if (minBearingKpa != 0.0) ", QMIN=${"%.0f".format(minBearingKpa)} kPa." else ".")) else emptyList()) + codeRefs,
-            topGap = dim * 5.0
+            topGap = dim * 5.0, schedule = if (showBars) shapes else emptyList()
         )
     }
 
@@ -2860,8 +2860,8 @@ object ElementDxfDrawings {
         val panelW = maxOf(2400.0, planRight * 0.3)
         val panelLeft = csx + strapWidthMm * k + th * 8.0
         val sheetH = planCy + maxW / 2.0 + th * 8.0
-        barShapesPanel(ex, panelLeft, sheetH, panelW, sheetH, shapes, "BAR SHAPES")
-        ex.notes(
+        barShapesPanel(ex, panelLeft, sheetH, panelW, sheetH, shapes, "BAR SHAPES", includeTable = false)
+        ex.a4Notes(
             title, panelLeft + panelW, sheetH,
             "STRAP FOOTING",
             "",
@@ -2872,7 +2872,7 @@ object ElementDxfDrawings {
             ) + (if (topRefusalNote.isNullOrBlank()) emptyList() else listOf(
                 "TOP MAT NOT PLACED - REFUSED BY THE BAR PLACEMENT CHECK: " + topRefusalNote
             )),
-            topGap = th * 4.0
+            topGap = th * 4.0, schedule = shapes
         )
     }
 
@@ -3447,7 +3447,7 @@ object ElementDxfDrawings {
         arcs.forEach { addArc(it[0], it[1], it[2], it[3], it[4], layer) }
     }
 
-    fun barShapesPanel(ex: DxfExporter, left: Double, top: Double, width: Double, height: Double, shapes: List<BarShape>, heading: String) {
+    fun barShapesPanel(ex: DxfExporter, left: Double, top: Double, width: Double, height: Double, shapes: List<BarShape>, heading: String, includeTable: Boolean = true) {
         if (shapes.isEmpty()) return
         // A schedule is read by mark, so the rows print in mark order whatever order the take-off produced them in.
         val rows = shapes.sortedWith(compareBy<BarShape> { it.mark.toIntOrNull() ?: Int.MAX_VALUE }.thenBy { it.mark })
@@ -3499,20 +3499,10 @@ object ElementDxfDrawings {
             ex.addCircle(left + th * 1.6, cTop - th * 1.6, th * 1.0, "TEXT")
             ex.addText(left + th * 1.6 - th * 0.35 * sh.mark.length, cTop - th * 1.6 - th * 0.35, sh.mark, th * 0.7, "TEXT")
         }
+        if (!includeTable) return
         // Bar schedule table under the shapes.
         val tTop = top - th * 2.0 - cellsH - th * 0.5
-        val heads = listOf("MARK", "DIA", "CUT LEN", "SPACING", "COUNT", "KG")
-        // Cell texts first, so the column widths follow the longest text in each column (no letters over the next column).
-        var totalKg = 0.0
-        val rowsText = rows.map { sh ->
-            var total = 0.0
-            for (k in 0 until sh.path.size - 1) total += kotlin.math.hypot(sh.path[k + 1].first - sh.path[k].first, sh.path[k + 1].second - sh.path[k].second)
-            val cutShown = if (sh.cutMm > 0.0) sh.cutMm else total
-            val kg = if (sh.weightKg > 0.0) sh.weightKg else if (sh.diameterMm > 0.0 && sh.count > 0) Detailing.kgPerM(sh.diameterMm) * cutShown / 1000.0 * sh.count else 0.0
-            totalKg += kg
-            listOf(sh.mark, if (sh.diameterMm > 0.0) "Ø${fmt(sh.diameterMm)}" else "-", if (sh.diameterMm > 0.0) fmt(cutShown) else "-", if (sh.spacingMm > 0.0) fmt(sh.spacingMm) else "-", if (sh.count > 0) sh.count.toString() else "-", if (kg > 0.0) String.format(java.util.Locale.US, "%.1f", kg) else "-")
-        }
-        val totalText = String.format(java.util.Locale.US, "%.1f", totalKg)
+        val (heads, rowsText, totalText) = scheduleRows(rows)
         val chars = DoubleArray(6) { c -> (rowsText.map { it[c].length } + heads[c].length + (if (c == 5) totalText.length else 0)).max() + 1.6 }
         // The TOTAL label runs across the first five columns, so they must be at least as wide as it.
         val firstFive = chars.take(5).sum()
@@ -3535,6 +3525,24 @@ object ElementDxfDrawings {
         ex.addText(colX[5] + tsz * 0.4, yTot - rowH * 0.7, totalText, tsz, "TEXT")
         ex.addLine2D(left, yTot - rowH, left + width, yTot - rowH, "DIMENSIONS")
         for (c in 1 until colX.size) ex.addLine2D(colX[c], tTop, colX[c], tTop - rowH * (rows.size + 1), "DIMENSIONS")
+    }
+
+    private data class ScheduleRows(val headers: List<String>, val values: List<List<String>>, val total: String)
+
+    private fun scheduleRows(rows: List<BarShape>): ScheduleRows {
+        val heads = listOf("MARK", "DIA", "CUT LEN", "SPACING", "COUNT", "KG")
+        // Cell texts first, so the column widths follow the longest text in each column (no letters over the next column).
+        var totalKg = 0.0
+        val rowsText = rows.map { sh ->
+            var total = 0.0
+            for (k in 0 until sh.path.size - 1) total += kotlin.math.hypot(sh.path[k + 1].first - sh.path[k].first, sh.path[k + 1].second - sh.path[k].second)
+            val cutShown = if (sh.cutMm > 0.0) sh.cutMm else total
+            val kg = if (sh.weightKg > 0.0) sh.weightKg else if (sh.diameterMm > 0.0 && sh.count > 0) Detailing.kgPerM(sh.diameterMm) * cutShown / 1000.0 * sh.count else 0.0
+            totalKg += kg
+            listOf(sh.mark, if (sh.diameterMm > 0.0) "Ø${fmt(sh.diameterMm)}" else "-", if (sh.diameterMm > 0.0) fmt(cutShown) else "-", if (sh.spacingMm > 0.0) fmt(sh.spacingMm) else "-", if (sh.count > 0) sh.count.toString() else "-", if (kg > 0.0) String.format(java.util.Locale.US, "%.1f", kg) else "-")
+        }
+        val totalText = String.format(java.util.Locale.US, "%.1f", totalKg)
+        return ScheduleRows(heads, rowsText, totalText)
     }
 
     /** The WARNINGS block of a sheet's notes: one entry per warning; notes() wraps long lines, never cuts them. */
@@ -3664,6 +3672,80 @@ object ElementDxfDrawings {
             addText(0.0, y, line, noteTextH, "TEXT")
             y -= notePitch
         }
+    }
+
+    private fun DxfExporter.a4Notes(
+        title: String, widthMm: Double, heightMm: Double, line1: String, line2: String,
+        summaryLines: List<String>, topGap: Double, schedule: List<BarShape>
+    ) {
+        // Builders still size their own geometry labels. Measure the emitted dimension blocks before laying out
+        // paper, rather than enlarging legacy labels in place or estimating an annotation band.
+        flushDimensionText((minOf(widthMm, heightMm) / 20.0) * 0.85)
+        val left = minOf(0.0, contentMinX())
+        val right = maxOf(widthMm, contentMaxX())
+        val bottom = minOf(0.0, contentMinY())
+        val top = maxOf(heightMm, contentMaxY())
+        val paper = SheetPaper.A4_LANDSCAPE
+        val usableWidth = paper.widthMm - 2 * SheetPaper.MARGIN_MM
+        val usableHeight = paper.heightMm - 2 * SheetPaper.MARGIN_MM
+        // Use an advance greater than the DXF writer's 0.62-height width estimate, with room for the frame inset.
+        val chars = ((usableWidth - 4.0) / (2.5 * 0.8)).toInt()
+        fun wrap(lines: List<String>) = lines.filter { it.isNotBlank() }.flatMap { wrapNoteLine(it, chars) }
+        val notes = wrap(listOf(line2) + summaryLines)
+        val date = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+        fun titleLines(scale: String) = wrap(listOf(title, line1,
+            "PROJECT: $sheetProject", "ENGINEER: $sheetEngineer", "DATE: $date", "SCALE: $scale",
+            "ALL DIMENSIONS IN MILLIMETRES", "DO NOT SCALE FROM DRAWING"))
+        val table = schedule.takeIf { it.isNotEmpty() }?.let { shapes ->
+            val data = scheduleRows(shapes.sortedWith(compareBy<BarShape> { it.mark.toIntOrNull() ?: Int.MAX_VALUE }.thenBy { it.mark }))
+            listOf(data.headers) + data.values + listOf(listOf("TOTAL (PRELIMINARY)", "", "", "", "", data.total))
+        }.orEmpty()
+        // One full-width row band, separate from the shape sketches and title. Give every column enough room for
+        // the actual strings at 2.5 paper mm, including the longest heading. The total spans the first five columns.
+        val widths = if (table.isEmpty()) emptyList() else List(6) { c ->
+            table.dropLast(1).maxOf { it[c].length }.let { if (c == 5) maxOf(it, table.last()[5].length) else it } * 2.0 + 4.0
+        }
+        fun writeSchedule(x: Double, y: Double, scale: Double) {
+            table.forEachIndexed { i, row ->
+                val upper = y - i * 5.0 * scale
+                addLine2D(x, upper, x + widths.sum() * scale, upper, "DIMENSIONS")
+                var cellX = x
+                row.forEachIndexed { c, value ->
+                    if (value.isNotBlank()) addText(cellX + 2 * scale, upper - 3.75 * scale, value, 2.5 * scale, "TEXT")
+                    cellX += widths[c] * scale
+                }
+            }
+            if (table.isNotEmpty()) {
+                val floor = y - table.size * 5.0 * scale
+                addLine2D(x, floor, x + widths.sum() * scale, floor, "DIMENSIONS")
+            }
+        }
+        val tableHeight = if (table.isEmpty()) 0.0 else 5.0 * table.size + 3.0
+        fun reservedHeight(d: Int) = 4.0 + 4.5 * titleLines("1:$d").size + 4.5 * notes.size + 6.0 + tableHeight
+        val d = SheetPaper.STANDARD_SCALES.firstOrNull {
+            maxOf((right - left) / it, widths.sum()) <= usableWidth - 4.0 &&
+                (top - bottom + topGap) / it + reservedHeight(it) <= usableHeight
+        }
+        if (d == null) {
+            // Nothing in the A4 family fits. Retain the model drawing without claiming a measured plot scale.
+            val th = minOf(widthMm, heightMm) * 0.025
+            val y = bottom - topGap
+            writeSchedule(left, y, th / 2.5)
+            (listOf(line2) + summaryLines).filter { it.isNotBlank() }.forEachIndexed { i, line ->
+                addText(left, y - tableHeight * (th / 2.5) - th * (1.5 + i * 1.4), line, th, "TEXT")
+            }
+            addSheetFrame(widthMm, heightMm, title, subtitle = line1)
+            return
+        }
+        val margin = SheetPaper.MARGIN_MM * d
+        val paperLeft = left - margin - 2.0 * d
+        val contentBottom = bottom - topGap
+        val paperBottom = contentBottom - margin - reservedHeight(d) * d
+        writeSchedule(left, contentBottom, d.toDouble())
+        notes.forEachIndexed { i, line ->
+            addText(left, contentBottom - (tableHeight + 4.5 * (i + 1)) * d, line, 2.5 * d, "TEXT")
+        }
+        addA4SheetFrame(paperLeft, paperBottom, d, titleLines("1:$d"))
     }
 
     /**
