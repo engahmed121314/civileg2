@@ -119,7 +119,8 @@ class CombinedFootingStaleArtifactTest {
         // artifact is proven on a device by CombinedFootingSampleUiTest, which presses the page's own PDF button and
         // reads the report back.
         // produced is read here only to keep the callback's own value in the record: it is null in this environment.
-        check(produced === null || produced.exists()) { "the callback reported a file that is not there" }
+        val pdf = produced
+        check(pdf == null || pdf.exists()) { "the callback reported a file that is not there" }
     }
 
     @Test
