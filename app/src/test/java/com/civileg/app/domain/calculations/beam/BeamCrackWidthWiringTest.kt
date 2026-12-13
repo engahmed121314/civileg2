@@ -4,6 +4,7 @@ import com.civileg.app.domain.calculations.exposure.EcpExposureClass
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.entities.CrackWidthNotComputedReason
 import com.civileg.app.domain.entities.DesignCode
+import io.mockk.mockk
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -20,7 +21,11 @@ import org.junit.Test
  */
 class BeamCrackWidthWiringTest {
 
-    private fun design(exposure: EcpExposureClass?) = CalculatorEngine.designBeam(
+    // designBeam is an instance method on the engine class (CalculatorEngine.kt:2208), so the test holds an engine the
+    // way the rest of the suite does rather than calling it off the type.
+    private val engine = CalculatorEngine(mockk(relaxed = true))
+
+    private fun design(exposure: EcpExposureClass?) = engine.designBeam(
         width = 300.0, height = 600.0, span = 5.0, fcu = 25.0, fy = 400.0,
         deadLoad = 15.0, liveLoad = 10.0, preferredDiameter = 16, code = DesignCode.ECP,
         exposureClass = exposure
