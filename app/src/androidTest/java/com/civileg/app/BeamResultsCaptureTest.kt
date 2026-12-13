@@ -38,23 +38,25 @@ class BeamResultsCaptureTest {
         BeamGradePicker.select(rule)
         k.tapClickable(k.R_("beam_design_now"))
 
-        // The results block replaces the empty state; wait for the header that only exists with a result.
+        // The results block replaces the empty state; reach the header that only exists with a result.
         // A timeout here used to end the run with nothing but the exception: run 49058996176 failed at this line and
         // left no frame and no text, so a refusal, a stale press and a missing header all looked the same. The page's
-        // own text and a frame are written before the wait fails, so the next timeout says which of the three it was.
+        // own text and a frame are written before the failure, so the next timeout says which of the three it was.
+        //
+        // Waiting without scrolling can never succeed, whatever the page holds: the header is one item of the page's
+        // LazyColumn (BeamScreen, result?.let { item { SectionHeader(...) } }), so it is only composed once the walk
+        // reaches it. Run 49063528193 timed out at 45 s on a page whose dump showed the header, the 91% utilization,
+        // the formulas and the drawing all rendered. scrollTo walks the column, so this now fails only when the
+        // results are genuinely absent.
         runCatching {
-            rule.waitUntil(SampleKit.COMPOSE_WAIT_MS) {
-                runCatching {
-                    rule.onAllNodes(k.R_("beam_results_economy")).fetchSemanticsNodes().isNotEmpty()
-                }.getOrDefault(false)
-            }
+            k.scrollTo(k.R_("beam_results_economy"))
         }.onFailure { e ->
             k.dump("beam-results-missing")
             k.shot("beam-results-missing")
             throw AssertionError(
-                "no beam_results_economy header after design -> grade -> design in " +
-                    (SampleKit.COMPOSE_WAIT_MS / 1000) + " s; the page's text at that moment is in " +
-                    "beam-results-missing.txt and its frame in beam-results-missing.png",
+                "no beam_results_economy header after design -> grade -> design, having scrolled the page from the " +
+                    "top; the page's text at that moment is in beam-results-missing.txt and its frame in " +
+                    "beam-results-missing.png",
                 e
             )
         }
