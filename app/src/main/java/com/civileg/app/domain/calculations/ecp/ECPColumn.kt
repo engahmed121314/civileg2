@@ -121,7 +121,7 @@ class ECPColumn : ColumnDesign {
             if (Pu > 0) "${"%.1f".format(designEccentricityMm)} mm" else "not defined at Pu = 0"
         
         if (eccentricity < minEccentricity && eccentricity > 0) {
-            codeNotes.add("ECP 203-2025 4-2-1-3 item ج, Eq 4-11: Actual e=${"%.1f".format(eccentricity)}mm < e_min=${"%.1f".format(minEccentricity)}mm → using e_min for design")
+            codeNotes.add("ECP 203-2025 4-2-1-3 item c, Eq 4-11: Actual e=${"%.1f".format(eccentricity)}mm < e_min=${"%.1f".format(minEccentricity)}mm → using e_min for design")
         }
         
         // Steel is sized from the P-M interaction diagram of the actual section (ECP 203-2025 4-1,
@@ -169,7 +169,7 @@ class ECPColumn : ColumnDesign {
                 axialSteelBinding = true
                 axialSteelDemand = axialSteel
                 pmFound = pmFound && axialSteel <= maxSteel + 1e-9
-                codeNotes.add("ECP 203-2025 Eq 4-12-a (4-2-1-3 item ج): axial load needs As = ${"%.0f".format(axialSteel)} mm2, more than the P-M diagram at e_min; the larger governs")
+                codeNotes.add("ECP 203-2025 Eq 4-12-a (4-2-1-3 item c): axial load needs As = ${"%.0f".format(axialSteel)} mm2, more than the P-M diagram at e_min; the larger governs")
             }
         }
         if (!pmFound) {
@@ -220,8 +220,8 @@ class ECPColumn : ColumnDesign {
         if (!circular) {
             val crossties = ColumnTieRules.ecpCrosstiesRequired(width, depth, numberOfBars, getMinCover())
             codeNotes.add(
-                if (crossties) "Crossties required (ECP 203-2025 6-4-7 (و)): the bars are more than 150 mm apart on a side wider than 300 mm"
-                else "Crossties not required (ECP 203-2025 6-4-7 (و)): corners only, or bars within 150 mm"
+                if (crossties) "Crossties required (ECP 203-2025 6-4-7 (f)): the bars are more than 150 mm apart on a side wider than 300 mm"
+                else "Crossties not required (ECP 203-2025 6-4-7 (f)): corners only, or bars within 150 mm"
             )
         }
         

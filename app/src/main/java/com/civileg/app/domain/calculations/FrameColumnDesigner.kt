@@ -242,7 +242,7 @@ object FrameColumnDesigner {
                 // requires, and print no number for a relief that was not computed: the same sentence the columns page
                 // carries for the same limit, so one column reads the same way on both pages.
                 if (ecp) add(
-                    "ECP 203 6-4-5-ب relaxes the Table 6-8 limit to Table 6-9-أ, which needs primary moments from " +
+                    "ECP 203 6-4-5-b relaxes the Table 6-8 limit to Table 6-9-a, which needs primary moments from " +
                         "external loads, an e/t not above 0.05 and an ultimate load not above the tabulated " +
                         "Pu,applied/Pu ratio. Not applied here: this page takes no relief above Table 6-8."
                 )

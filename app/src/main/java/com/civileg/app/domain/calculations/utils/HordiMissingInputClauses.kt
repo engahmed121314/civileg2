@@ -10,7 +10,7 @@ object HordiMissingInputClauses {
 
     private val rules: List<Pair<String, String>> = listOf(
         "Actual panel rib count" to "quantity basis for the bar count, $NONE",
-        "Positive clear span" to "ECP 203-2025 §6-2-1-1-1 item أ (effective span)",
+        "Positive clear span" to "ECP 203-2025 §6-2-1-1-1 item a (effective span)",
         "Effective flange width" to "$NONE, flange-width rule still pending",
         "support condition, material, width, moment and anchorage space" to
             "ECP 203-2025 §6-2-2-4 (support width), Eq. 4-66/4-67 (anchorage)",

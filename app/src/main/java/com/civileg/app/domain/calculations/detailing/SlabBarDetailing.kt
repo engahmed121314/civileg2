@@ -290,7 +290,7 @@ object SlabBarDetailing {
         }
         if (lapRefused) {
             notes.add(
-                "Bar diameter ${g.diameterMm} mm exceeds 32 mm: NO lapped splice (ECP 203-2025 4-2-5-4-1 item ح); " +
+                "Bar diameter ${g.diameterMm} mm exceeds 32 mm: NO lapped splice (ECP 203-2025 4-2-5-4-1 item h); " +
                     "weld or use a mechanical coupler, and the stock length no longer bounds this bar"
             )
         }

@@ -212,9 +212,9 @@ class DeepBeamDesign {
         val webClause = when {
             input.code == DeepBeamCode.SBC -> "SBC 304-CR-18 9.9.3.1"
             input.code == DeepBeamCode.ACI -> "ACI 318 9.9.3.1"
-            else -> "ECP 203 4-2-2-7-1 item ك"
+            else -> "ECP 203 4-2-2-7-1 item k"
         }
-        val webSpacingClause = if (aciBase) "SBC 304-CR-18 9.9.4.3" else "ECP 203 4-2-2-7-1 item ك"
+        val webSpacingClause = if (aciBase) "SBC 304-CR-18 9.9.4.3" else "ECP 203 4-2-2-7-1 item k"
         // ECP ties the cap to each direction's own symbol, s_v for the transverse side steel and s_h for the
         // longitudinal; both are 200 mm in the print, so the number is shared and only the names differ.
         val webSpacingSymbols = if (aciBase) "s and s2" else "s_v and s_h"

@@ -193,7 +193,7 @@ jobs:
         if: always()
         run: |
           OUT="app/build/page-artifacts/${{ matrix.page }}"
-          for f in result.txt failures.txt 08-fields.txt 08-direction.txt 06-input-change.txt 04-overlaps.txt 03-drawing.txt 02-report.txt; do
+          for f in result.txt failures.txt 08-fields.txt 08-direction.txt 06-input-change.txt 04-clause-shape.txt 04-clause-shape-cross.txt 04-overlaps.txt 03-drawing.txt 02-report.txt; do
             echo "::group::page ${{ matrix.page }} $f"
             if [ -s "$OUT/$f" ]; then cat "$OUT/$f"; else echo "(absent or empty)"; fi
             echo "::endgroup::"
@@ -222,6 +222,23 @@ jobs:
             exit 1
           fi
           command -v pdftotext >/dev/null || { echo "::error::pdftotext is missing: the PDF cannot be read"; exit 1; }
+          # The shape of a clause label and of a bar callout, on the same two files. A clause whose item
+          # letter was dropped reads "4-2-1-3 ()" on the paper, and a callout whose diameter went missing
+          # reads "3214 @ 250mm"; both are indistinguishable from a typo to the engineer reading it, and
+          # both are found by shape rather than by looking for the characters that went missing. Exit 4
+          # means a problem was named; the file says which line.
+          python3 tools/ci/check-clause-shape.py --require-callouts 0 "$OUT/02-report.pdf" 2>&1 | tee "$OUT/04-clause-shape.txt"
+          SHAPE=${PIPESTATUS[0]}
+          echo "clause-shape exit=$SHAPE (0 clean, 4 a clause label lost its shape, 2 a file could not be read)"
+          if [ "$SHAPE" -ne 0 ]; then
+            echo "::error::page ${{ matrix.page }}: a clause label or a bar callout lost its shape: see 04-clause-shape.txt"
+            exit 1
+          fi
+          # The same check across the two files: every diameter the DXF prints must appear in the PDF.
+          # Reported, not fatal yet - no page has run it, and a page whose drawing reaches the PDF as a
+          # bitmap has no text callout to match, so it has to be read once across all pages before it can
+          # gate anything. The file says what it found either way.
+          python3 tools/ci/check-clause-shape.py --require-callouts 0 --dxf "$OUT/03-drawing.dxf" "$OUT/02-report.pdf" 2>&1 | tee "$OUT/04-clause-shape-cross.txt" || true
           python3 tools/ci/check-sheet-overlaps.py "$OUT/02-report.pdf" "$OUT/03-drawing.dxf" 2>&1 | tee "$OUT/04-overlaps.txt"
           CODE=${PIPESTATUS[0]}
           echo "checker exit=$CODE (0 clean, 1 text stacked on text, 2 a file could not be read)"

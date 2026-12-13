@@ -208,13 +208,13 @@ class ECPPileFoundation : PileFoundationDesign {
                     "The shaft now needs steel above the minimum where the flat factors needed none."
             }
             codeNotes.add(
-                "Shaft material factors raised for the low eccentricity: gamma_c = %.3f, gamma_s = %.3f (1.5 and 1.15 x the brace %.4f of ECP 203-2025 3-2-1-2 case (ب), Eq 3-16-a/b); the demand eccentricity is floored at e/t = 0.05 with t the pile diameter, and the shear factors stay flat. %s".format(
+                "Shaft material factors raised for the low eccentricity: gamma_c = %.3f, gamma_s = %.3f (1.5 and 1.15 x the brace %.4f of ECP 203-2025 3-2-1-2 case (b), Eq 3-16-a/b); the demand eccentricity is floored at e/t = 0.05 with t the pile diameter, and the shear factors stay flat. %s".format(
                     1.5 * pileReinforcement.gammaBrace, 1.15 * pileReinforcement.gammaBrace, pileReinforcement.gammaBrace, costText
                 )
             )
         } else {
             codeNotes.add(
-                "Shaft material factors flat at gamma_c = 1.5, gamma_s = 1.15: the eccentricity brace of ECP 203-2025 3-2-1-2 case (ب) (Eq 3-16-a/b) is 1.0 for this pile (e/t at least 0.5, or no axial load); the shear factors stay flat"
+                "Shaft material factors flat at gamma_c = 1.5, gamma_s = 1.15: the eccentricity brace of ECP 203-2025 3-2-1-2 case (b) (Eq 3-16-a/b) is 1.0 for this pile (e/t at least 0.5, or no axial load); the shear factors stay flat"
             )
         }
 
@@ -641,7 +641,7 @@ class ECPPileFoundation : PileFoundationDesign {
             val fyLinks = kotlin.math.min(input.fy, 420.0)
             val asvRequired = vpExcess * 1000.0 / (fyLinks / GAMMA_S * d)  // mm²
             if (input.fy > 420.0) notes.add(
-                "Punching links: the stirrup yield stress is capped at 420 N/mm2 (ECP 203-2025 4-2-2-1-6 item (هـ)); the entered fy = %.0f N/mm2 still sizes the flexural steel".format(input.fy)
+                "Punching links: the stirrup yield stress is capped at 420 N/mm2 (ECP 203-2025 4-2-2-1-6 item (e)); the entered fy = %.0f N/mm2 still sizes the flexural steel".format(input.fy)
             )
             val linksDia = selectLinksDiameter(asvRequired)
             val linksArea = PI * linksDia * linksDia / 4.0
