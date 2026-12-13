@@ -139,7 +139,11 @@ class ConcreteMixViewModel @Inject constructor(
 
     /** Export Concrete Mix Design report to PDF with 3-view drawings. */
     fun exportToPdf(context: android.content.Context, slump: Double = 100.0, onComplete: (java.io.File?) -> Unit = {}) {
-        val res = _mixResult.value ?: return
+        val res = _mixResult.value ?: run {
+            _errorMessage.value = LocaleHelper.text("لا توجد نتيجة بعد: صمّم العنصر ثم صدّر", "No result yet: design the element, then export.")
+            onComplete(null)
+            return
+        }
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             try {
                 val drawingBitmap = com.civileg.app.shared.reporting.PdfDrawingGenerator.generateConcreteMixDrawing(

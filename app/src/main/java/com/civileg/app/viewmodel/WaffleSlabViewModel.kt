@@ -149,8 +149,16 @@ class WaffleSlabViewModel @Inject constructor(
         context: Context,
         onComplete: (File?) -> Unit
     ) {
-        val res = _result.value ?: return
-        val input = lastInput ?: return
+        val res = _result.value ?: run {
+            _error.value = LocaleHelper.text("لا توجد نتيجة بعد: صمّم العنصر ثم صدّر", "No result yet: design the element, then export.")
+            onComplete(null)
+            return
+        }
+        val input = lastInput ?: run {
+            _error.value = LocaleHelper.text("مدخلات الحساب التي تُبنى منها الورقة غير محفوظة: أعد التصميم ثم صدّر", "The inputs the sheet is built from are not saved: run the design again, then export.")
+            onComplete(null)
+            return
+        }
         viewModelScope.launch(Dispatchers.IO) {
             kotlinx.coroutines.withContext(Dispatchers.Main) { _isExporting.value = true }
             try {

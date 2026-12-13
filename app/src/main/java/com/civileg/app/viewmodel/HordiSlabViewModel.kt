@@ -291,7 +291,11 @@ class HordiSlabViewModel @Inject constructor(
         context: Context,
         onComplete: (File?) -> Unit
     ) {
-        val snapshot = calculatedCase.snapshot ?: return
+        val snapshot = calculatedCase.snapshot ?: run {
+            _error.value = LocaleHelper.text("مدخلات الحساب التي تُبنى منها الورقة غير محفوظة: أعد التصميم ثم صدّر", "The inputs the sheet is built from are not saved: run the design again, then export.")
+            onComplete(null)
+            return
+        }
         val res = snapshot.result
         val params = snapshot.input
         val capturedDrawing = pendingDrawingBitmap?.takeIf { it.first === snapshot }?.second

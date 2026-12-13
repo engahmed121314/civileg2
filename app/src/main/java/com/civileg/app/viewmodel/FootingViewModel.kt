@@ -1,5 +1,6 @@
 package com.civileg.app.viewmodel
 
+import com.civileg.app.utils.LocaleHelper
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.calculations.base.FootingBarSpacingCeiling
 import android.content.Context
@@ -264,8 +265,16 @@ class FootingViewModel @Inject constructor(
     }
 
     fun exportToPdf(context: Context, onComplete: (File?) -> Unit) {
-        val res = _result.value ?: return
-        val solved = _solvedInputs.value ?: return
+        val res = _result.value ?: run {
+            _error.value = LocaleHelper.text("لا توجد نتيجة بعد: صمّم العنصر ثم صدّر", "No result yet: design the element, then export.")
+            onComplete(null)
+            return
+        }
+        val solved = _solvedInputs.value ?: run {
+            _error.value = LocaleHelper.text("مدخلات الحساب التي تُبنى منها الورقة غير محفوظة: أعد التصميم ثم صدّر", "The inputs the sheet is built from are not saved: run the design again, then export.")
+            onComplete(null)
+            return
+        }
         viewModelScope.launch(Dispatchers.IO) {
             withContext(Dispatchers.Main) { _error.value = null; _isExporting.value = true }
             try {

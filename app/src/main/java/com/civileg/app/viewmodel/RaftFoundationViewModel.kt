@@ -1,5 +1,6 @@
 package com.civileg.app.viewmodel
 
+import com.civileg.app.utils.LocaleHelper
 import android.content.Context
 import android.graphics.Bitmap
 import android.os.Environment
@@ -109,8 +110,16 @@ class RaftFoundationViewModel @Inject constructor() : ViewModel() {
     }
 
     fun exportToPdf(context: Context, onComplete: (File?) -> Unit) {
-        val res = _result.value ?: return
-        val inp = solved ?: return
+        val res = _result.value ?: run {
+            _error.value = LocaleHelper.text("لا توجد نتيجة بعد: صمّم العنصر ثم صدّر", "No result yet: design the element, then export.")
+            onComplete(null)
+            return
+        }
+        val inp = solved ?: run {
+            _error.value = LocaleHelper.text("مدخلات الحساب التي تُبنى منها الورقة غير محفوظة: أعد التصميم ثم صدّر", "The inputs the sheet is built from are not saved: run the design again, then export.")
+            onComplete(null)
+            return
+        }
         viewModelScope.launch {
             _isExporting.value = true
             try {

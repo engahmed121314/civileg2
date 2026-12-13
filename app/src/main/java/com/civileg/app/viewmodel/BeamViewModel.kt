@@ -287,7 +287,11 @@ class BeamViewModel @Inject constructor(
     }
 
     fun exportToPdf(context: android.content.Context, onComplete: (java.io.File?) -> Unit) {
-        val res = _result.value ?: return
+        val res = _result.value ?: run {
+            _error.value = LocaleHelper.text("لا توجد نتيجة بعد: صمّم العنصر ثم صدّر", "No result yet: design the element, then export.")
+            onComplete(null)
+            return
+        }
         // The PDF mirrors the screen: an unsafe design gets the full report and sheet, stamped PRELIMINARY with the
         // failing checks and the UNSAFE banner (ProfessionalEnglishPdfReporter), instead of no file.
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
