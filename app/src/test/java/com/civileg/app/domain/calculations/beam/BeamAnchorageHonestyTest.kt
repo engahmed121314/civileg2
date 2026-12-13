@@ -22,7 +22,12 @@ class BeamAnchorageHonestyTest {
             assertTrue("step must say anchorage is not evaluated ($code): ${r.step.title}", r.step.title.contains("not evaluated"))
             assertEquals(com.civileg.app.domain.entities.StepStatus.WARNING, r.step.status)
             if (code == DesignCode.ECP) {
-                assertTrue(r.step.codeReference.contains("ECP 203-2020"))
+                // The edition is 2025 because that print was read: the Latin footer on every page reads ECP
+                // 203/2025, and Eq 4-66 is numbered 4-2-5-1 there. The reference must say so and must not say 2020.
+                assertTrue("ECP step must name the edition that was read, 2025: ${r.step.codeReference}",
+                    r.step.codeReference.contains("ECP 203-2025"))
+                assertTrue("ECP step must not still name 2020: ${r.step.codeReference}",
+                    !r.step.codeReference.contains("2020"))
                 assertTrue("ECP required length is at least the 300 mm minimum", r.required >= 300.0)
             } else {
                 assertEquals("not computed without a resolved fc' basis ($code)", 0.0, r.required, 0.0)
