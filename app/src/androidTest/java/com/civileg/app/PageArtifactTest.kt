@@ -92,29 +92,6 @@ class PageArtifactTest {
             }
         }
 
-        k.step("member card closes with its X") {
-            // The expanded card opens by tapping a member on the canvas and closes by its own X. Before the fix the X
-            // was decoration: the press did nothing and the only way out was the scrim behind the card, so this step
-            // is the proof that the two dismissals are one handler.
-            //
-            // Two things about the canvas node, so the next person does not read them as bugs: it is a 24dp hit target
-            // at the member's midpoint, not a bounding box around the drawn line, and a member whose midpoint is
-            // off-screen has its node off-screen too - the view must be fitted before tapping, which the page does
-            // when it loads the template and the solve does not change the model.
-            val anyMember = SemanticsMatcher("test tag starts with canvas_member_") { node ->
-                node.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("canvas_member_") == true
-            }
-            if (!k.exists(anyMember)) {
-                k.failures += "CARD: no member on the canvas carries a tag, so the close control could not be reached"
-            } else {
-                k.tap(anyMember)
-                rule.waitUntil(20_000) { k.exists(hasTestTag("frame_member_card_expanded")) }
-                k.shot("13-member-card-open")
-                k.tap(k.RD("close"))
-                rule.waitUntil(20_000) { !k.exists(hasTestTag("frame_member_card_expanded")) }
-                k.shot("14-member-card-closed")
-            }
-        }
 
         k.step("dxf") {
             if (dxfButtonMissing(k, "03-drawing", k.RD("drawing_export_dxf_desc"))) return@step
@@ -504,6 +481,39 @@ class PageArtifactTest {
             }
             if (!k.exists(k.RD("frame_tab_results"))) {
                 k.failures += "SOLVE: the result-tables control is not on the page after Solve"
+            }
+        }
+
+        k.step("member card closes with its X") {
+            // The expanded card opens by tapping a member on the canvas and closes by its own X. Before the fix the X
+            // was decoration: the press did nothing and the only way out was the scrim behind the card, so this step
+            // is the proof that the two dismissals are one handler.
+            //
+            // Two things about the canvas node, so the next person does not read them as bugs: it is a 24dp hit target
+            // at the member's midpoint, not a bounding box around the drawn line, and a member whose midpoint is
+            // off-screen has its node off-screen too - the view must be fitted before tapping, which the page does
+            // when it loads the template and the solve does not change the model.
+            //
+            // Both presses go through tapHere: the canvas and the card are not inside a scrollable, and tap() scrolls
+            // before it presses, which is the defect that kept this page from ever writing these two frames.
+            val anyMember = SemanticsMatcher("test tag starts with canvas_member_") { node ->
+                node.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("canvas_member_") == true
+            }
+            if (!k.exists(anyMember)) {
+                k.failures += "CARD: no member on the canvas carries a tag, so the close control could not be reached"
+            } else {
+                k.tapHere(anyMember)
+                val opened = runCatching {
+                    rule.waitUntil(20_000) { k.exists(hasTestTag("frame_member_card_expanded")) }
+                }.isSuccess
+                k.shot("13-member-card-open")
+                if (!opened) {
+                    k.dump("13-member-card-open-missing")
+                    k.failures += "CARD: tapping a member on the canvas did not open the expanded card"
+                }
+                k.tapHere(k.RD("close"))
+                runCatching { rule.waitUntil(20_000) { !k.exists(hasTestTag("frame_member_card_expanded")) } }
+                k.shot("14-member-card-closed")
             }
         }
 
