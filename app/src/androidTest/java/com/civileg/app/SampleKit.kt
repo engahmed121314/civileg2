@@ -191,9 +191,49 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
     }.getOrDefault(false)
 
     /** After an export the viewer/chooser can cover the app; press Back until the compose hierarchy is there again. */
+    /**
+     * Brings the app's own window back after an export.
+     *
+     * Two conditions hide behind "the page is not there". A share sheet or a PDF viewer can sit in front of the app
+     * while its Compose tree is still queryable - what this always handled. And after an export there can be no
+     * Compose hierarchy at all, because the foreground activity is the viewer: run 49072392865 failed its
+     * result-tables step with "No compose hierarchies found in the app" and nothing pressed Back, since the old
+     * version only looked for a missing scrollable. Both are one loop now: press Back, wait for a hierarchy, up to
+     * three times, and every attempt is appended to presses.txt so the next reader sees the sequence instead of one
+     * throw with no history. If the tree never comes back the step fails saying what was covering the app.
+     */
     fun heal() {
+        if (!treePresent()) {
+            var attempts = 0
+            while (attempts < 3) {
+                attempts++
+                logPress("heal: no compose hierarchy, pressing Back (attempt " + attempts + " of 3)")
+                runCatching { instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK) }
+                val deadline = System.currentTimeMillis() + 2_000
+                while (System.currentTimeMillis() < deadline && !treePresent()) android.os.SystemClock.sleep(100)
+                if (treePresent()) {
+                    logPress("heal: hierarchy back after " + attempts + " Back press(es)")
+                    rule.waitForIdle()
+                    return
+                }
+            }
+            throw AssertionError(
+                "heal: no compose hierarchy after " + attempts + " Back presses - an external activity (the PDF " +
+                    "viewer or the share chooser) is covering the app and Back is not returning to it; " +
+                    "presses.txt holds the attempt log"
+            )
+        }
         if (runCatching { rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes() }.getOrDefault(emptyList()).isEmpty())
             runCatching { instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK) }
+    }
+
+    /** True when the app has a Compose hierarchy at all. An empty tree is the export-viewer condition; see [heal]. */
+    private fun treePresent(): Boolean =
+        runCatching { rule.onAllNodes(isRoot()).fetchSemanticsNodes().isNotEmpty() }.getOrDefault(false)
+
+    /** One line into presses.txt, the artifact a failed press or heal is read from. */
+    private fun logPress(line: String) {
+        runCatching { File(out, "presses.txt").appendText(line + "\n") }
     }
     /**
      * Test-delivery only, no assertion: after an export the share sheet of the previous case can still be the
@@ -272,9 +312,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
 
     /** One line per press: what was pressed, whether it was displayed, and where the page stood. */
     private fun recordPress(what: String, shown: Boolean) {
-        runCatching {
-            File(out, "presses.txt").appendText("press " + what + " displayed=" + shown + " " + pressPosition() + "\n")
-        }
+        logPress("press " + what + " displayed=" + shown + " " + pressPosition())
     }
     /**
      * Which scrollable node a vertical walk should swipe: the tallest one on screen. Index 0 is whatever Compose
