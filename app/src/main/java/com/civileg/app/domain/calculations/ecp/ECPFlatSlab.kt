@@ -226,6 +226,7 @@ class ECPFlatSlab : FlatSlabDesign {
         val hStoryMm = input.storyHeight * 1000.0
         val minColX = max(max(input.lx / 20.0, hStoryMm / 15.0), 300.0)
         val minColY = max(max(input.ly / 20.0, hStoryMm / 15.0), 300.0)
+        codeNotes.add(String.format(fsT("الحد الأدنى للعمود (6-2-5-2-b) محسوب على ارتفاع الطابق المُدخل H = %.2f m", "Column minimum (6-2-5-2-b) computed on the entered storey height H = %.2f m"), input.storyHeight))
         if (input.columnWidth < minColX || input.columnDepth < minColY) {
             warnFmt(warnList, "العمود أصغر من الحد الأدنى في ECP 203-2025 6-2-5-2-b (الأكبر من L/20 وH/15 و300 mm): المطلوب %.0f x %.0f mm، والموجود %.0f x %.0f mm", "Column below ECP 203-2025 6-2-5-2-b minimum (max of L/20, H/15, 300 mm): need %.0f x %.0f mm, have %.0f x %.0f mm", minColX, minColY, input.columnWidth, input.columnDepth)
         }

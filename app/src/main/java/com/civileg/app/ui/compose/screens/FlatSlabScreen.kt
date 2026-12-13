@@ -96,6 +96,10 @@ fun FlatSlabScreen(
     var liveLoad by remember { mutableStateOf("3.0") }
     var floorFinish by remember { mutableStateOf("2.0") }
     var clearCover by remember { mutableStateOf("25") }
+    // The storey height the column-minimum rule (ECP 203 6-2-5-2-b) reads. It is an input, shown with its value
+    // before the design runs, because a slab checked against a storey height nobody entered is checked against a
+    // building nobody described.
+    var storyHeight by remember { mutableStateOf("3.0") }
     var showDropInputs by remember { mutableStateOf(false) }
     // An edited input makes the shown result stale: drop it so it cannot be read, exported or saved as the new case.
     LaunchedEffect(panelType, designMethod, designCode, lx, ly, slabThickness, dropThickness, dropSizeX, dropSizeY, columnWidth, columnDepth, edgeOffset, fcu, fy, liveLoad, floorFinish, clearCover, showDropInputs) { viewModel.clearResult() }
@@ -320,10 +324,19 @@ item {
                     }
                 }
                 item {
-                    PremiumInputField(
-                        clearCover, stringResource(R.string.fs_clear_cover), { clearCover = it },
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        PremiumInputField(
+                            clearCover, stringResource(R.string.fs_clear_cover), { clearCover = it },
+                            modifier = Modifier.weight(1f)
+                        )
+                        PremiumInputField(
+                            storyHeight, stringResource(R.string.fs_story_height), { storyHeight = it },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
 
                 // ── Calculate Button ──────────────────────────────────
@@ -338,6 +351,7 @@ item {
                             val nCw = num(columnWidth); val nCd = num(columnDepth)
                             val nFcu = num(fcu); val nFy = num(fy); val nLive = num(liveLoad)
                             val nFin = num(floorFinish); val nCover = num(clearCover)
+                            val nStory = num(storyHeight)
                             val nDropT = if (showDropInputs) num(dropThickness) else 0.0
                             val nDropX = if (showDropInputs) num(dropSizeX) else 0.0
                             val nDropY = if (showDropInputs) num(dropSizeY) else 0.0
@@ -348,7 +362,7 @@ item {
                                 viewModel.reportInputError(LocaleHelper.text("المسافة إلى الحد الحر: أدخل رقماً أكبر من الصفر أو اتركها فارغة", "Free edge: enter a number greater than zero, or leave it empty"))
                                 return@AppButton
                             }
-                            val positives = listOf(nLx, nLy, nT, nCw, nCd, nFcu, nFy, nCover)
+                            val positives = listOf(nLx, nLy, nT, nCw, nCd, nFcu, nFy, nCover, nStory)
                             val nonNegatives = listOf(nLive, nFin, nDropT, nDropX, nDropY)
                             if (positives.any { it == null || it <= 0.0 } || nonNegatives.any { it == null || it < 0.0 }) {
                                 viewModel.reportInputError(LocaleHelper.text("تأكد من إدخال أرقام صحيحة في كل الحقول: الأبعاد والمقاومات والغطاء أكبر من الصفر", "Check the inputs: every field must be a number (dimensions, strengths and cover greater than zero)"))
@@ -368,8 +382,8 @@ item {
                                 fy = nFy!!,
                                 liveLoad = nLive!!,
                                 floorFinish = nFin!!,
-                                numberOfFloors = 10, clearCover = nCover!!,
-                                storyHeight = 3.0, designCode = designCode, edgeOffsetMm = nEdge
+                                clearCover = nCover!!,
+                                storyHeight = nStory!!, designCode = designCode, edgeOffsetMm = nEdge
                             )
                         },
                         modifier = Modifier.fillMaxWidth().height(52.dp),

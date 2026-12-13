@@ -21,7 +21,7 @@ class FlatSlabDxfSheetTest {
         lx = 6000.0, ly = 7500.0, slabThickness = 250.0,
         dropThickness = 0.0, dropSizeX = 0.0, dropSizeY = 0.0,
         columnWidth = 400.0, columnDepth = 400.0, fcu = 30.0, fy = 400.0,
-        liveLoad = 3.0, floorFinish = 2.0, numberOfFloors = 10, clearCover = 25.0, storyHeight = 3.0
+        liveLoad = 3.0, floorFinish = 2.0, clearCover = 25.0, storyHeight = 3.0
     )
 
     @Test
