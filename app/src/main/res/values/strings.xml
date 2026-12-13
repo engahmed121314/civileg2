@@ -1197,6 +1197,8 @@
     <string name="frame_result_sum">Σ</string>
     <string name="frame_start_title">Start a frame</string>
     <string name="frame_start_subtitle">Each template states the model it creates. Change anything afterwards on the Nodes and Loads tabs.</string>
+    <string name="frame_start_place_first">Start with the first member</string>
+    <string name="frame_start_or_template">Or start from a ready template</string>
     <string name="frame_start_portal">Single-storey portal</string>
     <string name="frame_start_portal_format">Span %1$s m, column height %2$s m, %3$s kN/m on the beam.</string>
     <string name="frame_start_two_story">Two-storey portal</string>

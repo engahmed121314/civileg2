@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.civileg.app.R
 import com.civileg.app.domain.entities.ConcreteMemberDesignResult
+import com.civileg.app.domain.entities.FrameMaterialType
 import com.civileg.app.domain.entities.FrameMember
 import com.civileg.app.domain.entities.FrameMemberType
 import com.civileg.app.domain.entities.FrameNode
@@ -450,14 +451,23 @@ fun FrameMemberExpandedCard(
                             )
                         }
                         AppText(
-                            text = if (card.steel != null) {
-                                "ستيل · ${card.steel.selectedSection} · L $lengthMm مم"
-                            } else {
-                                val section = card.concrete?.section
-                                val fcu = section?.fcu ?: 0.0
-                                val width = section?.width ?: 0.0
-                                val depth = section?.depth ?: 0.0
-                                "خرسانة مسلحة · ${width.roundToText()}×${depth.roundToText()} · f'c ${fcu.roundToText()} MPa"
+                            text = when {
+                                card.steel != null -> "ستيل · ${card.steel.selectedSection} · L $lengthMm مم"
+                                card.concrete != null -> {
+                                    val section = card.concrete.section
+                                    val fcu = section?.fcu ?: 0.0
+                                    val width = section?.width ?: 0.0
+                                    val depth = section?.depth ?: 0.0
+                                    "خرسانة مسلحة · ${width.roundToText()}×${depth.roundToText()} · f'c ${fcu.roundToText()} MPa"
+                                }
+                                // No design result yet: the section is the one the member was drawn with, read from
+                                // the member itself. Falling into the concrete branch printed 0x0 and f'c 0.
+                                member.materialType == FrameMaterialType.Steel ->
+                                    "ستيل · ${member.steelSectionName ?: "مقطع غير محدد"} · L $lengthMm مم"
+                                else -> {
+                                    val drawn = member.concreteSection
+                                    "خرسانة مسلحة · ${(drawn?.width ?: 0.0).roundToText()}×${(drawn?.depth ?: 0.0).roundToText()} · بلا تصميم بعد"
+                                }
                             },
                             color = CardMuted,
                             fontSize = FrameCanvasType.label
@@ -609,6 +619,14 @@ fun FrameMemberExpandedCard(
                             )
                         }
                     }
+                } else {
+                    // Open before the first solve: the member exists and has no design result. The card says that and
+                    // prints no number, because a zero in this row would read as a computed zero.
+                    AppText(
+                        text = "لا نتيجة تصميم بعد لهذا العضو — احسب الإطار لتظهر نتائجه هنا",
+                        color = CardMuted,
+                        fontSize = FrameCanvasType.body
+                    )
                 }
                 Spacer(Modifier.height(10.dp))
                 AppText(
