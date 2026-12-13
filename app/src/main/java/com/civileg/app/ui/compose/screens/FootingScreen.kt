@@ -551,7 +551,10 @@ fun FootingScreen(
                             ResultRow(stringResource(R.string.column_steel_weight), "${"%.2f".format(res.steelWeight)} kg")
                             SteelBasisNote(FootingSteelBasis.NOTE, R.string.footing_steel_basis)
                             ResultRow(stringResource(R.string.footing_allowable_pressure), "${"%.1f".format(res.allowablePressure)} kN/m²")
-                            ResultRow(stringResource(R.string.column_estimated_cost), "Unavailable (no price basis)")
+                            ResultRow(
+                                stringResource(R.string.column_estimated_cost),
+                                LocaleHelper.text("غير متاح: لا يوجد أساس سعر", "Unavailable (no price basis)")
+                            )
                         }
                     }
                 }

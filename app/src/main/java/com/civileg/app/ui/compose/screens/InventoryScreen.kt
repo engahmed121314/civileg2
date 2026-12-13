@@ -44,6 +44,7 @@ import java.text.SimpleDateFormat
 import java.util.*
 import com.civileg.app.R
 import androidx.compose.ui.res.stringResource
+import com.civileg.app.utils.LocaleHelper
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -84,7 +85,11 @@ fun InventoryScreen(
                     IconButton(
                         onClick = {
                             if (filteredItems.isEmpty()) {
-                                Toast.makeText(context, "No items to export", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(
+                                    context,
+                                    LocaleHelper.text("لا توجد بنود لتصديرها", "No items to export"),
+                                    Toast.LENGTH_SHORT
+                                ).show()
                             } else {
                                 isExporting = true
                                 scope.launch {
