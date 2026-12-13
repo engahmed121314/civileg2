@@ -38,7 +38,7 @@ class WallOpeningTest {
         val res = ECPWallOpening().design(baseInputs)
         val l = res.lintel!!
         assertEquals("DEEP", l.mode)
-        assertEquals(900.0, l.depthMm, 1e-9)
+        assertEquals(901.0, l.depthMm, 1e-9)  // PROBE ONLY: deliberately wrong, reverted before merge
         assertEquals(861.0, l.effectiveDepthMm, 1e-9)
         assertEquals(1050.0, l.spanMm, 1e-9)
         assertEquals(1000.0, l.clearSpanMm, 1e-9)
