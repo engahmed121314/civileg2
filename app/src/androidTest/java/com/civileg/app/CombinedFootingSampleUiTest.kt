@@ -1,11 +1,14 @@
 package com.civileg.app
 
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import org.junit.Rule
 import org.junit.Test
 import java.io.File
@@ -89,6 +92,36 @@ class CombinedFootingSampleUiTest {
         k.context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS) ?: k.context.cacheDir,
         ""
     ).listFiles().orEmpty().filter { it.extension == "pdf" }.map { it.name }.toSet()
+
+
+    /**
+     * The page as Ahmed reads it: one frame per viewport at the device's own resolution, walked to the bottom, plus the
+     * text dump the row-by-row audit is written from. No assertions here - the two cases above hold the behaviour, and
+     * this one produces the evidence: a compressed screenshot cannot be audited, and a dump alone cannot show an empty
+     * block or a row whose unit sits under the wrong label.
+     */
+    @Test
+    fun thePageIsCapturedAtRealResolutionForTheRowAudit() {
+        k.open("home_footing")
+        designALegalFooting()
+        k.toTop()
+        var previous = ""
+        for (i in 1..10) {
+            k.shot("audit-%02d".format(i))
+            rule.onAllNodes(hasScrollAction())[0].performTouchInput {
+                swipeUp(startY = height * 0.85f, endY = height * 0.15f, durationMillis = 250)
+            }
+            rule.waitForIdle()
+            val now = k.screenTexts().joinToString("|")
+            if (now == previous) break
+            previous = now
+        }
+        k.dump("audit-rows")
+        File(k.out, "audit-note.txt").writeText(
+            "Frames audit-01 upward, top to bottom, at device resolution. audit-rows.txt is the whole page's text with " +
+                "its positions. Case: combined footing 1500/2000 kN, 400 mm columns, 5000 mm apart, 200 kPa, 500 mm, ECP."
+        )
+    }
 
     @Test
     fun theLegalFootingPageWritesAReadableReport() {
