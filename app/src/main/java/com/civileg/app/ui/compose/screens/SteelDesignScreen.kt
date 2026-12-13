@@ -85,6 +85,7 @@ import com.civileg.app.ui.compose.components.drawings.ProfessionalSteelDrawing
 import com.civileg.app.ui.compose.components.drawings.ProfessionalWarehouseDrawing
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.utils.ComposeDrawingCaptureUtil
+import com.civileg.app.utils.ConnectionReportNotes
 import com.civileg.app.utils.captureToAndroidBitmap
 import com.civileg.app.viewmodel.SteelViewModel
 import com.github.mikephil.charting.charts.PieChart
@@ -2941,19 +2942,18 @@ fun SteelResultCard(res: SteelMemberResult) {
                 Spacer(modifier = Modifier.height(4.dp))
                 ResultRow(
                     stringResource(R.string.steel_connection_design),
-                    "${String.format("%.1f", conn.capacity)} kN / ${String.format("%.1f", conn.appliedForce)} kN - " +
-                        stringResource(if (conn.isSafe) R.string.steel_status_safe else R.string.steel_status_unsafe)
+                    ConnectionReportNotes.verdict(
+                        conn.capacity,
+                        conn.appliedForce,
+                        conn.isSafe,
+                        stringResource(R.string.steel_status_safe),
+                        stringResource(R.string.steel_status_unsafe)
+                    )
                 )
-                // One language per page: Arabic reads the engine's Arabic, English reads the twin, and a result whose
-                // twin is missing (an engine that composes only Arabic) prints no note here rather than Arabic.
-                // orEmpty, because a design restored from JSON written before this field existed comes back null.
-                val connectionNotesEn = conn.warningsEn.orEmpty()
-                val connectionNotes = when {
-                    LocaleHelper.isArabic() -> conn.warnings
-                    connectionNotesEn.size == conn.warnings.size -> connectionNotesEn
-                    else -> emptyList()
-                }
-                EngineWarningsCard(connectionNotes)
+                // One language per page, through the same rule the report uses, so the card and the PDF cannot diverge.
+                EngineWarningsCard(
+                    ConnectionReportNotes.forPage(conn.warnings, conn.warningsEn, LocaleHelper.isArabic())
+                )
             }
         }
     }
