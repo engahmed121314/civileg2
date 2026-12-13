@@ -29,6 +29,8 @@ class ValidatePileTest {
         pileDiameterMm = 800.0,
         pileLengthM = 12.0,
         numberOfPiles = 4,
+        pileSpacingMm = 2400.0,
+        pilePattern = "2x2",
         fcu = 30.0,
         fy = 420.0,
         capacityResult = PileCapacityResult(
@@ -47,7 +49,7 @@ class ValidatePileTest {
             allowableSettlement = 25.0, isOk = true
         ),
         capResult = PileCapResult(
-            capWidth = 2400.0, capLength = 2400.0, capThickness = 900.0,
+            capWidth = 3400.0, capLength = 3400.0, capThickness = 900.0,
             punchingShearOk = true, punchingShearStress = 0.8, punchingShearCapacity = 1.2,
             beamShearOk = true, beamShearStress = 0.5, beamShearCapacity = 0.9,
             flexuralReinforcement = bar, punchingReinforcement = null,
@@ -108,9 +110,18 @@ class ValidatePileTest {
     }
 
     @Test
-    fun `rule 6 - a cap narrower than its pile is an error`() {
-        val r = base().copy(capResult = base().capResult.copy(capWidth = 1200.0))
-        assertTrue(CalculationValidator.validatePile(r).errors.any { it.en.contains("cannot hold") })
+    fun `rule 6 - a cap that cannot hold the pile layout is an error`() {
+        // 2x2 at 2400 mm spacing needs 2400 + 800 = 3200 mm each way; 3000 mm does not hold it.
+        val r = base().copy(capResult = base().capResult.copy(capWidth = 3000.0, capLength = 3000.0))
+        val errors = CalculationValidator.validatePile(r).errors
+        assertTrue(errors.joinToString { it.en }, errors.any { it.en.contains("does not hold the 2x2 layout") })
+    }
+
+    @Test
+    fun `rule 6 - without a spacing the layout check says it did not run`() {
+        val r = base().copy(pileSpacingMm = 0.0, pilePattern = "")
+        val report = CalculationValidator.validatePile(r)
+        assertTrue(report.warnings.any { it.en.contains("cap-holds-the-pile-layout check did not run") })
     }
 
     @Test

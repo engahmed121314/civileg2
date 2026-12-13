@@ -62,6 +62,14 @@ data class PileDesignResult(
     val lateralLoad: Double = 0.0,
     val columnWidth: Double = 400.0,
     val columnLength: Double = 400.0,
+    /**
+     * Centre-to-centre pile spacing, mm, as the design used it. The engines take it as a multiple of the diameter, and
+     * the result carries the millimetres so the cap can be checked against the pile layout rather than against the
+     * diameter alone: a cap too small for its layout is built, and no other number on the card shows it.
+     */
+    val pileSpacingMm: Double = 0.0,
+    /** The pile pattern the design was made for, as entered ("2x2"). Empty on a record saved before it was carried. */
+    val pilePattern: String = "",
 
     // ── Single pile capacity ──
     val capacityResult: PileCapacityResult,

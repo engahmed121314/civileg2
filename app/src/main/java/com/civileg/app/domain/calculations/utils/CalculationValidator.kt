@@ -477,12 +477,33 @@ object CalculationValidator {
                 "Inconsistency: the negative skin friction is ${n2(result.negativeSkinFriction)} kN, a negative load")
         }
 
-        // 6. The cap holds its pile. Spacing is not on the result, so this is the diameter test, not the spacing one.
-        val minCap = result.pileDiameterMm * 2.0
-        if (cap.capWidth < minCap || cap.capLength < minCap) {
-            warn(errors,
-                "تعارض: غطاء ${n0(cap.capLength)}×${n0(cap.capWidth)} مم لا يستوعب خازوق قطر ${n0(result.pileDiameterMm)} مم مع حافة",
-                "Inconsistency: a ${n0(cap.capLength)}x${n0(cap.capWidth)} mm cap cannot hold a ${n0(result.pileDiameterMm)} mm pile with an edge")
+        // 6. The cap holds its pile layout: the outermost pile centres plus one diameter must fit inside it, on both
+        // axes. The columns of the pattern run along the cap length and its rows along the cap width, which is the way
+        // the sheet lays them out. A cap that cannot hold its layout gets built, and nothing else on the card shows it.
+        val grid = Regex("^\\s*(\\d+)\\s*[xX×]\\s*(\\d+)\\s*$").find(result.pilePattern)?.let {
+            it.groupValues[1].toInt() to it.groupValues[2].toInt()
+        }
+        if (result.pileSpacingMm > 0.0 && grid != null) {
+            val (cols, rows) = grid
+            val needLength = result.pileSpacingMm * (cols - 1).coerceAtLeast(0) + result.pileDiameterMm
+            val needWidth = result.pileSpacingMm * (rows - 1).coerceAtLeast(0) + result.pileDiameterMm
+            if (cap.capLength + 1e-6 < needLength || cap.capWidth + 1e-6 < needWidth) {
+                warn(errors,
+                    "تعارض: غطاء ${n0(cap.capLength)}×${n0(cap.capWidth)} مم لا يستوعب توزيع ${result.pilePattern} على مسافة ${n0(result.pileSpacingMm)} مم: المطلوب ${n0(needLength)}×${n0(needWidth)} مم",
+                    "Inconsistency: a ${n0(cap.capLength)}x${n0(cap.capWidth)} mm cap does not hold the ${result.pilePattern} layout at ${n0(result.pileSpacingMm)} mm spacing: ${n0(needLength)}x${n0(needWidth)} mm is needed")
+            }
+        } else {
+            // No spacing or no pattern on the record: the diameter test still holds the pile inside the cap, and the
+            // report says plainly that the layout check did not run rather than leaving it looking passed.
+            val minCap = result.pileDiameterMm * 2.0
+            if (cap.capWidth < minCap || cap.capLength < minCap) {
+                warn(errors,
+                    "تعارض: غطاء ${n0(cap.capLength)}×${n0(cap.capWidth)} مم لا يستوعب خازوق قطر ${n0(result.pileDiameterMm)} مم مع حافة",
+                    "Inconsistency: a ${n0(cap.capLength)}x${n0(cap.capWidth)} mm cap cannot hold a ${n0(result.pileDiameterMm)} mm pile with an edge")
+            }
+            warn(warnings,
+                "فحص استيعاب الغطاء لتوزيع الخوازيق لم يجرِ: المسافة أو التوزيع غير مسجّل في النتيجة",
+                "The cap-holds-the-pile-layout check did not run: the spacing or the pattern is not recorded on the result")
         }
 
         // 7. The group against the single pile.

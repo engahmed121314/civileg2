@@ -370,6 +370,8 @@ class ECPPileFoundation : PileFoundationDesign {
             upliftPileLoadKn = if (minPileLoad < 0.0) minPileLoad else 0.0,
             warnings = warnings,
             warningKinds = warningKinds.kinds(),
+            pileSpacingMm = input.spacing * input.pileDiameter,
+            pilePattern = input.pileGroupPattern,
             codeNotes = codeNotes
         )
     }
