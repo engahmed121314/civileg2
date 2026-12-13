@@ -390,7 +390,12 @@ object PageLabels {
         "retaining_wall" to listOf("pdf_report"),
         "seismic" to listOf("pdf_report"),
         "pile_foundation" to listOf("pile_pdf_report"),
+        // The artifact case's page ids are the matrix's ("pile", "strip"), not the sweep's ("pile_foundation",
+        // "strip_foundation"). Without these the case looked for pdf_report on a page that prints something else, and
+        // the page was recorded as having no report control rather than as one the case could not name.
+        "pile" to listOf("pile_pdf_report"),
         "strip_foundation" to listOf("export_pdf"),
+        "strip" to listOf("export_pdf"),
         "raft_foundation" to listOf("export_pdf"),
         "strap_footing" to listOf("export_pdf"),
         "hordi_slab" to listOf("hordi_btn_export_pdf"),
@@ -398,7 +403,6 @@ object PageLabels {
         // artifact case could not match, so that case recorded a page with no export control at all).
         "shear_wall" to listOf("pdf_report"),
         "wall_opening" to listOf("wo_export_pdf"),
-        "wind_load" to listOf("wind_calc_button"),
         "concrete_mix" to listOf("mix_calc_button")
     )
 
@@ -407,9 +411,38 @@ object PageLabels {
      * with no content description, so a text matcher matches all of them and tapClickable clicks index zero of whatever
      * is composed at that scroll position. The tag names the control the case means, and the page sets it.
      */
-    val pdfTag: Map<String, List<String>> = mapOf(
-        "steel" to listOf("steel_pdf_report_bolt"),
-        "raft" to listOf("raft_pdf_report")
+    /**
+     * The report control on every page that sets a tag, keyed by the artifact case's page id.
+     *
+     * One pattern: <page>_export_pdf, with the section appended where a page has more than one control of a kind. A
+     * page absent here has no tag yet and its case still matches by label; those pages are listed in the sweep report.
+     * The tag is set on the button that takes the press, never on the wrapper around it: a tag that resolves to a node
+     * with no click action reads as covered and is not covered at all.
+     */
+    val pdfTag: Map<String, String> = mapOf(
+        "strip" to "strip_export_pdf",
+        "raft" to "raft_export_pdf",
+        "seismic" to "seismic_export_pdf",
+        "strap_footing" to "strap_footing_export_pdf",
+        "shear_wall" to "shear_wall_export_pdf",
+        "post_tensioned" to "post_tensioned_export_pdf",
+        "flat_slab" to "flat_slab_export_pdf",
+        "waffle_slab" to "waffle_slab_export_pdf",
+        "wind_load" to "wind_load_export_pdf",
+        "concrete_mix" to "concrete_mix_export_pdf",
+        "steel" to "steel_export_pdf_connection_bolt",
+        "frame" to "frame_export_pdf_menu"
+    )
+
+    /** The drawing control on every page that sets a tag, by the same pattern: <page>_export_dxf. */
+    val dxfTag: Map<String, String> = mapOf(
+        "strip" to "strip_export_dxf",
+        "raft" to "raft_export_dxf",
+        "seismic" to "seismic_export_dxf",
+        "strap_footing" to "strap_footing_export_dxf",
+        "shear_wall" to "shear_wall_export_dxf",
+        "post_tensioned" to "post_tensioned_export_dxf",
+        "frame" to "frame_export_dxf_menu"
     )
 
     val pdfLiteral: Map<String, List<String>> = mapOf(

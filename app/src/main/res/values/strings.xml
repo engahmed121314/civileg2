@@ -406,6 +406,7 @@
     <string name="frame_no_saved_designs">No saved frame models yet.</string>
     <string name="frame_design_saved">Frame model saved</string>
     <string name="frame_design_loaded">Frame model opened</string>
+    <string name="frame_draft_not_restored">The saved frame draft could not be read, so the page opened empty</string>
     <string name="frame_solve">Solve</string>
     <string name="frame_info_nodes">Nodes: %d</string>
     <string name="frame_info_members">Members: %d</string>
@@ -4027,4 +4028,6 @@
     <!-- Scope of the isolated footing's punching check. The engine states it on every isolated result; the page
          prints this resource and the exported report prints the engine's English sentence. -->
     <string name="footing_punching_interior_only">The punching check covers an interior column; an edge or corner column is not checked here.</string>
+    <string name="beam_crack_width">Crack width (ECP 203 Table 4-12)</string>
+    <string name="beam_exposure_class">Exposure class of the tension surface (ECP 203 Table 4-12)</string>
 </resources>

@@ -1255,10 +1255,7 @@ class PageArtifactTest {
                 Triple("Pu (kN)", 0, "1200"), Triple("Pu (kN)", 1, "1200"),
                 Triple("Ps (kN)", 0, "800"), Triple("Ps (kN)", 1, "800")
             ),
-            changeLabel = "Length L (mm, y)", changeFrom = "3000", changeTo = "3600",
-            // The raft page's DXF control is a plain "DXF" button with no content description, so neither the shared
-            // drawing icon's description nor a label the case carries can find it. It is named by tag.
-            dxfTag = "raft_dxf_export"
+            changeLabel = "Length L (mm, y)", changeFrom = "3000", changeTo = "3600"
         )
         "tank" -> PageSpec(
             open = "home_tank", design = "tank_start_design",
@@ -1421,7 +1418,8 @@ class PageArtifactTest {
         // Where this page puts its export controls, named by the page rather than assumed from the drawing pages:
         // the interactive ones carry drawing_export_dxf_desc on a toolbar icon, the label-driven ones export from
         // buttons of their own, and a page whose drawing is a card in the result list anchors the frame on it.
-        val dxfButton = s.dxfTag?.let { hasTestTag(it) }
+        val dxfButton = PageLabels.dxfTag[id]?.let { hasTestTag(it) }
+            ?: s.dxfTag?.let { hasTestTag(it) }
             ?: s.dxfText?.let { hasText(it) and hasClickAction() }
             ?: k.RD("drawing_export_dxf_desc")
         val drawingAnchor = s.drawingAnchorRes?.let { k.R_(it) } ?: dxfButton
@@ -1435,11 +1433,18 @@ class PageArtifactTest {
         // pages label the button with a literal instead of a resource. Reading the table here is what keeps this
         // case and the sweep from disagreeing about where a page's report button is.
         k.step("pdf") {
+            // Steel's eight report buttons live on four tabs and the page opens on the Warehouse tab, so the control
+            // the case means is not composed until the case opens the tab that holds it. Asking for it without this is
+            // how steel's report step has been failing with "no node on the page matches this control".
+            if (id == "steel") {
+                k.tap(k.R_("steel_connections_tab"))
+                runCatching { k.waitVisible(hasTestTag("steel_export_pdf_connection_bolt"), 30000) }
+            }
             pdfStep(
                 k, "02-report",
                 label = PageLabels.pdfRes[id]?.firstOrNull() ?: "pdf_report",
                 literal = PageLabels.pdfLiteral[id]?.firstOrNull(),
-                tag = PageLabels.pdfTag[id]?.firstOrNull()
+                tag = PageLabels.pdfTag[id]
             )
         }
 

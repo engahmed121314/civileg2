@@ -1142,6 +1142,7 @@ fun SeismicScreen(
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AppButton(
                             label = stringResource(R.string.pdf_report),
+                            testTag = "seismic_export_pdf",
                             onClick = {
                                 if (isExporting) return@AppButton
                                 isExporting = true
@@ -1245,6 +1246,7 @@ fun SeismicScreen(
                         // ever write nothing.
                         AppButton(
                             label = "DXF",
+                            testTag = "seismic_export_dxf",
                             onClick = { viewModel.exportToDxf(context) },
                             modifier = Modifier.weight(1f),
                             style = AppButtonStyle.Outline,

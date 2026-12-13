@@ -403,6 +403,7 @@
     <string name="frame_no_saved_designs">لا توجد موديلات إطارات محفوظة بعد.</string>
     <string name="frame_design_saved">تم حفظ موديل الإطار</string>
     <string name="frame_design_loaded">تم فتح موديل الإطار</string>
+    <string name="frame_draft_not_restored">المسودة المحفوظة للإطار موجودة ولم يمكن قراءتها، ففتحت الصفحة فارغة</string>
     <string name="frame_solve">حل</string>
     <string name="frame_info_nodes">العقد: %d</string>
     <string name="frame_info_members">الأعضاء: %d</string>
@@ -4030,4 +4031,6 @@
     <string name="frame_more_actions">المزيد</string>
     <string name="frame_model_summary">بيانات الإطار</string>
     <string name="footing_punching_interior_only">فحص الاختراق يغطي عموداً داخلياً فقط؛ العمود الطرفي أو الركني غير مفحوص هنا.</string>
+    <string name="beam_crack_width">عرض الشروخ (ECP 203 جدول 4-12)</string>
+    <string name="beam_exposure_class">فئة التعرض لسطح الشد (ECP 203 جدول 4-12)</string>
 </resources>

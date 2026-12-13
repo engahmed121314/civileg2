@@ -148,7 +148,13 @@ data class ColumnShearDesignResult(
     val Vc: Double,                   // concrete shear capacity (kN)
     val phiVc: Double,                // ECP 203: equals Vc (no φ factor; kept for compat)
     val asvPerS: Double,              // required Asv/s (mm²/mm)
-    val minAsvPerS: Double,           // minimum Asv/s (mm²/mm)
+    /**
+     * Minimum Asv/s (mm²/mm), or null when the governing clause's minimum is not an area ratio this engine computes.
+     * ECP's column minimum is a link volume of 0.25% of the concrete (6-4-7 (ح)) whose measured length the print does
+     * not state, so the ECP path reports null here and says so in its notes. Null is not zero: zero would read as a
+     * computed minimum of nothing.
+     */
+    val minAsvPerS: Double?,
     val designAsvPerS: Double,        // design Asv/s = max(required, min) (mm²/mm)
     val stirrupDiameter: Double,      // selected stirrup dia (mm)
     val stirrupSpacing: Double,       // selected spacing (mm)

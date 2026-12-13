@@ -134,6 +134,9 @@ fun BeamScreen(
     // button refuses until one is picked.
     var fyGrade by remember { mutableStateOf<Double?>(null) }
     var fyNotChosen by remember { mutableStateOf(false) }
+    // The exposure class of the tension surface. No chip starts selected: it is an input the engineer enters, and a
+    // default here would be the fabricated-default defect this row exists to remove.
+    var exposureClass by remember { mutableStateOf<com.civileg.app.domain.calculations.exposure.EcpExposureClass?>(null) }
     var barDiameter by remember { mutableStateOf("16") }
     var selectedSupport by remember { mutableStateOf(CalculatorEngine.SupportType.HINGED_HINGED) }
     var expandedSupport by remember { mutableStateOf(false) }
@@ -248,6 +251,36 @@ fun BeamScreen(
             }
 
             item {
+                AppText(stringResource(R.string.beam_exposure_class), fontWeight = FontWeight.Bold)
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    com.civileg.app.domain.calculations.exposure.EcpExposureClass.entries.forEach { cls ->
+                        FilterChip(
+                            selected = cls == exposureClass,
+                            onClick = {
+                                exposureClass = if (exposureClass == cls) null else cls
+                                calculatedDiagramInputs = null
+                                viewModel.clearResult()
+                            },
+                            label = {
+                                AppText(
+                                    if (com.civileg.app.utils.LocaleHelper.isArabic()) cls.labelAr else cls.labelEn,
+                                    fontSize = 13.sp,
+                                    fontWeight = if (cls == exposureClass) FontWeight.Bold else FontWeight.Normal
+                                )
+                            },
+                            shape = RoundedCornerShape(10.dp),
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
+                                selectedLabelColor = MaterialTheme.colorScheme.primary
+                            ),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+
+            item {
                 AppText(stringResource(R.string.beam_rebar_selection), fontWeight = FontWeight.Bold)
                 ValidatedNumberField(form, "barDiameter", barDiameter, stringResource(R.string.column_bar_diameter_label), { barDiameter = it; touch("barDiameter") }, Modifier.fillMaxWidth())
             }
@@ -297,7 +330,8 @@ fun BeamScreen(
                             chosenFy,
                             checked.value("barDiameter").toInt(),
                             selectedCode,
-                            selectedSupport
+                            selectedSupport,
+                            exposureClass
                         )
                     },
                     modifier = Modifier.fillMaxWidth(),
@@ -732,17 +766,25 @@ private fun BeamResultCard(result: CalculatorEngine.BeamResult) {
                 }
             }
 
-            // A check that did not run is not a check that passed. Crack width is not computed on this path at all:
-            // the page does not ask for the exposure class, and Table 4-12's limit is set by exposure (first 0.30,
-            // second 0.20, third 0.15, fourth 0.10 mm), so there is no limit to compare a width against. The row says
-            // so instead of leaving the verdict green with nothing on it. Torsion is different and stays absent: with
-            // no torsional moment there is nothing to check.
-            AppText(
-                stringResource(R.string.beam_crack_width_not_run),
-                fontSize = AppFontSize.Small,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(top = 4.dp)
-            )
+            // A check that did not run is not a check that passed, and the row now carries the engine's own answer:
+            // the width it computed against the exposure class's limit, or the named reason it produced no width.
+            // Torsion is different and stays absent: with no torsional moment there is nothing to check.
+            result.crackWidthCheck?.let { cw ->
+                val width = cw.calculatedWidth
+                val text = if (width != null) {
+                    "%.2f mm / %.2f mm".format(width, cw.allowableWidth)
+                } else {
+                    val reason = cw.notComputed
+                    if (reason == null) stringResource(R.string.beam_crack_width_not_run)
+                    else if (com.civileg.app.utils.LocaleHelper.isArabic()) reason.labelAr else reason.labelEn
+                }
+                AppText(
+                    stringResource(R.string.beam_crack_width) + ": " + text,
+                    fontSize = AppFontSize.Small,
+                    color = if (cw.isSafe) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
 
             result.shearCodeReview?.let { review ->
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
