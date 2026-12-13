@@ -61,6 +61,12 @@ class RetiredMinSteelCoefficientGuardTest {
                 "EcpMinSteel.floorRatio applies. The line asserts that formula against itself, so the fix is " +
                 "the engine's EcpMinSteel.beamArea on the same section, not the formula rewritten."
         ),
+        "app/src/test/java/com/civileg/app/domain/calculations/shearwall/ShearWallNoteArabicCoverageTest.kt" to Recorded(
+            1,
+            "The 0.26 there is the cross-tie ratio the note quotes for ECP 6-8-3-3-2 (ج), not a pre-2025 As,min: it " +
+                "is a percentage of the section written inside the sentence the page prints, and the guard reads a " +
+                "number in a string as a coefficient. The sentence is the product's, so it does not move for a guard."
+        ),
         "app/src/test/java/com/civileg/app/domain/calculations/ecp/ECPSlabTest.kt" to Recorded(
             1,
             "Slabs and stairs take ECP 203-2025 6-2-1-2-3 item 1, max(0.6/fy, floor) - EcpMinSteel.ratioSlab - " +
