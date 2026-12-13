@@ -127,6 +127,9 @@ fun FrameAnalysisScreen(
     // Hoisted so the BMD/SFD/AFD chips are shown only where diagrams are actually drawn (view tab).
     var editorMode by rememberSaveable { mutableIntStateOf(0) }
     val selectedMemberId by viewModel.selectedMemberId.observeAsState()
+    // The frames page's own member card, opened by a tap on a member on the drawing. It reads the member and the two
+    // design results this page already observes, so nothing is translated and no second copy of the card exists.
+    var expandedCard by remember { mutableStateOf<FrameMemberCardModel?>(null) }
     val concreteResults by viewModel.concreteResults.observeAsState(emptyList())
     val steelResults by viewModel.steelResults.observeAsState(emptyList())
     val projects by projectViewModel.allProjects.observeAsState(emptyList())
@@ -161,6 +164,16 @@ fun FrameAnalysisScreen(
     // Show errors
     LaunchedEffect(errorMsg) {
         errorMsg?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
+    }
+
+    /** The card for one member: its design result if the engine produced one, and the member itself either way. */
+    fun memberCardFor(memberId: Int): FrameMemberCardModel? {
+        val member = members.firstOrNull { it.id == memberId } ?: return null
+        return FrameMemberCardModel(
+            member = member,
+            concrete = concreteResults.firstOrNull { it.memberId == memberId },
+            steel = steelResults.firstOrNull { it.memberId == memberId }
+        )
     }
 
     val pillScope = rememberCoroutineScope()
@@ -355,6 +368,16 @@ fun FrameAnalysisScreen(
                     2 -> MembersTab(nodes, members, settingsVal, viewModel)
                     3 -> LoadsTab(nodes, members, nodalLoads, memberLoads, viewModel)
                     4 -> ResultsTab(result, concreteResults, steelResults, selectedMemberId, viewModel)
+                }
+                // The member card over the page content: the frames page's card, unchanged, so a member can be read
+                // here the way it is read there. A tap still selects the member for the results tab as well.
+                val expanded = expandedCard
+                if (expanded != null) {
+                    FrameMemberExpandedCard(
+                        card = expanded,
+                        nodes = nodes,
+                        onDismiss = { expandedCard = null }
+                    )
                 }
             }
         }
@@ -797,7 +820,10 @@ private fun DrawingTab(
                 result = result,
                 diagramType = diagramType,
                 selectedMemberId = selectedMemberId,
-                onMemberTap = { viewModel.setSelectedMember(it) },
+                onMemberTap = { memberId ->
+                    viewModel.setSelectedMember(memberId)
+                    expandedCard = memberCardFor(memberId)
+                },
                 viewMode = viewMode,
                 frameView = activeResultView
             )
