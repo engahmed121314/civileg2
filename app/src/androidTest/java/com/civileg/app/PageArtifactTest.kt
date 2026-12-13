@@ -511,7 +511,7 @@ class PageArtifactTest {
             // The exporters live in the page's app-bar menu; both run against the model the solve read.
             k.settleForeground()
             dismissStrayDialog(k)
-            k.tap(frameControl(k, k.RD("frame_more_actions")))
+            k.tapHere(frameControl(k, k.RD("frame_more_actions")))
             val dxf = frameControl(k, k.R_("frame_export_dxf"))
             bringIntoView(dxf)
             dxfStep(k, dxf)
@@ -521,7 +521,7 @@ class PageArtifactTest {
         k.step("pdf") {
             k.settleForeground()
             dismissStrayDialog(k)
-            k.tap(frameControl(k, k.RD("frame_more_actions")))
+            k.tapHere(frameControl(k, k.RD("frame_more_actions")))
             val pdf = frameControl(k, k.R_("frame_export_pdf"))
             bringIntoView(pdf)
             pdfStep(k, "02-report", label = "frame_export_pdf", control = pdf)
@@ -532,7 +532,7 @@ class PageArtifactTest {
             // Last, because the sheet covers the app bar and the exports above need it. The drawing and the cards are
             // already captured, so a failure here cannot cost the frames Ahmed has to see.
             k.settleForeground()
-            k.tap(frameControl(k, k.RD("frame_tab_results")))
+            k.tapHere(frameControl(k, k.RD("frame_tab_results")))
             k.settleForeground()
             k.shot("11-result-tables")
             k.dump("11-result-tables")
