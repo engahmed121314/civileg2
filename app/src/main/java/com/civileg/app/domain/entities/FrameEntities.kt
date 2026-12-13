@@ -424,6 +424,10 @@ data class ConcreteMemberDesignResult(
     // No verdict by omission: every construction site passes the flag from the checks that ran, and a result built without
     // it is not green. A result that was never asked whether it is safe must not print as safe.
     val isSafe: Boolean = false,
+    // Why a pass is PRELIMINARY, in the words the sheet prints: what this result actually checked, written by the engine
+    // that produced it. Null when the engine cannot say, and the sheet then states that the verdict carries no basis
+    // rather than composing one of its own.
+    val basis: String? = null,
     val warnings: List<String> = emptyList(),
     /** The English twin of [warnings], index-parallel with it; empty when the result has no bilingual pair. */
     val warningsEn: List<String> = emptyList(),
@@ -464,6 +468,9 @@ data class SteelMemberDesignResult(
     val forcesFromEnvelope: Boolean = false,
     // No verdict by omission, same as the concrete result: both construction sites pass this from their own utilizations.
     val isSafe: Boolean = false,
+    // Same contract as ConcreteMemberDesignResult.basis: the engine states what the pass rests on, and the sheet prints
+    // it instead of a sentence of its own.
+    val basis: String? = null,
     // False when a check the member's type requires could not run (no buckling length for a compression member) or when the
     // member is not of a type this route designs (a beam whose axial demand makes it a beam-column). The card and the sheet
     // then print the reason instead of a verdict, so no member reads as passed on a check that did not run.
