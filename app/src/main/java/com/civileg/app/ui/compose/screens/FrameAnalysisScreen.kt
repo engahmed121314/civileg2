@@ -362,7 +362,11 @@ fun FrameAnalysisScreen(
                         modifier = Modifier.fillMaxSize(),
                         nodes, members, memberLoads, nodalLoads, result, diagramType, selectedMemberId, modelLoadVersion, viewModel,
                         activeResultView = activeResultView,
-                        editorMode = editorMode, onEditorModeChange = { editorMode = it }
+                        editorMode = editorMode, onEditorModeChange = { editorMode = it },
+                        onMemberTap = { memberId ->
+                            viewModel.setSelectedMember(memberId)
+                            expandedCard = memberCardFor(memberId)
+                        }
                     )
                     1 -> NodesTab(nodes, members, viewModel)
                     2 -> MembersTab(nodes, members, settingsVal, viewModel)
@@ -596,7 +600,8 @@ private fun DrawingTab(
     viewModel: FrameAnalysisViewModel,
     activeResultView: FrameViewType = FrameViewType.BMD,
     editorMode: Int,
-    onEditorModeChange: (Int) -> Unit
+    onEditorModeChange: (Int) -> Unit,
+    onMemberTap: (Int) -> Unit = {}
 ) {
     var viewMode by remember { mutableIntStateOf(0) }
     val slabs by viewModel.slabs.observeAsState(emptyList())
@@ -822,7 +827,7 @@ private fun DrawingTab(
                 selectedMemberId = selectedMemberId,
                 onMemberTap = { memberId ->
                     viewModel.setSelectedMember(memberId)
-                    expandedCard = memberCardFor(memberId)
+                    onMemberTap(memberId)
                 },
                 viewMode = viewMode,
                 frameView = activeResultView
