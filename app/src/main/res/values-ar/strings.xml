@@ -3685,6 +3685,8 @@
     <string name="raft_bottom_top">سفلي / علوي</string>
     <string name="raft_oneway">قص اتجاه واحد</string>
     <string name="raft_fail">غير مطابق</string>
+    <string name="strip_drawing_title">رسم القاعدة الشريطية</string>
+    <string name="strip_drawing_sub">مسقط أفقي، قطاع طولي، مقطع عرضي وجدول تسليح في ورقة واحدة</string>
     <string name="strip_title">قاعدة شريطية</string>
     <string name="strip_section">القاعدة والتربة</string>
     <string name="strip_width">العرض B (مم، عرضي)</string>

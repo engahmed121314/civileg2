@@ -5,14 +5,15 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
@@ -20,6 +21,7 @@ import com.civileg.app.domain.calculations.utils.StripFormParser
 import com.civileg.app.domain.calculations.utils.StripFootingEngine
 import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
 import com.civileg.app.ui.compose.components.drawings.DxfSheetView
+import com.civileg.app.ui.compose.components.drawings.InteractiveDrawingScreen
 import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
@@ -253,20 +255,24 @@ fun StripFoundationScreen(
                     }
                 }
                 item {
-                    val sheet = remember(res) { viewModel.buildDxfDrawing() }
-                    if (sheet != null) {
-                        Box(modifier = Modifier.fillMaxWidth().height(520.dp)) { DxfSheetView(sheet, Modifier.fillMaxSize()) }
-                    }
-                }
-                item {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        AppButton(
-                            label = stringResource(R.string.export_pdf),
-                            onClick = { viewModel.exportToPdf(context) { file -> if (file != null) ExportUtils.openPdf(context, file) } },
-                            modifier = Modifier.weight(1f), icon = Icons.Default.PictureAsPdf
-                        )
-                        AppButton(label = "DXF", onClick = { viewModel.exportToDxf(context) }, modifier = Modifier.weight(1f), style = AppButtonStyle.Outline, fontWeight = FontWeight.Bold)
-                    }
+                    // The same frame, toolbar and exports the other pages use. No view chips: this page draws one sheet
+                    // (ElementDxfDrawings.stripSheet composes the plan, the longitudinal section, the transverse detail
+                    // and the bar schedule into it) and the builder takes no view parameter, so a chip would change
+                    // nothing on the screen. The pile page takes the same shape for the same reason.
+                    val configuration = LocalConfiguration.current
+                    val drawingHeight = if (configuration.smallestScreenWidthDp >= 600) 580 else 480
+                    InteractiveDrawingScreen(
+                        title = stringResource(R.string.strip_drawing_title),
+                        subtitle = stringResource(R.string.strip_drawing_sub),
+                        drawingHeightDp = drawingHeight,
+                        showViewModes = false,
+                        onExportPdf = { viewModel.exportToPdf(context) { file -> if (file != null) ExportUtils.openPdf(context, file) } },
+                        onExportDxf = { viewModel.exportToDxf(context) },
+                        drawingContent = {
+                            val sheet = remember(res) { viewModel.buildDxfDrawing() }
+                            if (sheet != null) DxfSheetView(sheet, Modifier.fillMaxSize())
+                        }
+                    )
                 }
             }
             item { Spacer(Modifier.height(32.dp)) }
@@ -277,10 +283,39 @@ fun StripFoundationScreen(
 
 private fun stripOkText(failLabel: String, ok: Boolean) = if (ok) "OK" else failLabel
 
+/**
+ * True when the label and the value cannot share one line, so the row has to stack instead.
+ *
+ * The row used to give the label `weight(1f)` and leave the value unweighted, and Compose measures the unweighted
+ * child first: a value wider than the row therefore took the whole width and left the label zero, which wrapped it
+ * at every glyph - a vertical column of single characters down the right edge. The measured case that produced it is
+ * the rigidity row, whose value ("enter Esoil and K ...") measures 373 px at 14sp against a 296 px row on a 360 dp
+ * phone, and the label ("rigidity check 6-7-3-2", 147 px) then got nothing.
+ *
+ * The rule is the fix, and it is a rule rather than a truncation: nothing is shrunk, shortened or ellipsized, the row
+ * only changes shape. Pure so it can be pinned by a unit test with the measured widths.
+ */
+internal fun stripRowStacks(labelWidthPx: Int, valueWidthPx: Int, rowWidthPx: Int): Boolean =
+    labelWidthPx + valueWidthPx > rowWidthPx
+
 @Composable
 private fun StripRow(label: String, value: String) {
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        AppText(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-        AppText(value, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
+    val style = MaterialTheme.typography.bodyMedium
+    val measurer = rememberTextMeasurer()
+    val labelWidth = measurer.measure(label, style).size.width
+    val valueWidth = measurer.measure(value, style).size.width
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        if (stripRowStacks(labelWidth, valueWidth, constraints.maxWidth)) {
+            // Label above the value: both keep their full text and their full size.
+            Column(modifier = Modifier.fillMaxWidth()) {
+                AppText(label, style = style)
+                AppText(value, fontWeight = FontWeight.Bold, style = style)
+            }
+        } else {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                AppText(label, style = style, modifier = Modifier.weight(1f))
+                AppText(value, fontWeight = FontWeight.Bold, style = style)
+            }
+        }
     }
 }

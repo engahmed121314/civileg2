@@ -3684,6 +3684,8 @@
     <string name="raft_bottom_top">Bottom / top</string>
     <string name="raft_oneway">One-way shear</string>
     <string name="raft_fail">FAIL</string>
+    <string name="strip_drawing_title">Strip footing drawing</string>
+    <string name="strip_drawing_sub">Plan, longitudinal section, transverse detail and bar schedule in one sheet</string>
     <string name="strip_title">Strip Footing</string>
     <string name="strip_section">Strip and soil</string>
     <string name="strip_width">Width B (mm, across)</string>
