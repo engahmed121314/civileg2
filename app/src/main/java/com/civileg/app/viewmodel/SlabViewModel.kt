@@ -159,6 +159,7 @@ class SlabViewModel @Inject constructor(
                 _boqRows.value = withContext(Dispatchers.Default) { runCatching { BoqEstimator.slabRows(res, stored.lx, stored.ly, "S1") }.getOrDefault(emptyList()) }
                 _error.value = null
             } catch (e: Exception) {
+                _boqRows.value = emptyList()  // a failed solve must not leave the last design's rows standing
                 _error.value = LocaleHelper.pickLanguage(e.message.orEmpty())
                 _errorMessage.value = LocaleHelper.errorText("خطأ في الحساب: ", "Calculation error: ", e.message)
             } finally {

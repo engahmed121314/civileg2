@@ -102,6 +102,7 @@ class TankViewModel @Inject constructor(
                     )
                 }.getOrDefault(emptyList()) }
             } catch (e: Exception) {
+                _boqRows.value = emptyList()  // a failed solve must not leave the last design's rows standing
                 _result.value = null; _validationReport.value = null  // a failed attempt must not leave the previous design on screen
                 _error.value = LocaleHelper.pickLanguage(e.message.orEmpty())
                 _errorMessage.value = LocaleHelper.errorText("خطأ في حساب الخزان: ", "Tank calculation error: ", e.message)

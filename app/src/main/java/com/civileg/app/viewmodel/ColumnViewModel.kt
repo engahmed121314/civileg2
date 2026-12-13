@@ -504,6 +504,7 @@ class ColumnViewModel @Inject constructor(
                 }
                 _boqRows.value = withContext(Dispatchers.Default) { runCatching { com.civileg.app.domain.calculations.utils.BoqEstimator.columnRows(res, h, "C1") }.getOrDefault(emptyList()) }
             } catch (e: Exception) {
+                _boqRows.value = emptyList()  // a failed solve must not leave the last design's rows standing
                 _uiState.update { it.copy(result = null, snapshot = null, validationReport = null, errors = listOf(e.message ?: "Error")) }
                 _errorMessage.value = LocaleHelper.errorText("خطأ في حساب العمود: ", "Column calculation error: ", e.message)
             }
