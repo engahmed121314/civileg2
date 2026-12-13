@@ -343,7 +343,6 @@ class ECPTank : TankDesign {
             spacing = spacing,
             warnings = warnList.map { it.display },
             codeNotes = codeNotes,
-            description = "V: ${barsPerMeter}Ø${barDiameter.toInt()}@${spacing.toInt()}mm, H: ${hBarsPerMeter}Ø${hBarDia.toInt()}@${hSpacing.toInt()}mm"
         )
     }
 
@@ -444,7 +443,6 @@ class ECPTank : TankDesign {
             spacing = hoopSpacing,
             warnings = warnList.map { it.display },
             codeNotes = codeNotes,
-            description = "Hoop (2 layers, each): ${hoopBarsPerMeter}Ø${hoopBarDia.toInt()}@${hoopSpacing.toInt()}mm, Vert: ${vertBarsPerMeter}Ø${vertBarDia.toInt()}@${vertSpacing.toInt()}mm"
         )
     }
 
@@ -538,7 +536,6 @@ class ECPTank : TankDesign {
             spacing = spacing,
             warnings = warnList.map { it.display },
             codeNotes = codeNotes,
-            description = "${barsPerMeter}Ø${barDiameter.toInt()} @ ${spacing.toInt()}mm (each way)"
         )
     }
 
@@ -674,7 +671,6 @@ class ECPTank : TankDesign {
             spacing = des.spacing,
             warnings = warnList.map { it.display },
             codeNotes = codeNotes,
-            description = "${barsPerMeter}Ø${des.dia.toInt()} @ ${des.spacing.toInt()}mm (each way)"
         )
     }
 
