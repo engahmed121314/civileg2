@@ -4,7 +4,6 @@ import com.civileg.app.ui.responsive.dimens
 import com.civileg.app.ui.theme.AppFontSize
 
 import com.civileg.app.domain.entities.DesignCode
-import com.civileg.app.domain.calculations.ValidationNotes
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -46,10 +45,7 @@ import com.civileg.app.domain.calculations.utils.BbsGenerator
 import com.civileg.app.viewmodel.BeamViewModel
 import com.civileg.app.ui.compose.components.WrappingChipRow
 import com.civileg.app.ui.compose.components.SteelGradeSelectorRow
-import com.civileg.app.ui.compose.components.common.BbsTableCard
 import com.civileg.app.ui.compose.components.common.SteelBasisNote
-import com.civileg.app.ui.compose.components.common.BoqTableCard
-import com.civileg.app.domain.calculations.utils.BoqEstimator
 import com.civileg.app.ui.compose.components.drawings.beamDrawingSummary
 import com.civileg.app.ui.compose.components.drawings.ProfessionalBeamDrawing
 import androidx.compose.foundation.layout.fillMaxSize
@@ -65,7 +61,6 @@ import com.civileg.app.ui.defaultDesignCode
 import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
-import com.civileg.app.ui.compose.components.ValidationWarningsCard
 import com.civileg.app.ui.components.AppTextBlock
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
@@ -94,7 +89,6 @@ fun BeamScreen(
     val context = LocalContext.current
     val result by viewModel.result.observeAsState()
     // The report's findings, in the same words the report prints.
-    val validationReport by viewModel.validationReport.observeAsState()
     val isLoading by viewModel.isLoading.observeAsState(false)
     val isExporting by viewModel.isExporting.observeAsState(false)
     val error by viewModel.error.observeAsState()
@@ -315,20 +309,11 @@ fun BeamScreen(
             }
 
             result?.let { res ->
+
                 item { SectionHeader(stringResource(R.string.beam_results_economy), R.drawable.ic_calculator) }
-                item {
-                    val beamNotes = ValidationNotes.of(validationReport)
-                    if (!beamNotes.isEmpty) ValidationWarningsCard(beamNotes)
-                }
 
+                item { BeamResultCard(res) }
 
-                val boqRows = runCatching {
-                    BoqEstimator.beamRows(res, "B1")
-                }.getOrDefault(emptyList())
-                if (res.codeAcceptanceComplete && boqRows.isNotEmpty()) {
-                    item { BoqTableCard(boqRows, title = "Beam Bill of Quantities") }
-                }
-                
                 item {
                     val ecoColor = when {
                         !res.isSafe -> Color.Red
@@ -435,6 +420,36 @@ fun BeamScreen(
                             icon = Icons.Default.Save,
                             containerOverride = MaterialTheme.colorScheme.secondary,
                             contentOverride = onColorFor(MaterialTheme.colorScheme.secondary)
+                        )
+                    }
+                }
+
+                item {
+                    val currentInputs = BeamDiagramInputSnapshot(
+                        span = FormValidator.parseNumber(span) ?: Double.NaN,
+                        deadLoad = FormValidator.parseNumber(deadLoad) ?: Double.NaN,
+                        liveLoad = FormValidator.parseNumber(liveLoad) ?: Double.NaN,
+                        code = selectedCode,
+                        support = selectedSupport
+                    )
+                    if (!isLoading &&
+                        calculatedDiagramInputs == currentInputs &&
+                        res.span == currentInputs.span &&
+                        res.code == currentInputs.code &&
+                        res.supportType == currentInputs.support
+                    ) {
+                        val diagram = com.civileg.app.domain.calculations.utils.BeamUdlDiagram.samples(res.span,res.appliedShear,res.supportType)
+                        MomentShearForceDiagram(
+                            span = currentInputs.span,
+                            supportType = res.supportType,
+                            deadLoad = currentInputs.deadLoad,
+                            liveLoad = currentInputs.liveLoad,
+                            momentValues = diagram.map { (it.xM/res.span).toFloat() to it.momentKnM.toFloat() },
+                            shearValues = diagram.map { (it.xM/res.span).toFloat() to it.shearKn.toFloat() },
+                            appliedMoment = res.appliedMoment,
+                            appliedShear = res.appliedShear,
+                            designCode = currentInputs.code,
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
                 }
@@ -550,35 +565,6 @@ fun BeamScreen(
                     )
                 }
 
-                item {
-                    val currentInputs = BeamDiagramInputSnapshot(
-                        span = FormValidator.parseNumber(span) ?: Double.NaN,
-                        deadLoad = FormValidator.parseNumber(deadLoad) ?: Double.NaN,
-                        liveLoad = FormValidator.parseNumber(liveLoad) ?: Double.NaN,
-                        code = selectedCode,
-                        support = selectedSupport
-                    )
-                    if (!isLoading &&
-                        calculatedDiagramInputs == currentInputs &&
-                        res.span == currentInputs.span &&
-                        res.code == currentInputs.code &&
-                        res.supportType == currentInputs.support
-                    ) {
-                        val diagram = com.civileg.app.domain.calculations.utils.BeamUdlDiagram.samples(res.span,res.appliedShear,res.supportType)
-                        MomentShearForceDiagram(
-                            span = currentInputs.span,
-                            supportType = res.supportType,
-                            deadLoad = currentInputs.deadLoad,
-                            liveLoad = currentInputs.liveLoad,
-                            momentValues = diagram.map { (it.xM/res.span).toFloat() to it.momentKnM.toFloat() },
-                            shearValues = diagram.map { (it.xM/res.span).toFloat() to it.shearKn.toFloat() },
-                            appliedMoment = res.appliedMoment,
-                            appliedShear = res.appliedShear,
-                            designCode = currentInputs.code,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                }
             }
         }
         // PDF drawing capture area (invisible, renders at viewMode=0)
