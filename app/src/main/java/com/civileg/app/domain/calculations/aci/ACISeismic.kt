@@ -13,6 +13,10 @@ import kotlin.math.*
 class ACISeismic : SeismicDesign {
     
     companion object {
+        // عوامل الاستجابة الافتراضية SDS, SD1 (عادة ما تُدخل من خريطة الزلازل)
+        private const val DEFAULT_SDS = 0.50
+        private const val DEFAULT_SD1 = 0.25
+
         // ASCE 7-16 Table 11.4-1: Site coefficient Fa (short-period) - simplified
         private val SOIL_FACTORS = mapOf(
             SoilType.A to 0.8,

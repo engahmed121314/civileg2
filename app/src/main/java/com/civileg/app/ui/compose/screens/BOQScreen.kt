@@ -162,7 +162,7 @@ fun BOQScreen(
                         }
                     }
                 }
-                1 -> SmartEstimatorProContent(boqViewModel)
+                1 -> SmartEstimatorProContent(boqViewModel, projectId)
                 2 -> TakeoffSheetContent(modifier = Modifier.weight(1f))
                 3 -> BoqBuildUpContent(projectId = projectId)
             }
@@ -201,7 +201,7 @@ fun BOQScreen(
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
-fun SmartEstimatorProContent(viewModel: BOQViewModel) {
+fun SmartEstimatorProContent(viewModel: BOQViewModel, projectId: Long = -1L) {
     val context = LocalContext.current
     val estimationResult by viewModel.estimationResult.observeAsState()
     val isLoading by viewModel.isLoading.observeAsState(false)
