@@ -4613,7 +4613,7 @@ class CalculatorEngine @Inject constructor(
      * three numbers for one exposure. A call that supplies neither choice is refused with both fields named, before any
      * design runs; there is no constant behind this and no default exposure.
      */
-    private fun ecpFootingCoverMm(
+    fun ecpFootingCoverMm(
         code: DesignCode,
         fcu: Double,
         preferredDiameter: Int,
