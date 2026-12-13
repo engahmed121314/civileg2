@@ -90,6 +90,7 @@ fun ColumnScreen(
 ) {
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsState()
+    val boqRows by viewModel.boqRows.collectAsState()
     val projects by projectViewModel.allProjects.observeAsState(emptyList())
     val errorMessage by viewModel.errorMessage.observeAsState()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -531,9 +532,6 @@ fun ColumnScreen(
                     )
                 }
 
-                val boqRows = runCatching {
-                    BoqEstimator.columnRows(result, solvedHeightM, "C1")
-                }.getOrDefault(emptyList())
                 if (boqRows.isNotEmpty()) {
                     item { BoqTableCard(boqRows, title = stringResource(R.string.column_boq_title)) }
                 }

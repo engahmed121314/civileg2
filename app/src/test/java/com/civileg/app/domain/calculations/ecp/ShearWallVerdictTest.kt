@@ -18,6 +18,9 @@ class ShearWallVerdictTest {
     fun missingClearHeightIsUnassessedNotPass() {
         val r = engine.designWall(special.copy(clearHeight = null))
         assertTrue(r.unassessed.any { it.contains("hu") })
+        // The absence below is over the checks list, which a wall that emitted nothing would satisfy: a special wall
+        // still emits its flexure row (ECPShearWall.kt:130) and its cross-ties row (:278).
+        assertTrue("the wall must emit its own rows: ${r.safetyChecks.map { it.name }}", r.safetyChecks.isNotEmpty())
         assertFalse(r.isSafe)
         assertNotEquals(ShearWallVerdict.PASS, r.verdict)
         assertTrue(r.safetyChecks.none { it.name.startsWith("Thickness") })
@@ -45,6 +48,12 @@ class ShearWallVerdictTest {
     @Test
     fun ordinaryWallHasNoThicknessRow() {
         val r = engine.designWall(special.copy(wallType = WallType.ORDINARY, clearHeight = null))
+        // Every ordinary wall gets the Table 6-14 total row (ECPShearWall.kt:242): the two absences below are about
+        // a wall that was designed, not about an empty list.
+        assertTrue(
+            "the ordinary wall must emit its Table 6-14 total row: ${r.safetyChecks.map { it.name }}",
+            r.safetyChecks.any { it.name.startsWith("Vertical steel, total of both faces") }
+        )
         assertTrue(r.safetyChecks.none { it.name.startsWith("Thickness") })
         assertTrue(r.unassessed.none { it.startsWith("Wall thickness") })
     }
@@ -52,6 +61,9 @@ class ShearWallVerdictTest {
     @Test
     fun shearIsNeverPassOrFailRow() {
         val r = engine.designWall(special.copy(clearHeight = 3000.0))
+        // none {} is true of an empty list: with hu entered the wall carries its thickness row (ECPShearWall.kt:288)
+        // as well as flexure (:130), so the silence about an axial or shear row is a statement about a real design.
+        assertTrue("the wall must emit its own rows: ${r.safetyChecks.map { it.name }}", r.safetyChecks.isNotEmpty())
         assertTrue(r.safetyChecks.none { it.name.startsWith("Axial") || it.name.startsWith("Shear") })
         assertTrue(r.unassessed.any { it.startsWith("Wall shear") })
         assertNotEquals(ShearWallVerdict.PASS, r.verdict)

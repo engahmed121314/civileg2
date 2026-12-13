@@ -99,6 +99,7 @@ import kotlinx.coroutines.launch
 import com.civileg.app.ui.defaultDesignCode
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.calculations.ValidationNotes
+import com.civileg.app.utils.LocaleHelper
 
 /**
  * The three chips on this page name the steel editions the page computes, from the one function the steel reports
@@ -235,8 +236,11 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
     var eaveHeight by rememberSaveable { mutableStateOf("6.0") }
     var totalLength by rememberSaveable { mutableStateOf("60.0") }
     var roofSlope by rememberSaveable { mutableStateOf("10") }
-    var deadLoad by rememberSaveable { mutableStateOf("0.25") }
-    var liveLoad by rememberSaveable { mutableStateOf("0.60") }
+    // One default each, read from the entity: this screen used to open at 0.25/0.60 while SteelWarehouseInputs
+    // defaulted to 0.2/0.5, so the same "default hangar" was two different structures.
+    var deadLoad by rememberSaveable { mutableStateOf(SteelWarehouseInputs.DEFAULT_DEAD_LOAD_KN_M2.toString()) }
+    var claddingWeight by rememberSaveable { mutableStateOf(SteelWarehouseInputs.DEFAULT_CLADDING_WEIGHT_KN_M2.toString()) }
+    var liveLoad by rememberSaveable { mutableStateOf(SteelWarehouseInputs.DEFAULT_LIVE_LOAD_KN_M2.toString()) }
     var windSpeed by rememberSaveable { mutableStateOf("") } // no default: entered only, not used by any calculation
     var columnPick by rememberSaveable { mutableStateOf("") }
     var purlinPick by rememberSaveable { mutableStateOf("") }
@@ -304,10 +308,14 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
                         SteelInputField(liveLoad, stringResource(R.string.steel_ll_knm2), { liveLoad = it }, Modifier.weight(1f))
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SteelInputField(claddingWeight, "Cladding (kN/m²)", { claddingWeight = it }, Modifier.weight(1f))
                         SteelInputField(windSpeed, stringResource(R.string.steel_wind_kmh), { windSpeed = it }, Modifier.weight(1f))
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SteelInputField(roofSlope, stringResource(R.string.steel_roof_slope_deg), { roofSlope = it }, Modifier.weight(1f))
                     }
                     AppText("Members: an entered section is NOT a checked design. Column: axial and shear only. Purlin: no check. Brace: issued only if its checks pass.", fontSize = AppFontSize.Caption)
+                    AppText("The frame is designed on D.L + cladding + the rafter's own weight, so the D.L field is the roof dead load without the cladding. Wind and snow are not designed, and the result says so.", fontSize = AppFontSize.Caption)
                     WarehouseSectionPicker("Column section (none = not designed)", columnPick, listOf(com.civileg.app.utils.SteelTables.heaSections, com.civileg.app.utils.SteelTables.hebSections).flatten().map { it.name }) { columnPick = it }
                     WarehouseSectionPicker("Purlin section (none = not designed)", purlinPick, com.civileg.app.utils.SteelTables.upnSections.map { it.name }) { purlinPick = it }
                     WarehouseSectionPicker("Brace section (none = bracing not issued)", bracePick, com.civileg.app.utils.SteelTables.angleSections.map { it.name }) { bracePick = it }
@@ -333,7 +341,7 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
         }
 
         item {
-            val warehouseInputsValid = listOf(span, spacing, eaveHeight, totalLength, roofSlope, deadLoad, liveLoad)
+            val warehouseInputsValid = listOf(span, spacing, eaveHeight, totalLength, roofSlope, deadLoad, claddingWeight, liveLoad)
                 .all { it.trim().toDoubleOrNull() != null } &&
                 (windSpeed.isBlank() || windSpeed.trim().toDoubleOrNull() != null) &&
                 (soilBearing.isBlank() || (soilBearing.trim().toDoubleOrNull() ?: 0.0) > 0.0) &&
@@ -365,6 +373,7 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
                             slope = tan(Math.toRadians(sl)),
                             code = selectedCode,
                             deadLoad = deadLoad.toDoubleOrNull() ?: return@AppButton,
+                            claddingWeight = claddingWeight.toDoubleOrNull() ?: return@AppButton,
                             liveLoad = liveLoad.toDoubleOrNull() ?: return@AppButton,
                             windSpeedKmh = windSpeed.toDoubleOrNull(), // entered only; wind is not designed
                             overrideColumnSection = warehouseSection(columnPick, listOf(com.civileg.app.utils.SteelTables.heaSections, com.civileg.app.utils.SteelTables.hebSections).flatten(), 0),
@@ -433,6 +442,7 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
                         confirmButton = {
                             AppButton(
                                 label = stringResource(R.string.steel_export_now),
+                                testTag = "steel_export_pdf_warehouse_now",
                                 onClick = {
                                     showExportDialog = false
                                     scope.launch {
@@ -459,6 +469,7 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
 
                 AppButton(
                     label = stringResource(R.string.steel_generate_english_pdf),
+                    testTag = "steel_export_pdf_warehouse",
                     onClick = { showExportDialog = true },
                     icon = Icons.Default.PictureAsPdf,
                     modifier = Modifier.fillMaxWidth(),
@@ -467,15 +478,15 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
                 )
             }
 
-            item { StructuralAnalysisVisualizer(lastWarehouseInputs(span, spacing, eaveHeight, totalLength, roofSlope, deadLoad, liveLoad, windSpeed, numberOfStories, selectedCode), res) }
-            item { SteelWarehouseVisualizer(lastWarehouseInputs(span, spacing, eaveHeight, totalLength, roofSlope, deadLoad, liveLoad, windSpeed, numberOfStories, selectedCode), res, pdfCaptureLayer, screenWidthPx, screenHeightPx) }
+            item { StructuralAnalysisVisualizer(lastWarehouseInputs(span, spacing, eaveHeight, totalLength, roofSlope, deadLoad, claddingWeight, liveLoad, windSpeed, numberOfStories, selectedCode), res) }
+            item { SteelWarehouseVisualizer(lastWarehouseInputs(span, spacing, eaveHeight, totalLength, roofSlope, deadLoad, claddingWeight, liveLoad, windSpeed, numberOfStories, selectedCode), res, pdfCaptureLayer, screenWidthPx, screenHeightPx) }
         }
     }
 }
 
 private fun lastWarehouseInputs(
     span: String, spacing: String, height: String, length: String, slope: String,
-    dl: String, ll: String, ws: String, stories: Int = 1,
+    dl: String, clad: String, ll: String, ws: String, stories: Int = 1,
     code: DesignCode = DesignCode.ECP
 ): SteelWarehouseInputs {
     val s = span.toDoubleOrNull() ?: 20.0
@@ -493,8 +504,9 @@ private fun lastWarehouseInputs(
         baySpacing = sp,
         slope = tan(Math.toRadians(sl)),
         code = code,
-        deadLoad = dl.toDoubleOrNull() ?: 0.25,
-        liveLoad = ll.toDoubleOrNull() ?: 0.60,
+        deadLoad = dl.toDoubleOrNull() ?: SteelWarehouseInputs.DEFAULT_DEAD_LOAD_KN_M2,
+        claddingWeight = clad.toDoubleOrNull() ?: SteelWarehouseInputs.DEFAULT_CLADDING_WEIGHT_KN_M2,
+        liveLoad = ll.toDoubleOrNull() ?: SteelWarehouseInputs.DEFAULT_LIVE_LOAD_KN_M2,
         windSpeedKmh = ws.toDoubleOrNull(),
         numberOfStories = stories
     )
@@ -895,7 +907,7 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
 
         if (searchQuery.isNotEmpty()) {
             item {
-                AppText(stringResource(R.string.steel_search_results), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Body)
+                AppText(stringResource(R.string.steel_search_results, searchResults.size), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Body)
                 Column(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
                     searchResults.take(8).forEach { section ->
                         Surface(
@@ -915,7 +927,7 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
                             Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Default.Architecture, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(8.dp))
-                                AppText(section.displayName, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                AppText(section.sectionName, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
                             }
                         }
                     }
@@ -1129,6 +1141,7 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
                     if (result != null && result?.refusal == null) {
                         AppButton(
                             label = stringResource(R.string.pdf_report),
+                            testTag = "steel_export_pdf_section",
                             onClick = {
                                 captureScope.launch {
                                     val captureBitmap = try {
@@ -1473,6 +1486,7 @@ fun WeldDesignTab(viewModel: SteelViewModel) {
             item {
                 AppButton(
                     label = stringResource(R.string.pdf_report),
+                    testTag = "steel_export_pdf_weld_design",
                     onClick = { viewModel.exportWeldToPdf(context, calcWeldSize, calcWeldLength, selectedElectrode, selectedCode, capacity) },
                     modifier = Modifier.fillMaxWidth(),
                     icon = Icons.Default.PictureAsPdf,
@@ -1575,6 +1589,7 @@ fun BoltDesignTab(viewModel: SteelViewModel) {
             item {
                 AppButton(
                     label = stringResource(R.string.pdf_report),
+                    testTag = "steel_export_pdf_bolt_design",
                     onClick = { viewModel.exportBoltToPdf(context, calcBoltDia, selectedBoltGrade, calcBoltCount, selectedCode, capacity) },
                     modifier = Modifier.fillMaxWidth(),
                     icon = Icons.Default.PictureAsPdf,
@@ -1986,6 +2001,37 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.2f))) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         AppText(stringResource(R.string.steel_bolted_results), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.tertiary)
+                        // The basis these numbers actually follow: the AISC J3 form, whichever code is selected. Stated
+                        // on the card so the selected code is never read as the reference behind the numbers. A
+                        // sentence rather than a ResultRow value: ResultRow does not wrap, and this line is long.
+                        AppText(
+                            stringResource(R.string.steel_design_basis),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = AppFontSize.Small,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        AppTextBlock(
+                            LocaleHelper.text(SteelCodeEdition.boltedBasisArOf(selectedCode), SteelCodeEdition.boltedBasisOf(selectedCode)),
+                            fontSize = AppFontSize.Caption,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 2.dp)
+                        )
+                        // What the numbers beside them would read on the selected code's own basis, for the codes whose
+                        // basis differs. Stated as the fact and not as a caution: block shear is the check that can come
+                        // out either side of this card's value on the same geometry.
+                        val boltedBasisNotes = if (LocaleHelper.isArabic()) {
+                            SteelCodeEdition.boltedBasisNotesArOf(selectedCode)
+                        } else {
+                            SteelCodeEdition.boltedBasisNotesOf(selectedCode)
+                        }
+                        boltedBasisNotes.forEach { note ->
+                            AppTextBlock(
+                                note,
+                                fontSize = AppFontSize.Caption,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 2.dp)
+                            )
+                        }
                         ResultRow(stringResource(R.string.steel_total_capacity), "${String.format("%.1f", res.controllingCapacity)} kN")
                         ResultRow(stringResource(R.string.steel_utilization_ratio), "${(res.utilizationRatio * 100).toInt()}%")
                         AppText(if (res.isSafe) stringResource(R.string.steel_status_safe) else stringResource(R.string.steel_status_unsafe), fontWeight = FontWeight.Bold, color = if (res.isSafe) Color(0xFFEF6C00) else Color.Red)
@@ -2037,6 +2083,7 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
 
                         AppButton(
                             label = stringResource(R.string.pdf_report),
+                            testTag = "steel_export_pdf_connection_bolt",
                             onClick = {
                                 viewModel.exportBoltToPdf(
                                     context = context,
@@ -2052,7 +2099,7 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                             // The export case matches this button by tag: eight pdf_report buttons on this screen share
                             // the string and none carries a content description, so a text matcher clicks whichever card
                             // is composed where the page happens to be scrolled.
-                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp).testTag("steel_pdf_report_bolt"),
+                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                             icon = Icons.Default.PictureAsPdf,
                             containerOverride = MaterialTheme.colorScheme.tertiary,
                             contentOverride = onColorFor(MaterialTheme.colorScheme.tertiary)
@@ -2067,6 +2114,33 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.2f))) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         AppText(stringResource(R.string.steel_welded_results), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        // The basis these numbers actually follow, which is not the same reference for every selection:
+                        // the ECP weld rules for ECP, the AISC J2 form for ACI and for SBC until SBC weld rules are wired.
+                        AppText(
+                            stringResource(R.string.steel_design_basis),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = AppFontSize.Small,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        AppTextBlock(
+                            LocaleHelper.text(SteelCodeEdition.weldedBasisArOf(selectedCode), SteelCodeEdition.weldedBasisOf(selectedCode)),
+                            fontSize = AppFontSize.Caption,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 2.dp)
+                        )
+                        val weldedBasisNotes = if (LocaleHelper.isArabic()) {
+                            SteelCodeEdition.weldedBasisNotesArOf(selectedCode)
+                        } else {
+                            SteelCodeEdition.weldedBasisNotesOf(selectedCode)
+                        }
+                        weldedBasisNotes.forEach { note ->
+                            AppTextBlock(
+                                note,
+                                fontSize = AppFontSize.Caption,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 2.dp)
+                            )
+                        }
                         if (res.sizeBelowMinimum) {
                             // A leg below the Table 9.6 minimum is not a permitted weld: the refusal and the required size
                             // are printed, and no capacity stands beside them.
@@ -2124,6 +2198,7 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
 
                         AppButton(
                             label = stringResource(R.string.pdf_report),
+                            testTag = "steel_export_pdf_connection_weld",
                             onClick = {
                                 viewModel.exportWeldToPdf(
                                     context = context,
@@ -2139,7 +2214,7 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                                     else null
                                 )
                             },
-                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp).testTag("steel_pdf_report_weld"),
+                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                             icon = Icons.Default.PictureAsPdf
                         )
                     }
@@ -2539,6 +2614,7 @@ private fun BasePlateConcentricResultCard(
             Spacer(modifier = Modifier.height(8.dp))
             AppButton(
                 label = stringResource(R.string.pdf_report),
+                testTag = "steel_export_pdf_base_plate_concentric",
                 onClick = {
                     viewModel.exportBasePlateToPdf(
                         context = context,
@@ -2633,6 +2709,7 @@ private fun BasePlateEccentricResultCard(
             Spacer(modifier = Modifier.height(8.dp))
             AppButton(
                 label = stringResource(R.string.pdf_report),
+                testTag = "steel_export_pdf_base_plate_eccentric",
                 onClick = {
                     // For eccentric, we need to cast or create a compatible result for PDF
                     viewModel.exportBasePlateToPdf(
@@ -2714,6 +2791,7 @@ private fun BasePlatePocketResultCard(
             Spacer(modifier = Modifier.height(8.dp))
             AppButton(
                 label = stringResource(R.string.pdf_report),
+                testTag = "steel_export_pdf_base_plate_pocket",
                 onClick = {
                     viewModel.exportBasePlateToPdf(
                         context = context,
@@ -3015,7 +3093,10 @@ fun SteelFrameVisualizer(
 
                 val inputs = inputs ?: SteelWarehouseInputs(
                     span = 20.0, length = 60.0, eaveHeight = 6.0, ridgeHeight = 9.0,
-                    baySpacing = 6.0, slope = 0.17, deadLoad = 0.25, liveLoad = 0.60
+                    baySpacing = 6.0, slope = 0.17,
+                    deadLoad = SteelWarehouseInputs.DEFAULT_DEAD_LOAD_KN_M2,
+                    claddingWeight = SteelWarehouseInputs.DEFAULT_CLADDING_WEIGHT_KN_M2,
+                    liveLoad = SteelWarehouseInputs.DEFAULT_LIVE_LOAD_KN_M2
                 )
                 val spanPx = ((inputs.span * 8.0).toFloat()).coerceIn(100f, w - 100f)
                 val heightPx = ((inputs.eaveHeight * 25.0).toFloat()).coerceIn(80f, h - 100f)

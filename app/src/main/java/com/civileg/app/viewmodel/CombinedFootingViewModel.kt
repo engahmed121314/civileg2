@@ -23,6 +23,7 @@ import kotlinx.coroutines.launch
 import java.io.File
 import javax.inject.Inject
 import com.civileg.app.utils.LocaleHelper
+import kotlinx.coroutines.withContext
 
 data class CombinedFootingUiState(
     // Column loads
@@ -136,7 +137,7 @@ class CombinedFootingViewModel @Inject constructor(
                     "ECP" -> {
                         // Use specialized ECP combined footing engine
                         val designer: ECPCombinedFooting = CalculationFactory.getECPCombinedFootingSpecialized()
-                        val result = designer.design(
+                        val result = withContext(Dispatchers.Default) { designer.design(
                             p1 = p1,
                             p2 = p2,
                             col1Width = c1w,
@@ -148,7 +149,7 @@ class CombinedFootingViewModel @Inject constructor(
                             footingThickness = tFtg,
                             fcu = fcu,
                             fy = fy
-                        )
+                        ) }
                         _uiState.update {
                             it.copy(result = result, footingDesignResult = null, isLoading = false, errors = emptyList())
                         }
@@ -157,7 +158,7 @@ class CombinedFootingViewModel @Inject constructor(
                         // ACI/SBC: route through FootingDesign interface
                         val code = runCatching { DesignCode.valueOf(state.designCode) }.getOrDefault(DesignCodeStore.current())
                         val designer: FootingDesign = CalculationFactory.getCombinedFootingDesign(code)
-                        val result = designer.designCombinedFooting(
+                        val result = withContext(Dispatchers.Default) { designer.designCombinedFooting(
                             fcu = fcu,
                             fy = fy,
                             axialLoad1 = p1,
@@ -170,7 +171,7 @@ class CombinedFootingViewModel @Inject constructor(
                             columnDepth = c1d,
                             col2Width = c2w,   // FIX: pass column 2 dimensions
                             col2Depth = c2d    // FIX: pass column 2 dimensions
-                        )
+                        ) }
                         _uiState.update {
                             it.copy(footingDesignResult = result, result = null, isLoading = false, errors = emptyList())
                         }

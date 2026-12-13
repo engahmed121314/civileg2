@@ -38,7 +38,8 @@ class SBCWaffleSlabDesign : WaffleSlabDesign {
             ),
             // No rib design is produced on this path. The page and the sheet read this field and say so, instead of
             // dropping the rib rows and leaving a page that reads as if there were nothing to report.
-            ribDesignNotComputedReason = "no rib reinforcement is designed on this page: the rib demand needs a two-way panel analysis, 8.10 direct design within the limits of 8.10.2 or 8.11 equivalent frame, and this SBC 304 page performs neither"
+            ribDesignNotComputedReason = "no rib reinforcement is designed on this page: the rib demand needs a two-way panel analysis, 8.10 direct design within the limits of 8.10.2 or 8.11 equivalent frame, and this SBC 304 page performs neither",
+            solidHeadSizeMm = input.solidHeadSize, columnWidthMm = input.columnWidth
         )
     }
 
@@ -46,20 +47,6 @@ class SBCWaffleSlabDesign : WaffleSlabDesign {
         com.civileg.app.domain.calculations.InputGuard.positive("ribSpacing", ribSpacing)
         return WaffleSlabDesign.RibDesignResult(RebarResult(0,0,0,0.0,0.0,0.0), ShearReinforcementResult(isSafe = false), false, 0.0,
             warnings = listOf("Rib flexure check needs the optional advanced waffle moment/d/As group: an area load is not an established two-way rib demand."))
-    }
-
-    override fun designSolidHead(fcu: Double, fy: Double, solidHeadSize: Double, ribWidth: Double, columnSize: Double, axialLoad: Double, moment: Double, totalDepth: Double): WaffleSlabDesign.SolidHeadDesignResult =
-        WaffleSlabDesign.SolidHeadDesignResult(RebarResult(0,0,0,0.0,0.0,0.0), checkPunchingShear(fcu,fy,solidHeadSize,columnSize,axialLoad,axialLoad,totalDepth), false)
-
-    override fun checkPunchingShear(fcu: Double, fy: Double, solidHeadSize: Double, columnSize: Double, axialLoad: Double, shear: Double, totalDepth: Double): WaffleSlabDesign.PunchingShearCheck {
-        // ACI 318 two-way shear as the app already evaluates it from SBC 304-CR-18, the same helper ECP calls with
-        // its own code. A zero ratio with the failure marker off read as a pass for a check that was never computed
-        // (the matrix run showed 0.0, marker false, against ECP's 2.0 with the marker on).
-        com.civileg.app.domain.calculations.InputGuard.positive("fcu", fcu)
-        com.civileg.app.domain.calculations.InputGuard.positive("solidHeadSize", solidHeadSize)
-        com.civileg.app.domain.calculations.InputGuard.positive("columnSize", columnSize)
-        com.civileg.app.domain.calculations.InputGuard.nonNegative("axialLoad", axialLoad)
-        return WaffleHeadCalc.punching(WaffleHeadCalc.Code.SBC_ACI, fcu, solidHeadSize, columnSize, totalDepth, maxOf(axialLoad, shear))
     }
 
     override fun checkDeflection(span: Double, totalDepth: Double, ribWidth: Double, ribHeight: Double, fcu: Double, fy: Double, providedAs: Double, loadCombination: LoadCombination): FlatSlabDesign.DeflectionResult =

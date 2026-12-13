@@ -19,6 +19,8 @@ import android.content.Context
 import android.os.Environment
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.utils.LocaleHelper
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @HiltViewModel
 class StrapFootingViewModel @Inject constructor(
@@ -99,10 +101,10 @@ class StrapFootingViewModel @Inject constructor(
         viewModelScope.launch {
             _isLoading.value = true
             try {
-                val res = calculatorEngine.calculateStrapFooting(
+                val res = withContext(Dispatchers.Default) { calculatorEngine.calculateStrapFooting(
                     col1Load, col2Load, distance, col1W, col1D, col2W, col2D,
                     soil, fcu, fy, code, preferredDiameter, strapWidth
-                )
+                ) }
                 _result.value = res
                 _error.value = null
                 _errorMessage.value = null

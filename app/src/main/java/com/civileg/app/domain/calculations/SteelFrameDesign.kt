@@ -14,6 +14,12 @@ object SteelFrameDesign {
 
     const val AUTO_SECTION = "Auto"
 
+    /**
+     * AISC 360-16 H1-1b: above 0.2 phi Pn a member is designed as a beam-column, and this page has no beam-column route.
+     * A steel member carrying more than this is refused rather than designed as a beam.
+     */
+    const val BEAM_COLUMN_AXIAL_RATIO = 0.2
+
     fun isAutoSection(name: String?): Boolean {
         val trimmed = name?.trim().orEmpty()
         return trimmed.isEmpty() ||
@@ -71,13 +77,65 @@ object SteelFrameDesign {
         //  - KL = 3 m is an assumed default, not a clause value. Shear Vn = 0.6 Fy d tw has no clause cited in this file.
         warnings.add(
             (if (code == DesignCode.ECP) "معاملات φ لكود ECP مأخوذة من مرجع ثانوي وليست من نص الكود؛ " else "") +
-                "طول التحنيب KL=3 م قيمة افتراضية وقص 0.6·Fy·d·tw بلا بند مذكور / " +
+                "قص 0.6·Fy·d·tw بلا بند مذكور / " +
                 (if (code == DesignCode.ECP) "ECP phi values come from a secondary source, not the code text; " else "") +
-                "KL = 3 m is an assumed default and shear 0.6 Fy d tw has no clause cited"
+                "shear 0.6 Fy d tw has no clause cited"
         )
         val codeNotes = mutableListOf<String>()
         codeNotes.add(CodeReference.getReference(code, "STEEL_BEAM_FLEXURE"))
         codeNotes.add(CodeReference.getReference(code, "STEEL_COMBINED_STRESS"))
+
+        // ── What this member's type requires, and what this route can answer ───────────────────────────────────
+        //
+        // The route used to run one check set for every steel member: flexure, shear and a compression capacity at a
+        // buckling length hardcoded to 3 m. A steel column was therefore credited the buckling strength of a 3 m member
+        // whatever its real length, a brace in tension was checked as if compressed, and a beam was judged on a
+        // beam-column interaction it does not need. The type now decides the check set, the buckling length is the
+        // member's own declared one, and a type this route cannot check is refused with a reason instead of falling
+        // through to the beam route.
+        val type = member.memberType
+        // Compression is negative axial in this app (the envelope stores compression negative), so a positive governing
+        // axial is a member in tension and needs no buckling length.
+        val puSigned = envelope?.let { e ->
+            val a = e.minAxial; val b = e.maxAxial
+            if (abs(a) >= abs(b)) a else b
+        } ?: forces?.axialForce ?: 0.0
+        val inTension = puSigned > 0.0
+        val klMm = member.outOfPlaneHeMm?.takeIf { it > 0.0 }
+        val needsBucklingLength = when (type) {
+            FrameMemberType.Beam -> false
+            FrameMemberType.Column -> true
+            FrameMemberType.Brace -> !inTension
+        }
+        if (needsBucklingLength && klMm == null) {
+            // A number the user did not enter never reaches a check: no default KL, no factor.
+            // The message says what to enter and where, in the page's own words, not only that something is missing.
+            val why = if (type == FrameMemberType.Column)
+                "لا يوجد طول تحنيب لهذا العمود: أدخل الطول الفعّال خارج المستوى (KL) في خصائص العضو — وهو الطول الذي " +
+                    "يتحنب عليه العضو، لا طوله المرسوم. لا يُفترض أي طول بدلًا من المُدخل / " +
+                    "no buckling length for this column: enter its out-of-plane effective length (KL) in the member's " +
+                    "properties - the length the member buckles over, not its drawn length. No length is assumed in " +
+                    "place of the one you enter"
+            else
+                "هذا العنصر المائل تحت ضغط، وتحقّق الضغط يحتاج طول التحنيب الفعّال (KL): أدخله في خصائص العضو — وهو " +
+                    "الطول الذي يتحنب عليه العضو، لا طوله المرسوم / " +
+                    "this brace carries compression and its compression check needs the effective buckling length (KL): " +
+                    "enter it in the member's properties - the length the member buckles over, not its drawn length"
+            return SteelMemberDesignResult(
+                memberId = member.id,
+                memberName = member.name.ifEmpty { memberLabel(member.id) },
+                memberType = type,
+                selectedSection = member.steelSectionName?.trim().orEmpty().ifEmpty { SteelFrameDesign.AUTO_SECTION },
+                sectionIx = 0.0, sectionSx = 0.0, sectionZx = 0.0, sectionArea = 0.0, sectionWeight = 0.0,
+                maxMoment = maxM, maxShear = maxV, axialForce = puSigned,
+                flexuralCapacity = 0.0, shearCapacity = 0.0, axialCapacity = 0.0,
+                flexuralUtilization = 0.0, shearUtilization = 0.0, axialUtilization = 0.0,
+                combinedUtilization = 0.0,
+                forcesFromEnvelope = envelope != null,
+                isSafe = false, assessed = false, reason = why,
+                warnings = warnings, codeNotes = codeNotes
+            )
+        }
 
         val requestedName = member.steelSectionName?.trim().orEmpty()
         val requestedSection = if (isAutoSection(requestedName)) {
@@ -93,7 +151,9 @@ object SteelFrameDesign {
         val allSections = SteelTables.getAllSections()
 
         val bestSection = requestedSection
-            ?: findOptimalSection(allSections, maxM, maxV, Pu, member.memberType, code, steelFy, warnings)
+            ?: findOptimalSection(allSections) { sec ->
+                check(sec, type, code, steelFy, maxM, maxV, puSigned, klMm).passes
+            }
 
         if (requestedSection != null) {
             codeNotes.add("تم استخدام القطاع المحدد يدوياً: ${requestedSection.name}")
@@ -113,55 +173,51 @@ object SteelFrameDesign {
                 maxMoment = maxM, maxShear = maxV, axialForce = Pu,
                 flexuralCapacity = 0.0, shearCapacity = 0.0, axialCapacity = 0.0,
                 flexuralUtilization = 999.0, shearUtilization = 999.0, axialUtilization = 999.0,
-                combinedUtilization = 999.0, isSafe = false,
+                combinedUtilization = 999.0, isSafe = false, assessed = true,
+                basis = "no section in the app's tables carries the demand",
+                klMm = klMm ?: 0.0,
                 warnings = warnings, codeNotes = codeNotes
             )
         }
 
-        // Calculate capacities of selected section
-        // SBC 306/AISC 360-16: φb=φv=φc=0.90 (F1/E3/G1)
-        // ECP 205-LRFD (2008): φb=0.85، φc=0.80
-        val phiB = if (code == DesignCode.ECP) 0.85 else 0.9
-        val phiV = 0.9
-        val phiC = if (code == DesignCode.ECP) 0.80 else 0.9
+        // One check function, called by the section search and by the verdict, so a section cannot be chosen by one
+        // criterion and judged by another. It was: selection used a squash check (phi Fy A, no buckling) while the
+        // reported capacity used the buckling curve at KL = 3 m.
+        val chosen = check(bestSection, type, code, steelFy, maxM, maxV, puSigned, klMm)
+        val flexuralCap = chosen.flexuralCapacity
+        val shearCap = chosen.shearCapacity
+        val axialCap = chosen.axialCapacity
+        val flexUtil = chosen.flexuralUtilization
+        val shearUtil = chosen.shearUtilization
+        val axialUtil = chosen.axialUtilization
+        val combinedUtil = chosen.combinedUtilization
+        val isSafe = chosen.passes
 
-        // Flexural capacity: Mn = φ * Fy * Zx (plastic) or φ * Fy * Sx (elastic)
-        val Sx_mm3 = bestSection.effectiveSx * 1e3  // cm³ -> mm³
-        val Zx_mm3 = bestSection.effectiveZx * 1e3  // cm³ -> mm³
-        val flexuralCap = phiB * steelFy * Zx_mm3 / 1e6  // N.mm -> kN.m
-
-        // Shear capacity: Vn = 0.6 * Fy * Aw * φ
-        val tw_mm = bestSection.tw
-        val d_mm = bestSection.depth
-        val shearCap = phiV * 0.6 * steelFy * d_mm * tw_mm / 1e3  // N -> kN
-
-        // Axial capacity (simplified - ignoring buckling for now, using Euler with KL=1.0m)
-        val A_mm2 = bestSection.area * 100.0  // cm² -> mm²
-        val r_mm = bestSection.ry * 10.0      // cm -> mm
-        val Kl = 3.0 // Assume KL = 3m default for preliminary design
-        val slenderness = Kl * 1000.0 / r_mm
-        val Fe = if (slenderness > 0) PI * PI * 200000.0 / (slenderness * slenderness) else steelFy
-        val Fcr = if (Fe < steelFy) {
-            val lambdaC = sqrt(steelFy / Fe)
-            when {
-                lambdaC <= 1.5 -> (0.658.pow(lambdaC.pow(2))) * steelFy
-                else -> 0.877 * Fe
-            }
-        } else steelFy
-        val axialCap = phiC * Fcr * A_mm2 / 1e3  // N -> kN
-
-        val flexUtil = if (flexuralCap > 0) maxM / flexuralCap else 0.0
-        val shearUtil = if (shearCap > 0) maxV / shearCap else 0.0
-        val axialUtil = if (axialCap > 0) Pu / axialCap else 0.0
-
-        // AISC interaction formula: Pu/φPn + M/φMn ≤ 1.0 (for axial + bending)
-        val combinedUtil = if (Pu > 0.2 * axialCap) {
-            Pu / axialCap + 8.0 / 9.0 * (maxM / flexuralCap)
-        } else {
-            Pu / (2.0 * axialCap) + maxM / flexuralCap
+        // A beam whose axial demand passes the beam-column threshold is not a beam. The page does not design a
+        // beam-column, so the member is refused and told so, rather than designed as a beam with a note or silently
+        // redesigned as a column.
+        if (type == FrameMemberType.Beam && axialCap > 0.0 &&
+            abs(puSigned) > BEAM_COLUMN_AXIAL_RATIO * axialCap
+        ) {
+            return SteelMemberDesignResult(
+                memberId = member.id,
+                memberName = member.name.ifEmpty { memberLabel(member.id) },
+                memberType = type,
+                selectedSection = bestSection.name,
+                sectionIx = bestSection.iy, sectionSx = bestSection.effectiveSx, sectionZx = bestSection.effectiveZx,
+                sectionArea = bestSection.area, sectionWeight = bestSection.weight,
+                maxMoment = maxM, maxShear = maxV, axialForce = puSigned,
+                flexuralCapacity = flexuralCap, shearCapacity = shearCap, axialCapacity = axialCap,
+                flexuralUtilization = flexUtil, shearUtilization = shearUtil, axialUtilization = axialUtil,
+                combinedUtilization = combinedUtil,
+                forcesFromEnvelope = envelope != null,
+                isSafe = false, assessed = false,
+                reason = "axial demand N = ${fmt1(abs(puSigned))} kN is above 0.2 phi Pn = " +
+                    "${fmt1(BEAM_COLUMN_AXIAL_RATIO * axialCap)} kN on ${bestSection.name}, the AISC 360-16 H1-1b " +
+                    "threshold: this member is a beam-column, and this page designs a beam as a beam",
+                warnings = warnings, codeNotes = codeNotes
+            )
         }
-
-        val isSafe = flexUtil <= 1.0 && shearUtil <= 1.0 && combinedUtil <= 1.0
 
         if (requestedSection != null && !isSafe) {
             warnings.add("القطاع المحدد يدوياً لا يحقق جميع شروط الأمان - راجع نسب الاستغلال")
@@ -197,7 +253,9 @@ object SteelFrameDesign {
             governingShearCombination = envelope?.governingShearCombination ?: "",
             governingAxialCombination = envelope?.governingAxialCombination ?: "",
             forcesFromEnvelope = envelope != null,
-            isSafe = isSafe,
+            isSafe = isSafe, assessed = true,
+            basis = "section capacities from the app's steel tables; the steel code edition is not verified",
+            klMm = klMm ?: 0.0,
             warnings = warnings,
             codeNotes = codeNotes
         )
@@ -206,36 +264,83 @@ object SteelFrameDesign {
     /**
      * البحث عن القطاع الأمثل (الأخف وزناً) الذي يحقق شروط الأمان
      */
+    /** The lightest section that passes this member's own checks; the predicate is [check], so the two cannot drift. */
     private fun findOptimalSection(
         sections: List<SteelTables.SectionProperties>,
-        maxM: Double, maxV: Double, Pu: Double,
-        memberType: FrameMemberType,
-        code: DesignCode, fy: Double,
-        warnings: MutableList<String>
-    ): SteelTables.SectionProperties? {
-        // معاملات المقاومة حسب الكود: AISC/SBC 0.90 - ECP 205-LRFD: انحناء 0.85 / ضغط 0.80
-        val phiB = if (code == DesignCode.ECP) 0.85 else 0.9
-        val phiV = 0.9
-        val phiC = if (code == DesignCode.ECP) 0.80 else 0.9
+        qualifies: (SteelTables.SectionProperties) -> Boolean
+    ): SteelTables.SectionProperties? = sections.sortedBy { it.weight }.firstOrNull(qualifies)
 
-        return sections.sortedBy { it.weight }.firstOrNull { sec ->
-            // Flexural check
-            val Zx = sec.effectiveZx * 1e3 // cm³ -> mm³
-            val Mn = phiB * fy * Zx / 1e6  // kN.m
-            val flexOk = maxM <= Mn * 1.0 // utilization ≤ 1.0
+    /**
+     * phi values per code: AISC 360-16 and SBC 306 take 0.90; ECP 205-LRFD takes 0.85 in flexure and 0.80 in compression.
+     * The ECP values come from a secondary source, which the result's warnings say.
+     */
+    private fun phiB(code: DesignCode) = if (code == DesignCode.ECP) 0.85 else 0.9
+    private fun phiV(code: DesignCode) = 0.9
+    private fun phiC(code: DesignCode) = if (code == DesignCode.ECP) 0.80 else 0.9
 
-            // Shear check
-            val Vn = phiV * 0.6 * fy * sec.depth * sec.tw / 1e3 // kN
-            val shearOk = maxV <= Vn
-
-            // Simplified axial check (short column)
-            val A = sec.area * 100.0 // cm² -> mm²
-            val Pn = phiC * fy * A / 1e3 // kN
-            val axialOk = Pu <= Pn
-
-            flexOk && shearOk && axialOk
-        }
+    /**
+     * AISC 360-16 E3 compression: Fe = pi^2 E / (KL/r)^2, lambda_c = sqrt(Fy/Fe), Fcr = 0.658^(lambda_c^2) Fy at
+     * lambda_c <= 1.5 and 0.877 Fe above it. r is the minor-axis radius of gyration and KL is the member's own declared
+     * effective length; there is no default, and a member without one is refused rather than credited a made-up length.
+     */
+    private fun fcr(fy: Double, klMm: Double, rMm: Double): Double {
+        if (klMm <= 0.0 || rMm <= 0.0) return 0.0
+        val lambda = klMm / rMm
+        val fe = PI * PI * 200000.0 / (lambda * lambda)
+        if (fe <= 0.0) return 0.0
+        val lc = sqrt(fy / fe)
+        return if (lc <= 1.5) 0.658.pow(lc * lc) * fy else 0.877 * fe
     }
+
+    /** One section's capacities and utilizations for one member's type and demands. */
+    private data class SteelCheck(
+        val flexuralCapacity: Double, val shearCapacity: Double, val axialCapacity: Double,
+        val flexuralUtilization: Double, val shearUtilization: Double, val axialUtilization: Double,
+        val combinedUtilization: Double, val passes: Boolean
+    )
+
+    private fun check(
+        sec: SteelTables.SectionProperties,
+        type: FrameMemberType,
+        code: DesignCode,
+        fy: Double,
+        maxM: Double,
+        maxV: Double,
+        puSigned: Double,
+        klMm: Double?
+    ): SteelCheck {
+        val flexuralCap = phiB(code) * fy * sec.effectiveZx * 1e3 / 1e6          // kN.m, Mn = Fy Zx
+        val shearCap = phiV(code) * 0.6 * fy * sec.depth * sec.tw / 1e3           // kN
+        val aMm2 = sec.area * 100.0
+        // The weak axis: the declared length is the member's out-of-plane effective length, and that is the axis it buckles
+        // about. The route used the strong-axis radius (ry), which credited the member with a slenderness it does not have.
+        val rMm = sec.rz * 10.0
+        val compression = puSigned <= 0.0
+        // A beam is not checked in compression; its squash capacity is used only for the H1 beam-column threshold.
+        // A tension member yields on the gross area (AISC D2), which needs no length.
+        val axialCap = when {
+            type == FrameMemberType.Beam -> phiC(code) * fy * aMm2 / 1e3
+            compression -> phiC(code) * fcr(fy, klMm ?: 0.0, rMm) * aMm2 / 1e3
+            else -> phiC(code) * fy * aMm2 / 1e3
+        }
+        val flexU = if (flexuralCap > 0) maxM / flexuralCap else 0.0
+        val shearU = if (shearCap > 0) maxV / shearCap else 0.0
+        val axialU = if (axialCap > 0) abs(puSigned) / axialCap else 0.0
+        // AISC 360-16 H1-1a/H1-1b interaction. For a beam with no axial it reduces to M / phi Mn.
+        val combined = when {
+            axialCap <= 0.0 || flexuralCap <= 0.0 -> 0.0
+            abs(puSigned) > BEAM_COLUMN_AXIAL_RATIO * axialCap -> axialU + 8.0 / 9.0 * flexU
+            else -> axialU / 2.0 + flexU
+        }
+        return SteelCheck(
+            flexuralCapacity = flexuralCap, shearCapacity = shearCap, axialCapacity = axialCap,
+            flexuralUtilization = flexU, shearUtilization = shearU, axialUtilization = axialU,
+            combinedUtilization = combined,
+            passes = flexU <= 1.0 + 1e-9 && shearU <= 1.0 + 1e-9 && combined <= 1.0 + 1e-9
+        )
+    }
+
+    private fun fmt1(v: Double): String = String.format(java.util.Locale.US, "%.1f", v)
 }
 
 /** The label for a member the modeler did not name, in the language the page is in. */

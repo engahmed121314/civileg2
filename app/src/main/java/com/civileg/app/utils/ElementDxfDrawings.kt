@@ -1,6 +1,7 @@
 package com.civileg.app.utils
 
 import com.civileg.app.domain.calculations.column.ColumnBarPlacement
+import com.civileg.app.domain.drawing.SheetPaper
 import com.civileg.app.domain.calculations.utils.BeamSteelTakeoff
 
 /**
@@ -995,7 +996,15 @@ object ElementDxfDrawings {
         /** Uniform soil pressure from the calc, kPa; > 0 draws the pressure diagram under the section. 0 = not drawn. */
         soilPressureKpa: Double = 0.0,
         /** Selected design code as the user sees it (ECP, ACI, SBC); printed on the sheet. Blank = no line. */
-        codeLabel: String = ""
+        codeLabel: String = "",
+        /** Compression bond length of the dowels, mm, with the clause that governs it. Null = none formed, and the
+         *  dowel panel prints NOT COMPUTED rather than borrowing another equation's number. */
+        dowelLdMm: Double? = null,
+        dowelLdClause: String? = null,
+        /** The form's excavation depth, working space and blinding, metres. 0 = not entered, printed NOT DEFINED. */
+        excavationDepthM: Double = 0.0,
+        workingSpaceM: Double = 0.0,
+        blindingThicknessM: Double = 0.0
     ): DxfDrawable = DxfDrawable { ex ->
         require(widthMm > 0 && lengthMm > 0 && thicknessMm > 0 && barDiaMm > 0 && barSpacingMm > 0)
         val r = (minOf(widthMm, lengthMm) / 14.0).coerceIn(50.0, 110.0)
@@ -1021,7 +1030,12 @@ object ElementDxfDrawings {
         val detailOn = colW > 0.0 && (dowelsOk || tiesOk)
         val kd = 2.5
         val detBase = planY + lengthMm + 700.0
-        val H = planY + lengthMm + 500.0 + (if (detailOn) (thicknessMm + stub) * kd + 900.0 else 0.0)
+        val H0 = planY + lengthMm + 500.0 + (if (detailOn) (thicknessMm + stub) * kd + 900.0 else 0.0)
+        // The three detail panels take a band across the top of the sheet. Everything below keeps its own
+        // coordinates, so nothing already on the sheet moves: the band is added above, and the notes block stays
+        // anchored where it was, below the band.
+        val bandH = 2600.0
+        val H = H0 + bandH
         val panelLeft = widthMm + 1600.0
         val panelW = maxOf(2400.0, widthMm * 1.1)
         ex.sheetFrame(panelLeft + panelW, H)
@@ -1238,7 +1252,7 @@ object ElementDxfDrawings {
         val shapes = ArrayList<BarShape>()
         shapes += BarShape("1", pathW, barDiaMm, sp, nW, cutMm = wire1.first?.totalCutMm ?: cutW, stock = wire1.first, basis = listOfNotNull(wire1.second))
         shapes += BarShape("2", pathL, barDiaMm, sp, nL, cutMm = wire2.first?.totalCutMm ?: cutL, stock = wire2.first, basis = listOfNotNull(wire2.second))
-        barShapesPanel(ex, panelLeft, H - 100.0, panelW, H - 100.0, shapes, "BAR SHAPES")
+        barShapesPanel(ex, panelLeft, H0 - 100.0, panelW, H0 - 100.0, shapes, "BAR SHAPES")
         val anchorNotes = ArrayList<String>()
         val perM = abar * 1000.0 / sp
         val clear = sp - barDiaMm
@@ -1298,7 +1312,144 @@ object ElementDxfDrawings {
         }
         anchorNotes += if (tiesOk) "Column ties Ø${fmt(cdat.tieDiaMm)} @ ${fmt(cdat.tieSpacingMm)} mm continue through the footing depth down to the dowel foot (spacing from the column data)" else "Column ties in the footing: NOT DEFINED (no tie data entered). Not drawn."
         anchorNotes += if (cdat.heightDefined) "Column height Hc = ${fmt(cdat.columnHeightMm)} mm (stub on the sheet is drawn broken, not to scale)" else "Column height: NOT DEFINED"
-        ex.notes(title, panelLeft + panelW, H, "${fmt(widthMm)} x ${fmt(lengthMm)} x ${fmt(thicknessMm)}", "", (if (codeLabel.isNotBlank()) listOf("DESIGN CODE: $codeLabel (clause numbers on this sheet are those cited in each note)") else emptyList()) + reviewNotes + anchorNotes)
+        // ══════════════════════════════════════════════════════════
+        //  DETAIL BAND: COLUMN SECTION, DOWEL, EXCAVATION
+        //  Three panels across the top of the sheet, each with its own bounded text column: a line too long
+        //  wraps inside its panel instead of running into the neighbour, and the band takes the extra height
+        //  rather than crowding the type. Every number is the calc's or a value typed on the form; anything the
+        //  app does not have prints NOT DEFINED with its reason.
+        // ══════════════════════════════════════════════════════════
+        run {
+            val sheetW = panelLeft + panelW
+            val gap = 420.0
+            val boxW = (sheetW - 4.0 * gap) / 3.0
+            val pad = 150.0
+            val colW = boxW - 2.0 * pad
+            val y0 = H0 + 320.0
+            val yTop = H - 260.0
+            val ts = r * 0.62
+
+            // A panel's text column: nothing may cross colW, so a long line wraps here rather than reaching
+            // the next panel. wrapToWidth is the same wrapper the notes block uses.
+            fun wrapFor(text: String, size: Double): List<String> {
+                val maxChars = ((colW - 60.0) / (size * 0.58)).toInt().coerceAtLeast(10)
+                return wrapToWidth(text, maxChars)
+            }
+
+            // Draws one wrapped block inside a panel's column and returns the y the next block starts at.
+            fun block(x: Double, yFrom: Double, text: String, size: Double = ts): Double {
+                var y = yFrom
+                for (line in wrapFor(text, size)) {
+                    ex.addText(x, y, line, size, "TEXT")
+                    y -= size * 2.0
+                }
+                return y
+            }
+
+            // Panel edges: a column line each, so three panels read as three columns and not as one run of text.
+            for (i in 1..2) {
+                val sx = gap + i * (boxW + gap) - gap / 2.0
+                ex.addLine2D(sx, y0, sx, yTop, "SHEET")
+            }
+
+            // ── 1. Column section: the cage as entered, cover stated as not defined ──
+            run {
+                val bx = gap + pad
+                ex.addViewTitle(gap, yTop - 60.0, "COLUMN SECTION (TYP.)", r * 0.8, "TEXT")
+                val side = minOf(colW * 0.38, (yTop - y0) * 0.24)
+                val cx = bx + (colW - side) / 2.0
+                val cy = yTop - 260.0 - side
+                if (colW > 0.0 && colD > 0.0) {
+                    ex.rect(cx, cy, side, side, "COLUMNS")
+                    val tieIn = side * 0.10
+                    if (tiesOk) ex.rect(cx + tieIn, cy + tieIn, side - 2.0 * tieIn, side - 2.0 * tieIn, "STIRRUPS")
+                    if (dowelsOk) {
+                        val insetS = tieIn + (if (tiesOk) cdat.tieDiaMm else 0.0) + cdat.barDiaMm / 2.0
+                        val posS = columnBarPositions(cdat.barCount, cx + insetS, cy + insetS, cx + side - insetS, cy + side - insetS)
+                        if (posS != null && side - 2.0 * insetS > 0.0) {
+                            for ((px2, py2) in posS) ex.rebar(px2, py2, cdat.barDiaMm, "0_DOWEL")
+                        } else {
+                            ex.addText(bx, cy - 160.0, "COLUMN BAR ARRANGEMENT: NOT DEFINED", ts * 0.9, "TEXT")
+                        }
+                    }
+                }
+                var ty = cy - 300.0
+                ty = block(bx, ty, if (dowelsOk) "MAIN BARS: ${cdat.barCount} Ø${fmt(cdat.barDiaMm)}" else "MAIN BARS: NOT DEFINED (NO COLUMN BAR DATA)")
+                ty = block(bx, ty - 80.0, if (tiesOk) "TIES: Ø${fmt(cdat.tieDiaMm)} @ ${fmt(cdat.tieSpacingMm)}" else "TIES: NOT DEFINED (NO COLUMN TIE DATA)")
+                block(bx, ty - 80.0, "CLEAR COVER: NOT DEFINED (THE FOOTING CALC DOES NOT DESIGN THE COLUMN)")
+            }
+
+            // ── 2. Dowel: the bar and its compression bond length, or why there is none ──
+            run {
+                val bx = gap * 2.0 + boxW + pad
+                ex.addViewTitle(gap * 2.0 + boxW, yTop - 60.0, "STARTER BAR (DOWEL) DETAIL", r * 0.8, "TEXT")
+                val xBar = bx + colW * 0.22
+                val yFoot = yTop - 260.0 - (yTop - y0) * 0.26
+                val yUp = yTop - 260.0
+                ex.addLine2D(bx, yFoot, bx + colW * 0.55, yFoot, "FOOTINGS")
+                ex.addText(bx, yFoot - 170.0, "FOOTING TOP", ts * 0.9, "TEXT")
+                if (dowelsOk) ex.addLine2D(xBar, yFoot, xBar, yUp, "0_DOWEL")
+                var ty = yFoot - 330.0
+                if (dowelLdMm != null && dowelsOk) {
+                    ex.addDimensionV(yFoot, yUp, xBar - 170.0, "", offset = 90.0)
+                    ty = block(bx, ty, "Ld = ${fmt(dowelLdMm)} mm")
+                    block(bx, ty - 60.0, dowelLdClause ?: "")
+                } else {
+                    ty = block(bx, ty, "Ld = NOT COMPUTED")
+                    block(bx, ty - 60.0, if (!dowelsOk) "NO DOWEL ENTERED, SO NO BOND LENGTH IS FORMED"
+                        else "NO COMPRESSION BOND EQUATION FOR THIS CODE IN THE CALC")
+                }
+                // At the foot of the column: the wrapped fallback above it can run to two lines, and at 620 the
+                // second line landed on this one (04-overlaps.txt, the pair the checker listed as "other").
+                block(bx, y0 + 160.0, if (dowelsOk) "DOWEL: ${cdat.barCount} Ø${fmt(cdat.barDiaMm)}, SAME SIZE AS THE COLUMN BARS" else "DOWEL: NOT DEFINED")
+            }
+
+            // ── 3. Excavation, formwork and blinding: the form's own three values ──
+            run {
+                val bx = gap * 3.0 + 2.0 * boxW + pad
+                ex.addViewTitle(gap * 3.0 + 2.0 * boxW, yTop - 60.0, "EXCAVATION, FORMWORK AND BLINDING", r * 0.8, "TEXT")
+                val wsMm = workingSpaceM * 1000.0
+                val exMm = excavationDepthM * 1000.0
+                val blMm = blindingThicknessM * 1000.0
+                val drawn = wsMm > 0.0 || exMm > 0.0 || blMm > 0.0
+                var pitBottomY = yTop - 320.0
+                if (drawn) {
+                    val pitW = widthMm + 2.0 * wsMm
+                    val pitH = exMm + blMm + thicknessMm
+                    // The pit takes the panel's full column width across the top, and the three values sit as a
+                    // short list under it: squeezed into half the column it read as a sketch with labels loose
+                    // around it, which is the panel the owner called the weak one.
+                    val kx = (colW - 260.0) / pitW.coerceAtLeast(1.0)
+                    val ky = ((yTop - y0) * 0.26) / pitH.coerceAtLeast(1.0)
+                    val k = minOf(kx, ky)
+                    val px = bx + (colW - pitW * k) / 2.0
+                    val groundY = yTop - 320.0
+                    val bottomY = groundY - pitH * k
+                    pitBottomY = bottomY
+                    val fw = widthMm * k
+                    val fx = px + wsMm * k
+                    ex.addLine2D(px - 200.0, groundY, px, groundY, "SOIL")
+                    ex.addLine2D(px + pitW * k, groundY, px + pitW * k + 200.0, groundY, "SOIL")
+                    if (blMm > 0.0) ex.rect(fx, bottomY, fw, blMm * k, "PC")
+                    ex.rect(fx, bottomY + blMm * k, fw, thicknessMm * k, "FOOTINGS")
+                    ex.addLine2D(fx, groundY, fx, bottomY + blMm * k + thicknessMm * k, "COLUMNS")
+                    ex.addLine2D(fx + fw, groundY, fx + fw, bottomY + blMm * k + thicknessMm * k, "COLUMNS")
+                    // Below the pit, not above the ground line: above it the dimension's number landed on the
+                    // panel title (04-overlaps.txt, 59 percent).
+                    if (wsMm > 0.0) ex.addDimensionH(px, fx, bottomY - 220.0, fmt(wsMm), offset = 80.0)
+                    if (exMm > 0.0) ex.addDimensionV(groundY, bottomY + blMm * k + thicknessMm * k, fx + fw + 150.0, fmt(exMm), offset = 80.0)
+                    if (blMm > 0.0) ex.addText(fx + fw + 120.0, bottomY + blMm * k * 0.5, "PC ${fmt(blMm)}", ts * 0.85, "TEXT")
+                }
+                // The list starts under the pit, so a taller drawing pushes it down instead of growing into it.
+                var ty = pitBottomY - 300.0
+                ty = block(bx, ty, if (exMm > 0.0) "EXCAVATION DEPTH: ${fmt(exMm)} mm" else "EXCAVATION DEPTH: NOT DEFINED")
+                ty = block(bx, ty - 80.0, if (wsMm > 0.0) "WORKING SPACE: ${fmt(wsMm)} mm EACH SIDE" else "WORKING SPACE: NOT DEFINED")
+                ty = block(bx, ty - 80.0, if (blMm > 0.0) "BLINDING: ${fmt(blMm)} mm" else "BLINDING: NOT DEFINED")
+                block(bx, ty - 80.0, "AS TYPED ON THE FORM; THE SHEET DOES NOT DERIVE ONE FROM ANOTHER", ts * 0.9)
+            }
+        }
+
+        ex.notes(title, panelLeft + panelW, H0, "${fmt(widthMm)} x ${fmt(lengthMm)} x ${fmt(thicknessMm)}", "", (if (codeLabel.isNotBlank()) listOf("DESIGN CODE: $codeLabel (clause numbers on this sheet are those cited in each note)") else emptyList()) + reviewNotes + anchorNotes)
     }
 
     /**
@@ -1939,13 +2090,24 @@ object ElementDxfDrawings {
             ex.addDimensionH(p1, p2, planY - th * 3.0, fmt(pileSpacingMm), offset = th * 2.0)
         }
         val sheetW = maxOf(pileLengthMm, capLengthMm)
+        // The sheet is a drawing first. Every engine warning printed in full made a notes band deeper than the drawing,
+        // and the paper-fit scale answered by shrinking the drawing to a thumbnail. The band may take a quarter of the
+        // paper; what does not fit is replaced by one line saying how many notes there are and that the report prints
+        // them all. Nothing is cut mid-sentence: a fragment of a warning reads as a different warning.
         ex.notes(
             title,
             sheetW,
             planY + capWidthMm + th * 9.0,
             "CAP ${fmt(capLengthMm)} x ${fmt(capWidthMm)} x ${fmt(capThicknessMm)} mm, $pattern",
             if (capBars > 0 && capBarDiaMm > 0.0) "CAP BOTTOM $capBars x Ø${fmt(capBarDiaMm)}" + (if (capBarSpacingMm > 0.0) " @ ${fmt(capBarSpacingMm)} mm" else "") else "CAP REINFORCEMENT: NOT DEFINED",
-            notes + warningLines(warnings)
+            notes + warningLines(warnings),
+            bandShareOfPaper = 0.25,
+            overflowLine = { n ->
+                // Not "engine notes": the lines the band dropped are the tail of the block as a whole, which holds the
+                // sheet's own notes as well as the engine's. The count is what was left out, whatever it was.
+                "$n more " + (if (n == 1) "note is" else "notes are") +
+                    " printed in the design report; this drawing does not restate them."
+            }
         )
     }
 
@@ -2071,9 +2233,9 @@ object ElementDxfDrawings {
 
         val panelW = maxOf(1800.0, bw * 0.9)
         val panelLeft = bw + r * 14.0
-        if (showBars) barShapesPanel(ex, panelLeft, totalH, panelW, totalH, shapes, "BAR SHAPES (PER 1 m RUN OF WALL)")
+        if (showBars) barShapesPanel(ex, panelLeft, totalH, panelW, totalH, shapes, "BAR SHAPES (PER 1 m RUN OF WALL)", includeTable = false)
         val sheetW = if (showBars) panelLeft + panelW else bw + dim * 8.0
-        ex.notes(
+        ex.a4Notes(
             title, sheetW, totalH,
             "STEM H=${fmt(h)} ABOVE BASE",
             "BASE t=${fmt(tb)}, TOTAL H=${fmt(totalH)} mm",
@@ -2081,7 +2243,7 @@ object ElementDxfDrawings {
                 "STEM MAIN Ø${fmt(barDiaMm)} @ ${fmt(barSpacingMm)}, COVER ${fmt(c)} mm (EARTH FACE).",
                 "BARS ARE DRAWN STRAIGHT. ANCHORAGE, LAPS AND BENDS BY THE DETAILER. PRELIMINARY."
             ) + (if (maxBearingKpa > 0.0) listOf("BEARING UNDER BASE (ENGINE): QMAX=${"%.0f".format(maxBearingKpa)} kPa" + (if (minBearingKpa != 0.0) ", QMIN=${"%.0f".format(minBearingKpa)} kPa." else ".")) else emptyList()) + codeRefs,
-            topGap = dim * 5.0
+            topGap = dim * 5.0, schedule = if (showBars) shapes else emptyList()
         )
     }
 
@@ -2698,8 +2860,8 @@ object ElementDxfDrawings {
         val panelW = maxOf(2400.0, planRight * 0.3)
         val panelLeft = csx + strapWidthMm * k + th * 8.0
         val sheetH = planCy + maxW / 2.0 + th * 8.0
-        barShapesPanel(ex, panelLeft, sheetH, panelW, sheetH, shapes, "BAR SHAPES")
-        ex.notes(
+        barShapesPanel(ex, panelLeft, sheetH, panelW, sheetH, shapes, "BAR SHAPES", includeTable = false)
+        ex.a4Notes(
             title, panelLeft + panelW, sheetH,
             "STRAP FOOTING",
             "",
@@ -2710,7 +2872,7 @@ object ElementDxfDrawings {
             ) + (if (topRefusalNote.isNullOrBlank()) emptyList() else listOf(
                 "TOP MAT NOT PLACED - REFUSED BY THE BAR PLACEMENT CHECK: " + topRefusalNote
             )),
-            topGap = th * 4.0
+            topGap = th * 4.0, schedule = shapes
         )
     }
 
@@ -2968,7 +3130,9 @@ object ElementDxfDrawings {
      * PRELIMINARY: the fabricator confirms bend allowances.
      */
     object Detailing {
-        const val STOCK_MM = 12000.0 // 12 m commercial stock bar length, the project owner's rule (Dec 3); not a code value
+        // 12 m commercial stock bar length, the project owner's rule (Dec 3); not a code value. One home:
+        // SlabBarDetailing's schedules cut at the same number, so the lap drawn here is the lap the schedule prices.
+        const val STOCK_MM = com.civileg.app.domain.calculations.detailing.StockLength.DEFAULT_MM
         /**
          * Minimum inside bend diameter for a main bar: D in ECP 203-2025 clause 4-2-5-1 and the footnote to its
          * Table 4-7 - 4 db for plain steel 240, 6 db for 6 < db <= 25 and 8 db above 25. The office's workbook
@@ -3283,7 +3447,7 @@ object ElementDxfDrawings {
         arcs.forEach { addArc(it[0], it[1], it[2], it[3], it[4], layer) }
     }
 
-    fun barShapesPanel(ex: DxfExporter, left: Double, top: Double, width: Double, height: Double, shapes: List<BarShape>, heading: String) {
+    fun barShapesPanel(ex: DxfExporter, left: Double, top: Double, width: Double, height: Double, shapes: List<BarShape>, heading: String, includeTable: Boolean = true) {
         if (shapes.isEmpty()) return
         // A schedule is read by mark, so the rows print in mark order whatever order the take-off produced them in.
         val rows = shapes.sortedWith(compareBy<BarShape> { it.mark.toIntOrNull() ?: Int.MAX_VALUE }.thenBy { it.mark })
@@ -3335,20 +3499,10 @@ object ElementDxfDrawings {
             ex.addCircle(left + th * 1.6, cTop - th * 1.6, th * 1.0, "TEXT")
             ex.addText(left + th * 1.6 - th * 0.35 * sh.mark.length, cTop - th * 1.6 - th * 0.35, sh.mark, th * 0.7, "TEXT")
         }
+        if (!includeTable) return
         // Bar schedule table under the shapes.
         val tTop = top - th * 2.0 - cellsH - th * 0.5
-        val heads = listOf("MARK", "DIA", "CUT LEN", "SPACING", "COUNT", "KG")
-        // Cell texts first, so the column widths follow the longest text in each column (no letters over the next column).
-        var totalKg = 0.0
-        val rowsText = rows.map { sh ->
-            var total = 0.0
-            for (k in 0 until sh.path.size - 1) total += kotlin.math.hypot(sh.path[k + 1].first - sh.path[k].first, sh.path[k + 1].second - sh.path[k].second)
-            val cutShown = if (sh.cutMm > 0.0) sh.cutMm else total
-            val kg = if (sh.weightKg > 0.0) sh.weightKg else if (sh.diameterMm > 0.0 && sh.count > 0) Detailing.kgPerM(sh.diameterMm) * cutShown / 1000.0 * sh.count else 0.0
-            totalKg += kg
-            listOf(sh.mark, if (sh.diameterMm > 0.0) "Ø${fmt(sh.diameterMm)}" else "-", if (sh.diameterMm > 0.0) fmt(cutShown) else "-", if (sh.spacingMm > 0.0) fmt(sh.spacingMm) else "-", if (sh.count > 0) sh.count.toString() else "-", if (kg > 0.0) String.format(java.util.Locale.US, "%.1f", kg) else "-")
-        }
-        val totalText = String.format(java.util.Locale.US, "%.1f", totalKg)
+        val (heads, rowsText, totalText) = scheduleRows(rows)
         val chars = DoubleArray(6) { c -> (rowsText.map { it[c].length } + heads[c].length + (if (c == 5) totalText.length else 0)).max() + 1.6 }
         // The TOTAL label runs across the first five columns, so they must be at least as wide as it.
         val firstFive = chars.take(5).sum()
@@ -3373,6 +3527,24 @@ object ElementDxfDrawings {
         for (c in 1 until colX.size) ex.addLine2D(colX[c], tTop, colX[c], tTop - rowH * (rows.size + 1), "DIMENSIONS")
     }
 
+    private data class ScheduleRows(val headers: List<String>, val values: List<List<String>>, val total: String)
+
+    private fun scheduleRows(rows: List<BarShape>): ScheduleRows {
+        val heads = listOf("MARK", "DIA", "CUT LEN", "SPACING", "COUNT", "KG")
+        // Cell texts first, so the column widths follow the longest text in each column (no letters over the next column).
+        var totalKg = 0.0
+        val rowsText = rows.map { sh ->
+            var total = 0.0
+            for (k in 0 until sh.path.size - 1) total += kotlin.math.hypot(sh.path[k + 1].first - sh.path[k].first, sh.path[k + 1].second - sh.path[k].second)
+            val cutShown = if (sh.cutMm > 0.0) sh.cutMm else total
+            val kg = if (sh.weightKg > 0.0) sh.weightKg else if (sh.diameterMm > 0.0 && sh.count > 0) Detailing.kgPerM(sh.diameterMm) * cutShown / 1000.0 * sh.count else 0.0
+            totalKg += kg
+            listOf(sh.mark, if (sh.diameterMm > 0.0) "Ø${fmt(sh.diameterMm)}" else "-", if (sh.diameterMm > 0.0) fmt(cutShown) else "-", if (sh.spacingMm > 0.0) fmt(sh.spacingMm) else "-", if (sh.count > 0) sh.count.toString() else "-", if (kg > 0.0) String.format(java.util.Locale.US, "%.1f", kg) else "-")
+        }
+        val totalText = String.format(java.util.Locale.US, "%.1f", totalKg)
+        return ScheduleRows(heads, rowsText, totalText)
+    }
+
     /** The WARNINGS block of a sheet's notes: one entry per warning; notes() wraps long lines, never cuts them. */
     private fun warningLines(warnings: List<String>): List<String> =
         if (warnings.isEmpty()) emptyList() else listOf("WARNINGS:") + warnings.map { "- $it" }
@@ -3385,7 +3557,19 @@ object ElementDxfDrawings {
         line2: String,
         summaryLines: List<String> = emptyList(),
         topGap: Double = 0.0,
-        titleBelowNotes: Boolean = false
+        titleBelowNotes: Boolean = false,
+        /**
+         * When greater than zero, the notes band may take at most this share of the paper's height and the drawing gets
+         * the rest. Zero keeps the old rule - the band grows to hold every line - which is right for a sheet whose notes
+         * are its own few lines and wrong for one that carries a page of engine text: there the band is deeper than the
+         * drawing, and the paper-fit scale answers by shrinking the drawing to a thumbnail.
+         */
+        bandShareOfPaper: Double = 0.0,
+        /**
+         * The line printed in place of the notes that did not fit the band, given how many were left out. A note is
+         * never cut mid-sentence to fit: a fragment of a warning reads as a different warning.
+         */
+        overflowLine: (Int) -> String = { n -> "$n more notes are printed in the report." }
     ) {
         // Text base: the sheet width, not the element height. A tall detail (a footing with its starter detail is
         // 8 m high) used to inflate every label to 120 mm, which grew the notes block to metres of sheet and
@@ -3395,51 +3579,173 @@ object ElementDxfDrawings {
         // footing's size while the drawing's own labels were several times larger, so the notes read as a footnote
         // pinned to the corner and the title block shrank to a stamp. Each now grows with the sheet past the size the
         // old cap was written for; below that size nothing changes.
-        val th = (widthMm / 75.0).coerceIn(15.0, maxOf(150.0, widthMm / 100.0))
-        flushDimensionText(th * 0.85)
-        // Three regions, one sheet: the drawing (everything already drawn), the notes band under it, and the
-        // title block at the bottom. Each owns its own space, so nothing is laid over anything else.
-        //
-        // Notes column: it ends at the title block's real left edge (addSheetFrame puts the block at
-        // widthMm + pad - blockWidth) and wraps at a glyph factor 10% wider than the 0.62 the rest of the sheet
-        // assumes, so a note carrying an ECP or ACI clause number cannot print into the block or past the border.
+        // ── The sheet is a piece of paper ────────────────────────────────────────────────────────────────
+        // The plot scale depends on the sheet's extent, the extent on the notes band, the band on the text height,
+        // and the text height on the scale. Iterating that fixed point is what put a 2.0 x 2.0 m footing on A4 at
+        // 1:500: the text height grows with the denominator, the band grows with the text, the extent grows with the
+        // band, so every pass multiplied the denominator and the loop stopped wherever its third pass landed. It is
+        // solved instead of iterated: take the smallest standard scale at which the sheet, set in the text that scale
+        // prints, fits the paper. That condition is monotone in the denominator, so the first scale that fits is the
+        // answer and it cannot overshoot.
         val pad = (maxOf(widthMm, heightMm) * 0.08).coerceIn(40.0, maxOf(260.0, widthMm * 0.03))
         val blockWidth = (widthMm * 0.55).coerceIn(150.0, maxOf(2100.0, widthMm * 0.30))
         val blockH = blockWidth * 0.28
-        val blockLeft = widthMm + pad - blockWidth
-        // The notes sit in their own band above the title block, so they may use the full sheet width; only the
-        // block at the bottom limits them. Wrapping them into the 45% column beside the block is what made the
-        // footing sheet metres tall and its text unreadable on a phone page.
+        val contentBottom = minOf(0.0, contentMinY())
+
+        data class Band(val th: Double, val wrapped: List<String>, val notesTop: Double, val extra: Double, val extentHeightMm: Double)
+
+        val availableHeightMm = SheetPaper.A4_LANDSCAPE.heightMm - 2.0 * SheetPaper.MARGIN_MM
+        val availableWidthMm = SheetPaper.A4_LANDSCAPE.widthMm - 2.0 * SheetPaper.MARGIN_MM
+
+        fun bandFor(textHeight: Double): Band {
+            val noteTextH = textHeight * 0.78
+            val notePitch = textHeight * 1.45
+            val notesWidth = (widthMm + pad * 0.55).coerceAtLeast(widthMm * 0.5)
+            val maxChars = (notesWidth / (noteTextH * 0.68)).toInt().coerceAtLeast(24)
+            // The band's own budget, in wrapped lines, when it is capped: the cap less the fixed furniture it always
+            // carries (the title line, the second line, the block above it), with one line kept for the overflow line.
+            val capMm = if (bandShareOfPaper > 0.0) availableHeightMm * bandShareOfPaper else Double.MAX_VALUE
+            val fixedMm = (if (line2.isNotBlank()) textHeight * 1.8 else 0.0) + textHeight * 2.5
+            val lineBudget = if (bandShareOfPaper > 0.0)
+                ((capMm - fixedMm) / notePitch).toInt().coerceAtLeast(1) else Int.MAX_VALUE
+            val wrapped = ArrayList<String>()
+            var dropped = 0
+            for ((i, source) in summaryLines.withIndex()) {
+                val lines = wrapNoteLine(source, maxChars)
+                if (wrapped.size + lines.size <= lineBudget - (if (bandShareOfPaper > 0.0) 1 else 0)) wrapped.addAll(lines)
+                else { dropped = summaryLines.size - i; break }
+            }
+            if (dropped > 0) wrapped.addAll(wrapNoteLine(overflowLine(dropped), maxChars))
+            val notesTop = contentBottom - textHeight * 2.0 - topGap
+            val notesHeight = (if (line2.isNotBlank()) textHeight * 1.8 else 0.0) + wrapped.size * notePitch + textHeight * 0.5
+            val notesBottom = notesTop - notesHeight
+            val blockTop = notesBottom - textHeight - blockH * 0.25
+            val blockBottom = blockTop - blockH
+            // The frame's bottom sits at the nominal pad unless the title block had to go below it, in which case this
+            // is how far. It is the frame's overhang only: the band is already inside the extent below, and adding the
+            // band here as well counted it twice and made a 2.0 m drawing need 6 m of paper.
+            val extra = maxOf(0.0, -(pad + 40.0) - blockBottom) + (if (titleBelowNotes) blockH * 0.35 else 0.0)
+            // The sheet's own extent: the drawing from its top down to the bottom of the title block, with one margin
+            // at each end. The notes band is inside that distance, so it is counted once.
+            val extentHeight = heightMm - blockBottom + 2.0 * pad
+            return Band(textHeight, wrapped, notesTop, extra, extentHeight)
+        }
+
+        // No sheet is set in text larger than a twentieth of its short side: on a 2.0 m footing that is 100 mm, so a
+        // dimension string reads against the drawing instead of swamping it. The bound only bites on small sheets,
+        // where the scale would otherwise inflate the text.
+        val textCeilingMm = minOf(widthMm, heightMm) / 20.0
+        fun bandAt(denominator: Int) = bandFor(minOf(SheetPaper.BODY_TEXT_MM * denominator, textCeilingMm))
+        var band = bandAt(SheetPaper.STANDARD_SCALES.last())
+        for (candidate in SheetPaper.STANDARD_SCALES) {
+            val candidateBand = bandAt(candidate)
+            if (candidateBand.extentHeightMm <= availableHeightMm * candidate &&
+                widthMm + 2.0 * pad <= availableWidthMm * candidate) {
+                band = candidateBand
+                break
+            }
+        }
+        val fit = SheetPaper.fit(SheetPaper.A4_LANDSCAPE, widthMm + 2.0 * pad, band.extentHeightMm)
+        val th = band.th
+        flushDimensionText(th * 0.85)
         val noteTextH = th * 0.78
         val notePitch = th * 1.45
-        val notesWidth = (widthMm + pad * 0.55).coerceAtLeast(widthMm * 0.5)
-        val maxChars = (notesWidth / (noteTextH * 0.68)).toInt().coerceAtLeast(24)
-        val wrapped = summaryLines.flatMap { wrapNoteLine(it, maxChars) }
-        // Notes band: it starts under the lowest line already drawn, not under y = 0, because the soil hatch,
-        // the pressure diagram and its label run below the element.
-        val contentBottom = minOf(0.0, contentMinY())
-        val notesTop = contentBottom - th * 2.0 - topGap
-        val notesHeight = (if (line2.isNotBlank()) th * 1.8 else 0.0) + wrapped.size * notePitch + th * 0.5
-        val notesBottom = notesTop - notesHeight
-        // Title block: its own two captions sit up to 1.25 block heights above it, so the block's top edge has to
-        // clear the last note line by one text line. addSheetFrame puts that top edge at -(pad + 40) - extraBottom,
-        // so the frame grows by exactly what the block would otherwise take from the notes.
-        val blockTopLimit = notesBottom - th - blockH * 0.25
-        val extra = maxOf(0.0, -(pad + 40.0) - blockTopLimit) + (if (titleBelowNotes) blockH * 0.35 else 0.0)
+        // The frame is the PAPER, not the content: A4 at the scale the fit settled on, so the drawing sits inside its
+        // margins and the rest of the page is the page. Drawing the frame around the content is what made every sheet
+        // content-shaped and let the page shrink it.
         addSheetFrame(
-            contentWidth = widthMm,
-            contentHeight = heightMm,
+            contentWidth = fit.paper.widthMm * fit.denominator,
+            contentHeight = fit.paper.heightMm * fit.denominator,
             title = title,
+            // The scale goes in the title block's own SCALE field, not appended to line1. Appending it made the
+            // subtitle longer than the frame wraps, and the frame wraps a long subtitle at the word boundary nearest
+            // its middle - which cut line1 itself in two, so a phrase a reader looks for ("14 risers / 13 treads") was
+            // printed as two TEXT records. line1 stays one string here, and the scale a client reads is the field.
             subtitle = line1,
-            extraBottom = extra
+            scaleText = fit.scaleLabel,
+            extraBottom = band.extra
         )
-        var y = notesTop
+        var y = band.notesTop
         if (line2.isNotBlank()) addText(widthMm * 0.55, y, line2, th * 0.8, "TEXT")
         y -= th * 1.8
-        wrapped.forEach { line ->
+        band.wrapped.forEach { line ->
             addText(0.0, y, line, noteTextH, "TEXT")
             y -= notePitch
         }
+    }
+
+    private fun DxfExporter.a4Notes(
+        title: String, widthMm: Double, heightMm: Double, line1: String, line2: String,
+        summaryLines: List<String>, topGap: Double, schedule: List<BarShape>
+    ) {
+        // Builders still size their own geometry labels. Measure the emitted dimension blocks before laying out
+        // paper, rather than enlarging legacy labels in place or estimating an annotation band.
+        flushDimensionText((minOf(widthMm, heightMm) / 20.0) * 0.85)
+        val left = minOf(0.0, contentMinX())
+        val right = maxOf(widthMm, contentMaxX())
+        val bottom = minOf(0.0, contentMinY())
+        val top = maxOf(heightMm, contentMaxY())
+        val paper = SheetPaper.A4_LANDSCAPE
+        val usableWidth = paper.widthMm - 2 * SheetPaper.MARGIN_MM
+        val usableHeight = paper.heightMm - 2 * SheetPaper.MARGIN_MM
+        // Use an advance greater than the DXF writer's 0.62-height width estimate, with room for the frame inset.
+        val chars = ((usableWidth - 4.0) / (2.5 * 0.8)).toInt()
+        fun wrap(lines: List<String>) = lines.filter { it.isNotBlank() }.flatMap { wrapNoteLine(it, chars) }
+        val notes = wrap(listOf(line2) + summaryLines)
+        val date = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+        fun titleLines(scale: String) = wrap(listOf(title, line1,
+            "PROJECT: $sheetProject", "ENGINEER: $sheetEngineer", "DATE: $date", "SCALE: $scale",
+            "ALL DIMENSIONS IN MILLIMETRES", "DO NOT SCALE FROM DRAWING"))
+        val table = schedule.takeIf { it.isNotEmpty() }?.let { shapes ->
+            val data = scheduleRows(shapes.sortedWith(compareBy<BarShape> { it.mark.toIntOrNull() ?: Int.MAX_VALUE }.thenBy { it.mark }))
+            listOf(data.headers) + data.values + listOf(listOf("TOTAL (PRELIMINARY)", "", "", "", "", data.total))
+        }.orEmpty()
+        // One full-width row band, separate from the shape sketches and title. Give every column enough room for
+        // the actual strings at 2.5 paper mm, including the longest heading. The total spans the first five columns.
+        val widths = if (table.isEmpty()) emptyList() else List(6) { c ->
+            table.dropLast(1).maxOf { it[c].length }.let { if (c == 5) maxOf(it, table.last()[5].length) else it } * 2.0 + 4.0
+        }
+        fun writeSchedule(x: Double, y: Double, scale: Double) {
+            table.forEachIndexed { i, row ->
+                val upper = y - i * 5.0 * scale
+                addLine2D(x, upper, x + widths.sum() * scale, upper, "DIMENSIONS")
+                var cellX = x
+                row.forEachIndexed { c, value ->
+                    if (value.isNotBlank()) addText(cellX + 2 * scale, upper - 3.75 * scale, value, 2.5 * scale, "TEXT")
+                    cellX += widths[c] * scale
+                }
+            }
+            if (table.isNotEmpty()) {
+                val floor = y - table.size * 5.0 * scale
+                addLine2D(x, floor, x + widths.sum() * scale, floor, "DIMENSIONS")
+            }
+        }
+        val tableHeight = if (table.isEmpty()) 0.0 else 5.0 * table.size + 3.0
+        fun reservedHeight(d: Int) = 4.0 + 4.5 * titleLines("1:$d").size + 4.5 * notes.size + 6.0 + tableHeight
+        val d = SheetPaper.STANDARD_SCALES.firstOrNull {
+            maxOf((right - left) / it, widths.sum()) <= usableWidth - 4.0 &&
+                (top - bottom + topGap) / it + reservedHeight(it) <= usableHeight
+        }
+        if (d == null) {
+            // Nothing in the A4 family fits. Retain the model drawing without claiming a measured plot scale.
+            val th = minOf(widthMm, heightMm) * 0.025
+            val y = bottom - topGap
+            writeSchedule(left, y, th / 2.5)
+            (listOf(line2) + summaryLines).filter { it.isNotBlank() }.forEachIndexed { i, line ->
+                addText(left, y - tableHeight * (th / 2.5) - th * (1.5 + i * 1.4), line, th, "TEXT")
+            }
+            addSheetFrame(widthMm, heightMm, title, subtitle = line1)
+            return
+        }
+        val margin = SheetPaper.MARGIN_MM * d
+        val paperLeft = left - margin - 2.0 * d
+        val contentBottom = bottom - topGap
+        val paperBottom = contentBottom - margin - reservedHeight(d) * d
+        writeSchedule(left, contentBottom, d.toDouble())
+        notes.forEachIndexed { i, line ->
+            addText(left, contentBottom - (tableHeight + 4.5 * (i + 1)) * d, line, 2.5 * d, "TEXT")
+        }
+        addA4SheetFrame(paperLeft, paperBottom, d, titleLines("1:$d"))
     }
 
     /**

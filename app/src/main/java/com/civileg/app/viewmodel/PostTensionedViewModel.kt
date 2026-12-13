@@ -131,7 +131,7 @@ class PostTensionedViewModel @Inject constructor() : ViewModel() {
             try {
                 val design = engineFor(input.designCode)
                 _lastInput.value = input
-                _result.value = design.designPostTensioned(input)
+                _result.value = withContext(Dispatchers.Default) { design.designPostTensioned(input) }
             } catch (e: IllegalArgumentException) {
                 _error.value = LocaleHelper.errorText("مدخلات غير صالحة: ", "Invalid input: ", e.message)
                 _result.value = null

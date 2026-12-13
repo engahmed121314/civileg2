@@ -509,6 +509,17 @@ fun StairScreen(
                                     .firstOrNull { it.notAssessed && it.name.contains("Case model support") }
                                     ?.reason?.takeIf { it.isNotBlank() }
                                 AppText(noDesignReason ?: stringResource(R.string.st_no_model))
+                                Spacer(Modifier.height(12.dp))
+                                // The one thing a refusal can hand over: a page saying what was entered and what
+                                // stopped the run. It is gated the other way to the design exports, so it cannot
+                                // stand in for a design sheet.
+                                AppButton(
+                                    label = stringResource(R.string.st_refusal_record),
+                                    onClick = { viewModel.exportRefusalRecord(context) { } },
+                                    enabled = !isExporting,
+                                    loading = isExporting,
+                                    icon = Icons.Default.PictureAsPdf
+                                )
                             }
                         }
                     }

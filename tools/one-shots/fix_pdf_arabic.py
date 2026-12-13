@@ -1,3 +1,9 @@
+"""One-shot migration, kept for the record. Not a check: it rewrites files and reports nothing.
+
+Run once in 2025 to strip the Arabic half of t(ar, en) calls from the PDF generators. The paths it
+names are the layout of that year - both files now live under shared/reporting - so it will fail
+loudly if anyone runs it today, which is the right outcome for a migration whose work is done.
+"""
 import re, pathlib
 
 def process_file(filepath):

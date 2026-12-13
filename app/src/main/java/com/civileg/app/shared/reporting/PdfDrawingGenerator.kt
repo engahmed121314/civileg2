@@ -257,9 +257,17 @@ object PdfDrawingGenerator {
         colDepth: Double,
         boltDiameter: Double,
         boltCount: Int,
-        isSafe: Boolean
+        isSafe: Boolean,
+        /**
+         * The basis the anchor capacities are computed on, printed under the plan. Empty prints nothing: a plan with
+         * no basis line is what every caller had before, and this never invents one.
+         */
+        notes: List<String> = emptyList()
     ): Bitmap {
-        val (bitmap, canvas) = createCanvas(1000, 1000)
+        // Room under the plan for the notes and for the verdict that follows them, so a basis line is never clipped by
+        // the canvas edge: a clipped note is worse than no note, because it looks like it says something.
+        val noteSpace = if (notes.isEmpty()) 0 else 20 + notes.size * 44
+        val (bitmap, canvas) = createCanvas(1000, 1000 + noteSpace)
         val paintPlate = fillPaint(Color.parseColor("#95A5A6"))
         val paintPlateOutline = createPaint(Color.DKGRAY, 3f)
         val paintColumn = fillPaint(Color.parseColor("#34495E"))
@@ -312,8 +320,16 @@ object PdfDrawingGenerator {
         
         canvas.drawBilingualText("BASE PLATE PLAN", cx, 60f, DIM_TEXT, 24f, true)
         val statusColor = if (isSafe) Color.parseColor("#2E7D32") else Color.RED
-        canvas.drawBilingualText(if (isSafe) "SAFE ✓" else "UNSAFE ✗", cx, cy + drawL/2 + 100f, statusColor, 32f, true)
-        
+        // The basis comes before the verdict, not after it: it qualifies the capacities, and the verdict is the
+        // conclusion drawn from them. A reader who meets SAFE first and a qualification later has read the verdict
+        // without its basis. With no notes the verdict sits where it always did.
+        var noteY = cy + drawL / 2 + 40f
+        notes.forEach { note ->
+            canvas.drawBilingualText(note, 40f, noteY, DIM_TEXT, 17f)
+            noteY += 44f
+        }
+        canvas.drawBilingualText(if (isSafe) "SAFE ✓" else "UNSAFE ✗", cx, noteY + 60f, statusColor, 32f, true)
+
         return bitmap
     }
 

@@ -34,6 +34,19 @@ internal fun steelMemberPdfStatus(res: SteelMemberResult): String = when {
     else -> "CHECK PASSES (PRELIMINARY)"
 }
 
+/**
+ * Profiles whose name, type label or code reference contains every word of [query], ignoring case. The profile
+ * name ("IPE 300") is sectionName; displayName is only the type label ("I/H Section"), the same for every I profile.
+ */
+internal fun steelSectionMatches(sections: List<SteelSectionType>, query: String): List<SteelSectionType> {
+    val words = query.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+    if (words.isEmpty()) return emptyList()
+    return sections.filter { s ->
+        val hay = "${s.sectionName} ${s.displayName} ${s.codeReference}"
+        words.all { hay.contains(it, ignoreCase = true) }
+    }
+}
+
 @HiltViewModel
 class SteelViewModel @Inject constructor(
     private val repository: DesignRepository,
@@ -100,7 +113,7 @@ class SteelViewModel @Inject constructor(
             return
         }
         val all = sectionLibrary.values.flatten()
-        _searchResults.value = all.filter { it.displayName.contains(query, ignoreCase = true) }
+        _searchResults.value = steelSectionMatches(all, query)
     }
 
     fun calculateSteelMember(
@@ -122,7 +135,7 @@ class SteelViewModel @Inject constructor(
             pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
             _errorMessage.value = null
             try {
-                val res = calculatorEngine.calculateSteelMember(section, memberType, inputs, code)
+                val res = withContext(Dispatchers.Default) { calculatorEngine.calculateSteelMember(section, memberType, inputs, code) }
                 
                 // Validate Steel Member
                 val report = CalculationValidator.validate(res)
@@ -155,11 +168,11 @@ class SteelViewModel @Inject constructor(
             pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
             _errorMessage.value = null
             try {
-                val res = calculatorEngine.designSteelWarehouse(inputs)
+                val res = withContext(Dispatchers.Default) { calculatorEngine.designSteelWarehouse(inputs) }
                 _warehouseResult.value = res
 
                 // Also trigger the Pro calculation for better drawings/report
-                val proRes = calculatorEngine.calculateSteelWarehousePro(inputs)
+                val proRes = withContext(Dispatchers.Default) { calculatorEngine.calculateSteelWarehousePro(inputs) }
                 _warehouseProResult.value = proRes
             } catch (e: Exception) {
                 _warehouseResult.value = null
@@ -491,7 +504,9 @@ class SteelViewModel @Inject constructor(
                     "Weld Size" to "${size} mm",
                     "Weld Length" to "${length} mm",
                     "Electrode" to electrode.displayName,
-                    "Design Code" to SteelCodeEdition.of(code)
+                    // The basis, not the selection: this report prints the ECP weld rules when ECP was selected and the
+                    // AISC J2 form otherwise, so the sheet names the reference the numbers follow.
+                    "Design Basis" to SteelCodeEdition.weldedBasisOf(code)
                 )
                 // A refused weld has no capacity to report: the refusal carries the size that is required instead.
                 val resultsMap = buildMap<String, String> {
@@ -505,7 +520,7 @@ class SteelViewModel @Inject constructor(
                 val exported = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير تصميم وصلة ملحومة",
                     titleEn = "Welded Connection Design Report",
-                    subtitle = "Code: ${SteelCodeEdition.of(code)}  •  Electrode: ${electrode.displayName}",
+                    subtitle = "Basis: ${SteelCodeEdition.weldedBasisOf(code)}  •  Electrode: ${electrode.displayName}",
                     designType = "Welded Connection",
                     inputs = inputsMap,
                     results = resultsMap,
@@ -533,11 +548,14 @@ class SteelViewModel @Inject constructor(
                 val fileName = "Bolt_Report_${System.currentTimeMillis()}.pdf"
                 val file = File(context.cacheDir, fileName)
                 
+                // The basis, not the selection: this report's numbers are the AISC J3 form whichever code was selected,
+                // so the sheet names the reference they follow and the code that is missing from it.
+                val basis = SteelCodeEdition.boltedBasisOf(code)
                 val inputsMap = mapOf(
                     "Bolt Diameter" to "${dia} mm",
                     "Bolt Grade" to grade.displayName,
                     "Number of Bolts" to "$count",
-                    "Design Code" to SteelCodeEdition.of(code)
+                    "Design Basis" to basis
                 )
                 val resultsMap = mapOf(
                     "Total Capacity" to "${String.format("%.1f", capacity)} kN",
@@ -548,7 +566,7 @@ class SteelViewModel @Inject constructor(
                 val exported = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير تصميم وصلة مسمارية",
                     titleEn = "Bolted Connection Design Report",
-                    subtitle = "Code: ${SteelCodeEdition.of(code)}  •  Grade: ${grade.displayName}",
+                    subtitle = "Basis: $basis  •  Grade: ${grade.displayName}",
                     designType = "Bolted Connection",
                     inputs = inputsMap,
                     results = resultsMap,
@@ -591,7 +609,9 @@ class SteelViewModel @Inject constructor(
                     colDepth = dc,
                     boltDiameter = result.anchorBolts.boltDiameter,
                     boltCount = result.anchorBolts.numberOfBolts,
-                    isSafe = result.isSafe
+                    isSafe = result.isSafe,
+                    // The basis the anchor capacities are computed on, carried on the anchor result by the engine.
+                    notes = result.anchorBolts.notes
                 )
                 
                 val inputsMap = mapOf(

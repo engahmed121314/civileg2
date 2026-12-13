@@ -58,6 +58,9 @@ class ShearWallLayoutTest {
         assertTrue(r.codeNotes.any { it.startsWith("Horizontal steel minimum") && it.contains("takes the 240 column") })
         assertTrue(r.unassessed.none { it.startsWith("Vertical steel minimum") || it.startsWith("Horizontal steel minimum") })
         val ok = engine.designWall(ShearWallInput(wallType = WallType.ORDINARY, fy = 400.0, fyv = 240.0))
+        // A none {} over the notes is true of an empty note list, and this wall has no other assertion: every wall
+        // carries the code reference and the section title (ECPShearWall.kt:86-87) and the 6-5-2-2-1 sentence (:229).
+        assertTrue("the wall must carry its notes: ${ok.codeNotes}", ok.codeNotes.isNotEmpty())
         assertTrue(ok.codeNotes.none { it.startsWith("Vertical steel minimum") || it.startsWith("Horizontal steel minimum") })
     }
 }

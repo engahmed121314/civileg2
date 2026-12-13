@@ -575,80 +575,13 @@ class ACIShearWall : ShearWallDesign {
     }
 
     // ══════════════════════════════════════════════════════════════════
-    // 5. COUPLING BEAM — ACI 18.10.7
+    // 5. COUPLING BEAM — not designed by this engine
     // ══════════════════════════════════════════════════════════════════
-
-    /**
-     * Design coupling beam per ACI 18.10.7.
-     *
-     * ACI 18.10.7.4: Diagonal reinforcement when:
-     *   Vb × ln / (2 × Mn) > 0.5
-     *   OR Vb > 0.33 × √f'c × bw × d
-     *
-     * Diagonal bars: Asd = Vb / (2 × fy × sin θ)
-     * θ = arctan(hb / ln)
-     */
-    override fun designCouplingBeam(input: ShearWallInput): CouplingBeamResult? {
-        if (input.wallType != WallType.COUPLED) return null
-        if (input.couplingBeamLength <= 0 || input.couplingBeamHeight <= 0) return null
-
-        val fc = input.fcu * CUBE_TO_CYLINDER
-        // Capped at 420 MPa for the same reason as the wall web steel above: the diagonal bars are shear
-        // reinforcement, and 22.5.3.3 sends the yield used to calculate Vs to Table 20.2.2.4a, whose only
-        // deformed-bar Shear row is 420 MPa. No row in that table names diagonal reinforcement.
-        val fy = minOf(input.fy, 420.0)
-        val Lb = input.couplingBeamClearSpan.let { if (it > 0) it else input.couplingBeamLength }
-        val hb = input.couplingBeamHeight
-        val bw = input.wallThickness
-
-        // Estimate coupling beam shear
-        val Vb = input.shearForce * 0.3
-        val Mb = input.bendingMoment * 0.15
-
-        // ACI 18.10.7.4: check if diagonal needed
-        val ratio = if (Mb > 0) Vb * Lb / (2.0 * Mb * 1e6) else 0.0
-        val vuCheck = 0.33 * sqrt(fc) * bw * (hb - 50.0) / 1000.0
-        val needsDiag = ratio > 0.5 || Vb > vuCheck
-
-        if (!needsDiag) {
-            return CouplingBeamResult(
-                diagonalBars = 0, diagonalBarDiameter = 0,
-                transverseBarsDiameter = 10, transverseBarsSpacing = 150,
-                isSafe = true, utilizationRatio = 0.5
-            )
-        }
-
-        // ── Diagonal reinforcement ──────────────────────────────────
-        val theta = atan(hb / Lb)
-        val sinT = sin(theta)
-        val AsdPerLeg = if (sinT > 0.1) Vb * 1000.0 / (2.0 * fy * sinT) else 0.0
-
-        var diagDia = 20.0
-        var diagCount = 4
-        for (dia in BAR_DIAMETERS) {
-            val area = PI * dia * dia / 4
-            val count = ceil(AsdPerLeg / area).toInt().coerceAtLeast(2)
-            if (count <= 8) { diagDia = dia; diagCount = count * 2; break }
-        }
-
-        // Transverse reinforcement
-        val transDia = max(10.0, diagDia / 3.0).coerceAtLeast(10.0)
-        val transSpacing = minOf(hb / 4.0, 6 * diagDia, 100.0).toInt().coerceAtLeast(50)
-
-        // Utilization
-        val provAs = diagCount / 2 * PI * diagDia * diagDia / 4
-        val capV = if (sinT > 0.1) 2.0 * provAs * fy * sinT / 1000.0 else 0.0
-        val utilRatio = if (capV > 0) Vb / capV else 2.0
-
-        return CouplingBeamResult(
-            diagonalBars = diagCount,
-            diagonalBarDiameter = diagDia.toInt(),
-            transverseBarsDiameter = transDia.toInt(),
-            transverseBarsSpacing = transSpacing,
-            isSafe = utilRatio <= 1.0,
-            utilizationRatio = utilRatio
-        )
-    }
+    //
+    // The interface default returns null, so a coupled wall gets the page's refusal and no row. The method that
+    // stood here took Vb = 0.3 x the wall shear and Mb = 0.15 x the wall moment, and on the route that needed no
+    // diagonal steel it returned isSafe = true with utilizationRatio = 0.5 as literals: a verdict from a demand
+    // nobody calculated. 18.10.7 with a real demand is its own row, not this one.
 
     // ══════════════════════════════════════════════════════════════════
     // 6. SLENDERNESS CHECK

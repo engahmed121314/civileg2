@@ -203,7 +203,7 @@ class DeepBeamDesign {
         val aciBase = input.code.usesAciBaseProvisions
         val webRatio = when {
             aciBase -> 0.0025
-            input.fy <= 240.0 -> 0.0030   // mild steel's grade; the print branches on the steel type, see above
+            input.fy <= 240.0 -> 0.0030   // mild steel's grade, the branch the note names below
             else -> 0.0025
         }
         val webAreaPerMetre = webRatio * input.width * 1000.0 // mm2/m, the same requirement in both directions
@@ -212,9 +212,9 @@ class DeepBeamDesign {
         val webClause = when {
             input.code == DeepBeamCode.SBC -> "SBC 304-CR-18 9.9.3.1"
             input.code == DeepBeamCode.ACI -> "ACI 318 9.9.3.1"
-            else -> "ECP 203 4-2-2-7-1 item ك"
+            else -> "ECP 203 4-2-2-7-1 item k"
         }
-        val webSpacingClause = if (aciBase) "SBC 304-CR-18 9.9.4.3" else "ECP 203 4-2-2-7-1 item ك"
+        val webSpacingClause = if (aciBase) "SBC 304-CR-18 9.9.4.3" else "ECP 203 4-2-2-7-1 item k"
         // ECP ties the cap to each direction's own symbol, s_v for the transverse side steel and s_h for the
         // longitudinal; both are 200 mm in the print, so the number is shared and only the names differ.
         val webSpacingSymbols = if (aciBase) "s and s2" else "s_v and s_h"
@@ -320,21 +320,34 @@ class DeepBeamDesign {
             "Minimum tie reinforcement = max(0.25·sqrt(f)/fy, 1.4/fy)·bw·d = ${"%.0f".format(minimumReinforcement)} mm² " +
                 "($minimumBasis)"
         )
+        // The branch the print takes is the STEEL TYPE's. The only place steel type enters this page is the grade, so the
+        // note derives it from the grade and says which branch it took and on what basis. 240 MPa is plain round in every
+        // schedule this app prices and 360 and above is deformed, so the one combination the field cannot represent - a
+        // 240 MPa high-bond bar - is named on the sheet rather than left as a silent assumption. The decision not to add a
+        // steel-type input was taken on 11 Dec; this note records it and the ratio below does not move.
+        val webSteelTypeEn = if (input.fy <= 240.0) "mild steel, plain round" else "high-bond steel, deformed"
+        val webSteelTypeAr = if (input.fy <= 240.0) "الصلب الأملس" else "الصلب عالي الالتصاق"
+        val webGradeText = "%.0f".format(input.fy)
+        val webRatioText = "%.4f".format(webRatio)
+        val webRatioBranchEn = if (input.fy <= 240.0)
+            "The $webRatioText ratio is the print's mild-steel branch, taken because $webGradeText MPa is $webSteelTypeEn on this page's grade list."
+        else
+            "The $webRatioText ratio is the print's high-bond branch, taken because $webGradeText MPa is $webSteelTypeEn on this page's grade list."
+        val webRatioBranchAr = if (input.fy <= 240.0)
+            "النسبة $webRatioText هي فرع الصلب الأملس في المرجع، وأُخذت لأن $webGradeText ميجاباسكال هو $webSteelTypeAr في قائمة الرتب على هذه الصفحة."
+        else
+            "النسبة $webRatioText هي فرع الصلب عالي الالتصاق في المرجع، وأُخذت لأن $webGradeText ميجاباسكال هو $webSteelTypeAr في قائمة الرتب على هذه الصفحة."
+        val webRatioAbsentEn = "A 240 MPa high-bond bar cannot be represented here: the grade list is where steel type enters, and the print gives that bar 0.0025."
+        val webRatioAbsentAr = "لا يمكن تمثيل قضيب 240 ميجاباسكال عالي الالتصاق هنا: قائمة الرتب هي مدخل نوع الصلب، والمرجع يعطي هذا القضيب 0.0025."
         notes.add(
             "Distributed web steel ($webClause): Av >= ${"%.0f".format(webAreaPerMetre)} mm²/m and Avh >= ${"%.0f".format(webAreaPerMetre)} mm²/m, " +
-                "each a section total for its direction, not per face; spacing $webSpacingSymbols <= ${"%.0f".format(maxWebSpacing)} mm ($webSpacingClause)"
+                "each a section total for its direction, not per face; spacing $webSpacingSymbols <= ${"%.0f".format(maxWebSpacing)} mm ($webSpacingClause)" +
+                (if (aciBase) "" else " $webRatioBranchEn $webRatioAbsentEn / $webRatioBranchAr $webRatioAbsentAr")
         )
         notes.add(
             "The tie area ${"%.0f".format(minimumReinforcement)} mm² is the main longitudinal steel; Avh is the distributed steel on the side faces, " +
                 "and neither counts toward the other"
         )
-        if (!aciBase) {
-            notes.add(
-                "The ECP ratio above is chosen by grade, not by steel type: this page does not collect the steel type, and " +
-                    "240 MPa is the mild-steel grade, so fy at or below 240 takes 0.0030 and a higher grade takes 0.0025. " +
-                    "A high-bond bar of 240 MPa is therefore given the mild-steel ratio, which is conservative."
-            )
-        }
 
         val isSafe = deep &&
             strutForce <= strutCapacity &&

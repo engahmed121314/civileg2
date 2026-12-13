@@ -47,6 +47,10 @@ class SBCWallFlexureTest {
     @Test fun specialWallFlexureAndBoundaryUnassessed() {
         // sigma = 5000e3/(300 x 4000) + 6 x 3000e6/(300 x 4000^2) = 4.1667 + 3.75 = 7.917 MPa > 0.2 x 30 = 6 -> required
         val r = engine.designWall(ShearWallInput(WallType.SPECIAL, 4000.0, 300.0, 3000.0, 10, 5000.0, 800.0, 3000.0, 30.0, 400.0, 250.0, 25.0))
+        // none {} is true of an empty list: the wall must have produced its checks before its silence about a
+        // flexure row means anything. The two unassessed assertions below are the wall's own statement that flexure
+        // did not run, so a silent engine would satisfy them only by emitting nothing at all.
+        assertTrue("the wall must emit its own rows: ${r.safetyChecks.map { it.name }}", r.safetyChecks.isNotEmpty())
         assertTrue(r.safetyChecks.none { it.name.startsWith("Flexure") })
         assertTrue(r.unassessed.any { it.startsWith("Flexure and axial") })
         assertTrue(r.unassessed.any { it.startsWith("Special boundary element required by 18.10.6.3") })
@@ -55,6 +59,9 @@ class SBCWallFlexureTest {
 
     @Test fun noSlendernessOrCouplingRows() {
         val r = engine.designWall(ShearWallInput(WallType.ORDINARY, 4000.0, 300.0, 3000.0, 10, 5000.0, 800.0, 3000.0, 30.0, 400.0, 250.0, 25.0))
+        // The whole test is one absence, and an engine that emitted no rows would satisfy it: the ordinary wall
+        // carries its own rows (flexure, shear, minimum steel), so say it produced them before reading the absence.
+        assertTrue("the wall must emit its own rows: ${r.safetyChecks.map { it.name }}", r.safetyChecks.isNotEmpty())
         assertTrue(r.safetyChecks.none { it.name.startsWith("Slenderness") || it.name.startsWith("Coupling") })
     }
 }

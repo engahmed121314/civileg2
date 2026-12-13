@@ -41,6 +41,11 @@ fun InteractiveDrawingScreen(
     viewModes: List<String> = emptyList(),
     selectedViewMode: Int = 0,
     onViewModeChanged: (Int) -> Unit = {},
+    /**
+     * False hides the view-mode row. For a page whose drawing is the exported sheet: the sheet already
+     * carries every view the chips used to switch to, so a chip there would change nothing on the screen.
+     */
+    showViewModes: Boolean = true,
     drawingHeightDp: Int = 0, // 0 = auto from device
     onExportPdf: (() -> Unit)? = null,
     onExportDxf: (() -> Unit)? = null,
@@ -108,7 +113,7 @@ fun InteractiveDrawingScreen(
             )
 
             // View mode tabs
-            if (resolvedViewModes.size > 1) {
+            if (showViewModes && resolvedViewModes.size > 1) {
                 Surface(
                     color = Color(0x22FFFFFF),
                     modifier = Modifier.fillMaxWidth()

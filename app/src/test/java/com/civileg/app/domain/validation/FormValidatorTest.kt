@@ -26,7 +26,10 @@ class FormValidatorTest {
     }
 
     @Test fun nanInfinityHexSuffixAndGarbageAreRejected() {
-        for (bad in listOf("NaN", "Infinity", "-Infinity", "1e999", "0x1p3", "5d", "5f", "1,000.5", "abc", "1..2", "--1", "1 2")) {
+        // "1,000.5" used to be in this list: a thousands separator was rejected here. A well-formed grouping is now
+        // read, so it moved to aGroupedNumberIsReadAndAMalformedOneSaysWhy below, and what stays rejected is a
+        // malformed one.
+        for (bad in listOf("NaN", "Infinity", "-Infinity", "1e999", "0x1p3", "5d", "5f", "abc", "1..2", "--1", "1 2")) {
             val r = FormValidator.validate(listOf(spec("a", bad, FieldKind.FINITE)))
             assertEquals("input '$bad'", IssueCode.NOT_A_NUMBER, r.issues.single().code)
         }
@@ -35,8 +38,18 @@ class FormValidatorTest {
     @Test fun arabicDigitsAndDecimalMarksParse() {
         assertEquals(12.5, FormValidator.parseNumber("١٢٫٥")!!, 0.0)
         assertEquals(12.5, FormValidator.parseNumber("۱۲.۵")!!, 0.0)
-        assertEquals(12.5, FormValidator.parseNumber("12,5")!!, 0.0)
         assertEquals(1500.0, FormValidator.parseNumber("1.5e3")!!, 0.0)
+        // This line used to assert 12.5 for "12,5": a single comma was a decimal mark here. A separator is never a
+        // decimal point now, and "12,5" is not a well-formed grouping either, so the field refuses it.
+        assertNull(FormValidator.parseNumber("12,5"))
+    }
+
+    @Test fun aGroupedNumberIsReadAndAMalformedOneSaysWhy() {
+        assertEquals(1250.0, FormValidator.parseNumber("1,250")!!, 0.0)
+        assertEquals(1000.5, FormValidator.parseNumber("1,000.5")!!, 0.0)
+        assertEquals(1250.0, FormValidator.parseNumber("١٬٢٥٠")!!, 0.0)
+        assertEquals(IssueCode.MALFORMED_GROUPING,
+            FormValidator.validate(listOf(spec("a", "1,25", FieldKind.FINITE))).issues.single().code)
     }
 
     @Test fun kindRules() {

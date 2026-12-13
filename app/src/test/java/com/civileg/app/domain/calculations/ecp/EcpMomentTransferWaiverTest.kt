@@ -31,7 +31,7 @@ class EcpMomentTransferWaiverTest {
     fun `interior row - an adjacent span that is not entered cannot satisfy the condition`() {
         val r = w(PanelType.INTERIOR, live = 3.0, diff = null)
         assertFalse(r.applies)
-        assertTrue(r.basis.contains("adjacent spans are not entered"))
+        assertTrue(r.basis.contains("adjacent-span condition is not taken"))
         assertTrue(r.basis.contains("live load 3 kN/m2 is within 4"))
     }
 

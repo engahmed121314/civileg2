@@ -5,6 +5,7 @@ import com.civileg.app.domain.calculations.Warn
 import com.civileg.app.domain.calculations.warn
 import com.civileg.app.domain.calculations.warnFmt
 import com.civileg.app.domain.calculations.base.*
+import com.civileg.app.domain.calculations.beam.RcDevelopmentLength
 import com.civileg.app.domain.calculations.slab.EcpStripServiceability
 import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.usecases.AnalyzeRebarInventory
@@ -640,13 +641,18 @@ class ECPAdvancedSlab {
         }
 
         // فحص طول التماسك للعناصر المسبقة (أهم من البلاطات المصبوبة موقعياً)
-        val Ld = max(12.0 * barDiameter, (fs * barDiameter) / (3.5 * sqrt(fcu)))  // mm (ECP 203 البند 5-2)
+        // Bond length from the shared object, which implements ECP 203 Eq 4-66 with Eq 4-67's fbu = 0.30 sqrt(fcu/gc)
+        // and the item (ج) minimum. The inline form that stood here, max(12 phi, fs phi / 3.5 sqrt(fcu)), was a second
+        // copy with no equation behind it, and it came out 2.7 times shorter than the clause at fcu 30.
+        val ldResult = RcDevelopmentLength.ecpTension(fcuMpa = fcu, fyMpa = fy, dbMm = barDiameter)
+        val Ld = ldResult.length
         val availableLength = span_m * 1000.0 * 0.8  // 80% من البحر
 
         codeNotes.add("ECP 203: Precast Slab (Section 8)")
         codeNotes.add(String.format("Total: %.0f + %.0f = %.0f mm", slab.thickness, slab.toppingThickness, totalThickness))
         codeNotes.add(String.format("Mu = %.1f kN.m, K = %.3f", maxMoment, K))
-        codeNotes.add(String.format("Ld = %.0f mm, Available = %.0f mm", Ld, availableLength))
+        codeNotes.add(String.format("Ld = %.0f mm (%.0f mm from the formula, minimum %.0f mm), Available = %.0f mm", Ld, ldResult.formulaLength, ldResult.minimum, availableLength))
+        codeNotes.add("Ld basis: " + ldResult.basis)
         if (Ld > availableLength) {
             warnFmt(warnings,
                 "طول التماسك المطلوب %.0f مم يتجاوز المتاح - استخدم هوك أو تعشيقة",

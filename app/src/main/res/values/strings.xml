@@ -1197,6 +1197,8 @@
     <string name="frame_result_sum">Σ</string>
     <string name="frame_start_title">Start a frame</string>
     <string name="frame_start_subtitle">Each template states the model it creates. Change anything afterwards on the Nodes and Loads tabs.</string>
+    <string name="frame_start_place_first">Start with the first member</string>
+    <string name="frame_start_or_template">Or start from a ready template</string>
     <string name="frame_start_portal">Single-storey portal</string>
     <string name="frame_start_portal_format">Span %1$s m, column height %2$s m, %3$s kN/m on the beam.</string>
     <string name="frame_start_two_story">Two-storey portal</string>
@@ -1259,6 +1261,9 @@
     <string name="pdf_report">PDF Report</string>
     <string name="beam_drawing_subtitle">Reinforcement Detail</string>
     <string name="view_all">View All</string>
+    <string name="footing_view_column">Column section</string>
+    <string name="footing_view_dowel">Dowel</string>
+    <string name="footing_view_excavation">Excavation</string>
     <string name="drawing_view_all">All</string>
     <string name="drawing_view_longitudinal">Longitudinal</string>
     <string name="drawing_view_cross_section">Cross Section</string>
@@ -1799,6 +1804,7 @@
     <string name="tank_drawing_subtitle">Cross Section Detail</string>
     <string name="tank_name_hint">Tank Name</string>
     <string name="steel_design_connection">Design Connection</string>
+    <string name="steel_design_basis">Design Basis</string>
     <string name="steel_bolted_results">Bolted Connection Results</string>
     <string name="steel_total_capacity">Total Capacity (φRn)</string>
     <string name="steel_welded_results">Welded Connection Results</string>
@@ -2602,6 +2608,7 @@
     <!-- Shared field validation -->
     <string name="validation_required">Required: enter a value</string>
     <string name="validation_not_number">Not a valid number</string>
+    <string name="validation_malformed_grouping">Thousands separators must group three digits: write 1,250 or 1250</string>
     <string name="validation_must_be_positive">Must be a number greater than zero</string>
     <string name="validation_must_not_be_negative">Must be zero or more</string>
     <string name="validation_must_be_whole">Must be a whole number</string>
@@ -2648,6 +2655,9 @@
     <string name="steel_err_weld_size">Enter the weld size (above zero) before designing the weld.</string>
     <string name="steel_err_weld_length">Enter the weld length (above zero) before designing the weld.</string>
     <string name="seismic_stability_title">Building Stability &amp; Story Drift</string>
+    <string name="seismic_stability_roof_only_title">Story drift and stability</string>
+    <string name="seismic_roof_displacement_estimate">Roof displacement (equivalent-SDOF estimate)</string>
+    <string name="seismic_drift_needs_analysis">An interstorey drift check (ECP 201 Eqs 8-30, 8-31 and 8-32; SBC 301 12.8.6, Eq 12-26, Table 12-8) and P-delta (12.8.7) need the storey-top and storey-bottom displacements from a structural analysis. No drift limit and no drift verdict is shown here.</string>
     <string name="seismic_max_story_drift">Indicative drift estimate (Δ)</string>
     <string name="seismic_allowable_drift">Reference limit (unverified)</string>
     <string name="seismic_drift_passed">Drift requirement passed</string>
@@ -2916,6 +2926,7 @@
     <string name="st_cage_len" formatted="false">Stirrup cage length (mm), optional, blank = from the stair design</string>
     <string name="st_cage_sp" formatted="false">Stirrup cage spacing (mm), optional</string>
     <string name="st_no_model" formatted="false">This page covers the single-flight and double-flight stair cases.</string>
+    <string name="st_refusal_record" formatted="false">Save refusal record (PDF)</string>
     <string name="st_calc_failed" formatted="false">Calculation failed. Nothing is drawn, saved or exported for this run. Check the inputs and run it again.</string>
     <string name="st_cage_dia" formatted="false">Stirrup cage bar diameter (mm), optional, blank = no schedule row</string>
     <string name="st_step_dia" formatted="false">Step bar diameter (mm), optional, blank = no step bars</string>
@@ -3398,7 +3409,13 @@
     <string name="hordi_load_combination_label">Load combination</string>
     <string name="hordi_card_rib_reinforcement">Rib reinforcement (engine result)</string>
     <string name="hordi_card_shear">Shear (concrete-only basis)</string>
-    <string name="hordi_card_drawing_not_issued">Reinforcement drawing not issued</string>
+    <string name="hordi_card_drawing_scope">What the drawing carries</string>
+    <string name="hordi_row_drawn">Drawn</string>
+    <string name="hordi_row_not_drawn">Not drawn</string>
+    <string name="hordi_row_across_ribs">Across ribs</string>
+    <string name="hordi_drawing_drawn_detail">One panel: the ribs both ways, the rib elevation, the T-section with the adopted main bars, the mark callouts and a bar schedule</string>
+    <string name="hordi_drawing_not_drawn_detail">Links (link spacing is not computed), anchorage, laps, support-strip steel, solid-zone steel and topping mesh</string>
+    <string name="hordi_drawing_across_ribs_detail">The ribs spanning the other direction are drawn as concrete only and marked not designed</string>
     <string name="hordi_card_panel_takeoff_na">Partial panel takeoff not available</string>
     <string name="hordi_row_failed_check">Failed check</string>
     <string name="hordi_row_status">Status</string>
@@ -3441,35 +3458,6 @@
     <string name="beam_bent_anchorage_format">%1$d mm</string>
     <string name="beam_bent_stirrups_note">The stirrups are designed for the shear the bent bars leave. The 45° angle is a choice made by this app; the code allows 30° or more.</string>
     <string name="beam_bent_none">No bar is bent: under the code rules no bottom bar is free to bend (one third and at least two stay straight, the bars left must carry the moment, spacing not above d).</string>
-    <!-- Beam input page: the four input tabs, the live section sketch, and the stirrup and splice read-outs. -->
-    <string name="beam_tab_main_bars">Main bars</string>
-    <string name="beam_tab_stirrups">Stirrups</string>
-    <string name="beam_tab_additional">Additional</string>
-    <string name="beam_tab_lap_splice">Lap splice</string>
-    <string name="beam_stirrups_uniform">Uniform distribution</string>
-    <string name="beam_stirrups_uniform_undesigned">Design the beam: the spacing comes out of the shear design.</string>
-    <string name="beam_stirrups_uniform_equal">One spacing for the whole span.</string>
-    <string name="beam_stirrups_uniform_differ">The zone spacings differ, so the distribution is not uniform.</string>
-    <string name="beam_stirrups_design_first">Design the beam to see the stirrup diameter, spacing and legs.</string>
-    <string name="beam_stirrups_readout_label">Stirrup</string>
-    <string name="beam_stirrups_readout">\u00d8%1$d @ %2$d mm, %3$d legs</string>
-    <string name="beam_stirrups_support_label">Spacing at the support</string>
-    <string name="beam_stirrups_midspan_label">Spacing at mid-span</string>
-    <string name="beam_stirrups_zone_row">\u00d8%1$d @ %2$d mm, %3$d mm long</string>
-    <string name="beam_stirrups_nominal">The demand did not exceed the concrete capacity, so this is the code maximum spacing and not a spacing the stirrups were sized for.</string>
-    <string name="beam_stirrups_from_design">The diameter, the spacing and the legs come from the shear design. Nothing in this tab is typed.</string>
-    <string name="beam_additional_cover">Cover to the stirrup</string>
-    <string name="beam_additional_cover_why">Not an input on this page yet: the design takes the cover from the code rule inside the engine and the result does not report it, so a cover typed here would not reach the design. The drawing and the sketch use the cover the sheet uses.</string>
-    <string name="beam_lap_design_first">Design the beam to see the development and lap lengths.</string>
-    <string name="beam_lap_ld">Development length Ld</string>
-    <string name="beam_lap_length">Lap length</string>
-    <string name="beam_lap_basis">Both are the ECP tension values for the bottom bar, computed for the case this app covers; this is not a Class A or Class B splice choice.</string>
-    <string name="beam_lap_not_computed">Not computed for %1$s: the formula needs the cylinder strength fc\', and the input on this page is not confirmed to be fc\'.</string>
-    <string name="beam_sketch_section">Section A-A</string>
-    <string name="beam_sketch_elevation">Elevation</string>
-    <string name="beam_sketch_enter_dimensions">Enter the width, the depth and the span to draw the section.</string>
-    <string name="beam_sketch_bars_after_design">The bars, the stirrups and the cover appear once the beam is designed.</string>
-    <string name="beam_sketch_cut_at_midspan">Section A-A is taken at mid-span.</string>
     <string name="column_view_all">All</string>
     <string name="column_view_side">Side view</string>
     <string name="column_view_section">Section</string>
@@ -3527,6 +3515,8 @@
     <string name="fs_warnings_title">Warnings</string>
     <string name="pile_calc_steps_title">Pile Calculation Steps</string>
     <string name="pile_bbs_title">Pile Bar Bending Schedule</string>
+    <string name="pile_quantities_ratio_estimate">Quantities are a ratio estimate, not designed reinforcement</string>
+    <string name="pile_layout_check_not_run">The cap-holds-the-pile-layout check did not run: the spacing or the pattern is not on this result</string>
     <string name="pile_boq_title">Pile Bill of Quantities</string>
     <string name="pile_status_failed">Design is NOT SAFE</string>
     <string name="pile_dragload">Dragload per pile (negative skin friction)</string>
@@ -3862,6 +3852,8 @@
     <string name="frame_slender_bracing_minor_label">Out-of-plane direction: braced or unbraced (perpendicular to the frame)</string>
     <string name="frame_slender_bracing_minor_note">A plane frame designs the in-plane axis. The other direction is declared here and checked against the same two tables; where it is not evaluated, or is above the limit, the column carries no verdict.</string>
     <string name="frame_slender_out_of_plane_he_label">Out-of-plane He (mm)</string>
+    <string name="frame_member_he_required">Required: the steel design has no buckling length without it</string>
+    <string name="frame_member_he_required_missing">Enter the out-of-plane buckling length in mm before saving</string>
     <string name="frame_slender_out_not_entered">Out of plane: not evaluated - enter the effective length for this direction</string>
     <string name="frame_slender_out_of_plane_fmt">Out of plane: He = %1$.0f mm, b = %2$.0f mm, lambda_b = %3$.1f (short limit %4$.0f, Table 6-7; maximum %5$.0f, Table 6-8)</string>
     <string name="frame_slender_out_short">Out-of-plane direction: short column</string>
@@ -4011,4 +4003,30 @@
     <string name="boqws_price_value">The rate</string>
     <string name="boqws_price_old_date">The day it was priced (yyyy-mm-dd)</string>
     <string name="beam_crack_width_not_run">Crack width: not run. The page does not ask for the exposure class, and the Table 4-12 limit is set by exposure (0.30, 0.20, 0.15, 0.10 mm), so there is no limit to compare a width against here.</string>
+    <string name="rebar_crack_form">wk = beta x s_rm x eps_sm, ECP 203 Table 4-12 limit by exposure class</string>
+    <string name="rebar_section_width">Section width b (mm)</string>
+    <string name="rebar_section_depth">Section depth h (mm)</string>
+    <string name="rebar_effective_depth">Effective depth d (mm)</string>
+    <string name="rebar_steel_area">Tension steel As (mm2)</string>
+    <string name="rebar_service_moment">Service moment (kN.m)</string>
+    <string name="rebar_exposure_class">Exposure class (Table 4-11)</string>
+    <string name="rebar_crack_result_row">Crack width w_k = %1$s mm, limit %2$s mm: %3$s</string>
+    <string name="rebar_crack_not_run_row">Crack width: not run - %1$s</string>
+    <string name="rebar_crack_reason_no_steel">no tension steel entered, so there is no bar to stress</string>
+    <string name="rebar_crack_reason_no_depth">the effective depth is missing or deeper than the section</string>
+    <string name="rebar_crack_reason_zero_moment">the service moment is zero, so the section has no crack to measure</string>
+    <string name="rebar_crack_reason_no_class">the exposure class is not entered, so the Table 4-12 limit is unknown</string>
+    <string name="rebar_crack_reason_out_of_scope">this tool does not apply the ECP crack-width clause to this code</string>
+    <string name="rebar_crack_reason_not_recorded">no result yet</string>
+    <string name="rebar_exposure_first">First - protected</string>
+    <string name="rebar_exposure_second">Second - unprotected</string>
+    <string name="rebar_exposure_third">Third - harmful factors</string>
+    <string name="rebar_exposure_fourth">Fourth - damage to steel</string>
+    <string name="frame_more_actions">More actions</string>
+    <string name="frame_model_summary">Frame model</string>
+    <!-- Scope of the isolated footing's punching check. The engine states it on every isolated result; the page
+         prints this resource and the exported report prints the engine's English sentence. -->
+    <string name="footing_punching_interior_only">The punching check covers an interior column; an edge or corner column is not checked here.</string>
+    <string name="beam_crack_width">Crack width (ECP 203 Table 4-12)</string>
+    <string name="beam_exposure_class">Exposure class of the tension surface (ECP 203 Table 4-12)</string>
 </resources>

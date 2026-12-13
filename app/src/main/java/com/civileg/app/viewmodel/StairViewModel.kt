@@ -23,6 +23,8 @@ import javax.inject.Inject
 import com.civileg.app.domain.calculations.base.StairAnalysisStatus
 import com.civileg.app.domain.calculations.base.StairSupportCondition
 import com.civileg.app.utils.LocaleHelper
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @HiltViewModel
 class StairViewModel @Inject constructor(
@@ -105,7 +107,7 @@ class StairViewModel @Inject constructor(
             _isLoading.value = true
             pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
             try {
-                val res = calculatorEngine.designStaircase(
+                val res = withContext(Dispatchers.Default) { calculatorEngine.designStaircase(
                     type = type,
                     span = span,
                     riser = riser,
@@ -121,7 +123,7 @@ class StairViewModel @Inject constructor(
                     landingWidthMm = landingWidthMm, landingThicknessMm = landingThicknessMm,
                     manualMainDia = manualMainDia, manualMainSpacing = manualMainSpacing,
                     manualTopDia = manualTopDia, manualTopSpacing = manualTopSpacing
-                )
+                ) }
                 
                 // Validate result for engineering consistency
                 val report = CalculationValidator.validateStair(res)
@@ -285,6 +287,35 @@ class StairViewModel @Inject constructor(
             scope = viewModelScope,
             onComplete = onComplete
         )
+    }
+
+    /**
+     * The record of a refusal: the one page an engineer can hand over when the app declines the case. Null for any
+     * design-usable result - this path is not a way round the design export, and [StairResultGate] decides.
+     */
+    fun exportRefusalRecord(context: android.content.Context, onComplete: (java.io.File?) -> Unit) {
+        val currentResult = _result.value
+        val record = currentResult?.let { com.civileg.app.domain.calculations.stair.StairRefusalRecord.of(it) }
+        if (record == null) {
+            onComplete(null)
+            return
+        }
+        viewModelScope.launch {
+            _isExporting.value = true
+            try {
+                val file = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    val directory = context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS)
+                        ?: context.cacheDir
+                    directory.mkdirs()
+                    com.civileg.app.utils.exporters.StairRefusalRecordPdf.write(
+                        record, java.io.File(directory, "Stair_Refusal_${System.currentTimeMillis()}.pdf")
+                    )
+                }
+                onComplete(file)
+            } finally {
+                _isExporting.value = false
+            }
+        }
     }
 
     fun exportToPdf(context: android.content.Context, onComplete: (java.io.File?) -> Unit) {

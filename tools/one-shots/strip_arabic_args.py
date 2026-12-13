@@ -1,3 +1,8 @@
+"""One-shot migration, kept for the record. Not a check: it rewrites files and reports nothing.
+
+Run once in 2025 to strip Arabic arguments out of t(...) calls. Kept because it records what the
+conversion did, not because anything should run it again.
+"""
 import pathlib
 
 def strip_t_calls(filepath):

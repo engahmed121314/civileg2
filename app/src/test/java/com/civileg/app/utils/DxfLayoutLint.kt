@@ -62,7 +62,7 @@ object DxfLayoutLint {
 
     class Parsed(val texts: List<TextItem>, val lines: List<Seg>, val circles: List<Circle>, val polys: List<Poly>)
 
-    enum class Kind { OVERLAP, OUTSIDE_SHEET, TITLE_BLOCK, LINE_CROSSES_TEXT }
+    enum class Kind { OVERLAP, OUTSIDE_SHEET, TITLE_BLOCK, LINE_CROSSES_TEXT, MISSING_STRUCTURE }
 
     data class Issue(val kind: Kind, val message: String) {
         override fun toString(): String = "${kind.name}: $message"
@@ -226,6 +226,42 @@ object DxfLayoutLint {
     fun lint(p: Parsed): List<Issue> {
         val issues = ArrayList<Issue>()
         val texts = p.texts
+
+        // 0. What the four checks below have to look at. Every one of them is a loop over a collection filtered
+        //    out of the drawing - the texts, the sheet border, the title-block polygons, the title-block lines - and
+        //    a loop over nothing records nothing. A sheet that stops emitting its frame therefore comes back with
+        //    an empty issue list, which is exactly what a sheet that was examined and found correct comes back with.
+        //    The frame every sheet is drawn with (DxfExporter.addSheetFrame) writes one closed SHEET border, one
+        //    closed four-point TITLE block and three TITLE lines, so a drawing that carries one of the first two
+        //    without the other is a sheet whose frame stopped being emitted, and a drawing with no text at all has
+        //    nothing for any of the four checks to read.
+        if (texts.isEmpty()) {
+            issues += Issue(
+                Kind.MISSING_STRUCTURE,
+                "no text entity in the drawing: the overlap, border, title-block and crossing checks examined nothing"
+            )
+        }
+        val hasBorder = p.polys.any { it.layer.equals("SHEET", true) && it.closed }
+        val hasTitleBlock = p.polys.any { it.layer.equals("TITLE", true) && it.closed && it.pts.size == 4 }
+        val hasTitleLine = p.lines.any { it.layer.equals("TITLE", true) }
+        if (hasBorder && !hasTitleBlock) {
+            issues += Issue(
+                Kind.MISSING_STRUCTURE,
+                "a closed SHEET border with no closed four-point TITLE block: the title-block checks examined nothing"
+            )
+        }
+        if (hasBorder && !hasTitleLine) {
+            issues += Issue(
+                Kind.MISSING_STRUCTURE,
+                "a closed SHEET border with no TITLE-layer line: the title-block divider check examined nothing"
+            )
+        }
+        if (hasTitleBlock && !hasBorder) {
+            issues += Issue(
+                Kind.MISSING_STRUCTURE,
+                "a closed four-point TITLE block with no closed SHEET border: the sheet-border check examined nothing"
+            )
+        }
 
         // 1. Text over text.
         for (a in texts.indices) {

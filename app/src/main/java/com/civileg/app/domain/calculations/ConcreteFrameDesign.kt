@@ -112,6 +112,7 @@ object ConcreteFrameDesign {
             forcesFromEnvelope = envelope != null,
             isSafe = column.isSafe,
             warnings = column.warnings,
+            warningsEn = column.warningsEn,
             codeNotes = column.codeNotes,
             column = column
         )
@@ -213,6 +214,7 @@ object ConcreteFrameDesign {
             stirrupSpacing = stirrupSpacing,
             stirrupLegs = shear.legs,
             vuCapacity = vuCap,
+            basis = "${code.version}; flexure and shear only, deflection and crack width not checked",
             momentUtilization = momentUtil,
             shearUtilization = shearUtil,
             governingMomentCombination = envelope?.governingMomentCombination ?: "",

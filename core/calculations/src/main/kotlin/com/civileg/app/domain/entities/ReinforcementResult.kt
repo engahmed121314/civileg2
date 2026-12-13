@@ -35,9 +35,31 @@ data class ReinforcementResult(
      * TRUE when no singly reinforced area carries the demand, or the area that would does not fit the width:
      * the section needs compression steel or a larger section, and [astRequired] carries the capped area, not a minimum.
      */
-    val compressionSteelRequired: Boolean = false
+    val compressionSteelRequired: Boolean = false,
+    /**
+     * FALSE when the engine refused this row: there is no bar arrangement to print. [barString] then reports
+     * [placementProblem] in place of a count, so no sheet, schedule or screen prints a bar row the design did not make.
+     */
+    val placeable: Boolean = true,
+    /** Why the row was refused, in the engine's words. Printed in place of a bar count. */
+    val placementProblem: String? = null
 ) : Parcelable, UtilizationBearing {
-    val barString: String get() = if (numberOfBars > 0) "${numberOfBars}Ø${barDiameter.toInt()}" else if (spacing > 0) "${(1000/spacing).toInt()}Ø${barDiameter.toInt()}/m" else description
+    /**
+     * The bar row as it prints. It never reads [description]: that field carries the engine's own wording, and a row
+     * with no count and no spacing used to print it as a designed schedule. A row with neither prints [NOT_DESIGNED],
+     * never an empty string, because a blank bar row reads as a page that lost its steel.
+     */
+    val barString: String get() = when {
+        !placeable -> placementProblem ?: NOT_DESIGNED
+        numberOfBars > 0 -> "${numberOfBars}Ø${barDiameter.toInt()}"
+        spacing > 0 -> "${(1000/spacing).toInt()}Ø${barDiameter.toInt()}/m"
+        else -> placementProblem ?: NOT_DESIGNED
+    }
+
+    companion object {
+        /** What a row with neither a bar arrangement nor a refusal reason prints. */
+        const val NOT_DESIGNED = "not designed"
+    }
 
     val safetyStatus: String
         get() = when {

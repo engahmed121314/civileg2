@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
@@ -63,6 +64,8 @@ fun PileFoundationScreen(
 ) {
     val context = LocalContext.current
     val result by viewModel.result.observeAsState()
+    val bbsEntries by viewModel.bbsEntries.collectAsState()
+    val boqRows by viewModel.boqRows.collectAsState()
     val isLoading by viewModel.isLoading.observeAsState(false)
     val isExporting by viewModel.isExporting.observeAsState(false)
     val error by viewModel.error.observeAsState()
@@ -682,21 +685,23 @@ fun PileFoundationScreen(
                 if (res.calculationSteps.isNotEmpty()) {
                     item { CalculationStepsCard(res.calculationSteps, title = stringResource(R.string.pile_calc_steps_title)) }
 
-                    val bbsEntries = runCatching {
-                        BbsGenerator.generatePileBbs("PG1", res)
-                    }.getOrDefault(emptyList())
                     if (bbsEntries.isNotEmpty()) {
                         item { BbsTableCard(bbsEntries, title = stringResource(R.string.pile_bbs_title)) }
                     }
 
-                    val boqRows = runCatching {
-                        BoqEstimator.pileRows(
-                            res, "PG1",
-                            viewModel.excavationDepthM, viewModel.workingSpaceM, viewModel.blindingThicknessM
-                        )
-                    }.getOrDefault(emptyList())
                     if (boqRows.isNotEmpty()) {
                         item { BoqTableCard(boqRows, title = stringResource(R.string.pile_boq_title)) }
+                        // One line beside the quantities, the way a unit sits beside a figure. The numbers above are a
+                        // ratio estimate, not designed reinforcement, and a reader has to see that where they read them.
+                        if (!res.steelIsDesigned) {
+                            item {
+                                AppText(
+                                    stringResource(R.string.pile_quantities_ratio_estimate),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
                     }
                 }
                 item {
@@ -810,6 +815,15 @@ fun PileFoundationScreen(
                         icon = Icons.Default.GridView
                     ) {
                         ResultRow(stringResource(R.string.pile_pattern), "${group.pattern} (${group.numberOfPiles} piles)")
+                        // The layout check reads the spacing and the pattern off the result. When the record does not carry
+                        // them, the check did not run, and that is said here rather than left looking passed.
+                        if (res.pileSpacingMm <= 0.0 || res.pilePattern.isBlank()) {
+                            AppText(
+                                stringResource(R.string.pile_layout_check_not_run),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                         ResultRow(stringResource(R.string.rebar_excess_mod), "${"%.3f".format(group.efficiencyFactor)}")
                         ResultRow(stringResource(R.string.pile_indiv_cap), "${"%.1f".format(group.individualCapacity)} kN")
                         ResultRow(stringResource(R.string.pile_group_cap), "${"%.1f".format(group.groupCapacity)} kN")
@@ -978,6 +992,9 @@ fun PileFoundationScreen(
                         selectedViewMode = selectedViewMode,
                         onViewModeChanged = { selectedViewMode = it },
                         drawingContent = {
+                            // The page drawing, not the export sheet: the sheet is the deliverable and carries every
+                            // view at once with the notes band under it, which is what made it unreadable as a page
+                            // preview. The drawing here is the one the engineer reads, with the chips choosing the view.
                             ProfessionalPileDrawing(
                                 pileDiameter = res.pileDiameterMm,
                                 pileLength = res.pileLengthM,

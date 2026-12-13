@@ -9,6 +9,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -117,7 +118,10 @@ class DesignPagesUiTest {
         // Top bar title is only composed if the drawing tab rendered.
         rule.onNodeWithText(arString(R.string.frame_title)).assertIsDisplayed()
 
-        // The results tab must also render at empty/default state.
+        // The results surface must also render at empty/default state. This page opens its results as a tab - the
+        // last of the five it carries - by the label it prints on that tab, so the tab is scrolled into the row and
+        // pressed by its own text.
+        scrollToText(arString(R.string.frame_tab_results))
         rule.onNodeWithText(arString(R.string.frame_tab_results)).performClick()
         rule.waitForIdle()
         rule.onNodeWithText(arString(R.string.frame_title)).assertIsDisplayed()

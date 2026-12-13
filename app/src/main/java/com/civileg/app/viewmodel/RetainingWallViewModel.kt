@@ -20,6 +20,8 @@ import com.civileg.app.domain.entities.GenericSafetyCheck
 import com.civileg.app.domain.calculations.InputGuard
 import javax.inject.Inject
 import com.civileg.app.utils.LocaleHelper
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @HiltViewModel
 class RetainingWallViewModel @Inject constructor(
@@ -82,7 +84,7 @@ class RetainingWallViewModel @Inject constructor(
             this@RetainingWallViewModel.wallLengthM = wallLengthM
             pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
             try {
-                val res = calculatorEngine.designRetainingWall(
+                val res = withContext(Dispatchers.Default) { calculatorEngine.designRetainingWall(
                     height = height,
                     soilDensity = soilDensity,
                     frictionAngle = frictionAngle,
@@ -91,7 +93,7 @@ class RetainingWallViewModel @Inject constructor(
                     fy = fy,
                     preferredDiameter = preferredDiameter,
                     code = code
-                )
+                ) }
                 
                 // Validate Retaining Wall
                 val report = CalculationValidator.validateRetainingWall(res)

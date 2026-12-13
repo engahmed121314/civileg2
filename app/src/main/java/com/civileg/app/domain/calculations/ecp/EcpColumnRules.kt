@@ -159,6 +159,20 @@ object EcpColumnRules {
         return max(base, 0.0060 * actualArea)
     }
 
+    /**
+     * ECP 203-2025 Eq 4-12-a solved for the steel it demands, mm2: As = (Pu - 0.35 fcu Ac) / (0.67 fy - 0.35 fcu), with fy
+     * taken at its 420 N/mm2 ceiling. Positive infinity when the steel gain per mm2 is not positive, which is the case the
+     * equation cannot answer.
+     *
+     * One definition, so the engine's guard and the test that pins it cannot drift apart. The engine's branch is a guard
+     * rather than a live rule: the comment at its call site carries the two pairs that show it.
+     */
+    fun eq412aAxialSteelDemand(puN: Double, fcuMpa: Double, concreteAreaMm2: Double, fyMpa: Double): Double {
+        val perMm2 = 0.67 * minOf(fyMpa, 420.0) - 0.35 * fcuMpa
+        return if (perMm2 > 0.0) max(0.0, (puN - 0.35 * fcuMpa * concreteAreaMm2) / perMm2)
+        else Double.POSITIVE_INFINITY
+    }
+
     /** Ties: spacing <= min(15 x smallest long. bar dia, 200 mm). */
     fun tieMaxSpacing(smallestBarDia: Double): Double = min(15.0 * smallestBarDia, 200.0)
 

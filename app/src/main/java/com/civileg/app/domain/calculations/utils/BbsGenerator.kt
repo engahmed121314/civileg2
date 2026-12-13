@@ -1236,7 +1236,10 @@ object BbsGenerator {
     /**
      * AI Waste Minimization (Bin Packing Algorithm)
      */
-    fun optimizeCutting(entries: List<BbsEntry>, stockLength: Double = 12000.0): String {
+    fun optimizeCutting(
+        entries: List<BbsEntry>,
+        stockLength: Double = com.civileg.app.domain.calculations.detailing.StockLength.DEFAULT_MM
+    ): String {
         InputGuard.positive("stockLength", stockLength)
         InputGuard.inRange("stockLength", stockLength, 6000.0, 18000.0)  // mm — standard bar lengths
 

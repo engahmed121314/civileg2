@@ -110,8 +110,9 @@ class ECPAdvancedBeam {
         // beam, and this engine designs ordinary beams only. It refuses rather than design one as ordinary, because
         // the sheet it would print would look complete for a member the code sends to a strut-and-tie method.
         // d is the same depth - 50 mm the flexure and shear below use.
-        val deepRatio = BeamDeepClassification.ratio(BeamDeepClassification.spanMm(beamType), depth - 50.0)
-        require(deepRatio > BeamDeepClassification.LIMIT) { BeamDeepClassification.refusal(deepRatio) }
+        val deepVerdict = BeamDeepClassification.classify(DesignCode.ECP, beamType, depth, depth - 50.0)
+        require(deepVerdict.hasDepth) { BeamDeepClassification.noDepth(deepVerdict) }
+        require(!deepVerdict.isDeep) { BeamDeepClassification.refusal(deepVerdict) }
 
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
@@ -198,9 +199,9 @@ class ECPAdvancedBeam {
     // ═══════════════════════════════════════════════════════════════════
 
     /** ECP 203-2025 clause 6-3-1-8: which of the two printed equations applies to the section. */
-    enum class FlangeEquation(val divisor: Double, val clauseRef: String) {
-        T_SECTION(5.0, "Eq [6-27a]"),
-        L_SECTION(10.0, "Eq [6-27b]")
+    enum class FlangeEquation(val divisor: Double, val slabTermFactor: Double, val clauseRef: String) {
+        T_SECTION(5.0, 16.0, "Eq [6-27a]"),
+        L_SECTION(10.0, 6.0, "Eq [6-27b]")
     }
 
     /** ECP 203-2025 clause 6-3-1-8: the continuity case that sets L2, the distance between contraflexure points. */
@@ -215,8 +216,11 @@ class ECPAdvancedBeam {
 
     /**
      * Effective flange width of a T- or L-section: ECP 203-2025 clause 6-3-1-8.
-     * The printed clause gives two equations, each the smaller of 16 t_s + b and L2/divisor + b, with b
-     * the web width and t_s the slab thickness; the divisors are 5 in Eq [6-27a] and 10 in Eq [6-27b].
+     * The printed clause gives two equations, each the smaller of a slab term and a span term, with b the
+     * web width and t_s the slab thickness: Eq [6-27a] for a T section takes the smaller of 16 t_s + b and
+     * L2/5 + b, and Eq [6-27b] for an L section takes the smaller of 6 t_s + b and L2/10 + b. Both the
+     * slab coefficient and the divisor change with the shape; only the divisor did here until now, which
+     * gave an L section the T section's 16 t_s.
      * This engine applies Eq [6-27a] to a T section and Eq [6-27b] to an L section, the pairing the sheet
      * reads as with the divisors in that order.
      * L2 is the distance between the two points of contraflexure: the span where the beam is simply
@@ -244,17 +248,17 @@ class ECPAdvancedBeam {
         }
         val l2 = spanMm * continuity.l2Factor
         val bySpan = l2 / equation.divisor + webWidth
-        val byFlange = 16.0 * flangeThickness + webWidth
+        val byFlange = equation.slabTermFactor * flangeThickness + webWidth
         val byAdjacent = webWidth + adjacentBeamsSpacingMm / 2.0
         val candidates = listOf(
             "b" to flangeWidth,
             "L2/${equation.divisor.toInt()}+b" to bySpan,
-            "16ts+b" to byFlange,
+            "${equation.slabTermFactor.toInt()}ts+b" to byFlange,
             "b+s/2" to byAdjacent
         )
         val value = candidates.minOf { it.second }
         val governing = candidates.filter { it.second == value }.joinToString(" and ") { it.first }
-        val note = "b_eff = min(b, L2/${equation.divisor.toInt()}+b, 16ts+b, b+s/2) = min(" +
+        val note = "b_eff = min(b, L2/${equation.divisor.toInt()}+b, ${equation.slabTermFactor.toInt()}ts+b, b+s/2) = min(" +
             "%.0f, %.0f, %.0f, %.0f) = %.0f mm (governed by %s)".format(
                 flangeWidth, bySpan, byFlange, byAdjacent, value, governing
             )
@@ -571,7 +575,7 @@ class ECPAdvancedBeam {
         val d = totalDepth - COVER - dShiftMm   // dShiftMm: steel centroid shift when the bars need >1 row
         val Mu = maxMoment * 1e6
 
-        // ── عرض الشفة الفعال لكمرة L حسب ECP 203-2025 البند 6-3-1-8، مع.[6-27a] ──
+        // ── عرض الشفة الفعال لكمرة L حسب ECP 203-2025 البند 6-3-1-8، مع.[6-27b] ──
         val span = when (beamType) {
             is BeamType.SimplySupported -> beamType.span
             is BeamType.Fixed -> beamType.span

@@ -3,6 +3,7 @@ package com.civileg.app.ui.compose.screens
 import androidx.compose.foundation.layout.fillMaxSize
 import com.civileg.app.ui.compose.components.SafetyChecksCard
 import com.civileg.app.domain.calculations.base.FootingBarSpacingCeiling
+import com.civileg.app.domain.calculations.ecp.ECPFooting
 import com.civileg.app.ui.compose.components.cardRow
 import com.civileg.app.ui.responsive.dimens
 
@@ -98,6 +99,16 @@ fun FootingScreen(
     // The report's findings, in the same words the report prints.
     val validationReport by viewModel.validationReport.observeAsState()
     val solvedInputs by viewModel.solvedInputs.observeAsState()
+    // The dowel bond length is formed from this design's own fcu, fy and dowel diameter; null when the code has
+    // no compression equation or no dowel was entered, and the dowel panel then says not computed.
+    val dowelDev = solvedInputs?.let { si ->
+        com.civileg.app.domain.calculations.base.FootingDowelDevelopment.forDowel(
+            code = si.code,
+            fcuMpa = si.fcu,
+            fyMpa = si.fy,
+            dowelDiaMm = si.column?.barDiaMm ?: 0.0
+        )
+    }
     val isLoading by viewModel.isLoading.observeAsState(false)
     val isExporting by viewModel.isExporting.observeAsState(false)
     val projects by projectViewModel.allProjects.observeAsState(emptyList())
@@ -620,10 +631,19 @@ fun FootingScreen(
                             // The combined footing repeats each column's punching reason in assessmentIncomplete with a "Column 1:"
                             // tag. That reason is already on the Punching Shear row, so the tagged copy is not printed twice; a
                             // result-level reason no check carries (the ECP rigid-footing condition, 6-7-3-2) stays.
-                            notes = res.assessmentIncomplete.orEmpty().filterNot { note ->
-                                val body = note.substringAfter(": ", note)
-                                res.safetyChecks.any { it.notAssessed && body == it.reason.orEmpty() && body.isNotBlank() }
-                            }
+                            notes = res.assessmentIncomplete.orEmpty()
+                                .filterNot { note ->
+                                    val body = note.substringAfter(": ", note)
+                                    res.safetyChecks.any { it.notAssessed && body == it.reason.orEmpty() && body.isNotBlank() }
+                                }
+                                // The engine states a note in English because the report it also feeds is English. The
+                                // page is not English: a note this page knows is printed in the page's own language, and
+                                // a note it does not know is printed as the engine wrote it rather than dropped.
+                                .map { note ->
+                                    if (note == ECPFooting.PUNCHING_INTERIOR_ONLY)
+                                        stringResource(R.string.footing_punching_interior_only)
+                                    else note
+                                }
                         )
                     }
                 }
@@ -746,6 +766,11 @@ fun FootingScreen(
                                     soilPressureMin = res.soilPressure,
                                     column = solvedInputs?.column,
                                     fyMpa = solvedInputs?.fy ?: 0.0,
+                                    excavationDepthM = solvedInputs?.excavationDepthM ?: 0.0,
+                                    workingSpaceM = solvedInputs?.workingSpaceM ?: 0.0,
+                                    blindingThicknessM = solvedInputs?.blindingThicknessM ?: 0.0,
+                                    dowelLengthMm = dowelDev?.lengthMm,
+                                    dowelClause = dowelDev?.clause,
                                     viewMode = selectedViewMode,
                                     resultSummary = footingDrawingSummary(res),
                                     modifier = Modifier.fillMaxWidth()
@@ -826,6 +851,11 @@ fun FootingScreen(
                             soilPressureMin = res.soilPressure,
                             column = solvedInputs?.column,
                             fyMpa = solvedInputs?.fy ?: 0.0,
+                            excavationDepthM = solvedInputs?.excavationDepthM ?: 0.0,
+                            workingSpaceM = solvedInputs?.workingSpaceM ?: 0.0,
+                            blindingThicknessM = solvedInputs?.blindingThicknessM ?: 0.0,
+                            dowelLengthMm = dowelDev?.lengthMm,
+                            dowelClause = dowelDev?.clause,
                             viewMode = 0,
                             resultSummary = footingDrawingSummary(res),
                             modifier = Modifier.fillMaxWidth()

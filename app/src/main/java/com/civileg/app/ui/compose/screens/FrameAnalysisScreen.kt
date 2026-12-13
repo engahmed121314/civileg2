@@ -127,6 +127,9 @@ fun FrameAnalysisScreen(
     // Hoisted so the BMD/SFD/AFD chips are shown only where diagrams are actually drawn (view tab).
     var editorMode by rememberSaveable { mutableIntStateOf(0) }
     val selectedMemberId by viewModel.selectedMemberId.observeAsState()
+    // The frames page's own member card, opened by a tap on a member on the drawing. It reads the member and the two
+    // design results this page already observes, so nothing is translated and no second copy of the card exists.
+    var expandedCard by remember { mutableStateOf<FrameMemberCardModel?>(null) }
     val concreteResults by viewModel.concreteResults.observeAsState(emptyList())
     val steelResults by viewModel.steelResults.observeAsState(emptyList())
     val projects by projectViewModel.allProjects.observeAsState(emptyList())
@@ -161,6 +164,16 @@ fun FrameAnalysisScreen(
     // Show errors
     LaunchedEffect(errorMsg) {
         errorMsg?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
+    }
+
+    /** The card for one member: its design result if the engine produced one, and the member itself either way. */
+    fun memberCardFor(memberId: Int): FrameMemberCardModel? {
+        val member = members.firstOrNull { it.id == memberId } ?: return null
+        return FrameMemberCardModel(
+            member = member,
+            concrete = concreteResults.firstOrNull { it.memberId == memberId },
+            steel = steelResults.firstOrNull { it.memberId == memberId }
+        )
     }
 
     val pillScope = rememberCoroutineScope()
@@ -349,12 +362,26 @@ fun FrameAnalysisScreen(
                         modifier = Modifier.fillMaxSize(),
                         nodes, members, memberLoads, nodalLoads, result, diagramType, selectedMemberId, modelLoadVersion, viewModel,
                         activeResultView = activeResultView,
-                        editorMode = editorMode, onEditorModeChange = { editorMode = it }
+                        editorMode = editorMode, onEditorModeChange = { editorMode = it },
+                        onMemberTap = { memberId ->
+                            viewModel.setSelectedMember(memberId)
+                            expandedCard = memberCardFor(memberId)
+                        }
                     )
                     1 -> NodesTab(nodes, members, viewModel)
                     2 -> MembersTab(nodes, members, settingsVal, viewModel)
                     3 -> LoadsTab(nodes, members, nodalLoads, memberLoads, viewModel)
                     4 -> ResultsTab(result, concreteResults, steelResults, selectedMemberId, viewModel)
+                }
+                // The member card over the page content: the frames page's card, unchanged, so a member can be read
+                // here the way it is read there. A tap still selects the member for the results tab as well.
+                val expanded = expandedCard
+                if (expanded != null) {
+                    FrameMemberExpandedCard(
+                        card = expanded,
+                        nodes = nodes,
+                        onDismiss = { expandedCard = null }
+                    )
                 }
             }
         }
@@ -428,7 +455,7 @@ fun FrameAnalysisScreen(
 // Save / Open dialogs
 // ============================================================================
 @Composable
-private fun FrameSaveDesignDialog(
+internal fun FrameSaveDesignDialog(
     projects: List<Project>,
     defaultName: String,
     initialProjectId: Long,
@@ -504,7 +531,7 @@ private fun FrameSaveDesignDialog(
 }
 
 @Composable
-private fun FrameOpenDesignDialog(
+internal fun FrameOpenDesignDialog(
     designs: List<Design>,
     projects: List<Project>,
     onDismiss: () -> Unit,
@@ -573,7 +600,8 @@ private fun DrawingTab(
     viewModel: FrameAnalysisViewModel,
     activeResultView: FrameViewType = FrameViewType.BMD,
     editorMode: Int,
-    onEditorModeChange: (Int) -> Unit
+    onEditorModeChange: (Int) -> Unit,
+    onMemberTap: (Int) -> Unit = {}
 ) {
     var viewMode by remember { mutableIntStateOf(0) }
     val slabs by viewModel.slabs.observeAsState(emptyList())
@@ -797,12 +825,19 @@ private fun DrawingTab(
                 result = result,
                 diagramType = diagramType,
                 selectedMemberId = selectedMemberId,
-                onMemberTap = { viewModel.setSelectedMember(it) },
+                onMemberTap = { memberId ->
+                    viewModel.setSelectedMember(memberId)
+                    onMemberTap(memberId)
+                },
                 viewMode = viewMode,
                 frameView = activeResultView
             )
 
             // Before a model exists the canvas has nothing to draw, so the start screen is what the user meets there.
+            // No placement button on this page: its canvas is the read-only drawing view, with no tool that places a
+            // member, and this screen has no route to the workspace that has one - the FrameAnalysis route hosts
+            // FrameWorkspaceScreen, so nothing hosts this page to hand it a navigation. Its panel therefore offers the
+            // two template cards it can actually honour rather than a door that opens onto the same page.
             if (nodes.isEmpty()) {
                 FrameStartPanel(
                     onPortal = {
@@ -854,7 +889,7 @@ private fun DrawingTab(
 // Tab 1: Nodes
 // ============================================================================
 @Composable
-private fun NodesTab(
+internal fun NodesTab(
     nodes: List<FrameNode>,
     members: List<FrameMember>,
     viewModel: FrameAnalysisViewModel
@@ -1052,8 +1087,18 @@ private fun NodesTab(
 // ============================================================================
 // Tab 2: Members
 // ============================================================================
+/**
+ * The out-of-plane buckling length a member editor field carries, in mm, or null when the field holds nothing usable.
+ *
+ * A steel member is saved only with this value: it is the only place the length is entered, and a steel column with no
+ * buckling length has no slenderness to check - the design says NOT ASSESSED rather than printing a capacity that
+ * reads as a pass. Zero, a negative number, a blank and anything that is not a number are all "not entered".
+ */
+internal fun steelBucklingLengthMm(text: String): Double? =
+    text.trim().toDoubleOrNull()?.takeIf { it > 0.0 }
+
 @Composable
-private fun MembersTab(
+internal fun MembersTab(
     nodes: List<FrameNode>,
     members: List<FrameMember>,
     settings: FrameAnalysisSettings,
@@ -1071,6 +1116,11 @@ private fun MembersTab(
     var editFy by remember { mutableStateOf("400") }
     var editSteelSection by remember { mutableStateOf(SteelFrameDesign.AUTO_SECTION) }
     var steelSectionExpanded by remember { mutableStateOf(false) }
+    // The out-of-plane buckling length of a steel member, kept as text like the other member inputs and required, not
+    // optional with a hidden default: a steel column with no buckling length has no slenderness to check, and the
+    // design prints NOT ASSESSED instead of a squash capacity that would read as a pass.
+    var editOutOfPlaneHe by remember { mutableStateOf("") }
+    var editOutOfPlaneHeMissing by remember { mutableStateOf(false) }
     val steelSections = remember { SteelTables.getAllSections() }
     var editingMemberId by remember { mutableStateOf<Int?>(null) }
 
@@ -1090,6 +1140,8 @@ private fun MembersTab(
             ?.takeUnless { SteelFrameDesign.isAutoSection(it) }
             ?: SteelFrameDesign.AUTO_SECTION
         steelSectionExpanded = false
+        editOutOfPlaneHe = member.outOfPlaneHeMm?.let { "%.0f".format(it) } ?: ""
+        editOutOfPlaneHeMissing = false
         showAddDialog = true
     }
 
@@ -1110,6 +1162,7 @@ private fun MembersTab(
                     editWidth = "250"; editDepth = "500"; editFcu = "25"; editFy = "400"
                     editSteelSection = SteelFrameDesign.AUTO_SECTION; editingMemberId = null
                     steelSectionExpanded = false
+                    editOutOfPlaneHe = ""; editOutOfPlaneHeMissing = false
                     showAddDialog = true
                 },
                 fillMaxWidth = false,
@@ -1305,6 +1358,30 @@ private fun MembersTab(
                             }
                         }
                         item {
+                            // Required on the steel path: the value goes to the member through the same setter the
+                            // concrete slenderness card uses, so one field feeds every check that reads it.
+                            OutlinedTextField(
+                                value = editOutOfPlaneHe,
+                                onValueChange = { editOutOfPlaneHe = it; editOutOfPlaneHeMissing = false },
+                                label = { AppText(stringResource(R.string.frame_slender_out_of_plane_he_label)) },
+                                singleLine = true,
+                                isError = editOutOfPlaneHeMissing,
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = KeyboardType.Number,
+                                    imeAction = ImeAction.Done
+                                ),
+                                supportingText = {
+                                    AppText(
+                                        stringResource(
+                                            if (editOutOfPlaneHeMissing) R.string.frame_member_he_required_missing
+                                            else R.string.frame_member_he_required
+                                        )
+                                    )
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                        item {
                             val isAutoSection = SteelFrameDesign.isAutoSection(editSteelSection)
                             if (isAutoSection) {
                                 AppText(
@@ -1354,6 +1431,13 @@ private fun MembersTab(
                         ) {
                             editSteelSection.trim()
                         } else null
+                        // A steel member is saved only with its buckling length: the field is the only place the
+                        // value is entered, so saving without it would store a member the design can only refuse.
+                        val outOfPlaneHe = steelBucklingLengthMm(editOutOfPlaneHe)
+                        if (editMaterial == FrameMaterialType.Steel && outOfPlaneHe == null) {
+                            editOutOfPlaneHeMissing = true
+                            return@AppButton
+                        }
                         if (editingMemberId != null) {
                             val existing = members.find { it.id == editingMemberId }
                             if (existing != null) {
@@ -1363,9 +1447,17 @@ private fun MembersTab(
                                     steelSectionName = steelSectionChoice,
                                     name = editName
                                 ))
+                                if (editMaterial == FrameMaterialType.Steel) {
+                                    viewModel.setMemberOutOfPlaneHe(existing.id, outOfPlaneHe)
+                                }
                             }
                         } else {
-                            viewModel.addMember(nI, nJ, editMaterial, editMemberType, concreteSec, steelSectionChoice, editName)
+                            val newMemberId = viewModel.addMember(
+                                nI, nJ, editMaterial, editMemberType, concreteSec, steelSectionChoice, editName
+                            )
+                            if (editMaterial == FrameMaterialType.Steel) {
+                                viewModel.setMemberOutOfPlaneHe(newMemberId, outOfPlaneHe)
+                            }
                         }
                         editingMemberId = null
                         showAddDialog = false
@@ -1391,7 +1483,7 @@ private fun MembersTab(
 // Tab 3: Loads
 // ============================================================================
 @Composable
-private fun LoadsTab(
+internal fun LoadsTab(
     nodes: List<FrameNode>,
     members: List<FrameMember>,
     nodalLoads: List<NodalLoad>,
@@ -1616,7 +1708,7 @@ private fun frameMemberLengthMm(memberId: Int, nodes: List<FrameNode>, members: 
 }
 
 @Composable
-private fun ResultsTab(
+internal fun ResultsTab(
     result: FrameAnalysisResult?,
     concreteResults: List<ConcreteMemberDesignResult>,
     steelResults: List<SteelMemberDesignResult>,
@@ -1695,7 +1787,7 @@ private fun CombinationSelector(
 }
 
 @Composable
-private fun ResultsTab(
+internal fun ResultsTab(
     result: FrameAnalysisResult?,
     concreteResults: List<ConcreteMemberDesignResult>,
     steelResults: List<SteelMemberDesignResult>,
@@ -1831,19 +1923,48 @@ private fun ResultsTab(
                 Card(
                     modifier = Modifier.fillMaxWidth().padding(4.dp),
                     colors = CardDefaults.cardColors(
-                        containerColor = if (sr.isSafe) Color(0xFFE8F5E9) else Color(0xFFFFEBEE)
+                        // Three states: a member whose type needs a check this route cannot run is amber, not red and
+                        // not green, because neither a pass nor a failure was computed for it.
+                        containerColor = when {
+                            !sr.assessed -> Color(0xFFFFF3E0)
+                            sr.isSafe -> Color(0xFFE8F5E9)
+                            else -> Color(0xFFFFEBEE)
+                        }
                     )
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
-                                if (sr.isSafe) Icons.Default.CheckCircle else Icons.Default.Warning,
+                                if (sr.assessed && sr.isSafe) Icons.Default.CheckCircle else Icons.Default.Warning,
                                 null,
-                                tint = if (sr.isSafe) Color(0xFF4CAF50) else Color(0xFFF44336),
+                                tint = when {
+                                    !sr.assessed -> Color(0xFFFB8C00)
+                                    sr.isSafe -> Color(0xFF4CAF50)
+                                    else -> Color(0xFFF44336)
+                                },
                                 modifier = Modifier.size(20.dp)
                             )
                             Spacer(Modifier.width(8.dp))
                             AppText(stringResource(R.string.frame_result_member_id, sr.memberName, sr.memberId), fontWeight = FontWeight.Bold)
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        // The verdict in words, so a member this route could not check never reads as a computed failure.
+                        AppText(
+                            com.civileg.app.domain.calculations.SteelVerdictText.label(sr.assessed, sr.isSafe),
+                            fontSize = AppFontSize.Small, fontWeight = FontWeight.Bold,
+                            color = when {
+                                !sr.assessed -> Color(0xFFE65100)
+                                sr.isSafe -> Color(0xFF2E7D32)
+                                else -> Color(0xFFC62828)
+                            }
+                        )
+                        if (!sr.assessed && sr.reason.isNotBlank()) {
+                            AppText(sr.reason, fontSize = AppFontSize.Caption, color = Color(0xFFE65100))
+                        }
+                        if (sr.klMm > 0.0) {
+                            // The length the compression check actually used, on the card, because it is an input the
+                            // user entered and not an assumption the engine made.
+                            AppText("KL = ${sr.klMm.toInt()} mm", fontSize = AppFontSize.Caption, color = Color.Gray)
                         }
                         Spacer(Modifier.height(4.dp))
                         AppText(stringResource(R.string.frame_selected_section, sr.selectedSection), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE65100))
@@ -1994,7 +2115,7 @@ private fun ResultsTabPreview() {
  * with the same handlers; Export PDF shows only when there are results, as the menu item did.
  */
 @Composable
-private fun FramePillBar(
+internal fun FramePillBar(
     canRun: Boolean,
     hasResults: Boolean,
     onRun: () -> Unit,
