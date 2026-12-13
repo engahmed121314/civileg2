@@ -89,7 +89,12 @@ interface WaffleSlabDesign {
         /** Set when the page refuses the case because the missing piece would make the number invalid. */
         val refusalReason: String? = null,
         /** Why no rib design was produced, on a code whose waffle page does not compute one. Null when the ribs were designed, and null on a refusal, which carries [refusalReason] instead. */
-        val ribDesignNotComputedReason: String? = null
+        val ribDesignNotComputedReason: String? = null,
+        /** The solid head plan size this design ran with, mm, stamped by the engine. A drawing reads this instead of
+         *  taking a literal, so a page cannot draw a member other than the one that was designed. 0.0 on a refusal. */
+        val solidHeadSizeMm: Double = 0.0,
+        /** The column width this design ran with, mm, stamped by the engine for the same reason. 0.0 on a refusal. */
+        val columnWidthMm: Double = 0.0
     ) {
         val hasFailedChecks: Boolean get() = safetyChecks.any { !it.passed && !it.informational }
         /** Persisted by DesignRepository.saveWaffleSlabDesign inputData.assessment. */
