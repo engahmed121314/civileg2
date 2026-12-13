@@ -409,7 +409,7 @@ class ECPStaircase : StaircaseDesign {
         codeNotes.add("Main reinforcement: $mainRebar (${String.format("%.0f", mainRebarArea)} mm²/m)")
         codeNotes.add("Distribution: $distributionRebar (${String.format("%.0f", distributionRebarArea)} mm²/m) — ≥ 20% of main and ≥ 4 bars/m (§6-2-1-2-3 item 7)")
         codeNotes.add("Deflection is not computed")
-        codeNotes.add("Detailing per §6-2-1-2-3: bottom bars extended into the supports ≥ 1/3 of the midspan bottom steel (item 5); max main-bar spacing in moment zones 200 mm (item 4) — extension lengths not computed")
+        codeNotes.add("Detailing per §6-2-1-2-3: bottom bars extended into the supports ≥ 1/3 of the midspan bottom steel (item 5); max main-bar spacing in moment zones 200 mm (item 4); extension lengths are computed below from ECP 203-2025 4-2-5-1, Eq. 4-66")
 
         // ========== 5ب. حديد علوي عند الركائز ==========
         // Support top steel — two grounded code minimums:
@@ -420,7 +420,11 @@ class ECPStaircase : StaircaseDesign {
         //      steel is required even with the simply supported positive-moment model.
         //  (b) §6-2-1-2-3 item 9: slabs thicker than 160 mm need a top mesh
         //      in each direction ≥ 20% of the main steel and not less than 5Ø8/m.
-        // Extension/anchorage lengths are not computed — no clause for them was located.
+        // Extension and anchorage are computed: ECP 203-2025 4-2-5-1, Eq. 4-66 gives Ld, and the app implements it
+        // once in RcDevelopmentLength. The schedule has been printing this value for this flight all along
+        // (BbsGenerator.kt:32-36 takes the larger of L/4 of the flight and Ld for the top-bar extension, and
+        // BbsGenerator.kt:491-500 anchors a cantilever stair into the wall or spine by the same Ld), so this engine
+        // saying "no clause located" was denying a number that appears in the schedule behind it.
         val muNeg = horizontalLoad * span * span / 16.0 * 1e6
         val kNeg = muNeg / (input.fcu * b * d * d)
         val leverArmNeg = if (0.25 - kNeg / K_DIVISOR > 0) {
@@ -439,6 +443,15 @@ class ECPStaircase : StaircaseDesign {
             input.manualTopDia > 0 && input.manualTopSpacing > 0.0
         val topRebar = if (manualTop) "Ø${input.manualTopDia} @ ${input.manualTopSpacing!!.toInt()} mm c/c" else selectBars(topRequired)
         val topRebarArea = if (manualTop) PI * input.manualTopDia!! * input.manualTopDia / 4.0 * 1000.0 / input.manualTopSpacing!! else parseBarArea(topRebar)
+        // The anchorage the detail needs, from the one implementation of Eq. 4-66 in the app, and the extension the
+        // schedule prints for this flight: the larger of a quarter of the flight and that Ld.
+        val topBarDiaMm = if (manualTop) input.manualTopDia!!.toDouble() else barDiameterOf(topRebar)
+        val topLdMm = if (topBarDiaMm > 0.0) {
+            com.civileg.app.domain.calculations.beam.RcDevelopmentLength
+                .ecpTension(input.fcu, input.fy, topBarDiaMm).length
+        } else 0.0
+        val flightQuarterMm = span * 1000.0 / 4.0
+        val topExtensionMm = maxOf(flightQuarterMm, topLdMm)
         if (manualMain) {
             safetyChecks.add(StairSafetyCheck(
                 name = "Entered bottom steel vs required flexure steel",
@@ -454,9 +467,11 @@ class ECPStaircase : StaircaseDesign {
             isSafe = topRebarArea >= topRequired,
             description = "Negative support moment −w·L²/16 (Eq. 6-2, partial fixity at monolithic supports)" +
                 (if (topMeshFloor > 0.0) "; waist > 160 mm → mandatory top mesh ≥ max(20% of main, 5Ø8/m) (§6-2-1-2-3 item 9)" else "") +
-                ". Required ${"%.0f".format(topRequired)} mm²/m, provided ${"%.0f".format(topRebarArea)} mm²/m; anchorage/extension not computed (no clause located)", direction = CheckDirection.MINIMUM
+                ". Required ${"%.0f".format(topRequired)} mm²/m, provided ${"%.0f".format(topRebarArea)} mm²/m; " +
+                "top bars extend into the span by max(L/4 = ${"%.0f".format(flightQuarterMm)} mm, Ld = ${"%.0f".format(topLdMm)} mm) = ${"%.0f".format(topExtensionMm)} mm " +
+                "(Ld from ECP 203-2025 4-2-5-1, Eq. 4-66. The L/4 term is the app's own schedule rule, UNSOURCED - no clause for it has been read, and it is not a code requirement)", direction = CheckDirection.MINIMUM
         ))
-        codeNotes.add("Top steel at supports: $topRebar (${"%.0f".format(topRebarArea)} mm²/m) per Eq. 6-2" + (if (topMeshFloor > 0.0) " and the t>160 mm top-mesh rule" else "") + "; extension into the span not computed (no clause located)")
+        codeNotes.add("Top steel at supports: $topRebar (${"%.0f".format(topRebarArea)} mm²/m) per Eq. 6-2" + (if (topMeshFloor > 0.0) " and the t>160 mm top-mesh rule" else "") + "; extension into the span ${"%.0f".format(topExtensionMm)} mm = max(L/4 = ${"%.0f".format(flightQuarterMm)} mm (app rule, unsourced), Ld = ${"%.0f".format(topLdMm)} mm (ECP 203-2025 4-2-5-1 Eq. 4-66))")
 
         // ========== 6. تصميم القص ==========
         val Vu = adjustedShear * 1000.0

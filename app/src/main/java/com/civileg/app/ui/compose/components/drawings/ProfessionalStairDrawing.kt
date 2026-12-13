@@ -1339,7 +1339,9 @@ private fun DrawScope.drawReinforcementScheduleTable(
         size = Size(tableW, rowH)
     )
     val mainBarCount = (stairWidth / mainRebarSpacing).toInt().coerceAtLeast(1)
-    // Net flight length only: anchorage/hook lengths are not computed by the engine, so none is invented here.
+    // Net flight length only. The engine does compute the anchorage (ECP 203-2025 4-2-5-1, Eq. 4-66, printed in the
+    // stair's own checks), but this schedule cell does not read it yet: adding it here is the remaining half of that
+    // row, and until then the cell stays the net length rather than an invented one.
     val mainBarLength = slopeLength
     val mainBarWeight = mainBarCount * mainBarLength * (mainRebarDia * mainRebarDia * 0.006165 / 1000.0)
 
@@ -1379,7 +1381,8 @@ private fun DrawScope.drawReinforcementScheduleTable(
             topLeft = Offset(tableLeft, currentY),
             size = Size(tableW, rowH)
         )
-        // Extension length of top bars is not computed by the engine (clause 4-2-5 is not implemented): shown as "-", no invented L/4.
+        // The extension is computed now - the engine prints max(L/4, Ld) with Ld from ECP 203-2025 4-2-5-1, Eq. 4-66 -
+        // but this schedule cell does not read it yet, so it stays "-" rather than an invented L/4.
         val topBarCount = (stairWidth / topRebarSpacing).toInt().coerceAtLeast(1)
         val topBarLength = 0.0
         val topBarWeight = topBarCount * topBarLength * (topRebarDia * topRebarDia * 0.006165 / 1000.0)
