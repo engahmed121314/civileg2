@@ -5,6 +5,7 @@ import android.content.IntentFilter
 import android.os.Build
 import android.os.Environment
 import android.os.ParcelFileDescriptor
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.hasTestTag
@@ -580,6 +581,95 @@ class PageArtifactTest {
             k.dump("11-result-tables")
             stamp(k, "08-after-tables")
         }
+
+        k.step("member mode tap") {
+            // The case Ahmed reported is the one a Select-mode frame cannot show. The start panel's placement button
+            // leaves the member tool active, which is the state a frame is drawn in, and in that tool a tap on a member
+            // already drawn must open its card and place nothing. It runs last and on a fresh page, so it cannot cost
+            // the frames above it, and its frames carry their own names so they cannot be read as 13 or 14.
+            k.open("home_frame")
+            k.hideKeyboard()
+            k.settleForeground()
+            val placeFirst = k.RN("frame_start_place_first") and hasClickAction()
+            if (!k.exists(placeFirst)) {
+                k.failures += "MEMBER TAP: the start panel's placement button is not on the page, so the member tool " +
+                    "could not be entered the way a user enters it"
+            } else {
+                k.tapHere(placeFirst)
+                val canvas = rule.onAllNodes(hasTestTag("frame_canvas"), useUnmergedTree = true)
+                    .fetchSemanticsNodes().firstOrNull()?.boundsInRoot
+                if (canvas == null) {
+                    k.failures += "MEMBER TAP: the canvas carries no frame_canvas tag, so nothing could be placed"
+                } else {
+                    // Two taps on empty canvas, in the member tool: the first adds a node, the second draws the member
+                    // from it. Neither lands on a chip: the summary and view chips sit at the top, the zoom and tools at
+                    // the bottom.
+                    val firstX = canvas.left + canvas.width * 0.25f
+                    val secondX = canvas.left + canvas.width * 0.75f
+                    val y = canvas.top + canvas.height * 0.35f
+                    rule.onRoot().performTouchInput { click(Offset(firstX, y)) }
+                    rule.onRoot().performTouchInput { click(Offset(secondX, y)) }
+                    val placed = runCatching {
+                        rule.waitUntil(15_000) { canvasMemberCount() > 0 }
+                    }.isSuccess
+                    if (!placed) {
+                        k.dump("15-member-mode-nothing-placed")
+                        k.failures += "MEMBER TAP: two taps on empty canvas in the member tool did not place a member"
+                    } else {
+                        val membersBefore = canvasMemberCount()
+                        val summaryBefore = modelSummary()
+                        val centre = rule.onAllNodes(memberTags()).fetchSemanticsNodes().first().boundsInRoot.center
+                        rule.onRoot().performTouchInput { click(centre) }
+                        val opened = runCatching {
+                            rule.waitUntil(20_000) { k.existsUnmerged(hasTestTag("frame_member_card_expanded")) }
+                        }.isSuccess
+                        k.shot("15-member-mode-tap-opens-card")
+                        if (!opened) {
+                            k.dump("15-member-mode-tap-opens-card-missing")
+                            k.failures += "MEMBER TAP: in the member tool, a press at the centre of a member already " +
+                                "drawn (tag prefix canvas_member_) did not open its card"
+                        } else {
+                            // The card opening is half the claim. The other half is that nothing was placed on top of
+                            // the member, and the page's own model summary carries the counts, so it is the witness.
+                            val membersAfter = canvasMemberCount()
+                            val summaryAfter = modelSummary()
+                            if (membersAfter != membersBefore || summaryAfter != summaryBefore) {
+                                k.write("15-member-mode-placed-anyway.txt",
+                                    "members before=$membersBefore after=$membersAfter\n" +
+                                        "summary before=$summaryBefore\n" +
+                                        "summary after=$summaryAfter\n"
+                                )
+                                k.failures += "MEMBER TAP: the card opened, but the tap also changed the model " +
+                                    "(members $membersBefore -> $membersAfter), so it placed something on the member"
+                            }
+                            k.tapHere(k.RD("close"))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /** Every member on the canvas, by the tag the canvas gives each one. */
+    private fun memberTags(): SemanticsMatcher =
+        SemanticsMatcher("test tag starts with canvas_member_") { node ->
+            node.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("canvas_member_") == true
+        }
+
+    private fun canvasMemberCount(): Int =
+        rule.onAllNodes(memberTags(), useUnmergedTree = true).fetchSemanticsNodes().size
+
+    /**
+     * The page's own model summary - bays, storeys, joints, members, code - read off the chip that carries it.
+     *
+     * It is the witness for "nothing was placed": the case cannot count nodes without a tag for them, and the summary
+     * the page prints is a stronger witness than a tag would be, because it is the same text the user reads.
+     */
+    private fun modelSummary(): String {
+        val line = rule.onAllNodes(hasText("عقدة", substring = true) or hasText("joints", substring = true))
+            .fetchSemanticsNodes().firstOrNull()
+            ?: return ""
+        return line.config.getOrNull(SemanticsProperties.Text)?.joinToString(" ") { it.text } ?: ""
     }
 
     /**

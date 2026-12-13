@@ -262,6 +262,7 @@ fun FrameWorkspaceCanvas(
     Box(
         modifier = modifier
             .fillMaxSize()
+            .testTag("frame_canvas")
             .onSizeChanged { canvasSize = it }
             .pointerInput(Unit) {
                 detectTransformGestures { centroid, pan, zoom, _ ->
