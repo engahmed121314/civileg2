@@ -773,6 +773,8 @@ class BbsGeneratorTest {
             strapTopReinforcement = ReinforcementBar(diameter = 16, spacing = 150.0, numBars = 4),
             strapBottomReinforcement = ReinforcementBar(diameter = 16, spacing = 150.0, numBars = 4),
             reactions = Pair(500.0, 600.0),
+            // The strengths this case assumes; the record carries them now instead of the caller.
+            fyMpa = 360.0, fcuMpa = 25.0,
             isSafe = true,
             concreteVolume = 3.0,
             steelWeight = 250.0,
