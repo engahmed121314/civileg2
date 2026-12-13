@@ -18,6 +18,8 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
+import com.civileg.app.ui.compose.components.drawings.LabelBox
+import com.civileg.app.ui.compose.components.drawings.placeClear
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalDensity
@@ -443,6 +445,28 @@ private fun DrawScope.drawLongitudinalSection(
         }
     }
 
+    // Dimension geometry, computed before the member labels because those labels have to know where the dimension
+    // labels will sit: on a single-bay frame the member length and the height dimension land on the same face of the
+    // same short member. Every label below is measured, placed clear of the ones already placed, and only then drawn.
+    val dimY = originY + 40f
+    val leftX = toScreen(xMin, 0.0).x
+    val rightX = toScreen(xMax, 0.0).x
+    val dimX = originX - 50f
+    val bottomY = toScreen(xMin, yMin).y
+    val topY = toScreen(xMin, yMax).y
+    val dimLabelPaint = android.graphics.Paint().apply {
+        textSize = 24f
+        isFakeBoldText = true
+    }
+    val placedLabels = mutableListOf<LabelBox>()
+    // The height label is turned a quarter turn on the page, so its box is as tall as its text is wide.
+    val heightLabelText = context.getString(R.string.frame_height_format, ySpan)
+    val heightLabelWidth = dimLabelPaint.measureText(heightLabelText)
+    placedLabels += LabelBox(dimX - 36f, (bottomY + topY) / 2 - heightLabelWidth / 2f, 24f, heightLabelWidth)
+    val spanLabelText = context.getString(R.string.frame_span_format, xSpan)
+    val spanLabelWidth = dimLabelPaint.measureText(spanLabelText)
+    placedLabels += LabelBox((leftX + rightX) / 2 - spanLabelWidth / 2f, dimY - 8f - 24f, spanLabelWidth, 24f)
+
     // Add Detailed Dimensions annotations
     for (i in 0 until members.size) {
         val ni = nodes.find { it.id == members[i].nodeI } ?: continue
@@ -451,11 +475,19 @@ private fun DrawScope.drawLongitudinalSection(
         val p2 = toScreen(nj.x, nj.y)
         val mid = (p1 + p2) / 2f
         
+        val memberLabelText = String.format(java.util.Locale.ROOT, "L=%.2fm", hypot(nj.x - ni.x, nj.y - ni.y))
+        val memberLabelStyle = TextStyle(color = Color.DarkGray, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        val memberLabelSize = textMeasurer.measure(memberLabelText, memberLabelStyle).size
+        val memberLabelBox = placeClear(
+            LabelBox(mid.x - 20f, mid.y - 30f, memberLabelSize.width.toFloat(), memberLabelSize.height.toFloat()),
+            placedLabels
+        )
+        placedLabels += memberLabelBox
         drawText(
             textMeasurer = textMeasurer,
-            text = String.format(java.util.Locale.ROOT, "L=%.2fm", hypot(nj.x - ni.x, nj.y - ni.y)),
-            topLeft = mid - Offset(20f, 30f),
-            style = TextStyle(color = Color.DarkGray, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            text = memberLabelText,
+            topLeft = Offset(memberLabelBox.x, memberLabelBox.y),
+            style = memberLabelStyle
         )
     }
 
@@ -484,9 +516,6 @@ private fun DrawScope.drawLongitudinalSection(
     }
 
     // Horizontal dimension (span)
-    val dimY = originY + 40f
-    val leftX = toScreen(xMin, 0.0).x
-    val rightX = toScreen(xMax, 0.0).x
     drawLine(dimColor, Offset(leftX, groundY + 8f), Offset(leftX, dimY + 5f), strokeWidth = 1f)
     drawLine(dimColor, Offset(rightX, groundY + 8f), Offset(rightX, dimY + 5f), strokeWidth = 1f)
     drawLine(dimColor, Offset(leftX, dimY), Offset(rightX, dimY), strokeWidth = 1.5f)
@@ -496,9 +525,6 @@ private fun DrawScope.drawLongitudinalSection(
     )
 
     // Vertical dimension (height)
-    val dimX = originX - 50f
-    val bottomY = toScreen(xMin, yMin).y
-    val topY = toScreen(xMin, yMax).y
     drawLine(dimColor, Offset(originX - 8f, bottomY), Offset(dimX - 5f, bottomY), strokeWidth = 1f)
     drawLine(dimColor, Offset(originX - 8f, topY), Offset(dimX - 5f, topY), strokeWidth = 1f)
     drawLine(dimColor, Offset(dimX, bottomY), Offset(dimX, topY), strokeWidth = 1.5f)
