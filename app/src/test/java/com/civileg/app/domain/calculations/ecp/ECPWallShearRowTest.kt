@@ -82,6 +82,10 @@ class ECPWallShearRowTest {
     @Test
     fun missingDepthKeepsShearUnassessed() {
         val r = engine.designWall(base.copy(shearDepth = null))
+        // A none {} over the checks is true of an empty list: the wall has to have emitted the rows it does carry -
+        // flexure (ECPShearWall.kt:130) and the cross-ties row (:278) - before its silence about a shear row means
+        // anything. The shear row is missing because the depth is missing, not because nothing was designed.
+        assertTrue("the wall must emit its other rows: ${r.safetyChecks.map { it.name }}", r.safetyChecks.isNotEmpty())
         assertTrue(r.safetyChecks.none { it.name.startsWith("Wall shear") })
         assertTrue(r.unassessed.any { it.startsWith("Wall shear") })
         assertNotEquals(ShearWallVerdict.PASS, r.verdict)
@@ -92,6 +96,13 @@ class ECPWallShearRowTest {
         // 6-5-2 sets the minimum steel of a reinforced ordinary wall and prints no shear strength clause,
         // so the page neither checks a row nor reports a gap it can never close.
         val r = engine.designWall(base.copy(wallType = WallType.ORDINARY))
+        // Every ordinary wall gets the Table 6-14 total row (ECPShearWall.kt:242) and the page's code notes
+        // (:86-94, :229), so the three absences below are asserted of a wall that was designed, not of empty lists.
+        assertTrue(
+            "the ordinary wall must emit its Table 6-14 total row: ${r.safetyChecks.map { it.name }}",
+            r.safetyChecks.any { it.name.startsWith("Vertical steel, total of both faces") }
+        )
+        assertTrue("the ordinary wall must carry its notes: ${r.codeNotes}", r.codeNotes.isNotEmpty())
         assertTrue(r.safetyChecks.none { it.name.startsWith("Wall shear") })
         assertTrue(r.unassessed.none { it.startsWith("Wall shear") })
         assertTrue(r.codeNotes.none { it.contains("prints no shear strength clause") })
@@ -103,6 +114,10 @@ class ECPWallShearRowTest {
         // here and no clause text for them is held, so the rows are deleted rather than reported as open items:
         // nothing is claimed about them, and a coupled wall is judged by the rows this page does compute.
         val r = engine.designWall(base.copy(wallType = WallType.COUPLED))
+        // The three absences below are over the unassessed list, and a wall that emitted nothing satisfies all of
+        // them: the coupled wall carries a shear row (ECPShearWall.kt:202, the base case enters a depth) and so has
+        // been designed before its open items are read.
+        assertTrue("the coupled wall must have been designed: ${r.safetyChecks.map { it.name }}", r.safetyChecks.isNotEmpty())
         assertTrue(r.unassessed.none { it.startsWith("Coupling beam") })
         assertTrue(r.unassessed.none { it.startsWith("Minimum flexural strength") })
         assertTrue(r.unassessed.none { it.startsWith("End-zone tie") })
