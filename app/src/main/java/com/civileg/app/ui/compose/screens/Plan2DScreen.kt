@@ -331,6 +331,30 @@ private fun PlanCanvas(
                     }
                 )
             }
+            // DIAGNOSTIC ONLY: where the grid's first and last nodes land in canvas pixels, and the
+            // canvas height they have to live inside.
+            run {
+                val p0 = Offset(
+                    (size.width / 2f + pan.x + (drawing.xLinesMm.first() - midX) * scale).toFloat(),
+                    (size.height / 2f + pan.y - (drawing.yLinesMm.first() - midY) * scale).toFloat()
+                )
+                val p1 = Offset(
+                    (size.width / 2f + pan.x + (drawing.xLinesMm.last() - midX) * scale).toFloat(),
+                    (size.height / 2f + pan.y - (drawing.yLinesMm.last() - midY) * scale).toFloat()
+                )
+                drawContext.canvas.nativeCanvas.drawText(
+                    "p0=(" + p0.x.toInt() + "," + p0.y.toInt() + ") p1=(" + p1.x.toInt() + "," + p1.y.toInt() +
+                        ") h=" + size.height.toInt() + " w=" + size.width.toInt() +
+                        " midY=" + "%.0f".format(midY) + " minY=" + "%.0f".format(drawing.minYMm) +
+                        " maxY=" + "%.0f".format(drawing.maxYMm),
+                    8f, 38f,
+                    android.graphics.Paint().apply {
+                        isAntiAlias = true
+                        color = android.graphics.Color.BLUE
+                        textSize = 10.sp.toPx()
+                    }
+                )
+            }
             val paint = android.graphics.Paint().apply { isAntiAlias = true }
             fun text(t: String, x: Float, y: Float, sizePx: Float, color: Int, align: android.graphics.Paint.Align) {
                 paint.color = color
