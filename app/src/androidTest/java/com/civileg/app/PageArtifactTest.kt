@@ -12,6 +12,16 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
+import com.civileg.app.db.AppDatabase
+import com.civileg.app.db.Plan2DRepository
+import com.civileg.app.db.Project
+import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.domain.plan2d.ColumnTypeDef
+import com.civileg.app.domain.plan2d.FootingTypeDef
+import com.civileg.app.domain.plan2d.GridSpec
+import com.civileg.app.domain.plan2d.PlanElementKind
+import com.civileg.app.domain.plan2d.PlanState
+import kotlinx.coroutines.runBlocking
 import org.junit.Assume
 import org.junit.Before
 import org.junit.Rule
@@ -56,6 +66,7 @@ class PageArtifactTest {
                 "footing" -> footing(k)
                 "seismic" -> seismic(k)
                 "frame" -> frame(k)
+                "plan_2d" -> plan2d(k)
                 else -> pageCase(k, page, specFor(page))
             }
         }
@@ -1054,6 +1065,114 @@ class PageArtifactTest {
         }
     }
 
+    /**
+     * The 2D plan. Three things about this page are why it does not go through [pageCase], and each one is
+     * written down here so the next reader does not invent a different answer:
+     *
+     *  - It is reached from the utilities hub, not the design hub, and it opens through a project picker: a
+     *    plan belongs to a project, so the page asks which one first and never falls back to a project of
+     *    its own choosing.
+     *  - It has no Design button at all. The quantities are computed from what is placed on the grid, so the
+     *    input-change pair here is a grid edit the page re-reads, not a field-then-design run.
+     *  - The plan is stored state (plan_2d plus plan_2d_elements), so the project and the populated grid are
+     *    seeded through the same repository save the page itself makes, the way the sweep seeds this page
+     *    (SweepSupport.kt: "plan_2d-default" to SeedRow.PROJECT). Placement is a tap on a canvas that carries
+     *    no test tag and is positioned from the drawing's own scale, so a case that tapped nodes would be
+     *    asserting pixels; the elements are placed through [seedPlan2d] instead.
+     *
+     * What this artifact cannot have is a report. The page exports a DXF and nothing else (one export
+     * button, export_autocad_dxf, Plan2DScreen.kt), so 02-report.pdf is not producible by any case. The pdf
+     * step below is declared and left failing on purpose: omitting it would score the page as owing
+     * nothing, and the missing report is a gap in what the page is for, not in what this case does.
+     */
+    private fun plan2d(k: SampleKit) {
+        val projectId = seedPlan2d()
+        k.write("00-seed.txt",
+            "project=" + PLAN2D_SEED_PROJECT + " (id " + projectId + ")\n" +
+                "grid=6000,6000 by 5000,5000 mm\n" +
+                "column type CT1 300x600 mm, Pu 1200 kN, fcu 30, fy 400, ECP\n" +
+                "footing type FT1 P 1200 kN, service 850 kN, soil 150 kPa, column 300x600, fcu 30, fy 400, ECP\n" +
+                "placed=4 columns on the four corners of the grid, a footing under each\n" +
+                "seed=stored through Plan2DRepository.save, the same write the page makes on every edit\n"
+        )
+
+        k.step("open the plan") {
+            k.tap(k.R_("nav_tools"))
+            k.tap(k.R_("plan2d_title"))
+            // The picker lists projects, so the seeded project is the row this page reads to open at all.
+            k.tap(hasText(PLAN2D_SEED_PROJECT, substring = true) and hasClickAction())
+        }
+        k.dump("01-page")
+        k.shot("01-page")
+        // The quantities table is what the page is for: if the plan was read and designed, it is on screen.
+        requireStrings(k, "plan_2d", listOf("Quantities"))
+
+        k.step("pdf") {
+            k.write("02-report.txt",
+                "file=none\n" +
+                    "reason=the page has no report export: its only export control is the DXF button\n" +
+                    "owed=02-report.pdf, required by tools/ci/page-artifact-contract.txt and by what the page is for\n"
+            )
+            k.failures += "PDF: this page has no report control at all. It exports a DXF and nothing else " +
+                "(Plan2DScreen.kt has one export button, export_autocad_dxf), so 02-report.pdf cannot be " +
+                "produced by any case. The step is declared so the artifact records the report as missing " +
+                "instead of the page owing nothing."
+        }
+
+        val dxfButton = k.R_("export_autocad_dxf")
+        k.step("drawing frame") { k.shotCard("08-drawing", dxfButton) }
+        k.step("dxf") { dxfStep(k, dxfButton) }
+
+        k.step("input change") {
+            val before = k.dump("04-before-input-change")
+            val beforeLines = before.lines().filter { it.isNotBlank() }.toSet()
+            k.setField("X spans (mm, comma separated)", "6000,6000,6000")
+            k.hideKeyboard()
+            k.tapClickable(k.R_("plan2d_apply_grid"))
+            rule.waitForIdle()
+            val after = k.dump("05-after-input-change")
+            val changed = after.lines().filter { it.isNotBlank() && it !in beforeLines }
+            k.write("06-input-change.txt",
+                "field=X spans (mm, comma separated)\nfrom=6000,6000\nto=6000,6000,6000\n" +
+                    "lines_before=" + beforeLines.size + "\nlines_changed=" + changed.size +
+                    "\nresponded=" + changed.isNotEmpty() + "\n\n" + changed.joinToString("\n")
+            )
+            k.shot("07-input-change")
+            if (changed.isEmpty()) {
+                k.failures += "INPUT CHANGE: a third 6000 mm bay left every visible line of the page unchanged"
+            }
+        }
+    }
+
+    /**
+     * The project and the plan this case reads, stored through the repository the page itself saves with.
+     *
+     * A seed, not a design: the types carry the loads a person would type, but nothing here was produced by
+     * an engineer, and the project is named as a seed so no artifact can be quoted as a real project.
+     */
+    private fun seedPlan2d(): Long {
+        val ctx = instrumentation.targetContext
+        val db = AppDatabase.getDatabase(ctx)
+        return runBlocking {
+            val projectId = db.projectDao().insertProject(Project(name = PLAN2D_SEED_PROJECT))
+            var state = PlanState(
+                grid = GridSpec(listOf(6000.0, 6000.0), listOf(5000.0, 5000.0)),
+                columnTypes = listOf(
+                    ColumnTypeDef("CT1", "CT1", 300.0, 600.0, 1200.0, 30.0, 400.0, DesignCode.ECP)
+                ),
+                footingTypes = listOf(
+                    FootingTypeDef("FT1", "FT1", 1200.0, 850.0, 150.0, 300.0, 600.0, 30.0, 400.0, DesignCode.ECP)
+                )
+            )
+            for ((i, j) in listOf(0 to 0, 2 to 0, 0 to 2, 2 to 2)) {
+                state = state.place(PlanElementKind.COLUMN, "CT1", i, j)
+            }
+            state = state.distributeFootings("FT1")
+            Plan2DRepository(db.plan2DDao()).save(projectId, state)
+            projectId
+        }
+    }
+
     /** The page ids of this batch, each with the recipe its case runs. */
     private fun specFor(id: String): PageSpec = when (id) {
         // Tagged forms (ValidatedNumberField): the same tags the footing and stairs cases use.
@@ -1454,6 +1573,8 @@ class PageArtifactTest {
     }.getOrDefault(0)
 
     companion object {
+        /** The project this case seeds. Named as a seed so no artifact can be read as a real project. */
+        private const val PLAN2D_SEED_PROJECT = "harness seed project (not a real project)"
         const val PAGE_ARG = "pageArtifact"
         const val SHA_ARG = SampleKit.SHA_ARG
     }

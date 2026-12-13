@@ -66,3 +66,6 @@ frame            01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-
 wall_opening     01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 quality_engineer 01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 advanced_design  01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
+# plan_2d draws the sheet it exports (PlanCanvas, from the same PlanDrawing the DXF is built from), so it
+# owes 08-drawing.png. It owes 02-report.pdf and cannot produce one: its only export is the DXF button.
+plan_2d          01-page.png 02-report.pdf 03-drawing.dxf 08-drawing.png 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
