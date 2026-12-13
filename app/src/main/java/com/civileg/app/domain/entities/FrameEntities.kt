@@ -373,7 +373,14 @@ data class FrameColumnDesign(
     val maddOutOfPlaneKnM: Double = 0.0,
     val outOfPlaneNote: String = "",
     val codeNotes: List<String> = emptyList(),
+    /** The display (Arabic) side of the warnings, which is what the page prints. */
     val warnings: List<String> = emptyList(),
+    /**
+     * The English twin of [warnings], index-parallel with it: the sheets are English-only and the page is not, so a
+     * warning composed bilingually keeps both sides from the moment it is built (see Warn in WarningText.kt).
+     * Empty on a result built before the pair existed, and the export then prints [warnings] as it always did.
+     */
+    val warningsEn: List<String> = emptyList(),
     val isSafe: Boolean = false
 ) : Parcelable
 
@@ -414,6 +421,8 @@ data class ConcreteMemberDesignResult(
     // it is not green. A result that was never asked whether it is safe must not print as safe.
     val isSafe: Boolean = false,
     val warnings: List<String> = emptyList(),
+    /** The English twin of [warnings], index-parallel with it; empty when the result has no bilingual pair. */
+    val warningsEn: List<String> = emptyList(),
     val codeNotes: List<String> = emptyList(),
     // Present when the member was designed by the column route; the beam fields above (top/bottom bars, rho_min on b*d)
     // then carry the column's own numbers and the card and exports print the column rows instead.

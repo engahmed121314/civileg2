@@ -1187,6 +1187,8 @@
     <string name="frame_result_sum">Σ</string>
     <string name="frame_start_title">ابدأ إطاراً</string>
     <string name="frame_start_subtitle">كل قالب يوضح النموذج الذي سينشئه. عدّل ما تشاء بعد ذلك من تبويبي العقد والأحمال.</string>
+    <string name="frame_start_place_first">ابدأ بإضافة أول عضو</string>
+    <string name="frame_start_or_template">أو ابدأ من قالب جاهز</string>
     <string name="frame_start_portal">بورتال دور واحد</string>
     <string name="frame_start_portal_format">البحر %1$s م، ارتفاع العمود %2$s م، %3$s كN/م على الكمرة.</string>
     <string name="frame_start_two_story">بورتال دورين</string>

@@ -92,6 +92,7 @@ class PageArtifactTest {
             }
         }
 
+
         k.step("dxf") {
             if (dxfButtonMissing(k, "03-drawing", k.RD("drawing_export_dxf_desc"))) return@step
             val dxf = exportDxf(k, "03-drawing", k.RD("drawing_export_dxf_desc"))
@@ -465,7 +466,7 @@ class PageArtifactTest {
             val before = k.screenTexts()
             // Solve is the app-bar button. Its label and its press are separate nodes on this page, so the control is
             // resolved as whichever node carries both.
-            k.tap(frameControl(k, k.R_("frame_solve")))
+            k.tapHere(frameControl(k, k.R_("frame_solve")))
             // The solved state changes the page's text: the governing value appears, and the member cards replace the
             // placeholder row. Waiting on that is waiting on the result itself, not on a control that is always there.
             val solved = runCatching { k.waitTextChanged(before, 180000) }.isSuccess
@@ -483,11 +484,76 @@ class PageArtifactTest {
             }
         }
 
+        k.step("member card closes with its X") {
+            // The expanded card opens by tapping a member on the canvas and closes by its own X. Before the fix the X
+            // was decoration: the press did nothing and the only way out was the scrim behind the card, so this step
+            // is the proof that the two dismissals are one handler.
+            //
+            // Two things about the canvas node, so the next person does not read them as bugs: it is a 24dp hit target
+            // at the member's midpoint, not a bounding box around the drawn line, and a member whose midpoint is
+            // off-screen has its node off-screen too - the view must be fitted before tapping, which the page does
+            // when it loads the template and the solve does not change the model.
+            //
+            // Both presses go through tapHere: the canvas and the card are not inside a scrollable, and tap() scrolls
+            // before it presses, which is the defect that kept this page from ever writing these two frames.
+            val anyMember = SemanticsMatcher("test tag starts with canvas_member_") { node ->
+                node.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("canvas_member_") == true
+            }
+            if (!k.exists(anyMember)) {
+                k.failures += "CARD: no member on the canvas carries a tag, so the close control could not be reached"
+            } else {
+                // The member node carries no pointer input by design - it exists so a reader and a test can name
+                // the member - so a click on the node itself does nothing and the card never opens. The card opens
+                // on a tap on the canvas, so the press is injected at the member node's own centre in root
+                // coordinates and lands on the canvas underneath. Run 49063820324 is what a node click does: the
+                // dump at the timeout is the solved canvas with no card, and the close press then had nothing to press.
+                // A canvas tap opens a member card only in Select mode; in any other tool it draws, moves or deletes.
+                // Run 49067308655 failed with the tool state unverified, so the tool is chosen first, by the labels the
+                // page itself shows, exactly as a user would choose it.
+                val toolsGlyph = hasContentDescription("الأدوات") or hasContentDescription("Tools")
+                if (k.exists(toolsGlyph)) k.tapHere(toolsGlyph)
+                val selectTile = hasText("تحديد") or hasText("Select")
+                if (k.exists(selectTile)) k.tapHere(selectTile) else {
+                    k.failures += "CARD: the tools popup offered no select tile, so the canvas could not be put in " +
+                        "Select mode before the press"
+                }
+                val memberCentre = rule.onAllNodes(anyMember).fetchSemanticsNodes().firstOrNull()?.boundsInRoot?.center
+                if (memberCentre != null) {
+                    rule.onRoot().performTouchInput { click(memberCentre) }
+                }
+                val opened = runCatching {
+                    rule.waitUntil(20_000) { k.existsUnmerged(hasTestTag("frame_member_card_expanded")) }
+                }.isSuccess
+                k.shot("13-member-card-open")
+                if (!opened) {
+                    k.dump("13-member-card-open-missing")
+                    // Names the tag it pressed, because the question this step answers is whether that tag resolves to
+                    // a member a tap can open - "the card did not open" alone cannot tell a missing tag from a tap that
+                    // landed on nothing.
+                    k.failures += "CARD: the tap at the centre of the first canvas member node (tag prefix " +
+                        "canvas_member_) did not open the expanded card, so open-on-tap is not working on this head"
+                } else {
+                    k.tapHere(k.RD("close"))
+                    // The assertion this whole row exists for: the X closes the card. It is checked, not swallowed -
+                    // a wait wrapped in runCatching would let the X do nothing and still write a "closed" frame.
+                    val closed = runCatching {
+                        rule.waitUntil(20_000) { !k.existsUnmerged(hasTestTag("frame_member_card_expanded")) }
+                    }.isSuccess
+                    if (!closed) {
+                        k.dump("14-member-card-still-open")
+                        k.failures += "CARD: the close control was pressed while displayed and the expanded card is " +
+                            "still on the page"
+                    }
+                    k.shot("14-member-card-closed")
+                }
+            }
+        }
+
         k.step("dxf") {
             // The exporters live in the page's app-bar menu; both run against the model the solve read.
             k.settleForeground()
             dismissStrayDialog(k)
-            k.tap(frameControl(k, k.RD("frame_more_actions")))
+            k.tapHere(frameControl(k, k.RD("frame_more_actions")))
             val dxf = frameControl(k, k.R_("frame_export_dxf"))
             bringIntoView(dxf)
             dxfStep(k, dxf)
@@ -497,7 +563,7 @@ class PageArtifactTest {
         k.step("pdf") {
             k.settleForeground()
             dismissStrayDialog(k)
-            k.tap(frameControl(k, k.RD("frame_more_actions")))
+            k.tapHere(frameControl(k, k.RD("frame_more_actions")))
             val pdf = frameControl(k, k.R_("frame_export_pdf"))
             bringIntoView(pdf)
             pdfStep(k, "02-report", label = "frame_export_pdf", control = pdf)
@@ -508,7 +574,7 @@ class PageArtifactTest {
             // Last, because the sheet covers the app bar and the exports above need it. The drawing and the cards are
             // already captured, so a failure here cannot cost the frames Ahmed has to see.
             k.settleForeground()
-            k.tap(frameControl(k, k.RD("frame_tab_results")))
+            k.tapHere(frameControl(k, k.RD("frame_tab_results")))
             k.settleForeground()
             k.shot("11-result-tables")
             k.dump("11-result-tables")

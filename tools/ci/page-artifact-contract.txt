@@ -36,8 +36,9 @@
 # Where the pages stand today, against this contract:
 #   stairs, footing   write every file below (cases exist)
 #   seismic           writes all but 03-drawing.dxf: SeismicViewModel.buildDxfDrawing() returns null
-#   frame, wall_opening, quality_engineer
+#   wall_opening, quality_engineer
 #                     draw on screen and export a PDF, and export no DXF
+#   frame             draws on screen and exports a PDF and a DXF
 #   advanced_design   computes eight result modules on screen, has no view model and no export at all
 #   the other fourteen
 #                     have a DXF path and no case yet
@@ -60,6 +61,7 @@ flat_slab        01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-
 waffle_slab      01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 post_tensioned   01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 seismic          01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
+# frame's sheet frame is 10-solved-canvas.png, written by frame(k): this page does not go through pageCase.
 frame            01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 wall_opening     01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 quality_engineer 01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt

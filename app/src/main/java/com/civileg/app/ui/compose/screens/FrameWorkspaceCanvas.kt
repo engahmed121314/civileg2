@@ -5,6 +5,8 @@ import com.civileg.app.ui.theme.FrameCanvasType
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -16,6 +18,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -35,6 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.civileg.app.domain.entities.FrameAnalysisResult
@@ -407,7 +413,49 @@ fun FrameWorkspaceCanvas(
                 drawCentredHint(textMeasurer, "اختر أداة العضو وابدأ من الشبكة", size.height - 120f)
             }
         }
+
+        // One semantics node per member, at that member's own midpoint in screen space. The members are drawn inside a
+        // DrawScope, which exposes nothing: until now the drawing was invisible to a screen reader and unreachable by
+        // a tag, so neither a reader nor an instrumented test could find a member on the canvas. These nodes carry no
+        // pointer input, so they cannot take a gesture from the canvas; they only make each member addressable.
+        if (members.isNotEmpty() && canvasSize.width > 0) {
+            members.forEach { member ->
+                val ni = nodes.firstOrNull { it.id == member.nodeI }
+                val nj = nodes.firstOrNull { it.id == member.nodeJ }
+                if (ni == null || nj == null) return@forEach
+                val a = viewport.worldToScreen(ni.x, ni.y)
+                val b = viewport.worldToScreen(nj.x, nj.y)
+                val cx = (a.x + b.x) / 2f
+                val cy = (a.y + b.y) / 2f
+                if (!cx.isFinite() || !cy.isFinite()) return@forEach
+                Box(
+                    modifier = Modifier
+                        // Read from the live viewport on every layout pass, so a pan or a zoom moves the node with the
+                        // member instead of leaving a box behind where the member used to be.
+                        .offset { IntOffset((cx - 12.dp.toPx()).roundToInt(), (cy - 12.dp.toPx()).roundToInt()) }
+                        .size(24.dp)
+                        .testTag("canvas_member_${member.id}")
+                        .clearAndSetSemantics { contentDescription = frameMemberA11yLabel(member, nodes) }
+                )
+            }
+        }
     }
+}
+
+/**
+ * What a screen reader says for one member on the canvas. The drawing itself says nothing, so this sentence is the
+ * whole of what a member is to a reader who cannot see it: its name, what it is, and the two joints it spans.
+ */
+private fun frameMemberA11yLabel(member: FrameMember, nodes: List<FrameNode>): String {
+    val kind = when (member.memberType) {
+        FrameMemberType.Column -> "عمود"
+        FrameMemberType.Brace -> "عنصر مائل"
+        else -> "كمرة"
+    }
+    val name = member.name.ifBlank { "M${member.id}" }
+    val i = nodes.firstOrNull { it.id == member.nodeI }
+    val j = nodes.firstOrNull { it.id == member.nodeJ }
+    return if (i != null && j != null) "$name، $kind، من العقدة ${i.id} إلى العقدة ${j.id}" else "$name، $kind"
 }
 
 private fun memberTag(member: FrameMember, nodes: List<FrameNode>, geometry: FrameGeometry): String {

@@ -11,6 +11,7 @@ import com.civileg.app.R
 import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.frameview.DiagramLabels
 import com.civileg.app.domain.calculations.sbc.SbcCh18MemberLimits
+import com.civileg.app.domain.calculations.exportWarnings
 import com.civileg.app.domain.modeler.FrameSceneView
 import com.civileg.app.domain.modeler.ModelerLayerVisibility
 import com.civileg.app.viewmodel.DiagramType
@@ -335,7 +336,7 @@ object FrameAnalysisPdfExporter {
                         document.add(styledEnglishParagraph(
                             "Utilization - P-M: ${String.format("%.0f", col.pmUtilization * 100)}%$axialRow$shearRow | ${if (col.isSafe) "SAFE" else "UNSAFE"}",
                             arabicFont, 9f))
-                        for (w in col.warnings) document.add(styledEnglishParagraph(w, arabicFont, 8f))
+                        for (w in exportWarnings(col.warnings, col.warningsEn)) document.add(styledEnglishParagraph(w, arabicFont, 8f))
                         continue
                     }
                     document.add(styledEnglishParagraph("Max M = ${fmt(cr.maxMoment)} kN.m | Max V = ${fmt(cr.maxShear)} kN | N = ${fmt(cr.axialForce)} kN", arabicFont, 9f))
@@ -349,7 +350,7 @@ object FrameAnalysisPdfExporter {
                     } else {
                         // No layout was issued for this member: the sheet carries the reason, not a bar count of zero.
                         document.add(styledEnglishParagraph("As req = ${String.format("%.0f", cr.asRequired)} mm^2 | no reinforcement layout: the required steel does not fit the section width in one layer", arabicFont, 9f))
-                        for (w in cr.warnings) document.add(styledEnglishParagraph(w, arabicFont, 8f))
+                        for (w in exportWarnings(cr.warnings, cr.warningsEn)) document.add(styledEnglishParagraph(w, arabicFont, 8f))
                     }
                     if (cr.stirrupDia > 0)
                         document.add(styledEnglishParagraph("Stirrups: T${cr.stirrupDia.toInt()} @ ${cr.stirrupSpacing.toInt()} mm", arabicFont, 9f))

@@ -803,6 +803,10 @@ private fun DrawingTab(
             )
 
             // Before a model exists the canvas has nothing to draw, so the start screen is what the user meets there.
+            // No placement button on this page: its canvas is the read-only drawing view, with no tool that places a
+            // member, and this screen has no route to the workspace that has one - the FrameAnalysis route hosts
+            // FrameWorkspaceScreen, so nothing hosts this page to hand it a navigation. Its panel therefore offers the
+            // two template cards it can actually honour rather than a door that opens onto the same page.
             if (nodes.isEmpty()) {
                 FrameStartPanel(
                     onPortal = {

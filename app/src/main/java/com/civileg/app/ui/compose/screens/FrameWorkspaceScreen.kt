@@ -14,6 +14,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -65,6 +66,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -101,10 +103,11 @@ import kotlin.math.roundToInt
 /**
  * The frames page in the arrangement Ahmed approved on 12 Dec 2026 (screens z1-z7).
  *
- * One canvas holds the drawing and the solved results; the popup tool icon holds the eight modelling tools with the
- * design code and the new-member material; the app-bar table icon opens the three result tables over the drawing;
- * three member cards sit above the canvas and expand over a scrim. Nothing on this page computes: every number is
- * read from the frame's own analysis and design results, and a member the engine could not assess says so.
+ * One canvas holds the drawing and the solved results, and it is the page: no band sits above it at any stage. The
+ * popup tool icon holds the eight modelling tools with the design code and the new-member material; the app-bar table
+ * icon opens the three result tables over the drawing, and once a solve produces a result the canvas row carries a
+ * Results chip to the same place. Nothing on this page computes: every number is read from the frame's own analysis
+ * and design results, and a member the engine could not assess says so.
  */
 
 private fun t(ar: String, en: String): String = if (LocaleHelper.isArabic()) ar else en
@@ -156,8 +159,13 @@ fun FrameWorkspaceScreen(
     var viewport by remember { mutableStateOf(ModelerViewport()) }
     var fitRequest by remember { mutableIntStateOf(0) }
     var showTools by remember { mutableStateOf(false) }
+    // True once the user takes the panel's primary button: the panel is a door, and a door that cannot be walked
+    // through leaves the free placement behind it.
+    var startPanelDismissed by remember { mutableStateOf(false) }
     var showTables by remember { mutableStateOf(false) }
-    var expandedMemberId by remember { mutableStateOf<Int?>(null) }
+    // The member whose card is open. Built from the tapped member itself, so a member with no design result still
+    // opens: the card then says there is no result yet instead of refusing to open.
+    var expandedCard by remember { mutableStateOf<FrameMemberCardModel?>(null) }
     var showDataPanel by remember { mutableStateOf(false) }
     var dataPanelTab by remember { mutableIntStateOf(0) }
     var pendingNodeId by remember { mutableStateOf<Int?>(null) }
@@ -179,9 +187,6 @@ fun FrameWorkspaceScreen(
     }
 
     val solved = result?.hasResults == true
-    val cards = remember(members, concreteResults, steelResults) {
-        frameMemberCards(members, concreteResults, steelResults)
-    }
     val geometry = remember(nodes) { frameGeometryOf(nodes) }
     val steelDefaultSection = remember {
         SteelTables.getSectionByName("IPE 300")?.name
@@ -251,18 +256,44 @@ fun FrameWorkspaceScreen(
         }
     }
 
+    /** The card for one member: the design result if the engine produced one, and the member itself either way, so a
+     *  member that has not been solved still opens and says so. */
+    fun memberCardFor(memberId: Int): FrameMemberCardModel? {
+        val member = members.firstOrNull { it.id == memberId } ?: return null
+        return FrameMemberCardModel(
+            member = member,
+            concrete = concreteResults.firstOrNull { it.memberId == memberId },
+            steel = steelResults.firstOrNull { it.memberId == memberId }
+        )
+    }
+
     fun handleTap(tap: FrameCanvasTap) {
+        // The popup is a chooser, not a panel: the first stroke on the canvas is the user drawing, so it closes.
+        if (showTools) showTools = false
         when (tool) {
             FrameCanvasTool.Pan -> Unit
             FrameCanvasTool.Select -> {
                 when {
                     tap.nodeId != null -> viewModel.selectNode(tap.nodeId)
-                    tap.memberId != null -> viewModel.selectMember(tap.memberId)
+                    // A tap on a member opens that member's card: the drawing is where a member lives, and its card
+                    // is how it is read. It costs no height until it is asked for.
+                    tap.memberId != null -> {
+                        viewModel.selectMember(tap.memberId)
+                        expandedCard = memberCardFor(tap.memberId)
+                    }
                     else -> viewModel.clearSelection()
                 }
             }
-            FrameCanvasTool.Move -> if (tap.nodeId != null) viewModel.selectNode(tap.nodeId)
-            FrameCanvasTool.Member -> {
+            FrameCanvasTool.Move -> when {
+                tap.nodeId != null -> viewModel.selectNode(tap.nodeId)
+                tap.memberId != null -> expandedCard = memberCardFor(tap.memberId)
+            }
+            FrameCanvasTool.Member -> if (memberModeTap(tap) == MemberModeTap.OpenCard) {
+                // A member already drawn, with no node under the tap: the user is asking to read that member, so its
+                // card opens and nothing is placed. Chain drawing from a node and drawing on empty canvas are
+                // untouched - see FrameWorkspaceTapRules.
+                tap.memberId?.let { expandedCard = memberCardFor(it) }
+            } else {
                 val target = tap.nodeId ?: viewModel.addNode(snap(tap.worldX), snap(tap.worldY))
                 val start = pendingNodeId
                 if (start == null) {
@@ -283,7 +314,10 @@ fun FrameWorkspaceScreen(
                     pendingNodeId = target
                 }
             }
-            FrameCanvasTool.Support -> if (tap.nodeId != null) viewModel.setNodeSupport(tap.nodeId, supportChoice)
+            FrameCanvasTool.Support -> when {
+                tap.nodeId != null -> viewModel.setNodeSupport(tap.nodeId, supportChoice)
+                tap.memberId != null -> expandedCard = memberCardFor(tap.memberId)
+            }
             FrameCanvasTool.Hinge -> if (tap.memberId != null) {
                 hingeTarget = members.firstOrNull { it.id == tap.memberId }
             }
@@ -426,15 +460,14 @@ fun FrameWorkspaceScreen(
             }
         ) { padding ->
             Column(modifier = Modifier.padding(padding).fillMaxSize()) {
-                Spacer(Modifier.height(6.dp))
-                FrameMemberCardStrip(
-                    cards = cards,
-                    nodes = nodes,
-                    hasResults = solved,
-                    onExpand = { expandedMemberId = it }
-                )
-                Spacer(Modifier.height(6.dp))
-                Box(
+                // No results band. The strip that used to sit here read "results appear after the solve" at zero
+                // results and a row of member cards after them; either way it took the drawing's height, and on this
+                // page the drawing is the page. Results are opened from the app bar's results button, or from the
+                // canvas's own result chip once a solve has produced something to read.
+                //
+                // The canvas takes every pixel the header leaves, and the popup measures against that box rather
+                // than against the screen: it is the drawing's room, not the window's.
+                BoxWithConstraints(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
@@ -476,9 +509,10 @@ fun FrameWorkspaceScreen(
                             frameView = FrameViewType.BMD
                         )
                     }
-                    if (nodes.isEmpty()) {
-                        // The old page's start panel, unchanged: two template cards that build a frame in one press.
-                        // It is the only input at zero nodes, so the page keeps it rather than leaving an empty grid.
+                    // The start panel is the page's door at zero members. Its primary button starts a free placement
+                    // and dismisses the panel, so the two template cards are shortcuts beside that door rather than
+                    // the only way in.
+                    if (nodes.isEmpty() && !startPanelDismissed) {
                         FrameStartPanel(
                             onPortal = {
                                 viewModel.loadSimplePortalFrame(
@@ -495,6 +529,13 @@ fun FrameWorkspaceScreen(
                                     FrameTemplates.TWO_STORY_UDL_KN_M
                                 )
                             },
+                            onStartPlacement = {
+                                tool = FrameCanvasTool.Member
+                                pendingNodeId = null
+                                startPanelDismissed = true
+                            },
+                            statusLine = t("كود التصميم: ", "Design code: ") + codeName(settingsVal.designCode) +
+                                t(" · العرض: ", " · View: ") + frameViewLabels()[viewMode.coerceIn(0, 3)],
                             modifier = Modifier.align(Alignment.Center)
                         )
                     }
@@ -525,6 +566,9 @@ fun FrameWorkspaceScreen(
                         onZoomReset = { fitRequest++ },
                         showTools = showTools,
                         onToggleTools = { showTools = !showTools },
+                        showResultChip = solved,
+                        onOpenResults = { showTables = true },
+                        showStatusChips = !(nodes.isEmpty() && !startPanelDismissed),
                         selectionBar = {
                             FrameSelectionBar(
                                 members = members,
@@ -550,6 +594,7 @@ fun FrameWorkspaceScreen(
                             onSupportChange = { supportChoice = it },
                             onCopyStorey = { copySelectionOneStoreyUp(viewModel, nodes, members, geometry) },
                             onDismiss = { showTools = false },
+                            maxPopupHeight = (maxHeight - 70.dp).coerceAtLeast(180.dp),
                             modifier = Modifier
                                 .align(Alignment.BottomEnd)
                                 .padding(end = 10.dp, bottom = 62.dp)
@@ -572,12 +617,12 @@ fun FrameWorkspaceScreen(
             )
         }
 
-        val expanded = expandedMemberId?.let { id -> cards.firstOrNull { it.member.id == id } }
+        val expanded = expandedCard
         if (expanded != null) {
             FrameMemberExpandedCard(
                 card = expanded,
                 nodes = nodes,
-                onDismiss = { expandedMemberId = null }
+                onDismiss = { expandedCard = null }
             )
         }
 
@@ -796,6 +841,15 @@ private fun storeyHeightOf(geometry: FrameGeometry): Double {
 // Canvas chrome: context chip, view chip, diagram chips, maximum, zoom, tools
 // ============================================================================
 
+/** The drawing views in the order the overlay's menu lists them: one list, so the collapsed status line inside the
+ *  start panel and the menu cannot name a different view. */
+private fun frameViewLabels(): List<String> = listOf(
+    t("الإطار", "Frame"),
+    t("قطاع طولي", "Longitudinal section"),
+    t("قطاع عرضي", "Cross section"),
+    t("مسقط أفقي", "Plan")
+)
+
 @Composable
 private fun FrameCanvasOverlay(
     summary: String,
@@ -811,15 +865,17 @@ private fun FrameCanvasOverlay(
     onZoomReset: () -> Unit,
     showTools: Boolean,
     onToggleTools: () -> Unit,
+    /** True once a solve has produced a result: the canvas row then carries a Results chip, which is the way back to
+     *  the last result that costs no height when there is nothing to read. */
+    showResultChip: Boolean = false,
+    onOpenResults: () -> Unit = {},
+    /** The summary, view and hint chips are readouts of a model. While the start panel is up they would float over
+     *  its first card and its Create button, so they collapse into the panel's own status line instead. */
+    showStatusChips: Boolean = true,
     selectionBar: @Composable () -> Unit
 ) {
     var viewMenu by remember { mutableStateOf(false) }
-    val views = listOf(
-        t("الإطار", "Frame"),
-        t("قطاع طولي", "Longitudinal section"),
-        t("قطاع عرضي", "Cross section"),
-        t("مسقط أفقي", "Plan")
-    )
+    val views = frameViewLabels()
     val modes = listOf(
         FrameDiagramMode.Moment to "M",
         FrameDiagramMode.Shear to "V",
@@ -833,7 +889,7 @@ private fun FrameCanvasOverlay(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        Column(modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp)) {
+        if (showStatusChips) Column(modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp)) {
             Row(verticalAlignment = Alignment.Top) {
                 // The model summary carries a stable description of its own. It is drawn only when a model exists, so it
                 // is the page's positive statement that there is one - the tool hint beside it is drawn on an unsolved
@@ -996,6 +1052,30 @@ private fun FrameCanvasOverlay(
                     }
                 }
                 Spacer(Modifier.weight(1f))
+                if (showResultChip) {
+                    Surface(
+                        modifier = Modifier
+                            .height(30.dp)
+                            .clickable { onOpenResults() },
+                        color = ChipBackground,
+                        shape = RoundedCornerShape(8.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, ChipBorder)
+                    ) {
+                        Box(
+                            modifier = Modifier.padding(horizontal = 10.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            AppText(
+                                text = t("النتائج", "Results"),
+                                color = ChipText,
+                                fontSize = FrameCanvasType.label,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(6.dp))
+                }
                 if (zoomPercent < 1.45f) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         LegendDot(t("خرسانة", "Concrete"), FrameCanvasColors.memberConcrete)
@@ -1150,6 +1230,8 @@ private fun FrameToolsPopup(
     onSupportChange: (SupportType) -> Unit,
     onCopyStorey: () -> Unit,
     onDismiss: () -> Unit,
+    /** The height this popup may take: the canvas box's own height less the gap it keeps from the bottom edge. */
+    maxPopupHeight: Dp,
     modifier: Modifier = Modifier
 ) {
     // The tiles carry their names only. The app's icon set resolves a fixed list of glyphs, and a tool the user cannot
@@ -1164,13 +1246,22 @@ private fun FrameToolsPopup(
         FrameCanvasTool.Erase to t("حذف", "Delete"),
         FrameCanvasTool.Load to t("حمل", "Load")
     )
+    // The popup hangs off the canvas, and the canvas is only the height the header and the results strip leave. Its
+    // content is taller than that on a phone, and a Column inside a Surface is cut at the Surface's edge: the last
+    // rows - the new member type and the material/member-type tiles - were drawn past the cut and could not be
+    // reached. Bounded by the height it is given and scrolled inside it, every row is reachable at any height; when
+    // the content fits, a scroll container measures to its content and nothing changes.
     Surface(
-        modifier = modifier.widthIn(max = 230.dp),
+        modifier = modifier.widthIn(max = 230.dp).heightIn(max = maxPopupHeight),
         color = FrameCanvasColors.popup,
         shape = RoundedCornerShape(16.dp),
         border = androidx.compose.foundation.BorderStroke(1.dp, ChipBorder)
     ) {
-        Column(modifier = Modifier.padding(8.dp)) {
+        Column(
+            modifier = Modifier
+                .verticalScroll(rememberScrollState())
+                .padding(8.dp)
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 AppText(
                     text = t("الأدوات", "Tools"),
