@@ -43,8 +43,8 @@ class WarningTwinParityTest {
             val text = file.readText()
             for (span in functionSpans(text)) {
                 for ((arabic, twin) in twinPairs) {
-                    val a = span.count("$arabic.add(")
-                    val b = span.count("$twin.add(")
+                    val a = span.countOf("$arabic.add(")
+                    val b = span.countOf("$twin.add(")
                     if (b > 0 && a != b) {
                         broken += "${file.relativeTo(root).path}: $arabic has $a add(s), $twin has $b"
                     }
@@ -76,6 +76,20 @@ class WarningTwinParityTest {
     }
 
     /** Text of each top-level-or-nested `fun` body, found by indentation, which is how these files are laid out. */
+    /** How many times [needle] occurs in this text. String.count(String) does not exist: the stdlib count takes a
+     *  Char predicate, which is what this call site was written against and could not compile. */
+    private fun String.countOf(needle: String): Int {
+        if (needle.isEmpty()) return 0
+        var from = 0
+        var n = 0
+        while (true) {
+            val at = indexOf(needle, from)
+            if (at < 0) return n
+            n++
+            from = at + needle.length
+        }
+    }
+
     private fun functionSpans(text: String): List<String> {
         val lines = text.split('\n')
         val starts = lines.indices.filter { i ->
