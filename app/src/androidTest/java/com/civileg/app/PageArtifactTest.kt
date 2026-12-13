@@ -1073,9 +1073,16 @@ class PageArtifactTest {
         )
         "shear_wall" -> PageSpec(
             open = "home_shear_wall", design = "sw_design_button",
+            // The page refuses to design without the base loads and the materials, and a page that refuses
+            // draws no export control, so a spec that left them out made the artifact report a missing PDF for a
+            // wall that was never designed. These are the fields the page itself marks as required, plus the two
+            // ECP-only rows that decide which checks run.
             labels = listOf(
                 "Wall Length (mm)" to "3000", "Wall Thk (mm)" to "200",
-                "Story Height (m)" to "3.0", "No. of Stories" to "5"
+                "Story Height (m)" to "3.0", "No. of Stories" to "5",
+                "d for shear (mm) - optional" to "2400",
+                "Axial Pu (kN)" to "500", "Shear Vu (kN)" to "300", "Moment Mu (kN.m)" to "600",
+                "fcu (MPa)" to "30", "fy (MPa)" to "400", "fyv (MPa)" to "250", "Cover (mm)" to "25"
             ),
             changeLabel = "Wall Thk (mm)", changeFrom = "200", changeTo = "250"
         )
