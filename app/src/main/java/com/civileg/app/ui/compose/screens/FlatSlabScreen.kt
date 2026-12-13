@@ -663,19 +663,6 @@ item {
                     item {
                         var selectedViewMode by remember { mutableStateOf(0) }
                         val drawingHeight = if (config.smallestScreenWidthDp >= 600) 580 else 480
-                        val flatSlabBbsEntries = remember(res, designCode) {
-                            runCatching {
-                                BbsGenerator.generateFlatSlabBbs(
-                                    "FS1", res,
-                                    (lx.toDoubleOrNull() ?: 6.0) * 1000.0, (ly.toDoubleOrNull() ?: 7.5) * 1000.0,
-                                    clearCover.toDoubleOrNull() ?: 25.0,
-                                    columnWidth.toDoubleOrNull() ?: 400.0, columnDepth.toDoubleOrNull() ?: 400.0,
-                                    showDropInputs && (dropThickness.toDoubleOrNull() ?: 0.0) > 0.0,
-                                    sourceSupported = designCode == "ECP",
-                                    lapContext = slabLapContext
-                                )
-                            }.getOrDefault(emptyList())
-                        }
 
                         InteractiveDrawingScreen(
                             onExportDxf = { viewModel.exportToDxf(context) },
@@ -685,33 +672,18 @@ item {
                             viewModes = listOf(stringResource(R.string.view_all), stringResource(R.string.slab_view_plan), stringResource(R.string.fs_view_sec_a), stringResource(R.string.fs_view_sec_b), stringResource(R.string.fs_view_bbs)),
                             selectedViewMode = selectedViewMode,
                             onViewModeChanged = { selectedViewMode = it },
+                            // The drawing on this page is the sheet that exports: the typical panel sheet carries the
+                            // plan, section A, section B and the bar schedule in one drawing, so the five chips had
+                            // nothing left to switch between and a pick that changes nothing on screen is a control
+                            // that lies. The same rule InteractiveDrawingScreen documents for showViewModes.
+                            showViewModes = false,
                             drawingContent = {
-                                ProfessionalFlatSlabDrawing(
-                                    lx = lx.toDoubleOrNull() ?: 6.0,
-                                    ly = ly.toDoubleOrNull() ?: 7.5,
-                                    slabThickness = slabThickness.toDoubleOrNull() ?: 250.0,
-                                    columnWidth = columnWidth.toDoubleOrNull() ?: 400.0,
-                                    columnDepth = columnDepth.toDoubleOrNull() ?: 400.0,
-                                    dropSizeX = if (showDropInputs) (dropSizeX.toDoubleOrNull() ?: 0.0) else 0.0,
-                                    dropSizeY = if (showDropInputs) (dropSizeY.toDoubleOrNull() ?: 0.0) else 0.0,
-                                    colStripWidthX = res.columnStripWidthX,
-                                    colStripWidthY = res.columnStripWidthY,
-                                    punchingPerimeter = res.punchingPerimeter,
-                                    colTopRebar = res.columnStripTopRebar,
-                                    colBotRebar = res.columnStripBotRebar,
-                                    midTopRebar = res.middleStripTopRebar,
-                                    midBotRebar = res.middleStripBotRebar,
-                                    isSafe = res.isSafe, notAssessed = res.notAssessedReason != null, panelType = panelType,
-                                    designCode = runCatching { DesignCode.valueOf(designCode) }.getOrDefault(DesignCode.ECP),
-                                    bbsEntries = flatSlabBbsEntries,
-                                    viewMode = selectedViewMode,
-                                    resultSummary = flatSlabDrawingSummary(res, runCatching { DesignCode.valueOf(designCode) }.getOrDefault(DesignCode.ECP)).let { sm ->
-                                        // On the sheet, STEEL reads as the scheduled total so it matches the BBS
-                                        // table beside it and the PDF BOQ. When the schedule is withheld the
-                                        // engine upper bound stays, as in the PDF's "(upper bound)" row.
-                                        if (flatSlabBbsEntries.isNotEmpty()) sm.copy(steelWeight = flatSlabBbsEntries.sumOf { it.totalWeightKg }) else sm
-                                    },
-                                    modifier = Modifier.fillMaxSize()
+                                val sheet = androidx.compose.runtime.remember(res) { viewModel.buildDxfDrawing() }
+                                if (sheet != null) com.civileg.app.ui.compose.components.drawings.DxfSheetView(sheet, Modifier.fillMaxSize())
+                                else AppText(
+                                    stringResource(R.string.footing_drawing_needs_solved_inputs),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(16.dp)
                                 )
                             }
                         )
