@@ -1143,15 +1143,34 @@ class PageArtifactTest {
             val before = k.dump("04-before-input-change")
             val beforeLines = before.lines().filter { it.isNotBlank() }.toSet()
             k.tapClickable(hasText("CT1", substring = true) and hasClickAction())
-            // Selecting the chip scrolls to it, so bring the drawing back before pressing it.
-            k.scrollTo(canvas)
-            rule.onAllNodes(canvas)[0].performTouchInput { click(center) }
-            rule.waitForIdle()
+            // Selecting the chip scrolls to it, so bring the drawing back before pressing it - and bring the whole
+            // of it. The drawing is 1103 px of a 2222 px page and scrollTo stops as soon as any part is displayed,
+            // which left the point this case clicks about 400 px below the visible area: the tap landed on the
+            // bottom bar and the page was recorded as not responding. A tap outside the page is a case failure.
+            val bounds = k.bringFullyIntoView(canvas)
+            val viewport = k.pageViewport()
+            val target = bounds.center
+            val insidePage = target.x >= viewport.left && target.x <= viewport.right &&
+                target.y >= viewport.top && target.y <= viewport.bottom
+            if (!insidePage) {
+                k.failures += "TAP TARGET: the point this case clicks (" + target.x + ", " + target.y +
+                    ") is outside the page's visible area (" + viewport.left + ", " + viewport.top + ")-(" +
+                    viewport.right + ", " + viewport.bottom + "), so the tap lands on the bottom bar and the page " +
+                    "is never asked to place anything"
+            }
+            if (insidePage) {
+                rule.onAllNodes(canvas)[0].performTouchInput { click(center) }
+                rule.waitForIdle()
+            }
             val after = k.dump("05-after-input-change")
             val changed = after.lines().filter { it.isNotBlank() && it !in beforeLines }
             k.write("06-input-change.txt",
                 "field=the grid node at the centre of the drawing\nfrom=empty\nto=a column placed by a tap\n" +
                     "control=plan2d_canvas (the drawing), after selecting the CT1 chip\n" +
+                    "tap=(" + target.x + "," + target.y + ") canvas=(" + bounds.left + "," + bounds.top + ")-(" +
+                    bounds.right + "," + bounds.bottom + ") viewport=(" + viewport.left + "," + viewport.top + ")-(" +
+                    viewport.right + "," + viewport.bottom + ") inside_page=" + insidePage +
+                    " expected_node=i=1 j=1 (the grid line at 6000 mm across and 5000 mm down, which draws at the canvas centre)\n" +
                     "lines_before=" + beforeLines.size + "\nlines_changed=" + changed.size +
                     "\nresponded=" + changed.isNotEmpty() + "\n\n" + changed.joinToString("\n")
             )

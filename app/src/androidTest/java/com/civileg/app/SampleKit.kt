@@ -384,6 +384,38 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
 
     /** Short upward swipe (30% of the viewport) so LazyColumn items are never skipped between two reads. */
     fun smallUp() { runCatching { rule.onAllNodes(hasScrollAction())[pageScrollerIndex()].performTouchInput { swipeUp(startY = height * 0.65f, endY = height * 0.35f, durationMillis = 250) } } }
+    /**
+     * The page scroller's own bounds, in root coordinates: the area a tap has to land inside to reach the page.
+     *
+     * scrollTo stops as soon as any part of a node is displayed, which is right for reading and wrong for tapping:
+     * on the 2D plan the drawing is 1103 px of a 2222 px page, so the walk left the canvas's middle about 400 px
+     * below the visible area and the tap aimed at it landed on the bottom bar. The page then recorded that it had
+     * not responded, which read as a page defect for two days.
+     */
+    fun pageViewport(): androidx.compose.ui.geometry.Rect =
+        rule.onAllNodes(hasScrollAction())[pageScrollerIndex()].fetchSemanticsNode().boundsInRoot
+
+    /**
+     * Walks the page until [m] is wholly inside the viewport, and returns where it ended up.
+     *
+     * Only walks in the direction that can help: if the node's top is already above the viewport, another upward
+     * swipe makes it worse, so the walk stops and the caller decides. The returned bounds are what a caller should
+     * test a tap point against.
+     */
+    fun bringFullyIntoView(m: SemanticsMatcher): androidx.compose.ui.geometry.Rect {
+        var last = rule.onAllNodes(m)[0].fetchSemanticsNode().boundsInRoot
+        for (i in 0 until 8) {
+            val vp = pageViewport()
+            if (last.top >= vp.top - 1f && last.bottom <= vp.bottom + 1f) break
+            if (last.bottom <= vp.bottom) break
+            smallUp(); rule.waitForIdle()
+            val next = rule.onAllNodes(m)[0].fetchSemanticsNode().boundsInRoot
+            if (next == last) break
+            last = next
+        }
+        return last
+    }
+
     fun exists(m: SemanticsMatcher) = rule.onAllNodes(m).fetchSemanticsNodes().isNotEmpty()
     /**
      * The same question asked of the unmerged tree. A tag on a node inside a merging parent - anything under a
