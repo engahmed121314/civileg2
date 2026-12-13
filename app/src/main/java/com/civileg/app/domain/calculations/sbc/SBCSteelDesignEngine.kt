@@ -35,6 +35,13 @@ class SBCSteelDesignEngine {
         const val PHI_FLEXURE = 0.90
         const val PHI_SHEAR = 0.90
 
+        /**
+         * The SBC bolted-connection note this engine prints. It lives here and not in CodeReference because
+         * CodeReference is the cross-code lookup table every code must expose the same keys in, and this line is
+         * printed by this engine alone. The text is unchanged.
+         */
+        private const val BOLTED_CONNECTION_NOTE = "SBC 306: Chapter J3 (Bolted Connections) (clause not verified)"
+
         // ===================== ثوابت مرونة الصلب =====================
         const val E_STEEL = 200000.0   // MPa - معامل مرونة الصلب
         const val G_STEEL = 76923.0    // MPa - معامل القص
@@ -749,7 +756,7 @@ class SBCSteelDesignEngine {
         val codeNotes = mutableListOf<String>()
         val calculations = StringBuilder()
 
-        codeNotes.add(CodeReference.SBC.STEEL_BOLTED_CONNECTION)
+        codeNotes.add(BOLTED_CONNECTION_NOTE)
         codeNotes.add("SBC 306: تصميم الوصلات (Chapter J - يتبع AISC 360)")
         codeNotes.add("درجة الصلب: ${grade.displayName}, سماكة الصفيحة: ${String.format("%.1f", plateThickness)} mm")
 
@@ -885,7 +892,7 @@ class SBCSteelDesignEngine {
         calc.append("السعة الحاكمة: ${String.format("%.1f", capacity)} kN\n")
         calc.append("نسبة الاستغلال: ${String.format("%.2f", appliedForce / capacity.coerceAtLeast(0.001))}\n")
 
-        codeNotes.add(CodeReference.SBC.STEEL_BOLTED_CONNECTION)
+        codeNotes.add(BOLTED_CONNECTION_NOTE)
         codeNotes.add("AISC J3.6 / SBC 306: فحص القص للمسمار")
         codeNotes.add("AISC J4.3 / SBC 306: فحص القص الكتلي (Block Shear)")
 

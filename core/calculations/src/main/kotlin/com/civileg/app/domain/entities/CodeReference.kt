@@ -147,7 +147,6 @@ object CodeReference {
         const val STEEL_COMBINED_STRESS = "AISC 360: Chapter H (Combined Forces) (clause not verified)"
         const val STEEL_DEFLECTION = "AISC 360: Chapter L (Serviceability) (clause not verified)"
         const val STEEL_BASE_PLATE = "AISC 360: Chapter J (Column Base Plates) (clause not verified)"
-        const val STEEL_BOLTED_CONNECTION = "AISC 360: Chapter J3 (Bolted Connections) (clause not verified)"
         const val STEEL_WELDED_CONNECTION = "AISC 360: Chapter J2 (Welded Connections) (clause not verified)"
         const val STEEL_BLOCK_SHEAR = "AISC 360: Section J4.3 (Block Shear) (clause not verified)"
         
@@ -243,7 +242,6 @@ object CodeReference {
         const val STEEL_COMBINED_STRESS = "SBC 306: Chapter H (Combined Forces) (clause not verified)"
         const val STEEL_DEFLECTION = "SBC 306: Chapter L (Serviceability) (clause not verified)"
         const val STEEL_BASE_PLATE = "SBC 306: Chapter J (Column Base Plates) (clause not verified)"
-        const val STEEL_BOLTED_CONNECTION = "SBC 306: Chapter J3 (Bolted Connections) (clause not verified)"
         const val STEEL_WELDED_CONNECTION = "SBC 306: Chapter J2 (Welded Connections) (clause not verified)"
         const val STEEL_BLOCK_SHEAR = "SBC 306: Section J4.3 (Block Shear) (clause not verified)"
         
