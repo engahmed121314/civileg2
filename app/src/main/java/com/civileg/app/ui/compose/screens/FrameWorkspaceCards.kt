@@ -561,8 +561,17 @@ fun FrameMemberExpandedCard(
                                 if (column.axialAssessed) {
                                     UtilisationRow("المحوري", column.axialUtilization, column.isSafe)
                                 } else {
+                                    // What failed, against which limit, with the two numbers: a bare verdict leaves the
+                                    // engineer to work out whether it was the load or the section.
+                                    val eMm = column.axialEccentricityMm
+                                    val eLimMm = column.axialEccentricityLimitMm
                                     AppText(
-                                        text = "المحوري غير محقق (e > max(0.05t, 20 mm))",
+                                        text = if (eMm > 0.0 && eLimMm > 0.0)
+                                            "المحوري غير محقق: اللامركزية e = ${eMm.roundToText()} مم أعلى من الحد " +
+                                                "e_min = ${eLimMm.roundToText()} مم (0.05t بحد أدنى 20 مم)، فلا تُشتق قدرة محورية"
+                                        else
+                                            "المحوري غير محقق: اللامركزية أعلى من الحد e_min = 0.05t بحد أدنى 20 مم، " +
+                                                "فلا تُشتق قدرة محورية",
                                         color = CardMuted,
                                         fontSize = FrameCanvasType.caption
                                     )

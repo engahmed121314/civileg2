@@ -289,7 +289,10 @@ class FrameColumnDesignTest {
         )
         assertNotNull(col)
         assertFalse(col!!.isSafe)
-        assertTrue(col.warnings.any { it.contains("tension") })
+        // Was `col.warnings.any { it.contains("tension") }`: `warnings` is now the Arabic display list the card prints,
+        // and the English twin lives in `warningsEn` for the sheet.
+        assertTrue(col.warningsEn.any { it.contains("tension") })
+        assertTrue("the card side is Arabic: '${col.warnings}'", col.warnings.any { it.contains("شد") })
         assertEquals("1.2DL + 1.0WL", col.governingCombination)
     }
 
@@ -311,7 +314,8 @@ class FrameColumnDesignTest {
             "the largest shear is on a tension pair and was never assessed, so the column cannot pass",
             !col!!.isSafe
         )
-        assertTrue(col.warnings.any { it.contains("shear is not assessed") })
+        // Was `col.warnings.any { it.contains("shear is not assessed") }`: the English text moved to warningsEn.
+        assertTrue(col.warningsEn.any { it.contains("shear is not assessed") })
     }
 
     // ── 4b. An inclined column runs the same method and keeps the envelope's shear ────────────────────────────
@@ -540,7 +544,8 @@ class FrameColumnDesignTest {
         assertEquals(30.72, unbracedMinor.maddOutOfPlaneKnM, 0.01)
         assertEquals(ColumnBracing.Unbraced, unbracedMinor.outOfPlaneBracing)
         assertEquals(ColumnBracing.Braced, unbracedMinor.inPlaneBracing)
-        assertTrue(unbracedMinor.warnings.any { it.contains("Table 6-7") })
+        // Was `unbracedMinor.warnings.any { it.contains("Table 6-7") }`: same move, English to warningsEn.
+        assertTrue(unbracedMinor.warningsEn.any { it.contains("Table 6-7") })
         assertFalse("a slender minor axis may not leave a green card", unbracedMinor.isSafe)
         assertEquals("the in-plane design moment is not the minor-axis one", unbracedMinor.maddKnM, 0.0, 1e-9)
 
@@ -566,10 +571,22 @@ class FrameColumnDesignTest {
         assertFalse("but an unevaluated direction is not a passed one", col.outOfPlaneEvaluated)
         assertFalse(col.isSafe)
         assertTrue(
-            "the reason names the missing input",
-            col.warnings.any { it.contains("He_b is not entered") }
+            "the sheet's English twin names the missing input",
+            col.warningsEn.any { it.contains("no out-of-plane buckling length is entered") }
+        )
+        // The card side is Arabic, and it states the gap rather than sending the engineer to a field this page does not
+        // offer: was `col.warnings.any { it.contains("He_b is not entered") }`, and the old English sentence ended
+        // "Enter its out-of-plane effective length to complete the check", which is an instruction the page cannot honour.
+        assertTrue("the card side is Arabic: '${col.warnings}'", col.warnings.any { it.contains("لم يُقيَّم") })
+        assertFalse(
+            "no imperative on either side: '${col.warnings}' / '${col.warningsEn}'",
+            (col.warnings + col.warningsEn).any { it.contains("Enter") || it.contains("أدخل") }
         )
         assertEquals(0.0, col.lambdaOutOfPlane, 1e-9)
+        // The axial row states what failed against which limit: e = M / N = 40000 / 800 = 50 mm, e_min = 0.05 x 300 with
+        // a 20 mm floor = 20 mm (Eq 4-11 / 4-12-a domain).
+        assertEquals(50.0, col.axialEccentricityMm, 1e-6)
+        assertEquals(20.0, col.axialEccentricityLimitMm, 1e-9)
     }
 
     @Test
