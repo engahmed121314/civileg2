@@ -54,6 +54,7 @@ class PageArtifactTest {
                 "footing" -> footing(k)
                 "seismic" -> seismic(k)
                 "frame" -> frame(k)
+                "steel_connection" -> steelConnection(k)
                 else -> pageCase(k, page, specFor(page))
             }
         }
@@ -992,6 +993,104 @@ class PageArtifactTest {
                     " left every visible line of the page unchanged"
             }
         }
+    }
+
+    /**
+     * The Connections tab's own result card and its report: the end connection's verdict and its notes.
+     *
+     * The tab is not the warehouse page. The warehouse designs members and says "Connections, base plates and anchor
+     * bolts: NOT DESIGNED", so the member card there has no connectionDesign to print and a case driven through it
+     * can prove nothing about this block. The connection is designed on the Connections tab, and that is where
+     * ConnectionDesignResult.warnings - a list with no reader anywhere on master before this branch - now reaches a
+     * card and a PDF.
+     *
+     * Every control is named by its string resource and resolved at runtime, the way the other cases read
+     * PageLabels: the tab by steel_connections_tab, the design button by steel_design_connection, the report by
+     * steel_generate_english_pdf followed by the dialog's steel_export_now. The English literal was what the old
+     * steel case looked for and could not find, because this page prints its export label from a resource.
+     *
+     * The card is asserted on its shape, not on a number: the Connection Design row prints "<capacity> kN /
+     * <applied> kN - Safe|Unsafe", and the connection's notes print under it in the page's own language. A card with
+     * no such row fails here rather than passing as an empty page.
+     */
+    private fun steelConnection(k: SampleKit) {
+        k.open("home_steel")
+        k.hideKeyboard()
+        k.tap(k.R_("steel_connections_tab") and hasClickAction())
+        k.tap(k.R_("steel_design_connection"))
+        rule.waitForIdle()
+        val dump = k.dump("01-page")
+        k.shot("01-page")
+
+        k.step("card") {
+            val safe = localizedText(k, "steel_status_safe")
+            val unsafe = localizedText(k, "steel_status_unsafe")
+            val verdict = dump.lines().firstOrNull { l ->
+                l.contains(" kN / ") && (l.contains(safe) || l.contains(unsafe))
+            }
+            k.write("05-connection-card.txt",
+                "verdict_row=" + (verdict ?: "none") + "\n" +
+                    "safe_text=" + safe + "\nunsafe_text=" + unsafe + "\n" +
+                    "label_present=" + dump.contains(localizedText(k, "steel_connection_design")) + "\n"
+            )
+            if (verdict == null) {
+                // The tab's own defaults are a 20 mm bolt, four bolts and 100 kN of shear; if they design nothing the
+                // card is empty and this case would otherwise report a clean page that proves nothing.
+                k.failures += "CARD: the Connections tab printed no Connection Design row on its default inputs, " +
+                    "so the verdict and its notes never reached the card"
+                for ((res, value) in listOf(
+                    "steel_bolt_dia_hint" to "20", "steel_bolt_count_hint" to "4",
+                    "steel_bolt_spacing_hint" to "75", "steel_edge_dist_hint" to "40",
+                    "steel_plate_thickness_hint" to "10", "steel_fu_plate_hint" to "400",
+                    "steel_shear_vu" to "100"
+                )) setResField(k, res, value)
+                k.hideKeyboard()
+                k.tap(k.R_("steel_design_connection"))
+                rule.waitForIdle()
+                k.dump("02-after-inputs")
+                k.shot("02-after-inputs")
+            }
+        }
+
+        k.step("pdf") {
+            // Two presses on this page: the report control opens a dialog, and the dialog's Export Now writes it.
+            k.tap(k.R_("steel_generate_english_pdf"))
+            k.waitVisible(k.R_("steel_export_now"))
+            val pdf = k.export("02-report", k.R_("steel_export_now"))
+            if (pdf != null) {
+                val pages = pdfPageCount(pdf)
+                val readable = pdf.length() > 1000 && pages > 0
+                k.write("02-report.txt",
+                    "file=" + pdf.name + "\nbytes=" + pdf.length() + "\npdf_pages=" + pages +
+                        "\nreadable=" + readable + "\n"
+                )
+                if (!readable) k.failures += "PDF: not a readable PDF (bytes=" + pdf.length() + ", pages=" + pages + ")"
+            }
+        }
+    }
+
+    /** A page string in the language the page is drawing in, read from the activity, as RN does. */
+    private fun localizedText(k: SampleKit, name: String): String {
+        val r = runCatching { rule.activity.resources }.getOrElse { context.resources }
+        return r.getString(k.res(name))
+    }
+
+    /** Sets a field named by its string resource, the way [setFieldSub] sets one named by its English text. */
+    private fun setResField(k: SampleKit, resName: String, value: String) {
+        val m = (k.R_(resName) and hasSetTextAction()) or
+            (hasSetTextAction() and hasAnyDescendant(k.R_(resName)))
+        var tries = 0
+        while (rule.onAllNodes(m).fetchSemanticsNodes().isEmpty() && tries++ < 40) {
+            k.smallUp()
+            rule.waitForIdle()
+        }
+        k.scrollTo(m)
+        if (rule.onAllNodes(m).fetchSemanticsNodes().isEmpty()) {
+            k.failures += "FIELD " + resName + ": no match on the page"
+            return
+        }
+        rule.onAllNodes(m)[0].performTextReplacement(value)
+        rule.waitForIdle()
     }
 
     /** The page's design control, whether it is a string resource or a literal label. */
