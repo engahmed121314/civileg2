@@ -1097,7 +1097,11 @@ class PageArtifactTest {
         )
 
         k.step("open the plan") {
-            k.tap(k.R_("nav_tools"))
+            // The bottom bar is not a scroller: tap() scrolls first and scrollTo on the Toolbox tab ran the
+            // design hub to its end without finding it (run 49131042977, 11005 of 11005 px). tapHere presses
+            // the tab where it stands. The label is toolbox_title ("Toolbox"); nav_tools is not the label
+            // this bar draws.
+            k.tapHere(k.R_("toolbox_title"))
             k.tap(k.R_("plan2d_title"))
             // The picker lists projects, so the seeded project is the row this page reads to open at all.
             k.tap(hasText(PLAN2D_SEED_PROJECT, substring = true) and hasClickAction())
