@@ -1255,6 +1255,7 @@
     <string name="section_high_utilization">Utilization above 90%</string>
     <string name="beam_section_ideal">Ideal Section</string>
     <string name="beam_section_large">Conservative (Large)</string>
+    <string name="beam_verdict_preliminary">Preliminary result: the code-requirement review is incomplete.</string>
     <string name="beam_pdf_error">Error generating PDF report</string>
     <string name="pdf_report">PDF Report</string>
     <string name="beam_drawing_subtitle">Reinforcement Detail</string>

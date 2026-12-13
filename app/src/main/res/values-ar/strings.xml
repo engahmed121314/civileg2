@@ -1251,6 +1251,7 @@
     <string name="section_high_utilization">استغلال أعلى من 90%</string>
     <string name="beam_section_ideal">قطاع مثالي</string>
     <string name="beam_section_large">متحفظ (كبير)</string>
+    <string name="beam_verdict_preliminary">نتيجة أولية: مراجعة اشتراطات الكود غير مكتملة.</string>
     <string name="beam_pdf_error">خطأ في إنشاء تقرير PDF</string>
     <string name="pdf_report">تقرير PDF</string>
     <string name="beam_drawing_subtitle">تفاصيل التسليح</string>
