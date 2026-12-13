@@ -1563,7 +1563,10 @@ private fun FrameDataPanel(
                     .padding(horizontal = 8.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                ExportChip(stringResource(R.string.frame_export_pdf)) { onExportPdf() }
+                // The shared label sits on the chip, not on the more menu's duplicate: the chip is the route a case
+                // can always reach, and the menu item keeps frame_export_pdf so one page never carries two nodes with
+                // the same label, which a label matcher reads as an ambiguity and then blames the page for.
+                ExportChip(stringResource(R.string.pdf_report)) { onExportPdf() }
                 ExportChip(stringResource(R.string.frame_export_csv)) { onExportCsv() }
                 ExportChip(stringResource(R.string.frame_export_dxf)) { onExportDxf() }
             }

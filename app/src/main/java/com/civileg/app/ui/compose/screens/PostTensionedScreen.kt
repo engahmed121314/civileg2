@@ -335,14 +335,14 @@ private fun PostTensionedResultContent(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             ExportButton(
-                label = "PDF",
+                label = stringResource(R.string.pdf_report),
                 icon = Icons.Default.PictureAsPdf,
                 enabled = !isExporting,
                 modifier = Modifier.weight(1f),
                 onClick = onExportPdf
             )
             ExportButton(
-                label = "DXF",
+                label = stringResource(R.string.drawing_export_dxf_desc),
                 icon = Icons.Default.Download,
                 enabled = !isExporting,
                 modifier = Modifier.weight(1f),

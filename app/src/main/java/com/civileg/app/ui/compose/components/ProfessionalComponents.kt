@@ -618,7 +618,7 @@ fun PremiumActionButtons(
     ) {
         // Export PDF button - Primary Geometric
         AppButton(
-            label = "PDF Report",
+            label = stringResource(R.string.pdf_report),
             icon = Icons.Default.PictureAsPdf,
             onClick = onExportPdf,
             enabled = !isExporting,
