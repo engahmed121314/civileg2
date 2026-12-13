@@ -4,15 +4,19 @@ import com.civileg.app.domain.calculations.ecp.ECPAdvancedBeam
 import com.civileg.app.domain.calculations.sbc.SBCAdvancedBeam
 import com.civileg.app.domain.entities.BeamSectionType
 import com.civileg.app.domain.entities.BeamType
+import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.LoadCombination
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 
 /**
  * The advanced beam engines design ordinary beams only, so a deep beam is refused by name instead of being designed
- * as an ordinary one. The classification is the code's own: span to effective depth at or below 4.0.
+ * as an ordinary one. Each code classifies on its own measure: SBC 304-CR-18 9.9.1.1(a) on the clear span against
+ * four times the overall depth (ln/h), ECP 203 6-3-2-1 Eq [6-28] on the effective span against four times the
+ * effective depth (L/d). Because h > d the two disagree over a band of spans, and that band is part of the verdict.
  */
 class BeamDeepClassificationTest {
 
@@ -42,15 +46,19 @@ class BeamDeepClassificationTest {
         val msg = refusalOf { ecpDesign(2.0, 800.0) }
         assertTrue(msg, msg.contains("2.67"))
         assertTrue(msg, msg.contains("4.0"))
+        assertTrue(msg, msg.contains("6-3-2-1"))
         assertTrue(msg, msg.contains("Deep Beam module"))
         assertTrue("the refusal is in both languages", msg.contains("كمرة عميقة"))
     }
 
     @Test
-    fun theSbcEngineRefusesADeepBeamAndNamesTheModuleThatDesignsIt() {
-        // 2.0 m span over d = 800 - 40 - 10 - 12 = 738 mm, so L/d = 2.71.
+    fun theSbcEngineRefusesADeepBeamOnTheOverallDepthAndNamesTheModuleThatDesignsIt() {
+        // 2.0 m span over h = 800 mm, so ln/h = 2.50 against 4h = 3200 mm. The measure is the overall depth, not the
+        // effective depth 738 mm this section also has: SBC 304-CR-18 9.9.1.1(a) compares the clear span to 4h.
         val msg = refusalOf { sbcDesign(2.0, 800.0) }
-        assertTrue(msg, msg.contains("2.71"))
+        assertTrue(msg, msg.contains("2.50"))
+        assertTrue(msg, msg.contains("4h = 3200"))
+        assertTrue(msg, msg.contains("9.9.1.1(a)"))
         assertTrue(msg, msg.contains("Deep Beam module"))
         assertTrue("the refusal is in both languages", msg.contains("كمرة عميقة"))
     }
