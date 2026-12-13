@@ -114,16 +114,20 @@ class CombinedFootingSampleUiTest {
         k.open("home_footing")
         designALegalFooting()
         k.toTop()
+        // Two identical frames in a row are not the end of this page: the results are a lazy list and the next
+        // swipe composes rows the previous viewport never held. Only three quiet frames in a row stop the walk.
+        var quiet = 0
         var previous = ""
-        for (i in 1..10) {
+        for (i in 1..16) {
             k.shot("audit-%02d".format(i))
             rule.onAllNodes(hasScrollAction())[0].performTouchInput {
                 swipeUp(startY = height * 0.85f, endY = height * 0.15f, durationMillis = 250)
             }
             rule.waitForIdle()
             val now = k.screenTexts().joinToString("|")
-            if (now == previous) break
+            if (now == previous) quiet++ else quiet = 0
             previous = now
+            if (quiet >= 3) break
         }
         k.dump("audit-rows")
         File(k.out, "audit-note.txt").writeText(
@@ -138,6 +142,9 @@ class CombinedFootingSampleUiTest {
         designALegalFooting()
         k.dump("1-legal-result")
 
+        // The control is far down a lazy list, so it does not exist until the list is scrolled to it. Scrolling by the
+        // button's own label composes it; asking SampleKit to press a node that is not there reports "nothing to press".
+        k.scrollTo(k.R_("pdf_report"))
         val exported = k.export("1-legal-report", k.R_("pdf_report"))
         if (exported == null) {
             k.failures += "REPORT: the page's PDF button produced no file on a design it had just shown"
