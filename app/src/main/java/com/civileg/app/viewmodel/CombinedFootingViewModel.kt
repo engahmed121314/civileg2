@@ -12,6 +12,10 @@ import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.FootingDesign
 import com.civileg.app.domain.calculations.ecp.CombinedFootingResult
 import com.civileg.app.domain.calculations.ecp.ECPCombinedFooting
+import com.civileg.app.domain.calculations.exposure.EcpColumnInputs
+import com.civileg.app.domain.calculations.exposure.EcpDurabilityRow
+import com.civileg.app.domain.calculations.exposure.EcpExposureClass
+import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.ui.DesignCodeStore
 import com.civileg.app.domain.entities.GenericSafetyCheck
@@ -41,7 +45,14 @@ data class CombinedFootingUiState(
     // Materials
     val fcu: String = "25",                // MPa
     val fy: String = "360",                // MPa
-    val cover: String = "75",              // mm
+    /**
+     * The two choices ECP 203-2025 reads a cover from: the exposure class of the tension surface (Table 4-11, which
+     * keys the cover of Table 4-13) and the environment row of the durability tables (2-21 to 2-23). Both are printed
+     * choices, not typed numbers, and both start blank: no cover is assumed, because no clause gives one footing a
+     * single cover for every exposure.
+     */
+    val ecpExposureClass: Int? = null,
+    val ecpDurabilityRow: EcpDurabilityRow? = null,
     // Code
     val designCode: String = "ECP",
     // Results
@@ -58,6 +69,15 @@ class CombinedFootingViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(CombinedFootingUiState())
+
+    private companion object {
+        /**
+         * Table 4-13's footnote floors the cover at the largest bar. The combined engine chooses its own bars inside
+         * the design, so the floor is read at the same 16 mm the shared footing wrapper uses; a larger bar can only
+         * raise the cover, and the cover the design actually ran on prints on the result.
+         */
+        const val COVER_FLOOR_BAR_DIA_MM = 16
+    }
     val uiState: StateFlow<CombinedFootingUiState> = _uiState.asStateFlow()
 
     /** Bitmap captured from Compose drawing for PDF export. Set by Screen before calling exportToPdf. */
@@ -85,7 +105,8 @@ class CombinedFootingViewModel @Inject constructor(
         footingThickness: String? = null,
         fcu: String? = null,
         fy: String? = null,
-        cover: String? = null
+        ecpExposureClass: Int? = null,
+        ecpDurabilityRow: EcpDurabilityRow? = null
     ) {
         _uiState.update {
             it.copy(
@@ -100,7 +121,8 @@ class CombinedFootingViewModel @Inject constructor(
                 footingThickness = footingThickness ?: it.footingThickness,
                 fcu = fcu ?: it.fcu,
                 fy = fy ?: it.fy,
-                cover = cover ?: it.cover
+                ecpExposureClass = ecpExposureClass ?: it.ecpExposureClass,
+                ecpDurabilityRow = ecpDurabilityRow ?: it.ecpDurabilityRow
             )
         }
     }
@@ -135,6 +157,15 @@ class CombinedFootingViewModel @Inject constructor(
             try {
                 when (state.designCode) {
                     "ECP" -> {
+                        // The cover this design runs on, read once from the two printed choices. Both blank refuses and
+                        // names them: there is no constant behind an ECP footing cover, and the 75 that used to stand
+                        // here was an SBC value with an ECP label on it.
+                        val coverMm = CalculatorEngine.ecpFootingCoverMm(
+                            DesignCode.ECP, fcu, COVER_FLOOR_BAR_DIA_MM,
+                            if (state.ecpExposureClass != null && state.ecpDurabilityRow != null)
+                                EcpColumnInputs(EcpExposureClass.of(state.ecpExposureClass), fcu, state.ecpDurabilityRow)
+                            else null
+                        ) ?: throw IllegalStateException("ECP combined footing: no cover was read for this design")
                         // Use specialized ECP combined footing engine
                         val designer: ECPCombinedFooting = CalculationFactory.getECPCombinedFootingSpecialized()
                         val result = withContext(Dispatchers.Default) { designer.design(
@@ -148,7 +179,8 @@ class CombinedFootingViewModel @Inject constructor(
                             soilBearingCapacity = qAll,
                             footingThickness = tFtg,
                             fcu = fcu,
-                            fy = fy
+                            fy = fy,
+                            coverMm = coverMm
                         ) }
                         _uiState.update {
                             it.copy(result = result, footingDesignResult = null, isLoading = false, errors = emptyList())
@@ -208,7 +240,7 @@ class CombinedFootingViewModel @Inject constructor(
                     "Footing Thickness" to "${state.footingThickness} mm",
                     "f'cu" to "${state.fcu} MPa",
                     "fy" to "${state.fy} MPa",
-                    "Cover" to "${state.cover} mm",
+                    "Cover" to (state.result?.coverMm?.let { "$it mm" } ?: "-"),
                     "Excavation Depth" to "$excavationDepthM m",
                     "Working Space" to "$workingSpaceM m",
                     "Blinding Thickness" to "$blindingThicknessM m",
