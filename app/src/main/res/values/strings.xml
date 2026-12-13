@@ -406,6 +406,7 @@
     <string name="frame_no_saved_designs">No saved frame models yet.</string>
     <string name="frame_design_saved">Frame model saved</string>
     <string name="frame_design_loaded">Frame model opened</string>
+    <string name="frame_draft_not_restored">The saved frame draft could not be read, so the page opened empty</string>
     <string name="frame_solve">Solve</string>
     <string name="frame_info_nodes">Nodes: %d</string>
     <string name="frame_info_members">Members: %d</string>

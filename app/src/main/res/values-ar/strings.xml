@@ -403,6 +403,7 @@
     <string name="frame_no_saved_designs">لا توجد موديلات إطارات محفوظة بعد.</string>
     <string name="frame_design_saved">تم حفظ موديل الإطار</string>
     <string name="frame_design_loaded">تم فتح موديل الإطار</string>
+    <string name="frame_draft_not_restored">المسودة المحفوظة للإطار موجودة ولم يمكن قراءتها، ففتحت الصفحة فارغة</string>
     <string name="frame_solve">حل</string>
     <string name="frame_info_nodes">العقد: %d</string>
     <string name="frame_info_members">الأعضاء: %d</string>

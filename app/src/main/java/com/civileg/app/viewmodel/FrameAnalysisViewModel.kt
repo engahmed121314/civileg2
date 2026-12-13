@@ -458,17 +458,6 @@ class FrameAnalysisViewModel @Inject constructor(
     private val _savedDesignId = MutableLiveData<Long?>(null)
     val savedDesignId: LiveData<Long?> get() = _savedDesignId
 
-    private data class FrameDraft(
-        val version: Int = 1,
-        val nodes: List<FrameNode> = emptyList(),
-        val members: List<FrameMember> = emptyList(),
-        val nodalLoads: List<NodalLoad> = emptyList(),
-        val memberLoads: List<MemberLoad> = emptyList(),
-        val slabs: List<SlabPanel> = emptyList(),
-        val settings: FrameAnalysisSettings = FrameAnalysisSettings(),
-        val steelFy: Double = 355.0
-    )
-
     private val draftPrefs =
         application.getSharedPreferences("frame_modeler_draft", Context.MODE_PRIVATE)
     private val draftGson = Gson()
@@ -497,22 +486,25 @@ class FrameAnalysisViewModel @Inject constructor(
     }
 
     private fun restoreDraft(): Boolean {
-        return try {
-            val raw = draftPrefs.getString(DRAFT_KEY, null) ?: return false
-            val draft = draftGson.fromJson(raw, FrameDraft::class.java) ?: return false
-            if (draft.nodes.isEmpty()) return false
-            _nodes.value = draft.nodes
-            _members.value = draft.members
-            _nodalLoads.value = draft.nodalLoads
-            _memberLoads.value = draft.memberLoads
-            _slabs.value = draft.slabs
-            _settings.value = draft.settings
-            _steelFy.value = draft.steelFy
-            _historyState.value = (_historyState.value ?: 0) + 1
-            true
-        } catch (_: Exception) {
-            false
+        val raw = draftPrefs.getString(DRAFT_KEY, null) ?: return false
+        val read = FrameDraftCodec.decode(raw)
+        if (read is DraftRead.Failed) {
+            // A draft that cannot be read is said out loud: it used to vanish into a catch that returned false and
+            // told nobody, which is a user's model gone with no explanation.
+            _designNotice.value = FrameDesignNotice.DRAFT_NOT_RESTORED
+            return false
         }
+        val draft = (read as DraftRead.Restored).draft
+        if (draft.nodes.isEmpty()) return false
+        _nodes.value = draft.nodes
+        _members.value = draft.members
+        _nodalLoads.value = draft.nodalLoads
+        _memberLoads.value = draft.memberLoads
+        _slabs.value = draft.slabs
+        _settings.value = draft.settings
+        _steelFy.value = draft.steelFy
+        _historyState.value = (_historyState.value ?: 0) + 1
+        return true
     }
 
     private val nodesAutosaveObserver = Observer<List<FrameNode>> { scheduleAutosave() }
@@ -1195,7 +1187,10 @@ class FrameAnalysisViewModel @Inject constructor(
 
 enum class FrameDesignNotice {
     SAVED,
-    LOADED
+    LOADED,
+
+    /** The autosaved draft was there and could not be read. The page says so instead of opening blank. */
+    DRAFT_NOT_RESTORED
 }
 
 enum class DiagramType(
