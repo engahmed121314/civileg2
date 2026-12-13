@@ -4030,4 +4030,6 @@
     <string name="frame_more_actions">المزيد</string>
     <string name="frame_model_summary">بيانات الإطار</string>
     <string name="footing_punching_interior_only">فحص الاختراق يغطي عموداً داخلياً فقط؛ العمود الطرفي أو الركني غير مفحوص هنا.</string>
+    <string name="beam_crack_width">عرض الشروخ (ECP 203 جدول 4-12)</string>
+    <string name="beam_exposure_class">فئة التعرض لسطح الشد (ECP 203 جدول 4-12)</string>
 </resources>
