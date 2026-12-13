@@ -142,6 +142,8 @@ class BoqEstimatorTest {
             strapTopReinforcement = ReinforcementBar(numBars = 4, diameter = 16, spacing = 150.0),
             strapBottomReinforcement = ReinforcementBar(numBars = 4, diameter = 16, spacing = 150.0),
             reactions = Pair(500.0, 600.0), isSafe = true,
+            // The strengths this case assumes; the record carries them now instead of the caller.
+            fyMpa = 360.0, fcuMpa = 25.0,
             concreteVolume = 3.0, steelWeight = 250.0, utilizationRatio = 0.7
         )
 
