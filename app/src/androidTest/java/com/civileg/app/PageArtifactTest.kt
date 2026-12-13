@@ -489,7 +489,7 @@ class PageArtifactTest {
             val before = k.screenTexts()
             // Solve is the app-bar button. Its label and its press are separate nodes on this page, so the control is
             // resolved as whichever node carries both.
-            k.tap(frameControl(k, k.R_("frame_solve")))
+            k.tapHere(frameControl(k, k.R_("frame_solve")))
             // The solved state changes the page's text: the governing value appears, and the member cards replace the
             // placeholder row. Waiting on that is waiting on the result itself, not on a control that is always there.
             val solved = runCatching { k.waitTextChanged(before, 180000) }.isSuccess

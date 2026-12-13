@@ -263,6 +263,23 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
     fun smallUp() { runCatching { rule.onAllNodes(hasScrollAction())[pageScrollerIndex()].performTouchInput { swipeUp(startY = height * 0.65f, endY = height * 0.35f, durationMillis = 250) } } }
     fun exists(m: SemanticsMatcher) = rule.onAllNodes(m).fetchSemanticsNodes().isNotEmpty()
     fun tap(m: SemanticsMatcher) { scrollTo(m); rule.onAllNodes(m)[0].performClick(); rule.waitForIdle() }
+    /**
+     * Presses a control where it is, without scrolling to it first.
+     *
+     * tap() scrolls before it presses, and scrollTo swipes the page until the node turns up. For a control that is
+     * not inside a scrollable that search cannot succeed, and the swipes are what take the page away: the frames
+     * app bar's Solve is fixed at the top, and run 49059374830 spent 45 s looking for a Solve that was on screen at
+     * top=30 the whole time. The dump at the timeout is the design hub, the destination of the bottom bar's Design
+     * item, with no Solve node in the tree at all, so the press never happened and every step after it failed for
+     * want of the export it was waiting on.
+     */
+    fun tapHere(m: SemanticsMatcher, waitMs: Long = 10_000) {
+        val deadline = System.currentTimeMillis() + waitMs
+        while (!exists(m) && System.currentTimeMillis() < deadline) rule.waitForIdle()
+        if (!exists(m)) throw AssertionError("tapHere: not on screen: " + m.description)
+        rule.onAllNodes(m)[0].performClick()
+        rule.waitForIdle()
+    }
     fun tapClickable(m: SemanticsMatcher) {
         scrollTo(m)
         val merged = m and hasClickAction()
