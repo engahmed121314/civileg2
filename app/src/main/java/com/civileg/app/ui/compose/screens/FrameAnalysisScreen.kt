@@ -1056,6 +1056,16 @@ internal fun NodesTab(
 // ============================================================================
 // Tab 2: Members
 // ============================================================================
+/**
+ * The out-of-plane buckling length a member editor field carries, in mm, or null when the field holds nothing usable.
+ *
+ * A steel member is saved only with this value: it is the only place the length is entered, and a steel column with no
+ * buckling length has no slenderness to check - the design says NOT ASSESSED rather than printing a capacity that
+ * reads as a pass. Zero, a negative number, a blank and anything that is not a number are all "not entered".
+ */
+internal fun steelBucklingLengthMm(text: String): Double? =
+    text.trim().toDoubleOrNull()?.takeIf { it > 0.0 }
+
 @Composable
 internal fun MembersTab(
     nodes: List<FrameNode>,
@@ -1075,6 +1085,11 @@ internal fun MembersTab(
     var editFy by remember { mutableStateOf("400") }
     var editSteelSection by remember { mutableStateOf(SteelFrameDesign.AUTO_SECTION) }
     var steelSectionExpanded by remember { mutableStateOf(false) }
+    // The out-of-plane buckling length of a steel member, kept as text like the other member inputs and required, not
+    // optional with a hidden default: a steel column with no buckling length has no slenderness to check, and the
+    // design prints NOT ASSESSED instead of a squash capacity that would read as a pass.
+    var editOutOfPlaneHe by remember { mutableStateOf("") }
+    var editOutOfPlaneHeMissing by remember { mutableStateOf(false) }
     val steelSections = remember { SteelTables.getAllSections() }
     var editingMemberId by remember { mutableStateOf<Int?>(null) }
 
@@ -1094,6 +1109,8 @@ internal fun MembersTab(
             ?.takeUnless { SteelFrameDesign.isAutoSection(it) }
             ?: SteelFrameDesign.AUTO_SECTION
         steelSectionExpanded = false
+        editOutOfPlaneHe = member.outOfPlaneHeMm?.let { "%.0f".format(it) } ?: ""
+        editOutOfPlaneHeMissing = false
         showAddDialog = true
     }
 
@@ -1114,6 +1131,7 @@ internal fun MembersTab(
                     editWidth = "250"; editDepth = "500"; editFcu = "25"; editFy = "400"
                     editSteelSection = SteelFrameDesign.AUTO_SECTION; editingMemberId = null
                     steelSectionExpanded = false
+                    editOutOfPlaneHe = ""; editOutOfPlaneHeMissing = false
                     showAddDialog = true
                 },
                 fillMaxWidth = false,
@@ -1309,6 +1327,30 @@ internal fun MembersTab(
                             }
                         }
                         item {
+                            // Required on the steel path: the value goes to the member through the same setter the
+                            // concrete slenderness card uses, so one field feeds every check that reads it.
+                            OutlinedTextField(
+                                value = editOutOfPlaneHe,
+                                onValueChange = { editOutOfPlaneHe = it; editOutOfPlaneHeMissing = false },
+                                label = { AppText(stringResource(R.string.frame_slender_out_of_plane_he_label)) },
+                                singleLine = true,
+                                isError = editOutOfPlaneHeMissing,
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = KeyboardType.Number,
+                                    imeAction = ImeAction.Done
+                                ),
+                                supportingText = {
+                                    AppText(
+                                        stringResource(
+                                            if (editOutOfPlaneHeMissing) R.string.frame_member_he_required_missing
+                                            else R.string.frame_member_he_required
+                                        )
+                                    )
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                        item {
                             val isAutoSection = SteelFrameDesign.isAutoSection(editSteelSection)
                             if (isAutoSection) {
                                 AppText(
@@ -1358,6 +1400,13 @@ internal fun MembersTab(
                         ) {
                             editSteelSection.trim()
                         } else null
+                        // A steel member is saved only with its buckling length: the field is the only place the
+                        // value is entered, so saving without it would store a member the design can only refuse.
+                        val outOfPlaneHe = steelBucklingLengthMm(editOutOfPlaneHe)
+                        if (editMaterial == FrameMaterialType.Steel && outOfPlaneHe == null) {
+                            editOutOfPlaneHeMissing = true
+                            return@AppButton
+                        }
                         if (editingMemberId != null) {
                             val existing = members.find { it.id == editingMemberId }
                             if (existing != null) {
@@ -1367,9 +1416,17 @@ internal fun MembersTab(
                                     steelSectionName = steelSectionChoice,
                                     name = editName
                                 ))
+                                if (editMaterial == FrameMaterialType.Steel) {
+                                    viewModel.setMemberOutOfPlaneHe(existing.id, outOfPlaneHe)
+                                }
                             }
                         } else {
-                            viewModel.addMember(nI, nJ, editMaterial, editMemberType, concreteSec, steelSectionChoice, editName)
+                            val newMemberId = viewModel.addMember(
+                                nI, nJ, editMaterial, editMemberType, concreteSec, steelSectionChoice, editName
+                            )
+                            if (editMaterial == FrameMaterialType.Steel) {
+                                viewModel.setMemberOutOfPlaneHe(newMemberId, outOfPlaneHe)
+                            }
                         }
                         editingMemberId = null
                         showAddDialog = false
@@ -1835,19 +1892,48 @@ internal fun ResultsTab(
                 Card(
                     modifier = Modifier.fillMaxWidth().padding(4.dp),
                     colors = CardDefaults.cardColors(
-                        containerColor = if (sr.isSafe) Color(0xFFE8F5E9) else Color(0xFFFFEBEE)
+                        // Three states: a member whose type needs a check this route cannot run is amber, not red and
+                        // not green, because neither a pass nor a failure was computed for it.
+                        containerColor = when {
+                            !sr.assessed -> Color(0xFFFFF3E0)
+                            sr.isSafe -> Color(0xFFE8F5E9)
+                            else -> Color(0xFFFFEBEE)
+                        }
                     )
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
-                                if (sr.isSafe) Icons.Default.CheckCircle else Icons.Default.Warning,
+                                if (sr.assessed && sr.isSafe) Icons.Default.CheckCircle else Icons.Default.Warning,
                                 null,
-                                tint = if (sr.isSafe) Color(0xFF4CAF50) else Color(0xFFF44336),
+                                tint = when {
+                                    !sr.assessed -> Color(0xFFFB8C00)
+                                    sr.isSafe -> Color(0xFF4CAF50)
+                                    else -> Color(0xFFF44336)
+                                },
                                 modifier = Modifier.size(20.dp)
                             )
                             Spacer(Modifier.width(8.dp))
                             AppText(stringResource(R.string.frame_result_member_id, sr.memberName, sr.memberId), fontWeight = FontWeight.Bold)
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        // The verdict in words, so a member this route could not check never reads as a computed failure.
+                        AppText(
+                            com.civileg.app.domain.calculations.SteelVerdictText.label(sr.assessed, sr.isSafe),
+                            fontSize = AppFontSize.Small, fontWeight = FontWeight.Bold,
+                            color = when {
+                                !sr.assessed -> Color(0xFFE65100)
+                                sr.isSafe -> Color(0xFF2E7D32)
+                                else -> Color(0xFFC62828)
+                            }
+                        )
+                        if (!sr.assessed && sr.reason.isNotBlank()) {
+                            AppText(sr.reason, fontSize = AppFontSize.Caption, color = Color(0xFFE65100))
+                        }
+                        if (sr.klMm > 0.0) {
+                            // The length the compression check actually used, on the card, because it is an input the
+                            // user entered and not an assumption the engine made.
+                            AppText("KL = ${sr.klMm.toInt()} mm", fontSize = AppFontSize.Caption, color = Color.Gray)
                         }
                         Spacer(Modifier.height(4.dp))
                         AppText(stringResource(R.string.frame_selected_section, sr.selectedSection), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE65100))

@@ -460,6 +460,13 @@ data class SteelMemberDesignResult(
     val forcesFromEnvelope: Boolean = false,
     // No verdict by omission, same as the concrete result: both construction sites pass this from their own utilizations.
     val isSafe: Boolean = false,
+    // False when a check the member's type requires could not run (no buckling length for a compression member) or when the
+    // member is not of a type this route designs (a beam whose axial demand makes it a beam-column). The card and the sheet
+    // then print the reason instead of a verdict, so no member reads as passed on a check that did not run.
+    val assessed: Boolean = false,
+    val reason: String = "",
+    // The effective buckling length the compression check used, in mm. 0 = no compression check ran for this member.
+    val klMm: Double = 0.0,
     val warnings: List<String> = emptyList(),
     val codeNotes: List<String> = emptyList()
 ) : Parcelable
