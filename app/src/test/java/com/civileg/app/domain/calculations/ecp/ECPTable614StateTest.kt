@@ -44,6 +44,12 @@ class ECPTable614StateTest {
     fun compressionStateHasNoTensionSideRow() {
         val r = engine.designWall(wall(15000.0))   // c = 4283 mm >= Lw
         assertTrue(r.codeNotes.any { it.startsWith("Table 6-14 row: section wholly in compression") })
+        // The note above proves the notes exist; the absence below is over the checks, so say the wall emitted them.
+        // An ordinary wall always carries the Table 6-14 total row (ECPShearWall.kt:242).
+        assertTrue(
+            "the wall must emit its Table 6-14 total row: ${r.safetyChecks.map { it.name }}",
+            r.safetyChecks.any { it.name.startsWith("Vertical steel, total of both faces") }
+        )
         assertTrue(r.safetyChecks.none { it.name.startsWith("Tension-side vertical steel") })
     }
 
@@ -63,6 +69,9 @@ class ECPTable614StateTest {
         // depth). That is not "wholly in compression": no state is established, so no state row is selected and the
         // check fails on the comparison the model can make.
         val r = engine.designWall(wall(30000.0))
+        // The single row read at the end of this test proves the checks exist; the note list is the subject of the
+        // second absence and needs the same proof (ECPShearWall.kt:86-94, :229 write notes on every wall).
+        assertTrue("the wall must carry its notes: ${r.codeNotes}", r.codeNotes.isNotEmpty())
         assertTrue(r.safetyChecks.none { it.name.startsWith("Tension-side vertical steel") })
         assertTrue(r.codeNotes.none { it.startsWith("Table 6-14 row:") })
         val row = r.safetyChecks.single { it.name.startsWith("Axial load within what the block model carries") }
