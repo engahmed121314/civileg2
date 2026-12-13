@@ -6,6 +6,45 @@ import com.civileg.app.domain.calculations.base.PileSettlementResult
 import com.civileg.app.domain.calculations.base.PileGroupResult
 
 /**
+ * What one line of [PileDesignResult.warnings] is for.
+ *
+ * The distinction the sheet and the card both need: a BUILDING warning changes how the drawing or the quantities are
+ * built - a geometry the cap cannot take, a refusal, a substituted load - and a reader who misses it draws the wrong
+ * thing. An EXPLANATION says what a check did or did not assess; it belongs in the report, and on the page it can start
+ * folded. Nothing here is inferred from the text: the engine states the kind where it emits the line, so a later reader
+ * can change a warning's wording without silently moving it between the two.
+ */
+enum class PileWarningKind {
+    BUILDING,
+    EXPLANATION;
+
+    companion object {
+        /** The kind a record saved before this field existed is read as: printed rather than hidden. */
+        val LEGACY: PileWarningKind = BUILDING
+    }
+}
+
+/**
+ * Splits [warnings] by [kinds], position by position.
+ *
+ * A record with no kinds at all is a record saved before the field existed, and every warning in it counts as BUILDING:
+ * an unclassified note is printed, never hidden. A record whose kinds are shorter than its warnings treats the extra
+ * warnings the same way, for the same reason.
+ */
+internal fun partitionPileWarnings(
+    warnings: List<String>,
+    kinds: List<PileWarningKind>
+): Pair<List<String>, List<String>> {
+    if (kinds.isEmpty()) return warnings to emptyList()
+    val building = ArrayList<String>()
+    val explanation = ArrayList<String>()
+    warnings.forEachIndexed { i, line ->
+        if (kinds.getOrNull(i) == PileWarningKind.EXPLANATION) explanation += line else building += line
+    }
+    return building to explanation
+}
+
+/**
  * Comprehensive result for the complete pile foundation design.
  * Aggregates capacity, settlement, group efficiency, pile cap,
  * lateral capacity, and structural pile design.
@@ -50,6 +89,11 @@ data class PileDesignResult(
     val isSafe: Boolean,
     val utilizationRatio: Double,
     val warnings: List<String> = emptyList(),
+    /**
+     * One kind per line of [warnings], by position, stated by the engine where it emits the line. Empty on a record
+     * saved before the field existed, and every warning then reads as BUILDING.
+     */
+    val warningKinds: List<PileWarningKind> = emptyList(),
     val codeNotes: List<String> = emptyList(),
     val calculationSteps: List<com.civileg.app.domain.entities.CalculationStep> = emptyList(),
     /** True: the BOQ steel weight is the sum of the designed pile longitudinal bars and designed cap bars, not a ratio estimate. */
@@ -58,6 +102,14 @@ data class PileDesignResult(
     // pile is the one being checked. upliftPileLoadKn is 0 when no pile is in tension.
     val governingPileLabel: String = "",
     val governingPileLoadKn: Double = 0.0,
+
+    /** The warnings that change how the drawing or the quantities are built. See [PileWarningKind]. */
+    val buildingWarnings: List<String>
+        get() = partitionPileWarnings(warnings, warningKinds).first
+
+    /** The warnings that say what a check did or did not assess. See [PileWarningKind]. */
+    val explanationWarnings: List<String>
+        get() = partitionPileWarnings(warnings, warningKinds).second
     val governingPileUtilisation: Double = 0.0,
     val upliftPileLoadKn: Double = 0.0
 )
