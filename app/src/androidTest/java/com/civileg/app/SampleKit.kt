@@ -192,39 +192,80 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
 
     /** After an export the viewer/chooser can cover the app; press Back until the compose hierarchy is there again. */
     /**
-     * Brings the app's own window back after an export.
+     * Brings the app's own window back when something else is in front of it.
      *
-     * Two conditions hide behind "the page is not there". A share sheet or a PDF viewer can sit in front of the app
-     * while its Compose tree is still queryable - what this always handled. And after an export there can be no
-     * Compose hierarchy at all, because the foreground activity is the viewer: run 49072392865 failed its
-     * result-tables step with "No compose hierarchies found in the app" and nothing pressed Back, since the old
-     * version only looked for a missing scrollable. Both are one loop now: press Back, wait for a hierarchy, up to
-     * three times, and every attempt is appended to presses.txt so the next reader sees the sequence instead of one
-     * throw with no history. If the tree never comes back the step fails saying what was covering the app.
+     * What stands in front is not always the export: run 49072392865's start-panel frame has "Pixel Launcher isn't
+     * responding" with Close app and Wait over the middle of the page, and the result-tables step then failed with
+     * "No compose hierarchies found in the app" because an ANR dialog is a system window, not our activity - the
+     * emulator was starved and the launcher ANR'd. Back does not dismiss an ANR dialog, so this presses the dialog's
+     * own button by the label the platform draws, and it only acts when the window in front is not the app's: a
+     * Compose dialog's "close" content description belongs to a page control, not to a system window.
+     *
+     * The attempt log goes to presses.txt, so a run that recovered says which button it pressed and how often,
+     * instead of leaving one anonymous IllegalStateException in a step.
      */
     fun heal() {
-        if (!treePresent()) {
-            var attempts = 0
-            while (attempts < 3) {
+        var attempts = 0
+        while (attempts < 3) {
+            val pressed = dismissSystemDialog()
+            if (pressed != null) {
                 attempts++
-                logPress("heal: no compose hierarchy, pressing Back (attempt " + attempts + " of 3)")
-                runCatching { instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK) }
-                val deadline = System.currentTimeMillis() + 2_000
+                logPress("heal: pressed \"" + pressed + "\" on a system dialog in front of the app (attempt " +
+                    attempts + " of 3)")
+                val deadline = System.currentTimeMillis() + 3_000
                 while (System.currentTimeMillis() < deadline && !treePresent()) android.os.SystemClock.sleep(100)
-                if (treePresent()) {
-                    logPress("heal: hierarchy back after " + attempts + " Back press(es)")
-                    rule.waitForIdle()
-                    return
-                }
+                rule.waitForIdle()
+                continue
             }
-            throw AssertionError(
-                "heal: no compose hierarchy after " + attempts + " Back presses - an external activity (the PDF " +
-                    "viewer or the share chooser) is covering the app and Back is not returning to it; " +
-                    "presses.txt holds the attempt log"
-            )
+            if (treePresent()) {
+                if (runCatching { rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes() }
+                        .getOrDefault(emptyList()).isEmpty()
+                ) runCatching { instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK) }
+                return
+            }
+            attempts++
+            logPress("heal: no compose hierarchy and no system dialog found (attempt " + attempts + " of 3)")
+            android.os.SystemClock.sleep(500)
+            rule.waitForIdle()
         }
-        if (runCatching { rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes() }.getOrDefault(emptyList()).isEmpty())
-            runCatching { instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK) }
+        throw AssertionError(
+            "heal: the app's hierarchy did not come back after " + attempts + " attempts - a system dialog (an ANR, " +
+                "the PDF viewer or the share chooser) is covering it and the app cannot be driven; presses.txt " +
+                "holds the attempt log"
+        )
+    }
+
+    /**
+     * Presses Wait or Close app on a system dialog in front of the app, and returns the label it pressed.
+     *
+     * Only a window that is not the app's own is touched, and only the two labels the platform draws for an ANR,
+     * in English and in Arabic. Wait is preferred: it keeps the process, and a run that has to kill an app to
+     * continue has already lost the page it was measuring.
+     */
+    private fun dismissSystemDialog(): String? {
+        val root = runCatching { instrumentation.uiAutomation.rootInActiveWindow }.getOrNull() ?: return null
+        val pkg = root.packageName?.toString() ?: return null
+        if (pkg == context.packageName) return null
+        val labels = listOf("Wait", "انتظار", "Close app", "إغلاق التطبيق")
+        val hit = findLabel(root, labels, 0) ?: return null
+        runCatching { hit.second.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK) }
+        return hit.first
+    }
+
+    private fun findLabel(
+        node: android.view.accessibility.AccessibilityNodeInfo?,
+        labels: List<String>,
+        depth: Int
+    ): Pair<String, android.view.accessibility.AccessibilityNodeInfo>? {
+        if (node == null || depth > 12) return null
+        val text = node.text?.toString()?.trim() ?: ""
+        val desc = node.contentDescription?.toString()?.trim() ?: ""
+        for (l in labels) if (text.equals(l, true) || desc.equals(l, true)) return l to node
+        for (i in 0 until node.childCount) {
+            val hit = findLabel(node.getChild(i), labels, depth + 1)
+            if (hit != null) return hit
+        }
+        return null
     }
 
     /** True when the app has a Compose hierarchy at all. An empty tree is the export-viewer condition; see [heal]. */
