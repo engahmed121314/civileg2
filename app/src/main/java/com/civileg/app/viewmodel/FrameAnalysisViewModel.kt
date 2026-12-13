@@ -390,28 +390,46 @@ class FrameAnalysisViewModel @Inject constructor(
     private val _verdictTrusted = MutableLiveData(true)
     val verdictTrusted: LiveData<Boolean> get() = _verdictTrusted
 
-    /** True once the engineer confirmed or corrected the settings a record did not state. */
-    private val _settingsConfirmed = MutableLiveData(false)
-    val settingsConfirmed: LiveData<Boolean> get() = _settingsConfirmed
+    /**
+     * The load-bearing settings the engineer has confirmed or corrected, one key at a time. A set rather than a flag:
+     * confirming one field of a record that dropped five is not a review of the five, and a verdict that turns trusted
+     * on a single edit while the others sit at their defaults is a wrong answer with a green badge on it.
+     */
+    private val _confirmedSettingKeys = MutableLiveData<Set<String>>(emptySet())
+    val confirmedSettingKeys: LiveData<Set<String>> get() = _confirmedSettingKeys
 
     /**
-     * The engineer has seen what the record does not state and confirms the settings now in use, or has corrected
-     * them on the page. This does not invent the missing values and it is not a verdict: it leaves [verdictTrusted]
-     * false, because the result on screen was computed before the confirmation. Only a fresh solve marks the
-     * recomputed verdict valid.
+     * The blocking keys still unconfirmed. This is what the page shows and what keeps [verdictTrusted] false; it is
+     * empty only when every setting the record did not state has been confirmed or corrected.
      */
-    fun confirmSettingsReviewed() {
-        if (_settingsReview.value == null) return
-        _settingsConfirmed.value = true
+    private val _settingsReviewRemaining = MutableLiveData<List<String>>(emptyList())
+    val settingsReviewRemaining: LiveData<List<String>> get() = _settingsReviewRemaining
+
+    /**
+     * The engineer confirms one setting the record does not state, at the value now in use. This does not invent a
+     * value and it is not a verdict: [verdictTrusted] stays false because the result on screen was computed before
+     * the confirmation, and it stays false while any other blocking key is still unconfirmed.
+     */
+    fun confirmSetting(key: String) {
+        val review = _settingsReview.value ?: return
+        if (key !in review.blocking) return
+        val confirmed = _confirmedSettingKeys.value.orEmpty() + key
+        _confirmedSettingKeys.value = confirmed
+        _settingsReviewRemaining.value = FrameSettingsCodec.remainingBlocking(review, confirmed)
         _verdictTrusted.value = false
     }
 
-    /** A settings edit after an incomplete record is a correction of it: still needs a fresh solve to be trusted. */
-    private fun noteSettingsEdited() {
-        if (_settingsReview.value != null) {
-            _settingsConfirmed.value = true
-            _verdictTrusted.value = false
-        }
+    /** Confirms several settings at once, for a page that shows them together. Each key is still confirmed on its own. */
+    fun confirmSettings(keys: Collection<String>) {
+        keys.forEach { confirmSetting(it) }
+    }
+
+    /**
+     * A settings edit after an incomplete record is a correction of the one setting that was edited, not of the rest:
+     * it confirms that key only, and a fresh solve is still required before the verdict is trusted.
+     */
+    private fun noteSettingsEdited(key: String) {
+        if (_settingsReview.value != null) confirmSetting(key)
     }
 
     private val _modelLoadVersion = MutableLiveData(0)
@@ -796,7 +814,7 @@ class FrameAnalysisViewModel @Inject constructor(
         val current = _settings.value ?: FrameAnalysisSettings()
         if (current.columnBracing == bracing) return
         _settings.value = current.copy(columnBracing = bracing)
-        noteSettingsEdited()
+        noteSettingsEdited("columnBracing")
         invalidateResults()
     }
 
@@ -819,7 +837,7 @@ class FrameAnalysisViewModel @Inject constructor(
         val current = _settings.value ?: FrameAnalysisSettings()
         if (current.columnBracingMinor == bracing) return
         _settings.value = current.copy(columnBracingMinor = bracing)
-        noteSettingsEdited()
+        noteSettingsEdited("columnBracingMinor")
         invalidateResults()
     }
 
@@ -944,7 +962,7 @@ class FrameAnalysisViewModel @Inject constructor(
                     _steelResults.value = steelDesignResults
                     // The recomputed verdict is trusted only when the record stated its settings, or the engineer
                     // confirmed or corrected the ones it did not, and this solve is the one that ran after that.
-                    if (_settingsReview.value == null || _settingsConfirmed.value == true) {
+                    if (_settingsReview.value == null || _settingsReviewRemaining.value.isNullOrEmpty()) {
                         _verdictTrusted.value = true
                     }
                 }
@@ -1111,7 +1129,8 @@ class FrameAnalysisViewModel @Inject constructor(
                     // Which settings the record does not state, so the page can ask for a review instead of letting
                     // a recomputed verdict pass as the record's. Cleared by acknowledgeSettingsReview().
                     _settingsReview.value = if (decoded.needsReview) decoded else null
-                    _settingsConfirmed.value = false
+                    _confirmedSettingKeys.value = emptySet()
+                    _settingsReviewRemaining.value = if (decoded.needsReview) decoded.blocking else emptyList()
                     _verdictTrusted.value = !decoded.blocksVerdict
                     _steelFy.value = steelFy
                     _result.value = null
