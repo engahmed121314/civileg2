@@ -504,7 +504,9 @@ class SteelViewModel @Inject constructor(
                     "Weld Size" to "${size} mm",
                     "Weld Length" to "${length} mm",
                     "Electrode" to electrode.displayName,
-                    "Design Code" to SteelCodeEdition.of(code)
+                    // The basis, not the selection: this report prints the ECP weld rules when ECP was selected and the
+                    // AISC J2 form otherwise, so the sheet names the reference the numbers follow.
+                    "Design Basis" to SteelCodeEdition.weldedBasisOf(code)
                 )
                 // A refused weld has no capacity to report: the refusal carries the size that is required instead.
                 val resultsMap = buildMap<String, String> {
@@ -518,7 +520,7 @@ class SteelViewModel @Inject constructor(
                 val exported = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير تصميم وصلة ملحومة",
                     titleEn = "Welded Connection Design Report",
-                    subtitle = "Code: ${SteelCodeEdition.of(code)}  •  Electrode: ${electrode.displayName}",
+                    subtitle = "Basis: ${SteelCodeEdition.weldedBasisOf(code)}  •  Electrode: ${electrode.displayName}",
                     designType = "Welded Connection",
                     inputs = inputsMap,
                     results = resultsMap,
@@ -546,11 +548,14 @@ class SteelViewModel @Inject constructor(
                 val fileName = "Bolt_Report_${System.currentTimeMillis()}.pdf"
                 val file = File(context.cacheDir, fileName)
                 
+                // The basis, not the selection: this report's numbers are the AISC J3 form whichever code was selected,
+                // so the sheet names the reference they follow and the code that is missing from it.
+                val basis = SteelCodeEdition.boltedBasisOf(code)
                 val inputsMap = mapOf(
                     "Bolt Diameter" to "${dia} mm",
                     "Bolt Grade" to grade.displayName,
                     "Number of Bolts" to "$count",
-                    "Design Code" to SteelCodeEdition.of(code)
+                    "Design Basis" to basis
                 )
                 val resultsMap = mapOf(
                     "Total Capacity" to "${String.format("%.1f", capacity)} kN",
@@ -561,7 +566,7 @@ class SteelViewModel @Inject constructor(
                 val exported = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير تصميم وصلة مسمارية",
                     titleEn = "Bolted Connection Design Report",
-                    subtitle = "Code: ${SteelCodeEdition.of(code)}  •  Grade: ${grade.displayName}",
+                    subtitle = "Basis: $basis  •  Grade: ${grade.displayName}",
                     designType = "Bolted Connection",
                     inputs = inputsMap,
                     results = resultsMap,

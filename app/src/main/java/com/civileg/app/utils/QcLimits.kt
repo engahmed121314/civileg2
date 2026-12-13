@@ -53,7 +53,7 @@ object QcLimits {
 
     fun vmaMin(): QcLimit = QcLimit(17.0, "%", "AASHTO / NCHRP")
 
-    fun boltSpacingMin(d: Double): QcLimit = QcLimit(2.66 * d, "mm", "AISC 360-22 §J3.3")
+    fun boltSpacingMin(d: Double): QcLimit = QcLimit(2.66 * d, "mm", "AISC 360 §J3.3")
 
     fun developmentLength(d: Double, fy: Double, fcu: Double, code: DesignCode): QcLimit = when (code) {
         DesignCode.ECP -> QcLimit(

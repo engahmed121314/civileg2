@@ -99,6 +99,7 @@ import kotlinx.coroutines.launch
 import com.civileg.app.ui.defaultDesignCode
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.calculations.ValidationNotes
+import com.civileg.app.utils.LocaleHelper
 
 /**
  * The three chips on this page name the steel editions the page computes, from the one function the steel reports
@@ -1995,6 +1996,37 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.2f))) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         AppText(stringResource(R.string.steel_bolted_results), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.tertiary)
+                        // The basis these numbers actually follow: the AISC J3 form, whichever code is selected. Stated
+                        // on the card so the selected code is never read as the reference behind the numbers. A
+                        // sentence rather than a ResultRow value: ResultRow does not wrap, and this line is long.
+                        AppText(
+                            stringResource(R.string.steel_design_basis),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = AppFontSize.Small,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        AppTextBlock(
+                            LocaleHelper.text(SteelCodeEdition.boltedBasisArOf(selectedCode), SteelCodeEdition.boltedBasisOf(selectedCode)),
+                            fontSize = AppFontSize.Caption,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 2.dp)
+                        )
+                        // What the numbers beside them would read on the selected code's own basis, for the codes whose
+                        // basis differs. Stated as the fact and not as a caution: block shear is the check that can come
+                        // out either side of this card's value on the same geometry.
+                        val boltedBasisNotes = if (LocaleHelper.isArabic()) {
+                            SteelCodeEdition.boltedBasisNotesArOf(selectedCode)
+                        } else {
+                            SteelCodeEdition.boltedBasisNotesOf(selectedCode)
+                        }
+                        boltedBasisNotes.forEach { note ->
+                            AppTextBlock(
+                                note,
+                                fontSize = AppFontSize.Caption,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 2.dp)
+                            )
+                        }
                         ResultRow(stringResource(R.string.steel_total_capacity), "${String.format("%.1f", res.controllingCapacity)} kN")
                         ResultRow(stringResource(R.string.steel_utilization_ratio), "${(res.utilizationRatio * 100).toInt()}%")
                         AppText(if (res.isSafe) stringResource(R.string.steel_status_safe) else stringResource(R.string.steel_status_unsafe), fontWeight = FontWeight.Bold, color = if (res.isSafe) Color(0xFFEF6C00) else Color.Red)
@@ -2076,6 +2108,33 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.2f))) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         AppText(stringResource(R.string.steel_welded_results), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        // The basis these numbers actually follow, which is not the same reference for every selection:
+                        // the ECP weld rules for ECP, the AISC J2 form for ACI and for SBC until SBC weld rules are wired.
+                        AppText(
+                            stringResource(R.string.steel_design_basis),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = AppFontSize.Small,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        AppTextBlock(
+                            LocaleHelper.text(SteelCodeEdition.weldedBasisArOf(selectedCode), SteelCodeEdition.weldedBasisOf(selectedCode)),
+                            fontSize = AppFontSize.Caption,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 2.dp)
+                        )
+                        val weldedBasisNotes = if (LocaleHelper.isArabic()) {
+                            SteelCodeEdition.weldedBasisNotesArOf(selectedCode)
+                        } else {
+                            SteelCodeEdition.weldedBasisNotesOf(selectedCode)
+                        }
+                        weldedBasisNotes.forEach { note ->
+                            AppTextBlock(
+                                note,
+                                fontSize = AppFontSize.Caption,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 2.dp)
+                            )
+                        }
                         if (res.sizeBelowMinimum) {
                             // A leg below the Table 9.6 minimum is not a permitted weld: the refusal and the required size
                             // are printed, and no capacity stands beside them.
