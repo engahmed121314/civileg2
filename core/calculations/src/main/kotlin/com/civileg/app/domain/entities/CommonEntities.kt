@@ -37,8 +37,9 @@ data class ShearCheckResult(
     val criticalSection: Double = 0.0,
     val criticalPerimeter: Double = 0.0,
     val warnings: List<String> = emptyList(),
-    /** false = the check could not be computed for this geometry (no verified method). isSafe is then true only in the sense
-     *  that nothing failed; it is NOT a pass. Consumers must show NOT ASSESSED / preliminary, never PASS or FAIL. */
+    /** false = the check could not be computed for this geometry (no verified method). A declined check reports isSafe = false
+     *  as well, so it can never read as a pass at a consumer that looks at isSafe alone; this flag and [notAssessedReason] are
+     *  what say the check did not run. Consumers must read this flag first and show NOT ASSESSED / preliminary, never PASS or FAIL. */
     val assessed: Boolean = true,
     val notAssessedReason: String? = null,
     /** TRUE when [utilizationRatio] is the engine's failure placeholder, not a measured ratio.

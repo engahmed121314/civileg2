@@ -269,8 +269,11 @@ class SBCFooting : FootingDesign {
             // The sentence is the reason the page prints for the check that did not run, so it opens with the condition rather than
             // with a verdict, and names the clause: 22.6.5.3 tabulates the interior (40) and edge (30) cases only.
             val reason = "this column's own critical perimeter is cut by more than one footing edge (end edge plus side edge, or both side edges); SBC 304 22.6.5.3 tabulates the interior (alpha_s = 40) and edge (alpha_s = 30) cases only, so no verified critical section covers this column - increase the footing width or length"
+            // Fail closed: nothing was verified for this geometry, so isSafe must not say it passed. A consumer that reads
+            // isSafe alone would otherwise print a pass for a check that never ran. assessed = false and the reason below are
+            // what keep the combined path from turning this into a failure: the row stays neither pass nor fail.
             return ShearCheckResult(
-                appliedShear = 0.0, shearCapacity = 0.0, isSafe = true, utilizationRatio = 0.0, criticalPerimeter = bo,
+                appliedShear = 0.0, shearCapacity = 0.0, isSafe = false, utilizationRatio = 0.0, criticalPerimeter = bo,
                 warnings = listOf(reason), assessed = false, notAssessedReason = reason
             )
         }
