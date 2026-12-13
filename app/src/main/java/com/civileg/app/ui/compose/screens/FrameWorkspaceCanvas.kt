@@ -164,6 +164,33 @@ fun fitFrameViewport(
     )
 }
 
+/**
+ * Viewport that opens the drawing at the canvas's full width.
+ *
+ * The whole-model fit below takes the smaller of the width fit and the height fit, and on a phone the height is the
+ * one that binds: a two-storey portal is taller than the canvas is tall, so fitting all of it drew a 6 m frame about
+ * 460 px wide on a 1080 px canvas and the page read as empty. A drawing is read at the width it is given, so this fit
+ * uses the width and lets the height run past the bottom edge, which the engineer pans to. The model is aligned under
+ * the top margin rather than centred, so the top of the frame is where the page starts.
+ */
+fun fitFrameViewportToWidth(
+    nodes: List<FrameNode>,
+    widthPx: Float,
+    heightPx: Float,
+    paddingPx: Float = 40f
+): ModelerViewport {
+    if (nodes.isEmpty() || widthPx <= 1f || heightPx <= 1f) return ModelerViewport()
+    val g = frameGeometryOf(nodes)
+    val usableW = (widthPx - paddingPx * 2f).coerceAtLeast(40f)
+    val scale = (usableW / g.widthM.toFloat()).coerceIn(2f, 30000f)
+    val cx = (g.minX + g.maxX) / 2.0
+    return ModelerViewport(
+        scale = scale,
+        panX = widthPx / 2f - (cx * scale).toFloat(),
+        panY = paddingPx + (g.maxY * scale).toFloat()
+    )
+}
+
 // ---------------------------------------------------------------------------------------------
 // Palette
 // ---------------------------------------------------------------------------------------------
@@ -218,7 +245,7 @@ fun FrameWorkspaceCanvas(
     LaunchedEffect(fitRequest, canvasSize.width, canvasSize.height, nodes.size) {
         if (canvasSize.width > 0 && canvasSize.height > 0 && nodes.isNotEmpty()) {
             onViewportChangeState(
-                fitFrameViewport(nodes, canvasSize.width.toFloat(), canvasSize.height.toFloat())
+                fitFrameViewportToWidth(nodes, canvasSize.width.toFloat(), canvasSize.height.toFloat())
             )
         }
     }
@@ -228,7 +255,7 @@ fun FrameWorkspaceCanvas(
     val geometry = remember(nodes) { frameGeometryOf(nodes) }
     val fitScale = remember(nodes, canvasSize) {
         if (nodes.isEmpty() || canvasSize.width == 0) 1f
-        else fitFrameViewport(nodes, canvasSize.width.toFloat(), canvasSize.height.toFloat()).scale
+        else fitFrameViewportToWidth(nodes, canvasSize.width.toFloat(), canvasSize.height.toFloat()).scale
     }
     val showMemberValues = viewport.scale >= fitScale * 1.45f
 
