@@ -3,6 +3,10 @@
 # Add an entry when a page gets a normal-run sample; never let a listed page drop a file type silently.
 stairs stair png,pdf,txt
 beam beam png,txt
+# The results capture walks the beam results screen from the design button down, one frame per viewport, and
+# writes the page's text with its positions beside them. It publishes to its own folder so the walk's frames are
+# not mixed with the form's samples.
+beamresults beamresults png,txt
 column column png,pdf,txt
 raft raft png,pdf,txt
 strip strip png,pdf,txt

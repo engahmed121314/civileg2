@@ -251,7 +251,11 @@ class BeamViewModel @Inject constructor(
                     "Stirrup spacing is NOMINAL MINIMUM DETAILING: the shear demand does not exceed the concrete capacity the code allows without stirrups, so no stirrup was sized for shear and the spacing is the code maximum, not a designed spacing"
                 ) else emptyArray<String>()),
                 "Cut lengths are PRELIMINARY: bend allowances to be confirmed by the fabricator. Steel cost NOT ISSUED"
-            ) + res.warnings   // the engine's warnings change how a reader uses this sheet; the code notes stay in the report
+            // The engine's English design notes, never its warning list. The warnings are the app's own language -
+            // the load-combination line among them - and this sheet is English-only: a fabricator cannot read Arabic
+            // prose and the export guard refuses it. The information is not lost: every warning the sheet needs is
+            // already in the review notes above, and the engine writes the load combination in English into codeNotes.
+            ) + res.codeNotes
         )
         // The beam BBS is not issued (no verified cutting-length basis); say so inside the DXF itself.
         return com.civileg.app.utils.DxfDrawable { exporter ->
@@ -408,12 +412,23 @@ class BeamViewModel @Inject constructor(
                     )
                 }
 
+                // The scope statement the screen no longer prints: this page designs one span on the unredistributed
+                // moment, and a scope statement belongs in the report. The PDF is EN-only, so the English twin of the
+                // resource is read explicitly instead of whatever locale the UI is in.
+                val scopeNoteEn = runCatching {
+                    val config = android.content.res.Configuration(context.resources.configuration)
+                    config.setLocale(java.util.Locale.ENGLISH)
+                    context.createConfigurationContext(config).getString(com.civileg.app.R.string.beam_scope_single_span)
+                }.getOrNull()
+
                 // Professional English PDF Report — English only, no Arabic encoding issues
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير تصميم الكمرة - ${lastSupportType.displayNameAr}",
                     // The validator's findings, in English, in the section the screen's card mirrors:
                     // contradictions first, then the warnings, each with the basis the card prints.
                     designWarnings = ValidationNotes.of(_validationReport.value).english(),
+                    // The one-span scope statement, printed under Design Notes where the report already has a block.
+                    designNotes = listOfNotNull(scopeNoteEn),
 
                     titleEn = "Beam Design Report - ${lastSupportType.displayNameEn}",
                     subtitle = "Code: $codeName    Span=${lastSpan}m, ${res.width}x${res.depth}mm",

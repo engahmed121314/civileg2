@@ -68,15 +68,33 @@ internal fun warnEn(list: MutableList<Warn>, en: String) {
  * No not-migrated marker: a marker is noise to the person holding the sheet and would print on every page
  * that has nothing to migrate.
  */
-internal fun exportWarnings(warnings: List<String>, warningsEn: List<String>?): List<String> = when {
-    warnings.isEmpty() && warningsEn.isNullOrEmpty() -> emptyList()
-    warningsEn != null && warningsEn.size == warnings.size -> warningsEn.map { sheetAscii(it) }
-    else -> warnings
+internal fun exportWarnings(warnings: List<String>, warningsEn: List<String>?): List<String> {
+    if (warnings.isEmpty() && warningsEn.isNullOrEmpty()) return emptyList()
+    return warnings.mapIndexed { i, original ->
+        val twin = warningsEn?.getOrNull(i)
+        when {
+            twin != null -> sheetAscii(twin)
+            // A line that is already English needs no twin: most engines write their warnings in English, and
+            // replacing those would lose the warning rather than translate it.
+            !carriesArabic(original) -> sheetAscii(original)
+            // Localized text on an English-only sheet is prose a fabricator cannot read, and the export guard
+            // refuses it. The line is not dropped: it says a warning exists, that it is not a pass, and where to read it.
+            else -> NO_ENGLISH_WARNING
+        }
+    }
 }
 
+/** True when the text carries Arabic script, the one family the app writes its warnings in. */
+internal fun carriesArabic(text: String): Boolean = ARABIC_SCRIPT.containsMatchIn(text)
+
+private val ARABIC_SCRIPT = Regex("[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]")
+
 /**
- * The sheets are drawn in plain ASCII, so the few math symbols an English warning may carry are spelled
- * out. Only these five symbols are folded; any other character is left as it is.
+ * Stands in for a warning that exists only in the app's own language. It never reads as a pass and never pretends to
+ * carry the finding: it says a warning was raised, that the sheet cannot state it, and where the reader can.
  */
+internal const val NO_ENGLISH_WARNING =
+    "WARNING (text unavailable in English): this design raised a warning that this sheet cannot state - it is NOT a pass; read it in the app before using this sheet"
+
 internal fun sheetAscii(text: String): String =
     text.replace("≥", ">=").replace("≤", "<=").replace("–", "-").replace("—", "-").replace("×", "x")

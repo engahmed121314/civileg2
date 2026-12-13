@@ -53,8 +53,11 @@ import kotlin.math.sin
 /**
  * Draws a calculation-driven DXF sheet (the same [DxfDrawable] that the DXF/PDF export writes) inside the
  * drawing card, so the screen shows the same marks, shapes and schedule as the exported sheet.
- * The whole sheet is fitted inside the card frame. Pinch to zoom (1x to 8x), drag to pan while zoomed (the sheet never leaves
- * the frame), double-tap to reset. Content is clipped to the card. At 1x a one-finger drag is not consumed, so the page still scrolls.
+ * The preview opens on the drawing alone, fitted to the drawing's own bounding box: the sheet border and the title block
+ * belong to the exported sheet, and fitting them on screen shrank the reinforcement into a corner of an A3 frame.
+ * Pinch to zoom (1x to 8x over the fitted scale), drag to pan while zoomed (the drawing never leaves the frame),
+ * double-tap to reset. 1:1 shows the sheet at its own scale and FIT returns to the fitted view. Content is clipped to
+ * the card. At the fitted scale a one-finger drag is not consumed, so the page still scrolls.
  */
 internal class DxfSheetEntity(
     val kind: Char,                 // L line/polyline, C circle, A arc, T text
@@ -204,6 +207,9 @@ private fun layerColor(layer: String): Color = when {
     else -> Color(0xFF9AA6B2)
 }
 
+/** Layers the exported sheet frame and its title block are drawn on. The on-screen preview leaves them out. */
+private val SHEET_FRAME_LAYERS = setOf("SHEET", "TITLE")
+
 internal fun dxfSheetBounds(entities: List<DxfSheetEntity>): DoubleArray {
         val measure = android.graphics.Paint().apply { typeface = android.graphics.Typeface.MONOSPACE }
         var x0 = Double.MAX_VALUE; var y0 = Double.MAX_VALUE; var x1 = -Double.MAX_VALUE; var y1 = -Double.MAX_VALUE
@@ -227,7 +233,10 @@ internal fun dxfSheetBounds(entities: List<DxfSheetEntity>): DoubleArray {
 /** Card height (dp) that fits the whole sheet at the given card width, never above maxDp, so the card has no empty dark area below the sheet. */
 fun dxfSheetCardHeightDp(drawing: DxfDrawable, cardWidthDp: Float, maxDp: Int): Int {
     val ents = runCatching { parseDxfSheet(DxfExporter().renderToString(drawing)) }.getOrDefault(emptyList())
-    val b = dxfSheetBounds(ents)
+    // The card is sized to what the preview draws: the drawing, without the sheet border and title block.
+    val content = ents.filter { it.layer !in SHEET_FRAME_LAYERS }
+    val cb = dxfSheetBounds(content)
+    val b = if (cb[2] > cb[0] && cb[3] > cb[1]) cb else dxfSheetBounds(ents)
     if (!(b[2] > b[0] && b[3] > b[1])) return maxDp
     val h = cardWidthDp * ((b[3] - b[1]) / (b[2] - b[0])).toFloat() + 24f + 64f
     return min(maxDp.toFloat(), h).toInt().coerceAtLeast(200)
@@ -239,20 +248,33 @@ fun DxfSheetView(drawing: DxfDrawable, modifier: Modifier = Modifier.fillMaxSize
     val entities = remember(drawing) {
         runCatching { parseDxfSheet(DxfExporter().renderToString(drawing)) }.getOrDefault(emptyList())
     }
+    // The border and the title block are the exported sheet's, not the preview's: on screen the drawing is shown alone
+    // and fitted to itself. The export capture turns the frame back on for the bitmap the PDF embeds.
+    val showFrame = DxfSheetControls.showSheetFrame.value
+    val drawn = remember(entities, showFrame) {
+        if (showFrame) entities else entities.filter { it.layer !in SHEET_FRAME_LAYERS }
+    }
     // Text drawn in monospace at (height * 1.2) px per sheet unit at scale 1. The width is measured, not estimated.
-    val bounds = remember(entities) { dxfSheetBounds(entities) }
+    val bounds = remember(drawn, entities) {
+        val b = dxfSheetBounds(drawn)
+        if (b[2] > b[0] && b[3] > b[1]) b else dxfSheetBounds(entities)
+    }
     var zoom by remember { mutableStateOf(1f) }
-    var pan by remember { mutableStateOf(Offset.Zero) }   // offset of the sheet centre from the frame centre, in px
+    var absolute by remember { mutableStateOf(false) }    // false: fitted to the drawing; true: 1:1 sheet scale
+    var pan by remember { mutableStateOf(Offset.Zero) }   // offset of the drawing centre from the frame centre, in px
     var viewSize by remember { mutableStateOf(IntSize.Zero) }
     val pad = 12f * density
     val valid = bounds[2] > bounds[0] && bounds[3] > bounds[1]
     val sheetW = if (valid) (bounds[2] - bounds[0]).toFloat() else 1f
     val sheetH = if (valid) (bounds[3] - bounds[1]).toFloat() else 1f
 
+    // Fitted: the whole drawing inside the panel. 1:1: one drawing unit per dp, the drawing at the size it is drawn on
+    // the sheet, so a plan wider than the phone is inspected by panning instead of being shrunk to a corner.
     fun fitScale(vs: IntSize): Float =
-        min((vs.width - 2 * pad) / sheetW, (vs.height - 2 * pad) / sheetH).coerceAtLeast(1e-6f)
+        if (absolute) density
+        else min((vs.width - 2 * pad) / sheetW, (vs.height - 2 * pad) / sheetH).coerceAtLeast(1e-6f)
 
-    // Keep the sheet inside the frame: when it is smaller than the frame it is centred, otherwise its edges cannot pass the frame edges.
+    // Keep the drawing inside the frame: when it is smaller than the frame it is centred, otherwise its edges cannot pass the frame edges.
     fun clampPan(p: Offset, z: Float, vs: IntSize): Offset {
         val cw = sheetW * fitScale(vs) * z + 2 * pad
         val ch = sheetH * fitScale(vs) * z + 2 * pad
@@ -266,8 +288,8 @@ fun DxfSheetView(drawing: DxfDrawable, modifier: Modifier = Modifier.fillMaxSize
         androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr
     ) {
     BoxWithConstraints(modifier = modifier.clipToBounds()) {
-    // The canvas is only as tall as the fitted sheet (never taller than the card), pinned to the top of the card, so the
-    // sheet is not centred in a card that runs below the screen.
+    // The canvas is only as tall as the fitted drawing (never taller than the card), pinned to the top of the card, so
+    // the drawing is not centred in a card that runs below the screen.
     val canvasH = min(maxHeight.value, maxWidth.value * sheetH / sheetW + 24f + 64f).dp
     Box(modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().height(canvasH).clipToBounds()) {
     Canvas(
@@ -275,7 +297,7 @@ fun DxfSheetView(drawing: DxfDrawable, modifier: Modifier = Modifier.fillMaxSize
             .clipToBounds()
             .onSizeChanged { viewSize = it }
             .pointerInput(Unit) {
-                detectTapGestures(onDoubleTap = { zoom = 1f; pan = Offset.Zero })
+                detectTapGestures(onDoubleTap = { zoom = 1f; absolute = false; pan = Offset.Zero })
             }
             .pointerInput(Unit) {
                 awaitEachGesture {
@@ -283,8 +305,8 @@ fun DxfSheetView(drawing: DxfDrawable, modifier: Modifier = Modifier.fillMaxSize
                     do {
                         val ev = awaitPointerEvent(PointerEventPass.Main)
                         val multi = ev.changes.count { it.pressed } > 1
-                        // Only take the gesture for two fingers, or one finger while zoomed in. A one-finger drag at 1x keeps scrolling the page.
-                        if (viewSize.width > 0 && (multi || zoom > 1.001f)) {
+                        // Only take the gesture for two fingers, or one finger while zoomed in. A one-finger drag at the fitted scale keeps scrolling the page.
+                        if (viewSize.width > 0 && (multi || zoom > 1.001f || absolute)) {
                             val zc = ev.calculateZoom()
                             val pc = ev.calculatePan()
                             if (zc != 1f || pc != Offset.Zero) {
@@ -302,7 +324,7 @@ fun DxfSheetView(drawing: DxfDrawable, modifier: Modifier = Modifier.fillMaxSize
                 }
             }
     ) {
-        if (entities.isEmpty() || !valid) return@Canvas
+        if (drawn.isEmpty() || !valid) return@Canvas
         val sc = fitScale(IntSize(size.width.toInt(), size.height.toInt())) * zoom
         val p = clampPan(pan, zoom, IntSize(size.width.toInt(), size.height.toInt()))
         val ox = (size.width - sheetW * sc) / 2f + p.x
@@ -312,7 +334,7 @@ fun DxfSheetView(drawing: DxfDrawable, modifier: Modifier = Modifier.fillMaxSize
         val stroke = max(1.2f, 0.6f * density)
         val minText = 2f * density
         val paint = android.graphics.Paint().apply { isAntiAlias = true; typeface = android.graphics.Typeface.MONOSPACE }
-        for (e in entities) {
+        for (e in drawn) {
             val color = layerColor(e.layer)
             when (e.kind) {
                 'L' -> {
@@ -341,12 +363,12 @@ fun DxfSheetView(drawing: DxfDrawable, modifier: Modifier = Modifier.fillMaxSize
                     paint.color = color.toArgb()
                     paint.textSize = textPx
                     var tx = px(e.xs[0]); val ty = py(e.ys[0])
-                    // The minimum text size can be wider than its slot at 1x; pull an unrotated line back inside the frame
-                    // (only at 1x, so zoomed views keep text at its anchor).
-                    if (zoom <= 1.001f && e.rotation == 0.0) {
+                    // The minimum text size can be wider than its slot at the fitted scale; pull an unrotated line back
+                    // inside the frame (only when fitted, so zoomed views keep text at its anchor).
+                    if (!absolute && zoom <= 1.001f && e.rotation == 0.0) {
                         val tw = paint.measureText(e.text)
                         tx = min(tx, size.width - pad - tw).coerceAtLeast(pad / 2f)
-                        // A line longer than the whole frame is shrunk to fit it at 1x (zoom in to read it).
+                        // A line longer than the whole frame is shrunk to fit it when fitted (zoom in to read it).
                         if (tw > size.width - pad) paint.textSize = textPx * (size.width - pad) / tw
                     }
                     val nc = drawContext.canvas.nativeCanvas
@@ -358,16 +380,23 @@ fun DxfSheetView(drawing: DxfDrawable, modifier: Modifier = Modifier.fillMaxSize
             }
         }
     }
-    // Buttons for zoom without a pinch (also used by the launch evidence): zoom in, zoom out, reset.
+    // Buttons for zoom without a pinch (also used by the launch evidence): zoom in, zoom out, 1:1 sheet scale, and back
+    // to the fitted view the panel opens in.
     if (!DxfSheetControls.hidden.value) Row(modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp)) {
-        listOf("+", "-", "1:1").forEach { label ->
+        listOf("+", "-", "1:1", "FIT").forEach { label ->
             Text(
                 text = label, color = Color.White, fontSize = MaterialTheme.typography.titleMedium.fontSize,
                 modifier = Modifier.padding(start = 6.dp).background(Color(0xCC1E2A38), RoundedCornerShape(6.dp))
                     .clickable {
-                        val nz = when (label) { "+" -> (zoom * 1.6f).coerceAtMost(8f); "-" -> (zoom / 1.6f).coerceAtLeast(1f); else -> 1f }
-                        zoom = nz
-                        pan = if (nz <= 1.001f) Offset.Zero else clampPan(pan, nz, viewSize)
+                        when (label) {
+                            "+" -> { zoom = (zoom * 1.6f).coerceAtMost(8f); pan = clampPan(pan, zoom, viewSize) }
+                            "-" -> {
+                                zoom = (zoom / 1.6f).coerceAtLeast(1f)
+                                pan = if (zoom <= 1.001f) Offset.Zero else clampPan(pan, zoom, viewSize)
+                            }
+                            "1:1" -> { absolute = true; zoom = 1f; pan = Offset.Zero }
+                            else -> { absolute = false; zoom = 1f; pan = Offset.Zero }
+                        }
                     }
                     .padding(horizontal = 12.dp, vertical = 6.dp)
             )
@@ -384,4 +413,10 @@ private const val TEXT_SCALE = 1.2
 /** Set while a screen is captured for a PDF, so the zoom buttons are not printed into the report. */
 object DxfSheetControls {
     val hidden = mutableStateOf(false)
+
+    /**
+     * True only while a screen is captured for export. The preview shows the drawing alone; the exported sheet keeps its
+     * border and title block, which are what the paper copy needs and what the on-screen panel must not fit to.
+     */
+    val showSheetFrame = mutableStateOf(false)
 }
