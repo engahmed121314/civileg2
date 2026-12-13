@@ -906,6 +906,14 @@ class SBCAdvancedSlab {
         isSeismic: Boolean = false
     ): AdvancedSlabResult {
         InputGuard.nonNegative("totalLoad", totalLoad)
+        // Same relation as the one-way path: a rib at or above its spacing has no clear spacing, and the
+        // sections that read it pass on a negative value. SBCWaffleSlabDesign refuses this input already;
+        // this legacy entry point forwards straight to the review and would otherwise accept it.
+        require(ribWidth < ribSpacing) {
+            "rib width $ribWidth mm is not less than the rib spacing $ribSpacing mm: the clear spacing between " +
+                "ribs is zero or negative, which is not a section that exists. Enter a rib width smaller than " +
+                "the centre-to-centre spacing it sits in."
+        }
         // Direct legacy API keeps mm spans; solidHeadSize is not an analysis input.
         return com.civileg.app.domain.calculations.base.SBCWaffleReview.advanced(
             SlabType.Waffle(totalThickness, ribWidth, ribDepth, ribSpacing, shortSpan / 1000.0, longSpan / 1000.0, supportConditions), fcu, fy)
