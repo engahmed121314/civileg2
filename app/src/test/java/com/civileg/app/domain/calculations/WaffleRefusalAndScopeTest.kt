@@ -25,6 +25,9 @@ class WaffleRefusalAndScopeTest {
         val r = ECPWaffleSlabDesign().design(input(SupportCase.ON_COLUMNS, DesignCode.ECP))
         assertTrue(r.refusalReason!!.contains("drop panel and a flat-slab analysis"))
         assertTrue(r.verdict.startsWith("Not designed: slab carried directly on columns"))
+        // A none {} over the warnings is true of an empty list, and the refusal is the one path that always writes a
+        // warning: WaffleSlabDesign.kt:214 returns warnings = listOf("Not designed: $reason").
+        assertTrue("the refusal must carry its warning: ${r.warnings}", r.warnings.isNotEmpty())
         assertFalse(r.warnings.any { it.contains("NOT ASSESSED", ignoreCase = true) })
         assertFalse(r.verdict.contains("NOT ASSESSED", ignoreCase = true))
     }
