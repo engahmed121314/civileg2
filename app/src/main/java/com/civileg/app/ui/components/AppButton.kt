@@ -68,6 +68,10 @@ fun AppButton(
     modifier: Modifier = Modifier,
     labelShort: String? = null,
     icon: ImageVector? = null,
+    // The icon's content description, for the case that finds this control by what it says rather than by its label.
+    // Null keeps the icon decorative, which is right when the label already names the action; a control a test has to
+    // reach by description has to carry one, because an icon with no description is a node nothing can match.
+    iconContentDescription: String? = null,
     style: AppButtonStyle = AppButtonStyle.Primary,
     enabled: Boolean = true,
     loading: Boolean = false,
@@ -125,7 +129,7 @@ fun AppButton(
                 )
             } else {
                 if (icon != null) {
-                    Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Icon(imageVector = icon, contentDescription = iconContentDescription, modifier = Modifier.size(20.dp))
                     Spacer(modifier = Modifier.width(8.dp))
                 }
                 Text(

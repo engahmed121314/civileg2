@@ -394,7 +394,9 @@ object PageLabels {
         "raft_foundation" to listOf("export_pdf"),
         "strap_footing" to listOf("export_pdf"),
         "hordi_slab" to listOf("hordi_btn_export_pdf"),
-        "shear_wall" to listOf("sw_export_pdf"),
+        // The wall page exports under the shared report label now (it carried sw_export_pdf, a page-local wording the
+        // artifact case could not match, so that case recorded a page with no export control at all).
+        "shear_wall" to listOf("pdf_report"),
         "wall_opening" to listOf("wo_export_pdf"),
         "wind_load" to listOf("wind_calc_button"),
         "concrete_mix" to listOf("mix_calc_button")
