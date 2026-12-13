@@ -75,7 +75,7 @@ class RetainingWallReportConsistencyTest {
         assertEquals(5, r.stemReinforcement.numBars)
         assertEquals(16, r.stemReinforcement.diameter)
         assertEquals("check value = steel on the sheet", r.stemReinforcement.area, flexure.value, 1e-9)
-        assertEquals("5Ø16 = 1005.3 mm2/m (6Ø16 = 1206.4 before Eq 4-9's 0.225 replaced the 0.26 coefficient)", 1005.31, flexure.value, 0.01)
+        assertEquals("5Ø16 = 1005.3 mm2/m (6Ø16 = 1206.4 under the retired coefficient, which Eq 4-9's 0.225 replaced)", 1005.31, flexure.value, 0.01)
         assertEquals("As,min governs: 0.225*sqrt(25)/400*1000*342", 961.875, flexure.limit, 0.01)
         assertTrue("1005.3 >= 961.9 passes", flexure.isSafe)
         assertEquals("mm²/m", flexure.unit)

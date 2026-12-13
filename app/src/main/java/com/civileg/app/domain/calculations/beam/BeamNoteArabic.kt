@@ -61,7 +61,8 @@ object BeamNoteArabic {
             return "طُبِّق أقل حديد وفق ECP 203-2025 البند 4-2-1-2-ح فقرة 1 ومعادلة 4-9 (النسب على b×d)"
         }
         MIN_APPLIED.matchEntire(text)?.let { m ->
-            return "طُبِّق أقل حديد: As,min = ρ_min b d = ${m.groupValues[1]}% × ${m.groupValues[2]} × " +
+            return "طُبِّق أقل حديد وفق ECP 203-2025 البند 4-2-1-2-ح فقرة 1 ومعادلة 4-9: " +
+                "As,min = ρ_min b d = ${m.groupValues[1]}% × ${m.groupValues[2]} × " +
                 "${m.groupValues[3]} = ${m.groupValues[4]} مم² (الحد الأدنى حكم على المطلوب)"
         }
 
@@ -390,7 +391,7 @@ object BeamNoteArabic {
     }
 
     private val MIN_APPLIED =
-        Regex("""^Minimum reinforcement applied: As,min = ρ_min b d = ([\d.]+)% × ([\d.]+) × ([\d.]+) = ([\d.]+) mm²$""")
+        Regex("""^Minimum reinforcement applied \(ECP 203-2025 Eq 4-9\): As,min = ρ_min b d = ([\d.]+)% × ([\d.]+) × ([\d.]+) = ([\d.]+) mm²$""")
     private val MIN_REINFORCEMENT = Regex("""^Minimum reinforcement applied per (.+) — ρ_min = max\(0\.25√f'c/fy, 1\.4/fy\)$""")
     private val ADV_MIN_ROW = Regex("""Minimum reinforcement applied: ρ_min = ([0-9.]+)% of b d, As,min = ([0-9]+) mm²""")
     private val AS_MIN_ROW = Regex("""Minimum reinforcement applied: As,min = ρ_min b d = ([0-9.]+)% × [0-9]+ × [0-9]+ = ([0-9]+) mm²""")

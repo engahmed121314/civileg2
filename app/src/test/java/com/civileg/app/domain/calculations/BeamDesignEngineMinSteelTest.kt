@@ -21,9 +21,13 @@ class BeamDesignEngineMinSteelTest {
     fun ecpMinimumIsEq49OnTheSection() {
         val r = BeamDesignEngine.designFlexure(b, d, 20.0, 30.0, 420.0, DesignCode.ECP, 16)
         assertEquals("0.225 sqrt(30) / 420 x 250 x 570", 418.1, r.asMin, 1.0)
-        val note = r.codeNotes.firstOrNull { it.startsWith("Minimum reinforcement applied: As,min") }
+        val note = r.codeNotes.firstOrNull { it.startsWith("Minimum reinforcement applied") }
         assertTrue("the note prints the ratio it used, not a formula: $note", note != null)
-        assertTrue("0.293 %", note!!.contains("0.293%"))
+        assertTrue(
+            "the note names the equation the minimum comes from, so a wording change cannot drop the cite: $note",
+            note!!.contains("ECP 203-2025 Eq 4-9")
+        )
+        assertTrue("0.293 %", note.contains("0.293%"))
     }
 
     @Test

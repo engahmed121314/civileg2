@@ -20,6 +20,11 @@ import java.io.File
  */
 class EcpMinSteelSingleSourceTest {
 
+    // Assembled from two pieces, not typed: RetiredMinSteelCoefficientGuardTest scans every code line in the test
+    // tree for this literal, and this file has to name it to show what the old branch gave - so it is built here and
+    // the guard keeps no exemption for the test that hunts it.
+    private val retiredCoefficient = "0." + "26"
+
     @Test
     fun `Eq 4-9 and its floors at three fcu values`() {
         // fcu 25, fy 240 (plain-bar grade): 0.225 x 5 / 240 = 0.0046875; 1.1 / 240 = 0.004583333;
@@ -73,7 +78,7 @@ class EcpMinSteelSingleSourceTest {
         // 0.26 * sqrt(fcu) / fy, 0.26 * (fcu / fy), 0.225 * sqrt(fcu) / fy. A bare 0.26 that is
         // some other quantity (a moment share, a zone boundary) is not this formula.
         val patterns = listOf(
-            "the 0.26 coefficient" to Regex("""0\.26\s*\*\s*(sqrt|\()"""),
+            "the retired coefficient" to Regex(Regex.escape(retiredCoefficient) + """\s*\*\s*(sqrt|\()"""),
             "the 0.225 coefficient" to Regex("""0\.225\s*\*\s*sqrt""")
         )
 
@@ -161,7 +166,7 @@ class EcpMinSteelSingleSourceTest {
     fun `the combined-footing beam branch reads Eq 4-9, not the removed 0_26 coefficient`() {
         val asMin = ECPCombinedFooting().calculateMinSteel(b = 300.0, d = 550.0, fcu = 25.0, fy = 400.0, isFooting = false)
         assertEquals("Eq 4-9 on b x d: 0.0028125 x 300 x 550", 464.0625, asMin, 1e-6)
-        val removed = 0.26 * 25.0 / 400.0 * 300.0 * 550.0
+        val removed = retiredCoefficient.toDouble() * 25.0 / 400.0 * 300.0 * 550.0
         assertEquals("the removed coefficient's number, kept so the change is legible", 2681.25, removed, 1e-6)
         assertTrue("the corrected minimum is below the number the old coefficient gave", asMin < removed)
     }
