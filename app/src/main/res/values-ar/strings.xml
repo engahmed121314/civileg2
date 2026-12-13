@@ -4028,4 +4028,5 @@
     <string name="frame_more_actions">المزيد</string>
     <string name="frame_model_summary">بيانات الإطار</string>
     <string name="footing_punching_interior_only">فحص الاختراق يغطي عموداً داخلياً فقط؛ العمود الطرفي أو الركني غير مفحوص هنا.</string>
+    <string name="plan2d_nothing_designed" formatted="false">لا يوجد تصميم بعد: لم يتم وضع أي عنصر، فلا توجد كمية لإجمالها.</string>
 </resources>
