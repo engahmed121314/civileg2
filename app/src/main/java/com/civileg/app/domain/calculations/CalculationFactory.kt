@@ -246,6 +246,14 @@ object CalculationFactory {
 
     // ========== تفاعل المنشأ مع التربة (Soil-Structure Interaction) ==========
 
+    /**
+     * Soil pressure distribution and the no-tension check are static equilibrium against the allowable pressure the
+     * engineer enters. No design code governs that, so there is no code parameter here: the three per-code classes
+     * run the same engine, and the page has no code selector (row 18 of the capability register). The per-code
+     * overload below stays only because the equivalence test compares the three of them.
+     */
+    fun getSoilStructureDesign(): SoilStructureInteraction = ECPSoilStructure()
+
     fun getSoilStructureDesign(code: DesignCode): SoilStructureInteraction {
         // ── InputGuard (ADR-010) ──
         InputGuard.notNull("code", code)

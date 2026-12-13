@@ -6,7 +6,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.civileg.app.domain.calculations.CalculationFactory
 import com.civileg.app.domain.calculations.base.SoilStructureInteraction
-import com.civileg.app.domain.entities.DesignCode
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -26,8 +25,6 @@ class SoilStructureViewModel @Inject constructor() : ViewModel() {
     private val _error = MutableLiveData<String?>()
     val error: LiveData<String?> = _error
 
-    private var lastCode: DesignCode = DesignCode.ECP
-
     fun calculate(
         foundationLengthMm: Double,
         foundationWidthMm: Double,
@@ -40,14 +37,12 @@ class SoilStructureViewModel @Inject constructor() : ViewModel() {
         fcu: Double,
         fy: Double,
         embedmentDepthMm: Double,
-        horizontalForceKN: Double = 0.0,
-        code: DesignCode
+        horizontalForceKN: Double = 0.0
     ) {
-        lastCode = code
         viewModelScope.launch {
             _isLoading.value = true
             try {
-                val design = CalculationFactory.getSoilStructureDesign(code)
+                val design = CalculationFactory.getSoilStructureDesign()
                 val inputs = SoilStructureInteraction.Inputs(
                     foundationLengthMm = foundationLengthMm,
                     foundationWidthMm = foundationWidthMm,

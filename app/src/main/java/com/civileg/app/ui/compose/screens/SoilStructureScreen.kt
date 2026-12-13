@@ -17,7 +17,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.ui.compose.components.DesignInputField
 import com.civileg.app.ui.compose.components.DesignResultRow
 import com.civileg.app.ui.compose.components.DesignSectionHeader
@@ -25,7 +24,6 @@ import com.civileg.app.ui.compose.components.DesignStatusBanner
 import com.civileg.app.ui.compose.components.drawings.DrawingResultSummary
 import com.civileg.app.ui.compose.components.drawings.ProfessionalSoilStructureDrawing
 import com.civileg.app.viewmodel.SoilStructureViewModel
-import com.civileg.app.ui.defaultDesignCode
 import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
@@ -58,7 +56,6 @@ fun SoilStructureScreen(
     var columnDepthMm by remember { mutableStateOf("500") }
     var cohesionKpa by remember { mutableStateOf("") }
     var gwtDepthM by remember { mutableStateOf("") }
-    var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
     val inputsValid = listOf(
         foundationLengthMm, foundationWidthMm, foundationThicknessMm, columnLoadKN,
         soilBearingCapacityKpa, soilUnitWeightKNm3, frictionAngleDeg, fcu, fy, embedmentDepthMm,
@@ -94,7 +91,7 @@ fun SoilStructureScreen(
                 Column {
                     DesignSectionHeader(title = "بيانات الأساس والتربة")
                     AppText(
-                        text = "ضغط التربة وفحص عدم الشد يُحسبان بالاتزان الستاتيكي مقابل الضغط المسموح الذي تدخله أنت. الكود المختار لا يغيّر هذه النتائج. أبعاد العمود والتماسك ومنسوب المياه الجوفية للرسم فقط.",
+                        text = "تحسب هذه الصفحة توزيع ضغوط التربة وفحص عدم الشد بالاتزان الستاتيكي مقابل الضغط المسموح الذي تدخله أنت. لا يوجد اختيار كود في هذه الصفحة، لأن الكود لا يحكم هذا الحساب. أبعاد العمود والتماسك ومنسوب المياه الجوفية للرسم فقط.",
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.padding(bottom = 8.dp)
                     )
@@ -175,8 +172,7 @@ fun SoilStructureScreen(
                                     fcu = fcu.toDoubleOrNull()!!,
                                     fy = fy.toDoubleOrNull()!!,
                                     embedmentDepthMm = embedmentDepthMm.toDoubleOrNull()!!,
-                                    horizontalForceKN = horizontalForceKN.toDoubleOrNull() ?: 0.0,
-                                    code = selectedCode
+                                    horizontalForceKN = horizontalForceKN.toDoubleOrNull() ?: 0.0
                                 )
                             },
                             modifier = Modifier.weight(1f)
