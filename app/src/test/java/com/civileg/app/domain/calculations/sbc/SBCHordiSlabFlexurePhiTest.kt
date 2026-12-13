@@ -125,6 +125,13 @@ class SBCHordiSlabFlexurePhiTest {
         val r = design(designMoment = 10.0)
         val expected = 0.17 * kotlin.math.sqrt(24.0) * 150.0 * 211.0 / 1000.0 * 1.1 * 0.75
         assertEquals(expected, r.shearCapacity, 1e-9)
-        assertTrue(r.codeNotes.any { it.contains("22.5.6.1 with Nu = 0") })
+        // The corrected note names both clauses by design: 22.5.5.1 is the no-axial-force clause the check sits on,
+        // and 22.5.6.1 is the axial form whose coefficient at Nu = 0 the 0.17 is. Pinning both is stricter than the
+        // single old substring: a note that dropped either number now fails.
+        assertTrue(
+            "the shear note must name 22.5.5.1 and the 22.5.6.1 form it evaluates: " +
+                r.codeNotes.filter { it.startsWith("Shear:") },
+            r.codeNotes.any { it.contains("22.5.5.1") && it.contains("22.5.6.1") }
+        )
     }
 }

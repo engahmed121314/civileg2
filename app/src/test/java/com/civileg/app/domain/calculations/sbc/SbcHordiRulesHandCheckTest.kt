@@ -118,6 +118,13 @@ class SbcHordiRulesHandCheckTest {
         val r = design()
         assertEquals(21.519, r.shearCapacity, 0.01)
         assertFalse(r.warnings.any { it.startsWith("Shear:") }) // Vu = 10 kN is below 21.52 kN
-        assertTrue(r.codeNotes.any { it.contains("22.5.6.1 with Nu = 0") })
+        // Both numbers, by design: 22.5.5.1 is the clause for a member without axial force, and 22.5.6.1 is the
+        // form whose coefficient at Nu = 0 the 0.17 comes from. A note that named only one of them would pass a
+        // single-substring check, so this pins both.
+        assertTrue(
+            "the shear note must name 22.5.5.1 and the 22.5.6.1 form it evaluates: " +
+                r.codeNotes.filter { it.startsWith("Shear:") },
+            r.codeNotes.any { it.contains("22.5.5.1") && it.contains("22.5.6.1") }
+        )
     }
 }
