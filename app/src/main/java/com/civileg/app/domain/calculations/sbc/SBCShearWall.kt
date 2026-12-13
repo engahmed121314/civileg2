@@ -4,6 +4,7 @@ import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.*
 import com.civileg.app.domain.entities.CodeReference
 import com.civileg.app.domain.calculations.base.ShearWallDesign
+import com.civileg.app.domain.entities.CheckDirection
 import kotlin.math.*
 
 /**
@@ -175,6 +176,26 @@ class SBCShearWall : ShearWallDesign {
         }
         if (rhoH < RHO_H_MIN) {
             warnings.add("Horizontal ρ = ${"%.4f".format(rhoH)} < min ${RHO_H_MIN}")
+        }
+
+        // ── Minimum web reinforcement, SBC 304-CR-18 18.10.2 ──────
+        // The layout already enforces these - rho at least 0.0025 each way, spacing at most min(3h, 450, lw/3) -
+        // so the rows report the layout that was chosen, not a requirement nobody can check. A requirement the
+        // engine meets silently is the one a reader has no way to verify. Special and coupled walls only:
+        // 18.10.2 is the Chapter 18 requirement, and an ordinary wall's minimum is 11.6.1, which is not reported
+        // as a row here. 18.10.2.2's two-curtain trigger is met on this wall (Vu against 0.17 Acv lambda sqrt
+        // f'c, and hw/lw against 2.0) but is not a row: the vertical layout lays out one distributed set whose
+        // area is the total, so a "two curtains" row would assert a count the layout does not model.
+        if (input.wallType != WallType.ORDINARY) {
+            val rhoMin = minOf(rhoV, rhoH)
+            safetyChecks.add(ShearWallSafetyCheck(
+                "Web reinforcement rho_l and rho_t >= 0.0025 (SBC 18.10.2.1)",
+                rhoMin * 100.0, RHO_V_MIN * 100.0, "%", rhoMin >= RHO_V_MIN - 1e-12,
+                direction = CheckDirection.MINIMUM))
+            val spacingUsed = maxOf(vertRebar.spacing.toDouble(), horzRebar.spacing.toDouble())
+            safetyChecks.add(ShearWallSafetyCheck(
+                "Web reinforcement spacing <= 450 mm (SBC 18.10.2.1)",
+                spacingUsed, 450.0, "mm", spacingUsed <= 450.0))
         }
 
         // Boundary elements: the former 1 % / c-over-d rules have no SBC 304 source; see the 18.10.6.3 line in unassessed.
