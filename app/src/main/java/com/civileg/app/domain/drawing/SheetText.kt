@@ -31,7 +31,9 @@ object SheetText {
 
     /**
      * The words of [line] grouped so a citation cannot be split: a code family, its edition, the word TABLE and the
-     * clause number that follows stay together, as does any clause number with the word before it.
+     * clause number that follows stay together, as does any clause number with the word before it. A negation and the
+     * word it negates stay together too: "NOT ISSUED" is one statement, and a wrap that leaves "ISSUED" alone on a
+     * line prints a document status the sheet never wrote.
      */
     internal fun atoms(line: String): List<String> {
         val out = mutableListOf<String>()
@@ -50,11 +52,19 @@ object SheetText {
     private val CODE_FAMILIES = setOf("ACI", "SBC", "ECP", "BS", "EN", "ISO", "ASTM", "AISC", "CSA")
     private val CLAUSE = Regex("^[0-9]+([.-][0-9]+)+[.,:]?$")
 
+    /** The words a negation carries: "NOT ISSUED", "NOT CHECKED", "NOT FOR FABRICATION". */
+    private val NEGATED_WORDS = setOf("ISSUED", "CHECKED", "VERIFIED", "ASSESSED", "DESIGNED", "CONFIRMED", "PRICED", "FOR")
+
+    /** The tail of the one phrase a sheet prints about fabrication, kept whole once "FOR" is joined to it. */
+    private val AFTER_FOR = setOf("FABRICATION")
+
     private fun continuesCitation(previousWord: String, nextWord: String): Boolean = when {
         previousWord in CODE_FAMILIES -> true
         previousWord.equals("TABLE", ignoreCase = true) -> true
         nextWord.equals("TABLE", ignoreCase = true) -> true
         CLAUSE.matches(nextWord) -> true
+        previousWord.equals("NOT", ignoreCase = true) && nextWord.uppercase() in NEGATED_WORDS -> true
+        previousWord.equals("FOR", ignoreCase = true) && nextWord.uppercase() in AFTER_FOR -> true
         else -> false
     }
 

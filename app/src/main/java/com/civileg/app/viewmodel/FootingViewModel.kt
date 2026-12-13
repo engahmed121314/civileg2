@@ -208,7 +208,12 @@ class FootingViewModel @Inject constructor(
                     "Cover ${res.coverMm.toInt()} mm from the calc",
                     "Bar values: SBC 304-CR-2018 Table 25.3.1 (90 deg hook 12 db, bend 6 db)",
                     "Same bars both directions (the calc gives one spacing)",
-                    "Pile and footing calcs, bearing and punching are assessed on the result page, not by this drawing. Cut lengths PRELIMINARY; steel cost NOT ISSUED"
+                    // The status sentence is its own note. Run into the sentence above it, it was one long line the
+                    // notes block wrapped at the character budget, and at a footing size that put the break between
+                    // "NOT" and "ISSUED": the sheet then carried a text record reading only ISSUED beside a bar table
+                    // reading TOTAL (PRELIMINARY), two statuses in one document.
+                    "Pile and footing calcs, bearing and punching are assessed on the result page, not by this drawing.",
+                    "Cut lengths PRELIMINARY; steel cost NOT ISSUED"
                 )
             )
         }
