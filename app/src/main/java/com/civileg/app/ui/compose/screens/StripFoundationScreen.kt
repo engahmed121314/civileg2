@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.ui.compose.components.common.CollapsibleProse
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -247,9 +248,12 @@ fun StripFoundationScreen(
                         }
                     }
                 }
-                item {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        res.notes.forEach { AppText(it, style = MaterialTheme.typography.bodySmall) }
+                if (res.notes.isNotEmpty()) {
+                    item {
+                        CollapsibleProse(
+                            title = stringResource(R.string.common_code_notes),
+                            lines = res.notes
+                        )
                     }
                 }
                 item {

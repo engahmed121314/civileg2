@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.ui.compose.components.common.CollapsibleProse
 import com.civileg.app.domain.entities.DesignCode
 
 import androidx.compose.foundation.background
@@ -561,25 +562,15 @@ fun HordiSlabScreen(
                         )
                     }
 
-                    // Warnings
+                    // Warnings: the control names the block, and pressing it prints every line of it.
                     if (res.warnings.isNotEmpty()) {
                         item {
-                            Card(
-                                colors = CardDefaults.cardColors(containerColor = Color(0x1AFF9800)),
-                                shape = PremiumDesignSystem.CardShape
-                            ) {
-                                Column(modifier = Modifier.padding(14.dp)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(Icons.Default.Warning, "", tint = Color(0xFFFF9800))
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        AppText(stringResource(R.string.hordi_slab_warnings), fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color(0xFFFF9800))
-                                    }
-                                    Spacer(modifier = Modifier.height(6.dp))
-                                    res.warnings.forEach { w ->
-                                        AppTextBlock("• $w", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
-                                    }
-                                }
-                            }
+                            CollapsibleProse(
+                                title = stringResource(R.string.hordi_slab_warnings),
+                                lines = res.warnings,
+                                tone = Color(0xFFFF9800),
+                                containerColor = Color(0x1AFF9800)
+                            )
                         }
                     }
 

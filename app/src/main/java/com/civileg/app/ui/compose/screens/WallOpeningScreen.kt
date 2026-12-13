@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.ui.compose.components.common.CollapsibleProse
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.semantics.Role
@@ -475,22 +476,14 @@ fun WallOpeningScreen(
                         }
                     }
 
-                res.warnings.forEach { warningText ->
+                if (res.warnings.isNotEmpty()) {
                     item {
-                        Card(
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.3f)
-                            ),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.padding(vertical = 4.dp)
-                        ) {
-                            AppText(
-                                text = warningText,
-                                modifier = Modifier.padding(12.dp),
-                                color = MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
+                        CollapsibleProse(
+                            title = stringResource(R.string.common_warnings),
+                            lines = res.warnings,
+                            tone = MaterialTheme.colorScheme.error,
+                            containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.3f)
+                        )
                     }
                 }
 
@@ -617,23 +610,10 @@ fun WallOpeningScreen(
 
                 if (res.codeNotes.isNotEmpty()) {
                     item {
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.3f)
-                            )
-                        ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                res.codeNotes.forEach { noteText ->
-                                    AppText(
-                                        text = noteText,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                        }
+                        CollapsibleProse(
+                            title = stringResource(R.string.common_code_notes),
+                            lines = res.codeNotes
+                        )
                     }
                 }
             }

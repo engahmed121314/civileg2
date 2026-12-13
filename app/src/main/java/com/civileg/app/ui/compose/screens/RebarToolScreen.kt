@@ -1,6 +1,7 @@
 package com.civileg.app.ui.compose.screens
 
 
+import com.civileg.app.ui.compose.components.common.CollapsibleProse
 import com.civileg.app.domain.entities.CrackWidthNotComputedReason
 import com.civileg.app.domain.calculations.exposure.EcpExposureClass
 import androidx.compose.foundation.background
@@ -384,8 +385,11 @@ private fun DevelopmentLengthTab(viewModel: RebarToolViewModel) {
                     ResultRow(stringResource(R.string.rebar_conf_mod), "×${r.confinementModifier}")
                     ResultRow(stringResource(R.string.rebar_excess_mod), "×${"%.2f".format(r.excessRebarModifier)}")
                     Spacer(Modifier.height(4.dp))
-                    r.notes.forEach { note ->
-                        AppText(text = "• $note", fontSize = 12.sp, style = MaterialTheme.typography.bodySmall)
+                    if (r.notes.isNotEmpty()) {
+                        CollapsibleProse(
+                            title = stringResource(R.string.common_code_notes),
+                            lines = r.notes
+                        )
                     }
                 }
             }
