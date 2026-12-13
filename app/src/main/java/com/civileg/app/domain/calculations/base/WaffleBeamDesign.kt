@@ -216,6 +216,7 @@ object WaffleBeamDesign {
             ribDesign = ribX, ribDesignY = ribY,
             concreteVolume = concrete, steelWeight = 0.0, cost = 0.0, assessed = false,
             voidsAlongX = lay.nx, voidsAlongY = lay.ny, voidSizeMm = lay.eMm, solidPartXMm = lay.xxMm, solidPartYMm = lay.xyMm,
+            solidHeadSizeMm = input.solidHeadSize, columnWidthMm = input.columnWidth,
             utilizationIsFailureMarker = !util.isFinite() || ribX.utilizationIsFailureMarker || ribY.utilizationIsFailureMarker
         )
     }
