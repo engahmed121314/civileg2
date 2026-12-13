@@ -246,6 +246,12 @@ object ShearWallNoteArabic {
         },
         rule("""^Axial Pu <= phi Pn,max \((ACI 318-14 via SBC 304|SBC) 22\.4\.2\.1\)$""") {
             "المحوري: Pu ≤ phi Pn,max (${it.groupValues[1]} بند 22.4.2.1)"
+        },
+        rule("""^Web reinforcement rho_l and rho_t >= 0\.0025 \(SBC 18\.10\.2\.1\)$""") {
+            "تسليح الشبكة: rho_l وrho_t ≥ 0.0025 (SBC بند 18.10.2.1)"
+        },
+        rule("""^Web reinforcement spacing <= 450 mm \(SBC 18\.10\.2\.1\)$""") {
+            "تباعد تسليح الشبكة ≤ 450 مم (SBC بند 18.10.2.1)"
         }
     )
 
