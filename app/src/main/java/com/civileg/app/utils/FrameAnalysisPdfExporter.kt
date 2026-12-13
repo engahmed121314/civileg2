@@ -10,6 +10,7 @@ import android.graphics.Path
 import com.civileg.app.R
 import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.frameview.DiagramLabels
+import com.civileg.app.domain.calculations.DesignVerdict
 import com.civileg.app.domain.calculations.sbc.SbcCh18MemberLimits
 import com.civileg.app.domain.calculations.exportWarnings
 import com.civileg.app.domain.modeler.FrameSceneView
@@ -334,7 +335,7 @@ object FrameAnalysisPdfExporter {
                             " | Shear: ${fmt(col.shearKn)} kN, ${String.format("%.0f", col.shearUtilization * 100)}%"
                         else ""
                         document.add(styledEnglishParagraph(
-                            "Utilization - P-M: ${String.format("%.0f", col.pmUtilization * 100)}%$axialRow$shearRow | ${if (col.isSafe) "SAFE" else "UNSAFE"}",
+                            "Utilization - P-M: ${String.format("%.0f", col.pmUtilization * 100)}%$axialRow$shearRow | ${DesignVerdict.text(col.isSafe, cr.basis)}",
                             arabicFont, 9f))
                         for (w in exportWarnings(col.warnings, col.warningsEn)) document.add(styledEnglishParagraph(w, arabicFont, 8f))
                         continue
@@ -354,7 +355,7 @@ object FrameAnalysisPdfExporter {
                     }
                     if (cr.stirrupDia > 0)
                         document.add(styledEnglishParagraph("Stirrups: T${cr.stirrupDia.toInt()} @ ${cr.stirrupSpacing.toInt()} mm", arabicFont, 9f))
-                    document.add(styledEnglishParagraph("Utilization - Moment: ${String.format("%.0f", cr.momentUtilization * 100)}% | Shear: ${String.format("%.0f", cr.shearUtilization * 100)}% | ${if (cr.isSafe) "SAFE" else "UNSAFE"}", arabicFont, 9f))
+                    document.add(styledEnglishParagraph("Utilization - Moment: ${String.format("%.0f", cr.momentUtilization * 100)}% | Shear: ${String.format("%.0f", cr.shearUtilization * 100)}% | ${DesignVerdict.text(cr.isSafe, cr.basis)}", arabicFont, 9f))
                 }
             }
 
@@ -372,8 +373,8 @@ object FrameAnalysisPdfExporter {
                             document.add(styledEnglishParagraph("Moment and shear are governed by different load combinations.", arabicFont, 9f))
                     }
                     // Steel section checks here are not verified against a supplied steel code
-                    // edition, so a pass reads PRELIMINARY with the basis stated, never SAFE.
-                    document.add(styledEnglishParagraph("Utilization - Flexure: ${String.format("%.0f", sr.flexuralUtilization * 100)}% | Shear: ${String.format("%.0f", sr.shearUtilization * 100)}% | Combined: ${String.format("%.0f", sr.combinedUtilization * 100)}% | ${steelVerdict(sr)}", arabicFont, 9f))
+                    // edition, so a pass says PRELIMINARY and hedges the edition; DesignVerdict owns the wording.
+                    document.add(styledEnglishParagraph("Utilization - Flexure: ${String.format("%.0f", sr.flexuralUtilization * 100)}% | Shear: ${String.format("%.0f", sr.shearUtilization * 100)}% | Combined: ${String.format("%.0f", sr.combinedUtilization * 100)}% | ${DesignVerdict.steel(sr.assessed, sr.isSafe)}", arabicFont, 9f))
                     if (!sr.assessed && sr.reason.isNotBlank())
                         document.add(styledEnglishParagraph("Not assessed: ${sr.reason}", arabicFont, 8f))
                     if (sr.klMm > 0.0)
@@ -388,16 +389,6 @@ object FrameAnalysisPdfExporter {
             Log.e("FrameAnalysisPdf", "PDF generation failed", e)
             throw RuntimeException("Error generating PDF report: ${e.message}", e)
         }
-    }
-
-    /**
-     * The steel member's verdict as the sheet prints it. A member the route could not check says NOT ASSESSED; a pass
-     * keeps the PRELIMINARY wording, because the steel code edition behind these checks is not verified.
-     */
-    private fun steelVerdict(sr: SteelMemberDesignResult): String = when {
-        !sr.assessed -> "NOT ASSESSED"
-        sr.isSafe -> "CHECKS PASS (PRELIMINARY - steel code edition unverified)"
-        else -> "UNSAFE"
     }
 
     // ========================================================================

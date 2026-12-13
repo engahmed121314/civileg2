@@ -214,6 +214,7 @@ object ConcreteFrameDesign {
             stirrupSpacing = stirrupSpacing,
             stirrupLegs = shear.legs,
             vuCapacity = vuCap,
+            basis = "${code.version}; flexure and shear only, deflection and crack width not checked",
             momentUtilization = momentUtil,
             shearUtilization = shearUtil,
             governingMomentCombination = envelope?.governingMomentCombination ?: "",

@@ -174,6 +174,7 @@ object SteelFrameDesign {
                 flexuralCapacity = 0.0, shearCapacity = 0.0, axialCapacity = 0.0,
                 flexuralUtilization = 999.0, shearUtilization = 999.0, axialUtilization = 999.0,
                 combinedUtilization = 999.0, isSafe = false, assessed = true,
+                basis = "no section in the app's tables carries the demand",
                 klMm = klMm ?: 0.0,
                 warnings = warnings, codeNotes = codeNotes
             )
@@ -253,6 +254,7 @@ object SteelFrameDesign {
             governingAxialCombination = envelope?.governingAxialCombination ?: "",
             forcesFromEnvelope = envelope != null,
             isSafe = isSafe, assessed = true,
+            basis = "section capacities from the app's steel tables; the steel code edition is not verified",
             klMm = klMm ?: 0.0,
             warnings = warnings,
             codeNotes = codeNotes
