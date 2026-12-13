@@ -46,6 +46,7 @@ import com.civileg.app.ui.compose.components.common.BoqTableCard
 import com.civileg.app.domain.calculations.utils.BoqEstimator
 import com.civileg.app.ui.compose.components.drawings.footingDrawingSummary
 import com.civileg.app.ui.compose.components.common.CalculationStepsCard
+import com.civileg.app.ui.compose.components.common.CollapsibleProse
 import com.civileg.app.ui.compose.components.drawings.InteractiveDrawingScreen
 import com.civileg.app.ui.compose.components.drawings.ProfessionalFootingDrawing
 import com.civileg.app.ui.compose.components.drawings.ProfessionalCombinedFootingDrawing
@@ -551,26 +552,20 @@ fun FootingScreen(
                             SteelBasisNote(FootingSteelBasis.NOTE, R.string.footing_steel_basis)
                             ResultRow(stringResource(R.string.footing_allowable_pressure), "${"%.1f".format(res.allowablePressure)} kN/m²")
                             ResultRow(stringResource(R.string.column_estimated_cost), "Unavailable (no price basis)")
-                            if (selectedType == CalculatorEngine.FootingType.COMBINED) {
-                                Spacer(Modifier.height(8.dp))
-                                AppText(
-                                    "Method: unified combined-footing design — centroid-balanced soil pressure, " +
-                                        "longitudinal and transverse bending, one-way and punching shear. " +
-                                        "ECP 203 uses the dedicated combined-footing engine; " +
-                                        "ACI 318 / SBC 304 route through the shared footing design interface.",
-                                    fontSize = 11.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
                         }
                     }
                 }
 
                 if (!res.isCombined && res.serviceLoadKn == null) {
                     item {
-                        AppText(
-                            "Service-load basis unknown: this result has no entered service load Ps (saved before that input existed). Bearing and plan size are not redesigned. Enter Ps and calculate again.",
-                            fontSize = 12.sp, color = MaterialTheme.colorScheme.error
+                        // A stale result is a warning the reader has to act on, so the control is there and the line
+                        // is open: he sees why the bearing pressure above is not the one he just typed.
+                        CollapsibleProse(
+                            title = stringResource(R.string.common_warnings),
+                            lines = listOf("Service-load basis unknown: this result has no entered service load Ps (saved before that input existed). Bearing and plan size are not redesigned. Enter Ps and calculate again."),
+                            tone = MaterialTheme.colorScheme.error,
+                            containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f),
+                            startExpanded = true
                         )
                     }
                 }
@@ -582,20 +577,31 @@ fun FootingScreen(
                 // BBS/BOQ are heavy pure functions: remember them so recomposition
                 // (typing, scrolling, snackbars) does not regenerate the tables.
                 item {
+                    val designNotes = buildList {
+                        if (res.isCombined) add(
+                            "Method: unified combined-footing design — centroid-balanced soil pressure, " +
+                                "longitudinal and transverse bending, one-way and punching shear. " +
+                                "ECP 203 uses the dedicated combined-footing engine; " +
+                                "ACI 318 / SBC 304 route through the shared footing design interface."
+                        )
+                        add(BbsGenerator.footingNetLengthNote(res))
+                    }
+                    CollapsibleProse(title = stringResource(R.string.common_design_notes), lines = designNotes)
+                }
+
+                item {
                     // Bar bending schedule PRELIMINARY: cut lengths per SBC 304 tables on the drawing.
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        AppText(
+                    CollapsibleProse(
+                        title = stringResource(R.string.common_code_notes),
+                        lines = listOf(
                             if (res.isCombined)
                                 "Bar bending schedule: PRELIMINARY. Bottom bars run the footing length and width less cover at both ends; top bars run the same length plus one 90 degree hook with a 12 phi tail (ECP 203-2025 Table 4-7; the design reference). No bend arc, no lap, no cut-off. Not for fabrication."
                             else
-                                "Bar bending schedule: PRELIMINARY. Cutting lengths on the drawing use the SBC 304-CR-2018 hook, bend and lap tables (Table 25.3.1.5.1). Not for fabrication.",
-                            fontSize = 12.sp, color = MaterialTheme.colorScheme.error
-                        )
-                        AppText(
-                            BbsGenerator.footingNetLengthNote(res),
-                            fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                                "Bar bending schedule: PRELIMINARY. Cutting lengths on the drawing use the SBC 304-CR-2018 hook, bend and lap tables (Table 25.3.1.5.1). Not for fabrication."
+                        ),
+                        tone = MaterialTheme.colorScheme.error,
+                        containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f)
+                    )
                 }
 
                 item {
