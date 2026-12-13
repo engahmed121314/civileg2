@@ -118,9 +118,11 @@ class DesignPagesUiTest {
         // Top bar title is only composed if the drawing tab rendered.
         rule.onNodeWithText(arString(R.string.frame_title)).assertIsDisplayed()
 
-        // The results surface must also render at empty/default state. The canvas-first arrangement has no tab bar:
-        // the tables open from the app-bar icon, which carries the results label as its description.
-        rule.onNodeWithContentDescription(arString(R.string.frame_tab_results)).performClick()
+        // The results surface must also render at empty/default state. This page opens its results as a tab - the
+        // last of the five it carries - by the label it prints on that tab, so the tab is scrolled into the row and
+        // pressed by its own text.
+        scrollToText(arString(R.string.frame_tab_results))
+        rule.onNodeWithText(arString(R.string.frame_tab_results)).performClick()
         rule.waitForIdle()
         rule.onNodeWithText(arString(R.string.frame_title)).assertIsDisplayed()
     }
