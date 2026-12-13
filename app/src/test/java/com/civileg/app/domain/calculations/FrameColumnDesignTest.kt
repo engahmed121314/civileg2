@@ -224,7 +224,7 @@ class FrameColumnDesignTest {
         // The route the code offers past the limit is named, with what it requires, and no number is offered for it:
         // this page computes no relief, so a number here would be a relief presented as taken.
         val relaxation = r.warnings.single { it.contains("6-4-5-b") }
-        assertTrue(relaxation.contains("Table 6-9-أ"))
+        assertTrue(relaxation.contains("Table 6-9-a"))
         assertTrue(relaxation.contains("primary moments from external loads"))
         assertTrue(relaxation.contains("e/t not above 0.05"))
         assertTrue(relaxation.contains("Pu,applied/Pu"))
