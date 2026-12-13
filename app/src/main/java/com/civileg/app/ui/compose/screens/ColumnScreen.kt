@@ -1129,7 +1129,8 @@ private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
                 CollapsibleProse(
                     title = stringResource(R.string.column_warnings_label),
                     lines = result.warnings.map { localizedEngineNote(it) },
-                    errorColor = true
+                    tone = MaterialTheme.colorScheme.error,
+                    containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.3f)
                 )
             }
 
