@@ -257,6 +257,7 @@ object ShearWallNoteArabic {
         rule("""^Thickness \(hu/bw <= 10\)$""") { "السمك (hu/bw ≤ 10)" },
         rule("""^Horizontal steel, both faces \((.+)\)$""") { "التسليح الأفقي في الوجهين (بند ${it.groupValues[1]})" },
         rule("""^Horizontal bar spacing \((.+)\)$""") { "تباعد أسياخ التسليح الأفقي (بند ${it.groupValues[1]})" },
+        rule("""^Vertical bar spacing \((.+)\)$""") { "تباعد أسياخ التسليح الرأسي (بند ${it.groupValues[1]})" },
         rule("""^Flexure \(Mu/φMn\)$""") { "الانحناء (Mu/φMn)" },
         rule("""^Axial \(Pu/φPn\)$""") { "المحوري (Pu/φPn)" },
         rule("""^Flexure Mu <= phi Mn \((ACI 318-14 via SBC 304|SBC) 22\.4\)$""") {

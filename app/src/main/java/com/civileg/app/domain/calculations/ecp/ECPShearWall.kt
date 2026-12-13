@@ -139,6 +139,16 @@ class ECPShearWall : ShearWallDesign {
             vertRebar.bars, vertRebar.diameter, vertRebar.spacing,
             vertRebar.providedArea, vertRebar.requiredArea))
 
+        // The ceiling the vertical bars were held under is a row, as the horizontal one is: the clause sets a
+        // maximum spacing (250 mm ordinary, 200 mm ductile) and the layout above places the bars at or under it, so
+        // the page states the two numbers instead of leaving a reader to take the spacing in the note as the clause's
+        // maximum. It cannot fail, for the same reason the ratio rows cannot: the layout is what put the bars there.
+        val vertClause = if (input.wallType == WallType.ORDINARY) "6-5-2-2-1" else "6-8-3-3-1/2"
+        val vertSMax = verticalSpacingCap(input)
+        safetyChecks.add(ShearWallSafetyCheck(
+            "Vertical bar spacing ($vertClause)", vertRebar.spacing.toDouble(), vertSMax, "mm",
+            vertRebar.spacing <= vertSMax + 1e-9, direction = CheckDirection.MAXIMUM))
+
         // ── 4. Shear design ────────────────────────────────────────
         // No kN shear capacity is reported. The only sourced wall-shear evaluation is the Eq 6-65 stress
         // check (6-8-3-5), which needs the effective depth the user enters and runs further down. The
@@ -798,6 +808,12 @@ class ECPShearWall : ShearWallDesign {
      * Not a capacity result: flexure is not assessed. Ordinary: Table 6-14 total 0.40 %, bars >= 10 mm,
      * spacing <= 250 mm (6-5-2-2-1). Ductile: 0.25 %, bars >= 10 mm, spacing <= 200 mm (6-8-3-3-1/2).
      */
+    /** The ceiling the distributed vertical bars are held under: 250 mm on an ordinary wall (6-5-2-2-1), 200 mm on
+     *  a ductile one (6-8-3-3-1/2). Read here by the layout and by the row that states the ceiling, so the two cannot
+     *  drift apart. */
+    internal fun verticalSpacingCap(input: ShearWallInput): Double =
+        if (input.wallType == WallType.ORDINARY) 250.0 else 200.0
+
     private fun designVerticalReinforcement(
         input: ShearWallInput, a: Double, d: Double, c: Double
     ): WallBarLayout {
@@ -805,7 +821,7 @@ class ECPShearWall : ShearWallDesign {
         val bw = input.wallThickness
         val reqTotal = minVerticalRatio(input) * bw * Lw                       // mm2
         val perCurtainPerM = minVerticalRatio(input) * bw * 1000.0 / 2.0         // mm2/m
-        val sMax = if (input.wallType == WallType.ORDINARY) 250.0 else 200.0
+        val sMax = verticalSpacingCap(input)
         val (dia, s) = pickCurtain(perCurtainPerM, sMax, 10.0, SMALL_BAR_DIAMETERS)
         val perCurtain = Math.floor((Lw - 2 * input.clearCover) / s).toInt() + 1
         val bars = 2 * perCurtain
