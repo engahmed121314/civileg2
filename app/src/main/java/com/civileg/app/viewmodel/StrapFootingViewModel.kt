@@ -67,7 +67,9 @@ class StrapFootingViewModel @Inject constructor(
         col1Load: Double, col2Load: Double, distance: Double,
         col1W: Double, col1D: Double, col2W: Double, col2D: Double,
         soil: Double, fcu: Double, fy: Double,
-        code: DesignCode, preferredDiameter: Int, strapWidth: Double
+        code: DesignCode, preferredDiameter: Int, strapWidth: Double,
+        /** The cover entered on the page, mm. The design runs on this and the sheet prints it back from the record. */
+        coverMm: Double
     ) {
         InputGuard.positive("col1Load", col1Load)
         InputGuard.positive("col2Load", col2Load)
@@ -80,6 +82,7 @@ class StrapFootingViewModel @Inject constructor(
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
         InputGuard.positive("strapWidth", strapWidth)
+        InputGuard.positive("coverMm", coverMm)
 
         lastDistanceMm = distance
         lastInputs = listOf(
@@ -99,7 +102,7 @@ class StrapFootingViewModel @Inject constructor(
             try {
                 val res = withContext(Dispatchers.Default) { calculatorEngine.calculateStrapFooting(
                     col1Load, col2Load, distance, col1W, col1D, col2W, col2D,
-                    soil, fcu, fy, code, preferredDiameter, strapWidth
+                    soil, fcu, fy, code, preferredDiameter, strapWidth, coverMm
                 ) }
                 _result.value = res
                 _error.value = null
