@@ -47,4 +47,64 @@ class SteelCodeEditionTest {
         assertEquals(DesignCode.entries.size, labels.toSet().size)
         assertTrue(labels.all { it.isNotBlank() })
     }
+
+    @Test
+    fun `the welded basis names the reference the welded card computes on`() {
+        // The welded card runs the ECP weld rules only when ECP is selected, so its basis cannot be one string for
+        // every selection: SBC prints the AISC form and has to say so.
+        assertEquals("AISC 360 J2", SteelCodeEdition.weldedBasisOf(DesignCode.ACI))
+        assertTrue(SteelCodeEdition.weldedBasisOf(DesignCode.ECP).contains("ECP 205"))
+        assertTrue(SteelCodeEdition.weldedBasisOf(DesignCode.SBC).contains("AISC 360"))
+        assertTrue(SteelCodeEdition.weldedBasisOf(DesignCode.SBC).contains("not wired"))
+        assertFalse(
+            "the welded basis must not be one string for every selection",
+            SteelCodeEdition.weldedBasisOf(DesignCode.ECP) == SteelCodeEdition.weldedBasisOf(DesignCode.SBC)
+        )
+    }
+
+    @Test
+    fun `the ECP basis notes carry the two facts a reader compares against an ECP sheet`() {
+        val notes = SteelCodeEdition.boltedBasisNotesOf(DesignCode.ECP)
+        assertEquals(2, notes.size)
+        // Block shear is the one check that can come out either side of this card's value.
+        assertTrue(notes[0].contains("higher or lower"))
+        assertTrue(notes[0].contains("0.70"))
+        // The element rupture factors, where this card applies 0.75.
+        assertTrue(notes[1].contains("0.70"))
+        assertTrue(notes[1].contains("0.75"))
+
+        val weldNotes = SteelCodeEdition.weldedBasisNotesOf(DesignCode.ECP)
+        assertEquals(1, weldNotes.size)
+        assertTrue(weldNotes[0].contains("electrode"))
+        assertTrue(weldNotes[0].contains("0.4"))
+    }
+
+    @Test
+    fun `the selection whose basis these numbers already are carries no caveat`() {
+        assertTrue(SteelCodeEdition.boltedBasisNotesOf(DesignCode.ACI).isEmpty())
+        assertTrue(SteelCodeEdition.weldedBasisNotesOf(DesignCode.ACI).isEmpty())
+    }
+
+    @Test
+    fun `every basis note has a twin in the other language`() {
+        DesignCode.entries.forEach { code ->
+            assertEquals(code.name, SteelCodeEdition.boltedBasisNotesOf(code).size, SteelCodeEdition.boltedBasisNotesArOf(code).size)
+            assertEquals(code.name, SteelCodeEdition.weldedBasisNotesOf(code).size, SteelCodeEdition.weldedBasisNotesArOf(code).size)
+        }
+    }
+
+    @Test
+    fun `no basis string or note carries an edition year`() {
+        // The standing rule the strings above follow: no year, and no clause number that a print in hand has not
+        // settled. This fails if a year is added back to any of them.
+        DesignCode.entries.forEach { code ->
+            val texts = listOf(
+                SteelCodeEdition.boltedBasisOf(code),
+                SteelCodeEdition.weldedBasisOf(code)
+            ) + SteelCodeEdition.boltedBasisNotesOf(code) + SteelCodeEdition.weldedBasisNotesOf(code)
+            texts.forEach { text ->
+                assertFalse("$text must not carry a year", Regex("\\d{4}").containsMatchIn(text))
+            }
+        }
+    }
 }
