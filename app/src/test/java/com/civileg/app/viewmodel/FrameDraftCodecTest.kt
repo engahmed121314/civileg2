@@ -48,13 +48,13 @@ class FrameDraftCodecTest {
     fun aDraftWrittenBeforeTheSettingsBlockRestoresItsModelAndLoads() {
         val read = FrameDraftCodec.decode(draftWithoutSettings)
         assertTrue("the old shape must restore, not fail: $read", read is DraftRead.Restored)
-        val restored = (read as DraftRead.Restored).draft
-        assertEquals("every joint comes back", 4, restored.draft.nodes.size)
-        assertEquals("every member comes back", 3, restored.draft.members.size)
-        assertEquals("the member names come back", "عمود أيمن", restored.draft.members[0].name)
-        assertEquals("the nodal loads come back", 2, restored.draft.nodalLoads.size)
-        assertEquals("the member load comes back", 1, restored.draft.memberLoads.size)
-        assertEquals(15.0, restored.draft.memberLoads[0].value, 0.0)
+        val model = (read as DraftRead.Restored).draft
+        assertEquals("every joint comes back", 4, model.nodes.size)
+        assertEquals("every member comes back", 3, model.members.size)
+        assertEquals("the member names come back", "عمود أيمن", model.members[0].name)
+        assertEquals("the nodal loads come back", 2, model.nodalLoads.size)
+        assertEquals("the member load comes back", 1, model.memberLoads.size)
+        assertEquals(15.0, model.memberLoads[0].value, 0.0)
     }
 
     @Test
