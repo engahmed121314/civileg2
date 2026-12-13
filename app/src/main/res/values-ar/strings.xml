@@ -1232,6 +1232,10 @@
     <string name="beam_support_type">نوع الركيزة</string>
     <string name="beam_depth_h_mm">العمق (h) مم</string>
     <string name="beam_effective_length">الطول الفعال (L)</string>
+    <string name="beam_compression_reinforcement">حديد الضغط (As\')</string>
+    <string name="beam_not_designed">القطاع غير مصمَّم</string>
+    <string name="beam_face_top">الوجه العلوي</string>
+    <string name="beam_face_bottom">الوجه السفلي</string>
     <string name="beam_dead_load_kn_m">الحمل الميت (kN/m)</string>
     <string name="beam_live_load_kn_m">الحمل الحي (kN/m)</string>
     <string name="beam_material_props">خصائص المواد</string>

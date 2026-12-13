@@ -513,7 +513,7 @@ fun BeamScreen(
                                 beamDepth = res.depth.toDouble(),
                                 span = res.span * 1000.0,
                                 mainRebarDia = res.reinforcementBottom.diameter.toDouble(),
-                                mainRebarCount = res.reinforcementBottom.numBars,
+                                mainRebarCount = if (res.designRefusedReason != null) 0 else res.reinforcementBottom.numBars,
                                 stirrupDia = res.stirrups.diameter.toDouble(),
                                 stirrupSpacing = res.stirrups.spacing.toDouble(),
                                 cover = res.coverMm ?: 50.0,
@@ -521,9 +521,9 @@ fun BeamScreen(
                                 lapLength = viewModel.drawingLapLengthMm(res.code, res.reinforcementBottom.diameter.toDouble()),
                                 isContinuous = res.supportType == CalculatorEngine.SupportType.FIXED_FIXED || res.supportType == CalculatorEngine.SupportType.FIXED_HINGED,
                                 supportType = res.supportType,
-                                hasTopSteel = res.reinforcementTop.numBars > 0,
+                                hasTopSteel = res.designRefusedReason == null && res.reinforcementTop.numBars > 0,
                                 topRebarDia = res.reinforcementTop.diameter.toDouble(),
-                                topRebarCount = res.reinforcementTop.numBars,
+                                topRebarCount = if (res.designRefusedReason != null) 0 else res.reinforcementTop.numBars,
                                 zones = res.stirrups.zones.map { com.civileg.app.domain.entities.StirrupZone(it.name, it.startLocation, it.endLocation, it.spacing, it.numLegs, it.diameter, it.description) },
                                 viewMode = selectedViewMode,
                                 resultSummary = beamDrawingSummary(res),
@@ -584,7 +584,7 @@ fun BeamScreen(
                         beamDepth = res.depth.toDouble(),
                         span = res.span * 1000.0,
                         mainRebarDia = res.reinforcementBottom.diameter.toDouble(),
-                        mainRebarCount = res.reinforcementBottom.numBars,
+                        mainRebarCount = if (res.designRefusedReason != null) 0 else res.reinforcementBottom.numBars,
                         stirrupDia = res.stirrups.diameter.toDouble(),
                         stirrupSpacing = res.stirrups.spacing.toDouble(),
                         cover = res.coverMm ?: 50.0,
@@ -592,9 +592,9 @@ fun BeamScreen(
                                 lapLength = viewModel.drawingLapLengthMm(res.code, res.reinforcementBottom.diameter.toDouble()),
                         isContinuous = res.supportType == CalculatorEngine.SupportType.FIXED_FIXED || res.supportType == CalculatorEngine.SupportType.FIXED_HINGED,
                         supportType = res.supportType,
-                        hasTopSteel = res.reinforcementTop.numBars > 0,
+                        hasTopSteel = res.designRefusedReason == null && res.reinforcementTop.numBars > 0,
                         topRebarDia = res.reinforcementTop.diameter.toDouble(),
-                        topRebarCount = res.reinforcementTop.numBars,
+                        topRebarCount = if (res.designRefusedReason != null) 0 else res.reinforcementTop.numBars,
                         zones = res.stirrups.zones.map { com.civileg.app.domain.entities.StirrupZone(it.name, it.startLocation, it.endLocation, it.spacing, it.numLegs, it.diameter, it.description) },
                         viewMode = 0,
                         resultSummary = beamDrawingSummary(res),
@@ -701,8 +701,27 @@ private fun BeamResultCard(result: CalculatorEngine.BeamResult) {
         Column(modifier = Modifier.padding(16.dp)) {
             AppText(stringResource(R.string.beam_final_results), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
             Spacer(modifier = Modifier.height(8.dp))
-            ResultRow(stringResource(R.string.beam_bottom_reinforcement), result.reinforcementBottom.barString)
-            ResultRow(stringResource(R.string.beam_top_reinforcement), result.reinforcementTop.barString)
+            // A section that could not be designed prints its reason and no bar number: a number here would be a
+            // design that does not exist.
+            result.designRefusedReason?.let { reason ->
+                ResultRow(stringResource(R.string.beam_not_designed), reason)
+            }
+            // A section that was not designed prints no bar rows at all: ReinforcementBar.barString falls back to
+            // its description when the count is zero (CalculatorEngine.kt:155-160), and that description still
+            // holds the singly path's bars, so printing the row would put a bar number back on screen for a
+            // section that has no design. Only the reason is shown.
+            if (result.designRefusedReason == null) {
+                ResultRow(stringResource(R.string.beam_bottom_reinforcement), result.reinforcementBottom.barString)
+                ResultRow(stringResource(R.string.beam_top_reinforcement), result.reinforcementTop.barString)
+            }
+            // The compression steel a doubly reinforced design added, on the face the drawing shows it on.
+            result.compressionSteel?.let { row ->
+                ResultRow(
+                    stringResource(R.string.beam_compression_reinforcement),
+                    "${row.bars} · ${"%.0f".format(row.areaMm2)} mm² · " +
+                        stringResource(if (row.onTop) R.string.beam_face_top else R.string.beam_face_bottom)
+                )
+            }
             BentUpRows(result.bentUp)
             
             if (result.stirrups.zones.isNotEmpty()) {

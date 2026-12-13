@@ -13,6 +13,7 @@ import com.civileg.app.domain.calculations.column.ColumnSlendernessInputs
 import com.civileg.app.domain.calculations.column.SecondOrderLimit
 import com.civileg.app.domain.calculations.ecp.EcpColumnRules
 import com.civileg.app.domain.calculations.BeamDesignEngine
+import com.civileg.app.domain.calculations.beam.DoublyReinforcedMapping
 import com.civileg.app.domain.calculations.aci.AISCSteelDesignEngine
 import com.civileg.app.domain.calculations.aci.PhiFlexure
 import com.civileg.app.domain.calculations.aci.SteelWindEngine
@@ -237,7 +238,27 @@ class CalculatorEngine @Inject constructor(
          * The cover the design actually used, so a drawing reads it instead of a constant of its own. 40 mm on
          * ECP and ACI, 50 mm on SBC. Null only on a record saved before this field existed.
          */
-        val coverMm: Double? = null
+        val coverMm: Double? = null,
+        /**
+         * The compression steel a doubly reinforced design added, when the section was past its singly reinforced
+         * limit. Null on every section that designed on the singly path.
+         */
+        val compressionSteel: CompressionSteelRow? = null,
+        /**
+         * Set when the section could not be designed at all - the doubly reinforced engine came back not safe.
+         * The page prints this reason and no bar number, because a bar number here would be a design that does
+         * not exist.
+         */
+        val designRefusedReason: String? = null
+    ) : Parcelable
+
+    /** One row of compression steel: which face, its bars, its area, and the design's utilisation. */
+    @Parcelize
+    data class CompressionSteelRow(
+        val onTop: Boolean,
+        val bars: String,
+        val areaMm2: Double,
+        val utilizationRatio: Double
     ) : Parcelable
 
     @Parcelize
@@ -2328,6 +2349,49 @@ class CalculatorEngine @Inject constructor(
         bottomRes = designFlexure(bottomMoment, effectiveDepth)
         shearRes = designShear(vu, effectiveDepth)
 
+        // A section past its singly reinforced limit is not designed by designFlexure: that path warns
+        // "Compression steel required" and then prints bars for a section it did not design. The code's doubly
+        // reinforced engine is asked instead, and when it says compression steel is needed its two rows are the
+        // design, replacing the singly numbers rather than being shown beside a warning.
+        var compressionRow: CompressionSteelRow? = null
+        var designRefusedReason: String? = null
+        if (mu > 0.0) {
+            val doubly = CalculationFactory.getDoublyReinforcedBeamDesign(code).design(
+                mu = mu, b = width, h = height, fcu = fcu, fy = fy, cover = cover,
+                tensionBarDia = preferredDiameter, compBarDia = preferredDiameter
+            )
+            if (doubly.needsCompressionSteel) {
+                val governing = if (topMoment >= bottomMoment) {
+                    DoublyReinforcedMapping.GoverningFace.TOP
+                } else {
+                    DoublyReinforcedMapping.GoverningFace.BOTTOM
+                }
+                if (doubly.isSafe) {
+                    val (topFace, bottomFace) = DoublyReinforcedMapping.faces(governing, topRes, bottomRes, doubly)
+                    topRes = topFace
+                    bottomRes = bottomFace
+                    compressionRow = CompressionSteelRow(
+                        onTop = governing == DoublyReinforcedMapping.GoverningFace.BOTTOM,
+                        bars = doubly.compressionBars,
+                        areaMm2 = doubly.asCompression * DoublyReinforcedMapping.CM2_TO_MM2,
+                        utilizationRatio = doubly.utilizationRatio
+                    )
+                } else {
+                    // No design, so no rows: the engine's own words are what the page prints, and a bar number
+                    // here would be a design that does not exist.
+                    designRefusedReason = doubly.warnings.firstOrNull { it.isNotBlank() }
+                        ?: "The doubly reinforced engine returned not safe with no reason attached; this section is not designed."
+                    // The rows are not zeroed. Zeroing them looked like the way to say "do not print", but
+                    // numberOfBars is read by the bent-up wiring (CalculatorEngine.kt:2417) and by the drawing, so it
+                    // turned a refusal into a null bent-up result and a member drawn with no steel. The signal is
+                    // designRefusedReason: the page and the drawing suppress on it, and the numbers stay what the
+                    // engine actually computed.
+                    topRes = topRes.copy(isSafe = false)
+                    bottomRes = bottomRes.copy(isSafe = false)
+                }
+            }
+        }
+
         val rho = maxOf(
             topRes.astProvided, bottomRes.astProvided
         ) / (width * effectiveDepth)
@@ -2627,6 +2691,8 @@ class CalculatorEngine @Inject constructor(
 
         return BeamResult(
             width = width, depth = height, mu = mu, vu = vu,
+            compressionSteel = compressionRow,
+            designRefusedReason = designRefusedReason,
             shearCodeReview = shearReview,
             codeAcceptanceComplete = false,
             reinforcementBottom = ReinforcementBar(

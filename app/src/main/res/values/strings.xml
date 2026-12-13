@@ -1236,6 +1236,10 @@
     <string name="beam_support_type">Support Type</string>
     <string name="beam_depth_h_mm">Depth (h) mm</string>
     <string name="beam_effective_length">Effective Length (L)</string>
+    <string name="beam_compression_reinforcement">Compression reinforcement (As\')</string>
+    <string name="beam_not_designed">Section not designed</string>
+    <string name="beam_face_top">top face</string>
+    <string name="beam_face_bottom">bottom face</string>
     <string name="beam_dead_load_kn_m">Dead Load (kN/m)</string>
     <string name="beam_live_load_kn_m">Live Load (kN/m)</string>
     <string name="beam_material_props">Material Properties</string>
