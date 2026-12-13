@@ -580,6 +580,11 @@
     <string name="total">Total</string>
     <string name="notes">Notes</string>
     <string name="close">Close</string>
+    <!-- The question mark beside a field, and the placeholder of a field whose value comes from a table. -->
+    <string name="common_info_dot_cd">Explanation: %1$s</string>
+    <string name="common_choose">Choose…</string>
+    <string name="common_warnings">Warnings</string>
+    <string name="common_code_notes">Code notes</string>
 
     <string name="hub_design_tank_sub">Liquid retaining structures</string>
     <string name="hub_design_frame_sub">2D frame analysis</string>

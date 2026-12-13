@@ -60,6 +60,10 @@ import com.civileg.app.ui.compose.components.common.BbsTableCard
 import com.civileg.app.ui.compose.components.common.SteelBasisNote
 import com.civileg.app.domain.calculations.base.ColumnSteelBasis
 import com.civileg.app.ui.compose.components.common.BoqTableCard
+import com.civileg.app.ui.compose.components.common.CollapsibleProse
+import com.civileg.app.ui.compose.components.common.InfoDot
+import com.civileg.app.ui.compose.components.common.PickerField
+import com.civileg.app.ui.compose.components.common.PickerRow
 import com.civileg.app.domain.calculations.utils.BoqEstimator
 import com.civileg.app.ui.compose.components.drawings.columnDrawingSummary
 import com.civileg.app.ui.compose.components.drawings.ProfessionalColumnDrawing
@@ -239,38 +243,11 @@ fun ColumnScreen(
                                 .padding(top = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                AppText(stringResource(R.string.column_lean_label), style = MaterialTheme.typography.labelLarge)
-                                AppText(stringResource(R.string.column_lean_sub), style = MaterialTheme.typography.labelSmall)
+                            Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                                AppText(stringResource(R.string.column_lean_label), style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f, fill = false))
+                                InfoDot(title = stringResource(R.string.column_lean_label), text = stringResource(R.string.column_lean_sub))
                             }
                             Switch(checked = uiState.leanAgainstH, onCheckedChange = null)
-                        }
-                    }
-                }
-            }
-
-            // The inclined column is not in the code: chapter 6 is written for the vertical column, so every reading this
-            // page makes to design an inclined member is stated here, under the inclination input and above the results, and
-            // only when the member is inclined. At 0 degrees the block is never composed and the vertical page is unchanged.
-            if ((uiState.inclinationDeg.toDoubleOrNull() ?: 0.0) > 0.0) {
-                item {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Column(modifier = Modifier.padding(12.dp)) {
-                            AppText(
-                                stringResource(R.string.column_assumptions_title),
-                                style = MaterialTheme.typography.titleSmall
-                            )
-                            AssumptionLine(1, R.string.column_assumption_1)
-                            AssumptionLine(2, R.string.column_assumption_2)
-                            AssumptionLine(3, R.string.column_assumption_3)
-                            AssumptionLine(4, R.string.column_assumption_4)
-                            AssumptionLine(5, R.string.column_assumption_5)
-                            AssumptionLine(6, R.string.column_assumption_6)
-                            AssumptionLine(7, R.string.column_assumption_7)
                         }
                     }
                 }
@@ -303,8 +280,10 @@ fun ColumnScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            AppText(stringResource(R.string.column_seismic_confinement_title), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                            AppText(stringResource(R.string.column_seismic_confinement_sub), style = MaterialTheme.typography.labelSmall)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                AppText(stringResource(R.string.column_seismic_confinement_title), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f, fill = false))
+                                InfoDot(title = stringResource(R.string.column_seismic_confinement_title), text = stringResource(R.string.column_seismic_confinement_sub))
+                            }
                         }
                         Switch(
                             checked = uiState.isSeismic,
@@ -325,8 +304,13 @@ fun ColumnScreen(
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {
-                            AppText(stringResource(R.string.column_slenderness_title), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                            AppText(stringResource(R.string.column_slenderness_required), style = MaterialTheme.typography.labelSmall)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                AppText(stringResource(R.string.column_slenderness_title), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f, fill = false))
+                                InfoDot(
+                                    title = stringResource(R.string.column_slenderness_title),
+                                    text = stringResource(R.string.column_slenderness_required) + "\n\n" + stringResource(R.string.column_slenderness_alpha_note)
+                                )
+                            }
                             Spacer(Modifier.height(8.dp))
                             AppText(stringResource(R.string.column_bracing), style = MaterialTheme.typography.labelMedium)
                             ChipRow {
@@ -356,8 +340,6 @@ fun ColumnScreen(
                                     )
                                 }
                             }
-                            Spacer(Modifier.height(8.dp))
-                            AppText(stringResource(R.string.column_slenderness_alpha_note), style = MaterialTheme.typography.labelSmall)
                         }
                     }
                 }
@@ -378,34 +360,56 @@ fun ColumnScreen(
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {
-                            AppText(stringResource(R.string.column_cover_title), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                            AppText(stringResource(R.string.column_cover_sub), style = MaterialTheme.typography.labelSmall)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                AppText(stringResource(R.string.column_cover_title), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f, fill = false))
+                                InfoDot(title = stringResource(R.string.column_cover_title), text = stringResource(R.string.column_cover_sub))
+                            }
                             Spacer(Modifier.height(8.dp))
-                            AppText(stringResource(R.string.column_cover_class), style = MaterialTheme.typography.labelMedium)
-                            ChipRow {
+                            val chosenClass = exposureClasses.firstOrNull { it.number.toString() == uiState.ecpExposureClass }
+                            PickerField(
+                                label = stringResource(R.string.column_cover_class),
+                                value = chosenClass?.let { "${it.number} - ${it.labelEn} / ${it.labelAr}" },
+                                placeholder = stringResource(R.string.common_choose),
+                                dialogTitle = stringResource(R.string.column_cover_class)
+                            ) { close ->
                                 exposureClasses.forEach { cls ->
                                     val key = cls.number.toString()
-                                    FilterChip(
+                                    PickerRow(
+                                        label = "${cls.number} - ${cls.labelEn} / ${cls.labelAr}",
                                         selected = uiState.ecpExposureClass == key,
-                                        onClick = { viewModel.updateEcpExposureClass(if (uiState.ecpExposureClass == key) "" else key) },
-                                        label = { AppText("${cls.number} - ${cls.labelEn} / ${cls.labelAr}", fontSize = AppFontSize.Caption) }
+                                        onClick = {
+                                            viewModel.updateEcpExposureClass(if (uiState.ecpExposureClass == key) "" else key)
+                                            close()
+                                        }
                                     )
                                 }
                             }
                             Spacer(Modifier.height(8.dp))
-                            AppText(stringResource(R.string.column_cover_environment), style = MaterialTheme.typography.labelMedium)
-                            durabilityTables.forEach { table ->
-                                AppText("Table ${table.number}: ${table.titleEn} / ${table.titleAr}", style = MaterialTheme.typography.labelSmall)
-                                ChipRow {
+                            val chosenRow = durabilityRows.firstOrNull { it.name == uiState.ecpDurabilityRow }
+                            PickerField(
+                                label = stringResource(R.string.column_cover_environment),
+                                value = chosenRow?.let { "Table ${it.table.number}: ${it.labelEn} - ${it.coverMm.toInt()} mm / ${it.labelAr}" },
+                                placeholder = stringResource(R.string.common_choose),
+                                dialogTitle = stringResource(R.string.column_cover_environment)
+                            ) { close ->
+                                durabilityTables.forEach { table ->
+                                    AppText(
+                                        "Table ${table.number}: ${table.titleEn} / ${table.titleAr}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(top = 8.dp)
+                                    )
                                     durabilityRows.filter { it.table == table }.forEach { row ->
-                                        FilterChip(
+                                        PickerRow(
+                                            label = "${row.labelEn} - ${row.coverMm.toInt()} mm / ${row.labelAr}",
                                             selected = uiState.ecpDurabilityRow == row.name,
-                                            onClick = { viewModel.updateEcpDurabilityRow(if (uiState.ecpDurabilityRow == row.name) "" else row.name) },
-                                            label = { AppText("${row.labelEn} - ${row.coverMm.toInt()} mm / ${row.labelAr}", fontSize = AppFontSize.Caption) }
+                                            onClick = {
+                                                viewModel.updateEcpDurabilityRow(if (uiState.ecpDurabilityRow == row.name) "" else row.name)
+                                                close()
+                                            }
                                         )
                                     }
                                 }
-                                Spacer(Modifier.height(6.dp))
                             }
                             uiState.result?.let { result ->
                                 val row = result.coverRow
@@ -421,6 +425,27 @@ fun ColumnScreen(
                             }
                         }
                     }
+                }
+            }
+
+            // The inclined column is not in the code: chapter 6 is written for the vertical column, so every reading this
+            // page makes to design an inclined member is stated here, at the foot of the input page behind one control, and
+            // only when the member is inclined. At 0 degrees the block is never composed and the vertical page is unchanged.
+            if ((uiState.inclinationDeg.toDoubleOrNull() ?: 0.0) > 0.0) {
+                item {
+                    val assumptionIds = listOf(
+                        R.string.column_assumption_1,
+                        R.string.column_assumption_2,
+                        R.string.column_assumption_3,
+                        R.string.column_assumption_4,
+                        R.string.column_assumption_5,
+                        R.string.column_assumption_6,
+                        R.string.column_assumption_7
+                    )
+                    CollapsibleProse(
+                        title = stringResource(R.string.column_assumptions_title),
+                        lines = assumptionIds.mapIndexed { index, id -> "${index + 1}. ${stringResource(id)}" }
+                    )
                 }
             }
 
@@ -1101,18 +1126,19 @@ private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
 
             if (result.warnings.isNotEmpty()) {
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.1f))
-                AppText(stringResource(R.string.column_warnings_label), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
-                result.warnings.forEach { warning ->
-                    AppTextBlock("• ${localizedEngineNote(warning)}", fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.error)
-                }
+                CollapsibleProse(
+                    title = stringResource(R.string.column_warnings_label),
+                    lines = result.warnings.map { localizedEngineNote(it) },
+                    errorColor = true
+                )
             }
 
             if (result.codeNotes.isNotEmpty()) {
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.1f))
-                AppText(stringResource(R.string.column_code_notes_label), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                result.codeNotes.forEach { note ->
-                    AppTextBlock("• ${localizedEngineNote(note)}", fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+                CollapsibleProse(
+                    title = stringResource(R.string.column_code_notes_label),
+                    lines = result.codeNotes.map { localizedEngineNote(it) }
+                )
             }
         }
     }
@@ -1205,16 +1231,6 @@ private fun SectionHeader(title: String, iconRes: Int) {
         Spacer(modifier = Modifier.width(8.dp))
         AppText(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurface)
     }
-}
-
-@Composable
-private fun AssumptionLine(number: Int, textRes: Int) {
-    AppText(
-        "$number. ${stringResource(textRes)}",
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(top = 6.dp)
-    )
 }
 
 @Composable

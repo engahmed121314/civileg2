@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.ui.compose.components.common.CollapsibleProse
 import androidx.compose.foundation.Canvas
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.semantics.Role
@@ -458,16 +459,10 @@ fun ConcreteMixScreen(
                 // Notes
                 if (result.notes.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(4.dp))
-                    SectionCard(title = stringResource(R.string.mix_design_notes)) {
-                        result.notes.forEach { note ->
-                            AppText(
-                                text = "• $note",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(bottom = 2.dp)
-                            )
-                        }
-                    }
+                    CollapsibleProse(
+                        title = stringResource(R.string.mix_design_notes),
+                        lines = result.notes
+                    )
                 }
             }
 

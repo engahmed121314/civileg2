@@ -577,6 +577,11 @@
     <string name="total">الإجمالي</string>
     <string name="notes">ملاحظات</string>
     <string name="close">إغلاق</string>
+    <!-- The question mark beside a field, and the placeholder of a field whose value comes from a table. -->
+    <string name="common_info_dot_cd">شرح: %1$s</string>
+    <string name="common_choose">اختر…</string>
+    <string name="common_warnings">تحذيرات</string>
+    <string name="common_code_notes">ملاحظات الكود</string>
 
     <string name="hub_design_tank_sub">منشآت تخزين السوائل</string>
     <string name="hub_design_frame_sub">تحليل الإطارات ثنائية الأبعاد</string>

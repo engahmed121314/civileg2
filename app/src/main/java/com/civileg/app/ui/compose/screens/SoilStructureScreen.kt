@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.ui.compose.components.common.CollapsibleProse
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -10,6 +11,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -290,18 +292,20 @@ fun SoilStructureScreen(
                             )
                         }
 
-                        res.codeNotes.forEach { noteText ->
-                            AppText(noteText, style = MaterialTheme.typography.bodySmall)
+                        if (res.codeNotes.isNotEmpty()) {
+                            CollapsibleProse(
+                                title = stringResource(R.string.common_code_notes),
+                                lines = res.codeNotes
+                            )
                         }
 
-                        res.warnings.forEach { warningText ->
-                            Card(
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.3f)),
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.padding(vertical = 4.dp)
-                            ) {
-                                AppText(warningText, modifier = Modifier.padding(12.dp), color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
-                            }
+                        if (res.warnings.isNotEmpty()) {
+                            CollapsibleProse(
+                                title = stringResource(R.string.common_warnings),
+                                lines = res.warnings,
+                                tone = MaterialTheme.colorScheme.error,
+                                containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.3f)
+                            )
                         }
                     }
                 }

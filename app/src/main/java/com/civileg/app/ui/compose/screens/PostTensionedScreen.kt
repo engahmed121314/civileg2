@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.ui.compose.components.common.CollapsibleProse
 import com.civileg.app.ui.responsive.dimens
 
 import androidx.compose.foundation.background
@@ -428,29 +429,18 @@ private fun PostTensionedResultContent(
         }
 
         if (result.warnings.isNotEmpty()) {
-            ResultCard("\u2066Warnings / \u2067تحذيرات\u2069\u2069") {
-                result.warnings.forEach { w ->
-                    AppText(
-                        "• $w",
-                        color = Color(0xFFE65100),
-                        fontSize = 12.sp,
-                        modifier = Modifier.padding(vertical = 2.dp)
-                    )
-                }
-            }
+            CollapsibleProse(
+                title = "\u2066Warnings / \u2067تحذيرات\u2069\u2069",
+                lines = result.warnings,
+                tone = Color(0xFFE65100)
+            )
         }
 
         if (result.codeNotes.isNotEmpty()) {
-            ResultCard("\u2066Code Notes / \u2067ملاحظات الكود\u2069\u2069") {
-                result.codeNotes.forEach { n ->
-                    AppText(
-                        "• $n",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 11.sp,
-                        modifier = Modifier.padding(vertical = 2.dp)
-                    )
-                }
-            }
+            CollapsibleProse(
+                title = "\u2066Code Notes / \u2067ملاحظات الكود\u2069\u2069",
+                lines = result.codeNotes
+            )
         }
     }
 }

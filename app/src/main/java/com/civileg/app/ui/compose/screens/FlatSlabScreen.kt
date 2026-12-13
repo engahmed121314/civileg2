@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.ui.compose.components.common.CollapsibleProse
 import com.civileg.app.domain.entities.DesignCode
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.semantics.Role
@@ -637,25 +638,15 @@ item {
                         )
                     }
 
-                    // Warnings
+                    // Warnings: the control names the block, and pressing it prints every line of it.
                     if (res.warnings.isNotEmpty()) {
                         item {
-                            Card(
-                                colors = CardDefaults.cardColors(containerColor = Color(0x1AFF9800)),
-                                shape = PremiumDesignSystem.CardShape
-                            ) {
-                                Column(modifier = Modifier.padding(14.dp)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(Icons.Default.Warning, "", tint = Color(0xFFFF9800))
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        AppText(stringResource(R.string.fs_warnings_title), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Body, color = Color(0xFFFF9800))
-                                    }
-                                    Spacer(modifier = Modifier.height(6.dp))
-                                    res.warnings.forEach { w ->
-                                        AppTextBlock("• $w", fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.onSurface)
-                                    }
-                                }
-                            }
+                            CollapsibleProse(
+                                title = stringResource(R.string.fs_warnings_title),
+                                lines = res.warnings,
+                                tone = Color(0xFFFF9800),
+                                containerColor = Color(0x1AFF9800)
+                            )
                         }
                     }
 
