@@ -39,10 +39,24 @@ class BeamResultsCaptureTest {
         k.tapClickable(k.R_("beam_design_now"))
 
         // The results block replaces the empty state; wait for the header that only exists with a result.
-        rule.waitUntil(SampleKit.COMPOSE_WAIT_MS) {
-            runCatching {
-                rule.onAllNodes(k.R_("beam_results_economy")).fetchSemanticsNodes().isNotEmpty()
-            }.getOrDefault(false)
+        // A timeout here used to end the run with nothing but the exception: run 49058996176 failed at this line and
+        // left no frame and no text, so a refusal, a stale press and a missing header all looked the same. The page's
+        // own text and a frame are written before the wait fails, so the next timeout says which of the three it was.
+        runCatching {
+            rule.waitUntil(SampleKit.COMPOSE_WAIT_MS) {
+                runCatching {
+                    rule.onAllNodes(k.R_("beam_results_economy")).fetchSemanticsNodes().isNotEmpty()
+                }.getOrDefault(false)
+            }
+        }.onFailure { e ->
+            k.dump("beam-results-missing")
+            k.shot("beam-results-missing")
+            throw AssertionError(
+                "no beam_results_economy header after design -> grade -> design in " +
+                    (SampleKit.COMPOSE_WAIT_MS / 1000) + " s; the page's text at that moment is in " +
+                    "beam-results-missing.txt and its frame in beam-results-missing.png",
+                e
+            )
         }
         k.dump("beam-results-before-walk")
 
