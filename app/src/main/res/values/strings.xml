@@ -2608,6 +2608,7 @@
     <!-- Shared field validation -->
     <string name="validation_required">Required: enter a value</string>
     <string name="validation_not_number">Not a valid number</string>
+    <string name="validation_malformed_grouping">Thousands separators must group three digits: write 1,250 or 1250</string>
     <string name="validation_must_be_positive">Must be a number greater than zero</string>
     <string name="validation_must_not_be_negative">Must be zero or more</string>
     <string name="validation_must_be_whole">Must be a whole number</string>

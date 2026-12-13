@@ -2611,6 +2611,7 @@
     <!-- Shared field validation -->
     <string name="validation_required">مطلوب: أدخل قيمة</string>
     <string name="validation_not_number">ليس رقمًا صالحًا</string>
+    <string name="validation_malformed_grouping">فاصل الآلاف يجب أن يجمع ثلاثة أرقام: اكتب 1,250 أو 1250</string>
     <string name="validation_must_be_positive">يجب أن يكون رقمًا أكبر من الصفر</string>
     <string name="validation_must_not_be_negative">يجب أن يكون صفرًا أو أكثر</string>
     <string name="validation_must_be_whole">يجب أن يكون عددًا صحيحًا</string>
