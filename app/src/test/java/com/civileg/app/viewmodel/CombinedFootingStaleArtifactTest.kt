@@ -4,8 +4,8 @@ import android.content.Context
 import android.os.Environment
 import androidx.test.core.app.ApplicationProvider
 import com.civileg.app.db.DesignRepository
+import io.mockk.coVerify
 import io.mockk.mockk
-import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -83,7 +83,7 @@ class CombinedFootingStaleArtifactTest {
         assertNotNull("the control case must design", vm.uiState.value.result)
 
         vm.saveDesign(1L, "control")
-        verify(exactly = 1) { repository.saveFootingDesign(any(), any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 1) { repository.saveFootingDesign(any(), any(), any(), any(), any(), any(), any()) }
 
         val exported = CountDownLatch(1)
         vm.exportToPdf(context) { exported.countDown() }
@@ -102,7 +102,7 @@ class CombinedFootingStaleArtifactTest {
 
         val filesBefore = exportedNames()
         vm.saveDesign(1L, "refused")
-        verify(exactly = 0) { repository.saveFootingDesign(any(), any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { repository.saveFootingDesign(any(), any(), any(), any(), any(), any(), any()) }
 
         val exported = CountDownLatch(1)
         vm.exportToPdf(context) { exported.countDown() }
