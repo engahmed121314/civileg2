@@ -3,6 +3,8 @@ package com.civileg.app.domain.calculations.utils
 import com.civileg.app.domain.entities.DesignCode
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import com.civileg.app.utils.SettingsManager
+import io.mockk.mockk
 
 /**
  * The drawing reads the head and column off the result the page holds, which is CalculatorEngine.SlabResult, not the
@@ -13,7 +15,9 @@ import org.junit.Test
  */
 class SlabResultHeadAndColumnTest {
 
-    private fun design(type: CalculatorEngine.SlabType) = CalculatorEngine().designSlab(
+    private val engine = CalculatorEngine(mockk<SettingsManager>(relaxed = true))
+
+    private fun design(type: CalculatorEngine.SlabType) = engine.designSlab(
         lxM = 6.0, lyM = 7.5, deadLoad = 3.0, liveLoad = 3.0,
         fcu = 30.0, fy = 400.0, ts = 300.0, preferredDiameter = 12,
         code = DesignCode.ECP, type = type, ribWidth = 150.0, ribSpacing = 600.0, columnSize = 600.0
