@@ -37,7 +37,8 @@ class StrapFootingScreenMappingTest {
             col1Load = 1200.0, col2Load = 1800.0, distance = 5000.0,
             col1W = 300.0, col1D = 600.0, col2W = 350.0, col2D = 700.0,
             soil = 150.0, fcu = 25.0, fy = 360.0,
-            code = DesignCode.SBC, preferredDiameter = 18, strapWidth = 450.0
+            code = DesignCode.SBC, preferredDiameter = 18, strapWidth = 450.0,
+            coverMm = 75.0
         )
         AwaitState.value("the strap footing result") { vm.result }
 

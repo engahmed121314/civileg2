@@ -25,7 +25,9 @@ class StrapResultStrengthsTest {
             col1Load = 800.0, col2Load = 1000.0, distance = 5000.0,
             col1W = 300.0, col1D = 600.0, col2W = 300.0, col2D = 600.0,
             soil = 150.0, fcu = fcu, fy = fy,
-            code = DesignCode.ECP, preferredDiameter = 16, strapWidth = 400.0
+            code = DesignCode.ECP, preferredDiameter = 16, strapWidth = 400.0,
+            // The engine's own default until this branch; the test's two assertions read fyMpa and fcuMpa off the record.
+            coverMm = 75.0
         )
         assertEquals("the record must carry fy", fy, r.fyMpa, 0.0)
         assertEquals("the record must carry fcu", fcu, r.fcuMpa, 0.0)

@@ -67,14 +67,14 @@ class StaleResultViewModelTest {
     fun `strap footing result is dropped by clearResult and by a failed attempt`() {
         val e = engine()
         val vm = StrapFootingViewModel(repo, e)
-        vm.calculate(1200.0, 1800.0, 5000.0, 300.0, 600.0, 300.0, 700.0, 150.0, 25.0, 360.0, DesignCode.ECP, 18, 400.0)
+        vm.calculate(1200.0, 1800.0, 5000.0, 300.0, 600.0, 300.0, 700.0, 150.0, 25.0, 360.0, DesignCode.ECP, 18, 400.0, coverMm = 75.0)
         AwaitState.value("the first result") { vm.result }
         vm.clearResult()
         assertNull(vm.result.value)
-        vm.calculate(1200.0, 1800.0, 5000.0, 300.0, 600.0, 300.0, 700.0, 150.0, 25.0, 360.0, DesignCode.ECP, 18, 400.0)
+        vm.calculate(1200.0, 1800.0, 5000.0, 300.0, 600.0, 300.0, 700.0, 150.0, 25.0, 360.0, DesignCode.ECP, 18, 400.0, coverMm = 75.0)
         AwaitState.value("the result") { vm.result }
         every { e.calculateStrapFooting(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), coverMm = 75.0) } throws IllegalStateException("boom")
-        vm.calculate(1300.0, 1800.0, 5000.0, 300.0, 600.0, 300.0, 700.0, 150.0, 25.0, 360.0, DesignCode.ECP, 18, 400.0)
+        vm.calculate(1300.0, 1800.0, 5000.0, 300.0, 600.0, 300.0, 700.0, 150.0, 25.0, 360.0, DesignCode.ECP, 18, 400.0, coverMm = 75.0)
         AwaitState.until("the failed attempt to clear the strap footing result") { vm.result.value == null }
         assertNull(vm.result.value)
     }
@@ -90,7 +90,7 @@ class StaleResultViewModelTest {
     @Test
     fun `strap footing input error drops the result and shows the message`() {
         val vm = StrapFootingViewModel(repo, engine())
-        vm.calculate(1200.0, 1800.0, 5000.0, 300.0, 600.0, 300.0, 700.0, 150.0, 25.0, 360.0, DesignCode.ECP, 18, 400.0)
+        vm.calculate(1200.0, 1800.0, 5000.0, 300.0, 600.0, 300.0, 700.0, 150.0, 25.0, 360.0, DesignCode.ECP, 18, 400.0, coverMm = 75.0)
         AwaitState.value("the result") { vm.result }
         vm.reportInputError("bad input")
         assertNull(vm.result.value)
