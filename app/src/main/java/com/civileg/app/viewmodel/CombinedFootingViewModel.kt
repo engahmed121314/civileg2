@@ -187,7 +187,11 @@ class CombinedFootingViewModel @Inject constructor(
         val state = _uiState.value
         val ecpRes = state.result
         val footingRes = state.footingDesignResult
-        if (ecpRes == null && footingRes == null) return
+        if (ecpRes == null && footingRes == null) {
+            _uiState.update { it.copy(errors = listOf(LocaleHelper.text("لا توجد نتيجة بعد: صمّم العنصر ثم صدّر", "No result yet: design the element, then export."))) }
+            onComplete(null)
+            return
+        }
 
         _uiState.update { it.copy(isExporting = true) }
         viewModelScope.launch(Dispatchers.IO) {
