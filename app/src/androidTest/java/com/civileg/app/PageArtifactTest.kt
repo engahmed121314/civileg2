@@ -517,11 +517,25 @@ class PageArtifactTest {
                 k.shot("13-member-card-open")
                 if (!opened) {
                     k.dump("13-member-card-open-missing")
-                    k.failures += "CARD: tapping a member on the canvas did not open the expanded card"
+                    // Names the tag it pressed, because the question this step answers is whether that tag resolves to
+                    // a member a tap can open - "the card did not open" alone cannot tell a missing tag from a tap that
+                    // landed on nothing.
+                    k.failures += "CARD: the tap at the centre of the first canvas member node (tag prefix " +
+                        "canvas_member_) did not open the expanded card, so open-on-tap is not working on this head"
+                } else {
+                    k.tapHere(k.RD("close"))
+                    // The assertion this whole row exists for: the X closes the card. It is checked, not swallowed -
+                    // a wait wrapped in runCatching would let the X do nothing and still write a "closed" frame.
+                    val closed = runCatching {
+                        rule.waitUntil(20_000) { !k.exists(hasTestTag("frame_member_card_expanded")) }
+                    }.isSuccess
+                    if (!closed) {
+                        k.dump("14-member-card-still-open")
+                        k.failures += "CARD: the close control was pressed while displayed and the expanded card is " +
+                            "still on the page"
+                    }
+                    k.shot("14-member-card-closed")
                 }
-                k.tapHere(k.RD("close"))
-                runCatching { rule.waitUntil(20_000) { !k.exists(hasTestTag("frame_member_card_expanded")) } }
-                k.shot("14-member-card-closed")
             }
         }
 
