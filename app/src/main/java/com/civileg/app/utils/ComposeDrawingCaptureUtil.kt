@@ -143,14 +143,17 @@ suspend fun GraphicsLayer.captureToAndroidBitmap(): Bitmap? {
         if (size.width <= 0 || size.height <= 0) {
             null
         } else {
-            // Hide the sheet zoom buttons for two frames so the layer is re-recorded without them.
+            // Hide the sheet zoom buttons for two frames so the layer is re-recorded without them, and turn the sheet
+            // border and title block back on: the export is a paper sheet, the preview is the drawing alone.
             com.civileg.app.ui.compose.components.drawings.DxfSheetControls.hidden.value = true
+            com.civileg.app.ui.compose.components.drawings.DxfSheetControls.showSheetFrame.value = true
             try {
                 androidx.compose.runtime.withFrameNanos { }
                 androidx.compose.runtime.withFrameNanos { }
                 toImageBitmap().asAndroidBitmap()
             } finally {
                 com.civileg.app.ui.compose.components.drawings.DxfSheetControls.hidden.value = false
+                com.civileg.app.ui.compose.components.drawings.DxfSheetControls.showSheetFrame.value = false
             }
         }
     } catch (t: Throwable) {
