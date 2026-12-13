@@ -290,7 +290,7 @@ fun SmartEstimatorProContent(viewModel: BOQViewModel) {
                     when (category) {
                         EstimationEngine.ProjectCategory.FULL_PROJECT,
                         EstimationEngine.ProjectCategory.INVESTMENT_STUDY ->
-                            viewModel.estimateFullProject(projectType, a, f, hasBasement, factoryType, lp, sp, selectedCurrency)
+                            viewModel.estimateFullProject(projectType, a, f, hasBasement, factoryType, lp, sp, selectedCurrency, projectId)
                         EstimationEngine.ProjectCategory.APARTMENT_FINISHING ->
                             viewModel.estimateApartmentFinishingPro(a, selectedCurrency)
                         EstimationEngine.ProjectCategory.SPECIFIC_ITEM ->

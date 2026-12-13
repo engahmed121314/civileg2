@@ -23,7 +23,9 @@ import kotlinx.coroutines.withContext
 @HiltViewModel
 class BOQViewModel @Inject constructor(
     private val estimationEngine: EstimationEngine,
-    private val calculateElementBoq: CalculateElementBoq
+    private val calculateElementBoq: CalculateElementBoq,
+    /** The project's own saved designs: the full-project estimate takes its steel weight from them, and from nothing else. */
+    private val designDao: com.civileg.app.db.DesignDao
 ) : ViewModel() {
 
     private val _estimationResult = MutableLiveData<EstimationEngine.EstimationResult?>()
@@ -684,13 +686,24 @@ if (length > 0 && width > 0 && thickness > 0 && astX > 0 && astY > 0 && rebarDia
         factoryType: EstimationEngine.FactoryStructureType? = null,
         landPrice: Double = 0.0,
         expectedSellingPrice: Double = 0.0,
-        currency: String = "EGP"
+        currency: String = "EGP",
+        projectId: Long = -1L
     ) {
         viewModelScope.launch {
             _isLoading.value = true
             try {
+                // Steel is a takeoff, so the estimate takes the steel weight of THIS project's saved designs and
+                // nothing else: another project's designs would mix two properties into one total, and an area rate
+                // would be a number nobody computed. No designs means no steel figure, and the BOQ line says so.
+                val designedSteelKg = if (projectId > 0L) {
+                    designDao.getDesignsForProjectList(projectId)
+                        .map { it.steelWeight }
+                        .filter { it > 0.0 }
+                        .takeIf { it.isNotEmpty() }
+                        ?.sum()
+                } else null
                 val result = withContext(Dispatchers.Default) { estimationEngine.estimateFullProject(
-                    type, area, floors, hasBasement, factoryType, landPrice, expectedSellingPrice, currency
+                    type, area, floors, hasBasement, factoryType, landPrice, expectedSellingPrice, currency, designedSteelKg
                 ) }
                 _estimationResult.value = result
             } catch (e: Exception) {
