@@ -32,7 +32,14 @@ interface FootingDesign {
          * [com.civileg.app.domain.entities.FootingLoadInput]). The caller passes the entered dead and live loads through the
          * resolver and hands both numbers here.
          */
-        serviceAxialLoad: Double? = null
+        serviceAxialLoad: Double? = null,
+        /**
+         * The cover this design must use, mm, read from the code's own table for the exposure the page supplied. ECP
+         * reads it from Table 4-13 keyed on the exposure class of the tension surface and fcu, floored by the durability
+         * values of Tables 2-21 and 2-22, and never less than the largest bar. A caller that supplies null on ECP gets a
+         * refusal: no ECP clause gives a footing one cover for every exposure, so there is no constant to fall back on.
+         */
+        coverMm: Double? = null
     ): FootingDesignResult
 
     /**
