@@ -204,4 +204,29 @@ class SteelConnectionDesignTest {
         )
         assertTrue("Optimal bolt options non-empty", options.isNotEmpty())
     }
+
+    /**
+     * The weld card's citations follow the card it is printed on.
+     *
+     * designWeldedConnection is the AISC J2 function: the ACI and SBC selections both call it, and it takes no code
+     * argument, so one call covers both cards. It used to add CodeReference.ECP.STEEL_WELDED_CONNECTION - an ECP
+     * citation, carrying a chapter number, printed among the AISC J2 notes above the AISC formula block. Nothing
+     * replaces it: a card running the AISC form does not need a note about what another code says.
+     */
+    @Test
+    fun designWeldedConnection_carriesNoEcpReference() {
+        val r = designer.designWeldedConnection(
+            weldType = WeldType.FILLET,
+            weldSize = 6.0,
+            weldLength = 200.0,
+            electrodeType = ElectrodeType.E70XX,
+            appliedForce = 100.0,
+            plateThickness = 10.0
+        )
+        // The AISC citations are still there, so this removed the ECP line and not the note list.
+        assertTrue("the AISC J2 notes must still print: " + r.codeNotes, r.codeNotes.any { it.contains("J2") })
+        assertFalse("no ECP citation belongs on this card: " + r.codeNotes, r.codeNotes.any { it.contains("ECP") })
+        // Removing a note moves no number: 0.75 x (0.60 x 482) x (0.707 x 6) x 200 = 184.0 kN.
+        assertEquals(184.0, r.capacity, 0.1)
+    }
 }
