@@ -262,6 +262,14 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
     /** Short upward swipe (30% of the viewport) so LazyColumn items are never skipped between two reads. */
     fun smallUp() { runCatching { rule.onAllNodes(hasScrollAction())[pageScrollerIndex()].performTouchInput { swipeUp(startY = height * 0.65f, endY = height * 0.35f, durationMillis = 250) } } }
     fun exists(m: SemanticsMatcher) = rule.onAllNodes(m).fetchSemanticsNodes().isNotEmpty()
+    /**
+     * The same question asked of the unmerged tree. A tag on a node inside a merging parent - anything under a
+     * clickable, which is most of this app's cards - is present and invisible to exists(): the merged tree does
+     * not return merged descendants, so the card can be on screen while its tag cannot be found. The chips are read
+     * this way already (BeamGradePicker, ReachabilityUiTest).
+     */
+    fun existsUnmerged(m: SemanticsMatcher) =
+        rule.onAllNodes(m, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
     fun tap(m: SemanticsMatcher) { scrollTo(m); rule.onAllNodes(m)[0].performClick(); rule.waitForIdle() }
     /**
      * Presses a control where it is, without scrolling to it first.

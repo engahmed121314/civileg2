@@ -522,7 +522,7 @@ class PageArtifactTest {
                     rule.onRoot().performTouchInput { click(memberCentre) }
                 }
                 val opened = runCatching {
-                    rule.waitUntil(20_000) { k.exists(hasTestTag("frame_member_card_expanded")) }
+                    rule.waitUntil(20_000) { k.existsUnmerged(hasTestTag("frame_member_card_expanded")) }
                 }.isSuccess
                 k.shot("13-member-card-open")
                 if (!opened) {
@@ -537,7 +537,7 @@ class PageArtifactTest {
                     // The assertion this whole row exists for: the X closes the card. It is checked, not swallowed -
                     // a wait wrapped in runCatching would let the X do nothing and still write a "closed" frame.
                     val closed = runCatching {
-                        rule.waitUntil(20_000) { !k.exists(hasTestTag("frame_member_card_expanded")) }
+                        rule.waitUntil(20_000) { !k.existsUnmerged(hasTestTag("frame_member_card_expanded")) }
                     }.isSuccess
                     if (!closed) {
                         k.dump("14-member-card-still-open")
