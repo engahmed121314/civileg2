@@ -502,7 +502,15 @@ class PageArtifactTest {
             if (!k.exists(anyMember)) {
                 k.failures += "CARD: no member on the canvas carries a tag, so the close control could not be reached"
             } else {
-                k.tapHere(anyMember)
+                // The member node carries no pointer input by design - it exists so a reader and a test can name
+                // the member - so a click on the node itself does nothing and the card never opens. The card opens
+                // on a tap on the canvas, so the press is injected at the member node's own centre in root
+                // coordinates and lands on the canvas underneath. Run 49063820324 is what a node click does: the
+                // dump at the timeout is the solved canvas with no card, and the close press then had nothing to press.
+                val memberCentre = rule.onAllNodes(anyMember).fetchSemanticsNodes().firstOrNull()?.boundsInRoot?.center
+                if (memberCentre != null) {
+                    rule.onRoot().performTouchInput { click(memberCentre) }
+                }
                 val opened = runCatching {
                     rule.waitUntil(20_000) { k.exists(hasTestTag("frame_member_card_expanded")) }
                 }.isSuccess
