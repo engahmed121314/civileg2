@@ -1,5 +1,7 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.ui.compose.components.common.InfoDot
+import com.civileg.app.ui.compose.components.common.CollapsibleProse
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.semantics.Role
@@ -359,7 +361,10 @@ fun SlabScreen(
                             }
                         }
                         if (selectedCode == DesignCode.ECP) {
-                            AppText(stringResource(R.string.slab_support_condition), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                AppText(stringResource(R.string.slab_support_condition), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                                InfoDot(title = stringResource(R.string.slab_support_condition), text = stringResource(R.string.slab_sup_hint))
+                            }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 listOf(
                                     SlabSupportCondition.UNSPECIFIED to R.string.slab_sup_unspec,
@@ -374,10 +379,14 @@ fun SlabScreen(
                                     )
                                 }
                             }
-                            AppText(stringResource(R.string.slab_sup_hint), style = MaterialTheme.typography.bodySmall)
                         }
                         run {  // all codes: the user answer feeds the ECP 4-3-1-3-1 and the SBC/ACI 7.3.1.1 deflection exemptions
-                            AppText(stringResource(if (selectedCode == DesignCode.ECP) R.string.slab_deflection_condition_note else R.string.slab_deflection_condition_note_sbc), style = MaterialTheme.typography.bodySmall)
+                            CollapsibleProse(
+                                title = stringResource(R.string.common_design_notes),
+                                lines = listOf(
+                                    stringResource(if (selectedCode == DesignCode.ECP) R.string.slab_deflection_condition_note else R.string.slab_deflection_condition_note_sbc)
+                                )
+                            )
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 FilterChip(
                                     selected = !deflectionConditionsConfirmed,
@@ -577,8 +586,8 @@ fun SlabScreen(
                                     Switch(checked = slabCrankOn, onCheckedChange = null)
                                     Spacer(modifier = Modifier.width(10.dp))
                                     AppText(stringResource(R.string.slab_crank_toggle), fontWeight = FontWeight.Bold)
+                                    InfoDot(title = stringResource(R.string.slab_crank_toggle), text = stringResource(R.string.slab_crank_hint))
                                 }
-                                AppText(stringResource(R.string.slab_crank_hint), fontSize = AppFontSize.Small)
                             }
                         }
                     }

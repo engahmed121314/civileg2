@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.ui.compose.components.common.CollapsibleProse
 import com.civileg.app.ui.responsive.dimens
 import com.civileg.app.ui.theme.AppFontSize
 
@@ -884,8 +885,13 @@ private fun BentUpRows(bent: com.civileg.app.domain.calculations.beam.BeamBentUp
             )
             if (bent.capGoverned) AppText(stringResource(R.string.beam_bent_cap_note), fontSize = AppFontSize.Tiny)
             ResultRow(stringResource(R.string.beam_bent_anchorage_label), stringResource(R.string.beam_bent_anchorage_format, Math.ceil(bent.anchorageBeyondAxisMm).toInt()))
-            AppText(BeamNoteArabic.bentBasis(bent), fontSize = AppFontSize.Tiny)
-            AppText(stringResource(R.string.beam_bent_stirrups_note), fontSize = AppFontSize.Tiny)
+            CollapsibleProse(
+                title = stringResource(R.string.common_design_notes),
+                lines = listOf(
+                    BeamNoteArabic.bentBasis(bent),
+                    stringResource(R.string.beam_bent_stirrups_note)
+                )
+            )
         }
         com.civileg.app.domain.calculations.beam.BeamBentUpBars.Status.NONE_POSSIBLE ->
             // The engine's own cause (bar count, bars the moment needs, section depth) says what to change; the

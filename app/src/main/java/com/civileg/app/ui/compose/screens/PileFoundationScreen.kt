@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.ui.compose.components.common.InfoDot
 import com.civileg.app.ui.compose.components.common.CollapsibleProse
 import com.civileg.app.ui.responsive.dimens
 
@@ -464,7 +465,10 @@ fun PileFoundationScreen(
                             }
                             Spacer(Modifier.height(8.dp))
                             // PILE-FOS-UI-1: load case sets the factor of safety, the design reference
-                            AppText(stringResource(R.string.pile_load_case), style = MaterialTheme.typography.labelMedium)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                AppText(stringResource(R.string.pile_load_case), style = MaterialTheme.typography.labelMedium)
+                                InfoDot(title = stringResource(R.string.pile_load_case), text = stringResource(R.string.pile_lc_note))
+                            }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 com.civileg.app.domain.PileLoadCase.values().forEach { lc ->
                                     FilterChip(
@@ -481,9 +485,6 @@ fun PileFoundationScreen(
                                         }
                                     )
                                 }
-                            }
-                            if (selectedLoadCase != com.civileg.app.domain.PileLoadCase.NORMAL) {
-                                AppText(stringResource(R.string.pile_lc_note), style = MaterialTheme.typography.bodySmall)
                             }
                         }
                     }

@@ -1,5 +1,7 @@
 package com.civileg.app.ui.compose.screens
 
+import androidx.compose.ui.Alignment
+import com.civileg.app.ui.compose.components.common.InfoDot
 import com.civileg.app.ui.compose.components.common.CollapsibleProse
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -181,9 +183,10 @@ fun ProjectSiteScreen(
                 SiteRow(stringResource(R.string.site_perimeter), fmt(it.perimeterM) + " m")
             }
             HorizontalDivider()
-            AppText(stringResource(R.string.site_earthworks_section), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            AppText(stringResource(R.string.site_factors_note), style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AppText(stringResource(R.string.site_earthworks_section), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                InfoDot(title = stringResource(R.string.site_earthworks_section), text = stringResource(R.string.site_factors_note))
+            }
             SiteField(stringResource(R.string.site_depth), depth) { depth = it }
             SiteField(stringResource(R.string.site_working_space), workingSpace) { workingSpace = it }
             SiteField(stringResource(R.string.site_slope), slope) { slope = it }

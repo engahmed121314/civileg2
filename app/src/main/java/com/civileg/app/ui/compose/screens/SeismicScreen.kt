@@ -1504,8 +1504,13 @@ fun SeismicStabilityCard(res: SeismicBaseShearResult, totalHeight: Double) {
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.sp
                         )
-                        AppText(stringResource(R.string.seismic_drift_check_basis), fontSize = 12.sp)
-                        AppText(stringResource(R.string.seismic_drift_check_fallback), fontSize = 12.sp)
+                        CollapsibleProse(
+                            title = stringResource(R.string.common_code_notes),
+                            lines = listOf(
+                                stringResource(R.string.seismic_drift_check_basis),
+                                stringResource(R.string.seismic_drift_check_fallback)
+                            )
+                        )
                         if (res.driftWarnings.isNotEmpty()) {
                             CollapsibleProse(
                                 title = stringResource(R.string.common_warnings),
