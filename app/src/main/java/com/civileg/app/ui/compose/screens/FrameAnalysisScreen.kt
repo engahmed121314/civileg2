@@ -1052,7 +1052,6 @@ internal fun NodesTab(
 // ============================================================================
 // Tab 2: Members
 // ============================================================================
-@Composable
 /**
  * The out-of-plane buckling length a member editor field carries, in mm, or null when the field holds nothing usable.
  *
@@ -1063,6 +1062,7 @@ internal fun NodesTab(
 internal fun steelBucklingLengthMm(text: String): Double? =
     text.trim().toDoubleOrNull()?.takeIf { it > 0.0 }
 
+@Composable
 internal fun MembersTab(
     nodes: List<FrameNode>,
     members: List<FrameMember>,
