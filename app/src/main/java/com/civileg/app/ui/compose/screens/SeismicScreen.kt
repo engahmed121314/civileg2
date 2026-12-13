@@ -81,7 +81,9 @@ import kotlin.math.pow
 // ─── Soil Type Display Names per Code ───────────────────────────────────────
 private enum class SeismicCodeOption(val displayName: String, val designCode: DesignCode) {
     ECP_201("ECP 201 - Egyptian Code", DesignCode.ECP),
-    ASCE_7("ASCE 7-16 / ACI 318", DesignCode.ACI),
+    // No third option. ASCE 7-16 / ACI 318 seismic has no path in this app: ACISeismic.calculateBaseShear refuses,
+    // because SDS and SD1 must come from site data (Ss, S1, site class) and the zone-to-SDS table it used to read was
+    // never sourced. An option that throws is worse than an absent one, so the page runs the two codes it can.
     SBC_301("SBC 301 - Saudi Code", DesignCode.SBC)
 }
 
@@ -289,10 +291,6 @@ fun SeismicScreen(
         calcError = null
         try {
             val designer by lazy { getDesigner() }
-
-            if (selectedCode == SeismicCodeOption.ASCE_7) {
-                throw IllegalArgumentException("This page applies SBC 301-CR-2018 seismic. Select SBC 301 to run the check.")
-            }
 
             // Refused, not prefilled: every input that changes the base shear belongs to the engineer and
             // the page cannot know any of them. The refusal names every blank field at once, in page
@@ -539,7 +537,6 @@ fun SeismicScreen(
                     SeismicCodeOption.entries.forEach { code ->
                         FilterChip(
                             selected = code == selectedCode,
-                            enabled = code != SeismicCodeOption.ASCE_7,
                             onClick = { selectCode(code) },
                             label = { AppText(code.displayName, style = MaterialTheme.typography.labelSmall) },
                             modifier = Modifier.weight(1f)
@@ -567,7 +564,6 @@ fun SeismicScreen(
                         SeismicCodeOption.entries.forEach { code ->
                             DropdownMenuItem(
                                 text = { AppText(code.displayName) },
-                                enabled = code != SeismicCodeOption.ASCE_7,
                                 onClick = {
                                     selectCode(code)
                                     expandedCode = false

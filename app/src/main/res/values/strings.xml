@@ -555,7 +555,7 @@
     <string name="screen_stair_title">Reinforced Staircase Design</string>
     <string name="screen_retaining_wall_title">Retaining Wall Analysis</string>
     <string name="screen_tank_title">Water Tank Design</string>
-    <string name="screen_seismic_title">Seismic &amp; Wind Forces</string>
+    <string name="screen_seismic_title">Seismic (ECP 201 · SBC 301)</string>
     <string name="screen_steel_title">Steel Structure Design</string>
     <string name="screen_boq_title">Bill of Quantities &amp; Estimator</string>
     <string name="screen_calculator_title">Scientific Calculator</string>

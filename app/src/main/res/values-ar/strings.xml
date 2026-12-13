@@ -552,7 +552,7 @@
     <string name="screen_stair_title">تصميم السلالم الخرسانية</string>
     <string name="screen_retaining_wall_title">تحليل الحوائط الساندة</string>
     <string name="screen_tank_title">تصميم خزانات المياه</string>
-    <string name="screen_seismic_title">قوى الزلازل والرياح</string>
+    <string name="screen_seismic_title">الزلازل (ECP 201 · SBC 301)</string>
     <string name="screen_steel_title">تصميم المنشآت المعدنية</string>
     <string name="screen_boq_title">كميات الأعمال والتقدير</string>
     <string name="screen_calculator_title">حاسبة علمية</string>

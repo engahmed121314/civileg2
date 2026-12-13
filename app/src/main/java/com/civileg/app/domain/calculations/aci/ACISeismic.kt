@@ -13,18 +13,6 @@ import kotlin.math.*
 class ACISeismic : SeismicDesign {
     
     companion object {
-        // عوامل الاستجابة الافتراضية SDS, SD1 (عادة ما تُدخل من خريطة الزلازل)
-        private const val DEFAULT_SDS = 0.50
-        private const val DEFAULT_SD1 = 0.25
-        
-        private val ZONE_FACTORS = mapOf(
-            SeismicZone.ZONE_1 to 0.10,
-            SeismicZone.ZONE_2 to 0.20,
-            SeismicZone.ZONE_3 to 0.30,
-            SeismicZone.ZONE_4 to 0.40,
-            SeismicZone.ZONE_5 to 0.50
-        )
-
         // ASCE 7-16 Table 11.4-1: Site coefficient Fa (short-period) - simplified
         private val SOIL_FACTORS = mapOf(
             SoilType.A to 0.8,
@@ -57,53 +45,6 @@ class ACISeismic : SeismicDesign {
         )
     }
 
-    @Suppress("unused")
-    private fun withheldLegacyBody(
-        totalWeight: Double,
-        seismicZone: SeismicZone,
-        soilType: SoilType,
-        importanceFactor: Double,
-        responseModificationFactor: Double,
-        buildingHeight: Double
-    ): SeismicBaseShearResult {
-        // Governing warnings print next to the base shear; the English twin is index-parallel.
-        val governing = mutableListOf<Warn>()
-        
-        // في ASCE 7: Cs = SDS / (R / Ie)
-        val sds = ZONE_FACTORS[seismicZone] ?: DEFAULT_SDS
-        val sd1 = sds / 2.0 // تقريب للعلاقة
-        
-        var cs = sds / (responseModificationFactor / importanceFactor)
-        
-        // الحدود (ASCE 7-16 Section 12.8.1.1)
-        // Cs,max = SD1 / (T·(R/Ie)); approximate period Ta = Ct·hn^x (ASCE 7-22 Table 12.8-2)
-        // [FIX] Ct = 0.0466, x = 0.9 for concrete moment frames (ASCE 7-22 Table 12.8-2)
-        // Previous value 0.0488 was for steel moment frames (Ct = 0.0488, x = 0.8)
-        val ta = (0.0466 * buildingHeight.coerceAtLeast(0.0).pow(0.9)).coerceAtLeast(0.1)
-        val csMax = sd1 / (ta * (responseModificationFactor / importanceFactor))
-        val csMin = max(0.044 * sds * importanceFactor, 0.01)
-        
-        val finalCs = if (csMin <= csMax) cs.coerceIn(csMin, csMax) else csMin
-        
-        if (cs < csMin) governing += Warn(
-            "رُفع Cs إلى الحد الأدنى وفق ASCE 7", "Cs increased to minimum limit per ASCE 7")
-        if (cs > csMax) governing += Warn(
-            "خُفِّض Cs إلى الحد الأقصى", "Cs capped at maximum limit")
-        
-        val baseShear = finalCs * totalWeight
-
-        return SeismicBaseShearResult(
-            baseShear = baseShear,
-            zoneFactor = sds,
-            soilFactor = 1.0, // مُدمج في SDS
-            importanceFactor = importanceFactor,
-            responseModification = responseModificationFactor,
-            calculationFormula = "V = Cs × W where Cs = SDS / (R/Ie)",
-            codeReference = CodeReference.ACI.SEISMIC_BASE_SHEAR,
-            governingWarnings = governing.map { it.display }, governingWarningsEn = governing.map { it.en },
-            fundamentalPeriod = ta
-        )
-    }
 
     override fun getResponseSpectrum(
         period: Double,
@@ -203,7 +144,12 @@ class ACISeismic : SeismicDesign {
 
     override fun getCodeName(): DesignCode = DesignCode.ACI
     override fun getSeismicZones(): List<SeismicZone> = SeismicZone.entries.toList()
-    override fun getZoneFactors(): Map<SeismicZone, Double> = ZONE_FACTORS
+    /**
+     * Empty on purpose. ASCE 7-16 has no seismic zones: SDS and SD1 come from Ss, S1 and the site class, and the
+     * zone-to-factor table that used to be returned here was never sourced. A caller that wants a base shear from
+     * this class gets the refusal in [calculateBaseShear], not a number built on that table.
+     */
+    override fun getZoneFactors(): Map<SeismicZone, Double> = emptyMap()
     // إصلاح: إضافة معاملات التربة Fa/Fv لجميع أنواع التربة حسب ASCE 7-16 الجدول 11.4-1
     // Fix: Added Fa/Fv site coefficients for all soil types per ASCE 7-16 Table 11.4-1
     override fun getSoilFactors(): Map<SoilType, Double> = SOIL_FACTORS
