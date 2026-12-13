@@ -82,7 +82,9 @@ interface FootingDesign {
         columnWidth: Double = 400.0,   // mm (col1)
         columnDepth: Double = 400.0,   // mm (col1)
         col2Width: Double = 400.0,     // mm (col2) — FIX: support different col2 size
-        col2Depth: Double = 400.0      // mm (col2) — FIX: support different col2 size
+        col2Depth: Double = 400.0,     // mm (col2) — FIX: support different col2 size
+        /** See [designIsolatedFooting]: ECP reads the cover from Table 4-13 with the Tables 2-21/2-22 floor. */
+        coverMm: Double? = null
     ): FootingDesignResult
 
     /**
@@ -95,7 +97,9 @@ interface FootingDesign {
         totalArea: Double,
         moments: Pair<Double, Double>,
         soilBearingCapacity: Double,
-        raftThickness: Double
+        raftThickness: Double,
+        /** See [designIsolatedFooting]: ECP reads the cover from Table 4-13 with the Tables 2-21/2-22 floor. */
+        coverMm: Double? = null
     ): FootingDesignResult
 
 

@@ -25,7 +25,9 @@ class SBCFooting : FootingDesign {
         axialLoad: Double, momentX: Double, momentY: Double,
         soilBearingCapacity: Double, footingDepth: Double, loadCombination: LoadCombination,
         constraints: BoundaryConstraints,
-        serviceAxialLoad: Double?
+        serviceAxialLoad: Double?,
+        /** ECP-only in this patch: ACI and SBC read their cover from their own table (see getMinCover). */
+        coverMm: Double?
     ): FootingDesignResult {
         // ── InputGuard (ADR-010) — SBC 304 ──
         InputGuard.positive("fcu", fcu)
@@ -430,7 +432,8 @@ class SBCFooting : FootingDesign {
         columnWidth: Double,
         columnDepth: Double,
         col2Width: Double,   // col2 width passed from ViewModel
-        col2Depth: Double    // col2 depth passed from ViewModel
+        col2Depth: Double,   // col2 depth passed from ViewModel
+        coverMm: Double?
     ): FootingDesignResult {
         // ── InputGuard (ADR-010) — SBC 304 ──
         InputGuard.positive("fcu", fcu)
@@ -612,7 +615,8 @@ class SBCFooting : FootingDesign {
         totalArea: Double,
         moments: Pair<Double, Double>,
         soilBearingCapacity: Double,
-        raftThickness: Double
+        raftThickness: Double,
+        coverMm: Double?
     ): FootingDesignResult {
         // ── InputGuard (ADR-010) — SBC 304 ──
         InputGuard.positive("fcu", fcu)
