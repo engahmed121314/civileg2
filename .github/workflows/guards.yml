@@ -22,6 +22,10 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
+        with:
+          # The pre-flight diffs the branch against origin/master, so it needs the base ref, which a
+          # shallow checkout does not have.
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v7
@@ -30,6 +34,14 @@ jobs:
 
       - name: Install ezdxf
         run: pip install ezdxf
+
+      # The first gate, and the cheapest: it catches the two mistakes that reach CI as a compile
+      # failure instead of a red guard, so a lane learns about them in twenty seconds rather than
+      # after a full cycle. A @Parcelize class with no ": Parcelable" supertype compiles green in the
+      # slice harness, which stubs the annotation, and a numeric character reference such as &#39; in a
+      # values string is invisible to every Kotlin gate; both stopped the beam lane's first push.
+      - name: Run the pre-flight
+        run: python3 tools/harness/preflight_check.py . origin/master
 
       - name: Run Arabic PDF export guard
         run: python tools/guards/no_arabic_in_exports.py
