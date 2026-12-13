@@ -417,6 +417,17 @@ class ACIFooting : FootingDesign {
         // pressure, column loads as point loads; critical sections at column
         // faces per Table 13.2.7.1 (CF-01). ──
         val effectiveDepth = footingDepth - getMinCover() - 10.0
+
+        // ── Width support: containment, then whether this check can measure a perimeter at all ──
+        // The width is an output of the bearing area and has no floor of its own. Two geometric facts are settled
+        // before any downstream number is computed on it: the footing must contain the columns it carries, and the
+        // side margin must reach d/2 or the punching section below is not the section the column has. The second is
+        // this implementation's boundary - its punching check builds the interior perimeter only - not a width the
+        // code requires; see CombinedFootingWidthSupport.
+        CombinedFootingWidthSupport.assess(footingWidth, columnWidth, col2Width, effectiveDepth).let { support ->
+            InputGuard.require(support.refusal == null, support.refusal ?: "")
+        }
+
         val qu = (axialLoad1 + axialLoad2) / actualArea  // kN/m² factored
         val wLin = qu * footingWidth / 1000.0            // kN/m along the length
         val a1 = (footingLength / 2.0 - xResultant) / 1000.0   // m, col1 center from left edge
