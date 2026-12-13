@@ -1163,6 +1163,40 @@ class PageArtifactTest {
                 k.failures += "INPUT CHANGE: the tap placed nothing: no C5 row appeared in the quantities"
             }
         }
+
+        // The fix has two halves and each needs its own frame. This one shows the drawing inside its box
+        // with the dimension band and the axis letters on it, at pan zero: before the fix the same frame was
+        // an empty white box, because the canvas had panned the drawing out of it.
+        k.step("the drawing inside its box") {
+            val canvas = hasTestTag(PLAN2D_CANVAS_TAG)
+            k.scrollTo(canvas)
+            k.shot("09-drawing-in-box")
+        }
+
+        // And this one shows the half a screenshot of a drawing cannot: a vertical drag that starts on the
+        // canvas must scroll the page, not move the drawing. The page scrolled if the canvas's own top moves;
+        // the drawing stayed if the box still holds the same drawing at the same offset.
+        k.step("a vertical drag on the drawing scrolls the page") {
+            val canvas = hasTestTag(PLAN2D_CANVAS_TAG)
+            k.scrollTo(canvas)
+            val topBefore = rule.onAllNodes(canvas)[0].fetchSemanticsNode().boundsInRoot.top
+            rule.onAllNodes(canvas)[0].performTouchInput {
+                swipeUp(startY = height * 0.6f, endY = height * 0.2f, durationMillis = 300)
+            }
+            rule.waitForIdle()
+            val topAfter = rule.onAllNodes(canvas)[0].fetchSemanticsNode().boundsInRoot.top
+            k.shot("10-drag-on-canvas")
+            k.write("10-drag-on-canvas.txt",
+                "gesture=one finger, swipeUp inside the drawing, 300 ms\n" +
+                    "canvas_top_before=" + topBefore + "\ncanvas_top_after=" + topAfter + "\n" +
+                    "page_scrolled=" + (topAfter < topBefore - 1f) + "\n" +
+                    "meaning=the page scrolled when the canvas's own top moved up; a pan would have left the top where it was"
+            )
+            if (topAfter >= topBefore - 1f) {
+                k.failures += "SCROLL: a one-finger drag inside the drawing did not scroll the page (canvas top " +
+                    topBefore + " -> " + topAfter + "), so the canvas is still taking the page's scroll"
+            }
+        }
     }
 
     /**
