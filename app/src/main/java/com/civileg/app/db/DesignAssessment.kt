@@ -62,8 +62,9 @@ private fun Design.seismicAssessment(): DesignAssessment = try {
 } catch (e: Exception) { DesignAssessment.INCOMPLETE }
 
 /**
- * Tank rows save "verdict" (SAFE / UNSAFE / NOT ASSESSED) in inputData. Only an explicit UNSAFE is FAIL;
- * NOT ASSESSED, missing key (legacy rows) and bad JSON are INCOMPLETE. The isSafe column alone is never read as a failure.
+ * Tank rows save "verdict" (SAFE / UNSAFE / ASSESSMENT INCOMPLETE) in inputData. Only an explicit UNSAFE is FAIL;
+ * anything else - an incomplete assessment, a legacy row whose verdict was the phrase this app no longer prints, a
+ * missing key and bad JSON - is INCOMPLETE. The isSafe column alone is never read as a failure.
  */
 private fun Design.tankAssessment(): DesignAssessment = try {
     when (JsonParser.parseString(inputData).asJsonObject.get("verdict")?.takeIf { !it.isJsonNull }?.asString) {

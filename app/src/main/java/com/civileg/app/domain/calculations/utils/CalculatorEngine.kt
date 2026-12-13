@@ -602,8 +602,16 @@ class CalculatorEngine @Inject constructor(
         val baseThick: Double get() = baseThickness
         val capacityM3: Double get() = capacity
         val pressure: Double get() = waterPressure
-        /** A real failed check outranks an incomplete assessment: UNSAFE, else NOT ASSESSED, else SAFE. */
-        val safetyCheck: String get() = if (!isSafe) "UNSAFE" else if (!codeAcceptanceComplete) "NOT ASSESSED" else "SAFE"
+        /** A real failed check outranks an incomplete assessment: UNSAFE, else ASSESSMENT INCOMPLETE, else SAFE. */
+        val safetyCheck: String get() = TankVerdict.token(isSafe, codeAcceptanceComplete)
+
+        /**
+         * What a report or a sheet prints as the verdict: the token, with the app's review sentence when the assessment
+         * is incomplete. It carries no engine reason - the reason is on the screen, in the row of the check that did
+         * not run, and in the report's own check table - because the Status row of a document an engineer may hand
+         * over is not the place for the app's internal limits.
+         */
+        val reportStatus: String get() = TankVerdict.report(isSafe, codeAcceptanceComplete)
         }
 
     @Parcelize
@@ -4194,8 +4202,8 @@ class CalculatorEngine @Inject constructor(
             CalculationStep(
                 stepNumber = 6, title = "Safety Checks",
                 formula = "Wall shear · steel ratio · uplift (as applicable)",
-                formulaWithValues = "${res.safetyChecks.count { it.isSafe }}/${res.safetyChecks.size} checks passed" + (res.safetyChecks.count { it.notAssessed }.let { n -> if (n > 0) ", $n not assessed" else "" }),
-                result = if (!res.isSafe || res.hasFailedCheck || (res.assessmentComplete && tankUtilization > 1.0 + 1e-9)) "UNSAFE" else if (!res.assessmentComplete) "NOT ASSESSED (outside sourced scope)" else "SAFE", unit = "",
+                formulaWithValues = "${res.safetyChecks.count { it.isSafe }}/${res.safetyChecks.size} checks passed" + (res.safetyChecks.count { it.notAssessed }.let { n -> if (n > 0) ", $n did not run" else "" }),
+                result = if (!res.isSafe || res.hasFailedCheck || (res.assessmentComplete && tankUtilization > 1.0 + 1e-9)) TankVerdict.UNSAFE else if (!res.assessmentComplete) TankVerdict.INCOMPLETE else TankVerdict.SAFE, unit = "",
                 codeReference = ref, isPass = res.isSafe && res.assessmentComplete,
                 status = if (!res.isSafe || res.hasFailedCheck) StepStatus.CHECK_FAIL else if (!res.assessmentComplete) StepStatus.WARNING else StepStatus.CHECK_PASS
             )

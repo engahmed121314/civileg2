@@ -276,7 +276,7 @@ class TankViewModel @Inject constructor(
                     "Wall Reinforcement" to res.wallReinforcement.barString,
                     "Wall Horizontal Steel (each face)" to res.wallHorizontalBar.barString,
                     "Base Reinforcement" to res.baseReinforcement.barString,
-                    "Status" to res.safetyCheck,
+                    "Status" to res.reportStatus,
                     "Utilization" to String.format("%.2f", res.utilizationRatio),
                     "Concrete Volume" to "${String.format("%.3f", res.concreteVolume)} m³",
                     "Steel (indicative ratio, not designed bars)" to "${String.format("%.1f", res.steelWeight)} kg - ${com.civileg.app.domain.calculations.base.TankSteelBasis.NOTE}"

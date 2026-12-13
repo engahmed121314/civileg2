@@ -153,7 +153,7 @@ class ECPTankHandCheckTest {
     @Test fun engineVerdictLabels() {
         val eng = com.civileg.app.domain.calculations.utils.CalculatorEngine(io.mockk.mockk(relaxed = true))
         val ground = eng.designTank(com.civileg.app.domain.calculations.utils.CalculatorEngine.TankType.RECTANGULAR_GROUND, capacity = 50.0, heightM = 3.0, fcu = 30.0, fy = 420.0)
-        assertEquals("NOT ASSESSED", ground.safetyCheck)
+        assertEquals("ASSESSMENT INCOMPLETE", ground.safetyCheck)
         assertFalse(ground.codeAcceptanceComplete)
     }
 
