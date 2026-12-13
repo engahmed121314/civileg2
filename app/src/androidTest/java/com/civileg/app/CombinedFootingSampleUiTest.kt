@@ -1,6 +1,7 @@
 package com.civileg.app
 
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
@@ -37,13 +38,21 @@ class CombinedFootingSampleUiTest {
         rule.onNodeWithTag("field_$id").performTextReplacement(value)
     }
 
-    /** The type is a dropdown holding the current value; tapping that value opens the list. */
+    /**
+     * The type is a dropdown holding the current value; tapping that value opens the list.
+     *
+     * The two labels are the enum's own display names ("منفصلة" / "مشتركة"), not string resources, so they cannot be
+     * looked up by their English text the way the rest of this kit resolves labels - matching "Isolated" found nothing
+     * and every case here timed out on the scroll before it started.
+     */
     private fun selectCombinedType() {
-        val current = k.L("Isolated")
+        val current = hasText("منفصلة", substring = true)
         k.scrollTo(current)
         rule.onAllNodes(current).onFirst().performClick()
         rule.waitForIdle()
-        k.tapClickable(k.L("Combined"))
+        val combined = hasText("مشتركة", substring = true)
+        rule.waitUntil(15_000) { rule.onAllNodes(combined).fetchSemanticsNodes().isNotEmpty() }
+        rule.onAllNodes(combined).onFirst().performClick()
         rule.waitForIdle()
     }
 
