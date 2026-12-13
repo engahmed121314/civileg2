@@ -4621,7 +4621,31 @@ class CalculatorEngine @Inject constructor(
      * three numbers for one exposure. A call that supplies neither choice is refused with both fields named, before any
      * design runs; there is no constant behind this and no default exposure.
      */
-    fun ecpFootingCoverMm(
+
+
+    /**
+     * Waffle Slab Design — delegates to code-specific engine via CalculationFactory.
+     * Covers: rib flexure/shear, solid head design, punching shear, deflection.
+     */
+    fun designWaffleSlab(input: WaffleSlabDesign.WaffleSlabInput, code: DesignCode = DesignCode.ECP): WaffleSlabDesign.WaffleSlabResult {
+        InputGuard.positive("lx", input.lx)
+        InputGuard.positive("ly", input.ly)
+        InputGuard.positive("fcu", input.fcu)
+        InputGuard.positive("fy", input.fy)
+
+        val domainCode = code
+        val engine = CalculationFactory.getWaffleSlabDesign(domainCode)
+        return engine.design(input)
+    }
+
+    private fun t(ar: String, en: String): String = if (LocaleHelper.isArabic()) ar else en
+
+    companion object {
+        /**
+         * The one read of the ECP footing cover rule, exposed so a page that does not go through
+         * [designCombinedFooting] reads this table instead of a second copy of it.
+         */
+        fun ecpFootingCoverMm(
         code: DesignCode,
         fcu: Double,
         preferredDiameter: Int,
@@ -4641,23 +4665,7 @@ class CalculatorEngine @Inject constructor(
             is com.civileg.app.domain.calculations.exposure.CoverOutcome.Refused -> throw IllegalArgumentException(read.reasonEn)
         }
     }
-
-    /**
-     * Waffle Slab Design — delegates to code-specific engine via CalculationFactory.
-     * Covers: rib flexure/shear, solid head design, punching shear, deflection.
-     */
-    fun designWaffleSlab(input: WaffleSlabDesign.WaffleSlabInput, code: DesignCode = DesignCode.ECP): WaffleSlabDesign.WaffleSlabResult {
-        InputGuard.positive("lx", input.lx)
-        InputGuard.positive("ly", input.ly)
-        InputGuard.positive("fcu", input.fcu)
-        InputGuard.positive("fy", input.fy)
-
-        val domainCode = code
-        val engine = CalculationFactory.getWaffleSlabDesign(domainCode)
-        return engine.design(input)
     }
-
-    private fun t(ar: String, en: String): String = if (LocaleHelper.isArabic()) ar else en
 }
 
 /** Localized Arabic label for a design code (UI presentation). */

@@ -30,6 +30,9 @@ data class CombinedFootingResult(
     val footingWidth: Double,        // m
     val footingThickness: Double,    // mm
     val effectiveDepth: Double,      // mm
+    /** The clear cover this design ran on, mm, read from Table 4-13 with the durability floor. 0 = not recorded. The
+     *  sheet and the bar schedule read this, so a combined footing cannot print a cover its design did not use. */
+    val coverMm: Double = 0.0,
     val qMax: Double,                // kN/m^2 max soil pressure (ultimate)
     val qMin: Double,                // kN/m^2 min soil pressure (ultimate)
     val centroidFromCol1: Double,    // m - distance from col1 center to resultant
@@ -458,6 +461,7 @@ class ECPCombinedFooting {
             footingWidth = width,
             footingThickness = footingThickness,
             effectiveDepth = d,
+            coverMm = activeCoverMm,
             qMax = qMax,
             qMin = qMin,
             centroidFromCol1 = centroidFromCol1,
@@ -813,6 +817,7 @@ class ECPCombinedFooting {
                 distanceBetweenColumns = distanceBetweenColumns,
                 soilBearingCapacity = soilBearingCapacity,
                 footingThickness = thickness,
+                coverMm = activeCoverMm,
                 fcu = fcu
             )
             if (result.oneWayShearSafe && result.punchingCol1Safe && result.punchingCol2Safe) {
