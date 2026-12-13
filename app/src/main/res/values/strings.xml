@@ -1439,6 +1439,9 @@
     <string name="footing_bar_diameter">Diameter (mm)</string>
     <string name="footing_bar_spacing">Spacing (mm)</string>
     <string name="footing_rebar_selected">Rebar</string>
+    <string name="footing_ecp_exposure_title">Exposure class of the tension surface (Table 4-11)</string>
+    <string name="footing_ecp_durability_title">Environment (Tables 2-21 to 2-23)</string>
+    <string name="footing_ecp_cover_required">Enter the exposure class and the environment: the cover is read from the code’s tables and no design is issued while either is blank.</string>
     <string name="footing_design_now">Design Footing Now</string>
     <string name="slab_results">Design Results</string>
     <string name="footing_safe_economical">Safe &amp; Economical</string>

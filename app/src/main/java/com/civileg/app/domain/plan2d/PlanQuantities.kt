@@ -123,7 +123,14 @@ class PlanQuantities(private val engine: CalculatorEngine) {
     private fun designFooting(t: FootingTypeDef) = engine.calculateFooting(
         type = CalculatorEngine.FootingType.ISOLATED,
         p = t.pKn, ps = t.serviceKn, fcu = t.fcuMpa, fy = t.fyMpa, soil = t.soilKpa,
-        colB = t.colBMm, colT = t.colTMm, code = t.code
+        colB = t.colBMm, colT = t.colTMm, code = t.code,
+        // The type's own two printed choices. A type whose editor has not set them fails this type with the engine's
+        // refusal, which the table already carries per type, instead of pricing a footing on an assumed cover.
+        ecpCover = if (t.ecpExposureClass != null && t.ecpDurabilityRow != null)
+            com.civileg.app.domain.calculations.exposure.EcpColumnInputs(
+                com.civileg.app.domain.calculations.exposure.EcpExposureClass.of(t.ecpExposureClass),
+                t.fcuMpa, t.ecpDurabilityRow
+            ) else null
     )
 
     private fun addFailure(list: MutableList<TypeFailure>, name: String, e: Throwable) {

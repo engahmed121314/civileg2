@@ -1434,6 +1434,9 @@
     <string name="footing_bar_diameter">القطر (مم)</string>
     <string name="footing_bar_spacing">المسافة (مم)</string>
     <string name="footing_rebar_selected">التسليح</string>
+    <string name="footing_ecp_exposure_title">درجة التعرض لسطح الشد (جدول 4-11)</string>
+    <string name="footing_ecp_durability_title">البيئة المحيطة (الجداول 2-21 إلى 2-23)</string>
+    <string name="footing_ecp_cover_required">أدخل درجة التعرض والبيئة المحيطة: يُقرأ الغطاء من جداول الكود، ولا يصدر تصميم وأي منهما فارغ.</string>
     <string name="footing_design_now">تصميم القاعدة الآن</string>
     <string name="slab_results">نتائج التصميم</string>
     <string name="footing_safe_economical">آمن واقتصادي</string>
