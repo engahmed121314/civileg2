@@ -87,6 +87,9 @@ class InclinedColumnElevationTest {
         val scene = InclinedColumnElevation.buildScene(input())
         val all = scene.primitives.filterIsInstance<Primitive.Text>().map { it.text } +
             scene.primitives.filterIsInstance<Primitive.Leader>().map { it.text }
+        // any {} is false of an empty list, so the sheet has to carry its texts and leaders before the absence of a
+        // splice zone label says anything about the drawing.
+        assertTrue("the elevation must carry its texts and leaders: $all", all.isNotEmpty())
         assertFalse("no splice zone may be drawn for an inclined column", all.any { it.contains("LAP SPLICE ZONE") })
     }
 
@@ -128,6 +131,9 @@ class InclinedColumnElevationTest {
     fun anElevationWithoutDetailingStillDrawsTheMember() {
         val scene = InclinedColumnElevation.buildScene(input(detailing = null))
         val texts = scene.primitives.filterIsInstance<Primitive.Text>().map { it.text }
+        // The outline assertion below proves the scene is not empty; the text list is the subject here, so say it has
+        // its labels before the absence of one of them is read.
+        assertTrue("the elevation must carry its texts: $texts", texts.isNotEmpty())
         assertFalse("nothing may claim a critical zone without one", texts.any { it.contains("CRITICAL ZONE L0") })
         assertTrue(scene.primitives.any { it.layer.name == "0_OUTLINE" })
     }
