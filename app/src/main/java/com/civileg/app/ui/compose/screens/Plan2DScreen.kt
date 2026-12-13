@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -265,6 +266,10 @@ private fun PlanCanvas(
 
     BoxWithConstraints(
         Modifier.fillMaxWidth().height(420.dp).background(MaterialTheme.colorScheme.surface)
+            // Tagged so a test can name the drawing and press a grid node. Placement is the interaction this
+            // page exists for, and without a tag no case can drive it: the canvas is the only control on the
+            // page that cannot be reached by its text.
+            .testTag("plan2d_canvas")
     ) {
         val density = LocalDensity.current
         val widthPx = with(density) { maxWidth.toPx() }
