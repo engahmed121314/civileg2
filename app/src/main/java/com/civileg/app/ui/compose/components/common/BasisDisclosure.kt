@@ -6,9 +6,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -29,6 +29,10 @@ import com.civileg.app.ui.theme.AppFontSize
  * the screen and, on an Arabic page, drops a paragraph of English into the middle of the results. The line says what
  * is behind the fold; the reader opens it when they want it. The body is the engine's own wording, not a rewrite, so
  * nothing is lost by folding it.
+ *
+ * The mark is the same one the beam input header and the column cover card use: the same info icon, closed by default,
+ * one line of title. Three screens, three private implementations for now - they must stay visually identical, because
+ * a page that opens reference text differently from the page beside it reads as two apps.
  */
 @Composable
 fun BasisDisclosure(
@@ -53,9 +57,10 @@ fun BasisDisclosure(
                 modifier = Modifier.weight(1f)
             )
             Icon(
-                imageVector = if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                imageVector = Icons.Default.Info,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp)
             )
         }
         AnimatedVisibility(visible = open) {
