@@ -70,7 +70,13 @@ class EstimationEngine @Inject constructor(
         factoryType: FactoryStructureType? = null,
         landPricePerM2: Double = 0.0,
         expectedSellingPricePerM2: Double = 0.0,
-        currencySymbol: String = "EGP"
+        currencySymbol: String = "EGP",
+        /**
+         * The steel weight the designed elements actually carry, in kg: the sum of each element's own steelWeight.
+         * Null means no element has been designed for this estimate, and the BOQ line then says so instead of
+         * printing a tonnage from an area rate. There is no default: a rate with a decimal point is still a guess.
+         */
+        designedSteelKg: Double? = null
     ): EstimationResult {
         if (area <= 0) return EstimationResult(category = ProjectCategory.FULL_PROJECT, currencySymbol = currencySymbol)
 
@@ -84,20 +90,27 @@ class EstimationEngine @Inject constructor(
         val resultItems = mutableListOf<EstimateItem>()
         
         val concreteRate = if(type == FullProjectType.HOSPITAL) 0.68 else 0.45
-        val steelRate = if(type == FullProjectType.HOSPITAL) 155.0 else 100.0
-        
+
         val concreteVol = totalBuiltArea * concreteRate
-        val steelWeightKg = concreteVol * steelRate
-        
+        // Steel is a takeoff, not a ratio: the weight is the sum of the designed elements' own steel weights, handed
+        // in by the caller. The former 100 kg/m3 (155 for a hospital) produced a tonnage nobody computed and put it
+        // in a BOQ. With no designed element the line stays in the list so the gap is visible, and it carries no
+        // quantity and no money.
+        val steelWeightKg: Double? = designedSteelKg?.takeIf { it > 0.0 }
+
         val concretePrice = settingsManager.concretePrice
         val steelPrice = settingsManager.steelPrice
-        
+
         val concreteCost = concreteVol * concretePrice
-        val steelCost = (steelWeightKg / 1000.0) * steelPrice
-        val skeletonCost = concreteCost + steelCost
-        
+        val steelCost: Double? = steelWeightKg?.let { (it / 1000.0) * steelPrice }
+        val skeletonCost = concreteCost + (steelCost ?: 0.0)
+
         resultItems.add(EstimateItem("خرسانات الهيكل الإنشائي", concreteVol, "m³", concretePrice, concreteCost, "Structural"))
-        resultItems.add(EstimateItem("حديد التسليح", steelWeightKg / 1000.0, "Ton", steelPrice, steelCost, "Structural"))
+        if (steelWeightKg != null && steelCost != null) {
+            resultItems.add(EstimateItem("حديد التسليح", steelWeightKg / 1000.0, "Ton", steelPrice, steelCost, "Structural"))
+        } else {
+            resultItems.add(EstimateItem("حديد التسليح — لم يُؤخذ من عناصر مصممة", 0.0, "Ton", 0.0, 0.0, "Structural"))
+        }
         
         val finishingRate = when(type) {
             FullProjectType.HOSPITAL -> 13500.0
@@ -134,7 +147,11 @@ class EstimationEngine @Inject constructor(
             technicalDetails = listOf(
                 "إجمالي المسطحات المبنية: ${totalBuiltArea.toInt()} م٢",
                 "حجم الخرسانة التقديري: ${concreteVol.toInt()} م٣",
-                "وزن الحديد التقديري: ${(steelWeightKg/1000).toInt()} طن",
+                if (steelWeightKg != null) {
+                    "وزن الحديد من العناصر المصممة: ${(steelWeightKg / 1000).toInt()} طن"
+                } else {
+                    "حديد التسليح غير مأخوذ: لا يوجد عنصر مصمم يُحسب منه الوزن، والإجمالي لا يشمله"
+                },
                 "المساحة البيعية الصافية: ${netSellableArea.toInt()} م٢",
                 "المدة الزمنية المقدرة: ${14 + floors*2} شهر"
             ),
@@ -143,7 +160,7 @@ class EstimationEngine @Inject constructor(
                 costBreakdown = mapOf(
                     "قيمة الأرض" to totalLandCost,
                     "الهيكل الخرساني" to concreteCost,
-                    "حديد التسليح" to steelCost,
+                    "حديد التسليح" to (steelCost ?: 0.0),
                     "التشطيبات" to finishingCost
                 ),
                 roi = roi,

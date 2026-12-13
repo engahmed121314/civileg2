@@ -510,7 +510,7 @@ fun EstimationLogicInfo() {
                 Spacer(Modifier.height(8.dp))
                 AppText(
                     "• Structural quantities are estimated based on 'Built-up Area' and statistical ratios (e.g., 0.45m³ concrete per m² for Residential).\n" +
-                    "• Steel weight is calculated as ~100kg per m³ of concrete.\n" +
+                    "• Steel is taken off from the designed elements' own steel weights. With no designed element the line says so and the total does not include steel.\n" +
                     "• Finishing costs use regional averages for 'Super Lux' levels.\n" +
                     "• Investment ROI includes appreciation (15%) and estimated construction time.",
                     fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
