@@ -507,6 +507,16 @@ class PageArtifactTest {
                 // on a tap on the canvas, so the press is injected at the member node's own centre in root
                 // coordinates and lands on the canvas underneath. Run 49063820324 is what a node click does: the
                 // dump at the timeout is the solved canvas with no card, and the close press then had nothing to press.
+                // A canvas tap opens a member card only in Select mode; in any other tool it draws, moves or deletes.
+                // Run 49067308655 failed with the tool state unverified, so the tool is chosen first, by the labels the
+                // page itself shows, exactly as a user would choose it.
+                val toolsGlyph = hasContentDescription("الأدوات") or hasContentDescription("Tools")
+                if (k.exists(toolsGlyph)) k.tapHere(toolsGlyph)
+                val selectTile = hasText("تحديد") or hasText("Select")
+                if (k.exists(selectTile)) k.tapHere(selectTile) else {
+                    k.failures += "CARD: the tools popup offered no select tile, so the canvas could not be put in " +
+                        "Select mode before the press"
+                }
                 val memberCentre = rule.onAllNodes(anyMember).fetchSemanticsNodes().firstOrNull()?.boundsInRoot?.center
                 if (memberCentre != null) {
                     rule.onRoot().performTouchInput { click(memberCentre) }
