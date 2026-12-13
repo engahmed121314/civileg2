@@ -52,7 +52,13 @@ class EcpPlateAboveTableTest {
         val r = SteelConnectionDesign().designConnection(weld, 100.0, 120.0, SteelGrade.ST37)
         assertFalse(r.isSafe)
         assertEquals(0.0, r.capacity, 0.0)
-        assertTrue(r.codeNotes.single().contains("above the 100 mm that ECP 205 LRFD Table 1.1 prints"))
+        // The refusal carries its reason as the warning and its twin, and codeNotes stays empty: a refusal cites
+        // nothing. This assertion used to read `r.codeNotes.single()`, which asserted the earlier contract where the
+        // English refusal sentence was parked in codeNotes (and the Arabic one on the member path). On the refusal
+        // that changed, that read threw NoSuchElementException and this test stopped before its other lines.
+        assertTrue(r.warnings.single().contains("1.1"))
+        assertTrue(r.warningsEn.single().contains("above the 100 mm that ECP 205 LRFD Table 1.1 prints"))
+        assertTrue(r.codeNotes.isEmpty())
         // the AISC call is not a Table 1.1 call and still returns a value for the same plate
         assertTrue(AISCSteelDesignEngine().designConnection(weld, 100.0, 120.0, SteelGrade.ST37).capacity > 0.0)
     }
