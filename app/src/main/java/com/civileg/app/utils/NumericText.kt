@@ -24,8 +24,11 @@ package com.civileg.app.utils
  *
  *  - An exponent is kept, because one of the six converters accepted one (`1e3`) and dropping it would silently
  *    change what that field takes.
- *  - Inner whitespace is not a grouping separator. `1 250` is rejected, not read as 1250: no rule decided it, and a
- *    guess is what this object exists to stop.
+ *  - Inner whitespace is not a grouping separator for a typed number. `1 250` is rejected, not read as 1250: a person
+ *    typing that is ambiguous, and a guess is what this object exists to stop. A file is not a person. A spreadsheet
+ *    exports `1 250` with a regular or a no-break space because its locale groups in threes, and refusing it makes a
+ *    real file fail to import for a formatting reason the user cannot see, so the import path asks for
+ *    [spaceGrouping] and gets one rule with one word changed, not a second parser.
  *
  * No Android type is imported here, so the same object serves a Compose field, a validator and a PDF reporter, and it
  * is testable without a device.
@@ -65,8 +68,15 @@ object NumericText {
         data class Unreadable(val problem: Problem) : Read
     }
 
-    /** The digits and separators of [raw] in Latin form, without deciding whether they are a number. */
-    fun latin(raw: String): Latin {
+    /**
+     * The digits and separators of [raw] in Latin form, without deciding whether they are a number.
+     *
+     * [spaceGrouping] is for a machine-produced number and never for a typed one: when it is set, a single regular
+     * space or no-break space is read as a thousands separator, and it is held to the same well-formed grouping as a
+     * comma, so `1 250` and `1 250 000` read, `1 25` is refused, and a space anywhere in the fraction is refused. It
+     * is never a decimal mark.
+     */
+    fun latin(raw: String, spaceGrouping: Boolean = false): Latin {
         val text = raw.trim()
         if (text.isEmpty()) return Latin.Unreadable(Problem.BLANK)
 
@@ -82,6 +92,7 @@ object NumericText {
                     '\u2212' -> '-'                                      // minus sign, not hyphen
                     '\u066B' -> '.'                                      // Arabic decimal separator
                     '\u066C', '\u060C', ',' -> ','                       // every separator is a separator
+                    ' ', '\u00A0' -> if (spaceGrouping) ',' else ch       // only an exported file groups with a space
                     else -> ch
                 }
             )
@@ -129,8 +140,8 @@ object NumericText {
         return Latin.Ok(rebuilt.toString())
     }
 
-    /** The number [raw] states, or why it does not state one. */
-    fun read(raw: String): Read = when (val latin = latin(raw)) {
+    /** The number [raw] states, or why it does not state one. See [latin] for [spaceGrouping]. */
+    fun read(raw: String, spaceGrouping: Boolean = false): Read = when (val latin = latin(raw, spaceGrouping)) {
         is Latin.Unreadable -> Read.Unreadable(latin.problem)
         is Latin.Ok -> {
             val value = latin.text.toDoubleOrNull()

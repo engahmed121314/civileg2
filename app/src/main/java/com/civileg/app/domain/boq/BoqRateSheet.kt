@@ -255,11 +255,14 @@ object BoqRateSheet {
      * The rules are [NumericText]'s. This used to delete every separator it recognised - comma, U+066C, U+060C, a space,
      * a no-break space - and then parse what was left, so a malformed grouping was silently a different number: 1,25
      * became 125 and priced the line. Now a well-formed grouping is stripped and a malformed one reads as null, so the
-     * line is refused. A space is no longer a separator here either: refusing it cannot produce a wrong magnitude,
-     * which is the trade the row decided.
+     * line is refused.
+     *
+     * A space is asked for here and nowhere else. A workbook that groups in threes exports `1 250` with a regular or a
+     * no-break space, and that is a machine's number, not a person's, so the import accepts it as a grouping separator
+     * under the same well-formed rule as a comma. A typed field still refuses it.
      */
     fun number(raw: String): Double? {
         if (raw.isBlank()) return null
-        return (NumericText.read(raw) as? NumericText.Read.Ok)?.value
+        return (NumericText.read(raw, spaceGrouping = true) as? NumericText.Read.Ok)?.value
     }
 }

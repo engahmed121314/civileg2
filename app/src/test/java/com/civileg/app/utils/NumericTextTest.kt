@@ -119,10 +119,42 @@ class NumericTextTest {
     fun `text that is not a number says so`() {
         assertEquals(NumericText.Problem.NOT_A_NUMBER, problem("abc"))
         assertEquals(NumericText.Problem.NOT_A_NUMBER, problem("12abc"))
-        // No rule made a space a grouping separator, so it is refused rather than guessed.
+        // A person typing this is ambiguous, so it is refused rather than guessed; a file may group with it, and
+        // aSpaceGroupsOnlyWhereAFileGroups holds that reading.
         assertEquals(NumericText.Problem.NOT_A_NUMBER, problem("1 250"))
         assertEquals(NumericText.Problem.NOT_A_NUMBER, problem("--5"))
         assertEquals(NumericText.Problem.MANY_DECIMAL_POINTS, problem("1.2.3"))
+    }
+
+    @Test
+    fun `aSpaceGroupsOnlyWhereAFileGroups`() {
+        fun fileValue(input: String): Double = when (val r = NumericText.read(input, spaceGrouping = true)) {
+            is NumericText.Read.Ok -> r.value
+            is NumericText.Read.Unreadable -> throw AssertionError("expected a number from \"$input\", got ${r.problem}")
+        }
+
+        fun fileProblem(input: String): NumericText.Problem =
+            when (val r = NumericText.read(input, spaceGrouping = true)) {
+                is NumericText.Read.Ok -> throw AssertionError("expected \"$input\" to be refused, read as ${r.value}")
+                is NumericText.Read.Unreadable -> r.problem
+            }
+
+        // A spreadsheet groups in threes with a regular space or a no-break space, and that is a machine's number.
+        assertEquals(1250.0, fileValue("1 250"), 0.0)
+        assertEquals(1250000.0, fileValue("1 250 000"), 0.0)
+        assertEquals(1250.0, fileValue("1\u00A0250"), 0.0)
+        assertEquals(1250.5, fileValue("1 250.5"), 0.0)
+
+        // A space is held to the same grouping as a comma: three digits per group, never a decimal mark, and never
+        // inside the fraction. A refusal here cannot produce a wrong magnitude, which is the trade the row decided.
+        assertEquals(NumericText.Problem.MALFORMED_GROUPING, fileProblem("1 25"))
+        assertEquals(NumericText.Problem.MALFORMED_GROUPING, fileProblem("1  250"))
+        assertEquals(NumericText.Problem.MALFORMED_GROUPING, fileProblem("1.250 5"))
+        assertEquals(NumericText.Problem.MALFORMED_GROUPING, fileProblem("1 250 00"))
+
+        // And the typed reading is untouched by the option: the same text is still not a number.
+        assertEquals(NumericText.Problem.NOT_A_NUMBER, problem("1 250"))
+        assertEquals(NumericText.Problem.NOT_A_NUMBER, problem("1\u00A0250"))
     }
 
     @Test
