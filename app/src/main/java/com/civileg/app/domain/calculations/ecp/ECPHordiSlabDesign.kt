@@ -252,7 +252,7 @@ class ECPHordiSlabDesign : HordiSlabDesign {
             warnH(warnList, w)
             missingInputWarnings.add(w)
         } else if (!serv.safe) {
-            val w = "Deflection deemed-to-satisfy FAILED: ${serv.summary} — increase depth or verify by detailed deflection calculation (§4-4-9)"
+            val w = "Deflection deemed-to-satisfy FAILED: ${serv.summary} — increase depth or verify by detailed deflection calculation (§4-3-1-1)"
             warnH(warnList, w)
             failedCheckReasons.add(w)
         } else {
