@@ -194,6 +194,9 @@ class WaffleScopeRegressionTest {
         // Topping 50 mm sits exactly on its minimum, which used to force the page to 100.0 percent while the ribs were at 99.1.
         // Inside the shear limit (5000 x 6250, h 250, hand_check.py): X rib 93.9 percent, Y rib 86.3, page = the larger.
         val r = engine.design(beam.copy(lx = 5000.0, ly = 6250.0, ribHeight = 250.0))
+        // all {} is true of an empty list, so the page has to have emitted its rows before "every row passed" means
+        // anything. The utilization asserted below is read off those rows.
+        assertTrue("the page must emit its checks: ${r.safetyChecks.map { it.name }}", r.safetyChecks.isNotEmpty())
         assertTrue(r.safetyChecks.all { it.passed })
         assertEquals(0.939, r.utilizationRatio, 0.002)
         // At the 300 mm default the rib shows its flexure ratio 99.1 percent, shear being withheld; the page is not accepted.
