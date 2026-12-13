@@ -1,0 +1,63 @@
+package com.civileg.app
+
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodes
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
+import org.junit.Rule
+import org.junit.Test
+import java.io.File
+
+/**
+ * The beam results screen as it renders, one frame per viewport at the device's own resolution.
+ *
+ * Main's condition for the input-form work was that the results screen is untouched. A frame of the top of the page
+ * cannot show that, and neither can a diff alone: this walks the results from the design button down and writes a
+ * frame per viewport plus the page's text with its positions, so the economy card, the preliminary line, the PDF and
+ * save controls, the numbered formulas, the drawing with its chips and the analysis tiles can each be seen.
+ *
+ * No assertions: the shape is read by a person. A test that asserted "the card exists" would pass on a card with the
+ * wrong content, which is the failure mode this exists to catch.
+ */
+class BeamResultsCaptureTest {
+
+    @get:Rule
+    val rule = createAndroidComposeRule<MainActivity>()
+
+    private val k by lazy { SampleKit(rule, "beamresults") }
+
+    @Test
+    fun theResultsScreenIsCapturedFromTheDesignButtonDown() {
+        k.open("home_beam")
+
+        // The page opens with no steel grade chosen, so the design refuses until one is picked.
+        BeamGradePicker.select(rule)
+        k.tapClickable(k.R_("beam_design_now"))
+
+        // The results card replaces the empty state; wait for a control that only exists with a result.
+        rule.waitUntil(SampleKit.COMPOSE_WAIT_MS) {
+            runCatching {
+                rule.onAllNodes(k.R_("pdf_report")).fetchSemanticsNodes().isNotEmpty()
+            }.getOrDefault(false)
+        }
+
+        k.toTop()
+        var previous = ""
+        for (i in 1..14) {
+            k.shot("beam-results-%02d".format(i))
+            rule.onAllNodes(hasScrollAction())[0].performTouchInput {
+                swipeUp(startY = height * 0.85f, endY = height * 0.15f, durationMillis = 250)
+            }
+            rule.waitForIdle()
+            val now = k.screenTexts().joinToString("|")
+            if (now == previous) break
+            previous = now
+        }
+        k.dump("beam-results-rows")
+        File(k.out, "beam-results-note.txt").writeText(
+            "Frames beam-results-01 upward, top to bottom, at device resolution, walked from the top of the page past " +
+                "the results. beam-results-rows.txt is the whole page's text with its positions."
+        )
+    }
+}

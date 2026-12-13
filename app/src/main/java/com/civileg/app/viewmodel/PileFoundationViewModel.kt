@@ -189,7 +189,11 @@ class PileFoundationViewModel @Inject constructor(
             // The sheet carries the engine's warnings: what changes how a reader uses this drawing (an
             // assumption, a refusal, a not-assessed state). The code notes are the derivation trail and
             // belong in the report, not on the drawing. Until now the sheet printed neither.
-            warnings = res.warnings
+            //
+            // exportWarnings, not the raw list: the pile engine's warnings are English today, but that is a property
+            // of its strings and not of this call site, and the sheet is English-only. A localized line added to that
+            // engine later must not be able to reach this drawing.
+            warnings = com.civileg.app.domain.calculations.exportWarnings(res.warnings, null)
         )
     }
 
