@@ -918,12 +918,19 @@ class SBCShearWall : ShearWallDesign {
         }
 
         val provArea = selCount * PI * selDia * selDia / 4
+        // The requirement this layout was chosen against, not the flexural term on its own. totalAsNeeded is the
+        // greater of the flexural area and the 18.10.2.1 minimum, and the bar count above was sized from it.
+        // Reporting AsRequired printed "req = 0 mm2" whenever the flexural term came out negative, which is the
+        // case on every special wall because this engine declines their flexure: the sheet then read 0 required
+        // beside 3063 provided. The minimum is always computable from the geometry, so there is no path here
+        // that has no requirement to state.
+        val requirement = if (totalAsNeeded.isNaN() || totalAsNeeded <= 0.0) minDistributedAs * Lw / 1000.0 else totalAsNeeded
 
         return RebarResult(
             bars = selCount, diameter = selDia.toInt(),
             spacing = selSpacing.toInt(),
-            providedArea = provArea, requiredArea = AsRequired,
-            ratio = if (AsRequired > 0) provArea / AsRequired else 1.0
+            providedArea = provArea, requiredArea = requirement,
+            ratio = if (requirement > 0) provArea / requirement else 1.0
         )
     }
 
