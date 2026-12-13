@@ -1011,12 +1011,20 @@ class PageArtifactTest {
             // to anchor on. The frame anchors on the DXF control until this page carries the sheet and a titled
             // card, which is its own commit; a literal anchor here would stop matching in Arabic and frame nothing.
         )
+        // The page refuses to design without the loads and the materials, and it names them when it does: run
+        // 49080781014's dump carries "لم يتم الحساب، أدخل قيمة لكل من: Pu, Vu, Mu, Concrete strength, fy, fyv,
+        // Clear cover" at the design button, so the case drove four geometry fields and stopped at a form that had
+        // never been filled. The seven the refusal names are set here, and the DXF control is the page's own literal
+        // "DXF" button beside the drawing rather than the toolbar description the drawing pages carry.
         "shear_wall" -> PageSpec(
             open = "home_shear_wall", design = "sw_design_button",
             labels = listOf(
                 "Wall Length (mm)" to "3000", "Wall Thk (mm)" to "200",
-                "Story Height (m)" to "3.0", "No. of Stories" to "5"
+                "Story Height (m)" to "3.0", "No. of Stories" to "5",
+                "Axial Pu (kN)" to "500", "Shear Vu (kN)" to "300", "Moment Mu (kN.m)" to "600",
+                "fcu (MPa)" to "30", "fy (MPa)" to "400", "fyv (MPa)" to "250", "Cover (mm)" to "25"
             ),
+            dxfText = "DXF",
             changeLabel = "Wall Thk (mm)", changeFrom = "200", changeTo = "250"
         )
         // The post-tensioned page's labels are one literal bilingual string per field ("Span (m) / \u0627\u0644\u0628\u062d\u0631"),
