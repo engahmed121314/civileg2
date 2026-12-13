@@ -624,7 +624,8 @@ class SBCAdvancedBeam {
     /**
      * تصميم الكمرات العميقة حسب SBC 304 البند 9.9
      *
-     * تعريف الكمرة العميقة: L/d < 4 (SBC 304 §18.10.1)
+     * تعريف الكمرة العميقة (SBC 304-CR-18 9.9.1.1): البحر الصافي ln لا يزيد عن أربعة أمثال العمق الكلي h،
+     * أو يوجد حمل مركز داخل مسافة 2h من وجه الركيزة.
      *
      * متطلبات التصميم:
      * - استخدام نموذج العارضة والشد (Strut-and-Tie Model)
@@ -676,15 +677,15 @@ class SBCAdvancedBeam {
         val fcPrime = 0.8 * fcu
         val effectiveDepth = depth - SBC_COVER_EXPOSED_WEATHER_DIA18_TO_50 - 10.0 - 12.0 - dShiftMm   // dShiftMm: steel centroid shift when the bars need >1 row
 
-        // === فحص معايير الكمرة العميقة - SBC 304 §18.10.1 ===
+        // === فحص معايير الكمرة العميقة - SBC 304-CR-18 9.9.1.1 ===
         val deepBeamCheck = checkDeepBeamCriteria(span, depth, effectiveDepth)
         codeNotes.addAll(deepBeamCheck.second)
 
         val ln = span * 1000.0  // البحر الصافي بالمليمتر
-        val ldRatio = ln / effectiveDepth
+        val lnhRatio = ln / depth
 
         if (!deepBeamCheck.first) {
-            warnings.add("نسبة L/d = ${"%.1f".format(ldRatio)} ≥ 4 - ليست كمرة عميقة، استخدم التصميم العادي")
+            warnings.add("نسبة ln/h = ${"%.2f".format(lnhRatio)} > 4 - ليست كمرة عميقة، استخدم التصميم العادي")
         }
 
         // === حساب الأحمال ===
@@ -693,7 +694,8 @@ class SBCAdvancedBeam {
         val Vu = totalLoad * span / 2.0  // kN - القوة القصية القصوى عند الدعامة (wL/2 لبسيطة الدعم)
 
         // === تصميم نموذج العارضة والشد (Strut-and-Tie Model) ===
-        // SBC 304 §18.10.2: تصرف القوى عبر العوارض المائلة
+        // SBC 304-CR-18 9.9.1.2: التوزيع غير الخطي للانفعالات على العمق، ويعتبره 9.9.1.3 محققاً بنموذج
+        // العارضة والشد الوارد في الباب 23
 
         // زاوية ميلان العارضة: θ = atan(2d/Ln)
         // θ لا تقل عن 25° ولا تزيد عن 65° حسب SBC 304
@@ -1747,8 +1749,15 @@ class SBCAdvancedBeam {
             notes.add("⚠ Flange width ${flangeWidth.toInt()}mm clamped to the effective ${effectiveBf.toInt()}mm of Table 6.3.2.1")
         }
 
-        // فحص أن المحور المحايد داخل الجناح أو لا
-        notes.add("Flange thickness hf = ${flangeThickness.toInt()}mm (must be ≥ L/4 for deep analysis)")
+        // Table 6.3.2.1 has a one-side-of-web row as well, the least of 6h, sw/2 and ln/12, which applies to a beam
+        // with the flange on one side only. This function is given a total flange width, a web width and a span and
+        // nothing that says how many sides the flange is on, so it applies the each-side row and says so rather than
+        // guessing which member the user is drawing.
+        notes.add("Table 6.3.2.1 one side of web would be the least of 6h = ${(6.0 * flangeThickness).toInt()}mm, sw/2 and ln/12 = ${(Ln / 12.0).toInt()}mm; this page has no input for a flange on one side only, so the each-side row above is the one applied")
+
+        // SBC 304-CR-18 6.3.2.2: an isolated nonprestressed T-beam that uses its flange as compression area needs a
+        // flange thickness of at least 0.5bw and an effective flange width of at most 4bw.
+        notes.add("Flange thickness hf = ${flangeThickness.toInt()}mm against 0.5bw = ${(0.5 * webWidth).toInt()}mm of 6.3.2.2, effective bf = ${effectiveBf.toInt()}mm against 4bw = ${(4.0 * webWidth).toInt()}mm")
 
         return effectiveBf to notes
     }
@@ -1758,14 +1767,16 @@ class SBCAdvancedBeam {
     // ========================================================================
 
     /**
-     * فحص معايير الكمرة العميقة حسب SBC 304 البند 9.9.1.1
+     * فحص معايير الكمرة العميقة حسب SBC 304-CR-18 9.9.1.1
      *
-     * الكمرة العميقة: Ln/d < 4
-     * الكمرة العادية: Ln/d ≥ 4
+     * "الكمرات العميقة هي العناصر المحملة على وجه ومستندة على الوجه المقابل بحيث تنشأ عوارض ضغط، وتتحقق فيها (أ)
+     * أو (ب): (أ) البحر الصافي لا يزيد عن أربعة أمثال العمق الكلي h، (ب) وجود أحمال مركزة داخل مسافة 2h من وجه
+     * الركيزة". فالحد على العمق الكلي h وليس على العمق الفعال d، و"لا يزيد" تجعل القيمة 4.0 نفسها عميقة.
+     * والشرط (ب) لا يمكن تقييمه هنا: الصفحة تأخذ أحمالاً موزعة فقط ولا مُدخل لموضع حمل مركز.
      *
-     * @param span البحر (m)
+     * @param span البحر الصافي (m)
      * @param totalDepth العمق الكلي (mm)
-     * @param effectiveDepth العمق الفعال (mm)
+     * @param effectiveDepth العمق الفعال (mm) - ليس المقياس في 9.9.1.1، ويُطبع للتوضيح فقط
      * @return زوج (هل كمرة عميقة، ملاحظات الكود)
      */
     fun checkDeepBeamCriteria(
@@ -1775,28 +1786,24 @@ class SBCAdvancedBeam {
     ): Pair<Boolean, List<String>> {
         val notes = mutableListOf<String>()
         val Ln = span * 1000.0  // mm
-        val ldRatio = Ln / effectiveDepth
+        val limitH = 4.0 * totalDepth
+        val ratioH = Ln / totalDepth
 
-        notes.add("SBC 304 §9.9.1.1: Deep Beam Criteria")
+        notes.add("SBC 304-CR-18 9.9.1.1(a): Deep beam when the clear span ln does not exceed four times the overall depth h")
         notes.add("Clear span Ln = ${"%.0f".format(Ln)}mm")
-        notes.add("Effective depth d = ${"%.0f".format(effectiveDepth)}mm")
-        notes.add("Total depth h = ${"%.0f".format(totalDepth)}mm")
-        notes.add("Ln/d = ${"%.2f".format(ldRatio)}")
+        notes.add("Total depth h = ${"%.0f".format(totalDepth)}mm, 4h = ${"%.0f".format(limitH)}mm")
+        notes.add("Effective depth d = ${"%.0f".format(effectiveDepth)}mm - not the measure 9.9.1.1 uses; the limit compares the clear span to h")
+        notes.add("Ln/h = ${"%.2f".format(ratioH)}")
 
-        val isDeepBeam = ldRatio < 4.0
-        notes.add("Deep beam: Ln/d = ${"%.2f".format(ldRatio)} ${if (isDeepBeam) "< 4.0 ✓ (Deep Beam)" else "≥ 4.0 (Normal Beam)"}")
+        // "لا يزيد عن" - equality is on the deep side, so 4.0 exactly is a deep beam.
+        val isDeepBeam = Ln <= limitH
+        notes.add("Deep beam: Ln/h = ${"%.2f".format(ratioH)} ${if (isDeepBeam) "<= 4.0 ✓ (Deep Beam)" else "> 4.0 (Normal Beam)"}")
+        notes.add("SBC 304-CR-18 9.9.1.1(b): a concentrated load within 2h = ${"%.0f".format(2.0 * totalDepth)}mm of the support face also makes a beam deep. This page takes uniform loads only and has no concentrated-load position, so (b) is not run")
 
-        // معلومات إضافية
         if (isDeepBeam) {
-            notes.add("SBC 304 §18.10: Strut-and-tie model required")
+            notes.add("SBC 304-CR-18 9.9.1.3: strut-and-tie models in accordance with Chapter 23 are deemed to satisfy 9.9.1.2")
             notes.add("SBC 304 9.9.3.1(b): Min horizontal reinforcement = 0.0025 × bw × s2 (per face)")
             notes.add("SBC 304 9.9.3.1(a): Min vertical reinforcement = 0.0025 × bw × s (per face)")
-
-            // فحص إضافي: h/Ln
-            val hlRatio = totalDepth / Ln
-            if (hlRatio > 0.4) {
-                notes.add("SBC 304 §9.9: h/Ln = ${"%.2f".format(hlRatio)} > 0.4 - Consider as deep corbel")
-            }
         }
 
         return isDeepBeam to notes
