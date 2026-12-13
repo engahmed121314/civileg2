@@ -21,6 +21,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -74,6 +75,7 @@ fun TankScreen(
 ) {
     val context = LocalContext.current
     val result by viewModel.result.observeAsState()
+    val boqRows by viewModel.boqRows.collectAsState()
     // The report's findings, in the same words the report prints.
     val validationReport by viewModel.validationReport.observeAsState()
     val isLoading by viewModel.isLoading.observeAsState(false)
@@ -434,19 +436,6 @@ fun TankScreen(
                         item { BbsTableCard(bbsEntries, title = stringResource(R.string.tk_bbs_title)) }
                     }
 
-                    val boqRows = runCatching {
-                        BoqEstimator.tankRows(
-                            res.concreteVolume, res.steelWeight, res.length, res.width, res.height,
-                            "T1", viewModel.excavationDepthM, viewModel.blindingThicknessM,
-                        isCircular = res.type.name.contains("CIRCULAR"),
-                            waterproofingAreaM2 = if (res.type.name.contains("UNDERGROUND")) {
-                                BoqEstimator.tankWaterproofingArea(
-                                    isCircular = res.type.name.contains("CIRCULAR"),
-                                    lengthM = res.length, widthM = res.width, heightM = res.height
-                                )
-                            } else 0.0
-                        )
-                    }.getOrDefault(emptyList())
                     if (boqRows.isNotEmpty()) {
                         item { BoqTableCard(boqRows, title = stringResource(R.string.tk_boq_title)) }
                     }

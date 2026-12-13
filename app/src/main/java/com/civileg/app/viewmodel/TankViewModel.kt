@@ -15,6 +15,8 @@ import com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter
 import com.civileg.app.shared.reporting.PdfDrawingGenerator
 import android.content.Context
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import java.io.File
 import android.graphics.Bitmap
@@ -44,6 +46,10 @@ class TankViewModel @Inject constructor(
     val error: LiveData<String?> = _error
 
     private val _errorMessage = MutableLiveData<String?>()
+
+    // The rows belong to the design on screen, not to the fields under the editor: produced once per solve, on the compute dispatcher.
+    private val _boqRows = MutableStateFlow<List<com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter.BoqRow>>(emptyList())
+    val boqRows: StateFlow<List<com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter.BoqRow>> = _boqRows
     val errorMessage: LiveData<String?> = _errorMessage
 
     private val _validationReport = MutableLiveData<CalculationValidator.ValidationReport?>()
@@ -84,6 +90,17 @@ class TankViewModel @Inject constructor(
                 _result.value = res
                 _error.value = null
                 _errorMessage.value = null
+                _boqRows.value = withContext(Dispatchers.Default) { runCatching {
+                    BoqEstimator.tankRows(
+                        res.concreteVolume, res.steelWeight, res.length, res.width, res.height,
+                        "T1", excavationDepthM, blindingThicknessM,
+                        isCircular = res.type.name.contains("CIRCULAR"),
+                        waterproofingAreaM2 = if (res.type.name.contains("UNDERGROUND")) BoqEstimator.tankWaterproofingArea(
+                            isCircular = res.type.name.contains("CIRCULAR"),
+                            lengthM = res.length, widthM = res.width, heightM = res.height
+                        ) else 0.0
+                    )
+                }.getOrDefault(emptyList()) }
             } catch (e: Exception) {
                 _result.value = null; _validationReport.value = null  // a failed attempt must not leave the previous design on screen
                 _error.value = LocaleHelper.pickLanguage(e.message.orEmpty())
