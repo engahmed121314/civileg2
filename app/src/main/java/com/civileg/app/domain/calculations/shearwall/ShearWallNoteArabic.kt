@@ -254,6 +254,8 @@ object ShearWallNoteArabic {
         rule("""^Vertical steel, total of both faces \(Table 6-14\)$""") { "التسليح الرأسي، مجموع الوجهين (جدول 6-14)" },
         rule("""^Tension-side vertical steel \(Table 6-14, bending\)$""") { "التسليح الرأسي على جانب الشد (جدول 6-14، انحناء)" },
         rule("""^Thickness \(hu/bw <= 10\)$""") { "السمك (hu/bw ≤ 10)" },
+        rule("""^Horizontal steel, both faces \((.+)\)$""") { "التسليح الأفقي في الوجهين (بند ${it.groupValues[1]})" },
+        rule("""^Horizontal bar spacing \((.+)\)$""") { "تباعد أسياخ التسليح الأفقي (بند ${it.groupValues[1]})" },
         rule("""^Flexure \(Mu/φMn\)$""") { "الانحناء (Mu/φMn)" },
         rule("""^Axial \(Pu/φPn\)$""") { "المحوري (Pu/φPn)" },
         rule("""^Flexure Mu <= phi Mn \((ACI 318-14 via SBC 304|SBC) 22\.4\)$""") {

@@ -166,7 +166,25 @@ class ECPShearWall : ShearWallDesign {
             horzRebar.bars, horzRebar.diameter, horzRebar.spacing,
             horzRebar.providedArea, horzRebar.requiredArea))
 
-        // Minimum-steel ratios are met by construction (see minVerticalRatio / minHorizontalRatio).
+        // The horizontal minimum is the same kind of requirement as the vertical one, so it is reported the same
+        // way and next to the layout that meets it: the ratio provided against the ratio the clause requires, and
+        // the ceiling the bars were held under. Neither row can fail, because the layout above is sized from the
+        // minimum (the vertical row is the same), and neither is a capacity check. What they buy is that a reader
+        // sees the requirement and the number that meets it, instead of taking the note's "req" on trust.
+        val horzClause = if (input.wallType == WallType.ORDINARY) "6-5-2-2-2" else "6-8-3-3-1/2"
+        val horzPct = horzRebar.providedArea / (bw * 1000.0) * 100.0
+        val horzMinPct = minHorizontalRatio(input) * 100.0
+        safetyChecks.add(ShearWallSafetyCheck(
+            "Horizontal steel, both faces ($horzClause)", horzPct, horzMinPct, "%",
+            horzPct >= horzMinPct - 1e-9, direction = CheckDirection.MINIMUM))
+        val horzSMax = horizontalSpacingCap(input)
+        safetyChecks.add(ShearWallSafetyCheck(
+            "Horizontal bar spacing ($horzClause)", horzRebar.spacing.toDouble(), horzSMax, "mm",
+            horzRebar.spacing <= horzSMax + 1e-9, direction = CheckDirection.MAXIMUM))
+
+        // Minimum-steel ratios are met by construction (see minVerticalRatio / minHorizontalRatio). The horizontal
+        // one is reported above. The vertical one is reported below, but only on an ordinary wall: the ductile
+        // wall's 0.25 % (6-8-3-3-1) still has no row, and that gap is not closed here.
 
         // ── 5. Boundary element design ────────────────────────────
         val (beType, beRebar) = designBoundaryElements(input)
@@ -822,6 +840,14 @@ class ECPShearWall : ShearWallDesign {
         return WallShearEval(qu, qc, ECP2025WallShear.alphaC(hw, input.wallLength), hw / input.wallLength, muReq, cap)
     }
 
+    /** The ceiling the horizontal bars are held under: min(15 x the vertical bar, 200 mm) on an ordinary wall
+     *  (6-5-2-2-2), 200 mm on a ductile one (6-8-3-3-1/2). Read here by the layout and by the row that states the
+     *  ceiling, so the two cannot drift apart. */
+    internal fun horizontalSpacingCap(input: ShearWallInput): Double {
+        val vert = designVerticalReinforcement(input, 0.0, 0.0, 0.0).rebar
+        return if (input.wallType == WallType.ORDINARY) min(15.0 * vert.diameter, 200.0) else 200.0
+    }
+
     private fun designHorizontalReinforcement(
         input: ShearWallInput, shearRatio: Double = 0.0
     ): WallBarLayout {
@@ -829,7 +855,7 @@ class ECPShearWall : ShearWallDesign {
         val vert = designVerticalReinforcement(input, 0.0, 0.0, 0.0).rebar
         val ordinary = input.wallType == WallType.ORDINARY
         val minDia = if (ordinary) max(8.0, 0.25 * vert.diameter) else 10.0
-        val sMax = if (ordinary) min(15.0 * vert.diameter, 200.0) else 200.0
+        val sMax = horizontalSpacingCap(input)
         val minRatio = minHorizontalRatio(input)
         val reqPerM = max(minRatio, shearRatio) * bw * 1000.0   // mm2/m, both faces
         val (dia, s) = pickCurtain(reqPerM / 2.0, sMax, minDia, listOf(8.0) + SMALL_BAR_DIAMETERS)
