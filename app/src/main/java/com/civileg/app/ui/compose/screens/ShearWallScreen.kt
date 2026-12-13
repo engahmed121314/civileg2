@@ -574,6 +574,8 @@ fun ShearWallScreen(
                             // the label every other page exports under, and a private wording is a control no case
                             // can reach. Same for the DXF description below, which is why that button carries an icon.
                             label = stringResource(R.string.pdf_report),
+                            // The sweep's tag stays: the label is the shared one, and the tag is what a case presses.
+                            testTag = "shear_wall_export_pdf",
                             onClick = {
                                 scope.launch {
                                     val captureBitmap = try {
@@ -589,6 +591,7 @@ fun ShearWallScreen(
                         )
                         AppButton(
                             label = "DXF",
+                            testTag = "shear_wall_export_dxf",
                             onClick = { viewModel.exportToDxf(context) },
                             modifier = Modifier.weight(1f),
                             style = AppButtonStyle.Outline,

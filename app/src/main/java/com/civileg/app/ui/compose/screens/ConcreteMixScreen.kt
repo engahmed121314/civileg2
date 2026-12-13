@@ -433,6 +433,7 @@ fun ConcreteMixScreen(
 
                 AppButton(
                     label = "تصدير تقرير PDF برو (3 قطاعات)",
+                    testTag = "concrete_mix_export_pdf",
                     onClick = { viewModel.exportToPdf(context, slump = slumpValue) },
                     modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                     icon = Icons.Default.PictureAsPdf,

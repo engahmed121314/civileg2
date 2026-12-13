@@ -71,6 +71,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import com.civileg.app.R
 import com.civileg.app.domain.entities.ConcreteSectionProps
@@ -445,14 +446,17 @@ fun FrameWorkspaceScreen(
                         )
                         DropdownMenuItem(
                             text = { AppText(stringResource(R.string.frame_export_pdf)) },
+                            modifier = Modifier.testTag("frame_export_pdf_menu"),
                             onClick = { showMoreMenu = false; exportPdf() }
                         )
                         DropdownMenuItem(
                             text = { AppText(stringResource(R.string.frame_export_csv)) },
+                            modifier = Modifier.testTag("frame_export_csv_menu"),
                             onClick = { showMoreMenu = false; exportCsv() }
                         )
                         DropdownMenuItem(
                             text = { AppText(stringResource(R.string.frame_export_dxf)) },
+                            modifier = Modifier.testTag("frame_export_dxf_menu"),
                             onClick = { showMoreMenu = false; exportDxf() }
                         )
                     }
@@ -1563,21 +1567,22 @@ private fun FrameDataPanel(
                     .padding(horizontal = 8.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                ExportChip(stringResource(R.string.frame_export_pdf)) { onExportPdf() }
-                ExportChip(stringResource(R.string.frame_export_csv)) { onExportCsv() }
-                ExportChip(stringResource(R.string.frame_export_dxf)) { onExportDxf() }
+                ExportChip(stringResource(R.string.frame_export_pdf), { onExportPdf() }, testTag = "frame_export_pdf_chip")
+                ExportChip(stringResource(R.string.frame_export_csv), { onExportCsv() }, testTag = "frame_export_csv_chip")
+                ExportChip(stringResource(R.string.frame_export_dxf), { onExportDxf() }, testTag = "frame_export_dxf_chip")
             }
         }
     }
 }
 
 @Composable
-private fun RowScope.ExportChip(label: String, onClick: () -> Unit) {
+private fun RowScope.ExportChip(label: String, onClick: () -> Unit, testTag: String? = null) {
     Surface(
         modifier = Modifier
             .weight(1f)
             .height(34.dp)
-            .clickable { onClick() },
+            .clickable { onClick() }
+            .then(testTag?.let { Modifier.testTag(it) } ?: Modifier),
         color = FrameCanvasColors.lightChip,
         shape = RoundedCornerShape(8.dp)
     ) {
