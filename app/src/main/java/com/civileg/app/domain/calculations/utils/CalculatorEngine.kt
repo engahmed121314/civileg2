@@ -152,10 +152,10 @@ class CalculatorEngine @Inject constructor(
         val placementProblem: String? = null
     ) : Parcelable {
         val barString: String get() = when {
-            !placeable -> placementProblem ?: description
+            !placeable -> placementProblem ?: ReinforcementResult.NOT_DESIGNED
             numBars > 0 -> "${numBars}Ø${diameter}"
             spacing > 0 -> "${(1000/spacing).toInt()}Ø${diameter}/m'"
-            else -> description
+            else -> placementProblem ?: ReinforcementResult.NOT_DESIGNED
         }
         val area: Double get() = if (numBars > 0) numBars * PI * (diameter.toDouble() / 2.0).pow(2.0) else if (spacing > 0) (1000.0/spacing) * PI * (diameter.toDouble() / 2.0).pow(2.0) else 0.0
     }
@@ -3833,7 +3833,11 @@ class CalculatorEngine @Inject constructor(
 
     private fun parseBarSpec(spec: String, area: Double): ReinforcementBar {
         if (spec.isBlank() || spec.contains("None")) {
-            return ReinforcementBar(description = spec)
+            return ReinforcementBar(
+                description = spec,
+                placeable = false,
+                placementProblem = "the engine returned no bars for this row"
+            )
         }
         // Engine specs come in two shapes:
         //  - retaining wall: "3Φ28"          (count first)
@@ -3866,7 +3870,13 @@ class CalculatorEngine @Inject constructor(
             )
         }
         val numbers = Regex("\\d+(\\.\\d+)?").findAll(spec).map { it.value.toDouble() }.toList()
-        if (numbers.isEmpty()) return ReinforcementBar(description = spec)
+        if (numbers.isEmpty()) {
+            return ReinforcementBar(
+                description = spec,
+                placeable = false,
+                placementProblem = "the engine's bar spec holds no size or spacing that can be read"
+            )
+        }
         val dia = numbers[0].toInt().coerceIn(6, 32)
         val spacing = if (numbers.size > 1) numbers[1].coerceIn(50.0, 500.0) else 150.0
         return ReinforcementBar(
