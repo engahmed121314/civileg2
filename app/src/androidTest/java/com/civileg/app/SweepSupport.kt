@@ -389,13 +389,8 @@ object PageLabels {
         "stairs" to listOf("pdf_report"),
         "retaining_wall" to listOf("pdf_report"),
         "seismic" to listOf("pdf_report"),
-        "pile_foundation" to listOf("pile_pdf_report"),
-        "strip_foundation" to listOf("export_pdf"),
-        "raft_foundation" to listOf("export_pdf"),
         "strap_footing" to listOf("export_pdf"),
         "hordi_slab" to listOf("hordi_btn_export_pdf"),
-        // The wall page exports under the shared report label now (it carried sw_export_pdf, a page-local wording the
-        // artifact case could not match, so that case recorded a page with no export control at all).
         "shear_wall" to listOf("pdf_report"),
         "wall_opening" to listOf("wo_export_pdf"),
         "wind_load" to listOf("wind_calc_button"),
@@ -413,13 +408,9 @@ object PageLabels {
     )
 
     val pdfLiteral: Map<String, List<String>> = mapOf(
-        "flat_slab" to listOf("PDF Report"),          // PremiumActionButtons, ProfessionalComponents.kt
-        "waffle_slab" to listOf("Export PDF"),
-        // Both pages label their report button with the same literal, so they are named by that literal rather than by
-        // a string resource. The text is the page's own and is not rewritten here.
-        "wind_load" to listOf("تصدير تقرير PDF برو (3 قطاعات)"),
-        "concrete_mix" to listOf("تصدير تقرير PDF برو (3 قطاعات)"),
-        "post_tensioned" to listOf("PDF"),
+        // The one page left that labels its report button with a literal rather than the shared pdf_report string. The
+        // text is the page's own and is not rewritten here; every other page in the matrix now carries pdf_report, so
+        // its case falls through to that default instead of naming a page-local resource.
         "soil_structure" to listOf("\u062a\u0635\u062f\u064a\u0631 \u062a\u0642\u0631\u064a\u0631 PDF")
     )
 

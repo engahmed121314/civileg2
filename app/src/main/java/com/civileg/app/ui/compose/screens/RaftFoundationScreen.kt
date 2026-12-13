@@ -267,13 +267,13 @@ fun RaftFoundationScreen(
                 item {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AppButton(
-                            label = stringResource(R.string.export_pdf),
+                            label = stringResource(R.string.pdf_report),
                             onClick = { viewModel.exportToPdf(context) { file -> if (file != null) ExportUtils.openPdf(context, file) } },
                             // The artifact case matches this control by tag: the page's label is a string resource and
                             // the case's table keys it under another id, so a text matcher never found it.
                             modifier = Modifier.weight(1f).testTag("raft_pdf_report"), icon = Icons.Default.PictureAsPdf
                         )
-                        AppButton(label = "DXF", onClick = { viewModel.exportToDxf(context) }, modifier = Modifier.weight(1f).testTag("raft_dxf_export"), style = AppButtonStyle.Outline, fontWeight = FontWeight.Bold)
+                        AppButton(label = stringResource(R.string.drawing_export_dxf_desc), onClick = { viewModel.exportToDxf(context) }, modifier = Modifier.weight(1f).testTag("raft_dxf_export"), style = AppButtonStyle.Outline, fontWeight = FontWeight.Bold)
                     }
                 }
             }

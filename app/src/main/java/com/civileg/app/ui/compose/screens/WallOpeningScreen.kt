@@ -534,7 +534,7 @@ fun WallOpeningScreen(
 
                 item {
                     AppButton(
-                        label = stringResource(R.string.wo_export_pdf),
+                        label = stringResource(R.string.pdf_report),
                         onClick = {
                             viewModel.exportToPdf(
                                 context = context,

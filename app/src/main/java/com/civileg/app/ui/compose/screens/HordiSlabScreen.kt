@@ -607,7 +607,7 @@ fun HordiSlabScreen(
                     item {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             AppButton(
-                                label = stringResource(R.string.hordi_btn_export_pdf),
+                                label = stringResource(R.string.pdf_report),
                                 onClick = { viewModel.exportToPdf(context) { } },
                                 modifier = Modifier.weight(1f),
                                 enabled = !isExporting,
