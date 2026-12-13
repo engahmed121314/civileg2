@@ -1413,6 +1413,15 @@
     <string name="footing_inputs">مدخلات الأساس</string>
     <string name="footing_calc_steps">خطوات حساب القاعدة</string>
     <string name="footing_bbs_title">جدول حصر حديد القاعدة</string>
+    <string name="footing_method_title">طريقة التصميم والأساس المرجعي</string>
+    <string name="footing_method_body" formatted="false">تُصمم القاعدة المشتركة كعنصر واحد: ضغط تربة متوازن عند مركز مساحة القاعدة، انحناء طولي وعرضي، قص في اتجاه واحد وقص اختراق. الكود المصري 203 يستخدم محرك القاعدة المشتركة المخصص؛ وACI 318 وSBC 304 يمران عبر واجهة تصميم الأساسات المشتركة.</string>
+    <string name="footing_service_basis_warning">أساس حمل الخدمة غير معروف: لم يُعد تصميم المسقط ولا ضغط التربة</string>
+    <string name="footing_service_basis_body" formatted="false">هذه النتيجة المحفوظة لا تحمل حمل خدمة مُدخلاً Ps، لأنها حُفظت قبل وجود هذا الحقل. أدخل Ps ثم احسب مرة أخرى.</string>
+    <string name="footing_bbs_warning">جدول حديد التسليح: مبدئي - غير صالح للتصنيع</string>
+    <string name="footing_bbs_method_title">كيف تُؤخذ أطوال القطع</string>
+    <string name="footing_bbs_body_combined" formatted="false">الأسياخ السفلية تمتد بطول وعرض القاعدة ناقص الغطاء من الطرفين؛ والأسياخ العلوية تمتد بنفس الطول مع خطاف واحد بزاوية 90 درجة وذيل 12φ (الكود المصري 203-2025 جدول 4-7، المرجع التصميمي). بدون قوس انحناء، وبدون وصلة، وبدون قطع.</string>
+    <string name="footing_bbs_body_isolated" formatted="false">أطوال القطع على الرسم تستخدم جداول الخطاطيف والثنيات والوصلات في SBC 304-CR-2018 (جدول 25.3.1.5.1). بدون قوس انحناء، وبدون وصلة، وبدون قطع.</string>
+    <string name="footing_service_basis_title">أساس حمل الخدمة لهذه النتيجة المحفوظة</string>
     <string name="footing_boq_title">جدول كميات القاعدة</string>
     <string name="footing_allowable_pressure">ضغط التربة المسموح</string>
     <string name="footing_type_label">نوع القاعدة</string>

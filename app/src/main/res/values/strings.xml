@@ -1418,6 +1418,15 @@
     <string name="footing_inputs">Foundation Inputs</string>
     <string name="footing_calc_steps">Footing Calculation Steps</string>
     <string name="footing_bbs_title">Footing Bar Bending Schedule</string>
+    <string name="footing_method_title">Design method and basis</string>
+    <string name="footing_method_body" formatted="false">The combined footing is designed as one member: centroid-balanced soil pressure, longitudinal and transverse bending, one-way shear and punching shear. ECP 203 uses the dedicated combined-footing engine; ACI 318 and SBC 304 route through the shared footing design interface.</string>
+    <string name="footing_service_basis_warning">Service-load basis unknown: bearing and plan size are not redesigned</string>
+    <string name="footing_service_basis_body" formatted="false">This saved result carries no entered service load Ps, because it was saved before that input existed. Enter Ps and calculate again.</string>
+    <string name="footing_bbs_warning">Bar bending schedule: PRELIMINARY - not for fabrication</string>
+    <string name="footing_bbs_method_title">How the cutting lengths are taken</string>
+    <string name="footing_bbs_body_combined" formatted="false">Bottom bars run the footing length and width less cover at both ends; top bars run the same length plus one 90 degree hook with a 12 phi tail (ECP 203-2025 Table 4-7, the design reference). No bend arc, no lap, no cut-off.</string>
+    <string name="footing_bbs_body_isolated" formatted="false">Cutting lengths on the drawing use the SBC 304-CR-2018 hook, bend and lap tables (Table 25.3.1.5.1). No bend arc, no lap, no cut-off.</string>
+    <string name="footing_service_basis_title">Service-load basis of this saved result</string>
     <string name="footing_boq_title">Footing Bill of Quantities</string>
     <string name="footing_allowable_pressure">Allowable Pressure</string>
     <string name="footing_type_label">Footing Type</string>

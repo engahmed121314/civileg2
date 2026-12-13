@@ -2,6 +2,7 @@ package com.civileg.app.ui.compose.screens
 
 import androidx.compose.foundation.layout.fillMaxSize
 import com.civileg.app.ui.compose.components.SafetyChecksCard
+import com.civileg.app.ui.compose.components.common.BasisDisclosure
 import com.civileg.app.domain.calculations.base.FootingBarSpacingCeiling
 import com.civileg.app.domain.calculations.ecp.ECPFooting
 import com.civileg.app.ui.compose.components.cardRow
@@ -553,13 +554,9 @@ fun FootingScreen(
                             ResultRow(stringResource(R.string.column_estimated_cost), "Unavailable (no price basis)")
                             if (selectedType == CalculatorEngine.FootingType.COMBINED) {
                                 Spacer(Modifier.height(8.dp))
-                                AppText(
-                                    "Method: unified combined-footing design — centroid-balanced soil pressure, " +
-                                        "longitudinal and transverse bending, one-way and punching shear. " +
-                                        "ECP 203 uses the dedicated combined-footing engine; " +
-                                        "ACI 318 / SBC 304 route through the shared footing design interface.",
-                                    fontSize = 11.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                BasisDisclosure(
+                                    title = stringResource(R.string.footing_method_title),
+                                    body = stringResource(R.string.footing_method_body)
                                 )
                             }
                         }
@@ -568,10 +565,17 @@ fun FootingScreen(
 
                 if (!res.isCombined && res.serviceLoadKn == null) {
                     item {
-                        AppText(
-                            "Service-load basis unknown: this result has no entered service load Ps (saved before that input existed). Bearing and plan size are not redesigned. Enter Ps and calculate again.",
-                            fontSize = 12.sp, color = MaterialTheme.colorScheme.error
-                        )
+                        // The warning stays on the page; the paragraph that explains it does not.
+                        Column {
+                            AppText(
+                                stringResource(R.string.footing_service_basis_warning),
+                                fontSize = 12.sp, color = MaterialTheme.colorScheme.error
+                            )
+                            BasisDisclosure(
+                                title = stringResource(R.string.footing_service_basis_title),
+                                body = stringResource(R.string.footing_service_basis_body)
+                            )
+                        }
                     }
                 }
 
@@ -584,16 +588,17 @@ fun FootingScreen(
                 item {
                     // Bar bending schedule PRELIMINARY: cut lengths per SBC 304 tables on the drawing.
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        // The caveat that matters stays visible on one line; how the lengths were taken, which is
+                        // reference text, sits behind the fold.
                         AppText(
-                            if (res.isCombined)
-                                "Bar bending schedule: PRELIMINARY. Bottom bars run the footing length and width less cover at both ends; top bars run the same length plus one 90 degree hook with a 12 phi tail (ECP 203-2025 Table 4-7; the design reference). No bend arc, no lap, no cut-off. Not for fabrication."
-                            else
-                                "Bar bending schedule: PRELIMINARY. Cutting lengths on the drawing use the SBC 304-CR-2018 hook, bend and lap tables (Table 25.3.1.5.1). Not for fabrication.",
+                            stringResource(R.string.footing_bbs_warning),
                             fontSize = 12.sp, color = MaterialTheme.colorScheme.error
                         )
-                        AppText(
-                            BbsGenerator.footingNetLengthNote(res),
-                            fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                        BasisDisclosure(
+                            title = stringResource(R.string.footing_bbs_method_title),
+                            body = stringResource(
+                                if (res.isCombined) R.string.footing_bbs_body_combined else R.string.footing_bbs_body_isolated
+                            ) + " " + BbsGenerator.footingNetLengthNote(res)
                         )
                     }
                 }
