@@ -44,6 +44,18 @@ class PileWarningKindTest {
     }
 
     @Test
+    fun `a record carrying more kinds than warnings loses none of the warnings`() {
+        // Drift in the other direction: kinds longer than warnings. The extra kinds describe nothing, and every warning
+        // must still be printed - the rule iterates the warnings, so a surplus kind cannot hide one.
+        val (building, explanation) = partitionPileWarnings(
+            listOf("one"),
+            listOf(PileWarningKind.EXPLANATION, PileWarningKind.BUILDING)
+        )
+        assertEquals(emptyList<String>(), building)
+        assertEquals(listOf("one"), explanation)
+    }
+
+    @Test
     fun `an empty warning list partitions to two empty lists`() {
         val (building, explanation) = partitionPileWarnings(emptyList(), emptyList())
         assertEquals(emptyList<String>(), building)
