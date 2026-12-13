@@ -132,7 +132,7 @@ class ECPBeam : BeamDesign {
             val relief = max(floorSteel, min(minSteel, 1.3 * astRequired))
             astRequired = relief
             warnings.add(
-                "Minimum reinforcement applied per ECP 203-2025 4-2-1-2-ح item 1: Eq 4-9 on b x d, " +
+                "Minimum reinforcement applied per ECP 203-2025 4-2-1-2-h item 1: Eq 4-9 on b x d, " +
                     "the percentage floor on the gross area Ac = b x h"
             )
         }
@@ -662,7 +662,7 @@ class ECPBeam : BeamDesign {
         notes.add("As' (compression) = ${String.format("%.0f", AsPrime)} mm²")
         notes.add("Neutral axis depth c = ${String.format("%.1f", neutralAxisDepth)} mm")
         notes.add(CodeReference.ECP.BEAM_FLEXURE)
-        notes.add("ECP 203-2025 4-2-1-2-د: doubly reinforced")
+        notes.add("ECP 203-2025 4-2-1-2-d: doubly reinforced")
         
         return DoublyReinforcedResult(
             needsCompressionSteel = true,

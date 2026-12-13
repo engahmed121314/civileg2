@@ -423,7 +423,7 @@ class ECPFooting : FootingDesign {
 
         // 5. اختيار القضبان
         // Engine layout floor, 100 mm on centres. This is the engine's own layout value and not the code's rule:
-        // ECP 203-2025 §7-3-2-7-1 asks a CLEAR distance between adjacent bars, the greater of the largest
+        // ECP 203-2025 §7-3-3-1 asks a CLEAR distance between adjacent bars, the greater of the largest
         // bar diameter, the equivalent bundle diameter and 1.5 x the nominal maximum aggregate, so the code floor on
         // centres is that plus the bar diameter and it moves with the mix. Nothing on this path computes it yet: the
         // aggregate is not an input, so the clause is not applied here and the floor below is only a layout value.

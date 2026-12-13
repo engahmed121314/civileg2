@@ -112,6 +112,7 @@ object ConcreteFrameDesign {
             forcesFromEnvelope = envelope != null,
             isSafe = column.isSafe,
             warnings = column.warnings,
+            warningsEn = column.warningsEn,
             codeNotes = column.codeNotes,
             column = column
         )

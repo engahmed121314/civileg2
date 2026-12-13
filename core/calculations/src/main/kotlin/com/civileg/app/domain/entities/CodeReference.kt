@@ -9,7 +9,7 @@ object CodeReference {
     // === الكود المصري ECP 203 ===
     object ECP {
         // الأعمدة
-        const val COLUMN_AXIAL = "ECP 203-2025 4-2-1-3 (ج), Eq 4-12-a (valid for e <= max(0.05t, 20 mm))"
+        const val COLUMN_AXIAL = "ECP 203-2025 4-2-1-3 (c), Eq 4-12-a (valid for e <= max(0.05t, 20 mm))"
         const val COLUMN_REINFORCEMENT_MIN = "ECP 203-2025 Sec. 6-4-7 (a): ρmin = 0.80% of the required area, not below 0.60% of the actual area (applied to the gross area)"
         const val COLUMN_REINFORCEMENT_MAX = "ECP 203-2025 Sec. 6-4-7 (b): ρmax = 4% middle, 5% edge, 6% corner columns (8% only at laps)"
         const val COLUMN_TIES = "ECP 203-2025 Sec. 6-4-7 (g, h): tie spacing ≤ min(15 x smallest bar dia, 200 mm); tie dia ≥ max(8 mm, 1/4 largest bar dia)"
@@ -141,16 +141,16 @@ object CodeReference {
         const val TANK_HYDROSTATIC = "ACI 350-20: Liquid-Containing Structures (clause not verified)"
         
         // الهياكل المعدنية
-        const val STEEL_TENSION_MEMBER = "AISC 360-22: Chapter D (Tension Members) (clause not verified)"
-        const val STEEL_BEAM_FLEXURE = "AISC 360-22: Chapter F (Flexure) (clause not verified)"
-        const val STEEL_BEAM_SHEAR = "AISC 360-22: Chapter G (Shear) (clause not verified)"
-        const val STEEL_COLUMN_COMPRESSION = "AISC 360-22: Chapter E (Compression) (clause not verified)"
-        const val STEEL_COMBINED_STRESS = "AISC 360-22: Chapter H (Combined Forces) (clause not verified)"
-        const val STEEL_DEFLECTION = "AISC 360-22: Chapter L (Serviceability) (clause not verified)"
-        const val STEEL_BASE_PLATE = "AISC 360-22: Chapter J (Column Base Plates) (clause not verified)"
-        const val STEEL_BOLTED_CONNECTION = "AISC 360-22: Chapter J3 (Bolted Connections) (clause not verified)"
-        const val STEEL_WELDED_CONNECTION = "AISC 360-22: Chapter J2 (Welded Connections) (clause not verified)"
-        const val STEEL_BLOCK_SHEAR = "AISC 360-22: Section J4.3 (Block Shear) (clause not verified)"
+        const val STEEL_TENSION_MEMBER = "AISC 360: Chapter D (Tension Members) (clause not verified)"
+        const val STEEL_BEAM_FLEXURE = "AISC 360: Chapter F (Flexure) (clause not verified)"
+        const val STEEL_BEAM_SHEAR = "AISC 360: Chapter G (Shear) (clause not verified)"
+        const val STEEL_COLUMN_COMPRESSION = "AISC 360: Chapter E (Compression) (clause not verified)"
+        const val STEEL_COMBINED_STRESS = "AISC 360: Chapter H (Combined Forces) (clause not verified)"
+        const val STEEL_DEFLECTION = "AISC 360: Chapter L (Serviceability) (clause not verified)"
+        const val STEEL_BASE_PLATE = "AISC 360: Chapter J (Column Base Plates) (clause not verified)"
+        const val STEEL_BOLTED_CONNECTION = "AISC 360: Chapter J3 (Bolted Connections) (clause not verified)"
+        const val STEEL_WELDED_CONNECTION = "AISC 360: Chapter J2 (Welded Connections) (clause not verified)"
+        const val STEEL_BLOCK_SHEAR = "AISC 360: Section J4.3 (Block Shear) (clause not verified)"
         
         // الإطارات الخرسانية
         const val FRAME_FLEXURE = "ACI 318: Chapter 9 (Frame Members) (clause not verified)"

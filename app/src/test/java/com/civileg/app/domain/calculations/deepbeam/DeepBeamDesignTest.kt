@@ -253,8 +253,8 @@ class DeepBeamDesignTest {
         val wideSpacing = design.design(input(code = DeepBeamCode.ECP, providedStirrup = 157.0, spacing = 250.0))
         assertFalse(wideSpacing.checks.first { it.name == "Distributed steel spacing s" }.passed)
         assertTrue(
-            "the card says the ratio was chosen by grade: ${lowFy.notes}",
-            lowFy.notes.any { it.contains("chosen by grade") }
+            "the card says which steel-type branch the ratio came from: ${lowFy.notes}",
+            lowFy.notes.any { it.contains("print's mild-steel branch") && it.contains("cannot be represented") }
         )
     }
 
@@ -262,9 +262,9 @@ class DeepBeamDesignTest {
     fun `the grade note belongs to ECP alone`() {
         // SBC and ACI do not branch on a grade at all, so the sentence would be noise on their cards.
         val sbc = design.design(input(code = DeepBeamCode.SBC))
-        assertFalse(sbc.notes.any { it.contains("chosen by grade") })
+        assertFalse(sbc.notes.any { it.contains("cannot be represented") })
         val aci = design.design(input(code = DeepBeamCode.ACI))
-        assertFalse(aci.notes.any { it.contains("chosen by grade") })
+        assertFalse(aci.notes.any { it.contains("cannot be represented") })
     }
 
     // ── Validation ────────────────────────────────────────────────────
@@ -288,5 +288,24 @@ class DeepBeamDesignTest {
         assertThrows(IllegalArgumentException::class.java) {
             design.design(input(fcu = 0.0))
         }
+    }
+
+    @Test
+    fun webRatioNoteSaysWhichSteelTypeBranchItTookAndWhichOneThePageCannotRepresent() {
+        val mild = design.design(input(fy = 240.0))
+        val mildNote = mild.notes.first { it.contains("4-2-2-7-1") }
+        assertTrue(mildNote, mildNote.contains("0.0030 ratio is the print's mild-steel branch"))
+        assertTrue(mildNote, mildNote.contains("240 MPa is mild steel, plain round on this page's grade list"))
+        assertTrue(mildNote, mildNote.contains("A 240 MPa high-bond bar cannot be represented here"))
+        assertTrue(mildNote, mildNote.contains("فرع الصلب الأملس"))
+        assertTrue(mildNote, mildNote.contains("لا يمكن تمثيل قضيب 240 ميجاباسكال عالي الالتصاق"))
+        assertFalse(mildNote, mildNote.contains("high-bond branch"))
+
+        val highBond = design.design(input(fy = 400.0))
+        val highNote = highBond.notes.first { it.contains("4-2-2-7-1") }
+        assertTrue(highNote, highNote.contains("0.0025 ratio is the print's high-bond branch"))
+        assertTrue(highNote, highNote.contains("400 MPa is high-bond steel, deformed on this page's grade list"))
+        assertTrue(highNote, highNote.contains("فرع الصلب عالي الالتصاق"))
+        assertFalse(highNote, highNote.contains("mild-steel branch"))
     }
 }

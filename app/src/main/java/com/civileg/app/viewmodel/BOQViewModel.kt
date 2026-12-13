@@ -17,6 +17,8 @@ import javax.inject.Inject
 import kotlin.math.pow
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.utils.LocaleHelper
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @HiltViewModel
 class BOQViewModel @Inject constructor(
@@ -51,7 +53,7 @@ class BOQViewModel @Inject constructor(
         viewModelScope.launch {
             _isLoading.value = true
             try {
-                val items = boqWithUserPrices(generateBoqFromDesign(design, prices), design.userUnitPrices())
+                val items = boqWithUserPrices(generateBoqFromDesign(design, prices), withContext(Dispatchers.Default) { design.userUnitPrices() })
                 _elementBoqItems.value = items
                 _elementBoqTotal.value = items.sumOf { it.total }
             } catch (e: Exception) {
@@ -464,9 +466,9 @@ if (length > 0 && width > 0 && thickness > 0 && astX > 0 && astY > 0 && rebarDia
         viewModelScope.launch {
             _isLoading.value = true
             try {
-                val items = calculateElementBoq.calculateColumnBoq(
+                val items = withContext(Dispatchers.Default) { calculateElementBoq.calculateColumnBoq(
                     width, depth, height, reinforcementResult, prices
-                )
+                ) }
                 _elementBoqItems.value = items
                 _elementBoqTotal.value = items.sumOf { it.total }
             } catch (e: Exception) {
@@ -497,14 +499,14 @@ if (length > 0 && width > 0 && thickness > 0 && astX > 0 && astY > 0 && rebarDia
         viewModelScope.launch {
             _isLoading.value = true
             try {
-                val items = calculateElementBoq.calculateBeamBoq(
+                val items = withContext(Dispatchers.Default) { calculateElementBoq.calculateBeamBoq(
                     width = width, depth = depth, span = span,
                     bottomDiaMm = flexureResult.barDiameter, bottomCount = flexureResult.numberOfBars,
                     topDiaMm = topDiaMm, topCount = topCount,
                     stirrupDiaMm = shearResult.stirrupDiameter, stirrupLegs = stirrupLegs, stirrupSpacingMm = shearResult.stirrupSpacing,
                     prices = prices,
                     supportSpacingMm = supportSpacingMm, midSpacingMm = midSpacingMm, supportZoneMm = supportZoneMm
-                )
+                ) }
                 _elementBoqItems.value = items
                 _elementBoqTotal.value = items.sumOf { it.total }
             } catch (e: Exception) {
@@ -530,10 +532,10 @@ if (length > 0 && width > 0 && thickness > 0 && astX > 0 && astY > 0 && rebarDia
         viewModelScope.launch {
             _isLoading.value = true
             try {
-                val items = calculateElementBoq.calculateSlabBoq(
+                val items = withContext(Dispatchers.Default) { calculateElementBoq.calculateSlabBoq(
                     spanX, spanY, thickness, mainDia, mainSpacing,
                     distDia, distSpacing, cover, prices
-                )
+                ) }
                 _elementBoqItems.value = items
                 _elementBoqTotal.value = items.sumOf { it.total }
             } catch (e: Exception) {
@@ -560,11 +562,11 @@ if (length > 0 && width > 0 && thickness > 0 && astX > 0 && astY > 0 && rebarDia
         viewModelScope.launch {
             _isLoading.value = true
             try {
-                val items = calculateElementBoq.calculateFootingBoq(
+                val items = withContext(Dispatchers.Default) { calculateElementBoq.calculateFootingBoq(
                     length, width, thickness, concreteGrade,
                     astBottomX, astBottomY, rebarDia, rebarSpacingX, rebarSpacingY,
                     prices, excavationDepth, concreteCover
-                )
+                ) }
                 _elementBoqItems.value = items
                 _elementBoqTotal.value = items.sumOf { it.total }
             } catch (e: Exception) {
@@ -591,11 +593,11 @@ if (length > 0 && width > 0 && thickness > 0 && astX > 0 && astY > 0 && rebarDia
         viewModelScope.launch {
             _isLoading.value = true
             try {
-                val items = calculateElementBoq.calculateStairBoq(
+                val items = withContext(Dispatchers.Default) { calculateElementBoq.calculateStairBoq(
                     stairWidth, totalHeight, stairLength, slabThickness, waistThickness,
                     riserHeight, treadWidth, mainRebarArea, mainRebarDia, numMainBars,
                     stirrupDia, stirrupSpacing, prices
-                )
+                ) }
                 _elementBoqItems.value = items
                 _elementBoqTotal.value = items.sumOf { it.total }
             } catch (e: Exception) {
@@ -622,11 +624,11 @@ if (length > 0 && width > 0 && thickness > 0 && astX > 0 && astY > 0 && rebarDia
         viewModelScope.launch {
             _isLoading.value = true
             try {
-                val items = calculateElementBoq.calculateTankBoq(
+                val items = withContext(Dispatchers.Default) { calculateElementBoq.calculateTankBoq(
                     tankLength, tankWidth, tankHeight, wallThickness, baseThickness,
                     wallRebarDia, wallRebarSpacingH, wallRebarSpacingV,
                     baseRebarDia, baseRebarSpacing, prices, excavationDepth
-                )
+                ) }
                 _elementBoqItems.value = items
                 _elementBoqTotal.value = items.sumOf { it.total }
             } catch (e: Exception) {
@@ -653,13 +655,13 @@ if (length > 0 && width > 0 && thickness > 0 && astX > 0 && astY > 0 && rebarDia
         viewModelScope.launch {
             _isLoading.value = true
             try {
-                val items = calculateElementBoq.calculateRetainingWallBoq(
+                val items = withContext(Dispatchers.Default) { calculateElementBoq.calculateRetainingWallBoq(
                     wallLength, totalHeight, baseWidth, baseThickness,
                     stemTopThickness, stemBottomThickness,
                     mainRebarDia, verticalRebarSpacing,
                     horizontalRebarDia, horizontalRebarSpacing,
                     prices, excavationDepth, backfillLength
-                )
+                ) }
                 _elementBoqItems.value = items
                 _elementBoqTotal.value = items.sumOf { it.total }
             } catch (e: Exception) {
@@ -687,9 +689,9 @@ if (length > 0 && width > 0 && thickness > 0 && astX > 0 && astY > 0 && rebarDia
         viewModelScope.launch {
             _isLoading.value = true
             try {
-                val result = estimationEngine.estimateFullProject(
+                val result = withContext(Dispatchers.Default) { estimationEngine.estimateFullProject(
                     type, area, floors, hasBasement, factoryType, landPrice, expectedSellingPrice, currency
-                )
+                ) }
                 _estimationResult.value = result
             } catch (e: Exception) {
                 _estimationResult.value = null
@@ -704,7 +706,7 @@ if (length > 0 && width > 0 && thickness > 0 && astX > 0 && astY > 0 && rebarDia
         viewModelScope.launch {
             _isLoading.value = true
             try {
-                val result = estimationEngine.estimateApartmentFinishingPro(area, currency)
+                val result = withContext(Dispatchers.Default) { estimationEngine.estimateApartmentFinishingPro(area, currency) }
                 _estimationResult.value = result
             } catch (e: Exception) {
                 _estimationResult.value = null
@@ -718,7 +720,7 @@ if (length > 0 && width > 0 && thickness > 0 && astX > 0 && astY > 0 && rebarDia
     fun estimateSpecificItem(name: String, qty: Double, price: Double, currency: String = "EGP") {
         viewModelScope.launch {
             _isLoading.value = true
-            _estimationResult.value = estimationEngine.estimateSpecificItem(name, qty, price, currency)
+            _estimationResult.value = withContext(Dispatchers.Default) { estimationEngine.estimateSpecificItem(name, qty, price, currency) }
             _isLoading.value = false
         }
     }

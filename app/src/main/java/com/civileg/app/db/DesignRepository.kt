@@ -592,6 +592,9 @@ class DesignRepository @Inject constructor(
         result: Any,
         designCode: String,
         steelFy: Double = 355.0,
+        // The settings the design was computed with, as FrameSettingsCodec.encode writes them. Null only for a
+        // caller that has none to state; the reader then reports the settings as missing instead of assuming them.
+        settingsJson: String? = null,
         // The record's verdict, derived from the members by the caller (FrameAnalysisResult.frameVerdict): the store
         // does not invent one. "verdict" in inputData is what DesignAssessment reads back.
         isSafe: Boolean,
@@ -609,6 +612,10 @@ class DesignRepository @Inject constructor(
             put("dimensions", gson.toJson(dimensions))
             put("steelFy", steelFy)
             put("verdict", verdict)
+            // A record states the settings it was computed with, so reopening it cannot silently substitute the
+            // session's. Rows written before this key existed do not carry it, and loadFrameDesign reports those
+            // as missing rather than filling them with today's defaults.
+            settingsJson?.let { put(FrameSettingsCodec.KEY, JSONObject(it)) }
         }.toString()
         val designId = saveGeneralDesign(
             projectId = projectId,

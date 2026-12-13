@@ -21,6 +21,7 @@ import kotlinx.coroutines.launch
 import java.io.File
 import javax.inject.Inject
 import com.civileg.app.utils.LocaleHelper
+import kotlinx.coroutines.withContext
 
 @HiltViewModel
 class HordiSlabViewModel @Inject constructor(
@@ -139,7 +140,7 @@ class HordiSlabViewModel @Inject constructor(
                     ", main bar ${mainDia.toInt()} mm " +
                     (if (cardMain != null) "(joist review input)" else "(default, no main bar diameter entered)")
                 val designer: HordiSlabDesign = CalculationFactory.getHordiSlabDesign(code)
-                val result = designer.designHordiSlab(
+                val result = withContext(Dispatchers.Default) { designer.designHordiSlab(
                     fcu = fcu,
                     fy = fy,
                     ribWidth = ribWidth,
@@ -156,7 +157,7 @@ class HordiSlabViewModel @Inject constructor(
                     barBondClass = barBondClass,
                     supportCondition = supportCondition,
                     loadingApplicability = loadingApplicability
-                )
+                ) }
                 val frozenResult = result.copy(warnings = result.warnings.toList(), codeNotes = result.codeNotes.toList() + diaNote)
                 if (calculatedCase.complete(ticket, input, frozenResult)) _result.value = frozenResult
             } catch (e: kotlinx.coroutines.CancellationException) {

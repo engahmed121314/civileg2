@@ -66,7 +66,7 @@ object ColumnMomentReview {
             assessed = true,
             reason = null,
             basis = ("Biaxial bending: ECP 203-2025 6-4-6 load contour, Eq [6-47]: " +
-                "(Mx/M'x)^%.2f + (My/M'y)^%.2f = %.3f <= 1, alpha_c = %.2f from Table 6-12-ج at Pu,applied/Pu = %.2f, " +
+                "(Mx/M'x)^%.2f + (My/M'y)^%.2f = %.3f <= 1, alpha_c = %.2f from Table 6-12-c at Pu,applied/Pu = %.2f, " +
                 "the row at the largest tabulated ratio not above the demand (the table carries no interpolation and none is applied)" +
                 " / العزم ثنائي الاتجاه: كنتور الحمل 6-4-6 من الكود المصري 203-2025، المعادلة [6-47]: " +
                 "(Mx/M'x)^%.2f + (My/M'y)^%.2f = %.3f ≤ 1، وalpha_c = %.2f من جدول 6-12-ج عند Pu,applied/Pu = %.2f، " +

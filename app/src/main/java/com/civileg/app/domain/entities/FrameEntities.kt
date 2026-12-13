@@ -345,6 +345,10 @@ data class FrameColumnDesign(
     val axialCapacityKn: Double = 0.0,
     val axialUtilization: Double = 0.0,
     val axialAssessed: Boolean = false,      // ECP Eq 4-12-a holds only for e <= max(0.05t, 20 mm)
+    // What the axial row states when the check did not hold: the eccentricity against its own limit, so the card names
+    // the two numbers instead of a bare verdict. 0 = the values were not derived (no axial demand, or no section).
+    val axialEccentricityMm: Double = 0.0,
+    val axialEccentricityLimitMm: Double = 0.0,
     val pmUtilization: Double = 0.0,
     val shearKn: Double = 0.0,
     val shearCapacityKn: Double = 0.0,
@@ -373,7 +377,14 @@ data class FrameColumnDesign(
     val maddOutOfPlaneKnM: Double = 0.0,
     val outOfPlaneNote: String = "",
     val codeNotes: List<String> = emptyList(),
+    /** The display (Arabic) side of the warnings, which is what the page prints. */
     val warnings: List<String> = emptyList(),
+    /**
+     * The English twin of [warnings], index-parallel with it: the sheets are English-only and the page is not, so a
+     * warning composed bilingually keeps both sides from the moment it is built (see Warn in WarningText.kt).
+     * Empty on a result built before the pair existed, and the export then prints [warnings] as it always did.
+     */
+    val warningsEn: List<String> = emptyList(),
     val isSafe: Boolean = false
 ) : Parcelable
 
@@ -414,6 +425,8 @@ data class ConcreteMemberDesignResult(
     // it is not green. A result that was never asked whether it is safe must not print as safe.
     val isSafe: Boolean = false,
     val warnings: List<String> = emptyList(),
+    /** The English twin of [warnings], index-parallel with it; empty when the result has no bilingual pair. */
+    val warningsEn: List<String> = emptyList(),
     val codeNotes: List<String> = emptyList(),
     // Present when the member was designed by the column route; the beam fields above (top/bottom bars, rho_min on b*d)
     // then carry the column's own numbers and the card and exports print the column rows instead.
@@ -451,6 +464,13 @@ data class SteelMemberDesignResult(
     val forcesFromEnvelope: Boolean = false,
     // No verdict by omission, same as the concrete result: both construction sites pass this from their own utilizations.
     val isSafe: Boolean = false,
+    // False when a check the member's type requires could not run (no buckling length for a compression member) or when the
+    // member is not of a type this route designs (a beam whose axial demand makes it a beam-column). The card and the sheet
+    // then print the reason instead of a verdict, so no member reads as passed on a check that did not run.
+    val assessed: Boolean = false,
+    val reason: String = "",
+    // The effective buckling length the compression check used, in mm. 0 = no compression check ran for this member.
+    val klMm: Double = 0.0,
     val warnings: List<String> = emptyList(),
     val codeNotes: List<String> = emptyList()
 ) : Parcelable

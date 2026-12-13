@@ -177,8 +177,9 @@ class ExportManager(private val context: Context) {
         incompleteReview: Boolean = false,
         includeDiagnosticDrawing: Boolean = false,
         assessmentPending: Boolean = false,
-        /** FALSE when the engine behind this report runs none of the default slab calculation steps. */
-        defaultCalculationSteps: Boolean = true
+        /** The fixed per-report-type derivation, OFF unless a caller asks for it: a report whose engine wrote no
+         *  steps prints no methodology section rather than a canned list that belongs to no run. */
+        defaultCalculationSteps: Boolean = false
     ): ExportBundle {
         val pdfFile = try {
             ProfessionalEnglishPdfReporter.generateReportLegacy(

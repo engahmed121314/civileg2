@@ -265,7 +265,7 @@ class ECPDoublyReinforcedBeam {
         }
 
         // ========== DOUBLY REINFORCED DESIGN ==========
-        warnings.add("K > K_bal: Compression steel required per ECP 203-2025 4-2-1-2-د")
+        warnings.add("K > K_bal: Compression steel required per ECP 203-2025 4-2-1-2-d")
 
         // Check d - d' for effective compression steel action
         val leverArmExcess = d - dPrime

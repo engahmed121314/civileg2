@@ -17,6 +17,10 @@ import com.civileg.app.shared.reporting.PdfDrawingGenerator
 import com.civileg.app.utils.SettingsManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import java.io.File
 import android.graphics.Bitmap
@@ -154,6 +158,10 @@ class ColumnViewModel @Inject constructor(
     val uiState: StateFlow<ColumnUiState> = _uiState.asStateFlow()
 
     private val _errorMessage = MutableLiveData<String?>()
+
+    // The rows belong to the design on screen, not to the fields under the editor: produced once per solve, on the compute dispatcher.
+    private val _boqRows = MutableStateFlow<List<com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter.BoqRow>>(emptyList())
+    val boqRows: StateFlow<List<com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter.BoqRow>> = _boqRows
     val errorMessage: LiveData<String?> = _errorMessage
     
     init {
@@ -494,7 +502,9 @@ class ColumnViewModel @Inject constructor(
                         rebarFit = fit, rebarChoiceNote = note
                     )
                 }
+                _boqRows.value = withContext(Dispatchers.Default) { runCatching { com.civileg.app.domain.calculations.utils.BoqEstimator.columnRows(res, h, "C1") }.getOrDefault(emptyList()) }
             } catch (e: Exception) {
+                _boqRows.value = emptyList()  // a failed solve must not leave the last design's rows standing
                 _uiState.update { it.copy(result = null, snapshot = null, validationReport = null, errors = listOf(e.message ?: "Error")) }
                 _errorMessage.value = LocaleHelper.errorText("خطأ في حساب العمود: ", "Column calculation error: ", e.message)
             }

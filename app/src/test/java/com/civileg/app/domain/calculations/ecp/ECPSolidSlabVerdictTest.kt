@@ -12,7 +12,7 @@ class ECPSolidSlabVerdictTest {
     private val engine = CalculatorEngine(mockk(relaxed = true))
 
     private fun solve(t: Double, exposure: Int = 1, confirmed: Boolean, fcu: Double = 25.0) = engine.designSlab(
-        lx = 4.0, ly = 5.0, deadLoad = 2.5, liveLoad = 3.0, fcu = fcu, fy = 400.0, ts = t, preferredDiameter = 12,
+        lxM = 4.0, lyM = 5.0, deadLoad = 2.5, liveLoad = 3.0, fcu = fcu, fy = 400.0, ts = t, preferredDiameter = 12,
         code = DesignCode.ECP, exposureClass = exposure, deflectionConditionsConfirmed = confirmed
     )
 

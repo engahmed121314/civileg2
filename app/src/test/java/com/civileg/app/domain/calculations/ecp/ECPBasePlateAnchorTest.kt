@@ -43,6 +43,28 @@ class ECPBasePlateAnchorTest {
         assertEquals(72.10, designer.calculateBoltShearCapacity(20.0, 800.0, DesignCode.ECP), 0.05)
     }
 
+    @Test
+    fun `the anchor result carries the basis its capacities are computed on`() {
+        // The plan and the PDF print the capacities; the sentence naming 8.10.6 and the 0.85 travels on the anchor
+        // result so they can print it too. The capacity itself is unchanged by this: 120.16 kN, the same number as
+        // the test above.
+        // BoltGrade is declared inside SteelBasePlateDesign's companion object, so the qualified name carries
+        // .Companion. - the same reference CorrectedEquationsTest uses for GRADE_4_6.
+        val grade88 = concentricInput(4).copy(
+            boltGrade = SteelBasePlateDesign.Companion.BoltGrade.GRADE_8_8
+        )
+        val ecp = designer.designConcentricBasePlate(grade88, DesignCode.ECP)
+        assertEquals(1, ecp.anchorBolts.notes.size)
+        assertTrue("the note names the clause", ecp.anchorBolts.notes[0].contains("8.10.6"))
+        assertTrue("the note names the factor", ecp.anchorBolts.notes[0].contains("0.85"))
+        assertEquals(120.16, ecp.anchorBolts.tensionCapacity, 0.05)
+
+        // On the AISC basis no reduction is applied, so no basis note is stated.
+        val aci = designer.designConcentricBasePlate(grade88, DesignCode.ACI)
+        assertTrue(aci.anchorBolts.notes.isEmpty())
+        assertEquals(141.37, aci.anchorBolts.tensionCapacity, 0.05)
+    }
+
     // ── The anchor bolt count is an input, never a design result ───────────────
     // The eccentric path used to infer the count from the eccentricity (8 above 200 mm,
     // 6 above 100 mm, otherwise 4) and the pocket path hardcoded 4. Both are gone: the

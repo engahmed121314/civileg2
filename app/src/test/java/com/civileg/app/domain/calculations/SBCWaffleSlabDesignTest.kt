@@ -1,9 +1,9 @@
 package com.civileg.app.domain.calculations
 
+import com.civileg.app.domain.calculations.base.WaffleHeadCalc
 import com.civileg.app.domain.calculations.base.WaffleSlabDesign
 import com.civileg.app.domain.calculations.base.WaffleSlabDesign.WaffleSlabInput
 import com.civileg.app.domain.calculations.base.WaffleSlabDesign.RibDesignResult
-import com.civileg.app.domain.calculations.base.WaffleSlabDesign.SolidHeadDesignResult
 import com.civileg.app.domain.calculations.base.WaffleSlabDesign.PunchingShearCheck
 import com.civileg.app.domain.calculations.sbc.SBCWaffleSlabDesign
 import com.civileg.app.domain.entities.DesignCode
@@ -32,7 +32,7 @@ class SBCWaffleSlabDesignTest {
         // phi vc = 0.75 x 1.6167 x 2824 x 306 / 1000 = 1047.8 kN (phi from Table 21.2.1)
         // Vu = 500 kN; the critical section lies inside the head (1200 >= 400 + 306 = 706 mm);
         // utilization = 500 / 1047.8 = 0.4772, a pass on that check alone.
-        val p = engine.checkPunchingShear(30.0, 420.0, 1200.0, 400.0, 500.0, 500.0, 350.0)
+        val p = WaffleHeadCalc.punching(WaffleHeadCalc.Code.SBC_ACI, 30.0, 1200.0, 400.0, 350.0, maxOf(500.0, 500.0))
         assertEquals(1047.8, p.vc, 0.5)
         assertEquals(0.4772, p.utilizationRatio, 1e-3)
         assertTrue(p.isSafe)

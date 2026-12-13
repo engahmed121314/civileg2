@@ -157,7 +157,7 @@ class ECPTank : TankDesign {
                 "The base is designed as a floor slab carried on the four wall lines, the model the tank design notes print; a base bearing on soil has no sourced model in the references held, so the app does not judge the base",
                 notAssessed = true
             ))
-            codeNotes.add("Exposure: water-retaining tank = Section 3 (ECP 203-2025 Table 4-11 item ج); seawater/aggressive exposure (Section 4) is not modelled")
+            codeNotes.add("Exposure: water-retaining tank = Section 3 (ECP 203-2025 Table 4-11 item c); seawater/aggressive exposure (Section 4) is not modelled")
         } else {
             safetyChecks.add(TankSafetyCheck(
                 "Circular Tank Method", 0.0, 1.0, "-", false,
@@ -343,7 +343,6 @@ class ECPTank : TankDesign {
             spacing = spacing,
             warnings = warnList.map { it.display },
             codeNotes = codeNotes,
-            description = "V: ${barsPerMeter}Ø${barDiameter.toInt()}@${spacing.toInt()}mm, H: ${hBarsPerMeter}Ø${hBarDia.toInt()}@${hSpacing.toInt()}mm"
         )
     }
 
@@ -444,7 +443,6 @@ class ECPTank : TankDesign {
             spacing = hoopSpacing,
             warnings = warnList.map { it.display },
             codeNotes = codeNotes,
-            description = "Hoop (2 layers, each): ${hoopBarsPerMeter}Ø${hoopBarDia.toInt()}@${hoopSpacing.toInt()}mm, Vert: ${vertBarsPerMeter}Ø${vertBarDia.toInt()}@${vertSpacing.toInt()}mm"
         )
     }
 
@@ -538,7 +536,6 @@ class ECPTank : TankDesign {
             spacing = spacing,
             warnings = warnList.map { it.display },
             codeNotes = codeNotes,
-            description = "${barsPerMeter}Ø${barDiameter.toInt()} @ ${spacing.toInt()}mm (each way)"
         )
     }
 
@@ -674,7 +671,6 @@ class ECPTank : TankDesign {
             spacing = des.spacing,
             warnings = warnList.map { it.display },
             codeNotes = codeNotes,
-            description = "${barsPerMeter}Ø${des.dia.toInt()} @ ${des.spacing.toInt()}mm (each way)"
         )
     }
 

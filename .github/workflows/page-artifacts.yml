@@ -22,7 +22,7 @@ on:
   workflow_dispatch:
     inputs:
       page:
-        description: 'Page id from the matrix (e.g. stair). "all" or empty runs every page.'
+        description: 'Page id from the matrix: stairs, footing, seismic, beam, column, slab, strip, raft, strap_footing, pile, retaining_wall, shear_wall, tank, steel, hordi_slab, flat_slab, waffle_slab, post_tensioned, frame, wind_load, concrete_mix. "all" or empty runs every page.'
         required: false
         default: 'all'
         type: string
@@ -55,7 +55,7 @@ jobs:
           # One list, one place. A page id here must also have a branch in PageArtifactTest.page(),
           # and it must be the app's own route (Screen.kt) so the artifact, the sweep's pageId and the
           # row that closes all carry one name: stairs, footing, beam, column, slab, flat_slab, ...
-          PAGES="stairs footing seismic beam column slab strip raft strap_footing pile retaining_wall shear_wall tank steel hordi_slab flat_slab waffle_slab post_tensioned frame"
+          PAGES="stairs footing seismic beam column slab strip raft strap_footing pile retaining_wall shear_wall tank steel hordi_slab flat_slab waffle_slab post_tensioned frame wind_load concrete_mix"
           REQ="${REQUESTED:-all}"
           if [ -z "$REQ" ] || [ "$REQ" = "all" ]; then
             LIST="$PAGES"
@@ -92,6 +92,12 @@ jobs:
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
+        with:
+          # No transforms cache: a stale instrumented bcprov-jdk18on 1.85 entry failed every Gradle
+          # invocation at configuration, on every branch and on master. See the commit that added this.
+          gradle-home-cache-excludes: |
+            caches/*/transforms
+            caches/transforms-*
 
       - name: Build the app and the instrumentation APK
         run: ./gradlew assembleFreeDebugAndroidTest --no-daemon --stacktrace
@@ -116,6 +122,12 @@ jobs:
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
+        with:
+          # No transforms cache: a stale instrumented bcprov-jdk18on 1.85 entry failed every Gradle
+          # invocation at configuration, on every branch and on master. See the commit that added this.
+          gradle-home-cache-excludes: |
+            caches/*/transforms
+            caches/transforms-*
 
       # The sheet checker reads the exported PDF through pdftotext, and the runner image does not
       # guarantee it. Without it the checker exits 2 ("cannot read") and the run used to go green
@@ -181,7 +193,7 @@ jobs:
         if: always()
         run: |
           OUT="app/build/page-artifacts/${{ matrix.page }}"
-          for f in result.txt failures.txt 08-fields.txt 08-direction.txt 06-input-change.txt 04-overlaps.txt 03-drawing.txt 02-report.txt; do
+          for f in result.txt failures.txt 08-fields.txt 08-direction.txt 06-input-change.txt 04-clause-shape.txt 04-clause-shape-cross.txt 04-overlaps.txt 03-drawing.txt 02-report.txt; do
             echo "::group::page ${{ matrix.page }} $f"
             if [ -s "$OUT/$f" ]; then cat "$OUT/$f"; else echo "(absent or empty)"; fi
             echo "::endgroup::"
@@ -210,6 +222,23 @@ jobs:
             exit 1
           fi
           command -v pdftotext >/dev/null || { echo "::error::pdftotext is missing: the PDF cannot be read"; exit 1; }
+          # The shape of a clause label and of a bar callout, on the same two files. A clause whose item
+          # letter was dropped reads "4-2-1-3 ()" on the paper, and a callout whose diameter went missing
+          # reads "3214 @ 250mm"; both are indistinguishable from a typo to the engineer reading it, and
+          # both are found by shape rather than by looking for the characters that went missing. Exit 4
+          # means a problem was named; the file says which line.
+          python3 tools/ci/check-clause-shape.py --require-callouts 0 "$OUT/02-report.pdf" 2>&1 | tee "$OUT/04-clause-shape.txt"
+          SHAPE=${PIPESTATUS[0]}
+          echo "clause-shape exit=$SHAPE (0 clean, 4 a clause label lost its shape, 2 a file could not be read)"
+          if [ "$SHAPE" -ne 0 ]; then
+            echo "::error::page ${{ matrix.page }}: a clause label or a bar callout lost its shape: see 04-clause-shape.txt"
+            exit 1
+          fi
+          # The same check across the two files: every diameter the DXF prints must appear in the PDF.
+          # Reported, not fatal yet - no page has run it, and a page whose drawing reaches the PDF as a
+          # bitmap has no text callout to match, so it has to be read once across all pages before it can
+          # gate anything. The file says what it found either way.
+          python3 tools/ci/check-clause-shape.py --require-callouts 0 --dxf "$OUT/03-drawing.dxf" "$OUT/02-report.pdf" 2>&1 | tee "$OUT/04-clause-shape-cross.txt" || true
           python3 tools/ci/check-sheet-overlaps.py "$OUT/02-report.pdf" "$OUT/03-drawing.dxf" 2>&1 | tee "$OUT/04-overlaps.txt"
           CODE=${PIPESTATUS[0]}
           echo "checker exit=$CODE (0 clean, 1 text stacked on text, 2 a file could not be read)"
@@ -280,6 +309,61 @@ jobs:
           fi
           pdftoppm -r 110 -png -l 12 "$OUT/02-report.pdf" "$OUT/02-report-page"
           ls -l "$OUT"/02-report-page*.png
+
+      # A page's required strings are declared by its case and checked here as well as on the device, because the
+      # report's text only exists after pdftotext reads the PDF back. Two lists, because the two surfaces owe
+      # different words: 07-required-strings.txt is what the page must show in the language it is showing, and
+      # 07-required-report-strings.txt is what the English-only report must print. The footing case declares the
+      # sentence that says its punching check covers an interior column only - the engine wrote it and the result
+      # type the page received could not carry it, so both surfaces printed nothing and every structural check
+      # stayed green. A string a case requires is a verdict, not a warning.
+      - name: Check the required strings
+        if: always()
+        run: |
+          set -uo pipefail
+          OUT="app/build/page-artifacts/${{ matrix.page }}"
+          MISSING=$(mktemp)
+          check_list() {
+            list="$1"; file="$2"
+            [ -s "$list" ] || return 0
+            while IFS= read -r s; do
+              [ -n "$s" ] || continue
+              case "$s" in \#*) continue ;; esac
+              if [ ! -s "$OUT/$file" ]; then
+                printf '%s is missing or empty, so this string could not be read: %s\n' "$file" "$s" >> "$MISSING"
+              elif ! grep -qF -- "$s" "$OUT/$file"; then
+                printf '%s does not print: %s\n' "$file" "$s" >> "$MISSING"
+              fi
+            done < "$list"
+          }
+          check_list "$OUT/07-required-strings.txt" 01-page.txt
+          check_list "$OUT/07-required-report-strings.txt" 02-report.txt
+          if [ -s "$MISSING" ]; then
+            echo "::error::page ${{ matrix.page }} does not print a string its case requires:"
+            cat "$MISSING"
+            exit 1
+          fi
+          if [ -s "$OUT/07-required-strings.txt" ] || [ -s "$OUT/07-required-report-strings.txt" ]; then
+            echo "required strings: every declared string is in the file it is owed by"
+          else
+            echo "page ${{ matrix.page }} declares no required strings"
+          fi
+
+      # The source guard cannot see Arabic that arrives as DATA, and it cannot see the produced file at
+      # all. Both holes were live in one beam DXF export: a whole Arabic heading printed inside an
+      # English sheet, and a clause cited as 4-2-1-2-<Arabic letter>, both as \U+XXXX escapes in TEXT
+      # records, which a terminal shows as an escape and a render shows as a glyph. So the produced
+      # files are read here, on the page that just produced them.
+      - name: No Arabic prose in the produced exports
+        if: always()
+        run: |
+          set -uo pipefail
+          OUT="app/build/page-artifacts/${{ matrix.page }}"
+          if [ ! -d "$OUT" ]; then
+            echo "::error::page ${{ matrix.page }} produced no output directory to read"
+            exit 1
+          fi
+          python3 tools/guards/no_arabic_in_produced_exports.py "$OUT"
 
       - name: Upload the page artifact
         if: always()

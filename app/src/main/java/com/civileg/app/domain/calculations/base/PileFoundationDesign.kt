@@ -95,6 +95,8 @@ data class PileCapResult(
     val reinforcementAlongY: RebarDetail? = null,
     /** Plain notes on what the cap design did and did not check. */
     val notes: List<String> = emptyList(),
+    /** One kind per line of [notes], by position, stated where the line is written. Empty on a record saved before it. */
+    val warningKinds: List<com.civileg.app.domain.PileWarningKind> = emptyList(),
     /** Punching of the governing pile through the cap (stress and capacity in MPa); capacity 0 when no pile is in compression. */
     val pilePunchingOk: Boolean = true,
     val pilePunchingStress: Double = 0.0,

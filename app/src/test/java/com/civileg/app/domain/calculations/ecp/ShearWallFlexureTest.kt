@@ -98,6 +98,9 @@ class ShearWallFlexureTest {
         for (ez in listOf(0.0, 600.0)) {
             val r = engine.designWall(ShearWallInput(wallType = WallType.SPECIAL, wallLength = 4000.0, wallThickness = 300.0, endZoneLength = ez))
             assertTrue(r.unassessed.any { it.startsWith("Flexure") })
+            // none {} is true of an empty list: a ductile wall still emits its cross-ties row (ECPShearWall.kt:278),
+            // so the absence below is asserted of a wall that produced output.
+            assertTrue("the ductile wall must emit its own rows: ${r.safetyChecks.map { it.name }}", r.safetyChecks.isNotEmpty())
             assertTrue(r.safetyChecks.none { it.name.startsWith("Flexure") })
             assertTrue(r.neutralAxisDepth.isNaN())
         }

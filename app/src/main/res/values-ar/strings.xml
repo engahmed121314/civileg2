@@ -1187,6 +1187,8 @@
     <string name="frame_result_sum">Σ</string>
     <string name="frame_start_title">ابدأ إطاراً</string>
     <string name="frame_start_subtitle">كل قالب يوضح النموذج الذي سينشئه. عدّل ما تشاء بعد ذلك من تبويبي العقد والأحمال.</string>
+    <string name="frame_start_place_first">ابدأ بإضافة أول عضو</string>
+    <string name="frame_start_or_template">أو ابدأ من قالب جاهز</string>
     <string name="frame_start_portal">بورتال دور واحد</string>
     <string name="frame_start_portal_format">البحر %1$s م، ارتفاع العمود %2$s م، %3$s كN/م على الكمرة.</string>
     <string name="frame_start_two_story">بورتال دورين</string>
@@ -1255,6 +1257,9 @@
     <string name="pdf_report">تقرير PDF</string>
     <string name="beam_drawing_subtitle">تفاصيل التسليح</string>
     <string name="view_all">عرض الكل</string>
+    <string name="footing_view_column">قطاع العمود</string>
+    <string name="footing_view_dowel">سيخ الربط</string>
+    <string name="footing_view_excavation">الحفر</string>
     <string name="drawing_view_all">الكل</string>
     <string name="drawing_view_longitudinal">قطاع طولي</string>
     <string name="drawing_view_cross_section">قطاع عرضي</string>
@@ -2062,6 +2067,7 @@
 
     <!-- Steel Design Module -->
     <string name="steel_design_connection">تصميم الوصلة</string>
+    <string name="steel_design_basis">الأساس التصميمي</string>
     <string name="steel_bolted_results">نتائج الوصلة بالمسامير</string>
     <string name="steel_total_capacity">المقاومة الكلية (φRn)</string>
     <string name="steel_welded_results">نتائج الوصلة باللحام</string>
@@ -2612,6 +2618,7 @@
     <!-- Shared field validation -->
     <string name="validation_required">مطلوب: أدخل قيمة</string>
     <string name="validation_not_number">ليس رقمًا صالحًا</string>
+    <string name="validation_malformed_grouping">فاصل الآلاف يجب أن يجمع ثلاثة أرقام: اكتب 1,250 أو 1250</string>
     <string name="validation_must_be_positive">يجب أن يكون رقمًا أكبر من الصفر</string>
     <string name="validation_must_not_be_negative">يجب أن يكون صفرًا أو أكثر</string>
     <string name="validation_must_be_whole">يجب أن يكون عددًا صحيحًا</string>
@@ -2658,6 +2665,9 @@
     <string name="steel_err_weld_size">أدخل مقاس اللحام (أكبر من الصفر) قبل تصميم اللحام.</string>
     <string name="steel_err_weld_length">أدخل طول اللحام (أكبر من الصفر) قبل تصميم اللحام.</string>
     <string name="seismic_stability_title">استقرار المبنى والإزاحة الطابقية</string>
+    <string name="seismic_stability_roof_only_title">الإزاحة النسبية بين الأدوار والاستقرار</string>
+    <string name="seismic_roof_displacement_estimate">إزاحة القمة (تقدير بنموذج المذبذب المكافئ)</string>
+    <string name="seismic_drift_needs_analysis">فحص الإزاحة النسبية بين الأدوار (ECP 201 المعادلات 8-30 و8-31 و8-32؛ SBC 301 البند 12.8.6 والمعادلة 12-26 والجدول 12-8) وتأثير P-delta (البند 12.8.7) يحتاجان إزاحتي أعلى الدور وأسفله من تحليل إنشائي. لا يُعرض هنا حد للإزاحة ولا حكم عليها.</string>
     <string name="seismic_max_story_drift">تقدير إرشادي للإزاحة الطابقية (Δ)</string>
     <string name="seismic_allowable_drift">الحد المرجعي (غير موثّق)</string>
     <string name="seismic_drift_passed">تحقق شرط الإزاحة</string>
@@ -2924,6 +2934,7 @@
     <string name="st_cage_len" formatted="false">طول قفص الكانات (مم)، اختياري، فارغ = من تصميم الدرج</string>
     <string name="st_cage_sp" formatted="false">تباعد قفص الكانات (مم)، اختياري</string>
     <string name="st_no_model" formatted="false">تغطي هذه الصفحة القلبة الواحدة والقلبتين.</string>
+    <string name="st_refusal_record" formatted="false">حفظ سجل الرفض (PDF)</string>
     <string name="st_calc_failed" formatted="false">فشل الحساب. لا يصدر رسم ولا كميات ولا تقرير لهذه المحاولة. راجع المدخلات وأعد المحاولة.</string>
     <string name="st_cage_dia" formatted="false">قطر سيخ قفص الكانات (مم)، اختياري، فارغ = بدون بند في الجدول</string>
     <string name="st_step_dia" formatted="false">قطر سيخ الدرجة (مم)، اختياري، فارغ = بدون أسياخ درج</string>
@@ -3406,7 +3417,13 @@
     <string name="hordi_load_combination_label">توليفة الأحمال</string>
     <string name="hordi_card_rib_reinforcement">تسليح الضلع (نتيجة المحرك)</string>
     <string name="hordi_card_shear">القص (الخرسانة فقط)</string>
-    <string name="hordi_card_drawing_not_issued">رسم التسليح غير صادر</string>
+    <string name="hordi_card_drawing_scope">ما يحتويه الرسم</string>
+    <string name="hordi_row_drawn">ما يُرسم</string>
+    <string name="hordi_row_not_drawn">ما لا يُرسم</string>
+    <string name="hordi_row_across_ribs">الضلوع بالاتجاه الآخر</string>
+    <string name="hordi_drawing_drawn_detail">لوح واحد: الضلوع في الاتجاهين، ومسقط الضلع، ومقطع T بأسياخ التسليح الرئيسية المعتمدة، مع علامات الأسياخ وجدول الأسياخ</string>
+    <string name="hordi_drawing_not_drawn_detail">الكانات (تباعد الكانات غير محسوب)، والتثبيت، والأطوال، وتسليح شرائح الدعم، وتسليح المناطق الصلدة، وشبكة الخرسانة العلوية</string>
+    <string name="hordi_drawing_across_ribs_detail">الضلوع في الاتجاه الآخر تُرسم كخرسانة فقط ومكتوب عليها غير مصممة</string>
     <string name="hordi_card_panel_takeoff_na">حصر اللوح الجزئي غير متاح</string>
     <string name="hordi_row_failed_check">فحص غير مستوفى</string>
     <string name="hordi_row_status">الحالة</string>
@@ -3449,35 +3466,6 @@
     <string name="beam_bent_anchorage_format">%1$d مم</string>
     <string name="beam_bent_stirrups_note">لا تُخفَّض الكانات بسبب الحديد المكسح. الزاوية (45°) اختيار التطبيق، والكود يسمح بـ 30° أو أكثر.</string>
     <string name="beam_bent_none">لا يُكسَّح أي سيخ: وفق الكود لا يوجد سيخ سفلي متاح للتكسيح (يبقى الثلث وسيخان على الأقل مستقيمين، ويجب أن يتحمل الباقي العزم، والمسافة لا تزيد على d).</string>
-    <!-- Beam input page: the four input tabs, the live section sketch, and the stirrup and splice read-outs. -->
-    <string name="beam_tab_main_bars">الحديد</string>
-    <string name="beam_tab_stirrups">الكانات</string>
-    <string name="beam_tab_additional">إضافي</string>
-    <string name="beam_tab_lap_splice">التراكب</string>
-    <string name="beam_stirrups_uniform">توزيع منتظم</string>
-    <string name="beam_stirrups_uniform_undesigned">صمّم الكمرة: المسافة ناتجة من تصميم القص.</string>
-    <string name="beam_stirrups_uniform_equal">مسافة واحدة على طول البحر.</string>
-    <string name="beam_stirrups_uniform_differ">مسافات المناطق مختلفة، فالتوزيع ليس منتظما.</string>
-    <string name="beam_stirrups_design_first">صمّم الكمرة لتظهر قطر الكانة والمسافة وعدد الأفرع.</string>
-    <string name="beam_stirrups_readout_label">الكانة</string>
-    <string name="beam_stirrups_readout">\u00d8%1$d على %2$d مم، %3$d أفرع</string>
-    <string name="beam_stirrups_support_label">المسافة عند الركيزة</string>
-    <string name="beam_stirrups_midspan_label">المسافة في منتصف البحر</string>
-    <string name="beam_stirrups_zone_row">\u00d8%1$d على %2$d مم، طول %3$d مم</string>
-    <string name="beam_stirrups_nominal">الحمل لم يتجاوز مقاومة الخرسانة، فالمسافة المعروضة هي الحد الأقصى بالكود وليست مسافة صُممت لها الكانات.</string>
-    <string name="beam_stirrups_from_design">القطر والمسافة وعدد الأفرع ناتجة من تصميم القص، ولا شيء في هذه النافذة يدخل يدويا.</string>
-    <string name="beam_additional_cover">الغطاء الخرساني حتى الكانة</string>
-    <string name="beam_additional_cover_why">ليس مدخلا في هذه الصفحة بعد: التصميم يأخذ الغطاء من قاعدة الكود داخل المحرك، والنتيجة لا تظهره، فأي غطاء يكتب هنا لن يصل إلى التصميم. الرسم والسكتش يستخدمان الغطاء المستخدم في اللوحة.</string>
-    <string name="beam_lap_design_first">صمّم الكمرة لتظهر أطوال التثبيت والتراكب.</string>
-    <string name="beam_lap_ld">طول التثبيت Ld</string>
-    <string name="beam_lap_length">طول وصلة التراكب</string>
-    <string name="beam_lap_basis">كلاهما قيم الشد بالكود المصري للحديد السفلي، للحالة التي يحسبها التطبيق؛ وليس اختيار وصلة Class A أو B.</string>
-    <string name="beam_lap_not_computed">غير محسوب لـ %1$s: المعادلة تحتاج مقاومة الأسطوانة، والمدخل في هذه الصفحة غير مؤكد أنه مقاومة الأسطوانة.</string>
-    <string name="beam_sketch_section">قطاع A-A</string>
-    <string name="beam_sketch_elevation">المسقط</string>
-    <string name="beam_sketch_enter_dimensions">أدخل العرض والعمق والبحر لرسم القطاع.</string>
-    <string name="beam_sketch_bars_after_design">الحديد والكانات والغطاء تظهر بعد تصميم الكمرة.</string>
-    <string name="beam_sketch_cut_at_midspan">القطاع A-A مأخوذ في منتصف البحر.</string>
     <string name="column_view_all">الكل</string>
     <string name="column_view_side">منظور</string>
     <string name="column_view_section">قطاع</string>
@@ -3535,6 +3523,8 @@
     <string name="fs_warnings_title">تحذيرات</string>
     <string name="pile_calc_steps_title">خطوات حساب الخازوق</string>
     <string name="pile_bbs_title">جدول تسليح الخازوق</string>
+    <string name="pile_quantities_ratio_estimate">الكميات تقدير بنسبة، وليست من تسليح مصمَّم</string>
+    <string name="pile_layout_check_not_run">لم يُفحص استيعاب الغطاء لتوزيع الخوازيق: المسافة أو التوزيع غير مسجّل في النتيجة</string>
     <string name="pile_boq_title">حصر كميات الخازوق</string>
     <string name="pile_status_failed">التصميم غير آمن</string>
     <string name="pile_dragload">الحمل الإضافي على الخازوق (احتكاك سالب)</string>
@@ -3874,6 +3864,8 @@
     <string name="frame_slender_bracing_minor_label">الاتجاه خارج المستوى: مقيد جانبيًا أم غير مقيد (عموديًا على الإطار)</string>
     <string name="frame_slender_bracing_minor_note">الإطار المستوي يصمم المحور داخل المستوى. الاتجاه الآخر يُعلن هنا ويُفحص على نفس الجدولين؛ وحيث لا يُقيَّم أو يتجاوز الحد فلا حكم للعمود.</string>
     <string name="frame_slender_out_of_plane_he_label">الطول الفعّال خارج المستوى He (مم)</string>
+    <string name="frame_member_he_required">مطلوب: لا يوجد طول انبعاج للتصميم بدونه</string>
+    <string name="frame_member_he_required_missing">أدخل طول الانبعاج خارج المستوى بالمليمتر قبل الحفظ</string>
     <string name="frame_slender_out_not_entered">خارج المستوى: غير مُقيَّم — أدخل الطول الفعّال لهذا الاتجاه</string>
     <string name="frame_slender_out_of_plane_fmt">خارج المستوى: He = %1$.0f مم، b = %2$.0f مم، lambda_b = %3$.1f (حد العمود القصير %4$.0f، جدول 6-7؛ الحد الأقصى %5$.0f، جدول 6-8)</string>
     <string name="frame_slender_out_short">الاتجاه خارج المستوى: عمود قصير</string>
@@ -4023,4 +4015,28 @@
     <string name="boqws_price_value">السعر</string>
     <string name="boqws_price_old_date">تاريخ السعر (سنة-شهر-يوم)</string>
     <string name="beam_crack_width_not_run">عرض الشقوق: لم يُحسب. الصفحة لا تسأل عن فئة التعرض، وحد الجدول 4-12 يتحدد بفئة التعرض (0.30، 0.20، 0.15، 0.10 مم)، فلا يوجد حد تُقارن به الشقوق هنا.</string>
+    <string name="rebar_crack_form">wk = beta × s_rm × eps_sm، والحد من جدول 4-12 حسب فئة التعرض</string>
+    <string name="rebar_section_width">عرض القطاع b (مم)</string>
+    <string name="rebar_section_depth">عمق القطاع h (مم)</string>
+    <string name="rebar_effective_depth">العمق الفعال d (مم)</string>
+    <string name="rebar_steel_area">مساحة حديد الشد As (مم2)</string>
+    <string name="rebar_service_moment">عزم الخدمة (ك.نيوتن.متر)</string>
+    <string name="rebar_exposure_class">فئة التعرض (جدول 4-11)</string>
+    <string name="rebar_crack_result_row">عرض الشقوق w_k = %1$s مم، الحد %2$s مم: %3$s</string>
+    <string name="rebar_crack_not_run_row">عرض الشقوق: لم يُحسب - %1$s</string>
+    <string name="rebar_crack_reason_no_steel">لا يوجد حديد شد مُدخل، فلا يوجد سيخ لحساب إجهاده</string>
+    <string name="rebar_crack_reason_no_depth">العمق الفعال ناقص أو أكبر من عمق القطاع</string>
+    <string name="rebar_crack_reason_zero_moment">عزم الخدمة صفر، فلا يوجد شرخ في القطاع لقياسه</string>
+    <string name="rebar_crack_reason_no_class">فئة التعرض غير مُدخلة، فلا يُعرف الحد من جدول 4-12</string>
+    <string name="rebar_crack_reason_out_of_scope">هذه الأداة لا تطبق بند عرض الشقوق على هذا الكود</string>
+    <string name="rebar_crack_reason_not_recorded">لا توجد نتيجة بعد</string>
+    <string name="rebar_exposure_first">الأول - محمي</string>
+    <string name="rebar_exposure_second">الثاني - غير محمي</string>
+    <string name="rebar_exposure_third">الثالث - عوامل ضارة</string>
+    <string name="rebar_exposure_fourth">الرابع - ضرر يصيب الحديد</string>
+    <string name="frame_more_actions">المزيد</string>
+    <string name="frame_model_summary">بيانات الإطار</string>
+    <string name="footing_punching_interior_only">فحص الاختراق يغطي عموداً داخلياً فقط؛ العمود الطرفي أو الركني غير مفحوص هنا.</string>
+    <string name="beam_crack_width">عرض الشروخ (ECP 203 جدول 4-12)</string>
+    <string name="beam_exposure_class">فئة التعرض لسطح الشد (ECP 203 جدول 4-12)</string>
 </resources>

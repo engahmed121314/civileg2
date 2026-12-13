@@ -500,7 +500,7 @@ class ECPStaircase : StaircaseDesign {
                 name = "Shear (concrete-only, Eq. 4-29)",
                 value = adjustedShear, limit = concreteShearCapacity, unit = "kN/m",
                 isSafe = true,
-                description = "Eq. 4-29 + §4-2-2-1-6(د)(1) + §4-2-2-2: slabs designed on concrete-only shear basis"
+                description = "Eq. 4-29 + §4-2-2-1-6(d)(1) + §4-2-2-2: slabs designed on concrete-only shear basis"
             ))
         } else {
             // Vu > Eq. 4-29 concrete capacity: links are NOT permitted — the waist

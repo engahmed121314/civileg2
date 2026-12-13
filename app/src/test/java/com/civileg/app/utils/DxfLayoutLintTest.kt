@@ -13,14 +13,43 @@ class DxfLayoutLintTest {
 
     @Test
     fun everySampleSheetPassesTheLayoutLint() {
+        // The subject of this test is a list of sheets, so say the list is not empty before reading the total: an
+        // empty list lints nothing and the run below passes on it.
+        assertTrue("no sample sheets in DxfLintCases: the lint would examine nothing", DxfLintCases.all.isNotEmpty())
         val report = StringBuilder()
         var total = 0
+        var framed = 0
         for (case in DxfLintCases.all) {
             val dxf = DxfExporter().renderToString(case.build())
-            val issues = DxfLayoutLint.lint(dxf)
+            val parsed = DxfLayoutLint.parse(dxf)
+            // Every check in the lint is a loop over a collection filtered out of the drawing, and a loop over
+            // nothing records nothing: a sheet that stops emitting its frame comes back clean, exactly as a sheet
+            // that was examined and found correct does. The frame the app draws every sheet with
+            // (DxfExporter.addSheetFrame) writes one closed SHEET border, one closed four-point TITLE block and
+            // three TITLE lines, so a sheet whose TITLE block stopped being emitted is a sheet whose TITLE_BLOCK
+            // loop never ran. Assert the frame here, per sheet, where the case name can say which sheet lost it.
+            assertTrue("${case.name}: the drawing carries no text entity at all", parsed.texts.isNotEmpty())
+            if (parsed.polys.any { it.layer.equals("SHEET", true) && it.closed }) {
+                framed++
+                assertTrue(
+                    "${case.name}: a closed SHEET border with no closed four-point TITLE block, " +
+                        "so the title-block checks examined nothing",
+                    parsed.polys.any { it.layer.equals("TITLE", true) && it.closed && it.pts.size == 4 }
+                )
+                assertTrue(
+                    "${case.name}: a closed SHEET border with no TITLE-layer line, " +
+                        "so the title-block divider check examined nothing",
+                    parsed.lines.any { it.layer.equals("TITLE", true) }
+                )
+            }
+            val issues = DxfLayoutLint.lint(parsed)
             total += issues.size
             report.append(DxfLayoutLint.report(case.name, issues))
         }
+        assertTrue(
+            "no sheet in the sample set carried a closed SHEET border: the border and title-block checks examined nothing",
+            framed > 0
+        )
         assertTrue("DXF layout lint found $total issue(s) in ${DxfLintCases.all.size} sheets:\n$report", total == 0)
     }
 
@@ -86,7 +115,16 @@ class DxfLayoutLintTest {
 
     @Test
     fun textOutsideTheSheetBorderIsReported() {
-        val issues = DxfLayoutLint.lint(dxf(rect(0.0, 0.0, 1000.0, 800.0, "SHEET"), text(950.0, 100.0, "OVER THE EDGE", 40.0)))
+        // The sheet carries the frame addSheetFrame draws - the border, the closed TITLE block and its dividers -
+        // so the border check has a border to measure against; the block sits clear of the text under test.
+        val sheet = rect(0.0, 0.0, 1000.0, 800.0, "SHEET")
+        val block = rect(0.0, 600.0, 400.0, 800.0, "TITLE")
+        val rowLine = line(0.0, 700.0, 400.0, 700.0, "TITLE")
+        val cellLine = line(200.0, 600.0, 200.0, 700.0, "TITLE")
+        val cellLineUpper = line(200.0, 700.0, 200.0, 800.0, "TITLE")
+        val issues = DxfLayoutLint.lint(
+            dxf(sheet, block, rowLine, cellLine, cellLineUpper, text(950.0, 100.0, "OVER THE EDGE", 40.0))
+        )
         assertEquals(1, issues.size)
         assertEquals(DxfLayoutLint.Kind.OUTSIDE_SHEET, issues[0].kind)
         assertTrue(issues[0].message.contains("at 950.0,100.0"))
@@ -106,7 +144,8 @@ class DxfLayoutLintTest {
         val block = rect(0.0, 0.0, 1000.0, 200.0, "TITLE")
         val divider = line(550.0, 0.0, 550.0, 200.0, "TITLE")
         val subtitle = text(300.0, 100.0, "LONG SUBTITLE", 40.0, "TITLE")  // box x 300..300+13*24.8=622
-        val sheet = dxf(block, divider, subtitle)
+        val border = rect(-100.0, -100.0, 1100.0, 300.0, "SHEET")
+        val sheet = dxf(border, block, divider, subtitle)
         // The lint finds a crossing only through a closed four-point TITLE polygon and a TITLE line. If the parse stops
         // seeing either one the loop has nothing to visit; the fixture holds exactly one of each, so say so first.
         val parsed = DxfLayoutLint.parse(sheet)

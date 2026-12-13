@@ -139,6 +139,16 @@ class ECPShearWall : ShearWallDesign {
             vertRebar.bars, vertRebar.diameter, vertRebar.spacing,
             vertRebar.providedArea, vertRebar.requiredArea))
 
+        // The ceiling the vertical bars were held under is a row, as the horizontal one is: the clause sets a
+        // maximum spacing (250 mm ordinary, 200 mm ductile) and the layout above places the bars at or under it, so
+        // the page states the two numbers instead of leaving a reader to take the spacing in the note as the clause's
+        // maximum. It cannot fail, for the same reason the ratio rows cannot: the layout is what put the bars there.
+        val vertClause = if (input.wallType == WallType.ORDINARY) "6-5-2-2-1" else "6-8-3-3-1/2"
+        val vertSMax = verticalSpacingCap(input)
+        safetyChecks.add(ShearWallSafetyCheck(
+            "Vertical bar spacing ($vertClause)", vertRebar.spacing.toDouble(), vertSMax, "mm",
+            vertRebar.spacing <= vertSMax + 1e-9, direction = CheckDirection.MAXIMUM))
+
         // ── 4. Shear design ────────────────────────────────────────
         // No kN shear capacity is reported. The only sourced wall-shear evaluation is the Eq 6-65 stress
         // check (6-8-3-5), which needs the effective depth the user enters and runs further down. The
@@ -166,7 +176,25 @@ class ECPShearWall : ShearWallDesign {
             horzRebar.bars, horzRebar.diameter, horzRebar.spacing,
             horzRebar.providedArea, horzRebar.requiredArea))
 
-        // Minimum-steel ratios are met by construction (see minVerticalRatio / minHorizontalRatio).
+        // The horizontal minimum is the same kind of requirement as the vertical one, so it is reported the same
+        // way and next to the layout that meets it: the ratio provided against the ratio the clause requires, and
+        // the ceiling the bars were held under. Neither row can fail, because the layout above is sized from the
+        // minimum (the vertical row is the same), and neither is a capacity check. What they buy is that a reader
+        // sees the requirement and the number that meets it, instead of taking the note's "req" on trust.
+        val horzClause = if (input.wallType == WallType.ORDINARY) "6-5-2-2-2" else "6-8-3-3-1/2"
+        val horzPct = horzRebar.providedArea / (bw * 1000.0) * 100.0
+        val horzMinPct = minHorizontalRatio(input) * 100.0
+        safetyChecks.add(ShearWallSafetyCheck(
+            "Horizontal steel, both faces ($horzClause)", horzPct, horzMinPct, "%",
+            horzPct >= horzMinPct - 1e-9, direction = CheckDirection.MINIMUM))
+        val horzSMax = horizontalSpacingCap(input)
+        safetyChecks.add(ShearWallSafetyCheck(
+            "Horizontal bar spacing ($horzClause)", horzRebar.spacing.toDouble(), horzSMax, "mm",
+            horzRebar.spacing <= horzSMax + 1e-9, direction = CheckDirection.MAXIMUM))
+
+        // Minimum-steel ratios are met by construction (see minVerticalRatio / minHorizontalRatio), and each of the
+        // two directions reports its own: the horizontal one above, the vertical one below, on either wall type.
+        // Both rows can only pass, for the same reason: the layout is sized from the ratio the row states.
 
         // ── 5. Boundary element design ────────────────────────────
         val (beType, beRebar) = designBoundaryElements(input)
@@ -259,26 +287,43 @@ class ECPShearWall : ShearWallDesign {
             }
         }
 
+        // A ductile wall's vertical minimum is 6-8-3-3-1: 0.25 % of the section, total of both faces, which is the
+        // ratio designVerticalReinforcement sizes the distributed bars from. It is the same row as the ordinary
+        // wall's Table 6-14 total, in the same shape and with the same meaning, so the two wall types report the
+        // requirement the same way instead of one of them holding it silently.
+        if (input.wallType != WallType.ORDINARY) {
+            val totalPct = vertRebar.providedArea / (Lw * bw) * 100.0
+            val minPct = minVerticalRatio(input) * 100.0
+            safetyChecks.add(ShearWallSafetyCheck(
+                "Vertical steel, total of both faces (6-8-3-3-1)", totalPct, minPct, "%",
+                totalPct >= minPct - 1e-9, direction = CheckDirection.MINIMUM))
+        }
+
         // ── Cross ties: 6-8-3-3-2 ج (ductile) / 6-5-2-2-2 (ordinary) ──
         // The code requires closed cross ties (>= 4/m2, tying both faces) when distributed vertical
         // steel exceeds 1% of the section or (ordinary) the wall is entirely in compression (c >= Lw).
-        // This app does not schedule cross ties, so the row states the requirement instead of a design.
+        // This app does not schedule cross ties, so there is nothing here to pass and nothing to fail: the note
+        // states the comparison and what it means for this wall. It is a note in both cases, not a row in one and
+        // a note in the other. The row that stood here could only pass, and it appeared on exactly the wall that
+        // needed no ties, while the wall that needed them got no row at all: a reader took the passing row for
+        // evidence that the page checks cross ties, on the one wall where it does not.
         val crossTieClause = if (input.wallType == WallType.ORDINARY) "6-5-2-2-2" else "6-8-3-3-2 ج"
         val rhoVProv = vertRebar.providedArea / (input.wallThickness * input.wallLength)
         val rhoTrigger = rhoVProv > 0.01 + 1e-9
         val allCompUnknown = input.wallType == WallType.ORDINARY && (flex == null || c.isNaN())
-        if (rhoTrigger || (!allCompUnknown && input.wallType == WallType.ORDINARY && c >= input.wallLength)) {
+        val allCompression = !allCompUnknown && input.wallType == WallType.ORDINARY && c >= input.wallLength
+        if (rhoTrigger) {
             // A limitation, not a failed design: the code requires the ties, this app does not schedule them.
-            val tieNote = "Cross ties ($crossTieClause): required where the distributed vertical steel exceeds 1%% of the section or the whole section is in compression (%.2f %% provided); cross ties are not part of this page's output".format(rhoVProv * 100.0)
-            codeNotes.add(tieNote)
+            codeNotes.add("Cross ties ($crossTieClause): %.2f %% of the section is distributed vertical steel, above the 1.00 %% beyond which the clause requires closed cross ties; they are required for this wall and this page does not schedule them".format(rhoVProv * 100.0))
         } else if (allCompUnknown) {
-            val tieNote = "Cross ties ($crossTieClause): required where the whole section is in compression (c >= Lw); " +
-                "flexure did not run, and cross ties are not part of this page's output"
-            codeNotes.add(tieNote)
+            codeNotes.add("Cross ties ($crossTieClause): required where the whole section is in compression (c >= Lw); " +
+                "flexure did not run, so that state is not established; this page does not schedule cross ties")
+        } else if (allCompression) {
+            codeNotes.add("Cross ties ($crossTieClause): the section is wholly in compression (c = %.0f mm >= Lw = %.0f mm), where the clause requires closed cross ties, and %.2f %% of the section is distributed vertical steel; they are required for this wall and this page does not schedule them".format(c, input.wallLength, rhoVProv * 100.0))
+        } else if (input.wallType == WallType.ORDINARY) {
+            codeNotes.add("Cross ties ($crossTieClause): %.2f %% of the section is distributed vertical steel, not above the 1.00 %% beyond which the clause requires closed cross ties, and the neutral axis c = %.0f mm is inside Lw = %.0f mm, so the section is not wholly in compression; no cross ties are required for this wall, and this page does not schedule them".format(rhoVProv * 100.0, c, input.wallLength))
         } else {
-            safetyChecks.add(ShearWallSafetyCheck(
-                "Cross ties not required ($crossTieClause)",
-                rhoVProv * 100.0, 1.0, "%", true))
+            codeNotes.add("Cross ties ($crossTieClause): %.2f %% of the section is distributed vertical steel, not above the 1.00 %% beyond which the clause requires closed cross ties; no cross ties are required for this wall, and this page does not schedule them".format(rhoVProv * 100.0))
         }
         if (thicknessRuleApplies(input)) {
             val hu = input.clearHeight
@@ -315,7 +360,11 @@ class ECPShearWall : ShearWallDesign {
         // isSafe means every required check ran and passed; unassessed items keep it false (verdict INCOMPLETE).
         // The thickness rule covers ductile walls only (6-8-3-1), so a wall outside it is not held to a
         // slenderness result it never had; every wall it does cover still has to pass the pair.
-        val overallSafe = unassessed.isEmpty() && (!thicknessRuleApplies(input) || slenderOk) && beOk
+        // The rows are read first: without that term a wall whose flexure row failed came back isSafe = true,
+        // because flexure is reported as a row and not as one of the three values beside it. SBC and ACI both
+        // carry the term; this lane did not.
+        val overallSafe = safetyChecks.none { !it.isSafe } &&
+            unassessed.isEmpty() && (!thicknessRuleApplies(input) || slenderOk) && beOk
         // Utilization only from assessed checks (thickness ratio/10, end-zone steel req/prov).
         // NaN when no ratio was assessed: never a fake zero.
         val assessedRatios = listOfNotNull(
@@ -763,6 +812,12 @@ class ECPShearWall : ShearWallDesign {
      * Not a capacity result: flexure is not assessed. Ordinary: Table 6-14 total 0.40 %, bars >= 10 mm,
      * spacing <= 250 mm (6-5-2-2-1). Ductile: 0.25 %, bars >= 10 mm, spacing <= 200 mm (6-8-3-3-1/2).
      */
+    /** The ceiling the distributed vertical bars are held under: 250 mm on an ordinary wall (6-5-2-2-1), 200 mm on
+     *  a ductile one (6-8-3-3-1/2). Read here by the layout and by the row that states the ceiling, so the two cannot
+     *  drift apart. */
+    internal fun verticalSpacingCap(input: ShearWallInput): Double =
+        if (input.wallType == WallType.ORDINARY) 250.0 else 200.0
+
     private fun designVerticalReinforcement(
         input: ShearWallInput, a: Double, d: Double, c: Double
     ): WallBarLayout {
@@ -770,7 +825,7 @@ class ECPShearWall : ShearWallDesign {
         val bw = input.wallThickness
         val reqTotal = minVerticalRatio(input) * bw * Lw                       // mm2
         val perCurtainPerM = minVerticalRatio(input) * bw * 1000.0 / 2.0         // mm2/m
-        val sMax = if (input.wallType == WallType.ORDINARY) 250.0 else 200.0
+        val sMax = verticalSpacingCap(input)
         val (dia, s) = pickCurtain(perCurtainPerM, sMax, 10.0, SMALL_BAR_DIAMETERS)
         val perCurtain = Math.floor((Lw - 2 * input.clearCover) / s).toInt() + 1
         val bars = 2 * perCurtain
@@ -817,6 +872,14 @@ class ECPShearWall : ShearWallDesign {
         return WallShearEval(qu, qc, ECP2025WallShear.alphaC(hw, input.wallLength), hw / input.wallLength, muReq, cap)
     }
 
+    /** The ceiling the horizontal bars are held under: min(15 x the vertical bar, 200 mm) on an ordinary wall
+     *  (6-5-2-2-2), 200 mm on a ductile one (6-8-3-3-1/2). Read here by the layout and by the row that states the
+     *  ceiling, so the two cannot drift apart. */
+    internal fun horizontalSpacingCap(input: ShearWallInput): Double {
+        val vert = designVerticalReinforcement(input, 0.0, 0.0, 0.0).rebar
+        return if (input.wallType == WallType.ORDINARY) min(15.0 * vert.diameter, 200.0) else 200.0
+    }
+
     private fun designHorizontalReinforcement(
         input: ShearWallInput, shearRatio: Double = 0.0
     ): WallBarLayout {
@@ -824,7 +887,7 @@ class ECPShearWall : ShearWallDesign {
         val vert = designVerticalReinforcement(input, 0.0, 0.0, 0.0).rebar
         val ordinary = input.wallType == WallType.ORDINARY
         val minDia = if (ordinary) max(8.0, 0.25 * vert.diameter) else 10.0
-        val sMax = if (ordinary) min(15.0 * vert.diameter, 200.0) else 200.0
+        val sMax = horizontalSpacingCap(input)
         val minRatio = minHorizontalRatio(input)
         val reqPerM = max(minRatio, shearRatio) * bw * 1000.0   // mm2/m, both faces
         val (dia, s) = pickCurtain(reqPerM / 2.0, sMax, minDia, listOf(8.0) + SMALL_BAR_DIAMETERS)

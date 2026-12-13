@@ -175,6 +175,12 @@ object ProfessionalEnglishPdfReporter {
             in '\u06F0'..'\u06F9' -> ('0'.code + ch.code - '\u06F0'.code).toChar()
             '\u066B' -> '.'
             '\u066C' -> ','
+            // Every diameter glyph the engine writes - Greek capital phi, Greek small phi, the
+            // mathematical empty set used as a diameter sign, and the Latin O with stroke the
+            // drawing notes use - collapses to the one form Standard-14 Helvetica can encode.
+            // WinAnsi has U+00D8 and none of the other three, and iText drops an unencodable
+            // character silently, so without this a bar callout reaches the paper as "3214 @ 250".
+            '\u03A6', '\u03C6', '\u2300', '\u00D8' -> '\u00D8'
             else -> ch
         } }.joinToString("")
         val t = Text(latinText).setFont(font).setFontSize(size)
@@ -279,8 +285,8 @@ object ProfessionalEnglishPdfReporter {
 
         // Project Info Table
         val infoTable = Table(UnitValue.createPercentArray(floatArrayOf(40f, 60f))).useAllAvailableWidth()
-        infoTable.addCell(labelCell("Project Name:")).addCell(valueCell(config.projectName.ifBlank { "Not entered" }))
-        infoTable.addCell(labelCell("Engineer:")).addCell(valueCell(config.engineerName.ifBlank { "Not entered" }))
+        infoTable.addCell(labelCell("Project Name:")).addCell(valueCell(config.projectName.ifBlank { "[ project not set ]" }))
+        infoTable.addCell(labelCell("Engineer:")).addCell(valueCell(config.engineerName.ifBlank { "[ engineer not set ]" }))
         infoTable.addCell(labelCell("Date:")).addCell(valueCell(config.date))
         infoTable.addCell(labelCell("Revision:")).addCell(valueCell(config.revision))
         if (config.projectNumber.isNotEmpty()) {
@@ -313,7 +319,7 @@ object ProfessionalEnglishPdfReporter {
     private fun addCalculationMethodology(document: Document, designCode: String,
                                           reportType: ReportType,
                                           steps: List<CalculationStep>,
-                                          allowDefaultSteps: Boolean = true,
+                                          allowDefaultSteps: Boolean = false,
                                           /** Steps an engine wrote as text lines. Printed as text: splitting a line into a
                                            *  formula and a value would be a guess about which half is which. */
                                           notes: List<String> = emptyList(),
@@ -607,31 +613,31 @@ object ProfessionalEnglishPdfReporter {
             ReportType.STEEL -> listOf(
                 CalculationStep(1, "Section Classification",
                     "Check flange/web slenderness (compact/noncompact/slender)",
-                    "AISC 360-16 Table B4.1b",
+                    "AISC 360 Table B4.1b",
                     "Section classification for local buckling"),
                 CalculationStep(2, "Flexural Strength",
                     "Mn = Mp (compact) ; Mn = Fy*Zx (plastic)",
-                    "AISC 360-16 Ch. F",
+                    "AISC 360 Ch. F",
                     "phi = 0.9 for flexure"),
                 CalculationStep(3, "Shear Strength",
                     "Vn = 0.6*Fy*Aw*Cv (web shear)",
-                    "AISC 360-16 Ch. G",
+                    "AISC 360 Ch. G",
                     "phi = 1.0 for shear"),
                 CalculationStep(4, "Compression Strength",
                     "Pn = Fcr * Ag ; Fcr = min(Fy, Fe) based on KL/r",
-                    "AISC 360-16 Ch. E",
+                    "AISC 360 Ch. E",
                     "phi = 0.9 for compression"),
                 CalculationStep(5, "Combined Forces",
                     "Pu/(phi*Pn) + Mu/(phi*Mn) <= 1.0",
-                    "AISC 360-16 H1-1",
+                    "AISC 360 H1-1",
                     "Interaction equation for combined loading"),
                 CalculationStep(6, "Lateral-Torsional Buckling",
                     "Lp < Lb < Lr (inelastic LTB region)",
-                    "AISC 360-16 F2",
+                    "AISC 360 F2",
                     "Unbraced length check for beams"),
                 CalculationStep(7, "Connection Design",
                     "Based on bolt/weld capacity and eccentricity",
-                    "AISC 360-16 Ch. J",
+                    "AISC 360 Ch. J",
                     "Connection verification")
             )
             ReportType.FRAME_ANALYSIS -> listOf(
@@ -1027,7 +1033,8 @@ object ProfessionalEnglishPdfReporter {
         document.add(sectionTitle("Approval & Signature"))
         document.add(separator())
         val table = Table(UnitValue.createPercentArray(floatArrayOf(50f, 50f))).useAllAvailableWidth()
-        table.addCell(signatureCell("Prepared by (Inspector)", config.engineerName))
+        // A signature line with nothing under it is worse than a placeholder: there is nothing there to read at all.
+        table.addCell(signatureCell("Prepared by (Inspector)", config.engineerName.ifBlank { "[ engineer not set ]" }))
         table.addCell(signatureCell("Reviewed / Approved by (Engineer)", ""))
         document.add(table)
     }
@@ -1072,9 +1079,9 @@ object ProfessionalEnglishPdfReporter {
         drawingBitmap: Bitmap? = null,
         photos: List<Bitmap> = emptyList(),
         calculationSteps: List<CalculationStep> = emptyList(),
-        /** FALSE for a review-only report whose engine runs none of the default slab steps, so the PDF
-         *  prints no calculation methodology rather than a generic list the engine never executed. */
-        defaultCalculationSteps: Boolean = true,
+        /** The fixed per-report-type derivation, OFF unless a caller asks for it: a report whose engine wrote no
+         *  steps prints no calculation methodology rather than a generic list the engine never executed. */
+        defaultCalculationSteps: Boolean = false,
         /** Steps the engine wrote as text lines, printed under the methodology heading as text. Distinct
          *  from [calculationSteps] on purpose: a text line has no formula/value split to fill a step row. */
         calculationNotes: List<String> = emptyList(),
@@ -1225,8 +1232,9 @@ object ProfessionalEnglishPdfReporter {
         incompleteReview: Boolean = false,
         includeDiagnosticDrawing: Boolean = false,
         assessmentPending: Boolean = false,
-        /** FALSE when the engine behind this report runs none of the default slab calculation steps. */
-        defaultCalculationSteps: Boolean = true,
+        /** The fixed per-report-type derivation, OFF unless a caller asks for it: a report whose engine wrote no
+         *  steps prints no methodology section rather than a canned list that belongs to no run. */
+        defaultCalculationSteps: Boolean = false,
         /** Steps the engine wrote as text lines, printed under the methodology heading as text. Distinct
          *  from [calculationSteps] on purpose: a text line has no formula/value split to fill a step row. */
         calculationNotes: List<String> = emptyList()

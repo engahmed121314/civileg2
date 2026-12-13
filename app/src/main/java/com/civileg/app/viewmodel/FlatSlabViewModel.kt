@@ -17,6 +17,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import com.civileg.app.utils.LocaleHelper
+import kotlinx.coroutines.withContext
 
 @HiltViewModel
 class FlatSlabViewModel @Inject constructor(
@@ -125,7 +126,7 @@ class FlatSlabViewModel @Inject constructor(
                 lastCode = domainCode
                 val designer = CalculationFactory.getFlatSlabDesign(domainCode)
 
-                val result = designer.design(input)
+                val result = withContext(Dispatchers.Default) { designer.design(input) }
                 _result.value = result
             } catch (e: Exception) {
                 _result.value = null  // a failed attempt must not leave the previous design on screen

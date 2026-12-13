@@ -49,6 +49,9 @@ class SBCWallShearRowTest {
     fun specialWallIsNotPassedBecausePhiDependsOnFlexure() {
         // alpha_c = 0.17 (hw/lw = 7.5); Acv = 1.2e6; Vu = 800 passes with phi 0.75 but phi 0.60 not decidable
         val r = engine.designWall(base.copy(wallType = WallType.SPECIAL))
+        // none {} is true of an empty list: the special wall must emit the rows it does carry before the absence
+        // of a shear row says anything.
+        assertTrue("the wall must emit its own rows: ${r.safetyChecks.map { it.name }}", r.safetyChecks.isNotEmpty())
         assertTrue(
             "no wall shear row is reported when phi cannot be fixed",
             r.safetyChecks.none { it.name.startsWith("Wall shear") }

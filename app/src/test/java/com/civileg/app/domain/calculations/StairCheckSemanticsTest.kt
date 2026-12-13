@@ -96,6 +96,14 @@ class StairCheckSemanticsTest {
         // incomplete state is carried by this note and by the screen/PDF/save incomplete flags.
         for ((name, lane) in lanes) {
             val r = lane.designStaircase(input(StairSupportCondition.SIMPLY_SUPPORTED))
+            // none {} is true of an empty list, so the row the absence is asserted of has to exist first. Each lane
+            // adds exactly one Deflection row - ECPStaircase.kt:544, ACIStaircase.kt:401, SBCStaircase.kt:385 - and that
+            // row is what this test is about: a lane that emitted no checks at all, or lost the row, used to satisfy
+            // the absence below perfectly. The count comes from those three call sites, not from a run.
+            assertEquals(
+                "$name: the lane must emit its one Deflection row: ${r.safetyChecks.map { it.name }}",
+                1, r.safetyChecks.count { it.name.startsWith("Deflection") }
+            )
             assertTrue(name, r.safetyChecks.none { it.name.contains("Deflection") && it.notAssessed })
             assertTrue(name, r.codeNotes.contains("Deflection is not computed"))
         }

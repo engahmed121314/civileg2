@@ -51,6 +51,12 @@ jobs:
 
       - name: Run the page-citation guard's own test
         run: python tools/guards/test_no_page_citations_case.py
+
+      - name: Run bar-row guard (no description standing in for a bar arrangement)
+        run: python tools/guards/no_description_only_bar.py
+
+      - name: Run the bar-row guard's own test
+        run: python tools/guards/test_no_description_only_bar_case.py
       - name: Run resource strings compile guard
         run: python tools/guards/resource_strings_compile.py
 

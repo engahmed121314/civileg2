@@ -77,7 +77,7 @@ class BeamValidationUiTest {
  private fun reveal(m:SemanticsMatcher) {
   // The export ACTION_VIEW can transiently remove the compose hierarchy (viewer in front / recreate).
   // Press Back only when no scrollable hierarchy is present, then retry the scroll until it lands.
-  rule.waitUntil(20000){
+  rule.waitUntil(SampleKit.COMPOSE_WAIT_MS){
    if(runCatching{rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes()}.getOrDefault(emptyList()).isEmpty()){
     runCatching{InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)}
     false
@@ -106,7 +106,7 @@ class BeamValidationUiTest {
   // The beam page opens with no steel grade chosen, so the design refuses until one is picked.
   BeamGradePicker.select(rule)
   reveal(hasText(ar(R.string.beam_design_now)));rule.onNodeWithText(ar(R.string.beam_design_now)).performClick()
-  rule.waitUntil(20000){
+  rule.waitUntil(SampleKit.COMPOSE_WAIT_MS){
    runCatching {rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText(ar(R.string.beam_results_economy)))}
    rule.onAllNodesWithText(ar(R.string.beam_results_economy)).fetchSemanticsNodes().isNotEmpty()
   }
@@ -148,7 +148,7 @@ class BeamValidationUiTest {
   File(out,"pdf-status.txt").writeText("Actual Beam PDF button invoked. PDF issued (${issued.name}) with the status band reading \"$banner\"; no compliance claim. Not engineering acceptance.\n")
   // The last step reads the compose tree through the activity's window, so the activity has to be the resumed one when it
   // runs. Waiting on the activity names that precondition instead of failing later with a missing hierarchy.
-  rule.waitUntil(20_000) {rule.activity.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)}
+  rule.waitUntil(SampleKit.COMPOSE_WAIT_MS) {rule.activity.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)}
   reveal(hasTestTag("field_width"));rule.onNodeWithTag("field_width").performTextReplacement("300")
   rule.waitForIdle();rule.onNodeWithText(ar(R.string.beam_results_economy)).assertDoesNotExist()
   File(ctx.filesDir,"drawing-samples/beam").apply{mkdirs()}.resolve("validation.txt").writeText(

@@ -34,10 +34,10 @@ object EcpMomentTransferWaiver {
             val live = liveLoadKnM2 <= MAX_LIVE_LOAD_KN_M2
             val spans = adjacentSpanDifferencePercent != null && adjacentSpanDifferencePercent <= MAX_SPAN_DIFFERENCE_PERCENT
             val liveText = "live load ${fmt(liveLoadKnM2)} kN/m2 " + (if (live) "is within" else "is above") + " 4"
-            val spanText = if (adjacentSpanDifferencePercent == null) "adjacent spans are not entered on this page, so the 20% condition is not tested"
+            val spanText = if (adjacentSpanDifferencePercent == null) "the adjacent-span condition is not taken on this page"
                 else "adjacent span difference ${fmt(adjacentSpanDifferencePercent)}% " + (if (spans) "is within" else "is above") + " 20%"
             val liveAr = "الحمل الحي ${fmt(liveLoadKnM2)} kN/m2 " + (if (live) "لا يزيد على" else "يزيد على") + " 4"
-            val spanAr = if (adjacentSpanDifferencePercent == null) "البحور المجاورة غير مُدخلة في هذه الصفحة فلا يُفحص شرط 20%"
+            val spanAr = if (adjacentSpanDifferencePercent == null) "شرط البحور المجاورة لا يُؤخذ في هذه الصفحة"
                 else "فرق البحور المجاورة ${fmt(adjacentSpanDifferencePercent)}% " + (if (spans) "لا يزيد على" else "يزيد على") + " 20%"
             Result(live && spans, "interior column, both conditions required: $liveText; $spanText", "عمود داخلي، يلزم الشرطان معاً: $liveAr؛ $spanAr")
         }

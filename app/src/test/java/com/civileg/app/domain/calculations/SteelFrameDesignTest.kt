@@ -5,6 +5,8 @@ import com.civileg.app.domain.entities.FrameMaterialType
 import com.civileg.app.domain.entities.FrameMember
 import com.civileg.app.domain.entities.FrameMemberType
 import com.civileg.app.domain.entities.MemberEndForces
+import com.civileg.app.domain.entities.MemberForceEnvelope
+import org.junit.Assert.assertNotNull
 import com.civileg.app.utils.SteelTables
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -15,14 +17,16 @@ class SteelFrameDesignTest {
 
     private fun steelMember(
         section: String?,
-        type: FrameMemberType = FrameMemberType.Beam
+        type: FrameMemberType = FrameMemberType.Beam,
+        klMm: Double? = null
     ) = FrameMember(
         id = 1,
         nodeI = 1,
         nodeJ = 2,
         materialType = FrameMaterialType.Steel,
         memberType = type,
-        steelSectionName = section
+        steelSectionName = section,
+        outOfPlaneHeMm = klMm
     )
 
     private fun lightestSectionName(): String =
@@ -89,5 +93,118 @@ class SteelFrameDesignTest {
         assertEquals("IPE 80", result.selectedSection)
         assertFalse(result.isSafe)
         assertTrue(result.warnings.any { it.contains("محدد") })
+    }
+
+    // ── The type decides the check set ────────────────────────────────────────────────────────────────────────────
+    //
+    // The route used one check set for every steel member and a buckling length hardcoded to 3 m. A column was credited
+    // the buckling strength of a 3 m member whatever its real length, a brace in tension was checked as if compressed,
+    // and the section search used a squash capacity while the verdict used the buckling curve.
+
+    private fun envelope(axialKn: Double, momentKnM: Double = 0.0) = MemberForceEnvelope(
+        memberId = 1,
+        maxMoment = momentKnM, minMoment = 0.0,
+        maxShear = 0.0, minShear = 0.0,
+        maxAxial = axialKn, minAxial = axialKn,
+        governingCombination = "1.4DL + 1.6LL",
+        endForceSets = emptyList()
+    )
+
+    @Test
+    fun `a steel column with no declared buckling length is not assessed`() {
+        val r = SteelFrameDesign.designSingleMember(
+            steelMember("IPE 400", FrameMemberType.Column), null, null, DesignCode.ECP, 355.0
+        )
+        assertFalse("no length, no compression check, no verdict", r.assessed)
+        assertFalse(r.isSafe)
+        assertTrue("the reason names the missing input: '${r.reason}'", r.reason.contains("buckling length"))
+        assertEquals("NOT ASSESSED", SteelVerdictText.label(r.assessed, r.isSafe))
+    }
+
+    @Test
+    fun `a steel column is checked in buckling at its own declared length, not at 3 m`() {
+        // IPE 400: A = 84.5 cm2, rz = 3.95 cm. KL = 6000 mm gives lambda = 6000 / 39.5 = 151.9,
+        // Fe = pi^2 x 200000 / 151.9^2 = 85.55 MPa, lambda_c = sqrt(355 / 85.55) = 2.037 > 1.5 so Fcr = 0.877 Fe
+        // = 75.03 MPa, and phi Pn = 0.80 x 75.03 x 8450 / 1000 = 507.2 kN. A squash check gives 0.80 x 355 x 8450 /
+        // 1000 = 2399 kN, which is the number the old route used to pick the section.
+        val r = SteelFrameDesign.designSingleMember(
+            steelMember("IPE 400", FrameMemberType.Column, klMm = 6000.0),
+            null, null, DesignCode.ECP, 355.0,
+            envelope(axialKn = -1200.0)
+        )
+        assertTrue(r.assessed)
+        assertEquals(6000.0, r.klMm, 1e-9)
+        assertEquals("phi Pn at KL = 6000 mm", 507.2, r.axialCapacity, 5.0)
+        assertEquals(1200.0 / 507.2, r.axialUtilization, 0.02)
+        assertFalse("1200 kN is 2.4 times the buckling capacity", r.isSafe)
+        assertEquals("UNSAFE", SteelVerdictText.label(r.assessed, r.isSafe))
+    }
+
+    @Test
+    fun `the section search uses the same buckling check as the verdict`() {
+        // The lightest section cannot carry 1200 kN at KL = 6000 mm, so automatic selection must move past it: a search
+        // that used the squash capacity would stop at the lightest section and then report it unsafe.
+        val r = SteelFrameDesign.designSingleMember(
+            steelMember(null, FrameMemberType.Column, klMm = 6000.0),
+            null, null, DesignCode.ECP, 355.0,
+            envelope(axialKn = -1200.0)
+        )
+        assertTrue(r.assessed)
+        assertTrue("a section that passes its own buckling check is chosen", r.isSafe)
+        assertTrue("the lightest section is not it", r.selectedSection != lightestSectionName())
+        assertTrue("the reported capacity carries the same check", r.axialUtilization <= 1.0 + 1e-9)
+    }
+
+    @Test
+    fun `a brace in tension needs no buckling length and is assessed on its tension capacity`() {
+        // IPE 300: A = 53.8 cm2, so phi Fy A = 0.80 x 355 x 5380 / 1000 = 1527.9 kN in tension.
+        val r = SteelFrameDesign.designSingleMember(
+            steelMember("IPE 300", FrameMemberType.Brace),
+            null, null, DesignCode.ECP, 355.0,
+            envelope(axialKn = 300.0)
+        )
+        assertTrue("tension needs no KL, so the member is assessed", r.assessed)
+        assertEquals(1527.9, r.axialCapacity, 2.0)
+        assertTrue(r.isSafe)
+        assertEquals("SAFE", SteelVerdictText.label(r.assessed, r.isSafe))
+        assertEquals("no compression check ran", 0.0, r.klMm, 1e-9)
+    }
+
+    @Test
+    fun `a brace in compression without a declared length is not assessed`() {
+        val r = SteelFrameDesign.designSingleMember(
+            steelMember("IPE 300", FrameMemberType.Brace),
+            null, null, DesignCode.ECP, 355.0,
+            envelope(axialKn = -300.0)
+        )
+        assertFalse(r.assessed)
+        assertTrue("the reason names the input and the sign: '${r.reason}'", r.reason.contains("compression"))
+    }
+
+    @Test
+    fun `a beam carrying beam-column axial is refused as a beam, with the threshold named`() {
+        // IPE 400: phi Pn (squash) = 2399 kN, so the H1-1b threshold is 0.2 x 2399 = 479.8 kN.
+        val r = SteelFrameDesign.designSingleMember(
+            steelMember("IPE 400", FrameMemberType.Beam),
+            null, null, DesignCode.ECP, 355.0,
+            envelope(axialKn = -600.0, momentKnM = 20.0)
+        )
+        assertFalse("a beam-column is not a beam this page designs", r.assessed)
+        assertFalse(r.isSafe)
+        assertTrue("the threshold is named: '${r.reason}'", r.reason.contains("0.2 phi Pn"))
+        assertTrue("the clause is named: '${r.reason}'", r.reason.contains("H1-1b"))
+    }
+
+    @Test
+    fun `a beam with no axial demand keeps its flexure and shear verdict`() {
+        val r = SteelFrameDesign.designSingleMember(
+            steelMember("IPE 400", FrameMemberType.Beam),
+            null, null, DesignCode.ECP, 355.0,
+            envelope(axialKn = 0.0, momentKnM = 50.0)
+        )
+        assertTrue(r.assessed)
+        assertTrue(r.isSafe)
+        assertEquals(0.0, r.axialUtilization, 1e-12)
+        assertEquals("SAFE", SteelVerdictText.label(r.assessed, r.isSafe))
     }
 }

@@ -11,6 +11,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import com.civileg.app.utils.LocaleHelper
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @HiltViewModel
 class SoilStructureViewModel @Inject constructor() : ViewModel() {
@@ -60,7 +62,7 @@ class SoilStructureViewModel @Inject constructor() : ViewModel() {
                     embedmentDepthMm = embedmentDepthMm,
                     horizontalForceKN = horizontalForceKN
                 )
-                val res = design.design(inputs)
+                val res = withContext(Dispatchers.Default) { design.design(inputs) }
                 _result.value = res
                 _error.value = null
             } catch (e: Exception) {

@@ -16,6 +16,7 @@ import kotlinx.coroutines.launch
 import java.io.File
 import javax.inject.Inject
 import com.civileg.app.utils.LocaleHelper
+import kotlinx.coroutines.withContext
 
 data class ShearWallUiState(
     // Wall type & shape
@@ -113,9 +114,11 @@ internal fun shearWallPdfResults(state: ShearWallUiState, res: ShearWallResult):
             state.wallType == WallType.ORDINARY -> resultsMap["Boundary Element"] = "n/a (ordinary wall)"
     }
     resultsMap["Concrete/Story"] = "${"%.3f".format(res.concreteVolumePerStory)} m³"
-    // The engine lays out minimum steel; it never designs a bar schedule. The row says so every time, because
-    // that basis does not depend on which other inputs were left blank.
-    resultsMap["Steel/Story"] = "${"%.1f".format(res.steelWeightPerStory)} kg (indicative bar layout, not designed bars)"
+    // The weight follows the bars the engine selected, and those bars are designed where the wall is designed:
+    // the tension-side vertical row above is a design against Mu, and the callout on the sheet is its outcome.
+    // So the row carries no "indicative" qualifier. Where the engine did not design, the verdict row already
+    // prints PRELIMINARY, which is where that caveat belongs.
+    resultsMap["Steel/Story"] = "${"%.1f".format(res.steelWeightPerStory)} kg"
     resultsMap["Utilization"] = if (res.utilizationRatio.isNaN()) "n/a" else "${(res.utilizationRatio * 100).toInt()}%"
     // Rows that exist for one code only are shown for that code only (the hu/bw thickness row is ECP-only in the engine).
     if (state.designCode == "ECP") {
@@ -371,7 +374,7 @@ class ShearWallViewModel @Inject constructor(
                 }
                 val designer = CalculationFactory.getShearWallDesign(domainCode)
 
-                val result = designer.designWall(input)
+                val result = withContext(Dispatchers.Default) { designer.designWall(input) }
                 lastInput = input
                 _uiState.update { it.copy(result = result, resultInput = input, calcSnapshot = state.copy(result = null, resultInput = null, calcSnapshot = null, isLoading = false, isExporting = false, errors = emptyList()), isLoading = false, errors = emptyList()) }
             } catch (e: Exception) {

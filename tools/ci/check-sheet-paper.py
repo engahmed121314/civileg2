@@ -1,0 +1,218 @@
+#!/usr/bin/env python3
+"""Measure a drawing sheet against the paper it claims, on the built file.
+
+A sheet is a piece of paper. What makes it one is measurable in the DXF alone:
+
+  paper    the SHEET-layer border is A4 landscape, 297 x 210 mm, divided by the scale the title block prints
+  inside   everything that is not the border (including the title block) sits inside the margins, 10 mm from each edge
+  scale    the title block prints a scale, and it is a standard drafting denominator
+  text     every text prints at 2.0 mm or more on paper, and the body size is the sheet's own 2.5 mm
+  dims     every dimension style the file uses prints its text at the paper height its scale implies
+
+Those are the properties A4 paper and a printed scale are supposed to guarantee, and none of them is visible from
+the app's own screen: the sheet is only wrong on paper. Run 48992444163 measured 307.4 x 288.7 mm of paper at 1:50
+on strap_footing and 312.7 x 307.6 mm on retaining_wall, with body text at 1.20 mm and 0.90 mm.
+
+An earlier version of this check compared the border against the paper MINUS its margins, so a correct sheet whose
+border is the paper edge measured 297.0 x 210.0 and failed. The border is the paper; the margins are where the
+content has to stay. That distinction is the whole reason this file exists.
+
+Usage:
+  python3 check-sheet-paper.py <dir> [<dir> ...]      # page artifact folders, or a directory of them
+Exit: 0 every sheet measures as paper, 1 a sheet does not, 2 nothing was examined (not a pass).
+"""
+import collections
+import os
+import re
+import sys
+
+A4_W_MM, A4_H_MM = 297.0, 210.0
+MARGIN_MM = 10.0
+BODY_TEXT_MM = 2.5
+MIN_TEXT_MM = 2.0
+TOL_MM = 1.0
+STANDARD_SCALES = {1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000}
+BORDER_LAYERS = {"SHEET"}
+
+
+def pairs(path):
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        lines = [line.strip() for line in fh.read().splitlines()]
+    return [(lines[i], lines[i + 1]) for i in range(0, len(lines) - 1, 2)]
+
+
+def read_dxf(path):
+    """Border box, content box, text heights by layer, the scale label, and the dimension styles used."""
+    cur = layer = None
+    border_x, border_y = [], []
+    content_x, content_y = [], []
+    heights = collections.defaultdict(collections.Counter)
+    texts = []
+    styles_used = set()
+    dimstyle_text, dimstyle_scale = {}, {}
+    style_name = None
+    for code, value in pairs(path):
+        if code == "0":
+            cur = value
+            layer = None
+            if cur == "DIMSTYLE":
+                style_name = None
+        elif code == "2" and cur == "DIMSTYLE":
+            style_name = value
+        elif code == "8":
+            layer = value or ""
+        elif code == "3" and cur == "DIMENSION":
+            styles_used.add(value)
+        elif code == "1" and cur in ("TEXT", "MTEXT"):
+            texts.append(value)
+        elif code == "40" and cur in ("TEXT", "MTEXT"):
+            try:
+                heights[layer or ""][float(value)] += 1
+            except ValueError:
+                pass
+        elif code in ("10", "11", "20", "21"):
+            # A VIEWPORT (paper space) and anything written before a layer is set are page furniture, not drawing:
+            # #1292's viewport spans the whole paper, and counting it made the drawing look like it ran off the sheet
+            # on a file whose real content is 208 x 148 mm of paper at 1:50.
+            if cur in ("VIEWPORT", "SEQEND") or not layer:
+                continue
+            try:
+                v = float(value)
+            except ValueError:
+                continue
+            if code in ("10", "11"):
+                (border_x if layer in BORDER_LAYERS else content_x).append(v)
+            else:
+                (border_y if layer in BORDER_LAYERS else content_y).append(v)
+        if cur == "DIMSTYLE" and style_name is not None:
+            if code == "140":
+                try:
+                    dimstyle_text[style_name] = float(value)
+                except ValueError:
+                    pass
+            elif code == "40":
+                try:
+                    dimstyle_scale[style_name] = float(value)
+                except ValueError:
+                    pass
+    border = (min(border_x), max(border_x), min(border_y), max(border_y)) if border_x and border_y else None
+    content = (min(content_x), max(content_x), min(content_y), max(content_y)) if content_x and content_y else None
+    denominator = None
+    for text in texts:
+        match = re.search(r"SCALE:\s*1\s*:\s*(\d+)", text)
+        if match:
+            denominator = int(match.group(1))
+    return border, content, heights, texts, denominator, styles_used, dimstyle_text, dimstyle_scale
+
+
+def check(path):
+    page = os.path.basename(os.path.dirname(path))
+    border, content, heights, texts, denominator, styles, style_text, style_scale = read_dxf(path)
+    problems = []
+    if denominator is None:
+        problems.append("the title block prints no scale, so nothing on the sheet can be measured")
+    elif denominator not in STANDARD_SCALES:
+        problems.append("the title block prints 1:%d, which is not a drafting scale anyone can measure off the page"
+                        % denominator)
+    if border is None:
+        problems.append("no SHEET-layer geometry: the file carries no border")
+    if problems:
+        return page, None, None, None, problems
+
+    paper_w, paper_h = (border[1] - border[0]) / denominator, (border[3] - border[2]) / denominator
+    if abs(paper_w - A4_W_MM) > TOL_MM or abs(paper_h - A4_H_MM) > TOL_MM:
+        problems.append("the border is %.1f x %.1f mm of paper at 1:%d; A4 landscape is %.0f x %.0f, so the sheet "
+                        "is not the paper it prints on" % (paper_w, paper_h, denominator, A4_W_MM, A4_H_MM))
+    # Containment is measured WHERE the geometry sits, not by the size of its box. A notes band 34 mm below the
+    # border has a box that still fits the paper and prints off the sheet entirely - that sheet passed an earlier
+    # version of this check, which is why it now asks the question this way.
+    if content is not None:
+        # Distances are reported from the BORDER EDGE, because that is the line a reader sees on the paper. A margin
+        # is how far inside that edge the content has to stay, so a failure reads "38.0 mm outside the bottom edge"
+        # rather than as an absolute coordinate the reader has to subtract the border from.
+        edges = (
+            ("left", content[0], border[0], 1.0),
+            ("right", content[1], border[1], -1.0),
+            ("bottom", content[2], border[2], 1.0),
+            ("top", content[3], border[3], -1.0),
+        )
+        for name, got, edge, inward in edges:
+            inside = (got - edge) * inward / denominator          # mm inside the border, negative = outside
+            if inside < MARGIN_MM - 0.05:
+                if inside < 0:
+                    problems.append("the sheet's own geometry is %.1f mm outside the border's %s edge" %
+                                    (-inside, name))
+                else:
+                    problems.append("the sheet's own geometry is %.1f mm inside the border's %s edge, and the margin "
+                                    "is %.0f mm" % (inside, name, MARGIN_MM))
+
+    else:
+        problems.append("no content geometry was measured")
+
+    body = None
+    all_heights = collections.Counter()
+    for layer, counter in heights.items():
+        all_heights.update(counter)
+    if not all_heights:
+        problems.append("the file has no text entities")
+    else:
+        model_mm, _ = all_heights.most_common(1)[0]
+        body = model_mm / denominator
+        if body < BODY_TEXT_MM - 0.05:
+            problems.append("body text is %.2f mm on paper (%g model mm at 1:%d), under the %.1f mm the sheet sets "
+                            "its own text in" % (body, model_mm, denominator, BODY_TEXT_MM))
+        small = sorted({round(h / denominator, 2) for h in all_heights if h / denominator < MIN_TEXT_MM - 0.05})
+        if small:
+            problems.append("text below %.1f mm on paper: %s (model mm at 1:%d)" % (
+                MIN_TEXT_MM, ", ".join("%g" % (mm * denominator) for mm in small[:4]), denominator))
+
+    for style in sorted(styles):
+        paper_mm = style_text.get(style, 0.0) * style_scale.get(style, 1.0) / denominator
+        if style not in style_text or style not in style_scale:
+            problems.append("dimension style %s has no measured text height or scale" % style)
+        elif paper_mm < MIN_TEXT_MM - 0.05:
+            problems.append("dimension style %s prints its text at %.2f mm on paper" % (style, paper_mm))
+    return page, denominator, (paper_w, paper_h), body, problems
+
+
+def find_drawings(roots):
+    for root in roots:
+        candidate = os.path.join(root, "03-drawing.dxf")
+        if os.path.isfile(candidate):
+            yield candidate
+            continue
+        for dirpath, _dirnames, filenames in os.walk(root):
+            if "03-drawing.dxf" in filenames:
+                yield os.path.join(dirpath, "03-drawing.dxf")
+
+
+def main(argv):
+    if len(argv) < 2:
+        print("usage: check-sheet-paper.py <dir> [<dir> ...]")
+        return 2
+    found = sorted(find_drawings(argv[1:]))
+    if not found:
+        print("no 03-drawing.dxf found under: %s" % " ".join(argv[1:]))
+        print("nothing was examined - this is not a pass")
+        return 2
+    failed = 0
+    for path in found:
+        page, denominator, paper, body, problems = check(path)
+        if problems:
+            failed += 1
+            print("FAIL %s" % page)
+            for problem in problems:
+                print("     " + problem)
+            if paper:
+                print("     measured: 1:%d, %.1f x %.1f mm of paper, body text %s"
+                      % (denominator, paper[0], paper[1], "%.2f mm" % body if body else "unknown"))
+        else:
+            print("ok   %s  1:%d  %.1f x %.1f mm of paper  body text %.2f mm"
+                  % (page, denominator, paper[0], paper[1], body))
+    print()
+    print("%d page(s) examined, %d failed" % (len(found), failed))
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

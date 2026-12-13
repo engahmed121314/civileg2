@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.Warn
+import com.civileg.app.domain.calculations.warn
 import com.civileg.app.domain.calculations.warnEn
 import com.civileg.app.domain.calculations.base.ColumnDesign
 import com.civileg.app.domain.calculations.column.ColumnTieRules
@@ -121,7 +122,7 @@ class ECPColumn : ColumnDesign {
             if (Pu > 0) "${"%.1f".format(designEccentricityMm)} mm" else "not defined at Pu = 0"
         
         if (eccentricity < minEccentricity && eccentricity > 0) {
-            codeNotes.add("ECP 203-2025 4-2-1-3 item ج, Eq 4-11: Actual e=${"%.1f".format(eccentricity)}mm < e_min=${"%.1f".format(minEccentricity)}mm → using e_min for design")
+            codeNotes.add("ECP 203-2025 4-2-1-3 item c, Eq 4-11: Actual e=${"%.1f".format(eccentricity)}mm < e_min=${"%.1f".format(minEccentricity)}mm → using e_min for design")
         }
         
         // Steel is sized from the P-M interaction diagram of the actual section (ECP 203-2025 4-1,
@@ -157,15 +158,19 @@ class ECPColumn : ColumnDesign {
         var axialSteelBinding = false
         var axialSteelDemand = 0.0
         if (axialOnly) {
-            val fyEff = minOf(fy, 420.0)
-            val perMm2 = 0.67 * fyEff - 0.35 * fcu
-            val axialSteel = if (perMm2 > 0) max(0.0, (Pu - 0.35 * fcu * axialAreaMm2) / perMm2) else Double.POSITIVE_INFINITY
+            // A guard, not a live rule. The comparison below is correct and would fire if an input ever made the axial rule
+            // govern, but on every case constructed so far the P-M diagram at e_min already requires at least as much steel,
+            // so this branch never binds. The two pairs that show it, both 300 x 300 at fcu 25 and fy 400: at Pu = 1009.45 kN
+            // Eq 4-12-a asks 856 mm2 and the diagram needs 1035; at Pu = 1209.45 kN it asks 1628 and the diagram needs 1890.
+            // The only case that reaches the Eq 4-12-a figure is one where the P-M loop finds no steel that works at all.
+            // ECPColumnAxialSteelTest pins both pairs, so this comment cannot go stale unnoticed.
+            val axialSteel = EcpColumnRules.eq412aAxialSteelDemand(Pu, fcu, axialAreaMm2, fy)
             if (axialSteel > requiredSteelArea + 1e-9) {
                 requiredSteelArea = if (axialSteel.isFinite()) axialSteel else maxSteel
                 axialSteelBinding = true
                 axialSteelDemand = axialSteel
                 pmFound = pmFound && axialSteel <= maxSteel + 1e-9
-                codeNotes.add("ECP 203-2025 Eq 4-12-a (4-2-1-3 item ج): axial load needs As = ${"%.0f".format(axialSteel)} mm2, more than the P-M diagram at e_min; the larger governs")
+                codeNotes.add("ECP 203-2025 Eq 4-12-a (4-2-1-3 item c): axial load needs As = ${"%.0f".format(axialSteel)} mm2, more than the P-M diagram at e_min; the larger governs")
             }
         }
         if (!pmFound) {
@@ -173,7 +178,8 @@ class ECPColumn : ColumnDesign {
             // "required X exceeds the maximum Y". Without an Eq 4-12-a figure the maximum stays as the reference value.
             requiredSteelArea = if (axialSteelDemand.isFinite() && axialSteelDemand > maxSteel) axialSteelDemand else maxSteel
         } else if (!axialSteelBinding && requiredSteelArea <= minSteel + 1e-9) {
-            warnEn(warn, "Minimum reinforcement governs")
+            // The display side is Arabic, because the card that prints it is Arabic; the sheet reads the English twin.
+            warn(warn, ar = "الحد الأدنى من التسليح هو الحاكم", en = "Minimum reinforcement governs")
         }
         codeNotes.add("ECP 203-2025: steel from the P-M interaction at Pu=${"%.0f".format(axialLoad)} kN, design moment ${"%.1f".format(designMomentKnm)} kN.m (e=${designEccentricityText}): required As = ${"%.0f".format(requiredSteelArea)} mm2")
 
@@ -216,8 +222,8 @@ class ECPColumn : ColumnDesign {
         if (!circular) {
             val crossties = ColumnTieRules.ecpCrosstiesRequired(width, depth, numberOfBars, getMinCover())
             codeNotes.add(
-                if (crossties) "Crossties required (ECP 203-2025 6-4-7 (و)): the bars are more than 150 mm apart on a side wider than 300 mm"
-                else "Crossties not required (ECP 203-2025 6-4-7 (و)): corners only, or bars within 150 mm"
+                if (crossties) "Crossties required (ECP 203-2025 6-4-7 (f)): the bars are more than 150 mm apart on a side wider than 300 mm"
+                else "Crossties not required (ECP 203-2025 6-4-7 (f)): corners only, or bars within 150 mm"
             )
         }
         

@@ -390,17 +390,68 @@ object PageLabels {
         "retaining_wall" to listOf("pdf_report"),
         "seismic" to listOf("pdf_report"),
         "pile_foundation" to listOf("pile_pdf_report"),
+        // The artifact case's page ids are the matrix's ("pile", "strip"), not the sweep's ("pile_foundation",
+        // "strip_foundation"). Without these the case looked for pdf_report on a page that prints something else, and
+        // the page was recorded as having no report control rather than as one the case could not name.
+        "pile" to listOf("pile_pdf_report"),
         "strip_foundation" to listOf("export_pdf"),
+        "strip" to listOf("export_pdf"),
         "raft_foundation" to listOf("export_pdf"),
         "strap_footing" to listOf("export_pdf"),
         "hordi_slab" to listOf("hordi_btn_export_pdf"),
-        "shear_wall" to listOf("sw_export_pdf"),
-        "wall_opening" to listOf("wo_export_pdf")
+        // The wall page exports under the shared report label now (it carried sw_export_pdf, a page-local wording the
+        // artifact case could not match, so that case recorded a page with no export control at all).
+        "shear_wall" to listOf("pdf_report"),
+        "wall_opening" to listOf("wo_export_pdf"),
+        "concrete_mix" to listOf("mix_calc_button")
+    )
+
+    /**
+     * Pages whose export button cannot be identified by its label: SteelDesignScreen carries eight pdf_report buttons
+     * with no content description, so a text matcher matches all of them and tapClickable clicks index zero of whatever
+     * is composed at that scroll position. The tag names the control the case means, and the page sets it.
+     */
+    /**
+     * The report control on every page that sets a tag, keyed by the artifact case's page id.
+     *
+     * One pattern: <page>_export_pdf, with the section appended where a page has more than one control of a kind. A
+     * page absent here has no tag yet and its case still matches by label; those pages are listed in the sweep report.
+     * The tag is set on the button that takes the press, never on the wrapper around it: a tag that resolves to a node
+     * with no click action reads as covered and is not covered at all.
+     */
+    val pdfTag: Map<String, String> = mapOf(
+        "strip" to "strip_export_pdf",
+        "raft" to "raft_export_pdf",
+        "seismic" to "seismic_export_pdf",
+        "strap_footing" to "strap_footing_export_pdf",
+        "shear_wall" to "shear_wall_export_pdf",
+        "post_tensioned" to "post_tensioned_export_pdf",
+        "flat_slab" to "flat_slab_export_pdf",
+        "waffle_slab" to "waffle_slab_export_pdf",
+        "wind_load" to "wind_load_export_pdf",
+        "concrete_mix" to "concrete_mix_export_pdf",
+        "steel" to "steel_export_pdf_connection_bolt",
+        "frame" to "frame_export_pdf_menu"
+    )
+
+    /** The drawing control on every page that sets a tag, by the same pattern: <page>_export_dxf. */
+    val dxfTag: Map<String, String> = mapOf(
+        "strip" to "strip_export_dxf",
+        "raft" to "raft_export_dxf",
+        "seismic" to "seismic_export_dxf",
+        "strap_footing" to "strap_footing_export_dxf",
+        "shear_wall" to "shear_wall_export_dxf",
+        "post_tensioned" to "post_tensioned_export_dxf",
+        "frame" to "frame_export_dxf_menu"
     )
 
     val pdfLiteral: Map<String, List<String>> = mapOf(
         "flat_slab" to listOf("PDF Report"),          // PremiumActionButtons, ProfessionalComponents.kt
         "waffle_slab" to listOf("Export PDF"),
+        // Both pages label their report button with the same literal, so they are named by that literal rather than by
+        // a string resource. The text is the page's own and is not rewritten here.
+        "wind_load" to listOf("تصدير تقرير PDF برو (3 قطاعات)"),
+        "concrete_mix" to listOf("تصدير تقرير PDF برو (3 قطاعات)"),
         "post_tensioned" to listOf("PDF"),
         "soil_structure" to listOf("\u062a\u0635\u062f\u064a\u0631 \u062a\u0642\u0631\u064a\u0631 PDF")
     )
@@ -716,11 +767,23 @@ class SweepKit(
         idx.flush()
     }
 
+    /**
+     * The log the dump carries when a case is abandoned. A tail is not a filter: `logcat -d -t 200` is taken after the
+     * case has already spent its wait, and a line written at the tap can be thousands of lines upstream of that by
+     * then, so absence from it says nothing about the tap - which is how "the export logged nothing" was read off a
+     * capture that could not have shown it. The capture is scoped instead: this process, plus the export diagnostics
+     * tags by name, the same two captures BeamValidationUiTest already uses. A tag that was never logged costs nothing;
+     * a tag that was logged cannot fall out of the window.
+     */
     private fun logcatTail(lines: Int = 200): String {
         return runCatching {
-            val pfd = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("logcat -d -t $lines")
-            android.os.ParcelFileDescriptor.AutoCloseInputStream(pfd).bufferedReader().use { it.readText() }
-                .lines().filter { it.contains("civileg") || it.contains("FATAL") || it.contains("Exception") || it.contains("AndroidRuntime") }
+            val ia = InstrumentationRegistry.getInstrumentation().uiAutomation
+            fun sh(cmd: String): String = android.os.ParcelFileDescriptor.AutoCloseInputStream(ia.executeShellCommand(cmd))
+                .bufferedReader().use { it.readText() }
+            val mine = sh("logcat -d --pid=" + android.os.Process.myPid() + " -t $lines")
+            val tags = sh("logcat -d -s BeamExportDiag:V DxfQuickExport:V DxfExporter:V ExportManager:V EnglishPdfReporter:V TrialQuota:V")
+            (mine.lines().filter { it.contains("civileg") || it.contains("FATAL") || it.contains("Exception") || it.contains("AndroidRuntime") } +
+                tags.lines().filter { it.isNotBlank() })
                 .takeLast(25).joinToString(" | ")
         }.getOrDefault("logcat unavailable")
     }

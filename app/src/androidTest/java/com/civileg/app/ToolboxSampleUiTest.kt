@@ -25,11 +25,15 @@ class ToolboxSampleUiTest {
     }
     private fun click(@StringRes id: Int) {
         val text = ar(id)
-        rule.waitUntil(20000) { rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(SampleKit.COMPOSE_WAIT_MS) { rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
         rule.onAllNodesWithText(text)[0].performClick()
         rule.waitForIdle()
     }
     private fun rotate(landscape: Boolean) {
+        // The three waits below are deliberately not SampleKit.COMPOSE_WAIT_MS: they measure the display
+        // (the screenshot's aspect, the configuration, the Compose root's bounds after rotation), not the
+        // page's composition. A rotation that has not landed in 20 s is a display fault, and giving it the
+        // page wait would only delay the report.
         rule.activity.runOnUiThread {
             rule.activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         }

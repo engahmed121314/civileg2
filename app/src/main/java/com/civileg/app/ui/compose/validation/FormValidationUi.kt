@@ -135,6 +135,7 @@ fun Modifier.validated(form: FormValidationState, id: String): Modifier =
 fun FieldIssue.reasonText(crossMessages: Map<String, String> = emptyMap()): String = when (code) {
     IssueCode.BLANK -> stringResource(R.string.validation_required)
     IssueCode.NOT_A_NUMBER -> stringResource(R.string.validation_not_number)
+    IssueCode.MALFORMED_GROUPING -> stringResource(R.string.validation_malformed_grouping)
     IssueCode.NOT_POSITIVE -> stringResource(R.string.validation_must_be_positive)
     IssueCode.NEGATIVE -> stringResource(R.string.validation_must_not_be_negative)
     IssueCode.NOT_WHOLE -> stringResource(R.string.validation_must_be_whole)

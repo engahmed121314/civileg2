@@ -4,6 +4,7 @@ import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.*
 import com.civileg.app.domain.entities.CodeReference
 import com.civileg.app.domain.calculations.base.ShearWallDesign
+import com.civileg.app.domain.entities.CheckDirection
 import kotlin.math.*
 
 /**
@@ -175,6 +176,26 @@ class SBCShearWall : ShearWallDesign {
         }
         if (rhoH < RHO_H_MIN) {
             warnings.add("Horizontal ρ = ${"%.4f".format(rhoH)} < min ${RHO_H_MIN}")
+        }
+
+        // ── Minimum web reinforcement, SBC 304-CR-18 18.10.2 ──────
+        // The layout already enforces these - rho at least 0.0025 each way, spacing at most min(3h, 450, lw/3) -
+        // so the rows report the layout that was chosen, not a requirement nobody can check. A requirement the
+        // engine meets silently is the one a reader has no way to verify. Special and coupled walls only:
+        // 18.10.2 is the Chapter 18 requirement, and an ordinary wall's minimum is 11.6.1, which is not reported
+        // as a row here. 18.10.2.2's two-curtain trigger is met on this wall (Vu against 0.17 Acv lambda sqrt
+        // f'c, and hw/lw against 2.0) but is not a row: the vertical layout lays out one distributed set whose
+        // area is the total, so a "two curtains" row would assert a count the layout does not model.
+        if (input.wallType != WallType.ORDINARY) {
+            val rhoMin = minOf(rhoV, rhoH)
+            safetyChecks.add(ShearWallSafetyCheck(
+                "Web reinforcement rho_l and rho_t >= 0.0025 (SBC 18.10.2.1)",
+                rhoMin * 100.0, RHO_V_MIN * 100.0, "%", rhoMin >= RHO_V_MIN - 1e-12,
+                direction = CheckDirection.MINIMUM))
+            val spacingUsed = maxOf(vertRebar.spacing.toDouble(), horzRebar.spacing.toDouble())
+            safetyChecks.add(ShearWallSafetyCheck(
+                "Web reinforcement spacing <= 450 mm (SBC 18.10.2.1)",
+                spacingUsed, 450.0, "mm", spacingUsed <= 450.0))
         }
 
         // Boundary elements: the former 1 % / c-over-d rules have no SBC 304 source; see the 18.10.6.3 line in unassessed.
@@ -883,26 +904,40 @@ class SBCShearWall : ShearWallDesign {
         val maxSpacing = minOf(Lw / 3.0, 3 * bw, 450.0)
         val netLength = Lw - 2 * cover
 
+        // Two curtains, one on each face, and the requirement is split between them: exactly as the flexure search
+        // above splits it (2.0 * ab * 1000 / s against the same minimum, and ast = 2.0 * ab * n) and as the ECP
+        // engine does (perCurtainPerM = minVerticalRatio * bw * 1000 / 2). Sizing one line against the whole
+        // requirement halved the spacing the sheet printed - 103 mm against a 205 mm per-curtain setout on the
+        // same wall, 3063 mm2 against 3297 - and the spacing is the number a site sets out from.
+        val perCurtainAs = totalAsNeeded / 2.0
+
         var selDia = 16.0
-        var selCount = 4
+        var selCountPerCurtain = 4
         var selSpacing = 200.0
 
         for (dia in BAR_DIAMETERS) {
             val barArea = PI * dia * dia / 4
-            val count = ceil(totalAsNeeded / barArea).toInt().coerceAtLeast(4)
-            val spacing = if (count > 1) netLength / (count - 1) else Lw
+            val countPerCurtain = ceil(perCurtainAs / barArea).toInt().coerceAtLeast(2)
+            val spacing = if (countPerCurtain > 1) netLength / (countPerCurtain - 1) else Lw
             if (spacing >= 100.0 && spacing <= maxSpacing) {
-                selDia = dia; selCount = count; selSpacing = spacing; break
+                selDia = dia; selCountPerCurtain = countPerCurtain; selSpacing = spacing; break
             }
         }
 
-        val provArea = selCount * PI * selDia * selDia / 4
+        val provArea = 2.0 * selCountPerCurtain * PI * selDia * selDia / 4
+        // The requirement this layout was chosen against, not the flexural term on its own. totalAsNeeded is the
+        // greater of the flexural area and the 18.10.2.1 minimum, and the bar count above was sized from it.
+        // Reporting AsRequired printed "req = 0 mm2" whenever the flexural term came out negative, which is the
+        // case on every special wall because this engine declines their flexure: the sheet then read 0 required
+        // beside 3063 provided. The minimum is always computable from the geometry, so there is no path here
+        // that has no requirement to state.
+        val requirement = if (totalAsNeeded.isNaN() || totalAsNeeded <= 0.0) minDistributedAs * Lw / 1000.0 else totalAsNeeded
 
         return RebarResult(
-            bars = selCount, diameter = selDia.toInt(),
+            bars = 2 * selCountPerCurtain, diameter = selDia.toInt(),
             spacing = selSpacing.toInt(),
-            providedArea = provArea, requiredArea = AsRequired,
-            ratio = if (AsRequired > 0) provArea / AsRequired else 1.0
+            providedArea = provArea, requiredArea = requirement,
+            ratio = if (requirement > 0) provArea / requirement else 1.0
         )
     }
 
