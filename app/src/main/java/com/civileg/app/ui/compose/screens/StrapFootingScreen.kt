@@ -353,6 +353,7 @@ fun StrapFootingScreen(
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AppButton(
                             label = stringResource(R.string.export_pdf),
+                            testTag = "strap_footing_export_pdf",
                             onClick = {
                                 scope.launch {
                                     val captureBitmap = try {
@@ -371,6 +372,7 @@ fun StrapFootingScreen(
                         )
                         AppButton(
                             label = "DXF",
+                            testTag = "strap_footing_export_dxf",
                             onClick = { viewModel.exportToDxf(context) },
                             modifier = Modifier.weight(1f),
                             style = AppButtonStyle.Outline,

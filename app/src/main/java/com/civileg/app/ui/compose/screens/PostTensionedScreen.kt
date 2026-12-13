@@ -336,6 +336,7 @@ private fun PostTensionedResultContent(
         ) {
             ExportButton(
                 label = "PDF",
+                testTag = "post_tensioned_export_pdf",
                 icon = Icons.Default.PictureAsPdf,
                 enabled = !isExporting,
                 modifier = Modifier.weight(1f),
@@ -343,6 +344,7 @@ private fun PostTensionedResultContent(
             )
             ExportButton(
                 label = "DXF",
+                testTag = "post_tensioned_export_dxf",
                 icon = Icons.Default.Download,
                 enabled = !isExporting,
                 modifier = Modifier.weight(1f),
@@ -350,6 +352,7 @@ private fun PostTensionedResultContent(
             )
             ExportButton(
                 label = "CSV",
+                testTag = "post_tensioned_export_csv",
                 icon = Icons.Default.GridOn,
                 enabled = !isExporting,
                 modifier = Modifier.weight(1f),
@@ -461,6 +464,7 @@ private fun ExportButton(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     enabled: Boolean,
     modifier: Modifier = Modifier,
+    testTag: String? = null,
     onClick: () -> Unit
 ) {
     AppButton(
@@ -469,6 +473,7 @@ private fun ExportButton(
         enabled = enabled,
         loading = !enabled,
         modifier = modifier,
+        testTag = testTag,
         style = AppButtonStyle.Outline,
         icon = icon,
         fontSize = 12.sp

@@ -785,7 +785,8 @@ item {
                                     viewModel.exportToPdf(context) {}
                                 }
                             },
-                            onSave = {}, isExporting = isExporting
+                            onSave = {}, isExporting = isExporting,
+                            pdfTestTag = "flat_slab_export_pdf"
                         )
                     }
 

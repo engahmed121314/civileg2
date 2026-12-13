@@ -442,6 +442,7 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
                         confirmButton = {
                             AppButton(
                                 label = stringResource(R.string.steel_export_now),
+                                testTag = "steel_export_pdf_warehouse_now",
                                 onClick = {
                                     showExportDialog = false
                                     scope.launch {
@@ -468,6 +469,7 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
 
                 AppButton(
                     label = stringResource(R.string.steel_generate_english_pdf),
+                    testTag = "steel_export_pdf_warehouse",
                     onClick = { showExportDialog = true },
                     icon = Icons.Default.PictureAsPdf,
                     modifier = Modifier.fillMaxWidth(),
@@ -1139,6 +1141,7 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
                     if (result != null && result?.refusal == null) {
                         AppButton(
                             label = stringResource(R.string.pdf_report),
+                            testTag = "steel_export_pdf_section",
                             onClick = {
                                 captureScope.launch {
                                     val captureBitmap = try {
@@ -1483,6 +1486,7 @@ fun WeldDesignTab(viewModel: SteelViewModel) {
             item {
                 AppButton(
                     label = stringResource(R.string.pdf_report),
+                    testTag = "steel_export_pdf_weld_design",
                     onClick = { viewModel.exportWeldToPdf(context, calcWeldSize, calcWeldLength, selectedElectrode, selectedCode, capacity) },
                     modifier = Modifier.fillMaxWidth(),
                     icon = Icons.Default.PictureAsPdf,
@@ -1585,6 +1589,7 @@ fun BoltDesignTab(viewModel: SteelViewModel) {
             item {
                 AppButton(
                     label = stringResource(R.string.pdf_report),
+                    testTag = "steel_export_pdf_bolt_design",
                     onClick = { viewModel.exportBoltToPdf(context, calcBoltDia, selectedBoltGrade, calcBoltCount, selectedCode, capacity) },
                     modifier = Modifier.fillMaxWidth(),
                     icon = Icons.Default.PictureAsPdf,
@@ -2078,6 +2083,7 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
 
                         AppButton(
                             label = stringResource(R.string.pdf_report),
+                            testTag = "steel_export_pdf_connection_bolt",
                             onClick = {
                                 viewModel.exportBoltToPdf(
                                     context = context,
@@ -2093,7 +2099,7 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                             // The export case matches this button by tag: eight pdf_report buttons on this screen share
                             // the string and none carries a content description, so a text matcher clicks whichever card
                             // is composed where the page happens to be scrolled.
-                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp).testTag("steel_pdf_report_bolt"),
+                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                             icon = Icons.Default.PictureAsPdf,
                             containerOverride = MaterialTheme.colorScheme.tertiary,
                             contentOverride = onColorFor(MaterialTheme.colorScheme.tertiary)
@@ -2192,6 +2198,7 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
 
                         AppButton(
                             label = stringResource(R.string.pdf_report),
+                            testTag = "steel_export_pdf_connection_weld",
                             onClick = {
                                 viewModel.exportWeldToPdf(
                                     context = context,
@@ -2207,7 +2214,7 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                                     else null
                                 )
                             },
-                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp).testTag("steel_pdf_report_weld"),
+                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                             icon = Icons.Default.PictureAsPdf
                         )
                     }
@@ -2607,6 +2614,7 @@ private fun BasePlateConcentricResultCard(
             Spacer(modifier = Modifier.height(8.dp))
             AppButton(
                 label = stringResource(R.string.pdf_report),
+                testTag = "steel_export_pdf_base_plate_concentric",
                 onClick = {
                     viewModel.exportBasePlateToPdf(
                         context = context,
@@ -2701,6 +2709,7 @@ private fun BasePlateEccentricResultCard(
             Spacer(modifier = Modifier.height(8.dp))
             AppButton(
                 label = stringResource(R.string.pdf_report),
+                testTag = "steel_export_pdf_base_plate_eccentric",
                 onClick = {
                     // For eccentric, we need to cast or create a compatible result for PDF
                     viewModel.exportBasePlateToPdf(
@@ -2782,6 +2791,7 @@ private fun BasePlatePocketResultCard(
             Spacer(modifier = Modifier.height(8.dp))
             AppButton(
                 label = stringResource(R.string.pdf_report),
+                testTag = "steel_export_pdf_base_plate_pocket",
                 onClick = {
                     viewModel.exportBasePlateToPdf(
                         context = context,
