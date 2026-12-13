@@ -64,6 +64,9 @@ class ACIFlatSlabClauseTest {
         // The moment-transfer sign convention is not fixed in the supplied text (0.3 Mo in absolute value): NOT ASSESSED, never a conservative FAIL.
         for (pt in listOf(PanelType.EDGE, PanelType.CORNER)) {
             val r = engine.design(FlatSlabInput(panelType = pt))
+            // none {} is true of an empty list: an edge or corner panel is still designed, so the panel moments and
+            // the reinforcement rows have to be there before the absence of a punching row means anything.
+            assertTrue("$pt must emit its other rows: ${r.safetyChecks.map { it.name }}", r.safetyChecks.isNotEmpty())
             assertTrue(r.safetyChecks.none { it.name.startsWith("Punching") })
             assertFalse(r.isSafe)
             assertNotNull(r.notAssessedReason)
