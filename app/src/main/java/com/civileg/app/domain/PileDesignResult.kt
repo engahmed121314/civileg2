@@ -111,6 +111,9 @@ data class PileDesignResult(
     val governingPileLabel: String = "",
     val governingPileLoadKn: Double = 0.0,
 
+    val governingPileUtilisation: Double = 0.0,
+    val upliftPileLoadKn: Double = 0.0
+) {
     /** The warnings that change how the drawing or the quantities are built. See [PileWarningKind]. */
     val buildingWarnings: List<String>
         get() = partitionPileWarnings(warnings, warningKinds).first
@@ -118,9 +121,7 @@ data class PileDesignResult(
     /** The warnings that say what a check did or did not assess. See [PileWarningKind]. */
     val explanationWarnings: List<String>
         get() = partitionPileWarnings(warnings, warningKinds).second
-    val governingPileUtilisation: Double = 0.0,
-    val upliftPileLoadKn: Double = 0.0
-)
+}
 // PILE-02: the PRELIMINARY/NOT ASSESSED qualification model is removed. Every listed check has a cited
 // method (concrete code, the design reference, FHWA GEC-9/10/12, the open foundation text); a missing
 // input is a plain prompt in [warnings] and keeps isSafe false; the verdict is SAFE or NOT SAFE only.

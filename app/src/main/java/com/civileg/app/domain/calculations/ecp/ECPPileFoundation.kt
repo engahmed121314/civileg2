@@ -490,6 +490,8 @@ class ECPPileFoundation : PileFoundationDesign {
         // to go into a second local list that was never returned, so a cap that failed a check printed red rows
         // and no sentence saying which check failed or by how much.
         val notes = mutableListOf<String>()
+        // The kinds of the lines above, recorded where they are written and carried on the cap result beside them.
+        val capWarningKinds = com.civileg.app.domain.PileWarnings(notes)
 
         val n = input.numberOfPiles
         val Dp = input.pileDiameter
@@ -623,8 +625,8 @@ class ECPPileFoundation : PileFoundationDesign {
         // Over the limit at the thickness cap: no steel number (a clamped lever arm would print a design
         // that does not exist); the warning gives the K values and the verdict fails.
         val noSteel = RebarDetail(bars = 0, diameter = 0, spacing = 0, area = 0.0, requiredArea = 0.0, ratio = 0.0)
-        val reinfX = if (flexOver) noSteel else designCapReinforcement(input.fcu, input.fy, Mu_x, capLength, dX, capThickness, notes, "X")
-        val reinfY = if (flexOver) noSteel else designCapReinforcement(input.fcu, input.fy, Mu_y, capWidth, dY, capThickness, notes, "Y")
+        val reinfX = if (flexOver) noSteel else designCapReinforcement(input.fcu, input.fy, Mu_x, capLength, dX, capThickness, capWarningKinds, "X")
+        val reinfY = if (flexOver) noSteel else designCapReinforcement(input.fcu, input.fy, Mu_y, capWidth, dY, capThickness, capWarningKinds, "Y")
 
         // 6b. Top mat (5b): ECP 203-2025 requires top shrinkage and temperature steel in every isolated
         // pile cap (6-7-2-2-6) and points to 6-7-4 for the amount: at least 0.15% of the actual concrete
@@ -692,6 +694,7 @@ class ECPPileFoundation : PileFoundationDesign {
             reinforcementAlongX = reinfX,
             reinforcementAlongY = reinfY,
             notes = notes,
+            warningKinds = capWarningKinds.kinds(),
             pilePunchingOk = pilePunch?.refusal == null && (pilePunch?.ok ?: true),
             pilePunchingStress = if (pilePunch?.refusal == null) pilePunch?.stressMpa ?: 0.0 else 0.0,
             pilePunchingCapacity = if (pilePunch?.refusal == null) pilePunch?.capacityMpa ?: 0.0 else 0.0,
@@ -739,7 +742,7 @@ class ECPPileFoundation : PileFoundationDesign {
     private fun designCapReinforcement(
         fcu: Double, fy: Double,
         moment: Double, width: Double, d: Double, t: Double,
-        warnings: MutableList<String>, label: String
+        warningKinds: com.civileg.app.domain.PileWarnings, label: String
     ): RebarDetail {
         val Mu = moment * 1e6  // N.mm, total over the section width
         val b = width          // mm, the full section the moment acts on (it was a fixed 1000 mm before)
