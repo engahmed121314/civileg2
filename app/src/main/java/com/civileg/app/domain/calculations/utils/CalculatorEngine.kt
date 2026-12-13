@@ -483,7 +483,13 @@ class CalculatorEngine @Inject constructor(
         /** The user answer used for the ECP deflection-exemption conditions (4-3-1-3-1); false = not confirmed. Kept so a saved result shows what it was computed with. */
         val deflectionConditionsConfirmed: Boolean = false,
         /** Structured assessed-failure flag from the hordi engine (see SlabDesignResult.assessedFailure). NULL = not reported. */
-        val assessedFailure: Boolean? = null
+        val assessedFailure: Boolean? = null,
+        /** The waffle solid head plan size this result was computed with, mm, carried from the waffle design that ran.
+         *  0.0 on a design with no solid head - every non-waffle slab - which means not applicable, never not designed,
+         *  so a drawing's not-designed branch does not fire on a solid slab. */
+        val solidHeadSizeMm: Double = 0.0,
+        /** The waffle column width this result was computed with, mm. 0.0 when the design has no solid head. */
+        val columnWidthMm: Double = 0.0
     ) : Parcelable {
         /** Engineering acceptance: numeric aggregate AND every qualification
          * dimension. Derived, never persisted — it cannot drift from its
@@ -2827,6 +2833,8 @@ class CalculatorEngine @Inject constructor(
                     assessedFailure = waffleResult.hasFailedChecks ||
                         (waffleResult.assessed && !waffleResult.isSafe),
                     warnings = waffleResult.warnings,
+                    solidHeadSizeMm = waffleResult.solidHeadSizeMm,
+                    columnWidthMm = waffleResult.columnWidthMm,
                     safetyChecks = waffleResult.safetyChecks.map {
                         DesignSafetyCheck(it.name, it.calculated, it.limit, it.unit, it.passed, direction = it.direction)
                     }
