@@ -29,6 +29,15 @@ class ACIFootingTest {
         private const val AXIAL = 800.0     // kN
         private const val SBC = 200.0       // kPa
         private const val FOOTING_D = 500.0 // mm
+
+        // The punching capacities this file pinned before the footing strength basis changed. ACI 318 defines
+        // f'c as the cylinder strength; the footing page now labels the field f'c under ACI and the typed
+        // number passes through, so the engine no longer multiplies 0.8 into the formula. At the same input
+        // every capacity is sqrt(1/0.8) = 1.11803 times the old one:
+        //   1441.6 kN x 1.11803 = 1611.7 kN   (b0 2960 mm, d 440 mm, phi 0.75)
+        //   1461.047 kN x 1.11803 = 1633.5 kN (perimeter 3000 mm, d 440 mm)
+        private const val CAPACITY_ON_THE_OLD_CUBE_BASIS_KN = 1441.6
+        private const val CONVERTED_CAPACITY_ON_THE_OLD_CUBE_BASIS_KN = 1461.047
     }
 
     // ══════════════════════════════════════════════════════════════════════
@@ -161,12 +170,17 @@ class ACIFootingTest {
         val result = footing.checkPunchingShear(
             FCU, COL_W, COL_D, 440.0, 500.0, LoadCombination.DEAD_LIVE
         )
-        // Same section as the existing two punching verdict vectors below: b0 = 2960 mm and phiVn = 1441.6 kN.
-        // Only the force changes; 500/1441.566 = 0.346845.
+        // Same section as the existing two punching verdict vectors below: b0 = 2960 mm, and phiVn at
+        // f'c = 25 MPa used as entered is 0.75 x 0.33 x sqrt(25) x 2960 x 440 / 1000 = 1611.72 kN.
+        // Only the force changes; 500/1611.72 = 0.31023.
         assertEquals(2960.0, result.criticalPerimeter, 1e-6)
-        assertEquals(1441.6, result.shearCapacity, 0.5)
+        assertEquals(
+            "phiVn at f'c = 25 MPa used as entered; on the old cube basis the engine read 0.8 x 25 and " +
+                "reported $CAPACITY_ON_THE_OLD_CUBE_BASIS_KN kN",
+            1611.72, result.shearCapacity, 0.5
+        )
         assertEquals(500.0, result.appliedShear, 1e-9)
-        assertEquals(0.346845, result.utilizationRatio, 0.00001)
+        assertEquals(0.31023, result.utilizationRatio, 0.00001)
     }
 
     @Test
@@ -450,8 +464,14 @@ class ACIFootingTest {
     @Test
     fun punchingShearCapacity_convertsNewtonsToKilonewtons() {
         val cap = footing.getPunchingShearCapacity(FCU, 3000.0, 440.0)
-        // ACIFooting.kt:586-591, direct helper: 0.75 x 0.33 x sqrt(0.8 x 25) x 3000 x 440 / 1000.
-        assertEquals("punching capacity in kN", 1461.047, cap, 0.001)
+        // ACIFooting.kt:586-591, direct helper at f'c = 25 MPa used as entered:
+        // 0.75 x 0.33 x sqrt(25) x 3000 x 440 / 1000 = 1633.5 kN. On the old cube basis the helper read
+        // 0.8 x 25 and reported CONVERTED_CAPACITY_ON_THE_OLD_CUBE_BASIS_KN.
+        assertEquals(
+            "punching capacity in kN; before the basis change this was " +
+                "$CONVERTED_CAPACITY_ON_THE_OLD_CUBE_BASIS_KN kN",
+            1633.5, cap, 0.001
+        )
     }
 
     @Test(expected = IllegalArgumentException::class)
