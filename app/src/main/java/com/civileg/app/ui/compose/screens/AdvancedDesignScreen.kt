@@ -1043,6 +1043,25 @@ private fun androidx.compose.foundation.lazy.LazyListScope.beamContent(
                 }
             }
         }
+        // The development length check, printed for the first time here. Until this card existed the engines filled
+        // DevelopmentLengthCheckResult and nothing read it, so a fabricated available length (1.5 x Ld) could not
+        // have been seen even when it was there. The not-assessed reason is printed in place of the numbers rather
+        // than beside them: an unassessed check is not a pass, and the reason names the input it needs.
+        r.developmentLengthCheck?.let { dev ->
+            item {
+                ResultCard("\u2066Development length Ld / \u2067طول التماسك Ld\u2069\u2069") {
+                    ResultRow("Ld required", "%.0f mm".format(dev.requiredLength), bold = true)
+                    val reason = dev.notAssessedReason
+                    if (reason != null) {
+                        ResultRow("Ld check", reason)
+                    } else {
+                        ResultRow("Ld available", "%.0f mm".format(dev.availableLength))
+                        ResultRow("Ld check passed?", yesNo(dev.isSafe))
+                    }
+                    if (dev.codeReference.isNotBlank()) ResultRow("Basis", dev.codeReference)
+                }
+            }
+        }
         item { NotesCard(r.warnings, r.codeNotes) }
     }
 }
