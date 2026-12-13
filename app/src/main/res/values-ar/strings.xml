@@ -3880,6 +3880,8 @@
     <string name="frame_slender_bracing_minor_label">الاتجاه خارج المستوى: مقيد جانبيًا أم غير مقيد (عموديًا على الإطار)</string>
     <string name="frame_slender_bracing_minor_note">الإطار المستوي يصمم المحور داخل المستوى. الاتجاه الآخر يُعلن هنا ويُفحص على نفس الجدولين؛ وحيث لا يُقيَّم أو يتجاوز الحد فلا حكم للعمود.</string>
     <string name="frame_slender_out_of_plane_he_label">الطول الفعّال خارج المستوى He (مم)</string>
+    <string name="frame_member_he_required">مطلوب: لا يوجد طول انبعاج للتصميم بدونه</string>
+    <string name="frame_member_he_required_missing">أدخل طول الانبعاج خارج المستوى بالمليمتر قبل الحفظ</string>
     <string name="frame_slender_out_not_entered">خارج المستوى: غير مُقيَّم — أدخل الطول الفعّال لهذا الاتجاه</string>
     <string name="frame_slender_out_of_plane_fmt">خارج المستوى: He = %1$.0f مم، b = %2$.0f مم، lambda_b = %3$.1f (حد العمود القصير %4$.0f، جدول 6-7؛ الحد الأقصى %5$.0f، جدول 6-8)</string>
     <string name="frame_slender_out_short">الاتجاه خارج المستوى: عمود قصير</string>

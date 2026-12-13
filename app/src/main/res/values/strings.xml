@@ -3875,6 +3875,8 @@
     <string name="frame_slender_bracing_minor_label">Out-of-plane direction: braced or unbraced (perpendicular to the frame)</string>
     <string name="frame_slender_bracing_minor_note">A plane frame designs the in-plane axis. The other direction is declared here and checked against the same two tables; where it is not evaluated, or is above the limit, the column carries no verdict.</string>
     <string name="frame_slender_out_of_plane_he_label">Out-of-plane He (mm)</string>
+    <string name="frame_member_he_required">Required: the steel design has no buckling length without it</string>
+    <string name="frame_member_he_required_missing">Enter the out-of-plane buckling length in mm before saving</string>
     <string name="frame_slender_out_not_entered">Out of plane: not evaluated - enter the effective length for this direction</string>
     <string name="frame_slender_out_of_plane_fmt">Out of plane: He = %1$.0f mm, b = %2$.0f mm, lambda_b = %3$.1f (short limit %4$.0f, Table 6-7; maximum %5$.0f, Table 6-8)</string>
     <string name="frame_slender_out_short">Out-of-plane direction: short column</string>
