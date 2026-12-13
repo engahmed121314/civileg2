@@ -278,14 +278,14 @@ fun FootingScreen(
                 }
                 Text(
                     stringResource(if (selectedCode == DesignCode.ECP) R.string.footing_strength_basis_ecp else R.string.footing_strength_basis_fc),
-                    fontSize = 11.sp
+                    style = MaterialTheme.typography.labelSmall
                 )
                 val cls = exposureClass.trim().toIntOrNull()
                 if (cls != null && cls in 1..3) {
                     val tableMm = FootingCover.tableCoverMm(cls, fcu.toDoubleOrNull() ?: 0.0, ENGINE_BAR_FALLBACK_DIAMETER.toDouble())
                     Text(
                         stringResource(R.string.footing_cover_table_hint, tableMm.let { if (it == it.toInt().toDouble()) it.toInt().toString() else it.toString() }),
-                        fontSize = 11.sp
+                        style = MaterialTheme.typography.labelSmall
                     )
                 }
             }
