@@ -262,23 +262,28 @@ class ECPShearWall : ShearWallDesign {
         // ── Cross ties: 6-8-3-3-2 ج (ductile) / 6-5-2-2-2 (ordinary) ──
         // The code requires closed cross ties (>= 4/m2, tying both faces) when distributed vertical
         // steel exceeds 1% of the section or (ordinary) the wall is entirely in compression (c >= Lw).
-        // This app does not schedule cross ties, so the row states the requirement instead of a design.
+        // This app does not schedule cross ties, so there is nothing here to pass and nothing to fail: the note
+        // states the comparison and what it means for this wall. It is a note in both cases, not a row in one and
+        // a note in the other. The row that stood here could only pass, and it appeared on exactly the wall that
+        // needed no ties, while the wall that needed them got no row at all: a reader took the passing row for
+        // evidence that the page checks cross ties, on the one wall where it does not.
         val crossTieClause = if (input.wallType == WallType.ORDINARY) "6-5-2-2-2" else "6-8-3-3-2 ج"
         val rhoVProv = vertRebar.providedArea / (input.wallThickness * input.wallLength)
         val rhoTrigger = rhoVProv > 0.01 + 1e-9
         val allCompUnknown = input.wallType == WallType.ORDINARY && (flex == null || c.isNaN())
-        if (rhoTrigger || (!allCompUnknown && input.wallType == WallType.ORDINARY && c >= input.wallLength)) {
+        val allCompression = !allCompUnknown && input.wallType == WallType.ORDINARY && c >= input.wallLength
+        if (rhoTrigger) {
             // A limitation, not a failed design: the code requires the ties, this app does not schedule them.
-            val tieNote = "Cross ties ($crossTieClause): required where the distributed vertical steel exceeds 1%% of the section or the whole section is in compression (%.2f %% provided); cross ties are not part of this page's output".format(rhoVProv * 100.0)
-            codeNotes.add(tieNote)
+            codeNotes.add("Cross ties ($crossTieClause): %.2f %% of the section is distributed vertical steel, above the 1.00 %% beyond which the clause requires closed cross ties; they are required for this wall and this page does not schedule them".format(rhoVProv * 100.0))
         } else if (allCompUnknown) {
-            val tieNote = "Cross ties ($crossTieClause): required where the whole section is in compression (c >= Lw); " +
-                "flexure did not run, and cross ties are not part of this page's output"
-            codeNotes.add(tieNote)
+            codeNotes.add("Cross ties ($crossTieClause): required where the whole section is in compression (c >= Lw); " +
+                "flexure did not run, so that state is not established; this page does not schedule cross ties")
+        } else if (allCompression) {
+            codeNotes.add("Cross ties ($crossTieClause): the section is wholly in compression (c = %.0f mm >= Lw = %.0f mm), where the clause requires closed cross ties, and %.2f %% of the section is distributed vertical steel; they are required for this wall and this page does not schedule them".format(c, input.wallLength, rhoVProv * 100.0))
+        } else if (input.wallType == WallType.ORDINARY) {
+            codeNotes.add("Cross ties ($crossTieClause): %.2f %% of the section is distributed vertical steel, not above the 1.00 %% beyond which the clause requires closed cross ties, and the neutral axis c = %.0f mm is inside Lw = %.0f mm, so the section is not wholly in compression; no cross ties are required for this wall, and this page does not schedule them".format(rhoVProv * 100.0, c, input.wallLength))
         } else {
-            safetyChecks.add(ShearWallSafetyCheck(
-                "Cross ties not required ($crossTieClause)",
-                rhoVProv * 100.0, 1.0, "%", true))
+            codeNotes.add("Cross ties ($crossTieClause): %.2f %% of the section is distributed vertical steel, not above the 1.00 %% beyond which the clause requires closed cross ties; no cross ties are required for this wall, and this page does not schedule them".format(rhoVProv * 100.0))
         }
         if (thicknessRuleApplies(input)) {
             val hu = input.clearHeight
