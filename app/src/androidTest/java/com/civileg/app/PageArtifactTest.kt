@@ -201,6 +201,10 @@ class PageArtifactTest {
             // coordinates, so a safety factor printed in metres reads as a correct number there. The card
             // gets its own frame so the row, its unit and its value are read together by a person.
             k.shotCard("09-safety", k.R_("safety_checks"))
+            // The card crop cannot answer a question about the space around the card, and one was asked: a large
+            // empty block under the last card. This frame is the viewport at the card's own position, so the gap
+            // above it, the card, and whatever sits under it are in one picture.
+            k.shot("10-safety-page")
         }
 
         k.step("08 fields") {
