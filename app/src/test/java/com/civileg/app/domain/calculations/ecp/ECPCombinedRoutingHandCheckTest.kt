@@ -66,7 +66,8 @@ class ECPCombinedRoutingHandCheckTest {
             p1 = 2400.0 * 1.5, p2 = 1600.0 * 1.5,
             col1Width = 400.0, col1Depth = 400.0, col2Width = 400.0, col2Depth = 400.0,
             distanceBetweenColumns = 3000.0, soilBearingCapacity = 200.0,
-            footingThickness = 800.0, fcu = 25.0, fy = 360.0, serviceLoadFactor = 1.5
+            footingThickness = 800.0, fcu = 25.0, fy = 360.0, serviceLoadFactor = 1.5,
+            coverMm = 75.0
         )
         assertEquals(direct.footingLength * 1000, r.requiredLength, 0.01)
         assertEquals(direct.footingWidth * 1000, r.requiredWidth, 0.01)

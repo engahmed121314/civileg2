@@ -52,7 +52,8 @@ class CombinedFootingViewModelTest {
             distanceBetweenColumns = defaultDistance,
             soilBearingCapacity = defaultQAll,
             footingThickness = defaultThickness,
-            fcu = defaultFcu, fy = defaultFy
+            fcu = defaultFcu, fy = defaultFy,
+            coverMm = 75.0
         )
         assertNotNull("ECP combined footing result should not be null", result)
     }
@@ -87,7 +88,8 @@ class CombinedFootingViewModelTest {
             distanceBetweenColumns = defaultDistance,
             soilBearingCapacity = 0.0,
             footingThickness = defaultThickness,
-            fcu = defaultFcu, fy = defaultFy
+            fcu = defaultFcu, fy = defaultFy,
+            coverMm = 75.0
         )
     }
 
@@ -103,7 +105,8 @@ class CombinedFootingViewModelTest {
             distanceBetweenColumns = 0.0,
             soilBearingCapacity = defaultQAll,
             footingThickness = defaultThickness,
-            fcu = defaultFcu, fy = defaultFy
+            fcu = defaultFcu, fy = defaultFy,
+            coverMm = 75.0
         )
     }
 
@@ -119,7 +122,8 @@ class CombinedFootingViewModelTest {
             distanceBetweenColumns = defaultDistance,
             soilBearingCapacity = defaultQAll,
             footingThickness = defaultThickness,
-            fcu = defaultFcu, fy = defaultFy
+            fcu = defaultFcu, fy = defaultFy,
+            coverMm = 75.0
         )
         assertTrue("Footing length should be positive", result.footingLength > 0)
     }
@@ -136,7 +140,8 @@ class CombinedFootingViewModelTest {
             distanceBetweenColumns = defaultDistance,
             soilBearingCapacity = defaultQAll,
             footingThickness = defaultThickness,
-            fcu = defaultFcu, fy = defaultFy
+            fcu = defaultFcu, fy = defaultFy,
+            coverMm = 75.0
         )
         assertTrue("Footing width should be positive", result.footingWidth > 0)
     }
@@ -153,7 +158,8 @@ class CombinedFootingViewModelTest {
             distanceBetweenColumns = defaultDistance,
             soilBearingCapacity = defaultQAll,
             footingThickness = defaultThickness,
-            fcu = defaultFcu, fy = defaultFy
+            fcu = defaultFcu, fy = defaultFy,
+            coverMm = 75.0
         )
         assertTrue("qMax should be positive", result.qMax > 0)
     }
@@ -170,7 +176,8 @@ class CombinedFootingViewModelTest {
             distanceBetweenColumns = defaultDistance,
             soilBearingCapacity = defaultQAll,
             footingThickness = defaultThickness,
-            fcu = defaultFcu, fy = defaultFy
+            fcu = defaultFcu, fy = defaultFy,
+            coverMm = 75.0
         )
         val safe: Boolean = result.isSafe
         assertTrue("isSafe should be a valid boolean", safe || !safe)
@@ -188,7 +195,8 @@ class CombinedFootingViewModelTest {
             distanceBetweenColumns = defaultDistance,
             soilBearingCapacity = defaultQAll,
             footingThickness = defaultThickness,
-            fcu = defaultFcu, fy = defaultFy
+            fcu = defaultFcu, fy = defaultFy,
+            coverMm = 75.0
         )
         assertTrue("Concrete volume should be positive", result.concreteVolume > 0)
     }
@@ -205,7 +213,8 @@ class CombinedFootingViewModelTest {
             distanceBetweenColumns = defaultDistance,
             soilBearingCapacity = defaultQAll,
             footingThickness = defaultThickness,
-            fcu = defaultFcu, fy = defaultFy
+            fcu = defaultFcu, fy = defaultFy,
+            coverMm = 75.0
         )
         assertNotNull("Warnings list should not be null", result.warnings)
     }
@@ -238,7 +247,8 @@ class CombinedFootingViewModelTest {
             distanceBetweenColumns = defaultDistance,
             soilBearingCapacity = defaultQAll,
             footingThickness = defaultThickness,
-            fcu = defaultFcu, fy = defaultFy
+            fcu = defaultFcu, fy = defaultFy,
+            coverMm = 75.0
         )
         assertTrue("Steel weight should be non-negative", result.steelWeight >= 0)
         assertNotNull("Long bottom bars string should exist", result.longBottomBars)
@@ -254,7 +264,8 @@ class CombinedFootingViewModelTest {
             distanceBetweenColumns = defaultDistance,
             soilBearingCapacity = defaultQAll,
             footingThickness = defaultThickness,
-            fcu = defaultFcu, fy = defaultFy
+            fcu = defaultFcu, fy = defaultFy,
+            coverMm = 75.0
         )
         // Shear check booleans should be valid
         val oneWaySafe: Boolean = result.oneWayShearSafe
@@ -288,7 +299,8 @@ class CombinedFootingViewModelTest {
             distanceBetweenColumns = defaultDistance,
             soilBearingCapacity = defaultQAll,
             footingThickness = defaultThickness,
-            fcu = 0.0, fy = defaultFy
+            fcu = 0.0, fy = defaultFy,
+            coverMm = 75.0
         )
     }
 }

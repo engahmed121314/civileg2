@@ -20,7 +20,8 @@ import org.junit.Test
  */
 class ECPCombinedFootingHandCheckTest {
     private val r = ECPCombinedFooting().design(
-        1500.0, 1800.0, 400.0, 500.0, 400.0, 500.0, 4000.0, 200.0, 500.0, 25.0, 360.0
+        1500.0, 1800.0, 400.0, 500.0, 400.0, 500.0, 4000.0, 200.0, 500.0, 25.0, 360.0,
+        coverMm = 75.0
     )
 
     @Test fun geometryAndPressure() {
