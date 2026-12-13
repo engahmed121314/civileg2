@@ -1,5 +1,7 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.ui.compose.components.common.InfoDot
+import com.civileg.app.ui.compose.components.common.CollapsibleProse
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.animation.*
@@ -1854,8 +1856,13 @@ internal fun ResultsTab(
                 Card(modifier = Modifier.fillMaxWidth().padding(4.dp)) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         AppText(stringResource(R.string.frame_internal_forces), fontWeight = FontWeight.Bold)
-                        AppText(stringResource(R.string.frame_member_force_note), fontSize = 10.sp, color = Color.Gray)
-                        AppText(stringResource(R.string.frame_first_order_note), fontSize = 10.sp, color = Color.Gray)
+                        CollapsibleProse(
+                            title = stringResource(R.string.common_design_notes),
+                            lines = listOf(
+                                stringResource(R.string.frame_member_force_note),
+                                stringResource(R.string.frame_first_order_note)
+                            )
+                        )
                         Spacer(Modifier.height(4.dp))
                         for (mf in result.memberEndForces) {
                             val mname = members.find { it.id == mf.memberId }?.name ?: stringResource(R.string.frame_member_label_format, mf.memberId)
@@ -2216,7 +2223,10 @@ private fun Ch18Card(
                     )
                 }
             }
-            AppText(stringResource(R.string.frame_ch18_still_missing), fontSize = AppFontSize.Tiny, color = Color.Gray)
+            CollapsibleProse(
+                title = stringResource(R.string.common_code_notes),
+                lines = listOf(stringResource(R.string.frame_ch18_still_missing))
+            )
         }
     }
 }
@@ -2241,7 +2251,10 @@ private fun JointsCard(
         Column(modifier = Modifier.padding(12.dp)) {
             AppText(stringResource(R.string.frame_joints_title), fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(4.dp))
-            AppText(stringResource(R.string.frame_joint_type_label), fontSize = 12.sp)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AppText(stringResource(R.string.frame_joint_type_label), fontSize = 12.sp)
+                InfoDot(title = stringResource(R.string.frame_joint_type_label), text = stringResource(R.string.frame_joint_type_input_note))
+            }
             Row {
                 FilterChip(
                     selected = settings.jointLoadingType == JointLoadingType.TypeI,
@@ -2258,10 +2271,14 @@ private fun JointsCard(
             if (settings.jointLoadingType == JointLoadingType.TypeII) {
                 AppText(stringResource(R.string.frame_joint_type_ii_note), fontSize = 11.sp, color = Color(0xFFE65100))
             }
-            AppText(stringResource(R.string.frame_joint_type_input_note), fontSize = 11.sp, color = Color.Gray)
-            AppText(stringResource(R.string.frame_joint_face_note), fontSize = 11.sp, color = Color.Gray)
-            AppText(stringResource(R.string.frame_joint_quc_zero), fontSize = 11.sp, color = Color.Gray)
-            AppText(stringResource(R.string.frame_joint_app_grouping), fontSize = 11.sp, color = Color.Gray)
+            CollapsibleProse(
+                title = stringResource(R.string.common_design_notes),
+                lines = listOf(
+                    stringResource(R.string.frame_joint_face_note),
+                    stringResource(R.string.frame_joint_quc_zero),
+                    stringResource(R.string.frame_joint_app_grouping)
+                )
+            )
 
 
             for (j in joints) {
@@ -2326,8 +2343,10 @@ private fun MemberTypeCard(
         colors = CardDefaults.cardColors(containerColor = Color(0xFFE8EAF6))
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
-            AppText(stringResource(R.string.frame_mtype_title), fontWeight = FontWeight.Bold)
-            AppText(stringResource(R.string.frame_mtype_note), fontSize = 11.sp, color = Color.Gray)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AppText(stringResource(R.string.frame_mtype_title), fontWeight = FontWeight.Bold)
+                InfoDot(title = stringResource(R.string.frame_mtype_title), text = stringResource(R.string.frame_mtype_note))
+            }
             for (c in checks) {
                 HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
                 AppText(stringResource(R.string.frame_mtype_member_fmt, c.memberId), fontWeight = FontWeight.Bold, fontSize = 12.sp)
@@ -2455,7 +2474,10 @@ private fun SlendernessCard(
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
             AppText(stringResource(R.string.frame_slender_title), fontWeight = FontWeight.Bold)
-            AppText(stringResource(R.string.frame_slender_bracing_label), fontSize = 12.sp)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AppText(stringResource(R.string.frame_slender_bracing_label), fontSize = 12.sp)
+                InfoDot(title = stringResource(R.string.frame_slender_bracing_label), text = stringResource(R.string.frame_slender_bracing_note))
+            }
             Row {
                 FilterChip(
                     selected = settings.columnBracing == ColumnBracing.Braced,
@@ -2469,7 +2491,10 @@ private fun SlendernessCard(
                     label = { AppText(stringResource(R.string.frame_slender_unbraced), fontSize = 12.sp) }
                 )
             }
-            AppText(stringResource(R.string.frame_slender_bracing_minor_label), fontSize = 12.sp)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AppText(stringResource(R.string.frame_slender_bracing_minor_label), fontSize = 12.sp)
+                InfoDot(title = stringResource(R.string.frame_slender_bracing_minor_label), text = stringResource(R.string.frame_slender_bracing_minor_note))
+            }
             Row {
                 FilterChip(
                     selected = settings.columnBracingMinor == ColumnBracing.Braced,
@@ -2483,9 +2508,10 @@ private fun SlendernessCard(
                     label = { AppText(stringResource(R.string.frame_slender_unbraced), fontSize = 12.sp) }
                 )
             }
-            AppText(stringResource(R.string.frame_slender_bracing_minor_note), fontSize = 11.sp, color = Color.Gray)
-            AppText(stringResource(R.string.frame_slender_bracing_note), fontSize = 11.sp, color = Color.Gray)
-            AppText(stringResource(R.string.frame_slender_assumptions), fontSize = 11.sp, color = Color.Gray)
+            CollapsibleProse(
+                title = stringResource(R.string.common_code_notes),
+                lines = listOf(stringResource(R.string.frame_slender_assumptions))
+            )
             for (c in checks) {
                 HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
                 AppText(stringResource(R.string.frame_slender_member_fmt, c.memberId), fontWeight = FontWeight.Bold, fontSize = 12.sp)
