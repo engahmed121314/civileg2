@@ -918,7 +918,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.beamContent(
     }
     item {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            NumField("Span (m)", form.bSpan, Modifier.weight(1f)) { form.bSpan = it }
+            NumField("Clear span ln (m)", form.bSpan, Modifier.weight(1f)) { form.bSpan = it }
             NumField("Width (mm)", form.bWidth, Modifier.weight(1f)) { form.bWidth = it }
             NumField("Depth (mm)", form.bDepth, Modifier.weight(1f)) { form.bDepth = it }
         }
