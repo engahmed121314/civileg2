@@ -557,7 +557,12 @@ object FrameColumnDesigner {
         val d = h - cover - tieDiaMm - mainBarDiaMm / 2.0
         val r = EcpColumnShear.design(
             shearKn = vuKn, axialKn = puCompressionKn.coerceAtLeast(0.0),
-            widthMm = b, effectiveDepthMm = d, grossAreaMm2 = b * h, fcuMpa = fcu, fyMpa = fy
+            widthMm = b, effectiveDepthMm = d, grossAreaMm2 = b * h, fcuMpa = fcu, fyMpa = fy,
+            // 6-4-7 (ح) and (ز) are keyed to the longitudinal bars. This page places one longitudinal bar size, so the
+            // largest and the smallest are the same bar; the two inputs are separate so that a section with two sizes
+            // does not silently take the wrong one.
+            largestLongitudinalBarMm = mainBarDiaMm,
+            smallestLongitudinalBarMm = mainBarDiaMm
         )
         val vcKn = r.qCu * b * d / 1000.0
         val sectionInadequate = r.verdict == EcpColumnShear.Verdict.SECTION_INADEQUATE
@@ -580,14 +585,23 @@ object FrameColumnDesigner {
         } else if (needsStirrups) {
             notes += "q_su = q_u - q_cu = ${fmt(r.qSu)} MPa (Eq 4-33); A_st/s = q_su.b/(fy/1.15) = " +
                 "${fmt(r.requiredSteelPerSpacingMm2PerMm)} mm2/mm (Eq 4-34)"
-            notes += "minimum A_st/s = 0.4/fy x b = ${fmt(r.minimumSteelPerSpacingMm2PerMm)} mm2/mm (Eq 4-40, 4-2-2-1-6)"
         } else {
-            notes += "q_u is not above q_cu, so the concrete carries the shear; only the minimum ties of 4-2-2-1-6 apply"
+            notes += "q_u is not above q_cu, so the concrete carries the shear and the links are the detailing minimum only"
         }
+        // The column's own minimum transverse steel, from 6-4-7 (printed 6-55), not the beam chapter's area ratio.
+        r.minLinkDiameterMm?.let {
+            notes += "minimum link diameter = max(largest longitudinal bar/4, 8 mm) = ${fmt(it)} mm (6-4-7 (ح), printed 6-55)"
+        }
+        r.maxLinkSpacingMm?.let {
+            notes += "maximum link spacing = min(15 x smallest longitudinal bar, 200 mm) = ${fmt(it)} mm (6-4-7 (ز), printed 6-55)"
+        }
+        notes += "the 0.25% link-volume minimum of 6-4-7 (ح) is not computed yet: the clause sets a volume of links " +
+            "against the concrete volume and the print does not state the length that volume is measured over, so " +
+            "this design does not carry it"
         return ColumnShearDesignResult(
             Vu = vuKn, Vc = vcKn, phiVc = vcKn,
             asvPerS = r.requiredSteelPerSpacingMm2PerMm,
-            minAsvPerS = r.minimumSteelPerSpacingMm2PerMm,
+            minAsvPerS = r.minimumSteelPerSpacingMm2PerMm,   // null: 6-4-7 (ح) volume minimum not computed
             designAsvPerS = r.requiredSteelPerSpacingMm2PerMm,
             stirrupDiameter = tieDiaMm,
             stirrupSpacing = spacingForShear,

@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.column
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -76,7 +77,10 @@ class EcpColumnShearTest {
         val r = EcpColumnShear.design(
             shearKn = 100.0, axialKn = 2000.0, widthMm = b, effectiveDepthMm = d, grossAreaMm2 = ag, fcuMpa = fcu, fyMpa = 240.0
         )
-        assertEquals(0.4 / 240.0 * 300.0, r.minimumSteelPerSpacingMm2PerMm, 1e-9)
+        // The column's minimum transverse steel is not this file's business any more: 6-4-7 (ح) asks for a link
+        // VOLUME of 0.25% of the concrete and the print does not state the length that volume is measured over, so the
+        // engine reports the minimum as not computed. Zero here would read as a computed minimum of nothing.
+        assertNull("the 6-4-7 (ح) volume minimum is not computed, so it is null rather than a number", r.minimumSteelPerSpacingMm2PerMm)
     }
 
     // Eq 4-32, read on the print (clause 4-2-2-1-3 item ج): delta_t = 1 - 0.3 (Pu/Ac), multiplying the concrete shear
@@ -118,5 +122,51 @@ class EcpColumnShearTest {
         )
         assertEquals(1.0, r.deltaT, 1e-12)
         assertEquals(1.5, r.deltaC, 1e-9)
+    }
+
+    // 6-4-7 (ح), printed 6-55: the link diameter is at least a quarter of the largest longitudinal bar, and at least 8 mm.
+    @Test
+    fun `the link diameter rule takes the larger of a quarter of the biggest bar and 8 mm`() {
+        val big = EcpColumnShear.design(
+            shearKn = 100.0, axialKn = 2000.0, widthMm = 300.0, effectiveDepthMm = 500.0, grossAreaMm2 = 180000.0,
+            fcuMpa = 30.0, fyMpa = 400.0, largestLongitudinalBarMm = 40.0, smallestLongitudinalBarMm = 40.0
+        )
+        // 40/4 = 10 mm, which is above the 8 mm floor, so the quarter wins.
+        assertEquals(10.0, big.minLinkDiameterMm!!, 1e-9)
+        val small = EcpColumnShear.design(
+            shearKn = 100.0, axialKn = 2000.0, widthMm = 300.0, effectiveDepthMm = 500.0, grossAreaMm2 = 180000.0,
+            fcuMpa = 30.0, fyMpa = 400.0, largestLongitudinalBarMm = 20.0, smallestLongitudinalBarMm = 20.0
+        )
+        // 20/4 = 5 mm, below the floor, so the 8 mm floor governs.
+        assertEquals(8.0, small.minLinkDiameterMm!!, 1e-9)
+    }
+
+    // 6-4-7 (ز), printed 6-55: the link spacing is at most 15 times the smallest longitudinal bar, and at most 200 mm.
+    @Test
+    fun `the link spacing rule takes the smaller of 15 diameters and 200 mm`() {
+        val tall = EcpColumnShear.design(
+            shearKn = 100.0, axialKn = 2000.0, widthMm = 300.0, effectiveDepthMm = 500.0, grossAreaMm2 = 180000.0,
+            fcuMpa = 30.0, fyMpa = 400.0, largestLongitudinalBarMm = 12.0, smallestLongitudinalBarMm = 12.0
+        )
+        // 15 x 12 = 180 mm, under the 200 mm cap.
+        assertEquals(180.0, tall.maxLinkSpacingMm!!, 1e-9)
+        val wide = EcpColumnShear.design(
+            shearKn = 100.0, axialKn = 2000.0, widthMm = 300.0, effectiveDepthMm = 500.0, grossAreaMm2 = 180000.0,
+            fcuMpa = 30.0, fyMpa = 400.0, largestLongitudinalBarMm = 20.0, smallestLongitudinalBarMm = 20.0
+        )
+        // 15 x 20 = 300 mm, above the cap, so 200 mm governs.
+        assertEquals(200.0, wide.maxLinkSpacingMm!!, 1e-9)
+    }
+
+    // A caller that has not supplied the longitudinal bars gets null, not a default bar: a link rule invented from a
+    // bar nobody entered is the same defect as a fabricated exposure class.
+    @Test
+    fun `without the longitudinal bars the two link rules are not computed`() {
+        val r = EcpColumnShear.design(
+            shearKn = 100.0, axialKn = 2000.0, widthMm = 300.0, effectiveDepthMm = 500.0, grossAreaMm2 = 180000.0,
+            fcuMpa = 30.0, fyMpa = 400.0
+        )
+        assertNull(r.minLinkDiameterMm)
+        assertNull(r.maxLinkSpacingMm)
     }
 }
