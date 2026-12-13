@@ -30,16 +30,21 @@ class BeamResultsCaptureTest {
     fun theResultsScreenIsCapturedFromTheDesignButtonDown() {
         k.open("home_beam")
 
-        // The page opens with no steel grade chosen, so the design refuses until one is picked.
+        // The page opens with no steel grade chosen, so the first design refuses by name. Pressing it first, then
+        // choosing the grade and pressing again, is the sequence BeamValidationUiTest proved on this page; skipping
+        // the first press left the form in its initial state and the results never appeared.
+        k.tapClickable(k.R_("beam_design_now"))
+        rule.waitForIdle()
         BeamGradePicker.select(rule)
         k.tapClickable(k.R_("beam_design_now"))
 
-        // The results card replaces the empty state; wait for a control that only exists with a result.
+        // The results block replaces the empty state; wait for the header that only exists with a result.
         rule.waitUntil(SampleKit.COMPOSE_WAIT_MS) {
             runCatching {
-                rule.onAllNodes(k.R_("pdf_report")).fetchSemanticsNodes().isNotEmpty()
+                rule.onAllNodes(k.R_("beam_results_economy")).fetchSemanticsNodes().isNotEmpty()
             }.getOrDefault(false)
         }
+        k.dump("beam-results-before-walk")
 
         k.toTop()
         var previous = ""
