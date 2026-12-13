@@ -49,20 +49,20 @@ class FrameDraftCodecTest {
         val read = FrameDraftCodec.decode(draftWithoutSettings)
         assertTrue("the old shape must restore, not fail: $read", read is DraftRead.Restored)
         val restored = (read as DraftRead.Restored).draft
-        assertEquals("every joint comes back", 4, restored.nodes.size)
-        assertEquals("every member comes back", 3, restored.members.size)
-        assertEquals("the member names come back", "عمود أيمن", restored.members[0].name)
-        assertEquals("the nodal loads come back", 2, restored.nodalLoads.size)
-        assertEquals("the member load comes back", 1, restored.memberLoads.size)
-        assertEquals(15.0, restored.memberLoads[0].value, 0.0)
+        assertEquals("every joint comes back", 4, restored.draft.nodes.size)
+        assertEquals("every member comes back", 3, restored.draft.members.size)
+        assertEquals("the member names come back", "عمود أيمن", restored.draft.members[0].name)
+        assertEquals("the nodal loads come back", 2, restored.draft.nodalLoads.size)
+        assertEquals("the member load comes back", 1, restored.draft.memberLoads.size)
+        assertEquals(15.0, restored.draft.memberLoads[0].value, 0.0)
     }
 
     @Test
     fun aDraftWithNoSettingsTakesTheDefaultsAndSaysSo() {
         val restored = FrameDraftCodec.decode(draftWithoutSettings) as DraftRead.Restored
         assertTrue("the page must be able to say the settings were not restored", restored.settingsDefaulted)
-        assertEquals(FrameAnalysisSettings(), restored.settings)
-        assertEquals(ColumnBracing.Unbraced, restored.settings.columnBracing)
+        assertEquals(FrameAnalysisSettings(), restored.draft.settings)
+        assertEquals(ColumnBracing.Unbraced, restored.draft.settings.columnBracing)
     }
 
     @Test
@@ -72,8 +72,8 @@ class FrameDraftCodecTest {
             "\"steelFy\": 355.0,\n  \"settings\": {\"designCode\": \"ECP\", \"columnBracing\": \"Braced\", \"steelFy\": 355.0}"
         )
         val restored = FrameDraftCodec.decode(withSettings) as DraftRead.Restored
-        assertEquals("what the block states is restored", ColumnBracing.Braced, restored.settings.columnBracing)
-        assertEquals("and the model still comes back", 3, restored.members.size)
+        assertEquals("what the block states is restored", ColumnBracing.Braced, restored.draft.settings.columnBracing)
+        assertEquals("and the model still comes back", 3, restored.draft.members.size)
         assertTrue("a block that does not state every key is still reported", restored.settingsDefaulted)
     }
 
