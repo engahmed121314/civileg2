@@ -580,6 +580,15 @@ class SBCBeam : BeamDesign {
      * - ρ_min = max(0.25√(f'c)/fy, 1.4/fy) — SBC 304 §9.6.1.2
      * - متطلبات زلزالية إضافية §18
      */
+    /**
+     * Exercised by tests only, and wired to nothing.
+     *
+     * No production caller reaches this: the beam page's doubly reinforced design goes through the code's
+     * doubly reinforced engine behind CalculationFactory.getDoublyReinforcedBeamDesign, not through this
+     * method. It is kept because fourteen assertions in SBCIndependentEnginesTest, SBCBeamTest, ACIBeamTest
+     * and SectionTooSmallRatioTest are pinned to it, and re-pinning those to the wired engine is its own row.
+     * Deleting this without that row would delete the coverage rather than move it.
+     */
     fun calculateDoublyReinforcedBeam(
         designMoment: Double,  // kN.m
         width: Double,         // mm

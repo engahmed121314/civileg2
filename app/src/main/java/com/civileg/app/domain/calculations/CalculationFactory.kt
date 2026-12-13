@@ -107,13 +107,34 @@ object CalculationFactory {
 
     // ========== كمرات مزدوجة التسليح (Doubly Reinforced Beams) ==========
 
-    fun getDoublyReinforcedBeamDesign(code: DesignCode): Any {
+    /**
+     * The code's doubly reinforced engine behind one typed seam, instead of the `Any` this used to return.
+     *
+     * The parameter is the cube strength fcu for all three codes; the ACI closure converts to f'c with the
+     * app's 0.8, which is the conversion ACIBeam itself makes. See DoublyReinforcedBeamDesign for that note.
+     */
+    fun getDoublyReinforcedBeamDesign(code: DesignCode): DoublyReinforcedBeamDesign {
         // ── InputGuard (ADR-010) ──
         InputGuard.notNull("code", code)
         return when (code) {
-            DesignCode.ECP -> ECPDoublyReinforcedBeam()
-            DesignCode.ACI -> ACIDoublyReinforcedBeam()
-            DesignCode.SBC -> SBCDoublyReinforcedBeam()
+            DesignCode.ECP -> {
+                val engine = ECPDoublyReinforcedBeam()
+                DoublyReinforcedBeamDesign(engine.javaClass.name) { mu, b, h, fcu, fy, cover, tensionBarDia, compBarDia ->
+                    engine.design(mu, b, h, fcu, fy, cover, tensionBarDia, compBarDia)
+                }
+            }
+            DesignCode.ACI -> {
+                val engine = ACIDoublyReinforcedBeam()
+                DoublyReinforcedBeamDesign(engine.javaClass.name) { mu, b, h, fcu, fy, cover, tensionBarDia, compBarDia ->
+                    engine.design(mu, b, h, 0.8 * fcu, fy, cover, tensionBarDia, compBarDia)
+                }
+            }
+            DesignCode.SBC -> {
+                val engine = SBCDoublyReinforcedBeam()
+                DoublyReinforcedBeamDesign(engine.javaClass.name) { mu, b, h, fcu, fy, cover, tensionBarDia, compBarDia ->
+                    engine.design(mu, b, h, fcu, fy, cover, tensionBarDia, compBarDia)
+                }
+            }
         }
     }
 

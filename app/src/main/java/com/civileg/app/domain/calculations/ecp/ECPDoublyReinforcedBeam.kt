@@ -29,33 +29,6 @@ import kotlin.math.*
  *
  * Reference: ECP 203-2025 4-2-1-2-د (compression steel, Eqs 4-6 and 4-7)
  */
-data class DoublyReinforcedBeamResult(
-    val mu: Double,                        // Applied ultimate moment (kN.m)
-    val muMaxSingle: Double,               // Max moment for singly reinforced (kN.m)
-    val needsCompressionSteel: Boolean,
-    val k: Double,                         // Design factor K = Mu / (fcu * b * d^2)
-    val kBal: Double,                      // Balanced K
-    val r: Double,                         // R = Mu / (fcu/gamma_c * b * d^2)
-    val rBal: Double,                      // Balanced R
-    val asRequired: Double,                // Total tension steel area (cm^2)
-    val asCompression: Double,             // Compression steel area (cm^2)
-    val asTensionFromConcrete: Double,     // Tension steel balanced with concrete (cm^2)
-    val asTensionFromCompression: Double,  // Additional tension steel for compression steel (cm^2)
-    val asMin: Double,                     // Minimum steel area (cm^2)
-    val asMax: Double,                     // Maximum steel area (cm^2)
-    val tensionBars: String,               // e.g. "5\u03A620"
-    val compressionBars: String,           // e.g. "3\u03A616"
-    val tensionBarCount: Int,
-    val tensionBarDia: Int,
-    val compressionBarCount: Int,
-    val compressionBarDia: Int,
-    val d: Double,                         // effective depth (mm)
-    val dPrime: Double,                    // depth to compression steel (mm)
-    val na: Double,                        // Neutral axis depth (mm)
-    val isSafe: Boolean,
-    val utilizationRatio: Double,
-    val warnings: List<String>
-)
 
 class ECPDoublyReinforcedBeam {
 
@@ -470,3 +443,5 @@ class ECPDoublyReinforcedBeam {
     }
 
 }
+
+typealias DoublyReinforcedBeamResult = com.civileg.app.domain.entities.DoublyReinforcedBeamResult

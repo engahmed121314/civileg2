@@ -458,6 +458,15 @@ class ECPBeam : BeamDesign {
      * - As2 = As' (حديد الشد الإضافي)
      * - As = As1 + As2
      */
+    /**
+     * Exercised by tests only, and wired to nothing.
+     *
+     * No production caller reaches this: the beam page's doubly reinforced design goes through the code's
+     * doubly reinforced engine behind CalculationFactory.getDoublyReinforcedBeamDesign, not through this
+     * method. It is kept because fourteen assertions in SBCIndependentEnginesTest, SBCBeamTest, ACIBeamTest
+     * and SectionTooSmallRatioTest are pinned to it, and re-pinning those to the wired engine is its own row.
+     * Deleting this without that row would delete the coverage rather than move it.
+     */
     fun calculateDoublyReinforcedBeam(
         designMoment: Double,  // kN.m
         width: Double,         // mm

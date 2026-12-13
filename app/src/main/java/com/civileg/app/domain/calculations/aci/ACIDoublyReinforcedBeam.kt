@@ -23,33 +23,6 @@ import kotlin.math.*
  * - ACI 318 §9.6: Maximum reinforcement
  * - ACI 318 §22.4.2: Compression reinforcement
  */
-data class DoublyReinforcedBeamResult(
-    val mu: Double,                        // Applied ultimate moment (kN.m)
-    val muMaxSingle: Double,               // Max moment for singly reinforced (kN.m)
-    val needsCompressionSteel: Boolean,
-    val k: Double,                         // Design factor K = Mu / (0.85*f'c*b*d^2)
-    val kBal: Double,                      // Balanced K
-    val r: Double,                         // R = Mu / (0.85*f'c*b*d^2)
-    val rBal: Double,                      // Balanced R
-    val asRequired: Double,                // Total tension steel area (cm^2)
-    val asCompression: Double,             // Compression steel area (cm^2)
-    val asTensionFromConcrete: Double,     // Tension steel balanced with concrete (cm^2)
-    val asTensionFromCompression: Double,  // Additional tension steel for compression steel (cm^2)
-    val asMin: Double,                     // Minimum steel area (cm^2)
-    val asMax: Double,                     // Maximum steel area (cm^2)
-    val tensionBars: String,               // e.g. "5Ø20"
-    val compressionBars: String,           // e.g. "3Ø16"
-    val tensionBarCount: Int,
-    val tensionBarDia: Int,
-    val compressionBarCount: Int,
-    val compressionBarDia: Int,
-    val d: Double,                         // effective depth (mm)
-    val dPrime: Double,                    // depth to compression steel (mm)
-    val na: Double,                        // Neutral axis depth (mm)
-    val isSafe: Boolean,
-    val utilizationRatio: Double,
-    val warnings: List<String>
-)
 
 class ACIDoublyReinforcedBeam {
 
@@ -340,3 +313,5 @@ class ACIDoublyReinforcedBeam {
         return 0.85 * beta1 * (fcPrime / fy) * cOverDBal * (1.0 - 0.5 * 0.85 * cOverDBal)
     }
 }
+
+typealias DoublyReinforcedBeamResult = com.civileg.app.domain.entities.DoublyReinforcedBeamResult

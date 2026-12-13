@@ -15,33 +15,6 @@ import com.civileg.app.domain.calculations.aci.ACIDoublyReinforcedBeam
  * 22.2.2.1 eps_cu 0.003, Table 22.2.2.4.3 beta1. Other clause numbers in the engine are from recall and are not cited.
  * App rule: the input is the cube strength fcu and f'c = 0.8 fcu (the same conversion as SBCBeam); the result's K is Mu / (fcu b d^2).
  */
-data class DoublyReinforcedBeamResult(
-    val mu: Double,                        // Applied ultimate moment (kN.m)
-    val muMaxSingle: Double,               // Max moment for singly reinforced (kN.m)
-    val needsCompressionSteel: Boolean,
-    val k: Double,                         // Design factor K = Mu / (f'c * b * d^2), f'c = 0.8 fcu
-    val kBal: Double,                      // Balanced K
-    val r: Double,                         // R = K
-    val rBal: Double,                      // Balanced R
-    val asRequired: Double,                // Total tension steel area (cm^2)
-    val asCompression: Double,             // Compression steel area (cm^2)
-    val asTensionFromConcrete: Double,     // Tension steel balanced with concrete (cm^2)
-    val asTensionFromCompression: Double,  // Additional tension steel for compression steel (cm^2)
-    val asMin: Double,                     // Minimum steel area (cm^2)
-    val asMax: Double,                     // Maximum steel area (cm^2)
-    val tensionBars: String,               // e.g. "5Ø20"
-    val compressionBars: String,           // e.g. "3Ø16"
-    val tensionBarCount: Int,
-    val tensionBarDia: Int,
-    val compressionBarCount: Int,
-    val compressionBarDia: Int,
-    val d: Double,                         // effective depth (mm)
-    val dPrime: Double,                    // depth to compression steel (mm)
-    val na: Double,                        // Neutral axis depth (mm)
-    val isSafe: Boolean,
-    val utilizationRatio: Double,
-    val warnings: List<String>
-)
 
 class SBCDoublyReinforcedBeam {
 
@@ -104,3 +77,5 @@ class SBCDoublyReinforcedBeam {
         return 0.15 / 100.0
     }
 }
+
+typealias DoublyReinforcedBeamResult = com.civileg.app.domain.entities.DoublyReinforcedBeamResult

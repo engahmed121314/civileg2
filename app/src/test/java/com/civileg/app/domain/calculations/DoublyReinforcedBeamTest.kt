@@ -190,9 +190,23 @@ class DoublyReinforcedBeamTest {
         val aci = factory.getDoublyReinforcedBeamDesign(DesignCode.ACI)
         val sbc = factory.getDoublyReinforcedBeamDesign(DesignCode.SBC)
 
-        assertEquals("com.civileg.app.domain.calculations.ecp.ECPDoublyReinforcedBeam", ecp.javaClass.name)
-        assertEquals("com.civileg.app.domain.calculations.aci.ACIDoublyReinforcedBeam", aci.javaClass.name)
-        assertEquals("com.civileg.app.domain.calculations.sbc.SBCDoublyReinforcedBeam", sbc.javaClass.name)
+        // The factory returns the typed seam now, not the engine itself. Asserting the seam type alone would pass
+        // while the factory wrapped the wrong engine, so the engine the seam reports is asserted too.
+        assertTrue("ECP must come back as the seam, was ${ecp.javaClass.name}",
+            ecp is com.civileg.app.domain.calculations.DoublyReinforcedBeamDesign)
+        assertTrue("ACI must come back as the seam, was ${aci.javaClass.name}",
+            aci is com.civileg.app.domain.calculations.DoublyReinforcedBeamDesign)
+        assertTrue("SBC must come back as the seam, was ${sbc.javaClass.name}",
+            sbc is com.civileg.app.domain.calculations.DoublyReinforcedBeamDesign)
+        assertEquals("the ECP seam must wrap the ECP engine",
+            "com.civileg.app.domain.calculations.ecp.ECPDoublyReinforcedBeam",
+            (ecp as com.civileg.app.domain.calculations.DoublyReinforcedBeamDesign).engineName)
+        assertEquals("the ACI seam must wrap the ACI engine",
+            "com.civileg.app.domain.calculations.aci.ACIDoublyReinforcedBeam",
+            (aci as com.civileg.app.domain.calculations.DoublyReinforcedBeamDesign).engineName)
+        assertEquals("the SBC seam must wrap the SBC engine",
+            "com.civileg.app.domain.calculations.sbc.SBCDoublyReinforcedBeam",
+            (sbc as com.civileg.app.domain.calculations.DoublyReinforcedBeamDesign).engineName)
     }
 
     @Test
