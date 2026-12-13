@@ -174,11 +174,14 @@ class SBCAdvancedBeam {
         // === تحديد العمق الفعال ===
         val effectiveDepth = depth - cover - 10.0 - 12.0  // mm (خصم الغطاء + الكانة + نصف السيخ)
 
-        // SBC 304 18.10 sends a beam whose span to effective depth is at or below 4.0 to the deep-beam provisions.
-        // This engine designs ordinary beams only, so it refuses rather than design one as ordinary; the Deep Beam
-        // module does the strut-and-tie design.
-        val deepRatio = BeamDeepClassification.ratio(BeamDeepClassification.spanMm(beamType), effectiveDepth)
-        require(deepRatio > BeamDeepClassification.LIMIT) { BeamDeepClassification.refusal(deepRatio) }
+        // SBC 304-CR-18 9.9.1.1(a) classifies on the clear span against four times the overall depth, not against the
+        // effective depth, so the gate asks the classification for the code's own measure. This engine designs
+        // ordinary beams only, so it refuses rather than design one as ordinary; the Deep Beam module does the
+        // strut-and-tie design. The verdict carries the measure, the limit, the ratio and the band the page needs to
+        // show the decision and to state an override.
+        val deepVerdict = BeamDeepClassification.classify(DesignCode.SBC, beamType, depth, effectiveDepth)
+        require(deepVerdict.hasDepth) { BeamDeepClassification.noDepth(deepVerdict) }
+        require(!deepVerdict.isDeep) { BeamDeepClassification.refusal(deepVerdict) }
 
         // === تصميم الانحناء (Flexure Design) - SBC 304 البند 9 ===
         val flexureResult = baseBeam.calculateFlexureReinforcement(

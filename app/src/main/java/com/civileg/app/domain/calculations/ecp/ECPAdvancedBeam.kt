@@ -110,8 +110,9 @@ class ECPAdvancedBeam {
         // beam, and this engine designs ordinary beams only. It refuses rather than design one as ordinary, because
         // the sheet it would print would look complete for a member the code sends to a strut-and-tie method.
         // d is the same depth - 50 mm the flexure and shear below use.
-        val deepRatio = BeamDeepClassification.ratio(BeamDeepClassification.spanMm(beamType), depth - 50.0)
-        require(deepRatio > BeamDeepClassification.LIMIT) { BeamDeepClassification.refusal(deepRatio) }
+        val deepVerdict = BeamDeepClassification.classify(DesignCode.ECP, beamType, depth, depth - 50.0)
+        require(deepVerdict.hasDepth) { BeamDeepClassification.noDepth(deepVerdict) }
+        require(!deepVerdict.isDeep) { BeamDeepClassification.refusal(deepVerdict) }
 
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
