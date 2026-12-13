@@ -55,6 +55,12 @@ class PageArtifactTest {
                 "footing" -> footing(k)
                 "seismic" -> seismic(k)
                 "frame" -> frame(k)
+                // The shear wall page owes two PDFs: the ordinary wall its spec drives, and the Special wall whose
+                // horizontal bars the demand sizes. One run, both sheets, so the steel row can be read on each.
+                "shear_wall" -> {
+                    pageCase(k, page, specFor(page))
+                    shearWallDemandGoverned(k)
+                }
                 else -> pageCase(k, page, specFor(page))
             }
         }
@@ -1174,6 +1180,56 @@ class PageArtifactTest {
                 k.failures += "INPUT CHANGE: " + field + " " + s.changeFrom + " -> " + s.changeTo +
                     " left every visible line of the page unchanged"
             }
+        }
+    }
+
+    /**
+     * The Special shear wall whose horizontal bars the demand sizes, as the second PDF the page emits.
+     *
+     * Why this wall and not the ordinary one: on the ordinary ECP wall the 0.411 % against 0.400 is bar-count
+     * rounding, not a design - 32 phi 14 at 250 is 4926 mm2 against 4800 required, ratio 1.026 - and
+     * verticalBarsSizedFromDemand is false there. So the ordinary wall does not test the sentence the sheet used to
+     * print, and a proof on it would prove nothing about the case that produced the lie. Here
+     * horizontalBarsSizedFromDemand is true: the bars the sheet weighs are the bars the demand chose.
+     *
+     * The input set, in form order: ECP / SPECIAL / Rectangular, Lw 4000 mm, bw 300 mm, story height 3000 mm,
+     * stories 10, hu blank, d for shear 2400 mm, end bars per end 4, end bar dia 16 mm, end zone length 600 mm,
+     * Pu 5000 kN, Vu 600 kN, Mu 3000 kN.m, fcu 30 MPa, fy 400, fyv 250, clear cover 25 mm. It yields 10 phi 14 at
+     * 200 horizontal = 1539 mm2/m against 1437 required, horizontal ratio 0.5131 % against a 0.25 minimum, and the
+     * Eq 6-65 row at qu 1.0417 against qumax 1.1155.
+     *
+     * Two things this case records and does not fix: the end-zone row reads 804.2 against 2400 and fails, so this
+     * wall's verdict is FAIL for that reason and for nothing this branch did; and the assertion is on the PDF text,
+     * never on the verdict, because a case that asserted PASS here would be red forever for an unrelated reason.
+     */
+    private fun shearWallDemandGoverned(k: SampleKit) {
+        k.step("special wall whose bars the demand sizes") {
+            k.open("home_shear_wall")
+            k.hideKeyboard()
+            k.tap(hasText("ECP") and hasClickAction())
+            k.tap(hasText("SPECIAL") and hasClickAction())
+            k.tap(k.R_("rectangular") and hasClickAction())
+            k.setField("Wall Length (mm)", "4000")
+            k.setField("Wall Thk (mm)", "300")
+            k.setField("Story Height (m)", "3.0")
+            k.setField("No. of Stories", "10")
+            k.setField("d for shear (mm) - optional", "2400")
+            k.setField("End bars per end - optional", "4")
+            k.setField("End bar dia (mm) - optional", "16")
+            k.setField("End zone length (mm) - optional", "600")
+            k.setField("Axial Pu (kN)", "5000")
+            k.setField("Shear Vu (kN)", "600")
+            k.setField("Moment Mu (kN.m)", "3000")
+            k.setField("fcu (MPa)", "30")
+            k.setField("fy (MPa)", "400")
+            k.setField("fyv (MPa)", "250")
+            k.setField("Cover (mm)", "25")
+            k.hideKeyboard()
+            k.tap(k.R_("sw_design_button"))
+            k.waitTextChanged(emptySet(), 120000)
+            k.shot("02b-special-wall")
+            k.dump("02b-special-wall")
+            pdfStep(k, name = "02b-report-special-demand")
         }
     }
 
