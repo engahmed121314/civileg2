@@ -392,8 +392,10 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
      * below the visible area and the tap aimed at it landed on the bottom bar. The page then recorded that it had
      * not responded, which read as a page defect for two days.
      */
-    fun pageViewport(): androidx.compose.ui.geometry.Rect =
-        rule.onAllNodes(hasScrollAction())[pageScrollerIndex()].fetchSemanticsNode().boundsInRoot
+    fun pageViewport(): androidx.compose.ui.geometry.Rect {
+        val n = rule.onAllNodes(hasScrollAction())[pageScrollerIndex()].fetchSemanticsNode()
+        return androidx.compose.ui.geometry.Rect(n.positionInRoot, androidx.compose.ui.geometry.Size(n.size.width.toFloat(), n.size.height.toFloat()))
+    }
 
     /**
      * Walks the page until [m] is wholly inside the viewport, and returns where it ended up.
@@ -403,15 +405,27 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
      * test a tap point against.
      */
     fun bringFullyIntoView(m: SemanticsMatcher): androidx.compose.ui.geometry.Rect {
-        var last = rule.onAllNodes(m)[0].fetchSemanticsNode().boundsInRoot
-        for (i in 0 until 8) {
+        // positionInRoot and size, not boundsInRoot: a node inside a scroll container reports bounds CLIPPED to the
+        // viewport, so a 1103 px canvas that has 317 px showing reports a 317 px box whose bottom sits exactly on the
+        // viewport edge - which reads as "fully inside" and stops the walk early. Run 49157756234 is that bug: the
+        // canvas reported (32, 1652)-(1048, 1969), a 317 px box for a 1103 px canvas, and the tap then landed 393 px
+        // from the nearest grid node.
+        fun box(): androidx.compose.ui.geometry.Rect {
+            val n = rule.onAllNodes(m)[0].fetchSemanticsNode()
+            return androidx.compose.ui.geometry.Rect(
+                n.positionInRoot,
+                androidx.compose.ui.geometry.Size(n.size.width.toFloat(), n.size.height.toFloat())
+            )
+        }
+        var last = box()
+        for (i in 0 until 10) {
             val vp = pageViewport()
             if (last.top >= vp.top - 1f && last.bottom <= vp.bottom + 1f) break
             if (last.bottom <= vp.bottom) break
+            val before = last
             smallUp(); rule.waitForIdle()
-            val next = rule.onAllNodes(m)[0].fetchSemanticsNode().boundsInRoot
-            if (next == last) break
-            last = next
+            last = box()
+            if (last.top == before.top) break
         }
         return last
     }
