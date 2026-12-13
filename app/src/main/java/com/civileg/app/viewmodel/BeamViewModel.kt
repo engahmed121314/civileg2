@@ -14,6 +14,8 @@ import com.civileg.app.shared.reporting.PdfDrawingGenerator
 import com.civileg.app.domain.calculations.ValidationNotes
 import com.civileg.app.domain.calculations.utils.CalculationValidator
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import android.graphics.Bitmap
 import com.civileg.app.domain.entities.GenericSafetyCheck
@@ -42,6 +44,10 @@ class BeamViewModel @Inject constructor(
     val error: LiveData<String?> = _error
 
     private val _errorMessage = MutableLiveData<String?>()
+
+    // The rows belong to the design on screen, not to the fields under the editor: produced once per solve, on the compute dispatcher.
+    private val _boqRows = MutableStateFlow<List<com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter.BoqRow>>(emptyList())
+    val boqRows: StateFlow<List<com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter.BoqRow>> = _boqRows
     val errorMessage: LiveData<String?> = _errorMessage
 
     private val _validationReport = MutableLiveData<CalculationValidator.ValidationReport?>()
@@ -147,6 +153,7 @@ class BeamViewModel @Inject constructor(
                 _validationReport.value = report.copy(warnings = combinedWarnings)
                 
                 _result.value = res
+                _boqRows.value = withContext(Dispatchers.Default) { runCatching { BoqEstimator.beamRows(res, "B1") }.getOrDefault(emptyList()) }
                 lastSpan = span
                 _error.value = null
                 _errorMessage.value = null
