@@ -73,8 +73,12 @@ class SBCAdvancedSlab {
         // SBC 304 Flat plate minimum thickness (mm) — Table 8.3.1.1
         private const val FLAT_PLATE_MIN_THICKNESS = 200.0
         private const val RIB_MIN_WIDTH = 100.0                   // mm, SBC 304-CR-18 9.8.1.2
-        private const val RIB_MAX_SPACING = 900.0                 // mm center-to-center
-        private const val TOPPING_MIN_THICKNESS = 50.0            // mm
+        // 9.8.1.4 limits the CLEAR spacing between ribs to 750 mm. It is not a centre-to-centre limit.
+        private const val RIB_MAX_CLEAR_SPACING = 750.0           // mm, SBC 304 9.8.1.4
+        // 9.8.3.1 puts the slab over the ribs at the greater of one-twelfth the clear rib distance and 50 mm.
+        // 9.8.2.1.1's 40 mm applies only to structural fillers meeting 9.8.2.1, and this path has no
+        // filler-type input, so the 50 mm floor of 9.8.3.1 governs.
+        private const val TOPPING_MIN_THICKNESS = 50.0            // mm, the 9.8.3.1 floor
 
         // SBC 304 22.6: Punching shear
         private const val BETA_1_DEFAULT = 0.85                   // for fc' <= 28 MPa
@@ -604,18 +608,20 @@ class SBCAdvancedSlab {
     }
 
     // ─────────────────────────────────────────────────────────────────────────
-    // 3. ONE-WAY HORDI / RIBBED SLAB — SBC 304 §8.12
+    // 3. ONE-WAY HORDI / RIBBED SLAB — SBC 304 9.8, nonprestressed one-way joist systems
     // ─────────────────────────────────────────────────────────────────────────
 
     /**
      * تصميم البلاطة المقلوبة/البردورية ذات الاتجاه الواحد (One-Way Hordi/Ribbed Slab)
      * Very common in Saudi construction (Hordi blocks + ribs + topping)
      *
-     * SBC 304 §8.12 requirements:
-     * - Rib width ≥ 100 mm
-     * - Rib spacing ≤ 900 mm center-to-center
-     * - Clear depth of rib ≤ 3.5 × rib width
-     * - Topping thickness ≥ 50 mm
+     * SBC 304 9.8 requirements, each with the clause that prints it:
+     * - Rib width ≥ 100 mm (9.8.1.2)
+     * - Clear spacing between ribs ≤ 750 mm (9.8.1.4)
+     * - Overall rib depth ≤ 3.5 × the minimum rib width (9.8.1.3)
+     * - Slab over the ribs ≥ the greater of clear spacing/12 and 50 mm (9.8.3.1; the 40 mm of 9.8.2.1.1
+     *   applies only to structural fillers meeting 9.8.2.1, which this path cannot claim)
+     * - Vc is permitted to be 1.1 times the 22.5 value (9.8.1.5)
      *
      * @param totalThickness Total depth including topping (mm)
      * @param ribWidth Rib width (mm)
@@ -678,8 +684,11 @@ class SBCAdvancedSlab {
         if (ribWidth < RIB_MIN_WIDTH) {
             warnings.add(String.format("SBC 304 9.8.1.2: Rib width %.0f mm < minimum %.0f mm", ribWidth, RIB_MIN_WIDTH))
         }
-        if (ribSpacing > RIB_MAX_SPACING) {
-            warnings.add(String.format("SBC 304 §8.12.1: Rib spacing %.0f mm > maximum %.0f mm", ribSpacing, RIB_MAX_SPACING))
+        // 9.8.1.4 is a CLEAR-spacing limit, not a centre-to-centre one: a 100 mm rib at 900 mm centres is
+        // 800 mm clear, which the clause refuses and a centre-to-centre test passes.
+        val clearRibSpacing = ribSpacing - ribWidth
+        if (clearRibSpacing > RIB_MAX_CLEAR_SPACING) {
+            warnings.add(String.format("SBC 304 9.8.1.4: Clear spacing between ribs %.0f mm > maximum %.0f mm (rib %.0f mm at %.0f mm centres)", clearRibSpacing, RIB_MAX_CLEAR_SPACING, ribWidth, ribSpacing))
         }
 
         // The web runs from the soffit to the underside of the topping, so its depth IS the block height.
@@ -692,9 +701,12 @@ class SBCAdvancedSlab {
         }
 
         val toppingThickness = totalThickness - blockHeight
-        if (toppingThickness < TOPPING_MIN_THICKNESS) {
-            warnings.add("SBC 304-CR-18 9.8.2.1.1: Topping thickness %.0f mm < minimum %.0f mm"
-                .format(toppingThickness, TOPPING_MIN_THICKNESS))
+        // 9.8.3.1: the greater of one-twelfth the clear distance between ribs and 50 mm. A flat 50 mm passes a
+        // topping that a wide clear spacing makes too thin.
+        val minToppingThickness = maxOf(TOPPING_MIN_THICKNESS, clearRibSpacing / 12.0)
+        if (toppingThickness < minToppingThickness) {
+            warnings.add("SBC 304 9.8.3.1: Topping thickness %.0f mm < minimum %.1f mm (the greater of clear spacing/12 and 50 mm; the 40 mm of 9.8.2.1.1 needs structural fillers meeting 9.8.2.1, which this path has no input for)"
+                .format(toppingThickness, minToppingThickness))
         }
 
         codeNotes.add(String.format("Rib: %.0f×%.0f mm, spacing: %.0f mm c/c", ribWidth, ribDepth, ribSpacing))
@@ -780,7 +792,10 @@ class SBCAdvancedSlab {
         val isShearSafe = Vu <= Vc
 
         if (!isShearSafe) {
-            warnings.add("SBC 304 §8.12: Shear in rib exceeds Vc — shear reinforcement needed")
+            // 9.8.1.5 permits Vc to be taken as 1.1 times the 22.5 value. This path does not apply the
+            // factor, so the check sits on the conservative side; applying it is an arithmetic change and is
+            // left open rather than folded in here.
+            warnings.add("SBC 304 9.8.1.5: Shear in rib exceeds Vc — shear reinforcement needed")
         }
 
         // Deflection with hot climate factor — SBC modification
@@ -851,14 +866,15 @@ class SBCAdvancedSlab {
     }
 
     // ─────────────────────────────────────────────────────────────────────────
-    // 4. TWO-WAY WAFFLE SLAB — SBC 304 §8.12
+    // 4. TWO-WAY WAFFLE SLAB — SBC 304 8.8, nonprestressed two-way joist systems
     // ─────────────────────────────────────────────────────────────────────────
 
     /**
      * تصميم البلاطة الوافل ذات الاتجاهين (Two-Way Waffle Slab)
      * Ribs in both directions with solid heads at columns
      *
-     * SBC 304 §8.12 extended for two-way:
+     * SBC 304 8.8, the two-way joist family (8.8.1.2 rib width, 8.8.1.4 clear spacing 750 mm, 8.8.1.5 the
+     * 1.1 shear allowance, 8.8.1.6 the integrity bar, 8.8.1.7 the steel perpendicular to the ribs):
      * - Both direction ribs
      * - Solid head at columns (for punching resistance)
      * - SBC punching shear with enlarged perimeter
@@ -1273,8 +1289,12 @@ class SBCAdvancedSlab {
     private enum class RibSupport { SIMPLE, CONTINUOUS, CANTILEVER }
 
     /**
-     * Moment, shear and minimum-thickness coefficients for one ribbed span, by support type, from the
-     * SBC 304 §8.12 ribbed-slab table this engine cites.
+     * Moment, shear and minimum-thickness coefficients for one ribbed span, by support type.
+     *
+     * No printed table gives these three rows together. The table that governs minimum thickness of a
+     * one-way slab, Table 7.3.1.1, gives l/20 simply supported, l/24 one end continuous, l/28 both ends
+     * continuous and l/10 cantilever, so the cantilever divisor of 8 here is the engine's own and is
+     * recorded as unverified rather than as a code value.
      */
     private data class RibSupportCoefficients(val moment: Double, val shear: Double, val thicknessDivisor: Double)
 
