@@ -93,13 +93,21 @@ class PageArtifactTest {
         }
 
         k.step("member card closes with its X") {
-            // The expanded member card is opened by a collapsed card and closed by its own X. Before the fix the X was
-            // decoration: the press did nothing and the only way out was the scrim behind the card. This step is the
-            // proof that the two dismissals are one handler, and the two frames are what a reader can check.
-            if (!k.exists(hasTestTag("frame_member_card"))) {
-                k.failures += "CARD: no collapsed member card on the solved page, so the close control was unreachable"
+            // The expanded card opens by tapping a member on the canvas and closes by its own X. Before the fix the X
+            // was decoration: the press did nothing and the only way out was the scrim behind the card, so this step
+            // is the proof that the two dismissals are one handler.
+            //
+            // Two things about the canvas node, so the next person does not read them as bugs: it is a 24dp hit target
+            // at the member's midpoint, not a bounding box around the drawn line, and a member whose midpoint is
+            // off-screen has its node off-screen too - the view must be fitted before tapping, which the page does
+            // when it loads the template and the solve does not change the model.
+            val anyMember = SemanticsMatcher("test tag starts with canvas_member_") { node ->
+                node.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("canvas_member_") == true
+            }
+            if (!k.exists(anyMember)) {
+                k.failures += "CARD: no member on the canvas carries a tag, so the close control could not be reached"
             } else {
-                k.tap(hasTestTag("frame_member_card"))
+                k.tap(anyMember)
                 rule.waitUntil(20_000) { k.exists(hasTestTag("frame_member_card_expanded")) }
                 k.shot("13-member-card-open")
                 k.tap(k.RD("close"))
