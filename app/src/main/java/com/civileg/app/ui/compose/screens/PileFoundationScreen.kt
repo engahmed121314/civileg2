@@ -695,6 +695,17 @@ fun PileFoundationScreen(
                     }.getOrDefault(emptyList())
                     if (boqRows.isNotEmpty()) {
                         item { BoqTableCard(boqRows, title = stringResource(R.string.pile_boq_title)) }
+                        // One line beside the quantities, the way a unit sits beside a figure. The numbers above are a
+                        // ratio estimate, not designed reinforcement, and a reader has to see that where they read them.
+                        if (!res.steelIsDesigned) {
+                            item {
+                                AppText(
+                                    stringResource(R.string.pile_quantities_ratio_estimate),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
                     }
                 }
                 item {
@@ -808,6 +819,15 @@ fun PileFoundationScreen(
                         icon = Icons.Default.GridView
                     ) {
                         ResultRow(stringResource(R.string.pile_pattern), "${group.pattern} (${group.numberOfPiles} piles)")
+                        // The layout check reads the spacing and the pattern off the result. When the record does not carry
+                        // them, the check did not run, and that is said here rather than left looking passed.
+                        if (res.pileSpacingMm <= 0.0 || res.pilePattern.isBlank()) {
+                            AppText(
+                                stringResource(R.string.pile_layout_check_not_run),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                         ResultRow(stringResource(R.string.rebar_excess_mod), "${"%.3f".format(group.efficiencyFactor)}")
                         ResultRow(stringResource(R.string.pile_indiv_cap), "${"%.1f".format(group.individualCapacity)} kN")
                         ResultRow(stringResource(R.string.pile_group_cap), "${"%.1f".format(group.groupCapacity)} kN")
