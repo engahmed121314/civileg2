@@ -31,7 +31,7 @@ class ColumnNoteRulesSubjectTest {
         // now composes the warning as a pair, so the English sentence lives in warningsEn and warnings is the Arabic
         // display side the card prints.
         val result = design(200.0, 5.0, 16)
-        val note = result.warningsEn.firstOrNull { it.contains("Minimum reinforcement governs") }
+        val note = result.warningsEn?.firstOrNull { it.contains("Minimum reinforcement governs") }
         assertNotNull("the engine no longer writes the minimum-reinforcement warning for this case", note)
         val rule = ruleFor(note!!)
         assertNotNull("no rule matches the warning the engine writes: $note", rule)
