@@ -3395,7 +3395,13 @@ class CalculatorEngine @Inject constructor(
         col1Load: Double, col2Load: Double, distance: Double,
         col1W: Double, col1D: Double, col2W: Double, col2D: Double,
         soil: Double, fcu: Double, fy: Double,
-        code: DesignCode, preferredDiameter: Int, strapWidth: Double = 400.0
+        code: DesignCode, preferredDiameter: Int, strapWidth: Double = 400.0,
+        /**
+         * The clear cover the design runs on, mm, entered on the page. Required: it used to default to 75 inside the
+         * design engine while the page showed a field the design never read, so the number on screen and the number in
+         * the design could differ. The record carries it back out through [StrapFootingResult.coverMm].
+         */
+        coverMm: Double
     ): StrapFootingResult {
         InputGuard.positive("col1Load", col1Load)
         InputGuard.positive("col2Load", col2Load)
@@ -3408,6 +3414,7 @@ class CalculatorEngine @Inject constructor(
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
         InputGuard.positive("strapWidth", strapWidth)
+        InputGuard.positive("coverMm", coverMm)
         // `preferredDiameter` is deliberately not guarded: this function never reads it.
 
         val design = CalculationFactory.getStrapFootingDesign(code)
@@ -3417,7 +3424,8 @@ class CalculatorEngine @Inject constructor(
             column1Width = col1W, column1Depth = col1D,
             column2Width = col2W, column2Depth = col2D,
             soilBearingCapacity = soil, fcu = fcu, fy = fy,
-            strapBeamWidth = strapWidth
+            strapBeamWidth = strapWidth,
+            cover = coverMm
         )
         // Route through the selected code engine so code notes/load factors apply (§P1-1).
         val res = design.design(inputs)

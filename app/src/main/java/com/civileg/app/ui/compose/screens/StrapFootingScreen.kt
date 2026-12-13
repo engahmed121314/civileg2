@@ -216,7 +216,7 @@ fun StrapFootingScreen(
                             nC1!!, nC2!!, nDist!! * 1000.0,
                             nW1!!, nD1!!, nW2!!, nD2!!,
                             nSoil!!, nFcu!!, nFy!!,
-                            selectedCode, nBar, nStrap!!
+                            selectedCode, nBar, nStrap!!, nCover!!
                         )
                     },
                     modifier = Modifier.fillMaxWidth(),
@@ -274,7 +274,9 @@ fun StrapFootingScreen(
                                 strapTopDia = res.strapTopReinforcement.diameter.toDouble(),
                                 strapTopCount = if (res.strapTopReinforcement.placeable) res.strapTopReinforcement.numBars else 0,
                                 strapTopRefused = !res.strapTopReinforcement.placeable,
-                                cover = cover.toDoubleOrNull() ?: 75.0,
+                                // The cover the design ran on, from the record. A field value or a literal here is a
+                                // second number on the same sheet, and the two can disagree.
+                                cover = res.coverMm,
                                 viewMode = selectedViewMode,
                                 resultSummary = strapFootingDrawingSummary(res),
                                 designCode = selectedCode,
@@ -313,7 +315,7 @@ fun StrapFootingScreen(
                                 strapTopDia = res.strapTopReinforcement.diameter.toDouble(),
                                 strapTopCount = if (res.strapTopReinforcement.placeable) res.strapTopReinforcement.numBars else 0,
                                 strapTopRefused = !res.strapTopReinforcement.placeable,
-                                cover = 75.0,
+                                cover = res.coverMm,
                                 viewMode = selectedViewMode,
                                 resultSummary = strapFootingDrawingSummary(res),
                                 designCode = selectedCode,
