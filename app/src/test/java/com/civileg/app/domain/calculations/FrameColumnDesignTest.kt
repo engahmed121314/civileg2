@@ -223,7 +223,7 @@ class FrameColumnDesignTest {
         assertTrue(r.warnings.any { it.contains("Table 6-8") })
         // The route the code offers past the limit is named, with what it requires, and no number is offered for it:
         // this page computes no relief, so a number here would be a relief presented as taken.
-        val relaxation = r.warnings.single { it.contains("6-4-5-ب") }
+        val relaxation = r.warnings.single { it.contains("6-4-5-b") }
         assertTrue(relaxation.contains("Table 6-9-أ"))
         assertTrue(relaxation.contains("primary moments from external loads"))
         assertTrue(relaxation.contains("e/t not above 0.05"))
@@ -243,7 +243,7 @@ class FrameColumnDesignTest {
         val r = FrameColumnDesigner.design(
             member, nodes(), env, slenderness(SlendernessClass.NotPermitted, lambda = 34.0), DesignCode.ACI, ColumnBracing.Braced
         )!!
-        assertTrue(r.warnings.none { it.contains("6-4-5-ب") })
+        assertTrue(r.warnings.none { it.contains("6-4-5-b") })
     }
 
     @Test

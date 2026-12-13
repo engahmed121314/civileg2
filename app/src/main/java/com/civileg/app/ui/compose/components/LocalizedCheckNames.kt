@@ -89,7 +89,7 @@ private val checkNameResources: Map<String, Int> = mapOf(
     "Rib Y: Mu <= Mumax, web alone, flange not counted (ECP 203-2025 Eq 4-4, Table 4-1)" to R.string.wfc_rib_y_mumax,
     "Rib X: shear (ECP 203-2025 Eq 4-29)" to R.string.wfc_rib_x_shear,
     "Rib Y: shear (ECP 203-2025 Eq 4-29)" to R.string.wfc_rib_y_shear,
-    "Rib shear: concrete-only design permitted, h <= max(250, 2.5 ts, stem width/2) (ECP 203-2025 4-2-2-1-6(د)(2))" to R.string.wfc_shear_gate,
+    "Rib shear: concrete-only design permitted, h <= max(250, 2.5 ts, stem width/2) (ECP 203-2025 4-2-2-1-6(d)(2))" to R.string.wfc_shear_gate,
     "Topping ts >= max(50, e/12) (ECP 203-2025 6-2-3 item 2)" to R.string.wfc_topping,
     "Thickness a/35 (deflection control)" to R.string.wfc_thickness,
     "Rib spacing <= 1500 mm (ECP 203-2025 6-2-3 item 1)" to R.string.wfc_rib_spacing,

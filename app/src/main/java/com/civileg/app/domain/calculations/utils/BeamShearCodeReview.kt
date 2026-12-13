@@ -73,7 +73,7 @@ object BeamShearCodeReview {
             if(code==DesignCode.ECP && !linkSteelIsHighGradeDeformed)
                 add("Link steel type not entered; the minimum ratio uses the plain-steel floor 0.0015, not the 0.0010 high-grade deformed-steel floor")
             if(code==DesignCode.ECP && linkSteelIsHighGradeDeformed)
-                add("Links declared high-grade deformed steel; the minimum ratio uses the 0.0010 floor of ECP 4-2-2-1-6 item أ")
+                add("Links declared high-grade deformed steel; the minimum ratio uses the 0.0010 floor of ECP 4-2-2-1-6 item a")
             add("Confirm ordinary nonprestressed gravity beam applicability, no torsion/seismic design requirement")
             add("Actual effective depth, link anchorage/closure, transverse leg arrangement and critical-section/load position require case data")
         }

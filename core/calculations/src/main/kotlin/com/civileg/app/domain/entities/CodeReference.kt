@@ -9,7 +9,7 @@ object CodeReference {
     // === الكود المصري ECP 203 ===
     object ECP {
         // الأعمدة
-        const val COLUMN_AXIAL = "ECP 203-2025 4-2-1-3 (ج), Eq 4-12-a (valid for e <= max(0.05t, 20 mm))"
+        const val COLUMN_AXIAL = "ECP 203-2025 4-2-1-3 (c), Eq 4-12-a (valid for e <= max(0.05t, 20 mm))"
         const val COLUMN_REINFORCEMENT_MIN = "ECP 203-2025 Sec. 6-4-7 (a): ρmin = 0.80% of the required area, not below 0.60% of the actual area (applied to the gross area)"
         const val COLUMN_REINFORCEMENT_MAX = "ECP 203-2025 Sec. 6-4-7 (b): ρmax = 4% middle, 5% edge, 6% corner columns (8% only at laps)"
         const val COLUMN_TIES = "ECP 203-2025 Sec. 6-4-7 (g, h): tie spacing ≤ min(15 x smallest bar dia, 200 mm); tie dia ≥ max(8 mm, 1/4 largest bar dia)"
