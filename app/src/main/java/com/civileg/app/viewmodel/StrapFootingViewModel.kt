@@ -43,8 +43,6 @@ class StrapFootingViewModel @Inject constructor(
     private val _isExporting = MutableLiveData(false)
     val isExporting: LiveData<Boolean> = _isExporting
 
-    private var lastFcu: Double = 0.0
-    private var lastFy: Double = 0.0
     private var lastDistanceMm: Double = 0.0
     private var lastInputs: List<Pair<String, String>> = emptyList()
 
@@ -83,8 +81,6 @@ class StrapFootingViewModel @Inject constructor(
         InputGuard.positive("fy", fy)
         InputGuard.positive("strapWidth", strapWidth)
 
-        lastFcu = fcu
-        lastFy = fy
         lastDistanceMm = distance
         lastInputs = listOf(
             "Column 1 Load" to "$col1Load kN",
@@ -137,7 +133,9 @@ class StrapFootingViewModel @Inject constructor(
             topDiaMm = r.strapTopReinforcement.diameter.toDouble(),
             bottomBars = r.strapBottomReinforcement.numBars, bottomDiaMm = r.strapBottomReinforcement.diameter.toDouble(),
             stirrupDiaMm = r.stirrupDiaMm, stirrupSpacingMm = r.stirrupSpacingMm,
-            fyMpa = lastFy, fcuMpa = lastFcu,
+            // Read off the record, never off this ViewModel: the sheet's laps have to follow the strengths the
+            // design ran on, not the last values that passed through here.
+            fyMpa = r.fyMpa, fcuMpa = r.fcuMpa,
             code = when (r.code) {
                 DesignCode.ACI -> "ACI"
                 DesignCode.SBC -> "SBC"

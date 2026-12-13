@@ -423,6 +423,11 @@ class CalculatorEngine @Inject constructor(
         val calculationSteps: @RawValue List<CalculationStep> = emptyList(),
         /** Echoed from the engine so the drawing shows what was computed; 0 = not recorded (no sheet drawn). */
         val coverMm: Double = 0.0,
+        /** The strengths this design ran on, stamped by the engine from its own arguments. Required, never defaulted:
+         *  the sheet computes its laps from these, and a lap taken from a strength the caller happened to hold is a
+         *  length on a signed drawing that the design never used. */
+        val fyMpa: Double,
+        val fcuMpa: Double,
         val stirrupDiaMm: Double = 0.0,
         val stirrupSpacingMm: Double = 0.0,
         val col1WidthMm: Double = 0.0, val col1DepthMm: Double = 0.0,
@@ -3566,6 +3571,7 @@ class CalculatorEngine @Inject constructor(
             // The cover the design ran on, read from the inputs the engine received. The sheet draws bars and cut lengths from this record, so a
             // default here that differs from the engine's own would make the sheet disagree with its design.
             coverMm = inputs.cover,
+            fyMpa = fy, fcuMpa = fcu,
             stirrupDiaMm = res.strapBeam.stirrupDiameter,
             stirrupSpacingMm = res.strapBeam.stirrupSpacing,
             col1WidthMm = col1W, col1DepthMm = col1D, col2WidthMm = col2W, col2DepthMm = col2D,
