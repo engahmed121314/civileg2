@@ -739,8 +739,11 @@ fun SlabScreen(
                                         ribWidth = sol.ribWidth,
                                         ribHeight = res.thickness.toDouble() - 50.0,
                                         toppingThickness = 50.0,
-                                        solidHeadSize = 800.0,
-                                        columnWidth = 400.0,
+                                        // The head and column the engine designed with, not a literal: the engine
+                                        // takes the page's column size (at least 400 mm), so the drawing shows the
+                                        // head the calc used instead of an 800 mm head nobody entered.
+                                        solidHeadSize = sol.columnSize.coerceAtLeast(400.0),
+                                        columnWidth = sol.columnSize,
                                         ribBottomDia = res.reinforcementMain.diameter.toDouble(),
                                         ribBottomCount = res.reinforcementMain.numBars.coerceAtLeast(2),
                                         ribTopDia = res.reinforcementSecondary.diameter.toDouble(),
@@ -831,8 +834,9 @@ fun SlabScreen(
                                 ribWidth = sol.ribWidth,
                                 ribHeight = res.thickness.toDouble() - 50.0,
                                 toppingThickness = 50.0,
-                                solidHeadSize = 800.0,
-                                columnWidth = 400.0,
+                                // Same rule as the other waffle drawing call: the head the engine designed with.
+                                solidHeadSize = sol.columnSize.coerceAtLeast(400.0),
+                                columnWidth = sol.columnSize,
                                 ribBottomDia = res.reinforcementMain.diameter.toDouble(),
                                 ribBottomCount = res.reinforcementMain.numBars.coerceAtLeast(2),
                                 ribTopDia = res.reinforcementSecondary.diameter.toDouble(),
