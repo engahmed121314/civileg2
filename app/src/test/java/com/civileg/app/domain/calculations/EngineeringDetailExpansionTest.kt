@@ -614,7 +614,7 @@ class EngineeringDetailExpansionTest {
             )
             val verdict = r.calculationSteps.last()
             assertEquals("Safety Checks", verdict.title)
-            assertTrue("$code tank verdict must read NOT ASSESSED: ${verdict.result}", verdict.result.contains("NOT ASSESSED"))
+            assertTrue("$code tank verdict must read ASSESSMENT INCOMPLETE: ${verdict.result}", verdict.result.contains("ASSESSMENT INCOMPLETE"))
             assertFalse("$code tank page must never read SAFE", r.safetyCheck == "SAFE")
             assertTrue("$code tank checks must carry the scope row",
                 r.safetyChecks.any { it.name == "Code Scope" && it.notAssessed })
