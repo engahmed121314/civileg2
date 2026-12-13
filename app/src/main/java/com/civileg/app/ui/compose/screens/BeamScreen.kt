@@ -168,16 +168,14 @@ fun BeamScreen(
                 .padding(horizontal = MaterialTheme.dimens.screenHorizontalPadding),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            item { SectionHeader(stringResource(R.string.beam_section_support), R.drawable.ic_beam) }
-
+            // Scope, stated where a reader configures the beam rather than left to be assumed: the engine carries a
+            // continuous-beam design (designContinuousBeam and its SBC twin) but nothing reaches it, so this page
+            // designs one span and says so. It is reference text, so it sits behind the header's info mark.
             item {
-                // Scope, stated where a reader configures the beam rather than left to be assumed: the engine carries
-                // a continuous-beam design (designContinuousBeam and its SBC twin) but nothing reaches it, so this
-                // page designs one span and says so.
-                AppText(
-                    stringResource(R.string.beam_scope_single_span),
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                SectionHeader(
+                    stringResource(R.string.beam_section_support),
+                    R.drawable.ic_beam,
+                    info = stringResource(R.string.beam_scope_single_span)
                 )
             }
 
@@ -860,11 +858,27 @@ private fun BeamFormulasCard() {
 }
 
 @Composable
-private fun SectionHeader(title: String, iconRes: Int) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
-        Icon(painterResource(id = iconRes), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
-        Spacer(modifier = Modifier.width(8.dp))
-        AppText(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurface)
+private fun SectionHeader(title: String, iconRes: Int, info: String? = null) {
+    var open by remember { mutableStateOf(false) }
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
+            Icon(painterResource(id = iconRes), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
+            Spacer(Modifier.width(8.dp))
+            AppText(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+            // Reference text lives behind the mark, never in the column of fields: a header states the section, and
+            // a reader who wants the code behind it asks for it.
+            if (info != null) {
+                Icon(
+                    Icons.Default.Info,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp).clickable { open = !open }
+                )
+            }
+        }
+        if (info != null && open) {
+            AppText(info, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp))
+        }
     }
 }
 
