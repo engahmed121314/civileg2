@@ -92,6 +92,22 @@ class PageArtifactTest {
             }
         }
 
+        k.step("member card closes with its X") {
+            // The expanded member card is opened by a collapsed card and closed by its own X. Before the fix the X was
+            // decoration: the press did nothing and the only way out was the scrim behind the card. This step is the
+            // proof that the two dismissals are one handler, and the two frames are what a reader can check.
+            if (!k.exists(hasTestTag("frame_member_card"))) {
+                k.failures += "CARD: no collapsed member card on the solved page, so the close control was unreachable"
+            } else {
+                k.tap(hasTestTag("frame_member_card"))
+                rule.waitUntil(20_000) { k.exists(hasTestTag("frame_member_card_expanded")) }
+                k.shot("13-member-card-open")
+                k.tap(k.RD("close"))
+                rule.waitUntil(20_000) { !k.exists(hasTestTag("frame_member_card_expanded")) }
+                k.shot("14-member-card-closed")
+            }
+        }
+
         k.step("dxf") {
             if (dxfButtonMissing(k, "03-drawing", k.RD("drawing_export_dxf_desc"))) return@step
             val dxf = exportDxf(k, "03-drawing", k.RD("drawing_export_dxf_desc"))

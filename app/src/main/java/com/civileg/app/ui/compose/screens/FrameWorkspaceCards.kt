@@ -42,8 +42,12 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.civileg.app.R
 import com.civileg.app.domain.entities.ConcreteMemberDesignResult
 import com.civileg.app.domain.entities.FrameMember
 import com.civileg.app.domain.entities.FrameMemberType
@@ -191,6 +195,9 @@ private fun FrameMemberCard(
     Surface(
         modifier = modifier
             .height(150.dp)
+            // A stable handle for the instrumented case: the card's visible text is a generated member name, which is
+            // not something a test should match on. Nothing about the card's look depends on this.
+            .testTag("frame_member_card")
             .clickable { onExpand() },
         color = CardBackground,
         shape = RoundedCornerShape(14.dp),
@@ -393,6 +400,7 @@ fun FrameMemberExpandedCard(
     ) {
         Surface(
             modifier = Modifier
+                .testTag("frame_member_card_expanded")
                 .fillMaxWidth(0.94f)
                 .heightIn(max = 520.dp)
                 .pointerInput(Unit) { detectTapGestures { } },
@@ -406,15 +414,20 @@ fun FrameMemberExpandedCard(
                     .verticalScroll(rememberScrollState())
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    // The close control calls the same onDismiss the scrim behind the card calls. One handler, not
+                    // two: the X was decoration until it did, and a card whose visible close button does nothing is
+                    // the worst kind of affordance - the reader concludes the app is stuck.
                     Surface(
                         shape = RoundedCornerShape(50),
                         color = FrameCanvasColors.raisedStrong,
-                        modifier = Modifier.size(30.dp)
+                        modifier = Modifier
+                            .size(30.dp)
+                            .clickable(role = Role.Button) { onDismiss() }
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 Icons.Default.Close,
-                                contentDescription = "إغلاق",
+                                contentDescription = stringResource(R.string.close),
                                 tint = CardValue,
                                 modifier = Modifier.size(16.dp)
                             )

@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.Warn
+import com.civileg.app.domain.calculations.warn
 import com.civileg.app.domain.calculations.warnEn
 import com.civileg.app.domain.calculations.base.ColumnDesign
 import com.civileg.app.domain.calculations.column.ColumnTieRules
@@ -177,7 +178,11 @@ class ECPColumn : ColumnDesign {
             // "required X exceeds the maximum Y". Without an Eq 4-12-a figure the maximum stays as the reference value.
             requiredSteelArea = if (axialSteelDemand.isFinite() && axialSteelDemand > maxSteel) axialSteelDemand else maxSteel
         } else if (!axialSteelBinding && requiredSteelArea <= minSteel + 1e-9) {
-            warnEn(warn, "Minimum reinforcement governs")
+            warn(
+                warn,
+                ar = "الحد الأدنى من التسليح هو الحاكم",
+                en = "Minimum reinforcement governs"
+            )
         }
         codeNotes.add("ECP 203-2025: steel from the P-M interaction at Pu=${"%.0f".format(axialLoad)} kN, design moment ${"%.1f".format(designMomentKnm)} kN.m (e=${designEccentricityText}): required As = ${"%.0f".format(requiredSteelArea)} mm2")
 
