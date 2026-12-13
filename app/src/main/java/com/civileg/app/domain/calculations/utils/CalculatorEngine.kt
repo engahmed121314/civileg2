@@ -237,7 +237,14 @@ class CalculatorEngine @Inject constructor(
          * The cover the design actually used, so a drawing reads it instead of a constant of its own. 40 mm on
          * ECP and ACI, 50 mm on SBC. Null only on a record saved before this field existed.
          */
-        val coverMm: Double? = null
+        val coverMm: Double? = null,
+        /**
+         * The crack-width check of the live beam page. Never null on a result this engine builds: when the check
+         * could not run, [com.civileg.app.domain.entities.CrackWidthCheckResult.notComputed] carries the reason and
+         * the page prints that reason instead of a width. A check that did not run is not a pass, and the verdict
+         * below reads this field, so a beam with no exposure class entered cannot come back safe.
+         */
+        val crackWidthCheck: com.civileg.app.domain.entities.CrackWidthCheckResult? = null
     ) : Parcelable
 
     @Parcelize
@@ -2202,6 +2209,7 @@ class CalculatorEngine @Inject constructor(
         width: Double, height: Double, span: Double, fcu: Double, fy: Double,
         deadLoad: Double, liveLoad: Double, preferredDiameter: Int, code: DesignCode,
         supportType: SupportType = SupportType.HINGED_HINGED, customMoment: Double? = null, customShear: Double? = null,
+        exposureClass: com.civileg.app.domain.calculations.exposure.EcpExposureClass? = null,
         autoIncludeSelfWeight: Boolean = true,
         // The combination the beam is designed for. It defaults to gravity because every existing caller
         // designs gravity, and it is threaded to the engine instead of being assumed inside it: a seismic
@@ -2625,8 +2633,76 @@ class CalculatorEngine @Inject constructor(
         // The combination the design used is part of the result: a page that designs one combination and
         // prints a verdict has to say which combination the verdict belongs to.
 
+        // ── Crack width on the live path ──
+        // The service moment is the unfactored pair through the same support-dependent coefficients the design used,
+        // on the face that carries the larger of the two: a cantilever's tension face is its top, everything else
+        // sags. The steel is the provided steel on that face, and the limit is the exposure class's own number - a
+        // class that was not entered is a check that did not run, never a default class.
+        val wService = wDl + wLl
+        val serviceMomentSagging = when (supportType) {
+            SupportType.CANTILEVER -> 0.0
+            SupportType.FIXED_FIXED -> wService * span.pow(2) / 24.0
+            SupportType.FIXED_HINGED -> 9.0 * wService * span.pow(2) / 128.0
+            else -> wService * span.pow(2) / 8.0
+        }
+        val serviceMomentHogging = when (supportType) {
+            SupportType.CANTILEVER -> wService * span.pow(2) / 2.0
+            SupportType.FIXED_FIXED -> wService * span.pow(2) / 12.0
+            SupportType.FIXED_HINGED -> wService * span.pow(2) / 8.0
+            else -> 0.0
+        }
+        val crackFaceIsBottom = serviceMomentSagging >= serviceMomentHogging
+        val crackFaceSteel = if (crackFaceIsBottom) bottomRes else topRes
+        val serviceMomentGoverning = maxOf(serviceMomentSagging, serviceMomentHogging)
+        val crackWidthCheck = if (exposureClass == null) {
+            com.civileg.app.domain.entities.CrackWidthCheckResult(
+                calculatedWidth = null,
+                allowableWidth = 0.0,
+                notComputed = com.civileg.app.domain.entities.CrackWidthNotComputedReason.EXPOSURE_CLASS_NOT_ENTERED,
+                codeReference = "ECP 203 Table 4-11 exposure class of the tension surface",
+                clause = "ECP 203 Table 4-11"
+            )
+        } else if (crackFaceSteel.astProvided <= 0.0 || crackFaceSteel.numberOfBars <= 0) {
+            com.civileg.app.domain.entities.CrackWidthCheckResult(
+                calculatedWidth = null,
+                allowableWidth = exposureClass.crackWidthLimitMm,
+                notComputed = com.civileg.app.domain.entities.CrackWidthNotComputedReason.NO_PROVIDED_STEEL,
+                codeReference = "ECP 203 Table 4-11 exposure class of the tension surface",
+                clause = "ECP 203 Table 4-11"
+            )
+        } else if (serviceMomentGoverning <= 0.0) {
+            com.civileg.app.domain.entities.CrackWidthCheckResult(
+                calculatedWidth = null,
+                allowableWidth = exposureClass.crackWidthLimitMm,
+                notComputed = com.civileg.app.domain.entities.CrackWidthNotComputedReason.ZERO_SERVICE_MOMENT,
+                codeReference = "ECP 203 Table 4-11 exposure class of the tension surface",
+                clause = "ECP 203 Table 4-11"
+            )
+        } else {
+            val terms = com.civileg.app.domain.calculations.beam.EcpCrackWidth.terms(
+                com.civileg.app.domain.calculations.beam.EcpCrackWidth.Inputs(
+                    sectionWidthMm = width,
+                    sectionDepthMm = height,
+                    effectiveDepthMm = effectiveDepth,
+                    steelAreaMm2 = crackFaceSteel.astProvided,
+                    barDiameterMm = crackFaceSteel.barDiameter,
+                    fcuMpa = fcu,
+                    serviceMomentKnm = serviceMomentGoverning,
+                    exposureClass = exposureClass
+                )
+            )
+            com.civileg.app.domain.entities.CrackWidthCheckResult(
+                calculatedWidth = terms.widthMm(),
+                allowableWidth = exposureClass.crackWidthLimitMm,
+                notComputed = null,
+                codeReference = "ECP 203 Table 4-11 exposure class of the tension surface",
+                clause = "ECP 203 Table 4-11"
+            )
+        }
+
         return BeamResult(
             width = width, depth = height, mu = mu, vu = vu,
+            crackWidthCheck = crackWidthCheck,
             shearCodeReview = shearReview,
             codeAcceptanceComplete = false,
             reinforcementBottom = ReinforcementBar(
@@ -2652,7 +2728,9 @@ class CalculatorEngine @Inject constructor(
                 condensationZoneLength = supportZoneMm
             ),
             safetyChecks = safetyChecks,
-            isSafe = flexureSafe && shearSafe && defCheck.isSafe,
+            // A check that did not run cannot read as a pass: a beam with no exposure class entered comes back not
+            // safe with the reason on the crack-width row, rather than safe with the check never made.
+            isSafe = flexureSafe && shearSafe && defCheck.isSafe && crackWidthCheck.isSafe,
             concreteVolume = concreteVolume,
             steelWeight = totalSteelWeight,
             cost = cost,

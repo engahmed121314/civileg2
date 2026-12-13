@@ -105,7 +105,10 @@ class BeamViewModel @Inject constructor(
         fy: Double,
         preferredDiameter: Int,
         code: DesignCode,
-        supportType: CalculatorEngine.SupportType
+        supportType: CalculatorEngine.SupportType,
+        // No default value on the page: null means the engineer has not entered the exposure class, and the engine
+        // reports the crack-width check as not run rather than picking a class for them.
+        exposureClass: com.civileg.app.domain.calculations.exposure.EcpExposureClass? = null
     ) {
         InputGuard.positive("width", width)
         InputGuard.positive("height", height)
@@ -142,6 +145,7 @@ class BeamViewModel @Inject constructor(
                     preferredDiameter = preferredDiameter,
                     code = code,
                     supportType = supportType,
+                    exposureClass = exposureClass,
                     autoIncludeSelfWeight = true
                 ) }
                 
