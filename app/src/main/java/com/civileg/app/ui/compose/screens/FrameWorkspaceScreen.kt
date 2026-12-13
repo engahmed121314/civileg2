@@ -288,7 +288,12 @@ fun FrameWorkspaceScreen(
                 tap.nodeId != null -> viewModel.selectNode(tap.nodeId)
                 tap.memberId != null -> expandedCard = memberCardFor(tap.memberId)
             }
-            FrameCanvasTool.Member -> {
+            FrameCanvasTool.Member -> if (memberModeTap(tap) == MemberModeTap.OpenCard) {
+                // A member already drawn, with no node under the tap: the user is asking to read that member, so its
+                // card opens and nothing is placed. Chain drawing from a node and drawing on empty canvas are
+                // untouched - see FrameWorkspaceTapRules.
+                tap.memberId?.let { expandedCard = memberCardFor(it) }
+            } else {
                 val target = tap.nodeId ?: viewModel.addNode(snap(tap.worldX), snap(tap.worldY))
                 val start = pendingNodeId
                 if (start == null) {
