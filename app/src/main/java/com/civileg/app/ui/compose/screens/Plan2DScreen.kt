@@ -312,6 +312,25 @@ private fun PlanCanvas(
                 (size.height / 2f + pan.y - (yMm - midY) * scale).toFloat()
             )
 
+            // DIAGNOSTIC ONLY, not for a PR: the four numbers that decide whether the scale is computed
+            // for a box the canvas does not have. Drawn on the canvas so the artifact's frame carries them.
+            run {
+                val byWidth = (widthPx - 2 * marginPx) / drawing.widthMm.toFloat()
+                val byHeight = (heightPx - 2 * marginPx) / drawing.heightMm.toFloat()
+                drawContext.canvas.nativeCanvas.drawText(
+                    "W=" + widthPx.toInt() + " H=" + heightPx.toInt() +
+                        " sz=" + size.width.toInt() + "x" + size.height.toInt() +
+                        " sc=" + "%.5f".format(scale) +
+                        " wm=" + "%.5f".format(byWidth) +
+                        " hm=" + "%.5f".format(byHeight),
+                    8f, 20f,
+                    android.graphics.Paint().apply {
+                        isAntiAlias = true
+                        color = android.graphics.Color.RED
+                        textSize = 10.sp.toPx()
+                    }
+                )
+            }
             val paint = android.graphics.Paint().apply { isAntiAlias = true }
             fun text(t: String, x: Float, y: Float, sizePx: Float, color: Int, align: android.graphics.Paint.Align) {
                 paint.color = color
