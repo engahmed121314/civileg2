@@ -1,0 +1,115 @@
+package com.civileg.app.viewmodel
+
+import android.content.Context
+import android.os.Environment
+import androidx.test.core.app.ApplicationProvider
+import com.civileg.app.db.DesignRepository
+import io.mockk.mockk
+import io.mockk.verify
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+/**
+ * The save and export calls themselves, not just the state they read.
+ *
+ * The state test proves a refusal leaves nothing to act on. This one drives the two consumers: a successful design
+ * must reach the repository once and must reach the export callback, and a refused attempt that follows it must
+ * reach neither and must leave no file behind. exportToPdf's early return happens before its own try block, so a
+ * refusal is the one path where the callback is never invoked - a failed export still calls onComplete(null).
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [33])
+class CombinedFootingStaleArtifactTest {
+
+    private val dispatcher = UnconfinedTestDispatcher()
+    private lateinit var repository: DesignRepository
+    private lateinit var context: Context
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(dispatcher)
+        repository = mockk(relaxed = true)
+        context = ApplicationProvider.getApplicationContext()
+    }
+
+    @After
+    fun tearDown() = Dispatchers.resetMain()
+
+    private fun viewModel() = CombinedFootingViewModel(repository)
+
+    private fun exportDir(): File =
+        context.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS) ?: context.cacheDir
+
+    private fun exportedNames(): Set<String> = exportDir().listFiles()?.map { it.name }?.toSet() ?: emptySet()
+
+    private fun CombinedFootingViewModel.designAnEcpFooting() {
+        updateInputs(
+            p1 = "1500", p2 = "2000",
+            col1Width = "400", col1Depth = "400", col2Width = "400", col2Depth = "400",
+            distanceBetweenColumns = "5000", soilBearingCapacity = "200",
+            footingThickness = "500", fcu = "25", fy = "360"
+        )
+        calculate()
+    }
+
+    private fun CombinedFootingViewModel.forceANarrowFooting() {
+        updateInputs(p1 = "600", p2 = "200", distanceBetweenColumns = "2000", soilBearingCapacity = "800")
+        calculate()
+    }
+
+    /** Control: the same two calls do act on a design that succeeded. Without this the refusal proves nothing. */
+    @Test
+    fun aSuccessfulDesignReachesSaveAndExport() {
+        val vm = viewModel()
+        vm.designAnEcpFooting()
+        assertNotNull("the control case must design", vm.uiState.value.result)
+
+        vm.saveDesign(1L, "control")
+        verify(exactly = 1) { repository.saveFootingDesign(any(), any(), any(), any(), any(), any(), any()) }
+
+        val exported = CountDownLatch(1)
+        vm.exportToPdf(context) { exported.countDown() }
+        assertTrue("a successful design must reach the export callback", exported.await(20, TimeUnit.SECONDS))
+    }
+
+    @Test
+    fun aRefusedAttemptIssuesNoRecordAndNoFile() {
+        val vm = viewModel()
+        vm.designAnEcpFooting()
+        assertNotNull(vm.uiState.value.result)
+
+        vm.forceANarrowFooting()
+        assertNull("the refusal must clear the design it replaced", vm.uiState.value.result)
+        assertTrue(vm.uiState.value.errors.isNotEmpty())
+
+        val filesBefore = exportedNames()
+        vm.saveDesign(1L, "refused")
+        verify(exactly = 0) { repository.saveFootingDesign(any(), any(), any(), any(), any(), any(), any()) }
+
+        val exported = CountDownLatch(1)
+        vm.exportToPdf(context) { exported.countDown() }
+        assertFalse(
+            "export must not run at all for a refused design - the callback is never invoked on that path",
+            exported.await(3, TimeUnit.SECONDS)
+        )
+        assertEquals("a refused design must leave no new artifact", filesBefore, exportedNames())
+    }
+}
