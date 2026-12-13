@@ -36,6 +36,18 @@ class ECPFooting : FootingDesign {
         // [EcpMinSteel.ratioEq49]: Eq 4-9 with the clause's floors (0.25% mild; 0.15% at fcu <= 30,
         // 0.18% at fcu >= 40, linear between), read here as one ratio on b x d.
         fun minFootingSteelRatio(fcu: Double, fy: Double): Double = EcpMinSteel.ratioEq49(fcu, fy)
+
+        /**
+         * The layout drawn for both directions: the direction whose governing requirement is larger. The short
+         * direction is the lower bar layer at d = t - cover - db/2, so its Eq 4-9 minimum is the larger of the two.
+         * Choosing by the flexural demand instead drew a mesh below the short direction's minimum (ECP capture:
+         * 16 mm at 100 mm, 2010.6 mm2/m, against 2060.5 in the short direction).
+         */
+        internal fun governingReinforcement(
+            shortDirection: ReinforcementResult,
+            longDirection: ReinforcementResult
+        ): ReinforcementResult =
+            if (shortDirection.astRequired >= longDirection.astRequired) shortDirection else longDirection
         // أقل سماكة للقواعد ECP 203
         private const val MIN_THICKNESS = 300.0 // mm (ECP 203-2025 6-7-1 item 5, printed; pile caps 400 mm)
     }
