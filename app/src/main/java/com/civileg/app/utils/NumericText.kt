@@ -143,6 +143,31 @@ object NumericText {
     }
 
     /**
+     * The text a numeric field shows while the user types: Arabic-Indic digits, the Arabic decimal separator and the
+     * keyboard minus sign become their Latin forms, and everything else is left exactly as typed.
+     *
+     * This is deliberately not latin(): a field must not reject or rewrite what is being typed, since a grouping is
+     * only well-formed once the user has finished it, so a separator is left alone and the reading, not the field,
+     * decides whether the text is a number. It is still one map: the field no longer carries a comma rule of its own,
+     * which is what turned 1,5 into 1.5 under the cursor.
+     */
+    fun digitsToLatin(raw: String): String {
+        val sb = StringBuilder(raw.length)
+        for (ch in raw) {
+            sb.append(
+                when (ch) {
+                    in '\u0660'..'\u0669' -> '0' + (ch - '\u0660')
+                    in '\u06F0'..'\u06F9' -> '0' + (ch - '\u06F0')
+                    '\u066B' -> '.'
+                    '\u2212' -> '-'
+                    else -> ch
+                }
+            )
+        }
+        return sb.toString()
+    }
+
+    /**
      * The printing direction: Latin digits and separators as Arabic-Indic digits and the Arabic separators, for a
      * sentence an Arabic reader reads. Letters, spaces and anything else are left as they are, so a label that
      * carries a unit survives.
