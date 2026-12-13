@@ -54,9 +54,13 @@ class ACIShearWallTest {
     @Test
     fun designWall_validInputs_producesResult() {
         val result = wall.designWall(defaultInput())
-        assertNotNull(result)
-        assertTrue("Moment capacity > 0", result.momentCapacity > 0)
-        assertTrue("Axial capacity > 0", result.axialCapacity > 0)
+        // SBCShearWall.kt:242-268, 283-326. Two curtains of 21 D10 bars at x = 25 + i*197.5 mm.
+        // At c = 973.8568 mm, a = 813.8660 mm. Sum 0.85 f'c b a and the steel forces from
+        // eps_s = 0.003(c-x)/c (deduct 0.85 f'c for bars within a). With phi = 0.90, the
+        // axial sum is 5000 kN and the moments of those forces about mid-length sum to 9789.64 kN.m.
+        // The separate axial cap is 0.65 x 0.80 x [0.85 x 30 x (1200000-3298.672) + 400 x 3298.672]/1000.
+        assertEquals("moment capacity at Pu = 5000 kN", 9789.64, result.momentCapacity, 1.0)
+        assertEquals("axial cap in kN", 16554.38, result.axialCapacity, 0.02)
         // No ACI 318 text is held: the kN shear capacity is not assessed, not a value.
         assertTrue("Shear capacity is not assessed", result.shearCapacity.isNaN())
     }
@@ -70,16 +74,29 @@ class ACIShearWallTest {
     @Test
     fun designWall_reinforcementResultsAreValid() {
         val result = wall.designWall(defaultInput())
-        assertTrue("Vertical bars > 0", result.verticalReinforcement.bars > 0)
-        assertTrue("Vertical diameter > 0", result.verticalReinforcement.diameter > 0)
-        assertTrue("Horizontal bars > 0", result.horizontalReinforcement.bars > 0)
-        assertTrue("Horizontal diameter > 0", result.horizontalReinforcement.diameter > 0)
+        // SBCShearWall.kt:285-325, 377-403: two curtains, 0.0025 x 300 = 0.75 mm2/mm.
+        // For D10, 2 x pi x 10^2/4 / 0.75 = 209.44 mm; round down to the 5 mm grid (205 mm).
+        // Vertical: 2 x (ceil(3950/205)+1) = 42 bars, 3298.672 mm2. Horizontal: two curtains of
+        // ceil(1000/205) = 5 bars/m; area per metre at the pitch is 766.242 mm2/m.
+        val vertical = result.verticalReinforcement
+        assertEquals(42, vertical.bars)
+        assertEquals(10, vertical.diameter)
+        assertEquals(205, vertical.spacing)
+        assertEquals(3000.0, vertical.requiredArea, 1e-6)
+        assertEquals(3298.672, vertical.providedArea, 0.001)
+        val horizontal = result.horizontalReinforcement
+        assertEquals(10, horizontal.bars)
+        assertEquals(10, horizontal.diameter)
+        assertEquals(205, horizontal.spacing)
+        assertEquals(750.0, horizontal.requiredArea, 1e-6)
+        assertEquals(766.242, horizontal.providedArea, 0.001)
     }
 
     @Test
     fun designWall_concreteVolumeAndSafetyChecksExist() {
         val result = wall.designWall(defaultInput())
-        assertTrue("Concrete volume > 0", result.concreteVolumePerStory > 0)
+        // ACIShearWall.kt:191: 4000 x 300 x 3000 mm3 = 3.6 m3 per story, not the 10-story total.
+        assertEquals(3.6, result.concreteVolumePerStory, 1e-9)
         // Rows asserted (ACI 318-14 evaluated from SBC 304-CR-18 text, default ORDINARY wall):
         //  - "Wall shear Vu <= phi Vn": SBC 304-CR-18 11.5.4
         //  - "Flexure Mu <= phi Mn": 22.2 and 22.4, phi from Table 21.2.2
@@ -102,46 +119,15 @@ class ACIShearWallTest {
         assertTrue(result.codeNotes.any { it == "ACI 318-14 evaluated from SBC 304-CR-18 text" })
         // No old unsourced rows.
         assertTrue(result.safetyChecks.none { it.name.startsWith("Slenderness") || it.name.startsWith("Coupling") || it.name.startsWith("Flexure (Mu/") })
-        assertTrue("Code notes non-empty", result.codeNotes.isNotEmpty())
     }
 
     // ═══════════════════════════════════════════════════════════════
     // 2. Wall types
     // ═══════════════════════════════════════════════════════════════
 
-    @Test
-    fun designWall_ordinaryWall_producesResult() {
-        val result = wall.designWall(defaultInput(wallType = WallType.ORDINARY))
-        assertNotNull(result)
-    }
-
-    @Test
-    fun designWall_specialWall_producesResult() {
-        val result = wall.designWall(defaultInput(wallType = WallType.SPECIAL))
-        assertNotNull(result)
-    }
-
-    @Test
-    fun designWall_coupledWall_producesResult() {
-        val input = defaultInput(wallType = WallType.COUPLED).copy(
-            couplingBeamLength = 2000.0,
-            couplingBeamHeight = 600.0,
-            couplingBeamClearSpan = 1500.0
-        )
-        val result = wall.designWall(input)
-        assertNotNull(result)
-    }
-
     // ═══════════════════════════════════════════════════════════════
     // 3. Flexural & Shear strength helper functions
     // ═══════════════════════════════════════════════════════════════
-
-    @Test
-    fun calculateFlexuralStrength_returnsPositiveValues() {
-        val (Mn, Pn) = wall.calculateFlexuralStrength(defaultInput())
-        assertTrue("Mn > 0", Mn > 0)
-        assertTrue("Pn > 0", Pn > 0)
-    }
 
     @Test
     fun calculateFlexuralStrength_longerWall_higherMomentCapacity() {
@@ -192,22 +178,18 @@ class ACIShearWallTest {
     // ═══════════════════════════════════════════════════════════════
 
     @Test
-    fun designBoundaryElements_returnsValidType() {
-        val (type, _) = wall.designBoundaryElements(defaultInput())
-        assertNotNull(type)
-    }
-
-    @Test
-    fun checkSlenderness_returnsValidResult() {
-        val (ok, ratio) = wall.checkSlenderness(defaultInput())
-        assertTrue("Slenderness ratio should be > 0", ratio > 0)
+    fun checkSlenderness_returnsTotalHeightOverThickness() {
+        // ACIShearWall.kt:657-661. This is the helper's geometry ratio, not a page acceptance limit.
+        val (_, ratio) = wall.checkSlenderness(defaultInput())
+        assertEquals(100.0, ratio, 1e-9) // (3000 x 10) / 300
     }
 
     @Test
     fun checkSlenderness_thickWall_betterRatio() {
         val thin = wall.checkSlenderness(defaultInput(wallThickness = 200.0))
         val thick = wall.checkSlenderness(defaultInput(wallThickness = 500.0))
-        assertTrue("Thicker wall should have lower slenderness ratio", thick.second < thin.second)
+        assertEquals("30 m / 200 mm", 150.0, thin.second, 1e-9)
+        assertEquals("30 m / 500 mm", 60.0, thick.second, 1e-9)
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -257,13 +239,26 @@ class ACIShearWallTest {
     @Test
     fun designWall_highConcreteGrade_producesValidResult() {
         val result = wall.designWall(defaultInput(fcu = 50.0))
-        assertNotNull(result)
-        assertTrue("Moment capacity > 0", result.momentCapacity > 0)
+        // SBCShearWall.kt:283-307: same minimum D10 layout, but use entered f'c = 50 MPa in Po.
+        // phi Pn,max = 0.65 x 0.80 x [0.85 x 50 x (1200000 - 3298.672) + 400 x 3298.672]/1000.
+        assertEquals(27133.22, result.axialCapacity, 0.02)
     }
 
     @Test
-    fun designWall_singleStory_producesValidResult() {
+    fun designWall_singleStoryHasTheSamePerStoryVolume() {
         val result = wall.designWall(defaultInput(numberOfStories = 1))
-        assertNotNull(result)
+        assertEquals(3.6, result.concreteVolumePerStory, 1e-9)
+    }
+
+    @Test
+    fun designWall_coupledWallDoesNotInventCouplingBeamDemand() {
+        val input = defaultInput(wallType = WallType.COUPLED).copy(
+            couplingBeamLength = 2000.0,
+            couplingBeamHeight = 600.0,
+            couplingBeamClearSpan = 1500.0
+        )
+        val result = wall.designWall(input)
+        assertNull(result.couplingBeamResult)
+        assertTrue(result.unassessed.any { it.startsWith("Coupling beam") && it.contains("demand is not computed") })
     }
 }
