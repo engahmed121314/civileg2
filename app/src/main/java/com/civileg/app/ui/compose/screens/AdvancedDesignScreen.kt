@@ -1026,7 +1026,15 @@ private fun androidx.compose.foundation.lazy.LazyListScope.beamContent(
                 ResultCard("\u2066Crack width / \u2067عرض الشقوق\u2069\u2069") {
                     val width = cw.calculatedWidth
                     val reason = cw.notComputed
-                    if (width != null) {
+                    if (cw.hasSpacing) {
+                        // A spacing is not a width. When the governing code limits spacing (SBC 304-CR-18 and
+                        // ACI 318-14 24.3.2), the card shows the spacing and the rule, and there is no width row.
+                        ResultRow("Provided spacing", "%.0f mm".format(cw.spacingProvidedMm), bold = true)
+                        ResultRow("Table limit", "%.0f mm".format(cw.spacingMaxMm))
+                        ResultRow("Check passed?", yesNo(cw.isSafe))
+                        ResultRow("Rule", cw.clause)
+                        if (cw.codeReference.isNotBlank()) ResultRow("Basis", cw.codeReference)
+                    } else if (width != null) {
                         ResultRow("Calculated", "%.3f mm".format(width), bold = true)
                         ResultRow("Allowable", "%.3f mm".format(cw.allowableWidth))
                         ResultRow("Check passed?", yesNo(cw.isSafe))

@@ -771,7 +771,11 @@ private fun BeamResultCard(result: CalculatorEngine.BeamResult) {
             // Torsion is different and stays absent: with no torsional moment there is nothing to check.
             result.crackWidthCheck?.let { cw ->
                 val width = cw.calculatedWidth
-                val text = if (width != null) {
+                val text = if (cw.hasSpacing) {
+                    // SBC 304-CR-18 / ACI 318-14 Table 24.3.2 limit a spacing, not a width: the row prints the
+                    // spacing the section provides against the table's limit, and no width row appears.
+                    "%.0f mm / %.0f mm".format(cw.spacingProvidedMm, cw.spacingMaxMm)
+                } else if (width != null) {
                     "%.2f mm / %.2f mm".format(width, cw.allowableWidth)
                 } else {
                     val reason = cw.notComputed

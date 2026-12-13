@@ -5,6 +5,7 @@ import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.beam.BeamBarLayout
 import com.civileg.app.domain.calculations.beam.BeamDeepClassification
 import com.civileg.app.domain.calculations.beam.BeamRowFit
+import com.civileg.app.domain.calculations.CrackSpacing
 import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.usecases.AnalyzeRebarInventory
 import kotlin.math.*
@@ -252,7 +253,8 @@ class SBCAdvancedBeam {
             moment = serviceMoment,
             effectiveDepth = effectiveDepth,
             width = width,
-            isExterior = isCorrosiveEnvironment
+            isExterior = isCorrosiveEnvironment,
+            fy = fy
         )
 
         // === التحقق من طول التثبيت (Development Length) - SBC 304 البند 25.4 ===
@@ -262,7 +264,7 @@ class SBCAdvancedBeam {
         codeNotes.add(CodeReference.SBC.BEAM_FLEXURE)
         codeNotes.add(CodeReference.SBC.BEAM_SHEAR)
         codeNotes.add("SBC 304 §24.2: Deflection Control")
-        codeNotes.add("SBC 304 §24.3.2: Crack Width Control (Hot/Arid Climate)")
+        codeNotes.add("SBC 304-CR-18 24.3.2, Table 24.3.2: crack control by spacing of the bonded reinforcement closest to the tension face")
         codeNotes.add(CodeReference.SBC.BEAM_DEVELOPMENT_LENGTH)
         codeNotes.add("Beam Type: ${beamType.displayName}")
 
@@ -507,7 +509,8 @@ class SBCAdvancedBeam {
             moment = serviceMoment,
             effectiveDepth = effectiveDepth,
             width = effectiveFlangeWidth,
-            isExterior = false
+            isExterior = false,
+            fy = fy
         )
 
         val devLength = checkDevelopmentLength(flexureResult, fcPrime, fy, span)
@@ -853,11 +856,9 @@ class SBCAdvancedBeam {
             shearDiagram = generateShearDiagram(BeamType.SimplySupported(span), totalLoad),
             inventoryAnalysis = null,
             crackWidthCheck = CrackWidthCheckResult(
-                calculatedWidth = null,
-                allowableWidth = 0.30,
                 notComputed = CrackWidthNotComputedReason.OUT_OF_SCOPE_FOR_SECTION,
-                codeReference = "SBC 304: Section 24.5 (Crack Width Control - Hot/Arid Climate)",
-                clause = "SBC 304 Section 24.5"
+                codeReference = "SBC 304-CR-18 24.3.2, Table 24.3.2: the deep-beam path does not reach the spacing check",
+                clause = CrackSpacing.SBC_24_3_2
             ),
             developmentLengthCheck = null,
             warnings = warnings,
@@ -1526,25 +1527,20 @@ class SBCAdvancedBeam {
     }
 
     // ========================================================================
-    //  فحص عرض الشروخ - SBC مع عامل المناخ الحار/الجاف
+    //  تباعد حديد الشد - SBC 304-CR-18 البند 24.3.2 وجدول 24.3.2
     // ========================================================================
 
     /**
-     * فحص عرض الشروخ حسب SBC 304 مع تعديلات المناخ الحار/الجاف
+     * فحص تباعد حديد الشد حسب SBC 304-CR-18 البند 24.3.2 وجدول 24.3.2.
      *
-     * يستخدم طريقة Gergely-Lutz (مشابهة لـ ACI 24.5) مع تعديلات:
-     * - عامل المناخ الحار: يزيد عرض الشرخ بنسبة 15% تقريباً
-     *   بسبب التشقق الحراري التكراري (الفرق الكبير في درجات الحرارة)
-     * - الحد المسموح أكثر تحفظاً: 0.30 مم للعناصر الداخلية
-     *   (بدلاً من 0.41 مم في ACI)
+     * The code limits the spacing of the bonded reinforcement closest to the tension face, not a calculated crack
+     * width: s <= the lesser of 380(280/fs) - 2.5cc and 300(280/fs), with fs from the unfactored moment (24.3.2.1)
+     * or permitted as (2/3)fy, and cc the least distance from the surface of the reinforcement to that face, taken
+     * here as the cover the section is drawn with.
      *
-     * @param result نتيجة التسليح
-     * @param fcPrime مقاومة الأسطوانة (MPa)
-     * @param moment عزم الخدمة (kN.m)
-     * @param effectiveDepth العمق الفعال (mm)
-     * @param width عرض الكمرة (mm)
-     * @param isExterior هل العنصر خارجي (معرض للبيئة المالحة)
-     * @return CrackWidthCheckResult نتيجة فحص عرض الشروخ
+     * [isExterior] no longer selects a limit. Table 24.3.2 has one row for deformed bars, and the 0.25/0.30 mm
+     * allowables and the 1.15/1.20 hot-climate multipliers this function used to apply are not in the document, so
+     * they are gone rather than defaulted. The parameter stays because the callers name the environment.
      */
     fun checkCrackWidth(
         result: ReinforcementResult,
@@ -1552,78 +1548,52 @@ class SBCAdvancedBeam {
         moment: Double,
         effectiveDepth: Double = 0.0,
         width: Double = 250.0,
-        isExterior: Boolean = false
+        isExterior: Boolean = false,
+        fy: Double = 0.0
     ): CrackWidthCheckResult {
         if (result.astProvided <= 0) {
             return CrackWidthCheckResult(
-                calculatedWidth = null,
-                allowableWidth = 0.30,
                 notComputed = CrackWidthNotComputedReason.NO_PROVIDED_STEEL,
-                codeReference = "SBC 304: Section 24.5 (Crack Width Control - Hot/Arid Climate)",
-                clause = "SBC 304 Section 24.5"
+                codeReference = "SBC 304-CR-18 24.3.2: no provided steel, so there is no bar spacing to limit",
+                clause = CrackSpacing.SBC_24_3_2
             )
         }
-        // No service moment, no crack to measure. This used to return 0.000 mm, which read as a pass on the page.
-        if (moment <= 0.0) {
+        if (effectiveDepth <= 0.0) {
             return CrackWidthCheckResult(
-                calculatedWidth = null,
-                allowableWidth = 0.30,
-                notComputed = CrackWidthNotComputedReason.ZERO_SERVICE_MOMENT,
-                codeReference = "SBC 304: Section 24.5 (Crack Width Control - Hot/Arid Climate)",
-                clause = "SBC 304 Section 24.5"
+                notComputed = CrackWidthNotComputedReason.NO_EFFECTIVE_DEPTH,
+                codeReference = "SBC 304-CR-18 24.3.2.1: no effective depth, so fs cannot be read from the moment",
+                clause = CrackSpacing.SBC_24_3_2
             )
         }
-
-        val dEff = if (effectiveDepth > 0) effectiveDepth else (result.barDiameter * 50)
-
-        // حساب إجهاد الحديد تحت حمل الخدمة
-        val j = 0.875  // معامل الذراع التقريبي
-        val fs = (moment * 1e6) / (result.astProvided * j * dEff)  // MPa
-
-        // تحويل إلى ksi
-        val fsKsi = fs / 6.895
-
-        // المسافة من مركز السيخ للسطح
-        val cover = SBC_COVER_EXPOSED_WEATHER_DIA18_TO_50  // 50 مم للبيئة السعودية
-        val dc = cover + 10.0 / 2.0 + result.barDiameter / 2.0  // mm
-        val dcIn = dc / 25.4  // in
-
-        // مساحة الخرسانة المحيطة بكل سيخ
-        val spacing = if (result.numberOfBars > 1) {
+        val fromMoment = moment > 0.0
+        val fs = when {
+            fromMoment -> CrackSpacing.fsFromServiceMomentMpa(moment, result.astProvided, effectiveDepth)
+            fy > 0.0 -> CrackSpacing.fsPermittedTwoThirdsFyMpa(fy)
+            else -> return CrackWidthCheckResult(
+                notComputed = CrackWidthNotComputedReason.ZERO_SERVICE_MOMENT,
+                codeReference = "SBC 304-CR-18 24.3.2.1: no service moment and no fy, so fs cannot be read",
+                clause = CrackSpacing.SBC_24_3_2
+            )
+        }
+        val cover = SBC_COVER_EXPOSED_WEATHER_DIA18_TO_50
+        val clear = if (result.numberOfBars > 1) {
             (width - 2 * cover - result.numberOfBars * result.barDiameter) / (result.numberOfBars - 1)
         } else {
             width - 2 * cover
         }
-        val spacingIn = spacing / 25.4
-        val A = width / 25.4 * spacingIn / result.numberOfBars  // in²
-        val aCubed = if (A > 0) cbrt(A) else 1.0
-
-        // معامل z (Gergely-Lutz)
-        val z = fsKsi * dcIn * aCubed  // kip/in
-
-        // تقدير عرض الشرخ
-        var crackWidth = z / 425.0 * 25.4  // mm
-
-        // === تعديل المناخ الحار/الجاف (SBC) ===
-        // في المناخ الحار الجاف (السعودية)، يزيد عرض الشرخ بسبب:
-        // 1. التكرارات الحرارية الكبيرة (50+ درجة نهاراً، 15-20 ليلاً)
-        // 2. الجفاف السريع للخرسانة السطحية
-        // 3. الأملاح في الهواء (المناطق الساحلية)
-        val hotClimateFactor = if (isExterior) 1.20 else 1.15  // 15-20% زيادة
-        crackWidth *= hotClimateFactor
-
-        // === الحد المسموح حسب SBC (أكثر تحفظاً من ACI) ===
-        // SBC: 0.30 مم للعناصر الداخلية (بدلاً من 0.41 ACI)
-        //      0.25 مم للعناصر الخارجية في البيئة المالحة
-        val allowableWidth = if (isExterior) 0.25 else 0.30
-
+        val provided = clear + result.barDiameter
+        val maxSpacing = CrackSpacing.maxSpacingMm(fs, cover)
+        val basis = if (fromMoment) {
+            "fs = ${"%.0f".format(fs)} MPa from the unfactored moment"
+        } else {
+            "fs = ${"%.0f".format(fs)} MPa, the (2/3)fy that 24.3.2.1 permits, not a computed stress"
+        }
         return CrackWidthCheckResult(
-            calculatedWidth = crackWidth,
-            allowableWidth = allowableWidth,
-            clause = "SBC 304 Section 24.5",
-            codeReference = "SBC 304: Section 24.5 (z=${"%.0f".format(z)} kip/in, " +
-                    "hot-climate factor=${"%.2f".format(hotClimateFactor)}, " +
-                    "limit=${if (isExterior) 0.25 else 0.30}mm)"
+            spacingProvidedMm = provided,
+            spacingMaxMm = maxSpacing,
+            clause = CrackSpacing.SBC_24_3_2,
+            codeReference = "SBC 304-CR-18 Table 24.3.2: s = ${"%.1f".format(provided)} mm against " +
+                "${"%.1f".format(maxSpacing)} mm ($basis, cc = ${"%.0f".format(cover)} mm)"
         )
     }
 
