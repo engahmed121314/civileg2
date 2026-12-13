@@ -3099,7 +3099,14 @@ class CalculatorEngine @Inject constructor(
         /** Explicit unfactored (service) column load, kN. Required for the single-column plan/bearing design; never derived from [p]. */
         ps: Double? = null,
         /** Requested depth of the COMBINED footing, mm, from the screen's thickness field. The engine may raise it to its code minimum. */
-        combinedThickness: Double = 600.0
+        combinedThickness: Double = 600.0,
+        /**
+         * ECP cover inputs: the exposure class of the tension surface (Table 4-11, classes 1 to 4) and the environment
+         * (the printed rows of Tables 2-21 to 2-23). ECP reads the cover from them through the shared rule, and a call
+         * that supplies neither is refused here, naming both, before any design runs. ACI and SBC ignore it: their
+         * cover comes from their own table.
+         */
+        ecpCover: com.civileg.app.domain.calculations.exposure.EcpColumnInputs? = null
     ): FootingResult {
         InputGuard.positive("p", p)
         InputGuard.positive("fcu", fcu)
@@ -3130,6 +3137,30 @@ class CalculatorEngine @Inject constructor(
         }
         val footingEngine = CalculationFactory.getFootingDesign(domainCode)
 
+        // ECP cover: Table 4-13 for the general group, keyed on the exposure class of the tension surface and fcu, with
+        // the durability floor of Tables 2-21 and 2-22 and never less than the largest bar - one read, shared with the
+        // column page, so a footing, a strap and a column at the same exposure cannot print three numbers. A page that
+        // supplies neither choice is refused here with both fields named, before any design runs; there is no constant
+        // behind this and no default exposure.
+        val ecpCoverMm: Double? = if (domainCode == DesignCode.ECP) {
+            val coverInputs = ecpCover ?: throw IllegalArgumentException(
+                "ECP footing: the cover is read from ECP 203-2025 Table 4-13 for the exposure class of the tension " +
+                    "surface and fcu, with the durability floor of Tables 2-21 and 2-22. Enter the exposure class and " +
+                    "the environment; no design is issued while either is blank."
+            )
+            when (val read = com.civileg.app.domain.calculations.exposure.EcpColumnCover.cover(
+                coverInputs.exposureClass,
+                fcu,
+                preferredDiameter.toDouble(),
+                coverInputs.durability,
+                com.civileg.app.domain.calculations.exposure.EcpCoverGroup.GENERAL
+            )) {
+                is com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover -> read.mm
+                is com.civileg.app.domain.calculations.exposure.CoverOutcome.Refused ->
+                    throw IllegalArgumentException(read.reasonEn)
+            }
+        } else null
+
         // The combined design's requested depth is the screen's thickness field (default 600 mm, the value it always used). The isolated design keeps
         // its own 600 mm request: the field belongs to the combined page and must not move the single footing.
         val initialDepth = if (type == FootingType.COMBINED) combinedThickness else 600.0
@@ -3143,7 +3174,8 @@ class CalculatorEngine @Inject constructor(
                 footingDepth = initialDepth,
                 loadCombination = LoadCombination.DEAD_LIVE,
                 columnWidth = colB, columnDepth = colT,
-                col2Width = colB, col2Depth = colT
+                col2Width = colB, col2Depth = colT,
+                coverMm = ecpCoverMm
             )
             val widthM = combinedRes.requiredWidth / 1000.0
             val lengthM = combinedRes.requiredLength / 1000.0
@@ -3169,7 +3201,7 @@ class CalculatorEngine @Inject constructor(
             val barAreaSingle = PI / 4.0 * barDia * barDia
             // Bottom and transverse bars as placed: L - 2 cover and B - 2 cover, straight (CombinedTopBar.straightMm, the same length the sheet and the BBS use).
             // The cover the combined engine itself used for d (ECP combined 75 mm, not the isolated-footing 50 mm), so weight, sheet, BBS and DXF share one value.
-            val coverPlaced = if (code == DesignCode.ECP) com.civileg.app.domain.calculations.ecp.ECPCombinedFooting.MIN_COVER else footingEngine.getMinCover()
+            val coverPlaced = if (code == DesignCode.ECP) (ecpCoverMm ?: footingEngine.getMinCover()) else footingEngine.getMinCover()
             val totalLengthX = numBarsX * com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(lengthM * 1000.0, coverPlaced) / 1000.0
             val totalLengthY = numBarsY * com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(widthM * 1000.0, coverPlaced) / 1000.0
             // Top mat: cover to cover + one hook (CombinedTopBar: the design reference, ECP 203-2025 Table 4-7).
@@ -3242,7 +3274,8 @@ class CalculatorEngine @Inject constructor(
             axialLoad = p, momentX = 0.0, momentY = 0.0,
             soilBearingCapacity = soil, footingDepth = initialDepth,
             loadCombination = LoadCombination.DEAD_LIVE,
-            serviceAxialLoad = ps
+            serviceAxialLoad = ps,
+            coverMm = ecpCoverMm
         )
 
         val widthM = res.requiredWidth / 1000.0
