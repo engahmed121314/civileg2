@@ -44,7 +44,10 @@ object TrialRunManager {
             soilBearingCapacity = 200.0, footingDepth = 600.0,
             loadCombination = LoadCombination.DEAD_LIVE,
             constraints = BoundaryConstraints(maxLeft = null, maxRight = null, maxTop = null, maxBottom = null),
-            serviceAxialLoad = demoLoads.serviceKn
+            serviceAxialLoad = demoLoads.serviceKn,
+            // The demo is not a design for a site, so it states the exposure it assumes instead of borrowing one: exposure
+            // class two of the tension surface (Table 4-11) in moderate humidity (Table 2-21). Cover 25 mm at fcu 25.
+            coverMm = 25.0
         )
         report.append("2. تصميم القواعد: العرض المطلوب = ${footing.requiredWidth} mm\n")
         report.append("   حالة القص الثاقب: ${if(footing.punchingShearCheck.isSafe) "آمن ✅" else "خطر ❌"}\n")
