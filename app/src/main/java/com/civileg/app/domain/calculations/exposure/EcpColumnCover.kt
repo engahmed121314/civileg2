@@ -48,13 +48,20 @@ enum class EcpCoverGroup(val labelEn: String, val labelAr: String) {
 }
 
 /**
- * The three durability tables ECP 203-2025 clause 2-4-3-2-7 sends cover to: Tables 2-21, 2-22 and 2-23.
+ * The durability tables that print a minimum cover: Tables 2-21, 2-22 and 2-23.
  *
- * Clause 2-4-3-2-7 makes the cover that protects the reinforcement from corrosion not less than the values in
- * those three tables. That is a floor in its own right, not a cross-reference to Table 4-13, and the clause does
- * not say which of the two wins: they are both minimums, so the larger governs. Where the floor is larger it
- * governs, and in the chloride and sea-water rows it is larger by 20 to 40 mm. A cover rule that read Table 4-13
- * alone would under-design exactly the elements those tables exist to protect.
+ * One line per clause, because they are three different clauses:
+ *  - clause 2-4-3-2-7 (minimum cover): cover not less than the values in Tables 2-21 and 2-22;
+ *  - clause 2-4-3-2-8 (cement type): cement type to Tables 2-22 and 2-23, which is a different subject and does
+ *    not set a cover;
+ *  - Table 2-23 (attack from sea water) prints its own cover column, 45(55), 50(60), 50(60), 60(70) for reinforced
+ *    and, in brackets, prestressed concrete, and its footnote sends the reader back to the minimum cover clause.
+ *    It is carried here as a durability floor in its own right, on the table's own values.
+ *
+ * Every one of these is a minimum, not a cross-reference to Table 4-13, and no clause says which wins: they are
+ * both minimums, so the larger governs. Where the floor is larger it governs, and in the chloride and sea-water
+ * rows it is larger by 20 to 40 mm. A cover rule that read Table 4-13 alone would under-design exactly the
+ * elements those tables exist to protect.
  */
 enum class EcpDurabilityTable(val number: String, val titleEn: String, val titleAr: String) {
     CARBONATION("2-21", "corrosion from carbonation", "الصدأ الناتج من الكربنة"),
@@ -218,8 +225,9 @@ data class EcpColumnInputs(
  *   fcu <= 25 N/mm2: 25, 30, 35, 45 mm for exposure classes 1 to 4
  * The walls and solid slabs group, which the slab page reads, is 20, 20, 25, 35 and 20, 25, 30, 40.
  *
- * The table's footnote makes cover not less than the largest bar diameter, and clause 2-4-3-2-7 makes it not less
- * than the durability values in Tables 2-21 to 2-23. All three are minimums, so the largest governs. Every
+ * The table's footnote makes cover not less than the largest bar diameter, clause 2-4-3-2-7 makes it not less than
+ * the durability values in Tables 2-21 and 2-22, and Table 2-23 prints sea-water cover in its own right. All of
+ * them are minimums, so the largest governs. Every
  * outcome carries the table and the row that won, because a reader who sees 40 mm and no row cannot tell whether
  * the app chose it or the code did.
  *

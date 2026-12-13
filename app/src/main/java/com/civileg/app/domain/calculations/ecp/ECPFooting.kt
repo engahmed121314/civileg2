@@ -65,8 +65,14 @@ class ECPFooting : FootingDesign {
         footingDepth: Double,
         loadCombination: LoadCombination,
         constraints: BoundaryConstraints,
-        serviceAxialLoad: Double?
+        serviceAxialLoad: Double?,
+        coverMm: Double?
     ): FootingDesignResult {
+        designCoverMm = coverMm ?: throw IllegalArgumentException(
+            "ECP isolated footing: no cover was supplied. The cover is read from Table 4-13 for the exposure class of " +
+                "the tension surface and fcu, floored by Tables 2-21 and 2-22; enter the exposure class and the " +
+                "environment, and no design is issued without them."
+        )
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
         InputGuard.positive("columnWidth", columnWidth)
@@ -504,8 +510,14 @@ class ECPFooting : FootingDesign {
         columnWidth: Double,
         columnDepth: Double,
         col2Width: Double,   // col2 width passed from ViewModel
-        col2Depth: Double    // col2 depth passed from ViewModel
+        col2Depth: Double,   // col2 depth passed from ViewModel
+        coverMm: Double?
     ): FootingDesignResult {
+        designCoverMm = coverMm ?: throw IllegalArgumentException(
+            "ECP combined footing: no cover was supplied. The cover is read from Table 4-13 for the exposure class of " +
+                "the tension surface and fcu, floored by Tables 2-21 and 2-22; enter the exposure class and the " +
+                "environment, and no design is issued without them."
+        )
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
         InputGuard.positive("axialLoad1", axialLoad1)
@@ -530,7 +542,8 @@ class ECPFooting : FootingDesign {
             footingThickness = footingDepth,
             fcu = fcu,
             fy = fy,
-            serviceLoadFactor = factor
+            serviceLoadFactor = factor,
+            coverMm = coverMm
         )
 
         // The engine exposes bar selections as display strings ("31Φ22" / "None"); parse them back
@@ -599,11 +612,12 @@ class ECPFooting : FootingDesign {
             String.format("Bottom: %s, Top: %s, Transverse: %s", r.longBottomBars, r.longTopBars, r.transBottomBars),
             String.format("One-way shear Vu=%.1f kN vs Vc=%.1f kN", r.oneWayShearVu, r.oneWayShearVc),
             // What the printed spacing rests on, stated where the number is. The band the selector holds (100 to 200 mm)
-            // is the engine's own and carries no clause, and the cover is an app value: the note says both rather than
-            // letting a bare number read as if a clause had set it.
+            // is the engine's own and carries no clause; the cover is the one this design was given, and the note names
+            // the tables it came from rather than letting a bare number read as if a clause had set it. Fire exposure is
+            // not an input on this page, so this cover is not a fire rating, and the note says that too.
             if (r.longBottomBarSpacing > 0.0) String.format(
-                "Bottom steel %s at %.1f mm centres: the spacing is the layout this design determines across the footing width at the %.0f mm cover the engine assumes, an app value for which no ECP 203 footing-cover clause is held. The selector's 100 to 200 mm band is the engine's own and carries no clause.",
-                r.longBottomBars, r.longBottomBarSpacing, ECPCombinedFooting.MIN_COVER
+                "Bottom steel %s at %.1f mm centres: the spacing is the layout this design determines across the footing width at the %.0f mm cover this design used, read from ECP 203-2025 Table 4-13 for the exposure class of the tension surface and fcu, with the durability floor of Tables 2-21 and 2-22, and never less than the largest bar. The selector's 100 to 200 mm band is the engine's own and carries no clause. Fire exposure is not an input on this page, so this cover is not a fire rating.",
+                r.longBottomBars, r.longBottomBarSpacing, designCoverMm ?: 0.0
             ) else null
         )
 
@@ -646,8 +660,13 @@ class ECPFooting : FootingDesign {
         totalArea: Double,
         moments: Pair<Double, Double>,
         soilBearingCapacity: Double,
-        raftThickness: Double
+        raftThickness: Double,
+        coverMm: Double?
     ): FootingDesignResult {
+        designCoverMm = coverMm ?: throw IllegalArgumentException(
+            "ECP raft: no cover was supplied. The cover is read from Table 4-13 for the exposure class of the tension " +
+                "surface and fcu, floored by Tables 2-21 and 2-22; enter the exposure class and the environment."
+        )
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
         InputGuard.positive("totalLoads", totalLoads)
@@ -740,7 +759,21 @@ class ECPFooting : FootingDesign {
         // ===================== طرق مساعدة =====================
     override fun getMinFootingThickness(): Double = MIN_THICKNESS
 
-    override fun getMinCover(): Double = 50.0
+    /**
+     * The cover the running design was handed, mm, or a refusal.
+     *
+     * ECP 203-2025 gives a footing its cover in Table 4-13, keyed on the exposure class of the tension surface and on
+     * fcu, floored by the durability values of Tables 2-21 and 2-22 and never less than the largest bar. There is no
+     * clause that gives one number for every exposure, so there is no constant here: a design that was handed no cover
+     * stops instead of picking one.
+     */
+    private var designCoverMm: Double? = null
+
+    override fun getMinCover(): Double = designCoverMm ?: throw IllegalStateException(
+        "ECP footing cover is read from ECP 203-2025 Table 4-13 with the durability floor of Tables 2-21 and 2-22, " +
+            "for the exposure class of the tension surface and the environment the page supplies. This design was " +
+            "handed no cover, and no constant stands in for one."
+    )
 
     override fun getPunchingShearCapacity(
         fcu: Double,
