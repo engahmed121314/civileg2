@@ -1108,8 +1108,13 @@ class PageArtifactTest {
         }
         k.dump("01-page")
         k.shot("01-page")
-        // The quantities table is what the page is for: if the plan was read and designed, it is on screen.
-        requireStrings(k, "plan_2d", listOf("Quantities"))
+        // The plan was read and designed when the page prints its marks and its quantities heading. The heading
+        // is asserted through expect(), which translates an English literal to the language the page is showing;
+        // a literal declared in 07-required-strings.txt is grepped against the dump by the workflow as written,
+        // so on an Arabic page that check fails on a page that prints the Arabic (run 49133871216: the dump has
+        // الكميات, the step looked for "Quantities").
+        k.expect("plan_2d elements", "C1", "C2", "C3", "C4", "F1", "F2", "F3", "F4")
+        k.expect("plan_2d quantities", "Quantities")
 
         k.step("pdf") {
             k.write("02-report.txt",
@@ -1127,23 +1132,33 @@ class PageArtifactTest {
         k.step("drawing frame") { k.shotCard("08-drawing", dxfButton) }
         k.step("dxf") { dxfStep(k, dxfButton) }
 
+        // The input-change pair, and what it can and cannot be on this page. A placement - the interaction this
+        // page exists for - cannot be driven: the drawing canvas carries no test tag, so a case has no way to
+        // name it and press a grid node. A grid edit was tried first and is not evidence either: run 49133871216
+        // set a third 6000 mm bay and applied it, and the only line that moved was the field's own text, because
+        // the drawing is a canvas (no text nodes) and the quantities are per element, not per bay. So the pair
+        // here adds a column type, which the page answers by drawing the new chip.
         k.step("input change") {
             val before = k.dump("04-before-input-change")
             val beforeLines = before.lines().filter { it.isNotBlank() }.toSet()
-            k.setField("X spans (mm, comma separated)", "6000,6000,6000")
+            k.setField("b mm", "400")
             k.hideKeyboard()
-            k.tapClickable(k.R_("plan2d_apply_grid"))
+            k.tapClickable(k.R_("plan2d_add_column_type"))
             rule.waitForIdle()
             val after = k.dump("05-after-input-change")
             val changed = after.lines().filter { it.isNotBlank() && it !in beforeLines }
             k.write("06-input-change.txt",
-                "field=X spans (mm, comma separated)\nfrom=6000,6000\nto=6000,6000,6000\n" +
+                "field=b mm (column type width)\nfrom=300\nto=400\ncontrol=" +
+                    "plan2d_add_column_type (Add column type)\n" +
                     "lines_before=" + beforeLines.size + "\nlines_changed=" + changed.size +
                     "\nresponded=" + changed.isNotEmpty() + "\n\n" + changed.joinToString("\n")
             )
             k.shot("07-input-change")
             if (changed.isEmpty()) {
-                k.failures += "INPUT CHANGE: a third 6000 mm bay left every visible line of the page unchanged"
+                k.failures += "INPUT CHANGE: a column type of 400x600 added to the page left every visible line unchanged"
+            }
+            if (!after.contains("CT2")) {
+                k.failures += "INPUT CHANGE: the column type was added but no CT2 chip is on the page"
             }
         }
     }
