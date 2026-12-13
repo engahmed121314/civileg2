@@ -658,6 +658,15 @@ class SBCAdvancedSlab {
         InputGuard.positive("span", span)
         InputGuard.nonNegative("totalLoad", totalLoad)
 
+        // A rib wider than the spacing it sits in has no clear spacing at all, and both the 9.8.1.4
+        // clear-spacing test and the 9.8.3.1 topping test pass on a negative clear spacing. Refuse by name,
+        // with both values, rather than report a section that cannot be built.
+        require(ribWidth < ribSpacing) {
+            "rib width $ribWidth mm is not less than the rib spacing $ribSpacing mm: the clear spacing between " +
+                "ribs is zero or negative, which is not a section that exists. Enter a rib width smaller than " +
+                "the centre-to-centre spacing it sits in."
+        }
+
         // SBC 304 Table 7.3.1.1 (minimum thickness of solid nonprestressed one-way slabs)
         // has four rows - l/20 simply supported, l/24 one end continuous, l/28 both ends continuous,
         // l/10 cantilever - and no fixed-edge row; this path also designs no support negative moment at
