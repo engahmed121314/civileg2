@@ -85,7 +85,12 @@ data class ShearReinforcementResult(
      * detailing requires), not a spacing a stirrup was sized for. The number is unchanged either way; this only
      * lets a page say the spacing is nominal minimum detailing instead of printing it as a designed spacing.
      */
-    val spacingIsNominal: Boolean = false
+    val spacingIsNominal: Boolean = false,
+    /**
+     * Non-null when this page computed no shear strength at all. [isSafe] and [utilizationRatio] then carry no
+     * verdict: a page that cannot run the code's method names the reason instead of printing a capacity.
+     */
+    val notComputed: ShearNotComputedReason? = null
 ) : Parcelable
 
 /**
@@ -112,6 +117,17 @@ enum class CrackWidthNotComputedReason(val labelEn: String, val labelAr: String)
     EXPOSURE_CLASS_NOT_ENTERED(
         "the exposure class of the tension surface is not entered, so the crack-width limit of Table 4-12 is unknown",
         "فئة التعرض لسطح الشد غير مُدخلة، فلا يُعرف الحد الأقصى لعرض الشروخ من جدول 4-12"
+    )
+}
+
+/**
+ * Why a shear design produced no strength number. A state, not a verdict: the page renders the sentence from it and
+ * nothing downstream parses a string.
+ */
+enum class ShearNotComputedReason(val labelEn: String, val labelAr: String) {
+    DEEP_BEAM_STRUT_AND_TIE(
+        "SBC 304-CR-18 9.9.1.3 sends a deep beam's shear to a strut-and-tie model in Chapter 23, which this page does not implement",
+        "البند 9.9.1.3 من SBC 304-CR-18 يحيل قص الكمرة العميقة إلى نموذج العارضة والشد في الباب 23، وهذه الصفحة لا تنفذه"
     )
 }
 

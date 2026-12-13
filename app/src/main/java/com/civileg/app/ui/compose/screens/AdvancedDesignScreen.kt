@@ -969,14 +969,18 @@ private fun androidx.compose.foundation.lazy.LazyListScope.beamContent(
     result?.let { r ->
         // The crack width is one of the checks on this page, so the banner reads it. A width above the allowable is a
         // failure; a width that was never produced is an incomplete assessment, not a pass and not a failure.
-        val structuralChecksPassed = r.flexureResult.isSafe && r.shearResult.isSafe && r.deflectionCheck.isSafe
+        // A shear design that produced no strength is an incomplete assessment, not a pass and not a failure, which
+        // is the same rule the crack width below follows.
+        val shearIncomplete = r.shearResult.notComputed != null
+        val structuralChecksPassed = r.flexureResult.isSafe &&
+            (shearIncomplete || r.shearResult.isSafe) && r.deflectionCheck.isSafe
         val crack = r.crackWidthCheck
         val crackFails = crack != null && crack.isComputed && !crack.isSafe
         val crackIncomplete = crack == null || crack.isIncomplete
         item {
             StatusBanner(
                 isSafe = structuralChecksPassed && !crackFails,
-                incomplete = structuralChecksPassed && !crackFails && crackIncomplete
+                incomplete = structuralChecksPassed && !crackFails && (crackIncomplete || shearIncomplete)
             )
         }
         item {
@@ -990,7 +994,16 @@ private fun androidx.compose.foundation.lazy.LazyListScope.beamContent(
         item {
             ResultCard("\u2066Shear / \u2067القص\u2069\u2069") {
                 ResultRow("Stirrups", "Ø${r.shearResult.stirrupDiameter.toInt()} @ ${r.shearResult.stirrupSpacing.toInt()} mm", bold = true)
-                ResultRow("Utilization", "%.2f".format(r.shearResult.utilizationRatio))
+                val shearReason = r.shearResult.notComputed
+                if (shearReason == null) {
+                    ResultRow("Utilization", "%.2f".format(r.shearResult.utilizationRatio))
+                } else {
+                    ResultRow("Utilization", "\u2066Not run / \u2067لم يُشغَّل\u2069\u2069", bold = true)
+                    ResultRow(
+                        "Reason",
+                        AdvancedLocale.loc("\u2066${shearReason.labelEn} / \u2067${shearReason.labelAr}\u2069\u2069")
+                    )
+                }
             }
         }
         item {
