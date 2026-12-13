@@ -11,7 +11,7 @@ import com.civileg.app.domain.entities.DesignCode
  */
 object SteelCodeEdition {
     fun of(code: DesignCode): String = when (code) {
-        DesignCode.ACI -> "AISC 360-16"
+        DesignCode.ACI -> "AISC 360"
         DesignCode.SBC -> "SBC 306"
         DesignCode.ECP -> "ECP 205"
     }
