@@ -71,8 +71,19 @@ internal fun warnEn(list: MutableList<Warn>, en: String) {
 internal fun exportWarnings(warnings: List<String>, warningsEn: List<String>?): List<String> = when {
     warnings.isEmpty() && warningsEn.isNullOrEmpty() -> emptyList()
     warningsEn != null && warningsEn.size == warnings.size -> warningsEn.map { sheetAscii(it) }
-    else -> warnings
+    // No English twin for some line. The sheet is English-only, so the Arabic original is not an option and neither
+    // is dropping the line silently: a fabricator reading a sheet that lost a warning cannot know it was lost. Each
+    // line keeps its English twin where there is one and says plainly where the rest can be read.
+    else -> warnings.mapIndexed { i, _ ->
+        warningsEn?.getOrNull(i)?.let { sheetAscii(it) } ?: NO_ENGLISH_WARNING
+    }
 }
+
+/**
+ * Stands in for a warning that exists only in the app's own language. It names where the text lives rather than
+ * printing it: the sheets and the reports are English-only, and an Arabic line on them is prose a reader cannot use.
+ */
+internal const val NO_ENGLISH_WARNING = "WARNING: no English text for this line - read it in the app before using this sheet"
 
 /**
  * The sheets are drawn in plain ASCII, so the few math symbols an English warning may carry are spelled
