@@ -52,9 +52,15 @@ class FootingSheetSoilAndCodeLabelTest {
                     reviewNotes = notes
                 )
             )
-            assertTrue("the status is one text record at $side mm", d.contains("\nCut lengths PRELIMINARY; steel cost NOT ISSUED\n"))
+            // Asserted on the phrase, not on one fixed sentence: on a small sheet the notes band is narrow enough
+            // that "Cut lengths PRELIMINARY; steel cost NOT ISSUED" wraps by itself, which is correct. What must
+            // never happen is the phrase splitting inside itself, leaving a record that reads only ISSUED.
+            assertTrue("NOT ISSUED reaches the sheet whole at $side mm", d.contains("NOT ISSUED\n"))
             assertFalse("no text record is the bare word ISSUED at $side mm", d.contains("\nISSUED\n"))
-            assertFalse("no text record ends at NOT at $side mm", d.contains(" NOT\n"))
+            // Scoped to this status on purpose. The sheet has other sentences that legitimately end at NOT
+            // ("CLEAR COVER: NOT DEFINED (...)" wraps on the words after it), so a blanket "no record ends at NOT"
+            // would fail on a correct sheet - which is exactly what it did on this test's first CI run.
+            assertFalse("the status is not split before its last word at $side mm", d.contains("steel cost NOT\n"))
         }
     }
 }
