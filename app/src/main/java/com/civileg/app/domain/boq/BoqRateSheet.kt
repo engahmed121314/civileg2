@@ -1,5 +1,7 @@
 package com.civileg.app.domain.boq
 
+import com.civileg.app.utils.NumericText
+
 /**
  * Reading rates out of the user's own spreadsheet.
  *
@@ -249,21 +251,15 @@ object BoqRateSheet {
     /**
      * A number as a spreadsheet prints it: grouped with commas, possibly in Arabic-Indic digits.
      * Anything that is not a number reads as null, so the row is refused instead of priced at zero.
+     *
+     * The rules are [NumericText]'s. This used to delete every separator it recognised - comma, U+066C, U+060C, a space,
+     * a no-break space - and then parse what was left, so a malformed grouping was silently a different number: 1,25
+     * became 125 and priced the line. Now a well-formed grouping is stripped and a malformed one reads as null, so the
+     * line is refused. A space is no longer a separator here either: refusing it cannot produce a wrong magnitude,
+     * which is the trade the row decided.
      */
     fun number(raw: String): Double? {
         if (raw.isBlank()) return null
-        val ascii = StringBuilder()
-        for (character in raw.trim()) {
-            when (character) {
-                in '\u0660'..'\u0669' -> ascii.append('0' + (character - '\u0660'))
-                in '\u06F0'..'\u06F9' -> ascii.append('0' + (character - '\u06F0'))
-                ',', '\u066C', '\u060C', ' ', '\u00A0', '\u200F', '\u200E' -> Unit
-                else -> ascii.append(character)
-            }
-        }
-        val text = ascii.toString()
-        if (text.isEmpty()) return null
-        val value = text.toDoubleOrNull() ?: return null
-        return value.takeIf { it.isFinite() }
+        return (NumericText.read(raw) as? NumericText.Read.Ok)?.value
     }
 }

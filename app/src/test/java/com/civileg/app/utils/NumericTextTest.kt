@@ -73,6 +73,10 @@ class NumericTextTest {
         assertEquals(999.0, value("999"), 0.0)
         assertEquals(1000.0, value("1,000"), 0.0)
         assertEquals(1250.0, value(" 1,250 "), 0.0)
+        // A spreadsheet leaves invisible bidi marks around a number in an Arabic cell. They carry no value, so they are
+        // removed; BoqRateSheet used to delete them together with every separator, which is how a malformed grouping
+        // became a silent wrong number there.
+        assertEquals(1250.0, value("\u200F1,250\u200E"), 0.0)
     }
 
     // ── rule 3: U+2212 is a minus, not a failure ────────────────────────────────────────────────

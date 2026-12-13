@@ -72,6 +72,9 @@ object NumericText {
 
         val mapped = StringBuilder(text.length)
         for (ch in text) {
+            // An invisible bidi mark carries no value, so removing it cannot change a magnitude. A spreadsheet leaves
+            // these around a number in an Arabic cell, and BoqRateSheet used to delete them along with every separator.
+            if (ch == '\u200E' || ch == '\u200F') continue
             mapped.append(
                 when (ch) {
                     in '\u0660'..'\u0669' -> '0' + (ch - '\u0660')      // Arabic-Indic
