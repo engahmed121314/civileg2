@@ -408,12 +408,23 @@ class BeamViewModel @Inject constructor(
                     )
                 }
 
+                // The scope statement the screen no longer prints: this page designs one span on the unredistributed
+                // moment, and a scope statement belongs in the report. The PDF is EN-only, so the English twin of the
+                // resource is read explicitly instead of whatever locale the UI is in.
+                val scopeNoteEn = runCatching {
+                    val config = android.content.res.Configuration(context.resources.configuration)
+                    config.setLocale(java.util.Locale.ENGLISH)
+                    context.createConfigurationContext(config).getString(com.civileg.app.R.string.beam_scope_single_span)
+                }.getOrNull()
+
                 // Professional English PDF Report — English only, no Arabic encoding issues
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير تصميم الكمرة - ${lastSupportType.displayNameAr}",
                     // The validator's findings, in English, in the section the screen's card mirrors:
                     // contradictions first, then the warnings, each with the basis the card prints.
                     designWarnings = ValidationNotes.of(_validationReport.value).english(),
+                    // The one-span scope statement, printed under Design Notes where the report already has a block.
+                    designNotes = listOfNotNull(scopeNoteEn),
 
                     titleEn = "Beam Design Report - ${lastSupportType.displayNameEn}",
                     subtitle = "Code: $codeName    Span=${lastSpan}m, ${res.width}x${res.depth}mm",
