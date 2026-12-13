@@ -343,6 +343,24 @@ private fun PlanCanvas(
                     (size.height / 2f + pan.y - (drawing.yLinesMm.last() - midY) * scale).toFloat()
                 )
                 drawContext.canvas.nativeCanvas.drawText(
+                    "pan=(" + pan.x.toInt() + "," + pan.y.toInt() + ") zoom=" + "%.3f".format(zoom) +
+                        " y0=" + "%.0f".format(drawing.yLinesMm.first()) + " y1=" + "%.0f".format(drawing.yLinesMm.last()) +
+                        " x0=" + "%.0f".format(drawing.xLinesMm.first()) + " x1=" + "%.0f".format(drawing.xLinesMm.last()) +
+                        " midX=" + "%.0f".format(midX) + " centre=(" + (size.width / 2).toInt() + "," + (size.height / 2).toInt() + ")",
+                    8f, 58f,
+                    android.graphics.Paint().apply {
+                        isAntiAlias = true
+                        color = android.graphics.Color.MAGENTA
+                        textSize = 10.sp.toPx()
+                    }
+                )
+                // The canvas's own centre, so the frame shows where a centred drawing would be.
+                drawCircle(
+                    color = Color.Red,
+                    radius = 6f,
+                    center = Offset(size.width / 2f, size.height / 2f)
+                )
+                drawContext.canvas.nativeCanvas.drawText(
                     "p0=(" + p0.x.toInt() + "," + p0.y.toInt() + ") p1=(" + p1.x.toInt() + "," + p1.y.toInt() +
                         ") h=" + size.height.toInt() + " w=" + size.width.toInt() +
                         " midY=" + "%.0f".format(midY) + " minY=" + "%.0f".format(drawing.minYMm) +
