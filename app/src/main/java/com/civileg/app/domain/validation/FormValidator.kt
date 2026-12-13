@@ -1,5 +1,7 @@
 package com.civileg.app.domain.validation
 
+import com.civileg.app.utils.NumericText
+
 /**
  * Pure (Android-free) form validation used by every design page.
  *
@@ -13,7 +15,7 @@ package com.civileg.app.domain.validation
  */
 enum class FieldKind { POSITIVE, NON_NEGATIVE, POSITIVE_INT, FINITE }
 
-enum class IssueCode { BLANK, NOT_A_NUMBER, NOT_POSITIVE, NEGATIVE, NOT_WHOLE, OUT_OF_RANGE, CROSS_FIELD }
+enum class IssueCode { BLANK, NOT_A_NUMBER, MALFORMED_GROUPING, NOT_POSITIVE, NEGATIVE, NOT_WHOLE, OUT_OF_RANGE, CROSS_FIELD }
 
 /** [group] null = mandatory field. [min]/[max] are inclusive and optional. */
 data class FieldSpec(
@@ -57,33 +59,14 @@ data class ValidationResult(
 
 object FormValidator {
 
-    private val NUMBER = Regex("^[+-]?(\\d+(\\.\\d*)?|\\.\\d+)([eE][+-]?\\d+)?$")
-
     /**
-     * Strict decimal parse. Accepts Western, Arabic-Indic and Extended Arabic-Indic digits,
-     * the Arabic decimal separator, and a single comma as decimal mark. Rejects NaN, Infinity,
-     * hex floats, type suffixes ("5d"), thousands separators and anything non-finite.
+     * The value a field's text states, by the shared rules in [NumericText]: Arabic-Indic and Extended Arabic-Indic
+     * digits, both decimal separators, a keyboard minus sign, a well-formed thousands grouping stripped and a
+     * malformed one refused. Null for anything that is not a finite number, so the caller reports it and nothing is
+     * guessed. This used to read a single comma as a decimal mark, which turned a grouped 1,250 into 1.25.
      */
-    fun parseNumber(raw: String): Double? {
-        var s = raw.trim()
-        if (s.isEmpty()) return null
-        val sb = StringBuilder(s.length)
-        for (ch in s) {
-            sb.append(
-                when (ch) {
-                    in '\u0660'..'\u0669' -> ('0' + (ch - '\u0660'))
-                    in '\u06F0'..'\u06F9' -> ('0' + (ch - '\u06F0'))
-                    '\u066B' -> '.'
-                    else -> ch
-                }
-            )
-        }
-        s = sb.toString()
-        if (s.count { it == ',' } == 1 && !s.contains('.')) s = s.replace(',', '.')
-        if (!NUMBER.matches(s)) return null
-        val v = s.toDoubleOrNull() ?: return null
-        return if (v.isFinite()) v else null
-    }
+    fun parseNumber(raw: String): Double? =
+        (NumericText.read(raw) as? NumericText.Read.Ok)?.value
 
     fun validate(
         specs: List<FieldSpec>,
@@ -99,9 +82,14 @@ object FormValidator {
             if (spec.raw.isBlank()) {
                 issues += FieldIssue(spec.id, IssueCode.BLANK); continue
             }
-            val v = parseNumber(spec.raw)
+            val read = NumericText.read(spec.raw)
+            val v = (read as? NumericText.Read.Ok)?.value
             if (v == null) {
-                issues += FieldIssue(spec.id, IssueCode.NOT_A_NUMBER); continue
+                // A malformed grouping is the one unreadable case a user can fix from the message alone, so it says
+                // that instead of the general "not a number".
+                val malformed = (read as? NumericText.Read.Unreadable)?.problem == NumericText.Problem.MALFORMED_GROUPING
+                issues += FieldIssue(spec.id, if (malformed) IssueCode.MALFORMED_GROUPING else IssueCode.NOT_A_NUMBER)
+                continue
             }
             val kindIssue = when (spec.kind) {
                 FieldKind.POSITIVE -> if (v > 0.0) null else IssueCode.NOT_POSITIVE
