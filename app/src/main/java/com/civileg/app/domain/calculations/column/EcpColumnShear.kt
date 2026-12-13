@@ -20,8 +20,8 @@ import kotlinx.parcelize.Parcelize
  *  - δ_c = 1 + 0.07 (P_u/A_c) <= 1.5, compression             Eq [4-31]
  *  - q_su = q_u − q_cu(cracked)                               Eq [4-33]
  *  - A_st/(b·s) = q_su / (f_y/γ_s)                            Eq [4-34]
- *  - link diameter >= max(d_b,largest / 4, 8 mm)              6-4-7 (ح), printed 6-55
- *  - link spacing  <= min(15 d_b,smallest, 200 mm)            6-4-7 (ز), printed 6-55
+ *  - link diameter >= max(d_b,largest / 4, 8 mm)              6-4-7 (ح)
+ *  - link spacing  <= min(15 d_b,smallest, 200 mm)            6-4-7 (ز)
  *  - link volume   >= 0.25% of the concrete volume            6-4-7 (ح) - named, NOT computed here
  *
  * The two rules above are the column clause's own. This file used to take the beam chapter's minimum web steel,
@@ -63,8 +63,8 @@ object EcpColumnShear {
         /** A_st/s in mm²/mm from Eq [4-34]. Zero when the concrete carries the shear alone. */
         val requiredSteelPerSpacingMm2PerMm: Double,
         /**
-         * Always null: the column's minimum transverse steel is a VOLUME ratio of 0.25% of the concrete (6-4-7 (ح),
-         * printed 6-55) and the print does not state the length that volume is measured over, so this engine does not
+         * Always null: the column's minimum transverse steel is a VOLUME ratio of 0.25% of the concrete, set by
+         * 6-4-7 (ح), and the print does not state the length that volume is measured over, so this engine does not
          * compute it. Null says "not computed"; a number here would be another member's clause wearing this one's name.
          */
         val minimumSteelPerSpacingMm2PerMm: Double? = null,

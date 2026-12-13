@@ -33,8 +33,15 @@ class EcpColumnShearTest {
         assertEquals(0.8050, r.qCu, 1e-3)
         assertEquals(EcpColumnShear.Verdict.CONCRETE_ALONE, r.verdict)
         assertEquals(0.0, r.qSu, 1e-9)
-        // 0.4/420 = 0.000952, below the 0.10% floor, so the floor governs: 0.0010 * 300 = 0.3 mm²/mm
-        assertEquals(0.3, r.requiredSteelPerSpacingMm2PerMm, 1e-6)
+        // What the engine used to return here was the beam chapter's floor: max(0.4/420, 0.0010) x 300 = 0.30 mm2/mm.
+        // 6-4-7 gives a column no area ratio at all, so the section now reports no required shear steel and the minimum
+        // it does owe - a link volume of 0.25% of the concrete - as not computed rather than substituted from another
+        // member's clause. The old number stays here so the change is legible in the diff.
+        val removedBeamMinimumMm2PerMm = 0.0010 * 300.0
+        assertEquals("no shear steel is required when the concrete carries the shear", 0.0, r.requiredSteelPerSpacingMm2PerMm, 1e-9)
+        assertNull("the beam minimum is gone and nothing of that family replaced it", r.minimumSteelPerSpacingMm2PerMm)
+        assertTrue("the engine used to return $removedBeamMinimumMm2PerMm mm2/mm here; it no longer does",
+            r.requiredSteelPerSpacingMm2PerMm < removedBeamMinimumMm2PerMm)
     }
 
     @Test
@@ -124,7 +131,7 @@ class EcpColumnShearTest {
         assertEquals(1.5, r.deltaC, 1e-9)
     }
 
-    // 6-4-7 (ح), printed 6-55: the link diameter is at least a quarter of the largest longitudinal bar, and at least 8 mm.
+    // 6-4-7 (ح): the link diameter is at least a quarter of the largest longitudinal bar, and at least 8 mm.
     @Test
     fun `the link diameter rule takes the larger of a quarter of the biggest bar and 8 mm`() {
         val big = EcpColumnShear.design(
@@ -141,7 +148,7 @@ class EcpColumnShearTest {
         assertEquals(8.0, small.minLinkDiameterMm!!, 1e-9)
     }
 
-    // 6-4-7 (ز), printed 6-55: the link spacing is at most 15 times the smallest longitudinal bar, and at most 200 mm.
+    // 6-4-7 (ز): the link spacing is at most 15 times the smallest longitudinal bar, and at most 200 mm.
     @Test
     fun `the link spacing rule takes the smaller of 15 diameters and 200 mm`() {
         val tall = EcpColumnShear.design(

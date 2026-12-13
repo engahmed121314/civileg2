@@ -588,12 +588,12 @@ object FrameColumnDesigner {
         } else {
             notes += "q_u is not above q_cu, so the concrete carries the shear and the links are the detailing minimum only"
         }
-        // The column's own minimum transverse steel, from 6-4-7 (printed 6-55), not the beam chapter's area ratio.
+        // The column's own minimum transverse steel, from 6-4-7, not the beam chapter's area ratio.
         r.minLinkDiameterMm?.let {
-            notes += "minimum link diameter = max(largest longitudinal bar/4, 8 mm) = ${fmt(it)} mm (6-4-7 (ح), printed 6-55)"
+            notes += "minimum link diameter = max(largest longitudinal bar/4, 8 mm) = ${fmt(it)} mm (6-4-7 (ح))"
         }
         r.maxLinkSpacingMm?.let {
-            notes += "maximum link spacing = min(15 x smallest longitudinal bar, 200 mm) = ${fmt(it)} mm (6-4-7 (ز), printed 6-55)"
+            notes += "maximum link spacing = min(15 x smallest longitudinal bar, 200 mm) = ${fmt(it)} mm (6-4-7 (ز))"
         }
         notes += "the 0.25% link-volume minimum of 6-4-7 (ح) is not computed yet: the clause sets a volume of links " +
             "against the concrete volume and the print does not state the length that volume is measured over, so " +
