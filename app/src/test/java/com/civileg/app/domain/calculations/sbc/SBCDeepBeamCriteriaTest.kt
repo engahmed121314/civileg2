@@ -45,7 +45,8 @@ class SBCDeepBeamCriteriaTest {
     fun theOverallDepthIsTheMeasureNotTheEffectiveDepth() {
         val r = engine.checkDeepBeamCriteria(2.3, 600.0, 538.0)
         assertTrue(r.first)
-        assertTrue(r.second.any { it.contains("2300") && it.contains("2400") })
+        assertTrue(r.second.any { it.contains("Clear span Ln = 2300mm") })
+        assertTrue(r.second.any { it.contains("4h = 2400mm") })
     }
 
     /** Limb (b) cannot be assessed on a page that takes uniform loads only, and says so rather than passing. */
