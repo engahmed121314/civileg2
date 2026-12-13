@@ -577,9 +577,17 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         if (nodes.isEmpty()) return Triple(false, null, "not composed")
         val b = runCatching { nodes[0].boundsInRoot }.getOrNull()
             ?: return Triple(false, null, "bounds=missing")
-        val viewport = runCatching { rule.onRoot().fetchSemanticsNode().boundsInRoot }.getOrNull()
-        val shown = b.width > 0f && b.height > 0f && viewport != null &&
-            b.top >= viewport.top - 1f && b.bottom <= viewport.bottom + 1f
+        // Every root, not just the main one. A DropdownMenu is its own window, so a node inside it carries bounds in
+        // the popup's root; measured against the activity's root those bounds fall outside it and a control that is
+        // plainly on screen reads as "composed but never displayed". That is what refused to press the frames page's
+        // PDF export in run 49063740852 while the dump showed "تصدير PDF" at top=650 with the menu open.
+        val roots = runCatching {
+            rule.onAllNodes(isRoot()).fetchSemanticsNodes().mapNotNull { it.boundsInRoot }
+        }.getOrDefault(emptyList())
+        val insideSomeRoot = roots.any { r ->
+            b.width > 0f && b.height > 0f && b.top >= r.top - 1f && b.bottom <= r.bottom + 1f
+        }
+        val shown = roots.isNotEmpty() && insideSomeRoot
         return Triple(
             shown, b.top,
             "viewportTop=" + b.top.toInt() + " viewportBottom=" + b.bottom.toInt() +
