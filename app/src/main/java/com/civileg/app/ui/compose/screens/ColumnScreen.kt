@@ -325,8 +325,12 @@ fun ColumnScreen(
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {
-                            AppText(stringResource(R.string.column_slenderness_title), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                            AppText(stringResource(R.string.column_slenderness_required), style = MaterialTheme.typography.labelSmall)
+                            // The clause and the reason both inputs are needed are reference text: the card states
+                            // what to choose, and the mark carries the explanation.
+                            CardTitleWithInfo(
+                                stringResource(R.string.column_slenderness_title),
+                                stringResource(R.string.column_slenderness_required)
+                            )
                             Spacer(Modifier.height(8.dp))
                             AppText(stringResource(R.string.column_bracing), style = MaterialTheme.typography.labelMedium)
                             ChipRow {
@@ -378,8 +382,10 @@ fun ColumnScreen(
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {
-                            AppText(stringResource(R.string.column_cover_title), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                            AppText(stringResource(R.string.column_cover_sub), style = MaterialTheme.typography.labelSmall)
+                            CardTitleWithInfo(
+                                stringResource(R.string.column_cover_title),
+                                stringResource(R.string.column_cover_sub)
+                            )
                             Spacer(Modifier.height(8.dp))
                             AppText(stringResource(R.string.column_cover_class), style = MaterialTheme.typography.labelMedium)
                             ChipRow {
@@ -1204,6 +1210,42 @@ private fun SectionHeader(title: String, iconRes: Int) {
         Icon(painterResource(id = iconRes), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
         Spacer(modifier = Modifier.width(8.dp))
         AppText(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurface)
+    }
+}
+
+/**
+ * A card title with the reference text behind a mark.
+ *
+ * The same shape the beam input screen uses: the title states the choice, the mark opens the clause and the table
+ * behind it. Printed as a paragraph under the title, the explanation sat in the middle of the input flow and pushed
+ * the fields down; a reader who wants the clause asks for it.
+ */
+@Composable
+private fun CardTitleWithInfo(title: String, info: String) {
+    var open by remember { mutableStateOf(false) }
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            AppText(
+                title,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f)
+            )
+            Icon(
+                Icons.Default.Info,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp).clickable { open = !open }
+            )
+        }
+        if (open) {
+            AppText(
+                info,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 2.dp)
+            )
+        }
     }
 }
 
