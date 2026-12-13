@@ -2090,13 +2090,24 @@ object ElementDxfDrawings {
             ex.addDimensionH(p1, p2, planY - th * 3.0, fmt(pileSpacingMm), offset = th * 2.0)
         }
         val sheetW = maxOf(pileLengthMm, capLengthMm)
+        // The sheet is a drawing first. Every engine warning printed in full made a notes band deeper than the drawing,
+        // and the paper-fit scale answered by shrinking the drawing to a thumbnail. The band may take a quarter of the
+        // paper; what does not fit is replaced by one line saying how many notes there are and that the report prints
+        // them all. Nothing is cut mid-sentence: a fragment of a warning reads as a different warning.
         ex.notes(
             title,
             sheetW,
             planY + capWidthMm + th * 9.0,
             "CAP ${fmt(capLengthMm)} x ${fmt(capWidthMm)} x ${fmt(capThicknessMm)} mm, $pattern",
             if (capBars > 0 && capBarDiaMm > 0.0) "CAP BOTTOM $capBars x Ø${fmt(capBarDiaMm)}" + (if (capBarSpacingMm > 0.0) " @ ${fmt(capBarSpacingMm)} mm" else "") else "CAP REINFORCEMENT: NOT DEFINED",
-            notes + warningLines(warnings)
+            notes + warningLines(warnings),
+            bandShareOfPaper = 0.25,
+            overflowLine = { n ->
+                // Not "engine notes": the lines the band dropped are the tail of the block as a whole, which holds the
+                // sheet's own notes as well as the engine's. The count is what was left out, whatever it was.
+                "$n more " + (if (n == 1) "note is" else "notes are") +
+                    " printed in the design report; this drawing does not restate them."
+            }
         )
     }
 
@@ -3538,7 +3549,19 @@ object ElementDxfDrawings {
         line2: String,
         summaryLines: List<String> = emptyList(),
         topGap: Double = 0.0,
-        titleBelowNotes: Boolean = false
+        titleBelowNotes: Boolean = false,
+        /**
+         * When greater than zero, the notes band may take at most this share of the paper's height and the drawing gets
+         * the rest. Zero keeps the old rule - the band grows to hold every line - which is right for a sheet whose notes
+         * are its own few lines and wrong for one that carries a page of engine text: there the band is deeper than the
+         * drawing, and the paper-fit scale answers by shrinking the drawing to a thumbnail.
+         */
+        bandShareOfPaper: Double = 0.0,
+        /**
+         * The line printed in place of the notes that did not fit the band, given how many were left out. A note is
+         * never cut mid-sentence to fit: a fragment of a warning reads as a different warning.
+         */
+        overflowLine: (Int) -> String = { n -> "$n more notes are printed in the report." }
     ) {
         // Text base: the sheet width, not the element height. A tall detail (a footing with its starter detail is
         // 8 m high) used to inflate every label to 120 mm, which grew the notes block to metres of sheet and
@@ -3563,12 +3586,28 @@ object ElementDxfDrawings {
 
         data class Band(val th: Double, val wrapped: List<String>, val notesTop: Double, val extra: Double, val extentHeightMm: Double)
 
+        val availableHeightMm = SheetPaper.A4_LANDSCAPE.heightMm - 2.0 * SheetPaper.MARGIN_MM
+        val availableWidthMm = SheetPaper.A4_LANDSCAPE.widthMm - 2.0 * SheetPaper.MARGIN_MM
+
         fun bandFor(textHeight: Double): Band {
             val noteTextH = textHeight * 0.78
             val notePitch = textHeight * 1.45
             val notesWidth = (widthMm + pad * 0.55).coerceAtLeast(widthMm * 0.5)
             val maxChars = (notesWidth / (noteTextH * 0.68)).toInt().coerceAtLeast(24)
-            val wrapped = summaryLines.flatMap { wrapNoteLine(it, maxChars) }
+            // The band's own budget, in wrapped lines, when it is capped: the cap less the fixed furniture it always
+            // carries (the title line, the second line, the block above it), with one line kept for the overflow line.
+            val capMm = if (bandShareOfPaper > 0.0) availableHeightMm * bandShareOfPaper else Double.MAX_VALUE
+            val fixedMm = (if (line2.isNotBlank()) textHeight * 1.8 else 0.0) + textHeight * 2.5
+            val lineBudget = if (bandShareOfPaper > 0.0)
+                ((capMm - fixedMm) / notePitch).toInt().coerceAtLeast(1) else Int.MAX_VALUE
+            val wrapped = ArrayList<String>()
+            var dropped = 0
+            for ((i, source) in summaryLines.withIndex()) {
+                val lines = wrapNoteLine(source, maxChars)
+                if (wrapped.size + lines.size <= lineBudget - (if (bandShareOfPaper > 0.0) 1 else 0)) wrapped.addAll(lines)
+                else { dropped = summaryLines.size - i; break }
+            }
+            if (dropped > 0) wrapped.addAll(wrapNoteLine(overflowLine(dropped), maxChars))
             val notesTop = contentBottom - textHeight * 2.0 - topGap
             val notesHeight = (if (line2.isNotBlank()) textHeight * 1.8 else 0.0) + wrapped.size * notePitch + textHeight * 0.5
             val notesBottom = notesTop - notesHeight
@@ -3584,8 +3623,6 @@ object ElementDxfDrawings {
             return Band(textHeight, wrapped, notesTop, extra, extentHeight)
         }
 
-        val availableHeightMm = SheetPaper.A4_LANDSCAPE.heightMm - 2.0 * SheetPaper.MARGIN_MM
-        val availableWidthMm = SheetPaper.A4_LANDSCAPE.widthMm - 2.0 * SheetPaper.MARGIN_MM
         // No sheet is set in text larger than a twentieth of its short side: on a 2.0 m footing that is 100 mm, so a
         // dimension string reads against the drawing instead of swamping it. The bound only bites on small sheets,
         // where the scale would otherwise inflate the text.
