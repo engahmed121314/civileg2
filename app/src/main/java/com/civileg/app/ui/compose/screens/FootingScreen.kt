@@ -155,6 +155,13 @@ fun FootingScreen(
     var maxRight by remember { mutableStateOf("") }
     var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
 
+    // The two printed choices an ECP cover is read from: the exposure class of the tension surface (Table 4-11, which
+    // keys Table 4-13) and the environment row of Tables 2-21 to 2-23. Both start blank - nothing is pre-selected,
+    // because a pre-selected exposure is a cover the engineer never chose - and a blank refuses the design below.
+    var ecpExposureClass by remember { mutableStateOf<Int?>(null) }
+    var ecpDurabilityRow by remember { mutableStateOf<com.civileg.app.domain.calculations.exposure.EcpDurabilityRow?>(null) }
+    var coverChoiceMissing by remember { mutableStateOf(false) }
+
     // Site quantities (excavation / blinding)
     var excavationDepth by remember { mutableStateOf("1.5") }
     var workingSpace by remember { mutableStateOf("0.5") }
@@ -359,6 +366,43 @@ fun FootingScreen(
                 }
             }
 
+            if (selectedCode == DesignCode.ECP) {
+                item {
+                    val arabic = com.civileg.app.utils.LocaleHelper.isArabic()
+                    AppText(stringResource(R.string.footing_ecp_exposure_title), fontWeight = FontWeight.Bold)
+                    Column {
+                        com.civileg.app.domain.calculations.exposure.EcpExposureClass.entries.forEach { cls ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                RadioButton(
+                                    selected = ecpExposureClass == cls.number,
+                                    onClick = { ecpExposureClass = cls.number; coverChoiceMissing = false }
+                                )
+                                AppText(if (arabic) cls.labelAr else cls.labelEn)
+                            }
+                        }
+                    }
+                    AppText(stringResource(R.string.footing_ecp_durability_title), fontWeight = FontWeight.Bold)
+                    Column {
+                        com.civileg.app.domain.calculations.exposure.EcpDurabilityRow.entries.forEach { row ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                RadioButton(
+                                    selected = ecpDurabilityRow == row,
+                                    onClick = { ecpDurabilityRow = row; coverChoiceMissing = false }
+                                )
+                                AppText(if (arabic) row.labelAr else row.labelEn)
+                            }
+                        }
+                    }
+                    if (coverChoiceMissing) {
+                        AppText(
+                            stringResource(R.string.footing_ecp_cover_required),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
+            }
+
             item {
                 // LazyColumn item index per field (the combined-only row shifts later rows by one).
                 val shift = 1 // the combined-only row or the service-load row always occupies item 5
@@ -426,6 +470,11 @@ fun FootingScreen(
                             }
                             return@AppButton
                         }
+                        // The cover is a design input on ECP and it is not optional: both printed choices or no design.
+                        if (selectedCode == DesignCode.ECP && (ecpExposureClass == null || ecpDurabilityRow == null)) {
+                            coverChoiceMissing = true
+                            return@AppButton
+                        }
                         viewModel.calculateFooting(
                             type = selectedType,
                             p = checked.value("axialLoad"),
@@ -449,6 +498,13 @@ fun FootingScreen(
                             // Only what was typed; a blank field stays 0 = NOT DEFINED on the drawing.
                             // Absent for the single footing (the field is combined-only), where 600.0 is what the engine already used.
                             combinedThickness = checked.valueOrNull("combinedThickness") ?: 600.0,
+                            // Read once, here, from the two choices above; the engine refuses rather than assume one.
+                            ecpCover = if (selectedCode == DesignCode.ECP && ecpExposureClass != null && ecpDurabilityRow != null)
+                                com.civileg.app.domain.calculations.exposure.EcpColumnInputs(
+                                    com.civileg.app.domain.calculations.exposure.EcpExposureClass.of(ecpExposureClass!!),
+                                    checked.value("fcu"),
+                                    ecpDurabilityRow!!
+                                ) else null,
                             column = if (selectedType == CalculatorEngine.FootingType.ISOLATED &&
                                 listOf("colBarDia", "colBarCount", "colTieDia", "colTieSpacing", "colHeight").any { checked.valueOrNull(it) != null }
                             ) com.civileg.app.utils.ColumnStarterData(
