@@ -495,7 +495,21 @@ class FrameColumnDesignTest {
         val vcKn = 0.12 * sqrt(30.0 / 1.5) * deltaC * 400.0 * d / 1000.0
         assertTrue("stirrups now add to the capacity: ${col.shearCapacityKn} must be above $vcKn",
             col.shearCapacityKn > vcKn + 1.0)
-        assertTrue("the minimum of Eq 4-40 must be named", col.codeNotes.any { it.contains("Eq 4-40") })
+        // The engine used to name the beam chapter's minimum here - max(0.4/420, 0.0010) x 400 = 0.40 mm2/mm, cited to
+        // Eq 4-40 and 4-2-2-1-6. A column is not governed by that item, so the notes now carry 6-4-7's two detailing
+        // rules and name the volume minimum the print does not let us compute. The old number stays so the change reads
+        // as deliberate in the diff rather than as a number that quietly disappeared.
+        val removedBeamMinimumMm2PerMm = 0.0010 * 400.0
+        assertFalse("the beam item must not be cited on a column: ${col.codeNotes}",
+            col.codeNotes.any { it.contains("Eq 4-40") || it.contains("4-2-2-1-6") })
+        assertTrue("the 6-4-7 link diameter rule must be named: ${col.codeNotes}",
+            col.codeNotes.any { it.contains("minimum link diameter") && it.contains("6-4-7") })
+        assertTrue("the 6-4-7 link spacing rule must be named: ${col.codeNotes}",
+            col.codeNotes.any { it.contains("maximum link spacing") && it.contains("6-4-7") })
+        assertTrue("the volume minimum must be named as not computed, not as absent: ${col.codeNotes}",
+            col.codeNotes.any { it.contains("0.25%") && it.contains("not computed yet") })
+        assertTrue("the removed minimum was $removedBeamMinimumMm2PerMm mm2/mm and must not still print: ${col.codeNotes}",
+            col.codeNotes.none { it.contains("minimum A_st/s") })
         assertTrue("the reinforcement requirement must be named", col.codeNotes.any { it.contains("Eq 4-34") })
         assertTrue(col.isSafe)
     }
