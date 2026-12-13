@@ -4578,7 +4578,11 @@ class CalculatorEngine @Inject constructor(
         columnWidth: Double = 400.0,
         columnDepth: Double = 400.0,
         col2Width: Double = 400.0,
-        col2Depth: Double = 400.0
+        col2Depth: Double = 400.0,
+        /** See [calculateFooting]: ECP reads its cover from Table 4-13 with the Tables 2-21/2-22 floor. */
+        ecpCover: com.civileg.app.domain.calculations.exposure.EcpColumnInputs? = null,
+        /** The bar whose diameter floors the cover (Table 4-13's footnote). */
+        preferredDiameter: Int = 16
     ): FootingDesignResult {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -4597,8 +4601,37 @@ class CalculatorEngine @Inject constructor(
             footingDepth = footingDepth,
             loadCombination = LoadCombination.DEAD_LIVE,
             columnWidth = columnWidth, columnDepth = columnDepth,
-            col2Width = col2Width, col2Depth = col2Depth
+            col2Width = col2Width, col2Depth = col2Depth,
+            coverMm = ecpFootingCoverMm(code, fcu, preferredDiameter, ecpCover)
         )
+    }
+
+    /**
+     * The ECP footing cover, mm, or null for the codes that read their own table.
+     *
+     * One read for every ECP footing path, so the isolated footing, the combined footing and the column page cannot print
+     * three numbers for one exposure. A call that supplies neither choice is refused with both fields named, before any
+     * design runs; there is no constant behind this and no default exposure.
+     */
+    private fun ecpFootingCoverMm(
+        code: DesignCode,
+        fcu: Double,
+        preferredDiameter: Int,
+        ecpCover: com.civileg.app.domain.calculations.exposure.EcpColumnInputs?
+    ): Double? {
+        if (code != DesignCode.ECP) return null
+        val inputs = ecpCover ?: throw IllegalArgumentException(
+            "ECP footing: the cover is read from ECP 203-2025 Table 4-13 for the exposure class of the tension " +
+                "surface and fcu, with the durability floor of Tables 2-21 and 2-22. Enter the exposure class and " +
+                "the environment; no design is issued while either is blank."
+        )
+        return when (val read = com.civileg.app.domain.calculations.exposure.EcpColumnCover.cover(
+            inputs.exposureClass, fcu, preferredDiameter.toDouble(), inputs.durability,
+            com.civileg.app.domain.calculations.exposure.EcpCoverGroup.GENERAL
+        )) {
+            is com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover -> read.mm
+            is com.civileg.app.domain.calculations.exposure.CoverOutcome.Refused -> throw IllegalArgumentException(read.reasonEn)
+        }
     }
 
     /**
