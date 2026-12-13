@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.ui.Alignment
 import com.civileg.app.viewmodel.ProjectViewModel
@@ -93,6 +94,7 @@ fun BeamScreen(
 ) {
     val context = LocalContext.current
     val result by viewModel.result.observeAsState()
+    val boqRows by viewModel.boqRows.collectAsState()
     // The report's findings, in the same words the report prints.
     val validationReport by viewModel.validationReport.observeAsState()
     val isLoading by viewModel.isLoading.observeAsState(false)
@@ -313,9 +315,6 @@ fun BeamScreen(
                 }
 
 
-                val boqRows = runCatching {
-                    BoqEstimator.beamRows(res, "B1")
-                }.getOrDefault(emptyList())
                 if (res.codeAcceptanceComplete && boqRows.isNotEmpty()) {
                     item { BoqTableCard(boqRows, title = "Beam Bill of Quantities") }
                 }

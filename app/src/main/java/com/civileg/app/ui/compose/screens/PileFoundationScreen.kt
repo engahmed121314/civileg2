@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
@@ -63,6 +64,8 @@ fun PileFoundationScreen(
 ) {
     val context = LocalContext.current
     val result by viewModel.result.observeAsState()
+    val bbsEntries by viewModel.bbsEntries.collectAsState()
+    val boqRows by viewModel.boqRows.collectAsState()
     val isLoading by viewModel.isLoading.observeAsState(false)
     val isExporting by viewModel.isExporting.observeAsState(false)
     val error by viewModel.error.observeAsState()
@@ -682,19 +685,10 @@ fun PileFoundationScreen(
                 if (res.calculationSteps.isNotEmpty()) {
                     item { CalculationStepsCard(res.calculationSteps, title = stringResource(R.string.pile_calc_steps_title)) }
 
-                    val bbsEntries = runCatching {
-                        BbsGenerator.generatePileBbs("PG1", res)
-                    }.getOrDefault(emptyList())
                     if (bbsEntries.isNotEmpty()) {
                         item { BbsTableCard(bbsEntries, title = stringResource(R.string.pile_bbs_title)) }
                     }
 
-                    val boqRows = runCatching {
-                        BoqEstimator.pileRows(
-                            res, "PG1",
-                            viewModel.excavationDepthM, viewModel.workingSpaceM, viewModel.blindingThicknessM
-                        )
-                    }.getOrDefault(emptyList())
                     if (boqRows.isNotEmpty()) {
                         item { BoqTableCard(boqRows, title = stringResource(R.string.pile_boq_title)) }
                     }

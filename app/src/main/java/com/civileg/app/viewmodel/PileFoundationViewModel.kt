@@ -15,6 +15,8 @@ import com.civileg.app.domain.entities.GenericSafetyCheck
 import com.civileg.app.shared.reporting.PdfDrawingGenerator
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -39,6 +41,14 @@ class PileFoundationViewModel @Inject constructor(
     val error: LiveData<String?> = _error
 
     private val _errorMessage = MutableLiveData<String?>()
+
+    // The rows belong to the design on screen, not to the fields under the editor: produced once per solve, on the compute dispatcher.
+    private val _bbsEntries = MutableStateFlow<List<com.civileg.app.domain.calculations.utils.BbsEntry>>(emptyList())
+    val bbsEntries: StateFlow<List<com.civileg.app.domain.calculations.utils.BbsEntry>> = _bbsEntries
+
+    // The rows belong to the design on screen, not to the fields under the editor: produced once per solve, on the compute dispatcher.
+    private val _boqRows = MutableStateFlow<List<com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter.BoqRow>>(emptyList())
+    val boqRows: StateFlow<List<com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter.BoqRow>> = _boqRows
     val errorMessage: LiveData<String?> = _errorMessage
 
     @Volatile
@@ -139,14 +149,22 @@ class PileFoundationViewModel @Inject constructor(
 
                 val res = withContext(Dispatchers.Default) { designEngine.designPile(input) }
                 _result.value = res
+                _bbsEntries.value = withContext(Dispatchers.Default) { runCatching { com.civileg.app.domain.calculations.utils.BbsGenerator.generatePileBbs("PG1", res) }.getOrDefault(emptyList()) }
+                _boqRows.value = withContext(Dispatchers.Default) { runCatching { com.civileg.app.domain.calculations.utils.BoqEstimator.pileRows(res, "PG1", excavationDepthM, workingSpaceM, blindingThicknessM) }.getOrDefault(emptyList()) }
                 _error.value = null
             } catch (e: IllegalArgumentException) {
+                _bbsEntries.value = emptyList()
+                _boqRows.value = emptyList()  // a failed solve must not leave the last design's rows standing
                 _error.value = "مدخلات غير صالحة: ${e.message}"
                 _errorMessage.value = LocaleHelper.errorText("مدخلات غير صالحة: ", "Invalid input: ", e.message)
             } catch (e: ArithmeticException) {
+                _bbsEntries.value = emptyList()
+                _boqRows.value = emptyList()  // a failed solve must not leave the last design's rows standing
                 _error.value = "خطأ حسابي: ${e.message}"
                 _errorMessage.value = LocaleHelper.errorText("خطأ حسابي: ", "Arithmetic error: ", e.message)
             } catch (e: Exception) {
+                _bbsEntries.value = emptyList()
+                _boqRows.value = emptyList()  // a failed solve must not leave the last design's rows standing
                 android.util.Log.e("PileFoundationVM", "designPile crash", e)
                 _error.value = LocaleHelper.pickLanguage(e.message.orEmpty())
                 _errorMessage.value = LocaleHelper.errorText("خطأ في الحساب: ", "Calculation error: ", e.message)
