@@ -38,7 +38,8 @@ class ACIWaffleSlabDesign : WaffleSlabDesign {
             ),
             // No rib design is produced on this path. The page and the sheet read this field and say so, instead of
             // dropping the rib rows and leaving a page that reads as if there were nothing to report.
-            ribDesignNotComputedReason = "no rib reinforcement is designed on this page: the rib demand needs a two-way panel analysis, 8.10 direct design within the limits of 8.10.2 or 8.11 equivalent frame, and this ACI 318 page performs neither"
+            ribDesignNotComputedReason = "no rib reinforcement is designed on this page: the rib demand needs a two-way panel analysis, 8.10 direct design within the limits of 8.10.2 or 8.11 equivalent frame, and this ACI 318 page performs neither",
+            solidHeadSizeMm = input.solidHeadSize, columnWidthMm = input.columnWidth
         )
     }
 
