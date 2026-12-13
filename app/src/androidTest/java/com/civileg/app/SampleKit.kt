@@ -211,26 +211,70 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         rule.waitForIdle()
     }
     @Volatile var last = ""
+    /**
+     * Scrolls until the node is on the glass, not merely in the tree.
+     *
+     * Existence and display are different questions and the gap between them is where a whole family of false
+     * failures lives: a LazyColumn composes an item just past the fold, so onAllNodes finds it while it is still off
+     * the screen, and a press at its centre then lands on empty space - no snackbar, no throw, and a step that
+     * reports a control which did nothing. The raft withheld-design row is that shape: the export button existed
+     * about 2400 dp down the page and the press did nothing. So the wait ends on isDisplayed, and when it never gets
+     * there it fails with a sentence that names the node and the page's position instead of timing out anonymously.
+     */
     fun scrollTo(m: SemanticsMatcher) {
         last = "scrollTo " + m.description
         var spins = 0
-        rule.waitUntil(COMPOSE_WAIT_MS) {
-            heal()
-            if (rule.onAllNodes(m).fetchSemanticsNodes().isEmpty() && spins++ % 2 == 1) {
-                // nodes nested inside one lazy item cannot be reached by performScrollToNode: swipe in small steps, rewind when at the end
-                smallUp()
-                if (spins % 40 == 39) toTop()
-            }
-            if (rule.onAllNodes(m).fetchSemanticsNodes().isEmpty()) {
-                val n = runCatching { rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes().size }.getOrDefault(0)
-                for (i in 0 until n) {
-                    runCatching { rule.onAllNodes(hasScrollAction())[i].performScrollToNode(m) }
-                    if (rule.onAllNodes(m).fetchSemanticsNodes().isNotEmpty()) break
+        val shown = runCatching {
+            rule.waitUntil(COMPOSE_WAIT_MS) {
+                heal()
+                if (!isDisplayed(m) && spins++ % 2 == 1) {
+                    // nodes nested inside one lazy item cannot be reached by performScrollToNode: swipe in small steps, rewind when at the end
+                    smallUp()
+                    if (spins % 40 == 39) toTop()
                 }
+                if (!isDisplayed(m)) {
+                    val n = runCatching { rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes().size }.getOrDefault(0)
+                    for (i in 0 until n) {
+                        runCatching { rule.onAllNodes(hasScrollAction())[i].performScrollToNode(m) }
+                        if (isDisplayed(m)) break
+                    }
+                }
+                isDisplayed(m)
             }
-            rule.onAllNodes(m).fetchSemanticsNodes().isNotEmpty()
-        }
+        }.isSuccess
+        if (!shown) throw AssertionError(
+            "scrollTo: " + m.description + " was never displayed (in the tree: " + exists(m) + ", " +
+                pressPosition() + ")"
+        )
         rule.waitForIdle()
+    }
+
+    /** In the tree and on the glass. A node can be the first and not the second; see [scrollTo]. */
+    fun isDisplayed(m: SemanticsMatcher): Boolean =
+        runCatching { rule.onAllNodes(m)[0].isDisplayed() }.getOrDefault(false)
+
+    /**
+     * Where the page is scrolled to, in the page's own units, for a press record and a failure sentence.
+     *
+     * The tallest scrollable on screen is the page column (see [pageScrollerIndex]); its vertical range is the one a
+     * reader means by "2400 dp down the page".
+     */
+    fun pressPosition(): String = runCatching {
+        val nodes = rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes()
+        val n = nodes.maxByOrNull { it.boundsInRoot.height }
+        if (n == null) "no scrollable on screen"
+        else {
+            val r = n.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)
+            "scroll=" + (r?.value?.invoke() ?: "?") + " of " + (r?.maxValue?.invoke() ?: "?") +
+                " in a " + n.boundsInRoot.height.toInt() + "px viewport"
+        }
+    }.getOrElse { "scroll position unavailable: " + it }
+
+    /** One line per press: what was pressed, whether it was displayed, and where the page stood. */
+    private fun recordPress(what: String, shown: Boolean) {
+        runCatching {
+            File(out, "presses.txt").appendText("press " + what + " displayed=" + shown + " " + pressPosition() + "\n")
+        }
     }
     /**
      * Which scrollable node a vertical walk should swipe: the tallest one on screen. Index 0 is whatever Compose
@@ -288,16 +332,31 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         rule.onAllNodes(m)[0].performClick()
         rule.waitForIdle()
     }
+    /**
+     * Presses a control, and refuses to press one that is not on the glass.
+     *
+     * scrollTo already ends on display, so this is the second check rather than the only one: it catches the case
+     * where the node went off screen between the scroll and the press, and it writes the press to presses.txt with
+     * isDisplayed and the page's scroll offset, so a step that pressed nothing says so in the artifact instead of
+     * leaving a run where the export never fired and nothing was recorded.
+     */
     fun tapClickable(m: SemanticsMatcher) {
         scrollTo(m)
         val merged = m and hasClickAction()
-        when {
-            exists(merged) -> rule.onAllNodes(merged)[0].performClick()
+        val target = when {
+            exists(merged) -> rule.onAllNodes(merged)[0]
             else -> {
                 val anc = hasClickAction() and hasAnyDescendant(m)
-                if (exists(anc)) rule.onAllNodes(anc).onLast().performClick() else rule.onAllNodes(m)[0].performClick()
+                if (exists(anc)) rule.onAllNodes(anc).onLast() else rule.onAllNodes(m)[0]
             }
         }
+        val shown = runCatching { target.isDisplayed() }.getOrDefault(false)
+        recordPress(m.description, shown)
+        if (!shown) throw AssertionError(
+            "tapClickable: " + m.description + " is in the tree but was not displayed (" + pressPosition() +
+                "), so the press would land on empty space; this step pressed nothing"
+        )
+        target.performClick()
         rule.waitForIdle()
     }
     /** Waits until a node exists, scrolling down while waiting: LazyColumn only composes the visible items. */
