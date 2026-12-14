@@ -121,6 +121,26 @@ if [ -n "$FAILED_STEPS" ]; then
   echo "::warning::the page threw in step(s): $FAILED_STEPS - see the FAILED-* frames and failures.txt in the artifact"
 fi
 
+# The device's own clocks, and the case's note when it had to re-open the page, in the one channel a reader
+# without a session can open. GitHub shows a run's logs only to a signed-in session ("Sign in to view logs"),
+# so evidence printed into the log is evidence nobody can read; annotations are public. The stamps exist to say
+# whether the emulator was suspended, and they are useless in a file that needs a token to reach. Two annotations
+# per page and no more: a workflow command ends at the newline, and a step that emits more than ten of them has
+# the rest dropped, so everything is flattened into one line per kind rather than one line per stamp.
+CLOCKS=""
+for f in "$OUT"/clock-*.txt; do
+  [ -f "$f" ] || continue
+  CLOCKS="$CLOCKS$(basename "$f" .txt) $(tr '\n' ' ' < "$f" | sed 's/[[:space:]][[:space:]]*/ /g; s/ $//'); "
+done
+if [ -n "$CLOCKS" ]; then
+  CLOCKS="${CLOCKS% }"; CLOCKS="${CLOCKS%; }"
+  echo "::warning::$PAGE clocks (device wall, elapsed and uptime at each step): $CLOCKS"
+fi
+if [ -s "$OUT/12-recreated.txt" ]; then
+  RECREATED=$(tr '\n' '|' < "$OUT/12-recreated.txt" | sed 's/|/ | /g; s/[[:space:]][[:space:]]*/ /g; s/ | $//')
+  echo "::warning::$PAGE was re-opened mid-run: ${RECREATED:0:1200}"
+fi
+
 # The sheet questions, answered from the files: does the notes block overlap itself or the drawing,
 # and does the schedule total row overlap a bar row. Printed for every page; the verdict is part of
 # the job only for the pages whose sheet is a tracked claim (SHEET_VERDICT_PAGES), so a defect found
