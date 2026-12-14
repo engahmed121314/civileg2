@@ -59,4 +59,35 @@ class SheetGlyphsTest {
         assertNull(SheetGlyphs.englishOnly("\u0644\u0645 \u064A\u062A\u0645 \u0641\u062D\u0635 \u0646\u062D\u0627\u0641\u0629 \u0647\u0630\u0627 \u0627\u0644\u0639\u0645\u0648\u062F."))
         assertEquals("English only", SheetGlyphs.englishOnly("English only"))
     }
+
+    // ==================== The minus sign and the arrow ====================
+
+    @Test
+    fun `the drawing's minus and arrow print as ASCII, not as a replacement marker`() {
+        // PdfDrawingGenerator.drawBilingualText sends every label through printable(), which is toWinAnsi(...).text.
+        // StrapFootingDesignEngine writes "R1 = P1\u00B7L/(x2\u2212c1)" and "\u2192 20\u00D816@130.0 mm"; WinAnsi has no
+        // code point for U+2212 or U+2192, so both printed as '?' in the middle of the arithmetic.
+        assertEquals("R1 = P1\u00B7L/(x2-c1)", SheetGlyphs.printable("R1 = P1\u00B7L/(x2\u2212c1)"))
+        assertEquals("-> 20\u00D816@130.0 mm", SheetGlyphs.printable("\u2192 20\u00D816@130.0 mm"))
+    }
+
+    @Test
+    fun `a sign that was mapped is not reported as a character the sheet lost`() {
+        val converted = SheetGlyphs.toWinAnsi("x2\u2212c1 \u2192 20\u00D816")
+        assertEquals("x2-c1 -> 20\u00D816", converted.text)
+        assertEquals(emptyList<Char>(), converted.replaced)
+    }
+
+    @Test
+    fun `the arrow is two characters, so the mapping cannot be one for one`() {
+        assertEquals(2, SheetGlyphs.toWinAnsi("\u2192").text.length)
+        assertEquals("-", SheetGlyphs.toWinAnsi("\u2212").text)
+    }
+
+    @Test
+    fun `the embedded sheet font keeps the minus and the arrow as written`() {
+        // IBM Plex Sans carries both (U+2212 and U+2192 are in its cmap), so the report body keeps the sign the engine
+        // wrote; only the WinAnsi path rewrites them. This pins the boundary between the two mappings.
+        assertEquals("x2\u2212c1 \u2192 20\u00D816", SheetGlyphs.forSheet("x2\u2212c1 \u2192 20\u00D816").text)
+    }
 }
