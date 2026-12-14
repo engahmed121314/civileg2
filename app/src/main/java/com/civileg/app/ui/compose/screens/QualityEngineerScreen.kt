@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -49,6 +50,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.FileProvider
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
+import com.civileg.app.data.local.ProjectSettings
 import com.civileg.app.db.QualityRecord
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.ui.defaultDesignCode
@@ -2583,7 +2585,15 @@ private fun QualityReportsTab(
         }
 
         if (showSettings) {
-            ProjectSettingsDialog(onDismiss = { showSettings = false })
+            val projectSettings by viewModel.projectSettings.collectAsState()
+            ProjectSettingsDialog(
+                initial = projectSettings,
+                onDismiss = { showSettings = false },
+                onSave = {
+                    viewModel.saveProjectSettings(it)
+                    showSettings = false
+                }
+            )
         }
 
         showDeleteConfirm?.let { id ->
@@ -3238,13 +3248,19 @@ private fun qcCheckDetail(check: com.civileg.app.domain.entities.GenericSafetyCh
     }
 }
 
+/**
+ * The project settings the report and the DXF title block print. It reads the values it opens with from the
+ * one store that holds them and writes them back there, so what the user types here is what the PDF prints.
+ */
 @Composable
-private fun ProjectSettingsDialog(onDismiss: () -> Unit) {
-    val context = LocalContext.current
-    val prefs = remember { context.getSharedPreferences("project_settings", Context.MODE_PRIVATE) }
-    var projectName by remember { mutableStateOf(prefs.getString("project_name", "") ?: "") }
-    var engineerName by remember { mutableStateOf(prefs.getString("engineer_name", "") ?: "") }
-    var companyName by remember { mutableStateOf(prefs.getString("company_name", "Civil EG") ?: "Civil EG") }
+internal fun ProjectSettingsDialog(
+    initial: ProjectSettings,
+    onDismiss: () -> Unit,
+    onSave: (ProjectSettings) -> Unit
+) {
+    var projectName by remember { mutableStateOf(initial.projectName) }
+    var engineerName by remember { mutableStateOf(initial.engineerName) }
+    var companyName by remember { mutableStateOf(initial.companyName) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -3262,7 +3278,7 @@ private fun ProjectSettingsDialog(onDismiss: () -> Unit) {
                     value = engineerName,
                     onValueChange = { engineerName = it },
                     label = { AppText(stringResource(R.string.qc_reports_engineer_name)) },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().testTag("qc-settings-engineer")
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 OutlinedTextField(
@@ -3277,13 +3293,9 @@ private fun ProjectSettingsDialog(onDismiss: () -> Unit) {
             AppButton(
                 label = stringResource(R.string.qc_reports_save),
                 onClick = {
-                    prefs.edit()
-                        .putString("project_name", projectName)
-                        .putString("engineer_name", engineerName)
-                        .putString("company_name", companyName)
-                        .apply()
-                    onDismiss()
+                    onSave(ProjectSettings(projectName, engineerName, companyName))
                 },
+                modifier = Modifier.testTag("qc-settings-save"),
                 fillMaxWidth = false
             )
         },
