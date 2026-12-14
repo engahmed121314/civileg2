@@ -256,8 +256,14 @@ class SeismicDemandHandCheckTest {
         assertEquals("Fb = floor x lambda x W", 180.0, r.baseShear, 1e-6)
         assertTrue("the spectrum's own value would have given less", 0.030 * 6000.0 > spectral * 6000.0)
 
+        // The floor reaches the drift figures too: dc = Sd g / omega squared with the RAISED Sd, so a note that
+        // stopped at the base shear would leave a reader unsure which numbers it covers.
+        val omega = 2.0 * Math.PI / r.fundamentalPeriod
+        assertEquals("dc from the raised Sd", 0.030 * 9.81 / (omega * omega) * 1000.0, r.roofDisplacement, 1e-6)
+
         val note = r.governingWarningsEn.orEmpty().joinToString(" ")
         assertTrue("the floor is named as governing", note.contains("floor of 8-4-2-5 governs"))
+        assertTrue("the note says it reaches dc, ds and the drifts", note.contains("roof displacement estimate dc"))
         assertTrue("its value is on the result", note.contains("0.03000"))
         assertTrue("the equations that carry it are named", note.contains("8-13 and 8-14"))
 

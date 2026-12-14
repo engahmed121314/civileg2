@@ -184,11 +184,14 @@ class ECPSeismic(
                 "الحد الأدنى في البند 8-4-2-5 هو الذي يحكم القص القاعدي: قيمة الطيف التصميمي عند T1 = " +
                     "${"%.3f".format(period)} ثانية أقل من 0.20 a_g γ_I = ${"%.5f".format(sdFloor)}، فارتُفعت " +
                     "Sd(T1) إلى هذا الحد (المعادلتان 8-13 و8-14)، والقص القاعدي محسوب بهذه القيمة المرفوعة لا " +
-                    "بالمعادلة الطيفية وحدها",
+                    "بالمعادلة الطيفية وحدها. ونفس القيمة المرفوعة هي التي تعطي الإزاحة المقدرة للقمة dc والإزاحة " +
+                    "التصميمية ds والإزاحات النسبية التالية لهما، فالحد الأدنى يحكم هذه الأرقام أيضًا",
                 "The floor of 8-4-2-5 governs the base shear: the design spectrum at T1 = " +
                     "${"%.3f".format(period)} s falls below 0.20 a_g gamma_I = ${"%.5f".format(sdFloor)}, so Sd(T1) " +
                     "was raised to that floor (Eqs. 8-13 and 8-14) and the base shear is computed with the raised " +
-                    "value, not with the spectral formula alone"
+                    "value, not with the spectral formula alone. The same raised value gives the roof displacement " +
+                    "estimate dc, the design displacement ds and the storey drifts that follow from them, so the " +
+                    "floor governs those numbers too"
             )
         }
 
