@@ -116,8 +116,9 @@ class PdfSafetyRowLabelsTest {
     }
 
     @Test fun assessedRowClaimsNoReason() {
-        assertEquals("---", ProfessionalEnglishPdfReporter.safetyReasonLabel(check(true)))
-        assertEquals("---", ProfessionalEnglishPdfReporter.safetyReasonLabel(check(false)))
+        // An assessed row with nothing to say prints an empty cell, not a dash: a dash reads as a value.
+        assertEquals("", ProfessionalEnglishPdfReporter.safetyReasonLabel(check(true)))
+        assertEquals("", ProfessionalEnglishPdfReporter.safetyReasonLabel(check(false)))
     }
 
     @Test fun aFailedRowThatCarriesItsReasonPrintsIt() {

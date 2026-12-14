@@ -761,12 +761,13 @@ object ProfessionalEnglishPdfReporter {
 
     /**
      * The Reason cell's text. A check that did not run must say why; an assessed row prints the engine's sentence when
-     * it has one (a failed row's own explanation, such as the refusal that decides a bar placement row) and "---" when
-     * it has none, so an assessed row never invents a reason it was not given.
+     * it has one (a failed row's own explanation, such as the refusal that decides a bar placement row) and an empty
+     * cell when it has none, so an assessed row never invents a reason it was not given. The empty cell is the point:
+     * a dash is a value a reader can take for content, where a blank says the column has nothing to say.
      */
     internal fun safetyReasonLabel(check: SafetyCheck): String =
         checkReasonText(check.reason.orEmpty()).ifBlank {
-            if (check.notAssessed) NO_REASON_RECORDED else "---"
+            if (check.notAssessed) NO_REASON_RECORDED else ""
         }
 
     /**
