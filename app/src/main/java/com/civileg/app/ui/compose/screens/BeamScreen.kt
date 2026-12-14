@@ -137,6 +137,10 @@ fun BeamScreen(
     // The exposure class of the tension surface. No chip starts selected: it is an input the engineer enters, and a
     // default here would be the fabricated-default defect this row exists to remove.
     var exposureClass by remember { mutableStateOf<com.civileg.app.domain.calculations.exposure.EcpExposureClass?>(null) }
+    // The link steel type of ECP 4-2-2-1-6 item a. Nothing is declared until a chip is tapped: a control that opens
+    // on "plain steel" is a declaration the engineer never made, and it would move the design toward more steel
+    // silently. Null is the page's "not entered", which the engine reads as NOT_ENTERED.
+    var linkSteelType by remember { mutableStateOf<com.civileg.app.domain.calculations.beam.LinkSteelType?>(null) }
     var barDiameter by remember { mutableStateOf("16") }
     var selectedSupport by remember { mutableStateOf(CalculatorEngine.SupportType.HINGED_HINGED) }
     var expandedSupport by remember { mutableStateOf(false) }
@@ -278,6 +282,37 @@ fun BeamScreen(
                         )
                     }
                 }
+                Spacer(modifier = Modifier.height(10.dp))
+                AppText(stringResource(R.string.beam_link_steel_type), fontWeight = FontWeight.Bold)
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    listOf(
+                        com.civileg.app.domain.calculations.beam.LinkSteelType.MILD_PLAIN,
+                        com.civileg.app.domain.calculations.beam.LinkSteelType.HIGH_GRADE_DEFORMED
+                    ).forEach { type ->
+                        FilterChip(
+                            selected = type == linkSteelType,
+                            onClick = {
+                                linkSteelType = if (linkSteelType == type) null else type
+                                calculatedDiagramInputs = null
+                                viewModel.clearResult()
+                            },
+                            label = {
+                                AppText(
+                                    if (com.civileg.app.utils.LocaleHelper.isArabic()) type.labelAr else type.labelEn,
+                                    fontSize = 13.sp,
+                                    fontWeight = if (type == linkSteelType) FontWeight.Bold else FontWeight.Normal
+                                )
+                            },
+                            shape = RoundedCornerShape(10.dp),
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
+                                selectedLabelColor = MaterialTheme.colorScheme.primary
+                            ),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
             }
 
             item {
@@ -331,7 +366,9 @@ fun BeamScreen(
                             checked.value("barDiameter").toInt(),
                             selectedCode,
                             selectedSupport,
-                            exposureClass
+                            exposureClass,
+                            linkSteelType
+                                ?: com.civileg.app.domain.calculations.beam.LinkSteelType.NOT_ENTERED
                         )
                     },
                     modifier = Modifier.fillMaxWidth(),

@@ -61,13 +61,13 @@ class BeamLinkSteelTypeReachesTheReviewTest {
     fun `a declared type says which floor it used`() {
         val high = design(LinkSteelType.HIGH_GRADE_DEFORMED).shearCodeReview!!
         assertTrue(
-            "the card names the 0.0010 floor: ${high.unresolved}",
-            high.unresolved.any { it.contains("0.0010") }
+            "the card names the floor in the print's own per-cent form and in ratio form: ${high.unresolved}",
+            high.unresolved.any { it.contains("0.10 per cent") && it.contains("0.0010") }
         )
         val plain = design(LinkSteelType.MILD_PLAIN).shearCodeReview!!
         assertTrue(
-            "the card names the 0.0015 floor: ${plain.unresolved}",
-            plain.unresolved.any { it.contains("0.0015") }
+            "the card names the 0.15 per cent floor: ${plain.unresolved}",
+            plain.unresolved.any { it.contains("0.15 per cent") && it.contains("0.0015") }
         )
         assertTrue(
             "and neither of them still says the type was not entered",

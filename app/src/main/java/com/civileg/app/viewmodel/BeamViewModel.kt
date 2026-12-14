@@ -108,7 +108,12 @@ class BeamViewModel @Inject constructor(
         supportType: CalculatorEngine.SupportType,
         // No default value on the page: null means the engineer has not entered the exposure class, and the engine
         // reports the crack-width check as not run rather than picking a class for them.
-        exposureClass: com.civileg.app.domain.calculations.exposure.EcpExposureClass? = null
+        exposureClass: com.civileg.app.domain.calculations.exposure.EcpExposureClass? = null,
+        // ECP 4-2-2-1-6 item a keys the web-steel floor to the link steel type. The page passes what the engineer
+        // declared; an untouched control is NOT_ENTERED, which keeps the plain-steel floor and the sentence saying
+        // the type was not entered.
+        linkSteelType: com.civileg.app.domain.calculations.beam.LinkSteelType =
+            com.civileg.app.domain.calculations.beam.LinkSteelType.NOT_ENTERED
     ) {
         InputGuard.positive("width", width)
         InputGuard.positive("height", height)
@@ -146,6 +151,7 @@ class BeamViewModel @Inject constructor(
                     code = code,
                     supportType = supportType,
                     exposureClass = exposureClass,
+                    linkSteelType = linkSteelType,
                     autoIncludeSelfWeight = true
                 ) }
                 
