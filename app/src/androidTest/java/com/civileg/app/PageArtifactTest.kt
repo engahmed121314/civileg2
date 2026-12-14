@@ -5,6 +5,11 @@ import android.content.IntentFilter
 import android.os.Build
 import android.os.Environment
 import android.os.ParcelFileDescriptor
+import com.civileg.app.domain.calculations.base.SeismicSpectrumType
+import com.civileg.app.domain.calculations.base.SeismicStoreyModel
+import com.civileg.app.domain.calculations.base.SeismicZone
+import com.civileg.app.domain.calculations.base.SoilType
+import com.civileg.app.domain.calculations.ecp.ECPSeismic
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -272,11 +277,109 @@ class PageArtifactTest {
     private fun seismic(k: SampleKit) {
         k.open("home_seismic")
         k.hideKeyboard()
+        // Every input that decides the base shear is refused until the engineer enters it (SeismicRequiredInputs
+        // .ecpMissing): zone, soil, Ct, floors, average floor height, total weight, I and R. Until this case filled
+        // them, every seismic artifact in the project was a picture of that refusal - the case tapped the button,
+        // the page printed what it was missing, the screen text changed, and the case read as satisfied.
+        // The three dropdowns are chosen by the tag the page now carries, the five numeric fields by theirs. The
+        // values are an ordinary five-storey reinforced-concrete frame on medium soil in Zone 3, and the case
+        // asserts below that the page designs with them rather than refusing.
+        k.step("required inputs") {
+            pickTagged("field_zone", "Zone 3")
+            pickTagged("field_soil", "Class C")
+            pickTagged("field_ct", "0.075")
+            for ((id, value) in listOf(
+                "numFloors" to "5",
+                "avgFloorHeight" to "3.0",
+                "totalWeight" to "5000",
+                "importanceFactor" to "1.0",
+                "reductionFactor" to "5.0"
+            )) setTaggedField(id, value)
+            k.hideKeyboard()
+        }
         val beforeDesign = k.screenTexts()
         k.tap(k.R_("seismic_calc_button"))
         k.waitTextChanged(beforeDesign, 90000)
         k.dump("01-page")
         k.shot("01-page")
+
+        // The design these inputs produce, and the drawing it draws. The notes block that #1457 prints is NOT
+        // asserted here: this page passes no DrawingResultSummary to ProfessionalSeismicDrawing, so
+        // drawSheetAnnotations draws only the north arrow and this sheet has neither the result strip nor the
+        // notes under it. That assertion is deferred to the card that gives this page a summary - it cannot be
+        // made true by a tag, and a case that asserted it now would be asserting pixels that are not drawn.
+        // The refusal check reads the dump taken above, at the form, where a refusal would be printed. The result
+        // card is further down the page, so it gets its own scroll and its own dump: an assertion read off a dump
+        // taken before the scroll would report a card the page is showing as missing.
+        k.step("no refusal") {
+            k.expectAbsent(
+                "seismic design refused",
+                "Select the seismic zone (ECP 201)",
+                "Select the soil class (ECP 201)",
+                "Select the structural system for Ct (ECP 201)",
+                "Enter the importance factor I",
+                "Enter the response modification factor R"
+            )
+        }
+        k.step("result card") {
+            k.waitVisible(k.R_("seismic_results"))
+            k.dump("02-results")
+            k.shot("02-results")
+            k.expect("seismic result card", "Seismic Analysis Results")
+        }
+        // The number, not a typed constant: the case asks the engine the same question the page asked it - the
+        // same zone, soil, Ct, floors, height, weight, I and R, the detailing switch left unconfirmed and the
+        // spectrum left at Type 1, which is how the page ships - and compares the base shear it gets with the one
+        // the page prints, formatted the page's own way. A constant here would be a second spec that drifts from
+        // the engine; this cannot. A card that appears with a blank or a zero in it fails here, which is the case
+        // this assertion exists for: text changing was never a result.
+        k.step("base shear is the engine's") {
+            val engineResult = runCatching {
+                val storey = SeismicStoreyModel.derive(5000.0, 5, 3.0)
+                val engine = ECPSeismic(
+                    ct = 0.075,
+                    storeys = 5,
+                    meetsLimitedDuctilityDetailing = false,
+                    spectrumType = SeismicSpectrumType.TYPE_1
+                )
+                engine.assessStoreyDrift(
+                    engine.calculateBaseShear(
+                        totalWeight = 5000.0,
+                        seismicZone = SeismicZone.ZONE_3,
+                        soilType = SoilType.C,
+                        importanceFactor = 1.0,
+                        responseModificationFactor = 5.0,
+                        buildingHeight = storey.buildingHeightM
+                    ),
+                    storey.storeyWeightsKn,
+                    storey.levelHeightsM,
+                    null
+                )
+            }.getOrNull()
+            if (engineResult == null) {
+                k.failures += "base shear: the engine could not be asked for this design, so the page's number is unchecked"
+            } else {
+                val shown = "${"%.2f".format(engineResult.baseShear)} kN"
+                val onPage = k.dumpHas(shown)
+                k.write("02-base-shear.txt",
+                    "engine_base_shear_kN=" + "%.2f".format(engineResult.baseShear) +
+                        "\npage_line=" + shown +
+                        "\npage_shows_it=" + onPage +
+                        "\nsource=ECPSeismic asked for exactly the inputs this case typed: Zone 3, Class C, Ct 0.075," +
+                        " 5 floors, 3.0 m, W 5000 kN, I 1.0, R 5.0, limited-ductility detailing unconfirmed," +
+                        " spectrum Type 1. No constant is asserted; the comparison is against the engine.\n"
+                )
+                if (engineResult.baseShear <= 0.0) {
+                    k.failures += "base shear: the engine returned " + engineResult.baseShear + " for this design"
+                }
+                if (!onPage) {
+                    k.failures += "base shear: the page does not show the engine's number (" + shown + ")"
+                }
+            }
+        }
+        k.step("drawing") {
+            k.shotCard("08-drawing", hasTestTag("seismic_drawing"))
+        }
 
         // The drawing first, then the report: the report's export opens the platform share sheet, and a
         // DXF click that lands on that sheet writes nothing and reads as a page that cannot export. Each
@@ -1442,6 +1545,27 @@ class PageArtifactTest {
             return
         }
         rule.onAllNodes(m)[index].performTextReplacement(value)
+        rule.waitForIdle()
+    }
+
+    /**
+     * Chooses an option in a dropdown the page tags, naming the field by its tag and the option by the text it
+     * shows. The field is scrolled to and tapped to open its menu, then the option is clicked by a substring of
+     * its label: the zone label carries its ag value, the soil label its class words, the Ct label its
+     * coefficient, so a case names the part that identifies the row instead of the whole of it.
+     */
+    private fun pickTagged(tag: String, option: String) {
+        val field = hasTestTag(tag)
+        rule.waitUntil(20000) {
+            runCatching { rule.onAllNodes(hasScrollAction())[0].performScrollToNode(field) }
+            rule.onAllNodes(field).fetchSemanticsNodes().isNotEmpty()
+        }
+        rule.onAllNodes(field)[0].performClick()
+        rule.waitForIdle()
+        val item = hasText(option, substring = true) and hasClickAction()
+        rule.waitUntil(10000) { rule.onAllNodes(item).fetchSemanticsNodes().isNotEmpty() }
+        rule.onAllNodes(item).onLast()
+            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         rule.waitForIdle()
     }
 

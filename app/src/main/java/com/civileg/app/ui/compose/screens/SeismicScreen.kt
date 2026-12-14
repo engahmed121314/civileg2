@@ -624,7 +624,8 @@ fun SeismicScreen(
                         readOnly = true,
                         label = { AppText(stringResource(R.string.seismic_zone)) },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedZone) },
-                        modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable, true).fillMaxWidth(),
+                        modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable, true).fillMaxWidth()
+                            .testTag("field_zone"),
                         shape = RoundedCornerShape(12.dp)
                     )
                     ExposedDropdownMenu(expanded = expandedZone, onDismissRequest = { expandedZone = false }) {
@@ -651,7 +652,8 @@ fun SeismicScreen(
                         readOnly = true,
                         label = { AppText(stringResource(R.string.seismic_soil_type)) },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedSoil) },
-                        modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable, true).fillMaxWidth(),
+                        modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable, true).fillMaxWidth()
+                            .testTag("field_soil"),
                         shape = RoundedCornerShape(12.dp)
                     )
                     ExposedDropdownMenu(expanded = expandedSoil, onDismissRequest = { expandedSoil = false }) {
@@ -671,7 +673,8 @@ fun SeismicScreen(
                 SbcSeismicDropdown(
                     stringResource(R.string.seismic_ecp_ct),
                     if (selectedIndex >= 0) ctLabels[selectedIndex] else stringResource(R.string.seismic_not_selected),
-                    ctLabels
+                    ctLabels,
+                    modifier = Modifier.testTag("field_ct")
                 ) { selectedCt = ECP_CT_OPTIONS[it].ct; result = null }
             }
 
@@ -1115,7 +1118,7 @@ fun SeismicScreen(
                                 designCode = res.code,
                                 spectrumValues = res.spectrumValues,
                                 designPeriod = res.fundamentalPeriod,
-                                modifier = Modifier.fillMaxWidth().height(400.dp)
+                                modifier = Modifier.fillMaxWidth().height(400.dp).testTag("seismic_drawing")
                             )
                         }
                     }
@@ -1701,7 +1704,13 @@ private fun nonStructuralLabel(case: ECPStoreyDrift.NonStructuralElements): Int 
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SbcSeismicDropdown(label: String, value: String, options: List<String>, onSelect: (Int) -> Unit) {
+private fun SbcSeismicDropdown(
+    label: String,
+    value: String,
+    options: List<String>,
+    modifier: Modifier = Modifier,
+    onSelect: (Int) -> Unit
+) {
     var expanded by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = !expanded }, modifier = Modifier.fillMaxWidth()) {
         OutlinedTextField(
@@ -1710,7 +1719,7 @@ private fun SbcSeismicDropdown(label: String, value: String, options: List<Strin
             readOnly = true,
             label = { AppText(label) },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-            modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable, true).fillMaxWidth(),
+            modifier = modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable, true).fillMaxWidth(),
             shape = RoundedCornerShape(12.dp)
         )
         ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
