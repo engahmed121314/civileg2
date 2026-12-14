@@ -509,6 +509,10 @@ class SBCBeam : BeamDesign {
 
         // SBC 304-CR-18 9.3.1.1.1: for fy other than 420 MPa the expressions in
         // Table 9.3.1.1 (minimum depth h = l/base) are multiplied by (0.4 + fy/700), so the allowed
+        // SBC multiplies the table's depth expression and ECP 203-2025 Table 4-10 note ب divides its Ln/t values
+        // by the same factor: opposite operations on reciprocal quantities, the same direction in the design, and
+        // neither wording carries across the two codes. Both meet at fy 420, where the factor is 1.00, so a test
+        // at 420 proves nothing about the direction.
         // l/h is DIVIDED by the factor (the previous code multiplied it, which loosened the limit).
         // Table 9.3.1.1 itself is missing from the supplied copy: only 9.3.1.1 and 9.3.1.1.3 are
         // printed. The one-end-continuous row (l/18.5) is the value the table prints, and the other

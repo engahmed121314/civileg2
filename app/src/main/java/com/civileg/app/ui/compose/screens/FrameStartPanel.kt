@@ -15,6 +15,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -37,6 +38,8 @@ fun FrameStartPanel(
     /** Starts a free placement of the first member. Null on a page that cannot place one: the button is not drawn
      *  there rather than drawn as a control that does nothing. */
     onStartPlacement: (() -> Unit)? = null,
+    /** The tag the placement control carries, so a device case can press it by tag rather than by its label. */
+    placementTestTag: String? = null,
     /** The code and view the canvas is drawing under, shown here because the floating readouts collapse while this
      *  panel is up. Null draws nothing. */
     statusLine: String? = null,
@@ -72,7 +75,8 @@ fun FrameStartPanel(
             if (onStartPlacement != null) {
                 Button(
                     onClick = onStartPlacement,
-                    modifier = Modifier.fillMaxWidth().height(44.dp),
+                    modifier = Modifier.fillMaxWidth().height(44.dp)
+                        .then(placementTestTag?.let { Modifier.testTag(it) } ?: Modifier),
                     shape = RoundedCornerShape(10.dp)
                 ) {
                     Text(
