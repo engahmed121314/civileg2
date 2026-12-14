@@ -59,11 +59,21 @@ class ECPColumnAxialSteelTest {
         assertFalse(r.isSafe)
         assertEquals(4859.0, r.astRequired, 1.0) // (1 806 562.5 - 0.35 x 25 x 62500) / 259.25, not clamped to the 2500 maximum
         // The reported ratio moved when the P-M envelope was closed, and the section still cannot carry: the required
-        // 4859 mm2 is above the 4% maximum of 2500, and the sizing loop finds no area within that maximum that works. What
-        // changed is the P-M row at the provided steel: the curve used to end at 1754 kN, below this column's 1806 kN, so
-        // that row had no capacity to divide by and printed the 2.0 marker while the axial ratio 1.512 was reported. The
-        // curve now reaches the section's own compression limit, the P-M row has a capacity of 22.13 kN.m against a design
-        // moment of Pu x e_min = 36.13 kN.m, and its 1.633 is the larger of the two measured ratios, so it is the one shown.
-        assertEquals(1.633, r.utilizationRatio, 0.01)
+        // 4859 mm2 is above the 4% maximum of 2500, and the sizing loop finds no area within that maximum that works.
+        // What changed is the P-M row at the provided steel: the curve used to end at 1754 kN, below this column's
+        // 1806 kN, so that row had no capacity to divide by, printed its 2.0 marker, and the axial 1.512 was reported.
+        //
+        // The ratio is the P-M one at the provided steel, design moment over capacity, against a limit of 1.0:
+        //   provided steel   10 x 25 mm bars = 4909 mm2
+        //   d'               50 mm, the engine's default distance to the reinforcement centroid (NOT the cover)
+        //   e_min            max(0.05 x 250, 20) = 20 mm, so the design moment is Pu x e_min = 36.13125 kN.m
+        //   Eq 3-16-a/b      e/t = 20/250 = 0.08, brace = 7/6 - 0.08/3 = 1.14,
+        //                    gamma_c = 1.5 x 1.14 = 1.71, gamma_s = 1.15 x 1.14 = 1.311
+        //   curve            fc = 0.67 x 25 / 1.71 = 9.795 N/mm2, fs = 400 / 1.311 = 305.1 N/mm2, d = 250 - 50 = 200 mm
+        //   capacity at Pu  20.21 kN.m
+        //   36.13125 / 20.21 = 1.7876
+        // An earlier revision of this comment carried 1.633: that figure was worked with d' = 40 mm, the cover, which is
+        // not the centroid distance the engine uses. The engine is right and the hand value was wrong.
+        assertEquals(1.7876, r.utilizationRatio, 0.005)
     }
 }
