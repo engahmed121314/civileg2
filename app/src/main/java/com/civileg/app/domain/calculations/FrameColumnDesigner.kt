@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations
 
 import com.civileg.app.domain.calculations.aci.ACIColumn
+import com.civileg.app.domain.calculations.column.ColumnSectionGeometry
 import com.civileg.app.domain.calculations.column.EcpColumnShear
 import com.civileg.app.domain.calculations.ecp.EcpColumnRules
 import com.civileg.app.domain.calculations.sbc.SBCColumn
@@ -288,7 +289,7 @@ object FrameColumnDesigner {
                     res = engine.calculateReinforcement(fcu, fy, b, h, compression, designMoment, 0.0, LoadCombination.DEAD_LIVE)
                 }
             } else if (klass == SlendernessClass.Slender) {
-                val delta = aciMagnifier(compression, heMm, fcu, b, h, res.astProvided)
+                val delta = aciMagnifier(compression, heMm, fcu, b, h, res.astProvided, res.barDiameter)
                 if (!delta.isFinite()) {
                     unstable = Triple(s.combinationName, endName, compression)
                     continue
@@ -619,10 +620,17 @@ object FrameColumnDesigner {
      * (EI)eff = (0.2 Ec Ig + Es Ise)/(1 + beta_dns) with beta_dns = 1.0 (6.6.4.4.4b, 6.6.4.5.2, 6.6.4.5.3b).
      * Infinite when Pu >= 0.75 Pc: no finite magnifier exists.
      */
-    private fun aciMagnifier(puKn: Double, heMm: Double, fcu: Double, b: Double, h: Double, ast: Double): Double {
+    private fun aciMagnifier(
+        puKn: Double, heMm: Double, fcu: Double, b: Double, h: Double, ast: Double, barDiameterMm: Double
+    ): Double {
         val ig = b * h.pow(3) / 12.0
         val ec = 4700.0 * sqrt(0.8 * fcu)
-        val dPrime = 40.0 + 10.0
+        // d' from the section's own geometry: cover + tie + half the bar the design carries. It was the literal 40 + 10
+        // with no half-bar term, which put the steel nearer the face than it sits and made Ise, (EI)eff and Pc too large,
+        // so delta came out low. A magnifier is a verdict input here: it scales the design moment, and an infinite one is
+        // the member-fails branch below. ASSUMPTION: the cover stays this function's 40 mm constant; the exposure class
+        // is its own row.
+        val dPrime = ColumnSectionGeometry.centroidInsetMm(40.0, 10.0, barDiameterMm)
         val d = h - dPrime
         val iSteel = ast / 2.0 * ((d - dPrime) / 2.0).pow(2) * 2.0
         val ei = (0.2 * ec * ig + 200000.0 * iSteel) / 2.0

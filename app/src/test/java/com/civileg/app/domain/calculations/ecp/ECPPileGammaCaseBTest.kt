@@ -16,14 +16,16 @@ import org.junit.Test
  *   Nu = 2000 x 1000 x 1.6 = 3.2e6 N;  Mu = 300 x 1e6 x 1.6 = 4.8e8 N.mm
  *   e = 4.8e8 / 3.2e6 = 150 mm;  e/t = 150 / 500 = 0.30
  *   brace = 7/6 - 0.30/3 = 1.0666667  ->  gamma_c = 1.6, gamma_s = 1.2266667
- *   Ag = pi x 500^2 / 4 = 196,349.54 mm2;  d = 500 - 75 - 20 = 405;  d' = 85;  lever arm = 320 mm
+ *   Ag = pi x 500^2 / 4 = 196,349.54 mm2;  d' = 75 + 10 + 20/2 = 95;  d = 500 - 95 = 405;  lever arm = 310 mm
+ *     d' used to be cover + 10 = 85 while d already assumed the 20 mm bar, so the lever arm was 10 mm too long and the
+ *     steel demand 10 mm short. Both now come from the one inset.
  *   concrete capacity C = 0.45 x 30 x 196,349.54 / gamma_c:
  *     flat 1,767,145.87 N -> braced 1,656,699.25 N   (-6.25%)
- *   steel demand = Mu - C x 160:
- *     197,256,661.18 -> 214,928,119.85 N.mm
- *   As required = demand / (fy/gamma_s x 320):
- *     197,256,661.18 / 111,304.35 = 1,772.23 -> 214,928,119.85 / 104,347.83 = 2,059.73 mm2  (+16.22%)
- *   provided (minimum 6 bars, the bar picker): 7 x 18 mm (1,781.28 mm2) -> 7 x 20 mm (2,199.11 mm2)
+ *   steel demand = Mu - C x 155:
+ *     206,092,390.52 -> 223,211,616.11 N.mm
+ *   As required = demand / (fy/gamma_s x 310):
+ *     206,092,390.52 / 107,826.09 = 1,911.34 -> 223,211,616.11 / 101,086.95 = 2,208.11 mm2  (+15.53%)
+ *   provided (minimum 6 bars, the bar picker): 7 x 20 mm (2,199.11 mm2) -> 6 x 22 mm (2,280.80 mm2)
  * The flat-factor value 1,772.23 mm2 is what the engine returned before this patch for the same case
  * (engine run), so the test also pins the before/after movement.
  */
@@ -34,10 +36,10 @@ class ECPPileGammaCaseBTest {
     @Test fun lowEccentricityRaisesTheMaterialFactors() {
         val r = engine.designPileReinforcement(input, 2000.0, 300.0)
         assertEquals(1.0666667, r.gammaBrace, 1e-6)
-        assertEquals(2059.73, r.requiredLongitudinalArea, 0.5)
-        assertEquals(16.22, r.steelDemandIncreasePct!!, 0.01)
-        assertEquals(7, r.longitudinalBars)
-        assertEquals(20, r.longitudinalDiameter)
+        assertEquals(2208.11, r.requiredLongitudinalArea, 0.5)
+        assertEquals(15.53, r.steelDemandIncreasePct!!, 0.01)
+        assertEquals(6, r.longitudinalBars)
+        assertEquals(22, r.longitudinalDiameter)
     }
 
     @Test fun eccentricityRatioFloorsAtMinimum() {
@@ -55,7 +57,7 @@ class ECPPileGammaCaseBTest {
         val r = engine.designPileReinforcement(input, 0.0, 300.0)
         assertEquals(1.0, r.gammaBrace, 1e-12)
         assertNull(r.steelDemandIncreasePct)
-        assertEquals(1772.23, r.requiredLongitudinalArea, 0.5)
+        assertEquals(1911.34, r.requiredLongitudinalArea, 0.5)
     }
 
     @Test fun largeEccentricityKeepsTheFlatFactors() {
@@ -63,6 +65,6 @@ class ECPPileGammaCaseBTest {
         val r = engine.designPileReinforcement(input, 500.0, 300.0)
         assertEquals(1.0, r.gammaBrace, 1e-12)
         assertNull(r.steelDemandIncreasePct)
-        assertEquals(1772.23, r.requiredLongitudinalArea, 0.5)
+        assertEquals(1911.34, r.requiredLongitudinalArea, 0.5)
     }
 }
