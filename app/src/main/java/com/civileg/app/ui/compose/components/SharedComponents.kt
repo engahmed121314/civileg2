@@ -45,6 +45,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import com.civileg.app.ui.components.AppText
+import com.civileg.app.ui.theme.AppFontSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -192,7 +193,7 @@ fun SteelGradeSelectorRow(
         if (boundCaption != null) {
             AppText(
                 boundCaption,
-                fontSize = 10.sp,
+                fontSize = AppFontSize.Tiny,
                 color = MaterialTheme.colorScheme.primary
             )
         }
