@@ -4,6 +4,7 @@ import com.civileg.app.domain.calculations.ColumnPlacement
 import com.civileg.app.domain.calculations.PunchingPerimeter
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.ColumnDesign
+import com.civileg.app.domain.calculations.column.ColumnSectionGeometry
 import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.usecases.AnalyzeRebarInventory
 import kotlin.math.*
@@ -324,7 +325,10 @@ class ECPAdvancedColumn : ColumnDesign {
         }
         
         val biaxialCheck = if (abs(momentX) > 0.1 && abs(momentY) > 0.1) {
-            checkBiaxialAtActualSteel(columnType, axialLoad, momentX, momentY, fcu, fy, reinforcementResult.astProvided)
+            checkBiaxialAtActualSteel(
+                columnType, axialLoad, momentX, momentY, fcu, fy,
+                reinforcementResult.astProvided, reinforcementResult.barDiameter
+            )
         } else null
         
         codeNotes.add("ECP 203-2025 6-4: Design of Compression Members")
@@ -449,7 +453,7 @@ class ECPAdvancedColumn : ColumnDesign {
     // Biaxial bending, ECP 203-2025 Eq 6-47 (Table 6-12-ج): (Mux/Mux0)^a + (Muy/Muy0)^a <= 1.
     // Mux0 and Muy0 are the uniaxial capacities of the section WITH THE STEEL PROVIDED at the actual Pu, taken from the
     // P-M interaction of ECPColumn; a = alpha_n(Pu/Po) with Po the axial capacity of the same section and steel.
-    internal fun checkBiaxialAtActualSteel(type: ColumnType, Pu: Double, Mx: Double, My: Double, fcu: Double, fy: Double, astProvided: Double): BiaxialCheckResult {
+    internal fun checkBiaxialAtActualSteel(type: ColumnType, Pu: Double, Mx: Double, My: Double, fcu: Double, fy: Double, astProvided: Double, barDiameterMm: Double): BiaxialCheckResult {
         val (b, h) = when (type) {
             is ColumnType.Rectangular -> type.width to type.depth
             is ColumnType.Circular -> type.diameter to type.diameter
@@ -459,8 +463,14 @@ class ECPAdvancedColumn : ColumnDesign {
         // Each axis carries axial compression: material factors of ECP 203-2025 3-2-1-2, Eq 3-16-a/b at that axis's design e
         val fx = EcpColumnRules.bendingWithAxialFactors(Pu * 1000.0, abs(Mx) * 1e6, h)
         val fy2 = EcpColumnRules.bendingWithAxialFactors(Pu * 1000.0, abs(My) * 1e6, b)
-        val mx0 = baseDesign.uniaxialMomentCapacity(fcu, fy, b, h, astProvided, Pu, fx.gammaC, fx.gammaS)
-        val my0 = baseDesign.uniaxialMomentCapacity(fcu, fy, h, b, astProvided, Pu, fy2.gammaC, fy2.gammaS)
+        val mx0 = baseDesign.uniaxialMomentCapacity(
+            fcu = fcu, fy = fy, width = b, depth = h, ast = astProvided, pu = Pu,
+            barDiameterMm = barDiameterMm, gammaC = fx.gammaC, gammaS = fx.gammaS
+        )
+        val my0 = baseDesign.uniaxialMomentCapacity(
+            fcu = fcu, fy = fy, width = h, depth = b, ast = astProvided, pu = Pu,
+            barDiameterMm = barDiameterMm, gammaC = fy2.gammaC, gammaS = fy2.gammaS
+        )
         val po = calculateAxialCapacity(fcu, fy, type, b * h, astProvided)
         val alpha = EcpColumnRules.alphaN(if (po > 0) Pu / po else 1.0)
         val factor = if (mx0 > 0 && my0 > 0) {
@@ -536,6 +546,7 @@ class ECPAdvancedColumn : ColumnDesign {
      * @param width  عرض المقطع (mm)
      * @param depth  عمق المقطع (mm)
      * @param totalAs مساحة الحديد الكلية المقدمة (mm²)
+     * @param dPrime المسافة من الوجه إلى مركز ثقل أسياخ الشد (mm) - من هندسة المقطع، لا ثابت
      * @param barConfiguration توزيع الأسياخ (افتراضي: متماثل)
      * @return قائمة بنقاط منحنى التفاعل
      */
@@ -545,11 +556,11 @@ class ECPAdvancedColumn : ColumnDesign {
         width: Double,
         depth: Double,
         totalAs: Double,
+        dPrime: Double,
         barConfiguration: BarConfiguration = BarConfiguration.SYMMETRIC
     ): List<InteractionDiagramPoint> {
         val h = depth
         val b = width
-        val dPrime = COVER + STIRRUP_DIA                            // mm
         val d = h - dPrime                                         // mm to extreme tension steel
         val fsYield = fy / GAMMA_S                                  // MPa
 
@@ -1100,6 +1111,11 @@ class ECPAdvancedColumn : ColumnDesign {
         }
         val Ag = b * h
         val ast = 0.01 * Ag
+        // ASSUMPTION: this path assumes 1 % steel and carries no bar count, so there is no bar diameter to measure d'
+        // from. It uses the largest bar the column engine can pick (25 mm): cover 40 + tie 10 + 12.5 = 62.5 mm, the
+        // largest d' and so the least favourable geometry. The live biaxial check is checkBiaxialAtActualSteel, which is
+        // handed the bars the design actually provided.
+        val dPrime = ColumnSectionGeometry.centroidInsetMm(COVER, STIRRUP_DIA, 25.0)
 
         // ── Generate interaction diagrams for both axes ──
         // BUG FIX: pass actual fcu instead of hardcoded 25.0
@@ -1109,6 +1125,7 @@ class ECPAdvancedColumn : ColumnDesign {
             width = b,
             depth = h,
             totalAs = ast,
+            dPrime = dPrime,
             barConfiguration = BarConfiguration.SYMMETRIC
         )
 
@@ -1119,6 +1136,7 @@ class ECPAdvancedColumn : ColumnDesign {
                 width = h,   // swapped
                 depth = b,
                 totalAs = ast,
+                dPrime = dPrime,
                 barConfiguration = BarConfiguration.SYMMETRIC
             )
         } else {
