@@ -55,4 +55,36 @@ class PlanQuantitiesTest {
         val t = q.compute(state(0 to 0, 1 to 1))
         assertEquals(t.totalBbsSteelKg, t.byDiameter.sumOf { it.weightKg }, 1e-9)
     }
+
+    /**
+     * A plan with a grid and nothing placed has no quantity to total. The page prints a sentence for it
+     * instead of a total row of zeros, so the table has to be able to say which case it is in.
+     */
+    @Test fun `a plan with nothing placed has nothing to total`() {
+        val t = q.compute(PlanState(
+            grid = GridSpec(listOf(5000.0, 5000.0), listOf(4000.0)),
+            columnTypes = listOf(col)
+        ))
+        assertTrue(t.elements.isEmpty())
+        assertTrue(t.byDiameter.isEmpty())
+        assertTrue(t.complete)
+        assertTrue(t.nothingPlaced)
+    }
+
+    /**
+     * A placed type that failed to design is not an empty plan: it has a failure to report, and the page
+     * shows that failure rather than claiming nothing was placed.
+     */
+    @Test fun `a placed type that fails is not an empty plan`() {
+        val bad = col.copy(widthMm = -1.0)
+        val s = PlanState(grid = GridSpec(listOf(5000.0), listOf(4000.0)), columnTypes = listOf(bad))
+            .place(PlanElementKind.COLUMN, "CT1", 0, 0)
+        val t = q.compute(s)
+        assertTrue(t.elements.isEmpty())
+        assertFalse(t.nothingPlaced)
+    }
+
+    @Test fun `one placed element is not an empty plan`() {
+        assertFalse(q.compute(state(0 to 0)).nothingPlaced)
+    }
 }
