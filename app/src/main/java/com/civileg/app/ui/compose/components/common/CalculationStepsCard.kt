@@ -123,6 +123,11 @@ private fun rememberStepLocalizer(): (String) -> String {
         "at water depth" to stringResource(R.string.stp_at_depth),
         "checks passed" to stringResource(R.string.stp_checks_passed),
         "mm²/m; provided" to stringResource(R.string.stp_provided),
+        // A step whose rule is the app's own says so in the reader's language instead of printing English on an Arabic card.
+        "App rule: plan area and proportions are the app's own; no clause fixes them" to stringResource(R.string.stp_app_plan),
+        "App rule: the allowable bearing is the value you entered; no clause number is held for the comparison" to stringResource(R.string.stp_app_bearing_ecp),
+        "App rule: the allowable bearing is the value you entered; no SBC 304 clause number is held for the comparison" to stringResource(R.string.stp_app_bearing),
+        "App rule: the minimum steel governs; its clause is not yet read from the print" to stringResource(R.string.stp_app_min_steel),
         "mm²/m at " to stringResource(R.string.stp_mm2_at),
         "mm spacing" to stringResource(R.string.stp_spacing)
     )
