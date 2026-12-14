@@ -197,7 +197,11 @@ class ECPShearWall : ShearWallDesign {
         // Both rows can only pass, for the same reason: the layout is sized from the ratio the row states.
 
         // ── 5. Boundary element design ────────────────────────────
-        val (beType, beRebar) = designBoundaryElements(input)
+        // The distributed vertical bar is passed in because the tie diameter derives from the LARGEST longitudinal bar
+        // in the section, and on a wall that is often the distributed one, not the concentrated end bar.
+        val boundary = boundaryDesign(input, vertRebar.diameter.toDouble())
+        val beType = boundary.type
+        val beRebar = boundary.rebar
         if (beType != BoundaryElementType.NONE) {
             codeNotes.add(String.format("Boundary element: %s", beType.displayName))
             beRebar?.let {
@@ -209,6 +213,12 @@ class ECPShearWall : ShearWallDesign {
         val (slenderOk, slendernessRatio) = checkSlenderness(input)
         val unassessed = mutableListOf<String>()
         if (flex == null) unassessed.add("Flexure capacity: " + flexReason)
+        if (boundary.tieSpacingMm == null && input.wallType != WallType.ORDINARY) {
+            unassessed.add(
+                "Tie spacing s0 (6-8-3-3-3 د via 6-8-2-3-2 ي): not computed, because the tie diameter field is empty " +
+                    "and the clause's 24 x tie diameter term needs it. Enter a tie diameter, or leave the field at the " +
+                    "prefilled value the page derives from 6-4-7 item ح.")
+        }
         // A Pu above the force at a = Lw leaves the block model with no equilibrium depth. That is not the section being
         // wholly in compression: it is a case this model does not carry, so the check fails with the comparison it can
         // make, instead of a stress state being read into it. The row is the model's own bound, named as a bound.
@@ -385,6 +395,9 @@ class ECPShearWall : ShearWallDesign {
             verticalBarsSizedFromDemand = vertLayout.sizedFromDemand,
             boundaryElementType = beType,
             boundaryElementReinforcement = beRebar,
+            boundaryElementTieDiameterMm = boundary.tieDiameterMm,
+            boundaryElementTieSpacingMm = boundary.tieSpacingMm,
+            boundaryElementTieBasis = boundary.tieBasis,
             shearCapacity = Vn,
             concreteShearCapacity = Vc,
             steelShearCapacity = Vs,
@@ -647,7 +660,7 @@ class ECPShearWall : ShearWallDesign {
      * End-zone (concentrated) vertical steel and ties for ductile walls.
      * ECP 203-2025 6-8-3-3-3; ordinary walls return NONE.
      */
-    override fun designBoundaryElements(input: ShearWallInput): Pair<BoundaryElementType, RebarResult?> {
+    internal fun boundaryDesign(input: ShearWallInput, distributedVerticalDiaMm: Double?): BoundaryDesign {
         InputGuard.notNull("input", input)
         InputGuard.positive("fcu", input.fcu)
         InputGuard.positive("fy", input.fy)
@@ -656,7 +669,7 @@ class ECPShearWall : ShearWallDesign {
 
         // ECP 203-2025 6-8-3 (concentrated end steel, ties) applies to ductile walls only (6-8-3-1).
         // No ECP criterion for ordinary walls was found: nothing is designed or shown for them.
-        if (input.wallType == WallType.ORDINARY) return Pair(BoundaryElementType.NONE, null)
+        if (input.wallType == WallType.ORDINARY) return BoundaryDesign(BoundaryElementType.NONE, null, null, null, null)
 
         val Lw = input.wallLength
         val bw = input.wallThickness
@@ -691,23 +704,60 @@ class ECPShearWall : ShearWallDesign {
         // grade condition. The 8 at 420 steel / 6 at 500 steel split is the beam clause's (6-8-2-3-1 e),
         // not this one: the app applies it here as its own conservative choice, since a spacing tighter
         // than the clause demands is always permitted. The 6 branch is the smaller, tighter spacing.
-        // The tie-diameter rule below is the app's: UNVERIFIED, listed in the patch notes.
-        // The 24 x tie-diameter term is in the clause and is not applied because the tie diameter is not an
-        // input: the value is an upper bound on s0.
+        // All four limits are applied. The 24 x tie-diameter term is the one that needs a diameter, and the diameter
+        // is the user's when he enters one: the page prefills the print's own minimum for a tie - a quarter of the
+        // largest longitudinal bar and not less than 8 mm (6-4-7 item ح), the rule this app already applies to a
+        // column's links - and the field is overridable. When he empties it the spacing is refused rather than
+        // derived, because a spacing that silently drops one of the clause's four terms is a number nobody's rule
+        // produced, and this spacing is drawn and scheduled from here.
+        //
+        // The print nowhere says in words that a wall end follows 6-4-7. The page is applying the only printed
+        // minimum for a tie in the book and names that as its basis rather than presenting it as a wall clause.
+        val largestLongitudinalDia = maxOf(beBarDia, distributedVerticalDiaMm ?: 0.0)
+        val tieDia: Double? = when {
+            input.tieDiameterCleared -> null
+            input.tieDiameterMm != null -> input.tieDiameterMm
+            else -> maxOf(largestLongitudinalDia / 4.0, 8.0)
+        }
+        val tieBasis: String? = if (input.tieDiameterMm == null && tieDia != null) String.format(
+            "Tie diameter %.0f mm is derived, not entered: a quarter of the largest longitudinal bar (%.0f mm), " +
+                "not less than 8 mm (ECP 203-2025 6-4-7 item ح). The print does not state in words that a wall end " +
+                "follows 6-4-7; that is the only printed minimum for a tie in the book, applied here and named as such.",
+            tieDia, largestLongitudinalDia) else null
         val smallerDim = if (input.endZoneLength > 0) min(input.endZoneLength, bw) else bw
         val barDiaTerm = if (input.fy > 420.0) 6.0 * beBarDia else 8.0 * beBarDia
-        val tieSpacing = minOf(barDiaTerm, smallerDim / 2.0, 150.0)
+        // s0 = min(bar-dia term, 24 x tie dia, half the smaller section dimension, 150 mm). Null when the tie diameter
+        // was cleared: the clause's own term cannot be computed, so there is no s0 to print, draw or schedule.
+        val tieSpacing: Double? = tieDia?.let { minOf(barDiaTerm, 24.0 * it, smallerDim / 2.0, 150.0) }
 
         val rebarResult = RebarResult(
             bars = beBarCount,
             diameter = beBarDia.toInt(),
-            spacing = tieSpacing.toInt(),
+            spacing = tieSpacing?.toInt() ?: 0,
             providedArea = provAsBe,
             requiredArea = reqAsBe,
             ratio = provAsBe / reqAsBe
         )
-        return Pair(BoundaryElementType.SPECIAL, rebarResult)
+        return BoundaryDesign(BoundaryElementType.SPECIAL, rebarResult, tieDia, tieSpacing, tieBasis)
     }
+
+    /** The interface entry point: no distributed diameter is known here, so the end bars are the largest longitudinal bar. */
+    override fun designBoundaryElements(input: ShearWallInput): Pair<BoundaryElementType, RebarResult?> {
+        val design = boundaryDesign(input, distributedVerticalDiaMm = null)
+        return Pair(design.type, design.rebar)
+    }
+
+    /**
+     * The concentrated end steel, its tie and the s0 that tie produces. Internal because [designWall] carries the tie
+     * diameter and spacing onto the result: the page prints them and the drawing draws them, and neither may invent one.
+     */
+    internal data class BoundaryDesign(
+        val type: BoundaryElementType,
+        val rebar: RebarResult?,
+        val tieDiameterMm: Double?,
+        val tieSpacingMm: Double?,
+        val tieBasis: String?
+    )
 
     // ══════════════════════════════════════════════════════════════════
     // 5. COUPLING BEAM DESIGN

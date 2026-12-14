@@ -888,6 +888,19 @@
     <string name="wo_fc_cylinder">f\'c (أسطوانة) (MPa)</string>
     <string name="sw_fy">fy (MPa)</string>
     <string name="sw_fyv">fyv (MPa)</string>
+    <string name="sw_hu_label">hu (mm) - اختياري</string>
+    <string name="sw_hu_hint">ارتفاع الدور الصافي hu لقاعدة bw &gt;= hu/10 (6-8-3-2)</string>
+    <string name="sw_hu_error">hu يجب أن يكون أكبر من 0، أو يُترك فارغاً</string>
+    <string name="sw_d_shear_label">d للقص (mm) - اختياري</string>
+    <string name="sw_d_shear_hint">العمق الفعّال d لـ qu = Q/(bw d) (Eq 4-24)</string>
+    <string name="sw_d_shear_error">d يجب أن يكون أكبر من 0 ولا يزيد على طول الحائط، أو يُترك فارغاً</string>
+    <string name="sw_end_bars_label">عدد الأسياخ بكل طرف - اختياري</string>
+    <string name="sw_end_bar_dia_label">قطر سيخ الطرف (mm) - اختياري</string>
+    <string name="sw_end_zone_len_label">طول منطقة الطرف (mm) - اختياري</string>
+    <string name="sw_end_zone_hint">تسليح الطرف المركّز (6-8-3-3-3). بدون هذه الثلاثة لا يُحسب انحناء الحائط المطيل</string>
+    <string name="sw_end_zone_error">أدخل الثلاثة، أو اتركها فارغة</string>
+    <string name="sw_tie_dia_label">قطر الرِباط (mm) - اختياري</string>
+    <string name="sw_tie_dia_hint">الفارغ يعني الحد الأدنى المطبوع للرِباط: ربع أكبر سيخ طولي، وبحد أدنى 8 mm (البند 6-4-7 ح). والمواصفة لا تنص على أن طرف الحائط يتبع 6-4-7؛ هذه الصفحة تطبّق ذلك الحد الأدنى وتسمّيه. ومسح الحقل يرفض تباعد الرِباط بدل تخمينه.</string>
     <string name="sw_cover">الغطاء (مم)</string>
     <string name="sw_coupling_section">كمرة الربط (Coupling)</string>
     <string name="sw_clear_span">البحر الصافي (مم)</string>

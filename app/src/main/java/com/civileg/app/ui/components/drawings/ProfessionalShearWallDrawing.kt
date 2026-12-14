@@ -60,6 +60,18 @@ fun ProfessionalShearWallDrawing(
     horizontalRebar: RebarResult,
     boundaryElementType: BoundaryElementType?,
     boundaryRebar: RebarResult?,
+    /**
+     * The tie the end bars are tied with, and the s0 it produced, both from the engine. Null spacing means the engine
+     * refused s0 (the tie diameter was cleared), and then no tie is drawn: a drawing may not invent the spacing.
+     */
+    tieDiameterMm: Double? = null,
+    tieSpacingMm: Double? = null,
+    /**
+     * The end-zone length the analysis used. The drawing shows this length and nothing else: the 0.12 x Lw that stood
+     * here was a number no analysis produced, and steel drawn inside an invented extent is a second error agreeing
+     * with the first.
+     */
+    endZoneLengthMm: Double? = null,
     couplingBeamResult: CouplingBeamResult?,
     wallType: WallType,
     wallShape: String,
@@ -102,6 +114,9 @@ fun ProfessionalShearWallDrawing(
             width = halfW, height = h - 2 * pad - 50f,
             wallLength = wallLength, totalHeight = totalHeight,
             storyHeight = storyHeight, wallThickness = wallThickness,
+            verticalRebar = verticalRebar, horizontalRebar = horizontalRebar,
+            tieDiameterMm = tieDiameterMm, tieSpacingMm = tieSpacingMm,
+            boundaryElementType = boundaryElementType,
             axialLoad = axialLoad, shearForce = shearForce,
             bendingMoment = bendingMoment, wallType = wallType
         )
@@ -112,6 +127,7 @@ fun ProfessionalShearWallDrawing(
             wallLength = wallLength, wallThickness = wallThickness,
             verticalRebar = verticalRebar, horizontalRebar = horizontalRebar,
             boundaryElementType = boundaryElementType, boundaryRebar = boundaryRebar,
+            tieDiameterMm = tieDiameterMm, endZoneLengthMm = endZoneLengthMm,
             wallShape = wallShape
         )
 
@@ -131,6 +147,9 @@ private fun DrawScope.drawWallElevation(
     left: Float, top: Float, width: Float, height: Float,
     wallLength: Double, totalHeight: Double,
     storyHeight: Double, wallThickness: Double,
+    verticalRebar: RebarResult, horizontalRebar: RebarResult,
+    tieDiameterMm: Double?, tieSpacingMm: Double?,
+    boundaryElementType: BoundaryElementType?,
     axialLoad: Double, shearForce: Double,
     bendingMoment: Double, wallType: WallType
 ) {
@@ -182,18 +201,38 @@ private fun DrawScope.drawWallElevation(
     }
 
     // ── Vertical rebar lines ─────────────────────────────────────
-    val numBars = 5
+    // The bars the engine laid out, at the count it laid out. The fixed five that stood here were a drawing's guess at
+    // a number the design owns, and a sheet that draws steel nobody designed is the defect this elevation was fixed for.
+    val numBars = verticalRebar.bars.coerceAtLeast(2)
     for (i in 0 until numBars) {
         val x = wallLeft + wallW * (i + 1) / (numBars + 1)
         drawLine(C.Bar, Offset(x, wallTop + 10f), Offset(x, wallBottom - 2f), 1.5f)
     }
 
     // ── Horizontal rebar lines (distributed) ────────────────────
-    val hSpacing = storyH / 5f
+    // At the spacing the engine laid out, scaled to the elevation. storyH / 5 was a drawing convention, not a value:
+    // it drew five layers per storey whatever the design said.
+    val pxPerMm = wallH / totalHeight.toFloat()
+    val hSpacing = (horizontalRebar.spacing * pxPerMm).coerceAtLeast(2f)
     var y = wallTop + hSpacing
     while (y < wallBottom - hSpacing) {
         drawLine(C.HorzBar, Offset(wallLeft + 3f, y), Offset(wallLeft + wallW - 3f, y), 1.2f)
         y += hSpacing
+    }
+
+    // ── Ties over the end zone, at the s0 the engine produced ────
+    // Drawn only when the engine computed a spacing: a null means it refused s0 because the tie diameter was cleared,
+    // and a drawing that fills that gap with a guess is how the extent got invented in the first place.
+    if (boundaryElementType != null && boundaryElementType != BoundaryElementType.NONE &&
+        tieSpacingMm != null && tieSpacingMm > 0.0
+    ) {
+        val tieSpacingPx = (tieSpacingMm * pxPerMm.toDouble()).toFloat().coerceAtLeast(3f)
+        val tieStroke = if ((tieDiameterMm ?: 0.0) >= 10.0) 2f else 1.2f
+        var ty = wallBottom - tieSpacingPx
+        while (ty > wallBottom - beH - 0.5f) {
+            drawLine(C.Tie, Offset(wallLeft + 3f, ty), Offset(wallLeft + wallW - 3f, ty), tieStroke)
+            ty -= tieSpacingPx
+        }
     }
 
     // ── Ground / Fixed support ───────────────────────────────────
@@ -283,6 +322,8 @@ private fun DrawScope.drawWallSection(
     horizontalRebar: RebarResult,
     boundaryElementType: BoundaryElementType?,
     boundaryRebar: RebarResult?,
+    tieDiameterMm: Double?,
+    endZoneLengthMm: Double?,
     wallShape: String
 ) {
     val pad = 40f
@@ -343,8 +384,12 @@ private fun DrawScope.drawWallSection(
     }
 
     // ── Boundary element zones ───────────────────────────────────
-    val beLen = if (boundaryElementType != null && boundaryElementType != BoundaryElementType.NONE) {
-        max(drawLw * 0.12f, 30f)
+    // The length the analysis used, and nothing else. 0.12 x Lw stood here: a number the drawing chose that no analysis
+    // produced, with steel drawn inside it. A null extent means the design has no end zone, so none is drawn.
+    val beLen = if (boundaryElementType != null && boundaryElementType != BoundaryElementType.NONE &&
+        endZoneLengthMm != null && endZoneLengthMm > 0.0
+    ) {
+        max((endZoneLengthMm * scale.toDouble()).toFloat(), 6f)
     } else 0f
 
     if (beLen > 0) {
@@ -361,18 +406,24 @@ private fun DrawScope.drawWallSection(
             size = Size(beLen, drawTw)
         )
 
-        // BE tie rectangles
-        val tieSpacing = boundaryRebar?.spacing?.toFloat()?.let { it * scale } ?: 25f
-        val numTies = max(2, (beLen / max(tieSpacing, 10f)).toInt())
-        for (i in 0 until numTies) {
-            val tx = ox + 4f + i * (beLen - 8f) / max(1, numTies - 1)
-            drawRoundRect(
-                color = C.Tie,
-                topLeft = Offset(tx, oy + 3f),
-                size = Size(max(6f, beLen / numTies - 4f), drawTw - 6f),
-                cornerRadius = CornerRadius(3f),
-                style = Stroke(1.2f)
-            )
+        // BE tie rectangles at the s0 the engine produced. A spacing of 0 means it refused s0 (the tie diameter was
+        // cleared), so no tie is drawn rather than a default one: a drawing may not stand in for a number the design
+        // declined to state. The stroke follows the designed tie diameter, not a constant.
+        val tieSpacing = (boundaryRebar?.spacing?.toDouble() ?: 0.0) * scale.toDouble()
+        if (tieSpacing > 0.0) {
+            val tieSpacingPx = max(tieSpacing.toFloat(), 4f)
+            val numTies = max(2, (beLen / tieSpacingPx).toInt())
+            val tieStroke = if ((tieDiameterMm ?: 0.0) >= 10.0) 1.8f else 1.2f
+            for (i in 0 until numTies) {
+                val tx = ox + 4f + i * (beLen - 8f) / max(1, numTies - 1)
+                drawRoundRect(
+                    color = C.Tie,
+                    topLeft = Offset(tx, oy + 3f),
+                    size = Size(max(6f, beLen / numTies - 4f), drawTw - 6f),
+                    cornerRadius = CornerRadius(3f),
+                    style = Stroke(tieStroke)
+                )
+            }
         }
     }
 

@@ -891,6 +891,19 @@
     <string name="wo_fc_cylinder">f\'c (cylinder) (MPa)</string>
     <string name="sw_fy">fy (MPa)</string>
     <string name="sw_fyv">fyv (MPa)</string>
+    <string name="sw_hu_label">hu (mm) - optional</string>
+    <string name="sw_hu_hint">Clear storey height hu for the bw &gt;= hu/10 rule (6-8-3-2)</string>
+    <string name="sw_hu_error">hu must be greater than 0, or left blank</string>
+    <string name="sw_d_shear_label">d for shear (mm) - optional</string>
+    <string name="sw_d_shear_hint">Effective depth d for qu = Q/(bw d) (Eq 4-24)</string>
+    <string name="sw_d_shear_error">d must be greater than 0 and not more than the wall length, or left blank</string>
+    <string name="sw_end_bars_label">End bars per end - optional</string>
+    <string name="sw_end_bar_dia_label">End bar dia (mm) - optional</string>
+    <string name="sw_end_zone_len_label">End zone length (mm) - optional</string>
+    <string name="sw_end_zone_hint">Concentrated end steel (6-8-3-3-3). Without these three the flexure of a ductile wall is not calculated</string>
+    <string name="sw_end_zone_error">Enter all three, or leave all blank</string>
+    <string name="sw_tie_dia_label">Tie dia (mm) - optional</string>
+    <string name="sw_tie_dia_hint">Blank uses the print\'s own minimum for a tie: a quarter of the largest longitudinal bar, not less than 8 mm (6-4-7 item ح). The print does not state that a wall end follows 6-4-7; this page applies that minimum and names it. Clearing the field refuses the tie spacing instead of guessing one.</string>
     <string name="sw_cover">Cover (mm)</string>
     <string name="sw_coupling_section">Coupling Beam</string>
     <string name="sw_clear_span">Clear Span (mm)</string>

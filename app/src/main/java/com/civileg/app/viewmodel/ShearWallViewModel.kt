@@ -58,6 +58,14 @@ data class ShearWallUiState(
     val endBarDiameter: String = "",
     val endZoneLength: String = "",
     val endZoneError: Boolean = false,
+    /**
+     * The tie diameter for the concentrated end bars, in mm. Blank derives the print's own minimum (a quarter of the
+     * largest longitudinal bar, not less than 8 mm, 6-4-7 item ح) and the field is filled with it after the first design,
+     * so what the page shows is what the design used. [tieDiameterTouched] separates "never entered" from "cleared": a
+     * cleared field refuses the tie spacing rather than deriving one behind the user's back.
+     */
+    val tieDiameter: String = "",
+    val tieDiameterTouched: Boolean = false,
     // Results
     val result: ShearWallResult? = null,
     /** The exact input the shown result was calculated from. Drawings and exports use this, never the live text fields. */
@@ -113,6 +121,15 @@ internal fun shearWallPdfResults(state: ShearWallUiState, res: ShearWallResult):
         res.boundaryElementType == com.civileg.app.domain.BoundaryElementType.NONE &&
             state.wallType == WallType.ORDINARY -> resultsMap["Boundary Element"] = "n/a (ordinary wall)"
     }
+    // These rows read the result, so they belong in the results table and not the input table,
+    // which has no result in scope.
+    // The tie the end bars are tied with, and the s0 it produced: the sheet prints the spacing the design
+    // stands behind, and says so in words when it was refused rather than computed.
+    val tieDia = res.boundaryElementTieDiameterMm
+    val tieS = res.boundaryElementTieSpacingMm
+    resultsMap["End-zone ties (6-8-2-3-2 ي)"] = if (tieDia != null && tieS != null)
+        "Φ${"%.0f".format(tieDia)} @ ${"%.0f".format(tieS)} mm" else "not computed: tie diameter cleared"
+    res.boundaryElementTieBasis?.let { resultsMap["Tie diameter basis"] = it }
     resultsMap["Concrete/Story"] = "${"%.3f".format(res.concreteVolumePerStory)} m³"
     // The weight follows the bars the engine selected, and those bars are designed where the wall is designed:
     // the tension-side vertical row above is a design against Mu, and the callout on the sheet is its outcome.
@@ -244,6 +261,10 @@ class ShearWallViewModel @Inject constructor(
         }
     }
 
+    fun updateTieDiameter(value: String) {
+        _uiState.update { it.copy(tieDiameter = value, tieDiameterTouched = true) }
+    }
+
     fun updateClearHeight(value: String) {
         _uiState.update { it.copy(clearHeight = value, clearHeightError = false) }
     }
@@ -326,6 +347,15 @@ class ShearWallViewModel @Inject constructor(
             }
         }
 
+        // The tie diameter: a typed value is used as typed; a field the user emptied is a refusal, not a blank.
+        val tieText = state.tieDiameter.trim()
+        val tieDia: Double? = if (tieText.isEmpty()) null else tieText.toDoubleOrNull()
+        if (tieText.isNotEmpty() && (tieDia == null || tieDia <= 0.0)) {
+            _uiState.update { it.copy(errors = listOf(LocaleHelper.text("قطر الرِباط يجب أن يكون أكبر من 0، أو يُترك فارغاً", "Tie diameter must be greater than 0 mm, or left blank"))) }
+            return
+        }
+        val tieCleared = tieText.isEmpty() && state.tieDiameterTouched
+
         InputGuard.positive("wallLength", wallLen)
         InputGuard.positive("wallThickness", wallThk)
         InputGuard.positive("storyHeight", storyH)
@@ -364,7 +394,9 @@ class ShearWallViewModel @Inject constructor(
                     shearDepth = shearD,
                     endZoneLength = endLen,
                     endBarCount = endCount,
-                    endBarDiameter = endDia
+                    endBarDiameter = endDia,
+                    tieDiameterMm = tieDia,
+                    tieDiameterCleared = tieCleared
                 )
 
                 val domainCode = when (state.designCode) {
@@ -376,7 +408,20 @@ class ShearWallViewModel @Inject constructor(
 
                 val result = withContext(Dispatchers.Default) { designer.designWall(input) }
                 lastInput = input
-                _uiState.update { it.copy(result = result, resultInput = input, calcSnapshot = state.copy(result = null, resultInput = null, calcSnapshot = null, isLoading = false, isExporting = false, errors = emptyList()), isLoading = false, errors = emptyList()) }
+                // The derived tie is written back into the field when the user never entered one, so the number the page
+                // shows is the number the design used rather than a hidden default. A field he cleared stays empty: the
+                // engine refused s0 for it and the page says why.
+                val derivedTie = result.boundaryElementTieDiameterMm
+                    ?.takeIf { tieDia == null && !tieCleared }
+                    ?.let { String.format("%.0f", it) }
+                _uiState.update {
+                    it.copy(
+                        tieDiameter = derivedTie ?: it.tieDiameter,
+                        result = result, resultInput = input,
+                        calcSnapshot = state.copy(result = null, resultInput = null, calcSnapshot = null, isLoading = false, isExporting = false, errors = emptyList()),
+                        isLoading = false, errors = emptyList()
+                    )
+                }
             } catch (e: Exception) {
                 _uiState.update { it.copy(isLoading = false, errors = listOf(e.message ?: "Error")) }
             }

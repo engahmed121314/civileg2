@@ -54,7 +54,21 @@ data class ShearWallInput(
     /** ECP ductile walls: bars in the concentrated steel at EACH end, and their diameter (mm). null = not entered, so the
      *  flexure of a ductile wall does not run. The zone length they are spread over is [endZoneLength] (0 = not entered). */
     val endBarCount: Int? = null,
-    val endBarDiameter: Double? = null
+    val endBarDiameter: Double? = null,
+    /**
+     * The tie diameter (mm) the concentrated end bars are tied with. null = derive it from the print's own minimum for a
+     * tie, a quarter of the largest longitudinal bar and not less than 8 mm (ECP 203-2025 6-4-7 item ح), which is the
+     * rule this app already applies to a column's links. The field is overridable on the page and this value is what it
+     * sends, so a wall designed with a tie the user chose is designed with that tie and not with the default.
+     */
+    val tieDiameterMm: Double? = null,
+    /**
+     * true when the tie diameter field was deliberately emptied. Then the tie spacing s0 is refused rather than derived:
+     * the 24 x tie diameter term of the referred clause cannot be computed without it, and a spacing that silently drops
+     * one of the clause's four terms is a number nobody's rule produced. Refusal, not an upper bound, because the spacing
+     * is drawn and scheduled from here.
+     */
+    val tieDiameterCleared: Boolean = false
 )
 
 // ══════════════════════════════════════════════════════════════
@@ -124,6 +138,14 @@ data class ShearWallResult(
     val basisNotes: List<String> = emptyList(),
     /** true only for engines whose every rule was checked against a code source. Default false: no PASS. */
     val sourceVerified: Boolean = false,
+    /**
+     * The tie the concentrated end bars are tied with, and the s0 spacing it produces. A null spacing means the spacing
+     * was refused (the tie diameter was cleared) rather than computed: the page says why and draws no ties.
+     */
+    val boundaryElementTieDiameterMm: Double? = null,
+    val boundaryElementTieSpacingMm: Double? = null,
+    /** Where the tie diameter came from, in words, when it was not entered by the user. Printed beside the tie. */
+    val boundaryElementTieBasis: String? = null,
     val verdict: ShearWallVerdict =
         if (safetyChecks.any { !it.isSafe }) ShearWallVerdict.FAIL
         else if (!isSafe || !sourceVerified || unassessed.isNotEmpty()) ShearWallVerdict.INCOMPLETE

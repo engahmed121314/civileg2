@@ -218,38 +218,45 @@ fun ShearWallScreen(
             }
 
             item {
-                DesignInputField(uiState.clearHeight, "hu (mm) - optional",
+                DesignInputField(uiState.clearHeight, stringResource(R.string.sw_hu_label),
                     { viewModel.updateClearHeight(it) }, Modifier.fillMaxWidth(),
                     isError = uiState.clearHeightError,
-                    supportingText = if (uiState.clearHeightError) "hu must be > 0, or leave blank"
-                        else "Clear storey height hu for the bw >= hu/10 rule (6-8-3-2)")
+                    supportingText = if (uiState.clearHeightError) stringResource(R.string.sw_hu_error)
+                        else stringResource(R.string.sw_hu_hint))
             }
 
             if (uiState.wallType != WallType.ORDINARY) {
                 item {
-                    DesignInputField(uiState.shearDepth, "d for shear (mm) - optional",
+                    DesignInputField(uiState.shearDepth, stringResource(R.string.sw_d_shear_label),
                         { viewModel.updateShearDepth(it) }, Modifier.fillMaxWidth(),
                         isError = uiState.shearDepthError,
-                        supportingText = if (uiState.shearDepthError) "d must be > 0 and <= Lw, or leave blank"
-                            else "Effective depth d for qu = Q/(bw d) (Eq 4-24)")
+                        supportingText = if (uiState.shearDepthError) stringResource(R.string.sw_d_shear_error)
+                            else stringResource(R.string.sw_d_shear_hint))
                 }
             }
 
             if (uiState.wallType != WallType.ORDINARY && uiState.designCode == "ECP") {
                 item {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        DesignInputField(uiState.endBarCount, "End bars per end - optional",
+                        DesignInputField(uiState.endBarCount, stringResource(R.string.sw_end_bars_label),
                             { viewModel.updateEndZone(count = it) }, Modifier.weight(1f), isError = uiState.endZoneError)
-                        DesignInputField(uiState.endBarDiameter, "End bar dia (mm) - optional",
+                        DesignInputField(uiState.endBarDiameter, stringResource(R.string.sw_end_bar_dia_label),
                             { viewModel.updateEndZone(diameter = it) }, Modifier.weight(1f), isError = uiState.endZoneError)
                     }
                 }
                 item {
-                    DesignInputField(uiState.endZoneLength, "End zone length (mm) - optional",
+                    DesignInputField(uiState.endZoneLength, stringResource(R.string.sw_end_zone_len_label),
                         { viewModel.updateEndZone(length = it) }, Modifier.fillMaxWidth(),
                         isError = uiState.endZoneError,
-                        supportingText = if (uiState.endZoneError) "Enter all three, or leave all blank"
-                            else "Concentrated end steel (6-8-3-3-3). Without these three the flexure of a ductile wall is not calculated")
+                        supportingText = if (uiState.endZoneError) stringResource(R.string.sw_end_zone_error)
+                            else stringResource(R.string.sw_end_zone_hint))
+                }
+                item {
+                    // The tie the end bars are tied with. Blank derives the print's own minimum; a cleared field refuses
+                    // the spacing, which is why the hint says so rather than leaving the field looking harmless.
+                    DesignInputField(uiState.tieDiameter, stringResource(R.string.sw_tie_dia_label),
+                        { viewModel.updateTieDiameter(it) }, Modifier.fillMaxWidth(),
+                        supportingText = stringResource(R.string.sw_tie_dia_hint))
                 }
             }
 
@@ -427,9 +434,22 @@ fun ShearWallScreen(
                     item {
                         ResultCard(isSafe = be.ratio >= 1.0) {
                             DesignResultRow("End bars (each end)", "${be.bars}Φ${be.diameter}")
-                            DesignResultRow("Ties spacing s0 (upper bound - tie dia not clause-defined)", "${be.spacing} mm")
+                            // s0 is a computed spacing now, not an upper bound: all four terms of the referred clause are
+                            // applied, and the tie diameter it needs is either the user's or the print's own minimum.
+                            val tieDia = result.boundaryElementTieDiameterMm
+                            val tieS = result.boundaryElementTieSpacingMm
+                            DesignResultRow(
+                                "Ties (6-8-2-3-2 ي)",
+                                if (tieDia != null && tieS != null) "Φ${"%.0f".format(tieDia)} @ ${"%.0f".format(tieS)} mm"
+                                else "not computed: tie diameter cleared"
+                            )
                             DesignResultRow("As Provided", "${"%.0f".format(be.providedArea)} mm²")
                             DesignResultRow("As min (0.2% Ac)", "${"%.0f".format(be.requiredArea)} mm²")
+                        }
+                    }
+                    result.boundaryElementTieBasis?.let { basis ->
+                        item {
+                            AppText(basis, style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
@@ -692,6 +712,11 @@ private fun ShearWallSheet(uiState: ShearWallUiState, result: ShearWallResult) {
             horizontalRebar = result.horizontalReinforcement,
             boundaryElementType = result.boundaryElementType,
             boundaryRebar = result.boundaryElementReinforcement,
+            tieDiameterMm = result.boundaryElementTieDiameterMm,
+            tieSpacingMm = result.boundaryElementTieSpacingMm,
+            // The extent the analysis used, not a drawing convention: the end zone the engine took, which is the entered
+            // length capped at the wall thickness, and the wall thickness when none was entered.
+            endZoneLengthMm = if (inp.endZoneLength > 0.0) minOf(inp.endZoneLength, inp.wallThickness) else inp.wallThickness,
             couplingBeamResult = result.couplingBeamResult,
             wallType = inp.wallType,
             wallShape = snap.wallShape,
