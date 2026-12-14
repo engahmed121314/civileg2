@@ -4,6 +4,7 @@ import com.civileg.app.domain.drawing.SheetPaper
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 /**
  * The column sheet is a piece of paper.
@@ -33,15 +34,27 @@ class ColumnSheetPaperTest {
         return out
     }
 
-    private fun dxf(): String = DxfExporter().renderToString(
-        ElementDxfDrawings.columnSheet(
-            title = "COLUMN RECTANGULAR",
-            widthMm = 300.0, depthMm = 300.0, heightMm = 3000.0,
-            coverMm = 40.0, barDiaMm = 12.0, barCount = 8,
-            tieDiaMm = 10.0, tieSpacingMm = 180.0, fyMpa = 420.0,
-            reviewNotes = listOf("REVIEW ONLY - NOT A FABRICATION DETAIL")
+    /**
+     * The sheet as exported text, and the same text on disk.
+     *
+     * A red on this sheet used to say only that a number was wrong: the DXF was built in memory and thrown away, so
+     * nobody could look at the drawing that produced it without a round trip. It is written next to the report the way
+     * [FlatSlabDxfSheetTest] already writes its panel, so the next red carries its own evidence in the artifact.
+     */
+    private fun dxf(): String {
+        val dxf = DxfExporter().renderToString(
+            ElementDxfDrawings.columnSheet(
+                title = "COLUMN RECTANGULAR",
+                widthMm = 300.0, depthMm = 300.0, heightMm = 3000.0,
+                coverMm = 40.0, barDiaMm = 12.0, barCount = 8,
+                tieDiaMm = 10.0, tieSpacingMm = 180.0, fyMpa = 420.0,
+                reviewNotes = listOf("REVIEW ONLY - NOT A FABRICATION DETAIL")
+            )
         )
-    )
+        File("build/reports/tests/dxf").mkdirs()
+        File("build/reports/tests/dxf/column-sheet.dxf.txt").writeText(dxf)
+        return dxf
+    }
 
     @Test
     fun `the sheet states a standard plot scale`() {
