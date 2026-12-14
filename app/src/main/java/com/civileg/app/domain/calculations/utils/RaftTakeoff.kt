@@ -21,8 +21,43 @@ object RaftTakeoff {
         return RcDevelopmentLength.ecpTensionLap(ld, null, null)
     }
 
+    /** The cut of one straight bar of a raft strip: the pieces it is cut into, the lap at each joint, the cutting length and
+     *  where the joints fall along the bar. One call answers for the bar schedule and for the drawing, so a sheet cannot show
+     *  one splice count while the schedule prices another: [bbs] prints the pieces and the tonnage from this, and the raft sheet
+     *  draws its joint marks and prints its STOCK line from the same function. */
+    data class Cut(
+        /** Pieces one bar is cut into. 1 = the bar fits the stock and there is no joint. */
+        val pieces: Int,
+        /** Length of one piece: the stock length, or the whole bar when it is cut into one piece. */
+        val segmentMm: Double,
+        /** The lap at each joint, from the code lap rule. Stated even for one piece, so a sheet can name the rule it used. */
+        val lapMm: Double,
+        /** Cutting length of one whole bar: the required length plus a lap at each joint. */
+        val cutLengthMm: Double,
+        /** Joint positions in mm from the start of the bar, one per joint. Empty when the bar is cut into one piece. */
+        val jointsMm: List<Double>
+    )
+
+    /** The cut of one bar that must cover [lenMm], from the stock length the user entered and the code lap rule.
+     *  Null when the cut cannot be stated: no stock length, a bar that is not a length, or no lap rule for the selected code.
+     *  Never a default stock length: a length nobody gave is not assumed. */
+    fun barCut(lenMm: Double, diaMm: Double, input: RaftFoundationEngine.Input): Cut? {
+        val stock = input.stockLengthMm ?: return null
+        if (lenMm <= 0.0 || stock <= 0.0) return null
+        val lap = lapMm(input, diaMm) ?: return null
+        val pieces = ceil(lenMm / stock).toInt().coerceAtLeast(1)
+        return Cut(
+            pieces = pieces,
+            segmentMm = if (pieces == 1) lenMm else stock,
+            lapMm = lap,
+            cutLengthMm = lenMm + (pieces - 1) * lap,
+            // Segments of one stock length end to end, so a joint sits at every whole multiple of the stock.
+            jointsMm = (1 until pieces).map { it * stock }
+        )
+    }
+
     fun bbs(input: RaftFoundationEngine.Input, res: RaftFoundationEngine.Result): List<BbsEntry> {
-        val stock = input.stockLengthMm ?: return emptyList()
+        if (input.stockLengthMm == null) return emptyList()
         val rows = ArrayList<BbsEntry>()
         res.strips.forEach { s ->
             val total = if (s.axis == RaftFoundationEngine.Axis.X) input.raftWidthMm else input.raftLengthMm
@@ -31,13 +66,11 @@ object RaftTakeoff {
             listOf("B" to s.bottom, "T" to s.top).forEach { (layer, r) ->
                 val n = RaftFoundationEngine.barCount(r, s.bandWidthMm)
                 if (n > 0) {
-                    val lap = lapMm(input, r.barDiameter) ?: return emptyList()
-                    val pieces = ceil(len / stock).toInt().coerceAtLeast(1)
-                    val cutLength = len + (pieces - 1) * lap
+                    val cut = barCut(len, r.barDiameter, input) ?: return emptyList()
                     rows += BbsEntry(
                         memberMark = "RAFT", barMark = "$mark-$layer", diameter = r.barDiameter.toInt(), shapeCode = 0,
-                        count = n * pieces, lengthA = if (pieces == 1) len else stock,
-                        totalLengthPerBar = cutLength, totalWeightKg = n * barKg(r.barDiameter, cutLength)
+                        count = n * cut.pieces, lengthA = cut.segmentMm,
+                        totalLengthPerBar = cut.cutLengthMm, totalWeightKg = n * barKg(r.barDiameter, cut.cutLengthMm)
                     )
                 }
             }
