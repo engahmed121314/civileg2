@@ -1,5 +1,102 @@
 # Clause log (R4)
 
+## Reading a numeral reference out of the ECP 203-2025 print
+
+This printing sets every numeral reference with its segments in reverse order.
+A reference the print sets as ٢٨-٤ is Eq 4-28. A heading the print sets as
+٥-١-٢-٢-٤ is clause 4-2-2-1-5. A footer the print sets as صفحة رقم: ٧٣-٤ is
+printed page 4-73 of chapter 4. Digits inside a segment keep their order; only
+the order of the segments reverses, so 4-73 sets as ٧٣-٤ and never as ٣٧-٤.
+
+The print's own Latin equation tags are the same numbers un-reversed, and they
+are the check. Printed 4-22 carries the running-text reference (٣٥-٤) in the
+sentence for the alpha = 45 degree case, with the tag Eq.[4-36] a few lines
+above it, so one page shows both forms of the same convention.
+
+What this means for a cite written from this print:
+
+- A clause, table, equation, figure or page number copied off the print without
+  reversing its segments is wrong, and wrong in the plausible way: each segment
+  is a valid number on its own, so the cite looks like a real clause.
+- A reference whose segments are equal, such as (٤-٤) for Table 4-4, reads the
+  same either way and cannot be used to test the rule.
+- The Latin Eq.[4-nn] tags are un-reversed and are quoted as they stand.
+- A page number is read from the footer, where the chapter is the last segment:
+  صفحة رقم: ٧٣-٤ is printed page 4-73.
+
+Verified on this print against the chapter 4 footers, the table captions
+(Table 4-4 on printed 4-19, Table 4-13), the clause headings on printed 4-19,
+4-21 and 4-23, and the in-body cross-references on printed 4-21 and 4-22.
+
+ECP 203-2025 rows and this rule read from the sixth-update print held for this
+build (445 scanned pages, no text layer), accessed **2026-12-09**. That date
+covers the ECP rows only; the ASCE and SBC batches carry their own access dates
+in their sections below.
+
+All rows in the ASCE 7-16 batch below accessed: **2026-11-19**.
+| CO-13 | Chapter 6 (التحليل الإنشائي) has no column shear clause: 6-4 (الأعمدة) covers axial, minimum eccentricity, short columns, slenderness 6-4-5 and biaxial bending 6-4-6, and never shear. Shear at the ultimate limit state is 4-2-4: nominal shear q_u = Q_u/(b·d) Eq [4-24]; concrete q_cu(uncracked) = 0.16√(f_cu/γ_c) Eq [4-29] and q_cu(cracked) = 0.12√(f_cu/γ_c) Eq [4-30]; under axial compression both are multiplied by δ_c = 1 + 0.07 (P_u/A_c) <= 1.5 Eq [4-31], under tension by δ_t = 1 - 0.3 (P_u/A_c) Eq [4-32]; shear reinforcement q_su = q_u - q_cu(cracked) Eq [4-33]. q_umax = 0.70√(f_cu/γ_c) Eq [4-27], Table 4-3, the maximum shear-stress limit - a different quantity, under a different equation, from the torsion-neglect threshold logged as CO-13b | 4-17 to 4-21 | Verified (primary), read on the scan. 4-2-4 is written for beams; Eq [4-31] is the clause's own axial-force factor, which is what makes it the clause that would govern a column - applying a beam clause to a column section is a reading, and the page says so |
+| CO-13b | Torsion-neglect threshold, a distinct quantity from CO-13's q_umax and from the same clause: the torsional shear stress below which torsion may be neglected is tabulated in Table 4-4 against f_cu (N/mm²) 20, 25, 30, 35, 40, 50, 60 as q_umax (N/mm²) 0.22, 0.25, 0.27, 0.29, 0.31, 0.34, 0.38, per Eq [4-28]. Caption: جدول (٤-٤) قيم إجهادات القص القصوى الناتجة عن عزوم لي والتي يمكن إهمال تأثيرها طبقاً للمعادلة (٢٨-٤). The row is 0.06√(f_cu/γ_c) tabulated - arithmetic on the printed values, not a printed statement: six of seven cells round exactly, f_cu = 50 prints 0.34 where 0.346 rounds to 0.35. Table 4-4 is not a limit on q_u, on q_cu, or on any design shear stress, and must not be cited as one | Printed 4-19, caption, header row and all seven columns read at magnification | Verified (primary). The table's row label q_umax is the torsional stress symbol, not Eq [4-27]'s q_umax: the two share a symbol and nothing else |
+
+## Reading the ECP print
+
+### Entering a dashed clause group
+
+The segments of a dashed group are read from the group's right end to its left.
+The first segment of the clause is the rightmost one. When the print cites a
+group inside running text it wraps it in parentheses whose opening paren sits
+immediately to the LEFT of the last segment, next to the words that introduce
+the reference, and whose closing paren follows the first segment on its right.
+The group is therefore entered at the right end and read leftward.
+
+Reading it left to right returns the segments in reverse order, and the result
+still looks like a clause, which is why it survives review. Two checks settle
+the entry direction without counting anything:
+
+- **The chapter digit identifies the start.** A chapter 6 clause begins with ٦
+  and a chapter 4 clause with ٤. Whichever end of the group carries the chapter
+  digit is the first segment. A group that appears to begin with a small number
+  and end with the chapter digit was read from the wrong end.
+- **The punctuation travels with the group's end.** If the opening paren is to
+  the left of the leftmost glyph, the group is being read backwards.
+
+A group whose segments are all equal, such as (٤-٤), reads the same either way
+and cannot be used to test either check.
+
+### Identifying a digit inside a group
+
+Width does not identify an Arabic-Indic digit. ٢ and ٤ are both narrow, a
+parenthesis is narrow too, and at page scale all three are a few pixels wide.
+Width tells a digit from a dash; it does not tell one digit from another. The
+digit is settled by component analysis against a known instance of the same
+digit on the same page at the same size:
+
+1. Take the whole group in one crop at native scan resolution, with the page
+   footer in frame, so the crop carries its own page label.
+2. Threshold the crop, flood fill at eight connections, and keep the components
+   whose bounding-box height matches the line's digit class. A paren is taller
+   than a digit at the same size, which is how parens, digits and dashes
+   separate without reading any of them.
+3. Sort the components by horizontal position and record each bounding box. The
+   segment structure falls out: the wide components are the digits and the
+   narrow ones between them are the dashes.
+4. Identify a digit by matching its bitmap against an instance of the same digit
+   printed on the same page at the same size, never by its shape in isolation.
+   In this print ٢ has a symmetric top bar with a tapering tail and ٤ has an open
+   top bar with a separate stroke; those descriptions are close enough to be
+   confused at small size, so the match decides and the description only
+   confirms.
+5. Record the reading with the page it came from. A digit read this way is read
+   once; a digit read off a page view is read again by the next lane, and one of
+   those reads will disagree.
+
+### Before calling a sub-item absent
+
+A clause does not end where a page ends. Before recording that a clause has no
+sub-item, find where the clause actually ends: the next heading of the same rank,
+or the running text that follows it. Sub-items hide at page breaks, and a
+line-by-line absence measured on the page where the clause begins is an absence
+claim about the clause, not about the page. State the extent that was searched
+with the absence.
 Every formula or limit used by a new golden vector is recorded here **before**
 the test is written. The official ASCE 7-16 text is paywalled and was not
 opened; the sources below are public reproductions or engineering publications
@@ -457,7 +554,7 @@ on the page; the PDF page is the printed page + 25. Every row below was read off
 | SE-01 | Table 8-3, spectrum Type (1) — subsoil classes A to E with S / TB / TC / TD: A 1.0 / 0.05 / 0.25 / 1.2; B 1.35 / 0.05 / 0.25 / 1.2; C 1.5 / 0.10 / 0.25 / 1.2; D 1.8 / 0.10 / 0.30 / 1.2; E 1.6 / 0.05 / 0.25 / 1.2. The sentence above the table says the values of S, TB, TC and TD are taken for soil types A, B, C, D & E as given in Table 8-3 | 123 | Verified (primary), read on the page image. The engine's A-D rows already matched the table. Class E was refused by a message saying the code stops at D, which this page contradicts; the refusal and the message both came out, and E now computes from its own row |
 | SE-02 | Table 8-3, spectrum Type (2) — A 1.0 / 0.15 / 0.4 / 2.0; B 1.2 / 0.15 / 0.5 / 2.0; C 1.15 / 0.20 / 0.6 / 2.0; D 1.35 / 0.20 / 0.8 / 2.0; E 1.4 / 0.15 / 0.5 / 2.0 | 123 | Verified (primary). Implemented as the seismic page's spectrum-type input, with Type (1) as the default so every earlier result is unchanged; the result carries the type it was computed on and the DXF subtitle prints it beside the code and the zone |
 | SE-03 | 8-4-2-1 (printed p. 120): every structure in the Republic is designed with the spectrum of Figure 8-2, using Type (1) for all zones and Type (2) for the coastal strip within 40 km of the Mediterranean; the Red Sea coast south of Safaga up to 40 km inland is designed for ag not less than 0.15 g | 120 | Verified (primary). The page now offers the choice this clause describes: Type (1) is the default and is the right column for every zone the page offers, and Type (2) is the engineer's statement about a coastal site, never inferred by the app from a city name |
-| SE-04 | Table 8-4, correction damping factors η and ηv by structural system — welded steel 1.20 / 1.00; riveted or bolted steel 1.05 / 0.75; reinforced concrete 1.00 / 0.70; prestressed concrete 1.05 / 0.75; reinforced masonry walls 0.95 / 0.65. η is defined against the horizontal response spectrum and ηv against the vertical one | 123 | Verified (primary). η belongs to the horizontal ELASTIC spectrum Se (Eqs 8-2 to 8-5, p. 122) and ηv to the elastic VERTICAL spectrum Sve (Eqs 8-6 to 8-9, p. 124, Table 8-5 parameters); the horizontal DESIGN spectrum Sd the base shear is computed from (Eqs 8-11 to 8-14, p. 125) carries no damping factor. The page computes neither elastic spectrum, and the result now says so. Conflict in the print, reported and not resolved in the engine: Figure 8-2's Type (2) legend (p. 121) prints ηv where the equation set uses η |
+| SE-04 | Table 8-4, correction damping factors η and ηv by structural system — welded steel 1.20 / 1.00; riveted or bolted steel 1.05 / 0.75; reinforced concrete 1.00 / 0.70; prestressed concrete 1.05 / 0.75; reinforced masonry walls 0.95 / 0.65. η is defined against the horizontal response spectrum and ηv against the vertical one | 123 | Verified (primary). η belongs to the horizontal ELASTIC spectrum Se (Eqs 8-2 to 8-5, p. 122) and ηv to the elastic VERTICAL spectrum Sve (8-4-2-3, Eqs 8-6 to 8-9, p. 124, Table 8-5 parameters); the horizontal DESIGN spectrum Sd the base shear is computed from (Eqs 8-11 to 8-14, p. 125) carries no damping factor. The page DOES compute Se: it takes the elastic upper bound on the design displacement ds from it (8-4-2-2), so eta enters that one number and the result says so, while Sve and ηv are not computed. Figure 8-2 (p. 121) is the HORIZONTAL elastic spectrum - its caption reads منحنى طيف التجاوب الأفقي المرن, Type (1) is used for all regions of the Republic and Type (2) for the coastal strip of the Mediterranean - and its panels label the plateau 2.5 a_g S γ_I and the T = 0 level a_g S γ_I: gamma_I, the importance factor, with eta left out of the figure altogether. This row earlier recorded the Type (2) label as ηv and called it a conflict in the print; read again at 300 dpi the label is γ_I, so that was gamma with its subscript I taken at page resolution for an eta with a subscript v, and there is no conflict. Type (1) and Type (2) are the horizontal spectrum types of Table 8-3; Table 8-5 carries its own Type (1) and Type (2) rows for the vertical spectrum (a_vg/a_g 0.45 and 0.90), which is where the two got mixed |
 | SE-05 | Table 8-2(a), the seismic zones of the Republic with their design ground acceleration ag: zone 1 0.10 g, zone 2 0.125 g, zone 3 0.15 g, zone 4 0.20 g, zone 5(a) 0.25 g, zone 5(b) 0.30 g. Table 8-2(b) maps each governorate and city to a zone, and Figure 8-1 is the map they come from | 116 (table), 119 (cities), 118 (map) | Verified (primary). The engine held all six values correctly and cited them to Table 8-1 and to the lecture note; the table is 8-2(a). Citation corrected, no value changed |
 | SE-06 | Table 8-9 in clause 8-7-6, importance categories and factors gamma_I: Group I 1.40 (must stay operational during and after the earthquake, major public importance: hospitals, fire stations, power stations, police, emergency centres, communications), Group II 1.20 (collapse would cost lives: schools, gathering halls, places of worship, cultural centres, tanks, chimneys, silos), Group III 1.0 (ordinary structures), Group IV 0.80 (little public importance: agricultural and temporary structures) | 149 | Verified (primary). The engine held 1.40 / 1.20 / 1.00 / 0.80 correctly and cited the lecture note; the source is Table 8-9. Citation corrected, no value changed |
 | SE-07 | Annex (8-B), Eq. B-1: T1 = Ct H^0.75, in seconds, H in metres above the foundation level, for structures up to 60.0 m in height, with Ct = 0.085 steel frames resisting moments, 0.075 reinforced concrete frames with moment-resisting beams and columns, 0.050 all other structures. Method 3 of the same annex is the Rayleigh formula (Eq. B-2), whose result must not exceed 1.2 times the B-1 value | 156 (B-1 and the Ct values), 157 (B-2 and the 1.2 cap) | Verified (primary). The three Ct values the engine holds are the code's own, and it cited them to the lecture note. The 60.0 m limit was never stated: the page applied B-1 at any height, and now the result carries a note above 60.0 m, with no replacement period invented. The Rayleigh route and the 1.2 cap are not implemented |
@@ -483,3 +580,17 @@ were the citation alone; the fourth carried a rule, so the rule was checked befo
 | ID | Clause / value | Printed page | Status |
 |---|---|---|---|
 | CO-TIE-1 | 6-8-2-2-3 (أ): the hoop spacing inside the confined length is the least of eight times the smallest longitudinal bar at a 420 grade or six times it at a 500 grade, 24 times the tie diameter, half the smaller column dimension, and 150 mm; the first hoop at half that spacing from the beam-column face, and elsewhere not more than twice it and not more than 200 mm | not cited here: the printed pages of this clause sit in the 6-84 to 6-87 stretch whose four footers are still unsettled, so the clause number is given without a page | Verified against the clause lane's item-level reading of the print (10 December, 600 dpi, digit-reversal rule applied, checked against the neighbouring headings). The rule in the KDoc matches that reading term for term, including the first hoop and the elsewhere spacing, so only the citation changed and no value moved. One consequence recorded: the 500-grade branch becomes unreachable from the column page once the ECP column fy refusal (4-2-1-5 item ٤) lands, because that refusal rejects any grade above 420 before the detailing is formed; the branch stays for a direct caller |
+
+
+## Tank cover batch — ECP 203-2025 scan (read 2026-12-08)
+
+Locators for this batch are in `ECP_203_2025_SCAN_OFFSETS.md` (chapter 2 = PDF 28 + p,
+chapter 4 = PDF 80 + p, chapter 6 = PDF 191 + p, each anchored on a contents page and on
+a page folio).
+
+| ID | Clause / value | Page | Status |
+|---|---|---|---|
+| T-01 | Table 2-21 متطلبات الخرسانة المسلحة والخرسانة سابقة الإجهاد التي تتعرض للصدأ الناتج من الكربنة. Five rows keyed by الظروف البيئية المحيطة, each giving max w/c, min cement content (kg/m³), min characteristic strength (N/mm²) and min cover (mm). Covers, in row order: 20 / 25 / (35) 45 / (35) 45 / (40) 50. The bracketed value is the normal-concrete cover and the second is the prestressed cover, per the table's own footnote. A water tank sits in the third row, بلل شبه مستمر ونادر الجفاف, at 35 mm for normal concrete | 2-32 | Verified (primary) on the page image. Read row by row |
+| T-02 | Table 4-13 الحد الأدنى لسمك الغطاء الخرساني. Four rows keyed by the exposure condition of the tension surface (الأول to الرابع), each giving cover for elements generally and, separately, for الحوائط والبلاطات المصمتة (walls and solid slabs), at fcu ≤ 25 and fcu > 25. For walls: 20/20, 25/20, 30/25, 40/35. Footnote: the cover is in no case less than the largest bar diameter in use. The pairs are read with the higher value in the fcu ≤ 25 column, because cover cannot fall as the grade falls, and that reading agrees with the engine's existing 30/25 rule for walls | 4-72 | Verified (primary) on the page image |
+| T-03 | The durability cover and the crack-control cover apply at once, so the greater governs: clause 4-3-2-4 requires the cover not to fall below Table 4-13 (and not below the largest bar), while §2-4-3-4-7 requires it not to fall below Tables 2-21 to 2-23 for the exposure condition. Neither table overrides the other | 2-30 and 4-72 | Verified (primary) on both page images |
+| T-04 | Table 4-11 تقسيم عناصر المنشآت حسب تعرض أسطح الشد بها للعوامل البيئية. This is the table that DEFINES the four exposure classes used by Tables 4-12, 4-13, 4-14 and 4-15. الأول: tension surfaces protected (interior elements of ordinary buildings; elements permanently submerged below water that carries no harmful substance or permanently dry; final roofs well insulated against damp and rain). الثاني: tension surfaces unprotected (all structures in the open such as bridges and roofs not well insulated; class-one structures next to beaches; elements whose surfaces are exposed to damp because they cannot be kept away from it, such as open slabs or garages). الثالث: tension surfaces exposed to harmful agents (elements exposed to a high moisture ratio; elements exposed to repeated saturation; **خزانات المياه, water tanks**; structures exposed to vapours, gases and chemicals of no severe effect). الرابع: tension surfaces exposed to agents with certain harmful effects causing steel corrosion (vapours and gases containing chemicals and the like; other tanks, sewers and structures exposed to sea water) | 4-68 | Verified (primary) on the page image. A water tank is placed in class الثالث by item (ج) of that class, in the print's own words, so the tank page's exposure class is read off the print rather than chosen |
