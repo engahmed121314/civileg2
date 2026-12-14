@@ -1604,11 +1604,14 @@ class SBCAdvancedBeam {
     /**
      * فحص طول التثبيت حسب SBC 304 البند 25.4
      *
-     * يتبع ACI 25.4.2 مع تعديلات SBC:
-     * - للأسياك المجلفنة (Galvanized): زيادة 10% في طول التثبيت
-     * - للبيئة المالحة: طول تثبيت أكبر
+     * يتبع ACI 25.4.2 كما هو مطبق في SBCBeam.calculateDevelopmentLength:
      *
-     * Ld = (fy × ψt × ψe × ψs) / (1.7 × λ × √(fc')) × db × galvanizeFactor
+     * Ld = (fy × min(ψt × ψe, 1.7)) / (k × λ × √(fc')) × db
+     *
+     * The bars are uncoated, because this function has no coating input and both calls below pass
+     * CoatingType.UNCOATED: psi_e = 1.0 and no coating factor is applied. The 1.1 that used to be multiplied in
+     * here, and printed as "Galv: x1.1", was the galvanised factor applied to a bar the same function had just
+     * declared uncoated. A coating selector is a separate row; until it exists there is nothing to apply.
      *
      * @param result نتيجة التسليح
      * @param fcPrime مقاومة الأسطوانة (MPa)
@@ -1639,12 +1642,8 @@ class SBCAdvancedBeam {
             coating = CoatingType.UNCOATED
         )
 
-        // طول التثبيت للأسياك المجلفنة (SBC 304 §25.4)
-        val ldBottomGalv = ldBottom * 1.1  // 10% زيادة للمجلفن
-        val ldTopGalv = ldTop * 1.1
-
-        // نستخدم القيمة الأكبر
-        val ldRequired = maxOf(ldBottomGalv, ldTopGalv)
+        // Both bars are uncoated (see the KDoc): the longer of the two is the requirement, with no coating factor.
+        val ldRequired = maxOf(ldBottom, ldTop)
 
         // الطول المتاح
         val availableLength = span * 1000.0 / 2.0  // mm (نصف البحر)
@@ -1654,8 +1653,8 @@ class SBCAdvancedBeam {
             requiredLength = ldRequired,
             availableLength = availableLength,
             isSafe = isSafe,
-            codeReference = "SBC 304: Section 12 (Ld_bot=${"%.0f".format(ldBottom)}mm, " +
-                    "Ld_top=${"%.0f".format(ldTop)}mm, Galv: ×1.1, " +
+            codeReference = "SBC 304-CR-18 25.4.2 (Ld_bot=${"%.0f".format(ldBottom)}mm, " +
+                    "Ld_top=${"%.0f".format(ldTop)}mm, uncoated: no coating factor, " +
                     "Ld_req=${"%.0f".format(ldRequired)}mm)"
         )
     }

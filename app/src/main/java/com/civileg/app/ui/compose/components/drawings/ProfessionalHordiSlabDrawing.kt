@@ -77,7 +77,8 @@ fun ProfessionalHordiSlabDrawing(
     InputGuard.positive("toppingThickness", toppingThickness)
     InputGuard.positive("cover", cover)
 
-    val codeLabel = designCode.version
+    // The header is one line in a fixed band: the code family only, never the long form with its qualifier.
+    val codeLabel = designCode.shortLabel
     val cfg = drawingDimensionsConfig()
 
     Canvas(modifier = modifier.fillMaxWidth().fillMaxSize()) {
@@ -270,10 +271,21 @@ private fun DrawScope.drawHordiHeader(
 ) {
     val hBg = Color(0xFF263238)
     drawRect(color = hBg, topLeft = Offset(0f, 0f), size = Size(W, cfg.headerHeight))
+    // One line, a fixed band, a canvas narrower than the sentence: fit the type to the band instead of letting the
+    // title run off both edges, which is what a fixed size did on a phone-width canvas.
+    val title = "HORDI (ONE-WAY RIBBED) SLAB STRUCTURAL DETAIL  |  $codeLabel"
+    val titlePaint = android.graphics.Paint().apply {
+        textSize = cfg.headerTextSize
+        isFakeBoldText = true
+        isAntiAlias = true
+    }
+    val available = (W - 2f * cfg.margin).coerceAtLeast(1f)
+    val measured = titlePaint.measureText(title)
+    val titleSize = if (measured > available) cfg.headerTextSize * (available / measured) else cfg.headerTextSize
     drawTextAnnotated(
-        "HORDI (ONE-WAY RIBBED) SLAB STRUCTURAL DETAIL  |  $codeLabel",
+        title,
         W / 2f, cfg.headerHeight * 0.65f,
-        textColor, cfg.headerTextSize, center = true, bold = true
+        textColor, titleSize, center = true, bold = true
     )
     drawTextAnnotated(
         "ECP 203 §6.3 | ACI 318 §8.13 (Joist Construction) | SBC 304 §8",
@@ -391,8 +403,10 @@ private fun DrawScope.drawHordiPlanView(
 
     // ── Rebar Callout Tag ─────────────────────────────────────────────────
     val tagY = pY + drawWidth * 0.75f
+    // The span dimension and its label sit just under the outline (line at +4, text below it), so this callout
+    // starts clear of them instead of printing on top of the dimension text.
     drawTextAnnotated("Ribs: ${ribBottomCount}Ø${ribBottomDia.toInt()} Bottom",
-        pX + drawSpan / 2f, pY + drawWidth + 40f,
+        pX + drawSpan / 2f, pY + drawWidth + 76f,
         barBottomColor, cfg.annotationTextSmall, center = true, bold = true)
 
     // ── Dimensions ────────────────────────────────────────────────────────

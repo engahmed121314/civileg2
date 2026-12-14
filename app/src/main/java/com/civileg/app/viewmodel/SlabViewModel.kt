@@ -278,13 +278,21 @@ class SlabViewModel @Inject constructor(
     }
 
     fun exportToPdf(context: android.content.Context, onComplete: (java.io.File?) -> Unit) {
-        val res = _result.value ?: return
-        if(res.type == CalculatorEngine.SlabType.HOLLOW_BLOCK && !res.engineeringAcceptance) {
-            _error.value = "Hordi construction export unavailable: material, serviceability and detailing qualification incomplete."
+        // A design that is drawn on the screen must produce its sheet. The hordi acceptance flag cannot be true on
+        // this engine's hordi path - serviceabilityAssessed is set false there because the 50 mm topping is an assumed
+        // input - so gating the export on it refused every hordi design the page could produce, and one English
+        // sentence in a snackbar was the whole explanation. The items that are not complete are printed on the sheet
+        // now (HordiExportNotes), and the screen names the first one in Arabic.
+        val res = _result.value ?: run {
+            _error.value = "لا يوجد تصميم لتصديره: احسب البلاطة أولاً."
             onComplete(null)
             return
         }
-        val inputs = lastInputs ?: return
+        val inputs = lastInputs ?: run {
+            _error.value = "مدخلات التصميم غير محفوظة: أعد الحساب ثم أعد التصدير."
+            onComplete(null)
+            return
+        }
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { _isExporting.value = true }
             try {
@@ -397,13 +405,33 @@ class SlabViewModel @Inject constructor(
                     inputWarnings = inputWarnings,
                     // The engine's findings, in their English projection: the report is English-only and prints them
                     // in their own section, so a check that failed on the page is a line in the filed report too.
-                    designWarnings = com.civileg.app.domain.calculations.exportWarnings(res.warnings, res.warningsEn),
+                    designWarnings = com.civileg.app.domain.calculations.exportWarnings(res.warnings, res.warningsEn) +
+                        (if (res.type == CalculatorEngine.SlabType.HOLLOW_BLOCK)
+                            com.civileg.app.domain.calculations.utils.HordiExportNotes.itemsEn(
+                                serviceabilityAssessed = res.serviceabilityAssessed,
+                                bondClassAssessed = res.bondClassAssessed,
+                                barBondClassKnown = res.barBondClass != null &&
+                                    res.barBondClass != com.civileg.app.domain.entities.BarBondClass.UNKNOWN,
+                                isSafe = res.isSafe
+                            )
+                        else emptyList()),
                     drawingBitmap = drawingBitmap,
                     outputPath = file.absolutePath
                 ).pdfFile
 
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
                     generated?.let { com.civileg.app.utils.ExportUtils.openPdf(context, it) }
+                    // The sheet carried the incomplete items; the screen says the first of them in Arabic, so the
+                    // engineer does not have to read the report to learn what it did not check.
+                    if (res.type == CalculatorEngine.SlabType.HOLLOW_BLOCK) {
+                        com.civileg.app.domain.calculations.utils.HordiExportNotes.itemsAr(
+                            serviceabilityAssessed = res.serviceabilityAssessed,
+                            bondClassAssessed = res.bondClassAssessed,
+                            barBondClassKnown = res.barBondClass != null &&
+                                res.barBondClass != com.civileg.app.domain.entities.BarBondClass.UNKNOWN,
+                            isSafe = res.isSafe
+                        ).firstOrNull()?.let { _error.value = it }
+                    }
                     onComplete(generated)
                     _isExporting.value = false
                 }

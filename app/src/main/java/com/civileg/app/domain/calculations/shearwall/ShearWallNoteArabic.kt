@@ -130,6 +130,14 @@ object ShearWallNoteArabic {
         rule("""^Wall thickness bw >= hu/10 \(ECP 203(-\d{4})? 6-8-3-2\): clear storey height hu not entered$""") {
             "سمك الحائط bw ≥ hu/10 (ECP 203 بند 6-8-3-2): ارتفاع الدور الصافي hu غير مُدخل"
         },
+        // An ordinary wall has no shear row. The sentence says which clause put the provision out of scope, that the
+        // print gives none outside it, and what the rows above do report. The edition year is not in it, the way it is
+        // not in the English: a typed year reads as though somebody checked that edition.
+        rule("""^Wall shear: no shear row is given for an ordinary wall\. ECP 203 puts its wall shear provision in 6-8-3, and the scope clause of that section \(6-8-3-1\) limits it to ductile shear walls forming part of the seismic-force-resisting system; the print gives no wall shear clause outside that section\. 6-5-2 sets this wall's minimum steel, and that is what the rows above report\.$""") {
+            "لا يُعطى صف قص لحائط عادي. الكود المصري 203 يضع بند قص الحوائط في 6-8-3، وبند النطاق لهذا القسم (6-8-3-1) " +
+                "يقصره على حوائط القص المطيلية التي تشكل جزءاً من نظام مقاومة القوى الزلزالية؛ ولا يعطي الكود بند قص للحوائط " +
+                "خارج هذا القسم. والبند 6-5-2 يحدد الحد الأدنى لتسليح هذا الحائط، وهو ما تعرضه الصفوف أعلاه."
+        },
         rule("""^Flexure capacity: (.+)$""") { "سعة الانحناء: " + flexureReason(it.groupValues[1]) },
         rule("""^Coupling beam: not designed on this page \(the wall itself is designed; the beam between the walls is not part of this page's output\)\.$""") {
             "كمرة الربط: لا تُصمم في هذه الصفحة (الحائط نفسه مصمم؛ والكمرة بين الحائطين ليست من مخرجات هذه الصفحة)."
