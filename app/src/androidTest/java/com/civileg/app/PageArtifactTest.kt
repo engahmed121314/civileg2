@@ -1104,14 +1104,14 @@ class PageArtifactTest {
         )
         "raft" -> PageSpec(
             open = "raft_title", design = "calculate",
-            labels = listOf("Length L (mm, y)" to "3000", "Cover (optional)" to "50"),
+            labels = listOf("Cover (optional)" to "50"),
             rows = listOf(
                 Triple("x (mm)", 0, "1000"), Triple("x (mm)", 1, "5000"),
                 Triple("y (mm)", 0, "1500"), Triple("y (mm)", 1, "1500"),
                 Triple("Pu (kN)", 0, "1200"), Triple("Pu (kN)", 1, "1200"),
                 Triple("Ps (kN)", 0, "800"), Triple("Ps (kN)", 1, "800")
             ),
-            changeLabel = "Length L (mm, y)", changeFrom = "3000", changeTo = "3600"
+            changeLabel = "Length L (mm, y)", changeFrom = "6000", changeTo = "6600"
         )
         "tank" -> PageSpec(
             open = "home_tank", design = "tank_start_design",
