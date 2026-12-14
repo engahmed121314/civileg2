@@ -5,7 +5,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 /**
- * Table 6-9-أ and 6-9-ب (printed 6-43 and 6-44) as read off the pages: the 0.50 rows carry a column state, the 0.30 row
+ * Table 6-9-أ and 6-9-ب as read off the print: the 0.50 rows carry a column state, the 0.30 row
  * in each table has its حالة العمود cell ruled and empty, so it cannot be applied and is not offered.
  */
 class EcpColumnRulesTable69Test {
