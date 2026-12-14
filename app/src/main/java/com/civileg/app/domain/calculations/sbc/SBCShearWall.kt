@@ -424,14 +424,19 @@ class SBCShearWall : ShearWallDesign {
                    else min(acv * (alphaC * rootFc + rho * fyt) / 1000.0, capVn)
         }
 
-        /** The bar layout the wall needs at strength reduction factor [phi]: (diameter, spacing, provided mm2/m). */
-        fun layoutAt(phi: Double): Triple<Double, Double, Double> {
+        /** The total horizontal steel ratio the wall needs at strength reduction factor [phi]. */
+        fun ratioReqAt(phi: Double): Double {
             val needVn = vu / phi
-            val ratioReq = if (needVn > capVn) minRatio else if (ordinary) {
+            return if (needVn > capVn) minRatio else if (ordinary) {
                 max(minRatio, max(0.0, needVn - vc) * 1000.0 / (fyt * d) / h)
             } else {
                 max(minRatio, (needVn * 1000.0 / acv - alphaC * rootFc) / fyt)
             }
+        }
+
+        /** The bar layout the wall needs at strength reduction factor [phi]: (diameter, spacing, provided mm2/m). */
+        fun layoutAt(phi: Double): Triple<Double, Double, Double> {
+            val ratioReq = ratioReqAt(phi)
             val reqPerM = ratioReq * h * 1000.0      // mm2/m, both curtains
             var dia = 16.0; var s = 50.0
             var found = false
@@ -468,10 +473,15 @@ class SBCShearWall : ShearWallDesign {
         // Sized at 0.75 first, then once more at 0.60 when the condition selects it. One direct solve: Vn is linear in
         // rho_t at a fixed phi, and the larger steel can only raise Vn, which can only make the condition false and
         // phi x Vn larger still, so nothing about the second pass can make the wall less safe.
-        val (dia, s, prov) = if (phi == PHI_SHEAR_EARTHQUAKE) layoutAt(PHI_SHEAR_EARTHQUAKE) else layoutAt(PHI_SHEAR)
+        val phiForSizing = if (phi == PHI_SHEAR_EARTHQUAKE) PHI_SHEAR_EARTHQUAKE else PHI_SHEAR
+        val (dia, s, prov) = layoutAt(phiForSizing)
+        // requiredArea is the steel the wall needs at the factor it was sized at, and ratio is provided over that. Both
+        // were set to the provided area and to 1.0 while this function was rewritten for the 21.2.4.1 condition, which
+        // made every wall read as exactly its own requirement and hid a wall carrying 2 per cent more steel than asked.
+        val reqPerM = ratioReqAt(phiForSizing) * h * 1000.0
         val rebar = RebarResult(
             bars = 2 * Math.ceil(1000.0 / s).toInt(), diameter = dia.toInt(), spacing = s.toInt(),
-            providedArea = prov, requiredArea = prov, ratio = 1.0)
+            providedArea = prov, requiredArea = reqPerM, ratio = if (reqPerM > 0.0) prov / reqPerM else 1.0)
         val vn = vnOf(prov)
         val phiUsed = phi ?: PHI_SHEAR
         val phiVn = phiUsed * vn
@@ -491,11 +501,21 @@ class SBCShearWall : ShearWallDesign {
         return if (ordinary) {
             SbcShear(rebar, ShearWallSafetyCheck("Wall shear Vu <= phi Vn ($label 11.5.4)", vu, phiVn, "kN", !fails), note, null)
         } else if (phi == null) {
-            // The factor cannot be selected, so there is no check to report: the note names the case.
-            SbcShear(rebar, null, note,
+            // The factor cannot be selected, so a PASS is not established and no pass row is written. A FAILURE is
+            // another matter: phi 0.60 can only be below 0.75, so a wall already over phi Vn at 0.75 fails under any
+            // factor the clause could have chosen. That row is written, says it failed, and names the cap it broke -
+            // a failing check with nothing for the reader to see is the shape this app keeps deleting.
+            val unassessedNote =
                 "Special/coupled wall shear (SBC 304 18.10.4, phi per 21.2.4.1): phi could not be selected. 21.2.4.1 needs the shear at the nominal moment strength, and that needs a nominal moment strength at the entered axial load and a non-zero design moment: " +
                     (if (mnAtPu == null || mnAtPu.isNaN()) "this engine computes no nominal moment strength for this wall" else "the entered design moment is zero") +
-                    ", so the 0.60 case is not covered by this result and no row is reported.")
+                    (if (fails) ", so the 0.60 case is not covered by this result; the row reported is the 0.75 comparison, which this wall already fails."
+                     else ", so the 0.60 case is not covered by this result and no row is reported.")
+            SbcShear(
+                rebar,
+                if (fails) ShearWallSafetyCheck(
+                    "Wall shear Vu <= phi Vn ($label 18.10.4) - cap 0.66 sqrt(f'c) Acv (18.10.4.4) exceeded at phi 0.75, 21.2.4.1 not evaluated",
+                    vu, phiVn, "kN", false) else null,
+                note, unassessedNote)
         } else {
             SbcShear(rebar, ShearWallSafetyCheck(
                 "Wall shear Vu <= phi Vn ($label 18.10.4, phi " + String.format("%.2f", phiUsed) + " per 21.2.4.1)",
