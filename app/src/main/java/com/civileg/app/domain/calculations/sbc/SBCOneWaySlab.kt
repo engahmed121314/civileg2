@@ -66,14 +66,16 @@ internal object SBCOneWaySlab {
         val asSec = SbcSolidSlab.asMin(fy, h)
         val sec = SBCSlabCommon.distribution(asSec, min(4.0 * h, 300.0))
 
+        // SBC 304-CR-18 7.3.1.1.1 multiplies the table's expression by (0.4 + fy/700) (inside SBCSlabCommon.hMin);
+        // ECP 203-2025 Table 4-10 note ب divides its Ln/t values by the same factor. Both meet at fy 420, where
+        // the factor is 1.00, so a test at 420 cannot tell the two operations apart.
         val hMin = SBCSlabCommon.hMin(spanMm, denom, fy)
         val serviceOk = h >= hMin
-        if (!serviceOk) warn(warnings,
-            "الترخيم: h ${f(h, 0)} مم أقل من جدول 7.3.1.1 l/${f(denom, 0)} × (0.4 + fy/700) = ${f(hMin, 0)} مم، فحساب الترخيم 24.2 مطلوب وغير منفَّذ هنا",
-            "Deflection: h ${f(h, 0)} mm is below Table 7.3.1.1 l/${f(denom, 0)} x (0.4 + fy/700) = ${f(hMin, 0)} mm, so the 24.2 deflection calculation is required and is not implemented here")
-        warn(warnings,
-            "جدول 7.3.1.1 ينطبق فقط على بلاطة لا تحمل أو تتصل بحوائط أو إنشاءات يضرها الترخيم الكبير؛ الصفحة لا تسأل عن ذلك، فقبول الترخيم يبقى غير مؤكد",
-            "Table 7.3.1.1 applies only to a slab that does not support or attach to partitions or other construction likely to be damaged by large deflections; this page does not ask, so the deflection acceptance stays unconfirmed")
+        val deflNote = com.civileg.app.domain.calculations.base.DeflectionNote.thickness(
+            DesignCode.SBC, false, h, hMin, "Table 7.3.1.1 l/${f(denom, 0)} x (0.4 + fy/700)", "SBCOneWaySlab.design")
+        if (!serviceOk) warn(warnings, deflNote.textAr, deflNote.text)
+        val applicability = com.civileg.app.domain.calculations.base.DeflectionNote.sbcApplicabilityUnconfirmed("SBCOneWaySlab.design")
+        warn(warnings, applicability.textAr, applicability.text)
         SBCSlabCommon.selfWeightWarning(dead, h)?.let { warnings.add(it) }
 
         val topLen = neg?.let { spanMm / 3.0 + SBCSlabCommon.developmentLength(fc, fy, it.bar, cover, it.spacing, true, h) } ?: 0.0
@@ -95,7 +97,7 @@ internal object SBCOneWaySlab {
             slabType = slab,
             flexureResult = flexure,
             shearCheck = SBCSlabCommon.shearResult(vu, phiVc, dShear, shearFail),
-            deflectionCheck = SBCSlabCommon.deflectionResult(serviceOk, h, hMin, "h ${f(h, 0)} mm vs ${f(hMin, 0)} mm (Table 7.3.1.1 l/${f(denom, 0)} x (0.4 + fy/700))"),
+            deflectionCheck = SBCSlabCommon.deflectionResult(deflNote, h, hMin),
             punchingShearCheck = null,
             reinforcementLayout = ReinforcementLayout(
                 topBars = if (neg != null) SBCSlabCommon.bars(neg.bar, neg.spacing, BarDirection.SHORT, topLen, widthMm) else BarLayout(0.0, 0.0, BarDirection.SHORT, 0.0, 0),

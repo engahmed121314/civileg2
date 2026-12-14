@@ -399,7 +399,7 @@ class ECPShearWall : ShearWallDesign {
             codeNotes = codeNotes,
             safetyChecks = safetyChecks,
             unassessed = unassessed,
-            sourceVerified = true
+
         )
     }
 

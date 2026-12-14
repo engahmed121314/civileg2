@@ -189,6 +189,10 @@ class SBCSlab : SlabDesign {
         InputGuard.positive("fy", fy)
 
         val minT = getMinSlabThickness(span, supportCondition)
+        // SBC 304-CR-18 7.3.1.1.1 multiplies the table's expressions by (0.4 + fy/700). ECP 203-2025 Table 4-10
+        // note ب DIVIDES its Ln/t values by the same factor, so the operation does not carry across the two codes.
+        // Both are identical at fy 420, where the factor is 1.00 - the grade a test writer reaches for - so a test
+        // at 420 proves nothing about the direction.
         // SBC 304 §7.3.1.1.1: لقيم fy غير 420 تُضرب قيم Table 7.3.1.1 في (0.4 + fy/700)
         val fyFactor = 0.4 + fy.coerceAtLeast(200.0) / 700.0
         val adjustedMin = minT * fyFactor

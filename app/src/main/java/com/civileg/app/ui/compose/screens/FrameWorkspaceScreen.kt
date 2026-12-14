@@ -408,6 +408,10 @@ fun FrameWorkspaceScreen(
                         modifier = Modifier
                             .height(38.dp)
                             .padding(end = 4.dp)
+                            // The page's solve control, by tag: a device case proves the frames route opened the
+                            // page it is supposed to open by pressing the control the page exists for, not by
+                            // matching the title it happens to print.
+                            .testTag("frame_solve")
                     ) {
                         Icon(
                             Icons.Default.PlayArrow,
@@ -533,6 +537,7 @@ fun FrameWorkspaceScreen(
                                     FrameTemplates.TWO_STORY_UDL_KN_M
                                 )
                             },
+                            placementTestTag = "frame_member_placement",
                             onStartPlacement = {
                                 tool = FrameCanvasTool.Member
                                 pendingNodeId = null

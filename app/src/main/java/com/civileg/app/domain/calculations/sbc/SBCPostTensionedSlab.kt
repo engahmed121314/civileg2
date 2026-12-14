@@ -4,6 +4,7 @@ import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.Warn
 import com.civileg.app.domain.calculations.warn
 import com.civileg.app.domain.calculations.sbc.SBCSlabCommon.f
+import com.civileg.app.domain.calculations.base.DeflectionNote
 import com.civileg.app.domain.calculations.slab.SbcSolidSlab
 import com.civileg.app.domain.entities.*
 import kotlin.math.min
@@ -176,9 +177,16 @@ internal object SBCPostTensionedSlab {
         // 1 kN/m2 on a 1 m strip is 1 N/mm: wBal is used directly as N/mm.
         val camber = 5.0 * wBal * Math.pow(lMm, 4.0) / (384.0 * ecMod * ig)
         notes.add("Balanced load 8 Pe e / l^2 = ${f(wBal, 2)} kN/m2 upward; elastic camber ${f(camber, 2)} mm on the uncracked section, Ec = ${f(ecMod, 0)} MPa")
+        val ptDefl = DeflectionNote.notImplementedPrestressed(
+            code = DesignCode.SBC,
+            clause = "SBC 304-CR-18 24.2",
+            sentence = "Deflection: SBC 304-CR-18 24.2 is not implemented here; balanced load and camber are information only",
+            site = "SBCPostTensionedSlab",
+            ar = "الترخيم: البند 24.2 من SBC 304-CR-18 غير منفَّذ هنا؛ الحمل الموازن والتقوس معلومات فقط"
+        )
         warn(warnings,
-            "الترخيم: 24.2 غير منفَّذ؛ الحمل الموازن والتقوس معلومات فقط",
-            "Deflection: 24.2 is not implemented; balanced load and camber are information only")
+            ptDefl.textAr,
+            ptDefl.text)
         SBCSlabCommon.selfWeightWarning(dead, h)?.let { warnings.add(it) }
 
         val main = SBCSlabCommon.designStrip("Bonded steel at the tension face", "الحديد المُلصق عند وجه الشد", 0.0, fc, fy, h, cover, min(3.0 * h, 450.0))
