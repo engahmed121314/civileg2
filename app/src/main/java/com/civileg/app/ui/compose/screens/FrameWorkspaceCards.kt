@@ -149,9 +149,15 @@ fun FrameMemberCardStrip(
     onExpand: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    // The strip says out loud whether a result exists, in a tag and not only in its sentence: the two sentences it
+    // can print ("appears after the solve" and "no members designed yet") are prose, and a case that waited for one
+    // of them would be matching wording. The tag is the page's own statement, and a repaint cannot change it.
+    val stripState = modifier.testTag(
+        if (hasResults) "frame_results_strip_ready" else "frame_results_strip_waiting"
+    )
     if (!hasResults || cards.isEmpty()) {
         Box(
-            modifier = modifier
+            modifier = stripState
                 .fillMaxWidth()
                 .height(76.dp)
                 .padding(horizontal = 12.dp)
@@ -168,7 +174,7 @@ fun FrameMemberCardStrip(
     }
 
     Row(
-        modifier = modifier
+        modifier = stripState
             .fillMaxWidth()
             .padding(horizontal = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp)
