@@ -11,6 +11,11 @@ import kotlin.math.pow
 import kotlin.math.tan
 
 /**
+ *
+ * Every minimum-steel number here comes from ECP 203-2025 Eq 4-9, 0.225*sqrt(fcu)/fy; the coefficient
+ * before the correction was 0.26, so at fcu 25 and fy 400 the ratio is 0.0028125 against 0.00325, a factor
+ * of 0.225/0.26 = 0.86538. That single factor is why several expectations in this file are 0.86538 of
+ * their former value, with the bar picks following the smaller required area.
  * Regression for the 2026-12-01 retaining wall report (RetainingWall_Report_1796092204107):
  * the report printed "Active Pressure Pa 0.00 kN/m" and "Utilization 0.00" (facade never set
  * pa / utilizationRatio), a Stem Flexure row valued with the engine's internal bar pick
@@ -23,7 +28,7 @@ import kotlin.math.tan
  *   M_unf   = ka·γ·stemH³/6 + ka·q·stemH²/2 = 46.656 + 21.600 = 68.256 kN·m/m
  *   Mu      = 1.6 × 68.256 = 109.21 kN·m/m                     (matches the report's Step 2)
  *   d       = 400 − 50 − 8 = 342 mm
- *   As,min  = max(0.225·√fcu/fy, 1.1/fy)·b·d = 0.0028125 × 1000 × 342 = 961.875 mm²/m  (still governs over As(Mu) = 960)
+ *   As,min  = Eq 4-9 · b · d = 0.0028125 × 1000 × 342 = 961.875 mm²/m  (governs over As(Mu) = 960)
  *   Pa      = 0.5·ka·γ·H² + ka·q·H = 48.0 + 13.333 = 61.33 kN/m
  *   Vu      = 1.6 × (ka·γ·stemH²/2 + ka·q·stemH) = 1.6 × 50.88 = 81.41 kN/m
  *   qu      = Vu/(b·d) = 0.238 MPa  vs  qcu = 0.16·√(fcu/1.5) = 0.653 MPa (Eq 4-29)
@@ -70,9 +75,9 @@ class RetainingWallReportConsistencyTest {
         assertEquals(5, r.stemReinforcement.numBars)
         assertEquals(16, r.stemReinforcement.diameter)
         assertEquals("check value = steel on the sheet", r.stemReinforcement.area, flexure.value, 1e-9)
-        assertEquals("5Ø16 = 1005.31 mm2/m", 1005.31, flexure.value, 0.01)
-        assertEquals("As,min governs: max(0.225*sqrt(25)/400, 1.1/400)*1000*342", 961.875, flexure.limit, 0.01)
-        assertTrue("1005.31 >= 961.875 passes", flexure.isSafe)
+        assertEquals("5Ø16 = 1005.3 mm2/m (6Ø16 = 1206.4 under the retired coefficient, which Eq 4-9's 0.225 replaced)", 1005.31, flexure.value, 0.01)
+        assertEquals("As,min governs: 0.225*sqrt(25)/400*1000*342", 961.875, flexure.limit, 0.01)
+        assertTrue("1005.3 >= 961.9 passes", flexure.isSafe)
         assertEquals("mm²/m", flexure.unit)
     }
 
@@ -106,8 +111,7 @@ class RetainingWallReportConsistencyTest {
         assertFalse("no Greek capital phi (drops out of the PDF font)", step3.result.contains('\u03A6'))
         assertFalse(step3.formulaWithValues.contains('\u03A6'))
         assertTrue("prints the drawn bars", step3.result.contains("5\u00D816"))
-        // As,min = max(0.225*sqrt(25)/400, 1.1/400) * 1000 * 342 = 961.875; "%.0f" prints 962 (the safety row keeps 961.875).
-        // The rule did not change: As(Mu) = 960 still sits just under the minimum, so the minimum still governs.
+        // As,min = 0.225*sqrt(25)/400 * 1000 * 342 = 961.875 exactly; "%.0f" rounds half up, so the line prints 962 (the safety row keeps 961.875).
         assertTrue("states the required area (961.875 prints as 962)", step3.formulaWithValues.contains("As,req = 962"))
         assertTrue("states the provided area", step3.formulaWithValues.contains("provided"))
     }

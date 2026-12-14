@@ -455,9 +455,9 @@ object BeamDesignEngine {
 
         // Min/Max reinforcement
         val asMinVal = when(code) {
-            // ECP 203-2025 Eq 4-9: mu_min = max(0.225 sqrt(fcu)/fy, 1.1/fy). The 0.26 that stood here had no basis
-            // in the code, and EcpMinSteel holds the expression for the whole app.
-            DesignCode.ECP -> EcpMinSteel.ratioEq49(fcu, fy) * b * d
+            // ECP 203-2025 Eq 4-9 through the one definition; the ACI/SBC line below is their own
+            // clause (9.6.1.2) and does not move.
+            DesignCode.ECP -> EcpMinSteel.beamArea(fcu, fy, b, d)
             else -> max(0.25 * sqrt(fcu * 0.8) / fy, 1.4 / fy) * b * d
         }
         val asMaxVal = 0.04 * b * d // 4% max (ECP), ACI similar
@@ -632,10 +632,10 @@ object BeamDesignEngine {
             }
         }
 
-        // Empirical method check - minimum steel from empirical rules
-        if (asProvided < asMinVal) {
-            warnings.add("Provided As (${String.format("%.0f", asProvided)} mm²) < As min (${String.format("%.0f", asMinVal)} mm²) - using min")
-            codeNotes.add("Empirical method - As min = max(0.225√f'cu/fy, 1.1/fy)×b×d (ECP 203-2025 Eq 4-9)")
+        // The minimum governed: the computed requirement came out below it. The provided area is rounded up
+        // from max(requirement, minimum), so it is never below the minimum and a test on that could not print.
+        if (asRequired < asMinVal) {
+            codeNotes.add("Minimum reinforcement applied (ECP 203-2025 Eq 4-9): As,min = ρ_min b d = ${"%.3f".format(rhoMin * 100)}% × ${"%.0f".format(b)} × ${"%.0f".format(d)} = ${"%.0f".format(asMinVal)} mm²")
         }
         if (rhoActual > 0.04) {
             warnings.add("ρ = ${String.format("%.3f", rhoActual)} > 4% - section too small")

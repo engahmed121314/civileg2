@@ -1,5 +1,6 @@
 package com.civileg.app.domain.entities
 
+import com.civileg.app.domain.calculations.ecp.EcpMinSteel
 import kotlin.math.max
 import kotlin.math.sqrt
 
@@ -115,9 +116,10 @@ object CodeProvisions {
      */
     fun beamRhoMin(code: DesignCode, fcu: Double, fy: Double): Double {
         return if (code == DesignCode.ECP) {
-            // Eq 4-9 of ECP 203-2025, the same two terms EcpMinSteel applies in the app module. This module cannot
-            // see that object, so the expression is written out here; the two must not be allowed to drift.
-            max(0.225 * sqrt(fcu) / fy, 1.1 / fy)
+            // Eq 4-9 of ECP 203-2025 through the one definition. This module could not see EcpMinSteel when the
+            // expression was written out here; the object now lives in this module, so the copy goes and the two
+            // cannot drift.
+            EcpMinSteel.ratioEq49(fcu, fy)
         } else {
             val fc = 0.8 * fcu // مكعب → أسطوانة
             max(0.25 * sqrt(fc) / fy, 1.4 / fy)

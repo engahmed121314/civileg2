@@ -434,7 +434,7 @@ class ECPAdvancedBeam {
         if (astRequired > maxSteel) warnings.add("Required steel ${"%.0f".format(astRequired)} mm² exceeds the 4% maximum ${"%.0f".format(maxSteel)} mm²: over-reinforced section, enlarge it. The steel shown is limited to the maximum and is not a design.")
 
         if (astRequired < minSteel) {
-            codeNotes.add("Minimum reinforcement applied (ρ_min = 0.5%)")
+            codeNotes.add("Minimum reinforcement applied: ρ_min = ${"%.3f".format(minSteel / Ag * 100)}% of b d, As,min = ${"%.0f".format(minSteel)} mm²")
         }
 
         // ── اختيار الأسياخ ──
@@ -659,7 +659,7 @@ class ECPAdvancedBeam {
         if (astRequired > maxSteel) warnings.add("Required steel ${"%.0f".format(astRequired)} mm² exceeds the 4% maximum ${"%.0f".format(maxSteel)} mm²: over-reinforced section, enlarge it. The steel shown is limited to the maximum and is not a design.")
 
         if (astRequired < minSteel) {
-            codeNotes.add("Minimum reinforcement applied (ρ_min = 0.5%)")
+            codeNotes.add("Minimum reinforcement applied: ρ_min = ${"%.3f".format(minSteel / Ag * 100)}% of b d, As,min = ${"%.0f".format(minSteel)} mm²")
         }
 
         // اختيار الأسياخ
