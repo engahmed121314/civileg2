@@ -161,10 +161,15 @@ object FlatSlabDetailing {
         coverMm: Double,
         columnWidthMm: Double,
         columnDepthMm: Double,
-        lapContext: SlabBarDetailing.CodeContext? = null
+        lapContext: SlabBarDetailing.CodeContext? = null,
+        /** Slab thickness, mm: with [coverMm] it gives the stud length, so the total carries the stud ring. */
+        slabThicknessMm: Double = 0.0
     ): Double? {
         if (columnWidthMm <= 0.0 || columnDepthMm <= 0.0) return null
         val l = layout(result, lxMm, lyMm, coverMm, columnWidthMm, columnDepthMm, lapContext)
-        return if (l.skipped.isEmpty() && l.bars.isNotEmpty()) l.bars.sumOf { it.weightKg } else null
+        if (l.skipped.isNotEmpty() || l.bars.isEmpty()) return null
+        // The same stud weight the schedule row carries, from the same helper, so the figure and the row agree.
+        val studKg = FlatSlabStuds.weightKg(result, slabThicknessMm, coverMm) ?: 0.0
+        return l.bars.sumOf { it.weightKg } + studKg
     }
 }

@@ -225,7 +225,9 @@ object FlatSlabDxfSheet {
 
         // ── Punching studs: schematic ring from machine-readable fields only ──
         val studs = res.punchingReinforcement
-        if (studs != null && studs.bars > 0 && studs.diameter > 0 && studs.spacing > 0) {
+        // One wording for the ring: the same helper the report row and the schedule note read.
+        val studLine = com.civileg.app.domain.calculations.utils.FlatSlabStuds.callout(res)
+        if (studs != null && studLine != null) {
             val off = ((res.punchingPerimeter - 2.0 * (cw + cd)) / 8.0).coerceAtLeast(150.0)
             val ch = off // 45-degree chamfer at the ring corners
             val ring = listOf(
@@ -253,7 +255,7 @@ object FlatSlabDxfSheet {
                 }
             }
             ex.addLeaderCallout(cx + cw / 2.0 + off, cy, planX0 + lx + 900.0, planY0 + 3500.0,
-                "PUNCHING STUDS: ${studs.bars}φ${studs.diameter}@${studs.spacing} (SCHEMATIC)", LAYER_TEXT, callH)
+                studLine, LAYER_TEXT, callH)
         } else if (!res.punchingShearOk) {
             // No studs and the check fails: the sheet must not claim concrete alone carries Vu.
             ex.addLeaderCallout(cx + cw / 2.0 + 200.0, cy, planX0 + lx + 900.0, planY0 + 3500.0,
@@ -332,6 +334,10 @@ object FlatSlabDxfSheet {
         notes.add("METHOD: $methodLabel; PANEL: ${input.panelType.displayName}; STRIP WIDTHS PER CALC")
         if (res.punchingReinforcement != null && res.punchingReinforcement.bars > 0) {
             notes.add("STUD RING SCHEMATIC - COUNT AND SPACING FROM THE PUNCHING CALC; LAYOUT PER DESIGNER")
+            // The schedule on this sheet carries the stud row, so the sheet carries the length it was built on and
+            // what that length leaves out - the same note the report prints under its schedule.
+            com.civileg.app.domain.calculations.utils.FlatSlabStuds
+                .noteEn(res, input.slabThickness, input.clearCover)?.let { notes.add(it) }
         } else if (!res.punchingShearOk) {
             notes.add("PUNCHING: CONCRETE ALONE DOES NOT CARRY Vu - SHEAR REINFORCEMENT OR A THICKER SLAB IS REQUIRED; NONE DESIGNED ON THIS SHEET")
         } else {

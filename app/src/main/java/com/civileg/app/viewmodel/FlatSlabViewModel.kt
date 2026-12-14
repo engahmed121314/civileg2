@@ -190,7 +190,9 @@ class FlatSlabViewModel @Inject constructor(
         com.civileg.app.domain.calculations.utils.BbsGenerator.generateFlatSlabBbs(
             "FS1", res, input.lx, input.ly, input.clearCover, input.columnWidth, input.columnDepth,
             input.dropThickness > 0.0, sourceSupported = lastCode == DesignCode.ECP,
-            lapContext = lapContext(input)
+            lapContext = lapContext(input),
+            // The stud length is the slab thickness between covers; without it the schedule has no stud row.
+            slabThicknessMm = input.slabThickness
         )
     }.getOrDefault(emptyList())
 
@@ -244,7 +246,7 @@ class FlatSlabViewModel @Inject constructor(
 
                 // The schedule total, the same figure the BOQ row prints: the engine value is an upper bound and is not reported.
                 val scheduleSteelKg = if (lastCode == DesignCode.ECP)
-                    com.civileg.app.domain.calculations.utils.FlatSlabDetailing.scheduleSteelKg(res, input.lx, input.ly, input.clearCover, input.columnWidth, input.columnDepth, lapContext(input)) else null
+                    com.civileg.app.domain.calculations.utils.FlatSlabDetailing.scheduleSteelKg(res, input.lx, input.ly, input.clearCover, input.columnWidth, input.columnDepth, lapContext(input), slabThicknessMm = input.slabThickness) else null
                 val resultsMap = mapOf(
                     "MoX" to "${"%.1f".format(res.panelMomentX)} kN.m",
                     "MoY" to "${"%.1f".format(res.panelMomentY)} kN.m",
@@ -253,7 +255,12 @@ class FlatSlabViewModel @Inject constructor(
                     "Col Top Rebar" to res.columnStripTopRebar.barString,
                     "Col Bot Rebar" to res.columnStripBotRebar.barString,
                     "Punching Vu" to "${"%.1f".format(res.punchingShearVu)} kN",
-                    "Punching Vc (concrete only)" to "${"%.1f".format(res.punchingShearVc)} kN",
+                    "Punching Vc (concrete only)" to "${"%.1f".format(res.punchingShearVc)} kN"
+                ) + listOfNotNull(
+                    // The ring the card shows as four rows and the sheet prints as one callout, from the same fields:
+                    // the report was the only one of the three surfaces that said nothing about the studs.
+                    com.civileg.app.domain.calculations.utils.FlatSlabStuds.text(res)?.let { "Punching Studs" to it }
+                ) + mapOf(
                     "Deflection" to "${"%.2f".format(res.deflection)} mm",
                     "Concrete Vol" to "${"%.3f".format(res.concreteVolumePerPanel)} m³",
                     "Steel Wt (${com.civileg.app.domain.calculations.base.FlatSlabSteelBasis.note(scheduleSteelKg)})" to (scheduleSteelKg?.let { "${"%.1f".format(it)} kg" } ?: "not issued"),
@@ -318,6 +325,11 @@ class FlatSlabViewModel @Inject constructor(
                     assessmentPending = res.notAssessedReason != null || !res.deflectionAssessed,
                     calculationSteps = res.calculationSteps,
                     bbsEntries = bbsEntries,
+                    // The stud-length note, in the report's own language: the schedule now carries stud steel, and a
+                    // reader has to be able to check the length the weight was built on and see what it leaves out.
+                    bbsNotes = listOfNotNull(
+                        com.civileg.app.domain.calculations.utils.FlatSlabStuds.noteEn(res, input.slabThickness, input.clearCover)
+                    ),
                     boqRows = boqRowsWithCost(res, input),
                     drawingBitmap = drawingBitmap,
                     outputPath = file.absolutePath
@@ -343,7 +355,7 @@ class FlatSlabViewModel @Inject constructor(
 
     private fun boqRowsWithCost(res: com.civileg.app.domain.FlatSlabResult, input: FlatSlabInput): List<com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter.BoqRow> {
         val kg = if (lastCode == DesignCode.ECP)
-            com.civileg.app.domain.calculations.utils.FlatSlabDetailing.scheduleSteelKg(res, input.lx, input.ly, input.clearCover, input.columnWidth, input.columnDepth, lapContext(input)) else null
+            com.civileg.app.domain.calculations.utils.FlatSlabDetailing.scheduleSteelKg(res, input.lx, input.ly, input.clearCover, input.columnWidth, input.columnDepth, lapContext(input), slabThicknessMm = input.slabThickness) else null
         val rows = BoqEstimator.flatSlabRows(res, input.lx / 1000.0, input.ly / 1000.0, "FS1", kg)
         val cost = BoqEstimator.flatSlabCost(res.concreteVolumePerPanel, kg, unitPriceConcrete, unitPriceSteel)
         return if (cost == null) rows else rows + com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter.BoqRow(
@@ -370,7 +382,7 @@ class FlatSlabViewModel @Inject constructor(
             try {
                 val li = lastInput
                 val kg = if (li != null && lastCode == DesignCode.ECP)
-                    com.civileg.app.domain.calculations.utils.FlatSlabDetailing.scheduleSteelKg(res, li.lx, li.ly, li.clearCover, li.columnWidth, li.columnDepth, lapContext(li)) else null
+                    com.civileg.app.domain.calculations.utils.FlatSlabDetailing.scheduleSteelKg(res, li.lx, li.ly, li.clearCover, li.columnWidth, li.columnDepth, lapContext(li), slabThicknessMm = li.slabThickness) else null
                 val cost = BoqEstimator.flatSlabCost(res.concreteVolumePerPanel, kg, unitPriceConcrete, unitPriceSteel)
                 repository.saveFlatSlabDesign(projectId, name, res, lastCode.name, kg,
                     if (cost != null) unitPriceConcrete else null, if (cost != null) unitPriceSteel else null, cost ?: 0.0)
