@@ -125,9 +125,9 @@ class DesignPagesUiTest {
         // The member tool is the control the analysis page does not have at all: at zero members the workspace page
         // offers it as the start panel's placement button. Its presence is the page identity, not the title.
         rule.waitUntil(20_000) {
-            runCatching { rule.onNodeWithTag("frame_member_tool").assertIsDisplayed() }.isSuccess
+            runCatching { rule.onNodeWithTag("frame_member_placement").assertIsDisplayed() }.isSuccess
         }
-        rule.onNodeWithTag("frame_member_tool").performClick()
+        rule.onNodeWithTag("frame_member_placement").performClick()
         rule.waitForIdle()
 
         // The solve control is the other one: present on the canvas row, disabled until a model has two nodes and a
