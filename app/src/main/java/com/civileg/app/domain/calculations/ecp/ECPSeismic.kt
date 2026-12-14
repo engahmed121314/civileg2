@@ -226,21 +226,32 @@ class ECPSeismic(
             )
         }
 
-        // ECP 201 Table 8-4 holds the damping correction factors η and ηv by structural system, and neither of them
-        // belongs to any number on this page: η corrects the horizontal ELASTIC spectrum Se (Eqs 8-2 to 8-5, where η
-        // is defined against that table) and ηv the elastic VERTICAL spectrum Sve (Eqs 8-6 to 8-9), while the base
-        // shear, the storey forces and the plotted curve come from the DESIGN spectrum Sd (Eqs 8-11 to 8-14), which
-        // carries no damping factor at all. This page computes neither elastic spectrum, so the table is stated here
-        // instead of being left out - the same silence the soil-class message had.
+        // ECP 201 Table 8-4 holds the damping correction factors η and ηv by structural system. η belongs to the
+        // horizontal ELASTIC spectrum Se (Eqs 8-2 to 8-5, which is where the table is defined) and ηv to the elastic
+        // VERTICAL spectrum Sve (8-4-2-3, Eqs 8-6 to 8-9). The base shear, the storey forces and the plotted curve
+        // come from the DESIGN spectrum Sd (Eqs 8-11 to 8-14), which carries no damping factor at all.
+        //
+        // One number on the page does carry η, and the note used to deny it: the elastic upper bound on ds is taken
+        // from Se (8-4-2-2) at the line above, so η scales roofElasticDisplacementMm. It cannot change ds for any
+        // system in the table - ds = 0.7 R dc meets a bound of R η dc whenever 0.7 <= η, and the table's smallest η
+        // is 0.95 - but "no Table 8-4 factor enters any number" was false, and a page that says a factor is unused
+        // while using it is the kind of sentence a reviewer is right to distrust. Sve and ηv are genuinely not
+        // computed here, and the note says only that.
         notes += Warn(
-            "لا يدخل أي معامل من الجدول 8-4 في أي رقم على هذه الصفحة: القص القاعدي وقوى الأدوار والمنحنى محسوبة من " +
-                "الطيف التصميمي Sd (ECP 201 معادلات 8-11 إلى 8-14) وهو لا يحمل معامل إضمحلال. ومعامل η في الجدول 8-4 " +
-                "يصحح الطيف المرن الأفقي Se (المعادلات 8-2 إلى 8-5)، ومعامل ηv يصحح الطيف المرن الرأسي Sve (المعادلات " +
-                "8-6 إلى 8-9)، وهذه الصفحة لا تحسب أي طيف مرن.",
-            "No Table 8-4 factor enters any number on this page: the base shear, the storey forces and the curve are " +
-                "computed from the design spectrum Sd (ECP 201 Eqs. 8-11 to 8-14), which carries no damping factor. " +
-                "Table 8-4's eta corrects the elastic horizontal spectrum Se (Eqs. 8-2 to 8-5) and eta_v the elastic " +
-                "vertical spectrum Sve (Eqs. 8-6 to 8-9), and this page computes neither elastic spectrum."
+            "لا يدخل أي معامل من الجدول 8-4 في القص القاعدي ولا في قوى الأدوار ولا في المنحنى المرسوم: الثلاثة محسوبة " +
+                "من الطيف التصميمي Sd (ECP 201 معادلات 8-11 إلى 8-14) الذي لا يحمل معامل إضمحلال. ويدخل معامل η في رقم " +
+                "واحد: الحد الأعلى لإزاحة التصميم ds المأخوذ من الطيف المرن الأفقي Se (بند 8-4-2-2، المعادلات 8-2 إلى " +
+                "8-5) بـ η = ${"%.2f".format(structuralSystem.eta)} لنظام ${structuralSystem.displayName}. وهذا الحد لا " +
+                "يحكم في أي نظام من الجدول، لأن ds = 0.7 R dc يبقى تحته متى كان 0.7 ≤ η وأصغر η في الجدول 0.95. " +
+                "والطيف المرن الرأسي Sve (بند 8-4-2-3، المعادلات 8-6 إلى 8-9) ومعامله ηv لا يُحسبان على هذه الصفحة.",
+            "No Table 8-4 factor enters the base shear, the storey forces or the plotted curve: all three come from " +
+                "the design spectrum Sd (ECP 201 Eqs. 8-11 to 8-14), which carries no damping factor. One number does " +
+                "carry eta: the elastic upper bound on the design displacement ds, taken from the horizontal elastic " +
+                "spectrum Se (8-4-2-2, Eqs. 8-2 to 8-5) with eta = ${"%.2f".format(structuralSystem.eta)} for " +
+                "${structuralSystem.displayName}. That bound cannot govern for any system in the table, because " +
+                "ds = 0.7 R dc stays under a bound of R eta dc whenever 0.7 <= eta, and the smallest eta in the table " +
+                "is 0.95. The vertical elastic spectrum Sve (8-4-2-3, Eqs. 8-6 to 8-9) and its eta_v are not computed " +
+                "here."
         )
 
         return SeismicBaseShearResult(
