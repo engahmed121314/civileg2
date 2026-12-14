@@ -3,6 +3,7 @@ package com.civileg.app.domain.calculations.sbc
 import com.civileg.app.domain.calculations.column.SecondOrderLimit
 import com.civileg.app.domain.calculations.base.ColumnDesign
 import com.civileg.app.domain.calculations.ColumnPlacement
+import com.civileg.app.domain.calculations.ColumnPosition
 import com.civileg.app.domain.calculations.PunchingPerimeter
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.entities.*
@@ -1036,8 +1037,6 @@ class SBCAdvancedColumn : ColumnDesign {
         val appliedShearStress = Vu / (criticalPerimeter * d) // MPa
 
         // قدرة قص الاختراق (ACI 22.6.5.2)
-        // vc = 0.33 × λ × √fc'  (للأعمدة بدون رأس)
-        // أو نستخدم أكثر الصيغ تحفظاً
         val lambda = 1.0 // عادي الخرسانة (Normal weight)
         val beta = when (type) {
             is ColumnType.Rectangular -> max(type.width, type.depth) / min(type.width, type.depth)
@@ -1045,19 +1044,9 @@ class SBCAdvancedColumn : ColumnDesign {
             else -> 1.0
         }
 
-        // ACI Eq. 22.6.5.2(a): vc = 0.17 × (1 + 2/β) × λ × √fc'
-        val vc1 = 0.17 * (1.0 + 2.0 / beta) * lambda * sqrt(fcPrime)
-
-        // ACI Eq. 22.6.5.2(b): vc = 0.083 × (αs × d/bo + 2) × λ × √fc'
-        // BUG FIX: αs based on column position per ACI 22.6.5.2
-        // Interior=40, Edge=30, Corner=20. Default to interior (most common).
-        val alphaS = columnPlacement.position.aciAlphaS  // 22.6.5.3: 40 interior, 30 edge, 20 corner
-        val vc2 = 0.083 * (alphaS * d / criticalPerimeter + 2.0) * lambda * sqrt(fcPrime)
-
-        // ACI Eq. 22.6.5.2(c): vc = 0.33 × λ × √fc'
-        val vc3 = 0.33 * lambda * sqrt(fcPrime)
-
-        val vc = minOf(vc1, vc2, vc3) // نأخذ الأصغر (الأكثر تحفظاً)
+        // SBC 304-CR-18 22.6.5.2 (printed p.183) is the least of (a), (b) and (c). The position is the placement the engineer
+        // set (22.6.5.3, printed p.177) and lambda is 1.0 for normal weight concrete (19.2.4). One expression, one helper.
+        val vc = SbcPunchingShear.vcStress(fcPrime, beta, criticalPerimeter, d, columnPlacement.position, lambda)
 
         // معامل التعديل لرأس العمود
         val capFactor = if (hasCap) {

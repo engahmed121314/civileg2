@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.sbc
 
 import com.civileg.app.domain.calculations.utils.PileCapStatics
+import com.civileg.app.domain.calculations.ColumnPosition
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.*
 import com.civileg.app.domain.entities.CodeReference
@@ -463,8 +464,9 @@ class SBCPileFoundation : PileFoundationDesign {
             val b2 = colL + dCap
             bo = 2.0 * (b1 + b2)
             VuPunch = puTotal
-            // SBC 304 Table 22.6.5.2: vc = min of 0.33, 0.17(1+2/beta), 0.083(2+as*d/bo), all *sqrt(fc'); as=40 interior (22.6.5.3)
-            val vcStress = PHI_SHEAR * minOf(0.33, 0.17 * (1 + 2.0 / beta), 0.083 * (2 + 40.0 * dCap / bo)) * sqrt(fpc)
+            // SBC 304-CR-18 Table 22.6.5.2 (printed p.183), the least of (a), (b) and (c), through the one helper. This path
+            // states the interior position (22.6.5.3, printed p.177).
+            val vcStress = PHI_SHEAR * SbcPunchingShear.vcStress(fpc, beta, bo, dCap, ColumnPosition.INTERIOR)
             vcPunch = vcStress * bo * dCap / 1000.0  // kN
             punchOk = VuPunch <= vcPunch
             punchStress = VuPunch * 1000.0 / (bo * dCap)  // MPa
@@ -480,8 +482,9 @@ class SBCPileFoundation : PileFoundationDesign {
             // ── Pile punching: governing pile through the cap, section d/2 from the pile (ACI 22.6.4.1), same stress limits ──
             pilePunch = PileCapStatics.pilePunching(layout, reactions, dPile, dCap, capWidth, capLength, cite = "SBC 304") { perim, sides ->
                 val beta1 = 1.0  // equivalent square pile
-                val alphaS = when (sides) { 0 -> 40.0; 1 -> 30.0; else -> 20.0 }
-                PHI_SHEAR * minOf(0.33, 0.17 * (1.0 + 2.0 / beta1), 0.083 * (2.0 + alphaS * dCap / perim)) * sqrt(fpc)
+                // 22.6.5.3: no side cut is the interior position, one cut side the edge, more than one the corner.
+                val position = when (sides) { 0 -> ColumnPosition.INTERIOR; 1 -> ColumnPosition.EDGE; else -> ColumnPosition.CORNER }
+                PHI_SHEAR * SbcPunchingShear.vcStress(fpc, beta1, perim, dCap, position)
             }
             val pileOk = pilePunch?.ok ?: true
 

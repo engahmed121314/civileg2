@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.sbc
 
+import com.civileg.app.domain.calculations.ColumnPosition
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.StrapFootingDesign
 import com.civileg.app.domain.calculations.beam.BeamBarLayout
@@ -57,13 +58,12 @@ class SBCStrapFooting : StrapFootingDesign {
         val codeInputs = inputs.copy(
             deadLoadFactor = LF_DEAD,
             liveLoadFactor = LF_LIVE,
-            // Two-way shear, SBC 304-CR-18 Table 22.6.5.2: vc = least of 0.33, 0.17(1+2/beta), 0.083(2+alpha_s d/b0), times sqrt(f'c);
-            // alpha_s = 40 interior, 30 edge (22.6.5.3). Returned as phi*vc (phi = 0.75).
+            // Two-way shear, SBC 304-CR-18 Table 22.6.5.2 (printed p.183) through the one helper: the least of (a), (b) and
+            // (c), with alpha_s from the position (22.6.5.3, printed p.177). Returned as phi*vc (phi = 0.75).
             punchingQcup = { _, d, b0, colB, colT, edge ->
                 val beta = max(colB, colT) / min(colB, colT).coerceAtLeast(1.0)
-                val alphaS = if (edge) 30.0 else 40.0
-                val r = sqrt(fcPrime)
-                phiShear * minOf(0.33 * r, 0.17 * (1.0 + 2.0 / beta) * r, 0.083 * (2.0 + alphaS * d / b0) * r)
+                val position = if (edge) ColumnPosition.EDGE else ColumnPosition.INTERIOR
+                phiShear * SbcPunchingShear.vcStress(fcPrime, beta, b0, d, position)
             },
             // Rn-rho method with phi = 0.90 and f'c (as SBCFooting.calculateFootingReinforcement); NaN above the balanced section.
             flexureAs = { mu, b, d, _, fy ->
