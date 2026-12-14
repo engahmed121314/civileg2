@@ -98,7 +98,7 @@ class PageArtifactTest {
             if (dxfButtonMissing(k, "03-drawing", k.RD("drawing_export_dxf_desc"))) return@step
             val dxf = exportDxf(k, "03-drawing", k.RD("drawing_export_dxf_desc"))
             if (dxf == null) {
-                k.failures += "DXF: no .dxf file appeared in the app documents folder"
+                k.failures += "DXF: no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s"
             } else {
                 val s = DxfSummary.parse(dxf)
                 k.write("03-drawing.txt",
@@ -224,7 +224,7 @@ class PageArtifactTest {
             if (dxfButtonMissing(k, "03-drawing", k.RD("drawing_export_dxf_desc"))) return@step
             val dxf = exportDxf(k, "03-drawing", k.RD("drawing_export_dxf_desc"))
             if (dxf == null) {
-                k.failures += "DXF: no .dxf file appeared in the app documents folder"
+                k.failures += "DXF: no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s"
             } else {
                 val s = DxfSummary.parse(dxf)
                 k.write("03-drawing.txt",
@@ -828,7 +828,7 @@ class PageArtifactTest {
         if (dxfButtonMissing(k, "03-drawing", button)) return
         val dxf = exportDxf(k, "03-drawing", button)
         if (dxf == null) {
-            k.failures += "DXF: no .dxf file appeared in the app documents folder"
+            k.failures += "DXF: no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s"
         } else {
             val s = DxfSummary.parse(dxf)
             k.write("03-drawing.txt",
@@ -1350,7 +1350,7 @@ class PageArtifactTest {
             if (dxfButtonMissing(k, "03-drawing", dxfButton)) return@step
             val dxf = exportDxf(k, "03-drawing", dxfButton)
             if (dxf == null) {
-                k.failures += "DXF: no .dxf file appeared in the app documents folder"
+                k.failures += "DXF: no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s"
             } else {
                 val st = DxfSummary.parse(dxf)
                 k.write("03-drawing.txt",
@@ -1466,6 +1466,12 @@ class PageArtifactTest {
     }
 
     /**
+     * The window the last DXF export actually waited, in milliseconds. The four call sites print it, so a failed export
+     * says how long it waited instead of naming no window at all.
+     */
+    private var lastDxfWaitMs = 0L
+
+    /**
      * Taps the page's DXF button and copies the file the app writes, as <name>.dxf.
      *
      * DxfQuickExport writes the file first and then opens the platform share sheet, so the file exists
@@ -1473,29 +1479,32 @@ class PageArtifactTest {
      * chooser and send are intercepted so the sheet never takes the foreground, and the foreground is
      * recovered anyway in case a device still shows it.
      */
-    private fun exportDxf(k: SampleKit, name: String, button: SemanticsMatcher, waitMs: Long = 60000): File? {
+    private fun exportDxf(k: SampleKit, name: String, button: SemanticsMatcher, waitMs: Long = SampleKit.EXPORT_WINDOW_MS): File? {
         val before = dxfFiles().keys
+        val startedAt = System.currentTimeMillis()
         val chooser = instrumentation.addMonitor(IntentFilter(Intent.ACTION_CHOOSER), null, true)
         val send = instrumentation.addMonitor(IntentFilter(Intent.ACTION_SEND), null, true)
         fun newest(): File? = dxfFiles().filterKeys { it !in before }.values
             .filter { it.length() > 100 }.maxByOrNull { it.lastModified() }
         try {
-            for (attempt in 1..2) {
-                if (attempt == 2) { k.settleForeground(); k.heal() }
-                k.tapClickable(button)
-                val deadline = System.currentTimeMillis() + waitMs / 2
-                while (System.currentTimeMillis() < deadline) {
-                    if (newest() != null) {
-                        android.os.SystemClock.sleep(1500)
-                        val written = newest() ?: return null
-                        val copy = File(k.out, name + ".dxf")
-                        written.copyTo(copy, overwrite = true)
-                        k.settleForeground()
-                        return copy
-                    }
-                    android.os.SystemClock.sleep(1000)
+            // One window, pressed once. This used to be two attempts of waitMs / 2 with heal() between them, and
+            // heal() presses Back when the app has a tree but no scrollable node - the state a result page is in - so
+            // the retry pressed Back while the first DXF was still being written. See SampleKit.EXPORT_WINDOW_MS.
+            k.tapClickable(button)
+            val deadline = System.currentTimeMillis() + waitMs
+            while (System.currentTimeMillis() < deadline) {
+                if (newest() != null) {
+                    android.os.SystemClock.sleep(1500)
+                    lastDxfWaitMs = System.currentTimeMillis() - startedAt
+                    val written = newest() ?: return null
+                    val copy = File(k.out, name + ".dxf")
+                    written.copyTo(copy, overwrite = true)
+                    k.settleForeground()
+                    return copy
                 }
+                android.os.SystemClock.sleep(1000)
             }
+            lastDxfWaitMs = System.currentTimeMillis() - startedAt
             return null
         } finally {
             instrumentation.removeMonitor(chooser)

@@ -879,55 +879,57 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         .sortedByDescending { it.lastModified() }.firstOrNull()
 
     /** Taps an export button and copies the file the app wrote, as <name>.<ext>. Returns null if none appeared. */
-    fun export(name: String, button: SemanticsMatcher, ext: String = "pdf", waitMs: Long = 60000): File? {
+    fun export(name: String, button: SemanticsMatcher, ext: String = "pdf", waitMs: Long = EXPORT_WINDOW_MS): File? {
         val existing = pdfNames()
         val monitor = instrumentation.addMonitor(android.content.IntentFilter(android.content.Intent.ACTION_VIEW).apply { addDataType("application/pdf") }, null, true)
         try {
-            for (attempt in 1..2) {
-                if (attempt == 2) heal()
-                settleForeground()
-                // A press has to land on a node a finger could reach. Without this the click can land on empty space
-                // and the run reports a page that exports nothing, which is the one reading this case must not
-                // produce: an export that never started is not an export that failed.
-                val reached = scrollUntilDisplayed(button)
-                val (shown, _, where) = displayState(button)
-                pressLog += "press $name attempt $attempt: displayed=$shown $where"
-                if (!reached || !shown) {
-                    // Two different faults, two different sentences. Nothing matching the label means the harness
-                    // and the page disagree about what the control is called, and the page may be exporting
-                    // perfectly. A node that matches and will not come into view means the harness cannot reach a
-                    // control that is there. The old sentence said the button "exists but never became displayed
-                    // (not composed)", which asserts existence and its opposite in one line: on the raft page it
-                    // sent a reader looking for a missing export on a page that has one.
-                    val composed = runCatching { rule.onAllNodes(button).fetchSemanticsNodes().size }.getOrDefault(0)
-                    if (composed == 0) {
-                        pressLog += "press $name attempt $attempt: NOT PRESSED - no node matches the label"
-                        failures += "EXPORT $name: no node on the page matches this control's label or description, " +
-                            "so there was nothing to press. The page may still export: check the control's own " +
-                            "label and content description before reading this as a missing export"
-                    } else {
-                        pressLog += "press $name attempt $attempt: NOT PRESSED - composed but never displayed"
-                        failures += "EXPORT $name: the control is composed ($composed node(s)) but never became " +
-                            "displayed after scrolling ($where), so no press was made and nothing can be said " +
-                            "about what the page would write"
-                    }
-                    runCatching { dump("EXPORT-not-pressed-$name") }
-                    return null
+            // One window, pressed once. This was two attempts of waitMs / 2 with heal() between them, and heal()
+            // presses Back when the app has a tree but no scrollable node - which is the state a result page is in.
+            // A slow but correct 45 s export failed the 30 s first attempt, the retry pressed Back while that export
+            // was still writing, and the file either arrived on the second tap or was lost. A page that only ever
+            // passed on the second tap is a finding about the page, not a reason for the harness to tap twice.
+            settleForeground()
+            // A press has to land on a node a finger could reach. Without this the click can land on empty space
+            // and the run reports a page that exports nothing, which is the one reading this case must not
+            // produce: an export that never started is not an export that failed.
+            val reached = scrollUntilDisplayed(button)
+            val (shown, _, where) = displayState(button)
+            pressLog += "press $name: displayed=$shown $where"
+            if (!reached || !shown) {
+                // Two different faults, two different sentences. Nothing matching the label means the harness
+                // and the page disagree about what the control is called, and the page may be exporting
+                // perfectly. A node that matches and will not come into view means the harness cannot reach a
+                // control that is there. The old sentence said the button "exists but never became displayed
+                // (not composed)", which asserts existence and its opposite in one line: on the raft page it
+                // sent a reader looking for a missing export on a page that has one.
+                val composed = runCatching { rule.onAllNodes(button).fetchSemanticsNodes().size }.getOrDefault(0)
+                if (composed == 0) {
+                    pressLog += "press $name: NOT PRESSED - no node matches the label"
+                    failures += "EXPORT $name: no node on the page matches this control's label or description, " +
+                        "so there was nothing to press. The page may still export: check the control's own " +
+                        "label and content description before reading this as a missing export"
+                } else {
+                    pressLog += "press $name: NOT PRESSED - composed but never displayed"
+                    failures += "EXPORT $name: the control is composed ($composed node(s)) but never became " +
+                        "displayed after scrolling ($where), so no press was made and nothing can be said " +
+                        "about what the page would write"
                 }
-                tapClickable(button)
-                val deadline = System.currentTimeMillis() + waitMs / 2
-                while (System.currentTimeMillis() < deadline) {
-                    // Pump the compose clock while waiting. A page that captures its drawing before writing suspends
-                    // on withFrameNanos (GraphicsLayer.captureToAndroidBitmap awaits two frames, then toImageBitmap),
-                    // and a test frame clock does not advance on its own: a bare sleep loop parks that coroutine, the
-                    // export never starts, and the 60 s then measures nothing. waitForIdle advances the clock under the
-                    // default autoAdvance, so the capture resumes and the writer runs.
-                    rule.mainClock.advanceTimeByFrame()
-                    rule.waitForIdle()
-                    val f = newFile(existing, ext)
-                    if (f != null) { android.os.SystemClock.sleep(1500); val g = newFile(existing, ext) ?: f; g.copyTo(File(out, "$name.$ext"), overwrite = true); settleForeground(); return File(out, "$name.$ext") }
-                    android.os.SystemClock.sleep(1000)
-                }
+                runCatching { dump("EXPORT-not-pressed-$name") }
+                return null
+            }
+            tapClickable(button)
+            val deadline = System.currentTimeMillis() + waitMs
+            while (System.currentTimeMillis() < deadline) {
+                // Pump the compose clock while waiting. A page that captures its drawing before writing suspends
+                // on withFrameNanos (GraphicsLayer.captureToAndroidBitmap awaits two frames, then toImageBitmap),
+                // and a test frame clock does not advance on its own: a bare sleep loop parks that coroutine, the
+                // export never starts, and the 60 s then measures nothing. waitForIdle advances the clock under the
+                // default autoAdvance, so the capture resumes and the writer runs.
+                rule.mainClock.advanceTimeByFrame()
+                rule.waitForIdle()
+                val f = newFile(existing, ext)
+                if (f != null) { android.os.SystemClock.sleep(1500); val g = newFile(existing, ext) ?: f; g.copyTo(File(out, "$name.$ext"), overwrite = true); settleForeground(); return File(out, "$name.$ext") }
+                android.os.SystemClock.sleep(1000)
             }
             // The page as it stands after the press, beside the press line in its header: a snackbar that names a
             // VM-level throw and an unchanged page are different faults, and only a dump taken here can tell them
@@ -999,6 +1001,19 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
          * PageArtifactTest reads the same constant; there is one spelling of it in the suite.
          */
         const val SHA_ARG = "pageArtifactSha"
+
+        /**
+         * The one window an export is given, in milliseconds, for the PDF helper here and the DXF helper in
+         * PageArtifactTest. One value, waited once, and the sentence a failed export prints divides it by 1000, so the
+         * message cannot report a window the loop did not wait.
+         *
+         * It was 60000 with two attempts of waitMs / 2 each and heal() between them. heal() presses Back when the app
+         * has a tree but no scrollable node, which is the state a result page is in, so the retry pressed Back while
+         * the first export was still writing: a slow but correct 45 s export failed the 30 s attempt, and the same
+         * export then either passed on the retry or lost its file at 60 s. The total wait was always about 60 s; what
+         * was broken is that it was spent in two windows with a Back press between them.
+         */
+        const val EXPORT_WINDOW_MS = 60_000L
 
         /**
          * The one wait every Compose condition in this harness is given, in milliseconds.

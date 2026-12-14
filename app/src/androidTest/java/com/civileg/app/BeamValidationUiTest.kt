@@ -131,11 +131,14 @@ class BeamValidationUiTest {
   viewer=InstrumentationRegistry.getInstrumentation().addMonitor(
    android.content.IntentFilter(android.content.Intent.ACTION_VIEW).apply {addDataType("application/pdf")},null,true)
   reveal(hasText(ar(R.string.pdf_report)));pdfClicks++;rule.onNodeWithText(ar(R.string.pdf_report)).performClick()
-  val pdf=awaitNewBeamPdf(documents,before,60_000)
+  // One value for the wait and for both sentences below. Nothing behavioural changes here - this wait already honoured
+  // 60 s in a single window - the number is simply no longer written beside the value it describes.
+  val pdfWindowMs=60_000L
+  val pdf=awaitNewBeamPdf(documents,before,pdfWindowMs)
   val issued=pdf ?: run {
    val d=diag(documents,before)
-   runCatching {File(out,"pdf-status.txt").writeText("NO COMPLETED PDF within 60s\n"+d)}
-   throw AssertionError("Incomplete-acceptance Beam issued no completed PDF within 60s\n"+d.take(2500)+"\n...\n"+d.takeLast(4000))
+   runCatching {File(out,"pdf-status.txt").writeText("NO COMPLETED PDF within ${pdfWindowMs / 1000}s\n"+d)}
+   throw AssertionError("Incomplete-acceptance Beam issued no completed PDF within ${pdfWindowMs / 1000}s\n"+d.take(2500)+"\n...\n"+d.takeLast(4000))
   }
   val text=pdfText(issued)
   // The band now splits the pending case in two. This beam report is the second sentence: every check ran, and the
