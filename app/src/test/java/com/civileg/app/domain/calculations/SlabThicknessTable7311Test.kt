@@ -93,7 +93,7 @@ class SlabThicknessTable7311Test {
     }
 
     /**
-     * ECP 203-2025 6-2-1-2-1: L/30 simply supported, L/35 continuous one end, L/40 both ends, floor 80 mm.
+     * ECP 203-2025 6-2-1-2-6-2: L/30 simply supported, L/35 continuous one end, L/40 both ends, floor 80 mm.
      * Span 6000 mm: 6000/30 = 200.0, 6000/35 = 171.4286.
      */
     @Test
@@ -102,7 +102,7 @@ class SlabThicknessTable7311Test {
         assertEquals("simply supported L/30", 200.0, ecp.getMinSlabThickness(6000.0, SupportCondition.SIMPLY_SUPPORTED), 1e-9)
         assertEquals("one end continuous L/35", 6000.0 / 35.0, ecp.getMinSlabThickness(6000.0, SupportCondition.ONE_END_CONTINUOUS), 1e-9)
         assertEquals("continuous, L/35 because this signature carries no end count", 6000.0 / 35.0, ecp.getMinSlabThickness(6000.0, SupportCondition.CONTINUOUS), 1e-9)
-        // Cantilever has no implemented ECP 203-2025 6-2-1-2-1 rule and the page does not offer it, so the documented
+        // Cantilever has no implemented ECP 203-2025 6-2-1-2-6-2 rule and the page does not offer it, so the documented
         // refusal stands rather than an invented ratio.
         var refused = false
         try {

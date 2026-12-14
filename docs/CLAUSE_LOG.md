@@ -416,7 +416,7 @@ what the page shows and do not reconcile it.
 |---|---|---|---|
 | SL-01 | Table 4-10, solid slab row, clear span / total depth: simply supported 25, continuous one end 28, continuous both ends 31, cantilever 10; notes: spans <= 6 m (cantilever <= 2 m), no deflection-sensitive elements, no heavy or irregular loads | 4-60 | Verified (primary) |
 | SL-02 | Eq. [4-81]: for fy other than 420 (fy <= 500) the Table 4-10 values are divided by (0.40 + fy/700); above fy 500 the table does not apply (note b) | 4-60 | Verified (primary) |
-| SL-03 | 6-2-1-2-1: one-way solid slab t,min = L/30, L/35, L/40 (simple, one end, both ends), floor 80 mm static loads; L = effective span | 6-4 | Verified (primary) |
+| SL-03 | 6-2-1-2-6-2: one-way solid slab t,min = L/30, L/35, L/40 (simple, one end, both ends), floor 80 mm static loads; L = effective span | 6-4 | Verified (primary) |
 | SL-04 | 1-2-6-1-1-1: effective span = max(clear + t, 1.05 clear), not above the distance between support axes | 6-3 | Verified (primary) |
 | SL-05 | 4-2-5-4-4-1: clause a splices within 150 mm or 20% of lap (4-57); clause b staggered lb; clause c lap = 1.3 lb when > 50% spliced or As,prov < 2 As,req (4-58); 4-2-5-4-1 item (ح): bars over 32 mm are not lap spliced, joined by welding or mechanical splices (4-59) | 4-57, 4-58, 4-59 | Verified (primary) for a-c; the over-32 mm item read on printed p.4-59 by two independent readers |
 | SL-06 | Eq. [4-66] Ld = alpha beta eta (fy/gamma_s) phi / (4 fbu); Eq. [4-67] fbu = 0.30 sqrt(fcu/gamma_c); eta 1.30 top bars; min max(40 phi, 300) | 4-50, 4-51 | Verified (primary); numbering contested in this edition, logged as printed |

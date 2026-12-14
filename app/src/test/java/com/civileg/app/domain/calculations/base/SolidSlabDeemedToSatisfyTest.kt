@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * ECP 203-2025 Table 4-10 (printed 4-60) and 6-2-1-2-1 (printed 6-4) for one-way solid slabs.
+ * ECP 203-2025 Table 4-10 (printed 4-60) and 6-2-1-2-6-2 (printed 6-4) for one-way solid slabs.
  * Worked case: clear span 4000 mm, t 150 mm, fy 420 -> clear span/t = 26.67.
  * Eq [4-81] factor at fy 420 = 0.40 + 420/700 = 1.000, so the table limits stand at 25/28/31.
  */
@@ -60,7 +60,7 @@ class SolidSlabDeemedToSatisfyTest {
     }
 
     @Test
-    fun `6-2-1-2-1 ratios are 30 35 40 with no cantilever rule`() {
+    fun `6-2-1-2-6-2 ratios are 30 35 40 with no cantilever rule`() {
         assertEquals(30.0, SolidSlabDeemedToSatisfy.minThicknessRatio(SlabSupportCondition.SIMPLY_SUPPORTED)!!, 1e-9)
         assertEquals(35.0, SolidSlabDeemedToSatisfy.minThicknessRatio(SlabSupportCondition.ONE_END_CONTINUOUS)!!, 1e-9)
         assertEquals(40.0, SolidSlabDeemedToSatisfy.minThicknessRatio(SlabSupportCondition.BOTH_ENDS_CONTINUOUS)!!, 1e-9)
