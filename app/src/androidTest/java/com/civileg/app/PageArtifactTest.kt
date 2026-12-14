@@ -284,6 +284,15 @@ class PageArtifactTest {
         k.step("dxf") { dxfStep(k, hasText("DXF")) }
         k.settleForeground()
         k.step("pdf") { pdfStep(k) }
+        // Code-derived, not read from an exported report: the seismic page reports base shear and its
+        // distribution and designs no reinforcement, so its report has no bar to call out. The first artifact run
+        // that exports this page's PDF confirms or corrects this.
+        k.write(
+            "09-callouts.txt",
+            "# seismic declares that its sheet prints no count-diameter callout, and why.\n" +
+                "the seismic page reports base shear and its distribution and designs no reinforcement, so its " +
+                "report has no bar to call out\n"
+        )
 
         k.step("input change") {
             // Re-open the page before probing it. The export steps recover the foreground by going back,
@@ -375,6 +384,15 @@ class PageArtifactTest {
         scrollStartPanel(k, toEnd = true)
         k.shot("01-page")
         k.dump("01-page")
+        // Code-derived, not read from an exported report: the frames page reports member forces from the analysis
+        // and designs no reinforcement, so its report has no bar to call out. The first artifact run that exports
+        // this page's PDF confirms or corrects this.
+        k.write(
+            "09-callouts.txt",
+            "# frame declares that its sheet prints no count-diameter callout, and why.\n" +
+                "the frame page reports member forces from the analysis and designs no reinforcement on it, so its " +
+                "report has no bar to call out\n"
+        )
 
         k.step("start panel") {
             // Presence, not layout: both card titles are in the tree. Whether the cards are on the glass with the
