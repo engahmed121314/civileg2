@@ -3926,12 +3926,19 @@ class CalculatorEngine @Inject constructor(
         }
     }
 
-    private fun parseBarSpec(spec: String, area: Double): ReinforcementBar {
-        if (spec.isBlank() || spec.contains("None")) {
+    internal fun parseBarSpec(spec: String, area: Double): ReinforcementBar {
+        if (spec.isBlank()) {
             return ReinforcementBar(
                 description = spec,
                 placeable = false,
-                placementProblem = "the engine returned no bars for this row"
+                placementProblem = "the engine returned an empty bar spec"
+            )
+        }
+        if (spec.contains("None")) {
+            return ReinforcementBar(
+                description = spec,
+                placeable = false,
+                placementProblem = "the engine's bar spec says None: it has no bars for this row"
             )
         }
         // Engine specs come in two shapes:
