@@ -171,7 +171,7 @@ object HordiDeemedToSatisfy {
  * apply and the deflection must be computed (note ب). Notes ج/د: no element damaged by
  * deflection, spans <= 6 m (cantilevers <= 2 m), no heavy or irregular loads.
  *
- * 6-2-1-2-1 (printed 6-4): t_min = L/30 simply supported, L/35 continuous one end,
+ * 6-2-1-2-6-2 (printed 6-4): t_min = L/30 simply supported, L/35 continuous one end,
  * L/40 continuous both ends, L the EFFECTIVE span, not less than 80 mm for static loads
  * (120 mm under dynamic or moving loads, which this object does not decide).
  *
@@ -189,7 +189,7 @@ object SolidSlabDeemedToSatisfy {
         SlabSupportCondition.UNSPECIFIED -> null
     }
 
-    /** ECP 203-2025 6-2-1-2-1 span/thickness divisor. Null = no case declared (and no cantilever rule implemented). */
+    /** ECP 203-2025 6-2-1-2-6-2 span/thickness divisor. Null = no case declared (and no cantilever rule implemented). */
     fun minThicknessRatio(cond: SlabSupportCondition): Double? = when (cond) {
         SlabSupportCondition.SIMPLY_SUPPORTED -> 30.0
         SlabSupportCondition.ONE_END_CONTINUOUS -> 35.0
@@ -197,7 +197,7 @@ object SolidSlabDeemedToSatisfy {
         SlabSupportCondition.CANTILEVER, SlabSupportCondition.UNSPECIFIED -> null
     }
 
-    /** ECP 203-2025 6-2-1-2-1 floor on a solid slab, mm: 80 for static loads. */
+    /** ECP 203-2025 6-2-1-2-6-2 floor on a solid slab, mm: 80 for static loads. */
     const val MIN_THICKNESS_FLOOR_MM = 80.0
 
     /** Table 4-10 + Eq [4-81] waiver for a one-way solid slab. [clearSpanMm] is the clear span the table is written in. */
