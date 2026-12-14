@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -26,6 +28,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import kotlinx.coroutines.launch
 import com.civileg.app.R
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.plan2d.*
@@ -60,6 +63,12 @@ fun Plan2DScreen(
     val dxfFailed = stringResource(R.string.plan2d_dxf_failed)
     val dxfFailedFmt = stringResource(R.string.plan2d_dxf_failed_detail)
     val unknownText = stringResource(R.string.plan2d_unknown)
+    // Picking a type is what starts placement, so the drawing has to be where the reader is looking when they
+    // pick it. The canvas is 1103 px of a 2222 px page and the chips sit above it, so without this the reader
+    // selects a type and then has to find the drawing and scroll to it before the tap they were just invited
+    // to make. The requester scrolls the page to the canvas when a chip is chosen, and does nothing else.
+    val canvasIntoView = remember { BringIntoViewRequester() }
+    val scope = rememberCoroutineScope()
 
     Scaffold(topBar = {
         TopAppBar(
@@ -106,14 +115,20 @@ fun Plan2DScreen(
                 state.columnTypes.forEach { t ->
                     FilterChip(
                         selected = kind == PlanElementKind.COLUMN && selectedId == t.id,
-                        onClick = { viewModel.selectType(PlanElementKind.COLUMN, t.id) },
+                        onClick = {
+                            viewModel.selectType(PlanElementKind.COLUMN, t.id)
+                            scope.launch { canvasIntoView.bringIntoView() }
+                        },
                         label = { Text("\u2066" + stringResource(R.string.plan2d_chip_column, t.id, t.widthMm.toInt().toString(), t.depthMm.toInt().toString()) + "\u2069") }
                     )
                 }
                 state.footingTypes.forEach { t ->
                     FilterChip(
                         selected = kind == PlanElementKind.FOOTING && selectedId == t.id,
-                        onClick = { viewModel.selectType(PlanElementKind.FOOTING, t.id) },
+                        onClick = {
+                            viewModel.selectType(PlanElementKind.FOOTING, t.id)
+                            scope.launch { canvasIntoView.bringIntoView() }
+                        },
                         label = { Text("\u2066" + stringResource(R.string.plan2d_chip_footing, t.id, t.pKn.toInt().toString()) + "\u2069") }
                     )
                 }
@@ -127,7 +142,7 @@ fun Plan2DScreen(
                     table?.elements.orEmpty().filter { !it.designConfirmed }.map { it.mark }.toSet()
                 )
             }
-            PlanCanvas(drawing, onNode = { i, j -> viewModel.tapNode(i, j) })
+            PlanCanvas(drawing, modifier = Modifier.bringIntoViewRequester(canvasIntoView), onNode = { i, j -> viewModel.tapNode(i, j) })
             PlanLegend(drawing)
 
             table?.let { QuantitiesTable(it) }
@@ -250,6 +265,7 @@ private fun num(value: String, label: String, modifier: Modifier, onChange: (Str
 @Composable
 private fun PlanCanvas(
     drawing: PlanDrawing.Drawing,
+    modifier: Modifier = Modifier,
     onNode: (Int, Int) -> Unit
 ) {
     val gridColor = MaterialTheme.colorScheme.outline
@@ -260,7 +276,7 @@ private fun PlanCanvas(
     val ftgColor = Color(0xFF2E7D32)
 
     BoxWithConstraints(
-        Modifier.fillMaxWidth().height(420.dp).background(MaterialTheme.colorScheme.surface)
+        modifier.fillMaxWidth().height(420.dp).background(MaterialTheme.colorScheme.surface)
     ) {
         val density = LocalDensity.current
         val widthPx = with(density) { maxWidth.toPx() }
