@@ -58,11 +58,48 @@ class CrackWidthNotComputedTest {
     }
 
     @Test
-    fun aZeroServiceMomentHasNoCrackToMeasure() {
-        val r = SBCAdvancedBeam().checkCrackWidth(steel, fcPrime = 24.0, moment = 0.0)
+    fun withNoEffectiveDepthTheGuardRefusesByName() {
+        // No effective depth is a real missing input: fs cannot be read from the moment without it, so it refuses
+        // before anything else and says which input it is missing.
+        val r = SBCAdvancedBeam().checkCrackWidth(
+            steel, fcPrime = 24.0, moment = 100.0, effectiveDepth = 0.0, fy = 420.0
+        )
+        assertEquals(CrackWidthNotComputedReason.NO_EFFECTIVE_DEPTH, r.notComputed)
         assertNull(r.calculatedWidth)
-        assertEquals(CrackWidthNotComputedReason.ZERO_SERVICE_MOMENT, r.notComputed)
+        assertFalse(r.hasSpacing)
         assertFalse(r.isSafe)
+    }
+
+    @Test
+    fun aZeroMomentTakesThePermittedTwoThirdsFyAndStillProducesASpacingCheck() {
+        // SBC 304-CR-18 24.3.2.1 permits fs = (2/3)fy in place of the stress from the unfactored moment, so a zero
+        // moment does not stop the check - it runs on the permission, and the result says so in words.
+        val r = SBCAdvancedBeam().checkCrackWidth(
+            steel, fcPrime = 24.0, moment = 0.0, effectiveDepth = 550.0, fy = 420.0
+        )
+        assertNull("a spacing check must not invent a width", r.calculatedWidth)
+        assertTrue("the spacing check runs on the permitted stress", r.hasSpacing)
+        assertNull(r.notComputed)
+        // (2/3) x 420 = 280 MPa; cc = 50 mm; the lesser of 380 x (280/280) - 2.5 x 50 = 255 and 300 x 1 = 300.
+        assertEquals(255.0, r.spacingMaxMm!!, 1e-6)
+        // 6 bars of 16 mm in 250 mm at 50 mm cover: clear = (250 - 2 x 50 - 6 x 16) / 5 = 10.8 mm, plus one bar
+        // diameter is the centre-to-centre spacing the table is read against: 26.8 mm.
+        assertEquals(26.8, r.spacingProvidedMm!!, 1e-6)
+        assertTrue(r.isSafe)
+        assertTrue(
+            "the result must present (2/3)fy as the permission it is: ${r.codeReference}",
+            r.codeReference.contains("permits, not a computed stress")
+        )
+        assertTrue("the result names the table: ${r.clause}", r.clause.contains("24.3.2"))
+    }
+
+    @Test
+    fun aSpacingLimitWithNoProvidedSpacingIsNotAComputedPass() {
+        val limitOnly = CrackWidthCheckResult(spacingMaxMm = 255.0, clause = "SBC 304-CR-18 24.3.2, Table 24.3.2")
+        assertFalse(limitOnly.hasSpacing)
+        assertFalse(limitOnly.isComputed)
+        assertTrue(limitOnly.isIncomplete)
+        assertFalse("a limit with nothing measured against it is not a pass", limitOnly.isSafe)
     }
 
     @Test
