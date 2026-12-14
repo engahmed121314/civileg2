@@ -66,6 +66,10 @@ interface WallOpeningDesign {
         val warningsEn: List<String>? = emptyList(), // null when the row predates the field (a restored design)
         val codeNotes: List<String> = emptyList(),
         val calculationSteps: List<String> = emptyList(),
+        /** The same steps in English, for the English-only PDF. Empty when the engine has no English side yet: the
+         *  page then falls back to [calculationSteps] rather than printing nothing, and the glyph check names the
+         *  characters that could not be printed. */
+        val calculationStepsEn: List<String> = emptyList(),
         /** تفاصيل تصميم الكمرة العلوية والتسليح (تملؤها محركات ECP فقط حالياً). */
         val lintel: LintelDetail? = null
     ) {

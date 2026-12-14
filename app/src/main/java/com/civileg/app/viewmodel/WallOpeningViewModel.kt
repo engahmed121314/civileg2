@@ -197,7 +197,10 @@ class WallOpeningViewModel @Inject constructor(
                     results = resultsMap,
                     isSafe = res.isSafe,
                     drawingBitmap = drawingBitmap,
-                    calculationNotes = res.calculationSteps,
+                    // The report is English-only and the PDF font cannot encode Arabic: the English side of the
+                    // steps goes to the paper. A code whose engine has no English side yet still passes its own
+                    // steps rather than losing the section, and the sheet's glyph check names what could not print.
+                    calculationNotes = res.calculationStepsEn.ifEmpty { res.calculationSteps },
                     outputPath = file.absolutePath,
                     openPdfOnComplete = true,
                     assessmentPending = res.status == WallOpeningDesign.Status.NOT_ASSESSED
