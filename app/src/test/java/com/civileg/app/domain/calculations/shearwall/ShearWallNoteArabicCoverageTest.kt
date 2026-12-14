@@ -46,6 +46,11 @@ class ShearWallNoteArabicCoverageTest {
         // "tieNote" was listed here with the two cross-tie note texts. The engine builds those notes as literals now,
         // so the scan reads the text itself and there is nothing left to sample; the entry went with the variable.
         "note" to shearNoteSamples,
+        // The wall shear row's name is built at run time because it carries the factor 21.2.4.1 selected.
+        "rowName" to listOf(
+            "Wall shear Vu <= phi Vn (SBC 18.10.4, phi 0.60 per 21.2.4.1)",
+            "Wall shear Vu <= phi Vn (ACI 318-14 via SBC 304 18.10.4, phi 0.75 per 21.2.4.1)"
+        ),
         "it" to shearNoteSamples,
         "SW_SHEAR" to listOf(
             "ECP 203: Section 8-3 (Shear Walls) (clause not verified)",
