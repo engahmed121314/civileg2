@@ -1602,15 +1602,21 @@ class CalculatorEngine @Inject constructor(
             designMy = max(designMy, puN * (15.0 + 0.03 * hy) / 1e6)
             res = designSteel(designMx, designMy)
             val steelArea = manualArea ?: res.astProvided
+            // The area and the bar have to be the same steel. When bars are entered, the area above is those bars' and the
+            // diameter must be theirs too: res.barDiameter is the automatic picker's bar, which is not in the section, and
+            // measuring the entered steel at the picker's bar put d' on a bar nobody placed. A 300 x 400 carrying 8 D16
+            // was measured at d' = 67 mm, the position of a D14, where its own bars sit at 50 + 10 + 8 = 68 mm: Ise came
+            // out 1.5 % high, Pc 11 kN high, and the magnified moment and the steel that follows it low.
+            val steelBarMm = if (manualBars != null) preferredDiameter.toDouble() else res.barDiameter
             val deltaX = columnMomentMagnifier(
                 code = domainCode, puKn = puDesign, clearHeightMm = memberLengthMm,
                 fcu = fcu, width = width, depth = depth, reinforcementArea = steelArea, isCircular = isCircular,
-                barDiameterMm = res.barDiameter
+                barDiameterMm = steelBarMm
             )
             val deltaY = columnMomentMagnifier(
                 code = domainCode, puKn = puDesign, clearHeightMm = memberLengthMm,
                 fcu = fcu, width = depth, depth = width, reinforcementArea = steelArea, isCircular = isCircular,
-                barDiameterMm = res.barDiameter
+                barDiameterMm = steelBarMm
             )
             // Each axis is magnified on its own. One unstable axis (infinite delta) must not switch off the magnification of
             // the other: the verdict is already a FAIL through UNSTABLE, but the reported moments, the steel and the 6.2.6 row
