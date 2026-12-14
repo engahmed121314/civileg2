@@ -221,6 +221,23 @@ class ColumnEngineSlendernessTest {
         assertNotNull(r.slendernessClass)
     }
 
+    // ── The calculation sheet says the same thing the row does ──
+
+    /**
+     * The sheet printed "Short column: at or below the Table 6-7 limit" for an exempt member whose lambda is above that
+     * limit: a claim about a limit the clause had already taken out of force. The step now prints the clause and adds no
+     * slenderness effect, and it is not a pass, because nothing was compared.
+     */
+    @Test
+    fun theSheetGivesAnExemptColumnTheClauseNotAVerdict() {
+        val r = design(pu = 10.0)
+        val step = r.calculationSteps.first { it.stepNumber == 5 }
+        assertTrue("the clause that took the column out: ${step.result}", step.result.contains("6-4-1"))
+        assertFalse("no Table 6-7 comparison claimed: ${step.result}", step.result.contains("Short column"))
+        assertFalse("and no slenderness effect: ${step.result}", step.result.contains("Slender"))
+        assertFalse("an exempt check is not a pass", step.isPass)
+    }
+
     // ── 6-4-1 (ج): a small axial load exempts the column from both tables ──
 
     @Test

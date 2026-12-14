@@ -2020,7 +2020,8 @@ class CalculatorEngine @Inject constructor(
                 momentMagnifier, axialCapacity, reinforcementPercent,
                 slendernessAssessed, effectiveLengthMm, if (isCircular) width else min(width, depth),
                 ecpMaxSlenderness, slendernessClass,
-                slendernessRefused, slendernessRefusalReason
+                slendernessRefused, slendernessRefusalReason,
+                slendernessExempt = ecpLowAxial, slendernessFormed = slendernessFormed
             )
         )
     }
@@ -2158,7 +2159,12 @@ class CalculatorEngine @Inject constructor(
         // and the sentence it prints are formed once, in designColumn, and this function only reports them.
         slendernessAssessed: Boolean = true, heMm: Double = 0.0, tMm: Double = 0.0,
         maxLimit: Double = 0.0, band: SlendernessClass? = null,
-        slendernessRefused: Boolean = false, slendernessRefusalReason: String? = null
+        slendernessRefused: Boolean = false, slendernessRefusalReason: String? = null,
+        // The two states that leave no band on an ECP member, passed in rather than recomputed here: 6-4-1 (ج) exempts
+        // the member from Tables 6-7 and 6-8, and a zero side, effective length or clear height forms no ratio at all.
+        // Both must print their own sentence: "Short column: at or below the Table 6-7 limit" is a claim about a limit
+        // that was never applied, and it is the sentence the sheet used to print for both.
+        slendernessExempt: Boolean = false, slendernessFormed: Boolean = true
     ): List<CalculationStep> {
         val ref = when (code) {   // edition text follows the selected code (DesignCode.version), not a hardcoded year
             DesignCode.ECP -> "${code.version} §4-2"
@@ -2168,8 +2174,12 @@ class CalculatorEngine @Inject constructor(
         val mResultant = sqrt(mx * mx + my * my)
         val eMm = if (puDesign > 0) mResultant / puDesign * 1000.0 else 0.0
         // ECP reports the classifier's band; ACI / SBC compare lambda against their own 22.
-        val slender = if (code == DesignCode.ECP && band != null) band != SlendernessClass.Short
-                      else slenderness > slendernessLimit
+        val slender = when {
+            // Neither state has a band, so neither may be called slender or short: nothing was compared.
+            slendernessExempt || !slendernessFormed -> false
+            code == DesignCode.ECP && band != null -> band != SlendernessClass.Short
+            else -> slenderness > slendernessLimit
+        }
         val axialFormula = when (code) {
             DesignCode.ECP -> "Pu = 0.8·(0.67fcu/γc·Ac + fy/γs·As)"
             DesignCode.ACI -> "φPn = 0.65·0.80·(0.85f'c·Ac + fy·As)"
@@ -2218,11 +2228,15 @@ class CalculatorEngine @Inject constructor(
                     code != DesignCode.ECP ->
                         "λ = ${"%.1f".format(slenderness)} vs ${"%.0f".format(slendernessLimit)}; δ = ${if (momentMagnifier.isFinite()) "%.2f".format(momentMagnifier) else "none (Pu ≥ Pcr, unstable)"}"
                     slendernessRefused -> slendernessRefusalReason!!
+                    !slendernessFormed ->
+                        "no ratio was formed: the section side, the effective length or the clear height is zero, so there is nothing to divide"
                     else ->
                         "λ = He/t = ${"%.0f".format(heMm)}/${"%.0f".format(tMm)} = ${"%.1f".format(slenderness)} vs Table 6-7 ${"%.0f".format(slendernessLimit)}; Table 6-8 ceiling ${"%.0f".format(maxLimit)}; δ = ${if (momentMagnifier.isFinite()) "%.2f".format(momentMagnifier) else "none"}"
                 },
                 result = when {
                     slendernessRefused -> "Not designed: no slenderness, no second-order moment and no verdict for this column"
+                    slendernessExempt -> "Not classified: ECP 203-2025 6-4-1 (ج) takes this column out of Tables 6-7 and 6-8 because its axial load does not exceed 0.04 fcu Ac, so no band applies and no slenderness effect is added"
+                    !slendernessFormed -> "Not formed: the section and the clear height do not give a slenderness ratio, so there is no band to report"
                     code != DesignCode.ECP -> if (!slender) "Short column" else if (momentMagnifier.isFinite()) "Slender — second-order effects applied (δ=${"%.2f".format(momentMagnifier)})" else "Slender — UNSTABLE, no second-order result"
                     band == SlendernessClass.NotPermitted -> "Not permitted: above the Table 6-8 ceiling the code gives no method for the column"
                     band == SlendernessClass.Slender -> "Slender — additional moment Madd applied (6-4-5-2)"
@@ -2231,11 +2245,14 @@ class CalculatorEngine @Inject constructor(
                 unit = "", codeReference = ref,
                 status = when {
                     !slendernessAssessed -> StepStatus.WARNING
+                    // Exempt and unformed are informational: neither compared anything, so neither may carry a pass.
+                    slendernessExempt || !slendernessFormed -> StepStatus.CALCULATION
                     code == DesignCode.ECP && band == SlendernessClass.NotPermitted -> StepStatus.CHECK_FAIL
                     slender -> StepStatus.WARNING
                     else -> StepStatus.CHECK_PASS
                 },
-                isPass = slendernessAssessed && !slender && band != SlendernessClass.NotPermitted
+                isPass = slendernessAssessed && !slendernessExempt && slendernessFormed && !slender &&
+                    band != SlendernessClass.NotPermitted
             )
         )
     }
