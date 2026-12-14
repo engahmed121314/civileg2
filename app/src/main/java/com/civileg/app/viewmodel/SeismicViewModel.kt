@@ -243,6 +243,7 @@ class SeismicViewModel @Inject constructor(
         val res = _uiState.value.result ?: return
         viewModelScope.launch {
             val engineCode = runCatching { DesignCode.valueOf(_uiState.value.designCode) }.getOrDefault(DesignCodeStore.current())
+            val state = _uiState.value
             repository.saveSeismicDesign(projectId, name, com.civileg.app.domain.calculations.utils.CalculatorEngine.SeismicResult(
                 baseShear = res.baseShear,
                 storyDrift = SeismicExportStatus.archivedStoryDrift(res, engineCode),
@@ -251,6 +252,13 @@ class SeismicViewModel @Inject constructor(
                 zone = res.zoneFactor,
                 importance = res.importanceFactor,
                 reductionFactor = res.responseModification,
+                // The four the row used to store as 0.0. Each is a value the page already holds: the period and the
+                // spectral acceleration off the result it is saving, the weight and the height off the inputs the
+                // design was computed with.
+                timePeriod = res.fundamentalPeriod,
+                spectralAcceleration = res.spectralAccel,
+                totalWeight = state.totalWeight.toDoubleOrNull() ?: 0.0,
+                height = state.buildingHeight.toDoubleOrNull() ?: 0.0,
                 // The notes ride with the row, in both languages, so a reopened design says what it said when it was
                 // made instead of the page recomputing a sentence over numbers that have since been overwritten.
                 governingWarnings = res.baseShearResult.governingWarnings,
