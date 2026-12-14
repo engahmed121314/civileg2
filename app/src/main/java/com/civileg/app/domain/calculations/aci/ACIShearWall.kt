@@ -164,7 +164,8 @@ class ACIShearWall : ShearWallDesign {
         // the 21.2.4.1 phi condition. The nominal moment strength that condition needs is this engine's own, at the
         // entered axial load, so it is passed in rather than recomputed there.
         val aciShear = SBCShearWall().sbcWallShear(input, "ACI 318-14 via SBC 304", mnAtPu = Mn)
-        val horzRebar = aciShear?.rebar ?: designHorizontalReinforcement(input, Vc, d)
+        // The shared function always states a result, so the horizontal steel is its answer: there is no second path.
+        val horzRebar = aciShear.rebar
         codeNotes.add(String.format("Horizontal: %dΦ%d @ %d mm (As = %.0f, req = %.0f mm²)",
             horzRebar.bars, horzRebar.diameter, horzRebar.spacing,
             horzRebar.providedArea, horzRebar.requiredArea))
@@ -234,7 +235,7 @@ class ACIShearWall : ShearWallDesign {
                 else String.format(
                     "Special boundary element not required by 18.10.6.3 via SBC 304 (%.1f MPa <= 0.2 f'c = %.1f MPa); end detailing to 18.10.6.5 is not applied", sg, 0.2 * input.fcu))
         }
-        aciShear?.let { s ->
+        aciShear.let { s ->
             s.check?.let { safetyChecks.add(it) }
             s.note?.let { codeNotes.add(it) }
             s.unassessedNote?.let { unassessed.add(it) }
@@ -684,65 +685,6 @@ class ACIShearWall : ShearWallDesign {
             providedArea = provArea,
             requiredArea = AsReq,
             ratio = if (AsReq > 0) provArea / AsReq else 1.0
-        )
-    }
-
-    // ══════════════════════════════════════════════════════════════════
-    // HELPER: HORIZONTAL REINFORCEMENT DESIGN
-    // ══════════════════════════════════════════════════════════════════
-
-    private fun designHorizontalReinforcement(
-        input: ShearWallInput, Vc: Double, d: Double
-    ): RebarResult {
-        val Lw = input.wallLength
-        val bw = input.wallThickness
-        val fyv = input.fyv
-        val Vu = input.shearForce
-        val VnRequired = Vu / PHI_SHEAR
-        val VsRequired = max(0.0, VnRequired - Vc)
-
-        val minAsvPerS = RHO_H_MIN * bw
-        val designAsvPerS = max(
-            if (d > 0 && fyv > 0) VsRequired * 1000.0 / (fyv * d) else 0.0,
-            minAsvPerS
-        )
-        val reqAreaPerMeter = designAsvPerS * 1000.0
-
-        val maxSpacing = minOf(Lw / 5.0, 3 * bw, 450.0)
-        val minSpacing = 75.0  // buildability floor, not an achieved spacing
-
-        // A diameter provides designAsvPerS at asBar / designAsvPerS mm. When that falls below the floor the
-        // bar cannot provide the ratio at a spacing anyone can build, so the loop moves to the next diameter.
-        // The previous version coerced the required spacing up to the floor and then tested the coerced value
-        // against the floor, so that test could not fail: it always took the first bar, 8 mm at 75 mm, and
-        // reported 670 mm2/m against the 750 this function had just computed as its own minimum.
-        var selDia = SMALL_BAR_DIAMETERS.last()
-        var selSpacing = minSpacing
-        var met = false
-        for (dia in SMALL_BAR_DIAMETERS) {
-            val required = PI * dia * dia / 4 / designAsvPerS
-            if (required < minSpacing) continue
-            selDia = dia
-            selSpacing = minOf(required, maxSpacing)
-            met = true
-            break
-        }
-        // No diameter meets the ratio at the floor: the largest bar at the floor is the most steel a buildable
-        // wall takes, and the ratio returned below reports the shortfall instead of hiding it behind the floor.
-        if (!met) {
-            selDia = SMALL_BAR_DIAMETERS.last()
-            selSpacing = minSpacing
-        }
-        val selCount = (1000.0 / selSpacing).toInt().coerceAtLeast(2)
-        val provAreaPerMeter = PI * selDia * selDia / 4 * 1000.0 / selSpacing
-
-        return RebarResult(
-            bars = selCount,
-            diameter = selDia.toInt(),
-            spacing = selSpacing.toInt(),
-            providedArea = provAreaPerMeter,
-            requiredArea = reqAreaPerMeter,
-            ratio = if (reqAreaPerMeter > 0) provAreaPerMeter / reqAreaPerMeter else 1.0
         )
     }
 }

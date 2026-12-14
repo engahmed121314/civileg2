@@ -143,7 +143,7 @@ class SBCShearWall : ShearWallDesign {
         // Horizontal reinforcement
         // Sourced in-plane shear (SBC 304-CR-18 11.5.4 / 18.10.4). Replaces the former Shear row.
         val sbcShear = sbcWallShear(input)
-        val horzRebar = sbcShear?.rebar ?: designHorizontalReinforcement(input, VcNominal, d)
+        val horzRebar = sbcShear.rebar
         val unassessed = mutableListOf<String>()
         sbcFlex.reason?.let { unassessed.add("Flexure and axial: $it") }
         unassessed.add("Slenderness: no SBC 304 slenderness limit is applied on this page")
@@ -158,13 +158,11 @@ class SBCShearWall : ShearWallDesign {
                 else String.format(
                     "Special boundary element not required by 18.10.6.3 (%.1f MPa <= 0.2 f'c = %.1f MPa); end detailing to 18.10.6.5 is not applied", sigma, 0.2 * input.fcu))
         }
-        if (sbcShear == null) {
-            unassessed.add("Wall shear (SBC 304 11.5.4): Vu exceeds the 0.83 sqrt(f'c) h d limit or inputs invalid; see check row")
-        } else if (sbcShear.check != null) {
-            safetyChecks.add(sbcShear.check)
-        }
-        sbcShear?.unassessedNote?.let { unassessed.add(it) }
-        sbcShear?.note?.let { codeNotes.add(it) }
+        // sbcWallShear always states a result: a wall over the cap comes back with a failing row, not with null. The
+        // null branch that stood here could never be taken, and its sentence described a state the function does not have.
+        sbcShear.check?.let { safetyChecks.add(it) }
+        sbcShear.unassessedNote?.let { unassessed.add(it) }
+        sbcShear.note?.let { codeNotes.add(it) }
         codeNotes.add(String.format(
             "Horizontal: %dΦ%d @ %d mm c/c (As = %.0f mm², req = %.0f mm²)",
             horzRebar.bars, horzRebar.diameter, horzRebar.spacing,
@@ -397,7 +395,7 @@ class SBCShearWall : ShearWallDesign {
          * assumed: the row is not reported and the note says why.
          */
         mnAtPu: Double? = null
-    ): SbcShear? {
+    ): SbcShear {
         val lw = input.wallLength; val h = input.wallThickness
         val fc = input.fcu; val rootFc = sqrt(fc)
         val d = 0.8 * lw
@@ -1018,75 +1016,6 @@ class SBCShearWall : ShearWallDesign {
             spacing = selSpacing.toInt(),
             providedArea = provArea, requiredArea = requirement,
             ratio = if (requirement > 0) provArea / requirement else 1.0
-        )
-    }
-
-    // ══════════════════════════════════════════════════════════════════
-    // 10. HORIZONTAL REINFORCEMENT DESIGN
-    // ══════════════════════════════════════════════════════════════════
-
-    /**
-     * Design horizontal reinforcement (shear reinforcement).
-     * Minimum ρh = 0.0025. Max spacing: min(L/5, 3t, 450mm).
-     * SBC applies φ = 0.75 on shear capacity.
-     */
-    private fun designHorizontalReinforcement(
-        input: ShearWallInput, Vc: Double, d: Double
-    ): RebarResult {
-        val Lw = input.wallLength
-        val bw = input.wallThickness
-        val fyv = input.fyv
-        // Horizontal (shear) steel yield strength capped at 420 MPa: SBC 304-CR-18 22.5.3.3
-        // and Table 20.2.2.4a, 420 MPa for stirrups, ties and hoops in deformed bars.
-        val fyvDesign = minOf(fyv, 420.0)  // no gamma_s in SBC 304 (Table 21.2.1)
-        val Vu = input.shearForce
-
-        // Vs required against factored Vc
-        val VcFactored = PHI_SHEAR * Vc
-        val VsRequired = max(0.0, Vu - VcFactored)
-
-        val reqAsvPerS = if (VsRequired > 0 && d > 0) {
-            VsRequired * 1000.0 / (PHI_SHEAR * fyvDesign * d)
-        } else 0.0
-
-        val minAsvPerS = RHO_H_MIN * bw
-        val designAsvPerS = max(reqAsvPerS, minAsvPerS)
-        val reqAreaPerMeter = designAsvPerS * 1000.0
-
-        val maxSpacing = minOf(Lw / 5.0, 3 * bw, 450.0)
-        val minSpacing = 75.0  // buildability floor, not an achieved spacing
-
-        // A diameter provides designAsvPerS at asBar / designAsvPerS mm. When that falls below the floor the
-        // bar cannot provide the ratio at a spacing anyone can build, so the loop moves to the next diameter.
-        // The previous version coerced the required spacing up to the floor and then tested the coerced value
-        // against the floor, so that test could not fail: it always took the first bar, 8 mm at 75 mm, and
-        // reported 670 mm2/m against the 750 this function had just computed as its own minimum.
-        var selDia = SMALL_BAR_DIAMETERS.last()
-        var selSpacing = minSpacing
-        var met = false
-        for (dia in SMALL_BAR_DIAMETERS) {
-            val required = PI * dia * dia / 4 / designAsvPerS
-            if (required < minSpacing) continue
-            selDia = dia
-            selSpacing = minOf(required, maxSpacing)
-            met = true
-            break
-        }
-        // No diameter meets the ratio at the floor: the largest bar at the floor is the most steel a buildable
-        // wall takes, and the ratio returned below reports the shortfall instead of hiding it behind the floor.
-        if (!met) {
-            selDia = SMALL_BAR_DIAMETERS.last()
-            selSpacing = minSpacing
-        }
-        val selCount = (1000.0 / selSpacing).toInt().coerceAtLeast(2)
-
-        val provAreaPerMeter = PI * selDia * selDia / 4 * 1000.0 / selSpacing
-
-        return RebarResult(
-            bars = selCount, diameter = selDia.toInt(),
-            spacing = selSpacing.toInt(),
-            providedArea = provAreaPerMeter, requiredArea = reqAreaPerMeter,
-            ratio = if (reqAreaPerMeter > 0) provAreaPerMeter / reqAreaPerMeter else 1.0
         )
     }
 
