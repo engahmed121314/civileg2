@@ -134,7 +134,11 @@ object ProfessionalEnglishPdfReporter {
         val designNotes: List<String> = emptyList(),
         /** The validator's findings on this result (EN only), contradictions first. Its own section, because
          *  these are findings about the result, not about the inputs, and the two must not be read as one list. */
-        val designWarnings: List<String> = emptyList()
+        val designWarnings: List<String> = emptyList(),
+        /** The end connection's own notes (EN only), printed under the results beside the connection verdict.
+         *  The caller passes the same text the member card shows, so a connection that fails on screen cannot
+         *  leave the building silent. */
+        val connectionNotes: List<String> = emptyList()
     )
 
     // ==================== Font Helpers (English Only) ====================
@@ -887,6 +891,17 @@ object ProfessionalEnglishPdfReporter {
         document.add(emptyLine())
     }
 
+    /** The end connection's notes - the same list the member card prints under its connection verdict. Its own
+     *  section so the connection's warnings are not read as the validator's findings about the member. */
+    private fun addConnectionNotes(document: Document, notes: List<String>) {
+        if (notes.isEmpty()) return
+        document.add(Paragraph().add(text("Connection notes", createBoldFont(), 10f, DeviceRgb(180, 83, 9))))
+        notes.forEach { n ->
+            document.add(Paragraph().add(text(n, createPdfFont(), 9f, PRIMARY)))
+        }
+        document.add(emptyLine())
+    }
+
     private fun addBbsSection(document: Document, rows: List<BbsRow>, sectionNumber: Int, incompleteReview: Boolean = false, bbsNotes: List<String> = emptyList()) {
         if (rows.isEmpty()) return
         document.add(AreaBreak())
@@ -1116,6 +1131,10 @@ object ProfessionalEnglishPdfReporter {
             // numbers above describe, not about the inputs, and merging the two would make one list read as both.
             addDesignWarnings(document, config.designWarnings)
 
+            // The end connection's notes sit under the results they qualify, in their own section: they belong to the
+            // connection the member carries, not to the member's own checks above.
+            addConnectionNotes(document, config.connectionNotes)
+
             // Safety Checks
             if (config.incompleteReview) {
                 val statusNumber = sections.take()
@@ -1218,6 +1237,8 @@ object ProfessionalEnglishPdfReporter {
         inputWarnings: List<String> = emptyList(),
         /** The validator's findings printed with the results (the same text the screen shows), contradictions first. */
         designWarnings: List<String> = emptyList(),
+        /** The end connection's notes printed with the results (the same text the screen shows). */
+        connectionNotes: List<String> = emptyList(),
         incompleteReview: Boolean = false,
         includeDiagnosticDrawing: Boolean = false,
         assessmentPending: Boolean = false,
@@ -1267,7 +1288,7 @@ object ProfessionalEnglishPdfReporter {
             calculationNotes = calculationNotes,
             bbsRows = bbsRows,
             boqRows = boqRows,
-            config = ReportConfig(incompleteReview = incompleteReview, includeDiagnosticDrawing=includeDiagnosticDrawing, assessmentPending = assessmentPending, bbsNotes = bbsNotes, inputWarnings = inputWarnings, designNotes = designNotes, designWarnings = designWarnings),
+            config = ReportConfig(incompleteReview = incompleteReview, includeDiagnosticDrawing=includeDiagnosticDrawing, assessmentPending = assessmentPending, bbsNotes = bbsNotes, inputWarnings = inputWarnings, designNotes = designNotes, designWarnings = designWarnings, connectionNotes = connectionNotes),
             outputPath = outputPath
         )
     }
