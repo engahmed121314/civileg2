@@ -270,4 +270,26 @@ class BoqPriceSheetTest {
         assertEquals(DatePrecision.DAY, table.row(Country.EGYPT, 2)!!.datePrecision)
         assertEquals("2026-11-04", BoqPricing.stampOf(table, table.row(Country.EGYPT, 2)!!)!!.dateLabel(false))
     }
+
+    @Test
+    fun aTableReadFromTheWorkbookIsStoredInTheSameShapeAndComesBackTheSame() {
+        val read = BoqPriceSheet.parse(hisFile(), "price-table-2026-11-final.xlsx") as PriceImportResult.Success
+        val json = BoqPriceJson.write(read.table)
+        val back = BoqImport.parsePriceTable(json, "price-table-2026-11-final.xlsx")
+        assertTrue((back as? PriceImportResult.Failure)?.reason.orEmpty(), back is PriceImportResult.Success)
+        val table = (back as PriceImportResult.Success).table
+
+        assertEquals(read.table.name, table.name)
+        assertEquals(read.table.basis, table.basis)
+        assertEquals(read.table.currencies, table.currencies)
+        assertEquals(read.table.rows.size, table.rows.size)
+        assertEquals(read.table.rows.map { it.no }, table.rows.map { it.no })
+        assertEquals(read.table.rows.map { it.country }, table.rows.map { it.country })
+        assertEquals(read.table.rows.map { it.price }, table.rows.map { it.price })
+        assertEquals(read.table.rows.map { it.date }, table.rows.map { it.date })
+        assertEquals(read.table.rows.map { it.unit.code }, table.rows.map { it.unit.code })
+        // The precision survives the round trip, so a stored table cannot come back as days.
+        assertEquals(read.table.rows.map { it.datePrecision }, table.rows.map { it.datePrecision })
+        assertTrue(table.rows.all { it.datePrecision == DatePrecision.MONTH })
+    }
 }

@@ -149,7 +149,11 @@ month is what the file stated. A file that prices its rows in a column stating n
 date column to fall back on, is refused rather than dated.
 
 The currency is the one the sheet's title states (`الأسعار بالجنيه المصري`), and the country's
-currency only when the title states none, which the import also says. A row that prints `-` for its
+currency only when the title states none, which the import also says.
+
+The estimate tab stores the same table whichever way it arrived: a workbook read by `BoqPriceSheet`
+is written back out as the one JSON payload both imports use (`BoqPriceJson`), so the stored record
+has one shape and one parser, and a table stored from a workbook comes back with its precision. A row that prints `-` for its
 price, prints no unit, or carries a price with no row number is refused with its number and the
 reason; it never becomes a zero.
 
