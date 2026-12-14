@@ -43,7 +43,7 @@ data class DoublyReinforcedBeamResult(
     val warnings: List<String>
 )
 
-class SBCDoublyReinforcedBeam {
+class SBCDoublyReinforcedBeam : com.civileg.app.domain.calculations.DoublyReinforcedDesign {
 
     private val engine = ACIDoublyReinforcedBeam()
 
@@ -67,6 +67,21 @@ class SBCDoublyReinforcedBeam {
      * @param fy steel yield (MPa)
      * @param cover cover to the bar surface (mm), @param tensionBarDia / compBarDia assumed bar diameters (mm)
      */
+    /**
+     * [DoublyReinforcedDesign]: the cube strength this wrapper already takes; it converts to f'c = 0.8 fcu inside,
+     * once, at the one call it makes into the ACI engine.
+     */
+    override fun designFromFcu(
+        muKNm: Double,
+        b: Double,
+        h: Double,
+        fcu: Double,
+        fy: Double,
+        cover: Double,
+        tensionBarDia: Int,
+        compBarDia: Int
+    ): DoublyReinforcedBeamResult = design(muKNm, b, h, fcu, fy, cover, tensionBarDia, compBarDia)
+
     fun design(
         mu: Double,
         b: Double,

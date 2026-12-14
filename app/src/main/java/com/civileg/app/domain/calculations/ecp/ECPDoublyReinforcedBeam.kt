@@ -57,7 +57,7 @@ data class DoublyReinforcedBeamResult(
     val warnings: List<String>
 )
 
-class ECPDoublyReinforcedBeam {
+class ECPDoublyReinforcedBeam : com.civileg.app.domain.calculations.DoublyReinforcedDesign {
 
     companion object {
         const val GAMMA_C = 1.5   // ECP 203 concrete safety factor
@@ -143,6 +143,21 @@ class ECPDoublyReinforcedBeam {
         else res.copy(isSafe = res.isSafe && layoutOk, warnings = notes)
     }
 
+    /**
+     * [DoublyReinforcedDesign]: the cube strength the ECP branch already works in. Nothing is converted here - the
+     * engine divides by gamma_c itself.
+     */
+    override fun designFromFcu(
+        muKNm: Double,
+        b: Double,
+        h: Double,
+        fcu: Double,
+        fy: Double,
+        cover: Double,
+        tensionBarDia: Int,
+        compBarDia: Int
+    ): DoublyReinforcedBeamResult = design(muKNm, b, h, fcu, fy, cover, tensionBarDia, compBarDia)
+
     private fun designAt(
         mu: Double,
         b: Double,
@@ -197,7 +212,13 @@ class ECPDoublyReinforcedBeam {
         // percentage floors, on b x d, through the shared [EcpMinSteel] rule. The former expression here,
         // max(0.26 sqrt(fcu)/fy, 0.0013) b d, is the ACI-style form and is not in the 2025 text; it was always
         // the larger of the two, so this change lowers the minimum to the code value and no other term moves.
-        val asMinValue = EcpMinSteel.beamArea(fcu, fy, b, d)
+        // ECP 203-2025 4-2-1-2-ح item 1: Eq 4-9 is a ratio on b x d, while the percentage floors on the same page
+        // are a share of the actual concrete area Ac, the gross section b x h. The two are measured on different
+        // areas and the larger governs, the same reading ECPBeam applies on the singly reinforced path.
+        val asMinValue = maxOf(
+            EcpMinSteel.eq49(fcu, fy) * b * d,
+            EcpMinSteel.floorRatio(fcu, fy) * b * h
+        )
         // App cap: As_max = 0.04 * b * h. The 2025 text limits the section through c_max/d in Table 4-1, not a 4% cap on beams.
         val asMaxValue = 0.04 * b * h
 

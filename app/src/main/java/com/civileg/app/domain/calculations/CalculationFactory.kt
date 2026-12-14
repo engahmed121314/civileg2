@@ -107,7 +107,7 @@ object CalculationFactory {
 
     // ========== كمرات مزدوجة التسليح (Doubly Reinforced Beams) ==========
 
-    fun getDoublyReinforcedBeamDesign(code: DesignCode): Any {
+    fun getDoublyReinforcedBeamDesign(code: DesignCode): DoublyReinforcedDesign {
         // ── InputGuard (ADR-010) ──
         InputGuard.notNull("code", code)
         return when (code) {

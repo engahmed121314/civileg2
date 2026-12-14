@@ -51,7 +51,7 @@ data class DoublyReinforcedBeamResult(
     val warnings: List<String>
 )
 
-class ACIDoublyReinforcedBeam {
+class ACIDoublyReinforcedBeam : com.civileg.app.domain.calculations.DoublyReinforcedDesign {
 
     companion object {
         const val PHI_FLEXURE = 0.9       // ACI 318 §21.2.2.1
@@ -114,6 +114,21 @@ class ACIDoublyReinforcedBeam {
         return if (notADesign) res.copy(isSafe = false, tensionBars = "Section too small, not a design", compressionBars = "Section too small, not a design", warnings = notes)
         else res.copy(isSafe = res.isSafe && layoutOk, warnings = notes)
     }
+
+    /**
+     * [DoublyReinforcedDesign]: f'c = 0.8 fcu, the conversion the app makes everywhere it reads a cube strength
+     * (SBCBeam.calculateDevelopmentLength does the same). The engine itself stays on the cylinder strength.
+     */
+    override fun designFromFcu(
+        muKNm: Double,
+        b: Double,
+        h: Double,
+        fcu: Double,
+        fy: Double,
+        cover: Double,
+        tensionBarDia: Int,
+        compBarDia: Int
+    ): DoublyReinforcedBeamResult = design(muKNm, b, h, 0.8 * fcu, fy, cover, tensionBarDia, compBarDia)
 
     private fun designAt(
         mu: Double,
