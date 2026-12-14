@@ -837,7 +837,7 @@ class ColumnViewModel @Inject constructor(
                     designWarnings = ValidationNotes.of(_uiState.value.validationReport).english(),
 
                     titleEn = "Column Design Report - ${res.columnType}",
-                    subtitle = "Code: $codeName    ${res.width}x${res.depth}mm, H=${h}m",
+                    subtitle = "Code: $codeName  •  ${res.width}x${res.depth}mm, H=${h}m",
                     designType = "Column (${res.columnType})",
                     inputs = inputsMap,
                     results = resultsMap,
