@@ -49,6 +49,58 @@ object SheetGlyphs {
         return Converted(out.toString(), replaced)
     }
 
+
+    // ==================== The embedded sheet font ====================
+
+    /** True when the text carries Arabic script. A sheet is English-only, so the caller prints its English side. */
+    fun carriesArabic(text: String): Boolean = ARABIC.containsMatchIn(text)
+
+    /**
+     * The English side of a bilingual string, or null when the string has none.
+     *
+     * The engines compose a few sentences as an English line and its Arabic twin around " / ", and the twin reached
+     * the sheet because nothing at the boundary knew the sheet is English. A sentence that carries Arabic on one
+     * side of that separator and none on the other has its English side right there; a string that is Arabic only
+     * has no English side, and the caller prints the row that says so instead of prose a checker cannot read.
+     */
+    fun englishOnly(text: String): String? {
+        if (!carriesArabic(text)) return text
+        val cut = text.indexOf(" / ")
+        if (cut <= 0) return null
+        val head = text.substring(0, cut)
+        return if (carriesArabic(head)) null else head.trim().ifBlank { null }
+    }
+
+    /**
+     * The map for the embedded sheet font: only what the font does not carry is touched.
+     *
+     * IBM Plex Sans carries Latin, the Greek letters the calculations use, the comparison signs, the multiplication
+     * sign, the middle dot and the degree and plus-minus signs, so none of those is rewritten here. It has no
+     * mathematical diameter sign (U+2300) and no Greek phi in the two forms the engines write, so those become the
+     * Latin O-slash it does carry. Arabic-Indic digits become ASCII digits: a number is a number on an English sheet.
+     * A control character has no glyph in any font and is reported, never printed: it is a byte that reached a
+     * string by accident, and the caller can say so.
+     */
+    fun forSheet(text: String): Converted {
+        if (text.isEmpty()) return Converted(text, emptyList())
+        val out = StringBuilder(text.length)
+        val replaced = ArrayList<Char>(0)
+        for (ch in text) {
+            when {
+                ch == '\u03A6' || ch == '\u03C6' || ch == '\u2300' || ch == '\u00D8' || ch == '\u00F8' -> out.append(DIAMETER)
+                ch in '\u0660'..'\u0669' -> out.append(('0'.code + (ch.code - 0x0660)).toChar())
+                ch in '\u06F0'..'\u06F9' -> out.append(('0'.code + (ch.code - 0x06F0)).toChar())
+                ch == '\u066B' -> out.append('.')
+                ch == '\u066C' -> out.append(',')
+                ch.code < 0x20 && ch != '\n' && ch != '\t' -> { out.append(REPLACEMENT); replaced.add(ch) }
+                else -> out.append(ch)
+            }
+        }
+        return Converted(out.toString(), replaced)
+    }
+
+    private val ARABIC = Regex("[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]")
+
     /** The text alone, for a caller that has nowhere to record what it lost. */
     fun printable(text: String): String = toWinAnsi(text).text
 }

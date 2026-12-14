@@ -483,7 +483,7 @@ object ElementDxfDrawings {
             ex.addText(lx - 50.0 - lapTxt.length * lapH * 0.72, ly - lapH / 2.0, lapTxt, lapH, "TEXT")
         }
         ex.addDimensionV(0.0, heightMm, elevX + widthMm + 250.0, fmt(heightMm), offset = 100.0)
-        ex.addText(elevX + widthMm + 500.0, heightMm * 0.5, "TIES @ ${fmt(sT)}", maxOf(r * 0.7, heightMm / 60.0), "TEXT", 90.0)
+        ex.addText(elevX + widthMm + 500.0, heightMm * 0.5, "${nTies}Ø${fmt(tieDiaMm)} @ ${fmt(sT)}", maxOf(r * 0.7, heightMm / 60.0), "TEXT", 90.0)
         callout(ex, "1", elevX - r * 2.5, heightMm * 0.35, elevX + ins, heightMm * 0.35, r)
         callout(ex, "2", elevX + widthMm + r * 2.2, heightMm * 0.78, elevX + widthMm - coverMm, run { var yy = coverMm; while (yy + sT <= heightMm * 0.78) yy += sT; yy }, r)
         }
@@ -664,7 +664,7 @@ object ElementDxfDrawings {
             title,
             diameterMm + ox,
             diameterMm,
-            "TIES Ø${fmt(tieDiaMm)} @ ${fmt(tieSpacingMm)} mm",
+            "TIES Ø${fmt(tieDiaMm)} AT ${fmt(tieSpacingMm)} mm",
             "MAIN ${mainBarCount}Ø${fmt(mainBarDiaMm)}",
             summaryLines = warningLines(warnings),
             topGap = sectionDimBand(diameterMm, diameterMm),
@@ -695,7 +695,7 @@ object ElementDxfDrawings {
             title,
             widthMm + ox,
             depthMm,
-            "TIES Ø${fmt(tieDiaMm)} @ ${fmt(tieSpacingMm)} mm",
+            "TIES Ø${fmt(tieDiaMm)} AT ${fmt(tieSpacingMm)} mm",
             "MAIN ${mainBarCount}Ø${fmt(mainBarDiaMm)}",
             summaryLines = warningLines(warnings),
             topGap = sectionDimBand(widthMm, depthMm),

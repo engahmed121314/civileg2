@@ -63,6 +63,12 @@ object ProfessionalEnglishPdfReporter {
     /** Printed in the reason column when a check did not run and no engine sentence came with it. */
     internal val NO_REASON_RECORDED = "no reason is recorded for this check"
 
+    /**
+     * Printed where a string reached the report in Arabic with no English side. The sheet is English-only, so the
+     * sentence cannot be printed; the row is not dropped, because a dropped reason reads as a check that passed.
+     */
+    internal val NO_ENGLISH_TEXT = "not recorded in English on this sheet - read the reason on the design page"
+
 
     // ==================== Data Classes ====================
 
@@ -143,17 +149,13 @@ object ProfessionalEnglishPdfReporter {
 
     // ==================== Font Helpers (English Only) ====================
 
-    /** Get a FRESH Helvetica regular font. Never cache across PdfDocuments. */
-    private fun getFont(bold: Boolean = false): PdfFont {
-        return try {
-            if (bold) PdfFontFactory.createFont(StandardFonts.HELVETICA_BOLD)
-            else PdfFontFactory.createFont(StandardFonts.HELVETICA)
-        } catch (e: Exception) {
-            Log.e(TAG, "Font creation failed: ${e.message}")
-            try { PdfFontFactory.createFont(StandardFonts.HELVETICA) }
-            catch (_: Exception) { throw RuntimeException("No font available") }
-        }
-    }
+    /**
+     * The sheet's font: IBM Plex Sans, embedded, with Identity-H so every glyph it carries reaches the page.
+     *
+     * A fresh PdfFont per document, because iText 8 binds one to the first PdfDocument that uses it. The parsed
+     * FontProgram is cached inside SheetFonts, which is the expensive half.
+     */
+    private fun getFont(bold: Boolean = false): PdfFont = com.civileg.app.utils.SheetFonts.font(bold)
 
     // ==================== Element Helpers ====================
 
@@ -172,11 +174,15 @@ object ProfessionalEnglishPdfReporter {
     private fun createBoldFont(): PdfFont = getFont(bold = true)
 
     private fun text(text: String, font: PdfFont, size: Float = 10f, color: DeviceRgb? = null): Text {
-        // One conversion for every writer: SheetGlyphs maps the diameter glyphs and the Arabic-Indic digits WinAnsi
-        // cannot carry, and marks anything else it cannot print instead of dropping it silently. This method used to
-        // carry its own copy of the mapping, which is why the four other PDF writers never got it.
-        val latinText = com.civileg.app.utils.SheetGlyphs.printable(text)
-        val t = Text(latinText).setFont(font).setFontSize(size)
+        // Two things happen here, and they are different problems.
+        // The sheet is English (the owner's rule for exports), so a sentence that carries Arabic is printed from its
+        // English side, and a sentence that has no English side prints the row that says a reason exists and is not
+        // recorded here - never the Arabic prose a checker cannot read.
+        // Then SheetGlyphs maps the few glyphs the embedded typeface does not carry and reports the control bytes,
+        // which have no glyph in any font.
+        val english = com.civileg.app.utils.SheetGlyphs.englishOnly(text) ?: NO_ENGLISH_TEXT
+        val body = com.civileg.app.utils.SheetGlyphs.forSheet(english)
+        val t = Text(body.text).setFont(font).setFontSize(size)
         color?.let { t.setFontColor(it) }
         return t
     }
@@ -1298,7 +1304,7 @@ object ProfessionalEnglishPdfReporter {
 
     private fun addPageNumbers(pdfDoc: PdfDocument) {
         val font = try {
-            PdfFontFactory.createFont(StandardFonts.HELVETICA)
+            com.civileg.app.utils.SheetFonts.font(false)
         } catch (_: Exception) {
             return
         }
