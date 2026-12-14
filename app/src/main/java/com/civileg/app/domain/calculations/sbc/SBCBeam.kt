@@ -530,6 +530,9 @@ class SBCBeam : BeamDesign {
             calculatedDeflection = 0.0,
             allowableDeflection = 0.0,
             ratio = ratio,
+            ratioActual = actualRatio,
+            ratioLimit = allowableRatio,
+            tableApplies = true,
             isSafe = ratio <= 1.0,
             recommendation = if (ratio > 1.0)
                 "SBC 304-CR-18 9.3.1.1: h below the Table 9.3.1.1 limit; increase the depth or compute the deflection per 9.3.2"

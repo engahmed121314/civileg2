@@ -282,14 +282,21 @@ class ACIBeam : BeamDesign {
         val allowableRatio = basicRatio / fyFactor
         
         val ratio = actualRatio / allowableRatio
+        // The L/240 limit is a real code limit (Table 24.2.2) and stays on the result: it is the limit a computed
+        // deflection would be judged against, and callers other than this card read it. What it is not is a number
+        // this path compared anything to - no deflection in mm is computed here - so the card prints the ratio pair
+        // below instead of this limit, and the 0.00 mm against 24.00 mm pairing that read as a comparison is gone.
         val allowableDeflection = getDeflectionLimit(span)
-        
+
         // No deflection in mm is computed: 9.3.1.1 permits omitting the calculation when the depth limit is met,
         // so the verdict is the span/depth ratio and the calculated field stays 0 instead of an invented number.
         return DeflectionCheckResult(
             calculatedDeflection = 0.0,
             allowableDeflection = allowableDeflection,
             ratio = ratio,
+            ratioActual = actualRatio,
+            ratioLimit = allowableRatio,
+            tableApplies = true,
             isSafe = ratio <= 1.0,
             message = "Deflection not computed: ACI 318 9.3.1.1 checks the span/depth ratio against Table 9.3.1.1 (0 mm means not calculated)",
             recommendation = if (ratio > 1.0) 

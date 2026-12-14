@@ -3955,6 +3955,9 @@
     <string name="beam_moment_capacity">سعة العزم</string>
     <string name="beam_shear_capacity">سعة القص</string>
     <string name="beam_deflection">الترخيم</string>
+    <string name="beam_deflection_ratio">فحص الترخيم (نسبة البحر إلى العمق Ln/t)</string>
+    <string name="beam_deflection_not_run">لم يُنفَّذ: جدول نسبة البحر إلى العمق لا ينطبق على هذا العنصر، فيلزم حساب الترخيم</string>
+    <string name="check_not_run">لم يُنفَّذ</string>
     <string name="beam_allowable_deflection">الترخيم المسموح</string>
     <string name="beam_steel_weight">وزن الحديد</string>
     <string name="beam_stirrup_legs">عدد فروع الكانة</string>

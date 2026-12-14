@@ -752,8 +752,16 @@ private fun BeamResultCard(result: CalculatorEngine.BeamResult) {
             ResultRow(stringResource(R.string.beam_max_shear), "${"%.1f".format(result.appliedShear)} kN")
             ResultRow(stringResource(R.string.beam_moment_capacity), "${"%.1f".format(result.momentCapacity)} kN.m")
             ResultRow(stringResource(R.string.beam_shear_capacity), "${"%.1f".format(result.shearCapacity)} kN")
-            ResultRow(stringResource(R.string.beam_deflection), "${"%.2f".format(result.deflection)} mm")
-            ResultRow(stringResource(R.string.beam_allowable_deflection), "${"%.2f".format(result.allowableDeflection)} mm")
+            // The deflection check on this page is the code's span/depth table, not a computed deflection: the card
+            // prints the ratio that was compared and never a millimetre number the engine did not produce. Where the
+            // table does not apply to the member, the row says that instead of printing a ratio it did not judge.
+            result.deflectionCheck?.let { defl ->
+                ResultRow(
+                    stringResource(R.string.beam_deflection_ratio),
+                    if (defl.tableApplies) "%.1f / %.1f".format(defl.ratioActual, defl.ratioLimit)
+                    else stringResource(R.string.beam_deflection_not_run)
+                )
+            }
             ResultRow(stringResource(R.string.lbl_concrete_volume), "${"%.3f".format(result.concreteVolume)} m³")
             ResultRow(stringResource(R.string.beam_steel_weight), "${"%.1f".format(result.steelWeight)} kg")
             SteelBasisNote(BeamSteelBasis.NOTE, R.string.beam_steel_basis)
@@ -762,7 +770,14 @@ private fun BeamResultCard(result: CalculatorEngine.BeamResult) {
             result.safetyChecks.forEach { check ->
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     AppText(BeamNoteArabic.checkName(check.name), fontSize = AppFontSize.Small)
-                    AppText(if (check.isSafe) stringResource(R.string.safe_check) else stringResource(R.string.unsafe_check), color = if (check.isSafe) Color(0xFF2E7D32) else Color.Red, fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small)
+                    // A check that did not run is not a check that passed: the row says NOT RUN rather than printing
+                    // PASS for a method that does not apply to this member.
+                    AppText(
+                        if (check.notAssessed) stringResource(R.string.check_not_run)
+                        else if (check.isSafe) stringResource(R.string.safe_check) else stringResource(R.string.unsafe_check),
+                        color = if (check.notAssessed || !check.isSafe) Color.Red else Color(0xFF2E7D32),
+                        fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small
+                    )
                 }
             }
 

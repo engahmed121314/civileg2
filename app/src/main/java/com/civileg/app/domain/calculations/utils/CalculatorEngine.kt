@@ -244,7 +244,13 @@ class CalculatorEngine @Inject constructor(
          * the page prints that reason instead of a width. A check that did not run is not a pass, and the verdict
          * below reads this field, so a beam with no exposure class entered cannot come back safe.
          */
-        val crackWidthCheck: com.civileg.app.domain.entities.CrackWidthCheckResult? = null
+        val crackWidthCheck: com.civileg.app.domain.entities.CrackWidthCheckResult? = null,
+        /**
+         * The deflection check of the live beam page. On this page it is the code's span/depth table method, so it
+         * carries no millimetre deflection: the card prints its ratioActual against its ratioLimit, and a check whose
+         * table does not apply to the member is printed as not run rather than as a verdict.
+         */
+        val deflectionCheck: com.civileg.app.domain.entities.DeflectionCheckResult? = null
     ) : Parcelable
 
     @Parcelize
@@ -2560,7 +2566,12 @@ class CalculatorEngine @Inject constructor(
             DesignSafetyCheck("Flexure - Top", topMoment, topCapacity, "kN·m", topMoment <= topCapacity + 1e-6),
             DesignSafetyCheck("Flexure - Bottom", bottomMoment, bottomCapacity, "kN·m", bottomMoment <= bottomCapacity + 1e-6),
             DesignSafetyCheck("Shear Capacity", vu, totalShearCapacity, "kN", shearSafe),
-            DesignSafetyCheck("Deflection Check", defCheck.calculatedDeflection, defCheck.allowableDeflection, "mm", defCheck.isSafe)
+            // The check that runs on this page is the span/depth table, not a computed deflection: the row carries the
+            // ratio it compared, and where the table does not apply to the member the row is not assessed at all.
+            DesignSafetyCheck("Deflection Check", defCheck.ratioActual, defCheck.ratioLimit, "Ln/t",
+                defCheck.isSafe && defCheck.tableApplies,
+                notAssessed = !defCheck.tableApplies,
+                reason = if (defCheck.tableApplies) null else defCheck.message)
         )
 
         val warnings = (topRes.warnings + bottomRes.warnings + shearRes.warnings + defCheck.warnings +
@@ -2747,6 +2758,7 @@ class CalculatorEngine @Inject constructor(
             steelRatio = rho,
             deflection = defCheck.calculatedDeflection,
             allowableDeflection = defCheck.allowableDeflection,
+            deflectionCheck = defCheck,
             utilizationRatio = maxOf(
                 topMoment / max(topCapacity, 1e-9),
                 bottomMoment / max(bottomCapacity, 1e-9),
