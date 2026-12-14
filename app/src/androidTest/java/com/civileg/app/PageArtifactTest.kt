@@ -470,9 +470,10 @@ class PageArtifactTest {
             // A solve is proved by the results strip leaving its "appears after the solve" state, which it does only
             // when the page holds a result. Waiting on "the page's text changed" was satisfied by the Solve pill
             // repainting itself, which is how a 400 ms "solve" was recorded on a page that had not solved anything.
+            // waitUntil returns Unit, so the Result is the proof that the wait finished rather than a Boolean.
             val solved = runCatching {
                 rule.waitUntil(180_000) { k.existsUnmerged(hasTestTag("frame_results_strip_ready")) }
-            }.getOrDefault(false)
+            }.isSuccess
             stamp(k, "05-after-solve")
             k.shot("10-solved-canvas")
             if (!solved) {
