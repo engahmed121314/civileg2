@@ -2750,7 +2750,14 @@ object ElementDxfDrawings {
         val x1 = col1DepthMm / 2.0
         val x2 = x1 + distanceMm
         val planRight = x2 + pad2.lengthMm / 2.0
-        val th = (planRight / 70.0).coerceIn(25.0, 150.0)
+        // The sheet's text unit in model millimetres, taken from the paper it will be plotted on rather than from a
+        // tuned divisor. A view title is th * 1.2 and a label th * 0.8, so th is set to the paper's heading size: every
+        // label then prints at or above the body size, and a title above both. planRight / 70.0 with a 25..150 clamp
+        // set this by the drawing's width and then overrode it at both ends - a height nobody could predict from the
+        // paper, and one that printed these labels above the body size on a wide sheet and below it on a narrow one.
+        // The clamp has nothing left to do: the derivation already scales with the drawing.
+        val th = SheetPaper.HEADING_TEXT_MM *
+            (planRight / (SheetPaper.A4_LANDSCAPE.widthMm - 2.0 * SheetPaper.MARGIN_MM))
         val k = 3.0
         val dBeam = strapDepthMm
         val maxW = maxOf(pad1.widthMm, pad2.widthMm)
@@ -3688,8 +3695,13 @@ object ElementDxfDrawings {
         val paper = SheetPaper.A4_LANDSCAPE
         val usableWidth = paper.widthMm - 2 * SheetPaper.MARGIN_MM
         val usableHeight = paper.heightMm - 2 * SheetPaper.MARGIN_MM
+        // Every size below is the paper's body size and multiples of it, so the note block follows the one constant
+        // the sheet is set in instead of a 2.5 written into nine places. The multiples are the ones the block already
+        // used at 2.5 mm - 1.8 for a line pitch, 2.0 for a schedule row, 1.5 for a cell's baseline - so nothing moves
+        // today and everything moves together if the body size does.
+        val body = SheetPaper.BODY_TEXT_MM
         // Use an advance greater than the DXF writer's 0.62-height width estimate, with room for the frame inset.
-        val chars = ((usableWidth - 4.0) / (2.5 * 0.8)).toInt()
+        val chars = ((usableWidth - body * 1.6) / (body * 0.8)).toInt()
         fun wrap(lines: List<String>) = lines.filter { it.isNotBlank() }.flatMap { wrapNoteLine(it, chars) }
         val notes = wrap(listOf(line2) + summaryLines)
         val date = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
@@ -3703,25 +3715,26 @@ object ElementDxfDrawings {
         // One full-width row band, separate from the shape sketches and title. Give every column enough room for
         // the actual strings at 2.5 paper mm, including the longest heading. The total spans the first five columns.
         val widths = if (table.isEmpty()) emptyList() else List(6) { c ->
-            table.dropLast(1).maxOf { it[c].length }.let { if (c == 5) maxOf(it, table.last()[5].length) else it } * 2.0 + 4.0
+            table.dropLast(1).maxOf { it[c].length }.let { if (c == 5) maxOf(it, table.last()[5].length) else it } * body * 0.8 + body * 1.6
         }
         fun writeSchedule(x: Double, y: Double, scale: Double) {
             table.forEachIndexed { i, row ->
-                val upper = y - i * 5.0 * scale
+                val upper = y - i * body * 2.0 * scale
                 addLine2D(x, upper, x + widths.sum() * scale, upper, "DIMENSIONS")
                 var cellX = x
                 row.forEachIndexed { c, value ->
-                    if (value.isNotBlank()) addText(cellX + 2 * scale, upper - 3.75 * scale, value, 2.5 * scale, "TEXT")
+                    if (value.isNotBlank()) addText(cellX + body * 0.8 * scale, upper - body * 1.5 * scale, value, body * scale, "TEXT")
                     cellX += widths[c] * scale
                 }
             }
             if (table.isNotEmpty()) {
-                val floor = y - table.size * 5.0 * scale
+                val floor = y - table.size * body * 2.0 * scale
                 addLine2D(x, floor, x + widths.sum() * scale, floor, "DIMENSIONS")
             }
         }
-        val tableHeight = if (table.isEmpty()) 0.0 else 5.0 * table.size + 3.0
-        fun reservedHeight(d: Int) = 4.0 + 4.5 * titleLines("1:$d").size + 4.5 * notes.size + 6.0 + tableHeight
+        val tableHeight = if (table.isEmpty()) 0.0 else body * 2.0 * table.size + body * 1.2
+        fun reservedHeight(d: Int) = body * 1.6 + body * 1.8 * titleLines("1:$d").size + body * 1.8 * notes.size +
+            body * 2.4 + tableHeight
         val d = SheetPaper.STANDARD_SCALES.firstOrNull {
             maxOf((right - left) / it, widths.sum()) <= usableWidth - 4.0 &&
                 (top - bottom + topGap) / it + reservedHeight(it) <= usableHeight
@@ -3730,7 +3743,7 @@ object ElementDxfDrawings {
             // Nothing in the A4 family fits. Retain the model drawing without claiming a measured plot scale.
             val th = minOf(widthMm, heightMm) * 0.025
             val y = bottom - topGap
-            writeSchedule(left, y, th / 2.5)
+            writeSchedule(left, y, th / body)
             (listOf(line2) + summaryLines).filter { it.isNotBlank() }.forEachIndexed { i, line ->
                 addText(left, y - tableHeight * (th / 2.5) - th * (1.5 + i * 1.4), line, th, "TEXT")
             }
@@ -3743,7 +3756,7 @@ object ElementDxfDrawings {
         val paperBottom = contentBottom - margin - reservedHeight(d) * d
         writeSchedule(left, contentBottom, d.toDouble())
         notes.forEachIndexed { i, line ->
-            addText(left, contentBottom - (tableHeight + 4.5 * (i + 1)) * d, line, 2.5 * d, "TEXT")
+            addText(left, contentBottom - (tableHeight + body * 1.8 * (i + 1)) * d, line, body * d, "TEXT")
         }
         addA4SheetFrame(paperLeft, paperBottom, d, titleLines("1:$d"))
     }
