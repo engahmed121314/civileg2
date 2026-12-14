@@ -127,6 +127,47 @@ it is shown, because it is not the workbook's own sheet names and line ids.
 A structure imported by mistake does not destroy what was measured: entries for lines the new structure
 does not have are kept and counted, not deleted.
 
+## Reading the office's own files
+
+The page reads two spreadsheets, and nothing else, out of the files the office already keeps.
+
+### The price table
+
+`BoqPriceSheet` reads the price file as it is sent: one sheet per country (`مصر`, `السعودية`,
+`الإمارات`), a title line, a row of headings, the section headings the file prints between the blocks
+of prices, and one column of prices per month (`سعر يونيو 2026`, `سعر أكتوبر 2026`, `سعر نوفمبر 2026`).
+
+The sheet a row sits on is the row's region. The column its price sits in is the row's date, because
+that column's heading names the month. The newest month the file states is the one read; an older one
+can be asked for by name.
+
+A month is not a day. A price read from a month heading is stamped with the first day of that month,
+and the import says so once per sheet, in the heading's own words, so no surface prints a day as
+though the file had written one. A file that prices its rows in a column stating no month, with no
+date column to fall back on, is refused rather than dated.
+
+The currency is the one the sheet's title states (`الأسعار بالجنيه المصري`), and the country's
+currency only when the title states none, which the import also says. A row that prints `-` for its
+price, prints no unit, or carries a price with no row number is refused with its number and the
+reason; it never becomes a zero.
+
+### The workbook
+
+`BoqWorkbookSheet` reads the BOQ workbook sheet by sheet, in the workbook's own order, and keeps its
+line order and its line ids. What it takes out of a sheet is the sheet's items: under each item the
+workbook prints that item's own price analysis, whose numbering restarts at 1, so an item is a
+numbered row whose number is greater than the item before it in the same sheet. The count of the rows
+that turned out to be part of an analysis is reported, so the reading can be checked against the file.
+
+The line id keeps the sheet's position and the number the workbook prints (`7-49`), because the
+workbook prints the same number for two different items: 53 is both a ceiling and a handrail, and 63
+and 67 repeat as well. Two lines that print 53 stay two lines, and neither is collapsed into the
+other. A line points at a catalogue item only when the number it prints reaches exactly one item, or
+exactly one item in the line's own unit; anything else stays unmatched and is named in the report.
+
+A line whose unit cell the workbook leaves blank keeps a blank unit and is never priced. The reader
+does not read a unit out of the description.
+
 ## What is proved, and what is not
 
 The rules and the arithmetic are proved on the sheet in `BoqBuildUpProofTest`: a mixed-unit sheet read
@@ -143,7 +184,14 @@ rows dated differently is stamped with the latest day, carries the range, and pr
 pages. The range is proved to survive a save and a reload inside the stamp itself, so a stored sheet
 cannot print a date it worked out again.
 
-What is **not** proved here: a comparison against the original workbook file itself. The workbook is
-the user's own file, it is not in this repository, and nothing of it is bundled. The reference used for
-the catalogue-wide comparison is the sanitized catalogue extracted from that workbook, with illustrative
-quantities and rates.
+Both readers are proved against files built to the recorded structure of the office's own two files:
+`BoqPriceSheetTest` reads a price file laid out as the price table is laid out, refuses the rows that
+cannot carry all four values, and reads 1,543 rows in one file whole; `BoqWorkbookSheetTest` reads a
+workbook laid out as the BOQ workbook is laid out, keeps its sheet order and its line ids, and keeps
+the two items that print 53 apart. `BoqXlsxImportProofTest` puts the two together: a workbook and a
+price file go in, and the page's own rows, amounts, subtotals and named gaps come out.
+
+What is **not** proved here: a comparison against the original files themselves. The workbook and the
+price table are the user's own files, they are not in this repository, and nothing of them is bundled.
+The reference used for the catalogue-wide comparison is the sanitized catalogue extracted from that
+workbook, with illustrative quantities and rates.
