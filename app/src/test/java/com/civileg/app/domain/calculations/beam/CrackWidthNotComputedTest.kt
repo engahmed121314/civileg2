@@ -66,14 +66,20 @@ class CrackWidthNotComputedTest {
     }
 
     @Test
-    fun aProducedWidthCarriesItsOwnVerdict() {
-        val r = SBCAdvancedBeam().checkCrackWidth(steel, fcPrime = 24.0, moment = 100.0)
-        val width = r.calculatedWidth
-        assertNotNull(width)
+    fun aProducedCheckCarriesItsOwnVerdict() {
+        // SBC 304-CR-18 24.3.2 limits the spacing of the bonded reinforcement, not a calculated crack width, so this
+        // engine now returns the spacing the section provides against the Table 24.3.2 limit. The width form this
+        // test used to assert (calculatedWidth against allowableWidth) went out with the z form it was computed from.
+        val r = SBCAdvancedBeam().checkCrackWidth(
+            steel, fcPrime = 24.0, moment = 100.0, effectiveDepth = 550.0, fy = 420.0
+        )
+        assertNull("a spacing check must not invent a width", r.calculatedWidth)
+        assertTrue(r.hasSpacing)
         assertTrue(r.isComputed)
         assertFalse(r.isIncomplete)
         assertNull(r.notComputed)
-        assertTrue("the verdict follows the width", r.isSafe == (width!! <= r.allowableWidth))
+        assertTrue("the verdict follows the spacing", r.isSafe == (r.spacingProvidedMm!! <= r.spacingMaxMm!!))
+        assertTrue("the result names the table it was read from", r.clause.contains("24.3.2"))
     }
 
     @Test
@@ -91,15 +97,29 @@ class CrackWidthNotComputedTest {
             beamType, BeamSectionType.RECTANGULAR, 30.0, 420.0, 0.0, 0.0, 300.0, 600.0,
             inventory = null, loadCombination = LoadCombination.DEAD_LIVE
         )
-        for ((name, result) in listOf("ECP" to ecp, "SBC" to sbc, "ACI" to aci)) {
+        // ECP still computes a width, and with no service moment it has nothing to compute it from.
+        val ecpCrack = ecp.crackWidthCheck
+        assertNotNull("ECP must carry a crack result, not a missing card", ecpCrack)
+        assertEquals(
+            "ECP must state why there is no width",
+            CrackWidthNotComputedReason.ZERO_SERVICE_MOMENT, ecpCrack!!.notComputed
+        )
+        assertNull("ECP must not print a width it did not compute", ecpCrack.calculatedWidth)
+        assertFalse("ECP must not read safe with no width", ecpCrack.isSafe)
+
+        // SBC and ACI do not compute a width at all: they check the Table 24.3.2 spacing. With no service moment
+        // 24.3.2.1 permits fs = (2/3)fy, so the check runs on that permission and says so - it is not a stress the
+        // section computed, and the engine labels it as the permission.
+        for ((name, result) in listOf("SBC" to sbc, "ACI" to aci)) {
             val crack = result.crackWidthCheck
-            assertNotNull("$name must carry a crack result, not a missing card", crack)
-            assertEquals(
-                "$name must state why there is no width",
-                CrackWidthNotComputedReason.ZERO_SERVICE_MOMENT, crack!!.notComputed
+            assertNotNull("$name must carry a spacing result, not a missing card", crack)
+            assertNull("$name must not print a width it did not compute", crack!!.calculatedWidth)
+            assertTrue("$name checks the Table 24.3.2 spacing", crack.hasSpacing)
+            assertTrue("$name must name the table", crack.clause.contains("24.3.2"))
+            assertTrue(
+                "$name must label (2/3)fy as the permission it is, not as a computed stress",
+                crack.codeReference.contains("permits, not a computed stress")
             )
-            assertNull("$name must not print a width it did not compute", crack.calculatedWidth)
-            assertFalse("$name must not read safe with no width", crack.isSafe)
         }
     }
 }
