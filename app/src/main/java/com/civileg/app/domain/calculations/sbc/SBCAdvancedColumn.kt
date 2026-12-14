@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.sbc
 
+import com.civileg.app.domain.calculations.column.ColumnSectionGeometry
 import com.civileg.app.domain.calculations.column.SecondOrderLimit
 import com.civileg.app.domain.calculations.base.ColumnDesign
 import com.civileg.app.domain.calculations.ColumnPlacement
@@ -159,13 +160,13 @@ class SBCAdvancedColumn : ColumnDesign {
                 axialLoad = axialLoad, moment = momentX,
                 widthMm = width, depthMm = depth,
                 effectiveLengthMm = effectiveLength, fcPrime = fcPrime,
-                reinforcementAreaMm2 = firstPass.astProvided
+                reinforcementAreaMm2 = firstPass.astProvided, barDiameterMm = firstPass.barDiameter
             )
             val axisY = calculateSlendernessEffect(
                 axialLoad = axialLoad, moment = momentY,
                 widthMm = depth, depthMm = width,
                 effectiveLengthMm = effectiveLength, fcPrime = fcPrime,
-                reinforcementAreaMm2 = firstPass.astProvided
+                reinforcementAreaMm2 = firstPass.astProvided, barDiameterMm = firstPass.barDiameter
             )
             if (!axisX.stable || !axisY.stable) {
                 secondOrderStable = false
@@ -273,7 +274,8 @@ class SBCAdvancedColumn : ColumnDesign {
         val biaxialCheck = if (abs(magnifiedMomentX) > 0.1 && abs(magnifiedMomentY) > 0.1) {
             checkBiaxialLoading(
                 columnType, axialLoad, magnifiedMomentX, magnifiedMomentY,
-                axialCapacity, fcu, fy, reinforcementResult.astProvided, isSpiral
+                axialCapacity, fcu, fy, reinforcementResult.astProvided,
+                isSpiral = isSpiral, barDiameterMm = reinforcementResult.barDiameter
             )
         } else {
             null
@@ -297,11 +299,13 @@ class SBCAdvancedColumn : ColumnDesign {
 
         // ===== 9. حساب قدرة العزم =====
         val momentCapacityX = calculateMomentCapacity(
-            columnType, fcPrime, fy, reinforcementResult.astProvided, isSpiral, phi, cover
+            columnType, fcPrime, fy, reinforcementResult.astProvided, isSpiral, phi, cover,
+            barDiameterMm = reinforcementResult.barDiameter
         )
         val momentCapacityY = if (columnType is ColumnType.Rectangular && abs(columnType.width - columnType.depth) > 10.0) {
             calculateMomentCapacity(
-                columnType, fcPrime, fy, reinforcementResult.astProvided, isSpiral, phi, cover, isYDirection = true
+                columnType, fcPrime, fy, reinforcementResult.astProvided, isSpiral, phi, cover, isYDirection = true,
+                barDiameterMm = reinforcementResult.barDiameter
             )
         } else {
             momentCapacityX
@@ -613,8 +617,9 @@ class SBCAdvancedColumn : ColumnDesign {
      * input, so it is 1.0, the value the columns page uses: it is the smallest (EI)eff and so the largest delta,
      * the conservative end of a quantity that is not an input.
      *
-     * d' = cover + 10 mm with the 50 mm SBC cover, the same allowance the columns page makes for SBC
-     * (CalculatorEngine.columnMomentMagnifier), so one section under one pair returns the same delta on both pages.
+     * d' = cover + tie + half the bar, from [ColumnSectionGeometry], with the 50 mm SBC cover and the bar the design
+     * provided: the same expression CalculatorEngine.columnMomentMagnifier uses, so one section under one pair returns
+     * the same delta on both pages.
      *
      * @return [SecondOrderAxis] — the factor, the design moment and whether a finite factor exists at all.
      */
@@ -625,7 +630,8 @@ class SBCAdvancedColumn : ColumnDesign {
         depthMm: Double,               // h, the section side in the plane of bending
         effectiveLengthMm: Double,     // k Lu, mm
         fcPrime: Double,               // MPa
-        reinforcementAreaMm2: Double   // mm², the steel that enters Ise
+        reinforcementAreaMm2: Double,  // mm², the steel that enters Ise
+        barDiameterMm: Double          // mm, the bar that steel is placed as: d' is measured from it
     ): SecondOrderAxis {
         val ig = widthMm * depthMm * depthMm * depthMm / 12.0 // عزم القصور الذاتي (mm⁴)
 
@@ -633,7 +639,7 @@ class SBCAdvancedColumn : ColumnDesign {
         val ec = 4700.0 * sqrt(fcPrime)
 
         // Es Ise: the provided steel about the section centroid, bars split equally between the two faces.
-        val dPrime = SBC_COVER_EXPOSED_WEATHER_DIA18_TO_50 + 10.0
+        val dPrime = ColumnSectionGeometry.centroidInsetMm(SBC_COVER_EXPOSED_WEATHER_DIA18_TO_50, 10.0, barDiameterMm)
         val d = depthMm - dPrime
         val steelInertia = reinforcementAreaMm2 / 2.0 * ((d - dPrime) / 2.0).pow(2) * 2.0
 
@@ -841,7 +847,8 @@ class SBCAdvancedColumn : ColumnDesign {
         fcu: Double = 40.0,
         fy: Double = 420.0,
         As: Double = 0.0,
-        isSpiral: Boolean = false
+        isSpiral: Boolean = false,
+        barDiameterMm: Double
     ): BiaxialCheckResult {
         // ── InputGuard (ADR-010) — SBC 304 ──
         InputGuard.positive("Pu", Pu)
@@ -857,7 +864,9 @@ class SBCAdvancedColumn : ColumnDesign {
 
         val ast = if (As > 0.0) As else 0.01 * Ag
         val cover = SBC_COVER_NORMAL
-        val dPrime = cover + 10.0
+        // d' from the section's own geometry, not cover + 10: the bar the design provided sits half a bar further in, and
+        // this d' sets Mnx and Mny, which decide the Bresler factor and the verdict.
+        val dPrime = ColumnSectionGeometry.centroidInsetMm(cover, 10.0, barDiameterMm)
         val dEff = h - dPrime
 
         // حساب قدرة العزم لكل اتجاه
@@ -1210,16 +1219,18 @@ class SBCAdvancedColumn : ColumnDesign {
         isSpiral: Boolean,
         phi: Double,
         cover: Double,
-        isYDirection: Boolean = false
+        isYDirection: Boolean = false,
+        barDiameterMm: Double
     ): Double {
         val (b, h) = getColumnDimensions(columnType)
+        // d and d' come from the one inset, so the effective depth cannot disagree with the centroid it is measured from.
+        val dPrime = ColumnSectionGeometry.centroidInsetMm(cover, 10.0, barDiameterMm)
         val effectiveDepth = if (isYDirection && columnType is ColumnType.Rectangular) {
-            columnType.width - cover - 10.0
+            columnType.width - dPrime
         } else {
-            h - cover - 10.0
+            h - dPrime
         }
 
-        val dPrime = cover + 10.0
         val leverArm = (effectiveDepth - dPrime).coerceAtLeast(effectiveDepth * 0.5)
 
         // حساب عمق المحور المحايد عند التوازن

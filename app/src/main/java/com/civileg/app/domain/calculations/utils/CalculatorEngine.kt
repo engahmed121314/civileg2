@@ -1603,11 +1603,13 @@ class CalculatorEngine @Inject constructor(
             val steelArea = manualArea ?: res.astProvided
             val deltaX = columnMomentMagnifier(
                 code = domainCode, puKn = puDesign, clearHeightMm = memberLengthMm,
-                fcu = fcu, width = width, depth = depth, reinforcementArea = steelArea, isCircular = isCircular
+                fcu = fcu, width = width, depth = depth, reinforcementArea = steelArea, isCircular = isCircular,
+                barDiameterMm = res.barDiameter
             )
             val deltaY = columnMomentMagnifier(
                 code = domainCode, puKn = puDesign, clearHeightMm = memberLengthMm,
-                fcu = fcu, width = depth, depth = width, reinforcementArea = steelArea, isCircular = isCircular
+                fcu = fcu, width = depth, depth = width, reinforcementArea = steelArea, isCircular = isCircular,
+                barDiameterMm = res.barDiameter
             )
             // Each axis is magnified on its own. One unstable axis (infinite delta) must not switch off the magnification of
             // the other: the verdict is already a FAIL through UNSTABLE, but the reported moments, the steel and the 6.2.6 row
@@ -2055,7 +2057,8 @@ class CalculatorEngine @Inject constructor(
         width: Double,
         depth: Double,
         reinforcementArea: Double,
-        isCircular: Boolean
+        isCircular: Boolean,
+        barDiameterMm: Double
     ): Double {
         val b = if (isCircular) width * sqrt(PI / 4.0) else width
         val h = if (isCircular) width * sqrt(PI / 4.0) else depth
@@ -2065,7 +2068,10 @@ class CalculatorEngine @Inject constructor(
             DesignCode.ACI, DesignCode.SBC -> 4700.0 * sqrt(0.8 * fcu)
         }
         val cover = if (code == DesignCode.SBC) 50.0 else 40.0
-        val dPrime = cover + 10.0
+        // d' from the section's own geometry: cover + tie + half the bar. It was cover + 10 with no half-bar term, which
+        // made Ise, (EI)eff and Pc too large and delta too small. delta scales the design moments and an infinite one is
+        // the UNSTABLE verdict, so this is a verdict input, not a display detail.
+        val dPrime = ColumnSectionGeometry.centroidInsetMm(cover, 10.0, barDiameterMm)
         val d = h - dPrime
         val steelInertia = reinforcementArea / 2.0 * ((d - dPrime) / 2.0).pow(2) * 2.0
         val es = 200000.0

@@ -6,6 +6,7 @@ import com.civileg.app.domain.*
 import com.civileg.app.domain.entities.CodeReference
 import com.civileg.app.domain.SoilType
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.domain.calculations.column.ColumnSectionGeometry
 import com.civileg.app.domain.calculations.base.*
 import kotlin.math.*
 
@@ -1057,7 +1058,11 @@ class ECPPileFoundation : PileFoundationDesign {
         InputGuard.nonNegative("axialLoad", axialLoad)
         InputGuard.nonNegative("moment", moment)
         val D = input.pileDiameter  // mm
-        val d = D - PILE_COVER - 20.0  // effective depth (mm), assuming 20mm bar + cover
+        // The bar this sizing pass assumes. The bar is picked from the area this function returns, so it cannot be known
+        // before the area is, and one assumption used twice is better than two that disagree.
+        val assumedBarDiaMm = 20.0
+        val dPrime = ColumnSectionGeometry.centroidInsetMm(PILE_COVER, 10.0, assumedBarDiaMm)  // cover + tie + half bar
+        val d = D - dPrime  // effective depth (mm) to the centroid of the same assumed bar
         val Ag = PI * D * D / 4.0    // gross area mm²
         val fcu = input.fcu
         val fy = input.fyp
@@ -1090,8 +1095,8 @@ class ECPPileFoundation : PileFoundationDesign {
         // Required area of longitudinal reinforcement
         // For combined axial + bending (simplified column approach)
         // As = (Nu * e - 0.45 * fcu * Ag * (D/2 - d')) / (fy/gamma_s * (d - d'))
-        // where d' = cover + bar/2
-        val dPrime = PILE_COVER + 10.0  // mm
+        // where d' = cover + bar/2, which is the dPrime above: it used to be cover + 10 with no half-bar term while d
+        // already assumed a 20 mm bar, so the lever arm was 10 mm too long and the steel demand 10 mm short.
 
         // Concrete contribution
         val concreteCapacity = 0.45 * fcu * Ag / gammaC  // N
