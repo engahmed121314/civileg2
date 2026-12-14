@@ -237,9 +237,10 @@ class ACIBeamTest {
 
     @Test
     fun checkDeflection_simplySupported_reasonableResult() {
-        val result = beam.checkDeflection(SPAN, TOTAL_DEPTH, 0.01, SupportCondition.SIMPLY_SUPPORTED, FY)
+        // SPAN is millimetres and checkDeflection takes metres (see the continuous-row test below for the working).
+        val result = beam.checkDeflection(SPAN / 1000.0, TOTAL_DEPTH, 0.01, SupportCondition.SIMPLY_SUPPORTED)
         assertNotNull(result)
-        assertTrue("Allowable deflection must be positive", result.allowableDeflection > 0)
+        assertEquals("allowable deflection is span / 240", 25.0, result.allowableDeflection, 1e-9)
     }
 
     @Test
@@ -264,13 +265,17 @@ class ACIBeamTest {
     }
 
     @Test
-    fun checkDeflection_cantilever_lowerAllowableThanSimple() {
-        val simpleResult = beam.checkDeflection(SPAN, TOTAL_DEPTH, 0.01, SupportCondition.SIMPLY_SUPPORTED, FY)
-        val cantResult = beam.checkDeflection(SPAN, TOTAL_DEPTH, 0.01, SupportCondition.CANTILEVER, FY)
-        // Cantilever has stricter span/depth ratio (8 vs 16)
-        // For same span and depth, cantilever should be less safe
-        assertTrue("Cantilever ratio should be higher (more critical)",
-            cantResult.ratio >= simpleResult.ratio * 0.9)
+    fun checkDeflection_cantileverRowIsStricterThanSimplySupported() {
+        // Cantilever has the stricter span/depth row (8 against 16), so at the same span and depth it is the more
+        // critical one. Passed as millimetres the calls below designed a 6000 m beam; at 6 m, l/h = 6000/600 = 10.0
+        // gives 10/8 = 1.25 against 10/16 = 0.625, so the cantilever is exactly twice the simply supported ratio.
+        // The old assertion allowed it to be as low as 0.9 of the simply supported one - a tolerance that could not
+        // fail in the direction it named - and it compared two ratios produced by a 6 km span.
+        val simpleResult = beam.checkDeflection(SPAN / 1000.0, TOTAL_DEPTH, 0.01, SupportCondition.SIMPLY_SUPPORTED)
+        val cantResult = beam.checkDeflection(SPAN / 1000.0, TOTAL_DEPTH, 0.01, SupportCondition.CANTILEVER)
+        assertEquals(10.0 / 8.0, cantResult.ratio, 1e-9)
+        assertEquals(10.0 / 16.0, simpleResult.ratio, 1e-9)
+        assertTrue("the cantilever row must be the stricter one", cantResult.ratio > simpleResult.ratio)
     }
 
     @Test
@@ -287,7 +292,7 @@ class ACIBeamTest {
     fun checkDeflection_reportsNoComputedDeflection() {
         // 9.3.1.1 permits omitting the deflection calculation when the depth limit is met, so the engine reports
         // the ratio and leaves the mm field at 0 rather than a number it did not compute.
-        val r = beam.checkDeflection(SPAN, TOTAL_DEPTH, 0.01, SupportCondition.SIMPLY_SUPPORTED, FY)
+        val r = beam.checkDeflection(SPAN / 1000.0, TOTAL_DEPTH, 0.01, SupportCondition.SIMPLY_SUPPORTED)
         assertEquals(0.0, r.calculatedDeflection, 1e-12)
         assertTrue(r.message.contains("not computed"))
     }
