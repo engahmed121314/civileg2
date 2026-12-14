@@ -12,8 +12,11 @@ import kotlin.math.sqrt
  */
 object EcpMinSteel {
 
+    /** The plain-bar grade boundary of ECP 203-2025 clause 2-5-2-1: fy at or below 240 MPa is ordinary mild steel. */
+    const val MILD_STEEL_MAX_FY = 240.0
+
     /**
-     * The percentage floors of ECP 203-2025 4-2-1-2-ج item 1: 0.25% for ordinary mild steel;
+     * The percentage floors of ECP 203-2025 4-2-1-2-ح item 1: 0.25% for ordinary mild steel;
      * for high-grade ribbed steel 0.15% at fcu <= 30 N/mm2 and 0.18% at fcu >= 40, linearly between.
      * The clause states them as a share of the actual concrete area Ac, which is why the engines that
      * read a floor against b x h pass Ac and the ones that read it against b x d pass that area.
@@ -22,7 +25,7 @@ object EcpMinSteel {
      * the app's existing convention; the code distinguishes the steel type, not fy.
      */
     fun floorRatio(fcu: Double, fy: Double): Double =
-        if (fy <= 240.0) 0.0025
+        if (fy <= MILD_STEEL_MAX_FY) 0.0025
         else 0.0015 + (0.0018 - 0.0015) * ((fcu - 30.0).coerceIn(0.0, 10.0) / 10.0)
 
     /**
