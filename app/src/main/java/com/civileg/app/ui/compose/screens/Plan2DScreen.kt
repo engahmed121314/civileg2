@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -42,6 +43,12 @@ import java.io.File
 import java.util.Locale
 import kotlin.math.hypot
 import kotlin.math.min
+
+/**
+ * The drawing's test tag. The page artifact case taps a grid node inside this box, so the box has to be
+ * nameable by the harness: a field the harness cannot name is a field it cannot test.
+ */
+private const val CANVAS_TAG = "plan2d_canvas"
 
 /**
  * Slice 0 plan screen: grid, column and footing types, tap-to-place, quantities table, DXF export.
@@ -342,7 +349,7 @@ private fun PlanCanvas(
                 }
             }
 
-        Canvas(Modifier.fillMaxSize().clipToBounds().then(gesture)) {
+        Canvas(Modifier.fillMaxSize().clipToBounds().then(gesture).testTag(CANVAS_TAG)) {
             fun pt(xMm: Double, yMm: Double) = Offset(
                 (size.width / 2f + pan.x + (xMm - midX) * scale).toFloat(),
                 (size.height / 2f + pan.y - (yMm - midY) * scale).toFloat()
