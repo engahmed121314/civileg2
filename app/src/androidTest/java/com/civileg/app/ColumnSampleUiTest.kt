@@ -99,7 +99,10 @@ class ColumnSampleUiTest {
             // e = 49.4 mm is above max(0.05t, 20 mm) = 20 mm, so the page states the Eq 4-12-a limit as a plain fact
             // and leaves the axial capacity row out; the Eq 4-12-a axial DESIGN note is not printed either. The wording
             // must never be "NOT ASSESSED" - that reads as a verdict the page did not make.
-            k.expect("6", "Eq 4-12-a covers", "no axial capacity is derived")
+            // The Eq 4-12-a limit is one of the result's warnings, and a warning is prose: the page keeps it behind
+            // its Warnings control, in the engine's own words. The case opens that control and reads the sentence
+            // where it lives now - the same words, not a shorter form of them.
+            k.expectBehind("6", "column_warnings_label", "Eq 4-12-a covers", "no axial capacity is derived")
             k.expectAbsent("6", "axial load needs As", "NOT ASSESSED")
         }
         k.finish()

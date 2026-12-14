@@ -872,6 +872,51 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         for (p in parts) if (dumpHas(p)) failures += "EXPECT $case: text unexpectedly present: $p"
     }
 
+    /**
+     * Asserts a sentence the page keeps behind a prose control, by opening that control first.
+     *
+     * An input page prints fields and their labels. The explanation of a field, a result's warnings and its code
+     * notes sit behind a named control and are composed only while it is open (FieldHelp.kt: InfoDot, PickerField,
+     * CollapsibleProse). A case that reads such a page with [expect] therefore reads it with those sentences folded
+     * away, and reports "text not found" for a page that still holds every word of them. This opens the control and
+     * reads the sentence where it now lives: the same sentence, in the same words, matched the way [expect] matches
+     * them. Nothing is shortened here and nothing is pinned in its place.
+     *
+     * The control is named by its string resource, because its label is drawn in the page's language and carries a
+     * line count ("Code notes (3)"), so it is matched as a substring in either locale. Only a clickable node is a
+     * candidate: the same words also head static cards on these pages (ValidationWarningsCard prints "Warnings"), and
+     * a card that cannot be opened is not the control this reads.
+     */
+    fun expectBehind(case: String, titleRes: String, vararg parts: String) {
+        val en = localized(Locale.ENGLISH).getString(res(titleRes))
+        val ar = localized(Locale("ar")).getString(res(titleRes))
+        var label: SemanticsMatcher = hasText(en, substring = true)
+        if (ar != en) label = label or hasText(ar, substring = true)
+        val control = label and hasClickAction()
+        try {
+            tapClickable(control)
+        } catch (t: Throwable) {
+            failures += "EXPECT $case: the prose control \"" + en + "\" was not opened: " +
+                (t.message?.take(300) ?: t.javaClass.simpleName)
+            return
+        }
+        for (p in parts) if (!onPageHas(p)) failures += "EXPECT $case: text not found behind \"" + en + "\": " + p
+        // The frame is the evidence that the sentence is on the page in a control a reader can open.
+        shot("prose-open-" + titleRes + "-" + case)
+    }
+
+    /**
+     * True when the text is composed on the page right now, matched the way [dumpHas] matches a dump line.
+     *
+     * A dump cannot answer this question for an opened control: [dump] walks the page from the top, and a lazy item
+     * that leaves the viewport is disposed, which returns a folded control to folded. So the reading happens while
+     * the control is open, on the live tree.
+     */
+    private fun onPageHas(p: String): Boolean {
+        val cands = listOf(p) + (enToAr[p] ?: emptySet())
+        return cands.any { exists(hasText(it, substring = true)) }
+    }
+
     private fun pdfNames() = exportDirs.flatMap { it.listFiles().orEmpty().asIterable() }.map { it.name }.toSet()
     private fun newFile(existing: Set<String>, ext: String) = exportDirs.flatMap { it.listFiles().orEmpty().asIterable() }
         .filter { it.extension == ext && it.name !in existing && it.length() > 100 }

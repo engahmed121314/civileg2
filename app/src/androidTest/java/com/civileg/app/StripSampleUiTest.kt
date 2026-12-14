@@ -85,7 +85,10 @@ class StripSampleUiTest {
         }
         k.step("4-sbc") {
             k.tapClickable(k.L("Saudi Code")); design("4")
-            k.expect("4", "SBC 304-CR-2018: a one-way shallow foundation (13.3.2.1)", "M+ 90 / M- 420 kN.m")
+            k.expect("4", "M+ 90 / M- 420 kN.m")
+            // The SBC basis line is a code note: the page keeps it behind its Code notes control, in the engine's own
+            // words. The case opens that control and reads the sentence where it lives now.
+            k.expectBehind("4", "common_code_notes", "SBC 304-CR-2018: a one-way shallow foundation (13.3.2.1)")
             k.expectAbsent("4", "Rigid-method check (6-7-3-2)")
         }
         k.step("5-aci") {
