@@ -53,11 +53,17 @@ class ECPColumnAxialSteelTest {
         assertTrue(r.isSafe)
     }
 
-    @Test fun `section that cannot carry the load reports the measured axial ratio not 200 percent`() {
-        // 250 x 250, Pu 1806.56: Eq 4-12-a capacity at 4% steel = 0.35 x 25 x 60000 + 268 x 2500 = 1 195 000 N, ratio 1.512
+    @Test fun `section that cannot carry the load reports the measured ratio not 200 percent`() {
+        // 250 x 250, Pu 1806.56: Eq 4-12-a capacity at 4% steel = 0.35 x 25 x 60000 + 268 x 2500 = 1 195 000 N, axial ratio 1.512
         val r = run(250.0, 250.0, 1806.5625)
         assertFalse(r.isSafe)
         assertEquals(4859.0, r.astRequired, 1.0) // (1 806 562.5 - 0.35 x 25 x 62500) / 259.25, not clamped to the 2500 maximum
-        assertEquals(1.512, r.utilizationRatio, 0.005)
+        // The reported ratio moved when the P-M envelope was closed, and the section still cannot carry: the required
+        // 4859 mm2 is above the 4% maximum of 2500, and the sizing loop finds no area within that maximum that works. What
+        // changed is the P-M row at the provided steel: the curve used to end at 1754 kN, below this column's 1806 kN, so
+        // that row had no capacity to divide by and printed the 2.0 marker while the axial ratio 1.512 was reported. The
+        // curve now reaches the section's own compression limit, the P-M row has a capacity of 22.13 kN.m against a design
+        // moment of Pu x e_min = 36.13 kN.m, and its 1.633 is the larger of the two measured ratios, so it is the one shown.
+        assertEquals(1.633, r.utilizationRatio, 0.01)
     }
 }
