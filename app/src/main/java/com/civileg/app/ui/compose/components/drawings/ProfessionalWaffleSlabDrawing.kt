@@ -72,8 +72,6 @@ fun ProfessionalWaffleSlabDrawing(
     InputGuard.positive("ribWidth", ribWidth)
     InputGuard.positive("ribHeight", ribHeight)
     InputGuard.positive("toppingThickness", toppingThickness)
-    InputGuard.positive("solidHeadSize", solidHeadSize)
-    InputGuard.positive("columnWidth", columnWidth)
     InputGuard.positive("cover", cover)
 
     val codeLabel = designCode.version
@@ -92,8 +90,16 @@ fun ProfessionalWaffleSlabDrawing(
         val safeRibWidth = ribWidth.coerceAtLeast(80.0)
         val safeRibHeight = ribHeight.coerceAtLeast(150.0)
         val safeTopping = toppingThickness.coerceAtLeast(40.0)
-        val safeSolidHead = solidHeadSize.coerceInMin(400.0, min(safeLx, safeLy) * 0.45)
-        val safeColW = columnWidth.coerceInMin(200.0, safeSolidHead * 0.7)
+        // The waffle page has no field for a solid head or a column, so it hands this drawing zeros, and so does a
+        // saved panel whose design result did not carry them back. A layout that reads a number stamped somewhere
+        // else goes blank the moment that number stops arriving, so the head is derived here from what the drawing
+        // does hold: it spans one rib bay each way around the rib intersection, rib spacing plus rib width, which is
+        // the smallest solid head the drawn grid can have. A column is drawn only when one is declared; an
+        // undeclared column is not invented.
+        val derivedHead = safeRibSpacing + safeRibWidth
+        val safeSolidHead = (if (solidHeadSize > 0.0) solidHeadSize else derivedHead)
+            .coerceInMin(400.0, min(safeLx, safeLy) * 0.45)
+        val safeColW = if (columnWidth > 0.0) columnWidth.coerceInMin(200.0, safeSolidHead * 0.7) else 0.0
         val totalDepth = safeRibHeight + safeTopping
 
         // ── Color Palette ──────────────────────────────────────────────────
@@ -492,7 +498,6 @@ private fun DrawScope.drawWaffleSolidHeadDetail(
     val avH = height - 2 * pad
 
     val headSizePx = min(avW, avH) * 0.70f
-    val colWPx = (headSizePx * (safeColW / safeSolidHead).toFloat()).coerceInMin(20f, headSizePx * 0.60f)
 
     val hLeft = left + pad + (avW - headSizePx) / 2f
     val hTop = top + pad + (avH - headSizePx) / 2f
@@ -503,19 +508,29 @@ private fun DrawScope.drawWaffleSolidHeadDetail(
     drawRect(color = concreteStroke, topLeft = Offset(hLeft, hTop), size = Size(headSizePx, headSizePx), style = Stroke(2f))
 
     // ── Column in Center ──────────────────────────────────────────────────
-    val cX = hLeft + (headSizePx - colWPx) / 2f
-    val cY = hTop + (headSizePx - colWPx) / 2f
-    drawRect(color = colFill, topLeft = Offset(cX, cY), size = Size(colWPx, colWPx))
-    drawRect(color = colStroke, topLeft = Offset(cX, cY), size = Size(colWPx, colWPx), style = Stroke(2f))
+    // A column is drawn only when one was declared. A stub at a minimum size would state a column the page never
+    // received, and the critical perimeter drawn around it would be that invented column's perimeter, so with no
+    // declared column the detail says so instead of drawing either.
+    if (safeColW > 0.0) {
+        val colWPx = (headSizePx * (safeColW / safeSolidHead).toFloat()).coerceInMin(20f, headSizePx * 0.60f)
+        val cX = hLeft + (headSizePx - colWPx) / 2f
+        val cY = hTop + (headSizePx - colWPx) / 2f
+        drawRect(color = colFill, topLeft = Offset(cX, cY), size = Size(colWPx, colWPx))
+        drawRect(color = colStroke, topLeft = Offset(cX, cY), size = Size(colWPx, colWPx), style = Stroke(2f))
 
-    // ── Punching Shear Critical Perimeter bo (at d/2) ─────────────────────
-    val dPx = (com.civileg.app.domain.calculations.base.WaffleHeadCalc.effectiveDepth(totalDepthMm) * 0.5 * headSizePx / safeSolidHead).toFloat().coerceAtLeast(1f)
-    drawRect(color = shearPerimColor,
-        topLeft = Offset(cX - dPx, cY - dPx),
-        size = Size(colWPx + 2 * dPx, colWPx + 2 * dPx),
-        style = Stroke(2f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 3f), 0f)))
-    drawTextAnnotated("Critical bo (d/2)", cX + colWPx / 2f, cY - dPx - 8f,
-        shearPerimColor, cfg.annotationTextSmall * 0.85f, center = true, bold = true)
+        // ── Punching Shear Critical Perimeter bo (at d/2) ─────────────────
+        val dPx = (com.civileg.app.domain.calculations.base.WaffleHeadCalc.effectiveDepth(totalDepthMm) * 0.5 * headSizePx / safeSolidHead).toFloat().coerceAtLeast(1f)
+        drawRect(color = shearPerimColor,
+            topLeft = Offset(cX - dPx, cY - dPx),
+            size = Size(colWPx + 2 * dPx, colWPx + 2 * dPx),
+            style = Stroke(2f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 3f), 0f)))
+        drawTextAnnotated("Critical bo (d/2)", cX + colWPx / 2f, cY - dPx - 8f,
+            shearPerimColor, cfg.annotationTextSmall * 0.85f, center = true, bold = true)
+    } else {
+        drawTextAnnotated("Column not declared: column and critical perimeter not drawn",
+            hLeft + headSizePx / 2f, hTop + headSizePx / 2f,
+            dimColor, cfg.annotationTextSmall * 0.85f, center = true)
+    }
 
     // Solid head flexural steel is not computed by the engine, so none is drawn (drawing equals calc).
 
