@@ -65,7 +65,7 @@ object FrameAnalysisPdfExporter {
         } catch (_: Exception) {
             PdfFontFactory.createFont("Helvetica")
         }
-        return Paragraph().add(Text(text).setFont(helFont).setFontSize(fontSize))
+        return Paragraph().add(Text(com.civileg.app.utils.SheetGlyphs.printable(text)).setFont(helFont).setFontSize(fontSize))
     }
 
     fun generateFrameAnalysisPdf(
