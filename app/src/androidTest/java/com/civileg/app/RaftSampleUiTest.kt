@@ -87,9 +87,13 @@ class RaftSampleUiTest {
         k.step("4-sbc") {
             k.tapClickable(k.L("Saudi Code"))
             // Switching from ECP to SBC clears the strength field (cube vs cylinder, no conversion): enter f'c 25 again.
-            k.setField("f'c (cylinder) (MPa)", "25"); design("4")
-            k.expect("4", "M+ 128 / M- 600 kN.m", "SBC 304: a mat foundation is designed per 13.3.4")
-            k.expectAbsent("4", "Rigidity (ECP 203 6-7-5-2)")
+            k.setField("f'c (cylinder) (MPa)", "25")
+            // The 6-7-5-2 check selects the method for every code, so the SBC raft has no strip design until the soil
+            // modulus is entered: with it blank the design is withheld (step 3), and the moments below are what it releases.
+            k.setField("Soil modulus Esoil (MPa, optional)", "5")
+            design("4")
+            k.expect("4", "M+ 128 / M- 600 kN.m", "SBC 304: a mat foundation is designed per 13.3.4",
+                "Rigidity (ECP 203 6-7-5-2)")
         }
         k.step("5-input-change-pair") {
             k.setField("Allowable soil (kPa)", "100"); design("5a")

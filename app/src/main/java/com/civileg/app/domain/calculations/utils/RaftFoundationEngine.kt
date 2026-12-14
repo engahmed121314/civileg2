@@ -323,12 +323,10 @@ object RaftFoundationEngine {
      * directions (Eq 6-60a; along x the strip length is B and the width is L, so I_B(x) = (L h^3/12) / B and Kr(x) uses b = L;
      * along y mirrored), condition (b) mean column spacing over the directions that have at least two lines below the smaller
      * directional 1.75/beta (Eq 6-60b). The raft is rigid when EITHER condition is met; each condition runs only when its own
-     * input exists (Kr needs Esoil, the spacing needs K). Other codes: no rigidity criterion is read for them here.
+     * input exists (Kr needs Esoil, the spacing needs K). The check runs for every code: it is what selects the method the
+     * strip design is produced by, and this engine produces that design for every code, so no code is exempt from it.
      */
     internal fun rigidityCheck(input: Input): Rigidity {
-        if (input.code != DesignCode.ECP) {
-            return Rigidity(RigidStatus.NOT_REQUIRED, null, null, null, null, null, null, null, false, "")
-        }
         val b = input.raftWidthMm; val l = input.raftLengthMm; val h = input.thicknessMm
         val linesX = groupLines(input.columns.map { it.xMm })
         val linesY = groupLines(input.columns.map { it.yMm })

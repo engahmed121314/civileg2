@@ -53,11 +53,14 @@ class RaftFoundationEngineTest {
     }
 
     @Test fun aciAndSbcUseTheMomentAtTheColumnFace() {
-        val a = RaftFoundationEngine.design(input(DesignCode.ACI))
+        // The 6-7-5-2 check selects the method for every code, so the soil modulus is entered before there is a strip
+        // design to read: Esoil 5 MPa gives Kr 1.467 / 0.733, RIGID by condition (a) (the hand check is in
+        // ecpKrNeedsBothDirectionsAndSpacingAloneCanMakeItRigid).
+        val a = RaftFoundationEngine.design(input(DesignCode.ACI).copy(esoilMpa = 5.0))
         assertEquals(128.0, a.strips.first { it.axis == RaftFoundationEngine.Axis.X }.mBottomKnM, 0.5)
         assertEquals(600.0, a.strips.first { it.axis == RaftFoundationEngine.Axis.X }.mTopKnM, 0.5)
         // SBC 304-CR-2018 9.4.2.1 is the same face rule; the SBC run must cut at the face too (128, not 200).
-        val s = RaftFoundationEngine.design(input(DesignCode.SBC))
+        val s = RaftFoundationEngine.design(input(DesignCode.SBC).copy(esoilMpa = 5.0))
         assertEquals(128.0, s.strips.first { it.axis == RaftFoundationEngine.Axis.X }.mBottomKnM, 0.5)
         assertEquals(600.0, s.strips.first { it.axis == RaftFoundationEngine.Axis.X }.mTopKnM, 0.5)
     }
@@ -195,10 +198,21 @@ class RaftFoundationEngineTest {
         assertFalse(r.checksOk); assertFalse(r.isSafe)
     }
 
-    @Test fun otherCodesAreNotGatedAndCarryNoRigidityNote() {
-        val r = RaftFoundationEngine.design(input(DesignCode.SBC))
-        assertEquals(RaftFoundationEngine.RigidStatus.NOT_REQUIRED, r.rigidity.status)
-        assertEquals(r.checksOk, r.isSafe)
-        assertTrue(r.notes.none { it.startsWith("Rigidity (ECP") })
+    @Test fun everyCodeRunsTheCheckThatSelectsTheMethod() {
+        // The 6-7-5-2 check is not ECP's alone: it is what selects the method the strip design is produced by, and this
+        // engine produces that design for every code, so no code is exempt. It used to return NOT_REQUIRED for ACI and
+        // SBC, which is why an ACI or SBC raft printed moments, steel, a schedule and a BOQ under a note saying the
+        // condition was unconfirmed.
+        DesignCode.entries.forEach { c ->
+            val blank = RaftFoundationEngine.design(input(c))
+            assertEquals("$c: unsettled, not exempt", RaftFoundationEngine.RigidStatus.NOT_ASSESSED, blank.rigidity.status)
+            assertTrue("$c: the note names the criterion it waits on",
+                blank.notes.any { it.startsWith("Rigidity (ECP 203 6-7-5-2)") })
+            assertFalse("$c: the verdict cannot be safe", blank.isSafe)
+            val rigid = RaftFoundationEngine.design(input(c).copy(esoilMpa = 5.0))
+            assertEquals("$c: RIGID by condition (a)", RaftFoundationEngine.RigidStatus.RIGID, rigid.rigidity.status)
+            assertNull("$c: the strip design is produced", rigid.stripRefusal)
+            assertTrue("$c: with strips to design", rigid.strips.isNotEmpty())
+        }
     }
 }
