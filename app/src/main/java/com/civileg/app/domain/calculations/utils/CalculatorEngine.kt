@@ -1430,7 +1430,7 @@ class CalculatorEngine @Inject constructor(
         // 6-4-1 (ج): the slenderness exemption. Tables 6-7 and 6-8 do not apply to a member whose maximum compression is
         // not more than 0.04 fcu Ac.
         //
-        // The same number sits in another clause with another purpose: 4-2-1-3 (ج), printed 4-11, uses Pu(applied) not
+        // The same number sits in another clause with another purpose: 4-2-1-3 (ج) uses Pu(applied) not
         // above 0.04 fcu Ac (Eq [4-10]) to allow the moment to be ignored and the section designed on e_min of Eq [4-11].
         // Both are right; they are not interchangeable. Reading the 0.04 fcu Ac test in this engine as the 4-2-1-3 one, or
         // the other way round, changes which check it exempts. The clause is named here and at the other site so neither
@@ -2200,7 +2200,7 @@ class CalculatorEngine @Inject constructor(
             code == DesignCode.ECP && band != null -> band != SlendernessClass.Short
             else -> slenderness > slendernessLimit
         }
-        // The expression the number came from, not a paraphrase of it. Eq [4-12-a] as printed (4-2-1-3, printed 4-11)
+        // The expression the number came from, not a paraphrase of it. Eq [4-12-a] (4-2-1-3)
         // reads Pu = 0.35 fcu (Ac - Asc) + 0.67 fy Asc, with fy not above 420 N/mm2. The line used to read
         // "0.8·(0.67fcu/γc·Ac + fy/γs·As)", which is a different set of constants (0.8 x 0.67 / 1.5 = 0.357, not 0.35,
         // and fy/1.15 rather than 0.67 fy), so an engineer checking the capacity by hand got a different answer from the

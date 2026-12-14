@@ -22,7 +22,7 @@ import kotlin.math.sqrt
  *    a reading of the clause, not a printed rule.
  *  - Small axial force: 6-4-1 (ج): a member whose maximum compression is not more than 0.04 fcu Ac is not subject to
  *    the limits of Tables 6-7 and 6-8. See MemberTypeClassifier.
- *    The same 0.04 fcu Ac number appears in 4-2-1-3 (ج) (printed 4-11, Eq [4-10]), where it allows the moment to be
+ *    The same 0.04 fcu Ac number appears in 4-2-1-3 (ج) (Eq [4-10]), where it allows the moment to be
  *    ignored and the section designed on e_min of Eq [4-11]. Two clauses, one number, different purposes: the one here
  *    exempts the member from the slenderness limits and nothing else.
  *  - NOT built, on main's instruction: the relief of Tables 6-9a/6-9b, whose 0.30 rows carry no braced or
