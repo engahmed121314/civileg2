@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.validation.FormValidator
@@ -140,8 +141,16 @@ fun WaffleSlabScreen(
                     Column {
                         AppText(stringResource(R.string.wfs_support))
                         WaffleSlabDesign.SupportCase.values().forEach { option ->
+                            // The support case decides whether the page designs at all, so the case that produced a
+                            // result has to be selectable by name rather than by guessing at a sibling control:
+                            // waffle_support_unspecified, waffle_support_on_beams, waffle_support_on_columns.
+                            val optionTag = "waffle_support_" + option.name.lowercase(java.util.Locale.ROOT)
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                RadioButton(selected = supportCase == option, onClick = { supportCase = option })
+                                RadioButton(
+                                    selected = supportCase == option,
+                                    onClick = { supportCase = option },
+                                    modifier = Modifier.testTag(optionTag)
+                                )
                                 AppText(when (option) {
                                     WaffleSlabDesign.SupportCase.UNSPECIFIED -> stringResource(R.string.wfs_select)
                                     WaffleSlabDesign.SupportCase.ON_BEAMS -> stringResource(R.string.wfs_beams)
