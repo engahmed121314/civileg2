@@ -14,10 +14,18 @@ What it answers, and nothing else:
      count, diameter, bar size; "3214 @ 250mm" is a callout that lost its diameter, which
      reads as a 3214-count of something.
 
+A callout is a token in a drawing's text, not a substring of a sentence. "MAIN 4Ø20" and
+"240Ø8@105 (SCHEMATIC)" are callouts; "cannot be placed in a 400 mm section: 9Ø20 leave
+6.8 mm clear" is a refusal that names a bar, and counting it as a callout made the guard
+red a page for saying why a row was refused - the opposite of the behaviour the sheets are
+asked for. What follows the token decides: a unit, a column boundary or the end of the text
+is a callout; a word is prose. The DXF is read one text entity at a time so a callout
+cannot be assembled across two entities.
+
 The count of callouts found is printed with the verdict, and a run that finds none is a
 failure rather than a pass: a check over an empty set measured nothing.
 
-Exit: 0 clean, 4 problems found, 2 nothing to read.
+Exit: 0 clean, 2 nothing to read, 3 nothing to cross-check, 4 problems found.
 """
 import argparse
 import re
@@ -26,9 +34,13 @@ import sys
 
 EMPTY_PARENS = re.compile(r"\b\d+(?:-\d+)+(?:-\d+)*\s*\(\s*\)")
 ARABIC_ITEM = re.compile(r"\(\s*[\u0600-\u06FF]\s*\)")
-CALLOUT = re.compile(r"\b\d{1,3}\s*(?:Ø|Φ|φ|⌀|%%[cC])\s*\d{1,2}\b")
-DXF_CALLOUT = re.compile(r"\b(\d{1,3})%%[cC](\d{1,2})\b")
-PDF_CALLOUT = re.compile(r"\b(\d{1,3})\s*[ØΦφ⌀]\s*(\d{1,2})\b")
+# count, diameter sign, bar size. The diameter is written as the glyph in a PDF and as the
+# AutoCAD code %%c in a DXF.
+CALLOUT = re.compile(r"(\d{1,3})\s*(?:Ø|Φ|φ|⌀|%%[cC])\s*(\d{1,2})")
+# What may follow a callout and still leave it a callout: a unit, or nothing.
+UNITS_AFTER = {"mm", "MM", "Mm", "cm", "CM", "c/c", "mm2", "mm²", "m"}
+# A run of two or more spaces is a column boundary in pdftotext -layout, not a sentence.
+COLUMN_GAP = re.compile(r"\s{2,}")
 
 
 def read(path):
@@ -43,15 +55,66 @@ def read(path):
         return fh.read()
 
 
+def is_a_callout(rest):
+    """Does the text after a count-diameter-size token leave it a callout?
+
+    A unit, a column boundary or the end of the text does. A word does not: that is a
+    sentence about a bar, and a sentence is not a callout.
+    """
+    stripped = rest.lstrip()
+    gap = len(rest) - len(stripped)
+    if not stripped:
+        return True
+    if gap >= 2:
+        return True
+    tail = stripped.lstrip("([{,'\";:.-\u2013\u2014")
+    word = re.match(r"[A-Za-z]+", tail)
+    if word is None:
+        return True
+    return word.group(0) in UNITS_AFTER
+
+
+def callouts_in(text):
+    """Every callout token in one line or one text entity, in order."""
+    found = []
+    for match in CALLOUT.finditer(text):
+        if is_a_callout(text[match.end():]):
+            found.append((match.group(1), match.group(2)))
+    return found
+
+
+def dxf_text_entities(text):
+    """The values of the DXF group code 1 - one entry per text entity.
+
+    A DXF is a stream of code/value line pairs, and code 1 carries a text value. Reading it
+    this way is what makes "a callout is one text entity" checkable: a callout split across
+    two entities is not a callout on the sheet, whatever the file's raw bytes look like.
+    """
+    lines = text.splitlines()
+    values = []
+    for index in range(len(lines) - 1):
+        if lines[index].strip() == "1":
+            values.append(lines[index + 1])
+    return values
+
+
+def dxf_callouts(text):
+    """Callouts the DXF prints, one text entity at a time."""
+    found = []
+    for value in dxf_text_entities(text):
+        found.extend(callouts_in(value))
+    return found
+
+
 def check(text, label, require_callouts):
     problems = []
-    lines = text.splitlines()
-    for line in lines:
+    callouts = []
+    for line in text.splitlines():
         if EMPTY_PARENS.search(line):
             problems.append("%s: a clause label has empty parentheses: %r" % (label, line.strip()[:110]))
         if ARABIC_ITEM.search(line) and len(re.findall(r"[A-Za-z]", line)) >= 10:
             problems.append("%s: an Arabic item letter is left in English text: %r" % (label, line.strip()[:110]))
-    callouts = CALLOUT.findall(text)
+        callouts.extend(callouts_in(line))
     if len(callouts) < require_callouts:
         problems.append("%s: %d callout(s) parsed as count, diameter, bar size; %d required - a check over an empty set is not a check"
                         % (label, len(callouts), require_callouts))
@@ -59,29 +122,38 @@ def check(text, label, require_callouts):
 
 
 def cross_check(pdf_text, dxf_text):
-    """Every diameter the DXF prints must appear in the PDF.
+    """Every callout the DXF prints as its own text must appear as a callout in the PDF.
 
     The two files carry the same callouts in different encodings - %%c in the DXF, the glyph in
     the PDF - so a callout that lost its diameter in the PDF is a pair that is in one file and
     not the other. This is the precise form of "the callout parses": it names the bar that went
     missing instead of guessing at a line's shape.
+
+    A callout the DXF prints only inside a sentence is not compared: it is prose, and the PDF is
+    not obliged to repeat another file's prose.
     """
     problems = []
-    for count, size in sorted(set(DXF_CALLOUT.findall(dxf_text))):
-        if not re.search(r"\b%s\s*[ØΦφ⌀]\s*%s\b" % (count, size), pdf_text):
+    printed = dxf_callouts(dxf_text)
+    in_pdf = []
+    for line in pdf_text.splitlines():
+        in_pdf.extend(callouts_in(line))
+    in_pdf_set = set(in_pdf)
+    for count, size in sorted(set(printed)):
+        if (count, size) not in in_pdf_set:
             problems.append("the DXF prints %s bars of diameter %s and the PDF has no such callout - the diameter sign was lost between the two files" % (count, size))
-    return problems
+    return problems, len(set(printed)), len(set(in_pdf))
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("files", nargs="+", help="PDF, DXF or pdftotext output")
-    ap.add_argument("--dxf", help="the drawing exported beside the PDF: every diameter it prints must appear in the PDF")
+    ap.add_argument("--dxf", help="the drawing exported beside the PDF: every callout it prints as its own text must appear in the PDF")
     ap.add_argument("--require-callouts", type=int, default=1,
                     help="how many callouts must parse before the run counts as a check (default 1)")
     args = ap.parse_args()
 
     problems, seen, callouts = [], 0, 0
+    pdf_texts = []
     for path in args.files:
         text = read(path)
         if text is None:
@@ -93,20 +165,33 @@ def main():
         p, c = check(text, path, args.require_callouts)
         problems += p
         callouts += c
+        pdf_texts.append(text)
 
+    cross_compared = None
     if args.dxf:
-        pdfs = [read(f) for f in args.files]
         dxf_text = read(args.dxf)
-        if dxf_text is None or not pdfs or any(p is None for p in pdfs):
+        if dxf_text is None or not pdf_texts:
             print("nothing to cross-check: a PDF and a DXF are both required")
             return 2
-        for pdf_text in pdfs:
-            problems += cross_check(pdf_text, dxf_text)
+        for pdf_text in pdf_texts:
+            p, printed, in_pdf = cross_check(pdf_text, dxf_text)
+            problems += p
+            cross_compared = (printed, in_pdf)
 
     print("files=%d callouts=%d problems=%d" % (seen, callouts, len(problems)))
+    if cross_compared is not None:
+        printed, in_pdf = cross_compared
+        print("dxf callouts=%d pdf callouts=%d" % (printed, in_pdf))
     for p in problems:
         print("  " + p)
-    return 4 if problems else 0
+    if problems:
+        return 4
+    if cross_compared is not None and cross_compared[0] == 0:
+        # Nothing the DXF prints is a callout, so the cross half compared nothing. That is not a
+        # clean cross-check, and it is not a failure of the page either: say which it is.
+        print("nothing to cross-check: the DXF prints no callout as its own text entity")
+        return 3
+    return 0
 
 
 if __name__ == "__main__":
