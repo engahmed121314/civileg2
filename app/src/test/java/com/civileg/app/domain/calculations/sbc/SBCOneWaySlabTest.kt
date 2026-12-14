@@ -72,6 +72,9 @@ class SBCOneWaySlabTest {
         val r = run(h = 100.0, span = 5.0, dead = 3.0, live = 2.0)
         assertFalse(r.flexureResult.serviceabilityAssessed)
         assertTrue(r.flexureResult.warningsEn.orEmpty().any { it.contains("Deflection") })
+        // The note names the clause that requires the calculation (7.3.2) beside the one that defines it
+        // (24.2), so a reader is not sent to 24.2 as though it had required the check.
+        assertTrue(r.flexureResult.warningsEn.orEmpty().any { it.contains("required by 7.3.2") && it.contains("defined in 24.2") })
         assertTrue(r.deflectionCheck!!.message.contains("NOT ASSESSED"))
         assertEquals(false, r.flexureResult.serviceabilityCodeAcceptance)
     }
