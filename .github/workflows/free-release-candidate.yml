@@ -95,9 +95,16 @@ jobs:
             # One line per test. The first version of this job wrapped these in multi-line if blocks and the runner
             # handed the block to /usr/bin/sh, which exited 2 on it before either check ran - a red run that said
             # nothing about the app. Every test below is a single command line for that reason.
-            PID=$(adb shell pidof com.civileg.app | tr -d '\r' || true)
-            echo "pid=${PID:-none}" | tee out/launch-process.txt
-            if [ -z "$PID" ]; then echo "PROCESS NOT RUNNING after launch: the release APK did not stay up" | tee -a out/launch-process.txt; exit 1; fi
+            # `pidof` is not a liveness test for an app process through adb shell on this image: it returned nothing
+            # while the same run's logcat showed the process started and MainActivity displayed and focused. `ps -A`
+            # is what the shell can actually see, so liveness is read from it, and the activity state is read as a
+            # second, independent signal so one wrong tool cannot decide the run again.
+            PROC=$(adb shell ps -A | grep -c "com.civileg.app" || true)
+            ACT=$(adb shell dumpsys activity activities | grep -c "com.civileg.app/.MainActivity" || true)
+            echo "ps_rows=${PROC:-0}" | tee out/launch-process.txt
+            echo "activity_rows=${ACT:-0}" | tee -a out/launch-process.txt
+            if [ "${PROC:-0}" -lt 1 ]; then echo "PROCESS NOT RUNNING after launch: no com.civileg.app row in ps -A" | tee -a out/launch-process.txt; exit 1; fi
+            if [ "${ACT:-0}" -lt 1 ]; then echo "ACTIVITY NOT RESIDENT after launch: MainActivity not in the activity dump" | tee -a out/launch-process.txt; exit 1; fi
             # A crash that is recovered from still leaves an FATAL in the log; neither is acceptable in a build
             # that is handed to a person, even if the process came back.
             CRASH=$(adb logcat -d | grep -cE "FATAL EXCEPTION|beginning of crash" || true)
