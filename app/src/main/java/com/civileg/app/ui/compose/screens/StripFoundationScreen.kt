@@ -23,6 +23,7 @@ import com.civileg.app.ui.compose.components.drawings.DxfSheetView
 import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
+import com.civileg.app.ui.components.LabeledValueRow
 import com.civileg.app.ui.defaultDesignCode
 import com.civileg.app.ui.responsive.dimens
 import com.civileg.app.utils.ExportUtils
@@ -280,8 +281,8 @@ private fun stripOkText(failLabel: String, ok: Boolean) = if (ok) "OK" else fail
 
 @Composable
 private fun StripRow(label: String, value: String) {
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        AppText(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-        AppText(value, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
-    }
+    // The label used to be the weighted child against an unweighted value, so a long value squeezed it to a few pixels
+    // and the Arabic label wrapped one glyph per line down the edge - the defect photographed on this page. The shared
+    // row splits the width before measuring, so neither side can collapse; see LabeledValueRow for the mechanism.
+    LabeledValueRow(label, value)
 }
