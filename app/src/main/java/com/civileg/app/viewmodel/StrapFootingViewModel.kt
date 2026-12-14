@@ -177,6 +177,11 @@ class StrapFootingViewModel @Inject constructor(
                 val inputsMap = mapOf(
                     "Design Code" to codeName
                 ) + lastInputs.toMap()
+                // The reinforcement rows the screen card prints and the sheet draws, read from the same engine
+                // fields: the pad bars, the strap top and bottom bars (the top row carries the engine's own refusal
+                // sentence when the mat could not be placed) and the stirrups. Without them the report showed the
+                // geometry of a footing and said nothing about its steel, while the drawing beside it printed all of
+                // it - a reader of the report alone could not tell that the top mat had been refused.
                 val resultsMap = mutableMapOf(
                     "Footing 1 Width" to String.format("%.0f", res.footing1.width) + " mm",
                     "Footing 1 Length" to String.format("%.0f", res.footing1.length) + " mm",
@@ -184,6 +189,7 @@ class StrapFootingViewModel @Inject constructor(
                     "Footing 2 Length" to String.format("%.0f", res.footing2.length) + " mm",
                     "Strap Width" to String.format("%.0f", res.strapBeamWidth) + " mm",
                     "Strap Depth" to String.format("%.0f", res.strapBeamDepth) + " mm",
+                ) + com.civileg.app.domain.calculations.utils.StrapFootingReinforcementText.reportRows(res) + mutableMapOf(
                     // The pair the card prints, from the same helper: the report showed every quantity the card showed
                     // except the two reactions, which are the first thing a reader checks the arithmetic against.
                     "Reactions (R1, R2)" to com.civileg.app.domain.calculations.utils.StrapFootingReactions.text(res),

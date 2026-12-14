@@ -42,6 +42,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
 import androidx.compose.ui.res.stringResource
 import com.civileg.app.db.Project
+import com.civileg.app.domain.calculations.exportWarnings
+import com.civileg.app.utils.reasonRes
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.calculations.sbc.SbcElfInput
 import com.civileg.app.domain.calculations.sbc.SbcElfResult
@@ -183,10 +185,10 @@ private fun SeismicUiResult.toSheetData(
     spectrum = spectrumValues,
     storeyForces = floorForces,
     // Both warning buckets, governing first: a warning that changed the base shear belongs on the sheet before a
-    // note that changed nothing. The English twin is what a DXF may print (ADR-009); warningCount keeps a warning
-    // whose twin is missing visible on the sheet instead of dropping it silently.
-    warningsEn = baseShearResult.governingWarningsEn.orEmpty() + baseShearResult.warningsEn.orEmpty(),
-    warningCount = baseShearResult.governingWarnings.size + baseShearResult.warnings.size
+    // note that changed nothing. The English twin is what a DXF may print (ADR-009), and exportWarnings never drops
+    // a warning it has no twin for: it puts a line saying the warning exists in its place.
+    warningsEn = exportWarnings(baseShearResult.governingWarnings, baseShearResult.governingWarningsEn) +
+        exportWarnings(baseShearResult.warnings, baseShearResult.warningsEn)
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -624,7 +626,8 @@ fun SeismicScreen(
                         readOnly = true,
                         label = { AppText(stringResource(R.string.seismic_zone)) },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedZone) },
-                        modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable, true).fillMaxWidth(),
+                        modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable, true).fillMaxWidth()
+                            .testTag("field_zone"),
                         shape = RoundedCornerShape(12.dp)
                     )
                     ExposedDropdownMenu(expanded = expandedZone, onDismissRequest = { expandedZone = false }) {
@@ -651,7 +654,8 @@ fun SeismicScreen(
                         readOnly = true,
                         label = { AppText(stringResource(R.string.seismic_soil_type)) },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedSoil) },
-                        modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable, true).fillMaxWidth(),
+                        modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable, true).fillMaxWidth()
+                            .testTag("field_soil"),
                         shape = RoundedCornerShape(12.dp)
                     )
                     ExposedDropdownMenu(expanded = expandedSoil, onDismissRequest = { expandedSoil = false }) {
@@ -671,7 +675,8 @@ fun SeismicScreen(
                 SbcSeismicDropdown(
                     stringResource(R.string.seismic_ecp_ct),
                     if (selectedIndex >= 0) ctLabels[selectedIndex] else stringResource(R.string.seismic_not_selected),
-                    ctLabels
+                    ctLabels,
+                    modifier = Modifier.testTag("field_ct")
                 ) { selectedCt = ECP_CT_OPTIONS[it].ct; result = null }
             }
 
@@ -1115,7 +1120,7 @@ fun SeismicScreen(
                                 designCode = res.code,
                                 spectrumValues = res.spectrumValues,
                                 designPeriod = res.fundamentalPeriod,
-                                modifier = Modifier.fillMaxWidth().height(400.dp)
+                                modifier = Modifier.fillMaxWidth().height(400.dp).testTag("seismic_drawing")
                             )
                         }
                     }
@@ -1139,6 +1144,11 @@ fun SeismicScreen(
                     val labelTitle = stringResource(R.string.seismic_pdf_title, selectedCode.displayName)
                     // Exporting state managed inline
                     val labelError = stringResource(R.string.beam_pdf_error)
+                    // What the DXF would be missing if it were asked for now. The sheet is drawn from the result on
+                    // this screen, so the answer comes from that result and not from a guess about which field was
+                    // left blank: the export is off while a piece is absent, and the line below says which.
+                    val sheetMissing = viewModel.sheetMissing
+                    val missingReasons = sheetMissing.map { stringResource(it.reasonRes()) }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AppButton(
                             label = stringResource(R.string.pdf_report),
@@ -1248,6 +1258,7 @@ fun SeismicScreen(
                             label = "DXF",
                             testTag = "seismic_export_dxf",
                             onClick = { viewModel.exportToDxf(context) },
+                            enabled = missingReasons.isEmpty(),
                             modifier = Modifier.weight(1f),
                             style = AppButtonStyle.Outline,
                             fontWeight = FontWeight.Bold
@@ -1260,6 +1271,15 @@ fun SeismicScreen(
                             icon = Icons.Default.Save,
                             containerOverride = MaterialTheme.colorScheme.secondary,
                             contentOverride = onColorFor(MaterialTheme.colorScheme.secondary)
+                        )
+                    }
+
+                    if (missingReasons.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        AppText(
+                            text = missingReasons.joinToString(" "),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
                         )
                     }
                 }
@@ -1701,7 +1721,13 @@ private fun nonStructuralLabel(case: ECPStoreyDrift.NonStructuralElements): Int 
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SbcSeismicDropdown(label: String, value: String, options: List<String>, onSelect: (Int) -> Unit) {
+private fun SbcSeismicDropdown(
+    label: String,
+    value: String,
+    options: List<String>,
+    modifier: Modifier = Modifier,
+    onSelect: (Int) -> Unit
+) {
     var expanded by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = !expanded }, modifier = Modifier.fillMaxWidth()) {
         OutlinedTextField(
@@ -1710,7 +1736,7 @@ private fun SbcSeismicDropdown(label: String, value: String, options: List<Strin
             readOnly = true,
             label = { AppText(label) },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-            modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable, true).fillMaxWidth(),
+            modifier = modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable, true).fillMaxWidth(),
             shape = RoundedCornerShape(12.dp)
         )
         ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {

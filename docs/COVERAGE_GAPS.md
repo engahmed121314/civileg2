@@ -78,7 +78,6 @@ the larger gap. `domain/repository` has no counters (interface-only package);
 
 | Class | Instructions | Missed instructions |
 |---|---:|---:|
-| `domain/calculations/BeamDesignEngine` | 15.9% | 4871 |
 | `domain/calculations/aci/AISCSteelDesignEngine` | 32.9% | 4860 |
 | `domain/calculations/ecp/ECPAdvancedBeam` | 14.3% | 4860 |
 | `domain/calculations/sbc/SBCSteelDesignEngine` | 25.7% | 4658 |
@@ -103,9 +102,10 @@ remaining confirmed zero-coverage candidate from that list is
 `SlabDrawingPackageBuilder` (0/222, belongs to Phase 4 drawing work, not 1.3).
 The name-based audit in
 `AGENT_MASTER_PLAN.md` §2.4 is stale for `ACIJoistSlab` (187/192 covered via
-`HordiSlabViewModelTest`) and `BeamDesignEnginePart2` (1583/2568 covered);
-`PostTensionedDesign` is an interface (0/0) exercised through its implementation
-and `PostTensionedTest`. Always use the report, not the name heuristic.
+`HordiSlabViewModelTest`); `PostTensionedDesign` is an interface (0/0) exercised
+through its implementation and `PostTensionedTest`. `BeamDesignEngine` and
+`BeamDesignEnginePart2` were deleted as dead code, so their coverage numbers left
+with them. Always use the report, not the name heuristic.
 
 R4 applies: before any new/changed formula, record clause + source + date in
 `docs/CLAUSE_LOG.md` (currently missing) and cite it in code. Do not treat this

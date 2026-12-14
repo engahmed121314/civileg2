@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.utils
 
+import com.civileg.app.domain.calculations.beam.LinkSteelType
 import com.civileg.app.domain.entities.DesignCode
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -12,27 +13,29 @@ import org.junit.Test
  */
 class BeamShearMinimumFloorTest {
 
-    private fun floor(fy: Double = 420.0, highGrade: Boolean = false): Double =
+    private fun floor(fy: Double = 420.0, type: LinkSteelType = LinkSteelType.NOT_ENTERED): Double =
         BeamShearCodeReview.review(
             DesignCode.ECP, fcu = 30.0, fy = fy, width = 300.0, depth = 500.0, effectiveDepth = 450.0,
             demandKn = 126.75, diameterMm = 10.0, legs = 2, spacingMm = 200.0,
-            linkSteelIsHighGradeDeformed = highGrade
+            linkSteelType = type
         ).checks.first { it.name == "Web steel per unit length" }.limit
 
     @Test
     fun `declared high-grade links take the 0_10 per cent floor`() {
-        assertEquals(0.0010 * 300.0, floor(highGrade = true), 1e-6)
+        assertEquals(0.0010 * 300.0, floor(type = LinkSteelType.HIGH_GRADE_DEFORMED), 1e-6)
     }
 
     @Test
     fun `undeclared links keep the 0_15 per cent floor`() {
-        assertEquals(0.0015 * 300.0, floor(highGrade = false), 1e-6)
+        assertEquals(0.0015 * 300.0, floor(type = LinkSteelType.MILD_PLAIN), 1e-6)
+        // The undeclared type keeps the same floor as declared plain steel, and differs in what it says about it.
+        assertEquals(0.0015 * 300.0, floor(type = LinkSteelType.NOT_ENTERED), 1e-6)
     }
 
     @Test
     fun `the 0_4 over fy term still governs at fy 240 on both sides of the declaration`() {
         // 0.4/240 = 0.001667 x 300 = 0.500 mm2/mm, above both table floors, so the table is a floor and not the rule.
-        assertEquals(0.50, floor(fy = 240.0, highGrade = true), 1e-6)
-        assertEquals(0.50, floor(fy = 240.0, highGrade = false), 1e-6)
+        assertEquals(0.50, floor(fy = 240.0, type = LinkSteelType.HIGH_GRADE_DEFORMED), 1e-6)
+        assertEquals(0.50, floor(fy = 240.0, type = LinkSteelType.MILD_PLAIN), 1e-6)
     }
 }

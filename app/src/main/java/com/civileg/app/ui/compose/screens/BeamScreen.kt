@@ -70,6 +70,7 @@ import com.civileg.app.ui.compose.components.ValidationWarningsCard
 import com.civileg.app.ui.components.AppTextBlock
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
+import com.civileg.app.domain.validation.BeamCodeBounds
 import com.civileg.app.domain.validation.FieldSpec
 import com.civileg.app.domain.validation.FieldKind
 import com.civileg.app.domain.validation.FormValidator
@@ -137,6 +138,10 @@ fun BeamScreen(
     // The exposure class of the tension surface. No chip starts selected: it is an input the engineer enters, and a
     // default here would be the fabricated-default defect this row exists to remove.
     var exposureClass by remember { mutableStateOf<com.civileg.app.domain.calculations.exposure.EcpExposureClass?>(null) }
+    // The link steel type of ECP 4-2-2-1-6 item a. Nothing is declared until a chip is tapped: a control that opens
+    // on "plain steel" is a declaration the engineer never made, and it would move the design toward more steel
+    // silently. Null is the page's "not entered", which the engine reads as NOT_ENTERED.
+    var linkSteelType by remember { mutableStateOf<com.civileg.app.domain.calculations.beam.LinkSteelType?>(null) }
     var barDiameter by remember { mutableStateOf("16") }
     var selectedSupport by remember { mutableStateOf(CalculatorEngine.SupportType.HINGED_HINGED) }
     var expandedSupport by remember { mutableStateOf(false) }
@@ -232,7 +237,21 @@ fun BeamScreen(
 
             item {
                 AppText(stringResource(R.string.beam_material_props), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                ValidatedNumberField(form, "fcu", fcu, stringResource(R.string.beam_fcu_mpa), { fcu = it; touch("fcu") }, Modifier.fillMaxWidth())
+                // The concrete grade is the page's bounded input: 20 to 60 MPa for reinforced concrete by clause
+                // 2-3-2-1-2, with the bound printed on the field and the clause beside it. Under a code whose
+                // concrete-grade clause has not been read, no bound is passed in and the field stays free and says
+                // so, rather than borrowing the Egyptian number.
+                CodeBoundedNumberField(
+                    form = form,
+                    id = "fcu",
+                    value = fcu,
+                    label = stringResource(R.string.beam_fcu_mpa),
+                    bound = if (selectedCode == DesignCode.ECP) BeamCodeBounds.FCU else null,
+                    onValueChange = { fcu = it; touch("fcu") },
+                    modifier = Modifier.fillMaxWidth(),
+                    step = 5.0,
+                    unboundedReason = if (selectedCode == DesignCode.ECP) null else stringResource(R.string.code_bound_no_source)
+                )
             }
 
             item {
@@ -246,6 +265,13 @@ fun BeamScreen(
                         viewModel.clearResult()
                     },
                     errorText = if (fyNotChosen) stringResource(R.string.beam_fy_choose_grade) else null,
+                    // The grades are a code set, so the sentence they come from is printed under them: the page
+                    // must not offer seven numbers with no way to see where they came from.
+                    boundCaption = if (selectedCode == DesignCode.ECP) stringResource(
+                        R.string.code_bound_clause,
+                        BeamCodeBounds.FY.code,
+                        BeamCodeBounds.FY.clause
+                    ) else null,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -267,6 +293,37 @@ fun BeamScreen(
                                     if (com.civileg.app.utils.LocaleHelper.isArabic()) cls.labelAr else cls.labelEn,
                                     fontSize = 13.sp,
                                     fontWeight = if (cls == exposureClass) FontWeight.Bold else FontWeight.Normal
+                                )
+                            },
+                            shape = RoundedCornerShape(10.dp),
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
+                                selectedLabelColor = MaterialTheme.colorScheme.primary
+                            ),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                AppText(stringResource(R.string.beam_link_steel_type), fontWeight = FontWeight.Bold)
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    listOf(
+                        com.civileg.app.domain.calculations.beam.LinkSteelType.MILD_PLAIN,
+                        com.civileg.app.domain.calculations.beam.LinkSteelType.HIGH_GRADE_DEFORMED
+                    ).forEach { type ->
+                        FilterChip(
+                            selected = type == linkSteelType,
+                            onClick = {
+                                linkSteelType = if (linkSteelType == type) null else type
+                                calculatedDiagramInputs = null
+                                viewModel.clearResult()
+                            },
+                            label = {
+                                AppText(
+                                    if (com.civileg.app.utils.LocaleHelper.isArabic()) type.labelAr else type.labelEn,
+                                    fontSize = 13.sp,
+                                    fontWeight = if (type == linkSteelType) FontWeight.Bold else FontWeight.Normal
                                 )
                             },
                             shape = RoundedCornerShape(10.dp),
@@ -331,7 +388,9 @@ fun BeamScreen(
                             checked.value("barDiameter").toInt(),
                             selectedCode,
                             selectedSupport,
-                            exposureClass
+                            exposureClass,
+                            linkSteelType
+                                ?: com.civileg.app.domain.calculations.beam.LinkSteelType.NOT_ENTERED
                         )
                     },
                     modifier = Modifier.fillMaxWidth(),
@@ -794,7 +853,7 @@ private fun BeamResultCard(result: CalculatorEngine.BeamResult) {
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
                 AppText(stringResource(R.string.beam_shear_checks_format, BeamNoteArabic.basis(review.basis)), fontWeight = FontWeight.Bold)
                 review.checks.forEach { check ->
-                    AppText(stringResource(R.string.beam_shear_check_row_format, stringResource(if (check.passed) R.string.pass else R.string.fail), BeamNoteArabic.checkName(check.name), check.clause), fontSize = AppFontSize.Small,
+                    AppText(stringResource(R.string.beam_shear_check_row_format, stringResource(if (check.passed) R.string.pass else R.string.fail), BeamNoteArabic.checkName(check.name), check.numbers, check.clause), fontSize = AppFontSize.Small,
                         color = if(check.passed) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error)
                     if (!check.passed) AppText(BeamNoteArabic.redesign(check.redesign), fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.error)
                 }

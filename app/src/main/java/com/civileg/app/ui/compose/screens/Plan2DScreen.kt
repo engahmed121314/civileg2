@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -42,6 +43,12 @@ import java.io.File
 import java.util.Locale
 import kotlin.math.hypot
 import kotlin.math.min
+
+/**
+ * The drawing's test tag. The page artifact case taps a grid node inside this box, so the box has to be
+ * nameable by the harness: a field the harness cannot name is a field it cannot test.
+ */
+private const val CANVAS_TAG = "plan2d_canvas"
 
 /**
  * Slice 0 plan screen: grid, column and footing types, tap-to-place, quantities table, DXF export.
@@ -342,7 +349,7 @@ private fun PlanCanvas(
                 }
             }
 
-        Canvas(Modifier.fillMaxSize().clipToBounds().then(gesture)) {
+        Canvas(Modifier.fillMaxSize().clipToBounds().then(gesture).testTag(CANVAS_TAG)) {
             fun pt(xMm: Double, yMm: Double) = Offset(
                 (size.width / 2f + pan.x + (xMm - midX) * scale).toFloat(),
                 (size.height / 2f + pan.y - (yMm - midY) * scale).toFloat()
@@ -513,12 +520,19 @@ private fun QuantitiesTable(t: PlanQuantities.PlanQuantityTable) {
             Text(String.format(Locale.US, rowElementFmt,
                 r.mark, r.typeName, r.concreteM3, r.formworkM2, r.bbsSteelKg, flag), style = MaterialTheme.typography.bodySmall)
         }
-        HorizontalDivider()
-        t.byDiameter.forEach { d ->
-            Text(String.format(Locale.US, rowDiaFmt, d.diameterMm, d.barCount, d.lengthM, d.weightKg),
-                style = MaterialTheme.typography.bodySmall)
+        if (t.elements.isNotEmpty()) {
+            HorizontalDivider()
+            t.byDiameter.forEach { d ->
+                Text(String.format(Locale.US, rowDiaFmt, d.diameterMm, d.barCount, d.lengthM, d.weightKg),
+                    style = MaterialTheme.typography.bodySmall)
+            }
+            Text(String.format(Locale.US, rowTotalFmt,
+                t.totalConcreteM3, t.totalFormworkM2, t.totalBbsSteelKg), style = MaterialTheme.typography.bodyMedium)
+        } else if (t.nothingPlaced) {
+            // Nothing is placed, so there is no quantity to total. A total row of zeros reads as a measured
+            // zero, which is a different statement from "nothing has been placed yet". When a placed type
+            // failed instead, the failure lines above already say why and no sentence is added here.
+            Text(stringResource(R.string.plan2d_quantities_empty), style = MaterialTheme.typography.bodySmall)
         }
-        Text(String.format(Locale.US, rowTotalFmt,
-            t.totalConcreteM3, t.totalFormworkM2, t.totalBbsSteelKg), style = MaterialTheme.typography.bodyMedium)
     }
 }

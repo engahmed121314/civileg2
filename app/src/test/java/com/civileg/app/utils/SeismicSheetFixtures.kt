@@ -1,5 +1,6 @@
 package com.civileg.app.utils
 
+import com.civileg.app.domain.calculations.exportWarnings
 import com.civileg.app.domain.calculations.base.SeismicSpectrumType
 import com.civileg.app.domain.calculations.base.SeismicZone
 import com.civileg.app.domain.calculations.base.SoilType
@@ -83,8 +84,8 @@ object SeismicSheetFixtures {
             buildingHeightM = height,
             spectrum = spectrum,
             storeyForces = forces,
-            warningsEn = result.governingWarningsEn.orEmpty() + result.warningsEn.orEmpty(),
-            warningCount = result.governingWarnings.size + result.warnings.size
+            warningsEn = exportWarnings(result.governingWarnings, result.governingWarningsEn) +
+                exportWarnings(result.warnings, result.warningsEn)
         )
     }
 }

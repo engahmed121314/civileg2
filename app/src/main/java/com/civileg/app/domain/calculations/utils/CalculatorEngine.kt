@@ -12,7 +12,7 @@ import com.civileg.app.domain.calculations.SlendernessClassifier
 import com.civileg.app.domain.calculations.column.ColumnSlendernessInputs
 import com.civileg.app.domain.calculations.column.SecondOrderLimit
 import com.civileg.app.domain.calculations.ecp.EcpColumnRules
-import com.civileg.app.domain.calculations.BeamDesignEngine
+import com.civileg.app.domain.calculations.beam.ConcreteBlockFactor
 import com.civileg.app.domain.calculations.aci.AISCSteelDesignEngine
 import com.civileg.app.domain.calculations.aci.PhiFlexure
 import com.civileg.app.domain.calculations.aci.SteelWindEngine
@@ -2214,7 +2214,11 @@ class CalculatorEngine @Inject constructor(
         // The combination the beam is designed for. It defaults to gravity because every existing caller
         // designs gravity, and it is threaded to the engine instead of being assumed inside it: a seismic
         // combination reaches the 18.6.4.4 hoop requirements, and the result says which one was applied.
-        loadCombination: LoadCombination = LoadCombination.DEAD_LIVE
+        loadCombination: LoadCombination = LoadCombination.DEAD_LIVE,
+        // ECP 4-2-2-1-6 item a keys the web-steel percentage floor to the link steel type. The page supplies it;
+        // NOT_ENTERED keeps the plain-steel floor and the sentence that says the type was not entered.
+        linkSteelType: com.civileg.app.domain.calculations.beam.LinkSteelType =
+            com.civileg.app.domain.calculations.beam.LinkSteelType.NOT_ENTERED
     ): BeamResult {
         InputGuard.positive("width", width)
         InputGuard.positive("height", height)
@@ -2443,7 +2447,7 @@ class CalculatorEngine @Inject constructor(
 
         val linkCapacity = shearPhi * (vcWithLinks + vsKn)
         val codeMaximum = if(shearRes.utilizationRatio>0 && vu>0) vu/shearRes.utilizationRatio else Double.POSITIVE_INFINITY
-        val shearReview=BeamShearCodeReview.review(code,fcu,fy,width,height,effectiveDepth,vu,stirrupDia,shearRes.numLegs,stirrupSpacing,bentCapacityKn)
+        val shearReview=BeamShearCodeReview.review(code,fcu,fy,width,height,effectiveDepth,vu,stirrupDia,shearRes.numLegs,stirrupSpacing,bentCapacityKn,linkSteelType)
         // The bent bars are capacity on top of the links, and the section ceiling still governs the total.
         val totalShearCapacity = minOf(minOf(linkCapacity,codeMaximum,shearReview.capacityKn) + bentCapacityKn, codeMaximum)
         val shearSafe = shearRes.isSafe && shearReview.numericChecksPass && vu <= totalShearCapacity + 1e-6
@@ -2465,10 +2469,9 @@ class CalculatorEngine @Inject constructor(
                 // ACI takes phi from the tension strain the provided steel actually reaches, not the fixed 0.9 that
                 // stood here: the block depth a and its width give x = a / beta1, and eps_t = 0.003 (d - x) / x. A
                 // section past the tension-controlled limit was printing its full 0.9 nominal capacity, which is the
-                // one place a beam capacity was stated above what the code allows. beta1 is the engine's single rule
-                // for it (BeamDesignEngine.calculateBeta1, the same call the flexure design on this path already
-                // made), and phi is the single rule in PhiFlexure. A section whose block reaches the steel has
-                // eps_t <= 0, which is compression-controlled and takes phi's 0.65 floor.
+                // one place a beam capacity was stated above what the code allows. beta1 is one rule for both codes
+                // (ConcreteBlockFactor.beta1), and phi is the single rule in PhiFlexure. A section whose block
+                // reaches the steel has eps_t <= 0, which is compression-controlled and takes phi's 0.65 floor.
                 //
                 // Two things to know before touching this, because the first draft of this change got both wrong.
                 // The block depth above divides by 0.85 x 0.8 fcu: f'c is 0.8 fcu here, the same conversion
@@ -2478,7 +2481,7 @@ class CalculatorEngine @Inject constructor(
                 // As 2900 and As 3200 on a 300 x 500 section both land near 347 kN.m. That flattening is the fact the
                 // fixed 0.9 was hiding.
                 DesignCode.ACI -> {
-                    val x = a / BeamDesignEngine.calculateBeta1(fcu, code)
+                    val x = a / ConcreteBlockFactor.beta1(fcu, code)
                     val epsT = if (x > 0.0) (0.003 * (d - x) / x).coerceAtLeast(0.0) else 0.0
                     PhiFlexure.phi(epsT, fy, PhiFlexure.Code.ACI_318_19) * nominal
                 }
@@ -2489,7 +2492,7 @@ class CalculatorEngine @Inject constructor(
                 // tension-controlled value, so an SBC section past its limit was overstated in the direction that
                 // flatters a design.
                 DesignCode.SBC -> {
-                    val x = a / BeamDesignEngine.calculateBeta1(fcu, code)
+                    val x = a / ConcreteBlockFactor.beta1(fcu, code)
                     val epsT = if (x > 0.0) (0.003 * (d - x) / x).coerceAtLeast(0.0) else 0.0
                     PhiFlexure.phi(epsT, fy, PhiFlexure.Code.SBC_304_CR_2018) * nominal
                 }
@@ -3923,12 +3926,19 @@ class CalculatorEngine @Inject constructor(
         }
     }
 
-    private fun parseBarSpec(spec: String, area: Double): ReinforcementBar {
-        if (spec.isBlank() || spec.contains("None")) {
+    internal fun parseBarSpec(spec: String, area: Double): ReinforcementBar {
+        if (spec.isBlank()) {
             return ReinforcementBar(
                 description = spec,
                 placeable = false,
-                placementProblem = "the engine returned no bars for this row"
+                placementProblem = "the engine returned an empty bar spec"
+            )
+        }
+        if (spec.contains("None")) {
+            return ReinforcementBar(
+                description = spec,
+                placeable = false,
+                placementProblem = "the engine's bar spec says None: it has no bars for this row"
             )
         }
         // Engine specs come in two shapes:

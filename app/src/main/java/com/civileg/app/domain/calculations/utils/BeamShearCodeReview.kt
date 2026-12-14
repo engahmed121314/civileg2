@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.utils
 
+import com.civileg.app.domain.calculations.beam.LinkSteelType
 import com.civileg.app.domain.entities.DesignCode
 import kotlin.math.*
 import java.io.Serializable
@@ -10,7 +11,20 @@ import java.io.Serializable
  */
 object BeamShearCodeReview {
     data class Check(val name: String,val value: Double,val limit: Double,val unit: String,
-        val passed: Boolean,val clause: String,val redesign: String): Serializable
+        val passed: Boolean,val clause: String,val redesign: String): Serializable {
+        /**
+         * The two numbers this row is a verdict on, in the row's own unit: what the design used and the limit it was
+         * checked against. A row that prints PASS with neither is a verdict the reader cannot check, and on the
+         * spacing row the value is the adopted spacing - which the shear design may not have set at all, since a
+         * beam the concrete alone carries takes a detailing minimum. The page prints this next to the row name.
+         */
+        val numbers: String get() {
+            fun fmt(v: Double): String =
+                if (abs(v - round(v)) < 1e-9) String.format(java.util.Locale.US, "%.0f", v)
+                else String.format(java.util.Locale.US, "%.3f", v).trimEnd('0').trimEnd('.')
+            return fmt(value) + " " + unit + " / " + fmt(limit) + " " + unit
+        }
+    }
     data class Review(val basis: String,val capacityKn: Double,val checks: List<Check>,
         val unresolved: List<String>): Serializable {
         val numericChecksPass: Boolean get()=checks.all { it.passed }
@@ -19,9 +33,10 @@ object BeamShearCodeReview {
     fun review(code: DesignCode,fcu: Double,fy: Double,width: Double,depth: Double,
         effectiveDepth: Double,demandKn: Double,diameterMm: Double,legs: Int,spacingMm: Double,
         bentShearKn: Double = 0.0,
-        // ECP 4-2-2-1-6 item أ floors the web steel at 0.15 per cent for mild steel and 0.10 per cent for
-        // high-strength ribbed steel. False means the type was not entered, and the plain-steel floor stands.
-        linkSteelIsHighGradeDeformed: Boolean = false): Review {
+        // ECP 4-2-2-1-6 item أ states the percentage floor in words, keyed to the steel type: 0.15 per cent for
+        // ordinary plain steel, 0.10 per cent for high-strength deformed steel. The type is an input, and an
+        // undeclared type takes the plain-steel floor and says so in [Review.unresolved].
+        linkSteelType: LinkSteelType = LinkSteelType.NOT_ENTERED): Review {
         require(listOf(fcu,fy,width,depth,effectiveDepth,diameterMm,spacingMm).all { it.isFinite() && it>0 })
         require(demandKn.isFinite() && demandKn>=0 && legs>=2 && effectiveDepth<depth)
         require(bentShearKn.isFinite() && bentShearKn>=0)
@@ -46,7 +61,7 @@ object BeamShearCodeReview {
             maximum("Maximum section shear",demandKn,vmax,"kN","4-27","Increase web width/effective depth or concrete strength; closer links alone cannot fix this limit")
             // The 0.4/fy term stays inside the maxOf: at fy 240 it gives 0.001667 against a 0.0010 floor, so a
             // plain table lookup would understate the minimum exactly where the clause asks for more.
-            val tableFloor = if (linkSteelIsHighGradeDeformed) 0.0010 else 0.0015
+            val tableFloor = linkSteelType.floorRatio
             minimum("Web steel per unit length",avPerMm,maxOf(0.4/minOf(fy,420.0),tableFloor)*width,"mm2/mm","4-40","Increase link area/legs or reduce spacing")
             minimum("Link diameter",diameterMm,8.0,"mm","4-2-2-1-6","Adopt links at least8mm in diameter")
             minimum("Number of link legs",legs.toDouble(),if(width>=400 || width>depth)4.0 else 2.0,"legs","4-2-2-1-6","Provide at least4legs and verify transverse leg spacing at most250mm")
@@ -68,12 +83,14 @@ object BeamShearCodeReview {
         maximum("Adopted-link shear resistance",linkDemandKn,capacity,"kN",if(code==DesignCode.ECP)"4-30/4-34" else "22.5.10.5.3","Increase links or section within maximum-shear limit, then recalculate")
         val unresolved=buildList {
             if(code!=DesignCode.ECP) add("Explicit cylinder concrete strength required; existing0.8cube conversion is not verified project material data")
-            // Two different statements: whether the floor is the high-grade one because he declared it, or the
-            // plain-steel one because the type was never entered. One sentence for both would be false for one.
-            if(code==DesignCode.ECP && !linkSteelIsHighGradeDeformed)
-                add("Link steel type not entered; the minimum ratio uses the plain-steel floor 0.0015, not the 0.0010 high-grade deformed-steel floor")
-            if(code==DesignCode.ECP && linkSteelIsHighGradeDeformed)
-                add("Links declared high-grade deformed steel; the minimum ratio uses the 0.0010 floor of ECP 4-2-2-1-6 item a")
+            // Three different statements, because the floor and the reason for it differ: declared plain steel, declared
+            // high-grade deformed steel, or a type nobody entered. One sentence for all three would be false for two.
+            if(code==DesignCode.ECP && linkSteelType == LinkSteelType.NOT_ENTERED)
+                add("Link steel type not entered; the minimum ratio uses the plain-steel floor 0.0015 of ECP 4-2-2-1-6 item a, not the 0.0010 high-grade deformed-steel floor")
+            if(code==DesignCode.ECP && linkSteelType == LinkSteelType.MILD_PLAIN)
+                add("Links declared ordinary plain steel: the web-steel floor is 0.15 per cent (0.0015) of ECP 4-2-2-1-6 item a")
+            if(code==DesignCode.ECP && linkSteelType == LinkSteelType.HIGH_GRADE_DEFORMED)
+                add("Links declared high-grade deformed steel: the web-steel floor is 0.10 per cent (0.0010) because ECP 4-2-2-1-6 item a keys it to the steel type, not because the app chose it")
             add("Confirm ordinary nonprestressed gravity beam applicability, no torsion/seismic design requirement")
             add("Actual effective depth, link anchorage/closure, transverse leg arrangement and critical-section/load position require case data")
         }
