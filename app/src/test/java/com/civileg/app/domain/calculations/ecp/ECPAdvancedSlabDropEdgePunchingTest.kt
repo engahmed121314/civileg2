@@ -81,6 +81,37 @@ class ECPAdvancedSlabDropEdgePunchingTest {
         )
     }
 
+    /**
+     * The drop-edge section on the full Eq 4-46 min(a,b,c) with lambda_s and the 1.70 ceiling, above the grade where the
+     * bare (c) term stops being the answer.
+     *
+     * Case: 9.0 m panel, 160 mm slab, 1200 mm drop, fcu 50, qu = (6 + 4) x 1.5 = 15 kN/m2. d = 130 mm,
+     * bo = 4 x (1200 + 130) = 5320 mm, the area inside is 1.33^2 = 1.7689 m2, so Vu = 15 x (81 - 1.7689) = 1188.5 kN
+     * and the demand stress is 1188.5 x 1000 / (5320 x 130) = 1.7184 MPa.
+     * The old expression, 0.316 sqrt(50/1.5) = 1.8244 MPa, gives Vc = 1261.8 kN and reads OK (U = 0.94).
+     * Eq 4-46-a at this perimeter: 0.8 x 1 x (4 x 130 / 5320 + 0.2) x sqrt(50/1.5) = 1.3751 MPa governs, Vc = 950.9 kN,
+     * so the section fails - and it fails on the (a) term, before the ceiling is even reached. That is the point: the
+     * bare (c) expression did not just lose the ceiling, it lost the governing term.
+     */
+    @Test
+    fun theDropEdgeCapacityIsTheClauseMinimumNotTheBareTerm() {
+        val r = design(
+            flatSlab(thickness = 160.0, dropThickness = 150.0, dropSize = 1200.0, panel = 9.0),
+            fcu = 50.0, dead = 6.0, live = 4.0
+        )
+        val p = r.punchingOutsideDropCheck
+        assertNotNull("the drop-edge section must be reported", p)
+        assertEquals("bo at the drop edge", 5320.0, p!!.criticalPerimeter, 0.5)
+        assertEquals("Vc is the clause minimum, not the bare (c) term", 950.9, p.shearCapacity, 950.9 * 0.01)
+        val bare = 0.316 * Math.sqrt(50.0 / 1.5) * 5320.0 * 130.0 / 1000.0
+        assertTrue(
+            "the bare (c) term would have read OK at ${"%.1f".format(bare)} kN against Vu ${"%.1f".format(p.appliedShear)} kN; the clause minimum must not",
+            p.shearCapacity < bare && p.appliedShear < bare
+        )
+        assertFalse("the section fails on the right number", p.isSafe)
+        assertTrue("and the sheet says so", r.warnings.any { it.contains("drop edge") })
+    }
+
     @Test
     fun theSingleSquareDropValueIsStatedAsSuch() {
         val r = design(flatSlab())
@@ -105,12 +136,16 @@ class ECPAdvancedSlabDropEdgePunchingTest {
 
     @Test
     fun theReportedNumbersAreTheHandCheck() {
+        // The capacity here used to be pinned as 0.316 sqrt(fcu/gc) x bo x d = 2351.7 kN, which is the (c) term alone.
+        // The clause takes the smallest of (a), (b) and (c) with lambda_s and the 1.70 ceiling, and at this geometry
+        // the (a) term governs: 0.8 x 1 x (4 x 190 / 8760 + 0.2) x sqrt(30/1.5) = 1.0259 MPa, Vc = 1707.6 kN, U = 0.2467.
+        // The section still passes; what changed is the number the sheet reports, and the old one overstated it by 38%.
         val p = design(flatSlab()).punchingOutsideDropCheck
         assertNotNull("the drop-edge section must be reported", p)
         assertEquals(8760.0, p!!.criticalPerimeter, 0.5)
         assertEquals(421.25, p.appliedShear, 0.5)
-        assertEquals(2351.7, p.shearCapacity, 1.0)
-        assertEquals(0.1791, p.utilizationRatio, 0.002)
+        assertEquals(1707.6, p.shearCapacity, 1.0)
+        assertEquals(0.2467, p.utilizationRatio, 0.002)
         assertTrue(p.isSafe)
     }
 }
