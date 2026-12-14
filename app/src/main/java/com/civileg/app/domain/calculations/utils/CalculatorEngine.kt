@@ -1427,6 +1427,14 @@ class CalculatorEngine @Inject constructor(
         // sections) is not used and nothing is converted between definitions.
         val radiusOfGyration = if (domainCode == DesignCode.ECP) minDimension else minDimension / sqrt(12.0)
         // ECP 6-4-1 (ج): a member whose factored axial load does not exceed 0.04 fcu Ac is not subject to the Table 6-7 / 6-8 limits.
+        // 6-4-1 (ج): the slenderness exemption. Tables 6-7 and 6-8 do not apply to a member whose maximum compression is
+        // not more than 0.04 fcu Ac.
+        //
+        // The same number sits in another clause with another purpose: 4-2-1-3 (ج), printed 4-11, uses Pu(applied) not
+        // above 0.04 fcu Ac (Eq [4-10]) to allow the moment to be ignored and the section designed on e_min of Eq [4-11].
+        // Both are right; they are not interchangeable. Reading the 0.04 fcu Ac test in this engine as the 4-2-1-3 one, or
+        // the other way round, changes which check it exempts. The clause is named here and at the other site so neither
+        // reader has to work it out from the number.
         val ecpLowAxial = domainCode == DesignCode.ECP && puDesign * 1000.0 <= 0.04 * fcu * grossArea
         // The two ECP inputs, and what is missing when the row cannot be assessed. Decided from what the ENGINE was given,
         // never from the page state: one source, so the row and the numbers cannot disagree.
