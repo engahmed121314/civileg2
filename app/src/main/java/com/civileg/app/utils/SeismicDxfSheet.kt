@@ -127,10 +127,11 @@ object SeismicDxfSheet {
             .filter { it.period > 0.0 && it.spectralAcceleration > 0.0 && it.period.isFinite() && it.spectralAcceleration.isFinite() }
             .sortedBy { it.period }
         // A sheet exists only for a complete result: a positive base shear, a building height, the storey forces the
-        // elevation and the storey table are made of, and the spectrum points the plot is made of. The page refuses
-        // before a result exists, so every caller has all four. Anything less has no sheet at all - a sheet that
-        // draws what it has and writes a notice over what it lacks is read as a result, which it is not.
-        if (data.baseShearKn <= 0.0 || data.buildingHeightM <= 0.0 || levels.isEmpty() || curve.isEmpty()) return null
+        // elevation and the storey table are made of, and the spectrum points the plot is made of. Anything less has
+        // no sheet at all - a sheet that draws what it has and writes a notice over what it lacks is read as a
+        // result, which it is not. missingForSheet is the same answer the export names to the engineer, so the
+        // refusal and the reason cannot drift apart.
+        if (data.missingForSheet().isNotEmpty()) return null
         return DxfDrawable { ex -> draw(ex, data, levels, curve) }
     }
 

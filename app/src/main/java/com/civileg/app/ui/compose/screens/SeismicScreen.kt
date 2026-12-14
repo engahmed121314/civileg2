@@ -43,6 +43,7 @@ import com.civileg.app.R
 import androidx.compose.ui.res.stringResource
 import com.civileg.app.db.Project
 import com.civileg.app.domain.calculations.exportWarnings
+import com.civileg.app.utils.reasonRes
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.calculations.sbc.SbcElfInput
 import com.civileg.app.domain.calculations.sbc.SbcElfResult
@@ -1140,6 +1141,11 @@ fun SeismicScreen(
                     val labelTitle = stringResource(R.string.seismic_pdf_title, selectedCode.displayName)
                     // Exporting state managed inline
                     val labelError = stringResource(R.string.beam_pdf_error)
+                    // What the DXF would be missing if it were asked for now. The sheet is drawn from the result on
+                    // this screen, so the answer comes from that result and not from a guess about which field was
+                    // left blank: the export is off while a piece is absent, and the line below says which.
+                    val sheetMissing = viewModel.sheetMissing
+                    val missingReasons = sheetMissing.map { stringResource(it.reasonRes()) }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AppButton(
                             label = stringResource(R.string.pdf_report),
@@ -1249,6 +1255,7 @@ fun SeismicScreen(
                             label = "DXF",
                             testTag = "seismic_export_dxf",
                             onClick = { viewModel.exportToDxf(context) },
+                            enabled = missingReasons.isEmpty(),
                             modifier = Modifier.weight(1f),
                             style = AppButtonStyle.Outline,
                             fontWeight = FontWeight.Bold
@@ -1261,6 +1268,15 @@ fun SeismicScreen(
                             icon = Icons.Default.Save,
                             containerOverride = MaterialTheme.colorScheme.secondary,
                             contentOverride = onColorFor(MaterialTheme.colorScheme.secondary)
+                        )
+                    }
+
+                    if (missingReasons.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        AppText(
+                            text = missingReasons.joinToString(" "),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
                         )
                     }
                 }

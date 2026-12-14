@@ -3117,6 +3117,10 @@
     <string name="plan2d_err_footing_fields">املأ كل حقول القاعدة بأرقام موجبة</string>
     <string name="plan2d_dxf_failed">فشل تصدير DXF</string>
     <string name="plan2d_dxf_failed_detail">فشل تصدير DXF: %1$s</string>
+    <string name="seismic_sheet_needs_base_shear">لوحة DXF تحتاج قوة قص قاعدية، وهذه النتيجة لا تحملها.</string>
+    <string name="seismic_sheet_needs_building_height">لوحة DXF تحتاج ارتفاع المبنى، وهذه النتيجة لا تحمله.</string>
+    <string name="seismic_sheet_needs_storey_forces">لوحة DXF تحتاج قوى الأدوار، وهذه النتيجة لا تحملها.</string>
+    <string name="seismic_sheet_needs_spectrum">لوحة DXF تحتاج نقاط طيف التصميم، وهذه النتيجة لا تحملها.</string>
     <string name="plan2d_unknown">غير معروف</string>
     <string name="plan2d_pick_title">مخطط 2D: اختر مشروعاً</string>
     <string name="plan2d_pick_hint">يُحفظ المخطط داخل المشروع الذي تفتحه من هنا.</string>
