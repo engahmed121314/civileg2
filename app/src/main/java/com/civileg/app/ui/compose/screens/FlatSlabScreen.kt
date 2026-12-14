@@ -446,7 +446,12 @@ item {
                                 columnDepthMm = columnDepth.toDoubleOrNull() ?: 400.0,
                                 hasDrop = showDropInputs && (dropSizeX.toDoubleOrNull() ?: 0.0) > 0.0,
                                 sourceSupported = designCode == "ECP",
-                                lapContext = slabLapContext
+                                lapContext = slabLapContext,
+                                // The cover the design took, not the 25 mm default this call used to fall back on: the
+                                // report and the sheet already schedule with the entered value, so the two schedules
+                                // could print different cut lengths for the same panel.
+                                coverMm = clearCover.toDoubleOrNull() ?: 25.0,
+                                slabThicknessMm = slabThickness.toDoubleOrNull() ?: 0.0
                             )
                         }.getOrDefault(emptyList())
                         if (designCode != "ECP") item {
@@ -458,7 +463,11 @@ item {
                             item {
                                 val withheld = BbsGenerator.flatSlabBbsWithheld(
                                     hasDrop = showDropInputs && (dropSizeX.toDoubleOrNull() ?: 0.0) > 0.0, columnKnown = true,
-                                    lapsApplied = slabLapContext != null)
+                                    lapsApplied = slabLapContext != null,
+                                    // The stud row in the schedule carries a length the engine never designed; the card
+                                    // says how it was derived and what it leaves out, in the language the page shows.
+                                    studNote = com.civileg.app.domain.calculations.utils.FlatSlabStuds.note(
+                                        res, slabThickness.toDoubleOrNull() ?: 0.0, clearCover.toDoubleOrNull() ?: 25.0))
                                 AppText(stringResource(R.string.fs_bbs_incomplete_exclusions, withheld.joinToString("; ")),
                                     fontSize = AppFontSize.Small, color = Color(0xFFF57C00))
                             }
@@ -590,14 +599,16 @@ item {
                     item {
                         // The schedule total, the same figure the BOQ row prints. The engine value is an upper bound that no
                         // report uses, so it is not shown here as a quantity either: without a schedule the row says so.
-                        val scheduleSteelKg = remember(res, designCode, lx, ly, clearCover, columnWidth, columnDepth, slabLapContext) {
+                        val scheduleSteelKg = remember(res, designCode, lx, ly, slabThickness, clearCover, columnWidth, columnDepth, slabLapContext) {
                             if (designCode == "ECP") runCatching {
                                 com.civileg.app.domain.calculations.utils.FlatSlabDetailing.scheduleSteelKg(
                                     res,
                                     (lx.toDoubleOrNull() ?: 6.0) * 1000.0, (ly.toDoubleOrNull() ?: 7.5) * 1000.0,
                                     clearCover.toDoubleOrNull() ?: 25.0,
                                     columnWidth.toDoubleOrNull() ?: 400.0, columnDepth.toDoubleOrNull() ?: 400.0,
-                                    slabLapContext
+                                    slabLapContext,
+                                    // The total carries the stud ring; the thickness is what its length is derived from.
+                                    slabThicknessMm = slabThickness.toDoubleOrNull() ?: 0.0
                                 )
                             }.getOrNull() else null
                         }
