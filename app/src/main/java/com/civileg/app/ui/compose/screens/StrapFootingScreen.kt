@@ -57,6 +57,7 @@ import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.components.AppTextBlock
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
+import com.civileg.app.utils.LocaleHelper
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -208,7 +209,7 @@ fun StrapFootingScreen(
                         val nStrap = num(strapWidth); val nCover = num(cover)
                         val nBar = barDia.trim().toIntOrNull()?.takeIf { it > 0 }
                         if (listOf(nC1, nC2, nDist, nW1, nD1, nW2, nD2, nSoil, nFcu, nFy, nStrap, nCover).any { it == null } || nBar == null) {
-                            viewModel.reportInputError("Check the inputs: every field must be a number greater than zero / تأكد من إدخال أرقام أكبر من الصفر في كل الحقول")
+                            viewModel.reportInputError(LocaleHelper.text("تأكد من إدخال أرقام أكبر من الصفر في كل الحقول", "Check the inputs: every field must be a number greater than zero"))
                             return@AppButton
                         }
                         viewModel.calculate(
@@ -271,7 +272,8 @@ fun StrapFootingScreen(
                                 strapDia = res.strapBottomReinforcement.diameter.toDouble(),
                                 strapCount = res.strapBottomReinforcement.numBars,
                                 strapTopDia = res.strapTopReinforcement.diameter.toDouble(),
-                                strapTopCount = res.strapTopReinforcement.numBars,
+                                strapTopCount = if (res.strapTopReinforcement.placeable) res.strapTopReinforcement.numBars else 0,
+                                strapTopRefused = !res.strapTopReinforcement.placeable,
                                 cover = cover.toDoubleOrNull() ?: 75.0,
                                 viewMode = selectedViewMode,
                                 resultSummary = strapFootingDrawingSummary(res),
@@ -309,7 +311,8 @@ fun StrapFootingScreen(
                                 strapDia = res.strapBottomReinforcement.diameter.toDouble(),
                                 strapCount = res.strapBottomReinforcement.numBars,
                                 strapTopDia = res.strapTopReinforcement.diameter.toDouble(),
-                                strapTopCount = res.strapTopReinforcement.numBars,
+                                strapTopCount = if (res.strapTopReinforcement.placeable) res.strapTopReinforcement.numBars else 0,
+                                strapTopRefused = !res.strapTopReinforcement.placeable,
                                 cover = 75.0,
                                 viewMode = selectedViewMode,
                                 resultSummary = strapFootingDrawingSummary(res),
@@ -350,6 +353,7 @@ fun StrapFootingScreen(
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AppButton(
                             label = stringResource(R.string.export_pdf),
+                            testTag = "strap_footing_export_pdf",
                             onClick = {
                                 scope.launch {
                                     val captureBitmap = try {
@@ -368,6 +372,7 @@ fun StrapFootingScreen(
                         )
                         AppButton(
                             label = "DXF",
+                            testTag = "strap_footing_export_dxf",
                             onClick = { viewModel.exportToDxf(context) },
                             modifier = Modifier.weight(1f),
                             style = AppButtonStyle.Outline,
@@ -469,7 +474,10 @@ fun StrapFootingResultCard(res: CalculatorEngine.StrapFootingResult) {
             
             Spacer(Modifier.height(8.dp))
             
-            ResultRow(stringResource(R.string.strap_reactions_label), "${res.reactions.first.toInt()}, ${res.reactions.second.toInt()} kN")
+            // One decimal on both surfaces: the steps card already carries one, and a reaction is checked by hand to
+            // 0.01 kN, so truncating the number the user reads made the summary disagree with its own arithmetic
+            // (898 against 898.876 at 5.0 m). The engine's value is printed as computed.
+            ResultRow(stringResource(R.string.strap_reactions_label), "${"%.1f".format(res.reactions.first)}, ${"%.1f".format(res.reactions.second)} kN")
             
             Spacer(Modifier.height(8.dp))
             

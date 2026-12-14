@@ -16,7 +16,13 @@ data class DeflectionCheckResult(
     val isSafe: Boolean = true,
     val message: String = "",
     val recommendation: String = "",
-    val warnings: List<String> = emptyList()
+    val warnings: List<String> = emptyList(),
+    /** The immediate deflection of the live-load share alone, delta(D + L) - delta(D), ECP 203 Eq 4-77. */
+    val liveLoadDeflection: Double = 0.0,
+    /** The L/360 limit that share is checked against, Eq 4-76. Zero when the check did not run. */
+    val liveLoadAllowable: Double = 0.0,
+    /** The live-load share against its own limit: a verdict of its own, not the total-deflection verdict. */
+    val liveLoadOk: Boolean = true
 ) : Parcelable
 
 /**
@@ -31,8 +37,9 @@ data class ShearCheckResult(
     val criticalSection: Double = 0.0,
     val criticalPerimeter: Double = 0.0,
     val warnings: List<String> = emptyList(),
-    /** false = the check could not be computed for this geometry (no verified method). isSafe is then true only in the sense
-     *  that nothing failed; it is NOT a pass. Consumers must show NOT ASSESSED / preliminary, never PASS or FAIL. */
+    /** false = the check could not be computed for this geometry (no verified method). A declined check reports isSafe = false
+     *  as well, so it can never read as a pass at a consumer that looks at isSafe alone; this flag and [notAssessedReason] are
+     *  what say the check did not run. Consumers must read this flag first and show NOT ASSESSED / preliminary, never PASS or FAIL. */
     val assessed: Boolean = true,
     val notAssessedReason: String? = null,
     /** TRUE when [utilizationRatio] is the engine's failure placeholder, not a measured ratio.
@@ -79,7 +86,12 @@ data class ShearReinforcementResult(
      * detailing requires), not a spacing a stirrup was sized for. The number is unchanged either way; this only
      * lets a page say the spacing is nominal minimum detailing instead of printing it as a designed spacing.
      */
-    val spacingIsNominal: Boolean = false
+    val spacingIsNominal: Boolean = false,
+    /**
+     * Non-null when this page computed no shear strength at all. [isSafe] and [utilizationRatio] then carry no
+     * verdict: a page that cannot run the code's method names the reason instead of printing a capacity.
+     */
+    val notComputed: ShearNotComputedReason? = null
 ) : Parcelable
 
 /**
@@ -102,6 +114,21 @@ enum class CrackWidthNotComputedReason(val labelEn: String, val labelAr: String)
     OUT_OF_SCOPE_FOR_SECTION(
         "this page does not check the crack width for this section",
         "هذه الصفحة لا تفحص عرض الشروخ لهذا القطاع"
+    ),
+    EXPOSURE_CLASS_NOT_ENTERED(
+        "the exposure class of the tension surface is not entered, so the crack-width limit of Table 4-12 is unknown",
+        "فئة التعرض لسطح الشد غير مُدخلة، فلا يُعرف الحد الأقصى لعرض الشروخ من جدول 4-12"
+    )
+}
+
+/**
+ * Why a shear design produced no strength number. A state, not a verdict: the page renders the sentence from it and
+ * nothing downstream parses a string.
+ */
+enum class ShearNotComputedReason(val labelEn: String, val labelAr: String) {
+    DEEP_BEAM_STRUT_AND_TIE(
+        "SBC 304-CR-18 9.9.1.3 sends a deep beam's shear to a strut-and-tie model in Chapter 23, which this page does not implement",
+        "البند 9.9.1.3 من SBC 304-CR-18 يحيل قص الكمرة العميقة إلى نموذج العارضة والشد في الباب 23، وهذه الصفحة لا تنفذه"
     )
 }
 
@@ -115,22 +142,35 @@ enum class CrackWidthNotComputedReason(val labelEn: String, val labelAr: String)
 data class CrackWidthCheckResult(
     val calculatedWidth: Double? = null,
     val allowableWidth: Double = 0.0,
-    /** Set exactly when [calculatedWidth] is null. */
+    /** Set exactly when the check produced neither a width nor a spacing. */
     val notComputed: CrackWidthNotComputedReason? = null,
     val codeReference: String = "",
     /** The clause the engine cites, in the code's own numbering, with no page locator. */
-    val clause: String = ""
+    val clause: String = "",
+    /**
+     * The bar spacing the section provides, in mm, when the code that governs it limits spacing instead of a
+     * calculated crack width (SBC 304-CR-18 and ACI 318-14 24.3.2). A spacing is not a width: this stays null on
+     * every result that has a width, and [calculatedWidth] stays null on every result that has this, so no page can
+     * print one in the other's row.
+     */
+    val spacingProvidedMm: Double? = null,
+    /** The spacing limit those codes set, in mm, from the same table and the same fs as [spacingProvidedMm]. */
+    val spacingMaxMm: Double? = null
 ) : Parcelable {
-    val isComputed: Boolean get() = calculatedWidth != null
+    val hasSpacing: Boolean get() = spacingProvidedMm != null && spacingMaxMm != null
+
+    val isComputed: Boolean get() = calculatedWidth != null || hasSpacing
 
     /** A check that did not run is not a check that passed. */
     val isSafe: Boolean
         get() {
+            if (notComputed != null) return false
+            if (hasSpacing) return spacingProvidedMm!! <= spacingMaxMm!!
             val width = calculatedWidth ?: return false
-            return notComputed == null && width <= allowableWidth
+            return width <= allowableWidth
         }
 
-    val isIncomplete: Boolean get() = calculatedWidth == null
+    val isIncomplete: Boolean get() = !isComputed
 }
 
 /**

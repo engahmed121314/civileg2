@@ -184,11 +184,7 @@ class SeismicViewModel @Inject constructor(
                 } catch (_: Exception) { null }
                 pendingDrawingBitmap = null  // consume after use
 
-                val codeName = when (runCatching { DesignCode.valueOf(state.designCode) }.getOrDefault(DesignCodeStore.current())) {
-                    DesignCode.ECP -> "ECP 201-2012"
-                    DesignCode.ACI -> "ASCE 7 / IBC"
-                    DesignCode.SBC -> "SBC 301"
-                }
+                val codeName = SeismicExportStatus.codeName(runCatching { DesignCode.valueOf(state.designCode) }.getOrDefault(DesignCodeStore.current()))
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير تصميم أحمال زلزالية",
                     titleEn = "Seismic Design Report",
@@ -231,7 +227,7 @@ class SeismicViewModel @Inject constructor(
             val engineCode = runCatching { DesignCode.valueOf(_uiState.value.designCode) }.getOrDefault(DesignCodeStore.current())
             repository.saveSeismicDesign(projectId, name, com.civileg.app.domain.calculations.utils.CalculatorEngine.SeismicResult(
                 baseShear = res.baseShear,
-                storyDrift = res.maxStoryDrift,  // mm — equivalent-SDOF drift estimate
+                storyDrift = SeismicExportStatus.archivedStoryDrift(res, engineCode),
                 isSafe = SeismicExportStatus.archivedIsSafe(res),
                 code = engineCode,
                 zone = res.zoneFactor,

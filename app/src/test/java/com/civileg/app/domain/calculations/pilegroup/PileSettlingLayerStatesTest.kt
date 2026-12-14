@@ -57,6 +57,9 @@ class PileSettlingLayerStatesTest {
             val r = e.designPile(PileInput())
             assertEquals(0.0, r.negativeSkinFriction, 1e-9)
             assertTrue(r.warnings.any { it.contains("settling-layer depth") })
+            // The note list is the subject of the absence below and the warning above is a different list: every pile
+            // page writes its code notes (ECPPileFoundation.kt:184, :196), so say the notes are there first.
+            assertTrue("the pile must carry its code notes: ${r.codeNotes}", r.codeNotes.isNotEmpty())
             assertTrue(r.codeNotes.none { it.contains("Negative skin friction") })
             assertFalse(r.isSafe)
         }

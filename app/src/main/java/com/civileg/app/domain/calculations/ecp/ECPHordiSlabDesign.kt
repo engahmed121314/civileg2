@@ -4,6 +4,7 @@ import com.civileg.app.domain.calculations.Warn
 
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.entities.BarBondClass
+import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.calculations.base.HordiSlabDesign
 import com.civileg.app.domain.calculations.base.HordiDeemedToSatisfy
 import com.civileg.app.domain.calculations.base.SlabSupportCondition
@@ -26,7 +27,7 @@ import kotlin.math.sqrt
  *    of the Table 4-1 rows and of the linear interpolation between them (the tank
  *    already reads it; ECPBeam still carries a private copy of the same rows and
  *    the same interpolation, so the rib and the beam agree on the same steel).
- *  - Minimum steel: §4-2-1-2-4-ح Eq. 4-9 via ECP2020JoistRules.
+ *  - Minimum steel: §4-2-1-2-ح Eq. 4-9 via ECP2020JoistRules.
  *  - Shear: §4-2-2-1 concrete-only basis Eq. 4-29 through
  *    ECP2020JoistRules, gated by the shallow-rib exception §4-2-2-1-6-د-2.
  *    The exception only waives the link requirement when eligible;
@@ -70,14 +71,14 @@ class ECPHordiSlabDesign : HordiSlabDesign {
         // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
-        // ECP 203-2025 clause 2-5-2-1 lists the bar grades: plain bars at 240 N/mm2, ribbed bars at 350, 400,
+        // ECP 203-2025 clause 2-2-5-1 lists the bar grades: plain bars at 240 N/mm2, ribbed bars at 350, 400,
         // 420, 500, 600 and 700; no grade lies between 240 and 350, and Table 2-13 permits no concrete grade
         // with fy above 700. A rib given a value outside those grades is refused here, before any limit is
         // computed, instead of being designed as if the section had a grade the code does not list.
         require(fy <= 240.0 || fy >= 350.0) {
-            "ECP 203-2025 clause 2-5-2-1 lists no bar grade between 240 and 350 N/mm2 " +
+            "ECP 203-2025 clause 2-2-5-1 lists no bar grade between 240 and 350 N/mm2 " +
                 "(plain 240; ribbed 350, 400, 420, 500, 600, 700): fy = $fy N/mm2 is not a code grade / " +
-                "البند 2-5-2-1: لا توجد درجة حديد بين 240 و350 N/mm2 (أملس 240؛ مشرشر 350، 400، 420، 500، 600، 700)، " +
+                "البند 2-2-5-1: لا توجد درجة حديد بين 240 و350 N/mm2 (أملس 240؛ مشرشر 350، 400، 420، 500، 600، 700)، " +
                 "والقيمة fy = $fy N/mm2 ليست درجة مدرجة"
         }
         require(fy <= 700.0) {
@@ -147,7 +148,7 @@ class ECPHordiSlabDesign : HordiSlabDesign {
             asCalc = solved
         }
 
-        // ── Minimum flexural steel — §4-2-1-2-4-ح, Eq. 4-9 ──
+        // ── Minimum flexural steel — §4-2-1-2-ح, Eq. 4-9 ──
         val asMin = if (asCalc.isFinite()) {
             ECP2020JoistRules.minimumFlexuralSteelMm2(fcu, fy, ribWidth, totalThickness, d, asCalc, deformed)
         } else Double.POSITIVE_INFINITY
@@ -223,12 +224,12 @@ class ECPHordiSlabDesign : HordiSlabDesign {
         var shearSafe = true
         if (!concreteOnlyEligible) {
             shearSafe = false
-            warnH(warnList, "Rib depth ${totalThickness.toInt()} mm exceeds the concrete-only exception of §4-2-2-1-6-د-2 (max(250, 2.5×topping, bw/2)); the exception only waives links when eligible — the code does not prohibit them, but shear reinforcement design is outside this engine's scope, so the rib cannot be qualified here")
+            warnH(warnList, "Rib depth ${totalThickness.toInt()} mm exceeds the concrete-only exception of §4-2-2-1-6-d-2 (max(250, 2.5×topping, bw/2)); the exception only waives links when eligible — the code does not prohibit them, but shear reinforcement design is outside this engine's scope, so the rib cannot be qualified here")
         } else if (designShear > vc) {
             shearSafe = false
-            warnH(warnList, "Shear demand ${String.format("%.1f", designShear)} kN exceeds the concrete-only capacity ${String.format("%.1f", vc)} kN (Eq. 4-29); §4-2-2-1-6-د-2 does not prohibit links, but designing them is outside this engine's scope — enlarge rib")
+            warnH(warnList, "Shear demand ${String.format("%.1f", designShear)} kN exceeds the concrete-only capacity ${String.format("%.1f", vc)} kN (Eq. 4-29); §4-2-2-1-6-d-2 does not prohibit links, but designing them is outside this engine's scope — enlarge rib")
         } else {
-            codeNotes.add("Concrete-only shear basis (Eq. 4-29) under §4-2-2-1-6-د-2 shallow-rib exception")
+            codeNotes.add("Concrete-only shear basis (Eq. 4-29) under §4-2-2-1-6-d-2 shallow-rib exception")
         }
 
         val areaSufficient = com.civileg.app.domain.calculations.utils.HordiBarAdoption
@@ -246,13 +247,24 @@ class ECPHordiSlabDesign : HordiSlabDesign {
         }
         // ── Serviceability — Table 4-10 deemed-to-satisfy Ln/t (ribbed slabs) ──
         val serv = HordiDeemedToSatisfy.ecp(span, totalThickness, fy, supportCondition, loadingApplicability, ribWidth, ribSpacing)
+        // One note per outcome, from the deflection family: the state decides which sentence is printed, and
+        // the clause list decides what the reader can check. The former §4-4-9 citation is gone: that number
+        // is not on the printed chapter-4 pages, so the sentence names the requirement and no number.
+        val servSite = "ECPHordiSlabDesign.design"
+        val servNote = when {
+            !serv.assessed -> com.civileg.app.domain.calculations.base.DeflectionNote.missingInput(
+                DesignCode.ECP, false, "enter the support condition and the loading applicability to run the deemed-to-satisfy check: ${serv.summary}", servSite)
+            !serv.safe -> com.civileg.app.domain.calculations.base.DeflectionNote.notImplemented(
+                DesignCode.ECP, false, "${serv.summary}; the Table 4-10 ratio is not met, so a detailed deflection calculation is required and this page does not perform it", servSite)
+            else -> com.civileg.app.domain.calculations.base.DeflectionNote.exempt(DesignCode.ECP, false, serv.summary, serv.summaryAr, servSite)
+        }
         if (!serv.assessed) {
             // Unknown exemption conditions can never be SAFE: INCOMPLETE until declared/computed.
-            val w = "Enter the inputs for the deflection check: ${serv.summary}"
-            warnH(warnList, w)
-            missingInputWarnings.add(w)
+            val needed = "Enter the inputs for the deflection check: " + servNote.text
+            warnH(warnList, needed)
+            missingInputWarnings.add(needed)
         } else if (!serv.safe) {
-            val w = "Deflection deemed-to-satisfy FAILED: ${serv.summary} — increase depth or verify by detailed deflection calculation (§4-4-9)"
+            val w = "Deflection deemed-to-satisfy FAILED: ${serv.summary} — increase depth or verify by detailed deflection calculation (§4-3-1-1)"
             warnH(warnList, w)
             failedCheckReasons.add(w)
         } else {
@@ -264,12 +276,12 @@ class ECPHordiSlabDesign : HordiSlabDesign {
         // The remaining failed checks, named from the same booleans that set assessedFailure. The
         // flexure name is the one this engine already builds for the utilisation display.
         if (!flexureSafe) failedCheckReasons.add(flexureFailedCheck ?: "Flexural check failed (ECP 203-2025 rib section)")
-        if (!shearSafe) failedCheckReasons.add("Concrete-only shear check failed, ECP 203-2025 §4-2-2-1-6-د-2 / Eq. 4-29")
+        if (!shearSafe) failedCheckReasons.add("Concrete-only shear check failed, ECP 203-2025 §4-2-2-1-6-d-2 / Eq. 4-29")
         if (!areaSufficient) failedCheckReasons.add("Adopted main bars provide less than the calculated required steel area")
 
         if (!areaSufficient) warnH(warnList, "Adopted main bars provide less than the calculated required steel area")
         codeNotes.add("Estimate scope: positive-moment rectangular-web rib section + concrete-only shear. Anchorage, T-flange credit, negative moment and adopted detailing are outside this estimate — see ECP2020JoistCaseReview for declared cases.")
-        if (!serv.assessed) codeNotes.add("Deflection: enter the support condition and loading to run the deemed-to-satisfy check; no deflection verdict is issued without them")
+        if (!serv.assessed) codeNotes.add(servNote.line())
 
         return SlabDesignResult(
             requiredReinforcement = if (asRequired.isFinite()) asRequired else Double.POSITIVE_INFINITY,

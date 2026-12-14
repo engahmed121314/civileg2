@@ -310,6 +310,7 @@ fun WindLoadScreen(
 
                 AppButton(
                     label = "تصدير تقرير PDF برو (3 قطاعات)",
+                    testTag = "wind_load_export_pdf",
                     onClick = { viewModel.exportToPdf(context) },
                     modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                     containerOverride = MaterialTheme.colorScheme.tertiary,

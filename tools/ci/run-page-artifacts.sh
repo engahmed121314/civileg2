@@ -17,6 +17,9 @@
 #      not read one of the files (its own exit 2), or it returned a code that is not a verdict
 #   6  what this page owes was never declared: tools/ci/page-artifact-contract.txt is missing, has no
 #      line for this page, or declares that the page owes nothing
+#   7  the sheet's own text does not parse: a bar callout is not count, diameter, spacing, a label lost its
+#      item letter, a replacement marker stands where a glyph could not be printed, or the check could not
+#      read one of the files. "No non-ASCII text" passes every one of those, which is why it is not the check.
 set -uo pipefail
 
 PAGE="${1:?usage: run-page-artifacts.sh <page>}"
@@ -133,6 +136,17 @@ if [ -s "$OUT/02-report.pdf" ] && [ -s "$OUT/03-drawing.dxf" ] && [ -f tools/ci/
   cat "$OUT/04-overlaps.txt"
 fi
 
+# The sheet's text, checked for shape rather than for characters. A callout that lost its diameter sign reads
+# "3214 @ 250mm", which is ASCII; a label that lost its item letter reads "()", which is a missing character. The
+# non-ASCII count is satisfied by both, so the question asked here is whether each string still parses as the thing
+# it claims to be. Its own artifact, so a reader can see what the sheet said.
+GLYPH_EXIT="not-run"
+if [ -s "$OUT/02-report.pdf" ] && [ -s "$OUT/03-drawing.dxf" ] && [ -f tools/ci/check-sheet-glyphs.py ]; then
+  python3 tools/ci/check-sheet-glyphs.py "$OUT/02-report.pdf" "$OUT/03-drawing.dxf" > "$OUT/06-glyphs.txt" 2>&1
+  GLYPH_EXIT=$?
+  cat "$OUT/06-glyphs.txt"
+fi
+
 RAN=0
 if [ -d "$REPORT" ] && [ -n "$(ls -A "$REPORT" 2>/dev/null)" ]; then RAN=1; fi
 if [ "$CONTRACT_CODE" -ne 0 ]; then
@@ -158,6 +172,11 @@ if [ "$EXIT_CODE" -eq 0 ]; then
     *) EXIT_CODE=5 ;;
   esac
 fi
+# 7: the sheet's text does not parse. A checker that could not read a file is not a clean answer either, the same
+# rule the overlaps check follows: a green verdict over a file nobody read is the defect this exists to catch.
+if [ "$EXIT_CODE" -eq 0 ] && [ "$GLYPH_EXIT" != "not-run" ] && [ "$GLYPH_EXIT" -ne 0 ]; then
+  EXIT_CODE=7
+fi
 
 {
   echo "page=$PAGE"
@@ -169,6 +188,7 @@ fi
   echo "failed_steps=${FAILED_STEPS:-none}"
   echo "failed_files=${FAILED_FILES:-0}"
   echo "overlaps_exit=$OVERLAP_EXIT"
+  echo "glyphs_exit=$GLYPH_EXIT"
   echo "package=${PACKAGE:-unknown}"
   echo "ci_sha=${GITHUB_SHA:-unknown}"
   for f in "$OUT"/*; do

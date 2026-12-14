@@ -23,6 +23,17 @@ fun CalculatorEngine.DesignSafetyCheck.asDrawingCheck(): GenericSafetyCheck =
 private fun List<CalculatorEngine.DesignSafetyCheck>.asDrawingChecks(): List<GenericSafetyCheck> =
     map { it.asDrawingCheck() }
 
+/**
+ * The footing's own mapping: as above, plus the ceiling row marked informational. That row restates the ceiling the
+ * engine enforced, so it prints on the sheet and does not enter the PASS tally - a row that cannot fail is not a
+ * check, and a tally that counts one means less than it says.
+ */
+private fun List<CalculatorEngine.DesignSafetyCheck>.asFootingDrawingChecks(): List<GenericSafetyCheck> =
+    map { check ->
+        val row = check.asDrawingCheck()
+        if (FootingBarSpacingCeiling.isCeilingRow(row.name)) row.copy(informational = true) else row
+    }
+
 fun beamDrawingSummary(result: CalculatorEngine.BeamResult): DrawingResultSummary =
     DrawingResultSummary(
         isSafe = result.isSafe && result.codeAcceptanceComplete,
@@ -50,7 +61,7 @@ fun columnDrawingSummary(result: CalculatorEngine.ColumnResult): DrawingResultSu
         steelBasis = ColumnSteelBasis.NOTE,
         steelIsQuantity = true,
         codeNotes = (if (!result.axialAssessed)
-            listOf("AXIAL CAPACITY: e = ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityMm)} mm > max(0.05t, 20 mm) = ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityLimitMm)} mm, outside the ECP 203 4-2-1-3, Eq 4-12-a domain - no axial capacity is derived / اللامركزية = ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityMm)} مم > الحد ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityLimitMm)} مم: خارج نطاق المعادلة 4-12-أ، لا تُشتق قدرة محورية")
+            listOf("AXIAL CAPACITY: on the governing axis, e = ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityMm)} mm > its own e_min = max(0.05t, 20 mm) = ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityLimitMm)} mm, outside the ECP 203 4-2-1-3, Eq 4-12-a domain - no axial capacity is derived / القدرة المحورية على المحور الحاكم، اللامركزية = ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityMm)} مم > الحد الأدنى لنفس المحور ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityLimitMm)} مم: خارج نطاق المعادلة 4-12-أ، لا تُشتق قدرة محورية")
             else emptyList()) + (if (result.isSafe && !result.assessmentComplete)
             listOf("PRELIMINARY - NOT FULLY CHECKED / نتيجة أولية لم يكتمل التحقق منها: the moment capacity is not confirmed for this column, and the moment capacity basis note gives the reason / لم تُعتمد قدرة العزم لهذا العمود، وملاحظة أساس حساب العزم تذكر السبب")
             else emptyList()) + result.codeNotes,
@@ -60,7 +71,13 @@ fun columnDrawingSummary(result: CalculatorEngine.ColumnResult): DrawingResultSu
 
 /** A check that was not performed is neither a pass nor a failure: it leaves the assessment incomplete, and the reasons travel in assessmentIncomplete. */
 fun footingAssessmentIncomplete(result: CalculatorEngine.FootingResult): Boolean =
-    !result.assessmentIncomplete.isNullOrEmpty() && result.safetyChecks.none { !it.isSafe && !it.notAssessed }
+    !result.assessmentIncomplete.isNullOrEmpty() &&
+        // Only a declined check makes an assessment incomplete. A note that states the SCOPE of a check that did run -
+        // the isolated footing's interior-column note - is not a check that was skipped, and counting it here would turn
+        // a result the engine called unsafe into "incomplete" on the drawing, which is a quieter word for the same
+        // footing. The combined footing's declined columns do carry a notAssessed row, so that path is unchanged.
+        result.safetyChecks.any { it.notAssessed } &&
+        result.safetyChecks.none { !it.isSafe && !it.notAssessed }
 
 /** One rule for the footing verdict: a failing listed check (not "not assessed") always counts as failed, whatever the engine's overall isSafe says. An isSafe = false that the declined checks explain is an incomplete assessment, not a failure. */
 fun footingListedChecksFailed(result: CalculatorEngine.FootingResult): Boolean =
@@ -72,7 +89,7 @@ fun footingDrawingSummary(result: CalculatorEngine.FootingResult): DrawingResult
         utilizationRatio = result.utilizationRatio,
         concreteVolume = result.concreteVolume,
         steelWeight = result.steelWeight,
-        safetyChecks = result.safetyChecks.asDrawingChecks(),
+        safetyChecks = result.safetyChecks.asFootingDrawingChecks(),
         steelBasis = FootingSteelBasis.NOTE,
         steelIsQuantity = true,
         designCodeLabel = foundationCodeLabel(result.code),
@@ -93,9 +110,10 @@ fun slabDrawingSummary(result: CalculatorEngine.SlabResult): DrawingResultSummar
         steelBasis = if (result.steelWeight > 0.0) SlabSteelBasis.NOTE else SlabSteelBasis.NOTE_NONE,
         steelIsQuantity = result.steelWeight > 0.0,
         designCodeLabel = result.code.version,
-        // A pass with checks that the notes mark unverified or not assessed reads UNVERIFIED, as on the footing drawing.
-        // Acceptance needs serviceability assessed (verdictComplete); a listed failure (isSafe false) still outranks it on the label.
-        codeAcceptanceComplete = result.verdictComplete && result.codeNotes.none { it.contains("NOT ASSESSED", ignoreCase = true) || it.contains("unverified", ignoreCase = true) },
+        // Acceptance needs serviceability assessed, which is verdictComplete on the result itself; a listed
+        // failure (isSafe false) still outranks it on the label. The scan of codeNotes for "NOT ASSESSED" or
+        // "unverified" that used to sit here was a second name for the same fact, and a phrase is not a signal.
+        codeAcceptanceComplete = result.verdictComplete,
         listedChecksFailed = !result.isSafe
     )
 
@@ -189,7 +207,8 @@ fun retainingWallDrawingSummary(
 
 fun strapFootingDrawingSummary(result: CalculatorEngine.StrapFootingResult): DrawingResultSummary =
     DrawingResultSummary(
-        isSafe = result.isSafe,
+        isSafe = result.isSafe && result.safetyChecks.none { !it.isSafe && !it.notAssessed },
+        listedChecksFailed = result.safetyChecks.any { !it.isSafe && !it.notAssessed },
         utilizationRatio = result.utilizationRatio,
         concreteVolume = result.concreteVolume,
         steelWeight = result.steelWeight,

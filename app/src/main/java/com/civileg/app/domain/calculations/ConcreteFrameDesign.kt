@@ -12,7 +12,7 @@ import kotlin.math.*
  * يدعم ECP 203 و ACI 318 و SBC 304:
  *  - ECP: معاملات جزئية (γc=1.5، γs=1.15) وطريقة K بذراع العزم — §4-2-1/§4-2-2
  *  - ACI: معامل اختزال φ (0.9 انحناء / 0.75 قص) مع كتلة إجهاد Whitney — Ch.9/Ch.22
- *  - SBC: منهجية ACI (SBC 304 يتبع ACI 318-14) مع الأغطية السعودية §20.5.1
+ *  - SBC: منهجية ACI (SBC 304 يتبع ACI 318-14) مع الأغطية السعودية §20.6.1.3.1
  * كل ملاحظة كود تُستخرج من CodeReference حسب الكود المختار — لم يعد SBC
  * يُعرض بملاحظات ACI.
  */
@@ -112,6 +112,7 @@ object ConcreteFrameDesign {
             forcesFromEnvelope = envelope != null,
             isSafe = column.isSafe,
             warnings = column.warnings,
+            warningsEn = column.warningsEn,
             codeNotes = column.codeNotes,
             column = column
         )
@@ -213,6 +214,7 @@ object ConcreteFrameDesign {
             stirrupSpacing = stirrupSpacing,
             stirrupLegs = shear.legs,
             vuCapacity = vuCap,
+            basis = "${code.version}; flexure and shear only, deflection and crack width not checked",
             momentUtilization = momentUtil,
             shearUtilization = shearUtil,
             governingMomentCombination = envelope?.governingMomentCombination ?: "",

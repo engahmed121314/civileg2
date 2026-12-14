@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations.sbc
 
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.StrapFootingDesign
+import com.civileg.app.domain.calculations.beam.BeamBarLayout
 import com.civileg.app.domain.entities.CodeReference
 import com.civileg.core.engineering.StrapFootingDesignEngine
 import kotlin.math.max
@@ -44,7 +45,7 @@ class SBCStrapFooting : StrapFootingDesign {
         InputGuard.nonNegative("column1Width", inputs.column1Width)
         InputGuard.nonNegative("column2Width", inputs.column2Width)
 
-        // ── حقن معاملات تحميل SBC 304 جدول 5.3.1 (ص 31) ──
+        // ── حقن معاملات تحميل SBC 304 جدول 5.3.1 ──
         // SBC 304-CR-18 works on f'c = 0.8 fcu (same as SBCFooting); the engine's legacy paths use fcu directly with no phi,
         // which overstated every capacity. Hooks below put phi and f'c in.
         val fcPrime = 0.8 * inputs.fcu
@@ -75,7 +76,11 @@ class SBCStrapFooting : StrapFootingDesign {
             beamQcu = phiShear * 0.17 * sqrt(fcPrime),
             // As,min on gross area, SBC 304-CR-18 Table 8.6.1.1: 0.0020 for fy<420, max(0.0018*420/fy, 0.0014) for fy>=420 (same rule as SBCFooting)
             footingMinSteelRatio = if (inputs.fy < 420.0) 0.0020 else max(0.0018 * 420.0 / inputs.fy, 0.0014),
-            beamRnMax = rnBal  // phi*Mn/(b d^2) of the balanced section (as the field doc says); was built from fcu
+            beamRnMax = rnBal,  // phi*Mn/(b d^2) of the balanced section (as the field doc says); was built from fcu
+            // SBC 304-CR 2018 25.2.1: clear spacing in a row at least the greatest of 25 mm, the bar diameter and 4/3 of
+            // the maximum aggregate (BeamBarLayout holds the same rule for this code with the app's 20 mm aggregate).
+            clearSpacingMm = { dia -> BeamBarLayout.clearSpacing(BeamBarLayout.Code.SBC_ACI, dia.toInt()) },
+            clearSpacingBasis = "SBC 304-CR 2018 25.2.1, 20 mm nominal maximum aggregate assumed"
         )
 
         val result = StrapFootingDesignEngine.design(codeInputs)

@@ -19,7 +19,7 @@ import kotlin.math.sqrt
  * Circular (L=W=6000, H=4000, hW=3500, fcu=35): service hoop stress vs
  *   fr = 0.62*sqrt(0.8*35) = 3.28 MPa (19.2.3.1).
  * Flat slab default input: D = 25*0.25 + 2.0 = 8.25; U = 1.4D + 1.7*3.0 = 16.65
- *   (Table 5.3.1, printed p.32).
+ *   (Table 5.3.1).
  * Joist/hordi min steel (9.6.1.2): max(0.25*sqrt(0.8*30)/420, 1.4/420) = 0.003333
  *   x 150 x 239 = 119.5 mm2, with d = 280 - 25 - 8 - 16/2 = 239 mm (SBC rib effective depth
  *   from the top of the topping to the main-bar centre). The joist span is a MILLIMETRE

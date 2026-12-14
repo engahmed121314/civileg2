@@ -85,8 +85,8 @@ class BoqMigrationTest {
     }
 
     @Test
-    fun aVersion15DatabaseMigratesTo18AndRoomAcceptsIt() {
-        val name = "boq-migration-15-18.db"
+    fun aVersion15DatabaseMigratesTo19AndRoomAcceptsIt() {
+        val name = "boq-migration-15-19.db"
         createVersion15(name)
         // Two rows as the version 15 build wrote them. The table could then say only passed or failed,
         // so the migration has to read the old column to fill the new one.
@@ -100,10 +100,10 @@ class BoqMigrationTest {
                 )
             }
         }
-        // Both migrations are registered because the build is now at 18: Room walks 15 to 17 to 18,
-        // and a route it cannot find is an exception here rather than a wipe on a phone.
+        // Every migration on the route is registered because the build is now at 19: Room walks 15 to
+        // 17 to 18 to 19, and a route it cannot find is an exception here rather than a wipe on a phone.
         val room = Room.databaseBuilder(context, AppDatabase::class.java, name)
-            .addMigrations(Migrations.MIGRATION_15_17, Migrations.MIGRATION_17_18)
+            .addMigrations(Migrations.MIGRATION_15_17, Migrations.MIGRATION_17_18, Migrations.MIGRATION_18_19)
             .allowMainThreadQueries()
             .build()
         try {
@@ -113,6 +113,13 @@ class BoqMigrationTest {
                 buildList { while (cursor.moveToNext()) add(cursor.getString(0)) }
             }
             assertEquals(listOf("boq_imports", "boq_lines", "boq_projects"), tables)
+            // The line table gained the column the four values live in, and Room's own validation of
+            // the migrated result is what says the SQL and the entity agree.
+            val lineColumns = room.openHelper.readableDatabase.query("PRAGMA table_info(boq_lines)")
+                .use { cursor ->
+                    buildList { while (cursor.moveToNext()) add(cursor.getString(1)) }
+                }
+            assertTrue("boq_lines has no oldRateStamp column", lineColumns.contains("oldRateStamp"))
             // The migration's own promise: a row that passed comes back passed, a row that failed comes
             // back failed, and neither is left in the state the new column defaults to.
             val statuses = room.openHelper.readableDatabase.query(

@@ -18,9 +18,9 @@ import com.civileg.app.domain.entities.CheckDirection
  *
  * المراجع:
  * - SBC 304 البند 9 (الانحناء)
- * - SBC 304 البند 11 (القص)
- * - SBC 304 البند 7.7 (الغطاء الخرساني)
- * - SBC 304 البند 21 (متطلبات زلزالية)
+ * - SBC 304 البند 22.5 (القص)
+ * - SBC 304 البند 20.6.1.3 (الغطاء الخرساني)
+ * - SBC 304 البند 18 (متطلبات زلزالية)
  */
 class SBCStaircase : StaircaseDesign {
 
@@ -246,7 +246,7 @@ class SBCStaircase : StaircaseDesign {
 
         var astRequired = rho * b * d
 
-        // SBC 304-CR-18 Table 7.6.1.1 (printed 48): As,min on the gross area Ag = b x h.
+        // SBC 304-CR-18 Table 7.6.1.1: As,min on the gross area Ag = b x h.
         // fy < 420: 0.0020 Ag; fy >= 420: greater of 0.0018 x 420 / fy and 0.0014, times Ag.
         val minSteelRatio = minSteelRatioFor(input.fy)
         val minSteelArea = minSteelRatio * b * waistThickness
@@ -284,7 +284,7 @@ class SBCStaircase : StaircaseDesign {
         }
 
         // Distribution bars are shrinkage and temperature steel: SBC 304-CR-18 7.6.4.1 sends one-way slabs to 24.4,
-        // Table 24.4.3.2 (printed 197): same ratios as Table 7.6.1.1, on Ag. The earlier 20% of main steel is the
+        // Table 24.4.3.2: same ratios as Table 7.6.1.1, on Ag. The earlier 20% of main steel is the
         // ECP 203 rule (6-2-1-2-3 item 7); no SBC clause supplies it, so it is not used.
         // Area is mm2 per metre of flight length; bars run across the width, spacing is along the flight.
         val distAreaFinal = distributionAreaPerM(input.fy, waistThickness)
@@ -369,8 +369,10 @@ class SBCStaircase : StaircaseDesign {
         // ========== 7. فحص الانحراف (SBC = ACI) ==========
         // Source: SBC 304-CR-18 Table 7.3.1.1 and 7.3.1.1.1 (sbc.txt, ch. 7).
         // Table 7.3.1.1 (solid nonprestressed one-way slab, simply supported): minimum h = l/20 for fy = 420 MPa,
-        // multiplied by (0.4 + fy/700) for other fy (7.3.1.1.1). Applied by treating the inclined waist as a solid
-        // one-way slab (analogy, PRELIMINARY); no landing continuity is credited. Deemed-to-satisfy only: when it is
+        // multiplied by (0.4 + fy/700) for other fy (7.3.1.1.1). ECP 203-2025 Table 4-10 note ب divides its Ln/t
+        // values by the same factor instead, so the operation does not carry across the two codes; both meet at
+        // fy 420, where the factor is 1.00, so a test at 420 proves nothing about the direction.
+        // Applied by treating the inclined waist as a solid one-way slab (analogy, PRELIMINARY); no landing continuity is credited. Deemed-to-satisfy only: when it is
         // not met the code requires a computed deflection (7.3.2), which is NOT implemented, so the check is
         // reported as a span/depth row; computed deflection is not performed.
         val fyFactor = 0.4 + input.fy / 700.0
@@ -381,15 +383,19 @@ class SBCStaircase : StaircaseDesign {
         val calculatedDeflection = 0.0     // not computed in this version
         val allowableDeflection = 0.0      // not computed in this version
 
+        val stairDefl = DeflectionNote.thickness(
+            code = DesignCode.SBC,
+            twoWay = false,
+            providedMm = waistThickness,
+            requiredMm = minThicknessMm,
+            basis = "SBC 304-CR-18 Table 7.3.1.1 and 7.3.1.1.1, l/20 x (0.4 + fy/700) on the inclined waist as a solid one-way slab (analogy, PRELIMINARY)",
+            site = "SBCStaircase"
+        )
         safetyChecks.add(StairSafetyCheck(
             name = "Deflection (SBC Table 7.3.1.1 l/h limit)",
             value = actualRatio, limit = allowableRatio, unit = "",
-            isSafe = deflectionOk,
-            description = if (deflectionOk) {
-                "SBC 304-CR-18 Table 7.3.1.1 and 7.3.1.1.1: l/h = ${"%.1f".format(actualRatio)} <= ${"%.1f".format(allowableRatio)} (solid one-way slab, simply supported l/20 x (0.4+fy/700)); deflection computation may be omitted"
-            } else {
-                "SBC 304-CR-18 Table 7.3.1.1: l/h = ${"%.1f".format(actualRatio)} > ${"%.1f".format(allowableRatio)}; h of at least ${"%.0f".format(minThicknessMm)} mm meets the table, otherwise a computed deflection (7.3.2) is required"
-            }
+            isSafe = deflectionOk,   // the row keeps the test it always ran; only the sentence moved to the note
+            description = stairDefl.text
         ))
 
         // ========== 8. فحوصات هندسية ==========
@@ -491,7 +497,7 @@ class SBCStaircase : StaircaseDesign {
         return "Ø${barDia.toInt()} @ ${spacing.toInt()} mm c/c"
     }
 
-    /** SBC 304-CR-18 Table 7.6.1.1 (printed 48) / Table 24.4.3.2 (printed 197), checked on the page images. */
+    /** SBC 304-CR-18 Table 7.6.1.1 / Table 24.4.3.2, checked on the page images. */
     internal fun minSteelRatioFor(fy: Double): Double =
         if (fy < 420.0) SBC_MIN_STEEL_RATIO else max(0.0018 * 420.0 / fy, 0.0014)
 
@@ -500,7 +506,7 @@ class SBCStaircase : StaircaseDesign {
 
     /**
      * Distribution (shrinkage and temperature) bars, mm2 per metre of flight length, spacing along the flight.
-     * Spacing may not exceed the lesser of 4h and 300 mm: SBC 304-CR-18 24.4.3.3 (printed 194).
+     * Spacing may not exceed the lesser of 4h and 300 mm: SBC 304-CR-18 24.4.3.3.
      * This differs from the ACI 318-14 translation (5h, 450), so the two engines carry their own limits.
      */
     internal fun selectDistBars(requiredAreaPerM: Double, hMm: Double): String {

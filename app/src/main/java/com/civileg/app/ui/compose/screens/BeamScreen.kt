@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.ui.Alignment
 import com.civileg.app.viewmodel.ProjectViewModel
@@ -93,6 +94,7 @@ fun BeamScreen(
 ) {
     val context = LocalContext.current
     val result by viewModel.result.observeAsState()
+    val boqRows by viewModel.boqRows.collectAsState()
     // The report's findings, in the same words the report prints.
     val validationReport by viewModel.validationReport.observeAsState()
     val isLoading by viewModel.isLoading.observeAsState(false)
@@ -132,6 +134,9 @@ fun BeamScreen(
     // button refuses until one is picked.
     var fyGrade by remember { mutableStateOf<Double?>(null) }
     var fyNotChosen by remember { mutableStateOf(false) }
+    // The exposure class of the tension surface. No chip starts selected: it is an input the engineer enters, and a
+    // default here would be the fabricated-default defect this row exists to remove.
+    var exposureClass by remember { mutableStateOf<com.civileg.app.domain.calculations.exposure.EcpExposureClass?>(null) }
     var barDiameter by remember { mutableStateOf("16") }
     var selectedSupport by remember { mutableStateOf(CalculatorEngine.SupportType.HINGED_HINGED) }
     var expandedSupport by remember { mutableStateOf(false) }
@@ -202,7 +207,7 @@ fun BeamScreen(
 
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ValidatedNumberField(form, "width", width, stringResource(R.string.column_width_t_mm), { width = it; touch("width") }, Modifier.weight(1f))
+                    ValidatedNumberField(form, "width", width, stringResource(R.string.section_width_b_mm), { width = it; touch("width") }, Modifier.weight(1f))
                     ValidatedNumberField(form, "height", height, stringResource(R.string.beam_depth_h_mm), { height = it; touch("height") }, Modifier.weight(1f))
                 }
             }
@@ -243,6 +248,36 @@ fun BeamScreen(
                     errorText = if (fyNotChosen) stringResource(R.string.beam_fy_choose_grade) else null,
                     modifier = Modifier.fillMaxWidth()
                 )
+            }
+
+            item {
+                AppText(stringResource(R.string.beam_exposure_class), fontWeight = FontWeight.Bold)
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    com.civileg.app.domain.calculations.exposure.EcpExposureClass.entries.forEach { cls ->
+                        FilterChip(
+                            selected = cls == exposureClass,
+                            onClick = {
+                                exposureClass = if (exposureClass == cls) null else cls
+                                calculatedDiagramInputs = null
+                                viewModel.clearResult()
+                            },
+                            label = {
+                                AppText(
+                                    if (com.civileg.app.utils.LocaleHelper.isArabic()) cls.labelAr else cls.labelEn,
+                                    fontSize = 13.sp,
+                                    fontWeight = if (cls == exposureClass) FontWeight.Bold else FontWeight.Normal
+                                )
+                            },
+                            shape = RoundedCornerShape(10.dp),
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
+                                selectedLabelColor = MaterialTheme.colorScheme.primary
+                            ),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
             }
 
             item {
@@ -295,7 +330,8 @@ fun BeamScreen(
                             chosenFy,
                             checked.value("barDiameter").toInt(),
                             selectedCode,
-                            selectedSupport
+                            selectedSupport,
+                            exposureClass
                         )
                     },
                     modifier = Modifier.fillMaxWidth(),
@@ -313,9 +349,6 @@ fun BeamScreen(
                 }
 
 
-                val boqRows = runCatching {
-                    BoqEstimator.beamRows(res, "B1")
-                }.getOrDefault(emptyList())
                 if (res.codeAcceptanceComplete && boqRows.isNotEmpty()) {
                     item { BoqTableCard(boqRows, title = "Beam Bill of Quantities") }
                 }
@@ -516,7 +549,7 @@ fun BeamScreen(
                                 mainRebarCount = res.reinforcementBottom.numBars,
                                 stirrupDia = res.stirrups.diameter.toDouble(),
                                 stirrupSpacing = res.stirrups.spacing.toDouble(),
-                                cover = 50.0,
+                                cover = res.coverMm ?: 50.0,
                                 developmentLength = viewModel.drawingDevelopmentLengthMm(res.code, res.reinforcementBottom.diameter.toDouble()),
                                 lapLength = viewModel.drawingLapLengthMm(res.code, res.reinforcementBottom.diameter.toDouble()),
                                 isContinuous = res.supportType == CalculatorEngine.SupportType.FIXED_FIXED || res.supportType == CalculatorEngine.SupportType.FIXED_HINGED,
@@ -587,7 +620,7 @@ fun BeamScreen(
                         mainRebarCount = res.reinforcementBottom.numBars,
                         stirrupDia = res.stirrups.diameter.toDouble(),
                         stirrupSpacing = res.stirrups.spacing.toDouble(),
-                        cover = 50.0,
+                        cover = res.coverMm ?: 50.0,
                         developmentLength = viewModel.drawingDevelopmentLengthMm(res.code, res.reinforcementBottom.diameter.toDouble()),
                                 lapLength = viewModel.drawingLapLengthMm(res.code, res.reinforcementBottom.diameter.toDouble()),
                         isContinuous = res.supportType == CalculatorEngine.SupportType.FIXED_FIXED || res.supportType == CalculatorEngine.SupportType.FIXED_HINGED,
@@ -731,6 +764,30 @@ private fun BeamResultCard(result: CalculatorEngine.BeamResult) {
                     AppText(BeamNoteArabic.checkName(check.name), fontSize = AppFontSize.Small)
                     AppText(if (check.isSafe) stringResource(R.string.safe_check) else stringResource(R.string.unsafe_check), color = if (check.isSafe) Color(0xFF2E7D32) else Color.Red, fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small)
                 }
+            }
+
+            // A check that did not run is not a check that passed, and the row now carries the engine's own answer:
+            // the width it computed against the exposure class's limit, or the named reason it produced no width.
+            // Torsion is different and stays absent: with no torsional moment there is nothing to check.
+            result.crackWidthCheck?.let { cw ->
+                val width = cw.calculatedWidth
+                val text = if (cw.hasSpacing) {
+                    // SBC 304-CR-18 / ACI 318-14 Table 24.3.2 limit a spacing, not a width: the row prints the
+                    // spacing the section provides against the table's limit, and no width row appears.
+                    "%.0f mm / %.0f mm".format(cw.spacingProvidedMm, cw.spacingMaxMm)
+                } else if (width != null) {
+                    "%.2f mm / %.2f mm".format(width, cw.allowableWidth)
+                } else {
+                    val reason = cw.notComputed
+                    if (reason == null) stringResource(R.string.beam_crack_width_not_run)
+                    else if (com.civileg.app.utils.LocaleHelper.isArabic()) reason.labelAr else reason.labelEn
+                }
+                AppText(
+                    stringResource(R.string.beam_crack_width) + ": " + text,
+                    fontSize = AppFontSize.Small,
+                    color = if (cw.isSafe) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
             }
 
             result.shearCodeReview?.let { review ->

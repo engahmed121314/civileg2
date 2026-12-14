@@ -7,6 +7,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.utils.RebarCalculator
+import com.civileg.app.domain.calculations.beam.EcpCrackWidth
+import com.civileg.app.domain.calculations.exposure.EcpExposureClass
+import com.civileg.app.domain.entities.CrackWidthCheckResult
 import com.civileg.app.utils.RebarCalculator.WeightResult
 import com.civileg.app.utils.RebarCalculator.DevelopmentLengthResult
 import com.civileg.app.utils.RebarCalculator.LapSpliceResult
@@ -19,6 +22,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import com.civileg.app.utils.LocaleHelper
 
 /**
  * ViewModel for the Rebar Tool module.
@@ -58,10 +62,10 @@ class RebarToolViewModel : ViewModel() {
             val result = RebarCalculator.totalWeight(diameter, length, quantity)
             _weightResult.value = result
         } catch (e: IllegalArgumentException) {
-            _errorMessage.value = "Invalid input / مدخلات غير صالحة: ${e.message}"
+            _errorMessage.value = LocaleHelper.errorText("مدخلات غير صالحة: ", "Invalid input: ", e.message)
             _weightResult.value = null
         } catch (e: Exception) {
-            _errorMessage.value = "Calculation error / خطأ في الحساب: ${e.message}"
+            _errorMessage.value = LocaleHelper.errorText("خطأ في الحساب: ", "Calculation error: ", e.message)
             _weightResult.value = null
         } finally {
             _isLoading.value = false
@@ -106,13 +110,13 @@ class RebarToolViewModel : ViewModel() {
             }
             _devLengthResult.value = result
         } catch (e: IllegalArgumentException) {
-            _errorMessage.value = "Invalid input / مدخلات غير صالحة: ${e.message}"
+            _errorMessage.value = LocaleHelper.errorText("مدخلات غير صالحة: ", "Invalid input: ", e.message)
             _devLengthResult.value = null
         } catch (e: ArithmeticException) {
-            _errorMessage.value = "Arithmetic error / خطأ حسابي: ${e.message}"
+            _errorMessage.value = LocaleHelper.errorText("خطأ حسابي: ", "Arithmetic error: ", e.message)
             _devLengthResult.value = null
         } catch (e: Exception) {
-            _errorMessage.value = "Calculation error / خطأ في الحساب: ${e.message}"
+            _errorMessage.value = LocaleHelper.errorText("خطأ في الحساب: ", "Calculation error: ", e.message)
             _devLengthResult.value = null
         } finally {
             _isLoading.value = false
@@ -147,13 +151,13 @@ class RebarToolViewModel : ViewModel() {
             )
             _lapResult.value = result
         } catch (e: IllegalArgumentException) {
-            _errorMessage.value = "Invalid input / مدخلات غير صالحة: ${e.message}"
+            _errorMessage.value = LocaleHelper.errorText("مدخلات غير صالحة: ", "Invalid input: ", e.message)
             _lapResult.value = null
         } catch (e: ArithmeticException) {
-            _errorMessage.value = "Arithmetic error / خطأ حسابي: ${e.message}"
+            _errorMessage.value = LocaleHelper.errorText("خطأ حسابي: ", "Arithmetic error: ", e.message)
             _lapResult.value = null
         } catch (e: Exception) {
-            _errorMessage.value = "Calculation error / خطأ في الحساب: ${e.message}"
+            _errorMessage.value = LocaleHelper.errorText("خطأ في الحساب: ", "Calculation error: ", e.message)
             _lapResult.value = null
         } finally {
             _isLoading.value = false
@@ -191,10 +195,10 @@ class RebarToolViewModel : ViewModel() {
                 stirrupDia, stirrupSpacing, cover
             )
         } catch (e: IllegalArgumentException) {
-            _errorMessage.value = "Invalid input / مدخلات غير صالحة: ${e.message}"
+            _errorMessage.value = LocaleHelper.errorText("مدخلات غير صالحة: ", "Invalid input: ", e.message)
             _scheduleResult.value = null
         } catch (e: Exception) {
-            _errorMessage.value = "Calculation error / خطأ في الحساب: ${e.message}"
+            _errorMessage.value = LocaleHelper.errorText("خطأ في الحساب: ", "Calculation error: ", e.message)
             _scheduleResult.value = null
         } finally {
             _isLoading.value = false
@@ -224,10 +228,10 @@ class RebarToolViewModel : ViewModel() {
                 botLongDia, botLongSp, topShortDia, topShortSp, cover
             )
         } catch (e: IllegalArgumentException) {
-            _errorMessage.value = "Invalid input / مدخلات غير صالحة: ${e.message}"
+            _errorMessage.value = LocaleHelper.errorText("مدخلات غير صالحة: ", "Invalid input: ", e.message)
             _scheduleResult.value = null
         } catch (e: Exception) {
-            _errorMessage.value = "Calculation error / خطأ في الحساب: ${e.message}"
+            _errorMessage.value = LocaleHelper.errorText("خطأ في الحساب: ", "Calculation error: ", e.message)
             _scheduleResult.value = null
         } finally {
             _isLoading.value = false
@@ -255,10 +259,10 @@ class RebarToolViewModel : ViewModel() {
                 colW, colD, height, mainDia, mainCount, tieDia, tieSp, cover
             )
         } catch (e: IllegalArgumentException) {
-            _errorMessage.value = "Invalid input / مدخلات غير صالحة: ${e.message}"
+            _errorMessage.value = LocaleHelper.errorText("مدخلات غير صالحة: ", "Invalid input: ", e.message)
             _scheduleResult.value = null
         } catch (e: Exception) {
-            _errorMessage.value = "Calculation error / خطأ في الحساب: ${e.message}"
+            _errorMessage.value = LocaleHelper.errorText("خطأ في الحساب: ", "Calculation error: ", e.message)
             _scheduleResult.value = null
         } finally {
             _isLoading.value = false
@@ -268,37 +272,58 @@ class RebarToolViewModel : ViewModel() {
     // ══════════════════════════════════════════════════════════════
     //  CRACK WIDTH
     // ══════════════════════════════════════════════════════════════
-    private val _crackResult = MutableStateFlow<CrackWidthResult?>(null)
-    val crackResult: StateFlow<CrackWidthResult?> = _crackResult.asStateFlow()
+    private val _crackResult = MutableStateFlow<CrackWidthCheckResult?>(null)
+    val crackResult: StateFlow<CrackWidthCheckResult?> = _crackResult.asStateFlow()
 
+    /**
+     * ECP 203 4-3-2 crack width, from the printed terms and nothing else.
+     *
+     * The tool no longer takes a steel stress, a bar spacing, a distance to the bar centre or a limiting width
+     * from the engineer. The print derives the stress from the service moment and the section, s_rm from rho_r
+     * and phi, and the limit from the exposure class on Table 4-12. What the page asks for is exactly what the
+     * clause reads: section, steel, concrete, moment and class.
+     */
     fun calculateCrackWidth(
-        steelStress: Double,
+        sectionWidthMm: Double,
+        sectionDepthMm: Double,
+        effectiveDepthMm: Double,
+        steelAreaMm2: Double,
         barDiameter: Double,
-        barSpacing: Double,
-        coverToBarCenter: Double,
-        limitingWidth: Double
+        fcuMpa: Double,
+        serviceMomentKnm: Double,
+        exposureClass: EcpExposureClass
     ) {
         _isLoading.value = true
         _errorMessage.value = null
         try {
-            InputGuard.nonNegative("steelStress", steelStress)
+            InputGuard.positive("sectionWidthMm", sectionWidthMm)
+            InputGuard.positive("sectionDepthMm", sectionDepthMm)
+            InputGuard.positive("effectiveDepthMm", effectiveDepthMm)
+            InputGuard.nonNegative("steelAreaMm2", steelAreaMm2)
             InputGuard.positive("barDiameter", barDiameter)
-            InputGuard.positive("barSpacing", barSpacing)
-            InputGuard.nonNegative("coverToBarCenter", coverToBarCenter)
-            InputGuard.positive("limitingWidth", limitingWidth)
+            InputGuard.positive("fcuMpa", fcuMpa)
+            InputGuard.nonNegative("serviceMomentKnm", serviceMomentKnm)
 
-            _crackResult.value = RebarCalculator.crackWidth(
-                steelStress, barDiameter, barSpacing, coverToBarCenter,
-                limitingWidth = limitingWidth
+            _crackResult.value = EcpCrackWidth.check(
+                EcpCrackWidth.Inputs(
+                    sectionWidthMm = sectionWidthMm,
+                    sectionDepthMm = sectionDepthMm,
+                    effectiveDepthMm = effectiveDepthMm,
+                    steelAreaMm2 = steelAreaMm2,
+                    barDiameterMm = barDiameter,
+                    fcuMpa = fcuMpa,
+                    serviceMomentKnm = serviceMomentKnm,
+                    exposureClass = exposureClass
+                )
             )
         } catch (e: IllegalArgumentException) {
-            _errorMessage.value = "Invalid input / مدخلات غير صالحة: ${e.message}"
+            _errorMessage.value = LocaleHelper.errorText("مدخلات غير صالحة: ", "Invalid input: ", e.message)
             _crackResult.value = null
         } catch (e: ArithmeticException) {
-            _errorMessage.value = "Arithmetic error / خطأ حسابي: ${e.message}"
+            _errorMessage.value = LocaleHelper.errorText("خطأ حسابي: ", "Arithmetic error: ", e.message)
             _crackResult.value = null
         } catch (e: Exception) {
-            _errorMessage.value = "Calculation error / خطأ في الحساب: ${e.message}"
+            _errorMessage.value = LocaleHelper.errorText("خطأ في الحساب: ", "Calculation error: ", e.message)
             _crackResult.value = null
         } finally {
             _isLoading.value = false

@@ -32,10 +32,10 @@ class ECPFooting : FootingDesign {
         // معاملات التحميل حسب ECP 203-2025 معادلة 3-3 (صفحة 3-3): 1.4.D + 1.6.L
         private const val GAMMA_G = 1.4   // الحمل الميت
         private const val GAMMA_Q = 1.6   // الحمل الحي
-        // حد ادنى نسبة التسليح في القواعد ECP 203-2025 البند 4-2-1-2-4-ح معادلة 4-9
-        // μmin = max(0.225√fcu/fy, 1.1/fy, floor) — floors: 0.25% mild (fy≤280), 0.15% fcu≤30 / 0.18% fcu≥40 high-grade (linear between)
-        fun minFootingSteelRatio(fcu: Double, fy: Double): Double =
-            maxOf(0.225 * sqrt(fcu) / fy, 1.1 / fy, ECPBeam.muMinFloor(fcu, fy))
+        // حد ادنى نسبة التسليح في القواعد ECP 203-2025 البند 4-2-1-2-ح معادلة 4-9. The rule itself is
+        // [EcpMinSteel.ratioEq49]: Eq 4-9 with the clause's floors (0.25% mild; 0.15% at fcu <= 30,
+        // 0.18% at fcu >= 40, linear between), read here as one ratio on b x d.
+        fun minFootingSteelRatio(fcu: Double, fy: Double): Double = EcpMinSteel.ratioEq49(fcu, fy)
 
         /**
          * The layout drawn for both directions: the direction whose governing requirement is larger. The short
@@ -431,7 +431,7 @@ class ECPFooting : FootingDesign {
         // 3. As = Mu / (fy/gamma_s * z)
         val asRequired = Mu / (fy / GAMMA_S * z)
 
-        // 4. الحد الأدنى للتسليح (ECP 203-2025 البند 4-2-1-2-4-ح معادلة 4-9) via minFootingSteelRatio
+        // 4. الحد الأدنى للتسليح (ECP 203-2025 البند 4-2-1-2-ح معادلة 4-9) via minFootingSteelRatio
         // (floors 0.25% mild steel, 0.15%-0.18% high grade).
         // Footing-specific minimum, ECP 203-2025 6-7-1 item 2: section-area ratio on b*t (0.25% mild, 0.15%-0.18% high grade) and at
         // least 5 phi 12 per metre (565.5 mm2/m). b*t needs the thickness, so it applies when the caller passes it (designIsolatedFooting does).
@@ -443,7 +443,7 @@ class ECPFooting : FootingDesign {
 
         // 5. اختيار القضبان
         // Engine layout floor, 100 mm on centres. This is the engine's own layout value and not the code's rule:
-        // ECP 203-2025 §7-3-2-7-1 asks a CLEAR distance between adjacent bars, the greater of the largest
+        // ECP 203-2025 §7-3-3-1 asks a CLEAR distance between adjacent bars, the greater of the largest
         // bar diameter, the equivalent bundle diameter and 1.5 x the nominal maximum aggregate, so the code floor on
         // centres is that plus the bar diameter and it moves with the mix. Nothing on this path computes it yet: the
         // aggregate is not an input, so the clause is not applied here and the floor below is only a layout value.
@@ -461,9 +461,12 @@ class ECPFooting : FootingDesign {
         val nominalBars = ceil(asFinal / barArea).toInt()
         val nominalSpacing = floor(1000.0 / nominalBars)
 
-        // 6. المسافة بين القضبان — slab max spacing per ECP 203-2025 §7-3-2-7, which defers
-        // slabs to §6-2-1-2-4 (2018 cite §7-1-3-3 superseded)
-        val maxSpacing = min(250.0, min(3.0 * d, 750.0))
+        // 6. المسافة بين القضبان — the ceiling is the slab rule the footing clause sends a mat to. ECP 203 7-3-3-2
+        // defers to 4-2-1-2-6, which carries no slab spacing rule, so the number is read where the code prints it:
+        // 6-3-1-2-6-4 item (a) gives one flat 200 mm for main bars in moment regions with no thickness term, and the
+        // one-way slab clause 6-2-1-2-6 item 4 prints the same 200 mm. The 250 this used to apply was 25 % above that
+        // and traced to no clause; the 750 never governed for any footing. Nothing here is a lesser-of.
+        val maxSpacing = FootingBarSpacingCeiling.of(DesignCode.ECP).limitMm
         val finalSpacing = nominalSpacing.coerceIn(minSpacing, maxSpacing)
         val actualBars = ceil(1000.0 / finalSpacing).toInt()
         val asProvided = actualBars * barArea

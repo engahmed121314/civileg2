@@ -17,7 +17,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.domain.validation.FormValidator
+import com.civileg.app.ui.compose.components.drawings.InteractiveDrawingScreen
+import com.civileg.app.ui.compose.components.drawings.ProfessionalWaffleSlabDrawing
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -81,6 +86,10 @@ fun WaffleSlabScreen(
 
     // Show errors via Snackbar
     val snackbarHostState = remember { SnackbarHostState() }
+
+    // Which view the drawing shows. Hoisted here, above the list: a remember inside a LazyColumn item is legal only
+    // inside item { }, and a state held in a row is lost the moment that row scrolls out of composition.
+    var drawingViewMode by remember { mutableStateOf(0) }
     LaunchedEffect(errorMsg) {
         errorMsg?.let {
             snackbarHostState.showSnackbar(it, duration = SnackbarDuration.Long)
@@ -132,8 +141,16 @@ fun WaffleSlabScreen(
                     Column {
                         AppText(stringResource(R.string.wfs_support))
                         WaffleSlabDesign.SupportCase.values().forEach { option ->
+                            // The support case decides whether the page designs at all, so the case that produced a
+                            // result has to be selectable by name rather than by guessing at a sibling control:
+                            // waffle_support_unspecified, waffle_support_on_beams, waffle_support_on_columns.
+                            val optionTag = "waffle_support_" + option.name.lowercase(java.util.Locale.ROOT)
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                RadioButton(selected = supportCase == option, onClick = { supportCase = option })
+                                RadioButton(
+                                    selected = supportCase == option,
+                                    onClick = { supportCase = option },
+                                    modifier = Modifier.testTag(optionTag)
+                                )
                                 AppText(when (option) {
                                     WaffleSlabDesign.SupportCase.UNSPECIFIED -> stringResource(R.string.wfs_select)
                                     WaffleSlabDesign.SupportCase.ON_BEAMS -> stringResource(R.string.wfs_beams)
@@ -300,7 +317,77 @@ fun WaffleSlabScreen(
                 // ── Results ───────────────────────────────────────────
                 result?.let { res ->
                     item {
-                        ResultDataCard(stringResource(R.string.wfs_review), listOf(stringResource(R.string.wfs_status) to stringResource(if (res.hasFailedChecks) R.string.wfs_fail else R.string.wfs_incomplete)), icon = Icons.Default.Info)
+                        // The status line carries the result's own verdict, in the same precedence the exported report
+                        // uses. It used to print "Listed checks passed" whenever no check had failed, which is true of a
+                        // case the page refused to design: no check failed because no check ran. A refusal now says it
+                        // was not designed, with the reason the engine gave, and a result carrying no check at all says
+                        // that rather than passing over an empty set.
+                        val statusText = when {
+                            res.hasFailedChecks -> stringResource(R.string.wfs_fail)
+                            res.refusalReason != null ->
+                                stringResource(R.string.wfs_not_designed, res.refusalReason.orEmpty())
+                            res.safetyChecks.isEmpty() -> stringResource(R.string.wfs_no_checks)
+                            else -> stringResource(R.string.wfs_incomplete)
+                        }
+                        ResultDataCard(stringResource(R.string.wfs_review), listOf(stringResource(R.string.wfs_status) to statusText), icon = Icons.Default.Info)
+                    }
+
+                    // ── Drawing ───────────────────────────────────────────
+                    // The member the engine designs, drawn: plan coffer grid and solid heads, a section through the ribs
+                    // with the topping, the head detail, and the bar schedule. Every dimension is the page's own input and
+                    // every bar is the result's own: nothing here is a number the design did not produce, except the solid
+                    // head and column sizes, which the waffle result does not carry and which the slab page draws with the
+                    // same two constants, so both pages draw the same member.
+                    val drawLx = FormValidator.parseNumber(lx)
+                    val drawLy = FormValidator.parseNumber(ly)
+                    val drawRibSpacing = FormValidator.parseNumber(ribSpacing)
+                    val drawRibWidth = FormValidator.parseNumber(ribWidth)
+                    val drawRibHeight = FormValidator.parseNumber(ribHeight)
+                    val drawTopping = FormValidator.parseNumber(toppingThickness)
+                    val drawCover = FormValidator.parseNumber(clearCover)
+                    val rib = res.ribDesign
+                    if (rib != null && drawLx != null && drawLy != null && drawRibSpacing != null &&
+                        drawRibWidth != null && drawRibHeight != null && drawTopping != null && drawCover != null
+                    ) item {
+                        InteractiveDrawingScreen(
+                            title = stringResource(R.string.waffle_drawing_title),
+                            // Said in words, not left to a gap: the engine designs the rib bottom steel and no top mesh.
+                            subtitle = stringResource(R.string.waffle_drawing_subtitle) + " " +
+                                stringResource(R.string.waffle_drawing_no_top_mesh),
+                            viewModes = listOf(
+                                stringResource(R.string.view_all),
+                                stringResource(R.string.slab_view_plan),
+                                stringResource(R.string.view_section),
+                                stringResource(R.string.slab_view_detail)
+                            ),
+                            selectedViewMode = drawingViewMode,
+                            onViewModeChanged = { drawingViewMode = it },
+                            onExportDxf = { viewModel.exportToDxf(context) },
+                            drawingContent = {
+                                ProfessionalWaffleSlabDrawing(
+                                    lx = drawLx,
+                                    ly = drawLy,
+                                    ribSpacing = drawRibSpacing,
+                                    ribWidth = drawRibWidth,
+                                    ribHeight = drawRibHeight,
+                                    toppingThickness = drawTopping,
+                                    solidHeadSize = res.solidPartXMm.takeIf { it > 0.0 } ?: 800.0,
+                                    columnWidth = res.solidPartYMm.takeIf { it > 0.0 } ?: 400.0,
+                                    ribBottomDia = rib.flexureReinforcement.diameter.toDouble(),
+                                    ribBottomCount = rib.flexureReinforcement.bars.coerceAtLeast(2),
+                                    // The waffle engine designs no top mesh, so none is drawn: passing the rib's shear
+                                    // links here would put a bar on the sheet that the design never chose.
+                                    ribTopDia = 0.0,
+                                    ribTopCount = 0,
+                                    headBottomDia = rib.flexureReinforcement.diameter.toDouble(),
+                                    headBottomCount = rib.flexureReinforcement.bars.coerceAtLeast(2),
+                                    cover = drawCover,
+                                    viewMode = drawingViewMode,
+                                    designCode = DesignCode.valueOf(designCode),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        )
                     }
 
                     // Rib Design
@@ -382,6 +469,7 @@ fun WaffleSlabScreen(
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             AppButton(
                                 label = "Export PDF",
+                                testTag = "waffle_slab_export_pdf",
                                 onClick = {
                                     scope.launch {
                                         viewModel.exportToPdf(context) { file -> }
@@ -445,13 +533,29 @@ fun WaffleSlabScreen(
  * A capacity or a demand that was not computed is never printed as a number.
  */
 @Composable
-private fun ribRows(rib: WaffleSlabDesign.RibDesignResult): List<Pair<String, String>> = listOf(
-    stringResource(R.string.waffle_slab_bottom_bars) to WaffleSlabDesign.ribBarText(rib),
-    stringResource(R.string.wfs_as) to String.format("%.0f / %.0f mm²", rib.flexureReinforcement.providedArea, rib.flexureReinforcement.requiredArea),
-    stringResource(R.string.wfs_d) to String.format("d = %.1f mm", rib.ribEffectiveDepthMm),
-    stringResource(R.string.wfs_vu) to if (rib.shearDemandKn.isFinite()) String.format("Vu = %.1f kN", rib.shearDemandKn) else "-",
-    stringResource(R.string.wfs_shear) to if (rib.shearReinforcement.concreteShearCapacity.isFinite()) String.format("Vc = %.1f kN", rib.shearReinforcement.concreteShearCapacity) else stringResource(R.string.wfs_shear_not_assessed),
-    stringResource(R.string.wfs_util) to String.format("%.1f%%", rib.utilizationRatio * 100) +
-        if (rib.shearReinforcement.concreteShearCapacity.isFinite()) "" else " " + stringResource(R.string.wfs_util_flexure_only),
-    stringResource(R.string.wfs_check) to if (rib.isSafe) stringResource(R.string.wfs_pass) else stringResource(R.string.wfs_fail)
-)
+private fun ribRows(rib: WaffleSlabDesign.RibDesignResult): List<Pair<String, String>> {
+    // The card read isSafe alone, so a rib whose shear gate closed printed FAIL: a calculated check failed,
+    // under a Vc row saying the shear was not assessed. The marker is the rib saying no ratio was measured;
+    // when it is set, the check row says what is missing and the two rows above stop printing a stand-in.
+    val notCalculated = rib.utilizationIsFailureMarker || !rib.utilizationRatio.isFinite()
+    val marker = rib.utilizationMarkerCheck?.takeIf { it.isNotBlank() }
+    return listOf(
+        stringResource(R.string.waffle_slab_bottom_bars) to WaffleSlabDesign.ribBarText(rib),
+        stringResource(R.string.wfs_as) to String.format("%.0f / %.0f mm²", rib.flexureReinforcement.providedArea, rib.flexureReinforcement.requiredArea),
+        stringResource(R.string.wfs_d) to String.format("d = %.1f mm", rib.ribEffectiveDepthMm),
+        stringResource(R.string.wfs_vu) to if (rib.shearDemandKn.isFinite()) String.format("Vu = %.1f kN", rib.shearDemandKn) else "-",
+        stringResource(R.string.wfs_shear) to when {
+            rib.shearReinforcement.concreteShearCapacity.isFinite() -> String.format("Vc = %.1f kN", rib.shearReinforcement.concreteShearCapacity)
+            notCalculated -> stringResource(R.string.wfs_shear_not_computed)
+            else -> stringResource(R.string.wfs_shear_not_assessed)
+        },
+        stringResource(R.string.wfs_util) to if (notCalculated) "-"
+            else String.format("%.1f%%", rib.utilizationRatio * 100) +
+                if (rib.shearReinforcement.concreteShearCapacity.isFinite()) "" else " " + stringResource(R.string.wfs_util_flexure_only),
+        stringResource(R.string.wfs_check) to when {
+            notCalculated -> stringResource(R.string.wfs_check_not_calculated, marker ?: stringResource(R.string.wfs_shear_not_computed))
+            rib.isSafe -> stringResource(R.string.wfs_pass)
+            else -> stringResource(R.string.wfs_fail)
+        }
+    )
+}

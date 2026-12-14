@@ -135,10 +135,10 @@ class StrapFootingBarSelectionRegressionTest {
     @Test
     fun theMediumCaseOverallVerdictStaysUnsafeOnTheStrapBeamTopSpacing() {
         // The same case is NOT safe, and this test exists so nobody reads the footing improvement as a safe verdict.
-        // The strap beam top mat needs 3607 mm2 over a 400 mm wide beam; the engine selects 12 dia20 at 33.3 mm against
-        // its own 60 mm minimum, so the bar selection fails and isSafe is false. That the mat also cannot be placed in
-        // the usable width once cover and stirrups are deducted is a separate defect and is not what this test claims:
-        // this one asserts only that the engine reports the failure rather than passing the design.
+        // The strap beam top mat needs 3607 mm2 over a 400 mm wide beam; the engine selects 12 dia20 at 33.3 mm, which
+        // leaves no clear gap inside the usable width, so the row is refused and isSafe is false. The 60 mm floor this
+        // assertion used to compare that pitch with is not any code's rule: the refusal now names the clear spacing the
+        // code requires, the aggregate it assumed, and the width each diameter would need in this section.
         val medium = StrapFootingDesignEngine.Inputs(600.0, 900.0, 4000.0, 350.0, 450.0, 400.0, 500.0, 180.0, 28.0, 420.0, 400.0)
         val r = ACIStrapFooting().design(medium)
         assertFalse("the medium case is not a safe design: ${r.warningsEn}", r.isSafe)
@@ -147,8 +147,24 @@ class StrapFootingBarSelectionRegressionTest {
         assertEquals(20.0, r.strapBeam.topReinforcement.barDiameter, 1e-9)
         assertEquals(33.3, r.strapBeam.topReinforcement.spacing, 0.1)
         assertTrue(
-            "the failure is the strap beam top spacing and it is named: ${r.warningsEn}",
-            r.warningsEn.any { it.startsWith("Strap beam top") && it.contains("below the 60 mm minimum") }
+            "the failure is the strap beam top and it is named: ${r.warningsEn}",
+            r.warningsEn.any {
+                it.startsWith("Strap beam top") &&
+                    it.contains("cannot be placed in a 400 mm section") &&
+                    it.contains("ACI 318M-14 25.2.1") &&
+                    it.contains("20 mm nominal maximum aggregate assumed")
+            }
+        )
+        // What the refusal says, not just that it refuses: the clear spacing that decides it, and the width each
+        // diameter would need in this section. Both are pinned so a later change cannot quietly drop them.
+        val topRefusal = r.warningsEn.first { it.startsWith("Strap beam top") }
+        assertTrue(
+            "the clear spacing that decides the row is named with its value: $topRefusal",
+            topRefusal.contains("26.7 mm minimum clear spacing")
+        )
+        assertTrue(
+            "the width the row would need is named: $topRefusal",
+            topRefusal.contains("8 bars need 553 mm") && topRefusal.contains("12 bars need 699 mm")
         )
     }
 

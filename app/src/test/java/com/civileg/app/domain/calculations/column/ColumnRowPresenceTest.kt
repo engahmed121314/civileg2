@@ -92,6 +92,9 @@ class ColumnRowPresenceTest {
             "no NOT ASSESSED wording on the page",
             r.warnings.none { it.contains("NOT ASSESSED") || it.contains("not assessed", ignoreCase = true) }
         )
+        // The warning assertion above is about a different list; a none {} over the steps is true of no steps at all.
+        assertTrue("the column must emit its calculation steps: ${r.calculationSteps.map { it.title }}",
+            r.calculationSteps.isNotEmpty())
         assertTrue(
             "and none in the calculation steps either",
             r.calculationSteps.none { it.result.contains("NOT ASSESSED") || it.formulaWithValues.contains("NOT ASSESSED") }

@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.shearwall
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -42,13 +43,14 @@ class ShearWallNoteArabicCoverageTest {
 
     /** Emissions whose argument is a variable, with the text each variable can carry. */
     private val variableSamples = mapOf(
-        "tieNote" to listOf(
-            "Cross ties (6-5-2-2-2): required where the distributed vertical steel exceeds 1% of the section " +
-                "or the whole section is in compression (1.25 % provided); cross ties are not part of this page's output",
-            "Cross ties (6-8-3-3-2 ج): required where the whole section is in compression (c >= Lw); " +
-                "flexure did not run, and cross ties are not part of this page's output"
-        ),
+        // "tieNote" was listed here with the two cross-tie note texts. The engine builds those notes as literals now,
+        // so the scan reads the text itself and there is nothing left to sample; the entry went with the variable.
         "note" to shearNoteSamples,
+        // The wall shear row's name is built at run time because it carries the factor 21.2.4.1 selected.
+        "rowName" to listOf(
+            "Wall shear Vu <= phi Vn (SBC 18.10.4, phi 0.60 per 21.2.4.1)",
+            "Wall shear Vu <= phi Vn (ACI 318-14 via SBC 304 18.10.4, phi 0.75 per 21.2.4.1)"
+        ),
         "it" to shearNoteSamples,
         "SW_SHEAR" to listOf(
             "ECP 203: Section 8-3 (Shear Walls) (clause not verified)",
@@ -62,7 +64,8 @@ class ShearWallNoteArabicCoverageTest {
         "Flexure capacity: " to "Flexure capacity: L/T flanged wall section is not modelled",
         "Flexure and axial: " to
             "Flexure and axial: special wall: placement of the concentrated end steel is not specified",
-        "Cross ties not required (" to "Cross ties not required (6-5-2-2-2)",
+        // "Cross ties not required (" was here. That row is gone: it could only pass, and it stood on exactly the
+        // wall that needed no ties. Both cross-tie cases are notes now, and the engine emits them as literals.
         "Wall shear Vu <= phi Vn (" to "Wall shear Vu <= phi Vn (ACI 318-14 via SBC 304 18.10.4)"
     )
 
@@ -124,6 +127,22 @@ class ShearWallNoteArabicCoverageTest {
     fun `an unrecognised note is kept rather than lost`() {
         val unknown = "A note no wording covers."
         assertEquals(unknown, ShearWallNoteArabic.note(unknown))
+    }
+
+    /**
+     * An English note may name a clause item by its Arabic letter: the ductile cross-tie clause is 6-8-3-3-2 ج.
+     * The wording pass used to return every line containing an Arabic letter untouched, so that note - and the row
+     * that carried the same clause - printed in English on the Arabic page.
+     */
+    @Test
+    fun `a note that names an Arabic item letter is still worded`() {
+        val english = "Cross ties (6-8-3-3-2 ج): 0.26 % of the section is distributed vertical steel, not above " +
+            "the 1.00 % beyond which the clause requires closed cross ties; no cross ties are required for this " +
+            "wall, and this page does not schedule them"
+        val ar = ShearWallNoteArabic.note(english)
+        assertNotNull(ar)
+        assertNotEquals(english, ar)
+        assertTrue(ar!!, ar.contains("ج"))
     }
 
     @Test

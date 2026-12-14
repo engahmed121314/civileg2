@@ -62,12 +62,16 @@ class ShearWallPdfRowsTest {
         assertEquals("3000 mm", shearWallPdfInputs(st)["Clear storey height hu"])
     }
 
-    @Test fun steelRowStatesItsBasisWhateverIsLeftBlank() {
-        // The layout is minimum steel, never a designed schedule, so the row says so even with hu left blank.
+    @Test fun steelRowCarriesTheWeightAndNoQualifier() {
+        // The row prints the weight of the bars the engine selected and nothing else: the qualifier this test used
+        // to pin is the sentence the change deletes, and an undesigned result is labelled PRELIMINARY by the verdict
+        // row rather than by one row of the sheet. Both halves are asserted, so a qualifier that comes back fails
+        // here rather than passing quietly.
         val st = ShearWallUiState(designCode = "ECP", shearDepth = "3200")
         val res = com.civileg.app.domain.calculations.ecp.ECPShearWall().designWall(ecpInput)
-        assertTrue(shearWallPdfResults(st, res)["Steel/Story"].orEmpty()
-            .endsWith("kg (indicative bar layout, not designed bars)"))
+        val row = shearWallPdfResults(st, res)["Steel/Story"].orEmpty()
+        assertTrue("the row must carry a weight in kg, got: " + row, row.endsWith("kg"))
+        assertFalse("the row must not carry the deleted qualifier, got: " + row, row.contains("indicative"))
     }
 
     @Test fun sbcAndAciHaveNoEcpOnlyRows() {

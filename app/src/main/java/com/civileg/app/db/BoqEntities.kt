@@ -78,7 +78,14 @@ data class BoqLineEntity(
     val quantity: Double? = null,
     val choice: String = "NONE",
     val directRowNo: Int? = null,
+    /**
+     * The old BOQ rate as a bare number. Kept because SQLite cannot drop a column without rebuilding
+     * the table; it is no longer written and never read as a rate. An old rate is a rate only with
+     * its currency, region and date, and those live together in [oldRateStamp].
+     */
     val oldRate: Double? = null,
+    /** The old BOQ rate with all four of its values, as JSON. Null when the user picked none. */
+    val oldRateStamp: String? = null,
     val parametersJson: String = "",
     val note: String = "",
     val updatedAt: Long

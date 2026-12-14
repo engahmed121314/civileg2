@@ -89,7 +89,7 @@ class ECPCombinedFooting {
 
     companion object {
         /** ECP 203-2025 printed: 6-7-3-1 forbids slab/beam-analysis of combined footings (the strip statics used here is a rigid-footing, linear-pressure model); 6-7-3-2 allows linear pressure only if Kr = Ec*Ib/(Esoil*b^3) >= 0.5 or the average column spacing < 1.75/beta (Eq 6-60a, 6-60b); otherwise 6-7-3-3 requires an elastic-foundation analysis. Both tests need the soil modulus, which is not an input. */
-        const val RIGIDITY_NOT_ASSESSED = "Rigid-footing condition not verified (ECP 203-2025 6-7-3-2, printed: relative rigidity Kr >= 0.5 or column spacing < 1.75/beta needs the soil modulus, not entered). Moments and shears assume linear soil pressure; if the footing is flexible, 6-7-3-3 needs an elastic-foundation analysis."
+        const val RIGIDITY_NOT_ASSESSED = "Rigid-footing condition not verified (ECP 203 6-7-3-2: relative rigidity Kr >= 0.5 or column spacing < 1.75/beta needs the soil modulus, not entered). Moments and shears assume linear soil pressure; if the footing is flexible, 6-7-3-3 needs an elastic-foundation analysis."
         const val GAMMA_C = 1.5       // ECP 203 concrete safety factor
         const val GAMMA_S = 1.15      // ECP 203 steel safety factor
         const val GAMMA_CONCRETE = 25.0  // kN/m^3 - unit weight of concrete
@@ -97,7 +97,7 @@ class ECPCombinedFooting {
         const val GAMMA_Q = 1.6       // Live load factor
         private const val MIN_THICKNESS = 300.0  // mm
         const val MIN_COVER = 75.0       // mm - app value: SBC 304-CR-18 Table 20.6.1.3.1 cast against ground; ECP 203-2025 footing-cover clause not located
-        // Footing min steel: ECP 203-2025 §4-2-1-2-4-ح Eq 4-9 via ECPFooting.minFootingSteelRatio
+        // Footing min steel: ECP 203-2025 §4-2-1-2-ح Eq 4-9 via ECPFooting.minFootingSteelRatio
         private const val STEEL_DENSITY = 7850.0  // kg/m^3
     }
 
@@ -161,7 +161,7 @@ class ECPCombinedFooting {
         @Suppress("NAME_SHADOWING")
         val footingThickness = ECP2025FootingRules.sizedThickness(requestedThickness, min(min(col1Width, col1Depth), min(col2Width, col2Depth)))
         if (footingThickness > requestedThickness) {
-            warnings.add("Thickness raised from ${String.format("%.0f", requestedThickness)} to ${String.format("%.0f", footingThickness)} mm: ECP 203-2025 6-7-1 item 5")
+            warnings.add("Thickness raised from ${String.format("%.0f", requestedThickness)} to ${String.format("%.0f", footingThickness)} mm: ECP 203 6-7-1 item 5")
         }
 
         // ==================== 3. Footing Area ====================
@@ -427,7 +427,7 @@ class ECPCombinedFooting {
         val steelWeight = longBottomWeight + longTopWeight + transWeight
 
         // ==================== 14. Final Safety Assessment ====================
-        if (overReinforced) warnings.add("Flexure: K exceeds Rmax/gamma_c (ECP 203-2025 Eq 4-4, Table 4-1) in at least one section; increase the thickness")
+        if (overReinforced) warnings.add("Flexure: K exceeds Rmax/gamma_c (ECP 203 Eq 4-4, Table 4-1) in at least one section; increase the thickness")
         // Bearing at service level: the ultimate qMax divided by the same factor that made the ultimate loads, against the net
         // allowable SBC (allowable minus footing weight) that sized the plan area. Ultimate pressure is never compared with the allowable.
         val qMaxService = qMax / avgFactor
@@ -727,6 +727,33 @@ class ECPCombinedFooting {
         // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.positive("fcu", fcu)
         return 0.316 * sqrt(fcu / GAMMA_C)
+    }
+
+    /**
+     * Calculate minimum reinforcement area per ECP 203.
+     * Both branches read [EcpMinSteel.ratioEq49]: ECP 203-2025 4-2-1-2-ح item 1, Eq 4-9 with the
+     * clause's percentage floors. The former beam branch, 0.26 * (fcu / fy), carried no square root
+     * and was not the same number as the footing branch at any fcu.
+     *
+     * @param b Width (mm)
+     * @param d Effective depth (mm)
+     * @param fcu Concrete strength (MPa)
+     * @param fy Steel yield strength (MPa)
+     * @param isFooting True for footing elements
+     * @return Minimum steel area (mm^2)
+     */
+    fun calculateMinSteel(
+        b: Double,
+        d: Double,
+        fcu: Double,
+        fy: Double,
+        isFooting: Boolean = true
+    ): Double {
+        return if (isFooting) {
+            ECPFooting.minFootingSteelRatio(fcu, fy) * b * d
+        } else {
+            EcpMinSteel.ratioEq49(fcu, fy) * b * d
+        }
     }
 
     /**

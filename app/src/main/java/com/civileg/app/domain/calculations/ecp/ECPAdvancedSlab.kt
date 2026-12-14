@@ -5,6 +5,7 @@ import com.civileg.app.domain.calculations.Warn
 import com.civileg.app.domain.calculations.warn
 import com.civileg.app.domain.calculations.warnFmt
 import com.civileg.app.domain.calculations.base.*
+import com.civileg.app.domain.calculations.beam.RcDevelopmentLength
 import com.civileg.app.domain.calculations.slab.EcpStripServiceability
 import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.usecases.AnalyzeRebarInventory
@@ -317,13 +318,21 @@ class ECPAdvancedSlab {
             is SlabType.FlatPlate -> slab.panelLength * slab.panelWidth
             is SlabType.FlatSlab -> slab.panelLength * slab.panelWidth
         }
+        // A printed volume is the geometry the page collects. The fallback this replaces was 200 mm for every kind
+        // the when did not name, so a 400 mm flat plate printed half its concrete and a 250 mm one 20 per cent low,
+        // on the quantities card, for the most ordinary slab type on the page. A flat plate and a post-tensioned
+        // slab are plain slabs in plan and depth: area x entered thickness. A precast plank carries its topping.
+        // Hordi is returned above, so it is named here only to keep the when exhaustive.
         val thickness = when (slab) {
             is SlabType.Solid -> slab.thickness
             is SlabType.OneWay -> slab.thickness
             is SlabType.TwoWay -> slab.thickness
             is SlabType.Waffle -> slab.totalThickness * 0.6
-            is SlabType.FlatSlab -> slab.thickness + (slab.dropPanelThickness * 0.2)
-            else -> 200.0
+            is SlabType.FlatSlab -> slab.thickness + SlabTakeOff.dropShareThicknessMm(slab)
+            is SlabType.FlatPlate -> slab.thickness
+            is SlabType.PostTensioned -> slab.thickness
+            is SlabType.Precast -> slab.thickness + slab.toppingThickness
+            is SlabType.Hordi -> throw IllegalStateException("Hordi is returned before this when")
         }
         return (area * thickness) / 1000.0
     }
@@ -453,10 +462,10 @@ class ECPAdvancedSlab {
     ): PunchingShearCheckResult {
         // Every value here is entered: the panel from the page, the column from the page, the thickness of the kind.
         val d = thicknessMm - 20.0 - 10.0  // effective depth
-        // محيط الاختراق عند بعد d/2 من وجه العمود (ECP 203 البند 4-3-2)
+        // محيط الاختراق عند بعد d/2 من وجه العمود (ECP 203 البند 4-2-2-3)
         val criticalPerimeter = 2.0 * (columnSideMm + columnSideMm) + 4.0 * d  // bo = 2(c1+c2) + 4d
         val criticalAreaM2 = (columnSideMm + d) * (columnSideMm + d) / 1e6     // m², inside the critical perimeter
-        val reference = "ECP 203: Section 4-3-2 (Punching Shear)"
+        val reference = "ECP 203: Section 4-2-2-3 (Punching Shear)"
 
         // A panel that does not exceed the critical area gives a negative net area, hence a negative demand, and a negative
         // demand would read as a pass. It is refused by name instead: there is no punching check to make on this geometry.
@@ -632,13 +641,18 @@ class ECPAdvancedSlab {
         }
 
         // فحص طول التماسك للعناصر المسبقة (أهم من البلاطات المصبوبة موقعياً)
-        val Ld = max(12.0 * barDiameter, (fs * barDiameter) / (3.5 * sqrt(fcu)))  // mm (ECP 203 البند 5-2)
+        // Bond length from the shared object, which implements ECP 203 Eq 4-66 with Eq 4-67's fbu = 0.30 sqrt(fcu/gc)
+        // and the item (ج) minimum. The inline form that stood here, max(12 phi, fs phi / 3.5 sqrt(fcu)), was a second
+        // copy with no equation behind it, and it came out 2.7 times shorter than the clause at fcu 30.
+        val ldResult = RcDevelopmentLength.ecpTension(fcuMpa = fcu, fyMpa = fy, dbMm = barDiameter)
+        val Ld = ldResult.length
         val availableLength = span_m * 1000.0 * 0.8  // 80% من البحر
 
         codeNotes.add("ECP 203: Precast Slab (Section 8)")
         codeNotes.add(String.format("Total: %.0f + %.0f = %.0f mm", slab.thickness, slab.toppingThickness, totalThickness))
         codeNotes.add(String.format("Mu = %.1f kN.m, K = %.3f", maxMoment, K))
-        codeNotes.add(String.format("Ld = %.0f mm, Available = %.0f mm", Ld, availableLength))
+        codeNotes.add(String.format("Ld = %.0f mm (%.0f mm from the formula, minimum %.0f mm), Available = %.0f mm", Ld, ldResult.formulaLength, ldResult.minimum, availableLength))
+        codeNotes.add("Ld basis: " + ldResult.basis)
         if (Ld > availableLength) {
             warnFmt(warnings,
                 "طول التماسك المطلوب %.0f مم يتجاوز المتاح - استخدم هوك أو تعشيقة",

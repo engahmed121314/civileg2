@@ -150,6 +150,8 @@ class PileGroupAnalysisTest {
     fun `well proportioned group is safe`() {
         val result = analysis.analyze(input())
         assertTrue(result.isSafe)
+        // all {} is true of an empty list: a group analysis that emitted no checks would pass "every check passed".
+        assertTrue("the analysis must emit its checks: ${result.checks.map { it.name }}", result.checks.isNotEmpty())
         assertTrue(result.checks.all { it.passed })
     }
 

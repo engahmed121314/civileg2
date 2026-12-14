@@ -87,7 +87,8 @@ internal object SBCTwoWaySlab {
             shortPos = SBCSlabCommon.designStrip("Short strip (positive)", "الشريط القصير (موجب)", mx, fc, fy, h, cover, maxS)
             longPos = SBCSlabCommon.designStrip("Long strip (minimum steel)", "الشريط الطويل (حد أدنى)", 0.0, fc, fy, h, cover + shortPos.bar, maxS)
             strips.add(shortPos); strips.add(longPos)
-            notes.add("Simply supported panel, 8.2.1: short strip Mx = wu lx^2/8 = ${f(mx, 2)} kN.m/m carries the full load; long direction As,min = ${f(SbcSolidSlab.asMin(fy, h), 0)} mm2/m (Table 8.6.1.1), as on the solid slab page")
+            notes.add("Simply supported panel, 8.2.1: " + com.civileg.app.domain.calculations.base.SupportConditionNote.Analysis.SIMPLY_SUPPORTED_TWO_WAY_STRIP.sentence +
+                "; Mx = wu lx^2/8 = ${f(mx, 2)} kN.m/m, long direction As,min = ${f(SbcSolidSlab.asMin(fy, h), 0)} mm2/m (Table 8.6.1.1), as on the solid slab page")
         } else {
             val mo1 = wu * ly * lx * lx / 8.0
             val mo2 = wu * lx * ly * ly / 8.0
@@ -118,9 +119,12 @@ internal object SBCTwoWaySlab {
 
         val warnings = mutableListOf<Warn>()
         SBCSlabCommon.selfWeightWarning(dead, h)?.let { warnings.add(it) }
-        warn(warnings,
-            "الترخيم: جدول 8.3.1.2 يحتاج نسبة جساءة الكمرات alpha_fm، والبند 8.3.2 يحتاج حساب ترخيم؛ لا هذا ولا ذاك منفَّذ، فالخدمة غير محسوبة",
-            "Deflection: Table 8.3.1.2 needs the beam stiffness ratio alpha_fm and 8.3.2 a calculated deflection; neither is implemented, so serviceability is NOT ASSESSED")
+        val deflNote = com.civileg.app.domain.calculations.base.DeflectionNote.notImplemented(
+            DesignCode.SBC, true,
+            "Table 8.3.1.2 needs the beam stiffness ratio alpha_fm and 8.3.2 a calculated deflection; neither is implemented, so serviceability is not assessed",
+            "SBCTwoWaySlab.design",
+            ar = "الترخيم: جدول 8.3.1.2 يحتاج نسبة جساءة الكمرات alpha_fm، والبند 8.3.2 يحتاج حساب ترخيم؛ لا هذا ولا ذاك منفَّذ، فالخدمة غير محسوبة")
+        warn(warnings, deflNote.textAr, deflNote.text)
         notes.add("Spacing at most min(2h, 450) = ${f(maxS, 0)} mm (8.7.2.2). Shear 22.5.6.1 at the face with Vu = wu lx/2. Cover ${f(cover, 0)} mm. f'c = ${f(fc, 1)} MPa as entered")
 
         val asSec = SbcSolidSlab.asMin(fy, h)
@@ -146,7 +150,7 @@ internal object SBCTwoWaySlab {
         val shortWidth = if (simple) ly else wcs
         val deflection = DeflectionCheckResult(
             isSafe = true,
-            message = "NOT ASSESSED, deflection calculation (8.3.2) required: Table 8.3.1.2 needs the beam stiffness ratio, which is not entered",
+            message = deflNote.line(),
             recommendation = "Calculate the deflection per 24.2"
         )
         return AdvancedSlabResult(

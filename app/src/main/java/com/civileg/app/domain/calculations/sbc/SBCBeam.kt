@@ -17,12 +17,12 @@ import kotlin.math.*
  * - نسبة التسليح الأدنى: ρ_min = max(0.25√f'c/fy, 1.4/fy) وفق 9.6.1.2، ومطلوبة في أي مقطع
  *   من كمرات الإطارات الخاصة (18.6.3.1)
  * - أطوال التثبيت مع اعتبارات البيئة المالحة السعودية
- * - الغطاء الخرساني (SBC 304-CR-18 البند 20.6.1.3.1 وجدوله، مطبوع ص.165): 75 مم للصب على التربة وملامستها
+ * - الغطاء الخرساني (SBC 304-CR-18 البند 20.6.1.3.1 وجدوله): 75 مم للصب على التربة وملامستها
  *   الدائمة لكل العناصر، و50 مم للمكشوف للجو أو الملامس للتربة بسيخ Dia 18 حتى Dia 50، و40 مم بسيخ Dia 16
  *   والأسلاك الأصغر، و40 مم لعناصر غير المكشوفة (الكمرات والأعمدة والقواعد وروابط الشد)، و20 مم للبلاطات
  *   والجوائز والحيطان غير المكشوفة بسيخ Dia 36 وأصغر. الجدول لا يحمل بيئات «مالحة» أو «شديدة التآكل» أو
  *   «ساحلية» ولا قيمة 65 مم.
- * - تصنيف البيئة في SBC 304 في الجدولين 19.3.1.1 (مطبوع ص.155) و19.3.2.1 (مطبوع ص.156)، ويضبطان نسبة
+ * - تصنيف البيئة في SBC 304 في الجدولين 19.3.1.1 و19.3.2.1، ويضبطان نسبة
  *   الماء/الأسمنت والمقاومة الدنيا ونوع الأسمنت، ولا يضبطان الغطاء الخرساني.
  * - تباعد الكانات الزلزالية: 18.6.4.4 يطلب الأقل من d/4 و6db لأصغر سيخ انحناء رئيسي و150 mm؛
  *   التطبيق يستخدم 100 mm مكان الـ150 (أشد منها)، ويطبّق حد 6db كلما وصل قطر السيخ، ولا يُخمَّن القطر
@@ -34,7 +34,7 @@ import kotlin.math.*
  * - SBC 304 البند 9.3.1.1 (عمق الكمرات الأدنى بدلاً من حساب الانحراف)
  * - SBC 304 البند 25 (أطوال التثبيت)
  * - SBC 304 البند 18 (المناطق الزلزالية)
- * - SBC 304 البند 4 (متطلبات عامة)
+ * - SBC 304 البند 1 (متطلبات عامة)
  */
 class SBCBeam : BeamDesign {
 
@@ -163,8 +163,8 @@ class SBCBeam : BeamDesign {
             0.0
         }
 
-        // ── فحص أقصى تسليح: المقاطع المحكومة بالشد εt ≥ 0.005، φ = 0.90 طبقاً للبند 21.2.2 وجدول 21.2.2 (مطبوع ص.169)،
-        // وعندها c/dt = 0.375. الحد الأدنى للانفعال في الكمرات هو εt ≥ 0.004 طبقاً للبند 9.3.3.1 (مطبوع ص.67) ──
+        // ── فحص أقصى تسليح: المقاطع المحكومة بالشد εt ≥ 0.005، φ = 0.90 طبقاً للبند 21.2.2 وجدول 21.2.2
+        // وعندها c/dt = 0.375. الحد الأدنى للانفعال في الكمرات هو εt ≥ 0.004 طبقاً للبند 9.3.3.1 ──
         val beta1 = calculateBeta1(fc)
         val rhoMaxTc = 0.85 * beta1 * (fc / fy) * 0.375
         if (rho > rhoMaxTc) {
@@ -509,6 +509,10 @@ class SBCBeam : BeamDesign {
 
         // SBC 304-CR-18 9.3.1.1.1: for fy other than 420 MPa the expressions in
         // Table 9.3.1.1 (minimum depth h = l/base) are multiplied by (0.4 + fy/700), so the allowed
+        // SBC multiplies the table's depth expression and ECP 203-2025 Table 4-10 note ب divides its Ln/t values
+        // by the same factor: opposite operations on reciprocal quantities, the same direction in the design, and
+        // neither wording carries across the two codes. Both meet at fy 420, where the factor is 1.00, so a test
+        // at 420 proves nothing about the direction.
         // l/h is DIVIDED by the factor (the previous code multiplied it, which loosened the limit).
         // Table 9.3.1.1 itself is missing from the supplied copy: only 9.3.1.1 and 9.3.1.1.3 are
         // printed. The one-end-continuous row (l/18.5) is the value the table prints, and the other
@@ -534,7 +538,7 @@ class SBCBeam : BeamDesign {
     }
 
     // ══════════════════════════════════════════════════════════════════════
-    // 4. أطوال التثبيت — SBC 304 §12
+    // 4. أطوال التثبيت — SBC 304 §25.4
     // ══════════════════════════════════════════════════════════════════════
     override fun calculateDevelopmentLength(
         barDiameter: Double,
@@ -543,7 +547,7 @@ class SBCBeam : BeamDesign {
         barLocation: BarLocation,
         coating: CoatingType
     ): Double {
-        // ── InputGuard — SBC 304 §12 ──
+        // ── InputGuard — SBC 304 §25.4 ──
         InputGuard.positive("barDiameter", barDiameter)
         InputGuard.positive("fy", fy)
         InputGuard.positive("fcu", fcu)
@@ -570,14 +574,14 @@ class SBCBeam : BeamDesign {
     }
 
     // ══════════════════════════════════════════════════════════════════════
-    // 5. تصميم كمرة مضاعفة التسليح — SBC 304 جدول 21.2.2 (مطبوع ص.169) و22.2.2.4 (مطبوع ص.172)
+    // 5. تصميم كمرة مضاعفة التسليح — SBC 304 جدول 21.2.2 و22.2.2.4
     // ══════════════════════════════════════════════════════════════════════
     /**
      * تصميم كمرة مضاعفة التسليح (Doubly-Reinforced Beam) حسب SBC 304
      *
      * طريقة Rn-ρ مع فروقات SBC عن ACI:
      * - f'c = 0.8 × fcu (تحويل مكعب → أسطوانة)
-     * - ρ_min = max(0.25√(f'c)/fy, 1.4/fy) — SBC 304 §9.6.1.2 (مطبوع ص.68)
+     * - ρ_min = max(0.25√(f'c)/fy, 1.4/fy) — SBC 304 §9.6.1.2
      * - متطلبات زلزالية إضافية §18
      */
     fun calculateDoublyReinforcedBeam(

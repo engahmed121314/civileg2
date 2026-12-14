@@ -77,6 +77,7 @@ import com.civileg.app.domain.calculations.aci.ACIAdvancedColumn
 import com.civileg.app.domain.calculations.aci.ACIAdvancedSlab
 import com.civileg.app.domain.calculations.compositebeam.CompositeDesignCode
 import com.civileg.app.domain.calculations.ecp.ECPAdvancedBeam
+import com.civileg.app.domain.calculations.exposure.EcpExposureClass
 import com.civileg.app.domain.calculations.ecp.ECPAdvancedColumn
 import com.civileg.app.domain.calculations.ecp.ECPAdvancedSlab
 import com.civileg.app.domain.calculations.sbc.SBCAdvancedBeam
@@ -116,6 +117,7 @@ import com.civileg.app.domain.calculations.pilegroup.PileGroupResult
 import com.civileg.app.domain.calculations.settlement.SettlementAnalysis
 import com.civileg.app.domain.calculations.settlement.SettlementInput
 import com.civileg.app.domain.calculations.settlement.SettlementResult
+import com.civileg.app.utils.LocaleHelper
 
 private enum class AdvancedModule(val title: String, val titleAr: String) {
     Beam("Beam", "كمرة"),
@@ -156,6 +158,9 @@ private class AdvancedFormState {
     var bDepth by mutableStateOf("600")
     var bSupportC1 by mutableStateOf("")
     var bSupportC2 by mutableStateOf("")
+    // The exposure class of the tension surface (ECP 203 Table 4-11). Unset on purpose: it is the one input the
+    // crack-width allowable of Table 4-12 comes from, so an unset class means the check cannot be assessed, not 0.30.
+    var bExposure by mutableStateOf<EcpExposureClass?>(null)
     var bFcu by mutableStateOf("30")
     var bFy by mutableStateOf("400")
     var bDead by mutableStateOf("20")
@@ -337,7 +342,7 @@ private fun AdvancedFormState.pileSignature() = inputSignature(
 )
 
 private fun AdvancedFormState.beamSignature() = inputSignature(
-    beamCode, beamKind, beamCombo, bSpan, bWidth, bDepth, bSupportC1, bSupportC2, bFcu, bFy, bDead, bLive
+    beamCode, beamKind, beamCombo, bSpan, bWidth, bDepth, bSupportC1, bSupportC2, bFcu, bFy, bDead, bLive, bExposure
 )
 
 private fun AdvancedFormState.columnSignature() = inputSignature(
@@ -466,7 +471,7 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
                 compositeResult = it
                 compositeResultSignature = signature
             }
-            .onFailure { errorMessage = it.message ?: "Composite beam calculation failed" }
+            .onFailure { errorMessage = it.message?.let(LocaleHelper::pickLanguage) ?: "Composite beam calculation failed" }
     }
 
     fun calculateBeam() {
@@ -490,7 +495,7 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
             when (form.beamCode) {
                 DesignCode.ECP -> ECPAdvancedBeam().designBeam(
                     beamType, BeamSectionType.RECTANGULAR, fcu, fy, dead, live, width, depth,
-                    inventory = null, loadCombination = form.beamCombo
+                    inventory = null, loadCombination = form.beamCombo, exposureClass = form.bExposure
                 )
                 DesignCode.SBC -> SBCAdvancedBeam().designBeam(
                     beamType, BeamSectionType.RECTANGULAR, fcu, fy, dead, live, width, depth,
@@ -506,7 +511,7 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
         }.onSuccess {
             beamResult = it
             beamResultSignature = signature
-        }.onFailure { errorMessage = it.message ?: "Beam calculation failed" }
+        }.onFailure { errorMessage = it.message?.let(LocaleHelper::pickLanguage) ?: "Beam calculation failed" }
     }
 
     fun calculateColumn() {
@@ -549,7 +554,7 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
         }.onSuccess {
             columnResult = it
             columnResultSignature = signature
-        }.onFailure { errorMessage = it.message ?: "Column calculation failed" }
+        }.onFailure { errorMessage = it.message?.let(LocaleHelper::pickLanguage) ?: "Column calculation failed" }
     }
 
     fun calculateSlab() {
@@ -676,7 +681,7 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
         }.onSuccess {
             slabResult = it
             slabResultSignature = signature
-        }.onFailure { errorMessage = it.message ?: "Slab calculation failed" }
+        }.onFailure { errorMessage = it.message?.let(LocaleHelper::pickLanguage) ?: "Slab calculation failed" }
     }
 
     fun calculateFire() {
@@ -700,7 +705,7 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
                 fireResult = it
                 fireResultSignature = signature
             }
-            .onFailure { errorMessage = it.message ?: "Fire resistance calculation failed" }
+            .onFailure { errorMessage = it.message?.let(LocaleHelper::pickLanguage) ?: "Fire resistance calculation failed" }
     }
 
     fun calculateDeep() {
@@ -730,7 +735,7 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
                 deepResult = it
                 deepResultSignature = signature
             }
-            .onFailure { errorMessage = it.message ?: "Deep beam calculation failed" }
+            .onFailure { errorMessage = it.message?.let(LocaleHelper::pickLanguage) ?: "Deep beam calculation failed" }
     }
 
     fun calculatePile() {
@@ -760,7 +765,7 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
                 pileResult = it
                 pileResultSignature = signature
             }
-            .onFailure { errorMessage = it.message ?: "Pile group analysis failed" }
+            .onFailure { errorMessage = it.message?.let(LocaleHelper::pickLanguage) ?: "Pile group analysis failed" }
     }
 
     fun calculateSettlement() {
@@ -791,7 +796,7 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
                 settlementResult = it
                 settlementResultSignature = signature
             }
-            .onFailure { errorMessage = it.message ?: "Settlement analysis failed" }
+            .onFailure { errorMessage = it.message?.let(LocaleHelper::pickLanguage) ?: "Settlement analysis failed" }
     }
 
     Scaffold(
@@ -913,7 +918,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.beamContent(
     }
     item {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            NumField("Span (m)", form.bSpan, Modifier.weight(1f)) { form.bSpan = it }
+            NumField("Clear span ln (m)", form.bSpan, Modifier.weight(1f)) { form.bSpan = it }
             NumField("Width (mm)", form.bWidth, Modifier.weight(1f)) { form.bWidth = it }
             NumField("Depth (mm)", form.bDepth, Modifier.weight(1f)) { form.bDepth = it }
         }
@@ -929,6 +934,22 @@ private fun androidx.compose.foundation.lazy.LazyListScope.beamContent(
             NumField("fcu (MPa)", form.bFcu, Modifier.weight(1f)) { form.bFcu = it }
             NumField("fy (MPa)", form.bFy, Modifier.weight(1f)) { form.bFy = it }
         }
+    }
+    item {
+        // Table 4-11's class of the tension surface, the one input the Table 4-12 crack-width allowable comes from.
+        // Nothing is selected until the engineer picks a class; with none the crack width is reported as not assessed.
+        AppText(
+            AdvancedLocale.loc(
+                "\u2066Exposure class of the tension surface (Table 4-11): none selected means the crack width cannot be assessed / \u2067فئة التعرض لسطح الشد: بلا اختيار لا يمكن تقييم عرض الشروخ\u2069\u2069"
+            )
+        )
+        Spacer(Modifier.height(6.dp))
+        CodeChips(
+            options = EcpExposureClass.entries,
+            selected = form.bExposure,
+            label = { it.number.toString() },
+            onSelected = { form.bExposure = if (form.bExposure == it) null else it }
+        )
     }
     item {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -948,14 +969,18 @@ private fun androidx.compose.foundation.lazy.LazyListScope.beamContent(
     result?.let { r ->
         // The crack width is one of the checks on this page, so the banner reads it. A width above the allowable is a
         // failure; a width that was never produced is an incomplete assessment, not a pass and not a failure.
-        val structuralChecksPassed = r.flexureResult.isSafe && r.shearResult.isSafe && r.deflectionCheck.isSafe
+        // A shear design that produced no strength is an incomplete assessment, not a pass and not a failure, which
+        // is the same rule the crack width below follows.
+        val shearIncomplete = r.shearResult.notComputed != null
+        val structuralChecksPassed = r.flexureResult.isSafe &&
+            (shearIncomplete || r.shearResult.isSafe) && r.deflectionCheck.isSafe
         val crack = r.crackWidthCheck
         val crackFails = crack != null && crack.isComputed && !crack.isSafe
         val crackIncomplete = crack == null || crack.isIncomplete
         item {
             StatusBanner(
                 isSafe = structuralChecksPassed && !crackFails,
-                incomplete = structuralChecksPassed && !crackFails && crackIncomplete
+                incomplete = structuralChecksPassed && !crackFails && (crackIncomplete || shearIncomplete)
             )
         }
         item {
@@ -969,7 +994,16 @@ private fun androidx.compose.foundation.lazy.LazyListScope.beamContent(
         item {
             ResultCard("\u2066Shear / \u2067القص\u2069\u2069") {
                 ResultRow("Stirrups", "Ø${r.shearResult.stirrupDiameter.toInt()} @ ${r.shearResult.stirrupSpacing.toInt()} mm", bold = true)
-                ResultRow("Utilization", "%.2f".format(r.shearResult.utilizationRatio))
+                val shearReason = r.shearResult.notComputed
+                if (shearReason == null) {
+                    ResultRow("Utilization", "%.2f".format(r.shearResult.utilizationRatio))
+                } else {
+                    ResultRow("Utilization", "\u2066Not run / \u2067لم يُشغَّل\u2069\u2069", bold = true)
+                    ResultRow(
+                        "Reason",
+                        AdvancedLocale.loc("\u2066${shearReason.labelEn} / \u2067${shearReason.labelAr}\u2069\u2069")
+                    )
+                }
             }
         }
         item {
@@ -977,6 +1011,12 @@ private fun androidx.compose.foundation.lazy.LazyListScope.beamContent(
                 if (r.deflectionCheck.allowableDeflection > 0.0) {
                     ResultRow("Calculated", "%.1f mm".format(r.deflectionCheck.calculatedDeflection), bold = true)
                     ResultRow("Allowable", "%.1f mm".format(r.deflectionCheck.allowableDeflection))
+                }
+                // The live-load share carries its own limit (Eq 4-76/4-77), so it gets its own row and its own
+                // verdict instead of being folded into the total above it.
+                if (r.deflectionCheck.liveLoadAllowable > 0.0) {
+                    ResultRow("Live-load share", "%.2f mm / %.2f mm".format(r.deflectionCheck.liveLoadDeflection, r.deflectionCheck.liveLoadAllowable))
+                    ResultRow("Live-load check", yesNo(r.deflectionCheck.liveLoadOk))
                 }
                 if (r.deflectionCheck.message.isNotBlank()) ResultRow("Note", r.deflectionCheck.message)
             }
@@ -986,7 +1026,15 @@ private fun androidx.compose.foundation.lazy.LazyListScope.beamContent(
                 ResultCard("\u2066Crack width / \u2067عرض الشقوق\u2069\u2069") {
                     val width = cw.calculatedWidth
                     val reason = cw.notComputed
-                    if (width != null) {
+                    if (cw.hasSpacing) {
+                        // A spacing is not a width. When the governing code limits spacing (SBC 304-CR-18 and
+                        // ACI 318-14 24.3.2), the card shows the spacing and the rule, and there is no width row.
+                        ResultRow("Provided spacing", "%.0f mm".format(cw.spacingProvidedMm), bold = true)
+                        ResultRow("Table limit", "%.0f mm".format(cw.spacingMaxMm))
+                        ResultRow("Check passed?", yesNo(cw.isSafe))
+                        ResultRow("Rule", cw.clause)
+                        if (cw.codeReference.isNotBlank()) ResultRow("Basis", cw.codeReference)
+                    } else if (width != null) {
                         ResultRow("Calculated", "%.3f mm".format(width), bold = true)
                         ResultRow("Allowable", "%.3f mm".format(cw.allowableWidth))
                         ResultRow("Check passed?", yesNo(cw.isSafe))
@@ -1140,6 +1188,12 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
                 ResultRow("As provided", "%.0f mm²".format(r.reinforcementResult.astProvided))
                 ResultRow("Bars", if (r.reinforcementResult.numberOfBars > 0) "${r.reinforcementResult.numberOfBars}Ø${r.reinforcementResult.barDiameter.toInt()}" else "\u2066No bar layout - see the note / \u2067لا يوجد توزيع - راجع الملاحظات\u2069\u2069")
                 ResultRow("Utilization", "%.2f".format(r.reinforcementResult.utilizationRatio))
+                r.longitudinalSteelCheck?.let { c ->
+                    ResultRow("Longitudinal steel", "%.2f %% of Ag".format(c.ratioPercent), bold = true)
+                    ResultRow("Maximum", "%.0f %% of Ag".format(c.limitPercent))
+                    ResultRow("Check passed?", yesNo(c.isSafe))
+                    ResultRow("Basis", c.clause)
+                }
             }
         }
         r.punchingCheck?.let { p ->
@@ -1933,7 +1987,10 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
                 ResultRow("As required", "%.0f mm²/m".format(r.flexureResult.requiredReinforcement), bold = true)
                 ResultRow("As provided", "%.0f mm²/m".format(r.flexureResult.providedReinforcement))
                 ResultRow("Bars", "Ø${r.flexureResult.barDiameter.toInt()} @ ${r.flexureResult.barSpacing.toInt()} mm")
-                ResultRow("Min thickness", "%.0f mm".format(r.flexureResult.minThickness))
+                // The number this row shows is the largest requirement, and on the hordi path that includes
+                // the application's hot-climate factor, which the code does not require. The label says so
+                // rather than leaving a reader to assume the code demanded the value printed.
+                ResultRow("Min thickness (requirement, app factors included)", "%.0f mm".format(r.flexureResult.minThickness))
                 ResultRow("Utilization", "%.2f".format(r.flexureResult.utilizationRatio))
             }
         }
@@ -2000,13 +2057,26 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
                 // A strip page has a span and a section but no panel width, so its quantities are per metre of
                 // width: the label says so rather than letting a per-metre number sit under a bare m3.
                 val perM = if (r.perMetreOfWidth) "/m of width" else ""
-                ResultRow("Concrete", "%.2f m³%s".format(r.concreteVolume, perM))
+                ResultRow("Concrete", concreteQuantityText(r.concreteVolume, r.perMetreOfWidth))
                 if (r.formworkArea > 0.0) ResultRow("Formwork", "%.1f m²%s".format(r.formworkArea, perM))
                 else ResultRow("Formwork", "NOT COMPUTED, see the notes")
             }
         }
         item { NotesCard(r.warnings, r.codeNotes) }
     }
+}
+
+/**
+ * The concrete row of the quantities card, as text.
+ *
+ * A zero volume is not a quantity: the waffle path returns its result from SBCWaffleReview.advanced, which issues
+ * no take-off and says so in the notes, so printing "0.00 m3" would state a computed zero for a slab that has
+ * concrete. A positive volume prints; a zero prints the pointer to the notes, where the reason already lives.
+ * Pure, so a test can hold both branches instead of a reviewer reading them.
+ */
+internal fun concreteQuantityText(volumeM3: Double, perMetreOfWidth: Boolean): String {
+    val perM = if (perMetreOfWidth) "/m of width" else ""
+    return if (volumeM3 > 0.0) "%.2f m³%s".format(volumeM3, perM) else "NOT COMPUTED, see the notes"
 }
 
 @Composable
@@ -2023,7 +2093,8 @@ private fun SectionTitle(english: String, arabic: String) {
 @OptIn(ExperimentalLayoutApi::class)
 private fun <T> CodeChips(
     options: List<T>,
-    selected: T,
+    /** Null means nothing is chosen yet, which some inputs need to stay until the engineer answers them. */
+    selected: T?,
     label: (T) -> String,
     onSelected: (T) -> Unit
 ) {

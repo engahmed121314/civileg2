@@ -147,8 +147,8 @@ class SBCFooting : FootingDesign {
         val punchingCheck = checkPunchingShear(fcu, columnWidth, columnDepth, d, netPunchingForce, loadCombination)
 
         // 9. تصميم التسليح في الاتجاهين
-        val reinfX = calculateFootingReinforcement(fcu, fy, roundedWidth, roundedLength, d, Mu_x / (roundedLength / 1000.0), FootingDirection.SHORT)
-        val reinfY = calculateFootingReinforcement(fcu, fy, roundedWidth, roundedLength, d, Mu_y / (roundedWidth / 1000.0), FootingDirection.LONG)
+        val reinfX = calculateFootingReinforcement(fcu, fy, roundedWidth, roundedLength, d, Mu_x / (roundedLength / 1000.0), FootingDirection.SHORT, footingDepth)
+        val reinfY = calculateFootingReinforcement(fcu, fy, roundedWidth, roundedLength, d, Mu_y / (roundedWidth / 1000.0), FootingDirection.LONG, footingDepth)
 
         // 10. التسليح الرئيسي والتوزيعي
         val mainReinf = if (reinfX.astRequired >= reinfY.astRequired) reinfX else reinfY
@@ -269,8 +269,11 @@ class SBCFooting : FootingDesign {
             // The sentence is the reason the page prints for the check that did not run, so it opens with the condition rather than
             // with a verdict, and names the clause: 22.6.5.3 tabulates the interior (40) and edge (30) cases only.
             val reason = "this column's own critical perimeter is cut by more than one footing edge (end edge plus side edge, or both side edges); SBC 304 22.6.5.3 tabulates the interior (alpha_s = 40) and edge (alpha_s = 30) cases only, so no verified critical section covers this column - increase the footing width or length"
+            // Fail closed: nothing was verified for this geometry, so isSafe must not say it passed. A consumer that reads
+            // isSafe alone would otherwise print a pass for a check that never ran. assessed = false and the reason below are
+            // what keep the combined path from turning this into a failure: the row stays neither pass nor fail.
             return ShearCheckResult(
-                appliedShear = 0.0, shearCapacity = 0.0, isSafe = true, utilizationRatio = 0.0, criticalPerimeter = bo,
+                appliedShear = 0.0, shearCapacity = 0.0, isSafe = false, utilizationRatio = 0.0, criticalPerimeter = bo,
                 warnings = listOf(reason), assessed = false, notAssessedReason = reason
             )
         }
@@ -299,11 +302,24 @@ class SBCFooting : FootingDesign {
         return flexureAtFc(0.8 * fcu, fy, footingWidth, footingLength, effectiveDepth, designMoment, direction)
     }
 
+    /**
+     * As the interface version, plus the footing thickness h (mm) when the caller knows it: the maximum spacing is the
+     * lesser of 3h and 450 mm, and h is the thickness, so a design that knows its own thickness passes it rather than
+     * leaving the gross depth to be estimated from the effective depth.
+     */
+    fun calculateFootingReinforcement(
+        fcu: Double, fy: Double, footingWidth: Double, footingLength: Double,
+        effectiveDepth: Double, designMoment: Double, direction: FootingDirection, sectionThickness: Double?
+    ): ReinforcementResult {
+        InputGuard.positive("fcu", fcu)
+        return flexureAtFc(0.8 * fcu, fy, footingWidth, footingLength, effectiveDepth, designMoment, direction, sectionThickness)
+    }
+
     /** Same flexure design with f'c (cylinder) entered directly: no conversion from fcu is applied. */
     fun calculateFootingReinforcementFc(fcPrime: Double, fy: Double, footingWidth: Double, footingLength: Double, effectiveDepth: Double, designMoment: Double, direction: FootingDirection): ReinforcementResult =
         flexureAtFc(fcPrime, fy, footingWidth, footingLength, effectiveDepth, designMoment, direction)
 
-    private fun flexureAtFc(fcPrime: Double, fy: Double, footingWidth: Double, footingLength: Double, effectiveDepth: Double, designMoment: Double, direction: FootingDirection): ReinforcementResult {
+    private fun flexureAtFc(fcPrime: Double, fy: Double, footingWidth: Double, footingLength: Double, effectiveDepth: Double, designMoment: Double, direction: FootingDirection, sectionThickness: Double? = null): ReinforcementResult {
         // ── InputGuard (ADR-010) ──
         InputGuard.positive("fcPrime", fcPrime)
         InputGuard.positive("fy", fy)
@@ -347,11 +363,12 @@ class SBCFooting : FootingDesign {
             0.025
         }
         
-        // الحد الأدنى للتسليح: SBC 304 البند 13.3.3.1 (ص 96) يحيل القواعد المعزولة إلى الفصلين 7 و8؛
-        // جدول 7.6.1.1 (ص 47) وجدول 8.6.1.1 (ص 61): fy<420 -> 0.0020Ag، وfy>=420 -> الأكبر من
+        // الحد الأدنى للتسليح: SBC 304 البند 13.3.3.1 يحيل القواعد المعزولة إلى الفصلين 7 و8؛
+        // جدول 7.6.1.1 وجدول 8.6.1.1: fy<420 -> 0.0020Ag، وfy>=420 -> الأكبر من
         // (0.0018x420/fy)Ag و0.0014Ag؛ Ag هي المساحة الإجمالية bxh. العلاقة السابقة
         // max(0.0018, 1.33√f'c/fy) ليست من الكود (عند fcu=25 تعطي 1.5%، أكثر من 8 أمثال المطلوب).
-        val hGross = d + getMinCover() + 10.0  // mm: d + cover + half-bar allowance used by the caller
+        // mm: the caller's thickness h when it passes one, otherwise d + cover + half-bar allowance as before
+        val hGross = sectionThickness ?: (d + getMinCover() + 10.0)
         val rhoMin = if (fy < 420.0) 0.0020 else max(0.0018 * 420.0 / fy, 0.0014)
         val asMinGross = rhoMin * b * hGross
         val rhoMax = 0.025
@@ -362,8 +379,9 @@ class SBCFooting : FootingDesign {
         // عند 100 مم مع قطر صغير كان يوفر تسليحاً أقل من المطلوب بينما يبقي isSafe=true
         // (نسبة الاستغلال ρ/ρFinal لا ترى القفل). نفس علاج محرك ECP.
         val availableBars = listOf(12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0)
-        // ACI 318: max spacing = min(3h, 450mm) for footings
-        val maxSpacing = min(450.0, min(3.0 * d, 750.0))
+        // ACI 318 7.7.2.3 through SBC 304 13.3.2.1 and 13.3.3.1: the lesser of 3h and 450 mm, with h the footing
+        // thickness (hGross above). The 750 the old expression carried never governed and is in no clause.
+        val maxSpacing = FootingBarSpacingCeiling.of(DesignCode.SBC, hGross).limitMm
         val minSpacing = 100.0
         
         var barDiameter = 25.0
@@ -615,8 +633,7 @@ class SBCFooting : FootingDesign {
         // column loads and positions. The previous "max column load = 15% of total load",
         // "column size = sqrt(area)/20" and "moment = q.(sqrt(A)/3)^2/10" values are not from the
         // code and are removed, not replaced by other estimates. This result covers the bearing
-        // check and the minimum mat reinforcement of 13.3.4.4 (As,min of Table 7.6.1.1/8.6.1.1,
-        // printed pp.47/61) only.
+        // check and the minimum mat reinforcement of 13.3.4.4 (As,min of Table 7.6.1.1/8.6.1.1) only.
         val reinforcement = calculateFootingReinforcement(
             fcu, fy, sqrt(totalArea)*1000, sqrt(totalArea)*1000,
             effectiveDepth, 0.0, FootingDirection.LONG

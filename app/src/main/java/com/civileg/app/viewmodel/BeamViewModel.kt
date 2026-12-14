@@ -14,11 +14,16 @@ import com.civileg.app.shared.reporting.PdfDrawingGenerator
 import com.civileg.app.domain.calculations.ValidationNotes
 import com.civileg.app.domain.calculations.utils.CalculationValidator
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import android.graphics.Bitmap
 import com.civileg.app.domain.entities.GenericSafetyCheck
 import com.civileg.app.domain.calculations.InputGuard
 import javax.inject.Inject
+import com.civileg.app.utils.LocaleHelper
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @HiltViewModel
 class BeamViewModel @Inject constructor(
@@ -39,6 +44,10 @@ class BeamViewModel @Inject constructor(
     val error: LiveData<String?> = _error
 
     private val _errorMessage = MutableLiveData<String?>()
+
+    // The rows belong to the design on screen, not to the fields under the editor: produced once per solve, on the compute dispatcher.
+    private val _boqRows = MutableStateFlow<List<com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter.BoqRow>>(emptyList())
+    val boqRows: StateFlow<List<com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter.BoqRow>> = _boqRows
     val errorMessage: LiveData<String?> = _errorMessage
 
     private val _validationReport = MutableLiveData<CalculationValidator.ValidationReport?>()
@@ -96,7 +105,10 @@ class BeamViewModel @Inject constructor(
         fy: Double,
         preferredDiameter: Int,
         code: DesignCode,
-        supportType: CalculatorEngine.SupportType
+        supportType: CalculatorEngine.SupportType,
+        // No default value on the page: null means the engineer has not entered the exposure class, and the engine
+        // reports the crack-width check as not run rather than picking a class for them.
+        exposureClass: com.civileg.app.domain.calculations.exposure.EcpExposureClass? = null
     ) {
         InputGuard.positive("width", width)
         InputGuard.positive("height", height)
@@ -122,7 +134,7 @@ class BeamViewModel @Inject constructor(
                 lastFy = fy
                 lastSupportType = supportType
 
-                val res = calculatorEngine.designBeam(
+                val res = withContext(Dispatchers.Default) { calculatorEngine.designBeam(
                     width = width,
                     height = height,
                     span = span,
@@ -133,8 +145,9 @@ class BeamViewModel @Inject constructor(
                     preferredDiameter = preferredDiameter,
                     code = code,
                     supportType = supportType,
+                    exposureClass = exposureClass,
                     autoIncludeSelfWeight = true
-                )
+                ) }
                 
                 // Validate results for consistency & dead load logic
                 val report = CalculationValidator.validateBeam(res)
@@ -144,12 +157,14 @@ class BeamViewModel @Inject constructor(
                 _validationReport.value = report.copy(warnings = combinedWarnings)
                 
                 _result.value = res
+                _boqRows.value = withContext(Dispatchers.Default) { runCatching { BoqEstimator.beamRows(res, "B1") }.getOrDefault(emptyList()) }
                 lastSpan = span
                 _error.value = null
                 _errorMessage.value = null
             } catch (e: Exception) {
-                _error.value = "Error: ${e.message}"
-                _errorMessage.value = "Calculation error / خطأ في الحساب: ${e.message}"
+                _boqRows.value = emptyList()  // a failed solve must not leave the last design's rows standing
+                _error.value = LocaleHelper.pickLanguage(e.message.orEmpty())
+                _errorMessage.value = LocaleHelper.errorText("خطأ في الحساب: ", "Calculation error: ", e.message)
             } finally {
                 _isLoading.value = false
             }
@@ -165,7 +180,7 @@ class BeamViewModel @Inject constructor(
             try {
                 repository.saveBeamDesign(projectId, name, result, lastSpan, lastFcu, lastFy)
             } catch (e: Exception) {
-                _errorMessage.value = "Save failed / فشل الحفظ: ${e.message}"
+                _errorMessage.value = LocaleHelper.errorText("فشل الحفظ: ", "Save failed: ", e.message)
             }
         }
     }
@@ -195,13 +210,16 @@ class BeamViewModel @Inject constructor(
         // items the sheet and the PDF are stamped PRELIMINARY and print that list; they never show a safe status.
         if (!res.isSafe && !forScreen) return null
         if (res.reinforcementBottom.numBars <= 0 || res.span <= 0.0) return null
+        // The design's own cover. A record saved before it existed draws no sheet: the results card names coverMm,
+        // and a sheet drawn at a cover the design did not use would print cut lengths 10 mm short at each end.
+        val designCoverMm = res.coverMm ?: return null
         val supportSpacing = if (res.stirrups.spacingAtSupport > 0.0) res.stirrups.spacingAtSupport else res.stirrups.spacing
         val section = com.civileg.app.utils.ElementDxfDrawings.beamSheet(
             title = "BEAM ${lastSupportType.displayNameEn}",
             widthMm = res.width,
             depthMm = res.depth,
             spanMm = res.span * 1000.0,
-            coverMm = com.civileg.app.domain.calculations.utils.BeamSteelTakeoff.SHEET_COVER_MM,
+            coverMm = designCoverMm,
             bottomDiaMm = res.reinforcementBottom.diameter.toDouble(),
             bottomCount = res.reinforcementBottom.numBars,
             topDiaMm = res.reinforcementTop.diameter.toDouble(),
@@ -248,7 +266,11 @@ class BeamViewModel @Inject constructor(
                     "Stirrup spacing is NOMINAL MINIMUM DETAILING: the shear demand does not exceed the concrete capacity the code allows without stirrups, so no stirrup was sized for shear and the spacing is the code maximum, not a designed spacing"
                 ) else emptyArray<String>()),
                 "Cut lengths are PRELIMINARY: bend allowances to be confirmed by the fabricator. Steel cost NOT ISSUED"
-            ) + res.warnings   // the engine's warnings change how a reader uses this sheet; the code notes stay in the report
+            // The engine's English design notes, never its warning list. The warnings are the app's own language -
+            // the load-combination line among them - and this sheet is English-only: a fabricator cannot read Arabic
+            // prose and the export guard refuses it. The information is not lost: every warning the sheet needs is
+            // already in the review notes above, and the engine writes the load combination in English into codeNotes.
+            ) + res.codeNotes
         )
         // The beam BBS is not issued (no verified cutting-length basis); say so inside the DXF itself.
         return com.civileg.app.utils.DxfDrawable { exporter ->
@@ -263,9 +285,12 @@ class BeamViewModel @Inject constructor(
             return
         }
         val res = _result.value
-        val spanMm = ((if (res != null && res.span > 0) res.span else lastSpan) * 1000.0)
+        // The design's own fcu and fy, so a bar longer than the 12 m stock is split the way the sheet splits it.
+        // A refused record contributes no rows here; the results card names the field it is missing.
         val bbs = if (res != null) {
-            runCatching { com.civileg.app.domain.calculations.utils.BbsGenerator.generateBeamBbs("B1", res, spanMm) }.getOrDefault(emptyList())
+            runCatching {
+                com.civileg.app.domain.calculations.utils.BbsGenerator.generateBeamBbs("B1", res, lastFcu, lastFy)
+            }.getOrDefault(emptyList())
         } else {
             emptyList()
         }
@@ -359,7 +384,7 @@ class BeamViewModel @Inject constructor(
                     "Utilization" to "${(res.utilizationRatio * 100).toInt()}%",
                     "Concrete Volume" to "${String.format("%.3f", res.concreteVolume)} m³",
                     "Steel Weight (${com.civileg.app.domain.calculations.base.BeamSteelBasis.NOTE})" to "${String.format("%.1f", res.steelWeight)} kg",
-                    "Bar Bending Schedule" to com.civileg.app.domain.calculations.utils.BbsGenerator.BEAM_BBS_UNAVAILABLE_REASON
+                    "Bar Bending Schedule" to beamScheduleNote(res)
                 )
                 res.shearCodeReview?.unresolved?.forEachIndexed { i, u -> resultsMap["Unresolved code item ${i + 1}"] = u }
                 res.bentUp?.let { bu ->
@@ -405,12 +430,23 @@ class BeamViewModel @Inject constructor(
                     )
                 }
 
+                // The scope statement the screen no longer prints: this page designs one span on the unredistributed
+                // moment, and a scope statement belongs in the report. The PDF is EN-only, so the English twin of the
+                // resource is read explicitly instead of whatever locale the UI is in.
+                val scopeNoteEn = runCatching {
+                    val config = android.content.res.Configuration(context.resources.configuration)
+                    config.setLocale(java.util.Locale.ENGLISH)
+                    context.createConfigurationContext(config).getString(com.civileg.app.R.string.beam_scope_single_span)
+                }.getOrNull()
+
                 // Professional English PDF Report — English only, no Arabic encoding issues
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير تصميم الكمرة - ${lastSupportType.displayNameAr}",
                     // The validator's findings, in English, in the section the screen's card mirrors:
                     // contradictions first, then the warnings, each with the basis the card prints.
                     designWarnings = ValidationNotes.of(_validationReport.value).english(),
+                    // The one-span scope statement, printed under Design Notes where the report already has a block.
+                    designNotes = listOfNotNull(scopeNoteEn),
 
                     titleEn = "Beam Design Report - ${lastSupportType.displayNameEn}",
                     subtitle = "Code: $codeName    Span=${lastSpan}m, ${res.width}x${res.depth}mm",
@@ -422,7 +458,7 @@ class BeamViewModel @Inject constructor(
                     assessmentPending = !res.codeAcceptanceComplete,
                     calculationSteps = res.calculationSteps,
                     bbsEntries = runCatching {
-                        com.civileg.app.domain.calculations.utils.BbsGenerator.generateBeamBbs("B1", res, res.span * 1000.0)
+                        com.civileg.app.domain.calculations.utils.BbsGenerator.generateBeamBbs("B1", res, lastFcu, lastFy)
                     }.getOrDefault(emptyList()),
                     boqRows = BoqEstimator.beamRows(res, "B1"),
                     drawingBitmap = drawingBitmap,
@@ -445,11 +481,30 @@ class BeamViewModel @Inject constructor(
                 e.printStackTrace()
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
                     _error.value = "PDF export failed: ${e.message ?: "Unknown error"}"
-                    _errorMessage.value = "PDF export failed / فشل تصدير PDF: ${e.message ?: "Unknown error"}"
+                    _errorMessage.value = LocaleHelper.errorText("فشل تصدير PDF: ", "PDF export failed: ", e.message ?: "Unknown error")
                     _isExporting.value = false
                     onComplete(null)
                 }
             }
         }
+    }
+
+    /**
+     * The schedule's line on the results card: what the rows cover when the schedule is issued, and which field the
+     * saved record is missing when it is refused. A refusal is named here rather than softened, because a beam whose
+     * schedule silently did not print is the same defect one row up from a wrong number.
+     */
+    private fun beamScheduleNote(
+        res: com.civileg.app.domain.calculations.utils.CalculatorEngine.BeamResult
+    ): String = runCatching {
+        val rows = com.civileg.app.domain.calculations.utils.BbsGenerator.generateBeamBbs("B1", res, lastFcu, lastFy)
+        "${rows.size} rows. " + com.civileg.app.domain.calculations.utils.BbsGenerator.BEAM_BBS_ALLOWANCES
+    }.getOrElse { e ->
+        val field = when (e) {
+            is com.civileg.app.domain.calculations.utils.BbsGenerator.BeamBbsInputMissing -> e.field
+            is com.civileg.app.domain.calculations.utils.BeamSteelTakeoff.TakeoffInputException -> e.reason.message
+            else -> e.message ?: "unreadable saved record"
+        }
+        LocaleHelper.text("الجدول مرفوض: $field", "Schedule refused: $field")
     }
 }

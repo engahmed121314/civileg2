@@ -99,13 +99,26 @@ object ShearWallNoteArabic {
             "جدول 6-14: لم تُثبت حالة انحناء (الحمل المحوري أعلى من القوة عند a = Lw = ${it.groupValues[1]} ك.ن، " +
                 "فلا يوجد عمق تعادل لنموذج الكتلة المستطيلة)، ولم يُختَر أي صف حالة. ويظل صف المجموع 0.40 % أعلاه قائماً."
         },
-        rule("""^Cross ties \((.+)\): required where the distributed vertical steel exceeds 1% of the section or the whole section is in compression \((\S+) % provided\); cross ties are not part of this page's output$""") {
-            "الكانات المتقاطعة (${it.groupValues[1]}): مطلوبة حيث يزيد التسليح الرأسي الموزع على 1 % من المقطع أو يكون المقطع في ضغط كامل " +
-                "(المُوفر ${it.groupValues[2]} %)؛ والكانات المتقاطعة ليست من مخرجات هذه الصفحة"
+        rule("""^Cross ties \((.+)\): (\S+) % of the section is distributed vertical steel, above the 1\.00 % beyond which the clause requires closed cross ties; they are required for this wall and this page does not schedule them$""") {
+            "الكانات المتقاطعة (${it.groupValues[1]}): ${it.groupValues[2]} % من المقطع تسليح رأسي موزع، وهو أعلى من 1.00 % التي تلزم عند تجاوزها كانتات متقاطعة مغلقة؛ " +
+                "فهي مطلوبة لهذا الحائط ولا تُرتبها هذه الصفحة"
         },
-        rule("""^Cross ties \((.+)\): required where the whole section is in compression \(c >= Lw\); flexure did not run, and cross ties are not part of this page's output$""") {
+        rule("""^Cross ties \((.+)\): the section is wholly in compression \(c = (\S+) mm >= Lw = (\S+) mm\), where the clause requires closed cross ties, and (\S+) % of the section is distributed vertical steel; they are required for this wall and this page does not schedule them$""") {
+            "الكانات المتقاطعة (${it.groupValues[1]}): المقطع في ضغط كامل (c = ${it.groupValues[2]} مم ≥ Lw = ${it.groupValues[3]} مم)، " +
+                "حيث تلزم كانتات متقاطعة مغلقة، والتسليح الرأسي الموزع ${it.groupValues[4]} % من المقطع؛ فهي مطلوبة لهذا الحائط ولا تُرتبها هذه الصفحة"
+        },
+        rule("""^Cross ties \((.+)\): (\S+) % of the section is distributed vertical steel, not above the 1\.00 % beyond which the clause requires closed cross ties, and the neutral axis c = (\S+) mm is inside Lw = (\S+) mm, so the section is not wholly in compression; no cross ties are required for this wall, and this page does not schedule them$""") {
+            "الكانات المتقاطعة (${it.groupValues[1]}): ${it.groupValues[2]} % من المقطع تسليح رأسي موزع، وهو ليس أعلى من 1.00 % التي تلزم عند تجاوزها كانتات متقاطعة مغلقة، " +
+                "ومحور التعادل c = ${it.groupValues[3]} مم داخل Lw = ${it.groupValues[4]} مم، فالمقطع ليس في ضغط كامل؛ " +
+                "فلا كانتات متقاطعة مطلوبة لهذا الحائط، ولا تُرتبها هذه الصفحة"
+        },
+        rule("""^Cross ties \((.+)\): (\S+) % of the section is distributed vertical steel, not above the 1\.00 % beyond which the clause requires closed cross ties; no cross ties are required for this wall, and this page does not schedule them$""") {
+            "الكانات المتقاطعة (${it.groupValues[1]}): ${it.groupValues[2]} % من المقطع تسليح رأسي موزع، وهو ليس أعلى من 1.00 % التي تلزم عند تجاوزها كانتات متقاطعة مغلقة؛ " +
+                "فلا كانتات متقاطعة مطلوبة لهذا الحائط، ولا تُرتبها هذه الصفحة"
+        },
+        rule("""^Cross ties \((.+)\): required where the whole section is in compression \(c >= Lw\); flexure did not run, so that state is not established; this page does not schedule cross ties$""") {
             "الكانات المتقاطعة (${it.groupValues[1]}): مطلوبة حيث يكون المقطع في ضغط كامل (c ≥ Lw)؛ " +
-                "والانحناء لم يُشغَّل، والكانات المتقاطعة ليست من مخرجات هذه الصفحة"
+                "والانحناء لم يُشغَّل، فلا تُثبت تلك الحالة؛ وهذه الصفحة لا تُرتب كانتات متقاطعة"
         },
         rule("""^bw >= hu/10 \(ECP 203(-\d{4})? 6-8-3-2\): hu = (\S+) mm, hu/10 = (\S+) mm, bw = (\S+) mm$""") {
             "bw ≥ hu/10 (ECP 203 بند 6-8-3-2): hu = ${it.groupValues[2]} مم، hu/10 = ${it.groupValues[3]} مم، bw = ${it.groupValues[4]} مم"
@@ -192,6 +205,29 @@ object ShearWallNoteArabic {
             val which = if (it.groupValues[1] == "Vertical") "رأسي" else "أفقي"
             "النسبة ρ ($which) = ${it.groupValues[2]} < الحد الأدنى ${it.groupValues[3]}"
         },
+        // 21.2.4.1: the factor is now chosen by a condition, so the note carries the clause, the factor it produced and
+        // the formation behind it. Two shapes, one per branch, and the branch that sized the steel says so.
+        rule("""^Wall shear, (SBC 304-CR-18 11\.5\.4|SBC 304-CR-18 18\.10\.4|ACI 318-14 via SBC 304): d = 0\.8 lw = (\S+) mm, Vn = (\S+) kN \(cap (\S+) kN\), phi\*Vn\((\S+)\) = (\S+) kN vs Vu = (\S+) kN\. Entered strength used as f'c, lambda = 1\..*SBC 304-CR-18 21\.2\.4\.1: Vn = (\S+) kN is below the shear at the nominal moment strength, Mn x Vu / Mu = (\S+) x (\S+) / (\S+) = (\S+) kN, so phi = 0\.60, and the steel was sized at 0\.60 because the condition held at the 0\.75 design\.$""") {
+            "قص الحائط، ${it.groupValues[1]}: d = 0.8 lw = ${it.groupValues[2]} مم، Vn = ${it.groupValues[3]} ك.ن (الحد ${it.groupValues[4]} ك.ن)، " +
+                "phi*Vn(${it.groupValues[5]}) = ${it.groupValues[6]} ك.ن مقابل Vu = ${it.groupValues[7]} ك.ن. المقاومة المُدخلة مستخدمة كـ f'c، lambda = 1. " +
+"البند SBC 304-CR-18 21.2.4.1: Vn = ${it.groupValues[8]} ك.ن أقل من القص عند مقاومة العزم الاسمية، " +
+                "Mn x Vu / Mu = ${it.groupValues[9]} × ${it.groupValues[10]} / ${it.groupValues[11]} = ${it.groupValues[12]} ك.ن، " +
+                "لذا phi = 0.60، وصُمم التسليح على 0.60 لأن الشرط تحقق عند تصميم 0.75."
+        },
+        rule("""^Wall shear, (SBC 304-CR-18 11\.5\.4|SBC 304-CR-18 18\.10\.4|ACI 318-14 via SBC 304): d = 0\.8 lw = (\S+) mm, Vn = (\S+) kN \(cap (\S+) kN\), phi\*Vn\((\S+)\) = (\S+) kN vs Vu = (\S+) kN\. Entered strength used as f'c, lambda = 1\..*SBC 304-CR-18 21\.2\.4\.1 evaluated: Vn = (\S+) kN is not below the shear at the nominal moment strength, Mn x Vu / Mu = (\S+) x (\S+) / (\S+) = (\S+) kN, so phi = 0\.75\.$""") {
+            "قص الحائط، ${it.groupValues[1]}: d = 0.8 lw = ${it.groupValues[2]} مم، Vn = ${it.groupValues[3]} ك.ن (الحد ${it.groupValues[4]} ك.ن)، " +
+                "phi*Vn(${it.groupValues[5]}) = ${it.groupValues[6]} ك.ن مقابل Vu = ${it.groupValues[7]} ك.ن. المقاومة المُدخلة مستخدمة كـ f'c، lambda = 1. " +
+"البند SBC 304-CR-18 21.2.4.1 مُقيَّم: Vn = ${it.groupValues[8]} ك.ن ليس أقل من القص عند مقاومة العزم الاسمية، " +
+                "Mn x Vu / Mu = ${it.groupValues[9]} × ${it.groupValues[10]} / ${it.groupValues[11]} = ${it.groupValues[12]} ك.ن، " +
+                "لذا phi = 0.75."
+        },
+        rule("""^Special/coupled wall shear \(SBC 304 18\.10\.4, phi per 21\.2\.4\.1\): phi could not be selected\. 21\.2\.4\.1 needs the shear at the nominal moment strength, and that needs a nominal moment strength at the entered axial load and a non-zero design moment: (this engine computes no nominal moment strength for this wall|the entered design moment is zero), so the 0\.60 case is not covered by this result and no row is reported\.$""") {
+            val why = if (it.groupValues[1].startsWith("this engine"))
+                "فهذا المحرك لا يحسب مقاومة عزم اسمية لهذا الحائط" else "فعزم التصميم المُدخل يساوي صفراً"
+            "قص الحائط الخاص/المزدوج (SBC 304 18.10.4، ومعامل phi وفق 21.2.4.1): تعذّر اختيار phi. " +
+                "البند 21.2.4.1 يحتاج القص عند مقاومة العزم الاسمية، وذلك يحتاج مقاومة عزم اسمية عند القوة المحورية المُدخلة وعزماً تصميماً لا يساوي صفراً: " +
+                why + "، لذا لا تغطي هذه النتيجة حالة 0.60 ولا يُعرض صف."
+        },
         rule("""^Wall shear, (SBC 304-CR-18 11\.5\.4|SBC 304-CR-18 18\.10\.4|ACI 318-14 via SBC 304): d = 0\.8 lw = (\S+) mm, Vn = (\S+) kN \(cap (\S+) kN\), phi\*Vn\(0\.75\) = (\S+) kN vs Vu = (\S+) kN\. Entered strength used as f'c, lambda = 1\.( .*)?$""") {
             val groupCap = if (it.groupValues[7].isNotEmpty()) {
                 " ويُؤخذ الحائط كأحد مقاطع رأسية تشترك في قوة أفقية واحدة، فيحكم حد المجموعة 0.66 Acv (18.10.4.4)؛ " +
@@ -227,7 +263,9 @@ object ShearWallNoteArabic {
             "قص الحائط (SBC 304 بند 11.5.4): Vu يتجاوز حد 0.83 √f'c · h · d أو أن المدخلات غير صحيحة؛ راجع صف الفحص"
         },
         rule("""^Wall shear Vu <= phi Vn \((.+)\)$""") { "قص الحائط Vu ≤ phi Vn (${it.groupValues[1]})" },
-        rule("""^Cross ties not required \((.+)\)$""") { "الكانات المتقاطعة غير مطلوبة (${it.groupValues[1]})" },
+        // (Removed with the row itself: the "Cross ties not required" row. It could only pass, and it appeared on
+        // exactly the wall that needed no ties, while the wall that needed them had no row at all. Both cases are
+        // notes now, worded above.)
 
         // ── check names ─────────────────────────────────────────────────────────────────
         rule("""^Flexure Mu <= Mn \(strain compatibility\)$""") { "الانحناء: Mu ≤ Mn (توافق التشكّل)" },
@@ -237,8 +275,12 @@ object ShearWallNoteArabic {
         rule("""^Wall shear qu <= qumax \(Eq 6-65\)$""") { "قص الحائط: qu ≤ qumax (معادلة 6-65)" },
         rule("""^Minimum wall thickness 120 mm \(6-5-1-1\)$""") { "أقل سمك للحائط 120 مم (بند 6-5-1-1)" },
         rule("""^Vertical steel, total of both faces \(Table 6-14\)$""") { "التسليح الرأسي، مجموع الوجهين (جدول 6-14)" },
+        rule("""^Vertical steel, total of both faces \(6-8-3-3-1\)$""") { "التسليح الرأسي، مجموع الوجهين (بند 6-8-3-3-1)" },
         rule("""^Tension-side vertical steel \(Table 6-14, bending\)$""") { "التسليح الرأسي على جانب الشد (جدول 6-14، انحناء)" },
         rule("""^Thickness \(hu/bw <= 10\)$""") { "السمك (hu/bw ≤ 10)" },
+        rule("""^Horizontal steel, both faces \((.+)\)$""") { "التسليح الأفقي في الوجهين (بند ${it.groupValues[1]})" },
+        rule("""^Horizontal bar spacing \((.+)\)$""") { "تباعد أسياخ التسليح الأفقي (بند ${it.groupValues[1]})" },
+        rule("""^Vertical bar spacing \((.+)\)$""") { "تباعد أسياخ التسليح الرأسي (بند ${it.groupValues[1]})" },
         rule("""^Flexure \(Mu/φMn\)$""") { "الانحناء (Mu/φMn)" },
         rule("""^Axial \(Pu/φPn\)$""") { "المحوري (Pu/φPn)" },
         rule("""^Flexure Mu <= phi Mn \((ACI 318-14 via SBC 304|SBC) 22\.4\)$""") {
@@ -246,6 +288,12 @@ object ShearWallNoteArabic {
         },
         rule("""^Axial Pu <= phi Pn,max \((ACI 318-14 via SBC 304|SBC) 22\.4\.2\.1\)$""") {
             "المحوري: Pu ≤ phi Pn,max (${it.groupValues[1]} بند 22.4.2.1)"
+        },
+        rule("""^Web reinforcement rho_l and rho_t >= 0\.0025 \(SBC 18\.10\.2\.1\)$""") {
+            "تسليح الشبكة: rho_l وrho_t ≥ 0.0025 (SBC بند 18.10.2.1)"
+        },
+        rule("""^Web reinforcement spacing <= 450 mm \(SBC 18\.10\.2\.1\)$""") {
+            "تباعد تسليح الشبكة ≤ 450 مم (SBC بند 18.10.2.1)"
         }
     )
 
@@ -256,7 +304,11 @@ object ShearWallNoteArabic {
     fun note(english: String): String? {
         val text = english.trim()
         if (text.isEmpty()) return null
-        if (text.any { it.code in 0x0600..0x06FF }) return text
+        // A line is not skipped for containing an Arabic letter. An English note may name an item by its Arabic
+        // letter - the ductile cross-tie clause is 6-8-3-3-2 ج - and the guard that used to sit here returned every
+        // such line untouched, so those notes and the row that carried the same clause printed in English on the
+        // Arabic page. The rules are anchored on the English wording they word, so a line that is already Arabic
+        // matches none of them and falls through to the return below unchanged, which is what the guard was for.
         if (HIDDEN.any { it.matches(text) }) return null
         for (r in RULES) {
             val m = r.re.matchEntire(text) ?: continue

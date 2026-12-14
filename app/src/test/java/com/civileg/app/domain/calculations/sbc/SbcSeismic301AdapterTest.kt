@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.sbc
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -23,5 +24,12 @@ class SbcSeismic301AdapterTest {
         assertEquals(50, sp.size)
         assertTrue(sp.all { it.spectralAcceleration > 0 })
         assertEquals(0.6, SbcSeismic301Adapter.spectralAccelAtT(input, r), 1e-9) // T 0.533 s is inside Ts = 0.6 s
+    }
+
+    @Test fun `adapter reports no drift verdict and no earned pass`() {
+        val r = SbcSeismic301.compute(input)
+        val bs = SbcSeismic301Adapter.baseShear(input, r)
+        assertFalse("SBC 12.8.6 needs elastic deflections this page does not have", bs.driftAssessed)
+        assertFalse("a pass flag nothing earned", bs.driftIsSafe)
     }
 }

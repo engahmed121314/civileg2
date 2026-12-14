@@ -45,7 +45,7 @@ class ColumnSampleUiTest {
         k.open("home_column_biaxial")
         k.step("1-ecp-default") {
             k.tapClickable(k.L("Egyptian Code (ECP)"))
-            k.setField("Width (t) mm", "300"); k.setField("Depth (t) mm", "300")
+            k.setField("Width (b) mm", "300"); k.setField("Depth (t) mm", "300")
             k.setField("Column Height (m)", "3.0"); k.setField("Dead Load D (kN)", "350"); k.setField("Live Load L (kN)", "350")
             design("1")
             k.expect("1", "Eq 4-12-a", "required As = 1260 mm2")
@@ -62,7 +62,7 @@ class ColumnSampleUiTest {
             k.export("2-ecp-axial-governs", k.L("PDF Report"))
         }
         k.step("3-ecp-fail") {
-            k.setField("Width (t) mm", "250"); k.setField("Depth (t) mm", "250")
+            k.setField("Width (b) mm", "250"); k.setField("Depth (t) mm", "250")
             k.setField("Dead Load D (kN)", "600"); k.setField("Live Load L (kN)", "600")
             k.tapClickable(k.L("Design Column Now"))
             k.waitVisible(k.L("increase the section", substring = true), 30000)
@@ -75,13 +75,13 @@ class ColumnSampleUiTest {
             k.expectAbsent("3", "Eq 4-12-a")
         }
         k.step("4-input-change") {
-            k.setField("Width (t) mm", "300"); k.setField("Depth (t) mm", "300")
+            k.setField("Width (b) mm", "300"); k.setField("Depth (t) mm", "300")
             k.setField("Dead Load D (kN)", "350"); k.setField("Live Load L (kN)", "350"); design("4")
             k.expect("4", "required As = 1260 mm2")
             k.expectAbsent("4", "required As = 1890 mm2", "needs As = 4859 mm2")
         }
         k.step("5-live-load-required") {
-            k.setField("Width (t) mm", "300"); k.setField("Depth (t) mm", "300")
+            k.setField("Width (b) mm", "300"); k.setField("Depth (t) mm", "300")
             k.clearField("Live Load L (kN)")
             k.tapClickable(k.L("Design Column Now"))
             k.waitVisible(k.L("Required: enter a value"), 30000)

@@ -1509,7 +1509,7 @@ fun DrawScope.drawResultSummaryStrip(
     }
 
     // Nov 29 rule: a check that is not computed is not counted or named on the sheet; the plain note carries it.
-    val total = summary.safetyChecks.size - summary.notAssessedCheckCount
+    val total = summary.safetyChecks.size - summary.notAssessedCheckCount - summary.informationalCheckCount
     val passed = total - summary.failedCheckCount
     val checks = if (total == 0) "CHECKS: N/A"
         else if (!summary.codeAcceptanceComplete) "CHECKS: $passed/$total PASS (LISTED ONLY)" else "CHECKS: $passed/$total PASS"
@@ -1583,7 +1583,7 @@ private fun DrawScope.drawStackedResultSummaryStrip(
 
     val status = if (summary.listedChecksFailed) "UNSAFE" else if (!summary.codeAcceptanceComplete) "UNVERIFIED" else if (summary.isSafe) "SAFE" else "UNSAFE"
     // Nov 29 rule: a check that is not computed is not counted or named on the sheet; the plain note carries it.
-    val total = summary.safetyChecks.size - summary.notAssessedCheckCount
+    val total = summary.safetyChecks.size - summary.notAssessedCheckCount - summary.informationalCheckCount
     val passed = total - summary.failedCheckCount
     val checks = if (total == 0) "CHECKS: N/A"
         else if (!summary.codeAcceptanceComplete) "CHECKS: $passed/$total PASS (LISTED ONLY)" else "CHECKS: $passed/$total PASS"

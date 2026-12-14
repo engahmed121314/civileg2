@@ -31,6 +31,12 @@ data class PriceRow(
     val description: String,
     val unit: BoqUnit,
     val price: Double,
+    /**
+     * The day this price was valid on, ISO `yyyy-MM-dd`. It is required, because a price with no date
+     * is a number someone will later use as if it were current. The table's [PriceTable.basis] stays
+     * what it always was - a month label for the reader - and is never read as the date.
+     */
+    val date: String,
     val section: String = "",
     val kind: String = ""
 ) {
@@ -46,6 +52,9 @@ data class PriceTable(
     val rows: List<PriceRow>
 ) {
     fun row(country: Country, no: Int): PriceRow? = rows.firstOrNull { it.country == country && it.no == no }
+
+    /** The currency the file states for [country], or empty when it states none. */
+    fun currencyFor(country: Country): String = currencies[country].orEmpty()
 
     fun forCountry(country: Country): List<PriceRow> = rows.filter { it.country == country }
 }
@@ -82,8 +91,12 @@ sealed class PriceChoice {
     /** Price it the way the imported recipe says. */
     object FromRecipe : PriceChoice()
 
-    /** The old BOQ rate, typed by the user for review. Never a default, never applied on its own. */
-    data class OldRate(val rate: Double) : PriceChoice()
+    /**
+     * The old BOQ rate, typed by the user for review. Never a default, never applied on its own, and
+     * never a bare number: it carries the currency, the region and the day it was priced, because a
+     * figure that cannot say when and where it applied is not a rate.
+     */
+    data class OldRate(val stamp: RateStamp) : PriceChoice()
 
     /** A single row the user picked out of the imported table themselves. */
     data class DirectRow(val no: Int) : PriceChoice()
@@ -135,6 +148,19 @@ sealed class PriceWaiting {
      * inventing a measurement, so the item stays unpriced until the source is corrected.
      */
     object SourceUnitConflict : PriceWaiting()
+
+    /**
+     * The price file states no currency for this row's country, so the row's number cannot become a
+     * rate. A currency is never assumed from the country: the file either says it or the row waits.
+     */
+    data class NoCurrency(val country: Country) : PriceWaiting()
+
+    /** The rate is stamped in another region. It does not price this project's row, and is not converted. */
+    data class RateRegionDiffers(val rateRegion: Country, val projectRegion: Country) : PriceWaiting()
+
+    /** A rate the user typed is missing one of its four values. */
+    data class IncompleteRate(val problem: RateProblem) : PriceWaiting()
+
 }
 
 /** A component that did resolve, kept so the screen and the export can show the make-up of a rate. */
@@ -151,18 +177,27 @@ data class ResolvedComponent(
     val contribution: Double get() = price * unitsPerItemUnit * count
 }
 
-/** The outcome for one item: a rate and its source, or a reason. */
+/** The outcome for one item: a rate with its three companions, or a reason. */
 data class PriceResolution(
     val source: PriceSource,
-    val unitRate: Double?,
+    /**
+     * The rate and the currency, region and date it was priced in, or null when the item is not
+     * priced. The four values are one object so no caller can take the number without the rest.
+     */
+    val stamp: RateStamp?,
     val waiting: PriceWaiting?,
     val components: List<ResolvedComponent> = emptyList(),
     val note: String = ""
 ) {
-    val priced: Boolean get() = unitRate != null
+    val unitRate: Double? get() = stamp?.value
+
+    val priced: Boolean get() = stamp != null
+
+    /** The currency the rate is in, so a total can never add two currencies together. */
+    val currency: String? get() = stamp?.currency
 
     init {
-        require((unitRate == null) == (waiting != null)) {
+        require((stamp == null) == (waiting != null)) {
             "A resolution is either priced or waiting, never both and never neither"
         }
     }
@@ -195,12 +230,7 @@ object BoqPricing {
         choice: PriceChoice
     ): PriceResolution = when (choice) {
         is PriceChoice.None -> unpriced(PriceWaiting.NoPriceChosen)
-        is PriceChoice.OldRate ->
-            if (choice.rate.isFinite() && choice.rate > 0.0) {
-                PriceResolution(PriceSource.OLD_RATE, choice.rate, null, note = "old BOQ rate, review only")
-            } else {
-                unpriced(PriceWaiting.NoPriceChosen)
-            }
+        is PriceChoice.OldRate -> oldRate(choice.stamp, country)
         is PriceChoice.DirectRow -> direct(item, country, table, choice.no, "")
         is PriceChoice.FromRecipe -> fromRecipe(item, country, table, recipe)
     }
@@ -213,6 +243,43 @@ object BoqPricing {
         normalize(table.basis) == normalize(set.basis)
 
     private fun normalize(text: String): String = text.trim().replace(Regex("\\s+"), " ")
+
+    /**
+     * The rate of one imported row with the three values that travel with it: the currency the file
+     * states for the row's country, the row's own country, and the day it was valid. Null when the
+     * file states no currency for that country, because a currency is not something to assume.
+     */
+    fun stampOf(table: PriceTable, row: PriceRow, source: String = table.name + " row " + row.no): RateStamp? {
+        val currency = table.currencyFor(row.country)
+        if (currency.isBlank()) return null
+        val accepted = RateStamp.of(row.price, currency, row.country, row.date, RateOrigin.IMPORTED, source)
+        return (accepted as? RateStampResult.Accepted)?.stamp
+    }
+
+    /**
+     * A rate the user typed from the old BOQ. It prices this project only when it was priced in this
+     * project's region, and only when all four of its values are there. Nothing is converted and
+     * nothing is filled in.
+     */
+    private fun oldRate(stamp: RateStamp, country: Country): PriceResolution = when {
+        stamp.region != country -> unpriced(
+            PriceWaiting.RateRegionDiffers(stamp.region, country),
+            note = "old BOQ rate, review only"
+        )
+        !stamp.valid -> unpriced(
+            PriceWaiting.IncompleteRate(problemOf(stamp)),
+            note = "old BOQ rate, review only"
+        )
+        else -> PriceResolution(PriceSource.OLD_RATE, stamp, null, note = "old BOQ rate, review only")
+    }
+
+    /** Which of the four values a typed rate is missing, so the screen can say which one. */
+    private fun problemOf(stamp: RateStamp): RateProblem = when {
+        !stamp.value.isFinite() || stamp.value <= 0.0 -> RateProblem.NO_VALUE
+        stamp.currency.isBlank() -> RateProblem.NO_CURRENCY
+        stamp.date.isBlank() -> RateProblem.NO_DATE
+        else -> RateProblem.BAD_DATE
+    }
 
     private fun unpriced(
         reason: PriceWaiting,
@@ -235,7 +302,8 @@ object BoqPricing {
         if (row.unit.code != item.unit.code) {
             return unpriced(PriceWaiting.UnitNotConvertible(item.unit.symbolEn, row.unit.symbolEn), note = note)
         }
-        return PriceResolution(PriceSource.DIRECT, row.price, null, note = note)
+        val stamp = stampOf(table, row) ?: return unpriced(PriceWaiting.NoCurrency(row.country), note = note)
+        return PriceResolution(PriceSource.DIRECT, stamp, null, note = note)
     }
 
     private fun fromRecipe(
@@ -259,12 +327,15 @@ object BoqPricing {
             if (row.unit.code != item.unit.code) {
                 return unpriced(PriceWaiting.UnitNotConvertible(item.unit.symbolEn, row.unit.symbolEn), note = recipe.note)
             }
-            return PriceResolution(PriceSource.DIRECT, row.price, null, note = recipe.note)
+            val stamp = stampOf(table, row)
+                ?: return unpriced(PriceWaiting.NoCurrency(row.country), note = recipe.note)
+            return PriceResolution(PriceSource.DIRECT, stamp, null, note = recipe.note)
         }
 
         // COMPOSITE: every component must resolve. One that does not stops the item, and the
         // components that did resolve are returned so the screen can show what is still missing.
         val resolved = mutableListOf<ResolvedComponent>()
+        val componentDates = mutableListOf<String>()
         for (component in recipe.components) {
             val row = table.row(country, component.no)
                 ?: return unpriced(PriceWaiting.ComponentMissing(component.no), resolved, recipe.note)
@@ -296,6 +367,7 @@ object BoqPricing {
                     PriceWaiting.NeedsParameter(plan.parameter ?: ParameterKind.THICKNESS_CM, row.description, row.no),
                     resolved, recipe.note
                 )
+            componentDates += row.date
             resolved += ResolvedComponent(
                 no = row.no,
                 description = row.description,
@@ -311,7 +383,26 @@ object BoqPricing {
         if (!rate.isFinite() || rate <= 0.0) {
             return unpriced(PriceWaiting.InvalidPrice(recipe.components.first().no), resolved, recipe.note)
         }
-        return PriceResolution(PriceSource.COMPOSITE, rate, null, resolved, recipe.note)
+        // A composite is a sum of rows, and its rows are normally priced on different days: labour one
+        // day, material another, plant on the invoice. The sum is stamped with the day its newest
+        // component was priced, which is the date of the newest evidence in it, and carries the range
+        // the rest of it reaches back over. What it never does is print one bare day as though every
+        // component had been priced on it: the range is part of the stamp and every surface prints it.
+        val dates = componentDates.distinct().sorted()
+        val currency = table.currencyFor(country)
+        if (currency.isBlank()) return unpriced(PriceWaiting.NoCurrency(country), resolved, recipe.note)
+        val stamp = RateStamp(
+            value = rate,
+            currency = currency,
+            region = country,
+            date = dates.last(),
+            origin = RateOrigin.IMPORTED,
+            source = recipe.components.joinToString("+") { it.no.toString() },
+            mixedDates = dates.size > 1,
+            pricedFrom = dates.first(),
+            componentCount = recipe.components.size
+        )
+        return PriceResolution(PriceSource.COMPOSITE, stamp, null, resolved, recipe.note)
     }
 }
 
@@ -325,26 +416,4 @@ data class BoqLine(
 
     /** Null when unpriced, so an unpriced line can never be summed as a zero. */
     val amount: Double? get() = resolution.unitRate?.let { it * quantity }
-}
-
-/** Totals over the priced lines only, with the unpriced count carried beside them. */
-data class BoqTotals(
-    val pricedSubtotal: Double,
-    val pricedCount: Int,
-    val unpricedCount: Int
-) {
-    val complete: Boolean get() = unpricedCount == 0 && pricedCount > 0
-}
-
-object BoqTotalsCalculator {
-    fun totals(lines: List<BoqLine>): BoqTotals {
-        var subtotal = 0.0
-        var priced = 0
-        var unpriced = 0
-        for (line in lines) {
-            val amount = line.amount
-            if (amount == null) unpriced++ else { subtotal += amount; priced++ }
-        }
-        return BoqTotals(subtotal, priced, unpriced)
-    }
 }

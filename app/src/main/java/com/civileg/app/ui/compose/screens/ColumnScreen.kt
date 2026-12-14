@@ -90,6 +90,7 @@ fun ColumnScreen(
 ) {
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsState()
+    val boqRows by viewModel.boqRows.collectAsState()
     val projects by projectViewModel.allProjects.observeAsState(emptyList())
     val errorMessage by viewModel.errorMessage.observeAsState()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -193,7 +194,7 @@ fun ColumnScreen(
             
             item(key = "column_dimensions") {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ValidatedNumberField(form, "width", uiState.width, stringResource(R.string.column_width_t_mm), { form.clear("width"); viewModel.updateInputs(width = it) }, Modifier.weight(1f))
+                    ValidatedNumberField(form, "width", uiState.width, stringResource(R.string.section_width_b_mm), { form.clear("width"); viewModel.updateInputs(width = it) }, Modifier.weight(1f))
                     ValidatedNumberField(form, "depth", uiState.depth, stringResource(R.string.column_depth_t_mm), { form.clear("depth"); viewModel.updateInputs(depth = it) }, Modifier.weight(1f))
                 }
             }
@@ -531,9 +532,6 @@ fun ColumnScreen(
                     )
                 }
 
-                val boqRows = runCatching {
-                    BoqEstimator.columnRows(result, solvedHeightM, "C1")
-                }.getOrDefault(emptyList())
                 if (boqRows.isNotEmpty()) {
                     item { BoqTableCard(boqRows, title = stringResource(R.string.column_boq_title)) }
                 }

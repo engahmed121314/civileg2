@@ -24,7 +24,7 @@ class SlabFlatCaseReproTest {
 
     private fun slab(type: CalculatorEngine.SlabType, code: DesignCode = DesignCode.ECP, live: Double = 3.0) =
         engine.designSlab(
-            lx = 6.0, ly = 6.0, deadLoad = 4.0, liveLoad = live,
+            lxM = 6.0, lyM = 6.0, deadLoad = 4.0, liveLoad = live,
             fcu = 30.0, fy = 360.0, ts = 220.0, preferredDiameter = 16,
             code = code, type = type,
             dropPanelThickness = 280.0, columnSize = 500.0, prestressForce = 1500.0

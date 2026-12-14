@@ -58,21 +58,45 @@ object BoqExport {
                 notes(row, arabic)
             )
         }
-        lines += listOf(
-            if (arabic) "الإجمالي" else "Subtotal",
-            "",
-            currency,
-            "",
-            "",
-            if (result.totals.pricedCount == 0) "" else money(result.totals.pricedSubtotal),
-            if (result.totals.complete) {
-                if (arabic) "مكتمل" else "Complete"
-            } else {
-                (if (arabic) "غير مكتمل: " else "Incomplete: ") +
-                    (if (arabic) "${result.totals.unpricedCount} بند" else "${result.totals.unpricedCount} items")
-            },
-            projectName
-        )
+        val totals = result.totals
+        val completion = if (totals.complete) {
+            if (arabic) "مكتمل" else "Complete"
+        } else {
+            (if (arabic) "غير مكتمل: " else "Incomplete: ") +
+                (if (arabic) "${totals.unpricedCount} بند" else "${totals.unpricedCount} items")
+        }
+        val combined = totals.combined
+        if (totals.block == null) {
+            lines += listOf(
+                if (arabic) "الإجمالي" else "Subtotal",
+                "",
+                totals.currency ?: currency,
+                "",
+                "",
+                if (totals.pricedCount == 0 || combined == null) "" else money(combined),
+                completion,
+                projectName
+            )
+        } else {
+            // Two currencies are two subtotals, and no combined total at all: adding them would put
+            // a figure on the page that is in no currency, which this page must never write.
+            for (subtotal in totals.subtotals) {
+                lines += listOf(
+                    if (arabic) "الإجمالي" else "Subtotal",
+                    "",
+                    subtotal.currency,
+                    "",
+                    "",
+                    money(subtotal.amount),
+                    if (arabic) "${subtotal.pricedCount} بند" else "${subtotal.pricedCount} items",
+                    ""
+                )
+            }
+            lines += listOf(
+                totals.block?.let { if (arabic) it.labelAr else it.labelEn }.orEmpty(),
+                "", "", "", "", "", completion, projectName
+            )
+        }
         val text = lines.joinToString("\r\n") { line -> line.joinToString(",") { escape(it) } }
         return "\uFEFF" + text + "\r\n"
     }
@@ -115,10 +139,19 @@ object BoqExport {
                     if (arabic) "الرقم المطلوب لا ينطبق على هذه الوحدة" else "the parameter does not fit this unit"
                 is PriceWaiting.SourceUnitConflict ->
                     if (arabic) "وحدة البند تخالف بيانه في المصدر" else "the item unit contradicts its own description in the source"
+                is PriceWaiting.NoCurrency ->
+                    if (arabic) "الملف لا يذكر عملة لهذا البلد" else "the file states no currency for this country"
+                is PriceWaiting.RateRegionDiffers ->
+                    if (arabic) "السعر مسعّر في ${waiting.rateRegion.labelAr}" else "the rate is priced in ${waiting.rateRegion.labelEn}"
+                is PriceWaiting.IncompleteRate ->
+                    if (arabic) waiting.problem.labelAr else waiting.problem.labelEn
             }
         }
+        // A composite prints the range it was priced over, from its stamp, so the file never carries a
+        // rate with a bare day that only one of its rows was priced on.
+        val range = row.resolution.stamp?.takeIf { it.mixedDates }?.dateLabel(arabic)
         val issue = row.item.dataIssue?.let { if (arabic) "خطأ في المصدر لم يُصحَّح" else "source defect, not corrected" }
-        return listOfNotNull(reason, issue).joinToString("; ")
+        return listOfNotNull(reason, range, issue).joinToString("; ")
     }
 
     /** Money always carries its two decimals, so a column of figures lines up and reads as money. */

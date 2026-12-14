@@ -24,6 +24,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.utils.LocaleHelper
 
 @HiltViewModel
 class ProjectViewModel @Inject constructor(
@@ -182,7 +183,7 @@ class ProjectViewModel @Inject constructor(
             } catch (e: Exception) {
                 e.printStackTrace()
                 withContext(Dispatchers.Main) {
-                    _errorMessage.value = "PDF export failed: ${e.message ?: "Unknown error"} / فشل تصدير PDF"
+                    _errorMessage.value = LocaleHelper.text("فشل تصدير PDF", "PDF export failed: ${e.message ?: "Unknown error"}")
                 }
             }
         }

@@ -58,6 +58,7 @@ import com.civileg.app.domain.boq.ParameterKind
 import com.civileg.app.domain.boq.PriceChoice
 import com.civileg.app.domain.boq.PriceSource
 import com.civileg.app.domain.boq.PriceWaiting
+import com.civileg.app.domain.boq.RateProblem
 import com.civileg.app.domain.boq.TradeSection
 import com.civileg.app.viewmodel.BoqWorkspaceViewModel
 import java.io.File
@@ -107,6 +108,9 @@ fun BoqWorkspaceContent(
 
     var rateDialogFor by remember { mutableStateOf<String?>(null) }
     var rowDialogFor by remember { mutableStateOf<String?>(null) }
+    // Why the last old rate was refused, kept while its dialog is open so the field can say which
+    // of the four values is missing instead of closing as if it had been accepted.
+    var oldRateProblem by remember { mutableStateOf<RateProblem?>(null) }
 
     Column(modifier = Modifier.fillMaxSize()) {
         LazyColumn(modifier = Modifier.weight(1f)) {
@@ -149,10 +153,16 @@ fun BoqWorkspaceContent(
                             onQuantity = { viewModel.setQuantity(row.item.id, it) },
                             onChoice = { choice ->
                                 when (choice) {
-                                    is PriceChoice.OldRate -> rateDialogFor = row.item.id
                                     is PriceChoice.DirectRow -> rowDialogFor = row.item.id
+                                    // The old rate is typed with its date, so it opens its own dialog
+                                    // instead of being chosen with a value alone.
+                                    is PriceChoice.OldRate -> Unit
                                     else -> viewModel.choosePrice(row.item.id, choice)
                                 }
+                            },
+                            onOldRate = {
+                                oldRateProblem = null
+                                rateDialogFor = row.item.id
                             },
                             onParameter = { componentNo, value ->
                                 viewModel.setParameter(row.item.id, componentNo, value)
@@ -178,12 +188,19 @@ fun BoqWorkspaceContent(
     }
 
     rateDialogFor?.let { itemId ->
-        NumberEntryDialog(
+        OldRateDialog(
             title = stringResource(R.string.boqws_price_old),
-            onDismiss = { rateDialogFor = null },
-            onConfirm = { value ->
-                viewModel.choosePrice(itemId, PriceChoice.OldRate(value))
+            currency = state.currency,
+            region = if (arabic) state.country.labelAr else state.country.labelEn,
+            problem = oldRateProblem?.let { if (arabic) it.labelAr else it.labelEn },
+            onDismiss = {
                 rateDialogFor = null
+                oldRateProblem = null
+            },
+            onConfirm = { value, date ->
+                val refused = viewModel.setOldRate(itemId, value, date)
+                oldRateProblem = refused
+                if (refused == null) rateDialogFor = null
             }
         )
     }
@@ -347,6 +364,7 @@ private fun ItemRow(
     arabic: Boolean,
     onQuantity: (Double?) -> Unit,
     onChoice: (PriceChoice) -> Unit,
+    onOldRate: () -> Unit,
     onParameter: (Int, Double?) -> Unit
 ) {
     var quantityText by remember(row.item.id, row.quantity) {
@@ -400,7 +418,7 @@ private fun ItemRow(
                     )
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.boqws_price_old), fontSize = 11.sp) },
-                        onClick = { onChoice(PriceChoice.OldRate(0.0)); menuOpen = false }
+                        onClick = { onOldRate(); menuOpen = false }
                     )
                 }
             }
@@ -426,6 +444,15 @@ private fun ItemRow(
             )
         }
 
+        // A composite whose rows were priced on different days says the range it was built over, on
+        // the row, rather than one day that only its newest component was priced on.
+        row.resolution.stamp?.takeIf { it.mixedDates }?.let { stamp ->
+            Text(
+                stamp.dateLabel(arabic),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
         reasonText(row, arabic)?.let {
             Text(it, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -474,35 +501,71 @@ private fun ItemRow(
 
 @Composable
 private fun TotalsBar(state: BoqWorkspaceViewModel.UiState, arabic: Boolean, onExport: () -> Unit) {
-    val workspace = state.workspace
-    val totals = workspace?.totals
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                stringResource(R.string.boqws_subtotal) + ": " +
-                    (totals?.let { if (it.pricedCount == 0) "-" else money(it.pricedSubtotal) } ?: "-") +
-                    " " + state.currency,
-                fontWeight = FontWeight.Bold,
-                fontSize = 13.sp
-            )
-            totals?.let {
-                Text(
-                    stringResource(R.string.boqws_count_priced, it.pricedCount) + " · " +
-                        stringResource(R.string.boqws_count_open, it.unpricedCount),
-                    fontSize = 10.sp
-                )
-            }
-        }
-        TextButton(onClick = onExport, enabled = workspace != null) {
+    // The same bar the build-up sheet prints, from the same totals: one subtotal per currency and a
+    // combined total only when there is one currency to print it in.
+    BoqTotalsBar(totals = state.workspace?.totals, arabic = arabic) {
+        TextButton(onClick = onExport, enabled = state.workspace != null) {
             Text(stringResource(R.string.boqws_export), fontSize = 12.sp)
         }
     }
+}
+
+/**
+ * The old BOQ rate, typed with the day it was priced. The region is the estimate's country and the
+ * currency its currency, both shown so the user can see what the number will be stamped with; a rate
+ * missing its value or its date is refused here and says which one is missing.
+ */
+@Composable
+private fun OldRateDialog(
+    title: String,
+    currency: String,
+    region: String,
+    problem: String?,
+    onDismiss: () -> Unit,
+    onConfirm: (Double?, String) -> Unit
+) {
+    var text by remember { mutableStateOf("") }
+    var date by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title, style = MaterialTheme.typography.titleSmall) },
+        text = {
+            Column {
+                Text(
+                    currency.ifBlank { "-" } + " · " + region,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(4.dp))
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    label = { Text(stringResource(R.string.boqws_price_value), style = MaterialTheme.typography.labelSmall) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(4.dp))
+                OutlinedTextField(
+                    value = date,
+                    onValueChange = { date = it },
+                    label = { Text(stringResource(R.string.boqws_price_old_date), style = MaterialTheme.typography.labelSmall) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                problem?.let {
+                    Spacer(Modifier.height(4.dp))
+                    Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(text.trim().replace(',', '.').toDoubleOrNull(), date.trim()) }) {
+                Text(stringResource(R.string.boqws_choose_price))
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.boqws_clear)) } }
+    )
 }
 
 @Composable
@@ -561,6 +624,12 @@ private fun reasonText(row: BoqRow, arabic: Boolean): String? = when (val waitin
         if (arabic) "الرقم لا ينطبق على هذه الوحدة" else "the parameter does not fit this unit"
     is PriceWaiting.SourceUnitConflict ->
         if (arabic) "وحدة البند تخالف بيانه في المصدر" else "the item unit contradicts its description"
+    is PriceWaiting.NoCurrency ->
+        if (arabic) "الملف لا يذكر عملة لهذا البلد" else "the file states no currency for this country"
+    is PriceWaiting.RateRegionDiffers ->
+        if (arabic) "السعر مسعّر في ${waiting.rateRegion.labelAr}" else "the rate is priced in ${waiting.rateRegion.labelEn}"
+    is PriceWaiting.IncompleteRate ->
+        if (arabic) waiting.problem.labelAr else waiting.problem.labelEn
 }
 
 private fun trimNumber(value: Double): String =

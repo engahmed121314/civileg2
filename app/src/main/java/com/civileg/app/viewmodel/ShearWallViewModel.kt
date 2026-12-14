@@ -15,6 +15,8 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.io.File
 import javax.inject.Inject
+import com.civileg.app.utils.LocaleHelper
+import kotlinx.coroutines.withContext
 
 data class ShearWallUiState(
     // Wall type & shape
@@ -112,9 +114,11 @@ internal fun shearWallPdfResults(state: ShearWallUiState, res: ShearWallResult):
             state.wallType == WallType.ORDINARY -> resultsMap["Boundary Element"] = "n/a (ordinary wall)"
     }
     resultsMap["Concrete/Story"] = "${"%.3f".format(res.concreteVolumePerStory)} m³"
-    // The engine lays out minimum steel; it never designs a bar schedule. The row says so every time, because
-    // that basis does not depend on which other inputs were left blank.
-    resultsMap["Steel/Story"] = "${"%.1f".format(res.steelWeightPerStory)} kg (indicative bar layout, not designed bars)"
+    // The weight follows the bars the engine selected, and those bars are designed where the wall is designed:
+    // the tension-side vertical row above is a design against Mu, and the callout on the sheet is its outcome.
+    // So the row carries no "indicative" qualifier. Where the engine did not design, the verdict row already
+    // prints PRELIMINARY, which is where that caveat belongs.
+    resultsMap["Steel/Story"] = "${"%.1f".format(res.steelWeightPerStory)} kg"
     resultsMap["Utilization"] = if (res.utilizationRatio.isNaN()) "n/a" else "${(res.utilizationRatio * 100).toInt()}%"
     // Rows that exist for one code only are shown for that code only (the hu/bw thickness row is ECP-only in the engine).
     if (state.designCode == "ECP") {
@@ -275,7 +279,7 @@ class ShearWallViewModel @Inject constructor(
         val fyvN = req("fyv", state.fyv).also { if (it == null) missing.add("fyv") }
         val coverN = req("cover", state.clearCover).also { if (it == null) missing.add("Clear cover") }
         if (missing.isNotEmpty()) {
-            _uiState.update { it.copy(errors = listOf("Not calculated. Enter a number for: " + missing.joinToString(", ") + " / لم يتم الحساب، أدخل قيمة لكل من الحقول المذكورة")) }
+            _uiState.update { it.copy(errors = listOf(LocaleHelper.text("لم يتم الحساب، أدخل قيمة لكل من: " + missing.joinToString(", "), "Not calculated. Enter a number for: " + missing.joinToString(", ")))) }
             return
         }
         val wallLen = wallLenN!!; val wallThk = wallThkN!!; val axial = axialN!!; val shear = shearN!!; val moment = momentN!!
@@ -304,7 +308,7 @@ class ShearWallViewModel @Inject constructor(
 
         // Pu is entered as compression. A wall in net tension is outside this page, so it says so here instead of failing in a guard.
         if (axial < 0.0) {
-            _uiState.update { it.copy(errors = listOf("Pu is entered as a compression force (zero or more). A wall in net tension is outside this page and is not calculated. / القوة المحورية تدخل كضغط (صفر أو أكثر)، والحائط المعرض لشد صافٍ خارج نطاق هذه الصفحة ولم يتم حسابه")) }
+            _uiState.update { it.copy(errors = listOf(LocaleHelper.text("القوة المحورية تدخل كضغط (صفر أو أكثر)، والحائط المعرض لشد صافٍ خارج نطاق هذه الصفحة ولم يتم حسابه", "Pu is entered as a compression force (zero or more). A wall in net tension is outside this page and is not calculated."))) }
             return
         }
 
@@ -370,7 +374,7 @@ class ShearWallViewModel @Inject constructor(
                 }
                 val designer = CalculationFactory.getShearWallDesign(domainCode)
 
-                val result = designer.designWall(input)
+                val result = withContext(Dispatchers.Default) { designer.designWall(input) }
                 lastInput = input
                 _uiState.update { it.copy(result = result, resultInput = input, calcSnapshot = state.copy(result = null, resultInput = null, calcSnapshot = null, isLoading = false, isExporting = false, errors = emptyList()), isLoading = false, errors = emptyList()) }
             } catch (e: Exception) {
@@ -406,11 +410,11 @@ class ShearWallViewModel @Inject constructor(
     private fun blockIfStale(): Boolean {
         val st = _uiState.value
         if (st.result == null || st.calcSnapshot == null) {
-            _uiState.update { it.copy(errors = listOf("Nothing to export: calculate first / لا يوجد ما يمكن تصديره، احسب أولاً")) }
+            _uiState.update { it.copy(errors = listOf(LocaleHelper.text("لا يوجد ما يمكن تصديره، احسب أولاً", "Nothing to export: calculate first"))) }
             return true
         }
         if (st.inputsChanged()) {
-            _uiState.update { it.copy(errors = listOf("Inputs changed since the last calculation: recalculate before exporting / تغيرت المدخلات، أعد الحساب قبل التصدير")) }
+            _uiState.update { it.copy(errors = listOf(LocaleHelper.text("تغيرت المدخلات، أعد الحساب قبل التصدير", "Inputs changed since the last calculation: recalculate before exporting"))) }
             return true
         }
         return false
@@ -476,7 +480,7 @@ class ShearWallViewModel @Inject constructor(
                 }
             } catch (e: Throwable) {
                 kotlinx.coroutines.withContext(Dispatchers.Main) {
-                    _uiState.update { it.copy(isExporting = false, errors = listOf("PDF Error: ${e.message}")) }
+                    _uiState.update { it.copy(isExporting = false, errors = listOf(LocaleHelper.errorText("فشل تصدير PDF: ", "PDF export failed: ", e.message))) }
                     onComplete(null)
                 }
             }
@@ -493,7 +497,7 @@ class ShearWallViewModel @Inject constructor(
             try {
                 repository.saveShearWallDesign(projectId, name, res)
             } catch (e: Exception) {
-                _uiState.update { it.copy(errors = listOf("Save failed / فشل الحفظ: ${e.message}")) }
+                _uiState.update { it.copy(errors = listOf(LocaleHelper.errorText("فشل الحفظ: ", "Save failed: ", e.message))) }
             }
         }
     }

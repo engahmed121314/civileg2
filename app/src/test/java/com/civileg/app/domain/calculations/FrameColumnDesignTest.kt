@@ -223,8 +223,8 @@ class FrameColumnDesignTest {
         assertTrue(r.warnings.any { it.contains("Table 6-8") })
         // The route the code offers past the limit is named, with what it requires, and no number is offered for it:
         // this page computes no relief, so a number here would be a relief presented as taken.
-        val relaxation = r.warnings.single { it.contains("6-4-5-ب") }
-        assertTrue(relaxation.contains("Table 6-9-أ"))
+        val relaxation = r.warnings.single { it.contains("6-4-5-b") }
+        assertTrue(relaxation.contains("Table 6-9-a"))
         assertTrue(relaxation.contains("primary moments from external loads"))
         assertTrue(relaxation.contains("e/t not above 0.05"))
         assertTrue(relaxation.contains("Pu,applied/Pu"))
@@ -243,7 +243,7 @@ class FrameColumnDesignTest {
         val r = FrameColumnDesigner.design(
             member, nodes(), env, slenderness(SlendernessClass.NotPermitted, lambda = 34.0), DesignCode.ACI, ColumnBracing.Braced
         )!!
-        assertTrue(r.warnings.none { it.contains("6-4-5-ب") })
+        assertTrue(r.warnings.none { it.contains("6-4-5-b") })
     }
 
     @Test
@@ -289,7 +289,10 @@ class FrameColumnDesignTest {
         )
         assertNotNull(col)
         assertFalse(col!!.isSafe)
-        assertTrue(col.warnings.any { it.contains("tension") })
+        // Was `col.warnings.any { it.contains("tension") }`: `warnings` is now the Arabic display list the card prints,
+        // and the English twin lives in `warningsEn` for the sheet.
+        assertTrue(col.warningsEn.any { it.contains("tension") })
+        assertTrue("the card side is Arabic: '${col.warnings}'", col.warnings.any { it.contains("شد") })
         assertEquals("1.2DL + 1.0WL", col.governingCombination)
     }
 
@@ -311,7 +314,8 @@ class FrameColumnDesignTest {
             "the largest shear is on a tension pair and was never assessed, so the column cannot pass",
             !col!!.isSafe
         )
-        assertTrue(col.warnings.any { it.contains("shear is not assessed") })
+        // Was `col.warnings.any { it.contains("shear is not assessed") }`: the English text moved to warningsEn.
+        assertTrue(col.warningsEn.any { it.contains("shear is not assessed") })
     }
 
     // ── 4b. An inclined column runs the same method and keeps the envelope's shear ────────────────────────────
@@ -491,7 +495,21 @@ class FrameColumnDesignTest {
         val vcKn = 0.12 * sqrt(30.0 / 1.5) * deltaC * 400.0 * d / 1000.0
         assertTrue("stirrups now add to the capacity: ${col.shearCapacityKn} must be above $vcKn",
             col.shearCapacityKn > vcKn + 1.0)
-        assertTrue("the minimum of Eq 4-40 must be named", col.codeNotes.any { it.contains("Eq 4-40") })
+        // The engine used to name the beam chapter's minimum here - max(0.4/420, 0.0010) x 400 = 0.40 mm2/mm, cited to
+        // Eq 4-40 and 4-2-2-1-6. A column is not governed by that item, so the notes now carry 6-4-7's two detailing
+        // rules and name the volume minimum the print does not let us compute. The old number stays so the change reads
+        // as deliberate in the diff rather than as a number that quietly disappeared.
+        val removedBeamMinimumMm2PerMm = 0.0010 * 400.0
+        assertFalse("the beam item must not be cited on a column: ${col.codeNotes}",
+            col.codeNotes.any { it.contains("Eq 4-40") || it.contains("4-2-2-1-6") })
+        assertTrue("the 6-4-7 link diameter rule must be named: ${col.codeNotes}",
+            col.codeNotes.any { it.contains("minimum link diameter") && it.contains("6-4-7") })
+        assertTrue("the 6-4-7 link spacing rule must be named: ${col.codeNotes}",
+            col.codeNotes.any { it.contains("maximum link spacing") && it.contains("6-4-7") })
+        assertTrue("the volume minimum must be named as not computed, not as absent: ${col.codeNotes}",
+            col.codeNotes.any { it.contains("0.25%") && it.contains("not computed yet") })
+        assertTrue("the removed minimum was $removedBeamMinimumMm2PerMm mm2/mm and must not still print: ${col.codeNotes}",
+            col.codeNotes.none { it.contains("minimum A_st/s") })
         assertTrue("the reinforcement requirement must be named", col.codeNotes.any { it.contains("Eq 4-34") })
         assertTrue(col.isSafe)
     }
@@ -540,7 +558,8 @@ class FrameColumnDesignTest {
         assertEquals(30.72, unbracedMinor.maddOutOfPlaneKnM, 0.01)
         assertEquals(ColumnBracing.Unbraced, unbracedMinor.outOfPlaneBracing)
         assertEquals(ColumnBracing.Braced, unbracedMinor.inPlaneBracing)
-        assertTrue(unbracedMinor.warnings.any { it.contains("Table 6-7") })
+        // Was `unbracedMinor.warnings.any { it.contains("Table 6-7") }`: same move, English to warningsEn.
+        assertTrue(unbracedMinor.warningsEn.any { it.contains("Table 6-7") })
         assertFalse("a slender minor axis may not leave a green card", unbracedMinor.isSafe)
         assertEquals("the in-plane design moment is not the minor-axis one", unbracedMinor.maddKnM, 0.0, 1e-9)
 
@@ -566,10 +585,22 @@ class FrameColumnDesignTest {
         assertFalse("but an unevaluated direction is not a passed one", col.outOfPlaneEvaluated)
         assertFalse(col.isSafe)
         assertTrue(
-            "the reason names the missing input",
-            col.warnings.any { it.contains("He_b is not entered") }
+            "the sheet's English twin names the missing input",
+            col.warningsEn.any { it.contains("no out-of-plane buckling length is entered") }
+        )
+        // The card side is Arabic, and it states the gap rather than sending the engineer to a field this page does not
+        // offer: was `col.warnings.any { it.contains("He_b is not entered") }`, and the old English sentence ended
+        // "Enter its out-of-plane effective length to complete the check", which is an instruction the page cannot honour.
+        assertTrue("the card side is Arabic: '${col.warnings}'", col.warnings.any { it.contains("لم يُقيَّم") })
+        assertFalse(
+            "no imperative on either side: '${col.warnings}' / '${col.warningsEn}'",
+            (col.warnings + col.warningsEn).any { it.contains("Enter") || it.contains("أدخل") }
         )
         assertEquals(0.0, col.lambdaOutOfPlane, 1e-9)
+        // The axial row states what failed against which limit: e = M / N = 40000 / 800 = 50 mm, e_min = 0.05 x 300 with
+        // a 20 mm floor = 20 mm (Eq 4-11 / 4-12-a domain).
+        assertEquals(50.0, col.axialEccentricityMm, 1e-6)
+        assertEquals(20.0, col.axialEccentricityLimitMm, 1e-9)
     }
 
     @Test

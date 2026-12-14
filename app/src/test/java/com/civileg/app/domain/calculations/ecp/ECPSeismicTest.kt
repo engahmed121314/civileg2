@@ -279,11 +279,13 @@ class ECPSeismicTest {
     }
 
     @Test
-    fun `table84_dampingFactorsEnterNoNumberAndTheResultSaysSo`() {
+    fun `table84_dampingFactorsAndWhereEtaActuallyEntersTheResult`() {
         // ECP 201 Table 8-4 (eta and eta_v by structural system) is attached to the ELASTIC spectra: eta to the
-        // horizontal Se (Eqs. 8-2 to 8-5) and eta_v to the vertical Sve (Eqs. 8-6 to 8-9). The base shear comes from
-        // the design spectrum Sd (Eqs. 8-11 to 8-14), which carries no damping factor, so the result must say that
-        // rather than leave the table out silently.
+        // horizontal Se (Eqs. 8-2 to 8-5) and eta_v to the vertical Sve (8-4-2-3, Eqs. 8-6 to 8-9). The base shear
+        // comes from the design spectrum Sd (Eqs. 8-11 to 8-14), which carries no damping factor - but the page DOES
+        // compute Se, at the elastic upper bound on ds, so the note has to say eta enters there and not claim the
+        // factor is unused. This test pins the corrected sentence: the three quantities that exclude eta, the one
+        // number that carries it, and the reason it cannot change ds.
         val result = ECPSeismic(ct = 0.075, storeys = 5, meetsLimitedDuctilityDetailing = false)
             .calculateBaseShear(5000.0, SeismicZone.ZONE_3, SoilType.C, 1.0, 5.0, 15.0)
         val note = result.warningsEn.orEmpty().joinToString(" ")
@@ -292,10 +294,32 @@ class ECPSeismicTest {
         assertTrue("says the design spectrum carries no damping factor", note.contains("no damping factor"))
         assertTrue("names the elastic horizontal equations", note.contains("8-2 to 8-5"))
         assertTrue("names the vertical equations", note.contains("8-6 to 8-9"))
-        assertTrue("says neither elastic spectrum is computed", note.contains("neither elastic spectrum"))
+        assertTrue("says eta enters the elastic bound on ds", note.contains("elastic upper bound"))
+        assertTrue("names eta's value for this system", note.contains("eta = 1.00"))
+        assertTrue("says the bound cannot govern", note.contains("cannot govern"))
+        assertTrue("says Sve and eta_v are not computed", note.contains("are not computed"))
+        assertFalse(
+            "does not claim the page computes no elastic spectrum, because it computes Se",
+            note.contains("neither elastic spectrum")
+        )
         assertFalse("no verdict word", note.contains("safe") || note.contains("allowed"))
         // Nothing about the numbers changes: the same building on the design spectrum gives the same V.
         assertEquals(289.410246, result.baseShear, 0.001)
+    }
+
+    @Test
+    fun `theElasticBoundTheNoteDescribesIsTheOneTheEngineApplies`() {
+        // The note now says eta enters the elastic bound on ds. That is only true if the bound is computed from Se
+        // with the system's eta, so the claim is pinned to the arithmetic rather than to the wording: welded steel
+        // (eta 1.20) must give a bound 1.20 times the reinforced concrete one on the same building.
+        fun boundFor(system: SeismicStructuralSystem): Double = ECPSeismic(
+            ct = 0.075, storeys = 5, meetsLimitedDuctilityDetailing = false,
+            spectrumType = SeismicSpectrumType.TYPE_1, structuralSystem = system
+        ).calculateBaseShear(5000.0, SeismicZone.ZONE_3, SoilType.C, 1.0, 5.0, 15.0).roofElasticDisplacementMm
+
+        val rc = boundFor(SeismicStructuralSystem.REINFORCED_CONCRETE)
+        val steel = boundFor(SeismicStructuralSystem.WELDED_STEEL)
+        assertEquals(1.20, steel / rc, 1e-9)
     }
 
     @Test
@@ -484,6 +508,8 @@ class ECPSeismicTest {
         // Golden example: delta = 0.03345 x 9.81 x (1.0091/2pi)^2 = 8.46 mm.
         // The H/500 comparison that used to be asserted here is gone: no held clause states a total roof
         // displacement limit, so the estimate is reported alone, with no allowable drift, no ratio and no verdict.
+        // The chain of 8-7-4 (ds = 0.7 R dc and its elastic-spectrum upper bound) is reported from here on; the
+        // storey drifts need the storey levels and come from assessStoreyDrift, exercised in ECPStoreyDriftTest.
         val result = seismic.calculateBaseShear(
             28768.0, SeismicZone.ZONE_2, SoilType.D, 1.0, 5.0, 32.0
         )
@@ -492,9 +518,10 @@ class ECPSeismicTest {
         assertEquals(0.0, result.allowableDrift, 0.0)
         assertEquals(0.0, result.driftRatio, 0.0)
         assertFalse("no drift is assessed on this page", result.driftAssessed)
+        assertFalse("and the roof estimate carries no pass flag", result.driftIsSafe)
         assertTrue(
-            "the note must name the equations a real interstorey check follows",
-            result.warnings.any { it.contains("8-30") && it.contains("8-31") }
+            "the note must name the chain the displacement now follows and its upper bound",
+            result.warnings.any { it.contains("8-25") && it.contains("8-4-2-2") }
         )
     }
 }

@@ -80,7 +80,9 @@ class ECPPileFoundation : PileFoundationDesign {
         InputGuard.notNull("soilType", input.soilType)
 
         val warnings = mutableListOf<String>()
-        warnings.addAll(com.civileg.app.domain.pileSpacingWarnings(input))  // PILE-SPACING-1: the design reference
+        // The kind of each line above, recorded where the line is written. See PileWarnings.
+        val warningKinds = com.civileg.app.domain.PileWarnings(warnings)
+        warningKinds.addAll(com.civileg.app.domain.pileSpacingWarnings(input), com.civileg.app.domain.PileWarningKind.BUILDING)  // PILE-SPACING-1: the design reference
         val codeNotes = mutableListOf<String>()
 
         // Validate minimum diameter
@@ -91,7 +93,7 @@ class ECPPileFoundation : PileFoundationDesign {
             PileType.CFA -> MIN_DIAMETER_BORED
         }
         if (input.pileDiameter < minDia) {
-            warnings.add("Pile diameter ${input.pileDiameter}mm < min ${minDia}mm for ${input.pileType.displayName}")
+            warningKinds.add("Pile diameter ${input.pileDiameter}mm < min ${minDia}mm for ${input.pileType.displayName}", com.civileg.app.domain.PileWarningKind.BUILDING)
         }
 
         // 1. Single pile capacity
@@ -135,15 +137,11 @@ class ECPPileFoundation : PileFoundationDesign {
             eccentricityY = input.eccentricityY
         )
         val capResult = designPileCap(capInput)
-        // PILE-CHK-3: designPileCap keeps its warnings in a local list that PileCapResult does not carry, so a numeric pile
-        // punching failure is stated here, where the page and the report read warnings, and not only on the cap row.
-        if (capResult.pilePunchingRefusal == null && !capResult.pilePunchingOk) warnings.add(
-            "Pile punching %.2f > %.2f MPa (ECP 203 4-2-2-3)".format(capResult.pilePunchingStress, capResult.pilePunchingCapacity))
 
         // 5. Lateral capacity (FHWA GEC-9 6.5)
         val lateralResult = calculateLateralCapacity(input) as com.civileg.app.domain.calculations.base.LateralLoadResult
         // PILE-LAT-1: the method's conditions and where this page leaves them, printed with the result
-        if (lateralResult.computed) warnings.add(com.civileg.app.domain.PILE_LATERAL_GEC9_METHOD_LIMITS)
+        if (lateralResult.computed) warningKinds.add(com.civileg.app.domain.PILE_LATERAL_GEC9_METHOD_LIMITS, com.civileg.app.domain.PileWarningKind.EXPLANATION)
 
         // 6. Negative skin friction (PILE-NSF-3: the design uses the same basis object the page prints)
         val dragload = dragloadBasis(input)
@@ -212,13 +210,13 @@ class ECPPileFoundation : PileFoundationDesign {
                     "The shaft now needs steel above the minimum where the flat factors needed none."
             }
             codeNotes.add(
-                "Shaft material factors raised for the low eccentricity: gamma_c = %.3f, gamma_s = %.3f (1.5 and 1.15 x the brace %.4f of ECP 203-2025 3-2-1-2 case (ب), Eq 3-16-a/b); the demand eccentricity is floored at e/t = 0.05 with t the pile diameter, and the shear factors stay flat. %s".format(
+                "Shaft material factors raised for the low eccentricity: gamma_c = %.3f, gamma_s = %.3f (1.5 and 1.15 x the brace %.4f of ECP 203-2025 3-2-1-2 case (b), Eq 3-16-a/b); the demand eccentricity is floored at e/t = 0.05 with t the pile diameter, and the shear factors stay flat. %s".format(
                     1.5 * pileReinforcement.gammaBrace, 1.15 * pileReinforcement.gammaBrace, pileReinforcement.gammaBrace, costText
                 )
             )
         } else {
             codeNotes.add(
-                "Shaft material factors flat at gamma_c = 1.5, gamma_s = 1.15: the eccentricity brace of ECP 203-2025 3-2-1-2 case (ب) (Eq 3-16-a/b) is 1.0 for this pile (e/t at least 0.5, or no axial load); the shear factors stay flat"
+                "Shaft material factors flat at gamma_c = 1.5, gamma_s = 1.15: the eccentricity brace of ECP 203-2025 3-2-1-2 case (b) (Eq 3-16-a/b) is 1.0 for this pile (e/t at least 0.5, or no axial load); the shear factors stay flat"
             )
         }
 
@@ -238,15 +236,16 @@ class ECPPileFoundation : PileFoundationDesign {
         // (no end bearing in tension; the same shaft model the compression capacity uses).
         val allowableUpliftPerPile = capacityResult.shaftResistance / input.effectiveSafetyFactor
         val upliftUtil = if (minPileLoad < 0.0 && allowableUpliftPerPile > 0.0) -minPileLoad / allowableUpliftPerPile else 0.0
-        if (minPileLoad < 0.0) warnings.add(
-            "Pile ${pileLoads.minIndex + 1} is in tension under the applied moment: uplift demand %.1f kN against the shaft-only allowable %.1f kN (no end bearing in tension)".format(-minPileLoad, allowableUpliftPerPile)
-        )
+        if (minPileLoad < 0.0) warningKinds.add(
+            "Pile ${pileLoads.minIndex + 1} is in tension under the applied moment: uplift demand %.1f kN against the shaft-only allowable %.1f kN (no end bearing in tension)".format(-minPileLoad, allowableUpliftPerPile),
+            com.civileg.app.domain.PileWarningKind.BUILDING
+    )
         // PILE-02: missing inputs are plain prompts and keep the page out of SAFE (no label, no fake number).
         val inputPrompts = com.civileg.app.domain.pileInputPrompts(input)
-        warnings.addAll(inputPrompts)
+        warningKinds.addAll(inputPrompts, com.civileg.app.domain.PileWarningKind.EXPLANATION)
         // PILE-SET-1: a settlement check that did not run is named once, with the reason, and keeps the page out of
         // SAFE. Without it a rock socket read SAFE with no settlement row and no note: green and silent.
-        pileSettlementNotRunLine(settlementResult)?.let { warnings.add(it) }
+        pileSettlementNotRunLine(settlementResult)?.let { warningKinds.add(it, com.civileg.app.domain.PileWarningKind.EXPLANATION) }
         // PILE-CONC-1: the design reference, Qall(pile) = A_pile x F_co, F_co 4.0 N/mm2 (lower bound of 4.0 to 5.0)
         val concreteUtil = com.civileg.app.domain.pileConcreteWorkingUtil(input.pileDiameter, axialDemandPerPile)
         val settlementUtil = if (settlementResult.computed && settlementResult.allowableSettlement > 0.0)
@@ -257,8 +256,8 @@ class ECPPileFoundation : PileFoundationDesign {
         // says why, and says the threshold is the app's.
         val capModelNA = com.civileg.app.domain.pileCapNeedsStrutTie(input)
         if (capModelNA) {
-            warnings.add(com.civileg.app.domain.PILE_CAP_STRUT_TIE_NOTE)
-            warnings.add(com.civileg.app.domain.PILE_CAP_APP_RULE_NOTE)
+            warningKinds.add(com.civileg.app.domain.PILE_CAP_STRUT_TIE_NOTE, com.civileg.app.domain.PileWarningKind.EXPLANATION)
+            warningKinds.add(com.civileg.app.domain.PILE_CAP_APP_RULE_NOTE, com.civileg.app.domain.PileWarningKind.EXPLANATION)
         }
         val punchingUtil = if (capModelNA || capResult.punchingShearCapacity <= 0.0) 0.0 else
             capResult.punchingShearStress / capResult.punchingShearCapacity
@@ -272,10 +271,11 @@ class ECPPileFoundation : PileFoundationDesign {
         // The pile steel check has a real ratio when the demand exceeds the maximum: demand / maximum area.
         val steelUtil = if (pileReinforcement.isSafe) 0.0 else
             maxOf(1.0, pileReinforcement.requiredLongitudinalArea / (MAX_LONGITUDINAL_RATIO * Math.PI * input.pileDiameter * input.pileDiameter / 4.0))
-        if (!pileReinforcement.isSafe) warnings.add(
+        if (!pileReinforcement.isSafe) warningKinds.add(
             "Pile longitudinal steel: the demand is %.0f mm2 (%.2f%% of the gross section) against the maximum ratio of %.1f%%; the pile cannot be reinforced within the limit, increase the pile diameter or the concrete strength".format(
-                pileReinforcement.requiredLongitudinalArea, 100.0 * pileReinforcement.requiredLongitudinalArea / (Math.PI * input.pileDiameter * input.pileDiameter / 4.0), MAX_LONGITUDINAL_RATIO * 100.0)
-        )
+                pileReinforcement.requiredLongitudinalArea, 100.0 * pileReinforcement.requiredLongitudinalArea / (Math.PI * input.pileDiameter * input.pileDiameter / 4.0), MAX_LONGITUDINAL_RATIO * 100.0),
+            com.civileg.app.domain.PileWarningKind.BUILDING
+    )
         codeNotes.add("Pile longitudinal ratio limits: 0.5%% minimum and 4.0%% maximum of the gross section, both app values - the code gives no pile percentage. The minimum carries no located ECP 203-2025 clause; the maximum is the app's rule borrowed from the column maximum (6-4-7 (b)). The shaft is designed for the bending moment of %.1f kN.m per pile".format(maxMomentOnPile))
 
         val utilizationRatio = maxOf(axialUtil, upliftUtil, settlementUtil, punchingUtil, beamShearUtil, lateralUtil, steelUtil, concreteUtil)
@@ -290,8 +290,8 @@ class ECPPileFoundation : PileFoundationDesign {
         val isSafe = settlementResult.computed && utilizationRatio <= 1.0 && inputPrompts.isEmpty() && !capModelNA &&
             pileReinforcement.isSafe && !capResult.flexureOverReinforced && capResult.pilePunchingOk &&
             !com.civileg.app.domain.pileSpacingBlocksSafety(input)
-        if (capResult.flexureOverReinforced && !capModelNA) warnings.add(
-            "Cap flexure: still over-reinforced at the 2500 mm thickness limit; the section cannot be reinforced within the singly-reinforced limit. No cap steel is issued - increase the cap thickness or the concrete strength.")
+        if (capResult.flexureOverReinforced && !capModelNA) warningKinds.add(
+            "Cap flexure: still over-reinforced at the 2500 mm thickness limit; the section cannot be reinforced within the singly-reinforced limit. No cap steel is issued - increase the cap thickness or the concrete strength.", com.civileg.app.domain.PileWarningKind.BUILDING)
         val governingCheck = listOf(
             "axial capacity (governing pile + dragload)" to axialUtil,
             "pile uplift (tension)" to upliftUtil,
@@ -335,11 +335,11 @@ class ECPPileFoundation : PileFoundationDesign {
             // The warning now carries the product and the basis of each factor. It is the only surface that
             // does: no drawing renderer prints DrawingResultSummary.codeNotes, so the sheet shows the dragload
             // only inside its axial row.
-            dragload?.let { warnings.add(it.describe("Negative skin friction (dragload)")) }
+            dragload?.let { warningKinds.add(it.describe("Negative skin friction (dragload)"), com.civileg.app.domain.PileWarningKind.BUILDING) }
         } else {
             // PILE-NSF-6: a zero dragload that was decided is said out loud; a missing depth is a prompt.
             // One list only: the sheet prints warnings + codeNotes, so adding it to both would print it twice.
-            settlingLayerDecisionNote(input)?.let { warnings.add(it) }
+            settlingLayerDecisionNote(input)?.let { warningKinds.add(it, com.civileg.app.domain.PileWarningKind.EXPLANATION) }
         }
 
         return PileDesignResult(
@@ -369,6 +369,9 @@ class ECPPileFoundation : PileFoundationDesign {
             governingPileUtilisation = axialUtil,
             upliftPileLoadKn = if (minPileLoad < 0.0) minPileLoad else 0.0,
             warnings = warnings,
+            warningKinds = warningKinds.kinds(),
+            pileSpacingMm = input.spacing * input.pileDiameter,
+            pilePattern = input.pileGroupPattern,
             codeNotes = codeNotes
         )
     }
@@ -483,7 +486,12 @@ class ECPPileFoundation : PileFoundationDesign {
         InputGuard.positive("pileSpacing", input.pileSpacing)
         InputGuard.nonNegative("axialLoad", input.axialLoad)
 
-        val warnings = mutableListOf<String>()
+        // One list, and it is the one PileCapResult carries and the page prints. The cap's failure sentences used
+        // to go into a second local list that was never returned, so a cap that failed a check printed red rows
+        // and no sentence saying which check failed or by how much.
+        val notes = mutableListOf<String>()
+        // The kinds of the lines above, recorded where they are written and carried on the cap result beside them.
+        val capWarningKinds = com.civileg.app.domain.PileWarnings(notes)
 
         val n = input.numberOfPiles
         val Dp = input.pileDiameter
@@ -516,9 +524,8 @@ class ECPPileFoundation : PileFoundationDesign {
         val totalMx = input.momentX * lf + pu * input.eccentricityY
         val totalMy = input.momentY * lf + pu * input.eccentricityX
         val reactions = PileCapStatics.reactions(layout, pu, totalMx, totalMy)
-        layout.note?.let { warnings.add(it) }
-        if (PileCapStatics.hasUplift(reactions)) warnings.add("A pile reaction is negative (uplift); it is left out of the section moments and shears")
-        val notes = mutableListOf<String>()
+        layout.note?.let { notes.add(it) }
+        if (PileCapStatics.hasUplift(reactions)) notes.add("A pile reaction is negative (uplift); it is left out of the section moments and shears")
         notes.add("Loads are service loads factored by $lf, the upper bound of 1.4D + 1.6L (no dead/live split is input)")
         notes.add("Deep-beam (strut-and-tie) model: ECP 203-2025 6-7-2-4 permits a pile cap to be designed by a strut-and-tie (space-truss) model (6-7-2-4-1, 6-7-2-4-3); where pile centres are more than 3 pile diameters apart the main tie steel is spread over 1.5 pile diameters about each pile axis (6-7-2-4-2). This page does not implement strut-and-tie, so it applies an app rule of its own, with no ECP cite: " +
             (if (spacing > 3.0 * Dp) "the spacing here is %.1f diameters, above 3, so the beam-shear and flexure checks below apply".format(spacing / Dp)
@@ -598,12 +605,12 @@ class ECPPileFoundation : PileFoundationDesign {
         notes.add("Cap thickness satisfies ECP 203-2025 6-7-1 item 5: not less than 400 mm and not less than the smaller column dimension (%.0f mm)".format(minOf(colW, colL)))
 
         if (!punchingOk) {
-            warnings.add("Punching shear ${"%.2f".format(punchingStress)} > ${"%.2f".format(punchingCapacity)} MPa")
+            notes.add("Punching shear ${"%.2f".format(punchingStress)} > ${"%.2f".format(punchingCapacity)} MPa")
         }
         pilePunch?.refusal?.let { notes.add(it) }
-        pilePunch?.let { pp -> if (pp.refusal == null && !pp.ok) warnings.add("Pile punching ${"%.2f".format(pp.stressMpa)} > ${"%.2f".format(pp.capacityMpa)} MPa") }
+        pilePunch?.let { pp -> if (pp.refusal == null && !pp.ok) notes.add("Pile punching ${"%.2f".format(pp.stressMpa)} > ${"%.2f".format(pp.capacityMpa)} MPa (ECP 203 4-2-2-3)") }
         if (!beamShearOk) {
-            warnings.add("Beam shear ${"%.2f".format(beamShearStress)} > ${"%.2f".format(qcu)} MPa")
+            notes.add("Beam shear ${"%.2f".format(beamShearStress)} > ${"%.2f".format(qcu)} MPa")
         }
 
         // 6. Flexure at the column faces: reactions of the piles outside the face times their lever arms.
@@ -618,8 +625,8 @@ class ECPPileFoundation : PileFoundationDesign {
         // Over the limit at the thickness cap: no steel number (a clamped lever arm would print a design
         // that does not exist); the warning gives the K values and the verdict fails.
         val noSteel = RebarDetail(bars = 0, diameter = 0, spacing = 0, area = 0.0, requiredArea = 0.0, ratio = 0.0)
-        val reinfX = if (flexOver) noSteel else designCapReinforcement(input.fcu, input.fy, Mu_x, capLength, dX, capThickness, warnings, "X")
-        val reinfY = if (flexOver) noSteel else designCapReinforcement(input.fcu, input.fy, Mu_y, capWidth, dY, capThickness, warnings, "Y")
+        val reinfX = if (flexOver) noSteel else designCapReinforcement(input.fcu, input.fy, Mu_x, capLength, dX, capThickness, capWarningKinds, "X")
+        val reinfY = if (flexOver) noSteel else designCapReinforcement(input.fcu, input.fy, Mu_y, capWidth, dY, capThickness, capWarningKinds, "Y")
 
         // 6b. Top mat (5b): ECP 203-2025 requires top shrinkage and temperature steel in every isolated
         // pile cap (6-7-2-2-6) and points to 6-7-4 for the amount: at least 0.15% of the actual concrete
@@ -630,7 +637,7 @@ class ECPPileFoundation : PileFoundationDesign {
         val topReinfX = designCapTopSteel(capLength, capThickness, input.fy)
         val topReinfY = designCapTopSteel(capWidth, capThickness, input.fy)
         notes.add("Top shrinkage and temperature steel: ECP 203-2025 6-7-2-2-6 requires it in isolated pile caps and points to 6-7-4, whose minimum is 0.15% of the actual concrete section for high-strength steel (0.25% for ordinary steel) and at least five 10 mm bars per metre each way; the bars here are not more than 200 mm apart")
-        if (flexOver) warnings.add("Cap flexure: K = %.3f / %.3f (x / y) exceeds K_bal = %.3f at the 2500 mm limit; the section cannot be reinforced within the singly-reinforced limit".format(capFlexKx, capFlexKy, ECP2025Flexure.kLimit(input.fy)))
+        if (flexOver) notes.add("Cap flexure: K = %.3f / %.3f (x / y) exceeds K_bal = %.3f at the 2500 mm limit; the section cannot be reinforced within the singly-reinforced limit".format(capFlexKx, capFlexKy, ECP2025Flexure.kLimit(input.fy)))
 
         // Use the larger reinforcement as flexural
         val flexuralReinf = if (reinfX.requiredArea >= reinfY.requiredArea) reinfX else reinfY
@@ -643,7 +650,7 @@ class ECPPileFoundation : PileFoundationDesign {
             val fyLinks = kotlin.math.min(input.fy, 420.0)
             val asvRequired = vpExcess * 1000.0 / (fyLinks / GAMMA_S * d)  // mm²
             if (input.fy > 420.0) notes.add(
-                "Punching links: the stirrup yield stress is capped at 420 N/mm2 (ECP 203-2025 4-2-2-1-6 item (هـ)); the entered fy = %.0f N/mm2 still sizes the flexural steel".format(input.fy)
+                "Punching links: the stirrup yield stress is capped at 420 N/mm2 (ECP 203-2025 4-2-2-1-6 item (e)); the entered fy = %.0f N/mm2 still sizes the flexural steel".format(input.fy)
             )
             val linksDia = selectLinksDiameter(asvRequired)
             val linksArea = PI * linksDia * linksDia / 4.0
@@ -687,6 +694,7 @@ class ECPPileFoundation : PileFoundationDesign {
             reinforcementAlongX = reinfX,
             reinforcementAlongY = reinfY,
             notes = notes,
+            warningKinds = capWarningKinds.kinds(),
             pilePunchingOk = pilePunch?.refusal == null && (pilePunch?.ok ?: true),
             pilePunchingStress = if (pilePunch?.refusal == null) pilePunch?.stressMpa ?: 0.0 else 0.0,
             pilePunchingCapacity = if (pilePunch?.refusal == null) pilePunch?.capacityMpa ?: 0.0 else 0.0,
@@ -734,7 +742,7 @@ class ECPPileFoundation : PileFoundationDesign {
     private fun designCapReinforcement(
         fcu: Double, fy: Double,
         moment: Double, width: Double, d: Double, t: Double,
-        warnings: MutableList<String>, label: String
+        warningKinds: com.civileg.app.domain.PileWarnings, label: String
     ): RebarDetail {
         val Mu = moment * 1e6  // N.mm, total over the section width
         val b = width          // mm, the full section the moment acts on (it was a fixed 1000 mm before)
@@ -743,7 +751,7 @@ class ECPPileFoundation : PileFoundationDesign {
         val K = Mu / (fcu * b * d * d)
         val K_bal = ECP2025Flexure.kLimit(fy)  // Eq 4-4 / Table 4-1
         if (K > K_bal) {
-            warnings.add("Cap $label: K=${"%.3f".format(K)} > K_bal=${"%.3f".format(K_bal)}; increase the cap thickness")
+            warningKinds.add("Cap $label: K=${"%.3f".format(K)} > K_bal=${"%.3f".format(K_bal)}; increase the cap thickness", com.civileg.app.domain.PileWarningKind.BUILDING)
         }
 
         // z = d * (0.5 + sqrt(0.25 - K/0.893))

@@ -35,7 +35,7 @@ import com.civileg.app.domain.entities.CheckDirection
  *  - Min. steel: 6-2-1-2-3 item 1: 0.6/fy and 0.25 % (mild) or 0.15-0.18 % (high grade) of Ac,
  *    through EcpMinSteel.ratioSlab
  *  - Max. bar spacing 200 mm: 6-2-1-3-4-a (p.6-9)
- *  - Flexure: K-method with Kmax from Table 4-1 (via ECPBeam.kMax), z <= 0.95 d (4-2-1-2-4-أ)
+ *  - Flexure: K-method with Kmax from Table 4-1 (via ECPBeam.kMax), z <= 0.95 d (4-2-1-2-أ)
  *  - Deflection: section 4-3-1 (printed pp.4-60..4-66): always computed as a labelled estimate (effective inertia Eq 4-70,
  *    Mcr Eq 4-71, long-term Eq 4-73, limit L/250 Eq 4-74 with L the long span for flat slabs, p.4-64; live L/360 Eq 4-76),
  *    see estimateDeflection. Table 6-3 is a separate minimum thickness: 6-2-5-2-أ (p.6-18) requires the slab to meet
@@ -292,19 +292,19 @@ class ECPFlatSlab : FlatSlabDesign {
         codeNotes.add(when {
             !heavyLive -> String.format(
                 fsT("6-2-5-5-د (Eq 6-19a/b): لا يُطبَّق — الحمل الحي p = %.2f kN/m² ليس أكبر من 1.5g = %.2f kN/m²",
-                    "6-2-5-5-د (Eq 6-19a/b): not applied - live load p = %.2f kN/m² is not greater than 1.5g = %.2f kN/m²"),
+                    "6-2-5-5-d (Eq 6-19a/b): not applied - live load p = %.2f kN/m² is not greater than 1.5g = %.2f kN/m²"),
                 input.liveLoad, 1.5 * totalDeadLoad)
             !floorApplies -> fsT(
                 "6-2-5-5-د (Eq 6-19a/b): لا يُطبَّق — البند مكتوب لعزوم منتصف البحور الداخلية، ولوح التصميم ${input.panelType.displayName}",
-                "6-2-5-5-د (Eq 6-19a/b): not applied - the clause is written for the middle of interior bays, and this panel is ${input.panelType.displayName}")
+                "6-2-5-5-d (Eq 6-19a/b): not applied - the clause is written for the middle of interior bays, and this panel is ${input.panelType.displayName}")
             floorGoverning.isEmpty() -> String.format(
                 fsT("6-2-5-5-د (Eq 6-19a/b): طُبِّق (p = %.2f > 1.5g = %.2f) — الحد هو عزم منتصف البحر الداخلي: شريط العمود %.1f / %.1f والشريط الأوسط %.1f / %.1f kN.m (X / Y)؛ عزم السند المحسوب أكبر (%.1f / %.1f و%.1f / %.1f)، فتسليح السطح العلوي المطلوب للسند يغطيه ولا يتغير",
-                    "6-2-5-5-د (Eq 6-19a/b): applied (p = %.2f > 1.5g = %.2f) - the floor is the interior-bay midspan negative moment: column strip %.1f / %.1f, middle strip %.1f / %.1f kN.m (X / Y); the computed support moment is larger (%.1f / %.1f and %.1f / %.1f), so the top steel required at the support covers it and does not change"),
+                    "6-2-5-5-d (Eq 6-19a/b): applied (p = %.2f > 1.5g = %.2f) - the floor is the interior-bay midspan negative moment: column strip %.1f / %.1f, middle strip %.1f / %.1f kN.m (X / Y); the computed support moment is larger (%.1f / %.1f and %.1f / %.1f), so the top steel required at the support covers it and does not change"),
                 input.liveLoad, 1.5 * totalDeadLoad, floorColX, floorColY, floorMidX, floorMidY,
                 anColX, anColY, anMidX, anMidY)
             else -> String.format(
                 fsT("6-2-5-5-د (Eq 6-19a/b): طُبِّق ويتحكم في التسليح العلوي عند %s — الحد %.1f / %.1f (شريط العمود) و%.1f / %.1f (الشريط الأوسط) مقابل عزم السند المحسوب %.1f / %.1f و%.1f / %.1f kN.m (X / Y)",
-                    "6-2-5-5-د (Eq 6-19a/b): applied and governing the top steel in %s - floor %.1f / %.1f (column strip) and %.1f / %.1f (middle strip) against the computed support moment %.1f / %.1f and %.1f / %.1f kN.m (X / Y)"),
+                    "6-2-5-5-d (Eq 6-19a/b): applied and governing the top steel in %s - floor %.1f / %.1f (column strip) and %.1f / %.1f (middle strip) against the computed support moment %.1f / %.1f and %.1f / %.1f kN.m (X / Y)"),
                 floorGoverning.joinToString(", "), floorColX, floorColY, floorMidX, floorMidY,
                 anColX, anColY, anMidX, anMidY)
         })

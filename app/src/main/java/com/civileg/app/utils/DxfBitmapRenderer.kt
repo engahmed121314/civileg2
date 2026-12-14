@@ -33,39 +33,151 @@ object DxfBitmapRenderer {
         var i = 0
         while (i + 1 < lines.size) { pairs.add(lines[i] to lines[i + 1]); i += 2 }
         val out = ArrayList<Prim>()
-        var inEntities = false
+
+        // ── Block table ────────────────────────────────────────────────────────────────────────────
+        // A DIMENSION carries its geometry in the anonymous block it names, and an INSERT carries the geometry of
+        // the block it places. Neither block is in ENTITIES, so a reader that walks only ENTITIES draws nothing for
+        // either - which is how every sheet this app exported came out undimensioned: 2050 and 3150 were in the file
+        // and in no drawing made from it. Blocks are collected first, then placed by the entity that names them.
+        val blocks = HashMap<String, List<List<Pair<String, String>>>>()
+        run {
+            var k = 0
+            while (k < pairs.size) {
+                if (pairs[k] == ("0" to "SECTION") && k + 1 < pairs.size && pairs[k + 1] == ("2" to "BLOCKS")) {
+                    k += 2
+                    var name: String? = null
+                    var body: MutableList<List<Pair<String, String>>>? = null
+                    while (k < pairs.size && pairs[k] != ("0" to "ENDSEC")) {
+                        if (pairs[k].first != "0") { k++; continue }
+                        val kind = pairs[k].second
+                        var j = k + 1
+                        val codes = ArrayList<Pair<String, String>>()
+                        while (j < pairs.size && pairs[j].first != "0") { codes.add(pairs[j]); j++ }
+                        when (kind) {
+                            "BLOCK" -> {
+                                name = codes.firstOrNull { it.first == "2" }?.second
+                                body = ArrayList()
+                            }
+                            "ENDBLK" -> {
+                                val n = name
+                                val b = body
+                                if (n != null && b != null) blocks[n] = b
+                                name = null; body = null
+                            }
+                            else -> {
+                                // An entity inside the block: keep its type, or the reader cannot tell what it is.
+                                body?.add(ArrayList<Pair<String, String>>().also { it.add("0" to kind); it.addAll(codes) })
+                            }
+                        }
+                        k = j
+                    }
+                }
+                k++
+            }
+        }
+
+        fun num(codes: List<Pair<String, String>>, code: String): Double? =
+            codes.firstOrNull { it.first == code }?.second?.toDoubleOrNull()
+        fun text(codes: List<Pair<String, String>>, code: String): String? =
+            codes.firstOrNull { it.first == code }?.second
+
+        // A placement: the INSERT (or DIMENSION) transform applied to everything inside its block.
+        fun emit(codes: List<Pair<String, String>>, tx: Double, ty: Double, sx: Double, sy: Double, rot: Double,
+                 depth: Int, into: MutableList<Prim>) {
+            val layer = text(codes, "8") ?: "0"
+            fun px(x: Double, y: Double): Pair<Double, Double> {
+                val c = kotlin.math.cos(rot); val s = kotlin.math.sin(rot)
+                val xr = x * c - y * s; val yr = x * s + y * c
+                return Pair(tx + xr * sx, ty + yr * sy)
+            }
+            when (text(codes, "0")) {
+                "LINE" -> {
+                    val a = num(codes, "10"); val b = num(codes, "20"); val e = num(codes, "11"); val f = num(codes, "21")
+                    if (a != null && b != null && e != null && f != null) {
+                        val p1 = px(a, b); val p2 = px(e, f)
+                        into.add(Prim.Line(layer, p1.first, p1.second, p2.first, p2.second))
+                    }
+                }
+                "CIRCLE" -> {
+                    val a = num(codes, "10"); val b = num(codes, "20"); val r = num(codes, "40")
+                    if (a != null && b != null && r != null) {
+                        val c0 = px(a, b)
+                        into.add(Prim.Circle(layer, c0.first, c0.second, r * kotlin.math.abs(sx)))
+                    }
+                }
+                "TEXT" -> {
+                    val a = num(codes, "10"); val b = num(codes, "20"); val h = num(codes, "40")
+                    val str = text(codes, "1")
+                    if (a != null && b != null && h != null && str != null) {
+                        val c0 = px(a, b)
+                        into.add(Prim.Text(layer, c0.first, c0.second, h * kotlin.math.abs(sx), decodeUnicode(str)))
+                    }
+                }
+                "LWPOLYLINE" -> {
+                    val xs = codes.filter { it.first == "10" }.mapNotNull { it.second.toDoubleOrNull() }
+                    val ys = codes.filter { it.first == "20" }.mapNotNull { it.second.toDoubleOrNull() }
+                    val closed = ((text(codes, "70")?.toIntOrNull() ?: 0) and 1) == 1
+                    if (xs.size == ys.size && xs.size >= 2) {
+                        into.add(Prim.Poly(layer, xs.zip(ys).map { px(it.first, it.second) }, closed))
+                    }
+                }
+                "SOLID" -> {
+                    // A filled triangle or quadrilateral: its outline is what a line drawing shows.
+                    val pts = ArrayList<Pair<Double, Double>>()
+                    for (k2 in listOf("10", "11", "12", "13")) {
+                        val a = num(codes, k2); val b = num(codes, if (k2 == "10") "20" else "2" + k2.drop(1))
+                        if (a != null && b != null) pts.add(px(a, b))
+                    }
+                    if (pts.size >= 3) into.add(Prim.Poly(layer, pts, true))
+                }
+                "ARC" -> {
+                    val a = num(codes, "10"); val b = num(codes, "20"); val r = num(codes, "40")
+                    val a0 = num(codes, "50"); val a1 = num(codes, "51")
+                    if (a != null && b != null && r != null && a0 != null && a1 != null) {
+                        var sweep = a1 - a0
+                        if (sweep <= 0.0) sweep += 360.0
+                        val n = 24
+                        val pts = (0..n).map { s2 ->
+                            val ang = Math.toRadians(a0 + sweep * s2 / n)
+                            px(a + r * kotlin.math.cos(ang), b + r * kotlin.math.sin(ang))
+                        }
+                        into.add(Prim.Poly(layer, pts, false))
+                    }
+                }
+                "INSERT", "DIMENSION" -> {
+                    val name = text(codes, "2")
+                    val body = name?.let { blocks[it] }
+                    if (body != null && depth < 4) {
+                        val ix = num(codes, "10") ?: 0.0
+                        val iy = num(codes, "20") ?: 0.0
+                        val isx = num(codes, "41") ?: 1.0
+                        val isy = num(codes, "42") ?: 1.0
+                        val rot2 = Math.toRadians(num(codes, "50") ?: 0.0)
+                        // A DIMENSION's block is written in the dimension's own coordinates, so its entity origin is
+                        // the sheet origin and not an insertion point: it takes no extra translation.
+                        val bx = if (text(codes, "0") == "DIMENSION") 0.0 else ix
+                        val by = if (text(codes, "0") == "DIMENSION") 0.0 else iy
+                        body.forEach { child -> emit(child, bx, by, isx, isy, rot2, depth + 1, into) }
+                    }
+                }
+            }
+        }
+
+        // ── ENTITIES ───────────────────────────────────────────────────────────────────────────────
         var k = 0
+        var inEntities = false
         while (k < pairs.size) {
             val (c, v) = pairs[k]
             if (c == "2" && k > 0 && pairs[k - 1] == ("0" to "SECTION")) inEntities = v == "ENTITIES"
             if (c == "0" && v == "ENDSEC") inEntities = false
-            if (inEntities && c == "0" && v in setOf("LINE", "CIRCLE", "TEXT", "LWPOLYLINE")) {
+            if (inEntities && c == "0" && v in setOf("LINE", "CIRCLE", "TEXT", "LWPOLYLINE", "SOLID", "ARC", "INSERT", "DIMENSION")) {
                 var j = k + 1
                 val codes = ArrayList<Pair<String, String>>()
                 while (j < pairs.size && pairs[j].first != "0") { codes.add(pairs[j]); j++ }
-                fun d(code: String) = codes.firstOrNull { it.first == code }?.second?.toDoubleOrNull()
-                val layer = codes.firstOrNull { it.first == "8" }?.second ?: "0"
-                when (v) {
-                    "LINE" -> {
-                        val a = d("10"); val b = d("20"); val e = d("11"); val f = d("21")
-                        if (a != null && b != null && e != null && f != null) out.add(Prim.Line(layer, a, b, e, f))
-                    }
-                    "CIRCLE" -> {
-                        val a = d("10"); val b = d("20"); val r = d("40")
-                        if (a != null && b != null && r != null) out.add(Prim.Circle(layer, a, b, r))
-                    }
-                    "TEXT" -> {
-                        val a = d("10"); val b = d("20"); val h = d("40")
-                        val s = codes.firstOrNull { it.first == "1" }?.second
-                        if (a != null && b != null && h != null && s != null) out.add(Prim.Text(layer, a, b, h, decodeUnicode(s)))
-                    }
-                    "LWPOLYLINE" -> {
-                        val xs = codes.filter { it.first == "10" }.mapNotNull { it.second.toDoubleOrNull() }
-                        val ys = codes.filter { it.first == "20" }.mapNotNull { it.second.toDoubleOrNull() }
-                        val closed = ((codes.firstOrNull { it.first == "70" }?.second?.toIntOrNull() ?: 0) and 1) == 1
-                        if (xs.size == ys.size && xs.size >= 2) out.add(Prim.Poly(layer, xs.zip(ys), closed))
-                    }
-                }
+                val rec = ArrayList<Pair<String, String>>()
+                rec.add("0" to v)
+                rec.addAll(codes)
+                emit(rec, 0.0, 0.0, 1.0, 1.0, 0.0, 0, out)
                 k = j
             } else k++
         }

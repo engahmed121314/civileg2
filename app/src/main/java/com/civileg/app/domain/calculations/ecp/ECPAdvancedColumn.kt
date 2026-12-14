@@ -171,7 +171,7 @@ class ECPAdvancedColumn : ColumnDesign {
                     "لذلك M1(الطرف) = M2 (انحناء بسيط) في المعادلة 6-39، وe_min هي اللامركزية الدنيا من البند 6-4-3"
             )
             codeNotes.add(
-                "ECP 203-2025 6-4-5-2-ب: a column carrying a moment about one axis is designed as a biaxial column " +
+                "ECP 203-2025 6-4-5-2-b: a column carrying a moment about one axis is designed as a biaxial column " +
                     "under 6-4-6 with the minor-axis first-order moment taken as zero. This page designs the entered " +
                     "moment about one axis; the biaxial check of 6-4-6 is a separate row and does not ride on this one. " +
                     "البند 6-4-5-2-ب: العمود المعرض لعزم حول محور واحد يُصمم كعمود بعزم مزدوج طبقاً للبند 6-4-6 " +
@@ -218,7 +218,7 @@ class ECPAdvancedColumn : ColumnDesign {
             val limit = if (circular) EcpColumnRules.maxLambdaD(true) else EcpColumnRules.maxLambdaT(true)
             val lambdaX = effectiveLength / sectionDepth
             val lambdaY = effectiveLength / sectionWidth
-            val tableName = if (circular) "6-9-ب" else "6-9-أ"
+            val tableName = if (circular) "6-9-b" else "6-9-a"
             val shapeEn = if (circular) "circular section, lambda_D" else "rectangular section, lambda_t / lambda_b"
             val shapeAr = if (circular) "مقطع دائري، λD" else "مقطع مستطيل، λt / λb"
             val aboveX = lambdaX > limit + 1e-12
@@ -243,7 +243,7 @@ class ECPAdvancedColumn : ColumnDesign {
                 else "الجدول يسمح هناك بنحافة حتى %.0f".format(ratioRow.lambda)
 
             codeNotes.add(
-                "ECP 203-2025 6-4-5-أ / Table 6-8: the slenderness limit is %.0f about X and %.0f about Y (%s, braced building); "
+                "ECP 203-2025 6-4-5-a / Table 6-8: the slenderness limit is %.0f about X and %.0f about Y (%s, braced building); "
                     .format(limit, limit, shapeEn) +
                     "lambda = H0/t = %.0f/%.0f = %.2f about X and H0/b = %.0f/%.0f = %.2f about Y, so the column is %s."
                         .format(effectiveLength, sectionDepth, lambdaX, effectiveLength, sectionWidth, lambdaY,
@@ -256,7 +256,7 @@ class ECPAdvancedColumn : ColumnDesign {
             )
 
             codeNotes.add(
-                "ECP 203-2025 6-4-5-ب / Table %s: the relaxation to a limit of %.0f is not applied, so the limit stays the %.0f of Table 6-8. "
+                "ECP 203-2025 6-4-5-b / Table %s: the relaxation to a limit of %.0f is not applied, so the limit stays the %.0f of Table 6-8. "
                     .format(tableName, topRow?.lambda ?: limit, limit) +
                     "It needs four conditions: (1) first-order moments from external loads only - this page cannot establish where the entered moments came from, so that one is not met here; " +
                     "(2) a moment not increased for the slenderness effect - holds, e is taken from the entered first-order moment; " +
@@ -277,7 +277,7 @@ class ECPAdvancedColumn : ColumnDesign {
                     "braced-building ones (Table 6-8: 30 rectangular, 25 circular; Table 6-9: 35 and 28 at a ratio of 0.50); " +
                     "(2) Pu is the axial capacity this app computes for this section on the steel designed here, and it is " +
                     "printed with that steel; the Capacity card prints the same expression on the default 0.8% of Ag, so the " +
-                    "two numbers differ - Eq 4-12-أ itself is not read here. " +
+                    "two numbers differ - Eq 4-12-a itself is not read here. " +
                     "افتراضات من التطبيق وليست بنوداً: (1) هذه الصفحة لا تأخذ مدخلاً للمبنى المقيد أو غير المقيد، لذلك " +
                     "تُستخدم حدود المبنى المقيد (الجدول 6-8: 30 مستطيل و25 دائري؛ والجدول 6-9: 35 و28 عند نسبة 0.50)؛ " +
                     "(2) Pu هي القدرة المحورية التي يحسبها التطبيق لهذا المقطع على الحديد المصمم هنا وتُطبع معه، وكارت " +
@@ -295,7 +295,7 @@ class ECPAdvancedColumn : ColumnDesign {
                     if (aboveY) "حول Y (%.2f مقابل %.0f)".format(lambdaY, limit) else null
                 ).joinToString(" و")
                 warnings.add(
-                    "⚠️ ECP 203-2025 6-4-5-أ: lambda is above the %.0f limit for this column - $aboveEn - and the 6-4-5-ب ".format(limit) +
+                    "⚠️ ECP 203-2025 6-4-5-a: lambda is above the %.0f limit for this column - $aboveEn - and the 6-4-5-b ".format(limit) +
                         "relaxation is not applied - it needs first-order moments from external loads only, a moment not increased " +
                         "for the slenderness effect, an e/t not above 0.05 and an axial-load ratio limit, and this page cannot " +
                         "establish the first - so the additional-moment method of 6-4-5-2 is not permitted for the column as " +
@@ -333,7 +333,7 @@ class ECPAdvancedColumn : ColumnDesign {
         
         val steelWeight = (inventoryAnalysis?.totalWeight ?: (Ag * 0.01 * 7850 / 1e6)) * unsupportedLength
         
-        // حساب قدرة العزم الحقيقية حسب ECP 203-2025 البند 4-2-1-2-4 (مطبوع ص.4-4 إلى 4-6)
+        // حساب قدرة العزم الحقيقية حسب ECP 203-2025 البند 4-2-1-2-أ (مطبوع ص.4-4 إلى 4-6)
         val h_eff = when(columnType) {
             is ColumnType.Rectangular -> columnType.depth
             is ColumnType.Circular -> columnType.diameter
@@ -469,7 +469,7 @@ class ECPAdvancedColumn : ColumnDesign {
         return BiaxialCheckResult(
             abs(Mx), abs(My), factor,
             factor <= 1.0,
-            String.format("ECP 203-2025 Eq 6-47 with Table 6-12-ج, alpha=%.2f, Mux0 %.1f, Muy0 %.1f kN.m at Pu %.0f kN, steel provided %.0f mm2; Eq 3-16-a/b gamma_c %.3f / %.3f, gamma_s %.3f / %.3f (x / y axis)", alpha, mx0, my0, Pu, astProvided, fx.gammaC, fy2.gammaC, fx.gammaS, fy2.gammaS)
+            String.format("ECP 203-2025 Eq 6-47 with Table 6-12-c, alpha=%.2f, Mux0 %.1f, Muy0 %.1f kN.m at Pu %.0f kN, steel provided %.0f mm2; Eq 3-16-a/b gamma_c %.3f / %.3f, gamma_s %.3f / %.3f (x / y axis)", alpha, mx0, my0, Pu, astProvided, fx.gammaC, fy2.gammaC, fx.gammaS, fy2.gammaS)
         )
     }
 
@@ -520,7 +520,8 @@ class ECPAdvancedColumn : ColumnDesign {
 
     // ──────────────────────────────────────────────────────────────────────────────
     // 1) منحنى التفاعل P-M — app method (strain compatibility); the stress block and steel stresses are
-    //    ECP 203-2025 4-2-1-2-4 (printed pp.4-4 to 4-6) with fy/γs per Eq 4-1
+    //    ECP 203-2025 4-2-1-2-أ (printed pp.4-4 to 4-6) with fy/γs per Eq 4-1; the stress
+    //    block itself is 4-2-1-1 item ٩
     //    Interaction Diagram Generation
     // ──────────────────────────────────────────────────────────────────────────────
 

@@ -115,7 +115,28 @@ data class AdvancedColumnResult(
     val secondOrderOk: Boolean = true,
     val secondOrderStable: Boolean = true,
     val designMomentX: Double? = null,
-    val designMomentY: Double? = null
+    val designMomentY: Double? = null,
+    /**
+     * The longitudinal steel ratio against the maximum that applies to this member, and the clause that sets it.
+     * Null on an engine that has no ratio limit to report (ECP and ACI keep theirs inside the sizing), and on a
+     * result saved before this field existed.
+     */
+    val longitudinalSteelCheck: SteelRatioCheck? = null
+) : Parcelable
+
+/**
+ * A longitudinal-steel ratio compared with a maximum, with the clause it is compared against.
+ *
+ * The row this carries has a verdict: [isSafe] is false when the provided ratio is over the limit, so a page that
+ * shows it can fail. A row that only restated the limit would tell a reader nothing the sizing had not already
+ * applied.
+ */
+@Parcelize
+data class SteelRatioCheck(
+    val ratioPercent: Double,
+    val limitPercent: Double,
+    val clause: String,
+    val isSafe: Boolean
 ) : Parcelable
 
 /**
@@ -127,7 +148,13 @@ data class ColumnShearDesignResult(
     val Vc: Double,                   // concrete shear capacity (kN)
     val phiVc: Double,                // ECP 203: equals Vc (no φ factor; kept for compat)
     val asvPerS: Double,              // required Asv/s (mm²/mm)
-    val minAsvPerS: Double,           // minimum Asv/s (mm²/mm)
+    /**
+     * Minimum Asv/s (mm²/mm), or null when the governing clause's minimum is not an area ratio this engine computes.
+     * ECP's column minimum is a link volume of 0.25% of the concrete (6-4-7 (ح)) whose measured length the print does
+     * not state, so the ECP path reports null here and says so in its notes. Null is not zero: zero would read as a
+     * computed minimum of nothing.
+     */
+    val minAsvPerS: Double?,
     val designAsvPerS: Double,        // design Asv/s = max(required, min) (mm²/mm)
     val stirrupDiameter: Double,      // selected stirrup dia (mm)
     val stirrupSpacing: Double,       // selected spacing (mm)

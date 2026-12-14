@@ -108,7 +108,13 @@ class SteelBasePlateDesign {
         val embedmentLength: Double,     // طول التثبيت (mm)
         val boltArea: Double,            // مساحة البرغي (mm²)
         val isSafe: Boolean,             // هل التصميم آمن؟
-        val leverArm: Double = 0.0       // C-73: ذراع العزم المفترض (mm) — تقدير 0.4×min(B,L)
+        val leverArm: Double = 0.0,      // C-73: ذراع العزم المفترض (mm) — تقدير 0.4×min(B,L)
+        /**
+         * The basis the capacities above are computed on, in the engine's own words, so the anchor bolt plan and the
+         * PDF carry it instead of printing a reduced capacity with no reason beside it. Empty for a refused result:
+         * there is no capacity, so there is no basis to state.
+         */
+        val notes: List<String> = emptyList()
     )
 
     /**
@@ -1127,7 +1133,10 @@ class SteelBasePlateDesign {
             embedmentLength = embedmentLength,
             boltArea = Ab,
             isSafe = isSafe,
-            leverArm = arm
+            leverArm = arm,
+            // The sentence the engine already writes for the plate notes, carried on the anchor result itself so the
+            // plan can print it. The capacity is unchanged: this states the basis, it does not decide one.
+            notes = anchorBasisNotes(code)
         )
     }
 
@@ -1289,6 +1298,10 @@ class SteelBasePlateDesign {
         }
         addAnchorBasisNotes(notes, code)
     }
+
+    /** The anchor basis notes as their own list, for the surfaces that carry the anchor result and not the plate. */
+    private fun anchorBasisNotes(code: DesignCode): List<String> =
+        mutableListOf<String>().also { addAnchorBasisNotes(it, code) }
 
     /**
      * يسمي أساس مقاومة براغي الارتكاز على الكارت

@@ -11,17 +11,33 @@ import androidx.test.espresso.Espresso
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.util.Locale
+import com.civileg.app.viewmodel.FrameAnalysisViewModel
 
 /**
  * Shared helpers for the per-page sample tests: label matching in English or Arabic, field entry,
  * screenshots, full-page text dumps, real PDF export and DXF pickup. Failures inside a step are collected so
  * one run reports every case; call finish() at the end of the test to assert them together.
+ *
+ * The rule this file and every instrument beside it is held to: an instrument that carries a hardcoded number,
+ * a message that does not name what is missing, a field it cannot name, or a wait sized to a faster machine is
+ * not measuring the thing it claims to measure.
  */
 class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, private val folder: String) {
     val instrumentation get() = InstrumentationRegistry.getInstrumentation()
     val context: Context get() = instrumentation.targetContext
     val out = File(context.filesDir, "drawing-samples/$folder").apply { mkdirs() }
     private val documents: File = context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS)!!.apply { mkdirs() }
+    /**
+     * Every folder an exporter of this app writes into. Most pages write into Documents, but the frames page's
+     * PDF and DXF exporters write to getExternalFilesDir(null), one folder above it: a search that read only
+     * Documents reported "no file appeared" for an export that had written its file.
+     */
+    private val exportDirs: List<File> = listOfNotNull(
+        documents,
+        context.getExternalFilesDir(null),
+        File(documents, "DXF"),
+        context.cacheDir
+    ).distinct()
     val failures = ArrayList<String>()
     var lastDump: String = ""
 
@@ -63,13 +79,21 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         return context.createConfigurationContext(c)
     }
     /** English string value to its Arabic value, from every string resource, so a label given in English also matches the Arabic UI. */
-    private val enToAr: Map<String, String> by lazy {
+    /**
+     * Every Arabic text that carries the same English text, because one English label can be translated several
+     * ways: "Concrete fcu (MPa)" is the English of nine resources and has three distinct Arabic renderings
+     * ("fcu للخرسانة (MPa)" on the strap page, "مقاومة الخرسانة fcu (MPa)" on the beam, column and rebar pages,
+     * and "fcu (MPa)" on the pile page). A map that keeps one value keeps whichever resource the iteration
+     * reached last, so a matcher built from it looked for a translation the page under test does not show and
+     * timed out on a field that was on screen the whole time. Every variant is kept here and all of them match.
+     */
+    private val enToAr: Map<String, Set<String>> by lazy {
         val en = localized(Locale.ENGLISH); val ar = localized(Locale("ar"))
-        val m = HashMap<String, String>()
+        val m = HashMap<String, MutableSet<String>>()
         for (f in R.string::class.java.fields) {
             runCatching {
                 val id = f.getInt(null)
-                m[en.getString(id)] = ar.getString(id)
+                m.getOrPut(en.getString(id)) { LinkedHashSet() }.add(ar.getString(id))
             }
         }
         m
@@ -77,19 +101,39 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
     fun res(name: String): Int = R.string::class.java.getField(name).getInt(null)
     /** Matcher for a visible label given in English, also matching its Arabic translation. */
     fun L(en: String, substring: Boolean = false): SemanticsMatcher {
-        val a = enToAr[en] ?: if (substring) enToAr.entries.firstOrNull { it.key.contains(en) }?.value else null
-        val base = hasText(en, substring = substring)
-        return if (a != null && a != en) base or hasText(a, substring = substring) else base
+        val variants = enToAr[en]
+            ?: if (substring) enToAr.entries.firstOrNull { it.key.contains(en) }?.value else null
+        var m = hasText(en, substring = substring)
+        variants?.filter { it != en }?.forEach { m = m or hasText(it, substring = substring) }
+        return m
     }
     fun R_(name: String): SemanticsMatcher = L(localized(Locale.ENGLISH).getString(res(name)))
+
+    /**
+     * Matcher for a label named by its string resource, read in the language the page is drawing in.
+     *
+     * R_ resolves the English string and then looks its Arabic twin up in a map keyed by English text, and that map
+     * keeps one entry per English string: two resources that share an English string leave the pair ambiguous, and a
+     * case that names one of them can land on the other.
+     *
+     * The language has to come from the activity, not from the target context. The app's language is a per-app
+     * locale, and the application context keeps the system locale while the activity draws in the chosen one: reading
+     * the target context resolved the mode switch to "View & results" while the page printed العرض والنتائج, and the
+     * case waited twenty seconds for a control that was on the screen. The activity's own resources are what the page
+     * was composed with, so they are what a case reads.
+     */
+    fun RN(name: String): SemanticsMatcher {
+        val r = runCatching { rule.activity.resources }.getOrElse { context.resources }
+        return hasText(r.getString(res(name)))
+    }
 
     /** Matcher for a content description given by its string resource name, matching either locale.
      *  Icon content descriptions are localized too, so an English literal never matches the Arabic UI. */
     fun RD(name: String): SemanticsMatcher {
         val en = localized(Locale.ENGLISH).getString(res(name))
-        val a = enToAr[en]
-        val base = hasContentDescription(en)
-        return if (a != null && a != en) base or hasContentDescription(a) else base
+        var m = hasContentDescription(en)
+        enToAr[en]?.filter { it != en }?.forEach { m = m or hasContentDescription(it) }
+        return m
     }
 
     /**
@@ -148,9 +192,90 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
     }.getOrDefault(false)
 
     /** After an export the viewer/chooser can cover the app; press Back until the compose hierarchy is there again. */
+    /**
+     * Brings the app's own window back when something else is in front of it.
+     *
+     * What stands in front is not always the export: run 49072392865's start-panel frame has "Pixel Launcher isn't
+     * responding" with Close app and Wait over the middle of the page, and the result-tables step then failed with
+     * "No compose hierarchies found in the app" because an ANR dialog is a system window, not our activity - the
+     * emulator was starved and the launcher ANR'd. Back does not dismiss an ANR dialog, so this presses the dialog's
+     * own button by the label the platform draws, and it only acts when the window in front is not the app's: a
+     * Compose dialog's "close" content description belongs to a page control, not to a system window.
+     *
+     * The attempt log goes to presses.txt, so a run that recovered says which button it pressed and how often,
+     * instead of leaving one anonymous IllegalStateException in a step.
+     */
     fun heal() {
-        if (runCatching { rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes() }.getOrDefault(emptyList()).isEmpty())
-            runCatching { instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK) }
+        var attempts = 0
+        while (attempts < 3) {
+            val pressed = dismissSystemDialog()
+            if (pressed != null) {
+                attempts++
+                logPress("heal: pressed \"" + pressed + "\" on a system dialog in front of the app (attempt " +
+                    attempts + " of 3)")
+                val deadline = System.currentTimeMillis() + 3_000
+                while (System.currentTimeMillis() < deadline && !treePresent()) android.os.SystemClock.sleep(100)
+                rule.waitForIdle()
+                continue
+            }
+            if (treePresent()) {
+                if (runCatching { rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes() }
+                        .getOrDefault(emptyList()).isEmpty()
+                ) runCatching { instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK) }
+                return
+            }
+            attempts++
+            logPress("heal: no compose hierarchy and no system dialog found (attempt " + attempts + " of 3)")
+            android.os.SystemClock.sleep(500)
+            rule.waitForIdle()
+        }
+        throw AssertionError(
+            "heal: the app's hierarchy did not come back after " + attempts + " attempts - a system dialog (an ANR, " +
+                "the PDF viewer or the share chooser) is covering it and the app cannot be driven; presses.txt " +
+                "holds the attempt log"
+        )
+    }
+
+    /**
+     * Presses Wait or Close app on a system dialog in front of the app, and returns the label it pressed.
+     *
+     * Only a window that is not the app's own is touched, and only the two labels the platform draws for an ANR,
+     * in English and in Arabic. Wait is preferred: it keeps the process, and a run that has to kill an app to
+     * continue has already lost the page it was measuring.
+     */
+    private fun dismissSystemDialog(): String? {
+        val root = runCatching { instrumentation.uiAutomation.rootInActiveWindow }.getOrNull() ?: return null
+        val pkg = root.packageName?.toString() ?: return null
+        if (pkg == context.packageName) return null
+        val labels = listOf("Wait", "انتظار", "Close app", "إغلاق التطبيق")
+        val hit = findLabel(root, labels, 0) ?: return null
+        runCatching { hit.second.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK) }
+        return hit.first
+    }
+
+    private fun findLabel(
+        node: android.view.accessibility.AccessibilityNodeInfo?,
+        labels: List<String>,
+        depth: Int
+    ): Pair<String, android.view.accessibility.AccessibilityNodeInfo>? {
+        if (node == null || depth > 12) return null
+        val text = node.text?.toString()?.trim() ?: ""
+        val desc = node.contentDescription?.toString()?.trim() ?: ""
+        for (l in labels) if (text.equals(l, true) || desc.equals(l, true)) return l to node
+        for (i in 0 until node.childCount) {
+            val hit = findLabel(node.getChild(i), labels, depth + 1)
+            if (hit != null) return hit
+        }
+        return null
+    }
+
+    /** True when the app has a Compose hierarchy at all. An empty tree is the export-viewer condition; see [heal]. */
+    private fun treePresent(): Boolean =
+        runCatching { rule.onAllNodes(isRoot()).fetchSemanticsNodes().isNotEmpty() }.getOrDefault(false)
+
+    /** One line into presses.txt, the artifact a failed press or heal is read from. */
+    private fun logPress(line: String) {
+        runCatching { File(out, "presses.txt").appendText(line + "\n") }
     }
     /**
      * Test-delivery only, no assertion: after an export the share sheet of the previous case can still be the
@@ -168,26 +293,68 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         rule.waitForIdle()
     }
     @Volatile var last = ""
+    /**
+     * Scrolls until the node is on the glass, not merely in the tree.
+     *
+     * Existence and display are different questions and the gap between them is where a whole family of false
+     * failures lives: a LazyColumn composes an item just past the fold, so onAllNodes finds it while it is still off
+     * the screen, and a press at its centre then lands on empty space - no snackbar, no throw, and a step that
+     * reports a control which did nothing. The raft withheld-design row is that shape: the export button existed
+     * about 2400 dp down the page and the press did nothing. So the wait ends on isDisplayed, and when it never gets
+     * there it fails with a sentence that names the node and the page's position instead of timing out anonymously.
+     */
     fun scrollTo(m: SemanticsMatcher) {
         last = "scrollTo " + m.description
         var spins = 0
-        rule.waitUntil(20000) {
-            heal()
-            if (rule.onAllNodes(m).fetchSemanticsNodes().isEmpty() && spins++ % 2 == 1) {
-                // nodes nested inside one lazy item cannot be reached by performScrollToNode: swipe in small steps, rewind when at the end
-                smallUp()
-                if (spins % 40 == 39) toTop()
-            }
-            if (rule.onAllNodes(m).fetchSemanticsNodes().isEmpty()) {
-                val n = runCatching { rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes().size }.getOrDefault(0)
-                for (i in 0 until n) {
-                    runCatching { rule.onAllNodes(hasScrollAction())[i].performScrollToNode(m) }
-                    if (rule.onAllNodes(m).fetchSemanticsNodes().isNotEmpty()) break
+        val shown = runCatching {
+            rule.waitUntil(COMPOSE_WAIT_MS) {
+                heal()
+                if (!isDisplayed(m) && spins++ % 2 == 1) {
+                    // nodes nested inside one lazy item cannot be reached by performScrollToNode: swipe in small steps, rewind when at the end
+                    smallUp()
+                    if (spins % 40 == 39) toTop()
                 }
+                if (!isDisplayed(m)) {
+                    val n = runCatching { rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes().size }.getOrDefault(0)
+                    for (i in 0 until n) {
+                        runCatching { rule.onAllNodes(hasScrollAction())[i].performScrollToNode(m) }
+                        if (isDisplayed(m)) break
+                    }
+                }
+                isDisplayed(m)
             }
-            rule.onAllNodes(m).fetchSemanticsNodes().isNotEmpty()
-        }
+        }.isSuccess
+        if (!shown) throw AssertionError(
+            "scrollTo: " + m.description + " was never displayed (in the tree: " + exists(m) + ", " +
+                pressPosition() + ")"
+        )
         rule.waitForIdle()
+    }
+
+    /** In the tree and on the glass. A node can be the first and not the second; see [scrollTo]. */
+    fun isDisplayed(m: SemanticsMatcher): Boolean =
+        runCatching { rule.onAllNodes(m)[0].isDisplayed() }.getOrDefault(false)
+
+    /**
+     * Where the page is scrolled to, in the page's own units, for a press record and a failure sentence.
+     *
+     * The tallest scrollable on screen is the page column (see [pageScrollerIndex]); its vertical range is the one a
+     * reader means by "2400 dp down the page".
+     */
+    fun pressPosition(): String = runCatching {
+        val nodes = rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes()
+        val n = nodes.maxByOrNull { it.boundsInRoot.height }
+        if (n == null) "no scrollable on screen"
+        else {
+            val r = n.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)
+            "scroll=" + (r?.value?.invoke() ?: "?") + " of " + (r?.maxValue?.invoke() ?: "?") +
+                " in a " + n.boundsInRoot.height.toInt() + "px viewport"
+        }
+    }.getOrElse { "scroll position unavailable: " + it }
+
+    /** One line per press: what was pressed, whether it was displayed, and where the page stood. */
+    private fun recordPress(what: String, shown: Boolean) {
+        logPress("press " + what + " displayed=" + shown + " " + pressPosition())
     }
     /**
      * Which scrollable node a vertical walk should swipe: the tallest one on screen. Index 0 is whatever Compose
@@ -206,24 +373,74 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         }
         return best
     }
+    /**
+     * How many places one string may be listed at. A sticky header is the same element at every offset the walk
+     * sampled; the cap keeps it from becoming the dump, and the last line of a capped text says how many more
+     * places it was seen at, so nothing is dropped silently.
+     */
+    private val SIGHTINGS_PER_TEXT = 8
+
+    /** Positions are compared to 10 mm: the sheet's own grid, and far finer than the gap between two fields. */
+    private fun roundTo10(v: Float): Float = kotlin.math.round(v / 10f) * 10f
+
     /** Short upward swipe (30% of the viewport) so LazyColumn items are never skipped between two reads. */
     fun smallUp() { runCatching { rule.onAllNodes(hasScrollAction())[pageScrollerIndex()].performTouchInput { swipeUp(startY = height * 0.65f, endY = height * 0.35f, durationMillis = 250) } } }
     fun exists(m: SemanticsMatcher) = rule.onAllNodes(m).fetchSemanticsNodes().isNotEmpty()
+    /**
+     * The same question asked of the unmerged tree. A tag on a node inside a merging parent - anything under a
+     * clickable, which is most of this app's cards - is present and invisible to exists(): the merged tree does
+     * not return merged descendants, so the card can be on screen while its tag cannot be found. The chips are read
+     * this way already (BeamGradePicker, ReachabilityUiTest).
+     */
+    fun existsUnmerged(m: SemanticsMatcher) =
+        rule.onAllNodes(m, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
     fun tap(m: SemanticsMatcher) { scrollTo(m); rule.onAllNodes(m)[0].performClick(); rule.waitForIdle() }
+    /**
+     * Presses a control where it is, without scrolling to it first.
+     *
+     * tap() scrolls before it presses, and scrollTo swipes the page until the node turns up. For a control that is
+     * not inside a scrollable that search cannot succeed, and the swipes are what take the page away: the frames
+     * app bar's Solve is fixed at the top, and run 49059374830 spent 45 s looking for a Solve that was on screen at
+     * top=30 the whole time. The dump at the timeout is the design hub, the destination of the bottom bar's Design
+     * item, with no Solve node in the tree at all, so the press never happened and every step after it failed for
+     * want of the export it was waiting on.
+     */
+    fun tapHere(m: SemanticsMatcher, waitMs: Long = 10_000) {
+        val deadline = System.currentTimeMillis() + waitMs
+        while (!exists(m) && System.currentTimeMillis() < deadline) rule.waitForIdle()
+        if (!exists(m)) throw AssertionError("tapHere: not on screen: " + m.description)
+        rule.onAllNodes(m)[0].performClick()
+        rule.waitForIdle()
+    }
+    /**
+     * Presses a control, and refuses to press one that is not on the glass.
+     *
+     * scrollTo already ends on display, so this is the second check rather than the only one: it catches the case
+     * where the node went off screen between the scroll and the press, and it writes the press to presses.txt with
+     * isDisplayed and the page's scroll offset, so a step that pressed nothing says so in the artifact instead of
+     * leaving a run where the export never fired and nothing was recorded.
+     */
     fun tapClickable(m: SemanticsMatcher) {
         scrollTo(m)
         val merged = m and hasClickAction()
-        when {
-            exists(merged) -> rule.onAllNodes(merged)[0].performClick()
+        val target = when {
+            exists(merged) -> rule.onAllNodes(merged)[0]
             else -> {
                 val anc = hasClickAction() and hasAnyDescendant(m)
-                if (exists(anc)) rule.onAllNodes(anc).onLast().performClick() else rule.onAllNodes(m)[0].performClick()
+                if (exists(anc)) rule.onAllNodes(anc).onLast() else rule.onAllNodes(m)[0]
             }
         }
+        val shown = runCatching { target.isDisplayed() }.getOrDefault(false)
+        recordPress(m.description, shown)
+        if (!shown) throw AssertionError(
+            "tapClickable: " + m.description + " is in the tree but was not displayed (" + pressPosition() +
+                "), so the press would land on empty space; this step pressed nothing"
+        )
+        target.performClick()
         rule.waitForIdle()
     }
     /** Waits until a node exists, scrolling down while waiting: LazyColumn only composes the visible items. */
-    fun waitVisible(m: SemanticsMatcher, timeoutMs: Long = 30000) {
+    fun waitVisible(m: SemanticsMatcher, timeoutMs: Long = COMPOSE_WAIT_MS) {
         val deadline = System.currentTimeMillis() + timeoutMs
         while (System.currentTimeMillis() < deadline) {
             if (exists(m)) { rule.waitForIdle(); return }
@@ -351,7 +568,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         for (i in 0 until 8) {
             val top = runCatching { rule.onAllNodes(anchor)[0].fetchSemanticsNode().boundsInRoot.top }.getOrNull() ?: break
             val viewport = runCatching {
-                rule.onAllNodes(hasScrollAction())[0].fetchSemanticsNode().boundsInRoot.height
+                rule.onAllNodes(hasScrollAction())[pageScrollerIndex()].fetchSemanticsNode().boundsInRoot.height
             }.getOrDefault(1f)
             if (top <= viewport * 0.2f || top >= prevTop) break
             prevTop = top
@@ -394,15 +611,19 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
      * read as a page that responded.
      */
     fun dump(name: String): String {
-        // text -> (top, left) in the page's own coordinates. A text seen at two scroll offsets - a sticky
-        // header, a column heading repeated down a table - keeps the topmost sighting, which is the one that
-        // orders the page.
-        val seen = LinkedHashMap<String, Pair<Float, Float>?>()
+        // text -> every place it was found, in the page's own coordinates. One line per sighting, because a value
+        // that repeats down a page - 400 under the depth label and 400 under fy, a bar size repeated down a
+        // schedule column - used to collapse into a single line under whichever sighting survived, and that line
+        // then sat under a label it did not come from. A dump that shows one 400 under the wrong label reads as a
+        // page with one field filled and one empty, which is how a refusal story got built on a page where
+        // nothing was wrong.
+        val seen = LinkedHashMap<String, LinkedHashSet<Pair<Float, Float>?>>()
         fun sample() {
             for ((t, pos) in positioned()) {
-                val have = seen[t]
-                if (pos != null && (have == null || pos.first < have.first)) seen[t] = pos
-                else if (!seen.containsKey(t)) seen[t] = null
+                // Rounded to 10 mm so one element seen at several scroll offsets - a sticky header, a column
+                // heading repeated down a table - does not become one line per pass. Two fields are never 10 mm
+                // apart, so no real repeat is merged.
+                seen.getOrPut(t) { LinkedHashSet() }.add(pos?.let { Pair(roundTo10(it.first), roundTo10(it.second)) })
             }
         }
         toTop()
@@ -432,29 +653,110 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         assertCaptureComplete(name)
         // Leave the page at the top: the next case's dump must not start from the bottom.
         toTop()
-        // Page order, top to bottom then left to right. A set of strings could not say which value sat under
-        // which label, and a page that prints the same label in two places collapsed into one line, so a row
-        // could not be cited at all - which is the shape of half the defects this ledger records.
-        // A string whose node reported no bounds has no place in page order, so it is listed last, kept and
-        // marked rather than dropped.
-        val ordered = seen.entries.sortedWith(
-            compareBy({ it.value?.first ?: Float.MAX_VALUE }, { it.value?.second ?: Float.MAX_VALUE })
+        // Page order, top to bottom then left to right, one line per sighting. A set of strings could not say
+        // which value sat under which label, and a page that prints the same value in two places collapsed into
+        // one line, so a row could not be cited at all - which is the shape of half the defects this ledger
+        // records. A string whose node reported no bounds has no place in page order, so it is listed last,
+        // kept and marked rather than dropped.
+        val lines = ArrayList<Pair<String, Pair<Float, Float>?>>()
+        val moreAt = HashMap<String, Int>()
+        for ((t, positions) in seen) {
+            val listed = positions.take(SIGHTINGS_PER_TEXT)
+            if (positions.size > listed.size) moreAt[t] = positions.size - listed.size
+            for (pos in listed) lines.add(t to pos)
+        }
+        val marked = HashSet<String>()
+        val ordered = lines.sortedWith(
+            compareBy({ it.second?.first ?: Float.MAX_VALUE }, { it.second?.second ?: Float.MAX_VALUE }, { it.first })
         )
-        lastDump = ordered.joinToString("\n") { it.key }
+        // The returned text stays one line per distinct string in page order: the input-change pair compares
+        // these, and a page that only moved its layout must not read as a page that responded.
+        lastDump = ordered.map { it.first }.distinct().joinToString("\n")
         write(
             "$name.txt",
-            "# one line per distinct string, in page order. top and left are the node's own coordinates in the\n" +
-                "# page, not in the viewport, so the line under a label is the value that label carries.\n" +
+            "# one line per sighting, in page order. top and left are the node's own coordinates in the page,\n" +
+                "# not in the viewport, so the line under a label is the value that label carries. A value that\n" +
+                "# appears on the page more than once is written more than once, at each place it was found.\n" +
+                "# A line carrying [+N more] is the first of that text's lines; N further places it was seen at are\n" +
+                "# not listed, because a sticky header is the same element at every offset the walk sampled.\n" +
                 "# A string whose node reported no bounds is kept and marked bounds=missing, and is listed last:\n" +
                 "# a text that vanished because its node could not be measured makes a page read clean when it is not.\n" +
+                "# A line beginning error: is a field's error, which is not a text node and is otherwise invisible.\n" +
                 "# A string that contains a newline continues on the following line with no top= prefix.\n" +
+                (if (pressLog.isEmpty()) "" else
+                    "# presses this run made, and what the button looked like at the moment of the press:\n" +
+                        pressLog.joinToString("\n") { "#   " + it } + "\n") +
                 ordered.joinToString("\n") {
-                    val at = it.value
-                    if (at == null) "bounds=missing " + it.key
-                    else "top=" + at.first.toInt() + " left=" + at.second.toInt() + " " + it.key
+                    val at = it.second
+                    val base = if (at == null) "bounds=missing " + it.first
+                               else "top=" + at.first.toInt() + " left=" + at.second.toInt() + " " + it.first
+                    val more = moreAt[it.first]
+                    if (more != null && marked.add(it.first)) base + " [+" + more + " more]" else base
                 }
         )
         return lastDump
+    }
+
+    /**
+     * Every press this run made, with what the button's node looked like at the moment of the press.
+     *
+     * A press that lands on a node no finger can reach does nothing and leaves no trace: the page is unchanged, no
+     * snackbar appears, and the run reads as a page that cannot export. Recording the node's display state, where it
+     * sat in the viewport and where in the page, at the press, is what separates "the app wrote nothing" from
+     * "nothing was pressed".
+     */
+    private val pressLog = ArrayList<String>()
+
+    /** The scrollable's own offset in page pixels: the same number dump() adds to a node's top. */
+    private fun scrollOffset(): Float = runCatching {
+        rule.onAllNodes(hasScrollAction())[0].fetchSemanticsNode()
+            .config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.value?.invoke() ?: 0f
+    }.getOrDefault(0f)
+
+    /**
+     * Whether a finger could reach the node, and where it is. Composed is not the same as displayed: a LazyColumn
+     * composes a window past the viewport, so a node can exist with real bounds and still sit outside the visible
+     * area, where a click lands on whatever is behind it. Display is decided from the node's bounds against the
+     * viewport's, so it does not depend on a test-API helper being present in this Compose version.
+     */
+    private fun displayState(m: SemanticsMatcher): Triple<Boolean, Float?, String> {
+        val nodes = runCatching { rule.onAllNodes(m).fetchSemanticsNodes() }.getOrDefault(emptyList())
+        if (nodes.isEmpty()) return Triple(false, null, "not composed")
+        val b = runCatching { nodes[0].boundsInRoot }.getOrNull()
+            ?: return Triple(false, null, "bounds=missing")
+        // Every root, not just the main one. A DropdownMenu is its own window, so a node inside it carries bounds in
+        // the popup's root; measured against the activity's root those bounds fall outside it and a control that is
+        // plainly on screen reads as "composed but never displayed". That is what refused to press the frames page's
+        // PDF export in run 49063740852 while the dump showed "تصدير PDF" at top=650 with the menu open.
+        val roots = runCatching {
+            rule.onAllNodes(isRoot()).fetchSemanticsNodes().mapNotNull { it.boundsInRoot }
+        }.getOrDefault(emptyList())
+        val insideSomeRoot = roots.any { r ->
+            b.width > 0f && b.height > 0f && b.top >= r.top - 1f && b.bottom <= r.bottom + 1f
+        }
+        val shown = roots.isNotEmpty() && insideSomeRoot
+        return Triple(
+            shown, b.top,
+            "viewportTop=" + b.top.toInt() + " viewportBottom=" + b.bottom.toInt() +
+                " pageTop=" + (scrollOffset() + b.top).toInt() + " scrollOffset=" + scrollOffset().toInt()
+        )
+    }
+
+    /**
+     * Scrolls until the node is displayed, not merely composed. scrollTo() stops as soon as the node exists, which is
+     * the state this exists to get past. Returns whether it got there inside the timeout.
+     */
+    private fun scrollUntilDisplayed(m: SemanticsMatcher, timeoutMs: Long = 20000): Boolean {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            if (displayState(m).first) { rule.waitForIdle(); return true }
+            runCatching { rule.onAllNodes(hasScrollAction())[0].performScrollToNode(m) }
+            rule.waitForIdle()
+            if (displayState(m).first) { rule.waitForIdle(); return true }
+            smallUp()
+            rule.waitForIdle()
+        }
+        return displayState(m).first
     }
 
     /**
@@ -464,25 +766,40 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
      *
      * A node that reports no bounds is kept with a null position rather than skipped. Dropping it would lose its
      * text from the dump, and a dump that is missing a text reads as a page that does not print it.
+     *
+     * A field's error is added as its own line, read from the unmerged tree where the node carries it: it is a
+     * semantics Error and not a Text, so the walk below cannot see it and a field in error reads as a field that
+     * is merely labelled.
      */
     private fun positioned(): List<Pair<String, Pair<Float, Float>?>> {
         val offset = runCatching {
-            rule.onAllNodes(hasScrollAction())[0].fetchSemanticsNode()
+            rule.onAllNodes(hasScrollAction())[pageScrollerIndex()].fetchSemanticsNode()
                 .config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.value?.invoke() ?: 0f
         }.getOrDefault(0f)
+        fun posOf(n: androidx.compose.ui.semantics.SemanticsNode): Pair<Float, Float>? =
+            runCatching { n.boundsInRoot }.getOrNull()?.let { Pair(offset + it.top, it.left) }
         val rows = ArrayList<Pair<String, Pair<Float, Float>?>>()
         for (n in rule.onAllNodes(SemanticsMatcher("any") { true }).fetchSemanticsNodes()) {
-            val b = runCatching { n.boundsInRoot }.getOrNull()
             val texts = (n.config.getOrNull(SemanticsProperties.Text)?.map { it.text } ?: emptyList()) +
                 (n.config.getOrNull(SemanticsProperties.EditableText)?.let { listOf(it.text) } ?: emptyList())
-            for (t in texts) if (t.isNotBlank()) rows.add(t to b?.let { Pair(offset + it.top, it.left) })
+            for (t in texts) if (t.isNotBlank()) rows.add(t to posOf(n))
+        }
+        // A field's error is set with semantics { error(reason) } and is not a text node, so a walk that reads
+        // only Text and EditableText cannot see it: a field in error and a field that is merely labelled read
+        // the same, and a page that refused on one field read as a page that was fine. It is read from the
+        // unmerged tree, which is where the node carrying it is its own node rather than a merged one, and it
+        // is written as its own line so a reader can tell it from the field's value.
+        for (n in rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Error), useUnmergedTree = true)
+            .fetchSemanticsNodes()) {
+            val e = n.config.getOrNull(SemanticsProperties.Error)?.takeIf { it.isNotBlank() } ?: continue
+            rows.add("error: " + e to posOf(n))
         }
         return rows
     }
 
     /** Where the page is scrolled to, and how far it can go, in the scroll container's own units. */
     private fun scrollRange(): Pair<Float, Float> = runCatching {
-        val range = rule.onAllNodes(hasScrollAction())[0].fetchSemanticsNode()
+        val range = rule.onAllNodes(hasScrollAction())[pageScrollerIndex()].fetchSemanticsNode()
             .config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)
         (range?.value?.invoke() ?: 0f) to (range?.maxValue?.invoke() ?: 0f)
     }.getOrDefault(0f to 0f)
@@ -536,46 +853,89 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
     private fun norm(t: String) = t.replace(Regex("\\s+"), "")
     /** True when the dump holds the text, its Arabic resource translation, a known verdict alias, or the same text ignoring whitespace (T10@195 vs T10 @ 195 mm is a prefix match here). */
     fun dumpHas(p: String): Boolean {
-        val cands = listOfNotNull(p, enToAr[p]) + aliases.filter { p.startsWith(it.first) }.map { p.replace(it.first, it.second) }
+        val cands = listOf(p) + (enToAr[p] ?: emptySet()) +
+            aliases.filter { p.startsWith(it.first) }.map { p.replace(it.first, it.second) }
         val nd = norm(lastDump)
         return cands.any { lastDump.contains(it) || nd.contains(norm(it)) }
     }
     fun expect(case: String, vararg parts: String) {
         for (p in parts) if (!dumpHas(p)) failures += "EXPECT $case: text not found: $p"
     }
+    /**
+     * Asserts the page does not show these, translating each literal the way [expect] does.
+     *
+     * It used to compare the English literal against the dump directly, while [expect] and [dumpHas] both
+     * go through the en/ar map. On an Arabic page - which is every page in this suite - a literal that has
+     * an Arabic value could therefore never be found, so the assertion passed whatever the page showed. An
+     * absence check that cannot fail is worse than no check: it reads as evidence.
+     */
     fun expectAbsent(case: String, vararg parts: String) {
-        for (p in parts) if (lastDump.contains(p)) failures += "EXPECT $case: text unexpectedly present: $p"
+        for (p in parts) if (dumpHas(p)) failures += "EXPECT $case: text unexpectedly present: $p"
     }
 
-    private fun pdfNames() = documents.listFiles()?.map { it.name }?.toSet() ?: emptySet()
-    private fun newFile(existing: Set<String>, ext: String) = documents.listFiles().orEmpty()
+    private fun pdfNames() = exportDirs.flatMap { it.listFiles().orEmpty().asIterable() }.map { it.name }.toSet()
+    private fun newFile(existing: Set<String>, ext: String) = exportDirs.flatMap { it.listFiles().orEmpty().asIterable() }
         .filter { it.extension == ext && it.name !in existing && it.length() > 100 }
         .sortedByDescending { it.lastModified() }.firstOrNull()
 
     /** Taps an export button and copies the file the app wrote, as <name>.<ext>. Returns null if none appeared. */
-    fun export(name: String, button: SemanticsMatcher, ext: String = "pdf", waitMs: Long = 60000): File? {
+    fun export(name: String, button: SemanticsMatcher, ext: String = "pdf", waitMs: Long = EXPORT_WINDOW_MS): File? {
         val existing = pdfNames()
         val monitor = instrumentation.addMonitor(android.content.IntentFilter(android.content.Intent.ACTION_VIEW).apply { addDataType("application/pdf") }, null, true)
         try {
-            for (attempt in 1..2) {
-                if (attempt == 2) heal()
-                settleForeground()
-                tapClickable(button)
-                val deadline = System.currentTimeMillis() + waitMs / 2
-                while (System.currentTimeMillis() < deadline) {
-                    // Pump the compose clock while waiting. A page that captures its drawing before writing suspends
-                    // on withFrameNanos (GraphicsLayer.captureToAndroidBitmap awaits two frames, then toImageBitmap),
-                    // and a test frame clock does not advance on its own: a bare sleep loop parks that coroutine, the
-                    // export never starts, and the 60 s then measures nothing. waitForIdle advances the clock under the
-                    // default autoAdvance, so the capture resumes and the writer runs.
-                    rule.mainClock.advanceTimeByFrame()
-                    rule.waitForIdle()
-                    val f = newFile(existing, ext)
-                    if (f != null) { android.os.SystemClock.sleep(1500); val g = newFile(existing, ext) ?: f; g.copyTo(File(out, "$name.$ext"), overwrite = true); settleForeground(); return File(out, "$name.$ext") }
-                    android.os.SystemClock.sleep(1000)
+            // One window, pressed once. This was two attempts of waitMs / 2 with heal() between them, and heal()
+            // presses Back when the app has a tree but no scrollable node - which is the state a result page is in.
+            // A slow but correct 45 s export failed the 30 s first attempt, the retry pressed Back while that export
+            // was still writing, and the file either arrived on the second tap or was lost. A page that only ever
+            // passed on the second tap is a finding about the page, not a reason for the harness to tap twice.
+            settleForeground()
+            // A press has to land on a node a finger could reach. Without this the click can land on empty space
+            // and the run reports a page that exports nothing, which is the one reading this case must not
+            // produce: an export that never started is not an export that failed.
+            val reached = scrollUntilDisplayed(button)
+            val (shown, _, where) = displayState(button)
+            pressLog += "press $name: displayed=$shown $where"
+            if (!reached || !shown) {
+                // Two different faults, two different sentences. Nothing matching the label means the harness
+                // and the page disagree about what the control is called, and the page may be exporting
+                // perfectly. A node that matches and will not come into view means the harness cannot reach a
+                // control that is there. The old sentence said the button "exists but never became displayed
+                // (not composed)", which asserts existence and its opposite in one line: on the raft page it
+                // sent a reader looking for a missing export on a page that has one.
+                val composed = runCatching { rule.onAllNodes(button).fetchSemanticsNodes().size }.getOrDefault(0)
+                if (composed == 0) {
+                    pressLog += "press $name: NOT PRESSED - no node matches the label"
+                    failures += "EXPORT $name: no node on the page matches this control's label or description, " +
+                        "so there was nothing to press. The page may still export: check the control's own " +
+                        "label and content description before reading this as a missing export"
+                } else {
+                    pressLog += "press $name: NOT PRESSED - composed but never displayed"
+                    failures += "EXPORT $name: the control is composed ($composed node(s)) but never became " +
+                        "displayed after scrolling ($where), so no press was made and nothing can be said " +
+                        "about what the page would write"
                 }
+                runCatching { dump("EXPORT-not-pressed-$name") }
+                return null
             }
-            failures += "EXPORT $name: no .$ext file appeared within ${waitMs / 1000}s"
+            tapClickable(button)
+            val deadline = System.currentTimeMillis() + waitMs
+            while (System.currentTimeMillis() < deadline) {
+                // Pump the compose clock while waiting. A page that captures its drawing before writing suspends
+                // on withFrameNanos (GraphicsLayer.captureToAndroidBitmap awaits two frames, then toImageBitmap),
+                // and a test frame clock does not advance on its own: a bare sleep loop parks that coroutine, the
+                // export never starts, and the 60 s then measures nothing. waitForIdle advances the clock under the
+                // default autoAdvance, so the capture resumes and the writer runs.
+                rule.mainClock.advanceTimeByFrame()
+                rule.waitForIdle()
+                val f = newFile(existing, ext)
+                if (f != null) { android.os.SystemClock.sleep(1500); val g = newFile(existing, ext) ?: f; g.copyTo(File(out, "$name.$ext"), overwrite = true); settleForeground(); return File(out, "$name.$ext") }
+                android.os.SystemClock.sleep(1000)
+            }
+            // The page as it stands after the press, beside the press line in its header: a snackbar that names a
+            // VM-level throw and an unchanged page are different faults, and only a dump taken here can tell them
+            // apart without a second run.
+            runCatching { dump("EXPORT-no-file-$name") }
+            failures += "EXPORT $name: the button was pressed while displayed and no .$ext file appeared within ${waitMs / 1000}s"
             return null
         } finally { instrumentation.removeMonitor(monitor) }
     }
@@ -587,6 +947,20 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
             runCatching { dump("FAILED-$name") }
         }
     }
+    /**
+     * Forgets the autosaved draft, so the next open of the frames page starts at zero members.
+     *
+     * The page autosaves its model and restores it the next time it opens, which is right for a user and wrong for a
+     * case that needs the start panel: the panel is drawn only at zero members, so a case that re-opened the page
+     * after building a model met its own model where it expected the door. Run 49121512074 failed its member-tap step
+     * on exactly that, and the page was not at fault. A case that says it runs on a fresh page has to make one.
+     */
+    fun clearSavedDraft() {
+        context.getSharedPreferences(FrameAnalysisViewModel.DRAFT_PREFS, Context.MODE_PRIVATE)
+            .edit().clear().commit()
+        rule.waitForIdle()
+    }
+
     fun finish() {
         write("failures.txt", if (failures.isEmpty()) "none" else failures.joinToString("\n"))
         if (failures.isNotEmpty()) throw AssertionError(failures.joinToString("\n"))
@@ -627,5 +1001,40 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
          * PageArtifactTest reads the same constant; there is one spelling of it in the suite.
          */
         const val SHA_ARG = "pageArtifactSha"
+
+        /**
+         * The one window an export is given, in milliseconds, for the PDF helper here and the DXF helper in
+         * PageArtifactTest. One value, waited once, and the sentence a failed export prints divides it by 1000, so the
+         * message cannot report a window the loop did not wait.
+         *
+         * It was 60000 with two attempts of waitMs / 2 each and heal() between them. heal() presses Back when the app
+         * has a tree but no scrollable node, which is the state a result page is in, so the retry pressed Back while
+         * the first export was still writing: a slow but correct 45 s export failed the 30 s attempt, and the same
+         * export then either passed on the retry or lost its file at 60 s. The total wait was always about 60 s; what
+         * was broken is that it was spent in two windows with a Back press between them.
+         */
+        const val EXPORT_WINDOW_MS = 60_000L
+
+        /**
+         * The one wait every Compose condition in this harness is given, in milliseconds.
+         *
+         * It was 20000, and 20000 is below what this emulator delivers under load. Master run 48119677896 on
+         * f5683d91f: ColumnSampleUiTest.columnOwnerCases passed in 1m29.92s and FlatSlabSampleUiTest
+         * .flatSlabOwnerCases in 1m56.94s. On b23876117 the same two took 2m10.34s and 2m48.28s and failed with
+         * ComposeTimeoutException at 20000 ms waiting to scroll to a control, and PR #707 and #896 failed the
+         * same family the same way while master's emulator job was green. So the box delivered the same work in
+         * 1.45x and 1.44x the wall time, and a condition that crossed 20 s under load was at least 20 / 1.45 =
+         * 13.8 s on the green box.
+         *
+         * 45000 is 3.3x that 13.8 s floor and 2.25x the wait that failed, which absorbs a slowdown worse than
+         * any measured so far. It is deliberately one constant rather than a number per test: a test that needs
+         * a longer wait than the harness's is measuring a slower machine, not a different page. If the box gets
+         * slower still, this is the one line to move, and moving it is a change to the instrument that every
+         * green verdict then depends on - not a fix to a single red test.
+         *
+         * The cost of the raise is on red runs only: a control that is genuinely absent now takes 45 s to
+         * report instead of 20 s.
+         */
+        const val COMPOSE_WAIT_MS = 45_000L
     }
 }

@@ -1,0 +1,113 @@
+package com.civileg.app.domain.boq
+
+import java.io.ByteArrayOutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+
+/**
+ * Writes a real .xlsx package in memory, so the import is tested against the file format rather than
+ * against a stub of it: the zip, the workbook part, its relationships, the shared string table and
+ * the cells are all written the way a spreadsheet application writes them.
+ *
+ * A [String] cell becomes a shared string and a [Number] cell becomes a numeric cell, which is what
+ * lets a test prove both the text path and the spreadsheet-date path.
+ */
+object XlsxTestFile {
+
+    fun write(sheetName: String, rows: List<List<Any>>): ByteArray {
+        val strings = mutableListOf<String>()
+        val index = mutableMapOf<String, Int>()
+        fun shared(text: String): Int = index.getOrPut(text) {
+            strings += text
+            strings.size - 1
+        }
+
+        val sheetRows = StringBuilder()
+        rows.forEachIndexed { rowIndex, cells ->
+            sheetRows.append("<row r=\"").append(rowIndex + 1).append("\">")
+            cells.forEachIndexed { columnIndex, value ->
+                val reference = columnLetters(columnIndex) + (rowIndex + 1)
+                when (value) {
+                    is Number -> sheetRows.append("<c r=\"").append(reference).append("\"><v>")
+                        .append(numberText(value.toDouble())).append("</v></c>")
+                    else -> {
+                        val id = shared(value.toString())
+                        sheetRows.append("<c r=\"").append(reference).append("\" t=\"s\"><v>")
+                            .append(id).append("</v></c>")
+                    }
+                }
+            }
+            sheetRows.append("</row>")
+        }
+
+        val out = ByteArrayOutputStream()
+        ZipOutputStream(out).use { zip ->
+            fun put(name: String, body: String) {
+                zip.putNextEntry(ZipEntry(name))
+                zip.write(body.toByteArray(Charsets.UTF_8))
+                zip.closeEntry()
+            }
+            put(
+                "[Content_Types].xml",
+                """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+                |<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+                |<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+                |<Default Extension="xml" ContentType="application/xml"/>
+                |<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
+                |<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+                |<Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/>
+                |</Types>""".trimMargin()
+            )
+            put(
+                "xl/workbook.xml",
+                """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+                |<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+                |<sheets><sheet name="${escape(sheetName)}" sheetId="1" r:id="rId1"/></sheets>
+                |</workbook>""".trimMargin()
+            )
+            put(
+                "xl/_rels/workbook.xml.rels",
+                """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+                |<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+                |<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
+                |<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/>
+                |</Relationships>""".trimMargin()
+            )
+            put(
+                "xl/sharedStrings.xml",
+                """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+                |<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="${strings.size}" uniqueCount="${strings.size}">
+                |${strings.joinToString("") { "<si><t xml:space=\"preserve\">${escape(it)}</t></si>" }}
+                |</sst>""".trimMargin()
+            )
+            put(
+                "xl/worksheets/sheet1.xml",
+                """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+                |<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+                |<sheetData>$sheetRows</sheetData>
+                |</worksheet>""".trimMargin()
+            )
+        }
+        return out.toByteArray()
+    }
+
+    private fun numberText(value: Double): String =
+        if (value == value.toLong().toDouble()) value.toLong().toString() else value.toString()
+
+    private fun columnLetters(index: Int): String {
+        var remaining = index + 1
+        val letters = StringBuilder()
+        while (remaining > 0) {
+            val digit = (remaining - 1) % 26
+            letters.insert(0, ('A' + digit))
+            remaining = (remaining - 1) / 26
+        }
+        return letters.toString()
+    }
+
+    private fun escape(text: String): String = text
+        .replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace("\"", "&quot;")
+}

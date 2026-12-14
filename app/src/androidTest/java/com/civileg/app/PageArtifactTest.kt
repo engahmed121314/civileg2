@@ -5,8 +5,10 @@ import android.content.IntentFilter
 import android.os.Build
 import android.os.Environment
 import android.os.ParcelFileDescriptor
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
@@ -53,7 +55,8 @@ class PageArtifactTest {
                 "stairs" -> stairs(k)
                 "footing" -> footing(k)
                 "seismic" -> seismic(k)
-                else -> pageCase(k, specFor(page))
+                "frame" -> frame(k)
+                else -> pageCase(k, page, specFor(page))
             }
         }
         k.step("manifest") { manifest(k) }
@@ -90,11 +93,12 @@ class PageArtifactTest {
             }
         }
 
+
         k.step("dxf") {
             if (dxfButtonMissing(k, "03-drawing", k.RD("drawing_export_dxf_desc"))) return@step
             val dxf = exportDxf(k, "03-drawing", k.RD("drawing_export_dxf_desc"))
             if (dxf == null) {
-                k.failures += "DXF: no .dxf file appeared in the app documents folder"
+                k.failures += "DXF: no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s"
             } else {
                 val s = DxfSummary.parse(dxf)
                 k.write("03-drawing.txt",
@@ -175,6 +179,18 @@ class PageArtifactTest {
         k.dump("01-page")
         k.shot("01-page")
 
+        // The engine states this on every isolated footing it designs: the punching check is the interior case, and an
+        // edge or corner column is not checked. It is scope, not a fault, so it belongs where the verdict is. Both
+        // surfaces owe it: the page in the language it is showing, resolved from the resource, and the report in the
+        // engine's English. Until the engine's field reached FootingResult, neither printed it and every structural
+        // check stayed green, which is why the sentence is asserted by name rather than left to a screenshot.
+        val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        requireStrings(
+            k, "footing",
+            onPage = listOf(context.getString(com.civileg.app.R.string.footing_punching_interior_only)),
+            inReport = listOf(com.civileg.app.domain.calculations.ecp.ECPFooting.PUNCHING_INTERIOR_ONLY)
+        )
+
         k.step("drawing frame") {
             // 01-page is the top of the form. The drawing is a card further down and the two marks are
             // the whole question on this page, so the card gets its own frame rather than being left
@@ -208,7 +224,7 @@ class PageArtifactTest {
             if (dxfButtonMissing(k, "03-drawing", k.RD("drawing_export_dxf_desc"))) return@step
             val dxf = exportDxf(k, "03-drawing", k.RD("drawing_export_dxf_desc"))
             if (dxf == null) {
-                k.failures += "DXF: no .dxf file appeared in the app documents folder"
+                k.failures += "DXF: no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s"
             } else {
                 val s = DxfSummary.parse(dxf)
                 k.write("03-drawing.txt",
@@ -325,9 +341,443 @@ class PageArtifactTest {
         }
     }
 
+    /**
+     * The device's own clocks, written beside the artifact so a suspended emulator is visible in the run.
+     *
+     * Both completed frames runs stopped at the solve step with the app on the design hub, and the wall clock across one
+     * of them jumped about 65 minutes inside a three-and-a-half minute test. A suspension that re-creates the activity
+     * explains that, and nothing in the artifact said when it happened. These stamps make the next occurrence a fact in
+     * the folder rather than an inference from a dump.
+     */
+    private fun stamp(k: SampleKit, name: String) {
+        k.write("clock-" + name + ".txt",
+            "wall_ms=" + System.currentTimeMillis() +
+                "\nelapsed_ms=" + android.os.SystemClock.elapsedRealtime() +
+                "\nuptime_ms=" + android.os.SystemClock.uptimeMillis() + "\n"
+        )
+    }
+
+    /**
+     * The frames page: empty canvas with the start panel, a template pressed, a solve, the two exports and the tables.
+     *
+     * The page must still be the frames page at the solve step. Two runs found it back on the design hub there, at the
+     * hub's own scroll position, with the device clock jumped - which is what an activity re-creation does to a
+     * navigation graph. So the case checks the page is still there, and if it is not it re-opens it once and says so in
+     * 12-recreated.txt. That is not a silent retry: a case that quietly recovers reports green over a defect.
+     */
+    private fun frame(k: SampleKit) {
+        k.open("home_frame")
+        k.hideKeyboard()
+        stamp(k, "01-open")
+        // The page opens on its canvas with the start panel over it. At zero nodes the two template cards are the only
+        // input there is, so they are what the first frame has to show.
+        k.shot("09-start-panel-top")
+        scrollStartPanel(k, toEnd = true)
+        k.shot("01-page")
+        k.dump("01-page")
+
+        k.step("start panel") {
+            // Presence, not layout: both card titles are in the tree. Whether the cards are on the glass with the
+            // canvas behind them is what 01-page.png answers, and no assertion over the semantics tree can answer it.
+            for (name in listOf("frame_start_portal", "frame_start_two_story")) {
+                if (!k.exists(k.RN(name))) k.failures += "START PANEL: " + name + " is not on the canvas"
+            }
+        }
+
+        k.step("input change") {
+            // Back to the top of the panel first: the first card's Create is the control at the top of it, and a
+            // press on a control the panel has scrolled past lands at coordinates the panel no longer shows.
+            scrollStartPanel(k, toEnd = false)
+            val beforeDump = k.dump("04-before-input-change")
+            val beforeLines = beforeDump.lines().filter { it.isNotBlank() }.toSet()
+            val before = k.screenTexts()
+            k.tap(k.RN("frame_start_use") and hasClickAction() and hasAnyAncestor(startPanel(k)))
+            val responded = runCatching { k.waitTextChanged(before, 60000) }.isSuccess
+            val after = k.dump("05-after-input-change")
+            val changed = after.lines().filter { it.isNotBlank() && it !in beforeLines }
+            k.write("06-input-change.txt",
+                "field=the start panel's single-storey portal card, Create\n" +
+                    "from=no model: the canvas holds the start panel\n" +
+                    "to=the single-storey portal that card creates\n" +
+                    "lines_before=" + beforeLines.size + "\nlines_changed=" + changed.size +
+                    "\nresponded=" + responded + "\n\n" + changed.joinToString("\n")
+            )
+            k.shot("07-input-change")
+            if (!responded || changed.isEmpty()) {
+                k.failures += "INPUT CHANGE: the single-storey portal card left every visible line of the page unchanged"
+            }
+            stamp(k, "02-after-input-change")
+        }
+
+        k.step("model on the page") {
+            // A model is proved by the page's own summary chip, which is drawn only when one exists, and never by the
+            // absence of something else: the tool hint beside it ("start with joint, then support, then member") is
+            // drawn on any unsolved page, with or without a model, and the Solve control is drawn on an empty page too,
+            // only disabled. Asking for a label that is drawn either way is what let an earlier guard pass on a page
+            // with nothing on it and leave the failure to surface three steps later.
+            if (!k.exists(k.RD("frame_model_summary"))) {
+                val here = k.screenTexts().take(12).joinToString(" | ")
+                k.shot("12-recreated-before")
+                if (!k.exists(k.R_("frame_title"))) {
+                    k.open("home_frame")
+                    k.hideKeyboard()
+                }
+                scrollStartPanel(k, toEnd = false)
+                // Three failures wear the same face here and the artifact has to name which one it was: a Create control
+                // that is not on the canvas, a card that ignores the press, and a card that takes the press and creates
+                // nothing. Only the last is a page defect.
+                val target = k.RN("frame_start_use") and hasClickAction() and hasAnyAncestor(startPanel(k))
+                val targetFound = rule.onAllNodes(target).fetchSemanticsNodes().isNotEmpty()
+                val before = k.screenTexts()
+                var responded = false
+                if (targetFound) {
+                    runCatching {
+                        k.tap(target)
+                        responded = runCatching { k.waitTextChanged(before, 60000) }.isSuccess
+                    }
+                }
+                rule.waitForIdle()
+                val after = k.screenTexts()
+                val changed = after - before
+                val modelNow = k.exists(k.RD("frame_model_summary"))
+                k.write("12-recreated.txt",
+                    "page_before: " + here + "\n" +
+                        "create_control_found=" + targetFound + "\n" +
+                        "press_registered=" + responded + "\n" +
+                        "lines_changed=" + changed.size + "\n" +
+                        "model_present_after=" + modelNow + "\n" +
+                        "changed: " + changed.take(8).joinToString(" | ") + "\n" +
+                        "action=re-opened the page if it was not the frames page, then pressed the same template card again\n"
+                )
+                k.shot("12-recreated-after")
+                stamp(k, "03-after-recreate")
+                when {
+                    !targetFound ->
+                        k.failures += "MODEL: the start panel's Create control was not on the canvas, so nothing could be created"
+                    !responded ->
+                        k.failures += "MODEL: the template card ignored the press - the page's text did not change at all"
+                    !modelNow ->
+                        k.failures += "MODEL: the card was pressed and the page changed, but no model appeared (no summary chip)"
+                }
+            }
+        }
+
+        k.step("solve") {
+            stamp(k, "04-before-solve")
+            // Solve is the app-bar button. Its label and its press are separate nodes on this page, so the control is
+            // resolved as whichever node carries both.
+            k.tapHere(frameControl(k, k.R_("frame_solve")))
+            // A solve is proved by the results strip leaving its "appears after the solve" state, which it does only
+            // when the page holds a result. Waiting on "the page's text changed" was satisfied by the Solve pill
+            // repainting itself, which is how a 400 ms "solve" was recorded on a page that had not solved anything.
+            // waitUntil returns Unit, so the Result is the proof that the wait finished rather than a Boolean.
+            val solved = runCatching {
+                rule.waitUntil(180_000) { k.existsUnmerged(hasTestTag("frame_results_strip_ready")) }
+            }.isSuccess
+            stamp(k, "05-after-solve")
+            k.shot("10-solved-canvas")
+            if (!solved) {
+                k.write("10-solved-canvas.txt",
+                    "The results strip was still in its appears-after-the-solve state after 180 s. The page's text " +
+                    "at that moment:\n\n" +
+                        k.screenTexts().joinToString("\n")
+                )
+                k.failures += "SOLVE: the results strip was still in its appears-after-the-solve state after 180 s, so " +
+                    "no result exists; the page's text at that moment is in 10-solved-canvas.txt"
+            }
+            if (!k.exists(k.RD("frame_tab_results"))) {
+                k.failures += "SOLVE: the result-tables control is not on the page after Solve"
+            }
+        }
+
+        k.step("member card closes with its X") {
+            // The expanded card opens by tapping a member on the canvas and closes by its own X. Before the fix the X
+            // was decoration: the press did nothing and the only way out was the scrim behind the card, so this step
+            // is the proof that the two dismissals are one handler.
+            //
+            // Two things about the canvas node, so the next person does not read them as bugs: it is a 24dp hit target
+            // at the member's midpoint, not a bounding box around the drawn line, and a member whose midpoint is
+            // off-screen has its node off-screen too - the view must be fitted before tapping, which the page does
+            // when it loads the template and the solve does not change the model.
+            //
+            // Both presses go through tapHere: the canvas and the card are not inside a scrollable, and tap() scrolls
+            // before it presses, which is the defect that kept this page from ever writing these two frames.
+            val anyMember = SemanticsMatcher("test tag starts with canvas_member_") { node ->
+                node.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("canvas_member_") == true
+            }
+            if (!k.exists(anyMember)) {
+                k.failures += "CARD: no member on the canvas carries a tag, so the close control could not be reached"
+            } else {
+                // The member node carries no pointer input by design - it exists so a reader and a test can name
+                // the member - so a click on the node itself does nothing and the card never opens. The card opens
+                // on a tap on the canvas, so the press is injected at the member node's own centre in root
+                // coordinates and lands on the canvas underneath. Run 49063820324 is what a node click does: the
+                // dump at the timeout is the solved canvas with no card, and the close press then had nothing to press.
+                // A canvas tap opens a member card only in Select mode; in any other tool it draws, moves or deletes.
+                // Run 49067308655 failed with the tool state unverified, so the tool is chosen first, by the labels the
+                // page itself shows, exactly as a user would choose it.
+                val toolsGlyph = hasContentDescription("الأدوات") or hasContentDescription("Tools")
+                if (k.exists(toolsGlyph)) k.tapHere(toolsGlyph)
+                val selectTile = hasText("تحديد") or hasText("Select")
+                if (k.exists(selectTile)) k.tapHere(selectTile) else {
+                    k.failures += "CARD: the tools popup offered no select tile, so the canvas could not be put in " +
+                        "Select mode before the press"
+                }
+                val memberCentre = rule.onAllNodes(anyMember).fetchSemanticsNodes().firstOrNull()?.boundsInRoot?.center
+                if (memberCentre != null) {
+                    rule.onRoot().performTouchInput { click(memberCentre) }
+                }
+                val opened = runCatching {
+                    rule.waitUntil(20_000) { k.existsUnmerged(hasTestTag("frame_member_card_expanded")) }
+                }.isSuccess
+                k.shot("13-member-card-open")
+                if (!opened) {
+                    k.dump("13-member-card-open-missing")
+                    // Names the tag it pressed, because the question this step answers is whether that tag resolves to
+                    // a member a tap can open - "the card did not open" alone cannot tell a missing tag from a tap that
+                    // landed on nothing.
+                    k.failures += "CARD: the tap at the centre of the first canvas member node (tag prefix " +
+                        "canvas_member_) did not open the expanded card, so open-on-tap is not working on this head"
+                } else {
+                    k.tapHere(k.RD("close"))
+                    // The assertion this whole row exists for: the X closes the card. It is checked, not swallowed -
+                    // a wait wrapped in runCatching would let the X do nothing and still write a "closed" frame.
+                    val closed = runCatching {
+                        rule.waitUntil(20_000) { !k.existsUnmerged(hasTestTag("frame_member_card_expanded")) }
+                    }.isSuccess
+                    if (!closed) {
+                        k.dump("14-member-card-still-open")
+                        k.failures += "CARD: the close control was pressed while displayed and the expanded card is " +
+                            "still on the page"
+                    }
+                    k.shot("14-member-card-closed")
+                }
+            }
+        }
+
+        k.step("dxf") {
+            // The exporters live in the page's app-bar menu; both run against the model the solve read.
+            k.settleForeground()
+            dismissStrayDialog(k)
+            k.tapHere(frameControl(k, k.RD("frame_more_actions")))
+            val dxf = frameControl(k, k.R_("frame_export_dxf"))
+            bringIntoView(dxf)
+            dxfStep(k, dxf)
+            stamp(k, "06-after-dxf")
+        }
+
+        k.step("pdf") {
+            k.settleForeground()
+            dismissStrayDialog(k)
+            k.tapHere(frameControl(k, k.RD("frame_more_actions")))
+            val pdf = frameControl(k, k.R_("frame_export_pdf"))
+            bringIntoView(pdf)
+            pdfStep(k, "02-report", label = "frame_export_pdf", control = pdf)
+            stamp(k, "07-after-pdf")
+        }
+
+        k.step("result tables") {
+            // Last, because the sheet covers the app bar and the exports above need it. The drawing and the cards are
+            // already captured, so a failure here cannot cost the frames Ahmed has to see.
+            k.settleForeground()
+            k.tapHere(frameControl(k, k.RD("frame_tab_results")))
+            k.settleForeground()
+            k.shot("11-result-tables")
+            k.dump("11-result-tables")
+            stamp(k, "08-after-tables")
+        }
+
+        k.step("member mode tap") {
+            // The case Ahmed reported is the one a Select-mode frame cannot show. The start panel's placement button
+            // leaves the member tool active, which is the state a frame is drawn in, and in that tool a tap on a member
+            // already drawn must open its card and place nothing. It runs last and on a fresh page, so it cannot cost
+            // the frames above it, and its frames carry their own names so they cannot be read as 13 or 14.
+            k.step("fresh page") {
+                // "A fresh page" has to be made, not assumed: the page autosaves its model and restores it in the
+                // ViewModel's init, so the portal this run built is already in `nodes` on the first frame of the next
+                // open, the start panel - drawn only at zero members - is never composed, and its placement button
+                // cannot be found by text or by tag. Entering the member tool from the tools sheet instead would test
+                // a different door from the one this step is about, and would hide the fact that a saved draft is what
+                // closed this one.
+                //
+                // The page is left first: the ViewModel that owns the autosave is cleared when its entry pops, and a
+                // clear that ran while it was still alive could be overwritten by its pending 600 ms autosave.
+                k.tap(k.R_("nav_design_hub"))
+                k.hideKeyboard()
+                k.clearSavedDraft()
+            }
+            k.open("home_frame")
+            k.hideKeyboard()
+            k.settleForeground()
+            val placeFirst = k.RN("frame_start_place_first") and hasClickAction()
+            if (!k.exists(placeFirst)) {
+                k.failures += "MEMBER TAP: the start panel's placement button is not on the page, so the member tool " +
+                    "could not be entered the way a user enters it"
+            } else {
+                k.tapHere(placeFirst)
+                val canvas = rule.onAllNodes(hasTestTag("frame_canvas"), useUnmergedTree = true)
+                    .fetchSemanticsNodes().firstOrNull()?.boundsInRoot
+                if (canvas == null) {
+                    k.failures += "MEMBER TAP: the canvas carries no frame_canvas tag, so nothing could be placed"
+                } else {
+                    // Two taps on empty canvas, in the member tool: the first adds a node, the second draws the member
+                    // from it. Neither lands on a chip: the summary and view chips sit at the top, the zoom and tools at
+                    // the bottom.
+                    val firstX = canvas.left + canvas.width * 0.25f
+                    val secondX = canvas.left + canvas.width * 0.75f
+                    val y = canvas.top + canvas.height * 0.35f
+                    rule.onRoot().performTouchInput { click(Offset(firstX, y)) }
+                    rule.onRoot().performTouchInput { click(Offset(secondX, y)) }
+                    val placed = runCatching {
+                        rule.waitUntil(15_000) { canvasMemberCount() > 0 }
+                    }.isSuccess
+                    if (!placed) {
+                        k.dump("15-member-mode-nothing-placed")
+                        k.failures += "MEMBER TAP: two taps on empty canvas in the member tool did not place a member"
+                    } else {
+                        val membersBefore = canvasMemberCount()
+                        val summaryBefore = modelSummary()
+                        val centre = rule.onAllNodes(memberTags()).fetchSemanticsNodes().first().boundsInRoot.center
+                        rule.onRoot().performTouchInput { click(centre) }
+                        val opened = runCatching {
+                            rule.waitUntil(20_000) { k.existsUnmerged(hasTestTag("frame_member_card_expanded")) }
+                        }.isSuccess
+                        k.shot("15-member-mode-tap-opens-card")
+                        if (!opened) {
+                            k.dump("15-member-mode-tap-opens-card-missing")
+                            k.failures += "MEMBER TAP: in the member tool, a press at the centre of a member already " +
+                                "drawn (tag prefix canvas_member_) did not open its card"
+                        } else {
+                            // The card opening is half the claim. The other half is that nothing was placed on top of
+                            // the member, and the page's own model summary carries the counts, so it is the witness.
+                            val membersAfter = canvasMemberCount()
+                            val summaryAfter = modelSummary()
+                            if (membersAfter != membersBefore || summaryAfter != summaryBefore) {
+                                k.write("15-member-mode-placed-anyway.txt",
+                                    "members before=$membersBefore after=$membersAfter\n" +
+                                        "summary before=$summaryBefore\n" +
+                                        "summary after=$summaryAfter\n"
+                                )
+                                k.failures += "MEMBER TAP: the card opened, but the tap also changed the model " +
+                                    "(members $membersBefore -> $membersAfter), so it placed something on the member"
+                            }
+                            k.tapHere(k.RD("close"))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /** Every member on the canvas, by the tag the canvas gives each one. */
+    private fun memberTags(): SemanticsMatcher =
+        SemanticsMatcher("test tag starts with canvas_member_") { node ->
+            node.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("canvas_member_") == true
+        }
+
+    private fun canvasMemberCount(): Int =
+        rule.onAllNodes(memberTags(), useUnmergedTree = true).fetchSemanticsNodes().size
+
+    /**
+     * The page's own model summary - bays, storeys, joints, members, code - read off the chip that carries it.
+     *
+     * It is the witness for "nothing was placed": the case cannot count nodes without a tag for them, and the summary
+     * the page prints is a stronger witness than a tag would be, because it is the same text the user reads.
+     */
+    private fun modelSummary(): String {
+        val line = rule.onAllNodes(hasText("عقدة", substring = true) or hasText("joints", substring = true))
+            .fetchSemanticsNodes().firstOrNull()
+            ?: return ""
+        return line.config.getOrNull(SemanticsProperties.Text)?.joinToString(" ") { it.text } ?: ""
+    }
+
+    /**
+     * Closes a page dialog left open over the toolbar, and records that it did.
+     *
+     * Run 149588793210 failed a step on a two-minute wait for a control a dialog was covering: a dialog is a window
+     * of its own, and the toolbar behind it is not what the case is pressing. Back closes it, and the file says the
+     * case did that, so the artifact never reads as a run where no dialog was there.
+     */
+    private fun dismissStrayDialog(k: SampleKit) {
+        if (!k.exists(k.RN("frame_open_design"))) return
+        runCatching { instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK) }
+        rule.waitForIdle()
+        k.write("08-dialog.txt",
+            "the saved-model dialog was open over the page at the start of this step and was closed with Back\n"
+        )
+    }
+
+    /**
+     * The clickable control that carries this label, whichever node the label ended up on.
+     *
+     * A label and its press are not always one node. An Icon's description inside an IconButton may be merged into the
+     * button's node or stay on the icon, and a Text inside a clickable row is a child of the node that takes the press.
+     * A matcher that demands both on one node therefore times out on a control that is on screen and works - which is
+     * what happened to Solve and to the two app-bar icons on the first frames artifact run. This asks for either shape
+     * and never for the page to be rearranged to suit a test.
+     */
+    private fun frameControl(k: SampleKit, label: SemanticsMatcher): SemanticsMatcher =
+        (label and hasClickAction()) or (hasClickAction() and hasAnyDescendant(label))
+
+    /**
+     * The frames start panel's scroll container, found by its own title.
+     *
+     * Not by being the tallest scrollable: the toolbar pill row and the view-mode tab row scroll too, and a swipe on
+     * one of those leaves the panel where it was.
+     */
+    private fun startPanel(k: SampleKit): SemanticsMatcher =
+        hasScrollAction() and hasAnyDescendant(k.RN("frame_start_title"))
+
+    /**
+     * Scrolls the frames start panel to its end, or back to its top.
+     *
+     * It stops when the page's text stops changing, so a panel whose content already fits costs one swipe and moves
+     * nothing, and a panel that scrolls ends where a reader would end it.
+     */
+    private fun scrollStartPanel(k: SampleKit, toEnd: Boolean) {
+        val panel = startPanel(k)
+        var last: Set<String>? = null
+        for (i in 0 until 12) {
+            val moved = runCatching {
+                rule.onAllNodes(panel)[0].performTouchInput { if (toEnd) swipeUp() else swipeDown() }
+            }.isSuccess
+            if (!moved) return
+            rule.waitForIdle()
+            val now = k.screenTexts()
+            if (now == last) return
+            last = now
+        }
+    }
+
+    /**
+     * Brings a control that is composed but outside the viewport into view.
+     *
+     * The frames page's action bar is a horizontal scroll row, so Export PDF is composed and past the right edge:
+     * a click on it lands outside the window and the export never starts. scrollTo only reaches for a scrollable
+     * node when the matcher finds nothing at all, so a node that exists off-screen is left where it is; this asks
+     * every scrollable on the page to scroll to it, and the one that carries it is the one that moves.
+     */
+    private fun bringIntoView(m: SemanticsMatcher) {
+        val n = runCatching { rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes().size }.getOrDefault(0)
+        for (i in 0 until n) runCatching { rule.onAllNodes(hasScrollAction())[i].performScrollToNode(m) }
+        rule.waitForIdle()
+    }
+
     /** The page's exported PDF: taps the shared report button and records whether the file is readable. */
-    private fun pdfStep(k: SampleKit, name: String = "02-report") {
-        val pdf = k.export(name, k.R_("pdf_report"))
+    private fun pdfStep(
+        k: SampleKit,
+        name: String = "02-report",
+        label: String = "pdf_report",
+        literal: String? = null,
+        tag: String? = null,
+        control: SemanticsMatcher? = null
+    ) {
+        // A tag names one control; a label names every control that carries it. Steel has eight pdf_report buttons, so
+        // its case matches by tag and the rest keep matching by label.
+        val pdf = k.export(
+            name,
+            control ?: if (tag != null) hasTestTag(tag) else if (literal != null) k.L(literal) else k.R_(label)
+        )
         if (pdf != null) {
             val pages = pdfPageCount(pdf)
             val readable = pdf.length() > 1000 && pages > 0
@@ -347,8 +797,23 @@ class PageArtifactTest {
      * rather than as a page that cannot produce the drawing its contract asks for. Run 48076371437 is the
      * case this is written for: seismic had a button that wrote nothing, and once that button came off the
      * same absence would have been reported as a matcher error inside the tap.
+     *
+     * The page is walked to the control before its absence is decided. The control sits on the drawing card,
+     * which is a lazy item, and the step before this one taps the PDF export control, which sits above that
+     * card, so the card is not composed at the moment this is asked. Reading the tree where the previous step
+     * left the page reported a control that exists as a control that is not there on run 48534849969: the beam
+     * job wrote its 08-drawing frame from this same matcher, and then recorded "file=none, reason=the page
+     * offers no export button" while the page was carrying the control.
+     *
+     * The absent case stays reachable: [SampleKit.scrollTo] walks the page and throws when the walk ends
+     * without the control, and that throw is caught here, so a page with no export control records this
+     * failure exactly as before. waffle_slab, hordi_slab, post_tensioned and steel carry no DXF control on the
+     * page at all, and one of them is the negative case for this check.
      */
     private fun dxfButtonMissing(k: SampleKit, name: String, button: SemanticsMatcher): Boolean {
+        if (rule.onAllNodes(button).fetchSemanticsNodes().isNotEmpty()) return false
+        // The walk, not a look: scrollTo throws when it reaches the end of the page without finding the control.
+        runCatching { k.scrollTo(button) }
         rule.waitForIdle()
         if (rule.onAllNodes(button).fetchSemanticsNodes().isNotEmpty()) return false
         k.write(name + ".txt",
@@ -363,7 +828,7 @@ class PageArtifactTest {
         if (dxfButtonMissing(k, "03-drawing", button)) return
         val dxf = exportDxf(k, "03-drawing", button)
         if (dxf == null) {
-            k.failures += "DXF: no .dxf file appeared in the app documents folder"
+            k.failures += "DXF: no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s"
         } else {
             val s = DxfSummary.parse(dxf)
             k.write("03-drawing.txt",
@@ -525,14 +990,97 @@ class PageArtifactTest {
         val rows: List<Triple<String, Int, String>> = emptyList(),
         val pickLabel: String? = null,
         val pickOption: String? = null,
+        /**
+         * Controls that have to be chosen before the design tap, named by their visible text.
+         *
+         * A radio group is not a field and carries no tag, so a case that only types the numbers reaches the
+         * design tap and gets nothing back: the waffle page refuses with "Not designed: Select the support case
+         * explicitly", and then its drawing, its DXF and its schedule cannot exist at all. Tapped through the
+         * nearest clickable ancestor, because the label text itself is not the clickable node.
+         */
+        val preDesignTexts: List<String> = emptyList(),
         val changeTag: String? = null,
         val changeLabel: String? = null,
         val changeSub: Boolean = false,
         val changeFrom: String = "",
         val changeTo: String = "",
         /** The steel grade to pick when the page's grade is a picker rather than a typed field. */
-        val grade: Int? = null
+        val grade: Int? = null,
+        /**
+         * Dropdowns to set before the design tap, as (the text the field is showing, the option to pick).
+         *
+         * The field is named by its own value rather than by its caption because on some pages the caption is a
+         * separate label above a read-only field, so a pick by label taps the caption and nothing opens. The first
+         * element is therefore the page's default value: if the default moves, this pick fails loudly instead of
+         * silently leaving the page on a pattern the case did not intend.
+         */
+        val initialPicks: List<Pair<String, String>> = emptyList(),
+        /** Literal labels to tap, in order, before any field is filled: a page whose inputs appear only after a
+         *  mode chip is chosen composes nothing to type into until that chip is pressed. */
+        val taps: List<String> = emptyList(),
+        /**
+         * The DXF control, by the text it shows, for a page that exports from an ordinary button. Null means the
+         * shared drawing toolbar icon, whose content description is drawing_export_dxf_desc.
+         */
+        val dxfText: String? = null,
+        /**
+         * The test tag of the page's DXF control, for a page whose control carries neither the shared drawing icon's
+         * content description nor a label the case can name.
+         */
+        val dxfTag: String? = null,
+        /**
+         * What the drawing frame is captured around, by string resource NAME. Null anchors it on the DXF
+         * control, which sits on the drawing card of the interactive pages.
+         *
+         * A resource name and never a literal: a literal English title stops matching the moment the label
+         * changes or the app is in Arabic, and then the frame silently captures nothing while the case still
+         * reports green. R_ resolves the name in both locales and throws on a name this build does not have,
+         * so a wrong anchor is a red case rather than an empty picture.
+         *
+         * A page whose drawing card carries no resource-backed text cannot anchor here yet; leave it null and
+         * name the reason in the page's own entry rather than passing a literal.
+         */
+        val drawingAnchorRes: String? = null,
+        /**
+         * Strings this page must print, on the screen and in the report it exports.
+         *
+         * For a sentence an engine states as scope rather than as a verdict. A reason that is computed and then
+         * dropped between the engine and the page leaves every structural check green - the artifact case still
+         * finds its files and its input-change pair - so a page owes the sentence by name, not just a screenshot.
+         * The page side is asserted against the dump; the report side is written to 07-required-strings.txt and
+         * checked by the workflow after pdftotext has read the PDF back, because a PDF has no text on the device.
+         */
+        val requiredStrings: List<String> = emptyList(),
+        /** Strings the page's exported report must print. The report is English-only, so these are its own list. */
+        val requiredReportStrings: List<String> = emptyList()
     )
+
+    /**
+     * The strings a page must print, asserted on the page and declared for the report.
+     *
+     * The page side is asserted here, against the dump just taken. The report side cannot be asserted here: the
+     * PDF's text is produced by pdftotext in the workflow, not on the device, so the list is written to
+     * 07-required-strings.txt and the workflow checks both files against it.
+     */
+    private fun requireStrings(
+        k: SampleKit,
+        page: String,
+        onPage: List<String> = emptyList(),
+        inReport: List<String> = emptyList()
+    ) {
+        if (onPage.isEmpty() && inReport.isEmpty()) return
+        if (onPage.isNotEmpty()) {
+            k.expect(page + " required strings", *onPage.toTypedArray())
+            k.write("07-required-strings.txt",
+                "# strings " + page + " must print on the page, in the language the page is showing, one per line\n" +
+                    onPage.joinToString("\n") + "\n")
+        }
+        if (inReport.isNotEmpty()) {
+            k.write("07-required-report-strings.txt",
+                "# strings " + page + " must print in the exported report, one per line\n" +
+                    inReport.joinToString("\n") + "\n")
+        }
+    }
 
     /** The page ids of this batch, each with the recipe its case runs. */
     private fun specFor(id: String): PageSpec = when (id) {
@@ -609,18 +1157,57 @@ class PageArtifactTest {
         "waffle_slab" -> PageSpec(
             open = "home_waffle_slab", design = "waffle_slab_design_button",
             labels = listOf("Lx (mm)" to "5000", "Ly (mm)" to "6000"),
+            // The page refuses to design until the support case is chosen, and says so in its own report. Without
+            // this the design tap returns nothing, the drawing never renders, and the DXF the contract asks for
+            // cannot exist - which is exactly what the first run of this page found.
+            preDesignTexts = listOf("Simply supported on beams"),
             changeLabel = "Lx (mm)", changeFrom = "5000", changeTo = "5500"
         )
+        // The strap page labels its fields through lbl_p1_edge, lbl_p2_int, lbl_distance_cc, lbl_width_b1 and its
+        // siblings, steel_fcu_mpa and steel_fy_mpa. The "fcu (MPa)" this case used to ask for is another resource's
+        // text and matched nothing on this page in either locale, which is why the first strap run timed out on the
+        // first field it tried.
+        //
+        // Every input is set here rather than left to the page's defaults. The defaults (1200 and 1800 kN over 5 m
+        // at 150 kPa on 300 mm columns) are a footing that cannot carry the load: the engine reports "Footing 1:
+        // K > K_bal, increase the depth" and then prints 587 dia16 at 10.1 mm, so an artifact run on them would be
+        // a sheet of numbers no one can read, and the refusal this case exists to show would be lost among them.
+        // These are the pinned medium-case inputs, the same ones StrapFootingBarSelectionRegressionTest uses: on
+        // them the footings design and exactly one row is refused, the strap beam top mat.
+        //
+        // Its exports are ordinary buttons on the result list, not the interactive drawing toolbar whose icon
+        // carries drawing_export_dxf_desc: the report button is export_pdf (PageLabels already records that), the
+        // DXF button is the literal "DXF", and the drawing the case frames is the card the view-mode chips sit on.
         "strap_footing" -> PageSpec(
             open = "home_strap_footing", design = "calculate",
-            labels = listOf("fcu (MPa)" to "30", "fy (MPa)" to "420"),
-            changeLabel = "fcu (MPa)", changeFrom = "30", changeTo = "35"
+            labels = listOf(
+                "P1 (Edge) kN" to "600", "P2 (Int) kN" to "900", "Distance C/C (m)" to "4.0",
+                "Width (b1)" to "350", "Depth (a1)" to "450", "Width (b2)" to "400", "Depth (a2)" to "500",
+                "Soil Capacity (kPa)" to "180", "Concrete fcu (MPa)" to "28", "Steel fy (MPa)" to "420",
+                "Strap Beam Width (mm)" to "400", "Main Bar Diameter (mm)" to "18", "Cover (mm)" to "75"
+            ),
+            changeLabel = "Concrete fcu (MPa)", changeFrom = "28", changeTo = "30",
+            dxfText = "DXF"
+            // No drawing anchor: this card's only text is the four view chips, and they are hardcoded English
+            // literals in StrapFootingScreen.kt ("All", "Plan", "Section", "Detail"), so there is no resource
+            // to anchor on. The frame anchors on the DXF control until this page carries the sheet and a titled
+            // card, which is its own commit; a literal anchor here would stop matching in Arabic and frame nothing.
         )
         "shear_wall" -> PageSpec(
             open = "home_shear_wall", design = "sw_design_button",
+            // The page refuses to design without the base loads and the materials, and a page that refuses
+            // draws no export control, so a spec that left them out made the artifact report a missing PDF for a
+            // wall that was never designed. These are the fields the page itself marks as required, plus the two
+            // ECP-only rows that decide which checks run.
+            // d for shear and the three end-zone fields are composed only when the wall type is not Ordinary
+            // (ShearWallScreen.kt:228 and :238), so the type chip is pressed before anything is typed.
+            taps = listOf("SPECIAL"),
             labels = listOf(
                 "Wall Length (mm)" to "3000", "Wall Thk (mm)" to "200",
-                "Story Height (m)" to "3.0", "No. of Stories" to "5"
+                "Story Height (m)" to "3.0", "No. of Stories" to "5",
+                "d for shear (mm) - optional" to "2400",
+                "Axial Pu (kN)" to "500", "Shear Vu (kN)" to "300", "Moment Mu (kN.m)" to "600",
+                "fcu (MPa)" to "30", "fy (MPa)" to "400", "fyv (MPa)" to "250", "Cover (mm)" to "25"
             ),
             changeLabel = "Wall Thk (mm)", changeFrom = "200", changeTo = "250"
         )
@@ -641,11 +1228,37 @@ class PageArtifactTest {
             pickLabel = "Support condition (deflection check)", pickOption = "Simply supported",
             changeFrom = "the page default support condition", changeTo = "Simply supported"
         )
-        // Left for the first run's dumps: the steel page is seventeen fields with labels split between
-        // stringResource and a literal parameter, and the pile page keeps its selectors in read-only
-        // dropdowns and its numbers in PileInputField. A read against a real 01-page dump beats a guess.
-        "pile" -> PageSpec(open = "home_pile", design = "pile_design_button")
+        // The pile page: its numbers are PileInputFields labelled from string resources, its selectors are read-only
+        // dropdowns. The case is the one-pile cap, because a single pile is the only layout on this page whose critical
+        // section can leave the cap on three or more sides: with the pile at the centroid the section at d/2 is
+        // 2 x (0.4431 D + d/2) square against a cap of D + 2 x max(D/2 + 100, 200). At D 1000 that is 2301 mm at the
+        // 1500 mm thickness a 4.5-diameter spacing starts from, 51 mm past each edge of the 2200 mm cap. Two or four
+        // piles cannot reach three cut sides: the pile offsets and the cap they size grow together, so the section
+        // stays inside on every side at every spacing the field accepts.
+        //
+        // The driven change is the spacing, 3.0 to 4.5 diameters, and it moves two printed things: the cap rule line
+        // flips (3 diameters or less leaves the cap rows out of the verdict, above 3 applies the beam-shear and
+        // flexure checks), and pile punching goes from a computed stress against a capacity to the refusal that says
+        // no closed perimeter exists. The 3.0 is written out rather than left to the page default, so a changed
+        // default cannot quietly move what this case compares. Axial 300 kN on a D1000 pile in the default clay is
+        // inside the pile's own allowable capacity, so the sheet's verdict is not carried by an unrelated failure.
+        "pile" -> PageSpec(
+            open = "home_pile", design = "pile_design_button",
+            labels = listOf(
+                "Pile Diameter (mm)" to "1000", "Number of Piles" to "1",
+                "Spacing (x Dia)" to "3", "Axial Load (kN)" to "300"
+            ),
+            initialPicks = listOf("2x2" to "1x1"),
+            changeLabel = "Spacing (x Dia)", changeFrom = "3", changeTo = "4.5",
+            drawingAnchorRes = "pile_detail_drawing"
+        )
+        // Left for the first run's dump: the steel page is seventeen fields with labels split between
+        // stringResource and a literal parameter. A read against a real 01-page dump beats a guess.
         "steel" -> PageSpec(open = "home_steel", design = "steel_design_warehouse")
+        // The two rows that closed on the ViewModel's own flag: their reports assert no verdict, and the question that
+        // remained was whether the rendered screen still paints a green one somewhere else. The capture is the check.
+        "wind_load" -> PageSpec(open = "home_wind_load", design = "wind_calc_button")
+        "concrete_mix" -> PageSpec(open = "home_concrete_mix", design = "mix_calc_button")
         else -> throw AssertionError(
             "no artifact case is wired for page '" + id + "': add it to specFor() in PageArtifactTest " +
                 "and to the matrix in .github/workflows/page-artifacts.yml"
@@ -653,12 +1266,33 @@ class PageArtifactTest {
     }
 
     /** One page, one artifact set, in the shape the stairs and footing cases established. */
-    private fun pageCase(k: SampleKit, s: PageSpec) {
+    private fun pageCase(k: SampleKit, id: String, s: PageSpec) {
         k.open(s.open)
-        for ((id, value) in s.tagged) setTaggedField(id, value)
+        for (t in s.taps) k.tap(hasText(t, substring = true) and hasClickAction())
+        for ((tag, value) in s.tagged) setTaggedField(tag, value)
         for ((label, value) in s.labels) k.setField(label, value)
+        for (text in s.preDesignTexts) {
+            // The label is not the control: the waffle page puts a RadioButton and its label side by side in a Row,
+            // so the clickable node is the label's SIBLING, not an ancestor. Tapping the text itself is a no-op that
+            // fails silently, which is how the first two runs of this page blamed the page for the case's mistake.
+            val label = k.L(text)
+            val sibling = androidx.compose.ui.test.hasAnySibling(label) and hasClickAction()
+            val ancestor = hasClickAction() and hasAnyDescendant(label)
+            when {
+                k.exists(sibling) -> k.tap(sibling)
+                k.exists(ancestor) -> k.tap(ancestor)
+                // No clickable node at all: say so and stop. Falling back to a tap on the label is a tap that cannot
+                // work, and it fails silently - the page simply never designs and the run blames the page.
+                else -> {
+                    k.failures += "PRE-DESIGN: '" + text + "' has no clickable node, so the page was never asked to " +
+                        "design and nothing after this point is evidence about it"
+                    return
+                }
+            }
+        }
         for ((label, value) in s.labelsSub) setFieldSub(k, label, value)
         for ((label, index, value) in s.rows) setFieldAt(k, label, index, value)
+        for ((showing, option) in s.initialPicks) k.pick(showing, option)
         k.hideKeyboard()
         // A page whose steel grade is a picker needs one chosen before Design, or the page refuses to design.
         s.grade?.let { BeamGradePicker.select(rule, it) }
@@ -677,20 +1311,46 @@ class PageArtifactTest {
         }
         k.dump("01-page")
         k.shot("01-page")
+        requireStrings(k, id, s.requiredStrings, s.requiredReportStrings)
+
+        // Where this page puts its export controls, named by the page rather than assumed from the drawing pages:
+        // the interactive ones carry drawing_export_dxf_desc on a toolbar icon, the label-driven ones export from
+        // buttons of their own, and a page whose drawing is a card in the result list anchors the frame on it.
+        val dxfButton = PageLabels.dxfTag[id]?.let { hasTestTag(it) }
+            ?: s.dxfTag?.let { hasTestTag(it) }
+            ?: s.dxfText?.let { hasText(it) and hasClickAction() }
+            ?: k.RD("drawing_export_dxf_desc")
+        val drawingAnchor = s.drawingAnchorRes?.let { k.R_(it) } ?: dxfButton
 
         k.step("drawing frame") {
-            // The drawing card sits below the form on every one of these pages, and its own export
-            // control is the one text on the card rather than on the form above it.
-            k.shotCard("08-drawing", k.RD("drawing_export_dxf_desc"))
+            k.shotCard("08-drawing", drawingAnchor)
         }
 
-        k.step("pdf") { pdfStep(k, "02-report") }
+        // The PDF control comes from PageLabels, the table the sweep already drives every page with: the strap,
+        // strip and raft pages export through export_pdf rather than the drawing pages' pdf_report, and a few
+        // pages label the button with a literal instead of a resource. Reading the table here is what keeps this
+        // case and the sweep from disagreeing about where a page's report button is.
+        k.step("pdf") {
+            // Steel's eight report buttons live on four tabs and the page opens on the Warehouse tab, so the control
+            // the case means is not composed until the case opens the tab that holds it. Asking for it without this is
+            // how steel's report step has been failing with "no node on the page matches this control".
+            if (id == "steel") {
+                k.tap(k.R_("steel_connections_tab"))
+                runCatching { k.waitVisible(hasTestTag("steel_export_pdf_connection_bolt"), 30000) }
+            }
+            pdfStep(
+                k, "02-report",
+                label = PageLabels.pdfRes[id]?.firstOrNull() ?: "pdf_report",
+                literal = PageLabels.pdfLiteral[id]?.firstOrNull(),
+                tag = PageLabels.pdfTag[id]
+            )
+        }
 
         k.step("dxf") {
-            if (dxfButtonMissing(k, "03-drawing", k.RD("drawing_export_dxf_desc"))) return@step
-            val dxf = exportDxf(k, "03-drawing", k.RD("drawing_export_dxf_desc"))
+            if (dxfButtonMissing(k, "03-drawing", dxfButton)) return@step
+            val dxf = exportDxf(k, "03-drawing", dxfButton)
             if (dxf == null) {
-                k.failures += "DXF: no .dxf file appeared in the app documents folder"
+                k.failures += "DXF: no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s"
             } else {
                 val st = DxfSummary.parse(dxf)
                 k.write("03-drawing.txt",
@@ -798,10 +1458,18 @@ class PageArtifactTest {
     /** Every .dxf the app has written, by absolute path, in the folders its exporters use. */
     private fun dxfFiles(): Map<String, File> {
         val documents = context.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS) ?: context.cacheDir
-        return listOf(documents, File(documents, "DXF"), context.cacheDir)
+        // The frames page's exporter writes to getExternalFilesDir(null), one folder above Documents, so that
+        // folder is searched as well: without it the DXF is written and reported as a page that wrote none.
+        return listOf(documents, File(documents, "DXF"), context.getExternalFilesDir(null) ?: context.cacheDir, context.cacheDir)
             .flatMap { d -> d.listFiles().orEmpty().filter { it.extension.equals("dxf", true) } }
             .associateBy { it.absolutePath }
     }
+
+    /**
+     * The window the last DXF export actually waited, in milliseconds. The four call sites print it, so a failed export
+     * says how long it waited instead of naming no window at all.
+     */
+    private var lastDxfWaitMs = 0L
 
     /**
      * Taps the page's DXF button and copies the file the app writes, as <name>.dxf.
@@ -811,29 +1479,32 @@ class PageArtifactTest {
      * chooser and send are intercepted so the sheet never takes the foreground, and the foreground is
      * recovered anyway in case a device still shows it.
      */
-    private fun exportDxf(k: SampleKit, name: String, button: SemanticsMatcher, waitMs: Long = 60000): File? {
+    private fun exportDxf(k: SampleKit, name: String, button: SemanticsMatcher, waitMs: Long = SampleKit.EXPORT_WINDOW_MS): File? {
         val before = dxfFiles().keys
+        val startedAt = System.currentTimeMillis()
         val chooser = instrumentation.addMonitor(IntentFilter(Intent.ACTION_CHOOSER), null, true)
         val send = instrumentation.addMonitor(IntentFilter(Intent.ACTION_SEND), null, true)
         fun newest(): File? = dxfFiles().filterKeys { it !in before }.values
             .filter { it.length() > 100 }.maxByOrNull { it.lastModified() }
         try {
-            for (attempt in 1..2) {
-                if (attempt == 2) { k.settleForeground(); k.heal() }
-                k.tapClickable(button)
-                val deadline = System.currentTimeMillis() + waitMs / 2
-                while (System.currentTimeMillis() < deadline) {
-                    if (newest() != null) {
-                        android.os.SystemClock.sleep(1500)
-                        val written = newest() ?: return null
-                        val copy = File(k.out, name + ".dxf")
-                        written.copyTo(copy, overwrite = true)
-                        k.settleForeground()
-                        return copy
-                    }
-                    android.os.SystemClock.sleep(1000)
+            // One window, pressed once. This used to be two attempts of waitMs / 2 with heal() between them, and
+            // heal() presses Back when the app has a tree but no scrollable node - the state a result page is in - so
+            // the retry pressed Back while the first DXF was still being written. See SampleKit.EXPORT_WINDOW_MS.
+            k.tapClickable(button)
+            val deadline = System.currentTimeMillis() + waitMs
+            while (System.currentTimeMillis() < deadline) {
+                if (newest() != null) {
+                    android.os.SystemClock.sleep(1500)
+                    lastDxfWaitMs = System.currentTimeMillis() - startedAt
+                    val written = newest() ?: return null
+                    val copy = File(k.out, name + ".dxf")
+                    written.copyTo(copy, overwrite = true)
+                    k.settleForeground()
+                    return copy
                 }
+                android.os.SystemClock.sleep(1000)
             }
+            lastDxfWaitMs = System.currentTimeMillis() - startedAt
             return null
         } finally {
             instrumentation.removeMonitor(chooser)

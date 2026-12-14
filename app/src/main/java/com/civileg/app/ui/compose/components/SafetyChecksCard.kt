@@ -102,6 +102,15 @@ fun SafetyChecksCard(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
+                        // The clause behind the number, on the rows that have one: a ceiling printed without the
+                        // clause it comes from is the app's number wearing the code's clothes.
+                        row.basis?.let { basis ->
+                            AppText(
+                                basis,
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
             }

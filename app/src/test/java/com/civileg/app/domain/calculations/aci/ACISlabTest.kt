@@ -1,6 +1,5 @@
 package com.civileg.app.domain.calculations.aci
 
-import com.civileg.app.domain.calculations.base.SlabDesign
 import com.civileg.app.domain.entities.*
 import org.junit.Assert.*
 import org.junit.Before
@@ -42,32 +41,23 @@ class ACISlabTest {
     }
 
     // ══════════════════════════════════════════════════════════════════════
-    // 1. Instance & interface
-    // ══════════════════════════════════════════════════════════════════════
-
-    @Test
-    fun aciSlabInstanceCreatedSuccessfully() {
-        assertNotNull(slab)
-    }
-
-    @Test
-    fun aciSlabImplementsSlabDesign() {
-        assertTrue(slab is SlabDesign)
-    }
-
-    // ══════════════════════════════════════════════════════════════════════
     // 2. One-Way Slab — happy path
     // ══════════════════════════════════════════════════════════════════════
 
     @Test
-    fun designOneWaySlab_validInputs_producesResult() {
+    fun designOneWaySlab_strengthControlsSteel() {
         val result = slab.designOneWaySlab(
             FCU, FY, THICKNESS, CLEAR_SPAN, DESIGN_MOMENT, DESIGN_SHEAR,
             LoadCombination.DEAD_LIVE
         )
-        assertNotNull(result)
-        assertTrue("Required reinforcement must be positive", result.requiredReinforcement > 0)
-        assertTrue("Provided reinforcement must be positive", result.providedReinforcement > 0)
+        // ACISlab.kt:60-84: d = 200 - 20 - 6 = 174 mm, f'c = 20 MPa.
+        // Rn = 30e6 / (0.90 x 1000 x 174^2); rho = 0.85 x 20/420 x (1 - sqrt(1 - 2 Rn/(0.85 x 20))).
+        // rho x 1000 x 174 = 471.933 mm2/m, above even the gross-section minimum of 360 mm2/m.
+        // ACISlab.kt:86-99: D10 at 166.422 mm, from (pi x 10^2/4) x 1000 / 471.933; no spacing clamp.
+        assertEquals("required steel in mm2/m", 471.933, result.requiredReinforcement, 0.001)
+        assertEquals("provided steel in mm2/m", 471.933, result.providedReinforcement, 0.001)
+        assertEquals(10.0, result.barDiameter, 1e-9)
+        assertEquals(166.422, result.barSpacing, 0.001)
     }
 
     @Test
@@ -91,12 +81,14 @@ class ACISlabTest {
     }
 
     @Test
-    fun designOneWaySlab_validInputs_shearCapacityPositive() {
+    fun designOneWaySlab_shearCapacityUsesKilonewtonsPerMetre() {
         val result = slab.designOneWaySlab(
             FCU, FY, THICKNESS, CLEAR_SPAN, DESIGN_MOMENT, DESIGN_SHEAR,
             LoadCombination.DEAD_LIVE
         )
-        assertTrue("Shear capacity must be positive", result.shearCapacity > 0)
+        // ACISlab.kt:60-63, 101-104, 132-139: returned Vc is nominal, not phiVc.
+        // 0.17 x sqrt(0.8 x 25) x 1000 x (200 - 20 - 6) / 1000 = 132.285782 kN/m.
+        assertEquals("nominal strip Vc in kN/m", 132.286, result.shearCapacity, 0.001)
     }
 
     @Test
@@ -152,36 +144,17 @@ class ACISlabTest {
     // ══════════════════════════════════════════════════════════════════════
 
     @Test
-    fun designTwoWaySlab_validInputs_producesResult() {
+    fun designTwoWaySlab_bothStripsUseTheSameSectionForConcreteShear() {
         val result = slab.designTwoWaySlab(
             FCU, FY, THICKNESS, SHORT_SPAN, LONG_SPAN, FIXED_SUPPORTS,
             TOTAL_LOAD, LoadCombination.DEAD_LIVE
         )
-        assertNotNull(result)
-        assertNotNull(result.shortDirection)
-        assertNotNull(result.longDirection)
-    }
-
-    @Test
-    fun designTwoWaySlab_validInputs_shortDirectionHasReinforcement() {
-        val result = slab.designTwoWaySlab(
-            FCU, FY, THICKNESS, SHORT_SPAN, LONG_SPAN, FIXED_SUPPORTS,
-            TOTAL_LOAD, LoadCombination.DEAD_LIVE
-        )
-        assertTrue("Short direction must have required reinforcement",
-            result.shortDirection.requiredReinforcement > 0)
-        assertTrue("Short direction must have provided reinforcement",
-            result.shortDirection.providedReinforcement > 0)
-    }
-
-    @Test
-    fun designTwoWaySlab_validInputs_longDirectionHasReinforcement() {
-        val result = slab.designTwoWaySlab(
-            FCU, FY, THICKNESS, SHORT_SPAN, LONG_SPAN, FIXED_SUPPORTS,
-            TOTAL_LOAD, LoadCombination.DEAD_LIVE
-        )
-        assertTrue("Long direction must have required reinforcement",
-            result.longDirection.requiredReinforcement > 0)
+        // ACISlab.kt:205-208 feeds both strips the same material and section. The nominal Vc
+        // depends on those, not on the approximate moment distribution or the minimum-steel basis.
+        // Do not pin two-way steel yet: the flexure-floor issue (todo-01M90167ARMKNRZ06XPM2AF5E2)
+        // tracks the b*d floor in ACISlab against the documented gross b*h floor.
+        assertEquals("short strip Vc in kN/m", 132.286, result.shortDirection.shearCapacity, 0.001)
+        assertEquals("long strip Vc in kN/m", 132.286, result.longDirection.shearCapacity, 0.001)
     }
 
     @Test
@@ -190,24 +163,10 @@ class ACISlabTest {
             FCU, FY, THICKNESS, SHORT_SPAN, LONG_SPAN, FIXED_SUPPORTS,
             TOTAL_LOAD, LoadCombination.DEAD_LIVE
         )
-        assertNotNull(result.momentCoefficients)
         assertTrue("Negative short coefficient should be positive",
             result.momentCoefficients.negativeShort > 0)
         assertTrue("Positive short coefficient should be positive",
             result.momentCoefficients.positiveShort > 0)
-    }
-
-    @Test
-    fun designTwoWaySlab_squareSlab_shortAndLongSimilar() {
-        val result = slab.designTwoWaySlab(
-            FCU, FY, THICKNESS, 4000.0, 4000.0, FIXED_SUPPORTS,
-            TOTAL_LOAD, LoadCombination.DEAD_LIVE
-        )
-        // For square slab, both directions should be similar
-        val ratio = result.shortDirection.requiredReinforcement /
-                    result.longDirection.requiredReinforcement.coerceAtLeast(0.001)
-        assertTrue("Square slab: short/long ratio should be near 1.0 (was $ratio)",
-            ratio in 0.5..2.0)
     }
 
     // ══════════════════════════════════════════════════════════════════════
@@ -239,10 +198,16 @@ class ACISlabTest {
     // ══════════════════════════════════════════════════════════════════════
 
     @Test
-    fun checkSlabThickness_validInputs_producesResult() {
+    fun checkSlabThickness_distinguishesProvidedFromRequired() {
         val result = slab.checkSlabThickness(CLEAR_SPAN, SupportCondition.SIMPLY_SUPPORTED, FY, 500.0, false)
-        assertNotNull(result)
-        assertTrue("Required thickness must be positive", result.requiredThickness > 0)
+        // ACISlab.kt:228-265, 268-272: 4000/20 x (0.4+420/700) = 200 mm at fy = 420 MPa.
+        assertEquals(200.0, result.requiredThickness, 1e-9)
+        assertEquals(500.0, result.providedThickness, 1e-9)
+        assertTrue(result.isSafe)
+        val thin = slab.checkSlabThickness(CLEAR_SPAN, SupportCondition.SIMPLY_SUPPORTED, FY, 199.0, false)
+        assertEquals(200.0, thin.requiredThickness, 1e-9)
+        assertEquals(199.0, thin.providedThickness, 1e-9)
+        assertFalse("199 mm is below the 200 mm table minimum", thin.isSafe)
     }
 
     @Test
@@ -280,8 +245,9 @@ class ACISlabTest {
     // ══════════════════════════════════════════════════════════════════════
 
     @Test
-    fun minReinforcementRatio_isPositive() {
-        assertTrue(slab.getMinReinforcementRatio() > 0)
+    fun minReinforcementRatio_returnsTheBaselineRatio() {
+        // ACISlab.kt:23, 282: pins the baseline ratio accessor, not the area it is applied to.
+        assertEquals(0.0018, slab.getMinReinforcementRatio(), 1e-12)
     }
 
     @Test

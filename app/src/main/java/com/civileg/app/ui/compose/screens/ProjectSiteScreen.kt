@@ -27,6 +27,7 @@ import com.civileg.app.domain.site.FootprintRect
 import com.civileg.app.domain.site.LandModel
 import com.civileg.app.domain.site.LandSource
 import com.civileg.app.ui.components.AppText
+import com.civileg.app.utils.NumericText
 import com.civileg.app.viewmodel.ProjectSiteViewModel
 import kotlinx.coroutines.launch
 import org.json.JSONArray
@@ -34,20 +35,13 @@ import org.json.JSONObject
 import java.util.Date
 import java.util.Locale
 
-/** Parses a number typed on an Arabic or English keyboard. Blank or unreadable gives null. */
-internal fun parseSiteNumber(raw: String): Double? {
-    val sb = StringBuilder()
-    for (ch in raw.trim()) {
-        when (ch) {
-            in '\u0660'..'\u0669' -> sb.append('0' + (ch - '\u0660'))
-            in '\u06F0'..'\u06F9' -> sb.append('0' + (ch - '\u06F0'))
-            '\u066B', '\u060C', ',' -> sb.append('.')
-            else -> sb.append(ch)
-        }
-    }
-    val v = sb.toString().toDoubleOrNull() ?: return null
-    return if (v.isFinite()) v else null
-}
+/** Parses a number typed on an Arabic or English keyboard. Blank or unreadable gives null.
+ *
+ *  The rules are [NumericText]'s, not this screen's. It used to read a comma as a decimal point and to map U+060C to
+ *  one as well, so a grouped 1,250 was 1.25 on this page: a thousand-fold error with nothing shown. Now a separator is
+ *  a separator, a malformed grouping is unreadable rather than guessed, and the field refuses the value. */
+internal fun parseSiteNumber(raw: String): Double? =
+    (NumericText.read(raw) as? NumericText.Read.Ok)?.value
 
 private fun fmt(v: Double): String = String.format(Locale.US, "%.2f", v)
 

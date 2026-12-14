@@ -7,8 +7,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Finding 6: footing minimum reinforcement per SBC 304 13.3.3.1 (printed p.96) referring to
- * Chapters 7 and 8; Table 7.6.1.1 (printed p.47) / Table 8.6.1.1 (printed p.61):
+ * Finding 6: footing minimum reinforcement per SBC 304 13.3.3.1 referring to
+ * Chapters 7 and 8; Table 7.6.1.1 / Table 8.6.1.1:
  * fy < 420 -> 0.0020*Ag; fy >= 420 -> greater of (0.0018*420/fy)*Ag and 0.0014*Ag; Ag = gross b*h.
  * The pre-fix formula max(0.0018, 1.33*sqrt(f'c)/fy) is not in the code (at fcu=25 it gives
  * 1.487%, over 7x the required minimum).

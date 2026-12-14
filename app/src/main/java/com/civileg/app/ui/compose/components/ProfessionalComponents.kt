@@ -610,6 +610,8 @@ fun PremiumActionButtons(
     onSave: () -> Unit,
     isExporting: Boolean = false,
     modifier: Modifier = Modifier,
+    /** The tag on the report button, for a page whose case has to find this control by tag. */
+    pdfTestTag: String? = null,
     extraActions: @Composable (RowScope.() -> Unit) = {}
 ) {
     Row(
@@ -619,6 +621,7 @@ fun PremiumActionButtons(
         // Export PDF button - Primary Geometric
         AppButton(
             label = "PDF Report",
+            testTag = pdfTestTag,
             icon = Icons.Default.PictureAsPdf,
             onClick = onExportPdf,
             enabled = !isExporting,

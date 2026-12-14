@@ -74,7 +74,10 @@ class TankSampleUiTest {
         // The icon content description is R.string.drawing_export_dxf_desc, localized, so match it by resource.
         ensureAppInFront("before the DXF export")
         k.tapClickable(k.RD("drawing_export_dxf_desc"))
-        val deadline = System.currentTimeMillis() + 30000
+        // The window and the sentence come from this one value: a page that honours 30 s cannot then be reported as
+        // having waited a different number.
+        val windowMs = 30_000L
+        val deadline = System.currentTimeMillis() + windowMs
         var f: File? = null
         while (System.currentTimeMillis() < deadline) {
             f = dir.listFiles()?.filter { it.extension == "dxf" && it.name !in existing && it.length() > 100 }
@@ -82,7 +85,7 @@ class TankSampleUiTest {
             if (f != null) break
             android.os.SystemClock.sleep(1000)
         }
-        if (f == null) { k.failures += "EXPORT $name: no .dxf file appeared in Documents/DXF within 30s"; return }
+        if (f == null) { k.failures += "EXPORT $name: no .dxf file appeared in Documents/DXF within ${windowMs / 1000}s"; return }
         android.os.SystemClock.sleep(1500)
         // The export ends in the system share sheet (DxfQuickExport.share: ACTION_SEND inside Intent.createChooser), not ACTION_VIEW.
         // Get MainActivity RESUMED again before the next step reads the screen.

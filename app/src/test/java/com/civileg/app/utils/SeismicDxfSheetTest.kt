@@ -2,6 +2,7 @@ package com.civileg.app.utils
 
 import com.civileg.app.domain.calculations.base.SeismicSpectrumType
 import com.civileg.app.domain.calculations.base.SpectrumValue
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -221,6 +222,35 @@ class SeismicDxfSheetTest {
         assertTrue("the storey height the engine used", texts.contains("3.00 m"))
         assertTrue("no false variation note", !texts.contains("VARIES - SEE STOREY TABLE"))
         assertTrue("the storey table column says what it holds", texts.contains("H (m)"))
+    }
+
+    @Test
+    fun `a stated category puts the drift check on the sheet and no longer says it is unstated`() {
+        val ns = com.civileg.app.domain.calculations.ecp.ECPStoreyDrift.NonStructuralElements.BRITTLE_MASONRY
+        val stated = SeismicSheetFixtures.ecp(storeys = 5, storeyHeightM = 3.0, weightKn = 5000.0, nonStructural = ns)
+        val unstated = SeismicSheetFixtures.ecpFiveStoreys()
+        val statedNotes = stated.warningsEn.joinToString(" ")
+        assertTrue("the check names its equation and a verdict word", statedNotes.contains("8-30") &&
+            (statedNotes.contains("is within the code's limit") || statedNotes.contains("exceeds the code's limit")))
+        assertTrue("and says the clause is a fallback", statedNotes.contains("fallback"))
+        assertFalse("a stated category is not reported as unstated", statedNotes.contains("is not stated"))
+        assertTrue("the unstated sheet keeps saying so", unstated.warningsEn.joinToString(" ").contains("is not stated"))
+        val lint = DxfLayoutLint.parse(render(stated))
+        assertTrue("the stated sheet still lays out", lint.texts.isNotEmpty())
+    }
+
+    @Test
+    fun `a stated category outside the method's scope puts no drift verdict on the sheet`() {
+        val ns = com.civileg.app.domain.calculations.ecp.ECPStoreyDrift.NonStructuralElements.BRITTLE_MASONRY
+        val tall = SeismicSheetFixtures.ecp(storeys = 25, storeyHeightM = 3.0, weightKn = 25000.0, nonStructural = ns)
+        val notes = tall.warningsEn.joinToString(" ")
+        assertTrue(notes.contains("outside its stated scope"))
+        assertFalse("no within-the-limit sentence beside the 60 m warning", notes.contains("is within the code's limit"))
+        assertFalse(notes.contains("exceeds the code's limit"))
+        assertFalse(notes.contains("need not be considered"))
+        val five = SeismicSheetFixtures.ecp(storeys = 5, storeyHeightM = 3.0, weightKn = 5000.0, nonStructural = ns)
+        assertTrue("inside the scope the comparison is labelled conditional",
+            five.warningsEn.joinToString(" ").contains("Conditional interstorey drift comparison"))
     }
 
     @Test

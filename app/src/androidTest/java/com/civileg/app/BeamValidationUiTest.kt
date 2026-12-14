@@ -77,7 +77,7 @@ class BeamValidationUiTest {
  private fun reveal(m:SemanticsMatcher) {
   // The export ACTION_VIEW can transiently remove the compose hierarchy (viewer in front / recreate).
   // Press Back only when no scrollable hierarchy is present, then retry the scroll until it lands.
-  rule.waitUntil(20000){
+  rule.waitUntil(SampleKit.COMPOSE_WAIT_MS){
    if(runCatching{rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes()}.getOrDefault(emptyList()).isEmpty()){
     runCatching{InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)}
     false
@@ -106,7 +106,7 @@ class BeamValidationUiTest {
   // The beam page opens with no steel grade chosen, so the design refuses until one is picked.
   BeamGradePicker.select(rule)
   reveal(hasText(ar(R.string.beam_design_now)));rule.onNodeWithText(ar(R.string.beam_design_now)).performClick()
-  rule.waitUntil(20000){
+  rule.waitUntil(SampleKit.COMPOSE_WAIT_MS){
    runCatching {rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText(ar(R.string.beam_results_economy)))}
    rule.onAllNodesWithText(ar(R.string.beam_results_economy)).fetchSemanticsNodes().isNotEmpty()
   }
@@ -131,11 +131,14 @@ class BeamValidationUiTest {
   viewer=InstrumentationRegistry.getInstrumentation().addMonitor(
    android.content.IntentFilter(android.content.Intent.ACTION_VIEW).apply {addDataType("application/pdf")},null,true)
   reveal(hasText(ar(R.string.pdf_report)));pdfClicks++;rule.onNodeWithText(ar(R.string.pdf_report)).performClick()
-  val pdf=awaitNewBeamPdf(documents,before,60_000)
+  // One value for the wait and for both sentences below. Nothing behavioural changes here - this wait already honoured
+  // 60 s in a single window - the number is simply no longer written beside the value it describes.
+  val pdfWindowMs=60_000L
+  val pdf=awaitNewBeamPdf(documents,before,pdfWindowMs)
   val issued=pdf ?: run {
    val d=diag(documents,before)
-   runCatching {File(out,"pdf-status.txt").writeText("NO COMPLETED PDF within 60s\n"+d)}
-   throw AssertionError("Incomplete-acceptance Beam issued no completed PDF within 60s\n"+d.take(2500)+"\n...\n"+d.takeLast(4000))
+   runCatching {File(out,"pdf-status.txt").writeText("NO COMPLETED PDF within ${pdfWindowMs / 1000}s\n"+d)}
+   throw AssertionError("Incomplete-acceptance Beam issued no completed PDF within ${pdfWindowMs / 1000}s\n"+d.take(2500)+"\n...\n"+d.takeLast(4000))
   }
   val text=pdfText(issued)
   // The band now splits the pending case in two. This beam report is the second sentence: every check ran, and the
@@ -148,7 +151,7 @@ class BeamValidationUiTest {
   File(out,"pdf-status.txt").writeText("Actual Beam PDF button invoked. PDF issued (${issued.name}) with the status band reading \"$banner\"; no compliance claim. Not engineering acceptance.\n")
   // The last step reads the compose tree through the activity's window, so the activity has to be the resumed one when it
   // runs. Waiting on the activity names that precondition instead of failing later with a missing hierarchy.
-  rule.waitUntil(20_000) {rule.activity.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)}
+  rule.waitUntil(SampleKit.COMPOSE_WAIT_MS) {rule.activity.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)}
   reveal(hasTestTag("field_width"));rule.onNodeWithTag("field_width").performTextReplacement("300")
   rule.waitForIdle();rule.onNodeWithText(ar(R.string.beam_results_economy)).assertDoesNotExist()
   File(ctx.filesDir,"drawing-samples/beam").apply{mkdirs()}.resolve("validation.txt").writeText(

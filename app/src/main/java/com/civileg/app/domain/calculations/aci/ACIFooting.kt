@@ -323,8 +323,10 @@ class ACIFooting : FootingDesign {
         // A diameter is accepted only if the area provided at the final spacing is at least the required area
         // (ACI-COMB-3: the old coerceIn(100, maxSpacing) delivered LESS steel than required whenever more than
         // 10 bars/m were needed, e.g. 1131 vs 1200 mm2/m). Spacing is held to 100 mm minimum pitch and to the
-        // ACI 318 maximum, min(3h, 450 mm); a cap on the spacing only adds steel.
-        val maxSpacing = min(450.0, min(3.0 * d, 750.0))
+        // ACI 318 maximum, the lesser of 3h and 450 mm per 7.7.2.3, with h the footing thickness this function was
+        // given and not the effective depth: the clause's term is the thickness, so the sheet applies the thickness.
+        // A cap on the spacing only adds steel. The 750 the old expression carried never governed and is in no clause.
+        val maxSpacing = FootingBarSpacingCeiling.of(DesignCode.ACI, footingDepth).limitMm
         val barDiameter = availableBars.firstOrNull { dia ->
             val area = PI * dia * dia / 4.0
             val n = ceil(asRequired / area).toInt()

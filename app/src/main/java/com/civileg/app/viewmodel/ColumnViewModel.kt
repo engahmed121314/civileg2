@@ -17,12 +17,17 @@ import com.civileg.app.shared.reporting.PdfDrawingGenerator
 import com.civileg.app.utils.SettingsManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import java.io.File
 import android.graphics.Bitmap
 import javax.inject.Inject
 import com.civileg.app.domain.validation.FieldKind
 import com.civileg.app.domain.validation.FieldSpec
+import com.civileg.app.utils.LocaleHelper
 
 data class ColumnUiState(
     val width: String = "300",
@@ -92,9 +97,29 @@ data class ColumnUiState(
     val rebarChoiceNote: String = ""
 ) {
     val rebarDraftKey: String get() = "$autoOptimize|$manualNumBars|$preferredDiameter"
+    /**
+     * Every input the shown result depends on, as one value: the field text, the flags, the slenderness and cover
+     * choices, the code and the combination. The rebar draft is not in it - [rebarDraftKey] owns that, because a draft
+     * edit is adopted by an explicit Update and is stale on purpose until then.
+     *
+     * It reads the field text rather than the parsed numbers. Two texts that parse to the same number are the same
+     * input, but a text edit that skipped the recompute is the defect this exists to catch, so the text is what the
+     * key reads. The snapshot stores the key it was solved with, which makes staleness a property of the state and not
+     * of the call sites that happen to recalculate.
+     */
+    val inputKey: List<Any?> get() = listOf(
+        width, depth, height, fcu, fy, deadLoad, liveLoad, mxD, mxL, myD, myL,
+        isSeismic, bracing, endCondition, ecpExposureClass, ecpDurabilityRow,
+        inclinationDeg, leanAgainstH, horizontalKn, isCircular, connectedSlab, hasCap,
+        designCode, loadCombination
+    )
     val solvedHeightM: Double? get() = snapshot?.heightM
-    /** True while the rebar draft differs from the adopted result: design/export/save must not use it. */
-    val resultIsStale: Boolean get() = result != null && (snapshot == null || snapshot.rebarKey != rebarDraftKey)
+    /**
+     * True while the shown result no longer matches the page: the rebar draft differs from the adopted result, or an
+     * input, the code or the combination is not the one the result was solved with. Design/export/save must not use it.
+     */
+    val resultIsStale: Boolean get() = result != null &&
+        (snapshot == null || snapshot.rebarKey != rebarDraftKey || snapshot.inputKey != inputKey)
 }
 
 /** Everything the shown ColumnResult was computed from. Exports, BBS/BOQ and save read this, never live UI state. */
@@ -117,7 +142,9 @@ data class ColumnCalcSnapshot(
     val gammaD: Double, val gammaL: Double,
     val adjustedPu: Double,
     val autoOptimize: Boolean, val manualNumBars: Int?, val preferredDiameter: Int,
-    val rebarKey: String
+    val rebarKey: String,
+    /** [ColumnUiState.inputKey] at the moment this was solved: the inputs, code and combination it is a result of. */
+    val inputKey: List<Any?>
 )
 
 @HiltViewModel
@@ -131,6 +158,10 @@ class ColumnViewModel @Inject constructor(
     val uiState: StateFlow<ColumnUiState> = _uiState.asStateFlow()
 
     private val _errorMessage = MutableLiveData<String?>()
+
+    // The rows belong to the design on screen, not to the fields under the editor: produced once per solve, on the compute dispatcher.
+    private val _boqRows = MutableStateFlow<List<com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter.BoqRow>>(emptyList())
+    val boqRows: StateFlow<List<com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter.BoqRow>> = _boqRows
     val errorMessage: LiveData<String?> = _errorMessage
     
     init {
@@ -341,7 +372,7 @@ class ColumnViewModel @Inject constructor(
             designCode = state.designCode, loadCombination = state.loadCombination,
             gammaD = gammaD, gammaL = gammaL, adjustedPu = adjustedPu,
             autoOptimize = state.autoOptimize, manualNumBars = manualBars, preferredDiameter = dia,
-            rebarKey = state.rebarDraftKey
+            rebarKey = state.rebarDraftKey, inputKey = state.inputKey
         )
 
         // The page's two slenderness choices, as the engine's inputs. A blank choice stays null: the engine then reports
@@ -349,7 +380,13 @@ class ColumnViewModel @Inject constructor(
         // behalf without saying it.
         val slendernessBracing = com.civileg.app.domain.calculations.column.ColumnSlendernessInputs.bracingOf(state.bracing)
         val slendernessAlphas = com.civileg.app.domain.calculations.column.ColumnSlendernessInputs.alphas(state.endCondition)
-        viewModelScope.launch {
+        // Off the main thread. The design is a bounded computation, not a spinner: the ECP path walks at most 64 steel
+        // trials of a 49-point diagram, and the ACI and SBC path runs a biaxial contour search (a 360-direction scan with
+        // a 60-step bisection inside it) once per bar count it considers, which on a 300 x 300 is thousands of section
+        // evaluations. It ran on the main thread until now, so the page could not dispatch input while it worked and
+        // Android raised "isn't responding" on a code switch. State is written through _uiState, which is safe from any
+        // thread; the UI collects it on the main one.
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.Default) {
             try {
                 val engineCode = mapDesignCode(state.designCode)
                 // The engine's own automatic design gives As required for the applied loads; the bar fit is checked against it.
@@ -425,7 +462,10 @@ class ColumnViewModel @Inject constructor(
                             val choice = bar.economic(fitIn)
                             val cf = choice.fit
                             if (cf == null) {
-                                val msg = "No valid bar layout fits this section (the automatic ${auto.reinforcement.numBars} dia ${auto.reinforcement.diameter} cannot be placed): ${choice.reason} / لا يوجد توزيع حديد صالح للمقطع"
+                                val msg = LocaleHelper.text(
+                                    "لا يوجد توزيع حديد صالح للمقطع (${auto.reinforcement.numBars} سيخ قطر ${auto.reinforcement.diameter} لا يمكن وضعه): ${choice.reason}",
+                                    "No valid bar layout fits this section (the automatic ${auto.reinforcement.numBars} dia ${auto.reinforcement.diameter} cannot be placed): ${choice.reason}"
+                                )
                                 _uiState.update { it.copy(result = null, snapshot = null, validationReport = null, errors = listOf(msg), rebarFit = fit, rebarChoiceNote = msg) }
                                 return@launch
                             }
@@ -462,9 +502,11 @@ class ColumnViewModel @Inject constructor(
                         rebarFit = fit, rebarChoiceNote = note
                     )
                 }
+                _boqRows.value = withContext(Dispatchers.Default) { runCatching { com.civileg.app.domain.calculations.utils.BoqEstimator.columnRows(res, h, "C1") }.getOrDefault(emptyList()) }
             } catch (e: Exception) {
+                _boqRows.value = emptyList()  // a failed solve must not leave the last design's rows standing
                 _uiState.update { it.copy(result = null, snapshot = null, validationReport = null, errors = listOf(e.message ?: "Error")) }
-                _errorMessage.value = "Column calculation error / خطأ في حساب العمود: ${e.message}"
+                _errorMessage.value = LocaleHelper.errorText("خطأ في حساب العمود: ", "Column calculation error: ", e.message)
             }
         }
     }
@@ -616,7 +658,7 @@ class ColumnViewModel @Inject constructor(
 
     fun exportToPdf(context: Context, onComplete: (File?) -> Unit) {
         val state = _uiState.value
-        if (state.resultIsStale) return  // rebar draft not yet adopted by Update
+        if (state.resultIsStale) return  // the result no longer matches the inputs or the rebar draft
         val res = state.result ?: return
         val snap = state.snapshot ?: return
         _uiState.update { it.copy(isExporting = true) }
@@ -816,8 +858,8 @@ class ColumnViewModel @Inject constructor(
                 }
             } catch (e: Throwable) {
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                    _uiState.update { it.copy(isExporting = false, errors = listOf("PDF Error: ${e.message}")) }
-                    _errorMessage.value = "PDF export failed / فشل تصدير PDF: ${e.message}"
+                    _uiState.update { it.copy(isExporting = false, errors = listOf(LocaleHelper.errorText("فشل تصدير PDF: ", "PDF export failed: ", e.message))) }
+                    _errorMessage.value = LocaleHelper.errorText("فشل تصدير PDF: ", "PDF export failed: ", e.message)
                     onComplete(null)
                 }
             }
@@ -827,14 +869,14 @@ class ColumnViewModel @Inject constructor(
     fun saveColumn(projectId: Long, name: String, result: CalculatorEngine.ColumnResult) {
         val snap = _uiState.value.snapshot
         if (snap == null || _uiState.value.resultIsStale) {
-            _errorMessage.value = "Update the rebar first: the shown design is out of date / حدّث التسليح أولاً"
+            _errorMessage.value = LocaleHelper.text("حدّث التسليح أولاً", "Update the rebar first: the shown design is out of date")
             return
         }
         viewModelScope.launch {
             try {
                 repository.saveColumnDesign(projectId, name, result, snap.fcu, snap.fy)
             } catch (e: Exception) {
-                _errorMessage.value = "Save failed / فشل الحفظ: ${e.message}"
+                _errorMessage.value = LocaleHelper.errorText("فشل الحفظ: ", "Save failed: ", e.message)
             }
         }
     }

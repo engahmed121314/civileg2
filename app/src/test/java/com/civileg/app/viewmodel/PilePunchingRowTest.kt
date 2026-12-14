@@ -90,6 +90,12 @@ class PilePunchingRowTest {
     @Test
     fun `no pile in compression leaves no pile punching row`() {
         val rows = pileSafetyChecks(result(pilePunchCapacity = 0.0, pilePunchOk = false))
+        // A none {} over an empty list is true: the list has to carry the rows the mapper always writes - the axial
+        // capacity row is added unconditionally (PileFoundationViewModel.kt:348) - before the absence is read.
+        assertTrue(
+            "the list carries the rows the mapper emitted: ${rows.map { it.name }}",
+            rows.any { it.name.startsWith("Axial capacity per pile") }
+        )
         assertTrue(
             "capacity 0 means the check never ran, so there is nothing to draw",
             rows.none { it.name == "Pile Punching Shear" }

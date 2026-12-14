@@ -4,6 +4,7 @@ import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.*
 import com.civileg.app.domain.entities.CodeReference
 import com.civileg.app.domain.calculations.base.ShearWallDesign
+import com.civileg.app.domain.entities.CheckDirection
 import kotlin.math.*
 
 /**
@@ -36,11 +37,14 @@ import kotlin.math.*
 class SBCShearWall : ShearWallDesign {
 
     companion object {
-        // Material safety factors — SBC 304 §4
+        // Material safety factors — SBC 304 §4.2
 
         // Strength reduction factors — SBC 304
         private const val PHI_FLEXURE = 0.9
         private const val PHI_SHEAR = 0.75
+        /** 21.2.4.1: a member designed to resist E whose nominal shear strength is below the shear at its
+         *  nominal moment strength takes this instead of the table value. */
+        internal const val PHI_SHEAR_EARTHQUAKE = 0.60
         private const val PHI_AXIAL = 0.65
 
         // Stress block parameters
@@ -49,7 +53,7 @@ class SBCShearWall : ShearWallDesign {
         private const val EPSILON_CU = 0.003
         private const val ES = 200000.0
 
-        // Reinforcement limits — SBC 304 §6-7
+        // Reinforcement limits — SBC 304 §11.6
         private const val RHO_V_MIN = 0.0025
         private const val RHO_H_MIN = 0.0025
         private const val RHO_V_MAX = 0.06
@@ -139,7 +143,7 @@ class SBCShearWall : ShearWallDesign {
         // Horizontal reinforcement
         // Sourced in-plane shear (SBC 304-CR-18 11.5.4 / 18.10.4). Replaces the former Shear row.
         val sbcShear = sbcWallShear(input)
-        val horzRebar = sbcShear?.rebar ?: designHorizontalReinforcement(input, VcNominal, d)
+        val horzRebar = sbcShear.rebar
         val unassessed = mutableListOf<String>()
         sbcFlex.reason?.let { unassessed.add("Flexure and axial: $it") }
         unassessed.add("Slenderness: no SBC 304 slenderness limit is applied on this page")
@@ -154,13 +158,11 @@ class SBCShearWall : ShearWallDesign {
                 else String.format(
                     "Special boundary element not required by 18.10.6.3 (%.1f MPa <= 0.2 f'c = %.1f MPa); end detailing to 18.10.6.5 is not applied", sigma, 0.2 * input.fcu))
         }
-        if (sbcShear == null) {
-            unassessed.add("Wall shear (SBC 304 11.5.4): Vu exceeds the 0.83 sqrt(f'c) h d limit or inputs invalid; see check row")
-        } else if (sbcShear.check != null) {
-            safetyChecks.add(sbcShear.check)
-        }
-        sbcShear?.unassessedNote?.let { unassessed.add(it) }
-        sbcShear?.note?.let { codeNotes.add(it) }
+        // sbcWallShear always states a result: a wall over the cap comes back with a failing row, not with null. The
+        // null branch that stood here could never be taken, and its sentence described a state the function does not have.
+        sbcShear.check?.let { safetyChecks.add(it) }
+        sbcShear.unassessedNote?.let { unassessed.add(it) }
+        sbcShear.note?.let { codeNotes.add(it) }
         codeNotes.add(String.format(
             "Horizontal: %dΦ%d @ %d mm c/c (As = %.0f mm², req = %.0f mm²)",
             horzRebar.bars, horzRebar.diameter, horzRebar.spacing,
@@ -175,6 +177,26 @@ class SBCShearWall : ShearWallDesign {
         }
         if (rhoH < RHO_H_MIN) {
             warnings.add("Horizontal ρ = ${"%.4f".format(rhoH)} < min ${RHO_H_MIN}")
+        }
+
+        // ── Minimum web reinforcement, SBC 304-CR-18 18.10.2 ──────
+        // The layout already enforces these - rho at least 0.0025 each way, spacing at most min(3h, 450, lw/3) -
+        // so the rows report the layout that was chosen, not a requirement nobody can check. A requirement the
+        // engine meets silently is the one a reader has no way to verify. Special and coupled walls only:
+        // 18.10.2 is the Chapter 18 requirement, and an ordinary wall's minimum is 11.6.1, which is not reported
+        // as a row here. 18.10.2.2's two-curtain trigger is met on this wall (Vu against 0.17 Acv lambda sqrt
+        // f'c, and hw/lw against 2.0) but is not a row: the vertical layout lays out one distributed set whose
+        // area is the total, so a "two curtains" row would assert a count the layout does not model.
+        if (input.wallType != WallType.ORDINARY) {
+            val rhoMin = minOf(rhoV, rhoH)
+            safetyChecks.add(ShearWallSafetyCheck(
+                "Web reinforcement rho_l and rho_t >= 0.0025 (SBC 18.10.2.1)",
+                rhoMin * 100.0, RHO_V_MIN * 100.0, "%", rhoMin >= RHO_V_MIN - 1e-12,
+                direction = CheckDirection.MINIMUM))
+            val spacingUsed = maxOf(vertRebar.spacing.toDouble(), horzRebar.spacing.toDouble())
+            safetyChecks.add(ShearWallSafetyCheck(
+                "Web reinforcement spacing <= 450 mm (SBC 18.10.2.1)",
+                spacingUsed, 450.0, "mm", spacingUsed <= 450.0))
         }
 
         // Boundary elements: the former 1 % / c-over-d rules have no SBC 304 source; see the 18.10.6.3 line in unassessed.
@@ -350,7 +372,7 @@ class SBCShearWall : ShearWallDesign {
 
     /**
      * In-plane wall shear, SBC 304-CR-18. The entered strength is used as f'c (SBC 304 is cylinder based and gives
-     * no cube conversion); normal weight concrete, lambda = 1; fyt = fyv capped at 420 MPa (22.5.3.3 with Table 20.2.2.4a, printed 174 and 162), no gamma_s in SBC 304; d = 0.8 lw (11.5.4.2);
+     * no cube conversion); normal weight concrete, lambda = 1; fyt = fyv capped at 420 MPa (22.5.3.3 with Table 20.2.2.4a), no gamma_s in SBC 304; d = 0.8 lw (11.5.4.2);
      * phi = 0.75 (Table 21.2.1 b); h = wall thickness; Av = both curtains per spacing.
      *  ORDINARY: 11.5.4: Vn = Vc + Vs (11.5.4.4), Vc = 0.17 lambda sqrt(f'c) h d, compression (11.5.4.5, Table 11.5.4.6 a),
      *   Vs = Av fyt d / s (11.5.4.8), Vn <= 0.83 sqrt(f'c) h d (11.5.4.3), rho_t >= 0.0025 (11.6.2 b), s <= min(lw/5, 3h, 450) (11.7.3.1).
@@ -364,7 +386,16 @@ class SBCShearWall : ShearWallDesign {
      *   moment strength. That shear is not computed on this page, so a special or coupled wall that passes at 0.75
      *   returns no row and the note states the limit in words.
      */
-    internal fun sbcWallShear(input: ShearWallInput, label: String = "SBC"): SbcShear? {
+    internal fun sbcWallShear(
+        input: ShearWallInput,
+        label: String = "SBC",
+        /**
+         * Nominal moment strength at the entered factored axial load, for the 21.2.4.1 phi condition. null means the
+         * caller's engine cannot compute one for this wall, and the condition is then not evaluated rather than
+         * assumed: the row is not reported and the note says why.
+         */
+        mnAtPu: Double? = null
+    ): SbcShear {
         val lw = input.wallLength; val h = input.wallThickness
         val fc = input.fcu; val rootFc = sqrt(fc)
         val d = 0.8 * lw
@@ -381,44 +412,112 @@ class SBCShearWall : ShearWallDesign {
         // bars. The flexural steel of the wall keeps the entered fy.
         val fyt = minOf(input.fyv, 420.0)
         val minRatio = 0.0025
-        // Required total horizontal steel ratio (Av/(h s)) so that phi Vn >= Vu with phi = 0.75
-        val needVn = vu / PHI_SHEAR
-        val ratioReq = if (needVn > capVn) minRatio else if (ordinary) {
-            max(minRatio, max(0.0, needVn - vc) * 1000.0 / (fyt * d) / h)
-        } else {
-            max(minRatio, (needVn * 1000.0 / acv - alphaC * rootFc) / fyt)
-        }
         val sMax = Math.floor(minOf(lw / 5.0, 3 * h, 450.0) / 5.0) * 5.0
-        val reqPerM = ratioReq * h * 1000.0      // mm2/m, both curtains
-        var dia = 16.0; var s = 50.0
-        var found = false
-        for (cand in listOf(10.0, 12.0, 14.0, 16.0)) {
-            val sc = minOf(sMax, Math.floor(2.0 * PI * cand * cand / 4.0 * 1000.0 / reqPerM / 5.0) * 5.0)
-            if (sc >= 150.0) { dia = cand; s = sc; found = true; break }
+
+        /** The nominal shear strength the wall has with [prov] mm2/m of horizontal steel, both curtains. */
+        fun vnOf(prov: Double): Double {
+            val rho = prov / (h * 1000.0)
+            val vs = prov / 1000.0 * fyt * d / 1000.0     // Av/s (mm2/mm) x fyt x d, kN
+            return if (ordinary) min(vc + vs, capVn)
+                   else min(acv * (alphaC * rootFc + rho * fyt) / 1000.0, capVn)
         }
-        if (!found) { s = minOf(sMax, Math.floor(2.0 * PI * 16.0 * 16.0 / 4.0 * 1000.0 / reqPerM / 5.0) * 5.0).coerceAtLeast(50.0) }
-        val prov = 2.0 * PI * dia * dia / 4.0 * 1000.0 / s
+
+        /** The total horizontal steel ratio the wall needs at strength reduction factor [phi]. */
+        fun ratioReqAt(phi: Double): Double {
+            val needVn = vu / phi
+            return if (needVn > capVn) minRatio else if (ordinary) {
+                max(minRatio, max(0.0, needVn - vc) * 1000.0 / (fyt * d) / h)
+            } else {
+                max(minRatio, (needVn * 1000.0 / acv - alphaC * rootFc) / fyt)
+            }
+        }
+
+        /** The bar layout the wall needs at strength reduction factor [phi]: (diameter, spacing, provided mm2/m). */
+        fun layoutAt(phi: Double): Triple<Double, Double, Double> {
+            val ratioReq = ratioReqAt(phi)
+            val reqPerM = ratioReq * h * 1000.0      // mm2/m, both curtains
+            var dia = 16.0; var s = 50.0
+            var found = false
+            for (cand in listOf(10.0, 12.0, 14.0, 16.0)) {
+                val sc = minOf(sMax, Math.floor(2.0 * PI * cand * cand / 4.0 * 1000.0 / reqPerM / 5.0) * 5.0)
+                if (sc >= 150.0) { dia = cand; s = sc; found = true; break }
+            }
+            if (!found) { s = minOf(sMax, Math.floor(2.0 * PI * 16.0 * 16.0 / 4.0 * 1000.0 / reqPerM / 5.0) * 5.0).coerceAtLeast(50.0) }
+            val prov = 2.0 * PI * dia * dia / 4.0 * 1000.0 / s
+            return Triple(dia, s, prov)
+        }
+
+        // ── Strength reduction factor for shear, 21.2.4.1 ────────────────────────────────
+        // Table 21.2.1 row (b) gives 0.75, with its exception column sending a structure designed to resist earthquake
+        // effects to 21.2.4. 21.2.4.1 then gives 0.60 where the nominal shear strength of the member is less than the
+        // shear corresponding to the development of its nominal moment strength, taken at the most critical factored
+        // axial load including E. 21.2.4 names special structural walls; an ordinary wall is not in its list and keeps
+        // 0.75.
+        //
+        // The print gives that sentence and no formation, so the formation is the demand ratio the analysis already
+        // produced: V = Mn x Vu / Mu, the nominal moment carried by the entered shear-to-moment ratio. It assumes no
+        // boundary condition the page never asks about. When Mu is zero the ratio does not exist, and when the caller
+        // has no nominal moment there is nothing to compare, so in both cases the condition is not evaluated and the
+        // page says so instead of picking a factor.
+        val vnAt075 = vnOf(layoutAt(PHI_SHEAR).third)
+        val vAtMn = if (mnAtPu != null && !mnAtPu.isNaN() && input.bendingMoment > 0.0)
+            mnAtPu * vu / input.bendingMoment else null
+        val phi: Double? = when {
+            ordinary -> PHI_SHEAR
+            vAtMn == null -> null
+            vnAt075 < vAtMn -> PHI_SHEAR_EARTHQUAKE
+            else -> PHI_SHEAR
+        }
+        // Sized at 0.75 first, then once more at 0.60 when the condition selects it. One direct solve: Vn is linear in
+        // rho_t at a fixed phi, and the larger steel can only raise Vn, which can only make the condition false and
+        // phi x Vn larger still, so nothing about the second pass can make the wall less safe.
+        val phiForSizing = if (phi == PHI_SHEAR_EARTHQUAKE) PHI_SHEAR_EARTHQUAKE else PHI_SHEAR
+        val (dia, s, prov) = layoutAt(phiForSizing)
+        // requiredArea is the steel the wall needs at the factor it was sized at, and ratio is provided over that. Both
+        // were set to the provided area and to 1.0 while this function was rewritten for the 21.2.4.1 condition, which
+        // made every wall read as exactly its own requirement and hid a wall carrying 2 per cent more steel than asked.
+        val reqPerM = ratioReqAt(phiForSizing) * h * 1000.0
         val rebar = RebarResult(
             bars = 2 * Math.ceil(1000.0 / s).toInt(), diameter = dia.toInt(), spacing = s.toInt(),
-            providedArea = prov, requiredArea = reqPerM, ratio = if (reqPerM > 0) prov / reqPerM else 1.0)
-        val rhoT = prov / (h * 1000.0)
-        val vs = prov / 1000.0 * fyt * d / 1000.0     // Av/s (mm2/mm) x fyt x d, kN
-        val vn = if (ordinary) min(vc + vs, capVn)
-                 else min(acv * (alphaC * rootFc + rhoT * fyt) / 1000.0, capVn)
-        val phiVn = PHI_SHEAR * vn
+            providedArea = prov, requiredArea = reqPerM, ratio = if (reqPerM > 0.0) prov / reqPerM else 1.0)
+        val vn = vnOf(prov)
+        val phiUsed = phi ?: PHI_SHEAR
+        val phiVn = phiUsed * vn
         val ref = if (ordinary) "SBC 304-CR-18 11.5.4" else "SBC 304-CR-18 18.10.4"
         val note = String.format(
-            "Wall shear, %s: d = 0.8 lw = %.0f mm, Vn = %.1f kN (cap %.1f kN), phi*Vn(0.75) = %.1f kN vs Vu = %.1f kN. Entered strength used as f'c, lambda = 1.",
-            ref, d, vn, capVn, phiVn, vu) +
-            (if (ordinary) "" else " The wall is taken as one of a group of vertical segments sharing a common lateral force, so the group cap 0.66 Acv governs (18.10.4.4); the per-segment cap 0.83 Acw of the same clause is not applied.")
+            "Wall shear, %s: d = 0.8 lw = %.0f mm, Vn = %.1f kN (cap %.1f kN), phi*Vn(%.2f) = %.1f kN vs Vu = %.1f kN. Entered strength used as f'c, lambda = 1.",
+            ref, d, vn, capVn, phiUsed, phiVn, vu) +
+            (if (ordinary) "" else " The wall is taken as one of a group of vertical segments sharing a common lateral force, so the group cap 0.66 Acv governs (18.10.4.4); the per-segment cap 0.83 Acw of the same clause is not applied.") +
+            (if (ordinary) "" else if (phi == PHI_SHEAR_EARTHQUAKE) String.format(
+                " SBC 304-CR-18 21.2.4.1: Vn = %.1f kN is below the shear at the nominal moment strength, Mn x Vu / Mu = %.1f x %.1f / %.1f = %.1f kN, so phi = 0.60, and the steel was sized at 0.60 because the condition held at the 0.75 design.",
+                vn, mnAtPu!!, vu, input.bendingMoment, vAtMn!!)
+            else if (phi != null) String.format(
+                " SBC 304-CR-18 21.2.4.1 evaluated: Vn = %.1f kN is not below the shear at the nominal moment strength, Mn x Vu / Mu = %.1f x %.1f / %.1f = %.1f kN, so phi = 0.75.",
+                vn, mnAtPu!!, vu, input.bendingMoment, vAtMn!!)
+            else "")
         val fails = vu > phiVn + 1e-9
         return if (ordinary) {
             SbcShear(rebar, ShearWallSafetyCheck("Wall shear Vu <= phi Vn ($label 11.5.4)", vu, phiVn, "kN", !fails), note, null)
-        } else if (fails) {
-            SbcShear(rebar, ShearWallSafetyCheck("Wall shear Vu <= phi Vn ($label 18.10.4)", vu, phiVn, "kN", false), note, null)
+        } else if (phi == null) {
+            // The factor cannot be selected, so a PASS is not established and no pass row is written. A FAILURE is
+            // another matter: phi 0.60 can only be below 0.75, so a wall already over phi Vn at 0.75 fails under any
+            // factor the clause could have chosen. That row is written, says it failed, and names the cap it broke -
+            // a failing check with nothing for the reader to see is the shape this app keeps deleting.
+            val unassessedNote =
+                "Special/coupled wall shear (SBC 304 18.10.4, phi per 21.2.4.1): phi could not be selected. 21.2.4.1 needs the shear at the nominal moment strength, and that needs a nominal moment strength at the entered axial load and a non-zero design moment: " +
+                    (if (mnAtPu == null || mnAtPu.isNaN()) "this engine computes no nominal moment strength for this wall" else "the entered design moment is zero") +
+                    (if (fails) ", so the 0.60 case is not covered by this result; the row reported is the 0.75 comparison, which this wall already fails."
+                     else ", so the 0.60 case is not covered by this result and no row is reported.")
+            SbcShear(
+                rebar,
+                if (fails) ShearWallSafetyCheck(
+                    "Wall shear Vu <= phi Vn ($label 18.10.4) - cap 0.66 sqrt(f'c) Acv (18.10.4.4) exceeded at phi 0.75, 21.2.4.1 not evaluated",
+                    vu, phiVn, "kN", false) else null,
+                note, unassessedNote)
         } else {
-            SbcShear(rebar, null, note,
-                "Special/coupled wall shear (SBC 304 18.10.4, phi per 21.2.4.1): phi = 0.75 used. 21.2.4.1 sets phi = 0.60 where the nominal shear strength is less than the shear at the nominal moment strength; that shear is not computed here, so the 0.60 case is not covered by this result and no row is reported.")
+            SbcShear(rebar, ShearWallSafetyCheck(
+                "Wall shear Vu <= phi Vn ($label 18.10.4, phi " + String.format("%.2f", phiUsed) + " per 21.2.4.1)",
+                vu, phiVn, "kN", !fails), note, null)
         }
     }
 
@@ -883,95 +982,40 @@ class SBCShearWall : ShearWallDesign {
         val maxSpacing = minOf(Lw / 3.0, 3 * bw, 450.0)
         val netLength = Lw - 2 * cover
 
+        // Two curtains, one on each face, and the requirement is split between them: exactly as the flexure search
+        // above splits it (2.0 * ab * 1000 / s against the same minimum, and ast = 2.0 * ab * n) and as the ECP
+        // engine does (perCurtainPerM = minVerticalRatio * bw * 1000 / 2). Sizing one line against the whole
+        // requirement halved the spacing the sheet printed - 103 mm against a 205 mm per-curtain setout on the
+        // same wall, 3063 mm2 against 3297 - and the spacing is the number a site sets out from.
+        val perCurtainAs = totalAsNeeded / 2.0
+
         var selDia = 16.0
-        var selCount = 4
+        var selCountPerCurtain = 4
         var selSpacing = 200.0
 
         for (dia in BAR_DIAMETERS) {
             val barArea = PI * dia * dia / 4
-            val count = ceil(totalAsNeeded / barArea).toInt().coerceAtLeast(4)
-            val spacing = if (count > 1) netLength / (count - 1) else Lw
+            val countPerCurtain = ceil(perCurtainAs / barArea).toInt().coerceAtLeast(2)
+            val spacing = if (countPerCurtain > 1) netLength / (countPerCurtain - 1) else Lw
             if (spacing >= 100.0 && spacing <= maxSpacing) {
-                selDia = dia; selCount = count; selSpacing = spacing; break
+                selDia = dia; selCountPerCurtain = countPerCurtain; selSpacing = spacing; break
             }
         }
 
-        val provArea = selCount * PI * selDia * selDia / 4
+        val provArea = 2.0 * selCountPerCurtain * PI * selDia * selDia / 4
+        // The requirement this layout was chosen against, not the flexural term on its own. totalAsNeeded is the
+        // greater of the flexural area and the 18.10.2.1 minimum, and the bar count above was sized from it.
+        // Reporting AsRequired printed "req = 0 mm2" whenever the flexural term came out negative, which is the
+        // case on every special wall because this engine declines their flexure: the sheet then read 0 required
+        // beside 3063 provided. The minimum is always computable from the geometry, so there is no path here
+        // that has no requirement to state.
+        val requirement = if (totalAsNeeded.isNaN() || totalAsNeeded <= 0.0) minDistributedAs * Lw / 1000.0 else totalAsNeeded
 
         return RebarResult(
-            bars = selCount, diameter = selDia.toInt(),
+            bars = 2 * selCountPerCurtain, diameter = selDia.toInt(),
             spacing = selSpacing.toInt(),
-            providedArea = provArea, requiredArea = AsRequired,
-            ratio = if (AsRequired > 0) provArea / AsRequired else 1.0
-        )
-    }
-
-    // ══════════════════════════════════════════════════════════════════
-    // 10. HORIZONTAL REINFORCEMENT DESIGN
-    // ══════════════════════════════════════════════════════════════════
-
-    /**
-     * Design horizontal reinforcement (shear reinforcement).
-     * Minimum ρh = 0.0025. Max spacing: min(L/5, 3t, 450mm).
-     * SBC applies φ = 0.75 on shear capacity.
-     */
-    private fun designHorizontalReinforcement(
-        input: ShearWallInput, Vc: Double, d: Double
-    ): RebarResult {
-        val Lw = input.wallLength
-        val bw = input.wallThickness
-        val fyv = input.fyv
-        // Horizontal (shear) steel yield strength capped at 420 MPa: SBC 304-CR-18 22.5.3.3
-        // and Table 20.2.2.4a, 420 MPa for stirrups, ties and hoops in deformed bars.
-        val fyvDesign = minOf(fyv, 420.0)  // no gamma_s in SBC 304 (Table 21.2.1)
-        val Vu = input.shearForce
-
-        // Vs required against factored Vc
-        val VcFactored = PHI_SHEAR * Vc
-        val VsRequired = max(0.0, Vu - VcFactored)
-
-        val reqAsvPerS = if (VsRequired > 0 && d > 0) {
-            VsRequired * 1000.0 / (PHI_SHEAR * fyvDesign * d)
-        } else 0.0
-
-        val minAsvPerS = RHO_H_MIN * bw
-        val designAsvPerS = max(reqAsvPerS, minAsvPerS)
-        val reqAreaPerMeter = designAsvPerS * 1000.0
-
-        val maxSpacing = minOf(Lw / 5.0, 3 * bw, 450.0)
-        val minSpacing = 75.0  // buildability floor, not an achieved spacing
-
-        // A diameter provides designAsvPerS at asBar / designAsvPerS mm. When that falls below the floor the
-        // bar cannot provide the ratio at a spacing anyone can build, so the loop moves to the next diameter.
-        // The previous version coerced the required spacing up to the floor and then tested the coerced value
-        // against the floor, so that test could not fail: it always took the first bar, 8 mm at 75 mm, and
-        // reported 670 mm2/m against the 750 this function had just computed as its own minimum.
-        var selDia = SMALL_BAR_DIAMETERS.last()
-        var selSpacing = minSpacing
-        var met = false
-        for (dia in SMALL_BAR_DIAMETERS) {
-            val required = PI * dia * dia / 4 / designAsvPerS
-            if (required < minSpacing) continue
-            selDia = dia
-            selSpacing = minOf(required, maxSpacing)
-            met = true
-            break
-        }
-        // No diameter meets the ratio at the floor: the largest bar at the floor is the most steel a buildable
-        // wall takes, and the ratio returned below reports the shortfall instead of hiding it behind the floor.
-        if (!met) {
-            selDia = SMALL_BAR_DIAMETERS.last()
-            selSpacing = minSpacing
-        }
-        val selCount = (1000.0 / selSpacing).toInt().coerceAtLeast(2)
-
-        val provAreaPerMeter = PI * selDia * selDia / 4 * 1000.0 / selSpacing
-
-        return RebarResult(
-            bars = selCount, diameter = selDia.toInt(),
-            spacing = selSpacing.toInt(),
-            providedArea = provAreaPerMeter, requiredArea = reqAreaPerMeter,
-            ratio = if (reqAreaPerMeter > 0) provAreaPerMeter / reqAreaPerMeter else 1.0
+            providedArea = provArea, requiredArea = requirement,
+            ratio = if (requirement > 0) provArea / requirement else 1.0
         )
     }
 

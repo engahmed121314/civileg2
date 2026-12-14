@@ -34,6 +34,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.livedata.observeAsState
 import com.civileg.app.viewmodel.ProjectViewModel
 import androidx.compose.ui.Alignment
@@ -134,6 +135,7 @@ fun SlabScreen(
     LaunchedEffect(slabCrankOn) { viewModel.setCrankBottomBars(slabCrankOn) }
     
     val result by viewModel.result.observeAsState()
+    val boqRows by viewModel.boqRows.collectAsState()
     // Input-consistency warnings (for example a dead load below the slab's own weight). Both this
     // screen and the PDF read this list, so a warning shown here is in the filed report too.
     val validationReport by viewModel.validationReport.observeAsState()
@@ -392,7 +394,7 @@ fun SlabScreen(
                             }
                         }
                         AppText(
-                            "Supports: all edges simply supported. Continuous or fixed edges are not supported on this page.",
+                            "Supports: " + com.civileg.app.domain.calculations.base.SupportConditionNote.EDGES_DECLARED + ".",
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFFE65100)
@@ -613,14 +615,6 @@ fun SlabScreen(
                         }
                     }
 
-                    val boqRows = runCatching {
-                        BoqEstimator.slabRows(
-                            res,
-                            sol.lx,
-                            sol.ly,
-                            "S1"
-                        )
-                    }.getOrDefault(emptyList())
                     if (boqRows.isNotEmpty()) {
                         item { BoqTableCard(boqRows, title = stringResource(R.string.slab_boq_title)) }
                     }
@@ -1079,7 +1073,7 @@ private fun SlabResultCard(res: CalculatorEngine.SlabResult) {
                         notAttempted -> null
                         !res.isSafe -> null
                         !res.serviceabilityAssessed -> null
-                        else -> "SAFE - all checks pass (simply supported edges)"
+                        else -> "SAFE - all checks pass (" + com.civileg.app.domain.calculations.base.SupportConditionNote.EDGES_SHORT + ")"
                     }
                     val verdictColor = when {
                         hollow -> if (res.engineeringAcceptance) Color(0xFFE65100) else Color.Red

@@ -6,12 +6,9 @@ import com.civileg.app.domain.calculations.base.WaffleSlabDesign
 import com.civileg.app.domain.calculations.base.WaffleSlabDesign.WaffleSlabResult
 import com.civileg.app.domain.calculations.base.WaffleSlabDesign.WaffleSlabInput
 import com.civileg.app.domain.calculations.base.WaffleSlabDesign.RibDesignResult
-import com.civileg.app.domain.calculations.base.WaffleSlabDesign.SolidHeadDesignResult
 import com.civileg.app.domain.calculations.base.WaffleSlabDesign.PunchingShearCheck
 import com.civileg.app.domain.RebarResult
 import com.civileg.app.domain.SafetyCheckItem
-import com.civileg.app.domain.entities.CodeProvisions
-import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.LoadCombination
 import com.civileg.app.domain.entities.CodeReference
 import com.civileg.app.domain.entities.ShearReinforcementResult
@@ -116,7 +113,7 @@ class ECPWaffleSlabDesign : WaffleSlabDesign {
         val shearEligible = com.civileg.app.domain.calculations.ecp.ECP2020JoistRules
             .concreteOnlyGeometryEligible(ribHeight, toppingMm, stemWidthMm)
         val shearInadmissible: String? = if (shearEligible) null else
-            "Rib shear fails the concrete-only depth limit: ECP 203-2025 4-2-2-1-6(د)(2) permits concrete-only shear design of a hollow-block rib only when the depth does not exceed max(250 mm, 2.5 x flange thickness, stem width/2) = ${"%.0f".format(shearLimitMm)} mm, and this rib is ${"%.0f".format(ribHeight)} mm. Next step: design shear links for the rib, or bring the rib depth to ${"%.0f".format(shearLimitMm)} mm or less, or widen the rib web so that half of it reaches ${"%.0f".format(ribHeight)} mm. None of these is designed on this page"
+            "Rib shear fails the concrete-only depth limit: ECP 203-2025 4-2-2-1-6(d)(2) permits concrete-only shear design of a hollow-block rib only when the depth does not exceed max(250 mm, 2.5 x flange thickness, stem width/2) = ${"%.0f".format(shearLimitMm)} mm, and this rib is ${"%.0f".format(ribHeight)} mm. Next step: design shear links for the rib, or bring the rib depth to ${"%.0f".format(shearLimitMm)} mm or less, or widen the rib web so that half of it reaches ${"%.0f".format(ribHeight)} mm. None of these is designed on this page"
         val fc = fcu / GAMMA_C  // engine's own concrete strength for the rectangular block
         // totalLoad is the FACTORED area load in kN/m2 (design() factors it once); see WaffleRibCalc
         return com.civileg.app.domain.calculations.base.WaffleRibCalc.design(
@@ -135,35 +132,6 @@ class ECPWaffleSlabDesign : WaffleSlabDesign {
         )
     }
 
-    // ════════════════════════════════════════════════════════════════════════════════════
-    // SOLID HEAD DESIGN
-    // ═══════════════════════════════════════════════════════════════════════════════════
-
-    override fun designSolidHead(
-        fcu: Double, fy: Double, solidHeadSize: Double, ribWidth: Double, columnSize: Double,
-        axialLoad: Double, moment: Double, totalDepth: Double
-    ): WaffleSlabDesign.SolidHeadDesignResult {
-        InputGuard.positive("fcu", fcu)
-        InputGuard.positive("solidHeadSize", solidHeadSize)
-        InputGuard.positive("columnSize", columnSize)
-        InputGuard.nonNegative("axialLoad", axialLoad)
-        // Head flexure is not computed: no sourced procedure. Zero reinforcement, never safe.
-        val punching = checkPunchingShear(fcu, fy, solidHeadSize, columnSize, axialLoad, axialLoad, totalDepth)
-        return WaffleSlabDesign.SolidHeadDesignResult(RebarResult(0, 0, 0, 0.0, 0.0, 0.0), punching, false)
-    }
-
-    override fun checkPunchingShear(
-        fcu: Double, fy: Double, solidHeadSize: Double, columnSize: Double,
-        axialLoad: Double, shear: Double, totalDepth: Double
-    ): WaffleSlabDesign.PunchingShearCheck {
-        InputGuard.positive("fcu", fcu)
-        InputGuard.positive("solidHeadSize", solidHeadSize)
-        InputGuard.positive("columnSize", columnSize)
-        InputGuard.nonNegative("axialLoad", axialLoad)
-        return com.civileg.app.domain.calculations.base.WaffleHeadCalc.punching(
-            com.civileg.app.domain.calculations.base.WaffleHeadCalc.Code.ECP, fcu, solidHeadSize, columnSize, totalDepth, max(axialLoad, shear))
-    }
-
     /** Not computed: no sourced waffle deflection procedure. Reports zero and not safe, never a pass. */
     override fun checkDeflection(
         span: Double, totalDepth: Double, ribWidth: Double, ribHeight: Double,
@@ -173,9 +141,4 @@ class ECPWaffleSlabDesign : WaffleSlabDesign {
         return FlatSlabDesign.DeflectionResult(immediate = 0.0, longTerm = 0.0, allowable = 0.0, isSafe = false, ratio = 0.0)
     }
 
-    private fun getFactoredLoad(deadLoad: Double, liveLoad: Double): Double {
-        // ECP 203 3-2-1-1 Eq [3-1], read from CodeProvisions, the one object that holds the pair.
-        val gravity = CodeProvisions.forCode(DesignCode.ECP)
-        return gravity.loadFactorDead * deadLoad + gravity.loadFactorLive * liveLoad
-    }
 }

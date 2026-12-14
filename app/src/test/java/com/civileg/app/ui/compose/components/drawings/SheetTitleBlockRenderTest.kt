@@ -9,6 +9,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.core.view.drawToBitmap
 import com.civileg.app.ui.theme.CivilEngineerPremiumTheme
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -63,9 +64,12 @@ class SheetTitleBlockRenderTest {
             }
         }
         capture("tank-title-block")
-        assertTrue(
-            sheetBlockLines(summary, "Tank Detail", "ECP 203").none { it.first.startsWith("STEEL:") }
-        )
+        // The block is the subject of the assertion below, and "no STEEL row" is true of an empty block as well: four
+        // summary rows (STATUS, CHECKS, UTIL, CONC - an indicative ratio prints no steel row), the title row, CODE
+        // and SCALE are the seven lines sheetBlockLines builds for this summary.
+        val block = sheetBlockLines(summary, "Tank Detail", "ECP 203")
+        assertEquals("the tank block prints its summary rows", 7, block.size)
+        assertTrue("no steel row: $block", block.none { it.first.startsWith("STEEL:") })
     }
 
     @Test

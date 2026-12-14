@@ -16,6 +16,9 @@ import org.json.JSONObject
 import javax.inject.Inject
 import kotlin.math.pow
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.utils.LocaleHelper
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @HiltViewModel
 class BOQViewModel @Inject constructor(
@@ -50,13 +53,13 @@ class BOQViewModel @Inject constructor(
         viewModelScope.launch {
             _isLoading.value = true
             try {
-                val items = boqWithUserPrices(generateBoqFromDesign(design, prices), design.userUnitPrices())
+                val items = boqWithUserPrices(generateBoqFromDesign(design, prices), withContext(Dispatchers.Default) { design.userUnitPrices() })
                 _elementBoqItems.value = items
                 _elementBoqTotal.value = items.sumOf { it.total }
             } catch (e: Exception) {
                 _elementBoqItems.value = emptyList()
                 _elementBoqTotal.value = 0.0
-                _errorMessage.value = "BOQ calculation error / خطأ حساب الكميات: ${e.message}"
+                _errorMessage.value = LocaleHelper.errorText("خطأ حساب الكميات: ", "BOQ calculation error: ", e.message)
             } finally {
                 _isLoading.value = false
             }
@@ -248,6 +251,10 @@ if (spanX > 0 && spanY > 0 && thickness > 0 && mainDia > 0 && mainSpacing > 0 &&
                     val stirSp = input.optDouble("stirrupSpacing", input.optDouble("s2", 0.0))
                     val tieDia = input.optDouble("tiesDiameter", input.optDouble("d3", 0.0))
                     val tieSp = input.optDouble("tiesSpacing", input.optDouble("s3", 0.0))
+                    // The cover the beam was designed with, from the saved result. A row that does not carry it is not
+                    // weighed on this path: the aggregate fallback (the saved design's own totals) answers instead, so
+                    // the quantity keeps the cover it was designed at rather than a constant.
+                    val coverMm = results?.optDouble("coverMm", 0.0) ?: 0.0
                     // A saved beam with no stirrup spacing cannot be weighed: say so, never fall back to a default.
                     if (w > 0 && d > 0 && span > 0 && stirSp <= 0.0) {
                         _errorMessage.value = com.civileg.app.domain.calculations.utils.BeamSteelTakeoff.Reason.STIRRUP_SPACING.message
@@ -255,12 +262,13 @@ if (spanX > 0 && spanY > 0 && thickness > 0 && mainDia > 0 && mainSpacing > 0 &&
                                         // Sweep: no invented bars. A branch that substitutes a bar size or spacing when the saved
                     // input has no rebar keys shows steel the engine never designed; missing keys now return
                     // empty and the aggregate fallback (the saved design's own totals) answers instead.
-if (w > 0 && d > 0 && span > 0 && mainDia > 0 && stirDia > 0 && stirSp > 0 && tieDia > 0 && tieSp > 0 && astProvided > 0) {
+if (w > 0 && d > 0 && span > 0 && mainDia > 0 && stirDia > 0 && stirSp > 0 && tieDia > 0 && tieSp > 0 && astProvided > 0 && coverMm > 0.0) {
                         calculateElementBoq.calculateBeamBoq(
                             width = w, depth = d, span = span,
                             bottomDiaMm = mainDia, bottomCount = mainBars,
                             topDiaMm = input.optDouble("topDia", 0.0), topCount = input.optInt("topBars", 0),
                             stirrupDiaMm = stirDia, stirrupLegs = input.optInt("stirrupLegs", 2), stirrupSpacingMm = stirSp,
+                            coverMm = coverMm,
                             prices = prices
                         )
                     } else emptyList()
@@ -463,15 +471,15 @@ if (length > 0 && width > 0 && thickness > 0 && astX > 0 && astY > 0 && rebarDia
         viewModelScope.launch {
             _isLoading.value = true
             try {
-                val items = calculateElementBoq.calculateColumnBoq(
+                val items = withContext(Dispatchers.Default) { calculateElementBoq.calculateColumnBoq(
                     width, depth, height, reinforcementResult, prices
-                )
+                ) }
                 _elementBoqItems.value = items
                 _elementBoqTotal.value = items.sumOf { it.total }
             } catch (e: Exception) {
                 _elementBoqItems.value = emptyList()
                 _elementBoqTotal.value = 0.0
-                _errorMessage.value = "Column BOQ error / خطأ كميات العمود: ${e.message}"
+                _errorMessage.value = LocaleHelper.errorText("خطأ كميات العمود: ", "Column BOQ error: ", e.message)
             } finally {
                 _isLoading.value = false
             }
@@ -485,6 +493,8 @@ if (length > 0 && width > 0 && thickness > 0 && astX > 0 && astY > 0 && rebarDia
         width: Double, depth: Double, span: Double,
         flexureResult: ReinforcementResult,
         shearResult: ShearReinforcementResult,
+        /** The cover the beam was designed with; the quantities are weighed at it and at no other. */
+        coverMm: Double,
         prices: MaterialPrices = MaterialPrices(),
         topDiaMm: Double = 0.0,
         topCount: Int = 0,
@@ -496,20 +506,21 @@ if (length > 0 && width > 0 && thickness > 0 && astX > 0 && astY > 0 && rebarDia
         viewModelScope.launch {
             _isLoading.value = true
             try {
-                val items = calculateElementBoq.calculateBeamBoq(
+                val items = withContext(Dispatchers.Default) { calculateElementBoq.calculateBeamBoq(
                     width = width, depth = depth, span = span,
                     bottomDiaMm = flexureResult.barDiameter, bottomCount = flexureResult.numberOfBars,
                     topDiaMm = topDiaMm, topCount = topCount,
                     stirrupDiaMm = shearResult.stirrupDiameter, stirrupLegs = stirrupLegs, stirrupSpacingMm = shearResult.stirrupSpacing,
+                    coverMm = coverMm,
                     prices = prices,
                     supportSpacingMm = supportSpacingMm, midSpacingMm = midSpacingMm, supportZoneMm = supportZoneMm
-                )
+                ) }
                 _elementBoqItems.value = items
                 _elementBoqTotal.value = items.sumOf { it.total }
             } catch (e: Exception) {
                 _elementBoqItems.value = emptyList()
                 _elementBoqTotal.value = 0.0
-                _errorMessage.value = "Beam BOQ error / خطأ كميات الكمرة: ${e.message}"
+                _errorMessage.value = LocaleHelper.errorText("خطأ كميات الكمرة: ", "Beam BOQ error: ", e.message)
             } finally {
                 _isLoading.value = false
             }
@@ -529,16 +540,16 @@ if (length > 0 && width > 0 && thickness > 0 && astX > 0 && astY > 0 && rebarDia
         viewModelScope.launch {
             _isLoading.value = true
             try {
-                val items = calculateElementBoq.calculateSlabBoq(
+                val items = withContext(Dispatchers.Default) { calculateElementBoq.calculateSlabBoq(
                     spanX, spanY, thickness, mainDia, mainSpacing,
                     distDia, distSpacing, cover, prices
-                )
+                ) }
                 _elementBoqItems.value = items
                 _elementBoqTotal.value = items.sumOf { it.total }
             } catch (e: Exception) {
                 _elementBoqItems.value = emptyList()
                 _elementBoqTotal.value = 0.0
-                _errorMessage.value = "Slab BOQ error / خطأ كميات البلاطة: ${e.message}"
+                _errorMessage.value = LocaleHelper.errorText("خطأ كميات البلاطة: ", "Slab BOQ error: ", e.message)
             } finally {
                 _isLoading.value = false
             }
@@ -559,17 +570,17 @@ if (length > 0 && width > 0 && thickness > 0 && astX > 0 && astY > 0 && rebarDia
         viewModelScope.launch {
             _isLoading.value = true
             try {
-                val items = calculateElementBoq.calculateFootingBoq(
+                val items = withContext(Dispatchers.Default) { calculateElementBoq.calculateFootingBoq(
                     length, width, thickness, concreteGrade,
                     astBottomX, astBottomY, rebarDia, rebarSpacingX, rebarSpacingY,
                     prices, excavationDepth, concreteCover
-                )
+                ) }
                 _elementBoqItems.value = items
                 _elementBoqTotal.value = items.sumOf { it.total }
             } catch (e: Exception) {
                 _elementBoqItems.value = emptyList()
                 _elementBoqTotal.value = 0.0
-                _errorMessage.value = "Footing BOQ error / خطأ كميات القاعدة: ${e.message}"
+                _errorMessage.value = LocaleHelper.errorText("خطأ كميات القاعدة: ", "Footing BOQ error: ", e.message)
             } finally {
                 _isLoading.value = false
             }
@@ -590,17 +601,17 @@ if (length > 0 && width > 0 && thickness > 0 && astX > 0 && astY > 0 && rebarDia
         viewModelScope.launch {
             _isLoading.value = true
             try {
-                val items = calculateElementBoq.calculateStairBoq(
+                val items = withContext(Dispatchers.Default) { calculateElementBoq.calculateStairBoq(
                     stairWidth, totalHeight, stairLength, slabThickness, waistThickness,
                     riserHeight, treadWidth, mainRebarArea, mainRebarDia, numMainBars,
                     stirrupDia, stirrupSpacing, prices
-                )
+                ) }
                 _elementBoqItems.value = items
                 _elementBoqTotal.value = items.sumOf { it.total }
             } catch (e: Exception) {
                 _elementBoqItems.value = emptyList()
                 _elementBoqTotal.value = 0.0
-                _errorMessage.value = "Stair BOQ error / خطأ كميات السلم: ${e.message}"
+                _errorMessage.value = LocaleHelper.errorText("خطأ كميات السلم: ", "Stair BOQ error: ", e.message)
             } finally {
                 _isLoading.value = false
             }
@@ -621,17 +632,17 @@ if (length > 0 && width > 0 && thickness > 0 && astX > 0 && astY > 0 && rebarDia
         viewModelScope.launch {
             _isLoading.value = true
             try {
-                val items = calculateElementBoq.calculateTankBoq(
+                val items = withContext(Dispatchers.Default) { calculateElementBoq.calculateTankBoq(
                     tankLength, tankWidth, tankHeight, wallThickness, baseThickness,
                     wallRebarDia, wallRebarSpacingH, wallRebarSpacingV,
                     baseRebarDia, baseRebarSpacing, prices, excavationDepth
-                )
+                ) }
                 _elementBoqItems.value = items
                 _elementBoqTotal.value = items.sumOf { it.total }
             } catch (e: Exception) {
                 _elementBoqItems.value = emptyList()
                 _elementBoqTotal.value = 0.0
-                _errorMessage.value = "Tank BOQ error / خطأ كميات الخزان: ${e.message}"
+                _errorMessage.value = LocaleHelper.errorText("خطأ كميات الخزان: ", "Tank BOQ error: ", e.message)
             } finally {
                 _isLoading.value = false
             }
@@ -652,19 +663,19 @@ if (length > 0 && width > 0 && thickness > 0 && astX > 0 && astY > 0 && rebarDia
         viewModelScope.launch {
             _isLoading.value = true
             try {
-                val items = calculateElementBoq.calculateRetainingWallBoq(
+                val items = withContext(Dispatchers.Default) { calculateElementBoq.calculateRetainingWallBoq(
                     wallLength, totalHeight, baseWidth, baseThickness,
                     stemTopThickness, stemBottomThickness,
                     mainRebarDia, verticalRebarSpacing,
                     horizontalRebarDia, horizontalRebarSpacing,
                     prices, excavationDepth, backfillLength
-                )
+                ) }
                 _elementBoqItems.value = items
                 _elementBoqTotal.value = items.sumOf { it.total }
             } catch (e: Exception) {
                 _elementBoqItems.value = emptyList()
                 _elementBoqTotal.value = 0.0
-                _errorMessage.value = "Retaining wall BOQ error / خطأ كميات الحائط الساند: ${e.message}"
+                _errorMessage.value = LocaleHelper.errorText("خطأ كميات الحائط الساند: ", "Retaining wall BOQ error: ", e.message)
             } finally {
                 _isLoading.value = false
             }
@@ -686,13 +697,13 @@ if (length > 0 && width > 0 && thickness > 0 && astX > 0 && astY > 0 && rebarDia
         viewModelScope.launch {
             _isLoading.value = true
             try {
-                val result = estimationEngine.estimateFullProject(
+                val result = withContext(Dispatchers.Default) { estimationEngine.estimateFullProject(
                     type, area, floors, hasBasement, factoryType, landPrice, expectedSellingPrice, currency
-                )
+                ) }
                 _estimationResult.value = result
             } catch (e: Exception) {
                 _estimationResult.value = null
-                _errorMessage.value = "Estimation error / خطأ التقدير: ${e.message}"
+                _errorMessage.value = LocaleHelper.errorText("خطأ التقدير: ", "Estimation error: ", e.message)
             } finally {
                 _isLoading.value = false
             }
@@ -703,11 +714,11 @@ if (length > 0 && width > 0 && thickness > 0 && astX > 0 && astY > 0 && rebarDia
         viewModelScope.launch {
             _isLoading.value = true
             try {
-                val result = estimationEngine.estimateApartmentFinishingPro(area, currency)
+                val result = withContext(Dispatchers.Default) { estimationEngine.estimateApartmentFinishingPro(area, currency) }
                 _estimationResult.value = result
             } catch (e: Exception) {
                 _estimationResult.value = null
-                _errorMessage.value = "Estimation error / خطأ التقدير: ${e.message}"
+                _errorMessage.value = LocaleHelper.errorText("خطأ التقدير: ", "Estimation error: ", e.message)
             } finally {
                 _isLoading.value = false
             }
@@ -717,7 +728,7 @@ if (length > 0 && width > 0 && thickness > 0 && astX > 0 && astY > 0 && rebarDia
     fun estimateSpecificItem(name: String, qty: Double, price: Double, currency: String = "EGP") {
         viewModelScope.launch {
             _isLoading.value = true
-            _estimationResult.value = estimationEngine.estimateSpecificItem(name, qty, price, currency)
+            _estimationResult.value = withContext(Dispatchers.Default) { estimationEngine.estimateSpecificItem(name, qty, price, currency) }
             _isLoading.value = false
         }
     }

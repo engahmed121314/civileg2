@@ -13,6 +13,8 @@
     <string name="wfs_util_flexure_only">(flexure only)</string>
     <string name="wfs_shear">Rib shear, concrete only</string>
     <string name="wfs_vu">Design shear Vu</string>
+    <string name="wfs_shear_not_computed">Not calculated: no rib shear capacity was formed on this path</string>
+    <string name="wfs_check_not_calculated">Not calculated: %1$s</string>
     <string name="wfs_shear_not_assessed">Concrete-only shear is not permitted at this depth: rib links required</string>
     <string name="wfs_as">As provided / required</string>
     <string name="wfs_d">Effective depth d</string>
@@ -31,6 +33,8 @@
     <string name="wfs_ly">Ly (mm)</string>
     <string name="wfs_fail">FAIL: a calculated check failed; full design incomplete</string>
     <string name="wfs_pass">PASS, scoped check only</string>
+    <string name="wfs_not_designed">Not designed: %1$s</string>
+    <string name="wfs_no_checks">No check ran on this result, so there is nothing to pass or fail</string>
     <string name="wfs_incomplete">Listed checks passed: simply supported internal ribs and topping thickness only</string>
     <string name="wfs_x">Internal ribs along X</string>
     <string name="wfs_rib_not_calculated">Rib reinforcement</string>

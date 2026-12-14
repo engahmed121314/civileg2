@@ -168,15 +168,10 @@ object ProfessionalEnglishPdfReporter {
     private fun createBoldFont(): PdfFont = getFont(bold = true)
 
     private fun text(text: String, font: PdfFont, size: Float = 10f, color: DeviceRgb? = null): Text {
-        // Android's Arabic locale formats numbers with Arabic-Indic digits.
-        // Reports are English-only; normalize digits before passing to Latin fonts.
-        val latinText = text.map { ch -> when (ch) {
-            in '\u0660'..'\u0669' -> ('0'.code + ch.code - '\u0660'.code).toChar()
-            in '\u06F0'..'\u06F9' -> ('0'.code + ch.code - '\u06F0'.code).toChar()
-            '\u066B' -> '.'
-            '\u066C' -> ','
-            else -> ch
-        } }.joinToString("")
+        // One conversion for every writer: SheetGlyphs maps the diameter glyphs and the Arabic-Indic digits WinAnsi
+        // cannot carry, and marks anything else it cannot print instead of dropping it silently. This method used to
+        // carry its own copy of the mapping, which is why the four other PDF writers never got it.
+        val latinText = com.civileg.app.utils.SheetGlyphs.printable(text)
         val t = Text(latinText).setFont(font).setFontSize(size)
         color?.let { t.setFontColor(it) }
         return t
@@ -279,8 +274,8 @@ object ProfessionalEnglishPdfReporter {
 
         // Project Info Table
         val infoTable = Table(UnitValue.createPercentArray(floatArrayOf(40f, 60f))).useAllAvailableWidth()
-        infoTable.addCell(labelCell("Project Name:")).addCell(valueCell(config.projectName.ifBlank { "Not entered" }))
-        infoTable.addCell(labelCell("Engineer:")).addCell(valueCell(config.engineerName.ifBlank { "Not entered" }))
+        infoTable.addCell(labelCell("Project Name:")).addCell(valueCell(config.projectName.ifBlank { "[ project not set ]" }))
+        infoTable.addCell(labelCell("Engineer:")).addCell(valueCell(config.engineerName.ifBlank { "[ engineer not set ]" }))
         infoTable.addCell(labelCell("Date:")).addCell(valueCell(config.date))
         infoTable.addCell(labelCell("Revision:")).addCell(valueCell(config.revision))
         if (config.projectNumber.isNotEmpty()) {
@@ -313,16 +308,19 @@ object ProfessionalEnglishPdfReporter {
     private fun addCalculationMethodology(document: Document, designCode: String,
                                           reportType: ReportType,
                                           steps: List<CalculationStep>,
-                                          allowDefaultSteps: Boolean = true,
+                                          allowDefaultSteps: Boolean = false,
                                           /** Steps an engine wrote as text lines. Printed as text: splitting a line into a
                                            *  formula and a value would be a guess about which half is which. */
                                           notes: List<String> = emptyList(),
-                                          heading: String = "2. Calculation Methodology & Verification") {
+                                          /** The report's section counter. The number is taken inside, after the check that
+                                           *  decides whether this section prints at all: a caller that numbered it first
+                                           *  spent a number on a heading nobody wrote, and the report ran 1 then 3. */
+                                          sections: SectionCounter) {
         // A report whose engine ran none of the default steps gets no methodology section at all,
         // rather than an empty heading or a list of steps that were never executed.
         val defaults = if (steps.isEmpty() && allowDefaultSteps) getDefaultCalculationSteps(reportType, designCode) else emptyList()
         if (steps.isEmpty() && notes.isEmpty() && defaults.isEmpty()) return
-        document.add(sectionTitle(heading))
+        document.add(sectionTitle(sections.label("Calculation Methodology & Verification")))
         document.add(separator())
         document.add(Paragraph().add(text("Applicable design basis: $designCode", createPdfFont(), 10f, SECONDARY)))
         document.add(emptyLine())
@@ -604,31 +602,31 @@ object ProfessionalEnglishPdfReporter {
             ReportType.STEEL -> listOf(
                 CalculationStep(1, "Section Classification",
                     "Check flange/web slenderness (compact/noncompact/slender)",
-                    "AISC 360-16 Table B4.1b",
+                    "AISC 360 Table B4.1b",
                     "Section classification for local buckling"),
                 CalculationStep(2, "Flexural Strength",
                     "Mn = Mp (compact) ; Mn = Fy*Zx (plastic)",
-                    "AISC 360-16 Ch. F",
+                    "AISC 360 Ch. F",
                     "phi = 0.9 for flexure"),
                 CalculationStep(3, "Shear Strength",
                     "Vn = 0.6*Fy*Aw*Cv (web shear)",
-                    "AISC 360-16 Ch. G",
+                    "AISC 360 Ch. G",
                     "phi = 1.0 for shear"),
                 CalculationStep(4, "Compression Strength",
                     "Pn = Fcr * Ag ; Fcr = min(Fy, Fe) based on KL/r",
-                    "AISC 360-16 Ch. E",
+                    "AISC 360 Ch. E",
                     "phi = 0.9 for compression"),
                 CalculationStep(5, "Combined Forces",
                     "Pu/(phi*Pn) + Mu/(phi*Mn) <= 1.0",
-                    "AISC 360-16 H1-1",
+                    "AISC 360 H1-1",
                     "Interaction equation for combined loading"),
                 CalculationStep(6, "Lateral-Torsional Buckling",
                     "Lp < Lb < Lr (inelastic LTB region)",
-                    "AISC 360-16 F2",
+                    "AISC 360 F2",
                     "Unbraced length check for beams"),
                 CalculationStep(7, "Connection Design",
                     "Based on bolt/weld capacity and eccentricity",
-                    "AISC 360-16 Ch. J",
+                    "AISC 360 Ch. J",
                     "Connection verification")
             )
             ReportType.FRAME_ANALYSIS -> listOf(
@@ -724,7 +722,21 @@ object ProfessionalEnglishPdfReporter {
 
     internal fun statusBannerText(safetyChecks: List<SafetyCheck>, isSafe: Boolean, assessmentPending: Boolean): String =
         when (statusBannerKind(safetyChecks, isSafe, assessmentPending)) {
-            "FAIL" -> if (assessmentPending) "STATUS: FAIL - a checked limit is not met. Other required checks did not run; each one gives its reason below." else "STATUS: UNSAFE - Design Review Required"
+            // A verdict that says only "UNSAFE" makes the reader hunt the table for which row failed, and a reader who
+            // does not hunt reads the pass lines above it. The band names every failed row and, where the check carries
+            // one, the engine's sentence for it, so the verdict itself is the finding.
+            "FAIL" -> {
+                val failed = safetyChecks.filter { !it.passed && !it.notAssessed && !it.informational }
+                val named = failed.joinToString("; ") { c ->
+                    val why = checkReasonText(c.reason.orEmpty())
+                    if (why.isBlank()) c.name else c.name + " - " + why
+                }
+                val lead = "STATUS: " + (if (assessmentPending) "FAIL" else "UNSAFE") + " - " +
+                    (if (failed.size == 1) "1 check failed: " else failed.size.toString() + " checks failed: ") +
+                    named + "."
+                if (assessmentPending) lead + " Other required checks did not run; each one gives its reason below."
+                else lead + " Design Review Required."
+            }
             // Two different situations shared one sentence, so the band read the same whether a check never ran or every
             // check ran and only the standing basis hedge kept the result unconfirmed - which taught a reader to skip the
             // one case that matters. The band now says which of the two it is, and names the checks that did not run.
@@ -747,9 +759,15 @@ object ProfessionalEnglishPdfReporter {
     internal fun safetyStatusLabel(check: SafetyCheck): String =
         if (check.informational) "INFO" else if (check.notAssessed) "DID NOT RUN" else if (check.passed) "PASS" else "FAIL"
 
-    /** The Reason cell's text: the engine's sentence for a check that did not run; an assessed row claims nothing. */
+    /**
+     * The Reason cell's text. A check that did not run must say why; an assessed row prints the engine's sentence when
+     * it has one (a failed row's own explanation, such as the refusal that decides a bar placement row) and "---" when
+     * it has none, so an assessed row never invents a reason it was not given.
+     */
     internal fun safetyReasonLabel(check: SafetyCheck): String =
-        if (check.notAssessed) checkReasonText(check.reason.orEmpty()).ifBlank { NO_REASON_RECORDED } else "---"
+        checkReasonText(check.reason.orEmpty()).ifBlank {
+            if (check.notAssessed) NO_REASON_RECORDED else "---"
+        }
 
     /**
      * The limit cell as printed. A minimum-type row carries its direction in the cell, so the number cannot
@@ -760,7 +778,7 @@ object ProfessionalEnglishPdfReporter {
         if (check.limit.isNaN() || check.limit.isInfinite()) "---"
         else check.direction.symbol + String.format(Locale.US, "%.2f", check.limit)
 
-    private fun addSafetyChecks(document: Document, safetyChecks: List<SafetyCheck>, isSafe: Boolean, assessmentPending: Boolean = false, heading: String = "4. Safety Verification") {
+    private fun addSafetyChecks(document: Document, safetyChecks: List<SafetyCheck>, isSafe: Boolean, assessmentPending: Boolean = false, heading: String) {
         // A report with no checks has no safety section: no heading, no verdict banner, no line explaining what was
         // not assessed. The section either carries checks or it does not exist - a banner over an empty table is a
         // claim nothing produced, and a sentence about what was not assessed is still a hedge on a filed sheet.
@@ -911,7 +929,7 @@ object ProfessionalEnglishPdfReporter {
         document.add(emptyLine())
     }
 
-    private fun addBoqSection(document: Document, rows: List<BoqRow>, incompleteReview: Boolean = false, sectionNumber: Int = 7) {
+    private fun addBoqSection(document: Document, rows: List<BoqRow>, incompleteReview: Boolean = false, sectionNumber: Int) {
         if (rows.isEmpty()) return
         document.add(sectionTitle("$sectionNumber. Bill of Quantities").setKeepWithNext(true))
         document.add(separator().setKeepWithNext(true))
@@ -933,7 +951,7 @@ object ProfessionalEnglishPdfReporter {
         document.add(emptyLine())
     }
 
-    private fun addDrawingSection(document: Document, bitmap: Bitmap?, title: String, diagnostic: Boolean = false, heading: String = "5. Engineering Drawing") {
+    private fun addDrawingSection(document: Document, bitmap: Bitmap?, title: String, diagnostic: Boolean = false, heading: String) {
         document.add(sectionTitle(if (diagnostic) "Captured Screen Review" else heading))
         document.add(separator())
 
@@ -1004,7 +1022,8 @@ object ProfessionalEnglishPdfReporter {
         document.add(sectionTitle("Approval & Signature"))
         document.add(separator())
         val table = Table(UnitValue.createPercentArray(floatArrayOf(50f, 50f))).useAllAvailableWidth()
-        table.addCell(signatureCell("Prepared by (Inspector)", config.engineerName))
+        // A signature line with nothing under it is worse than a placeholder: there is nothing there to read at all.
+        table.addCell(signatureCell("Prepared by (Inspector)", config.engineerName.ifBlank { "[ engineer not set ]" }))
         table.addCell(signatureCell("Reviewed / Approved by (Engineer)", ""))
         document.add(table)
     }
@@ -1049,9 +1068,9 @@ object ProfessionalEnglishPdfReporter {
         drawingBitmap: Bitmap? = null,
         photos: List<Bitmap> = emptyList(),
         calculationSteps: List<CalculationStep> = emptyList(),
-        /** FALSE for a review-only report whose engine runs none of the default slab steps, so the PDF
-         *  prints no calculation methodology rather than a generic list the engine never executed. */
-        defaultCalculationSteps: Boolean = true,
+        /** The fixed per-report-type derivation, OFF unless a caller asks for it: a report whose engine wrote no
+         *  steps prints no calculation methodology rather than a generic list the engine never executed. */
+        defaultCalculationSteps: Boolean = false,
         /** Steps the engine wrote as text lines, printed under the methodology heading as text. Distinct
          *  from [calculationSteps] on purpose: a text line has no formula/value split to fill a step row. */
         calculationNotes: List<String> = emptyList(),
@@ -1081,7 +1100,7 @@ object ProfessionalEnglishPdfReporter {
             } else {
                 addCalculationMethodology(document, designCode, reportType, calculationSteps,
                     defaultCalculationSteps, calculationNotes,
-                    sections.label("Calculation Methodology & Verification"))
+                    sections)
             }
 
             // Results
@@ -1121,7 +1140,10 @@ object ProfessionalEnglishPdfReporter {
                 document.add(Paragraph("No adopted reinforcement geometry has been verified. No construction design is issued."))
                 if(config.includeDiagnosticDrawing && drawingBitmap != null) {
                     document.add(Paragraph("Captured screen review only. Unverified geometry and reinforcement, not for fabrication or construction."))
-                    addDrawingSection(document,drawingBitmap,"Captured screen review - NOT FOR CONSTRUCTION",diagnostic=true)
+                    // A capture for review, not a numbered section of the report: it prints its own title, and taking a
+                    // number here would leave a gap on the page for a section that was never written.
+                    addDrawingSection(document,drawingBitmap,"Captured screen review - NOT FOR CONSTRUCTION",diagnostic=true,
+                        heading = "Captured Screen Review")
                 }
             } else {
                 // The drawing section prints its heading even with no image, so it always takes a number.
@@ -1199,8 +1221,9 @@ object ProfessionalEnglishPdfReporter {
         incompleteReview: Boolean = false,
         includeDiagnosticDrawing: Boolean = false,
         assessmentPending: Boolean = false,
-        /** FALSE when the engine behind this report runs none of the default slab calculation steps. */
-        defaultCalculationSteps: Boolean = true,
+        /** The fixed per-report-type derivation, OFF unless a caller asks for it: a report whose engine wrote no
+         *  steps prints no methodology section rather than a canned list that belongs to no run. */
+        defaultCalculationSteps: Boolean = false,
         /** Steps the engine wrote as text lines, printed under the methodology heading as text. Distinct
          *  from [calculationSteps] on purpose: a text line has no formula/value split to fill a step row. */
         calculationNotes: List<String> = emptyList()

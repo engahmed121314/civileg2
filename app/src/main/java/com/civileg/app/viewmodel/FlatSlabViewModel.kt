@@ -16,6 +16,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.civileg.app.utils.LocaleHelper
+import kotlinx.coroutines.withContext
 
 @HiltViewModel
 class FlatSlabViewModel @Inject constructor(
@@ -124,12 +126,12 @@ class FlatSlabViewModel @Inject constructor(
                 lastCode = domainCode
                 val designer = CalculationFactory.getFlatSlabDesign(domainCode)
 
-                val result = designer.design(input)
+                val result = withContext(Dispatchers.Default) { designer.design(input) }
                 _result.value = result
             } catch (e: Exception) {
                 _result.value = null  // a failed attempt must not leave the previous design on screen
-                _error.value = "Error: ${e.message}"
-                _errorMessage.value = "Flat slab calculation error / خطأ في حساب البلاطة المسطحة: ${e.message}"
+                _error.value = LocaleHelper.pickLanguage(e.message.orEmpty())
+                _errorMessage.value = LocaleHelper.errorText("خطأ في حساب البلاطة المسطحة: ", "Flat slab calculation error: ", e.message)
             } finally {
                 _isLoading.value = false
             }
@@ -309,8 +311,11 @@ class FlatSlabViewModel @Inject constructor(
                     // be named here - the punching section d/2 beyond the studs, ECP 203-2025 4-2-2-3 item 3-b - is a
                     // check now, so it no longer sets a reason; what remains is the empirical method not applying,
                     // which sets notAssessedReason on the result itself.
-                    assessmentPending = res.notAssessedReason != null || !res.deflectionAssessed ||
-                        res.codeNotes.any { it.contains("NOT ASSESSED") },
+                    // An open assessment reads PRELIMINARY, never SAFE: the result's own flags say so -
+                    // notAssessedReason is set when a check could not be formed, and deflectionAssessed when
+                    // the deflection was not computed. The codeNotes scan for "NOT ASSESSED" that used to be
+                    // the third term was a phrase standing in for those two flags.
+                    assessmentPending = res.notAssessedReason != null || !res.deflectionAssessed,
                     calculationSteps = res.calculationSteps,
                     bbsEntries = bbsEntries,
                     boqRows = boqRowsWithCost(res, input),
@@ -328,7 +333,7 @@ class FlatSlabViewModel @Inject constructor(
                 e.printStackTrace()
                 kotlinx.coroutines.withContext(Dispatchers.Main) {
                     _error.value = "PDF export failed: ${e.message}"
-                    _errorMessage.value = "PDF export failed / فشل تصدير PDF: ${e.message}"
+                    _errorMessage.value = LocaleHelper.errorText("فشل تصدير PDF: ", "PDF export failed: ", e.message)
                     _isExporting.value = false
                     onComplete(null)
                 }
@@ -370,7 +375,7 @@ class FlatSlabViewModel @Inject constructor(
                 repository.saveFlatSlabDesign(projectId, name, res, lastCode.name, kg,
                     if (cost != null) unitPriceConcrete else null, if (cost != null) unitPriceSteel else null, cost ?: 0.0)
             } catch (e: Exception) {
-                _errorMessage.value = "Save failed / فشل الحفظ: ${e.message}"
+                _errorMessage.value = LocaleHelper.errorText("فشل الحفظ: ", "Save failed: ", e.message)
             }
         }
     }

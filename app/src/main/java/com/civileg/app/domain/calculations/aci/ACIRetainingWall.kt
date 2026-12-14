@@ -148,7 +148,10 @@ class ACIRetainingWall : RetainingWallDesign {
 
         // ACI Rn-ρ method
         val Rn = MuStem / (PHI_FLEXURE * b * d * d)
-        val rho = 0.85 * fc / fy * (1 - sqrt(1 - 2 * Rn / (0.85 * fc)))
+        // The radicand goes negative once the section is over-reinforced, and sqrt of it is NaN, which then reached the
+        // bar count as a non-number. Its SBC sibling (SBCRetainingWall:210) wraps the same expression in max(0.0, ...);
+        // this applies the guard that already existed one file over.
+        val rho = 0.85 * fc / fy * (1 - sqrt(max(0.0, 1 - 2 * Rn / (0.85 * fc))))
         val rhoMin = MIN_STEEL_RATIO
         val rhoMax = 0.025
         val rhoFinal = rho.coerceIn(rhoMin, rhoMax)

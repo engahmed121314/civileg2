@@ -1,7 +1,7 @@
 package com.civileg.app.viewmodel
 
 import com.civileg.app.domain.entities.DesignCode
-
+import com.civileg.app.domain.calculations.base.FootingBarSpacingCeiling
 import android.content.Context
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
@@ -106,7 +106,7 @@ class FootingViewModel @Inject constructor(
             _isLoading.value = true
             pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
             try {
-                val res = calculatorEngine.calculateFooting(
+                val res = withContext(Dispatchers.Default) { calculatorEngine.calculateFooting(
                     type = type,
                     p = p,
                     ps = ps,
@@ -123,7 +123,7 @@ class FootingViewModel @Inject constructor(
                     maxLeft = maxLeft,
                     maxRight = maxRight,
                     combinedThickness = combinedThickness
-                )
+                ) }
                 
                 // Validate Footing
                 val report = CalculationValidator.validate(res)
@@ -187,13 +187,33 @@ class FootingViewModel @Inject constructor(
                 code = res.code.name,
                 column = solved?.column,
                 soilPressureKpa = res.soilPressure,
+                // The dowel bond length and the three excavation values are the same ones the panels read:
+                // formed from this design's own fcu, fy and dowel diameter, and taken from the solved snapshot.
+                dowelLdMm = solved?.let { si ->
+                    com.civileg.app.domain.calculations.base.FootingDowelDevelopment.forDowel(
+                        code = si.code, fcuMpa = si.fcu, fyMpa = si.fy, dowelDiaMm = si.column?.barDiaMm ?: 0.0
+                    )?.lengthMm
+                },
+                dowelLdClause = solved?.let { si ->
+                    com.civileg.app.domain.calculations.base.FootingDowelDevelopment.forDowel(
+                        code = si.code, fcuMpa = si.fcu, fyMpa = si.fy, dowelDiaMm = si.column?.barDiaMm ?: 0.0
+                    )?.clause
+                },
+                excavationDepthM = solved?.excavationDepthM ?: 0.0,
+                workingSpaceM = solved?.workingSpaceM ?: 0.0,
+                blindingThicknessM = solved?.blindingThicknessM ?: 0.0,
                 codeLabel = res.code.name,
                 reviewNotes = listOf(
                     "REVIEW ONLY - NOT A FABRICATION DETAIL",
                     "Cover ${res.coverMm.toInt()} mm from the calc",
                     "Bar values: SBC 304-CR-2018 Table 25.3.1 (90 deg hook 12 db, bend 6 db)",
                     "Same bars both directions (the calc gives one spacing)",
-                    "Pile and footing calcs, bearing and punching are assessed on the result page, not by this drawing. Cut lengths PRELIMINARY; steel cost NOT ISSUED"
+                    // The status sentence is its own note. Run into the sentence above it, it was one long line the
+                    // notes block wrapped at the character budget, and at a footing size that put the break between
+                    // "NOT" and "ISSUED": the sheet then carried a text record reading only ISSUED beside a bar table
+                    // reading TOTAL (PRELIMINARY), two statuses in one document.
+                    "Pile and footing calcs, bearing and punching are assessed on the result page, not by this drawing.",
+                    "Cut lengths PRELIMINARY; steel cost NOT ISSUED"
                 )
             )
         }
@@ -337,6 +357,13 @@ class FootingViewModel @Inject constructor(
                     safetyChecks = res.safetyChecks.map {
                         GenericSafetyCheck(
                             it.name, it.value, it.limit, it.unit, it.isSafe,
+                            // The ceiling row carries the clause and the term that set it: the report prints the
+                            // reference under the check name, and the report is English whatever the app's language is.
+                            reference = if (it.name == FootingBarSpacingCeiling.ROW_NAME)
+                                FootingBarSpacingCeiling.basisTextEn(res.code, res.thickness) else null,
+                            // A statement, not a verdict: the engine clamps the spacing into the ceiling, so the row
+                            // can never fail. It prints, and the report's tally and banner leave it out.
+                            informational = FootingBarSpacingCeiling.isCeilingRow(it.name),
                             notAssessed = it.notAssessed,
                             // The same sentence the card prints: the report is the copy that gets filed.
                             reason = it.reason,

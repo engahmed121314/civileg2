@@ -71,7 +71,11 @@ fun BOQScreen(
         stringResource(R.string.boq_title),
         stringResource(R.string.boq_subtitle),
         // The takeoff sheet sits beside the estimate, as its own page: the estimate is not replaced by it.
-        stringResource(R.string.takeoff_title)
+        stringResource(R.string.takeoff_title),
+        // The build-up sheet is the workbook-shaped page: its sheets as navigation, and inside each
+        // sheet the element, the quantity and the rate. It reads the estimate's rates; it does not
+        // replace it.
+        stringResource(R.string.boqbu_tab)
     )
     val errorMessage by boqViewModel.errorMessage.observeAsState()
     val isLoading by boqViewModel.isLoading.observeAsState(false)
@@ -160,6 +164,7 @@ fun BOQScreen(
                 }
                 1 -> SmartEstimatorProContent(boqViewModel)
                 2 -> TakeoffSheetContent(modifier = Modifier.weight(1f))
+                3 -> BoqBuildUpContent(projectId = projectId)
             }
         }
     }

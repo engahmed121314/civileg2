@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations.aci
 
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.StrapFootingDesign
+import com.civileg.app.domain.calculations.beam.BeamBarLayout
 import com.civileg.app.domain.entities.CodeReference
 import com.civileg.core.engineering.StrapFootingDesignEngine
 import kotlin.math.sqrt
@@ -64,7 +65,12 @@ class ACIStrapFooting : StrapFootingDesign {
             beamQcu = phiShear * 0.17 * sqrt(fcPrime),
             // phi*Mn/(b d^2) of the balanced section. This was the only term that used 0.8 fcu. The earlier expression
             // left out the /fy of rho_bal, giving a NEGATIVE Rn for fcu = 25, fy = 360 and a NaN strap depth.
-            beamRnMax = rnBal
+            beamRnMax = rnBal,
+            // SBC 304-CR 2018 25.2.1 (ACI 318M-14 25.2.1): clear spacing in a row at least the greatest of 25 mm, the bar
+            // diameter and 4/3 of the maximum aggregate. BeamBarLayout holds the same rule for this code with the app's
+            // 20 mm aggregate, so the row is held to one value here and in the beam paths.
+            clearSpacingMm = { dia -> BeamBarLayout.clearSpacing(BeamBarLayout.Code.SBC_ACI, dia.toInt()) },
+            clearSpacingBasis = "SBC 304-CR 2018 25.2.1 / ACI 318M-14 25.2.1, 20 mm nominal maximum aggregate assumed"
         )
 
         val result = StrapFootingDesignEngine.design(codeInputs)

@@ -2,9 +2,14 @@ package com.civileg.app.ui.compose.screens
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -13,6 +18,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -26,6 +32,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import kotlinx.coroutines.launch
 import com.civileg.app.R
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.plan2d.*
@@ -60,6 +67,12 @@ fun Plan2DScreen(
     val dxfFailed = stringResource(R.string.plan2d_dxf_failed)
     val dxfFailedFmt = stringResource(R.string.plan2d_dxf_failed_detail)
     val unknownText = stringResource(R.string.plan2d_unknown)
+    // Picking a type is what starts placement, so the drawing has to be where the reader is looking when they
+    // pick it. The canvas is 1103 px of a 2222 px page and the chips sit above it, so without this the reader
+    // selects a type and then has to find the drawing and scroll to it before the tap they were just invited
+    // to make. The requester scrolls the page to the canvas when a chip is chosen, and does nothing else.
+    val canvasIntoView = remember { BringIntoViewRequester() }
+    val scope = rememberCoroutineScope()
 
     Scaffold(topBar = {
         TopAppBar(
@@ -106,14 +119,20 @@ fun Plan2DScreen(
                 state.columnTypes.forEach { t ->
                     FilterChip(
                         selected = kind == PlanElementKind.COLUMN && selectedId == t.id,
-                        onClick = { viewModel.selectType(PlanElementKind.COLUMN, t.id) },
+                        onClick = {
+                            viewModel.selectType(PlanElementKind.COLUMN, t.id)
+                            scope.launch { canvasIntoView.bringIntoView() }
+                        },
                         label = { Text("\u2066" + stringResource(R.string.plan2d_chip_column, t.id, t.widthMm.toInt().toString(), t.depthMm.toInt().toString()) + "\u2069") }
                     )
                 }
                 state.footingTypes.forEach { t ->
                     FilterChip(
                         selected = kind == PlanElementKind.FOOTING && selectedId == t.id,
-                        onClick = { viewModel.selectType(PlanElementKind.FOOTING, t.id) },
+                        onClick = {
+                            viewModel.selectType(PlanElementKind.FOOTING, t.id)
+                            scope.launch { canvasIntoView.bringIntoView() }
+                        },
                         label = { Text("\u2066" + stringResource(R.string.plan2d_chip_footing, t.id, t.pKn.toInt().toString()) + "\u2069") }
                     )
                 }
@@ -127,7 +146,7 @@ fun Plan2DScreen(
                     table?.elements.orEmpty().filter { !it.designConfirmed }.map { it.mark }.toSet()
                 )
             }
-            PlanCanvas(drawing, onNode = { i, j -> viewModel.tapNode(i, j) })
+            PlanCanvas(drawing, modifier = Modifier.bringIntoViewRequester(canvasIntoView), onNode = { i, j -> viewModel.tapNode(i, j) })
             PlanLegend(drawing)
 
             table?.let { QuantitiesTable(it) }
@@ -250,6 +269,7 @@ private fun num(value: String, label: String, modifier: Modifier, onChange: (Str
 @Composable
 private fun PlanCanvas(
     drawing: PlanDrawing.Drawing,
+    modifier: Modifier = Modifier,
     onNode: (Int, Int) -> Unit
 ) {
     val gridColor = MaterialTheme.colorScheme.outline
@@ -260,7 +280,7 @@ private fun PlanCanvas(
     val ftgColor = Color(0xFF2E7D32)
 
     BoxWithConstraints(
-        Modifier.fillMaxWidth().height(420.dp).background(MaterialTheme.colorScheme.surface)
+        modifier.fillMaxWidth().height(420.dp).background(MaterialTheme.colorScheme.surface)
     ) {
         val density = LocalDensity.current
         val widthPx = with(density) { maxWidth.toPx() }
@@ -277,11 +297,32 @@ private fun PlanCanvas(
         val midY = (drawing.minYMm + drawing.maxYMm) / 2.0
         val minBayPx = ((drawing.xSpans.minOfOrNull { it.lengthMm } ?: drawing.widthMm) * scale).toFloat()
 
+        // A one-finger drag belongs to the page, not to the drawing. The canvas is 1103 px of a 2222 px
+        // page and it used to take every drag as a pan, so scrolling to the drawing moved the drawing out of
+        // its own box while the page stayed where it was: run 49150227898 measured pan.y = -4322 on a page
+        // that scrolls 421 px. The canvas now takes a gesture only once a second pointer is down - two fingers
+        // pan, a pinch zooms, one finger scrolls the page - and what it draws is clipped to its own bounds so
+        // a pan can never paint on the cards below it. Widening this back to one finger reintroduces both
+        // faults: the drawing leaves the box, and the page cannot be scrolled while the finger is on the plan.
         val gesture = Modifier
             .pointerInput(drawing) {
-                detectTransformGestures { _, panChange, zoomChange, _ ->
-                    zoom = (zoom * zoomChange).coerceIn(1f, 6f)
-                    pan += panChange
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    var twoFingers = false
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        if (event.changes.size >= 2) twoFingers = true
+                        if (twoFingers) {
+                            val zoomChange = event.calculateZoom()
+                            val panChange = event.calculatePan()
+                            if (zoomChange != 1f || panChange != Offset.Zero) {
+                                zoom = (zoom * zoomChange).coerceIn(1f, 6f)
+                                pan += panChange
+                                event.changes.forEach { it.consume() }
+                            }
+                        }
+                        if (event.changes.none { it.pressed }) break
+                    }
                 }
             }
             .pointerInput(drawing, scale, pan) {
@@ -301,7 +342,7 @@ private fun PlanCanvas(
                 }
             }
 
-        Canvas(Modifier.fillMaxSize().then(gesture)) {
+        Canvas(Modifier.fillMaxSize().clipToBounds().then(gesture)) {
             fun pt(xMm: Double, yMm: Double) = Offset(
                 (size.width / 2f + pan.x + (xMm - midX) * scale).toFloat(),
                 (size.height / 2f + pan.y - (yMm - midY) * scale).toFloat()

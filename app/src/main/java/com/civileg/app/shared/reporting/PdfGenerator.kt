@@ -107,8 +107,10 @@ object PdfGenerator {
         // correctly even though the Arabic font lacks Latin glyphs.
         val arabicFont = font ?: freshHelvetica(false)
         val latinFont = freshHelvetica(isBold)
+        // A character WinAnsi cannot carry is dropped by iText without a word. SheetGlyphs maps the diameter glyphs
+        // and the Arabic-Indic digits, and marks the rest, so a lost glyph cannot look like a printed number.
         return PdfTextSegmenter.buildMixedParagraph(
-            text = text,
+            text = com.civileg.app.utils.SheetGlyphs.printable(text),
             arabicFont = arabicFont,
             latinFont = latinFont,
             fontSize = fontSize,

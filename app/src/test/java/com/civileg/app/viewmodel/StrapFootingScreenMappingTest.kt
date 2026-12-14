@@ -3,6 +3,7 @@ package com.civileg.app.viewmodel
 import com.civileg.app.db.DesignRepository
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.testing.AwaitState
 import io.mockk.mockk
 import io.mockk.spyk
 import io.mockk.verify
@@ -38,7 +39,7 @@ class StrapFootingScreenMappingTest {
             soil = 150.0, fcu = 25.0, fy = 360.0,
             code = DesignCode.SBC, preferredDiameter = 18, strapWidth = 450.0
         )
-        assertNotNull("precondition: the design ran and produced a result", vm.result.value)
+        AwaitState.value("the strap footing result") { vm.result }
 
         // Positional, in the engine's own order: a named form would match by name and could hide a swapped pair.
         verify {

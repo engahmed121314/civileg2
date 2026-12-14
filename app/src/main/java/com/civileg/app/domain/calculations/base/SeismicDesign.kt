@@ -71,16 +71,37 @@ data class SeismicBaseShearResult(
     // ── Story-drift estimate (equivalent SDOF spectral-displacement method) ──
     val fundamentalPeriod: Double = 0.0,  // s
     val roofDisplacement: Double = 0.0,   // mm (design/inelastic)
-    val maxStoryDrift: Double = 0.0,      // mm (average per storey)
-    val allowableDrift: Double = 0.0,     // mm
-    val driftRatio: Double = 0.0,         // Δ/h
-    val driftIsSafe: Boolean = true,
+    /**
+     * The roof displacement from the ELASTIC horizontal spectrum of 8-4-2-2, mm. ECP 201 clause 8-7-4 says ds may
+     * not exceed the displacement computed with that spectrum, so this is the upper bound the chain is capped at.
+     */
+    val roofElasticDisplacementMm: Double = 0.0,
+    /** ds at the roof from Eq. 8-25, 0.7 R dc, mm: before the elastic-spectrum upper bound is applied. */
+    val designRoofDisplacementMm: Double = 0.0,
+    /** The storey drifts of 8-7-4, one row per storey; empty where the storey levels were not supplied. */
+    val storeyDrifts: List<StoreyDriftRow> = emptyList(),
+    /**
+     * mm: the drift at the governing storey, the one with the largest drift/limit ratio. Not the largest drift
+     * in the building - it is reported with [allowableDrift] from the same storey, so the two can be compared.
+     */
+    val maxStoryDrift: Double = 0.0,
+    /** mm: the limit at that same governing storey. */
+    val allowableDrift: Double = 0.0,
+    /** The drift at the governing storey as a fraction of its height, drv/h. */
+    val driftRatio: Double = 0.0,
+    /**
+     * Never true until a drift was actually computed and compared with a limit: false is the "no verdict" value,
+     * because a pass flag nothing earned reads as a pass to every consumer. See [driftAssessed].
+     */
+    val driftIsSafe: Boolean = false,
     /**
      * The ECP 201 spectrum type this result was computed on (the Table 8-3 column), null on the lanes that have no
      * such choice. It rides with the result, so a page or a drawing cannot print a spectrum type the numbers under
      * it were not computed on.
      */
     val spectrumType: SeismicSpectrumType? = null,
+    /** Tc of the spectrum the base shear used, s: the scope test of 8-7-3-2-1 item b needs it. Null where not known. */
+    val controlPeriodTcS: Double? = null,
     /**
      * English twin of [warnings], index-parallel: the app's warning text is Arabic, and by the time a warning is a
      * String the English original is gone, so an export cannot force it at the boundary. Empty when the page has no
@@ -98,17 +119,72 @@ data class SeismicBaseShearResult(
     val driftWarningsEn: List<String>? = emptyList()
 ) {
     /**
-     * True only when the engine produced a drift estimate. [driftIsSafe] defaults to true, so on its own it
-     * cannot tell "drift passed" from "drift was never computed". The screen uses the same signal.
+     * True only when the engine computed a drift and had a limit to compare it with. [driftIsSafe] defaults to
+     * false, the "no verdict" value, so on its own it cannot tell "drift passed" from "drift was never computed".
+     * The screen uses the same signal. What marks an assessment is the limit that was applied, not the size of
+     * the drift: a computed drift of exactly zero against a positive limit is a real pass, and 0.0 in
+     * [maxStoryDrift] with no limit is "never computed". Read [driftIsSafe] only when this is true.
      */
-    val driftAssessed: Boolean get() = maxStoryDrift > 0.0 && allowableDrift > 0.0
+    val driftAssessed: Boolean get() = allowableDrift > 0.0 && maxStoryDrift >= 0.0 && maxStoryDrift.isFinite()
+
+    /**
+     * What the drift card may say. [DriftCheckState.ROOF_ONLY]: no limit was applied, so only the roof estimate is
+     * shown, with no limit, ratio or verdict. [DriftCheckState.WITHIN] and [DriftCheckState.EXCEEDS]: a drift was
+     * computed and compared with the 8-8-3-2 limit for the stated elements; that is one check, never an approval.
+     */
+    val driftCheckState: DriftCheckState get() = when {
+        !driftAssessed -> DriftCheckState.ROOF_ONLY
+        driftIsSafe -> DriftCheckState.WITHIN
+        else -> DriftCheckState.EXCEEDS
+    }
 }
+
+enum class DriftCheckState { ROOF_ONLY, WITHIN, EXCEEDS }
 
 data class SpectrumValue(
     val spectralAcceleration: Double,     // g أو m/s²
     val period: Double,
     val dampingRatio: Double,
     val description: String
+)
+
+/**
+ * One storey of the ECP 201-2012 8-7-4 displacement chain: the design displacement dc at its top, the design
+ * displacement ds = 0.7 R dc there, and the drift dr between that level and the one under it.
+ */
+data class StoreyDriftRow(
+    /** 1-based storey number, counted from the foundation. */
+    val storey: Int,
+    /** Height of this storey's floor level above the base, m. */
+    val levelHeightM: Double,
+    /** Height of this storey itself, m: the level minus the level under it. */
+    val storeyHeightM: Double,
+    /** dc at this level: the design-spectrum displacement, mm. */
+    val dcMm: Double,
+    /** ds at this level: 0.7 R dc, capped at the elastic-spectrum displacement, mm. */
+    val dsMm: Double,
+    /** dr for this storey: ds at this level minus ds at the level under it, mm. */
+    val drMm: Double,
+    /** Vtot: the shear in this storey from the force distribution the page used, kN. */
+    val shearKn: Double = 0.0,
+    /** Ptot: the total weight at and above this storey's level, kN (8-8-2-2). */
+    val weightAboveKn: Double = 0.0,
+    /**
+     * theta of Eq. 8-29: Ptot dr / (Vtot h). Null when the stability pass could not run, so no reader can print
+     * 0.000 and read it as "no P-Delta effect" on a storey nothing checked.
+     */
+    val theta: Double? = null,
+    /** nu of Table 8-10, the displacement reduction factor applied to dr for the 8-8-3-2 limits. Null: no limit. */
+    val nu: Double? = null,
+    /** drv = dr nu: the quantity 8-30 to 8-32 limit against the storey height, mm. Null: no limit was applied. */
+    val drvMm: Double? = null,
+    /** The limit of the applicable 8-30 / 8-31 / 8-32 case at this storey, mm. Null: no limit was applied. */
+    val limitMm: Double? = null,
+    /**
+     * drv / limit at this storey: above 1.0 the storey is outside the code's limit. Null, never 0.0, when no limit
+     * was applied - a zero here would print as a perfect pass on a storey nothing limited.
+     */
+    val ratio: Double? = null
 )
 
 data class SeismicForceDistribution(

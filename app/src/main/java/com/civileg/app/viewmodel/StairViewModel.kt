@@ -22,6 +22,9 @@ import com.civileg.app.domain.calculations.InputGuard
 import javax.inject.Inject
 import com.civileg.app.domain.calculations.base.StairAnalysisStatus
 import com.civileg.app.domain.calculations.base.StairSupportCondition
+import com.civileg.app.utils.LocaleHelper
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @HiltViewModel
 class StairViewModel @Inject constructor(
@@ -104,7 +107,7 @@ class StairViewModel @Inject constructor(
             _isLoading.value = true
             pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
             try {
-                val res = calculatorEngine.designStaircase(
+                val res = withContext(Dispatchers.Default) { calculatorEngine.designStaircase(
                     type = type,
                     span = span,
                     riser = riser,
@@ -120,7 +123,7 @@ class StairViewModel @Inject constructor(
                     landingWidthMm = landingWidthMm, landingThicknessMm = landingThicknessMm,
                     manualMainDia = manualMainDia, manualMainSpacing = manualMainSpacing,
                     manualTopDia = manualTopDia, manualTopSpacing = manualTopSpacing
-                )
+                ) }
                 
                 // Validate result for engineering consistency
                 val report = CalculationValidator.validateStair(res)
@@ -129,8 +132,8 @@ class StairViewModel @Inject constructor(
                 _result.value = res
                 _error.value = null
             } catch (e: Exception) {
-                _error.value = "Error: ${e.message}"
-                _errorMessage.value = "Calculation error / خطأ في الحساب: ${e.message}"
+                _error.value = LocaleHelper.pickLanguage(e.message.orEmpty())
+                _errorMessage.value = LocaleHelper.errorText("خطأ في الحساب: ", "Calculation error: ", e.message)
             } finally {
                 _isLoading.value = false
             }
@@ -286,6 +289,35 @@ class StairViewModel @Inject constructor(
         )
     }
 
+    /**
+     * The record of a refusal: the one page an engineer can hand over when the app declines the case. Null for any
+     * design-usable result - this path is not a way round the design export, and [StairResultGate] decides.
+     */
+    fun exportRefusalRecord(context: android.content.Context, onComplete: (java.io.File?) -> Unit) {
+        val currentResult = _result.value
+        val record = currentResult?.let { com.civileg.app.domain.calculations.stair.StairRefusalRecord.of(it) }
+        if (record == null) {
+            onComplete(null)
+            return
+        }
+        viewModelScope.launch {
+            _isExporting.value = true
+            try {
+                val file = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    val directory = context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS)
+                        ?: context.cacheDir
+                    directory.mkdirs()
+                    com.civileg.app.utils.exporters.StairRefusalRecordPdf.write(
+                        record, java.io.File(directory, "Stair_Refusal_${System.currentTimeMillis()}.pdf")
+                    )
+                }
+                onComplete(file)
+            } finally {
+                _isExporting.value = false
+            }
+        }
+    }
+
     fun exportToPdf(context: android.content.Context, onComplete: (java.io.File?) -> Unit) {
         val currentResult = _result.value ?: return
         if (!com.civileg.app.utils.StairResultGate.isDesignUsable(currentResult)) {
@@ -424,7 +456,7 @@ class StairViewModel @Inject constructor(
             } catch (e: Exception) {
                 e.printStackTrace()
                 _error.value = "PDF export failed: ${e.message ?: "Unknown error"}"
-                _errorMessage.value = "PDF export failed / فشل تصدير PDF: ${e.message ?: "Unknown error"}"
+                _errorMessage.value = LocaleHelper.errorText("فشل تصدير PDF: ", "PDF export failed: ", e.message ?: "Unknown error")
                 onComplete(null)
             } finally {
                 _isExporting.value = false

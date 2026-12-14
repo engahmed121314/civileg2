@@ -27,7 +27,7 @@ import kotlin.math.tan
  * The families diverge only in the structural design of the stem, toe and heel:
  *
  *  - ECP: K = Mu/((fcu/γc)·b·d²), K/γc → z = d·(0.5+√(0.25−K/0.893)),
- *    fs = fy/γs, AsMin = max(0.26√fcu/fy, ρmin)·b·d, distribution = 0.0025·b·d,
+ *    fs = fy/γs, AsMin = max(0.225√fcu/fy, 1.1/fy)·b·d (Eq 4-9), distribution = 0.0025·b·d,
  *    stem shear qu vs qcu = 0.24√(fcu/γc).
  *  - ACI/SBC: Rn = Mu/(φ·b·d²), ρ = (0.85f'c/fy)·(1−√(1−2Rn/(0.85f'c)))
  *    coerced into [ρmin = 0.0018, 0.025], distribution = max(ρmin·b·d/4, 100),

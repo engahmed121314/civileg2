@@ -78,6 +78,16 @@ object BoqImport {
                 rejected += RejectedEntry(where, "unknown country \"${string(row, "country").orEmpty()}\"")
                 return@forEachIndexed
             }
+            // The file states the currency once per country. A row in a country it says nothing
+            // about is a number in no currency, so it is refused here with that reason rather than
+            // carrying an empty currency into the page.
+            if (currencies[country].isNullOrBlank()) {
+                rejected += RejectedEntry(
+                    where,
+                    "the file states no currency for ${country.labelEn}, so this price is not a rate"
+                )
+                return@forEachIndexed
+            }
             val no = int(row, "no")
             if (no == null || no <= 0) {
                 rejected += RejectedEntry(where, "no row number")
@@ -99,6 +109,15 @@ object BoqImport {
                 rejected += RejectedEntry(where, "no price")
                 return@forEachIndexed
             }
+            val date = string(row, "date")?.trim().orEmpty()
+            if (date.isEmpty()) {
+                rejected += RejectedEntry(where, "no date: a price without the day it was valid is not a price")
+                return@forEachIndexed
+            }
+            if (!BoqDates.isIsoDate(date)) {
+                rejected += RejectedEntry(where, "date \"$date\" is not a yyyy-mm-dd date")
+                return@forEachIndexed
+            }
             if (!seen.add(country to no)) {
                 rejected += RejectedEntry(where, "duplicate row $no for ${country.labelAr}")
                 return@forEachIndexed
@@ -113,6 +132,7 @@ object BoqImport {
                 description = description,
                 unit = unit,
                 price = price,
+                date = date,
                 section = string(row, "section").orEmpty().trim(),
                 kind = string(row, "kind").orEmpty().trim()
             )

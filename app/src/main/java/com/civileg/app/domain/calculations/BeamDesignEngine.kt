@@ -3,6 +3,7 @@ package com.civileg.app.domain.calculations
 
 import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.domain.calculations.ecp.EcpMinSteel
 import kotlin.math.*
 import com.civileg.app.domain.entities.CheckDirection
 
@@ -238,7 +239,7 @@ object BeamDesignEngine {
             safetyChecks.add(SafetyCheckItem("Crack Width", crackResult.calculated, crackResult.allowable, "mm", crackResult.calculated <= crackResult.allowable, when(code) { DesignCode.ECP -> "ECP 203-2025 4-3-2" else -> "ACI 318 §24.5" }))
         }
         if (torsionalMoment > 0) {
-            safetyChecks.add(SafetyCheckItem("Torsion + Shear", torsionResult.combinedStress, torsionResult.combinedCapacity, "MPa", torsionResult.combinedStress <= torsionResult.combinedCapacity, when(code) { DesignCode.ECP -> "ECP 203 §4-2-7" else -> "ACI 318 §22.7" }))
+            safetyChecks.add(SafetyCheckItem("Torsion + Shear", torsionResult.combinedStress, torsionResult.combinedCapacity, "MPa", torsionResult.combinedStress <= torsionResult.combinedCapacity, when(code) { DesignCode.ECP -> "ECP 203 §4-2-3-3" else -> "ACI 318 §22.7" }))
         }
 
         val allWarnings = mutableListOf<String>()
@@ -454,7 +455,9 @@ object BeamDesignEngine {
 
         // Min/Max reinforcement
         val asMinVal = when(code) {
-            DesignCode.ECP -> max(0.26 * sqrt(fcu) / fy, 0.0013) * b * d
+            // ECP 203-2025 Eq 4-9 through the one definition; the ACI/SBC line below is their own
+            // clause (9.6.1.2) and does not move.
+            DesignCode.ECP -> EcpMinSteel.beamArea(fcu, fy, b, d)
             else -> max(0.25 * sqrt(fcu * 0.8) / fy, 1.4 / fy) * b * d
         }
         val asMaxVal = 0.04 * b * d // 4% max (ECP), ACI similar
@@ -629,10 +632,10 @@ object BeamDesignEngine {
             }
         }
 
-        // Empirical method check - minimum steel from empirical rules
-        if (asProvided < asMinVal) {
-            warnings.add("Provided As (${String.format("%.0f", asProvided)} mm²) < As min (${String.format("%.0f", asMinVal)} mm²) - using min")
-            codeNotes.add("Empirical method - As min = max(0.26√f'cu/fy, 0.0013)×b×d")
+        // The minimum governed: the computed requirement came out below it. The provided area is rounded up
+        // from max(requirement, minimum), so it is never below the minimum and a test on that could not print.
+        if (asRequired < asMinVal) {
+            codeNotes.add("Minimum reinforcement applied (ECP 203-2025 Eq 4-9): As,min = ρ_min b d = ${"%.3f".format(rhoMin * 100)}% × ${"%.0f".format(b)} × ${"%.0f".format(d)} = ${"%.0f".format(asMinVal)} mm²")
         }
         if (rhoActual > 0.04) {
             warnings.add("ρ = ${String.format("%.3f", rhoActual)} > 4% - section too small")

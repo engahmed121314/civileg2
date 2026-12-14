@@ -61,7 +61,9 @@ object WaffleBeamDesign {
         val e = spacing - bw
         if (e <= 0.0) return WaffleSlabDesign.refused("rib spacing ${spacing.toInt()} mm must exceed the rib width ${bw.toInt()} mm")
 
-        notes.add("Support case: slab carried on beams (the design reference case 1); designed as a two-way hollow-block slab without blocks. Beam design is not part of this page.")
+        // The support case is a statement about the case this page uses, so the family owns the words and
+        // the page prints them; a change to the support table is read beside this line.
+        notes.add(SupportConditionNote.WAFFLE_ON_BEAMS)
 
         // ── Loads ──
         val sw = 25.0 * (input.toppingThickness + input.ribHeight) / 1000.0
@@ -116,7 +118,7 @@ object WaffleBeamDesign {
         val shearEligible = com.civileg.app.domain.calculations.ecp.ECP2020JoistRules
             .concreteOnlyGeometryEligible(input.ribHeight, input.toppingThickness, bw)
         if (!shearEligible) {
-            notes.add("Concrete-only rib shear is not permitted here: h = ${"%.0f".format(input.ribHeight)} mm > limit ${"%.0f".format(shearLimitMm)} mm = max(250 mm, 2.5 ts = ${"%.0f".format(2.5 * input.toppingThickness)} mm, stem/2 = ${"%.0f".format(bw / 2.0)} mm) (ECP 203-2025 4-2-2-1-6(د)(2)). Next step: design shear links for the ribs, or reduce the rib depth to ${"%.0f".format(shearLimitMm)} mm or less, or widen the rib web so that half of it reaches ${"%.0f".format(input.ribHeight)} mm. No links are designed on this page.")
+            notes.add("Concrete-only rib shear is not permitted here: h = ${"%.0f".format(input.ribHeight)} mm > limit ${"%.0f".format(shearLimitMm)} mm = max(250 mm, 2.5 ts = ${"%.0f".format(2.5 * input.toppingThickness)} mm, stem/2 = ${"%.0f".format(bw / 2.0)} mm) (ECP 203-2025 4-2-2-1-6(d)(2)). Next step: design shear links for the ribs, or reduce the rib depth to ${"%.0f".format(shearLimitMm)} mm or less, or widen the rib web so that half of it reaches ${"%.0f".format(input.ribHeight)} mm. No links are designed on this page.")
         }
         warnings.addAll(ribY.warnings.map { "Ribs along Y: $it" })
         warnings.addAll(ribX.warnings)
@@ -147,8 +149,12 @@ object WaffleBeamDesign {
             val tMin = aSpan / 35.0
             thicknessOk = tTotal >= tMin
             checks.add(SafetyCheckItem("Thickness a/35 (deflection control)", tTotal, tMin, "mm", passed = thicknessOk, direction = CheckDirection.MINIMUM))
-            notes.add("Thickness (deflection control): t = ${"%.0f".format(tTotal)} mm ${if (thicknessOk) ">=" else "<"} a/35 = ${"%.0f".format(tMin)} mm (ECP 203-2025 Eq 6-6a, simply supported; the design reference)")
-            if (!thicknessOk) warnings.add("Thickness ${"%.0f".format(tTotal)} mm < a/35 = ${"%.0f".format(tMin)} mm (ECP 203-2025 Eq 6-6a)")
+            // The rule the simply-supported waffle condition selects, printed from the support-condition family.
+            val thicknessNote = SupportConditionNote.minimumThickness(
+                DesignCode.ECP, SlabSupportCondition.SIMPLY_SUPPORTED, tTotal, tMin,
+                "Thickness a/35", "ECP 203-2025 Eq 6-6a", "WaffleBeamDesign")
+            notes.add(thicknessNote.text)
+            if (!thicknessOk) warnings.add(thicknessNote.text)
         }
 
         // ── Rib geometry, ECP 203-2025 6-2-3 printed / ──
@@ -201,7 +207,7 @@ object WaffleBeamDesign {
         }
         if (!shearEligible) {
             checks.add(insertAt, SafetyCheckItem(
-                "Rib shear: concrete-only design permitted, h <= max(250, 2.5 ts, stem width/2) (ECP 203-2025 4-2-2-1-6(د)(2))",
+                "Rib shear: concrete-only design permitted, h <= max(250, 2.5 ts, stem width/2) (ECP 203-2025 4-2-2-1-6(d)(2))",
                 input.ribHeight, shearLimitMm, "mm", passed = false))
         }
         val safe = ribX.isSafe && ribY.isSafe && tsOk && thicknessOk && geometryOk
@@ -216,6 +222,7 @@ object WaffleBeamDesign {
             ribDesign = ribX, ribDesignY = ribY,
             concreteVolume = concrete, steelWeight = 0.0, cost = 0.0, assessed = false,
             voidsAlongX = lay.nx, voidsAlongY = lay.ny, voidSizeMm = lay.eMm, solidPartXMm = lay.xxMm, solidPartYMm = lay.xyMm,
+            solidHeadSizeMm = input.solidHeadSize, columnWidthMm = input.columnWidth,
             utilizationIsFailureMarker = !util.isFinite() || ribX.utilizationIsFailureMarker || ribY.utilizationIsFailureMarker
         )
     }

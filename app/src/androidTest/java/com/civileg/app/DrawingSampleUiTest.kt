@@ -24,7 +24,7 @@ class DrawingSampleUiTest {
         return context.createConfigurationContext(config).getString(id)
     }
     private fun scroll(text: String) {
-        rule.waitUntil(20000) {
+        rule.waitUntil(SampleKit.COMPOSE_WAIT_MS) {
             runCatching { rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText(text)) }
             rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
         }
