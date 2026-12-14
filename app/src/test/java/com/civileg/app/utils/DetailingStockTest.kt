@@ -1,6 +1,7 @@
 package com.civileg.app.utils
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -111,5 +112,59 @@ class DetailingStockTest {
         val old = ElementDxfDrawings.Detailing.withLaps(13000.0, 16.0, 400.0, 25.0, false)
         assertEquals(old.first, sp.totalCutMm, 1e-9)
         assertEquals(old.second, sp.laps)
+    }
+
+    @Test
+    fun stockWire_sbc_thirteenMetres_splitsWithClassB() {
+        val det = ElementDxfDrawings.Detailing
+        val (split, line) = det.stockWire("SBC", "1", 13_000.0, 16.0, 400.0, 30.0, 0.0, false)
+        val sp = split ?: error("expected an SBC split")
+        // Class B, SBC 304-CR-2018 25.5.2.1 with Table 25.5.2.1: the greater of 1.3 ld and 300 mm.
+        assertEquals(maxOf(1.3 * det.ld(16.0, 400.0, 24.0, false), 300.0), sp.lapMm, 1e-9)
+        assertTrue(sp.segments.size >= 2)
+        assertTrue(sp.totalCutMm > 13_000.0)
+        assertNotNull(line)
+        assertTrue(line!!.contains("25.5.2.1"))
+        assertTrue(line.contains("Class B"))
+        // The row says which number was entered and which was derived, so a reader knows f'c is not typed.
+        assertTrue(line.contains("0.8 x 30"))
+    }
+
+    @Test
+    fun stockWire_sbc_overDia36_refusesTheLap() {
+        val (split, line) = ElementDxfDrawings.Detailing.stockWire("SBC", "2", 13_000.0, 40.0, 400.0, 30.0, 0.0, false)
+        assertNull(split)
+        assertNotNull(line)
+        assertTrue(line!!.contains("25.5.1.1"))
+        assertTrue(line.contains("WELDED OR MECHANICAL"))
+    }
+
+    @Test
+    fun stockWire_aci_statesTheBarAndComputesNothing() {
+        val (split, line) = ElementDxfDrawings.Detailing.stockWire("ACI", "1", 13_000.0, 16.0, 420.0, 30.0, 0.0, false)
+        assertNull(split)
+        assertNotNull(line)
+        assertTrue(line!!.contains("NO SPLICE IS COMPUTED"))
+        assertTrue(line.contains("LONGER THAN THE 12 m STOCK"))
+    }
+
+    @Test
+    fun stockWire_barThatFitsTheStock_saysNothing() {
+        val (split, line) = ElementDxfDrawings.Detailing.stockWire("SBC", "1", 11_000.0, 16.0, 400.0, 30.0, 0.0, false)
+        assertNull(split)
+        assertNull(line)
+    }
+
+    @Test
+    fun stockWire_ecpUnchanged() {
+        val det = ElementDxfDrawings.Detailing
+        val (split, line) = det.stockWire("ECP", "1", 13_000.0, 16.0, 400.0, 30.0, 0.0, false)
+        val (oldSplit, oldLine) = det.ecpStockWire("ECP", "1", 13_000.0, 16.0, 400.0, 30.0, false)
+        val now = split ?: error("expected an ECP split")
+        val was = oldSplit ?: error("expected the ECP split to stay")
+        assertEquals(was.totalCutMm, now.totalCutMm, 1e-9)
+        assertEquals(was.lapMm, now.lapMm, 1e-9)
+        assertNull(line)
+        assertNull(oldLine)
     }
 }

@@ -4,6 +4,29 @@ All notable changes to Civil Engineer Pro are documented here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versioning: [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- Bar schedules on the beam, slab, footing, strip footing, strap footing and waffle rib sheets now state a
+  splice wherever a bar is longer than the 12 m stock, instead of drawing it whole and saying nothing.
+  ECP and SBC compute the splice (SBC 304-CR-2018 25.5.2.1, Table 25.5.2.1 Class B, with the strength the lap
+  was computed from printed on the row); ACI states that no splice is computed and leaves it to the detailer.
+  On the waffle rib sheet the page carries one non-ECP code for SBC and ACI together, so a non-ECP rib bar is
+  stated on its row and given no lap.
+- **SBC slab cut lengths now include the Class B splice the sheet never printed, and both SBC and ACI slab
+  cut lengths move. Compare a sheet issued before this change against a new one before reissuing a revision.**
+  On an SBC slab the lap was already computed and added to the cut length and the sheet never said why; it is
+  now printed on the row with its clause, and its length grows, because it is computed from f'c = 0.8 fcu
+  instead of from the fcu entered on the page taken as f'c. Cut length and the schedule weight grow with it.
+  On an ACI slab the SBC lap that used to be added under an ACI heading is no longer added, because no ACI
+  splice length is computed here: the sheet states that the bar as drawn is longer than the stock and leaves
+  the splice to the detailer, and the cut length and weight fall back to the bar as drawn. SBC bars over
+  Dia 36 take no lap splice (SBC 304-CR-2018 25.5.1.1); ECP keeps its own 32 mm limit and its own lap,
+  unchanged.
+- The slab sheet takes the design code from the page instead of guessing it from the strength fields, so an
+  ACI slab is no longer branched as SBC.
+
 ## [1.8.0] - 2026-11-18
 
 Release APK: `CivilEngineerPro-1.8.0.apk` (versionCode 8, minSdk 26, targetSdk 36,
