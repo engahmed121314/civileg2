@@ -66,13 +66,13 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
          * Two-way, simply supported (beta_p = 0): t >= max(100 mm, a(0.85 + fy/1600) / (15 + 25/(b/a) + 10 beta_p)) (Eq 4-82), a = short span, b = long span.
          */
         /**
-         * ECP 203-2025 6-2-1-2-1 minimum thickness for the DECLARED support condition (printed 6-4):
+         * ECP 203-2025 6-2-1-2-6-2 minimum thickness for the DECLARED support condition (printed 6-4):
          * L/30 simply supported, L/35 continuous one end, L/40 continuous both ends, floor 80 mm.
          * Throws for a condition with no implemented rule (cantilever, undeclared): no ratio is invented.
          */
         fun minSlabThickness(spanMm: Double, condition: com.civileg.app.domain.calculations.base.SlabSupportCondition): Double {
             val ratio = com.civileg.app.domain.calculations.base.SolidSlabDeemedToSatisfy.minThicknessRatio(condition)
-                ?: throw IllegalArgumentException("Minimum thickness: no ECP 203-2025 6-2-1-2-1 rule for $condition")
+                ?: throw IllegalArgumentException("Minimum thickness: no ECP 203-2025 6-2-1-2-6-2 rule for $condition")
             return max(spanMm / ratio, com.civileg.app.domain.calculations.base.SolidSlabDeemedToSatisfy.MIN_THICKNESS_FLOOR_MM)
         }
 
@@ -445,19 +445,19 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
             // computed here; the field carries no value rather than a number under the wrong name.
             deflectionRatio = Double.NaN,
             recommendation = if (providedThickness < minThickness)
-                String.format("ECP 203-2025 6-2-1-2-1 minimum thickness is not met: %.0f mm provided against %.0f mm required. Deflection control is not satisfied; compute the deflection or thicken the slab", providedThickness, minThickness)
+                String.format("ECP 203-2025 6-2-1-2-6-2 minimum thickness is not met: %.0f mm provided against %.0f mm required. Deflection control is not satisfied; compute the deflection or thicken the slab", providedThickness, minThickness)
             else
-                String.format("ECP 203-2025 6-2-1-2-1 minimum thickness: %.0f mm provided against %.0f mm required", providedThickness, minThickness)
+                String.format("ECP 203-2025 6-2-1-2-6-2 minimum thickness: %.0f mm provided against %.0f mm required", providedThickness, minThickness)
         )
     }
 
     override fun getMinSlabThickness(span: Double, supportCondition: SupportCondition): Double {
-        // ECP 203-2025 6-2-1-2-1: one-way t,min = L/30 simple, L/35 continuous one end, L/40 continuous both ends;
+        // ECP 203-2025 6-2-1-2-6-2: one-way t,min = L/30 simple, L/35 continuous one end, L/40 continuous both ends;
         // not less than 80 mm (static loads). CONTINUOUS has no end-count here, so L/35 is used (conservative vs L/40).
-        // CANTILEVER: no slab thickness rule found in ECP 203-2025 6-2-1-2-1; the old L/10 was unsourced and is removed.
+        // CANTILEVER: no slab thickness rule found in ECP 203-2025 6-2-1-2-6-2; the old L/10 was unsourced and is removed.
         val ratio: Double = when (supportCondition) {
             SupportCondition.SIMPLY_SUPPORTED -> 30.0
-            // ECP 203-2025 6-2-1-2-1: L/35 continuous one end, the ratio the comment above already states and the one
+            // ECP 203-2025 6-2-1-2-6-2: L/35 continuous one end, the ratio the comment above already states and the one
             // SolidSlabDeemedToSatisfy.minThicknessRatio uses for the same condition. It threw here while the clause was
             // documented two lines up; the row exists.
             SupportCondition.ONE_END_CONTINUOUS -> 35.0

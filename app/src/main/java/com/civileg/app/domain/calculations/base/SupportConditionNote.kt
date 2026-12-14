@@ -8,7 +8,7 @@ import java.util.Locale
  * condition selects, and what the page's analysis actually is.
  *
  * The condition-to-rule mapping is a table, because the condition selects a row: ECP 203-2025 Table 4-10
- * (solid 25/28/31/10, ribbed 20/23/24/8) and 6-2-1-2-1 (L/30, L/35, L/40), SBC 304-CR-2018 Table 7.3.1.1
+ * (solid 25/28/31/10, ribbed 20/23/24/8) and 6-2-1-2-6-2 (L/30, L/35, L/40), SBC 304-CR-2018 Table 7.3.1.1
  * (l/20, l/24, l/28, l/10) and Table 8.3.1.2 for a two-way panel, ACI 318M-14 Table 9.3.1.1. The ECP
  * solid-slab row is read from [SolidSlabDeemedToSatisfy] rather than copied, so the table has one owner.
  *
