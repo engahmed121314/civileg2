@@ -2053,20 +2053,22 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                             ResultRow(stringResource(R.string.steel_block_shear_utilization), "${(bs.utilizationRatio * 100).toInt()}%")
                         }
 
-                        // Warnings
-                        if (res.warnings.isNotEmpty()) {
+                        // Warnings - the engine composes both languages and the page shows the one it is in.
+                        val shownWarnings = if (LocaleHelper.isArabic()) res.warnings else res.warningsEn.ifEmpty { res.warnings }
+                        if (shownWarnings.isNotEmpty()) {
                             Spacer(modifier = Modifier.height(8.dp))
                             AppText(stringResource(R.string.steel_warnings), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, color = Color(0xFFF57C00))
-                            res.warnings.forEach { warning ->
+                            shownWarnings.forEach { warning ->
                                 AppTextBlock(warning, fontSize = AppFontSize.Caption, color = Color(0xFFF57C00), modifier = Modifier.padding(top = 2.dp))
                             }
                         }
 
                         // Code notes
-                        if (res.codeNotes.isNotEmpty()) {
+                        val shownNotes = if (LocaleHelper.isArabic()) res.codeNotes else res.codeNotesEn.ifEmpty { res.codeNotes }
+                        if (shownNotes.isNotEmpty()) {
                             Spacer(modifier = Modifier.height(8.dp))
                             AppText(stringResource(R.string.steel_code_notes), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.primary)
-                            res.codeNotes.forEach { note ->
+                            shownNotes.forEach { note ->
                                 AppTextBlock(note, fontSize = AppFontSize.Caption, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 2.dp))
                             }
                         }
