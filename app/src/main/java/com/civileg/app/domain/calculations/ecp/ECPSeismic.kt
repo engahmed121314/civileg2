@@ -172,6 +172,26 @@ class ECPSeismic(
         // Sd(T1) بوحدات g — 8-4-2-5 (Eqs 8-11 to 8-14)
         val sdValue = calculateSd(period, ag, importanceFactor, params, rDesign)
 
+        // ECP 201 8-4-2-5 puts a floor under Sd on the two descending branches (Eqs 8-13 and 8-14): not less than
+        // 0.20 a_g gamma_I. The floor is the only minimum the code puts under the base shear - 8-7-3-2-2 (Eq. 8-16)
+        // gives Fb = Sd(T1) lambda W/g with no minimum of its own - so when it governs, the demand every other
+        // number on the page sits on is the floor's value and not the spectral formula's. Saying so is the whole
+        // point: a silently raised Sd reads as a computed one.
+        val sdFloor = 0.2 * ag * importanceFactor
+        val floorGoverns = period > params.tc && sdValue - sdFloor <= 1e-12
+        if (floorGoverns) {
+            governing += Warn(
+                "الحد الأدنى في البند 8-4-2-5 هو الذي يحكم القص القاعدي: قيمة الطيف التصميمي عند T1 = " +
+                    "${"%.3f".format(period)} ثانية أقل من 0.20 a_g γ_I = ${"%.5f".format(sdFloor)}، فارتُفعت " +
+                    "Sd(T1) إلى هذا الحد (المعادلتان 8-13 و8-14)، والقص القاعدي محسوب بهذه القيمة المرفوعة لا " +
+                    "بالمعادلة الطيفية وحدها",
+                "The floor of 8-4-2-5 governs the base shear: the design spectrum at T1 = " +
+                    "${"%.3f".format(period)} s falls below 0.20 a_g gamma_I = ${"%.5f".format(sdFloor)}, so Sd(T1) " +
+                    "was raised to that floor (Eqs. 8-13 and 8-14) and the base shear is computed with the raised " +
+                    "value, not with the spectral formula alone"
+            )
+        }
+
         // معامل التصحيح λ — T1 ≤ 2TC وأكثر من دورين → 0.85، وإلا 1.00 (مع Eq. 8-16)
         val lambda = if (period <= 2.0 * params.tc && (storeys ?: 0) > 2) 0.85 else 1.00
         if (storeys == null && period <= 2.0 * params.tc) {
