@@ -750,12 +750,20 @@ class ColumnViewModel @Inject constructor(
                 // missing, and a "Short" or a "No" under it would be the verdict a reader takes away from the table.
                 // An old saved result that carries no band keeps its own honest line: it was not recorded, which is not
                 // a verdict either.
+                // 6-4-1 (ج) is not a band: the member is outside Tables 6-7 and 6-8, so the row prints the clause and the
+                // two numbers that prove it. A reader can check those; "not applicable" alone would be a shrug.
+                val exempt = res.slendernessExempt
                 val bandWord: String? = when {
                     res.slenderness == null -> null
+                    exempt != null -> "not applicable - 6-4-1 (ج): Pu = " +
+                        String.format("%.0f", exempt.puKn) + " kN does not exceed 0.04 fcu Ac = " +
+                        String.format("%.0f", exempt.limitKn) + " kN"
                     res.slendernessClass != null -> res.slendernessClass.name
                     else -> "not recorded (saved before the band existed)"
                 }
-                val slenderWord: String? = if (res.slenderness == null) null else if (res.isSlender) "Yes" else "No"
+                // No Yes/No for an exempt member either: nothing was checked, so there is no slenderness verdict to give.
+                val slenderWord: String? =
+                    if (res.slenderness == null || exempt != null) null else if (res.isSlender) "Yes" else "No"
                 val resultsMap = mutableMapOf(
                     "Status" to out.status.label,
                     "Axial Capacity" to out.axialCapacityText,

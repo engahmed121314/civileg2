@@ -229,7 +229,16 @@ class ColumnEngineSlendernessTest {
         val r = design(pu = 10.0)
         assertTrue(r.slendernessAssessed)
         assertFalse(r.isSlender)
-        assertEquals(SlendernessClass.Short, r.slendernessClass)
+        // 6-4-1 (ج) takes the member out of Tables 6-7 and 6-8, so there is no band to print. Short was a position on a
+        // scale that was never applied, and the mildest-looking one.
+        assertNull("an exempt member carries no band", r.slendernessClass)
+        // The ratio itself is real and stays: the page prints it for information only.
+        assertNotNull("the ratio is still computed", r.slenderness)
+        // The exemption travels as the two numbers that prove it, so the page can print the clause and the margin.
+        val exempt = r.slendernessExempt
+        assertNotNull("the exemption is reported", exempt)
+        assertEquals(150.8, exempt!!.limitKn, 0.1)
+        assertTrue("and the load it is measured against", exempt.puKn > 0.0 && exempt.puKn < exempt.limitKn)
         assertTrue(r.warnings.any { it.contains("6-4-1") })
     }
 }

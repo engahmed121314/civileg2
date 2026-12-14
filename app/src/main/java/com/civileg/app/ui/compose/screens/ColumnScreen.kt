@@ -940,7 +940,16 @@ private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
                 // The band is the classifier's own word - Short, Slender or NotPermitted - resolved through a string, not a
                 // phrase composed here. A row that was never assessed does not reach this branch: it is the one above, and
                 // it prints the missing input instead of a band.
-                val band = when (result.slendernessClass) {
+                // 6-4-1 (ج): the member is outside Tables 6-7 and 6-8, so there is no band. The row prints the clause and
+                // the two numbers that prove the exemption, and never a band word for tables that were not applied.
+                val exempt = result.slendernessExempt
+                val band = if (exempt != null) {
+                    stringResource(
+                        R.string.column_slenderness_exempt_fmt,
+                        String.format("%.0f", exempt.puKn),
+                        String.format("%.0f", exempt.limitKn)
+                    )
+                } else when (result.slendernessClass) {
                     com.civileg.app.domain.entities.SlendernessClass.NotPermitted -> stringResource(R.string.column_not_permitted_tag)
                     com.civileg.app.domain.entities.SlendernessClass.Slender -> stringResource(R.string.column_slender_tag)
                     com.civileg.app.domain.entities.SlendernessClass.Short -> stringResource(R.string.column_short_tag)

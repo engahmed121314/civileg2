@@ -248,6 +248,13 @@ class CalculatorEngine @Inject constructor(
         val crackWidthCheck: com.civileg.app.domain.entities.CrackWidthCheckResult? = null
     ) : Parcelable
 
+    /**
+     * The two numbers of the ECP 203-2025 6-4-1 (ج) exemption: the factored axial load on the column and the 0.04 fcu Ac
+     * it does not exceed. Carried as numbers, not as a sentence, so each surface prints the clause in its own language.
+     */
+    @Parcelize
+    data class SlendernessExemption(val puKn: Double, val limitKn: Double) : Parcelable
+
     @Parcelize
     data class ColumnResult(
         val width: Double = 0.0, val depth: Double = 0.0, val pu: Double = 0.0,
@@ -280,6 +287,12 @@ class CalculatorEngine @Inject constructor(
          * the band. A stored column result is not recomputed, so its band cannot be recovered either.
          */
         val slendernessClass: SlendernessClass? = null,
+        /**
+         * ECP 203-2025 6-4-1 (ج): the member is outside Tables 6-7 and 6-8 because its factored axial load does not exceed
+         * 0.04 fcu Ac, so it carries no band. The two numbers that prove it travel with the result, so the page prints the
+         * clause and the margin rather than a band word for tables that were never applied. Null when it does not apply.
+         */
+        val slendernessExempt: SlendernessExemption? = null,
         /** He actually used, mm: Eq 6-33 / 6-34 from the entered inputs, or Ho when the row was not assessed. */
         val slendernessEffectiveLengthMm: Double = 0.0,
         /** Inclination from vertical, degrees. 0 is a vertical column and every inclined field below is unused. */
@@ -1475,7 +1488,11 @@ class CalculatorEngine @Inject constructor(
         // band for a check that never ran, which is the defect this line keeps out: no band is null, never Short.
         val slendernessClass: SlendernessClass? = when {
             !slendernessFormed -> null
-            ecpLowAxial -> SlendernessClass.Short
+            // 6-4-1 (ج) takes the member out of Tables 6-7 and 6-8, so there is no band to give it: Short would be a
+            // position on a scale that was never applied, and the mildest-looking one. The page prints the clause and the
+            // two numbers that prove the exemption instead. The frame pages already read an exempt member this way
+            // (FrameAnalysisScreen suppresses the band for it); this line is the column page catching up.
+            ecpLowAxial -> null
             ecpCheck != null -> ecpCheck.slendernessClass
             slenderness > slendernessLimit -> SlendernessClass.Slender
             else -> SlendernessClass.Short
@@ -1946,6 +1963,7 @@ class CalculatorEngine @Inject constructor(
             slendernessAssessed = slendernessAssessed,
             slendernessNotAssessedInputs = ColumnSlendernessInputs.encode(slendernessMissingKeys),
             slendernessClass = slendernessClass,
+            slendernessExempt = if (ecpLowAxial) SlendernessExemption(puDesign, 0.04 * fcu * grossArea / 1000.0) else null,
             slendernessEffectiveLengthMm = effectiveLengthMm,
             inclinationDeg = inclinationDeg,
             axisLengthMm = if (inclined) memberLengthMm else 0.0,
