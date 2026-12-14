@@ -414,7 +414,7 @@ object PdfDrawingGenerator {
      * context (treats text as LTR) resulting in "encrypted-looking" squares.
      */
     private fun Canvas.drawBilingualText(
-        text: String,
+        rawText: String,
         x: Float,
         y: Float,
         color: Int = DIM_TEXT,
@@ -422,6 +422,11 @@ object PdfDrawingGenerator {
         bold: Boolean = false,
         align: Paint.Align = Paint.Align.LEFT
     ) {
+        // A Canvas drops a glyph its Typeface lacks, silently. SheetGlyphs maps the diameter glyphs WinAnsi can carry
+        // and marks the rest, so a callout cannot lose its sign and still look like a number. The font is then chosen
+        // by the characters that survived, not by the ones that were asked for.
+        val text = com.civileg.app.utils.SheetGlyphs.printable(rawText)
+
         if (text.isEmpty()) return
         val paint = bilingualTextPaint(text, color, size, bold)
         // Layout width = max available width to the right edge

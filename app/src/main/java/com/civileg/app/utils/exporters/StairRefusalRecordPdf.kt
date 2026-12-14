@@ -40,15 +40,15 @@ object StairRefusalRecordPdf {
         doc.add(Paragraph(StairRefusalRecord.BANNER).setFont(bold).setFontSize(20f))
         doc.add(LineSeparator(SolidLine(2f)))
         // 2. The engine's reason, verbatim.
-        doc.add(Paragraph(record.reason).setFont(bold).setFontSize(12f))
+        doc.add(Paragraph(com.civileg.app.utils.SheetGlyphs.printable(record.reason)).setFont(bold).setFontSize(12f))
         // 3. What the numbers are, and what is absent.
         doc.add(Paragraph(StairRefusalRecord.NOTE).setFont(regular).setFontSize(10f))
         doc.add(Paragraph(StairRefusalRecord.ABSENT).setFont(regular).setFontSize(10f))
         // 4. Entered values and the few numbers derived before the stop, each labelled with which it is.
         val table = Table(UnitValue.createPercentArray(floatArrayOf(38f, 42f, 20f))).useAllAvailableWidth()
         for (line in record.lines) {
-            table.addCell(Cell().add(Paragraph(line.label).setFont(regular).setFontSize(9f)))
-            table.addCell(Cell().add(Paragraph(line.value).setFont(regular).setFontSize(9f)))
+            table.addCell(Cell().add(Paragraph(com.civileg.app.utils.SheetGlyphs.printable(line.label)).setFont(regular).setFontSize(9f)))
+            table.addCell(Cell().add(Paragraph(com.civileg.app.utils.SheetGlyphs.printable(line.value)).setFont(regular).setFontSize(9f)))
             val basis = if (line.basis == StairRefusalRecord.Basis.ENTERED) "ENTERED" else "DERIVED BEFORE STOP"
             table.addCell(Cell().add(Paragraph(basis).setFont(regular).setFontSize(8f)))
         }
