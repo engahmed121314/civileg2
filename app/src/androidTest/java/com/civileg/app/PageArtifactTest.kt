@@ -1294,6 +1294,19 @@ class PageArtifactTest {
         k.shot("01-page")
         requireStrings(k, id, s.requiredStrings, s.requiredReportStrings)
 
+        // Strip only, for the bidi before/after pair. The string that carries the direction marks is on the
+        // rigidity check row of the result card, which sits below the fold: 01-page.png is the input form at the
+        // top of the scroll, so a before/after pair taken from it is byte-identical and proves nothing.
+        // The row is reached by scrolling to its label node rather than by a swipe: the label text is the same on
+        // both builds - it is the value beside it that carries the marks - so the same step lands on the same node
+        // on each build, which is what makes the pair comparable.
+        if (id == "strip") {
+            k.step("rigidity row") {
+                k.scrollTo(k.R_("strip_rigidity"))
+                k.shot("09-rigidity-row")
+            }
+        }
+
         // Where this page puts its export controls, named by the page rather than assumed from the drawing pages:
         // the interactive ones carry drawing_export_dxf_desc on a toolbar icon, the label-driven ones export from
         // buttons of their own, and a page whose drawing is a card in the result list anchors the frame on it.
