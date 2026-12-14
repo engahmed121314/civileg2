@@ -2192,8 +2192,13 @@ class CalculatorEngine @Inject constructor(
             code == DesignCode.ECP && band != null -> band != SlendernessClass.Short
             else -> slenderness > slendernessLimit
         }
+        // The expression the number came from, not a paraphrase of it. Eq [4-12-a] as printed (4-2-1-3, printed 4-11)
+        // reads Pu = 0.35 fcu (Ac - Asc) + 0.67 fy Asc, with fy not above 420 N/mm2. The line used to read
+        // "0.8·(0.67fcu/γc·Ac + fy/γs·As)", which is a different set of constants (0.8 x 0.67 / 1.5 = 0.357, not 0.35,
+        // and fy/1.15 rather than 0.67 fy), so an engineer checking the capacity by hand got a different answer from the
+        // one printed beside it.
         val axialFormula = when (code) {
-            DesignCode.ECP -> "Pu = 0.8·(0.67fcu/γc·Ac + fy/γs·As)"
+            DesignCode.ECP -> "Pu = 0.35·fcu·(Ac - Asc) + 0.67·fy·Asc, fy not above 420 N/mm² (Eq 4-12-a)"
             DesignCode.ACI -> "φPn = 0.65·0.80·(0.85f'c·Ac + fy·As)"
             DesignCode.SBC -> "φPn = 0.65·0.80·(0.85f'c·Ac + fy·As)"
         }
