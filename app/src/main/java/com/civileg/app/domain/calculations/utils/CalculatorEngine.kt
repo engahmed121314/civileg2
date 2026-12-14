@@ -193,7 +193,13 @@ class CalculatorEngine @Inject constructor(
          */
         val reason: String? = null,
         /** Which way the row passes against [limit]: MINIMUM when the limit is a floor (provided >= required). */
-        val direction: CheckDirection = CheckDirection.CAPACITY
+        val direction: CheckDirection = CheckDirection.CAPACITY,
+        /**
+         * Why a check that applies produced no number, as the enum that names it. The row carries the state and the
+         * page renders the sentence in the language it is showing, so a bilingual pair of strings does not have to be
+         * threaded through every construction site of this class. Null on a check that ran.
+         */
+        val notComputedReason: com.civileg.app.domain.entities.CrackWidthNotComputedReason? = null
     ) : Parcelable
 
     @Parcelize

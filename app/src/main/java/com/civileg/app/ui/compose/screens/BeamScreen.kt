@@ -801,16 +801,17 @@ private fun BeamResultCard(result: CalculatorEngine.BeamResult) {
                     AppText(BeamNoteArabic.checkName(check.name), fontSize = AppFontSize.Small)
                     // Three states, not two: a check that produced no number is not a pass and not a failure. It
                     // prints why it did not run, in the page's language, and the row stays where the check is.
+                    // The row carries the reason as the enum that names it, and the page picks the language: a state
+                    // rendered where it is shown, not two sentences threaded through every row in the app.
+                    val reasonText = check.notComputedReason?.let {
+                        if (com.civileg.app.utils.LocaleHelper.isArabic()) it.labelAr else it.labelEn
+                    } ?: check.reason
                     val (label, colour) = when {
-                        check.notAssessed -> (check.reasonEn ?: "") to MaterialTheme.colorScheme.onSurfaceVariant
+                        check.notAssessed -> (reasonText ?: "") to MaterialTheme.colorScheme.onSurfaceVariant
                         check.isSafe -> stringResource(R.string.safe_check) to Color(0xFF2E7D32)
                         else -> stringResource(R.string.unsafe_check) to Color.Red
                     }
-                    AppText(
-                        if (check.notAssessed && com.civileg.app.utils.LocaleHelper.isArabic())
-                            check.reasonAr ?: label else label,
-                        color = colour, fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small
-                    )
+                    AppText(label, color = colour, fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small)
                 }
             }
 
