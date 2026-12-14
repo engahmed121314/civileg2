@@ -3985,6 +3985,7 @@
     <string name="beam_stirrup_branches">%1$d فرع</string>
     <string name="steel_anchor_bolt_dia">قطر البرغي (مم)</string>
     <string name="steel_anchor_hole_dia">قطر الخرم (مم)</string>
+    <string name="steel_anchor_fabrication">تصنيع برغي الارتكاز</string>
     <string name="slab_no_design_produced">لم يُنتج تصميم</string>
     <string name="frame_ch18_title">SBC 304 البند 18 - حدود إطارات العزم الخاصة</string>
     <string name="frame_ch18_sfrs">جزء من نظام مقاومة الأحمال الزلزالية</string>
