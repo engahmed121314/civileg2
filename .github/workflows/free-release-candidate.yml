@@ -3,6 +3,12 @@ name: Free release candidate (debug-key signed)
 # Builds the free RELEASE variant exactly as shipped (R8 minify and resource shrink on, no CI keep rules),
 # signed with a debug-style key generated in this job. No repository secrets are used.
 # Manual dispatch, or a push to review/free-release-candidate.
+#
+# The second job installs the APK this run built and launches it from the launcher on an emulator. It exists
+# because the minified artifact is not what any other harness in this repository builds: page-artifacts and
+# launch-apk both assemble a debug APK from source, so until this job existed nothing had ever started the
+# release APK that gets handed to a person. A release build that fails to start after R8 is the failure that
+# matters most and the one no suite here can see.
 on:
   workflow_dispatch:
   push:
@@ -47,5 +53,62 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: free-release-candidate
+          path: out
+          retention-days: 14
+
+  # Installs the APK the build job just produced - not a build of the source - and starts it from the
+  # launcher, with no instrumentation attached, so the app is exercised the way a person's phone runs it.
+  launch:
+    needs: [build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: free-release-candidate
+          path: out
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install the artifact and launch it
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: default
+          arch: x86_64
+          profile: pixel_6
+          cores: 4
+          ram-size: 11264M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: |
+            set -x
+            adb install -r out/*.apk
+            # What the device thinks it installed, read back from the device rather than from the file name.
+            adb shell dumpsys package com.civileg.app | grep -E "versionName|versionCode|firstInstallTime" | tee out/launch-version.txt
+            adb shell monkey -p com.civileg.app -c android.intent.category.LAUNCHER 1
+            sleep 25
+            adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp" | tee out/launch-focus.txt
+            adb exec-out screencap -p > out/launch-01-home.png
+            adb logcat -d > out/launch-logcat.txt
+            if adb shell pidof com.civileg.app; then
+              echo "process alive after launch" | tee out/launch-process.txt
+            else
+              echo "PROCESS NOT RUNNING after launch: the release APK did not stay up" | tee out/launch-process.txt
+              exit 1
+            fi
+            # A crash that is recovered from still leaves a tombstone or an FATAL in the log; neither is acceptable
+            # in a build that is handed to a person, even if the process came back.
+            if adb logcat -d | grep -E "FATAL EXCEPTION|beginning of crash"; then
+              echo "a fatal exception was logged during launch" | tee out/launch-crash.txt
+              exit 1
+            else
+              echo "no fatal exception logged" | tee out/launch-crash.txt
+            fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: free-release-launch-evidence
           path: out
           retention-days: 14
