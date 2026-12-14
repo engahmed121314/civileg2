@@ -947,7 +947,17 @@ private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
                     // A result saved before the band existed: it was not recorded, so the old two-way flag is all there is.
                     null -> if (result.isSlender) stringResource(R.string.column_slender_tag) else stringResource(R.string.column_short_tag)
                 }
-                ResultDataRow(stringResource(R.string.column_slenderness), "${String.format("%.1f", result.slenderness)} ($band)")
+                // The branch above covers a refused row. This one can still hold a result whose section or clear height
+                // formed no ratio at all, so the number is printed only when there is one.
+                val lambda = result.slenderness
+                if (lambda != null) {
+                    ResultDataRow(stringResource(R.string.column_slenderness), "${String.format("%.1f", lambda)} ($band)")
+                } else {
+                    ResultDataRow(
+                        stringResource(R.string.column_slenderness),
+                        stringResource(R.string.column_slenderness_not_assessed)
+                    )
+                }
             }
             if (result.inclinationDeg > 0.0) {
                 ResultDataRow(stringResource(R.string.column_inclination_row), "${String.format("%.2f", result.inclinationDeg)}\u00B0")
