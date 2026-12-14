@@ -9,12 +9,12 @@ import kotlin.math.abs
 import kotlin.math.pow
 
 /**
- * The biaxial check of a frame column: ECP 203-2025 Eq 6-47 with the αc factor of Table 6-12-ج, printed page 6-54.
+ * The biaxial check of a frame column: ECP 203-2025 Eq 6-47 with the αc factor of Table 6-12-ج.
  *
  *   (Mx / M'x)^αc + (My / M'y)^αc <= 1
  *
  * M'x and M'y are the uniaxial moment capacities at the applied axial load, taken per item 6-4-6-2 - the load-contour
- * route, not the αb route of Eq 6-46 and Table 6-12-ب on printed 6-53, which needs a' and b' and a different factor.
+ * route, not the αb route of Eq 6-46 and Table 6-12-ب, which needs a' and b' and a different factor.
  *
  * The steel each axis is given is the steel that actually sits in that axis's two extreme layers, from
  * [ColumnBarDistribution]. That matters: the earlier route handed the whole Ast to each axis with b and h swapped, which

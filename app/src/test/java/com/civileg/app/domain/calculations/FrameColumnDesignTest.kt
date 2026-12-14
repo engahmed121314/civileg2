@@ -535,7 +535,7 @@ class FrameColumnDesignTest {
     //
     // The page used to refuse: the column was designed in one plane and the other direction had a second-order moment
     // with no check to put it through. It now takes a capacity from the steel in each axis's own extreme layers and
-    // decides on Eq 6-47 with the alpha-c of Table 6-12-c (printed 6-54).
+    // decides on Eq 6-47 with the alpha-c of Table 6-12-c.
 
     @Test
     fun `a slender minor axis is checked by Eq 6-47 instead of being refused`() {

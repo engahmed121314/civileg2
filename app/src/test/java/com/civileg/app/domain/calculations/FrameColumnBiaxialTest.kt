@@ -8,7 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The biaxial check of ECP 203-2025 Eq 6-47 with Table 6-12-ج (printed 6-54), on the steel that actually sits in each
+ * The biaxial check of ECP 203-2025 Eq 6-47 with Table 6-12-ج, on the steel that actually sits in each
  * axis's extreme layers.
  *
  * The numbers below are hand-computed from the page and from the section, not read back from the code:
