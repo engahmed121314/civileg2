@@ -306,6 +306,7 @@ object BeamNoteArabic {
         "Flexure - Bottom" -> "العزم — سفلي"
         "Shear Capacity" -> "سعة القص"
         "Deflection Check" -> "فحص الترخيم"
+        "Crack Width" -> "عرض الشرخ"
         "Maximum section shear" -> "أقصى قص للمقطع"
         "Web steel per unit length" -> "حديد الويب لكل متر"
         "Link diameter" -> "قطر الكانة"
