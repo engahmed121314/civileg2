@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.utils
 
+import com.civileg.app.domain.boq.numberedItems
 import com.civileg.app.domain.calculations.beam.RcDevelopmentLength
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter.BoqRow
@@ -82,10 +83,10 @@ object RaftTakeoff {
         val edgeFormwork = 2.0 * (input.raftWidthMm + input.raftLengthMm) * input.thicknessMm / 1e6
         val steel = bbs(input, res).sumOf { it.totalWeightKg }
         return listOfNotNull(
-            BoqRow("1", "Concrete - $mark", "m3", res.concreteVolumeM3),
+            BoqRow("", "Concrete - $mark", "m3", res.concreteVolumeM3),
             // No stock length, no lap rule, or no strip design means no steel figure: a tonnage is priced off this row.
-            if (steel > 0.0) BoqRow("2", "Reinforcement steel - $mark", "kg", steel) else null,
-            BoqRow("3", "Formwork - raft edges", "m2", edgeFormwork)
-        )
+            if (steel > 0.0) BoqRow("", "Reinforcement steel - $mark", "kg", steel) else null,
+            BoqRow("", "Formwork - raft edges", "m2", edgeFormwork)
+        ).numberedItems()
     }
 }

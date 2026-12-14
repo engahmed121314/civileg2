@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.utils
 
+import com.civileg.app.domain.boq.numberedItems
 import com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter.BoqRow
 
 /** Bar schedule and quantities of a solved strip footing. Every number comes from the engine result; bars are straight, cover to cover, no laps or hooks. */
@@ -29,9 +30,9 @@ object StripTakeoff {
     fun boq(input: StripFootingEngine.Input, res: StripFootingEngine.Result, mark: String = "Strip"): List<BoqRow> {
         val edgeFormwork = 2.0 * (input.widthMm + input.lengthMm) * input.thicknessMm / 1e6
         return listOf(
-            BoqRow("1", "Concrete - $mark", "m3", res.concreteVolumeM3),
-            BoqRow("2", "Reinforcement steel - $mark", "kg", bbs(input, res).sumOf { it.totalWeightKg }),
-            BoqRow("3", "Formwork - strip edges", "m2", edgeFormwork)
-        )
+            BoqRow("", "Concrete - $mark", "m3", res.concreteVolumeM3),
+            BoqRow("", "Reinforcement steel - $mark", "kg", bbs(input, res).sumOf { it.totalWeightKg }),
+            BoqRow("", "Formwork - strip edges", "m2", edgeFormwork)
+        ).numberedItems()
     }
 }
