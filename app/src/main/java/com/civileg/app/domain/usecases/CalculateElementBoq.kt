@@ -81,6 +81,8 @@ class CalculateElementBoq @Inject constructor() {
         stirrupDiaMm: Double,   // mm
         stirrupLegs: Int,
         stirrupSpacingMm: Double,
+        /** The cover the beam was designed with. Required: the takeoff weighs the bars at this cover and nowhere else. */
+        coverMm: Double,
         prices: MaterialPrices,
         supportSpacingMm: Double = 0.0,   // 0 = the same spacing over the whole span
         midSpacingMm: Double = 0.0,       // 0 = stirrupSpacingMm
@@ -113,7 +115,7 @@ class CalculateElementBoq @Inject constructor() {
         val sMid = if (midSpacingMm > 0.0) midSpacingMm else stirrupSpacingMm
         val zone = supportZoneMm   // 0.0 still means the takeoff's L/4 fallback
         val takeoff = BeamSteelTakeoff.of(
-            spanMm = spanMm, widthMm = width, depthMm = depth,
+            spanMm = spanMm, widthMm = width, depthMm = depth, coverMm = coverMm,
             bottomDiaMm = bottomDiaMm, bottomCount = bottomCount,
             topDiaMm = topDiaMm, topCount = topCount,
             stirrupDiaMm = stirrupDiaMm, stirrupLegs = stirrupLegs,
