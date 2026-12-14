@@ -3051,7 +3051,7 @@ class CalculatorEngine @Inject constructor(
                 add("Support condition: " + com.civileg.app.domain.calculations.base.SupportConditionNote.note(
                     if (domainCode == DesignCode.ECP) DesignCode.ECP else DesignCode.SBC,
                     com.civileg.app.domain.calculations.base.SupportConditionNote.Member.SOLID_ONE_WAY,
-                    supportCondition, shortSpan, ts, 1.0,
+                    supportCondition, shortSpanMm, ts, 1.0,
                     com.civileg.app.domain.calculations.base.SupportConditionNote.Analysis.SIMPLY_SUPPORTED_STRIP,
                     "CalculatorEngine.designSlab"
                 ).text)
