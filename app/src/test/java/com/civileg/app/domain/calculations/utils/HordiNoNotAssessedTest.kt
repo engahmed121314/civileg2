@@ -6,6 +6,7 @@ import com.civileg.app.domain.calculations.base.SlabSupportCondition
 import com.civileg.app.domain.entities.BarBondClass
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.LoadCombination
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -50,7 +51,20 @@ class HordiNoNotAssessedTest {
                 if (!res.serviceabilityAssessed) {
                     val owed = res.missingInputWarnings.orEmpty().filter { it.contains("deflection check", ignoreCase = true) }
                     assertTrue("$code $support $loading: deflection did not run but no missing-input warning names it", owed.isNotEmpty())
-                    assertTrue("$code $support $loading: the missing-input deflection warning is absent from the warnings", owed.all { it in res.warnings })
+                    // warnings holds the Arabic display line and warningsEn the English export, so the English
+                    // sentence the guard names lives in warningsEn. What pins the pairing is the entry at the same
+                    // index: that one has to be this warning's Arabic twin, not another warning's.
+                    assertTrue("$code $support $loading: the missing-input deflection warning is absent from the English warnings",
+                        owed.all { it in res.warningsEn.orEmpty() })
+                    owed.forEach { en ->
+                        val i = res.warningsEn.orEmpty().indexOf(en)
+                        val twin = res.warnings.getOrNull(i).orEmpty()
+                        assertTrue("$code $support $loading: no Arabic twin at index $i for \"$en\" (found \"$twin\")",
+                            twin.contains("أدخل مدخلات فحص الترخيم"))
+                    }
+                    // A tripwire, not evidence about today: both lists map the same Warn list, so their sizes match by
+                    // construction. It only fires if a later refactor builds the two lists from different sources.
+                    assertEquals("$code $support $loading: warnings and warningsEn no longer pair up", res.warnings.size, res.warningsEn.orEmpty().size)
                 } else {
                     assertTrue(
                         "$code $support $loading: deflection ran but no 'Deflection deemed-to-satisfy' line exists",

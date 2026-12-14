@@ -63,7 +63,7 @@ class ECPHordiRibEstimateTest {
         // M = 30 kN·m: asCalc = 519.4 → c/d = 0.5325 > 0.42 (fy=400)
         val r = design(moment = 30.0)
         assertFalse(r.isSafe)
-        assertTrue(r.warnings.any { it.contains("Table 4-1") })
+        assertTrue(r.warningsEn.orEmpty().any { it.contains("Table 4-1") })
     }
 
     @Test
@@ -71,7 +71,7 @@ class ECPHordiRibEstimateTest {
         // t = 300 > max(250, 2.5·50, 75) = 250 → ECP 203-2025 §4-2-2-1-6-د-2 not met
         val r = design(t = 300.0, moment = 10.0)
         assertFalse(r.isSafe)
-        assertTrue(r.warnings.any { it.contains("4-2-2-1-6") })
+        assertTrue(r.warningsEn.orEmpty().any { it.contains("4-2-2-1-6") })
     }
 
     @Test
@@ -79,7 +79,7 @@ class ECPHordiRibEstimateTest {
         // Vc = 22.65 kN; demand 30 kN → fail, enlarge-rib warning
         val r = design(moment = 10.0, shear = 30.0)
         assertFalse(r.isSafe)
-        assertTrue(r.warnings.any { it.contains("Eq. 4-29") })
+        assertTrue(r.warningsEn.orEmpty().any { it.contains("Eq. 4-29") })
         assertTrue(r.utilizationRatio > 1.0)
     }
 
@@ -88,7 +88,7 @@ class ECPHordiRibEstimateTest {
         val r = design(moment = 1000.0)
         assertFalse(r.isSafe)
         assertTrue(r.requiredReinforcement.isInfinite())
-        assertTrue(r.warnings.any { it.contains("Flexure") })
+        assertTrue(r.warningsEn.orEmpty().any { it.contains("Flexure") })
     }
 
     @Test
@@ -108,7 +108,7 @@ class ECPHordiRibEstimateTest {
         // The adopted layout must fail even though the required area passed.
         val r = design(moment = 24.54)
         assertFalse(r.isSafe)
-        assertTrue(r.warnings.any { it.contains("Adopted layout") && it.contains("Table 4-1") })
+        assertTrue(r.warningsEn.orEmpty().any { it.contains("Adopted layout") && it.contains("Table 4-1") })
     }
 
     @Test
@@ -141,7 +141,7 @@ class ECPHordiRibEstimateTest {
         assertFalse(r.bondClassAssessed)
         assertEquals(com.civileg.app.domain.entities.BarBondClass.UNKNOWN, r.barBondClass)
         assertFalse(r.engineeringAcceptance)
-        assertTrue(r.warnings.any { it.contains("cannot be accepted") })
+        assertTrue(r.warningsEn.orEmpty().any { it.contains("cannot be accepted") })
         assertTrue(r.codeNotes.any { it.contains("ESTIMATE, not acceptance") })
     }
 
@@ -174,7 +174,7 @@ class ECPHordiRibEstimateTest {
         assertTrue(r.serviceabilityAssessed)
         assertFalse(r.isSafe)
         assertFalse(r.engineeringAcceptance)
-        assertTrue(r.warnings.any { it.contains("Table 4-10") })
+        assertTrue(r.warningsEn.orEmpty().any { it.contains("Table 4-10") })
     }
 
     @Test
@@ -185,8 +185,9 @@ class ECPHordiRibEstimateTest {
         assertFalse(r.serviceabilityAssessed)
         assertFalse(r.engineeringAcceptance)
         assertFalse(r.isSafe) // deflection not assessed can never be SAFE
-        assertTrue(r.warnings.any { it.startsWith("Enter the inputs for the deflection check") })
-        assertTrue(r.warnings.any { it.contains("detailed deflection") })
+        // The English sentence lives in the export list; warnings carries the Arabic twin for the same Warn.
+        assertTrue(r.warningsEn.orEmpty().any { it.startsWith("Enter the inputs for the deflection check") })
+        assertTrue(r.warningsEn.orEmpty().any { it.contains("detailed deflection") })
     }
 
     @Test
@@ -199,14 +200,14 @@ class ECPHordiRibEstimateTest {
             support = com.civileg.app.domain.calculations.base.SlabSupportCondition.CANTILEVER,
             bondClass = com.civileg.app.domain.entities.BarBondClass.DEFORMED)
         assertTrue(ok.serviceabilityAssessed)
-        assertFalse(ok.warnings.any { it.contains("Table 4-10") })
+        assertFalse(ok.warningsEn.orEmpty().any { it.contains("Table 4-10") })
         // t = 200, span 2000: 2000/200 = 10.0 > 6.588 -> fail (d = 161 still carries 10 kN·m and 5 kN)
         val r = design(t = 200.0, moment = 10.0, span = 2000.0,
             support = com.civileg.app.domain.calculations.base.SlabSupportCondition.CANTILEVER,
             bondClass = com.civileg.app.domain.entities.BarBondClass.DEFORMED)
         assertTrue(r.serviceabilityAssessed)
         assertFalse(r.isSafe)
-        assertTrue(r.warnings.any { it.contains("Table 4-10") })
+        assertTrue(r.warningsEn.orEmpty().any { it.contains("Table 4-10") })
         // 2100 mm cantilever exceeds the 2 m applicability cap -> not assessed
         val beyond = design(moment = 10.0, span = 2100.0,
             support = com.civileg.app.domain.calculations.base.SlabSupportCondition.CANTILEVER,
@@ -227,8 +228,8 @@ class ECPHordiRibEstimateTest {
         // pins the sentence the branch now prints for it - the two inputs the check needs, named - instead of the
         // pre-refactor wording, which said "support condition not declared" and quoted an SBC table number in an ECP
         // test that the refactored note does not carry.
-        assertTrue("warnings were $${noSupport.warnings}",
-            noSupport.warnings.any {
+        assertTrue("warnings were $${noSupport.warningsEn}",
+            noSupport.warningsEn.orEmpty().any {
                 it.contains("enter the support condition and the loading applicability to run the deemed-to-satisfy check")
             })
         // Support selected but loading applicability UNDECLARED: still no check.
