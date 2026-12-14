@@ -8,7 +8,7 @@ import java.io.File
 /**
  * The minimum flexural steel of ECP 203-2025 has one definition, and this keeps it one.
  *
- * The first test pins the rule to the code's own numbers. Clause 4-2-1-2-ج item 1 gives
+ * The first test pins the rule to the code's own numbers. Clause 4-2-1-2-ح item 1 gives
  * Eq 4-9, mu_min = 0.225 sqrt(fcu)/fy not less than 1.1/fy, and states the percentage floors on
  * the actual concrete area: 0.25% for ordinary mild steel, 0.15% at fcu <= 30 and 0.18% at
  * fcu >= 40 for high-grade ribbed steel, linearly between. Three fcu values, one per floor band,
@@ -144,5 +144,25 @@ class EcpMinSteelSingleSourceTest {
             }
         }
         return out.toString()
+    }
+
+    /**
+     * The combined-footing beam branch carried 0.26 x (fcu / fy): no square root, and not the footing's number at any
+     * fcu. This is the hand case for the correction, on b = 300, d = 550, fcu 25, fy 400.
+     *
+     *   Eq 4-9:  0.225 x sqrt(25)/400 = 0.225 x 5/400 = 1.125/400 = 0.0028125
+     *            1.1/400 = 0.00275;  floor 0.0015 (ribbed, fcu <= 30)  ->  0.0028125 governs
+     *   As,min = 0.0028125 x 300 x 550 = 464.0625 mm2
+     *
+     * The coefficient that was removed, worked the same way:
+     *   0.26 x 25/400 = 0.01625;  0.01625 x 300 x 550 = 2681.25 mm2, 5.8 times the code's number.
+     */
+    @Test
+    fun `the combined-footing beam branch reads Eq 4-9, not the removed 0_26 coefficient`() {
+        val asMin = ECPCombinedFooting().calculateMinSteel(b = 300.0, d = 550.0, fcu = 25.0, fy = 400.0, isFooting = false)
+        assertEquals("Eq 4-9 on b x d: 0.0028125 x 300 x 550", 464.0625, asMin, 1e-6)
+        val removed = 0.26 * 25.0 / 400.0 * 300.0 * 550.0
+        assertEquals("the removed coefficient's number, kept so the change is legible", 2681.25, removed, 1e-6)
+        assertTrue("the corrected minimum is below the number the old coefficient gave", asMin < removed)
     }
 }
