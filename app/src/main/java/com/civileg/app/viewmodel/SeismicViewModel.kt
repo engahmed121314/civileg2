@@ -2,6 +2,9 @@ package com.civileg.app.viewmodel
 
 import android.content.Context
 import android.graphics.Bitmap
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
@@ -13,6 +16,8 @@ import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.ui.DesignCodeStore
 import com.civileg.app.domain.entities.GenericSafetyCheck
+import com.civileg.app.utils.missingForSheet
+import com.civileg.app.utils.reasonRes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.*
@@ -99,9 +104,18 @@ class SeismicViewModel @Inject constructor(
     @Volatile
     private var dxfSheet: com.civileg.app.utils.SeismicSheetData? = null
 
+    /**
+     * The pieces the sheet for the result on screen is missing; empty when it can be drawn. The page reads this to
+     * keep the export control off and to print which piece is absent, and [exportToDxf] reads it for its message, so
+     * the control and the message cannot disagree.
+     */
+    var sheetMissing by mutableStateOf<List<com.civileg.app.utils.SeismicSheetPiece>>(emptyList())
+        private set
+
     /** Called by the screen with the result it is displaying, or null when it has none. */
     fun setDxfSheet(sheet: com.civileg.app.utils.SeismicSheetData?) {
         dxfSheet = sheet
+        sheetMissing = sheet?.missingForSheet().orEmpty()
     }
 
     /**
@@ -115,13 +129,17 @@ class SeismicViewModel @Inject constructor(
     fun exportToDxf(context: Context, onComplete: (File?) -> Unit = {}) {
         val drawing = buildDxfDrawing()
         if (drawing == null) {
-            // No drawing means no file. Say so instead of returning quietly: a tap that writes nothing and says
-            // nothing is the failure this whole change exists to remove.
-            android.widget.Toast.makeText(
-                context,
-                context.getString(com.civileg.app.R.string.plan2d_dxf_failed),
-                android.widget.Toast.LENGTH_LONG
-            ).show()
+            // No drawing means no file, and no file needs a reason. When the result on screen is missing a piece the
+            // sheet is drawn from, the message names that piece: a tap that writes nothing and answers "export
+            // failed" leaves the engineer to guess which number is absent. The generic wording is left for the one
+            // case that has no piece to name, a page with no result at all.
+            val missing = dxfSheet?.missingForSheet().orEmpty()
+            val message = if (missing.isEmpty()) {
+                context.getString(com.civileg.app.R.string.plan2d_dxf_failed)
+            } else {
+                missing.joinToString(" ") { context.getString(it.reasonRes()) }
+            }
+            android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
             onComplete(null)
             return
         }

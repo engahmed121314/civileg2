@@ -53,9 +53,7 @@ data class SeismicSheetData(
     /** The vertical distribution the engine returned, one row per storey, lowest first. */
     val storeyForces: List<SeismicForceDistribution> = emptyList(),
     /** English twin of the result's warnings; empty when the result carries none. */
-    val warningsEn: List<String> = emptyList(),
-    /** How many warnings the result holds in total, both buckets. Larger than [warningsEn] means some have no English text. */
-    val warningCount: Int = 0
+    val warningsEn: List<String> = emptyList()
 )
 
 /**
@@ -128,7 +126,12 @@ object SeismicDxfSheet {
         val curve = data.spectrum
             .filter { it.period > 0.0 && it.spectralAcceleration > 0.0 && it.period.isFinite() && it.spectralAcceleration.isFinite() }
             .sortedBy { it.period }
-        if (data.baseShearKn <= 0.0 && levels.isEmpty() && curve.isEmpty()) return null
+        // A sheet exists only for a complete result: a positive base shear, a building height, the storey forces the
+        // elevation and the storey table are made of, and the spectrum points the plot is made of. Anything less has
+        // no sheet at all - a sheet that draws what it has and writes a notice over what it lacks is read as a
+        // result, which it is not. missingForSheet is the same answer the export names to the engineer, so the
+        // refusal and the reason cannot drift apart.
+        if (data.missingForSheet().isNotEmpty()) return null
         return DxfDrawable { ex -> draw(ex, data, levels, curve) }
     }
 
@@ -198,13 +201,9 @@ object SeismicDxfSheet {
     ) {
         ex.addViewTitle(
             0.0, ELEV_TITLE_Y,
-            "ELEVATION 1:$scale" + if (levels.isEmpty()) " - NO STOREY FORCES IN THIS RESULT" else "",
+            "ELEVATION 1:$scale",
             PANEL_H, LAYER_TEXT
         )
-        if (heightMm <= 0.0 && levels.isEmpty()) {
-            ex.addText(0.0, ELEV_TITLE_Y - 6.0, "THE RESULT CARRIES NO HEIGHT AND NO STOREY: NOTHING TO DRAW", NOTE_H, LAYER_TEXT)
-            return
-        }
 
         val levelY = levels.map { it.floorHeight * 1000.0 / scale }
         val topY = max(heightMm / scale, levelY.maxOrNull() ?: 0.0)
@@ -301,11 +300,6 @@ object SeismicDxfSheet {
     private fun drawSpectrum(ex: DxfExporter, data: SeismicSheetData, curve: List<SpectrumValue>) {
         val titleY = spectrumTitleY(data)
         ex.addText(RIGHT_X0, titleY, "DESIGN SPECTRUM Sd(T)", PANEL_H, LAYER_TEXT)
-        if (curve.isEmpty()) {
-            ex.addText(RIGHT_X0, titleY - 6.0, "THE RESULT CARRIES NO SPECTRUM POINTS: NOTHING TO PLOT", NOTE_H, LAYER_TEXT)
-            return
-        }
-
         val plotLeft = RIGHT_X0 + 26.0
         val plotRight = RIGHT_X1
         val plotTop = titleY - 8.0
@@ -384,7 +378,7 @@ object SeismicDxfSheet {
 
     // ── Result table ─────────────────────────────────────────────────────────
 
-    private fun resultRows(data: SeismicSheetData, levels: List<SeismicForceDistribution>, uniformStorey: Boolean): List<Pair<String, String>> {
+    private fun resultRows(data: SeismicSheetData, uniformStorey: Boolean): List<Pair<String, String>> {
         val zoneLabel = when (data.code) {
             DesignCode.ECP -> "ZONE FACTOR ag (g)"
             DesignCode.SBC -> "Ss (g)"
@@ -395,15 +389,12 @@ object SeismicDxfSheet {
             DesignCode.SBC -> "SITE COEFF. Fa"
             DesignCode.ACI -> "SITE COEFF. Fa"
         }
-        val storeyHeight = when {
-            levels.isEmpty() -> "NOT REPORTED"
-            uniformStorey -> n(levels.first().floorHeight, 2) + " m"
-            else -> "VARIES - SEE STOREY TABLE"
-        }
+        val storeys = data.storeyForces.sortedBy { it.floorIndex }
+        val storeyHeight = if (uniformStorey) n(storeys.first().floorHeight, 2) + " m" else "VARIES - SEE STOREY TABLE"
         val vOverW = if (data.totalWeightKn > 0.0) data.baseShearKn / data.totalWeightKn else 0.0
         return listOf(
             "DESIGN CODE" to data.codeLabel,
-            "STOREY COUNT" to if (levels.isEmpty()) "NOT REPORTED" else "${levels.size}",
+            "STOREY COUNT" to "${storeys.size}",
             "STOREY HEIGHT" to storeyHeight,
             "BUILDING HEIGHT H" to n(data.buildingHeightM, 2) + " m",
             "SEISMIC WEIGHT W" to n(data.totalWeightKn, 1) + " kN",
@@ -418,8 +409,8 @@ object SeismicDxfSheet {
         )
     }
 
-    private fun resultTableHeight(data: SeismicSheetData, levels: List<SeismicForceDistribution>, uniformStorey: Boolean): Double =
-        PANEL_H * 2.0 + resultRows(data, levels, uniformStorey).size * ROW_H
+    private fun resultTableHeight(data: SeismicSheetData, uniformStorey: Boolean): Double =
+        PANEL_H * 2.0 + resultRows(data, uniformStorey).size * ROW_H
 
     private fun drawResultTable(
         ex: DxfExporter,
@@ -427,7 +418,7 @@ object SeismicDxfSheet {
         levels: List<SeismicForceDistribution>,
         uniformStorey: Boolean
     ) {
-        val rows = resultRows(data, levels, uniformStorey)
+        val rows = resultRows(data, uniformStorey)
         val top = CONTENT_TOP
         ex.addText(RIGHT_X0, top, "DESIGN RESULT", PANEL_H, LAYER_TEXT)
         ex.addLine2D(RIGHT_X0, top - 2.0, RIGHT_X1, top - 2.0, LAYER_TABLE)
@@ -443,7 +434,7 @@ object SeismicDxfSheet {
     // ── Storey table ─────────────────────────────────────────────────────────
 
     private fun spectrumTitleY(data: SeismicSheetData): Double {
-        val rows = resultRows(data, emptyList(), true).size
+        val rows = resultRows(data, true).size
         return CONTENT_TOP - 2.0 - rows * ROW_H - 12.0
     }
 
@@ -457,10 +448,6 @@ object SeismicDxfSheet {
     private fun drawStoreyTable(ex: DxfExporter, data: SeismicSheetData, levels: List<SeismicForceDistribution>): Double {
         val top = storeyTableTop(data, levels)
         ex.addText(RIGHT_X0, top, "STOREY FORCES", PANEL_H, LAYER_TEXT)
-        if (levels.isEmpty()) {
-            ex.addText(RIGHT_X0, top - 6.0, "THE ENGINE RETURNED NO STOREY FORCES FOR THIS RESULT", NOTE_H, LAYER_TEXT)
-            return top - 6.0
-        }
         val headerY = top - 2.0 - ROW_H
         val colX = doubleArrayOf(RIGHT_X0 + 2.0, RIGHT_X0 + 30.0, RIGHT_X0 + 62.0, RIGHT_X0 + 100.0, RIGHT_X0 + 140.0)
         val headers = arrayOf("LEVEL", "H (m)", "W (kN)", "Fi (kN)", "Vi (kN)")
@@ -521,14 +508,9 @@ object SeismicDxfSheet {
         notes.add(
             "- THIS SHEET IS THE SEISMIC ANALYSIS OUTPUT. IT IS NOT A FABRICATION DETAIL AND CARRIES NO REINFORCEMENT."
         )
-        if (data.warningsEn.isNotEmpty()) {
-            data.warningsEn.forEach { notes.add("- WARNING: $it") }
-        } else if (data.warningCount > 0) {
-            notes.add(
-                "- ${data.warningCount} WARNING(S) CHANGE THIS RESULT. THEY ARE SHOWN ON THE APP PAGE AND CARRY NO " +
-                    "ENGLISH TEXT, SO THEY ARE NOT REPRODUCED HERE."
-            )
-        }
+        // One line per warning, never a count: the caller passes exportWarnings, so a warning with no English twin
+        // reaches the sheet as its stand-in line, which says the warning exists and is not a pass.
+        for (w in data.warningsEn) notes.add(if (w.startsWith("WARNING")) "- $w" else "- WARNING: $w")
 
         val noteTop = min(-24.0, storeyTableBottom - 6.0)
         ex.addText(0.0, noteTop, "NOTES", PANEL_H, LAYER_TEXT)
