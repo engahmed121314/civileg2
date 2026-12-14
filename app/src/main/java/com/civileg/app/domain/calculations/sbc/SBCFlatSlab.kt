@@ -75,10 +75,18 @@ class SBCFlatSlab : FlatSlabDesign {
         return core.flexure(moment, fcu, fy, effectiveDepth, stripWidth, effectiveDepth + cover + FlatSlab318Core.ASSUMED_BAR_DIA / 2.0).design
     }
 
-    /** Not implemented as a stand-alone check: design() carries the 24.2 estimate. Returns isSafe=false with zeros so no false pass is shown. */
+    /**
+     * Not implemented as a stand-alone check: design() carries the 24.2 estimate. The result says so, rather
+     * than returning zeros that a page reads as a failure it cannot explain, and notAssessed keeps the row
+     * out of the pass and fail counts.
+     */
     override fun checkDeflection(
         span: Double, slabThickness: Double, fcu: Double, fy: Double, serviceMoment: Double, effectiveDepth: Double, providedAs: Double
-    ): DeflectionResult = DeflectionResult(immediate = 0.0, longTerm = 0.0, allowable = 0.0, isSafe = false, ratio = 0.0)
+    ): DeflectionResult = DeflectionResult(
+        immediate = 0.0, longTerm = 0.0, allowable = 0.0, isSafe = false, ratio = 0.0,
+        note = "SBC 304-CR-18 24.2: the stand-alone deflection check did not run; the flat-slab design carries the 24.2 estimate",
+        notAssessed = true
+    )
 
     /** Table 8.3.1.1, exterior panel without edge beams (conservative column), floors 125 / 100 mm (8.3.1.1). */
     override fun getMinimumThickness(clearSpan: Double, transverseSpan: Double, hasDropPanel: Boolean, fcu: Double, fy: Double): Double =

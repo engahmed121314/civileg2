@@ -430,7 +430,10 @@ class DesignRepository @Inject constructor(
             put("verdict", result.verdict.name)
             put("unassessed", org.json.JSONArray(result.unassessed))
             put("basisNotes", org.json.JSONArray(result.basisNotes))
-            put("quantitiesProvisional", result.unassessed.isNotEmpty() || !result.sourceVerified)
+            // Provisional when a required check did not run. This used to be true whenever a hand-set
+            // "sourceVerified" flag was false, which no engine but the ECP one ever set: the gaps are the fact, the
+            // flag was a claim.
+            put("quantitiesProvisional", result.unassessed.isNotEmpty())
         }.toString()
         val designId = saveGeneralDesign(
             projectId = projectId,

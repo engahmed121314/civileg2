@@ -2,12 +2,37 @@ package com.civileg.app.data.local
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.SharedPreferencesMigration
 import androidx.datastore.preferences.core.*
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.runBlocking
 
-private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "civil_engineer_prefs")
+/** The title-block fields the report and the DXF both print, so they are read and written in one place. */
+data class ProjectSettings(
+    val projectName: String = "",
+    val engineerName: String = "",
+    val companyName: String = "Civil EG"
+)
+
+private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(
+    name = "civil_engineer_prefs",
+    produceMigrations = { context ->
+        // These three fields used to live in the "project_settings" SharedPreferences file, which the quality
+        // engineer screen wrote and the DXF title block read, while the report read this store instead, so a
+        // name typed on that screen never reached the PDF. They move here once, on the first access to this
+        // store, and from then on this is the only place they are written or read.
+        listOf(
+            SharedPreferencesMigration(
+                context,
+                PreferencesManager.LEGACY_PROJECT_SETTINGS_FILE,
+                PreferencesManager.PROJECT_SETTINGS_KEYS
+            )
+        )
+    }
+)
 
 class PreferencesManager(private val context: Context) {
     
@@ -21,9 +46,22 @@ class PreferencesManager(private val context: Context) {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val REPORT_LANGUAGE = stringPreferencesKey("report_language")
         val IS_PREMIUM = booleanPreferencesKey("is_premium_user")
-        val PROJECT_NAME = stringPreferencesKey("project_name")
-        val ENGINEER_NAME = stringPreferencesKey("engineer_name")
-        val COMPANY_NAME = stringPreferencesKey("company_name")
+        // One spelling per title-block field. The DataStore keys, the setters and the SharedPreferences
+        // migration all read these, so a rename cannot silently break the carry-over of a name already typed
+        // into the old "project_settings" file. ProjectSettingsKeysTest holds them to the old file's names.
+        const val PROJECT_NAME_KEY = "project_name"
+        const val ENGINEER_NAME_KEY = "engineer_name"
+        const val COMPANY_NAME_KEY = "company_name"
+
+        /** The three keys as the migration names them: exactly the keys the old file used. */
+        val PROJECT_SETTINGS_KEYS = setOf(PROJECT_NAME_KEY, ENGINEER_NAME_KEY, COMPANY_NAME_KEY)
+
+        /** The SharedPreferences file these three fields used to live in. */
+        const val LEGACY_PROJECT_SETTINGS_FILE = "project_settings"
+
+        val PROJECT_NAME = stringPreferencesKey(PROJECT_NAME_KEY)
+        val ENGINEER_NAME = stringPreferencesKey(ENGINEER_NAME_KEY)
+        val COMPANY_NAME = stringPreferencesKey(COMPANY_NAME_KEY)
     }
 
     val isPremiumUser: Flow<Boolean> = context.dataStore.data
@@ -61,6 +99,15 @@ class PreferencesManager(private val context: Context) {
     
     val companyName: Flow<String> = context.dataStore.data
         .map { it[COMPANY_NAME] ?: "Civil EG" }
+
+    val projectSettings: Flow<ProjectSettings> = context.dataStore.data
+        .map {
+            ProjectSettings(
+                projectName = it[PROJECT_NAME] ?: "",
+                engineerName = it[ENGINEER_NAME] ?: "",
+                companyName = it[COMPANY_NAME] ?: "Civil EG"
+            )
+        }
     
     suspend fun setConcretePrice(price: Double) {
         context.dataStore.edit { it[CONCRETE_PRICE] = price }
@@ -104,6 +151,19 @@ class PreferencesManager(private val context: Context) {
 
     suspend fun setCompanyName(name: String) {
         context.dataStore.edit { it[COMPANY_NAME] = name }
+    }
+
+    /**
+     * The project settings as one synchronous read, for the DXF export path, which builds its title block
+     * outside a coroutine. It reads the same store every other surface reads.
+     */
+    fun projectSettingsNow(): ProjectSettings = runBlocking {
+        val prefs = context.dataStore.data.first()
+        ProjectSettings(
+            projectName = prefs[PROJECT_NAME] ?: "",
+            engineerName = prefs[ENGINEER_NAME] ?: "",
+            companyName = prefs[COMPANY_NAME] ?: "Civil EG"
+        )
     }
 
     suspend fun setPremiumUser(isPremium: Boolean) {

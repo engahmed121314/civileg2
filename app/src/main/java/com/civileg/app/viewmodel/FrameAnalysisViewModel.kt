@@ -459,7 +459,7 @@ class FrameAnalysisViewModel @Inject constructor(
     val savedDesignId: LiveData<Long?> get() = _savedDesignId
 
     private val draftPrefs =
-        application.getSharedPreferences("frame_modeler_draft", Context.MODE_PRIVATE)
+        application.getSharedPreferences(DRAFT_PREFS, Context.MODE_PRIVATE)
     private val draftGson = Gson()
     private val autosaveHandler = Handler(Looper.getMainLooper())
     private val autosaveRunnable = Runnable { persistDraft() }
@@ -1179,7 +1179,9 @@ class FrameAnalysisViewModel @Inject constructor(
         )
     }
 
-    private companion object {
+    companion object {
+        /** The file the draft is autosaved into. Named once: the artifact case clears this file to get a fresh page. */
+        const val DRAFT_PREFS = "frame_modeler_draft"
         const val DRAFT_KEY = "frame_modeler_draft_v1"
         const val PASTE_OFFSET_METERS = 1.0
     }

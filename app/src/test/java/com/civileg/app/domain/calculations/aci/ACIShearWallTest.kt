@@ -158,9 +158,9 @@ class ACIShearWallTest {
         // that falls below the 75 mm buildability floor. The old loop coerced the required 67.02 mm for Phi8
         // up into [75, maxSpacing] and then tested the coerced value against that same range, so the test was
         // always true and the first bar always won: Phi8 at 0.6702 mm2/mm, 10.6 per cent under the function's
-        // own minimum, reported as 536.17 kN with a ratio below 1.0 that nothing read. The same shape of loop
-        // in designHorizontalReinforcement, which sizes the steel the app specifies, carried that defect until
-        // this commit.
+        // own minimum, reported as 536.17 kN with a ratio below 1.0 that nothing read. The ACI engine's own
+        // horizontal-steel helper carried the same defect; it was never reached - this page takes its steel from
+        // the shared SBC function - and it has since been deleted rather than fixed twice.
         assertTrue("Vs must be positive, was $Vs", Vs > 0.0)
     }
 

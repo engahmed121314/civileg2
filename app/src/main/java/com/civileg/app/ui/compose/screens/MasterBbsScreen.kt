@@ -39,7 +39,7 @@ fun MasterBbsScreen(
 ) {
     val allEntries by viewModel.bbsEntries.observeAsState(emptyList())
     val isLoading by viewModel.isLoading.observeAsState(false)
-    val beamsWithoutSchedule by viewModel.beamsWithoutSchedule.observeAsState(0)
+    val refusedMembers by viewModel.refusedMembers.observeAsState(emptyList())
     val columnsWithoutLap by viewModel.columnsWithoutLap.observeAsState(0)
     val designCount by viewModel.designCount.observeAsState(0)
     val errorMessage by viewModel.errorMessage.observeAsState()
@@ -87,12 +87,17 @@ fun MasterBbsScreen(
                     AppText(stringResource(R.string.mbbs_subtitle), style = MaterialTheme.typography.bodyMedium)
                 }
 
-                if (beamsWithoutSchedule > 0) {
+                if (refusedMembers.isNotEmpty()) {
                     item {
                         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f))) {
                             Column(modifier = Modifier.padding(16.dp)) {
-                                AppText(stringResource(R.string.beam_bbs_unavailable_title), fontWeight = FontWeight.Bold)
-                                AppText(stringResource(R.string.beam_bbs_unavailable_body), style = MaterialTheme.typography.bodySmall)
+                                AppText(stringResource(R.string.bbs_refused_members_title), fontWeight = FontWeight.Bold)
+                                AppText(stringResource(R.string.bbs_refused_members_body), style = MaterialTheme.typography.bodySmall)
+                                Spacer(Modifier.height(8.dp))
+                                // One line per refused member: its name and what it is missing.
+                                refusedMembers.forEach { line ->
+                                    AppText(line, style = MaterialTheme.typography.bodySmall)
+                                }
                             }
                         }
                     }
@@ -124,7 +129,7 @@ fun MasterBbsScreen(
                         BbsListItem(entry)
                     }
                 } else {
-                    if (designCount == 0 || beamsWithoutSchedule == 0) {
+                    if (designCount == 0 || refusedMembers.isEmpty()) {
                         item {
                             Box(modifier = Modifier.fillMaxWidth().padding(top = 40.dp), contentAlignment = Alignment.Center) {
                                 AppText(stringResource(if (designCount == 0) R.string.mbbs_no_data else R.string.mbbs_no_schedule_rows), color = Color.Gray)

@@ -98,7 +98,7 @@ class PageArtifactTest {
             if (dxfButtonMissing(k, "03-drawing", k.RD("drawing_export_dxf_desc"))) return@step
             val dxf = exportDxf(k, "03-drawing", k.RD("drawing_export_dxf_desc"))
             if (dxf == null) {
-                k.failures += "DXF: no .dxf file appeared in the app documents folder"
+                k.failures += "DXF: no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s"
             } else {
                 val s = DxfSummary.parse(dxf)
                 k.write("03-drawing.txt",
@@ -224,7 +224,7 @@ class PageArtifactTest {
             if (dxfButtonMissing(k, "03-drawing", k.RD("drawing_export_dxf_desc"))) return@step
             val dxf = exportDxf(k, "03-drawing", k.RD("drawing_export_dxf_desc"))
             if (dxf == null) {
-                k.failures += "DXF: no .dxf file appeared in the app documents folder"
+                k.failures += "DXF: no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s"
             } else {
                 val s = DxfSummary.parse(dxf)
                 k.write("03-drawing.txt",
@@ -464,21 +464,26 @@ class PageArtifactTest {
 
         k.step("solve") {
             stamp(k, "04-before-solve")
-            val before = k.screenTexts()
             // Solve is the app-bar button. Its label and its press are separate nodes on this page, so the control is
             // resolved as whichever node carries both.
             k.tapHere(frameControl(k, k.R_("frame_solve")))
-            // The solved state changes the page's text: the governing value appears, and the member cards replace the
-            // placeholder row. Waiting on that is waiting on the result itself, not on a control that is always there.
-            val solved = runCatching { k.waitTextChanged(before, 180000) }.isSuccess
+            // A solve is proved by the results strip leaving its "appears after the solve" state, which it does only
+            // when the page holds a result. Waiting on "the page's text changed" was satisfied by the Solve pill
+            // repainting itself, which is how a 400 ms "solve" was recorded on a page that had not solved anything.
+            // waitUntil returns Unit, so the Result is the proof that the wait finished rather than a Boolean.
+            val solved = runCatching {
+                rule.waitUntil(180_000) { k.existsUnmerged(hasTestTag("frame_results_strip_ready")) }
+            }.isSuccess
             stamp(k, "05-after-solve")
             k.shot("10-solved-canvas")
             if (!solved) {
                 k.write("10-solved-canvas.txt",
-                    "Solve changed nothing on the page within 180 s. The page's text at that moment:\n\n" +
+                    "The results strip was still in its appears-after-the-solve state after 180 s. The page's text " +
+                    "at that moment:\n\n" +
                         k.screenTexts().joinToString("\n")
                 )
-                k.failures += "SOLVE: the page did not reach a solved state; its text at that moment is in 10-solved-canvas.txt"
+                k.failures += "SOLVE: the results strip was still in its appears-after-the-solve state after 180 s, so " +
+                    "no result exists; the page's text at that moment is in 10-solved-canvas.txt"
             }
             if (!k.exists(k.RD("frame_tab_results"))) {
                 k.failures += "SOLVE: the result-tables control is not on the page after Solve"
@@ -587,6 +592,20 @@ class PageArtifactTest {
             // leaves the member tool active, which is the state a frame is drawn in, and in that tool a tap on a member
             // already drawn must open its card and place nothing. It runs last and on a fresh page, so it cannot cost
             // the frames above it, and its frames carry their own names so they cannot be read as 13 or 14.
+            k.step("fresh page") {
+                // "A fresh page" has to be made, not assumed: the page autosaves its model and restores it in the
+                // ViewModel's init, so the portal this run built is already in `nodes` on the first frame of the next
+                // open, the start panel - drawn only at zero members - is never composed, and its placement button
+                // cannot be found by text or by tag. Entering the member tool from the tools sheet instead would test
+                // a different door from the one this step is about, and would hide the fact that a saved draft is what
+                // closed this one.
+                //
+                // The page is left first: the ViewModel that owns the autosave is cleared when its entry pops, and a
+                // clear that ran while it was still alive could be overwritten by its pending 600 ms autosave.
+                k.tap(k.R_("nav_design_hub"))
+                k.hideKeyboard()
+                k.clearSavedDraft()
+            }
             k.open("home_frame")
             k.hideKeyboard()
             k.settleForeground()
@@ -809,7 +828,7 @@ class PageArtifactTest {
         if (dxfButtonMissing(k, "03-drawing", button)) return
         val dxf = exportDxf(k, "03-drawing", button)
         if (dxf == null) {
-            k.failures += "DXF: no .dxf file appeared in the app documents folder"
+            k.failures += "DXF: no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s"
         } else {
             val s = DxfSummary.parse(dxf)
             k.write("03-drawing.txt",
@@ -1331,7 +1350,7 @@ class PageArtifactTest {
             if (dxfButtonMissing(k, "03-drawing", dxfButton)) return@step
             val dxf = exportDxf(k, "03-drawing", dxfButton)
             if (dxf == null) {
-                k.failures += "DXF: no .dxf file appeared in the app documents folder"
+                k.failures += "DXF: no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s"
             } else {
                 val st = DxfSummary.parse(dxf)
                 k.write("03-drawing.txt",
@@ -1447,6 +1466,12 @@ class PageArtifactTest {
     }
 
     /**
+     * The window the last DXF export actually waited, in milliseconds. The four call sites print it, so a failed export
+     * says how long it waited instead of naming no window at all.
+     */
+    private var lastDxfWaitMs = 0L
+
+    /**
      * Taps the page's DXF button and copies the file the app writes, as <name>.dxf.
      *
      * DxfQuickExport writes the file first and then opens the platform share sheet, so the file exists
@@ -1454,29 +1479,32 @@ class PageArtifactTest {
      * chooser and send are intercepted so the sheet never takes the foreground, and the foreground is
      * recovered anyway in case a device still shows it.
      */
-    private fun exportDxf(k: SampleKit, name: String, button: SemanticsMatcher, waitMs: Long = 60000): File? {
+    private fun exportDxf(k: SampleKit, name: String, button: SemanticsMatcher, waitMs: Long = SampleKit.EXPORT_WINDOW_MS): File? {
         val before = dxfFiles().keys
+        val startedAt = System.currentTimeMillis()
         val chooser = instrumentation.addMonitor(IntentFilter(Intent.ACTION_CHOOSER), null, true)
         val send = instrumentation.addMonitor(IntentFilter(Intent.ACTION_SEND), null, true)
         fun newest(): File? = dxfFiles().filterKeys { it !in before }.values
             .filter { it.length() > 100 }.maxByOrNull { it.lastModified() }
         try {
-            for (attempt in 1..2) {
-                if (attempt == 2) { k.settleForeground(); k.heal() }
-                k.tapClickable(button)
-                val deadline = System.currentTimeMillis() + waitMs / 2
-                while (System.currentTimeMillis() < deadline) {
-                    if (newest() != null) {
-                        android.os.SystemClock.sleep(1500)
-                        val written = newest() ?: return null
-                        val copy = File(k.out, name + ".dxf")
-                        written.copyTo(copy, overwrite = true)
-                        k.settleForeground()
-                        return copy
-                    }
-                    android.os.SystemClock.sleep(1000)
+            // One window, pressed once. This used to be two attempts of waitMs / 2 with heal() between them, and
+            // heal() presses Back when the app has a tree but no scrollable node - the state a result page is in - so
+            // the retry pressed Back while the first DXF was still being written. See SampleKit.EXPORT_WINDOW_MS.
+            k.tapClickable(button)
+            val deadline = System.currentTimeMillis() + waitMs
+            while (System.currentTimeMillis() < deadline) {
+                if (newest() != null) {
+                    android.os.SystemClock.sleep(1500)
+                    lastDxfWaitMs = System.currentTimeMillis() - startedAt
+                    val written = newest() ?: return null
+                    val copy = File(k.out, name + ".dxf")
+                    written.copyTo(copy, overwrite = true)
+                    k.settleForeground()
+                    return copy
                 }
+                android.os.SystemClock.sleep(1000)
             }
+            lastDxfWaitMs = System.currentTimeMillis() - startedAt
             return null
         } finally {
             instrumentation.removeMonitor(chooser)
