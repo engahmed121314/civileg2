@@ -477,7 +477,7 @@ fun StrapFootingResultCard(res: CalculatorEngine.StrapFootingResult) {
             // One decimal on both surfaces: the steps card already carries one, and a reaction is checked by hand to
             // 0.01 kN, so truncating the number the user reads made the summary disagree with its own arithmetic
             // (898 against 898.876 at 5.0 m). The engine's value is printed as computed.
-            ResultRow(stringResource(R.string.strap_reactions_label), "${"%.1f".format(res.reactions.first)}, ${"%.1f".format(res.reactions.second)} kN")
+            ResultRow(stringResource(R.string.strap_reactions_label), com.civileg.app.domain.calculations.utils.StrapFootingReactions.text(res))
             
             Spacer(Modifier.height(8.dp))
             

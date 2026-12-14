@@ -184,6 +184,9 @@ class StrapFootingViewModel @Inject constructor(
                     "Footing 2 Length" to String.format("%.0f", res.footing2.length) + " mm",
                     "Strap Width" to String.format("%.0f", res.strapBeamWidth) + " mm",
                     "Strap Depth" to String.format("%.0f", res.strapBeamDepth) + " mm",
+                    // The pair the card prints, from the same helper: the report showed every quantity the card showed
+                    // except the two reactions, which are the first thing a reader checks the arithmetic against.
+                    "Reactions (R1, R2)" to com.civileg.app.domain.calculations.utils.StrapFootingReactions.text(res),
                     "Concrete Volume" to String.format("%.3f", res.concreteVolume) + " m³",
                     "Steel Weight" to String.format("%.1f", res.steelWeight) + " kg - " + com.civileg.app.domain.calculations.base.StrapFootingSteelBasis.NOTE,
                     "Utilization" to String.format("%.0f", res.utilizationRatio * 100) + "%",
