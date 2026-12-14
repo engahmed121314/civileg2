@@ -1475,6 +1475,9 @@
     <string name="frame_export_pdf">Export PDF</string>
     <string name="frame_nodes_count">Nodes: %d</string>
     <string name="frame_add_node">Add Node</string>
+    <string name="frame_notice_duplicate_joint">Joint %1$d already sits at that point. Tap that joint to use it, or place this one somewhere else.</string>
+    <string name="frame_notice_zero_length_member">A member needs two joints at different points. Move one of them, or pick another joint.</string>
+    <string name="frame_canvas_no_extent">Every joint is at one point, so there is nothing to draw. Move a joint, or delete the extra joints and draw the frame again.</string>
     <string name="frame_no_nodes">No nodes defined</string>
     <string name="frame_add_or_template">Add nodes or use template</string>
     <string name="frame_support">Support</string>

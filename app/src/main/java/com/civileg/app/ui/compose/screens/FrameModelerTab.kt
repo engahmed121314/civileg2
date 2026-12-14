@@ -322,8 +322,9 @@ fun FrameModelerTab(
             }
             ModelerTool.Joint -> {
                 if (tap.nodeId == null) {
-                    val id = viewModel.addNode(tap.worldX, tap.worldY)
-                    viewModel.selectNode(id)
+                    // A joint on top of another joint is refused by the model, and the page says why; nothing is
+                    // selected when the tap created nothing.
+                    viewModel.addNode(tap.worldX, tap.worldY)?.let { viewModel.selectNode(it) }
                 } else {
                     viewModel.selectNode(tap.nodeId)
                 }
@@ -709,7 +710,7 @@ fun FrameModelerTab(
                         kotlin.math.hypot(x - startNode.x, y - startNode.y) > 1e-6
                     ) {
                         val endId = endNodeId ?: viewModel.addNode(x, y)
-                        if (endId != startNodeId) {
+                        if (endId != null && endId != startNodeId) {
                             val endNode = nodes.find { it.id == endId }
                             val isColumn = if (endNode != null) {
                                 abs(startNode.x - endNode.x) < 1e-6

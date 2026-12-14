@@ -1470,6 +1470,9 @@
     <string name="frame_export_pdf">تصدير PDF</string>
     <string name="frame_nodes_count">العقد: %d</string>
     <string name="frame_add_node">إضافة عقدة</string>
+    <string name="frame_notice_duplicate_joint">توجد عقدة رقم %1$d عند نفس النقطة. اضغط عليها لاستخدامها، أو ضع هذه العقدة في مكان آخر.</string>
+    <string name="frame_notice_zero_length_member">العضو يحتاج عقدتين في نقطتين مختلفتين. حرّك إحداهما، أو اختر عقدة أخرى.</string>
+    <string name="frame_canvas_no_extent">كل العقد في نقطة واحدة، فلا يوجد ما يُرسم. حرّك عقدة، أو احذف العقد الزائدة وارسم الإطار من جديد.</string>
     <string name="frame_no_nodes">لا توجد عقد</string>
     <string name="frame_add_or_template">أضف عقد أو استخدم قالب</string>
     <string name="frame_support">ركيزة</string>
