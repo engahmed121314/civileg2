@@ -6,12 +6,11 @@ import org.junit.Test
 /**
  * The fabricated bend diameter, pinned to the rows the codes state.
  *
- * ECP 203-2025 clause 4-2-5-1 and the footnote to its Table 4-7: D = 4 db for plain steel 240, D = 6 db for
- * 6 < db < 25, D = 8 db from 25 up. The boundary at 25 is pinned from both sides, because that is where the app
- * used to sit under the print: it read the 6 db row as "up to and including 25". The app's band above 36 mm and
- * its stirrup row come from SBC 304-CR-2018
- * Tables 25.3.1 and 25.3.2. Pinning all of them means a change to any row is a deliberate edit with a reason,
- * not a drift.
+ * The bracketed footnote printed under the frame of ECP 203-2025 Table 4-7: D = 4 db for plain steel 240,
+ * D = 6 db below 25 mm, D = 8 db from 25 mm up. The boundary at 25 is pinned from both sides, because that is
+ * where the app used to sit under the print: it read the 6 db row as "up to and including 25". The app's band
+ * above 36 mm and its stirrup row come from SBC 304-CR-2018 Tables 25.3.1 and 25.3.2. Pinning all of them means
+ * a change to any row is a deliberate edit with a reason, not a drift.
  */
 class BendDiameterTest {
 
@@ -32,8 +31,10 @@ class BendDiameterTest {
     }
 
     /**
-     * The 8 db row starts AT 25 mm. A 25 mm bar at 6 db is 150 mm, which is under the print; the print puts it
-     * in the 8 db row at 200 mm. Pinned from both sides of the boundary so the row cannot drift back.
+     * The 8 db row starts AT 25 mm as a conservative choice: the print's own operator at exactly 25 mm is not
+     * legible at the scan's 200 ppi, so the larger diameter is taken and the reason is stated here rather than
+     * claimed as the code's rule. At 6 db a 25 mm bar would be 150 mm against the 200 mm this row gives it.
+     * Pinned from both sides of the boundary so the row cannot drift back.
      */
     @Test
     fun theEightBarDiameterRowStartsAt25mm() {
