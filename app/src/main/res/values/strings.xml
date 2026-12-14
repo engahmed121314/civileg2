@@ -3762,6 +3762,7 @@
     <string name="stored_result_unreadable">The stored result could not be read.</string>
     <string name="stored_inputs_section">Saved inputs</string>
     <string name="stored_inputs_note">The values the design was computed from, as saved. Not recomputed.</string>
+    <string name="stored_inputs_unreadable">The saved inputs could not be read.</string>
     <string name="project_page_status_safe">Checks passed</string>
     <string name="project_page_status_failed">A listed check failed</string>
     <string name="project_page_type_combined_footing">Combined footing</string>

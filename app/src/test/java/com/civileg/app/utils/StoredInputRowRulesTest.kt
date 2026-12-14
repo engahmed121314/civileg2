@@ -69,5 +69,14 @@ class StoredInputRowRulesTest {
     @Test
     fun `a frame design shows no inputs here because its page restores them`() {
         assertTrue(storedInputRows(DesignType.FRAME_ANALYSIS, """{"frameSettings":{"span":6.0}}""").isEmpty())
+        assertEquals(SavedInputs.None, savedInputs(DesignType.FRAME_ANALYSIS, """{"frameSettings":{"span":6.0}}"""))
+    }
+
+    @Test
+    fun `nothing saved and something unreadable are not the same answer`() {
+        assertEquals("no block at all", SavedInputs.None, savedInputs(DesignType.SEISMIC, ""))
+        assertEquals("a blank block", SavedInputs.None, savedInputs(DesignType.SEISMIC, "   "))
+        // A block that is there and cannot be parsed is not "nothing saved": something was stored and is lost.
+        assertEquals(SavedInputs.Unreadable, savedInputs(DesignType.SEISMIC, "not json at all"))
     }
 }

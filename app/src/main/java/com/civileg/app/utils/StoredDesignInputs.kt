@@ -23,10 +23,34 @@ import com.civileg.app.db.DesignType
  * FRAME_ANALYSIS is left out on purpose: its settings block already has a reader, FrameAnalysisViewModel restores it
  * onto the frames page, and a second copy here would be a page duplicated.
  */
-internal fun storedInputRows(type: DesignType, inputData: String, maxRows: Int = 400): List<Pair<String, String>> {
-    if (type == DesignType.FRAME_ANALYSIS) return emptyList()
-    val rows = flattenStoredResultKeyed(inputData, maxRows) ?: return emptyList()
-    return rows.mapNotNull { (key, label, value) -> inputRowFor(type, key, label, value) }
+internal fun storedInputRows(type: DesignType, inputData: String, maxRows: Int = 400): List<Pair<String, String>> =
+    when (val saved = savedInputs(type, inputData, maxRows)) {
+        is SavedInputs.Rows -> saved.rows
+        SavedInputs.None, SavedInputs.Unreadable -> emptyList()
+    }
+
+/**
+ * What the row's input block turned out to be, because the three cases must not look the same on screen: a row with
+ * nothing saved and a row whose saved inputs cannot be read both render no rows, and an engineer who saved a design
+ * and then saw an empty section could not tell whether the inputs were never stored or were stored and lost.
+ */
+internal sealed interface SavedInputs {
+    /** Nothing was saved: no block, a blank one, or a page that keeps its own inputs (a frame design). */
+    data object None : SavedInputs
+
+    /** A block is there and cannot be read. Something was saved; it is not readable now. */
+    data object Unreadable : SavedInputs
+
+    data class Rows(val rows: List<Pair<String, String>>) : SavedInputs
+}
+
+/** The saved inputs of a design, classified. The rules for each row are in [inputRowFor]. */
+internal fun savedInputs(type: DesignType, inputData: String, maxRows: Int = 400): SavedInputs {
+    if (type == DesignType.FRAME_ANALYSIS) return SavedInputs.None
+    if (inputData.isBlank()) return SavedInputs.None
+    val rows = flattenStoredResultKeyed(inputData, maxRows) ?: return SavedInputs.Unreadable
+    val shown = rows.mapNotNull { (key, label, value) -> inputRowFor(type, key, label, value) }
+    return if (shown.isEmpty()) SavedInputs.None else SavedInputs.Rows(shown)
 }
 
 /**

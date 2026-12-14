@@ -19,7 +19,8 @@ import androidx.compose.ui.unit.dp
 import com.civileg.app.R
 import com.civileg.app.db.Design
 import com.civileg.app.utils.flattenStoredResult
-import com.civileg.app.utils.storedInputRows
+import com.civileg.app.utils.SavedInputs
+import com.civileg.app.utils.savedInputs
 import com.civileg.app.db.DesignAssessment
 import com.civileg.app.db.DesignType
 import com.civileg.app.db.assessment
@@ -255,9 +256,20 @@ fun StoredDesignScreen(design: Design?, onNavigateBack: () -> Unit) {
             // The inputs the result was computed from, from the same row. Absent, unreadable or a frame design renders
             // nothing at all: an empty table would read as a design computed from nothing.
             if (design != null) {
-                val inputRows = remember(design.id, design.inputData) {
-                    storedInputRows(design.type, design.inputData)
+                val savedInputs = remember(design.id, design.inputData) {
+                    savedInputs(design.type, design.inputData)
                 }
+                if (savedInputs is SavedInputs.Unreadable) {
+                    item {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        AppText(
+                            stringResource(R.string.stored_inputs_unreadable),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
+                val inputRows = (savedInputs as? SavedInputs.Rows)?.rows.orEmpty()
                 if (inputRows.isNotEmpty()) {
                     item {
                         Spacer(modifier = Modifier.height(12.dp))

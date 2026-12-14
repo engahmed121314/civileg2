@@ -34,7 +34,7 @@ class StoredInputRowsWalkTest {
 
     @Test
     fun `the saved inputs are shown with the page's qualifier and without the state word`() {
-        val rows = storedInputRows(DesignType.FOOTING, footingInputs).toMap()
+        val rows = (savedInputs(DesignType.FOOTING, footingInputs) as SavedInputs.Rows).rows.toMap()
         assertEquals("180.0", rows["Load (saved field: soilPressure)"])
         assertEquals("25.0", rows["Fcu"])
         assertEquals("cover", rows["Assessment Reasons [1] (saved basis)"])
@@ -42,15 +42,16 @@ class StoredInputRowsWalkTest {
     }
 
     @Test
-    fun `nothing saved shows nothing`() {
-        assertTrue(storedInputRows(DesignType.SEISMIC, "{}").isEmpty())
-        assertTrue(storedInputRows(DesignType.SEISMIC, "").isEmpty())
-        assertTrue(storedInputRows(DesignType.SEISMIC, "not json at all").isEmpty())
+    fun `nothing saved shows nothing, and a block that cannot be read says so`() {
+        assertEquals(SavedInputs.None, savedInputs(DesignType.SEISMIC, "{}"))
+        assertEquals(SavedInputs.None, savedInputs(DesignType.SEISMIC, ""))
+        assertEquals(SavedInputs.Unreadable, savedInputs(DesignType.SEISMIC, "not json at all"))
     }
 
     @Test
     fun `the rows are the saved bytes`() {
-        val rows = storedInputRows(DesignType.SEISMIC, """{"zone":0.15,"importance":1.2,"status":"FAIL"}""").toMap()
+        val rows = (savedInputs(DesignType.SEISMIC, """{"zone":0.15,"importance":1.2,"status":"FAIL"}""") as SavedInputs.Rows)
+            .rows.toMap()
         assertEquals("0.15", rows["Zone"])
         assertEquals("1.2", rows["Importance"])
         assertTrue("the seismic status is the page's state line, not an input row", rows.keys.none { it == "Status" })

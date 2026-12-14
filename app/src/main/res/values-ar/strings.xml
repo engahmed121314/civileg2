@@ -3766,6 +3766,7 @@
     <string name="stored_result_unreadable">تعذّرت قراءة النتيجة المحفوظة.</string>
     <string name="stored_inputs_section">المدخلات المحفوظة</string>
     <string name="stored_inputs_note">القيم التي حُسب عليها التصميم كما حُفظت. لم يُعد حسابها.</string>
+    <string name="stored_inputs_unreadable">تعذّرت قراءة المدخلات المحفوظة.</string>
     <string name="project_page_status_safe">اجتاز الفحوصات</string>
     <string name="project_page_status_failed">لم يجتز أحد الفحوصات</string>
     <string name="project_page_type_combined_footing">قاعدة مشتركة</string>
