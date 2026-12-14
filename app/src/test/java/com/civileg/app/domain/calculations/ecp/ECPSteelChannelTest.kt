@@ -16,11 +16,12 @@ import org.junit.Test
  *   (1,500 kN.m per pile of 4). The design moment is the entered head moment or the moment at the APPLIED
  *   lateral load, whichever is larger: 1,500 + 25 x (1.5 x 0.6 + 0.5 x 0.092593) = 1,523.657 kN.m, the
  *   entered moment governing. Hand calc of the shaft steel (ECP 3-2-1-2 case (ب) brace 1.0 at e/t 1.61):
- *     d = 600 - 75 - 20 = 505 mm, d' = 85 mm, lever arm 420 mm, Ag = 282,743 mm2
+ *     d' = 75 + 10 + 10 = 95 mm for the 20 mm bar the sizing pass assumes, d = 600 - 95 = 505 mm, lever arm 410 mm,
+ *     Ag = 282,743 mm2
  *     Mu = 1,523.657 x 1.6 = 2,437.85e6 N.mm
- *     concrete = 0.45 x 30 x 282,743 / 1.5 = 2,544,690 N;  concrete x lever/2 = 534.38e6 N.mm
- *     steel demand = 2,437.85e6 - 534.38e6 = 1,903.47e6 N.mm
- *     As = 1,903.47e6 / ((400/1.15) x 420) = 13,030 mm2 = 4.61% of Ag, over the 4% maximum (11,310 mm2)
+ *     concrete = 0.45 x 30 x 282,743 / 1.5 = 2,544,690 N;  concrete x lever/2 = 521.66e6 N.mm
+ *     steel demand = 2,437.85e6 - 521.66e6 = 1,916.19e6 N.mm
+ *     As = 1,916.19e6 / ((400/1.15) x 410) = 13,437 mm2 = 4.75% of Ag, over the 4% maximum (11,310 mm2)
  *   so the page is NOT SAFE and the required area is the demand, never clamped to 11,310.
  * Case B: D 1200 (same input) keeps the shaft at 2.72% and the page SAFE.
  * Case C: cap flexure. P 100000 kN, 4 piles at 3.0 m, fcu 25: K still exceeds K_bal at the 2500 mm limit, so
@@ -36,7 +37,7 @@ class ECPSteelChannelTest {
         assertFalse(r.isSafe)
         assertFalse(r.pileReinforcement.isSafe)
         assertTrue(r.pileReinforcement.requiredLongitudinalArea > 0.04 * ag)
-        assertEquals(13030.0, r.pileReinforcement.requiredLongitudinalArea, 50.0)
+        assertEquals(13436.7, r.pileReinforcement.requiredLongitudinalArea, 1.0)
         assertTrue(r.warnings.any { it.contains("cannot be reinforced within the limit") })
     }
 
