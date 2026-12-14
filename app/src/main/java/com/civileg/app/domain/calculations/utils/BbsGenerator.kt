@@ -972,7 +972,9 @@ object BbsGenerator {
         columnDepthMm: Double = 0.0,
         @Suppress("UNUSED_PARAMETER") hasDrop: Boolean = false,
         sourceSupported: Boolean = true,
-        lapContext: SlabBarDetailing.CodeContext? = null
+        lapContext: SlabBarDetailing.CodeContext? = null,
+        /** Slab thickness, mm: with [coverMm] it gives the stud length. 0 = no stud length, so no stud row. */
+        slabThicknessMm: Double = 0.0
     ): List<BbsEntry> {
         if (!sourceSupported) return emptyList()
         InputGuard.notBlank("memberMark", mark)
@@ -980,7 +982,7 @@ object BbsGenerator {
         InputGuard.positive("panelWidth", lyMm)
         InputGuard.inRange("cover", coverMm, 10.0, 75.0)
         if (columnWidthMm <= 0.0 || columnDepthMm <= 0.0) return emptyList()
-        return FlatSlabDetailing.layout(result, lxMm, lyMm, coverMm, columnWidthMm, columnDepthMm, lapContext)
+        val bars = FlatSlabDetailing.layout(result, lxMm, lyMm, coverMm, columnWidthMm, columnDepthMm, lapContext)
             .bars.flatMap { bar ->
                 bar.pieces.map { piece ->
                     BbsEntry(
@@ -991,6 +993,18 @@ object BbsGenerator {
                     )
                 }
             }
+        // The punching studs the sheet draws are steel and belong in the schedule and the weight: a schedule that
+        // lists them and leaves them out of the total under-reports a quantity that gets priced. The engine designs
+        // no stud length, so the length is the slab thickness between covers and the schedule note states the formula
+        // and what it leaves out. No derivable length, no row - never a default length.
+        val studs = result.punchingReinforcement
+        val studLength = FlatSlabStuds.lengthMm(result, slabThicknessMm, coverMm)
+        if (studs == null || studLength == null) return bars
+        return bars + BbsEntry(
+            memberMark = mark, barMark = "S1", diameter = studs.diameter, shapeCode = 0, count = studs.bars,
+            lengthA = studLength, totalLengthPerBar = studLength,
+            totalWeightKg = studs.bars * SlabBarDetailing.weightKg(studs.diameter, studLength)
+        )
     }
 
     /** What the flat slab schedule does not cover. Shown under the schedule; a non-empty list is not a withheld quantity. */
@@ -998,7 +1012,9 @@ object BbsGenerator {
         hasDrop: Boolean,
         columnKnown: Boolean,
         sourceSupported: Boolean = true,
-        lapsApplied: Boolean = false
+        lapsApplied: Boolean = false,
+        /** The stud-length note when the schedule carries stud steel, in the language the page is showing. */
+        studNote: String? = null
     ): List<String> {
         if (!sourceSupported) return listOf(fsT("جميع القضبان: أطوال الشكل 7-4 من ECP 203-2025 فقط؛ قواعد قطع القضبان والتثبيت في SBC 304-CR-18 (8.7.4, 25.4) غير مُنفَّذة", "All bars: the lengths are ECP 203-2025 Figure 7-4 only; the SBC 304-CR-18 bar cut-off and anchorage rules (8.7.4, 25.4) are not implemented"))
         val out = mutableListOf(
@@ -1010,6 +1026,7 @@ object BbsGenerator {
             else
                 fsT("لا وصلات في الأوزان: حد طول السيخ 12 م وأطوال الوصلات غير مطبقين (مقاومة الخرسانة والحديد غير معروفة)", "No laps in the weights: the 12 m stock limit and the splice lengths are not applied (concrete and steel grades were not supplied)")
         )
+        if (!studNote.isNullOrBlank()) out.add(studNote)
         if (!columnKnown) out.add(fsT("القضبان العلوية فوق العمود: أبعاد العمود غير معلومة", "Top bars over the column: column size unknown"))
         return out
     }

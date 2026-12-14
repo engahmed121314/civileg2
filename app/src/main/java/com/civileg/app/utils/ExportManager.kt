@@ -171,6 +171,9 @@ class ExportManager(private val context: Context) {
         /** The validator's findings on this result, in English, contradictions first - the same list the page's
          *  card draws. Printed in its own section so the PDF never differs from the screen. */
         designWarnings: List<String> = emptyList(),
+        /** The end connection's own notes, the same list the member card prints under the connection verdict.
+         *  English only, like the rest of the report; the caller applies the page rule so paper and screen agree. */
+        connectionNotes: List<String> = emptyList(),
         boqRows: List<ProfessionalEnglishPdfReporter.BoqRow> = emptyList(),
         outputPath: String,
         openPdfOnComplete: Boolean = false,
@@ -198,6 +201,7 @@ class ExportManager(private val context: Context) {
                 inputWarnings = inputWarnings,
                 designNotes = designNotes,
                 designWarnings = designWarnings,
+                connectionNotes = connectionNotes,
                 incompleteReview = incompleteReview,
                 includeDiagnosticDrawing=includeDiagnosticDrawing,
                 assessmentPending = assessmentPending,

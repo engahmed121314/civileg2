@@ -76,6 +76,7 @@ import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
 import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
+import com.civileg.app.ui.compose.components.EngineWarningsCard
 import com.civileg.app.ui.compose.components.ValidationWarningsCard
 import com.civileg.app.ui.components.AppTextBlock
 import com.civileg.app.ui.components.AppTextRole
@@ -85,6 +86,7 @@ import com.civileg.app.ui.compose.components.drawings.ProfessionalSteelDrawing
 import com.civileg.app.ui.compose.components.drawings.ProfessionalWarehouseDrawing
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.utils.ComposeDrawingCaptureUtil
+import com.civileg.app.utils.ConnectionReportNotes
 import com.civileg.app.utils.captureToAndroidBitmap
 import com.civileg.app.viewmodel.SteelViewModel
 import com.github.mikephil.charting.charts.PieChart
@@ -2053,20 +2055,22 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                             ResultRow(stringResource(R.string.steel_block_shear_utilization), "${(bs.utilizationRatio * 100).toInt()}%")
                         }
 
-                        // Warnings
-                        if (res.warnings.isNotEmpty()) {
+                        // Warnings - the engine composes both languages and the page shows the one it is in.
+                        val shownWarnings = if (LocaleHelper.isArabic()) res.warnings else res.warningsEn.ifEmpty { res.warnings }
+                        if (shownWarnings.isNotEmpty()) {
                             Spacer(modifier = Modifier.height(8.dp))
                             AppText(stringResource(R.string.steel_warnings), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, color = Color(0xFFF57C00))
-                            res.warnings.forEach { warning ->
+                            shownWarnings.forEach { warning ->
                                 AppTextBlock(warning, fontSize = AppFontSize.Caption, color = Color(0xFFF57C00), modifier = Modifier.padding(top = 2.dp))
                             }
                         }
 
                         // Code notes
-                        if (res.codeNotes.isNotEmpty()) {
+                        val shownNotes = if (LocaleHelper.isArabic()) res.codeNotes else res.codeNotesEn.ifEmpty { res.codeNotes }
+                        if (shownNotes.isNotEmpty()) {
                             Spacer(modifier = Modifier.height(8.dp))
                             AppText(stringResource(R.string.steel_code_notes), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.primary)
-                            res.codeNotes.forEach { note ->
+                            shownNotes.forEach { note ->
                                 AppTextBlock(note, fontSize = AppFontSize.Caption, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 2.dp))
                             }
                         }
@@ -2159,23 +2163,25 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                         if (!res.sizeBelowMinimum) {
                             ResultRow(stringResource(R.string.steel_weld_capacity), "${String.format("%.1f", res.capacity)} kN")
                         }
-                        ResultRow(stringResource(R.string.steel_weld_throat_area), "${String.format("%.1f", res.throatArea)} مم²")
+                        ResultRow(stringResource(R.string.steel_weld_throat_area), "${String.format("%.1f", res.throatArea)} ${LocaleHelper.text("مم²", "mm²")}")
                         ResultRow(stringResource(R.string.steel_weld_electrode), res.electrodeType.displayName)
 
-                        // Warnings
-                        if (res.warnings.isNotEmpty()) {
+                        // Warnings - the engine composes both languages and the page shows the one it is in.
+                        val shownWarnings = if (LocaleHelper.isArabic()) res.warnings else res.warningsEn.ifEmpty { res.warnings }
+                        if (shownWarnings.isNotEmpty()) {
                             Spacer(modifier = Modifier.height(8.dp))
                             AppText(stringResource(R.string.steel_warnings), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, color = Color(0xFFF57C00))
-                            res.warnings.forEach { warning ->
+                            shownWarnings.forEach { warning ->
                                 AppTextBlock(warning, fontSize = AppFontSize.Caption, color = Color(0xFFF57C00), modifier = Modifier.padding(top = 2.dp))
                             }
                         }
 
                         // Code notes
-                        if (res.codeNotes.isNotEmpty()) {
+                        val shownNotes = if (LocaleHelper.isArabic()) res.codeNotes else res.codeNotesEn.ifEmpty { res.codeNotes }
+                        if (shownNotes.isNotEmpty()) {
                             Spacer(modifier = Modifier.height(8.dp))
                             AppText(stringResource(R.string.steel_code_notes), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.primary)
-                            res.codeNotes.forEach { note ->
+                            shownNotes.forEach { note ->
                                 AppTextBlock(note, fontSize = AppFontSize.Caption, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 2.dp))
                             }
                         }
@@ -2185,9 +2191,9 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                         AppText(stringResource(R.string.steel_calculation_formulas), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.secondary)
                         if (selectedCode == DesignCode.ECP) {
                             // ECP 205 LRFD chapter 9: Eq 9.7 with the effective length of 9.6.4.2, not the AISC J2 form.
-                            FormulaText("Eq 9.7: Ruw = 0.7 s (0.4 Fu) لكل مم طول لحام")
-                            FormulaText("9.6.4.2: الطول الفعال = الطول الكلي − 2 s = ${String.format("%.0f", res.weldLength)} مم")
-                            FormulaText("مساحة الحلق الفعالة = 0.7 s × الطول الفعال = ${String.format("%.1f", res.throatArea)} مم²")
+                            FormulaText(LocaleHelper.text("Eq 9.7: Ruw = 0.7 s (0.4 Fu) لكل مم طول لحام", "Eq 9.7: Ruw = 0.7 s (0.4 Fu) per mm of weld length"))
+                            FormulaText(LocaleHelper.text("9.6.4.2: الطول الفعال = الطول الكلي − 2 s = ${String.format("%.0f", res.weldLength)} مم", "9.6.4.2: effective length = overall length − 2 s = ${String.format("%.0f", res.weldLength)} mm"))
+                            FormulaText(LocaleHelper.text("مساحة الحلق الفعالة = 0.7 s × الطول الفعال = ${String.format("%.1f", res.throatArea)} مم²", "effective throat area = 0.7 s × effective length = ${String.format("%.1f", res.throatArea)} mm²"))
                         } else {
                             val throat = 0.707 * res.weldSize
                             FormulaText("φRn = φ × Fw × Aw = 0.75 × Fw × throat × length")
@@ -2939,6 +2945,27 @@ fun SteelResultCard(res: SteelMemberResult) {
                 stringResource(R.string.status),
                 stringResource(if (res.isSafe) R.string.steel_status_safe else R.string.steel_status_unsafe)
             )
+
+            // The end connection the engine designed is part of this result: it is what the drawing below shows, and a
+            // connection that cannot carry the end force is a member that cannot. Its verdict and its own notes were
+            // composed by the engine and read by nothing, so a failed connection reached the drawing and stopped there.
+            res.connectionDesign?.let { conn ->
+                Spacer(modifier = Modifier.height(4.dp))
+                ResultRow(
+                    stringResource(R.string.steel_connection_design),
+                    ConnectionReportNotes.verdict(
+                        conn.capacity,
+                        conn.appliedForce,
+                        conn.isSafe,
+                        stringResource(R.string.steel_status_safe),
+                        stringResource(R.string.steel_status_unsafe)
+                    )
+                )
+                // One language per page, through the same rule the report uses, so the card and the PDF cannot diverge.
+                EngineWarningsCard(
+                    ConnectionReportNotes.forPage(conn.warnings, conn.warningsEn, LocaleHelper.isArabic())
+                )
+            }
         }
     }
 }

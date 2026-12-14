@@ -409,7 +409,15 @@ class ECPAdvancedSlab {
         }
         val vu = qu * (panelAreaM2 - insideAreaM2)                  // kN, panel less the load inside the perimeter
         val bo = 4.0 * (slab.dropPanelSize + dOut)                  // mm, d/2 outside the drop edge
-        val capacity = 0.316 * sqrt(fcu / 1.5)                      // MPa, same expression as the column section
+        // Eq 4-46-a/b/c with lambda_s and the 1.70 ceiling, from the shared helper - the same call the column section
+        // above makes. The bare 0.316 sqrt(fcu/gc) was the (c) term alone: it carried no ceiling (1.824 against 1.70 at
+        // fcu 50) and it skipped the (a) term entirely, which is the one that governs when the loaded area is large
+        // against the perimeter, as a drop panel's is. The loaded area at this section is the drop panel, so its side
+        // is the drop size; panel position is not an input on this page, so the helper's interior default is used.
+        val capacity = ECP2025ConcreteShear.punchingQcup(
+            fcu = fcu, d = dOut, b0 = bo,
+            sideA = slab.dropPanelSize, sideB = slab.dropPanelSize
+        )                                                            // MPa
         val vc = capacity * bo * dOut / 1000.0                      // kN
         val util = if (vc > 0.0) vu / vc else Double.POSITIVE_INFINITY
         val isSafe = vu <= vc

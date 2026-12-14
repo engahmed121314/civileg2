@@ -1,5 +1,9 @@
 package com.civileg.app.utils
 
+import com.civileg.app.domain.calculations.utils.RaftFoundationEngine
+import com.civileg.app.domain.calculations.utils.RaftTakeoff
+import com.civileg.app.domain.entities.DesignCode
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -23,6 +27,20 @@ class RaftSheetTest {
         ElementDxfDrawings.raftSheet("RAFT", 6000.0, 3000.0, 600.0, 50.0, cols, bands(), listOf("note one"))
     )
 
+    /** Every text the sheet carries, in the order it writes them: the group-1 value of each TEXT entity, joined by a
+     *  space. notes() wraps a long line into several TEXT entities at spaces and never cuts one, so a sentence is whole
+     *  in the sheet only once those entities are read back in the order the sheet wrote them. */
+    private fun sheetText(dxf: String): String {
+        val lines = dxf.lines()
+        val out = StringBuilder()
+        var i = 0
+        while (i + 1 < lines.size) {
+            if (lines[i] == "1") out.append(lines[i + 1]).append(' ')
+            i += 2
+        }
+        return out.toString()
+    }
+
     @Test fun planCarriesColumnsSpacingCalloutsAndChainDimensions() {
         val d = sheet()
         assertTrue(d.contains("C1") && d.contains("C2"))
@@ -32,6 +50,53 @@ class RaftSheetTest {
         // Column position chains: x 0-1000-5000-6000, y 0-1500-3000.
         assertTrue(d.contains("1000") && d.contains("4000") && d.contains("1500"))
         assertTrue(d.contains("note one"))
+    }
+
+    /** The raft the sheet is drawn for, carried only as far as the cut of one bar: the stock length and the code lap rule. */
+    private fun raftInput(stockMm: Double?) = RaftFoundationEngine.Input(
+        raftWidthMm = 6000.0, raftLengthMm = 3000.0, thicknessMm = 600.0,
+        columns = listOf(
+            RaftFoundationEngine.Column(1000.0, 1500.0, 400.0, 400.0, 1200.0, 800.0),
+            RaftFoundationEngine.Column(5000.0, 1500.0, 400.0, 400.0, 1200.0, 800.0)
+        ),
+        soilAllowableKpa = 150.0, fcu = 25.0, fy = 360.0, code = DesignCode.ECP, coverMm = 50.0,
+        esoilMpa = 5.0, stockLengthMm = stockMm
+    )
+
+    @Test fun aBarLongerThanTheStockIsDrawnAsItsPiecesWithTheSchedulesStockLine() {
+        val input = raftInput(2000.0)
+        val d = DxfExporter().renderToString(
+            ElementDxfDrawings.raftSheet("RAFT", 6000.0, 3000.0, 600.0, 50.0, cols, bands(), listOf("note one"),
+                cutOf = { len, dia -> RaftTakeoff.barCut(len, dia, input) })
+        )
+        // 5900 mm of T16 over a 2000 mm stock is 3 pieces with a lap at each of the 2 joints, cut 7893.7 = 5900 + 2 x 996.8.
+        // The four numbers below are what RaftTakeoff.barCut returns for this raft, not hand arithmetic: the test pins them.
+        val cut = RaftTakeoff.barCut(5900.0, 16.0, input)!!
+        assertEquals(3, cut.pieces)
+        assertEquals(listOf(2000.0, 4000.0), cut.jointsMm)
+        assertEquals(996.8, cut.lapMm, 0.05)
+        assertEquals(7893.7, cut.cutLengthMm, 0.05)
+        // The drawing states the same cut the schedule prices, in the panel and in the note.
+        assertTrue(d.contains("STOCK 2000 mm: 3 pieces each, 2 LAP x 996.8 mm, cut 7893.7 mm"))
+        assertTrue(d.contains("LAP 996.8"))
+        // The note reaches the sheet whole. notes() wraps a long line into two or three TEXT entities at spaces and
+        // never cuts one, so the sentence is read back out of the entities in the order the sheet wrote them and joined:
+        // a note that lost its middle, or one that stopped at the wrap, cannot pass this, and the check does not depend
+        // on the sheet's wrap column, which moves with the plot scale.
+        val note = "Bars longer than the stock are cut into 3 pieces of 2000 mm with 2 laps of 996.8 mm, " +
+            "cut length 7893.7 mm including the laps; the joints are marked on the sections and the plan."
+        val texts = sheetText(d)
+        assertTrue("the note is on the sheet and reads: $texts", texts.contains(note))
+        // The Y bands' 2900 mm bars fit the 2000 stock twice, so they carry one joint and a shorter cut.
+        assertTrue(d.contains("STOCK 2000 mm: 2 pieces each, 1 LAP x 996.8 mm, cut 3896.8 mm"))
+    }
+
+    @Test fun withoutACutNothingAboutTheStockIsDrawn() {
+        // No cut passed (no stock length entered, or no lap rule for the code): the sheet is the one it was before the splice
+        // work, and it must not print a stock line or a joint it cannot state.
+        val d = sheet()
+        assertTrue(!d.contains("STOCK"))
+        assertTrue(!d.contains("LAP "))
     }
 
     @Test fun bothDirectionSectionsAndTheDetailingPanelAreDrawn() {

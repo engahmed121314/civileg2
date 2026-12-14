@@ -47,7 +47,9 @@ data class BoltDesignResult(
     val gaugeDistance: Double,        // المسافة عرضية بين صفوف المسامير (مم)
     val blockShearCheck: BlockShearResult?, // نتيجة فحص القص الكتلي
     val warnings: List<String>,       // تحذيرات التصميم
-    val codeNotes: List<String>       // ملاحظات الكود
+    val codeNotes: List<String>,      // ملاحظات الكود
+    val warningsEn: List<String> = emptyList(),
+    val codeNotesEn: List<String> = emptyList()
 )
 
 /**
@@ -65,6 +67,10 @@ data class WeldDesignResult(
     val utilizationRatio: Double,     // نسبة الإجهاد المستخدم
     val warnings: List<String>,       // تحذيرات التصميم
     val codeNotes: List<String>,      // ملاحظات الكود
+    /** English twin of [warnings]: one entry per warning, at the same position. The page and the sheet read this. */
+    val warningsEn: List<String> = emptyList(),
+    /** English twin of [codeNotes]: one entry per note, at the same position. */
+    val codeNotesEn: List<String> = emptyList(),
     // Table 9.6: the leg is below the minimum for the thicker part joined. A weld that small is not a
     // permitted weld, so no capacity is printed beside the refusal.
     val sizeBelowMinimum: Boolean = false,
@@ -664,7 +670,9 @@ class SteelConnectionDesign {
     ): BoltDesignResult {
         // قائمة التحذيرات وملاحظات الكود
         val warnings = mutableListOf<String>()
+        val warningsEn = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
+        val codeNotesEn = mutableListOf<String>()
 
         // ===================== التحقق من المسافات =====================
 
@@ -679,23 +687,30 @@ class SteelConnectionDesign {
         // التحقق من المسافة من الحافة - AISC J3.4 / ECP 205 جدول (5.1)
         if (finalEdgeDistance < minEdgeDist) {
             warnings.add("⚠️ المسافة من الحافة (${finalEdgeDistance.toInt()} مم) أقل من الحد الأدنى (${minEdgeDist.toInt()} مم) حسب AISC J3.4")
+            warningsEn.add("⚠️ Edge distance (${finalEdgeDistance.toInt()} mm) is below the minimum (${minEdgeDist.toInt()} mm) per AISC J3.4")
         }
 
         // التحقق من المسافة بين المسامير - AISC J3.3 / ECP 205-5.2
         if (finalSpacing < minSpacing) {
             warnings.add("⚠️ المسافة بين المسامير (${finalSpacing.toInt()} مم) أقل من الحد الأدنى (3×Ø = ${minSpacing.toInt()} مم) حسب AISC J3.3")
+            warningsEn.add("⚠️ Bolt spacing (${finalSpacing.toInt()} mm) is below the minimum (3×Ø = ${minSpacing.toInt()} mm) per AISC J3.3")
         }
 
         // المسافة العظمى بين المسامير = 24 × سمك أرفع جزء متصل أو 305 مم
         val maxSpacing = min(24.0 * plateThickness, 305.0)
         if (finalSpacing > maxSpacing) {
             warnings.add("⚠️ المسافة بين المسامير (${finalSpacing.toInt()} مم) تتجاوز الحد الأقصى (${maxSpacing.toInt()} مم) حسب AISC J3.5")
+            warningsEn.add("⚠️ Bolt spacing (${finalSpacing.toInt()} mm) exceeds the maximum (${maxSpacing.toInt()} mm) per AISC J3.5")
         }
 
         codeNotes.add(CodeReference.ECP.STEEL_BOLTED_CONNECTION)
+        codeNotesEn.add(CodeReference.ECP.STEEL_BOLTED_CONNECTION)
         codeNotes.add("📌 AISC 360-J3.4: المسافة الدنيا من الحافة = ${minEdgeDist.toInt()} مم")
+        codeNotesEn.add("📌 AISC 360-J3.4: minimum edge distance = ${minEdgeDist.toInt()} mm")
         codeNotes.add("📌 AISC 360-J3.3: المسافة الدنيا بين المسامير = 3×Ø = ${minSpacing.toInt()} مم")
+        codeNotesEn.add("📌 AISC 360-J3.3: minimum bolt spacing = 3×Ø = ${minSpacing.toInt()} mm")
         codeNotes.add("📌 AISC 360-J3.5: المسافة القصوى = min(24t, 305) = ${maxSpacing.toInt()} مم")
+        codeNotesEn.add("📌 AISC 360-J3.5: maximum spacing = min(24t, 305) = ${maxSpacing.toInt()} mm")
 
         // ===================== حساب مقاومة القص =====================
 
@@ -706,6 +721,7 @@ class SteelConnectionDesign {
             isDoubleShear = isDoubleShear
         )
         codeNotes.add("📌 AISC 360-16 Table J3.2 (adopted basis): مقاومة القص = φ × Fnv × Ab = 0.75 × ${getBoltShearStress(boltGrade).toInt()} × ${getBoltArea(boltDiameter).toInt()} = ${(shearCapacity * 1000).toInt()} N${if (isDoubleShear) " × 2 (قص مزدوج)" else ""}")
+        codeNotesEn.add("📌 AISC 360-16 Table J3.2 (adopted basis): shear capacity = φ × Fnv × Ab = 0.75 × ${getBoltShearStress(boltGrade).toInt()} × ${getBoltArea(boltDiameter).toInt()} = ${(shearCapacity * 1000).toInt()} N${if (isDoubleShear) " × 2 (double shear)" else ""}")
 
         // ===================== حساب مقاومة التحمل =====================
 
@@ -718,6 +734,7 @@ class SteelConnectionDesign {
             spacing = finalSpacing
         )
         codeNotes.add("📌 AISC 360-J3.10: مقاومة التحمل = φ × min(1.2×Lc×t×Fu, 2.4×d×t×Fu) = ${(bearingCapacity * 1000).toInt()} N")
+        codeNotesEn.add("📌 AISC 360-J3.10: bearing capacity = φ × min(1.2×Lc×t×Fu, 2.4×d×t×Fu) = ${(bearingCapacity * 1000).toInt()} N")
 
         // ===================== حساب مقاومة الشد =====================
 
@@ -727,6 +744,7 @@ class SteelConnectionDesign {
             boltDiameter = boltDiameter
         )
         codeNotes.add("📌 AISC 360-16 Table J3.2 (adopted basis): مقاومة الشد = φ × Fnt × Ab = 0.75 × ${getBoltTensionStress(boltGrade).toInt()} × ${getBoltArea(boltDiameter).toInt()} = ${(tensionCapacity * 1000).toInt()} N")
+        codeNotesEn.add("📌 AISC 360-16 Table J3.2 (adopted basis): tension capacity = φ × Fnt × Ab = 0.75 × ${getBoltTensionStress(boltGrade).toInt()} × ${getBoltArea(boltDiameter).toInt()} = ${(tensionCapacity * 1000).toInt()} N")
 
         // ===================== فحص حسب نوع الوصلة =====================
 
@@ -743,6 +761,7 @@ class SteelConnectionDesign {
                     isSafe = utilizationRatio <= 1.0
                 }
                 codeNotes.add("📌 AISC 360-J3: وصلة تحمل - المقاومة الحاكمة = min(القص، التحمل) = ${controllingCapacity * 1000} N/مسمار")
+                codeNotesEn.add("📌 AISC 360-J3: bearing connection - governing capacity = min(shear, bearing) = ${controllingCapacity * 1000} N/bolt")
             }
 
             BoltConnectionType.SLIP_CRITICAL -> {
@@ -759,6 +778,7 @@ class SteelConnectionDesign {
                     isSafe = utilizationRatio <= 1.0
                 }
                 codeNotes.add("📌 AISC 360-J3.8: وصلة انزلاقية - مقاومة الانزلاق = φ × μ × Du × Ns × Tb = ${slipCapacity * 1000} N/مسمار")
+                codeNotesEn.add("📌 AISC 360-J3.8: slip-critical connection - slip resistance = φ × μ × Du × Ns × Tb = ${slipCapacity * 1000} N/bolt")
             }
 
             BoltConnectionType.TENSION -> {
@@ -769,6 +789,7 @@ class SteelConnectionDesign {
                     isSafe = utilizationRatio <= 1.0
                 }
                 codeNotes.add("📌 AISC 360-J3.5: وصلة شد - المقاومة = ${tensionCapacity * 1000} N/مسمار")
+                codeNotesEn.add("📌 AISC 360-J3.5: tension connection - capacity = ${tensionCapacity * 1000} N/bolt")
             }
 
             BoltConnectionType.COMBINED -> {
@@ -783,6 +804,7 @@ class SteelConnectionDesign {
                 utilizationRatio = interactionRatio
                 controllingCapacity = minOf(shearCapacity, tensionCapacity, bearingCapacity)
                 codeNotes.add("📌 AISC 360-J3.7: معادلة التفاعل = (Vu/φVn)² + (Tu/φTn)² = $interactionRatio ≤ 1.0")
+                codeNotesEn.add("📌 AISC 360-J3.7: interaction equation = (Vu/φVn)² + (Tu/φTn)² = $interactionRatio ≤ 1.0")
 
                 // تعديل مقاومة الشد عند وجود قص مشترك - AISC J3.7
                 if (appliedShear > 0 && shearCapacity > 0) {
@@ -794,6 +816,7 @@ class SteelConnectionDesign {
                         val ftModified = getBoltTensionStress(boltGrade) * (1.0 - fv / fn)
                         tensionCapacity = PHI_BEARING_CONNECTION * ftModified * getBoltArea(boltDiameter) / 1000.0
                         codeNotes.add("📌 AISC 360-J3.7: مقاومة الشد المعدلة = Ft' = Ft × (1 - fv/Fn) = ${ftModified.toInt()} MPa")
+                        codeNotesEn.add("📌 AISC 360-J3.7: modified tension capacity = Ft' = Ft × (1 - fv/Fn) = ${ftModified.toInt()} MPa")
                     }
                 }
             }
@@ -824,23 +847,28 @@ class SteelConnectionDesign {
 
                 if (!bsResult.isSafe) {
                     warnings.add("⚠️ فحص القص الكتلي غير مُطابق - نسبة الاستخدام = ${"%.2f".format(blockShearUtilization)} > 1.0 (AISC J4.3)")
+                    warningsEn.add("⚠️ Block shear check does not pass - utilization ratio = ${"%.2f".format(blockShearUtilization)} > 1.0 (AISC J4.3)")
                 }
             }
 
             codeNotes.add(CodeReference.ECP.STEEL_BLOCK_SHEAR)
+            codeNotesEn.add(CodeReference.ECP.STEEL_BLOCK_SHEAR)
             codeNotes.add("📌 AISC 360-J4.3: مقاومة القص الكتلي = φ × [0.6×Fu×Anv + Ubs×Fu×Ant] = ${(blockShearResult.capacity * 1000).toInt()} N")
+            codeNotesEn.add("📌 AISC 360-J4.3: block shear capacity = φ × [0.6×Fu×Anv + Ubs×Fu×Ant] = ${(blockShearResult.capacity * 1000).toInt()} N")
         }
 
         // ===================== التحقق من عدد المسامير =====================
 
         if (numberOfBolts < 1) {
             warnings.add("⚠️ عدد المسامير يجب أن يكون 1 على الأقل")
+            warningsEn.add("⚠️ Bolt count must be at least 1")
         }
 
         // التحقق من المسافة العرضية للأنماط متعددة الصفوف
         if (boltPattern == BoltPattern.DOUBLE_ROW || boltPattern == BoltPattern.GRID) {
             if (gaugeDistance < minSpacing) {
                 warnings.add("⚠️ المسافة العرضية (${gaugeDistance.toInt()} مم) أقل من الحد الأدنى (${minSpacing.toInt()} مم)")
+                warningsEn.add("⚠️ Gauge distance (${gaugeDistance.toInt()} mm) is below the minimum (${minSpacing.toInt()} mm)")
             }
         }
 
@@ -848,10 +876,12 @@ class SteelConnectionDesign {
 
         if (!isSafe) {
             warnings.add("⚠️ الوصلة المساميرية غير آمنة - نسبة الاستخدام = ${"%.2f".format(utilizationRatio)} > 1.0")
+            warningsEn.add("⚠️ Bolted connection is unsafe - utilization ratio = ${"%.2f".format(utilizationRatio)} > 1.0")
         }
 
         if (utilizationRatio > 0.9 && utilizationRatio <= 1.0) {
             warnings.add("⚡ نسبة الاستخدام عالية (${"%.2f".format(utilizationRatio)}) - يُنصح بزيادة عدد المسامير أو قطرها")
+            warningsEn.add("⚡ Utilization ratio is high (${"%.2f".format(utilizationRatio)}) - more bolts or a larger diameter are recommended")
         }
 
         return BoltDesignResult(
@@ -870,7 +900,9 @@ class SteelConnectionDesign {
             gaugeDistance = gaugeDistance,
             blockShearCheck = blockShearResult,
             warnings = warnings,
-            codeNotes = codeNotes
+            warningsEn = warningsEn,
+            codeNotes = codeNotes,
+            codeNotesEn = codeNotesEn
         )
     }
 
@@ -984,12 +1016,16 @@ class SteelConnectionDesign {
         InputGuard.positive("weldLength", weldLength)
         InputGuard.notNull("electrodeType", electrodeType)
 
-        // قائمة التحذيرات وملاحظات الكود
+        // قائمة التحذيرات وملاحظات الكود — both languages composed here, one entry each, so the page can show
+        // the language it is in and the sheet can print English. The two lists stay index-parallel.
         val warnings = mutableListOf<String>()
+        val warningsEn = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
+        val codeNotesEn = mutableListOf<String>()
 
         if (weldType != WeldType.FILLET) {
             warnings.add("⚠️ هذا الفحص مُصمم للحام التفريغي (Fillet Weld) فقط - لحامات أخرى تتطلب فحوصات مختلفة")
+            warningsEn.add("⚠️ This check is written for a fillet weld only - other weld types need different checks")
         }
 
         // ===================== التحقق من حجم اللحام =====================
@@ -998,16 +1034,20 @@ class SteelConnectionDesign {
         val minWeldSize = getMinFilletWeldSize(plateThickness)
         if (weldSize < minWeldSize) {
             warnings.add("⚠️ حجم اللحام (${weldSize.toInt()} مم) أقل من الحد الأدنى (${minWeldSize.toInt()} مم) حسب AISC Table J2.4")
+            warningsEn.add("⚠️ Weld size (${weldSize.toInt()} mm) is below the minimum (${minWeldSize.toInt()} mm) per AISC Table J2.4")
         }
 
         // الحجم الأقصى لللحام التفريغي - AISC J2.2b
         val maxWeldSize = getMaxFilletWeldSize(plateThickness, isEdgeWeld)
         if (weldSize > maxWeldSize) {
             warnings.add("⚠️ حجم اللحام (${weldSize.toInt()} مم) يتجاوز الحد الأقصى (${maxWeldSize.toInt()} مم) حسب AISC J2.2b")
+            warningsEn.add("⚠️ Weld size (${weldSize.toInt()} mm) exceeds the maximum (${maxWeldSize.toInt()} mm) per AISC J2.2b")
         }
 
         codeNotes.add("📌 AISC 360-Table J2.4: الحجم الأدنى لللحام = ${minWeldSize.toInt()} مم (لسماكة ${plateThickness.toInt()} مم)")
+        codeNotesEn.add("📌 AISC 360-Table J2.4: minimum weld size = ${minWeldSize.toInt()} mm (for a thickness of ${plateThickness.toInt()} mm)")
         codeNotes.add("📌 AISC 360-J2.2b: الحجم الأقصى لللحام = ${maxWeldSize.toInt()} مم")
+        codeNotesEn.add("📌 AISC 360-J2.2b: maximum weld size = ${maxWeldSize.toInt()} mm")
 
         // ===================== حساب مقاومة اللحام =====================
 
@@ -1021,6 +1061,7 @@ class SteelConnectionDesign {
 
         if (isLongWeld) {
             codeNotes.add("📌 AISC 360-J2.2b: معامل تخفيض اللحام الطويل = ${"%.3f".format(lengthReductionFactor)}")
+            codeNotesEn.add("📌 AISC 360-J2.2b: long-weld reduction factor = ${"%.3f".format(lengthReductionFactor)}")
         }
 
         // حساب المقاومة - AISC J2.4
@@ -1039,8 +1080,11 @@ class SteelConnectionDesign {
         val fw = 0.60 * electrodeType.tensileStrength
         val throat = 0.707 * weldSize
         codeNotes.add("📌 AISC 360-J2.4: إجهاد اللحام Fw = 0.60 × FEXX = 0.60 × ${electrodeType.tensileStrength.toInt()} = ${fw.toInt()} MPa")
+        codeNotesEn.add("📌 AISC 360-J2.4: weld stress Fw = 0.60 × FEXX = 0.60 × ${electrodeType.tensileStrength.toInt()} = ${fw.toInt()} MPa")
         codeNotes.add("📌 AISC 360-J2.2a: الحلق الفعال = 0.707 × ${weldSize.toInt()} = ${"%.2f".format(throat)} مم")
+        codeNotesEn.add("📌 AISC 360-J2.2a: effective throat = 0.707 × ${weldSize.toInt()} = ${"%.2f".format(throat)} mm")
         codeNotes.add("📌 AISC 360-J2.4: مقاومة اللحام = φ × Fw × Aw = 0.75 × ${fw.toInt()} × ${throatArea.toInt()} = ${(capacity * 1000).toInt()} N")
+        codeNotesEn.add("📌 AISC 360-J2.4: weld capacity = φ × Fw × Aw = 0.75 × ${fw.toInt()} × ${throatArea.toInt()} = ${(capacity * 1000).toInt()} N")
 
         // ===================== فحص الأمان =====================
 
@@ -1054,10 +1098,12 @@ class SteelConnectionDesign {
 
         if (!isSafe) {
             warnings.add("⚠️ اللحام غير آمن - نسبة الاستخدام = ${"%.2f".format(utilizationRatio)} > 1.0")
+            warningsEn.add("⚠️ Weld is unsafe - utilization ratio = ${"%.2f".format(utilizationRatio)} > 1.0")
         }
 
         if (utilizationRatio > 0.9 && utilizationRatio <= 1.0) {
             warnings.add("⚡ نسبة الاستخدام عالية (${"%.2f".format(utilizationRatio)}) - يُنصح بزيادة حجم اللحام أو طوله")
+            warningsEn.add("⚡ Utilization ratio is high (${"%.2f".format(utilizationRatio)}) - a larger weld size or a longer weld is recommended")
         }
 
         // ===================== التحقق من الطول الأدنى =====================
@@ -1066,6 +1112,7 @@ class SteelConnectionDesign {
         val minWeldLength = 4.0 * weldSize
         if (weldLength < minWeldLength) {
             warnings.add("⚠️ طول اللحام (${weldLength.toInt()} مم) أقل من الحد الأدنى (4×w = ${minWeldLength.toInt()} مم) حسب AISC J2.2b")
+            warningsEn.add("⚠️ Weld length (${weldLength.toInt()} mm) is below the minimum (4×w = ${minWeldLength.toInt()} mm) per AISC J2.2b")
         }
 
         return WeldDesignResult(
@@ -1078,7 +1125,9 @@ class SteelConnectionDesign {
             isSafe = isSafe,
             utilizationRatio = utilizationRatio,
             warnings = warnings,
-            codeNotes = codeNotes
+            warningsEn = warningsEn,
+            codeNotes = codeNotes,
+            codeNotesEn = codeNotesEn
         )
     }
 
@@ -1111,49 +1160,88 @@ class SteelConnectionDesign {
         InputGuard.positive("baseMetalFuMpa", baseMetalFuMpa)
         InputGuard.positive("thinnerPartMm", thinnerPartMm)
         InputGuard.positive("thickerPartMm", thickerPartMm)
+        // Both languages composed here, one entry each, as designWeldedConnection does: the page shows the one it
+        // is in, the sheet prints English, and the two lists stay index-parallel.
         val warnings = mutableListOf<String>()
+        val warningsEn = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
+        val codeNotesEn = mutableListOf<String>()
         if (weldType != WeldType.FILLET) {
             warnings.add("⚠️ هذا الفحص مُصمم للحام التفريغي (Fillet Weld) فقط - لحامات أخرى تتطلب فحوصات مختلفة")
+            warningsEn.add("⚠️ This check is written for a fillet weld only - other weld types need different checks")
         }
         val thin = min(thinnerPartMm, thickerPartMm)
         val thick = max(thinnerPartMm, thickerPartMm)
         val effective = EcpFilletWeld.effectiveLengthMm(weldLength, weldSize)
         if (effective <= 0.0) {
             warnings.add("⚠️ طول اللحام (${weldLength.toInt()} مم) لا يزيد على ضعف حجم اللحام، فلا يوجد طول فعال (ECP 205 LRFD 9.6.4.2)")
-            return WeldDesignResult(weldType, weldSize, 0.0, electrodeType, 0.0, 0.0, false, Double.POSITIVE_INFINITY, warnings, codeNotes)
+            warningsEn.add("⚠️ Weld length (${weldLength.toInt()} mm) is not more than twice the weld size, so there is no effective length (ECP 205 LRFD 9.6.4.2)")
+            // Named, because the twin lists must be carried out of this branch too: a positional call would drop them
+            // and the page would fall back to Arabic for the one refusal a user is most likely to meet.
+            return WeldDesignResult(
+                weldType = weldType, weldSize = weldSize, weldLength = 0.0, electrodeType = electrodeType,
+                capacity = 0.0, throatArea = 0.0, isSafe = false, utilizationRatio = Double.POSITIVE_INFINITY,
+                warnings = warnings, warningsEn = warningsEn, codeNotes = codeNotes, codeNotesEn = codeNotesEn
+            )
         }
         val minSize = EcpFilletWeld.minSizeMm(thick)
         val sizeRefused = EcpFilletWeld.refusedMinimumSize(weldSize, thick)
         val maxSize = EcpFilletWeld.maxSizeMm(thin)
         val minLength = EcpFilletWeld.minEffectiveLengthMm(weldSize)
-        if (weldSize < minSize) warnings.add("⚠️ حجم اللحام (${weldSize.toInt()} مم) أقل من الحد الأدنى (${minSize.toInt()} مم) حسب ECP 205 LRFD Table 9.6 لسماكة الجزء الأسمك (${thick.toInt()} مم)")
-        if (weldSize > maxSize) warnings.add("⚠️ حجم اللحام (${weldSize.toInt()} مم) يتجاوز الحد الأقصى (${"%.1f".format(maxSize)} مم) حسب ECP 205 LRFD 9.6.3 c لسماكة الجزء الأرق (${thin.toInt()} مم)")
-        if (effective < minLength) warnings.add("⚠️ الطول الفعال (${effective.toInt()} مم) أقل من الحد الأدنى (${minLength.toInt()} مم) حسب ECP 205 LRFD 9.6.3 d")
+        if (weldSize < minSize) {
+            warnings.add("⚠️ حجم اللحام (${weldSize.toInt()} مم) أقل من الحد الأدنى (${minSize.toInt()} مم) حسب ECP 205 LRFD Table 9.6 لسماكة الجزء الأسمك (${thick.toInt()} مم)")
+            warningsEn.add("⚠️ Weld size (${weldSize.toInt()} mm) is below the minimum (${minSize.toInt()} mm) per ECP 205 LRFD Table 9.6 for the thicker part (${thick.toInt()} mm)")
+        }
+        if (weldSize > maxSize) {
+            warnings.add("⚠️ حجم اللحام (${weldSize.toInt()} مم) يتجاوز الحد الأقصى (${"%.1f".format(maxSize)} مم) حسب ECP 205 LRFD 9.6.3 c لسماكة الجزء الأرق (${thin.toInt()} مم)")
+            warningsEn.add("⚠️ Weld size (${weldSize.toInt()} mm) exceeds the maximum (${"%.1f".format(maxSize)} mm) per ECP 205 LRFD 9.6.3 c for the thinner part (${thin.toInt()} mm)")
+        }
+        if (effective < minLength) {
+            warnings.add("⚠️ الطول الفعال (${effective.toInt()} مم) أقل من الحد الأدنى (${minLength.toInt()} مم) حسب ECP 205 LRFD 9.6.3 d")
+            warningsEn.add("⚠️ Effective length (${effective.toInt()} mm) is below the minimum (${minLength.toInt()} mm) per ECP 205 LRFD 9.6.3 d")
+        }
         val matchingMpa = EcpFilletWeld.matchingDepositTensileMpa(baseMetalFuMpa)
         val matchingOk = EcpFilletWeld.fillerMetalMatches(electrodeType, baseMetalFuMpa)
-        if (!matchingOk) warnings.add("⚠️ معدن اللحام ${electrodeType.displayName} (${electrodeType.tensileStrength.toInt()} MPa) أقل من معدن اللحام المطابق (${"%.1f".format(matchingMpa)} MPa) حسب ECP 205 LRFD 9.6.4.1 وTable 9.2")
+        if (!matchingOk) {
+            warnings.add("⚠️ معدن اللحام ${electrodeType.displayName} (${electrodeType.tensileStrength.toInt()} MPa) أقل من معدن اللحام المطابق (${"%.1f".format(matchingMpa)} MPa) حسب ECP 205 LRFD 9.6.4.1 وTable 9.2")
+            warningsEn.add("⚠️ Filler metal ${electrodeType.displayName} (${electrodeType.tensileStrength.toInt()} MPa) is below the matching filler metal (${"%.1f".format(matchingMpa)} MPa) per ECP 205 LRFD 9.6.4.1 and Table 9.2")
+        }
         val (strengthLength, beta) = EcpFilletWeld.lengthForStrength(joint, weldLength, weldSize)
         val capacity = EcpFilletWeld.strengthNPerMm(weldSize, baseMetalFuMpa) * strengthLength * beta / 1000.0
         val perMm = EcpFilletWeld.strengthNPerMm(weldSize, baseMetalFuMpa)
         codeNotes.add("ECP 205 LRFD, Chapter 9 (Structural Welding), 9.6.4.2 Eq 9.7")
+        // No language in it: mirrored unchanged so the two lists stay index-parallel.
+        codeNotesEn.add("ECP 205 LRFD, Chapter 9 (Structural Welding), 9.6.4.2 Eq 9.7")
         codeNotes.add("📌 ECP 205 LRFD Eq 9.7: مقاومة التصميم لوحدة الطول = 0.7 s (0.4 Fu) = 0.7 × ${weldSize.toInt()} × (0.4 × ${"%.0f".format(baseMetalFuMpa)}) = ${"%.1f".format(perMm)} N/mm، Fu للمعدن الأساسي")
+        codeNotesEn.add("📌 ECP 205 LRFD Eq 9.7: design strength per unit length = 0.7 s (0.4 Fu) = 0.7 × ${weldSize.toInt()} × (0.4 × ${"%.0f".format(baseMetalFuMpa)}) = ${"%.1f".format(perMm)} N/mm, Fu of the base metal")
         codeNotes.add("📌 ECP 205 LRFD 9.6.4.2: الطول الفعال = ${weldLength.toInt()} − 2 × ${weldSize.toInt()} = ${effective.toInt()} مم")
+        codeNotesEn.add("📌 ECP 205 LRFD 9.6.4.2: effective length = ${weldLength.toInt()} − 2 × ${weldSize.toInt()} = ${effective.toInt()} mm")
         codeNotes.add("📌 ECP 205 LRFD 9.6.4.2: Fu هي أصغر مقاومة شد للمعدنين المتصلين، فأدخل الأصغر عند اختلافهما")
+        codeNotesEn.add("📌 ECP 205 LRFD 9.6.4.2: Fu is the smaller tensile strength of the two connected metals, so enter the smaller one where they differ")
         if (strengthLength < effective) {
             codeNotes.add("📌 ECP 205 LRFD 9.6.3 f: الطول الفعال المستخدم في المقاومة محدود بـ 70 s = ${"%.0f".format(70.0 * weldSize)} مم")
+            codeNotesEn.add("📌 ECP 205 LRFD 9.6.3 f: the effective length used for strength is limited to 70 s = ${"%.0f".format(70.0 * weldSize)} mm")
         }
         if (joint.lengthLimited) {
-            codeNotes.add(
-                if (beta < 1.0) "📌 ECP 205 LRFD 9.6.3 f وEq 9.6: وصلة تراكب أطول من 70 s = ${"%.0f".format(70.0 * weldSize)} مم، β = 1.2 − 0.2 L / (70 s) = ${"%.3f".format(beta)}"
-                else "📌 ECP 205 LRFD 9.6.3 f: وصلة تراكب طولها ${weldLength.toInt()} مم لا يزيد على 70 s = ${"%.0f".format(70.0 * weldSize)} مم، β = 1.000"
-            )
+            // Two branches, each one Arabic line and its twin under it, so a reader and the pair checker both see
+            // which English sentence belongs to which Arabic one.
+            if (beta < 1.0) {
+                codeNotes.add("📌 ECP 205 LRFD 9.6.3 f وEq 9.6: وصلة تراكب أطول من 70 s = ${"%.0f".format(70.0 * weldSize)} مم، β = 1.2 − 0.2 L / (70 s) = ${"%.3f".format(beta)}")
+                codeNotesEn.add("📌 ECP 205 LRFD 9.6.3 f and Eq 9.6: lap joint longer than 70 s = ${"%.0f".format(70.0 * weldSize)} mm, β = 1.2 − 0.2 L / (70 s) = ${"%.3f".format(beta)}")
+            } else {
+                codeNotes.add("📌 ECP 205 LRFD 9.6.3 f: وصلة تراكب طولها ${weldLength.toInt()} مم لا يزيد على 70 s = ${"%.0f".format(70.0 * weldSize)} مم، β = 1.000")
+                codeNotesEn.add("📌 ECP 205 LRFD 9.6.3 f: lap joint of length ${weldLength.toInt()} mm not more than 70 s = ${"%.0f".format(70.0 * weldSize)} mm, β = 1.000")
+            }
         } else {
             codeNotes.add("📌 ECP 205 LRFD 9.6.3 g: لا حد لطول اللحام في وصلة ${joint.displayName}، β = 1.000")
+            codeNotesEn.add("📌 ECP 205 LRFD 9.6.3 g: no weld-length limit in a ${joint.displayName} joint, β = 1.000")
         }
         codeNotes.add("📌 ECP 205 LRFD Table 9.6: الحد الأدنى للحجم = ${minSize.toInt()} مم من سماكة الجزء الأسمك (${thick.toInt()} مم)")
+        codeNotesEn.add("📌 ECP 205 LRFD Table 9.6: minimum size = ${minSize.toInt()} mm from the thickness of the thicker part (${thick.toInt()} mm)")
         codeNotes.add("📌 ECP 205 LRFD 9.6.3 c: الحد الأقصى للحجم = ${"%.1f".format(maxSize)} مم من سماكة الجزء الأرق (${thin.toInt()} مم)")
+        codeNotesEn.add("📌 ECP 205 LRFD 9.6.3 c: maximum size = ${"%.1f".format(maxSize)} mm from the thickness of the thinner part (${thin.toInt()} mm)")
         codeNotes.add("📌 ECP 205 LRFD 9.6.4.1 وTable 9.2: معدن اللحام المطابق لمعدن أساس Fu = ${"%.1f".format(baseMetalFuMpa)} MPa لا يقل عن ${"%.1f".format(matchingMpa)} MPa؛ ${electrodeType.displayName} = ${electrodeType.tensileStrength.toInt()} MPa${if (matchingOk) "" else " (أقل من المطابق)"}")
+        codeNotesEn.add("📌 ECP 205 LRFD 9.6.4.1 and Table 9.2: matching filler metal for a base metal Fu = ${"%.1f".format(baseMetalFuMpa)} MPa is not less than ${"%.1f".format(matchingMpa)} MPa; ${electrodeType.displayName} = ${electrodeType.tensileStrength.toInt()} MPa${if (matchingOk) "" else " (below the matching one)"}")
         val limitsOk = weldSize >= minSize && weldSize <= maxSize && effective >= minLength
         var isSafe = limitsOk && matchingOk
         var utilization = 0.0
@@ -1161,12 +1249,19 @@ class SteelConnectionDesign {
             utilization = appliedForce / capacity
             isSafe = isSafe && utilization <= 1.0
         }
-        if (utilization > 1.0) warnings.add("⚠️ اللحام غير آمن - نسبة الاستخدام = ${"%.2f".format(utilization)} > 1.0")
-        if (utilization > 0.9 && utilization <= 1.0) warnings.add("⚡ نسبة الاستخدام عالية (${"%.2f".format(utilization)}) - يُنصح بزيادة حجم اللحام أو طوله")
+        if (utilization > 1.0) {
+            warnings.add("⚠️ اللحام غير آمن - نسبة الاستخدام = ${"%.2f".format(utilization)} > 1.0")
+            warningsEn.add("⚠️ Weld is unsafe - utilization ratio = ${"%.2f".format(utilization)} > 1.0")
+        }
+        if (utilization > 0.9 && utilization <= 1.0) {
+            warnings.add("⚡ نسبة الاستخدام عالية (${"%.2f".format(utilization)}) - يُنصح بزيادة حجم اللحام أو طوله")
+            warningsEn.add("⚡ Utilization ratio is high (${"%.2f".format(utilization)}) - a larger weld size or a longer weld is recommended")
+        }
         return WeldDesignResult(
             weldType = weldType, weldSize = weldSize, weldLength = effective, electrodeType = electrodeType,
             capacity = capacity, throatArea = 0.7 * weldSize * effective, isSafe = isSafe,
-            utilizationRatio = utilization, warnings = warnings, codeNotes = codeNotes,
+            utilizationRatio = utilization, warnings = warnings, warningsEn = warningsEn,
+            codeNotes = codeNotes, codeNotesEn = codeNotesEn,
             sizeBelowMinimum = sizeRefused != null, requiredMinSizeMm = minSize
         )
     }
@@ -1213,6 +1308,7 @@ class SteelConnectionDesign {
         InputGuard.positive("plateThickness", plateThickness)
 
         val warnings = mutableListOf<String>()
+        val warningsEn = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
         val calculations = StringBuilder()
 
@@ -1222,6 +1318,7 @@ class SteelConnectionDesign {
                 return ConnectionDesignResult(
                     connectionType = connectionType, capacity = 0.0, appliedForce = appliedForce, utilizationRatio = 0.0,
                     isSafe = false, detailedCalculations = ar, warnings = listOf(ar), codeNotes = listOf(en),
+                    warningsEn = listOf(en),
                     endPlateThickness = plateThickness
                 )
             }
@@ -1262,6 +1359,7 @@ class SteelConnectionDesign {
                     "المطلوب = ${"%.1f".format(appliedForce)} kN، نسبة الاستخدام = ${"%.2f".format(if (capacity > 0) appliedForce / capacity else 0.0)}\n"
                 )
                 warnings.addAll(r.warnings)
+                warningsEn.addAll(r.warningsEn)
                 codeNotes.addAll(r.codeNotes)
             }
 
@@ -1285,6 +1383,7 @@ class SteelConnectionDesign {
                     )
                 }
                 warnings.addAll(r.warnings)
+                warningsEn.addAll(r.warningsEn)
                 codeNotes.addAll(r.codeNotes)
             }
 
@@ -1294,7 +1393,10 @@ class SteelConnectionDesign {
                 calculations.append(
                     "=== وصلة ضغط (AISC 360-J7) ===\nالقدرة = ${"%.1f".format(capacity)} kN، المطلوب = ${"%.1f".format(appliedForce)} kN\n"
                 )
-                if (!isSafe) warnings.add("قوة الوصلة (${ "%.1f".format(capacity) } kN) أقل من الحمل المطلوب")
+                if (!isSafe) {
+                    warnings.add("قوة الوصلة (${ "%.1f".format(capacity) } kN) أقل من الحمل المطلوب")
+                    warningsEn.add("Connection strength (${ "%.1f".format(capacity) } kN) is below the required load")
+                }
                 codeNotes.add("AISC 360-J7: وصلة ضغط (Pressed)")
             }
 
@@ -1327,7 +1429,9 @@ class SteelConnectionDesign {
                     calculations.append("  الإجمالي = ${"%.1f".format(capacity)} kN، المطلوب = ${"%.1f".format(appliedForce)} kN\n")
                 }
                 warnings.addAll(bolted.warnings)
+                warningsEn.addAll(bolted.warningsEn)
                 warnings.addAll(welded.warnings)
+                warningsEn.addAll(welded.warningsEn)
                 codeNotes.addAll(bolted.codeNotes)
                 codeNotes.addAll(welded.codeNotes)
                 codeNotes.add("📌 AISC 360-J1.7 / ECP 205: وصلة مركبة (براغي + لحام)")
@@ -1349,6 +1453,7 @@ class SteelConnectionDesign {
             detailedCalculations = calculations.toString(),
             warnings = warnings,
             codeNotes = codeNotes,
+            warningsEn = warningsEn,
             endPlateThickness = plateThickness,
             requiredMinWeldSizeMm = weldSizeRefusedMin ?: 0.0,
             weldSizeBelowMinimum = weldSizeRefusedMin != null

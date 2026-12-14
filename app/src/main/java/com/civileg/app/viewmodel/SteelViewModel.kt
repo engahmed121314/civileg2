@@ -364,13 +364,27 @@ class SteelViewModel @Inject constructor(
                     "Moment" to "${stored.inputs.moment} kN.m",
                     "Shear Force" to "${stored.inputs.shear} kN"
                 )
-                val resultsMap = mapOf(
-                    "Axial Capacity" to "${String.format("%.2f", res.axialCapacity)} kN",
-                    "Moment Capacity" to "${String.format("%.2f", res.flexuralCapacity)} kN.m",
-                    "Shear Capacity" to "${String.format("%.2f", res.shearCapacity)} kN",
-                    "Utilization" to "${(res.utilizationRatio * 100).toInt()}%",
-                    "Status" to steelMemberPdfStatus(res)
-                )
+                val resultsMap = buildMap {
+                    put("Axial Capacity", "${String.format("%.2f", res.axialCapacity)} kN")
+                    put("Moment Capacity", "${String.format("%.2f", res.flexuralCapacity)} kN.m")
+                    put("Shear Capacity", "${String.format("%.2f", res.shearCapacity)} kN")
+                    put("Utilization", "${(res.utilizationRatio * 100).toInt()}%")
+                    put("Status", steelMemberPdfStatus(res))
+                    // The end connection the engine designed, with its own numbers, so a connection that fails does not
+                    // reach the report as a drawing with no verdict beside it.
+                    res.connectionDesign?.let { conn ->
+                        put(
+                            "Connection Design",
+                            com.civileg.app.utils.ConnectionReportNotes.verdict(
+                                conn.capacity,
+                                conn.appliedForce,
+                                conn.isSafe,
+                                "SAFE",
+                                "CHECK FAILS"
+                            )
+                        )
+                    }
+                }
                 val memberTypeLabel = when (stored.memberType) {
                     com.civileg.app.domain.entities.SteelMemberType.COLUMN -> "Column"
                     com.civileg.app.domain.entities.SteelMemberType.BEAM -> "Beam"
@@ -434,6 +448,14 @@ class SteelViewModel @Inject constructor(
                     // The validator's findings, in English, in the section the screen's card mirrors:
                     // contradictions first, then the warnings, each with the basis the card prints.
                     designWarnings = ValidationNotes.of(_validationReport.value).english(),
+                    // The connection's own notes, in the report's language: the PDF prints English, so it asks for the
+                    // English page of the same rule the card uses. A connection whose notes carry no twin prints none
+                    // here, exactly as the English screen shows none.
+                    connectionNotes = com.civileg.app.utils.ConnectionReportNotes.forPage(
+                        warnings = res.connectionDesign?.warnings.orEmpty(),
+                        warningsEn = res.connectionDesign?.warningsEn,
+                        isArabic = false
+                    ),
                     titleEn = "Steel Member Design Report — ${stored.section.displayName}",
                     subtitle = "Code: $codeName  •  $memberTypeLabel",
                     designType = "Steel — ${stored.section.displayName}",
