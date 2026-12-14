@@ -762,7 +762,18 @@ private fun BeamResultCard(result: CalculatorEngine.BeamResult) {
             result.safetyChecks.forEach { check ->
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     AppText(BeamNoteArabic.checkName(check.name), fontSize = AppFontSize.Small)
-                    AppText(if (check.isSafe) stringResource(R.string.safe_check) else stringResource(R.string.unsafe_check), color = if (check.isSafe) Color(0xFF2E7D32) else Color.Red, fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small)
+                    // Three states, not two: a check that produced no number is not a pass and not a failure. It
+                    // prints why it did not run, in the page's language, and the row stays where the check is.
+                    val (label, colour) = when {
+                        check.notAssessed -> (check.reasonEn ?: "") to MaterialTheme.colorScheme.onSurfaceVariant
+                        check.isSafe -> stringResource(R.string.safe_check) to Color(0xFF2E7D32)
+                        else -> stringResource(R.string.unsafe_check) to Color.Red
+                    }
+                    AppText(
+                        if (check.notAssessed && com.civileg.app.utils.LocaleHelper.isArabic())
+                            check.reasonAr ?: label else label,
+                        color = colour, fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small
+                    )
                 }
             }
 

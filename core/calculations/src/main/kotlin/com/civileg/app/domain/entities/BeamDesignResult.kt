@@ -235,7 +235,17 @@ data class SafetyCheckItem(
      * prints exactly as it did before. This is the beam-result type, not the flat-slab one of the same
      * name: see the commit message.
      */
-    val direction: CheckDirection = CheckDirection.CAPACITY
+    val direction: CheckDirection = CheckDirection.CAPACITY,
+    /**
+     * True when the condition applies but the check produced no number. The row is then present and says so: a
+     * condition that does not apply is absent instead (no torsional moment, no row), and a condition that ran
+     * carries its numbers. [isSafe] is false on a not-assessed row, so a design cannot read safe on a check that
+     * never ran.
+     */
+    val notAssessed: Boolean = false,
+    /** Why the check produced no number, in the two page languages. Set exactly when [notAssessed]. */
+    val reasonEn: String? = null,
+    val reasonAr: String? = null
 ) : Parcelable
 
 /**

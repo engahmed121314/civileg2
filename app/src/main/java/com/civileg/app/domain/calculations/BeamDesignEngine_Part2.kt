@@ -386,7 +386,9 @@ object BeamDesignEnginePart2 {
     data class CrackWidthResult(
         val calculated: Double, val allowable: Double,
         val avgStrain: Double, val surfaceStrain: Double,
-        val step: CalculationStep
+        val step: CalculationStep,
+        /** Set exactly when no width was produced, so a zero can never be read as a measured crack. */
+        val notComputedReason: CrackWidthNotComputedReason? = null
     )
 
     fun checkCrackWidth(
@@ -405,7 +407,23 @@ object BeamDesignEnginePart2 {
         InputGuard.positive("ec", ec)
 
         val allowable = 0.3 // mm (typical for ECP/ACI)
-        if (asProvided <= 0) return CrackWidthResult(0.0, allowable, 0.0, 0.0, CalculationStep(0, "", "", "", "", ""))
+        if (asProvided <= 0) {
+            val reason = CrackWidthNotComputedReason.NO_PROVIDED_STEEL
+            return CrackWidthResult(
+                0.0, allowable, 0.0, 0.0,
+                CalculationStep(
+                    1, "Crack Width Check",
+                    codeReference = when (code) { DesignCode.ECP -> "ECP 203-2025 4-3-2" else -> "ACI 318 §24.5" },
+                    formula = "wk = 3.3 x em x acr",
+                    formulaWithValues = reason.labelEn,
+                    result = "not run",
+                    unit = "mm",
+                    isPass = false,
+                    status = StepStatus.NOT_RUN
+                ),
+                notComputedReason = reason
+            )
+        }
 
         // ECP 203: wk = 3.3 × εm × acr
         val fsService = mu * 1e6 / (asProvided * d) * 0.6 // approximate service steel stress

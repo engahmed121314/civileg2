@@ -22,6 +22,29 @@ import com.civileg.app.domain.entities.CheckDirection
  */
 object BeamDesignEngine {
 
+    /**
+     * The crack-width row, present whenever the condition applies - which for a beam in flexure is always.
+     *
+     * A condition that does not apply is absent from the list instead (no torsional moment, no torsion row). This
+     * one applies whether or not a number came back, so a run that produced nothing is a row that says why rather
+     * than a row that is missing: the page used to print no crack line at all and read SAFE.
+     */
+    internal fun crackSafetyRow(result: BeamDesignEnginePart2.CrackWidthResult, code: DesignCode): SafetyCheckItem {
+        val ref = when (code) { DesignCode.ECP -> "ECP 203-2025 4-3-2" else -> "ACI 318 §24.5" }
+        val reason = result.notComputedReason
+        return if (result.calculated > 0 && reason == null) {
+            SafetyCheckItem("Crack Width", result.calculated, result.allowable, "mm", result.calculated <= result.allowable, ref)
+        } else {
+            SafetyCheckItem(
+                "Crack Width", 0.0, result.allowable, "mm",
+                isSafe = false, codeRef = ref, notAssessed = true,
+                reasonEn = reason?.labelEn ?: "the crack width was not computed",
+                reasonAr = reason?.labelAr ?: "لم يُحسب عرض الشرخ"
+            )
+        }
+    }
+
+
     private const val GAMMA_C_ECP = 1.5   // ECP concrete safety factor
     private const val GAMMA_S_ECP = 1.15  // ECP steel safety factor
     private const val BETA_WHITNEY = 0.8  // Whitney stress block (ECP)
@@ -235,9 +258,7 @@ object BeamDesignEngine {
         safetyChecks.add(SafetyCheckItem("Min Reinforcement", flexureResult.asProvided, flexureResult.asMin, "mm²", flexureResult.asProvided >= flexureResult.asMin, when(code) { DesignCode.ECP -> "ECP 203 §4-2-1-1" else -> "ACI 318 §9.6.1" }, direction = CheckDirection.MINIMUM))
         safetyChecks.add(SafetyCheckItem("Max Reinforcement %", flexureResult.rhoActual * 100, flexureResult.rhoMax * 100, "%", flexureResult.rhoActual <= flexureResult.rhoMax, when(code) { DesignCode.ECP -> "ECP 203 §4-2-1-1" else -> "ACI 318 §9.2.2" }))
         safetyChecks.add(SafetyCheckItem("Deflection", deflResult.longTerm, deflResult.allowable, "mm", deflResult.longTerm <= deflResult.allowable, when(code) { DesignCode.ECP -> "ECP 203 §4-2-3" else -> "ACI 318 §24.2" }))
-        if (crackResult.calculated > 0) {
-            safetyChecks.add(SafetyCheckItem("Crack Width", crackResult.calculated, crackResult.allowable, "mm", crackResult.calculated <= crackResult.allowable, when(code) { DesignCode.ECP -> "ECP 203-2025 4-3-2" else -> "ACI 318 §24.5" }))
-        }
+        safetyChecks.add(crackSafetyRow(crackResult, code))
         if (torsionalMoment > 0) {
             safetyChecks.add(SafetyCheckItem("Torsion + Shear", torsionResult.combinedStress, torsionResult.combinedCapacity, "MPa", torsionResult.combinedStress <= torsionResult.combinedCapacity, when(code) { DesignCode.ECP -> "ECP 203 §4-2-3-3" else -> "ACI 318 §22.7" }))
         }
@@ -332,7 +353,9 @@ object BeamDesignEngine {
             deflectionSpanRatio = deflResult.ratioDesc,
             basicSpanDepthRatio = deflResult.basicRatio, modifiedSpanDepthRatio = deflResult.modifiedRatio,
             crackWidthCalculated = crackResult.calculated, crackWidthAllowable = crackResult.allowable,
-            crackIsSafe = crackResult.calculated <= crackResult.allowable,
+            // A check that produced no number did not pass: 0.0 against a positive allowable used to read as a pass
+            // here, and anything reading this flag instead of the safety list saw a crack check that never ran.
+            crackIsSafe = crackResult.calculated > 0 && crackResult.calculated <= crackResult.allowable,
             averageStrain = crackResult.avgStrain, surfaceStrain = crackResult.surfaceStrain,
             effectiveModularRatio = alphaE, neutralAxisRatio = if (d > 0) flexureResult.neutralAxisDepth / d else 0.0,
             developmentLengthRequired = devResult.required, developmentLengthProvided = devResult.provided,
