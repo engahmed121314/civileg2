@@ -252,19 +252,20 @@ class SeismicViewModel @Inject constructor(
                 zone = res.zoneFactor,
                 importance = res.importanceFactor,
                 reductionFactor = res.responseModification,
-                // The four the row used to store as 0.0. Each is a value the page already holds: the period and the
-                // spectral acceleration off the result it is saving, the weight and the height off the inputs the
-                // design was computed with.
+                // The four the row used to store as 0.0. Each is a value this page already holds: the period off the
+                // result it is saving, the weight and the height off the inputs the design was computed with. Sa(T1)
+                // is the exception and is left null rather than filled: the page computes it from the design spectrum
+                // in the screen, not on this base-shear result, and the spectrum peak (state.spectrumValues) is a
+                // different number. Null says not computed; a zero would read as a value.
                 timePeriod = res.fundamentalPeriod,
-                spectralAcceleration = res.spectralAccel,
                 totalWeight = state.totalWeight.toDoubleOrNull() ?: 0.0,
                 height = state.buildingHeight.toDoubleOrNull() ?: 0.0,
                 // The notes ride with the row, in both languages, so a reopened design says what it said when it was
                 // made instead of the page recomputing a sentence over numbers that have since been overwritten.
-                governingWarnings = res.baseShearResult.governingWarnings,
-                governingWarningsEn = res.baseShearResult.governingWarningsEn.orEmpty(),
-                warnings = res.baseShearResult.warnings,
-                warningsEn = res.baseShearResult.warningsEn.orEmpty()
+                governingWarnings = res.governingWarnings,
+                governingWarningsEn = res.governingWarningsEn.orEmpty(),
+                warnings = res.warnings,
+                warningsEn = res.warningsEn.orEmpty()
             ))
         }
     }

@@ -255,44 +255,46 @@ fun StoredDesignScreen(design: Design?, onNavigateBack: () -> Unit) {
                 }
             }
 
-            // The inputs the result was computed from, from the same row. Absent, unreadable or a frame design renders
-            // nothing at all: an empty table would read as a design computed from nothing.
+            // The inputs the result was computed from, from the same row. Everything the two sections need is derived
+            // inside the item that draws them: a LazyColumn's content lambda is not a composable scope, so remember()
+            // and stringResource() belong in the item, not beside it.
             if (design != null) {
-                val savedInputs = remember(design.id, design.inputData) {
-                    savedInputs(design.type, design.inputData)
-                }
-                if (savedInputs is SavedInputs.Unreadable) {
-                    item {
-                        Spacer(modifier = Modifier.height(12.dp))
-                        AppText(
+                item {
+                    when (val saved = remember(design.id, design.inputData) {
+                        savedInputs(design.type, design.inputData)
+                    }) {
+                        SavedInputs.None -> Unit
+                        SavedInputs.Unreadable -> AppText(
                             stringResource(R.string.stored_inputs_unreadable),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.error
                         )
-                    }
-                }
-                val inputRows = (savedInputs as? SavedInputs.Rows)?.rows.orEmpty()
-                if (inputRows.isNotEmpty()) {
-                    item {
-                        Spacer(modifier = Modifier.height(12.dp))
-                        AppText(
-                            stringResource(R.string.stored_inputs_section),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold
-                        )
-                        AppText(
-                            stringResource(R.string.stored_inputs_note),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    items(inputRows.size) { i ->
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            AppText(inputRows[i].first, modifier = Modifier.weight(1f),
-                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            AppText(inputRows[i].second, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                        is SavedInputs.Rows -> Column(modifier = Modifier.fillMaxWidth()) {
+                            Spacer(modifier = Modifier.height(12.dp))
+                            AppText(
+                                stringResource(R.string.stored_inputs_section),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            AppText(
+                                stringResource(R.string.stored_inputs_note),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            saved.rows.forEach { (label, value) ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    AppText(label, modifier = Modifier.weight(1f),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    AppText(value, modifier = Modifier.weight(1f),
+                                        style = MaterialTheme.typography.bodyMedium)
+                                }
+                                HorizontalDivider()
+                            }
                         }
-                        HorizontalDivider()
                     }
                 }
             }
@@ -300,53 +302,52 @@ fun StoredDesignScreen(design: Design?, onNavigateBack: () -> Unit) {
             // stored says nothing here rather than claiming the design raised none, and a row that cannot be read
             // says that instead.
             if (design != null) {
-                when (val notes = remember(design.id, design.results) { savedNotes(design.results) }) {
-                    SavedNotes.NotStored -> Unit
-                    SavedNotes.Unreadable -> item {
-                        Spacer(modifier = Modifier.height(12.dp))
-                        AppText(
+                item {
+                    when (val notes = remember(design.id, design.results) { savedNotes(design.results) }) {
+                        SavedNotes.NotStored -> Unit
+                        SavedNotes.Unreadable -> AppText(
                             stringResource(R.string.stored_notes_unreadable),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.error
                         )
-                    }
-                    SavedNotes.NoneRaised -> item {
-                        Spacer(modifier = Modifier.height(12.dp))
-                        AppText(
+                        SavedNotes.NoneRaised -> AppText(
                             stringResource(R.string.stored_notes_none_raised),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                    }
-                    is SavedNotes.Notes -> {
-                        item {
+                        is SavedNotes.Notes -> Column(modifier = Modifier.fillMaxWidth()) {
                             Spacer(modifier = Modifier.height(12.dp))
                             AppText(
                                 stringResource(R.string.stored_notes_section),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold
                             )
-                        }
-                        items(notes.notes.size) { i ->
-                            val note = notes.notes[i]
-                            val label = stringResource(
-                                when {
-                                    note.governing && note.isArabic -> R.string.stored_notes_governing_ar
-                                    note.governing -> R.string.stored_notes_governing_en
-                                    note.isArabic -> R.string.stored_notes_warning_ar
-                                    else -> R.string.stored_notes_warning_en
+                            notes.notes.forEach { note ->
+                                val label = stringResource(
+                                    when {
+                                        note.governing && note.isArabic -> R.string.stored_notes_governing_ar
+                                        note.governing -> R.string.stored_notes_governing_en
+                                        note.isArabic -> R.string.stored_notes_warning_ar
+                                        else -> R.string.stored_notes_warning_en
+                                    }
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    AppText(label, modifier = Modifier.weight(1f),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    AppText(note.text, modifier = Modifier.weight(1f),
+                                        style = MaterialTheme.typography.bodyMedium)
                                 }
-                            )
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                AppText(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                AppText(note.text, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                                HorizontalDivider()
                             }
-                            HorizontalDivider()
                         }
                     }
                 }
             }
+
         }
     }
 }

@@ -668,7 +668,12 @@ class CalculatorEngine @Inject constructor(
     @Parcelize
     data class SeismicResult(
         val baseShear: Double, val storyDrift: Double,
-        val timePeriod: Double = 0.0, val spectralAcceleration: Double = 0.0,
+        val timePeriod: Double = 0.0,
+        /**
+         * Sa at T1, g. Null, never 0.0, when it was not computed: the page computes it from the design spectrum, and a
+         * save path that cannot reach it stores null rather than a zero a reader would read as a value.
+         */
+        val spectralAcceleration: Double? = null,
         val forcesPerFloor: Map<Int, Double> = emptyMap(),
         val isSafe: Boolean, val code: DesignCode,
         /** "FAIL" = a source-supported check failed; "INCOMPLETE" = required checks not assessed. isSafe is false for both: do not display INCOMPLETE as a known failure. */
