@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.sbc
 
 import com.civileg.app.domain.calculations.base.*
+import com.civileg.app.domain.calculations.ColumnPosition
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.entities.*
 import kotlin.math.*
@@ -1250,13 +1251,14 @@ class SBCAdvancedSlab {
     }
 
     /**
-     * Punching shear check — SBC 304 §22.6
-     * Critical section at d/2 from column face (or drop panel face)
+     * Punching shear check, SBC 304-CR-18 22.6.5.2 (printed p.183): vc is the least of (a), (b) and (c) of Table
+     * 22.6.5.2, priced by SbcPunchingShear. Critical section at d/2 from the column face, or the drop panel face.
      *
-     * vc = 0.33 × √fc' × β (SBC modification — higher factor than ACI's 0.17)
-     * For interior columns: bo = 4 × (c + d)
+     * This page takes one column dimension, so the column is square here and beta is 1.0, and the perimeter it builds
+     * is the interior one, so the position is INTERIOR (22.6.5.3, printed p.177). It used to price the check as
+     * 0.33 sqrt(f'c) alone, which is term (a) and the largest of the three, and it computed that term twice.
      */
-    private fun checkPunchingShear(
+    internal fun checkPunchingShear(
         fcPrime: Double,
         columnSize: Double,     // mm
         effectiveDepth: Double, // mm
@@ -1278,14 +1280,11 @@ class SBCAdvancedSlab {
         val Vu = totalLoad * tributaryArea  // kN (simplified — full panel load)
         val VuNet = max(Vu - 0.0, 0.0)  // No subtraction for simplicity (conservative)
 
-        // SBC 304 §22.6: vc = 0.33 × √fc' (SBC uses 0.33 vs ACI's 0.17 for punching)
-        // Actually SBC uses same as ACI for two-way shear: vc = 0.33√fc' for β=1.0
-        val vc = 0.33 * sqrt(fcPrime)  // MPa (N/mm²)
+        // SBC 304-CR-18 22.6.5.2 (printed p.183) is the least of (a), (b) and (c), through the one helper. The column
+        // is square here because the page takes one dimension, so beta is 1.0, and the perimeter below is the interior
+        // one, so the position is INTERIOR (22.6.5.3, printed p.177).
+        val vc = SbcPunchingShear.vcStress(fcPrime, 1.0, bo, d, ColumnPosition.INTERIOR)
         val phiVc = PHI_SHEAR * vc * bo * d / 1000.0  // kN
-
-        // Also check β = 1.0 (no eccentricity) case
-        val vcBeta1 = 0.33 * sqrt(fcPrime)
-        val phiVcBeta1 = PHI_SHEAR * vcBeta1 * bo * d / 1000.0
 
         // Maximum shear capacity (SBC 304 §8.6.3): vn_max = 0.5√fc'
         val vnMax = 0.5 * sqrt(fcPrime)
