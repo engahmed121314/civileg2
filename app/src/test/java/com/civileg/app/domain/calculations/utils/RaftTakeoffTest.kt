@@ -22,6 +22,18 @@ class RaftTakeoffTest {
         stockLengthMm = stock
     )
 
+    @Test fun aBillWhoseSteelRowIsNotIssuedHasNoGapInItsNumbers() {
+        // No stock length means no bar schedule and no steel figure, so the steel row is not issued at all.
+        val i = input(null)
+        val res = RaftFoundationEngine.design(i)
+        val boq = RaftTakeoff.boq(i, res)
+        // Two rows numbered 1 and 2. A bill that read 1 then 3 would tell a reader a line is missing and say
+        // nothing about which, which is what the raft's own report did before this.
+        assertEquals(2, boq.size)
+        assertEquals(listOf("1", "2"), boq.map { it.item })
+        assertEquals("Formwork - raft edges", boq[1].description)
+    }
+
     @Test fun aBarThatFitsTheStockIsOnePieceAndTheScheduleMatchesTheEngineSteel() {
         val i = input(12000.0)
         val res = RaftFoundationEngine.design(i)
