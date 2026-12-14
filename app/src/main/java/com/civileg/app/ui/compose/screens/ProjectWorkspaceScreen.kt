@@ -18,6 +18,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.civileg.app.R
 import com.civileg.app.db.Design
+import com.civileg.app.utils.flattenStoredResult
+import com.civileg.app.utils.storedInputRows
 import com.civileg.app.db.DesignAssessment
 import com.civileg.app.db.DesignType
 import com.civileg.app.db.assessment
@@ -188,35 +190,6 @@ fun ProjectWorkspaceScreen(
     }
 }
 
-/** Flattens the saved results JSON into (label, value) rows. Nothing is recomputed or reformatted beyond naming. */
-internal fun flattenStoredResult(json: String, maxRows: Int = 400): List<Pair<String, String>>? {
-    val root: Any = try {
-        val t = json.trim()
-        if (t.startsWith("[")) JSONArray(t) else JSONObject(t)
-    } catch (e: Exception) {
-        return null
-    }
-    val rows = ArrayList<Pair<String, String>>()
-    fun humanize(k: String) = k.replace(Regex("([a-z0-9])([A-Z])"), "$1 $2").replace('_', ' ')
-        .lowercase(Locale.ROOT).replaceFirstChar { it.uppercase() }
-    fun walk(value: Any?, label: String) {
-        if (rows.size >= maxRows) return
-        when (value) {
-            is JSONObject -> value.keys().asSequence().toList().forEach { k ->
-                walk(value.opt(k), if (label.isEmpty()) humanize(k) else "$label / ${humanize(k)}")
-            }
-            is JSONArray -> {
-                if (value.length() == 0) rows.add(label to "-")
-                else for (i in 0 until value.length()) walk(value.opt(i), "$label [${i + 1}]")
-            }
-            null, JSONObject.NULL -> rows.add(label to "-")
-            else -> rows.add(label to value.toString())
-        }
-    }
-    walk(root, "")
-    return rows
-}
-
 /** Read-only view of what was saved on a Design row. No calculation, drawing or export. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -276,6 +249,37 @@ fun StoredDesignScreen(design: Design?, onNavigateBack: () -> Unit) {
                         AppText(list[i].second, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                     }
                     HorizontalDivider()
+                }
+            }
+
+            // The inputs the result was computed from, from the same row. Absent, unreadable or a frame design renders
+            // nothing at all: an empty table would read as a design computed from nothing.
+            if (design != null) {
+                val inputRows = remember(design.id, design.inputData) {
+                    storedInputRows(design.type, design.inputData)
+                }
+                if (inputRows.isNotEmpty()) {
+                    item {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        AppText(
+                            stringResource(R.string.stored_inputs_section),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        AppText(
+                            stringResource(R.string.stored_inputs_note),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    items(inputRows.size) { i ->
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            AppText(inputRows[i].first, modifier = Modifier.weight(1f),
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            AppText(inputRows[i].second, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                        }
+                        HorizontalDivider()
+                    }
                 }
             }
         }
