@@ -78,6 +78,14 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         val c = Configuration(context.resources.configuration); c.setLocale(l)
         return context.createConfigurationContext(c)
     }
+
+    /**
+     * One string resource in a named language, for a case that has to name a label the page must not be showing.
+     *
+     * [L] matches a label in either language, which is right for finding a control and wrong for asserting that a
+     * control is absent: an absence has to be asked for in the language the device is in, and in the other one too.
+     */
+    fun textIn(locale: Locale, name: String): String = localized(locale).getString(res(name))
     /** English string value to its Arabic value, from every string resource, so a label given in English also matches the Arabic UI. */
     /**
      * Every Arabic text that carries the same English text, because one English label can be translated several

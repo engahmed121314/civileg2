@@ -61,6 +61,7 @@ class PageArtifactTest {
                 "footing" -> footing(k)
                 "seismic" -> seismic(k)
                 "frame" -> frame(k)
+                "plan2d" -> plan2d(k)
                 else -> pageCase(k, page, specFor(page))
             }
         }
@@ -769,6 +770,149 @@ class PageArtifactTest {
                     }
                 }
             }
+        }
+    }
+
+    /**
+     * The 2D plan. It does not go through pageCase: there is no Design control, because the drawing and its quantities
+     * are live, its inputs are a grid typed as two comma lists, and its one action is a tap on the drawing.
+     *
+     * Two states are asserted against the page's own model, never against a constant: a plan with nothing placed says
+     * so and prints no total, and a plan with one column placed prints that column's own numbers and a total. The
+     * difference between those two is the whole point of the row this page is on.
+     *
+     * The page owes no 02-report.pdf yet. It has no report control at all, which is the PDF row's work, and the
+     * contract line for this page says so instead of leaving the file silently missing.
+     */
+    private fun plan2d(k: SampleKit) {
+        // The plan lives inside a project, so the page opens on the picker and the case creates the project it reads:
+        // a project is also the only way the drawing has a stored grid.
+        k.tap(k.R_("toolbox_title"))
+        k.tap(k.R_("plan2d_title"))
+        k.setField("Project name", "plan-" + k.sha.take(7))
+        k.tap(k.R_("plan2d_pick_create"))
+        k.waitVisible(k.R_("plan2d_quantities_title"))
+        k.hideKeyboard()
+
+        k.step("plan opened") {
+            // A new project has no stored plan, so the page draws no quantities block at all: nothing has been said
+            // about quantities yet, which is a different state from a plan that says nothing is placed.
+            if (k.exists(hasTestTag("plan2d_quantities_total"))) {
+                k.failures += "OPEN: a total row is printed for a project with no stored plan"
+            }
+        }
+
+        k.step("input change") {
+            // The grid is the page's first input, and it is also what makes the quantities block exist: the block is
+            // drawn from a computed table and a new project has none. Typed rather than left at the page default, so a
+            // changed default cannot quietly move what this case compares.
+            val beforeDump = k.dump("04-before-input-change")
+            val beforeLines = beforeDump.lines().filter { it.isNotBlank() }.toSet()
+            k.setField("X spans (mm, comma separated)", "5000,5000")
+            k.setField("Y spans (mm, comma separated)", "4000,4000")
+            k.hideKeyboard()
+            k.tap(k.R_("plan2d_apply_grid"))
+            val after = k.dump("05-after-input-change")
+            val changed = after.lines().filter { it.isNotBlank() && it !in beforeLines }
+            k.write("06-input-change.txt",
+                "field=the plan's grid, X and Y spans\n" +
+                    "from=no stored plan for a new project\n" +
+                    "to=two 5000 mm bays on X and two 4000 mm bays on Y\n" +
+                    "lines_before=" + beforeLines.size + "\nlines_changed=" + changed.size +
+                    "\nresponded=" + changed.isNotEmpty() + "\n\n" + changed.joinToString("\n")
+            )
+            k.shot("07-input-change")
+            if (changed.isEmpty()) {
+                k.failures += "INPUT CHANGE: applying a grid left every visible line of the page unchanged"
+            }
+        }
+
+        k.step("nothing placed") {
+            // The page's own sentence, and no total. A measured zero and "nothing has been placed yet" are different
+            // statements, and the total row of zeros this page used to print was the third defect on its row.
+            k.dump("01-page")
+            k.shot("01-page")
+            if (!k.exists(hasTestTag("plan2d_quantities_empty"))) {
+                k.failures += "EMPTY PLAN: the quantities block does not say that nothing is placed yet"
+            }
+            if (k.exists(hasTestTag("plan2d_quantities_total"))) {
+                k.failures += "EMPTY PLAN: a total row is printed for a plan with nothing placed"
+            }
+        }
+
+        k.step("one column placed") {
+            // The three presses a user makes: a column type from the page's own defaults, its chip, then the drawing.
+            // The canvas centre is a grid node of a 3 by 2 grid, which is the tap run 49160030200 proved.
+            k.tap(k.R_("plan2d_add_column_type"))
+            k.tap(k.L("CT1", substring = true) and hasClickAction())
+            k.tap(hasTestTag("plan2d_canvas"))
+            k.waitVisible(hasTestTag("plan2d_quantities_total"))
+            val placed = k.dump("09-placement")
+            k.shot("09-placement")
+            if (k.exists(hasTestTag("plan2d_quantities_empty"))) {
+                k.failures += "PLACED: the page still says nothing is placed after a column was placed"
+            }
+            // The row is the element's own numbers under its own mark and type, not a constant in the case.
+            if (!placed.contains("C1 CT1")) {
+                k.failures += "PLACED: no row for the placed column (C1 CT1) in the page dump"
+            }
+        }
+
+        k.step("dxf") {
+            val button = k.R_("export_autocad_dxf")
+            if (dxfButtonMissing(k, "03-drawing", button)) return@step
+            val dxf = exportDxf(k, "03-drawing", button)
+            if (dxf == null) {
+                k.failures += "DXF: no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s"
+            } else {
+                val st = DxfSummary.parse(dxf)
+                k.write("03-drawing.txt",
+                    "file=" + dxf.name + "\nbytes=" + dxf.length() + "\nentities=" + st.entities +
+                        "\ntypes=" + st.types.entries.joinToString("|") { it.key + "=" + it.value } +
+                        "\nlayers=" + st.layers.joinToString("|") +
+                        "\nparse_error=" + (st.parseError ?: "none") + "\n"
+                )
+                if (st.parseError != null || st.entities <= 0) {
+                    k.failures += "DXF: the drawing has no readable entities (" + (st.parseError ?: "0 entities") + ")"
+                }
+            }
+        }
+
+        k.step("no report control") {
+            // The contract line for this page omits 02-report.pdf, and the excuse is the page's to prove. First the
+            // form the tree already uses for an absence (BeamValidationUiTest.kt:103): the shared report label is not
+            // on this page. Both languages, because the artifact runs in whichever one the device is set to, and an
+            // Arabic control would be invisible to an English-only matcher.
+            for (locale in listOf(Locale.ENGLISH, Locale("ar"))) {
+                rule.onNodeWithText(k.textIn(locale, "pdf_report")).assertDoesNotExist()
+            }
+            // Then the app's whole PDF vocabulary, so a page-local export control is caught as well as the shared one.
+            val labels = PageLabels.pdfRes.values.flatten().toSet()
+            val literals = PageLabels.pdfLiteral.values.flatten().toSet()
+            val tags = PageLabels.pdfTag.values.toSet()
+            val found = ArrayList<String>()
+            for (name in labels) {
+                if (runCatching { k.exists(k.R_(name)) }.getOrDefault(false)) found += "label " + name
+            }
+            for (literal in literals) {
+                if (k.exists(k.L(literal))) found += "literal " + literal
+            }
+            for (tag in tags) {
+                if (k.exists(hasTestTag(tag))) found += "tag " + tag
+            }
+            if (k.exists(k.RD("drawing_export_pdf_desc"))) found += "content description drawing_export_pdf_desc"
+            if (found.isNotEmpty()) {
+                k.failures += "REPORT: this page carries a report control (" + found.joinToString(", ") +
+                    "), so it owes 02-report.pdf and its contract line must not omit it"
+                return@step
+            }
+            // Written only after the absence held. The runner and the workflow both require this line before a page may
+            // be excused a PDF, so a page that grows a control cannot be excused by editing the contract file.
+            k.write("02-report-absent.txt",
+                "report_control=absent\n" +
+                    "searched=" + labels.size + " report labels, " + literals.size + " literals, " + tags.size +
+                    " tags, plus drawing_export_pdf_desc, in English and Arabic\n"
+            )
         }
     }
 
