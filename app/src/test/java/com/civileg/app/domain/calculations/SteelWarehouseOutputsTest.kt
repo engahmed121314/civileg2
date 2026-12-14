@@ -142,6 +142,9 @@ class SteelWarehouseHonestStateTest {
         assertNull(r.secondaryMembers.purlinSection)
         assertNull(r.secondaryMembers.bracingSection)
         assertFalse(r.bracing!!.issued)
+        // The takeoff has to exist before its silence about Columns and Purlins means anything: an empty map has no
+        // key starting with either name either.
+        assertTrue("the takeoff must exist for its silence to mean anything", r.materialTakeoff.isNotEmpty())
         assertTrue(r.materialTakeoff.keys.none { it.startsWith("Columns") || it.startsWith("Purlins") })
     }
 
