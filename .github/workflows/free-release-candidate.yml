@@ -99,17 +99,12 @@ jobs:
             # while the same run's logcat showed the process started and MainActivity displayed and focused. `ps -A`
             # is what the shell can actually see, so liveness is read from it, and the activity state is read as a
             # second, independent signal so one wrong tool cannot decide the run again.
-            PROC=$(adb shell ps -A | grep -c "com.civileg.app" || true)
-            ACT=$(adb shell dumpsys activity activities | grep -c "com.civileg.app/.MainActivity" || true)
-            echo "ps_rows=${PROC:-0}" | tee out/launch-process.txt
-            echo "activity_rows=${ACT:-0}" | tee -a out/launch-process.txt
-            if [ "${PROC:-0}" -lt 1 ]; then echo "PROCESS NOT RUNNING after launch: no com.civileg.app row in ps -A" | tee -a out/launch-process.txt; exit 1; fi
-            if [ "${ACT:-0}" -lt 1 ]; then echo "ACTIVITY NOT RESIDENT after launch: MainActivity not in the activity dump" | tee -a out/launch-process.txt; exit 1; fi
-            # A crash that is recovered from still leaves an FATAL in the log; neither is acceptable in a build
-            # that is handed to a person, even if the process came back.
-            CRASH=$(adb logcat -d | grep -cE "FATAL EXCEPTION|beginning of crash" || true)
-            echo "fatal_lines=${CRASH:-0}" | tee out/launch-crash.txt
-            if [ "${CRASH:-0}" != "0" ]; then echo "a fatal exception was logged during launch" | tee -a out/launch-crash.txt; exit 1; fi
+            # This runner hands each line of `script:` to /usr/bin/sh -c as its own process, so a variable set on one
+            # line does not exist on the next. The second version of this job set PROC and ACT on their own lines and
+            # read them back as 0 in a later process: it failed with "PROCESS NOT RUNNING" in a run whose own
+            # dumpsys window showed MainActivity focused, which is a red run that said nothing about the app.
+            # Everything the check needs therefore lives on one line, and that line's exit status is the verdict.
+            P=$(adb shell ps -A | grep -c com.civileg.app || true); A=$(adb shell dumpsys activity activities | grep -c "com.civileg.app/.MainActivity" || true); C=$(adb logcat -d | grep -cE "FATAL EXCEPTION|beginning of crash" || true); printf 'ps_rows=%s\nactivity_rows=%s\nfatal_lines=%s\n' "${P:-0}" "${A:-0}" "${C:-0}" | tee out/launch-process.txt; if [ "${P:-0}" -lt 1 ] || [ "${A:-0}" -lt 1 ] || [ "${C:-0}" -ne 0 ]; then echo "LAUNCH CHECK FAILED: ps_rows=${P:-0} activity_rows=${A:-0} fatal_lines=${C:-0}"; exit 1; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
