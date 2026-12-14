@@ -471,6 +471,12 @@ fun StrapFootingResultCard(res: CalculatorEngine.StrapFootingResult) {
             ResultRow(stringResource(R.string.lbl_strap_beam), "${res.strapBeamWidth.toInt()} x ${res.strapBeamDepth.toInt()} mm")
             ResultRow(stringResource(R.string.lbl_top_rebar), res.strapTopReinforcement.barString)
             ResultRow(stringResource(R.string.lbl_bottom_rebar), res.strapBottomReinforcement.barString)
+            // The stirrups the sheet schedules as mark 7, from the same helper the report reads, so the card and the
+            // report cannot print two sizes for one stirrup. No row when the engine recorded none: that page draws
+            // no sheet either, so a blank stirrup line here would be the only place it was ever claimed.
+            com.civileg.app.domain.calculations.utils.StrapFootingReinforcementText.stirrup(res)?.let {
+                ResultRow(stringResource(R.string.stirrups), it)
+            }
             
             Spacer(Modifier.height(8.dp))
             
