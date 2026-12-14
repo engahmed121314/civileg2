@@ -88,10 +88,16 @@ class ECPAnchorFabricationFactorTest {
 
     @Test
     fun `the eccentric and pocket paths follow the same input`() {
+        // The eccentric path designs up to e = L/6 and refuses above it (reduced bearing area with the anchors in
+        // tension is not implemented), and it does that on master as well. e = M/P = 40/400 = 100 mm against
+        // L/6 = 106.7 mm keeps this inside the path's scope: the first version of this test fed it the concentric
+        // case's Pu = 200, Mux = 40 (e = 200 mm), which is refused, and an assertion against a refused result's
+        // zero passed for the wrong reason. Each path now asserts it was not refused, so a refusal cannot satisfy
+        // the numbers again.
         val eccentric = { fabrication: SteelBasePlateDesign.Companion.AnchorFabrication ->
             designer.designEccentricBasePlate(
                 SteelBasePlateDesign.EccentricInput(
-                    Pu = 200.0, Mux = 40.0, Muy = 0.0, Vu = 30.0,
+                    Pu = 400.0, Mux = 40.0, Muy = 0.0, Vu = 30.0,
                     bf = 300.0, dc = 300.0, Fy = 275.0, fpc = 30.0,
                     numAnchorBolts = 4, boltDiameter = 20.0, holeDiameter = 22.0,
                     boltGrade = SteelBasePlateDesign.Companion.BoltGrade.GRADE_8_8,
@@ -110,9 +116,20 @@ class ECPAnchorFabricationFactorTest {
                 ), DesignCode.ECP
             )
         }
-        assertEquals(120.16, eccentric(roundBar).anchorBolts.tensionCapacity, 0.05)
-        assertEquals(141.37, eccentric(otherGrade).anchorBolts.tensionCapacity, 0.05)
-        assertEquals(120.16, pocket(roundBar).anchorBolts.tensionCapacity, 0.05)
-        assertEquals(141.37, pocket(otherGrade).anchorBolts.tensionCapacity, 0.05)
+        val eccentricRound = eccentric(roundBar)
+        val eccentricOther = eccentric(otherGrade)
+        assertFalse("the eccentric case is inside e <= L/6, so it must be designed: " + eccentricRound.warnings,
+            eccentricRound.refused || eccentricOther.refused)
+        assertEquals(120.16, eccentricRound.anchorBolts.tensionCapacity, 0.05)
+        assertEquals(141.37, eccentricOther.anchorBolts.tensionCapacity, 0.05)
+        assertEquals(roundBar, eccentricRound.anchorBolts.anchorFabrication)
+        assertEquals(otherGrade, eccentricOther.anchorBolts.anchorFabrication)
+
+        val pocketRound = pocket(roundBar)
+        val pocketOther = pocket(otherGrade)
+        assertFalse("the pocket case must be designed: " + pocketRound.warnings,
+            pocketRound.refused || pocketOther.refused)
+        assertEquals(120.16, pocketRound.anchorBolts.tensionCapacity, 0.05)
+        assertEquals(141.37, pocketOther.anchorBolts.tensionCapacity, 0.05)
     }
 }
