@@ -730,6 +730,33 @@ class ECPCombinedFooting {
     }
 
     /**
+     * Calculate minimum reinforcement area per ECP 203.
+     * Both branches read [EcpMinSteel.ratioEq49]: ECP 203-2025 4-2-1-2-ح item 1, Eq 4-9 with the
+     * clause's percentage floors. The former beam branch, 0.26 * (fcu / fy), carried no square root
+     * and was not the same number as the footing branch at any fcu.
+     *
+     * @param b Width (mm)
+     * @param d Effective depth (mm)
+     * @param fcu Concrete strength (MPa)
+     * @param fy Steel yield strength (MPa)
+     * @param isFooting True for footing elements
+     * @return Minimum steel area (mm^2)
+     */
+    fun calculateMinSteel(
+        b: Double,
+        d: Double,
+        fcu: Double,
+        fy: Double,
+        isFooting: Boolean = true
+    ): Double {
+        return if (isFooting) {
+            ECPFooting.minFootingSteelRatio(fcu, fy) * b * d
+        } else {
+            EcpMinSteel.ratioEq49(fcu, fy) * b * d
+        }
+    }
+
+    /**
      * Calculate development (anchorage) length per ECP 203.
      * La = 0.5 * fy * dia / fbd
      * fbd = 0.6 * sqrt(fcu) for deformed bars
