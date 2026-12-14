@@ -172,10 +172,13 @@ class AISCSteelDesignEngine {
     /**
      * Connection verdict for the member drawing/PDF (P1-6, AUDIT 9.20).
      *
-     * The AISC 360-16 Ch.J equations (J2 weld, J3 bolts, J4 block shear) are exactly what
-     * the shared [SteelConnectionDesign] implements — it cites them on every check — so this
-     * delegates the same way [designConcentricBasePlate] does for Ch.14: one implementation,
-     * branded per code, no duplicated formula port.
+     * The AISC 360-16 Ch.J equations the shared [SteelConnectionDesign] implements (J2 weld, J3
+     * bolts) are cited on every check, so this delegates the same way [designConcentricBasePlate]
+     * does for Ch.14: one implementation, branded per code, no duplicated formula port.
+     *
+     * J4 block shear is NOT one of them: the delegate runs it only when a caller supplies the bolt
+     * group's shear and tension areas, and this path supplies none. The delegate reports that as an
+     * unchecked check, carried through below; the note this call adds names only the checks that ran.
      */
     fun designConnection(
         connectionType: ConnectionType,
@@ -188,7 +191,9 @@ class AISCSteelDesignEngine {
         val result = delegate.designConnection(
             connectionType, appliedForce, plateThickness, grade, isSeismic, ecpWeldRules = false
         )
-        val newNotes = result.codeNotes + "📌 AISC 360-16 Ch.J: فحوص الوصلات (J2 لحام / J3 براغي / J4 قص كتلي)"
+        // The note names the checks this call ran. It used to end "/ J4 قص كتلي", and J4 was never run
+        // here: a citation for a check that did not happen is worse than a missing check, because it asserts one.
+        val newNotes = result.codeNotes + "📌 AISC 360-16 Ch.J: فحوص الوصلات (J2 لحام / J3 براغي)"
         return ConnectionDesignResult(
             connectionType = result.connectionType,
             capacity = result.capacity,
@@ -202,7 +207,9 @@ class AISCSteelDesignEngine {
             codeNotes = newNotes,
             endPlateThickness = result.endPlateThickness,
             requiredMinWeldSizeMm = result.requiredMinWeldSizeMm,
-            weldSizeBelowMinimum = result.weldSizeBelowMinimum
+            weldSizeBelowMinimum = result.weldSizeBelowMinimum,
+            uncheckedChecks = result.uncheckedChecks,
+            uncheckedChecksEn = result.uncheckedChecksEn
         )
     }
 
