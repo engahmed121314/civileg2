@@ -268,6 +268,12 @@ class FrameColumnDesignTest {
         val r = FrameColumnDesigner.design(
             member, nodes(), env, slenderness(SlendernessClass.NotPermitted, lambda = 34.0), DesignCode.ACI, ColumnBracing.Braced
         )!!
+        // The ACI run warns exactly once: FrameColumnDesigner adds the Table 6-8 sentence for any code when the
+        // class is NotPermitted, and the two sentences that follow it in that list are behind `if (ecp)`. So one
+        // warning, and the relaxation is not among them. Without the count the absence is true of an engine that
+        // warns about nothing.
+        assertEquals("the ACI run must warn before its silence about the relaxation means anything", 1, r.warnings.size)
+        assertTrue(r.warnings.single().contains("Table 6-8"))
         assertTrue(r.warnings.none { it.contains("6-4-5-b") })
     }
 
