@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.sbc
 
+import com.civileg.app.domain.calculations.ColumnPosition
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.CodeReference
@@ -239,11 +240,15 @@ class SBCFooting : FootingDesign {
         val beta = max(columnDepth, columnWidth) / min(columnDepth, columnWidth).coerceAtLeast(1.0)
         // SBC 304 البند 22.6.5.3: αs = 40 للأعمدة الداخلية
         // (30 للطرفية، 20 للزاوية) — القيمة السابقة 4.0 خطأ في قراءة البند.
-        val alphaS = 40.0  // interior column (SBC 304 22.6.5.3)
-        val vc = minOf(
-            0.33 * sqrt(fc_prime),
-            0.17 * (1.0 + 2.0 / beta) * sqrt(fc_prime),
-            0.083 * (2.0 + alphaS * effectiveDepth / b0) * sqrt(fc_prime)
+        // The position is interior here by construction: this signature carries no column position, and the path that knows
+        // the column sits at a footing edge is checkPunchingAtFootingEnd below, which states alpha_s 30 for one cut edge.
+        // The clause's least of three lives in SbcPunchingShear, so this site does not write the expression again.
+        val vc = SbcPunchingShear.vcStress(
+            fcPrimeMpa = fc_prime,
+            beta = beta,
+            criticalPerimeterMm = b0,
+            effectiveDepthMm = effectiveDepth,
+            position = ColumnPosition.INTERIOR
         )  // MPa
         // معامل المقاومة للقص φ = 0.75 (ACI 318)
         val phi = 0.75
@@ -303,14 +308,18 @@ class SBCFooting : FootingDesign {
                 warnings = listOf(reason), assessed = false, notAssessedReason = reason
             )
         }
-        val alphaS = if (cuts == 1) 30.0 else 40.0
+        // One cut edge is the edge case 22.6.5.3 tabulates (alpha_s 30); no cut is the interior case (40). More than one cut
+        // returned above, because 22.6.5.3 tabulates those two only.
+        val position = if (cuts == 1) ColumnPosition.EDGE else ColumnPosition.INTERIOR
         val vu = (pu - qu * along * across / 1e6).coerceAtLeast(0.001)
         val fcPrime = fcu
         val beta = max(cLong, cTrans) / min(cLong, cTrans).coerceAtLeast(1.0)
-        val vc = minOf(
-            0.33 * sqrt(fcPrime),
-            0.17 * (1.0 + 2.0 / beta) * sqrt(fcPrime),
-            0.083 * (2.0 + alphaS * d / bo) * sqrt(fcPrime)
+        val vc = SbcPunchingShear.vcStress(
+            fcPrimeMpa = fcPrime,
+            beta = beta,
+            criticalPerimeterMm = bo,
+            effectiveDepthMm = d,
+            position = position
         )
         val phi = 0.75
         return ShearCheckResult(
@@ -703,9 +712,18 @@ class SBCFooting : FootingDesign {
         InputGuard.positive("effectiveDepth", effectiveDepth)
 
         // SBC 304 / ACI 318: φ × vc × bo × d
-        val fc_prime = fcu  // f'c is the strength the user entered: under SBC the field is labelled f'c and passes straight through
-        val vc = 0.33 * sqrt(fc_prime)  // MPa
-        val phi = 0.75
-        return phi * vc * perimeter * effectiveDepth / 1000.0  // kN
+        // SBC 304-CR-18 22.6.5.2 takes the least of (a), (b) and (c) of Table 22.6.5.2, and two of the three need the column:
+        // beta, its long-to-short ratio, and alpha_s, its position (22.6.5.3). This signature carries neither, so both are
+        // stated as absent and the one helper refuses. It used to return term (a) alone, 0.33 sqrt(f'c) bo d, which is the
+        // largest of the three: a 300 x 1200 column at beta 4 gives 0.33 against 0.255, so the number it printed was 29 per
+        // cent high on a collapse-mode check. The checks that hold the column are checkPunchingShear and
+        // checkPunchingAtFootingEnd above.
+        return SbcPunchingShear.capacityKn(
+            fcPrimeMpa = 0.8 * fcu,  // SBC 304 follows ACI: f'c = 0.8 x fcu
+            criticalPerimeterMm = perimeter,
+            effectiveDepthMm = effectiveDepth,
+            beta = null,
+            position = null
+        )
     }
 }

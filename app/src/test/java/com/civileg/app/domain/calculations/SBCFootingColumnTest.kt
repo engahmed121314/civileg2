@@ -196,26 +196,23 @@ class SBCFootingColumnTest {
     // ══════════════════════════════════════════════════════════════════════
 
     @Test
-    fun `getPunchingShearCapacity - returns positive value`() {
-        val capacity = footing.getPunchingShearCapacity(30.0, 3000.0, 500.0)
-        assertTrue(capacity > 0)
-    }
-
-    @Test
-    fun `getPunchingShearCapacity - higher fcu gives higher capacity`() {
-        val cap30 = footing.getPunchingShearCapacity(30.0, 3000.0, 500.0)
-        val cap40 = footing.getPunchingShearCapacity(40.0, 3000.0, 500.0)
-        assertTrue("Higher fcu → higher capacity", cap40 > cap30)
+    fun `getPunchingShearCapacity - refuses to price the clause without the column`() {
+        // SBC 304-CR-18 22.6.5.2 takes the least of (a), (b) and (c) of Table 22.6.5.2, and (b) and (c) need the column: beta
+        // and alpha_s. This signature carries neither, so it used to return term (a) alone, the largest of the three and 29 per
+        // cent high for a 300 x 1200 column at beta 4. It now refuses rather than assume alpha_s 40, and the clause is priced
+        // where the column is known: SbcPunchingShearTest.
+        val refused = assertThrows(IllegalArgumentException::class.java) {
+            footing.getPunchingShearCapacity(30.0, 5000.0, 500.0)
+        }
+        assertTrue(refused.message!!.contains("22.6.5.3"))
+        assertTrue(refused.message!!.contains("40 is the most permissive"))
     }
 
     @Test(expected = IllegalArgumentException::class)
     fun `getPunchingShearCapacity - zero fcu throws`() {
+        // The numeric guard runs before the clause, so a zero f'c is refused as an input rather than as an unstated position.
         footing.getPunchingShearCapacity(0.0, 3000.0, 500.0)
     }
-
-    // ══════════════════════════════════════════════════════════════════════
-    // SBCColumn — السعة المحورية (Axial Capacity)
-    // ══════════════════════════════════════════════════════════════════════
 
     @Test
     fun `axial capacity - normal case returns positive value`() {
