@@ -6,6 +6,7 @@ import com.civileg.app.domain.calculations.base.SeismicZone
 import com.civileg.app.domain.calculations.base.SoilType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -225,6 +226,53 @@ class SeismicDemandHandCheckTest {
         }
         assertEquals(ECPStoreyDrift.ThetaBand.NEGLIGIBLE, ECPStoreyDrift.band(rows.first().theta!!))
         assertEquals(4, drift.storeyDrifts.size)
+    }
+
+    /**
+     * The 0.20 a_g gamma_I floor of 8-4-2-5, hand-numbered, and the page saying when it governs.
+     *
+     * Case: 20 storeys at 3.0 m, H = 60.0 m, W = 6000 kN, zone III (a_g = 0.15), soil D, Type (1), I = 1.00 and
+     * R = 5.0 with the detailing confirmed. T1 = 0.075 x 60^0.75 = 1.6168 s, past TD = 1.2 s, so the fourth branch
+     * applies: Sd = 0.15 x 1.00 x 1.8 x 0.5 x (0.30 x 1.2 / 1.6168^2) = 0.018591 g. The floor is
+     * 0.20 x 0.15 x 1.00 = 0.030000 g, so the floor governs. lambda = 1.00 because T1 > 2 TC = 0.60 s, so
+     * Fb = 0.030000 x 1.00 x 6000 = 180.000 kN - a round number precisely because the floor, not the spectrum,
+     * decides it. The print puts no other minimum under the base shear: 8-7-3-2-2 gives Eq. 8-16 and nothing more.
+     */
+    @Test
+    fun theDesignSpectrumFloorGovernsALongPeriodBaseShearAndTheResultSaysSo() {
+        val e = ECPSeismic(
+            ct = 0.075, storeys = 20, meetsLimitedDuctilityDetailing = true,
+            spectrumType = SeismicSpectrumType.TYPE_1
+        )
+        val r = e.calculateBaseShear(
+            totalWeight = 6000.0, seismicZone = SeismicZone.ZONE_3, soilType = SoilType.D,
+            importanceFactor = 1.0, responseModificationFactor = 5.0, buildingHeight = 60.0
+        )
+        assertEquals("T1 = 0.075 x 60^0.75", 1.6168, r.fundamentalPeriod, 1e-4)
+        // The spectrum value the floor replaced, from the fourth branch, and the floor itself.
+        val spectral = 0.15 * 1.0 * 1.8 * 0.5 * (0.30 * 1.2 / (r.fundamentalPeriod * r.fundamentalPeriod))
+        assertEquals(0.018591, spectral, 1e-5)
+        assertEquals("0.20 a_g gamma_I", 0.030, 0.2 * 0.15 * 1.0, 1e-12)
+        assertEquals("Fb = floor x lambda x W", 180.0, r.baseShear, 1e-6)
+        assertTrue("the spectrum's own value would have given less", 0.030 * 6000.0 > spectral * 6000.0)
+
+        val note = r.governingWarningsEn.orEmpty().joinToString(" ")
+        assertTrue("the floor is named as governing", note.contains("floor of 8-4-2-5 governs"))
+        assertTrue("its value is on the result", note.contains("0.03000"))
+        assertTrue("the equations that carry it are named", note.contains("8-13 and 8-14"))
+
+        // And a case that stays above the floor carries no such note, so the sentence means something.
+        val short = ECPSeismic(
+            ct = 0.075, storeys = 4, meetsLimitedDuctilityDetailing = true,
+            spectrumType = SeismicSpectrumType.TYPE_1
+        ).calculateBaseShear(
+            totalWeight = 6000.0, seismicZone = SeismicZone.ZONE_3, soilType = SoilType.D,
+            importanceFactor = 1.20, responseModificationFactor = 5.0, buildingHeight = 12.8
+        )
+        assertFalse(
+            "no floor note when the spectrum is above the floor",
+            short.governingWarningsEn.orEmpty().joinToString(" ").contains("floor of 8-4-2-5 governs")
+        )
     }
 
     /**
