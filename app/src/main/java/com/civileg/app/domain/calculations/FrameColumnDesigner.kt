@@ -416,6 +416,28 @@ object FrameColumnDesigner {
                 "the compression check above does not cover it"
         }
 
+        // ── Biaxial interaction, ECP 6-4-6-2, Eq 6-47 ─────────────────────────────────────────────────────────
+        // When the minor axis is slender this page used to refuse: the column was designed in one plane and the other
+        // direction had a second-order moment with no check to put it through. Both axes now take a capacity from the
+        // steel that actually sits in their own extreme layers, and Eq 6-47 decides with the αc of Table 6-12-ج.
+        val biaxial = if (ecp && outEvaluated && outSlender) {
+            FrameColumnBiaxial.check(
+                fcu = fcu, fy = fy,
+                widthMm = b, depthMm = h, coverMm = cover,
+                tieDiaMm = governing.tiesDiameter, barDiaMm = results[steelAt].barDiameter,
+                barCount = results[steelAt].numberOfBars,
+                puKn = pus[worst],
+                momentXKnM = designMoments[worst],
+                momentYKnM = maddOut,
+                // The table's ratio wants the Eq 4-12-a capacity, which exists whether or not the eccentricity put the
+                // axial route out of its domain. Passing the gated value here gave 0.0 and then the most favourable α,
+                // which is the one direction a missing denominator must never fall.
+                axialCapacityKn = engine.calculateAxialCapacity(
+                    fcu, fy, b, h, astProvided, LoadCombination.DEAD_LIVE
+                )
+            )
+        } else null
+
         // Every warning is composed as a pair: the card prints the Arabic side (the page is Arabic), the sheet prints
         // the English one. The engine's own warnings arrive as a display list plus its English twin, and both are kept
         // so the sheet does not print Arabic. A finding states what was and was not checked and why; it never tells the
@@ -434,17 +456,30 @@ object FrameColumnDesigner {
             )
         } else if (outSlender) {
             if (ecp) {
-                warn(
-                    warningPairs,
-                    ar = "نحافة الاتجاه خارج المستوى λ_b = ${fmt(lambdaOut)} أعلى من حد الجدول 6-7 للعمود القصير " +
-                        "${fmt(outShortLimit)}: عزم الدرجة الثانية للمحور الصغرى Madd_b = ${fmt(maddOut)} ك.ن.م عند " +
-                        "تركيبة الحكم، وهذه الصفحة تصمم محورًا واحدًا فقط، فلا يكون العمود آمنًا قبل تصميم الاتجاه " +
-                        "خارج المستوى",
-                    en = "Out-of-plane slenderness lambda_b = ${fmt(lambdaOut)} is above the Table 6-7 short limit of " +
-                        "${fmt(outShortLimit)}: the minor-axis second-order moment is Madd_b = ${fmt(maddOut)} kN.m at the " +
-                        "governing pair, and this page designs one axis only, so the column is not safe until the " +
-                        "out-of-plane direction is designed"
-                )
+                // The slender minor axis is now checked, not refused: Eq 6-47 with the αc of Table 6-12-ج. What the
+                // warning says depends on what that check found, and it carries the numbers a reviewer needs.
+                if (biaxial == null || !biaxial.assessed) {
+                    warn(
+                        warningPairs,
+                        ar = "نحافة الاتجاه خارج المستوى λ_b = ${fmt(lambdaOut)} أعلى من حد الجدول 6-7 للعمود القصير " +
+                            "${fmt(outShortLimit)}، وتحقّق المعادلة 6-47 لم يُجرَ: ${biaxial?.reason ?: "لا بيانات كافية"}",
+                        en = "Out-of-plane slenderness lambda_b = ${fmt(lambdaOut)} is above the Table 6-7 short limit of " +
+                            "${fmt(outShortLimit)}, and the Eq 6-47 check did not run: ${biaxial?.reason ?: "not enough data"}"
+                    )
+                } else if (!biaxial.passes) {
+                    warn(
+                        warningPairs,
+                        ar = "نحافة الاتجاه خارج المستوى λ_b = ${fmt(lambdaOut)} أعلى من حد الجدول 6-7 للعمود القصير " +
+                            "${fmt(outShortLimit)}، وعزم الدرجة الثانية للمحور الصغرى Madd_b = ${fmt(maddOut)} ك.ن.م؛ " +
+                            "والمعادلة 6-47 لا تتحقق: (Mx/M'x)^αc + (My/M'y)^αc = ${fmt(biaxial.factor)} > 1.0 مع " +
+                            "αc = ${fmt(biaxial.alphaC)} عند Pu/Pu = ${fmt(biaxial.axialRatio)}؛ المحور الحاكم ${biaxial.governingAxis}",
+                        en = "Out-of-plane slenderness lambda_b = ${fmt(lambdaOut)} is above the Table 6-7 short limit of " +
+                            "${fmt(outShortLimit)} with the minor-axis second-order moment Madd_b = ${fmt(maddOut)} kN.m, " +
+                            "and Eq 6-47 is not satisfied: (Mx/M'x)^αc + (My/M'y)^αc = ${fmt(biaxial.factor)} > 1.0 with " +
+                            "αc = ${fmt(biaxial.alphaC)} at Pu(applied)/Pu = ${fmt(biaxial.axialRatio)}; the governing " +
+                            "axis is ${biaxial.governingAxis}"
+                    )
+                }
             } else {
                 warn(
                     warningPairs,
@@ -534,7 +569,9 @@ object FrameColumnDesigner {
             codeNotes = notes,
             warnings = warnings,
             warningsEn = warningsEn,
-            isSafe = pmOk && axialOk && steelOk && shearOk && outEvaluated && !outSlender
+            isSafe = pmOk && axialOk && steelOk && shearOk && outEvaluated &&
+                (!outSlender || (biaxial?.assessed == true && biaxial.passes)),
+            biaxial = biaxial,
         )
     }
 
