@@ -24,8 +24,11 @@ import kotlin.math.PI
  * Self-weight is switched off so the entered Pu is the design axial the case is written on.
  *
  * The required area is the first 0.05 % Ag (45 mm2) step of the diagram search whose capacity at Pu carries the
- * 90 kN.m demand: 2970 mm2 gives 90.03 kN.m and covers it, one step below (2925 mm2) gives 88.70 kN.m and does not.
- * 300 x 300 cannot place 2970 mm2 - the most that fits at 70 mm clear spacing is 8 D20 = 2513 mm2 - and the
+ * 90 kN.m demand: 3285 mm2 gives 90.12 kN.m and covers it, one step below (3240 mm2) gives 88.94 kN.m and does not.
+ * The search runs at d' = 62.5 mm, cover 40 + tie 10 + half a D25 bar: the loop sizes the steel before a bar is chosen,
+ * so it takes the largest bar the app can pick, which is the smallest d and the least favourable geometry the finished
+ * section can have.
+ * 300 x 300 cannot place 3285 mm2 - the most that fits at 70 mm clear spacing is 8 D20 = 2513 mm2 - and the
  * engine returns the area it needs rather than cutting the requirement down to what fits. The fit is a separate,
  * reported check (ColumnBarFit, called by the page), never a silent cap on the steel.
  */
@@ -39,10 +42,19 @@ class ColumnEcpSteelRequirementTest {
 
     private fun factors(puKn: Double) = EcpColumnRules.bendingWithAxialFactors(puKn * 1000.0, 90e6, 300.0)
 
-    /** Uniaxial capacity at the design e of the hand case, built at the Eq 3-16 factors that e produces. */
-    private fun capacity(areaMm2: Double, puKn: Double): Double {
+    /** The bar the sizing loop searches at: the largest the app can pick, so the smallest d' the section can have. */
+    private val searchBarMm = 25.0
+
+    /**
+     * Uniaxial capacity at the design e of the hand case, built at the Eq 3-16 factors that e produces, for an area
+     * placed as [barDiameterMm]. d' is the section's own geometry, so the diameter has to be named.
+     */
+    private fun capacity(areaMm2: Double, puKn: Double, barDiameterMm: Double): Double {
         val f = factors(puKn)
-        return ECPColumn().uniaxialMomentCapacity(25.0, 420.0, 300.0, 300.0, areaMm2, puKn, f.gammaC, f.gammaS)
+        return ECPColumn().uniaxialMomentCapacity(
+            fcu = 25.0, fy = 420.0, width = 300.0, depth = 300.0, ast = areaMm2, pu = puKn,
+            barDiameterMm = barDiameterMm, gammaC = f.gammaC, gammaS = f.gammaS
+        )
     }
 
     @Test fun `required steel is the first 0_05 percent step that carries the demand at the Eq 3-16 factors`() {
@@ -52,14 +64,14 @@ class ColumnEcpSteelRequirementTest {
         assertTrue("Eq 3-16 applies at e/t = 0.30", f.applied)
         assertEquals(1.600, f.gammaC, 1e-9)
         assertEquals(1.2267, f.gammaS, 1e-4)
-        assertEquals(2970.0, r.astRequiredMm2, 1.0)
+        assertEquals(3285.0, r.astRequiredMm2, 1.0)
         assertTrue(
-            "the required ${r.astRequiredMm2} mm2 must carry the 90 kN.m demand, it gives ${capacity(r.astRequiredMm2, r.pu)} kN.m",
-            capacity(r.astRequiredMm2, r.pu) >= 90.0
+            "the required ${r.astRequiredMm2} mm2 must carry the 90 kN.m demand, it gives ${capacity(r.astRequiredMm2, r.pu, searchBarMm)} kN.m",
+            capacity(r.astRequiredMm2, r.pu, searchBarMm) >= 90.0
         )
         assertTrue(
-            "one 45 mm2 step below the requirement must not carry it, ${capacity(r.astRequiredMm2 - 45.0, r.pu)} kN.m",
-            capacity(r.astRequiredMm2 - 45.0, r.pu) < 90.0
+            "one 45 mm2 step below the requirement must not carry it, ${capacity(r.astRequiredMm2 - 45.0, r.pu, searchBarMm)} kN.m",
+            capacity(r.astRequiredMm2 - 45.0, r.pu, searchBarMm) < 90.0
         )
     }
 
@@ -68,7 +80,11 @@ class ColumnEcpSteelRequirementTest {
         assertTrue("provided ${r.reinforcementArea} is below required ${r.astRequiredMm2}", r.reinforcementArea >= r.astRequiredMm2 - 1e-6)
         val barArea = PI * r.reinforcement.diameter.toDouble() * r.reinforcement.diameter.toDouble() / 4.0
         assertEquals("the provided area is the bars it reports", r.reinforcement.numBars * barArea, r.reinforcementArea, 1.0)
-        assertTrue("the provided steel carries the demand, ${capacity(r.reinforcementArea, r.pu)} kN.m", capacity(r.reinforcementArea, r.pu) >= 90.0)
+        val providedBarMm = r.reinforcement.diameter.toDouble()
+        assertTrue(
+            "the provided steel carries the demand, ${capacity(r.reinforcementArea, r.pu, providedBarMm)} kN.m",
+            capacity(r.reinforcementArea, r.pu, providedBarMm) >= 90.0
+        )
     }
 
     @Test fun `a section too small for its steel reports the fit instead of truncating the requirement`() {

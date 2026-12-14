@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.ecp
 
+import com.civileg.app.domain.calculations.column.ColumnSectionGeometry
 import com.civileg.app.domain.entities.LoadCombination
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -14,14 +15,20 @@ import org.junit.Test
  * 82.42 kN.m where the closed envelope gives 94.25 kN.m on a 400 x 400 section at fcu 30, fy 420, Ast 1600.
  *
  * The numbers here are hand values from the same sweep, computed independently of the engine.
+ *
+ * Every one of them is taken at the section's own d', cover 40 + tie 10 + half the bar. It used to be the generator's
+ * default literal 50 mm, which modelled the steel nearer the face than it sits and gave this 400 x 400 section a d of
+ * 350 mm where 8 D16 bars give it 342. The default is gone: d' is an argument here, so the test states the geometry its
+ * hand values are worked at.
  */
 class ColumnInteractionDiagramTest {
 
     private val col = ECPColumn()
 
-    /** 400 x 400, fcu 30, fy 420, Ast 1600, d' = 50: the case the sizing loop runs on. */
+    /** 400 x 400, fcu 30, fy 420, Ast 1600, d' = 58: the case the sizing loop runs on, at 8 D16. */
     private fun diagram() = col.generateInteractionDiagram(
-        fcu = 30.0, fy = 420.0, width = 400.0, depth = 400.0, Ast = 1600.0
+        fcu = 30.0, fy = 420.0, width = 400.0, depth = 400.0, Ast = 1600.0,
+        dPrime = ColumnSectionGeometry.centroidInsetMm(40.0, 10.0, 16.0)
     )
 
     @Test
@@ -46,12 +53,15 @@ class ColumnInteractionDiagramTest {
     @Test
     fun theCapacityAtZeroAxialLoadIsTheEnvelope() {
         val cap = col.uniaxialMomentCapacity(
-            fcu = 30.0, fy = 420.0, width = 400.0, depth = 400.0, ast = 1600.0, pu = 0.0
+            fcu = 30.0, fy = 420.0, width = 400.0, depth = 400.0, ast = 1600.0, pu = 0.0, barDiameterMm = 16.0
         )
-        // 94.25 kN.m is the envelope itself. uniaxialMomentCapacity builds the curve at the default 20 points, so the
-        // segment that brackets P = 0 is a chord and the value lands at 94.08: the tolerance carries the discretisation,
-        // not a wrong answer. The broken curve gave 82.42 here, which is far outside it.
-        assertEquals("the closed envelope at P = 0", 94.25, cap, 0.5)
+        // 91.79 kN.m is the envelope itself at d' = 58. The hand section at P = 0 sits at c = 62.5 mm: a = 50 mm, so
+        // Cc = 13.4 x 400 x 50 = 268 000 N on a 175 mm lever (46.90), Fs2 = 800 x (43.2 - 13.4) = 23 840 N on 142 mm
+        // (3.39) and Fs1 = 800 x 365.22 = 292 174 N on 142 mm (41.49), and 268 000 + 23 840 - 292 174 = -334 N is zero
+        // axial load. uniaxialMomentCapacity builds the curve at the default 20 points, so the segment that brackets
+        // P = 0 is a chord and the value lands at 91.61: the tolerance carries the discretisation, not a wrong answer.
+        // The broken curve gave 82.42 here, which is far outside it.
+        assertEquals("the closed envelope at P = 0", 91.79, cap, 0.5)
     }
 
     @Test
@@ -70,9 +80,11 @@ class ColumnInteractionDiagramTest {
     @Test
     fun theCapacityAboveTheOldEndIsNoLongerZero() {
         val cap = col.uniaxialMomentCapacity(
-            fcu = 30.0, fy = 420.0, width = 400.0, depth = 400.0, ast = 1600.0, pu = 2500.0
+            fcu = 30.0, fy = 420.0, width = 400.0, depth = 400.0, ast = 1600.0, pu = 2500.0, barDiameterMm = 16.0
         )
-        assertEquals("capacity at Pu = 2500 kN, was 0", 33.67, cap, 0.1)
+        // The sweep's own 20-point value at d' = 58: this Pu is high on the curve, where the 8 extra points that carry
+        // it past 1.2 h are dense enough that the chord is the point.
+        assertEquals("capacity at Pu = 2500 kN, was 0", 32.82, cap, 0.1)
     }
 
     /**

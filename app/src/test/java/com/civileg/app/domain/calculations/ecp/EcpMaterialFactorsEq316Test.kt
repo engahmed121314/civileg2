@@ -38,16 +38,20 @@ class EcpMaterialFactorsEq316Test {
     }
 
     @Test fun `hand case 300 x 300, fcu 25, fy 420, As 2000, Pu 1000 kN, moment capacity before and after`() {
-        // Before (flat 1.5 / 1.15): 70.60 kN.m at Pu 1000 kN (20-point diagram, same interpolation as the engine).
-        // After (gamma_c 1.65, gamma_s 1.265 for e = 60 mm, t = 300): 57.26 kN.m, 18.9 % lower.
-        // The 60 kN.m demand passed with the flat factors (70.60) and fails with Eq 3-16 (57.26).
+        // Before (flat 1.5 / 1.15): 66.36 kN.m at Pu 1000 kN (20-point diagram, same interpolation as the engine).
+        // After (gamma_c 1.65, gamma_s 1.265 for e = 60 mm, t = 300): 53.99 kN.m, 18.6 % lower.
+        // The 60 kN.m demand passed with the flat factors (66.36) and fails with Eq 3-16 (53.99).
+        // Both at d' = 60 mm, cover 40 + tie 10 + half a D20 bar: the app's own pick for 2000 mm2 on a 300 x 300.
         val col = ECPColumn()
-        val before = col.uniaxialMomentCapacity(25.0, 420.0, 300.0, 300.0, 2000.0, 1000.0)
+        val before = col.uniaxialMomentCapacity(25.0, 420.0, 300.0, 300.0, 2000.0, 1000.0, barDiameterMm = 20.0)
         val f = EcpColumnRules.bendingWithAxialFactors(1_000_000.0, 60e6, 300.0)
-        val after = col.uniaxialMomentCapacity(25.0, 420.0, 300.0, 300.0, 2000.0, 1000.0, f.gammaC, f.gammaS)
-        assertEquals(70.60, before, 0.1)
-        assertEquals(57.26, after, 0.1)
-        assertEquals(0.189, 1.0 - after / before, 0.003)
+        val after = col.uniaxialMomentCapacity(
+            fcu = 25.0, fy = 420.0, width = 300.0, depth = 300.0, ast = 2000.0, pu = 1000.0,
+            barDiameterMm = 20.0, gammaC = f.gammaC, gammaS = f.gammaS
+        )
+        assertEquals(66.36, before, 0.1)
+        assertEquals(53.99, after, 0.1)
+        assertEquals(0.186, 1.0 - after / before, 0.003)
         assertTrue(60.0 > after && 60.0 <= before)
     }
 
