@@ -430,7 +430,11 @@ object PageLabels {
         "waffle_slab" to "waffle_slab_export_pdf",
         "wind_load" to "wind_load_export_pdf",
         "concrete_mix" to "concrete_mix_export_pdf",
-        "steel" to "steel_export_pdf_connection_bolt",
+        // The control that writes the file, not one that opens a dialog in front of it: steel_export_pdf_section
+        // (SteelDesignScreen.kt:1144) calls exportToPdf directly, while steel_export_pdf_warehouse only opens a
+        // dialog and _warehouse_now is inside it. The name this used to carry, steel_export_pdf_connection_bolt,
+        // is not a tag on the page at all.
+        "steel" to "steel_export_pdf_section",
         "frame" to "frame_export_pdf_menu"
     )
 
