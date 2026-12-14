@@ -33,6 +33,8 @@
     <string name="wfs_ly">البحر Y (مم)</string>
     <string name="wfs_fail">غير ناجح: فشل أحد الفحوص المحسوبة، والتصميم الكامل غير مكتمل</string>
     <string name="wfs_pass">ناجح، للفحص المحدد فقط</string>
+    <string name="wfs_not_designed">لم يتم التصميم: %1$s</string>
+    <string name="wfs_no_checks">لم يُنفَّذ أي فحص على هذه النتيجة، فلا يوجد ما يُجتاز أو يفشل</string>
     <string name="wfs_incomplete">اجتازت الفحوص المدرجة: الأعصاب الداخلية البسيطة الارتكاز وسمك البلاطة العلوية فقط</string>
     <string name="wfs_x">الأعصاب الداخلية في اتجاه X</string>
     <string name="wfs_rib_not_calculated">تسليح الأعصاب</string>
