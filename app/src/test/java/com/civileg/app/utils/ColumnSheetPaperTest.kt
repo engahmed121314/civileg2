@@ -1,0 +1,119 @@
+package com.civileg.app.utils
+
+import com.civileg.app.domain.drawing.SheetPaper
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * The column sheet is a piece of paper.
+ *
+ * It used to frame itself with `sheetFrame(contentWidth, contentHeight)`, which sizes the border to the drawing
+ * instead of to a page. The sheet then measured about 7.4 m across, the notes band measured 97.5 mm of model text,
+ * and the raster that reached the PDF printed at about 1 mm. The measured evidence is in the exported DXF: its notes
+ * sat at a 97.5 mm text height, which is exactly `heightMm * 0.025` for a 3.9 m sheet - the "nothing fits A4" branch
+ * of the notes block, taken because the extra frame had inflated the extent past every standard scale.
+ *
+ * These assertions read the exported text, not the code that writes it.
+ */
+class ColumnSheetPaperTest {
+
+    private fun texts(dxf: String): List<String> {
+        val lines = dxf.replace("\r\n", "\n").split('\n')
+        val out = ArrayList<String>()
+        var entity = ""
+        var i = 0
+        while (i + 1 < lines.size) {
+            val code = lines[i].trim()
+            val value = lines[i + 1].trim()
+            i += 2
+            if (code == "0") entity = value
+            else if (code == "1" && (entity == "TEXT" || entity == "MTEXT")) out.add(value)
+        }
+        return out
+    }
+
+    private fun dxf(): String = DxfExporter().renderToString(
+        ElementDxfDrawings.columnSheet(
+            title = "COLUMN RECTANGULAR",
+            widthMm = 300.0, depthMm = 300.0, heightMm = 3000.0,
+            coverMm = 40.0, barDiaMm = 12.0, barCount = 8,
+            tieDiaMm = 10.0, tieSpacingMm = 180.0, fyMpa = 420.0,
+            reviewNotes = listOf("REVIEW ONLY - NOT A FABRICATION DETAIL")
+        )
+    )
+
+    @Test
+    fun `the sheet states a standard plot scale`() {
+        val scale = texts(dxf()).firstOrNull { it.startsWith("SCALE: 1:") }
+        assertTrue("the sheet must state a plot scale, not NTS: $scale", scale != null)
+        val denominator = scale!!.removePrefix("SCALE: 1:").trim().toIntOrNull()
+        assertTrue("1:$denominator is not a standard scale", denominator in SheetPaper.STANDARD_SCALES)
+    }
+
+    /** The bounding box of every LWPOLYLINE on the SHEET layer, in file order. */
+    private fun sheetFrameBoxes(dxf: String): List<DoubleArray> {
+        val lines = dxf.replace("\r\n", "\n").split('\n')
+        var entity = ""
+        var layer = ""
+        var inSheet = false
+        val pts = ArrayList<Pair<Double, Double>>()
+        val out = ArrayList<DoubleArray>()
+        var pendingX: Double? = null
+        fun flush() {
+            if (inSheet && pts.size >= 2) {
+                val bx0 = pts.minOf { it.first }; val bx1 = pts.maxOf { it.first }
+                val by0 = pts.minOf { it.second }; val by1 = pts.maxOf { it.second }
+                out.add(doubleArrayOf(bx0, by0, bx1, by1))
+            }
+            pts.clear(); inSheet = false
+        }
+        var i = 0
+        while (i + 1 < lines.size) {
+            val code = lines[i].trim(); val value = lines[i + 1].trim(); i += 2
+            when (code) {
+                "0" -> {
+                    flush()
+                    entity = value
+                    layer = ""
+                }
+                "8" -> layer = value
+                "10" -> { if (entity == "LWPOLYLINE") { pendingX = value.toDoubleOrNull(); if (layer == "SHEET") inSheet = true } }
+                "20" -> {
+                    val x = pendingX
+                    if (entity == "LWPOLYLINE" && x != null) {
+                        value.toDoubleOrNull()?.let { pts.add(x to it) }
+                        pendingX = null
+                    }
+                }
+            }
+        }
+        flush()
+        return out
+    }
+
+    @Test
+    fun `the border is a sheet of A4 at the scale it prints`() {
+        val dxf = dxf()
+        val all = texts(dxf)
+        val scale = all.firstOrNull { it.startsWith("SCALE: 1:") }
+        assertTrue("the sheet must state a plot scale, not NTS: $all", scale != null)
+        val d = scale!!.removePrefix("SCALE: 1:").trim().toDouble()
+        val boxes = sheetFrameBoxes(dxf)
+        assertEquals("the sheet must have exactly one border on the SHEET layer, found: $boxes", 1, boxes.size)
+        val box = boxes.first()
+        val widthPaperMm = (box!![2] - box[0]) / d
+        val heightPaperMm = (box[3] - box[1]) / d
+        // A4 landscape at 1:d is 297 x 210 paper mm. A border that measures anything else is not that paper.
+        assertEquals(SheetPaper.A4_LANDSCAPE.widthMm, widthPaperMm, 1.0)
+        assertEquals(SheetPaper.A4_LANDSCAPE.heightMm, heightPaperMm, 1.0)
+    }
+
+    @Test
+    fun `the sheet prints its own notes, not a substitute caption`() {
+        val all = texts(dxf())
+        assertTrue("the title block must carry the sheet's own notes: $all",
+            all.any { it.contains("ALL DIMENSIONS IN MILLIMETRES") })
+        assertTrue("the review notice belongs on the sheet: $all", all.any { it.startsWith("REVIEW ONLY") })
+    }
+}

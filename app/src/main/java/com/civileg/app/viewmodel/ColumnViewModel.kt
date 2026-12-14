@@ -676,24 +676,14 @@ class ColumnViewModel @Inject constructor(
                 val fcuVal = snap.fcu
                 val fyVal = snap.fy
 
-                // Generate drawing for PDF
-                // Use captured Compose drawing bitmap if available, otherwise fallback to PdfDrawingGenerator
-                val isSpiralTies = res.stirrups.description.contains("SPIRAL", ignoreCase = true)
-                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing(context)) ?: pendingDrawingBitmap ?: try {
-                    PdfDrawingGenerator.generateColumnDrawing(
-                        columnWidth = res.width,
-                        columnDepth = res.depth,
-                        columnHeight = h * 1000.0,
-                        numBars = res.reinforcement.numBars,
-                        barDia = res.reinforcement.diameter.toDouble(),
-                        tieDia = res.stirrups.diameter.toDouble(),
-                        tieSpacing = res.stirrups.spacing,
-                        cover = com.civileg.app.domain.calculations.column.ColumnCover.of(res),
-                        isSpiral = isSpiralTies,
-                        spiralPitch = if (isSpiralTies) res.stirrups.spacing else 0.0,
-                        sectionType = if (snap.isCircular) "Circular" else "Rectangular"
-                    )
-                } catch (e: Exception) { e.printStackTrace(); null }
+                // The drawing, or the reason there is none.
+                // A page whose drawing cannot be rendered does not get a picture of the phone in its place: a capture
+                // of the screen carries the app's own buttons and is not a drawing, so an export that attached one
+                // was claiming a drawing it did not have. The failure is named in the report instead.
+                val render = com.civileg.app.utils.DxfBitmapRenderer.renderOrReason(buildDxfDrawing(context))
+                val drawingBitmap = (render as? com.civileg.app.utils.DxfBitmapRenderer.RenderResult.Ok)?.bitmap
+                val drawingFailure = (render as? com.civileg.app.utils.DxfBitmapRenderer.RenderResult.Failed)?.reason
+                    ?.let { "The drawing could not be produced for this export: $it. No drawing is attached, and no picture of the screen is printed in its place." }
                 pendingDrawingBitmap = null  // consume after use
 
                 val codeName = when(snap.designCode) {
@@ -834,7 +824,8 @@ class ColumnViewModel @Inject constructor(
                     titleAr = "Column Design Report - ${res.columnType}",
                     // The validator's findings, in English, in the section the screen's card mirrors:
                     // contradictions first, then the warnings, each with the basis the card prints.
-                    designWarnings = ValidationNotes.of(_uiState.value.validationReport).english(),
+                    designWarnings = ValidationNotes.of(_uiState.value.validationReport).english() +
+                        listOfNotNull(drawingFailure),
 
                     titleEn = "Column Design Report - ${res.columnType}",
                     subtitle = "Code: $codeName    ${res.width}x${res.depth}mm, H=${h}m",
