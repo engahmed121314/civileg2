@@ -243,12 +243,24 @@ class ACIBeamTest {
     }
 
     @Test
-    fun checkDeflection_continuous_higherAllowableThanSimple() {
-        val simpleResult = beam.checkDeflection(SPAN, TOTAL_DEPTH, 0.01, SupportCondition.SIMPLY_SUPPORTED, FY)
-        val contResult = beam.checkDeflection(SPAN, TOTAL_DEPTH, 0.01, SupportCondition.CONTINUOUS, FY)
-        // Continuous allows larger span/depth ratio (21 vs 16)
-        assertTrue("Continuous allows more deflection than simply supported",
-            contResult.allowableDeflection >= simpleResult.allowableDeflection * 0.9)
+    fun checkDeflection_continuousRowIsLooserThanSimplySupported() {
+        // SPAN is millimetres and checkDeflection takes metres - it computes l/h as (span * 1000) / totalDepth and
+        // the limit as span * 1000 / 240, both of which only make sense with span in metres, which is how
+        // BeamDeflectionTable9311Test calls it. This test passed SPAN directly, so it was designing a 6000 m beam,
+        // its limit came out at 25000 mm, and the self-comparison below was 25000.0 >= 25000.0 x 0.9.
+        val simpleResult = beam.checkDeflection(SPAN / 1000.0, TOTAL_DEPTH, 0.01, SupportCondition.SIMPLY_SUPPORTED)
+        val contResult = beam.checkDeflection(SPAN / 1000.0, TOTAL_DEPTH, 0.01, SupportCondition.CONTINUOUS)
+        // The 21-versus-16 the comment used to name lives in ratio, not in allowableDeflection: that field is
+        // getDeflectionLimit(span) = span * 1000 / 240 = 25.0 for every support condition (ACIBeam.kt:285, :610).
+        // The old assertion was contResult.allowableDeflection >= simpleResult.allowableDeflection * 0.9, which is
+        // x >= 0.9x on two copies of the same number - true for any span, and true at 0.0, so a change that zeroed
+        // the field passed it. Both sides are pinned here, and so is the fact that the field does not vary.
+        assertEquals("the deflection limit is the span over 240", 25.0, simpleResult.allowableDeflection, 1e-9)
+        assertEquals("and it is the same for a continuous beam", 25.0, contResult.allowableDeflection, 1e-9)
+        // l/h = 6000 / 600 = 10.0 against the Table 9.3.1.1 rows 16 and 21 at fy 420, where 9.3.1.1.1's factor is 1.0.
+        assertEquals(10.0 / 16.0, simpleResult.ratio, 1e-9)
+        assertEquals(10.0 / 21.0, contResult.ratio, 1e-9)
+        assertTrue("the continuous row must be the looser one", contResult.ratio < simpleResult.ratio)
     }
 
     @Test
