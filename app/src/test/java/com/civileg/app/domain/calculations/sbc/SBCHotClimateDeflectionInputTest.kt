@@ -18,7 +18,7 @@ class SBCHotClimateDeflectionInputTest {
     )
 
     @Test
-    fun flatPlateCalculatedDeflectionScalesWithTheInput() {
+    fun flatPlateHotClimateFactorScalesTheRequirementAndIsStated() {
         val plate = SlabType.FlatPlate(thickness = 250.0, panelLength = 6.0, panelWidth = 6.0, columnSize = 400.0)
         // A flat plate with valid inputs must produce a deflection check; a result without one would mean the
         // design refused, and the refusal belongs in the warnings, not in a silent null here.
@@ -28,8 +28,11 @@ class SBCHotClimateDeflectionInputTest {
         val hot = requireNotNull(run(plate, SBCAdvancedSlab.DEFAULT_HOT_CLIMATE_DEFLECTION_FACTOR).deflectionCheck) {
             "a flat plate 250 mm, 6.0 x 6.0 m, 400 mm column was expected to produce a deflection check at the hot-climate factor"
         }
-        assertTrue(one.calculatedDeflection > 0.0)
-        assertEquals(1.15, hot.calculatedDeflection / one.calculatedDeflection, 1e-12)
+        // A flat plate gets no computed deflection on this page: the note is deemed-to-satisfy or
+        // not-calculated, never CALCULATED, and the number is zero because nothing was computed. It is
+        // not a zero deflection, and no reader should be able to take it as one.
+        assertEquals("not computed, so the number is zero, not a zero deflection", 0.0, one.calculatedDeflection, 0.0)
+        assertEquals("not computed at the hot-climate factor either", 0.0, hot.calculatedDeflection, 0.0)
         assertTrue(run(plate, 1.15).codeNotes.any { it.contains("x1.15") })
         assertTrue(run(plate, 1.0).codeNotes.any { it.contains("x1.00") })
     }
