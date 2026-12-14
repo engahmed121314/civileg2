@@ -223,8 +223,14 @@ class ECPHordiRibEstimateTest {
         assertFalse(noSupport.serviceabilityAssessed)
         assertFalse(noSupport.engineeringAcceptance)
         assertFalse(noSupport.isSafe)
+        // The rule above is the assertion that matters: an unselected support is not assessed, not a pass. This line
+        // pins the sentence the branch now prints for it - the two inputs the check needs, named - instead of the
+        // pre-refactor wording, which said "support condition not declared" and quoted an SBC table number in an ECP
+        // test that the refactored note does not carry.
         assertTrue("warnings were $${noSupport.warnings}",
-            noSupport.warnings.any { it.contains("support condition not declared") && it.contains("Table 7.3.1.1") })
+            noSupport.warnings.any {
+                it.contains("enter the support condition and the loading applicability to run the deemed-to-satisfy check")
+            })
         // Support selected but loading applicability UNDECLARED: still no check.
         val noLoading = design(moment = 10.0,
             loading = com.civileg.app.domain.calculations.base.DeflectionLoadingApplicability.UNDECLARED,
