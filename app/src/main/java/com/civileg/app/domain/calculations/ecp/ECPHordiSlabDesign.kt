@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.calculations.Warn
+import com.civileg.app.domain.calculations.warn
 
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.entities.BarBondClass
@@ -253,16 +254,28 @@ class ECPHordiSlabDesign : HordiSlabDesign {
         val servSite = "ECPHordiSlabDesign.design"
         val servNote = when {
             !serv.assessed -> com.civileg.app.domain.calculations.base.DeflectionNote.missingInput(
-                DesignCode.ECP, false, "enter the support condition and the loading applicability to run the deemed-to-satisfy check: ${serv.summary}", servSite)
+                DesignCode.ECP, false,
+                "enter the support condition and the loading applicability to run the deemed-to-satisfy check: ${serv.summary}",
+                servSite,
+                // The Arabic summary is empty on some of this engine's not-assessed paths, so the twin carries the
+                // instruction alone rather than ending on a colon with nothing after it.
+                ar = "أدخل حالة الاستناد وتطبيق الأحمال لتشغيل فحص جدول 4-10" +
+                    if (serv.summaryAr.isNotBlank()) ": ${serv.summaryAr}" else "")
             !serv.safe -> com.civileg.app.domain.calculations.base.DeflectionNote.notImplemented(
-                DesignCode.ECP, false, "${serv.summary}; the Table 4-10 ratio is not met, so a detailed deflection calculation is required and this page does not perform it", servSite)
+                DesignCode.ECP, false,
+                "${serv.summary}; the Table 4-10 ratio is not met, so a detailed deflection calculation is required and this page does not perform it",
+                servSite,
+                ar = "${serv.summaryAr}؛ نسبة جدول 4-10 غير محققة، فحساب الترخيم التفصيلي مطلوب وهذه الصفحة لا تجريه")
             else -> com.civileg.app.domain.calculations.base.DeflectionNote.exempt(DesignCode.ECP, false, serv.summary, serv.summaryAr, servSite)
         }
         if (!serv.assessed) {
-            // Unknown exemption conditions can never be SAFE: INCOMPLETE until declared/computed.
-            val needed = "Enter the inputs for the deflection check: " + servNote.text
-            warnH(warnList, needed)
-            missingInputWarnings.add(needed)
+            // Unknown exemption conditions can never be SAFE: INCOMPLETE until declared/computed. The warning carries
+            // both languages: the note's Arabic twin is the display text, the English is what the report exports, so
+            // a reader in either language gets the same sentence rather than an English one on an Arabic card.
+            val neededEn = "Enter the inputs for the deflection check: " + servNote.text
+            val neededAr = "أدخل مدخلات فحص الترخيم: " + servNote.textAr
+            warn(warnList, neededAr, neededEn)
+            missingInputWarnings.add(neededEn)
         } else if (!serv.safe) {
             val w = "Deflection deemed-to-satisfy FAILED: ${serv.summary} — increase depth or verify by detailed deflection calculation (§4-3-1-1)"
             warnH(warnList, w)
