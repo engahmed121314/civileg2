@@ -66,6 +66,9 @@ internal object SBCOneWaySlab {
         val asSec = SbcSolidSlab.asMin(fy, h)
         val sec = SBCSlabCommon.distribution(asSec, min(4.0 * h, 300.0))
 
+        // SBC 304-CR-18 7.3.1.1.1 multiplies the table's expression by (0.4 + fy/700) (inside SBCSlabCommon.hMin);
+        // ECP 203-2025 Table 4-10 note ب divides its Ln/t values by the same factor. Both meet at fy 420, where
+        // the factor is 1.00, so a test at 420 cannot tell the two operations apart.
         val hMin = SBCSlabCommon.hMin(spanMm, denom, fy)
         val serviceOk = h >= hMin
         if (!serviceOk) warn(warnings,

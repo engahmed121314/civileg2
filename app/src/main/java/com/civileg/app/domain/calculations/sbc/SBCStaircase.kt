@@ -369,8 +369,10 @@ class SBCStaircase : StaircaseDesign {
         // ========== 7. فحص الانحراف (SBC = ACI) ==========
         // Source: SBC 304-CR-18 Table 7.3.1.1 and 7.3.1.1.1 (sbc.txt, ch. 7).
         // Table 7.3.1.1 (solid nonprestressed one-way slab, simply supported): minimum h = l/20 for fy = 420 MPa,
-        // multiplied by (0.4 + fy/700) for other fy (7.3.1.1.1). Applied by treating the inclined waist as a solid
-        // one-way slab (analogy, PRELIMINARY); no landing continuity is credited. Deemed-to-satisfy only: when it is
+        // multiplied by (0.4 + fy/700) for other fy (7.3.1.1.1). ECP 203-2025 Table 4-10 note ب divides its Ln/t
+        // values by the same factor instead, so the operation does not carry across the two codes; both meet at
+        // fy 420, where the factor is 1.00, so a test at 420 proves nothing about the direction.
+        // Applied by treating the inclined waist as a solid one-way slab (analogy, PRELIMINARY); no landing continuity is credited. Deemed-to-satisfy only: when it is
         // not met the code requires a computed deflection (7.3.2), which is NOT implemented, so the check is
         // reported as a span/depth row; computed deflection is not performed.
         val fyFactor = 0.4 + input.fy / 700.0
