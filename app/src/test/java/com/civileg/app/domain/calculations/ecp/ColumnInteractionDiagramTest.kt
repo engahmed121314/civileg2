@@ -51,6 +51,27 @@ class ColumnInteractionDiagramTest {
         assertEquals("the closed envelope at P = 0", 94.25, cap, 0.1)
     }
 
+    @Test
+    fun theCurveReachesPureCompression() {
+        val last = diagram().last()
+        // The section's own limit: a = h, both faces at fy / gamma_s in compression, no moment.
+        // 0.67 x 30 / 1.5 x 400 x 400 + 800 x (420 / 1.15 - 13.4) + 800 x 420 / 1.15 = 2717.63 kN.
+        assertEquals("no moment at pure compression", 0.0, last.first, 1e-9)
+        assertEquals("the section's compression limit", 2717.63, last.second, 0.05)
+    }
+
+    /**
+     * The sweep used to stop at 1.2 h, which left the curve ending at 2469.7 kN: a column loaded above that got a
+     * capacity of 0 and was told no steel works, while the section still had 248 kN of compression in hand.
+     */
+    @Test
+    fun theCapacityAboveTheOldEndIsNoLongerZero() {
+        val cap = col.uniaxialMomentCapacity(
+            fcu = 30.0, fy = 420.0, width = 400.0, depth = 400.0, ast = 1600.0, pu = 2500.0
+        )
+        assertEquals("capacity at Pu = 2500 kN, was 0", 33.67, cap, 0.1)
+    }
+
     /**
      * The verdict the broken curve produced: at Pu = 0 with a 90 kN.m demand the wall of P = 0 segments returned 82.42
      * kN.m, so the sizing loop walked past 1600 mm2 and stopped at 1920. The envelope carries the demand at 1600.
