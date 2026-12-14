@@ -251,6 +251,10 @@ if (spanX > 0 && spanY > 0 && thickness > 0 && mainDia > 0 && mainSpacing > 0 &&
                     val stirSp = input.optDouble("stirrupSpacing", input.optDouble("s2", 0.0))
                     val tieDia = input.optDouble("tiesDiameter", input.optDouble("d3", 0.0))
                     val tieSp = input.optDouble("tiesSpacing", input.optDouble("s3", 0.0))
+                    // The cover the beam was designed with, from the saved result. A row that does not carry it is not
+                    // weighed on this path: the aggregate fallback (the saved design's own totals) answers instead, so
+                    // the quantity keeps the cover it was designed at rather than a constant.
+                    val coverMm = results?.optDouble("coverMm", 0.0) ?: 0.0
                     // A saved beam with no stirrup spacing cannot be weighed: say so, never fall back to a default.
                     if (w > 0 && d > 0 && span > 0 && stirSp <= 0.0) {
                         _errorMessage.value = com.civileg.app.domain.calculations.utils.BeamSteelTakeoff.Reason.STIRRUP_SPACING.message
@@ -258,12 +262,13 @@ if (spanX > 0 && spanY > 0 && thickness > 0 && mainDia > 0 && mainSpacing > 0 &&
                                         // Sweep: no invented bars. A branch that substitutes a bar size or spacing when the saved
                     // input has no rebar keys shows steel the engine never designed; missing keys now return
                     // empty and the aggregate fallback (the saved design's own totals) answers instead.
-if (w > 0 && d > 0 && span > 0 && mainDia > 0 && stirDia > 0 && stirSp > 0 && tieDia > 0 && tieSp > 0 && astProvided > 0) {
+if (w > 0 && d > 0 && span > 0 && mainDia > 0 && stirDia > 0 && stirSp > 0 && tieDia > 0 && tieSp > 0 && astProvided > 0 && coverMm > 0.0) {
                         calculateElementBoq.calculateBeamBoq(
                             width = w, depth = d, span = span,
                             bottomDiaMm = mainDia, bottomCount = mainBars,
                             topDiaMm = input.optDouble("topDia", 0.0), topCount = input.optInt("topBars", 0),
                             stirrupDiaMm = stirDia, stirrupLegs = input.optInt("stirrupLegs", 2), stirrupSpacingMm = stirSp,
+                            coverMm = coverMm,
                             prices = prices
                         )
                     } else emptyList()
@@ -488,6 +493,8 @@ if (length > 0 && width > 0 && thickness > 0 && astX > 0 && astY > 0 && rebarDia
         width: Double, depth: Double, span: Double,
         flexureResult: ReinforcementResult,
         shearResult: ShearReinforcementResult,
+        /** The cover the beam was designed with; the quantities are weighed at it and at no other. */
+        coverMm: Double,
         prices: MaterialPrices = MaterialPrices(),
         topDiaMm: Double = 0.0,
         topCount: Int = 0,
@@ -504,6 +511,7 @@ if (length > 0 && width > 0 && thickness > 0 && astX > 0 && astY > 0 && rebarDia
                     bottomDiaMm = flexureResult.barDiameter, bottomCount = flexureResult.numberOfBars,
                     topDiaMm = topDiaMm, topCount = topCount,
                     stirrupDiaMm = shearResult.stirrupDiameter, stirrupLegs = stirrupLegs, stirrupSpacingMm = shearResult.stirrupSpacing,
+                    coverMm = coverMm,
                     prices = prices,
                     supportSpacingMm = supportSpacingMm, midSpacingMm = midSpacingMm, supportZoneMm = supportZoneMm
                 ) }

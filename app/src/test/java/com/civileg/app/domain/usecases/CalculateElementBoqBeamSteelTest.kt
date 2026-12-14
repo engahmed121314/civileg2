@@ -19,11 +19,12 @@ class CalculateElementBoqBeamSteelTest {
         bottomDiaMm = 16.0, bottomCount = 5,
         topDiaMm = 12.0, topCount = 2,
         stirrupDiaMm = 10.0, stirrupLegs = 2, stirrupSpacingMm = 200.0,
+        coverMm = 50.0,
         prices = MaterialPrices()
     )
 
     private val takeoff = BeamSteelTakeoff.of(
-        spanMm = 5000.0, widthMm = 250.0, depthMm = 600.0,
+        spanMm = 5000.0, widthMm = 250.0, depthMm = 600.0, coverMm = 50.0,
         bottomDiaMm = 16.0, bottomCount = 5, topDiaMm = 12.0, topCount = 2,
         stirrupDiaMm = 10.0, stirrupLegs = 2, supportSpacingMm = 200.0, midSpacingMm = 200.0,
         supportZoneMm = 0.0

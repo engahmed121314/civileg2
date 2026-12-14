@@ -8,6 +8,7 @@ import android.os.Environment
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.civileg.app.data.local.PreferencesManager
+import com.civileg.app.data.local.ProjectSettings
 import com.civileg.app.db.CategorySummary
 import com.civileg.app.db.DailyTrend
 import com.civileg.app.db.InspectionTestPlan
@@ -32,7 +33,9 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -178,6 +181,19 @@ class QualityEngineerViewModel @Inject constructor(
 
     private val gson = Gson()
     private val bearing = SoilBearingCalculator()
+
+    /** The title-block fields the report and the DXF both print, from the one store that holds them. */
+    val projectSettings: StateFlow<ProjectSettings> = preferencesManager.projectSettings
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ProjectSettings())
+
+    /** Writes the title-block fields. The quality engineer screen is the only writer. */
+    fun saveProjectSettings(settings: ProjectSettings) {
+        viewModelScope.launch {
+            preferencesManager.setProjectName(settings.projectName)
+            preferencesManager.setEngineerName(settings.engineerName)
+            preferencesManager.setCompanyName(settings.companyName)
+        }
+    }
 
     private val _concreteState = MutableStateFlow(ConcreteQCState())
     val concreteState: StateFlow<ConcreteQCState> = _concreteState.asStateFlow()
