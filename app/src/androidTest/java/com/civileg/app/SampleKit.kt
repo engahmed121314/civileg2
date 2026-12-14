@@ -831,18 +831,26 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
     fun screenTexts(): Set<String> = allTexts().filter { it.isNotBlank() }.toSet()
 
     /**
-     * Waits briefly for the composed text to differ from [before]. Used after a tap whose result
-     * replaces the previous one: a wait on a matcher the previous result already satisfies returns
-     * instantly and the assertions then read the old screen. Never throws - dump() reports what is
-     * actually there.
+     * Waits briefly for the composed text to differ from [before], and says whether it did.
+     *
+     * Used after a tap whose result replaces the previous one: a wait on a matcher the previous result already
+     * satisfies returns instantly and the assertions then read the old screen. Never throws - dump() reports what
+     * is actually there.
+     *
+     * It returns the answer because it used to return Unit, and every guard written against it read
+     * `runCatching { waitTextChanged(...) }.isSuccess`: a runCatching over a function that cannot throw and
+     * returns nothing is always a success, so three guards that were meant to fail could never fail - the frames
+     * solve step, the frames input-change step, and the design tap. A step that cannot fail is worse than no
+     * step, because it reads as coverage.
      */
-    fun waitTextChanged(before: Set<String>, timeoutMs: Long = 5000) {
+    fun waitTextChanged(before: Set<String>, timeoutMs: Long = 5000): Boolean {
         val deadline = System.currentTimeMillis() + timeoutMs
         while (System.currentTimeMillis() < deadline) {
             rule.waitForIdle()
-            if (screenTexts() != before) return
+            if (screenTexts() != before) return true
             android.os.SystemClock.sleep(120)
         }
+        return false
     }
 
     private val aliases = listOf(
