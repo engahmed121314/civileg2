@@ -322,7 +322,7 @@ fun BeamScreen(
                             label = {
                                 AppText(
                                     if (com.civileg.app.utils.LocaleHelper.isArabic()) type.labelAr else type.labelEn,
-                                    fontSize = 13.sp,
+                                    fontSize = AppFontSize.Medium,
                                     fontWeight = if (type == linkSteelType) FontWeight.Bold else FontWeight.Normal
                                 )
                             },
