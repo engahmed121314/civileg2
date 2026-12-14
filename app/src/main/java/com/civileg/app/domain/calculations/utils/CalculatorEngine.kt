@@ -677,7 +677,16 @@ class CalculatorEngine @Inject constructor(
         val importance: Double = 1.0,
         val reductionFactor: Double = 5.0,
         val totalWeight: Double = 0.0,
-        val height: Double = 0.0
+        val height: Double = 0.0,
+        /**
+         * The notes the design raised, as the page showed them, and their English twins - named as SeismicDesign.Result
+         * names them. A row saved before these fields existed reads back with all four empty, which is not the same
+         * thing as a design that raised no warning; the stored-design page tells the two apart (SavedNotes).
+         */
+        val governingWarnings: List<String> = emptyList(),
+        val governingWarningsEn: List<String> = emptyList(),
+        val warnings: List<String> = emptyList(),
+        val warningsEn: List<String> = emptyList()
     ) : Parcelable
 
     // --- Steel Dictionary & Design ---

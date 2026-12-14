@@ -20,7 +20,9 @@ import com.civileg.app.R
 import com.civileg.app.db.Design
 import com.civileg.app.utils.flattenStoredResult
 import com.civileg.app.utils.SavedInputs
+import com.civileg.app.utils.SavedNotes
 import com.civileg.app.utils.savedInputs
+import com.civileg.app.utils.savedNotes
 import com.civileg.app.db.DesignAssessment
 import com.civileg.app.db.DesignType
 import com.civileg.app.db.assessment
@@ -291,6 +293,57 @@ fun StoredDesignScreen(design: Design?, onNavigateBack: () -> Unit) {
                             AppText(inputRows[i].second, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                         }
                         HorizontalDivider()
+                    }
+                }
+            }
+            // The notes the design raised, in the language they were raised in. A row saved before the notes were
+            // stored says nothing here rather than claiming the design raised none, and a row that cannot be read
+            // says that instead.
+            if (design != null) {
+                when (val notes = remember(design.id, design.results) { savedNotes(design.results) }) {
+                    SavedNotes.NotStored -> Unit
+                    SavedNotes.Unreadable -> item {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        AppText(
+                            stringResource(R.string.stored_notes_unreadable),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                    SavedNotes.NoneRaised -> item {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        AppText(
+                            stringResource(R.string.stored_notes_none_raised),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    is SavedNotes.Notes -> {
+                        item {
+                            Spacer(modifier = Modifier.height(12.dp))
+                            AppText(
+                                stringResource(R.string.stored_notes_section),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        items(notes.notes.size) { i ->
+                            val note = notes.notes[i]
+                            val label = stringResource(
+                                when {
+                                    note.governing && note.isArabic -> R.string.stored_notes_governing_ar
+                                    note.governing -> R.string.stored_notes_governing_en
+                                    note.isArabic -> R.string.stored_notes_warning_ar
+                                    else -> R.string.stored_notes_warning_en
+                                }
+                            )
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                AppText(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                AppText(note.text, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                            }
+                            HorizontalDivider()
+                        }
                     }
                 }
             }

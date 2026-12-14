@@ -250,7 +250,13 @@ class SeismicViewModel @Inject constructor(
                 code = engineCode,
                 zone = res.zoneFactor,
                 importance = res.importanceFactor,
-                reductionFactor = res.responseModification
+                reductionFactor = res.responseModification,
+                // The notes ride with the row, in both languages, so a reopened design says what it said when it was
+                // made instead of the page recomputing a sentence over numbers that have since been overwritten.
+                governingWarnings = res.baseShearResult.governingWarnings,
+                governingWarningsEn = res.baseShearResult.governingWarningsEn.orEmpty(),
+                warnings = res.baseShearResult.warnings,
+                warningsEn = res.baseShearResult.warningsEn.orEmpty()
             ))
         }
     }
