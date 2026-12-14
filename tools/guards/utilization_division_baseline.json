@@ -1,5 +1,4 @@
 {
-  "app/src/main/java/com/civileg/app/domain/calculations/BeamDesignEngine.kt": 3,
   "app/src/main/java/com/civileg/app/domain/calculations/ConcreteFrameDesign.kt": 2,
   "app/src/main/java/com/civileg/app/domain/calculations/FlatSlab318Core.kt": 4,
   "app/src/main/java/com/civileg/app/domain/calculations/FrameColumnDesigner.kt": 2,
