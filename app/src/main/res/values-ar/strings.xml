@@ -1870,6 +1870,8 @@
     <string name="steel_wind_kmh">الرياح (km/h)</string>
     <string name="steel_max_deflection">أقصى انحراف</string>
     <string name="steel_status_safe">اجتاز الفحص</string>
+    <string name="steel_status_safe_partial">اجتاز الفحوص التي تمت</string>
+    <string name="steel_connection_checks_did_not_run">%1$d فحص لم يتم: %2$s</string>
     <string name="steel_status_unsafe">لم يجتز الفحص ✗</string>
 
     <!-- ExecutionLogScreen migrated strings -->

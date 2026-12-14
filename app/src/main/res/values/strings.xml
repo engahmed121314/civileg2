@@ -1969,6 +1969,8 @@
     <string name="steel_wind_kmh">Wind (km/h)</string>
     <string name="steel_max_deflection">Max Deflection</string>
     <string name="steel_status_safe">Check passes</string>
+    <string name="steel_status_safe_partial">Check passes on the checks that ran</string>
+    <string name="steel_connection_checks_did_not_run">%1$d check(s) did not run: %2$s</string>
     <string name="steel_status_unsafe">Check fails ✗</string>
 
     <!-- ExecutionLogScreen migrated strings -->
