@@ -2,6 +2,8 @@ package com.civileg.app.domain.calculations.utils
 
 import com.civileg.app.domain.entities.ReinforcementResult
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -51,6 +53,39 @@ class ReinforcementBarStringTest {
     @Test
     fun aSpacedRow_printsPerMetre() {
         assertEquals("5Ø12/m", tankRow(spacing = 200.0).barString)
+    }
+
+    /** The adapter the retaining wall and stair pages read their bars through, one reason per cause. */
+    private fun engine() = CalculatorEngine(io.mockk.mockk(relaxed = true))
+
+    @Test
+    fun anEmptyBarSpec_isRefusedAndSaysTheSpecWasEmpty() {
+        val bar = engine().parseBarSpec("", 0.0)
+        assertFalse("an empty spec must be refused", bar.placeable)
+        assertEquals("the engine returned an empty bar spec", bar.placementProblem)
+        assertEquals("the engine returned an empty bar spec", bar.barString)
+    }
+
+    @Test
+    fun aNoneSpec_isRefusedAndSaysTheEngineSaidNone() {
+        val bar = engine().parseBarSpec("None", 0.0)
+        assertFalse("a None spec must be refused", bar.placeable)
+        assertEquals("the engine's bar spec says None: it has no bars for this row", bar.placementProblem)
+        assertEquals(bar.placementProblem, bar.barString)
+    }
+
+    @Test
+    fun anUnreadableBarSpec_isRefusedAndSaysNoSizeOrSpacingCanBeRead() {
+        val bar = engine().parseBarSpec("each way", 0.0)
+        assertFalse(bar.placeable)
+        assertEquals("the engine's bar spec holds no size or spacing that can be read", bar.placementProblem)
+    }
+
+    @Test
+    fun aReadableBarSpec_stillProducesBars() {
+        val bar = engine().parseBarSpec("3Φ28", 0.0)
+        assertTrue("a readable spec is not a refusal", bar.placeable)
+        assertEquals("3Ø28", bar.barString)
     }
 
     @Test
