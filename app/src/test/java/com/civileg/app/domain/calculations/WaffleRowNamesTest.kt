@@ -83,7 +83,14 @@ class WaffleRowNamesTest {
             val a = Regex("name=\"wfc_rib_${axis}_mumax\">([^<]*)<").find(ar)!!.groupValues[1]
             assertTrue(e.contains("web alone, flange not counted"))
             assertTrue(a.contains("الجذع وحده") && a.contains("الشفة"))
-            assertTrue(a.contains("ECP 203-2025 Eq 4-4, Table 4-1"))
+            // The references carry U+200E on both sides so their digits hold the written order on screen.
+            // This test has always checked the visible text, so it compares with the marks removed, and the
+            // marks themselves are pinned on the next four lines rather than ignored.
+            val visible = a.replace("\u200e", "")
+            assertTrue(visible.contains("ECP 203-2025 Eq 4-4, Table 4-1"))
+            assertTrue(a.contains("\u200e203-2025\u200e"))
+            assertTrue(a.contains("\u200e4-4\u200e"))
+            assertTrue(a.contains("\u200e4-1\u200e"))
         }
     }
 }
