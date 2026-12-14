@@ -36,6 +36,9 @@ env:
 
 permissions:
   contents: read
+  # The gate reads this head's check runs to tell a cancelled job from a failed one, and to name the green
+  # run that replaced it when a duplicate trigger cancelled the first.
+  checks: read
 
 jobs:
   # ─── Job 0: Compile gate ──────────────────────────────────────────────
@@ -411,12 +414,12 @@ jobs:
         run: |
           echo "## Build Pipeline Summary" >> $GITHUB_STEP_SUMMARY
           echo "| Job | Status |" >> $GITHUB_STEP_SUMMARY
-          echo "| Compile | ${{ needs.compile.result == 'success' && 'Passed' || 'Failed' }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Compile | ${{ needs.compile.result == 'success' && 'Passed' || (needs.compile.result == 'cancelled' && 'Cancelled (superseded)' || 'Failed') }} |" >> $GITHUB_STEP_SUMMARY
           echo "|-----|--------|" >> $GITHUB_STEP_SUMMARY
-          echo "| Lint | ${{ needs.lint.result == 'success' && 'Passed' || 'Failed' }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| Unit Tests | ${{ needs.test.result == 'success' && 'Passed' || 'Failed' }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| Debug Build | ${{ needs.build-debug.result == 'success' && 'Passed' || 'Failed' }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| UI Tests (Emulator) | ${{ needs.ui-test.result == 'success' && 'Passed' || 'Failed' }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Lint | ${{ needs.lint.result == 'success' && 'Passed' || (needs.lint.result == 'cancelled' && 'Cancelled (superseded)' || 'Failed') }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Unit Tests | ${{ needs.test.result == 'success' && 'Passed' || (needs.test.result == 'cancelled' && 'Cancelled (superseded)' || 'Failed') }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Debug Build | ${{ needs.build-debug.result == 'success' && 'Passed' || (needs.build-debug.result == 'cancelled' && 'Cancelled (superseded)' || 'Failed') }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| UI Tests (Emulator) | ${{ needs.ui-test.result == 'success' && 'Passed' || (needs.ui-test.result == 'cancelled' && 'Cancelled (superseded)' || 'Failed') }} |" >> $GITHUB_STEP_SUMMARY
   gate:
     name: CI Gate
     if: always()
@@ -433,12 +436,52 @@ jobs:
       UITEST_RESULT: ${{ needs.ui-test.result }}
     steps:
       - name: Fail if any required job did not succeed
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          echo "compile=$COMPILE_RESULT lint=$LINT_RESULT test=$TEST_RESULT build=$BUILD_RESULT ui-test=$UITEST_RESULT"
-          for r in "$COMPILE_RESULT" "$LINT_RESULT" "$TEST_RESULT" "$BUILD_RESULT" "$UITEST_RESULT"; do
-            if [ "$r" != "success" ]; then
-              echo "CI Gate: a required job did not succeed ($r)"
-              exit 1
-            fi
+          # A cancelled job is not a failure, and the old code read it as one: a live pull request could carry
+          # a red that said a commit broke when nothing had broken. Two things produce a cancelled job - a
+          # newer commit superseding this run through the concurrency group, and a duplicate trigger, where two
+          # identical runs are created seconds apart on the same commit and the second cancels the first before
+          # going green itself.
+          #
+          # So a cancelled job is judged by whether this head still carries a green run of it: replaced means
+          # the run was superseded and the head is verified by the survivor, and that passes. Cancelled with no
+          # green replacement means one of the gate's jobs never finished on this head, so the head is NOT
+          # verified and the gate fails, naming that job. A warning on the run page is invisible to someone
+          # pressing a merge button from a phone; the gate's whole job is to answer that question for them.
+          failed=""
+          cancelled=""
+          for entry in \
+            "compile|Compile (app + androidTest)|$COMPILE_RESULT" \
+            "lint|Lint Check|$LINT_RESULT" \
+            "test|Unit Tests|$TEST_RESULT" \
+            "build-debug|Build Debug APK|$BUILD_RESULT" \
+            "ui-test|Compose UI Tests (Emulator)|$UITEST_RESULT"; do
+            key="${entry%%|*}"
+            rest="${entry#*|}"
+            label="${rest%|*}"
+            result="${rest##*|}"
+            case "$result" in
+              success) ;;
+              cancelled)
+                twin=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?per_page=100" 2>/dev/null \
+                  | jq --arg n "$label" '[.check_runs[] | select(.name == $n and .conclusion == "success")] | length' 2>/dev/null || echo "unknown")
+                case "$twin" in
+                  0) failed="$failed $key(cancelled with no green run of it on this head)" ;;
+                  unknown) failed="$failed $key(cancelled; this head's other runs could not be read)" ;;
+                  *) cancelled="$cancelled $key(cancelled; replaced by a green run on this head)" ;;
+                esac
+                ;;
+              *) failed="$failed $key=$result" ;;
+            esac
           done
-          echo "CI Gate: all required jobs succeeded"
+          echo "CI Gate inputs: compile=$COMPILE_RESULT lint=$LINT_RESULT test=$TEST_RESULT build=$BUILD_RESULT ui-test=$UITEST_RESULT"
+          if [ -n "$cancelled" ]; then
+            echo "CI Gate: cancelled, not failed:$cancelled"
+          fi
+          if [ -n "$failed" ]; then
+            echo "::error title=CI Gate: a required job did not succeed::tripped by$failed (inputs: compile=$COMPILE_RESULT lint=$LINT_RESULT test=$TEST_RESULT build=$BUILD_RESULT ui-test=$UITEST_RESULT)"
+            exit 1
+          fi
+          echo "CI Gate: every required job either succeeded or was cancelled with a green run on this head${cancelled:+ (cancelled and replaced:$cancelled)}"

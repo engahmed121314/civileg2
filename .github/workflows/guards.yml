@@ -52,6 +52,12 @@ jobs:
       - name: Run the page-citation guard's own test
         run: python tools/guards/test_no_page_citations_case.py
 
+      - name: Run inline-utilization-division guard (the count of inline utilization divisions can only fall)
+        run: python tools/guards/no_inline_utilization_divisions.py
+
+      - name: Run the inline-utilization-division guard's own test
+        run: python tools/guards/test_no_inline_utilization_divisions_case.py
+
       - name: Run bar-row guard (no description standing in for a bar arrangement)
         run: python tools/guards/no_description_only_bar.py
 
