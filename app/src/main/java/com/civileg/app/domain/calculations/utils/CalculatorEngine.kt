@@ -2166,11 +2166,23 @@ class CalculatorEngine @Inject constructor(
         // that was never applied, and it is the sentence the sheet used to print for both.
         slendernessExempt: Boolean = false, slendernessFormed: Boolean = true
     ): List<CalculationStep> {
-        val ref = when (code) {   // edition text follows the selected code (DesignCode.version), not a hardcoded year
-            DesignCode.ECP -> "${code.version} §4-2"
+        // One reference per step. A single canned "§4-2" sat under all five, and on the slenderness step it contradicted
+        // the sentence printed two lines above it, which names 6-4-4, Eq 6-33 / 6-34 and 6-4-5-1. Each clause below is
+        // the one this engine already cites where that step's number is computed: Eq 3-1 for the load combination (the
+        // same Eq 3-1 the load-combination row prints), 4-2-1-3 Eq 4-12-a for the axial capacity and for the eccentricity
+        // it is applied at, 6-4-7 for the longitudinal steel limits and the bar arrangement, and 6-4-4 / 6-4-5 for the
+        // slenderness. None of them is a new reading of the print.
+        //
+        // The edition text follows the selected code (DesignCode.version), never a hardcoded year.
+        //
+        // ACI and SBC keep one reference for the block. Their column clauses have not been read here, and a per-step split
+        // invented for them would put five unchecked numbers where one stood.
+        val blockRef = when (code) {
+            DesignCode.ECP -> ""
             DesignCode.ACI -> "${code.version} §22.4"
             DesignCode.SBC -> "${code.version} §6.6.4"
         }
+        fun stepRef(ecpClause: String) = if (code == DesignCode.ECP) "${code.version} $ecpClause" else blockRef
         val mResultant = sqrt(mx * mx + my * my)
         val eMm = if (puDesign > 0) mResultant / puDesign * 1000.0 else 0.0
         // ECP reports the classifier's band; ACI / SBC compare lambda against their own 22.
@@ -2192,21 +2204,21 @@ class CalculatorEngine @Inject constructor(
                 formula = "Pu = Pu,applied + γD·self-weight",
                 formulaWithValues = "Pu = ${"%.0f".format(pu)} + ${"%.2f".format(deadFactor)}×${"%.2f".format(selfWeightKn)} = ${"%.0f".format(puDesign)} kN, Mux = ${"%.1f".format(mx)} kN·m, Muy = ${"%.1f".format(my)} kN·m",
                 result = "Pu = ${"%.0f".format(puDesign)} kN, Mu = ${"%.1f".format(mResultant)} kN·m", unit = "kN·m",
-                codeReference = ref, status = StepStatus.CALCULATION
+                codeReference = stepRef("Eq 3-1"), status = StepStatus.CALCULATION
             ),
             CalculationStep(
                 stepNumber = 2, title = "Eccentricity", subtitle = "e = Mu / Pu",
                 formula = "e = Mu / Pu",
                 formulaWithValues = "e = ${"%.1f".format(mResultant)} / ${"%.0f".format(puDesign)} = ${"%.0f".format(eMm)} mm",
                 result = "${"%.0f".format(eMm)} mm", unit = "mm",
-                codeReference = ref, status = StepStatus.CALCULATION
+                codeReference = stepRef("4-2-1-3, Eq 4-12-a (the axial capacity is applied while e <= max(0.05t, 20 mm))"), status = StepStatus.CALCULATION
             ),
             CalculationStep(
                 stepNumber = 3, title = "Reinforcement", subtitle = "Required vs provided",
                 formula = "As,req → As,prov (ρ = As/Ag)",
                 formulaWithValues = "As,req = ${"%.0f".format(res.astRequired)} mm², As,prov = ${"%.0f".format(res.astProvided)} mm², ρ = ${"%.2f".format(reinforcementPercent)}%",
                 result = "${res.numberOfBars}Ø${res.barDiameter.toInt()}", unit = "mm²",
-                codeReference = ref, status = if (res.isSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL,
+                codeReference = stepRef("6-4-7 (longitudinal steel limits and bar arrangement)"), status = if (res.isSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL,
                 isPass = res.isSafe
             ),
             CalculationStep(
@@ -2214,7 +2226,7 @@ class CalculatorEngine @Inject constructor(
                 formula = axialFormula,
                 formulaWithValues = "Ag = ${"%.0f".format(if (code == DesignCode.ECP) width * depth else width * depth)} mm², As = ${"%.0f".format(res.astProvided)} mm²",
                 result = "φPn = ${"%.0f".format(axialCapacity)} kN · Pu = ${"%.0f".format(puDesign)} kN", unit = "kN",
-                codeReference = ref,
+                codeReference = stepRef("4-2-1-3, Eq 4-12-a"),
                 status = if (axialCapacity >= puDesign) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL,
                 isPass = axialCapacity >= puDesign
             ),
@@ -2242,7 +2254,7 @@ class CalculatorEngine @Inject constructor(
                     band == SlendernessClass.Slender -> "Slender — additional moment Madd applied (6-4-5-2)"
                     else -> "Short column: at or below the Table 6-7 limit, slenderness effects are not computed"
                 },
-                unit = "", codeReference = ref,
+                unit = "", codeReference = stepRef("6-4-4 and 6-4-5 (He of Eq 6-33 / 6-34, 6-4-5-1; Madd of 6-4-5-2)"),
                 status = when {
                     !slendernessAssessed -> StepStatus.WARNING
                     // Exempt and unformed are informational: neither compared anything, so neither may carry a pass.
