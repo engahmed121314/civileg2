@@ -62,7 +62,7 @@ object ECP2020JoistCaseReview {
             if (!load.uniformlyDistributed) add("Non-uniform loading requires a separate analysis and serviceability strategy")
             if (d.seismicDetailingRequired) add("Seismic detailing is not implemented in this strategy")
             if (left.restraint != JoistDetailCase.Restraint.SIMPLE || right.restraint != JoistDetailCase.Restraint.SIMPLE)
-                add("Only a simply supported positive-moment section review is implemented")
+                add(com.civileg.app.domain.calculations.base.SupportConditionNote.Analysis.SIMPLY_SUPPORTED_STRIP.sentence + ", so only a positive-moment section review is implemented")
             if (left.ultimateNegativeMomentKnM != 0.0 || right.ultimateNegativeMomentKnM != 0.0)
                 add("Negative-moment section and top-bar design are not implemented")
             if (d.linkDiameterMm != 0.0) add("Designed web reinforcement and its anchorage are not implemented")
@@ -71,9 +71,14 @@ object ECP2020JoistCaseReview {
             if (!ECP2020JoistRules.individualBarsFit(webWidthMm, d.coverToLinkOutsideMm, d.linkDiameterMm,
                     d.mainBarDiameterMm, d.barsPerRib, d.aggregateSizeMm))
                 add("Individual main bars fail minimum clear spacing or one-layer fit per ECP 203-2025 7-3-1")
-            if (d.coverToLinkOutsideMm < ECP2020JoistRules.minimumCrackControlRibCoverMm(fcuMpa,
-                    requireNotNull(case.serviceability).exposure, maxOf(d.mainBarDiameterMm.toDouble(), d.linkDiameterMm)))
-                add("Rib cover is below ECP 203-2025 Table4-13 crack-control general-elements branch or largest-bar floor")
+            val crackCoverMin = ECP2020JoistRules.minimumCrackControlRibCoverMm(fcuMpa,
+                requireNotNull(case.serviceability).exposure, maxOf(d.mainBarDiameterMm.toDouble(), d.linkDiameterMm))
+            if (d.coverToLinkOutsideMm < crackCoverMin)
+                add(com.civileg.app.domain.calculations.base.CrackingNote.cover(
+                    com.civileg.app.domain.entities.DesignCode.ECP,
+                    d.coverToLinkOutsideMm, crackCoverMin, "Rib cover",
+                    "ECP 203-2025 Table 4-13", "ECP2020JoistCaseReview"
+                ).text)
             if (requireNotNull(case.effectiveFlangeWidthMm) > ribPitchMm)
                 add("Effective flange width exceeds tributary rib pitch; full code-width validation remains pending")
             if ((left.material == JoistDetailCase.SupportMaterial.MASONRY && left.widthMm < 200) ||
