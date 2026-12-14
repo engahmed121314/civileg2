@@ -96,8 +96,8 @@ class BeamSupportCoefficientDisclosureTest {
         assertTrue("the propped card carries the third", propped.contains(english[2]))
         for (text in english) {
             val arabic = BeamNoteArabic.note(text)
-            assertTrue("worded, not passed through in English: ${text.take(40)}", arabic != text)
-            assertTrue("and it is Arabic: ${text.take(40)}", arabic.any { it.code in 0x0600..0x06FF })
+            assertTrue("worded, not passed through in English: ${text.take(40)}", arabic != null && arabic != text)
+            assertTrue("and it is Arabic: ${text.take(40)}", arabic != null && arabic.any { it.code in 0x0600..0x06FF })
         }
     }
 
