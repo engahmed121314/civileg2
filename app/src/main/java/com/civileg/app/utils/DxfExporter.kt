@@ -30,10 +30,12 @@ class DxfExporter {
          * settings the user filled in, empty where he has not filled them.
          */
         fun forExport(context: android.content.Context): DxfExporter {
-            val prefs = context.getSharedPreferences("project_settings", android.content.Context.MODE_PRIVATE)
+            // The same store the PDF report reads, so the two exports cannot disagree about the engineer's name.
+            // The export path is not a coroutine, so this read is synchronous: it is one small preferences file.
+            val settings = com.civileg.app.data.local.PreferencesManager(context).projectSettingsNow()
             return DxfExporter().apply {
-                sheetProject = prefs.getString("project_name", "").orEmpty()
-                sheetEngineer = prefs.getString("engineer_name", "").orEmpty()
+                sheetProject = settings.projectName
+                sheetEngineer = settings.engineerName
             }
         }
 

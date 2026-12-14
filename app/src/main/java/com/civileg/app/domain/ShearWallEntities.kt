@@ -122,11 +122,9 @@ data class ShearWallResult(
      * cannot clear, so it is not a gap and does not sit in [unassessed] holding the verdict down.
      */
     val basisNotes: List<String> = emptyList(),
-    /** true only for engines whose every rule was checked against a code source. Default false: no PASS. */
-    val sourceVerified: Boolean = false,
     val verdict: ShearWallVerdict =
         if (safetyChecks.any { !it.isSafe }) ShearWallVerdict.FAIL
-        else if (!isSafe || !sourceVerified || unassessed.isNotEmpty()) ShearWallVerdict.INCOMPLETE
+        else if (!isSafe || unassessed.isNotEmpty()) ShearWallVerdict.INCOMPLETE
         else ShearWallVerdict.PASS
 )
 

@@ -133,7 +133,13 @@ object EcpColumnRules {
         if (circular) SlendernessLimits(shortLimitLambdaD(braced), maxLambdaD(braced))
         else SlendernessLimits(shortLimitLambdaT(braced), maxLambdaT(braced))
 
-    /** Table 6-7: short-column limit on lambda_i (general sections only): 50 braced, 35 unbraced. */
+    /**
+     * Table 6-7, third column: lambda_i = He/i, the slenderness coefficient for a general section, which is the case
+     * the table's other two columns do not cover (lambda_t = He/t for a rectangular section, lambda_D = He/D for a
+     * circular one). Short-column limit: 50 braced, 35 unbraced. This function holds the limit; [minSteelArea] is its
+     * consumer, where the same lambda_i enters the slender-column minimum steel through Eq 6-48 as
+     * (0.25 + 0.015 lambda_i) per cent of the required concrete area. One coefficient, one limit, one consumer.
+     */
     fun shortLimitLambdaI(braced: Boolean): Double = if (braced) 50.0 else 35.0
 
     /** Max longitudinal steel: 4% middle, 5% edge, 6% corner columns; 8% only at laps. */

@@ -2,6 +2,7 @@ package com.civileg.app
 
 import androidx.annotation.StringRes
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
@@ -107,24 +108,34 @@ class DesignPagesUiTest {
     }
 
     @Test
-    fun designHub_opensFrameAnalysis_defaultStateRenders() {
-        // Frame screen entry at the app's real entry path and default state:
-        // the drawing tab (selected by default) must render without crashing.
+    fun designHub_opensFrameWorkspace_withItsToolsReachable() {
+        // The frames route must open the workspace page. This case used to walk to the results TAB of the five-tab
+        // analysis page, which is the page the route opened before 3443b903f sent it to the wrong screen, so the
+        // assertion was about a page the app no longer reaches and it could not tell the two apart anyway.
+        //
+        // What it asserts now is what the user needs from that route: the page that carries the member tool and the
+        // solve control opened, and both controls are there and reachable. Both are pressed and found by tag, not by
+        // a label, because a case that matches the page's own words agrees with whatever the page happens to print.
         rule.onNodeWithText(arString(R.string.nav_design_hub)).performClick()
         rule.waitForIdle()
         scrollToText(arString(R.string.home_frame))
         rule.onNodeWithText(arString(R.string.home_frame)).performClick()
         rule.waitForIdle()
-        // Top bar title is only composed if the drawing tab rendered.
-        rule.onNodeWithText(arString(R.string.frame_title)).assertIsDisplayed()
 
-        // The results surface must also render at empty/default state. This page opens its results as a tab - the
-        // last of the five it carries - by the label it prints on that tab, so the tab is scrolled into the row and
-        // pressed by its own text.
-        scrollToText(arString(R.string.frame_tab_results))
-        rule.onNodeWithText(arString(R.string.frame_tab_results)).performClick()
+        // The member tool is the control the analysis page does not have at all: at zero members the workspace page
+        // offers it as the start panel's placement button. Its presence is the page identity, not the title.
+        rule.waitUntil(20_000) {
+            runCatching { rule.onNodeWithTag("frame_member_placement").assertIsDisplayed() }.isSuccess
+        }
+        rule.onNodeWithTag("frame_member_placement").performClick()
         rule.waitForIdle()
-        rule.onNodeWithText(arString(R.string.frame_title)).assertIsDisplayed()
+
+        // The solve control is the other one: present on the canvas row, disabled until a model has two nodes and a
+        // member, so the case asserts it is there and that it is disabled at the page's default state.
+        rule.waitUntil(20_000) {
+            runCatching { rule.onNodeWithTag("frame_solve").assertIsDisplayed() }.isSuccess
+        }
+        rule.onNodeWithTag("frame_solve").assertIsNotEnabled()
     }
 
     @Test
