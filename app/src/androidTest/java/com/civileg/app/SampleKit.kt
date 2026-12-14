@@ -11,6 +11,7 @@ import androidx.test.espresso.Espresso
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.util.Locale
+import com.civileg.app.viewmodel.FrameAnalysisViewModel
 
 /**
  * Shared helpers for the per-page sample tests: label matching in English or Arabic, field entry,
@@ -944,6 +945,20 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
             runCatching { dump("FAILED-$name") }
         }
     }
+    /**
+     * Forgets the autosaved draft, so the next open of the frames page starts at zero members.
+     *
+     * The page autosaves its model and restores it the next time it opens, which is right for a user and wrong for a
+     * case that needs the start panel: the panel is drawn only at zero members, so a case that re-opened the page
+     * after building a model met its own model where it expected the door. Run 49121512074 failed its member-tap step
+     * on exactly that, and the page was not at fault. A case that says it runs on a fresh page has to make one.
+     */
+    fun clearSavedDraft() {
+        context.getSharedPreferences(FrameAnalysisViewModel.DRAFT_PREFS, Context.MODE_PRIVATE)
+            .edit().clear().commit()
+        rule.waitForIdle()
+    }
+
     fun finish() {
         write("failures.txt", if (failures.isEmpty()) "none" else failures.joinToString("\n"))
         if (failures.isNotEmpty()) throw AssertionError(failures.joinToString("\n"))
