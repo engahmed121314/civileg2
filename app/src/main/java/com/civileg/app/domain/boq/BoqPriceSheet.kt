@@ -188,7 +188,13 @@ object BoqPriceSheet {
                     description = description,
                     unit = unit,
                     price = price,
-                    date = date
+                    date = date,
+                    // The date came from the column's month, or from a date column that states a day.
+                    datePrecision = if (header.text(cells, Column.DATE).isEmpty()) {
+                        DatePrecision.MONTH
+                    } else {
+                        DatePrecision.DAY
+                    }
                 )
             }
             if (datedFromMonth > 0 && columnMonth != null) {

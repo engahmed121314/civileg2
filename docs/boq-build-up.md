@@ -141,9 +141,11 @@ The sheet a row sits on is the row's region. The column its price sits in is the
 that column's heading names the month. The newest month the file states is the one read; an older one
 can be asked for by name.
 
-A month is not a day. A price read from a month heading is stamped with the first day of that month,
-and the import says so once per sheet, in the heading's own words, so no surface prints a day as
-though the file had written one. A file that prices its rows in a column stating no month, with no
+A month is not a day, so a rate carries how well its date is known. A price read from a month heading
+is `MONTH`: the row holds that month's first day so the four values still travel together, and every
+surface prints the month — "November 2026" — never a day. A file that states the day gives `DAY`, and
+then the day prints. The import also says, once per sheet and in the heading's own words, that the
+month is what the file stated. A file that prices its rows in a column stating no month, with no
 date column to fall back on, is refused rather than dated.
 
 The currency is the one the sheet's title states (`الأسعار بالجنيه المصري`), and the country's

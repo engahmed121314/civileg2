@@ -221,4 +221,53 @@ class BoqPriceSheetTest {
         }
         assertNull(parsed.table.rows.firstOrNull { it.date.isBlank() })
     }
+
+    @Test
+    fun aRateKnownToTheMonthPrintsItsMonthAndOnlyARateKnownToTheDayPrintsADay() {
+        // His price list states the month a price belongs to, so the row carries MONTH and every
+        // surface prints "November 2026" rather than a day the file never wrote.
+        val monthTable = BoqPriceSheet.parse(hisFile()) as PriceImportResult.Success
+        val monthRow = monthTable.table.row(Country.EGYPT, 1)!!
+        assertEquals(DatePrecision.MONTH, monthRow.datePrecision)
+        val monthStamp = BoqPricing.stampOf(monthTable.table, monthRow)!!
+        assertEquals("November 2026", monthStamp.dateLabel(false))
+        assertEquals("نوفمبر 2026", monthStamp.dateLabel(true))
+
+        // A file that states the day keeps the day, so the branch is not one-way.
+        val dayFile = XlsxTestFile.writeSheets(
+            listOf(
+                "مصر" to rows(
+                    "مصر — الأسعار بالجنيه المصري",
+                    "بلا شهر في العنوان",
+                    listOf(listOf<Any?>(1, "حديد استثماري", "طن", 39507, 46300)),
+                    header = listOf<Any?>("م", "البيان", "الوحدة", "سعر", "التاريخ")
+                )
+            )
+        )
+        val dayTable = BoqPriceSheet.parse(dayFile) as PriceImportResult.Success
+        val dayRow = dayTable.table.row(Country.EGYPT, 1)!!
+        assertEquals(DatePrecision.DAY, dayRow.datePrecision)
+        assertEquals("2026-10-05", dayRow.date)
+        assertEquals("2026-10-05", BoqPricing.stampOf(dayTable.table, dayRow)!!.dateLabel(false))
+    }
+
+    @Test
+    fun aPriceFileThatSaysItsPrecisionIsReadWithIt() {
+        val json = """
+            { "kind": "price-table", "name": "his", "basis": "نوفمبر 2026",
+              "currencies": { "Egypt": "EGP" },
+              "rows": [
+                { "country": "Egypt", "no": 1, "description": "حديد", "unit": "طن", "price": 39507,
+                  "date": "2026-11-01", "precision": "MONTH" },
+                { "country": "Egypt", "no": 2, "description": "أسمنت", "unit": "طن", "price": 318,
+                  "date": "2026-11-04" }
+              ] }
+        """.trimIndent()
+        val table = (BoqImport.parsePriceTable(json, "his") as PriceImportResult.Success).table
+        assertEquals(DatePrecision.MONTH, table.row(Country.EGYPT, 1)!!.datePrecision)
+        assertEquals("November 2026", BoqPricing.stampOf(table, table.row(Country.EGYPT, 1)!!)!!.dateLabel(false))
+        // A row that says nothing is a row whose date is a day, and it prints the day.
+        assertEquals(DatePrecision.DAY, table.row(Country.EGYPT, 2)!!.datePrecision)
+        assertEquals("2026-11-04", BoqPricing.stampOf(table, table.row(Country.EGYPT, 2)!!)!!.dateLabel(false))
+    }
 }

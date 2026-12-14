@@ -62,6 +62,15 @@ enum class RateProblem(val labelAr: String, val labelEn: String) {
 }
 
 /**
+ * How precisely a rate's date is known.
+ *
+ * A price list may state the day a price was valid, or only the month it belongs to. The difference
+ * is carried rather than flattened: a rate known to the month prints its month, and only a rate
+ * known to the day prints a day.
+ */
+enum class DatePrecision { DAY, MONTH }
+
+/**
  * One rate. The four values are the value, its currency, the region it was priced in, and the date
  * it was valid on. [origin] and [source] say where it came from, so a number on the page can always
  * be traced; they do not replace any of the four.
@@ -77,6 +86,13 @@ data class RateStamp(
     val date: String,
     val origin: RateOrigin,
     val source: String = "",
+    /**
+     * How well [date] is known. A file that states only the month a price belongs to gives
+     * [DatePrecision.MONTH], and every surface then prints the month rather than a day it was never
+     * told. Null only on a record stored before this field existed: such a record's date is the day
+     * it was written as, and it prints that.
+     */
+    val datePrecision: DatePrecision? = DatePrecision.DAY,
     /**
      * True when the rate is a sum of rows that were not all priced on the same day. [date] is then the
      * latest of them and [pricedFrom] says how far back the sum reaches.
@@ -100,10 +116,16 @@ data class RateStamp(
      * rows share one day prints that day and says nothing about a range.
      */
     fun dateLabel(arabic: Boolean): String = when {
-        !mixedDates || pricedFrom.isBlank() -> date
-        arabic -> "مسعّر من " + pricedFrom + " إلى " + date + "، مركّب من " + componentCount + " صف، الأحدث " + date
-        else -> "priced " + pricedFrom + " to " + date + ", composite of " + componentCount + " rows, latest " + date
+        !mixedDates || pricedFrom.isBlank() -> printDate(date, arabic)
+        arabic -> "مسعّر من " + printDate(pricedFrom, arabic) + " إلى " + printDate(date, arabic) +
+            "، مركّب من " + componentCount + " صف، الأحدث " + printDate(date, arabic)
+        else -> "priced " + printDate(pricedFrom, arabic) + " to " + printDate(date, arabic) +
+            ", composite of " + componentCount + " rows, latest " + printDate(date, arabic)
     }
+
+    /** A date as this rate knows it: the month when only the month was stated, the day when it was. */
+    private fun printDate(iso: String, arabic: Boolean): String =
+        if (datePrecision == DatePrecision.MONTH) BoqSheets.monthLabel(iso, arabic) else iso
 
     companion object {
         fun of(
@@ -112,7 +134,8 @@ data class RateStamp(
             region: Country?,
             date: String?,
             origin: RateOrigin = RateOrigin.MANUAL,
-            source: String = ""
+            source: String = "",
+            precision: DatePrecision = DatePrecision.DAY
         ): RateStampResult {
             if (value == null || !value.isFinite() || value <= 0.0) return RateStampResult.Refused(RateProblem.NO_VALUE)
             val code = currency?.trim()?.uppercase().orEmpty()
@@ -121,7 +144,9 @@ data class RateStamp(
             val day = date?.trim().orEmpty()
             if (day.isEmpty()) return RateStampResult.Refused(RateProblem.NO_DATE)
             if (!BoqDates.isIsoDate(day)) return RateStampResult.Refused(RateProblem.BAD_DATE)
-            return RateStampResult.Accepted(RateStamp(value, code, region, day, origin, source))
+            return RateStampResult.Accepted(
+                RateStamp(value, code, region, day, origin, source, datePrecision = precision)
+            )
         }
     }
 }

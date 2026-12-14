@@ -1,5 +1,6 @@
 package com.civileg.app.domain.boq
 
+import java.time.LocalDate
 import java.time.YearMonth
 
 /**
@@ -111,6 +112,26 @@ object BoqSheets {
             }
         }
         return null
+    }
+
+    /** The name of a month, as a page prints it: `نوفمبر` or `November`. */
+    fun monthName(month: Int, arabic: Boolean): String? = MONTHS.getOrNull(month - 1)?.let { aliases ->
+        if (arabic) aliases.firstOrNull()
+        else aliases.getOrNull(1)?.replaceFirstChar { it.uppercase() }
+    }
+
+    /**
+     * A date printed as the month it falls in (`November 2026`), for a rate that is known to the
+     * month and not to the day. Text that is not a date is printed as it is rather than guessed at.
+     */
+    fun monthLabel(iso: String, arabic: Boolean): String {
+        val month = try {
+            YearMonth.from(LocalDate.parse(iso.trim()))
+        } catch (e: Exception) {
+            return iso
+        }
+        val name = monthName(month.monthValue, arabic) ?: return iso
+        return "$name ${month.year}"
     }
 
     /** The first day of a stated month, as the page prints a date. */
