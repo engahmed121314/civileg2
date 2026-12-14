@@ -513,12 +513,19 @@ private fun QuantitiesTable(t: PlanQuantities.PlanQuantityTable) {
             Text(String.format(Locale.US, rowElementFmt,
                 r.mark, r.typeName, r.concreteM3, r.formworkM2, r.bbsSteelKg, flag), style = MaterialTheme.typography.bodySmall)
         }
-        HorizontalDivider()
-        t.byDiameter.forEach { d ->
-            Text(String.format(Locale.US, rowDiaFmt, d.diameterMm, d.barCount, d.lengthM, d.weightKg),
-                style = MaterialTheme.typography.bodySmall)
+        if (t.elements.isNotEmpty()) {
+            HorizontalDivider()
+            t.byDiameter.forEach { d ->
+                Text(String.format(Locale.US, rowDiaFmt, d.diameterMm, d.barCount, d.lengthM, d.weightKg),
+                    style = MaterialTheme.typography.bodySmall)
+            }
+            Text(String.format(Locale.US, rowTotalFmt,
+                t.totalConcreteM3, t.totalFormworkM2, t.totalBbsSteelKg), style = MaterialTheme.typography.bodyMedium)
+        } else if (t.nothingPlaced) {
+            // Nothing is placed, so there is no quantity to total. A total row of zeros reads as a measured
+            // zero, which is a different statement from "nothing has been placed yet". When a placed type
+            // failed instead, the failure lines above already say why and no sentence is added here.
+            Text(stringResource(R.string.plan2d_quantities_empty), style = MaterialTheme.typography.bodySmall)
         }
-        Text(String.format(Locale.US, rowTotalFmt,
-            t.totalConcreteM3, t.totalFormworkM2, t.totalBbsSteelKg), style = MaterialTheme.typography.bodyMedium)
     }
 }

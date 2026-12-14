@@ -44,6 +44,16 @@ class PlanQuantities(private val engine: CalculatorEngine) {
         val footingSizes: Map<String, Pair<Double, Double>> = emptyMap()
     ) {
         val complete: Boolean get() = failures.isEmpty()
+
+        /**
+         * True when there is nothing to total: the plan holds no element that produced a quantity and no
+         * type failed to design.
+         *
+         * The page prints a sentence for this case instead of a total row of zeros, and the decision lives
+         * here rather than in the screen so every reader of the table decides it the same way. A plan whose
+         * every placed type failed is not this case: it has failures to show and no totals either.
+         */
+        val nothingPlaced: Boolean get() = elements.isEmpty() && failures.isEmpty()
     }
 
     fun compute(state: PlanState): PlanQuantityTable {
