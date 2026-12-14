@@ -1,5 +1,6 @@
 package com.civileg.app.utils
 
+import com.civileg.app.domain.calculations.NO_ENGLISH_WARNING
 import com.civileg.app.domain.calculations.base.SeismicSpectrumType
 import com.civileg.app.domain.calculations.base.SpectrumValue
 import org.junit.Assert.assertFalse
@@ -152,20 +153,41 @@ class SeismicDxfSheetTest {
     // ── What the page does not compute is not drawn ──────────────────────────
 
     @Test
-    fun `a result with no storey forces says so instead of drawing a distribution`() {
-        val dxf = render(data.copy(storeyForces = emptyList()))
-        assertTrue("the sheet states it", dxf.contains("NO STOREY FORCES IN THIS RESULT"))
-        assertTrue("no arrow label is invented", !dxf.contains("F1 = "))
-        assertTrue("no storey table row is invented", !DxfLayoutLint.parse(dxf).texts.any { it.text == "1F" })
-    }
-
-    @Test
-    fun `a result with nothing computed builds no sheet`() {
+    fun `a partial result builds no sheet rather than a sheet of notices`() {
+        // The page refuses before a result exists, so every caller has a base shear, a height, the storey forces and
+        // the spectrum points. A sheet is drawn only from that complete set, and each missing piece on its own is
+        // enough to refuse: a sheet that draws what it has and writes a notice over what it lacks is read as a
+        // result, and it is not one.
+        assertNull("no storey forces", SeismicDxfSheet.build(data.copy(storeyForces = emptyList())))
+        assertNull("no spectrum points", SeismicDxfSheet.build(data.copy(spectrum = emptyList())))
+        assertNull("no height", SeismicDxfSheet.build(data.copy(buildingHeightM = 0.0)))
         assertNull(
+            "nothing computed at all",
             SeismicDxfSheet.build(
                 data.copy(baseShearKn = 0.0, spectrum = emptyList(), storeyForces = emptyList())
             )
         )
+        // And the complete result still builds, so the guard refuses only what it names.
+        assertNotNull("a complete result builds", SeismicDxfSheet.build(data))
+    }
+
+    @Test
+    fun `every warning the sheet is given is a line on it, never a count`() {
+        val warned = data.copy(
+            warningsEn = listOf("Design load combination applied: 1.4D + 1.6L", NO_ENGLISH_WARNING)
+        )
+        val dxf = render(warned)
+        val texts = DxfLayoutLint.parse(dxf).texts.map { it.text }
+        assertEquals("one line per warning", 2, texts.count { it.startsWith("- WARNING") })
+        assertTrue(
+            "the warning is stated, not counted",
+            texts.any { it.startsWith("- WARNING: Design load combination applied") }
+        )
+        assertTrue(
+            "a warning with no English twin still reaches the sheet",
+            texts.any { it.contains("text unavailable in English") }
+        )
+        assertFalse("no count standing in for a warning", dxf.contains("WARNING(S) CHANGE THIS RESULT"))
     }
 
     @Test

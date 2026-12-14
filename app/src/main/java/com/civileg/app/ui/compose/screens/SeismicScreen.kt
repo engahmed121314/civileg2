@@ -42,6 +42,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
 import androidx.compose.ui.res.stringResource
 import com.civileg.app.db.Project
+import com.civileg.app.domain.calculations.exportWarnings
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.calculations.sbc.SbcElfInput
 import com.civileg.app.domain.calculations.sbc.SbcElfResult
@@ -183,10 +184,10 @@ private fun SeismicUiResult.toSheetData(
     spectrum = spectrumValues,
     storeyForces = floorForces,
     // Both warning buckets, governing first: a warning that changed the base shear belongs on the sheet before a
-    // note that changed nothing. The English twin is what a DXF may print (ADR-009); warningCount keeps a warning
-    // whose twin is missing visible on the sheet instead of dropping it silently.
-    warningsEn = baseShearResult.governingWarningsEn.orEmpty() + baseShearResult.warningsEn.orEmpty(),
-    warningCount = baseShearResult.governingWarnings.size + baseShearResult.warnings.size
+    // note that changed nothing. The English twin is what a DXF may print (ADR-009), and exportWarnings never drops
+    // a warning it has no twin for: it puts a line saying the warning exists in its place.
+    warningsEn = exportWarnings(baseShearResult.governingWarnings, baseShearResult.governingWarningsEn) +
+        exportWarnings(baseShearResult.warnings, baseShearResult.warningsEn)
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
