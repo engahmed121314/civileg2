@@ -2214,7 +2214,11 @@ class CalculatorEngine @Inject constructor(
         // The combination the beam is designed for. It defaults to gravity because every existing caller
         // designs gravity, and it is threaded to the engine instead of being assumed inside it: a seismic
         // combination reaches the 18.6.4.4 hoop requirements, and the result says which one was applied.
-        loadCombination: LoadCombination = LoadCombination.DEAD_LIVE
+        loadCombination: LoadCombination = LoadCombination.DEAD_LIVE,
+        // ECP 4-2-2-1-6 item a keys the web-steel percentage floor to the link steel type. The page supplies it;
+        // NOT_ENTERED keeps the plain-steel floor and the sentence that says the type was not entered.
+        linkSteelType: com.civileg.app.domain.calculations.beam.LinkSteelType =
+            com.civileg.app.domain.calculations.beam.LinkSteelType.NOT_ENTERED
     ): BeamResult {
         InputGuard.positive("width", width)
         InputGuard.positive("height", height)
@@ -2443,7 +2447,7 @@ class CalculatorEngine @Inject constructor(
 
         val linkCapacity = shearPhi * (vcWithLinks + vsKn)
         val codeMaximum = if(shearRes.utilizationRatio>0 && vu>0) vu/shearRes.utilizationRatio else Double.POSITIVE_INFINITY
-        val shearReview=BeamShearCodeReview.review(code,fcu,fy,width,height,effectiveDepth,vu,stirrupDia,shearRes.numLegs,stirrupSpacing,bentCapacityKn)
+        val shearReview=BeamShearCodeReview.review(code,fcu,fy,width,height,effectiveDepth,vu,stirrupDia,shearRes.numLegs,stirrupSpacing,bentCapacityKn,linkSteelType)
         // The bent bars are capacity on top of the links, and the section ceiling still governs the total.
         val totalShearCapacity = minOf(minOf(linkCapacity,codeMaximum,shearReview.capacityKn) + bentCapacityKn, codeMaximum)
         val shearSafe = shearRes.isSafe && shearReview.numericChecksPass && vu <= totalShearCapacity + 1e-6
