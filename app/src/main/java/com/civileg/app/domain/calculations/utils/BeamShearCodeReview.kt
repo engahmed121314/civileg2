@@ -10,7 +10,20 @@ import java.io.Serializable
  */
 object BeamShearCodeReview {
     data class Check(val name: String,val value: Double,val limit: Double,val unit: String,
-        val passed: Boolean,val clause: String,val redesign: String): Serializable
+        val passed: Boolean,val clause: String,val redesign: String): Serializable {
+        /**
+         * The two numbers this row is a verdict on, in the row's own unit: what the design used and the limit it was
+         * checked against. A row that prints PASS with neither is a verdict the reader cannot check, and on the
+         * spacing row the value is the adopted spacing - which the shear design may not have set at all, since a
+         * beam the concrete alone carries takes a detailing minimum. The page prints this next to the row name.
+         */
+        val numbers: String get() {
+            fun fmt(v: Double): String =
+                if (abs(v - round(v)) < 1e-9) String.format(java.util.Locale.US, "%.0f", v)
+                else String.format(java.util.Locale.US, "%.3f", v).trimEnd('0').trimEnd('.')
+            return fmt(value) + " " + unit + " / " + fmt(limit) + " " + unit
+        }
+    }
     data class Review(val basis: String,val capacityKn: Double,val checks: List<Check>,
         val unresolved: List<String>): Serializable {
         val numericChecksPass: Boolean get()=checks.all { it.passed }
