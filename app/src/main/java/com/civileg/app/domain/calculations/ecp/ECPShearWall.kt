@@ -219,9 +219,10 @@ class ECPShearWall : ShearWallDesign {
             safetyChecks.add(ShearWallSafetyCheck(
                 "Axial load within what the block model carries in compression (ECP 4-2-1-1)", input.axialLoad, pMaxKn, "kN", false))
         }
-        // An ordinary wall has no shear row on this page: 6-5-2 sets its minimum steel only, so there is
-        // no shear strength clause to check, and a row or a note about a clause that does not exist is not
-        // written. Ductile walls are checked by Eq 6-65 below.
+        // An ordinary wall has no shear row on this page: 6-5-2 sets its minimum steel only, so there is no shear
+        // strength clause to check. The reason is printed on the page as a code note (see the ordinary-wall block
+        // below), not left here, because a missing row with its explanation only in the source reads as an omission.
+        // Ductile walls are checked by Eq 6-65 below.
         if (input.wallType != WallType.ORDINARY) {
             if (ws == null) {
                 unassessed.add("Wall shear capacity (ECP Eq 6-65): effective depth d not entered (the code gives no wall d for qu = Q/(bw d), Eq 4-24)")
@@ -254,6 +255,14 @@ class ECPShearWall : ShearWallDesign {
             // Ac,req, so the floor is not applied, and that is true of every ordinary wall. It was nested inside the
             // grade band below, so it printed only for a grade that borrows the 240 column and said nothing on the
             // fy 400 wall most pages hold. The band's own note stays where it belongs, inside the band.
+            // The engineer sees no shear row on this wall and nothing that says why. The reason belongs on the page, not
+            // only in this file: it states the scope the print was read as having, and it does not say "not assessed",
+            // because nothing is being declined - there is no wall shear clause outside 6-8-3 to assess against.
+            codeNotes.add(
+                "Wall shear: no shear row is given for an ordinary wall. ECP 203 puts its wall shear provision in " +
+                    "6-8-3, and the scope clause of that section (6-8-3-1) limits it to ductile shear walls " +
+                    "forming part of the seismic-force-resisting system; the print gives no wall shear clause outside that " +
+                    "section. 6-5-2 sets this wall's minimum steel, and that is what the rows above report.")
             codeNotes.add("6-5-2-2-1 also sets a floor of 0.50 % of the concrete area required by design (Ac,req); this page does not compute Ac,req, so that floor is not applied here.")
             if (input.fy != 240.0 && input.fy < 350.0) {
                 codeNotes.add("Vertical steel minimum (Table 6-14): fy = %.0f MPa takes the 240 column, %.2f %% tension-side steel in bending".format(input.fy, tensionSideRatio(input) * 100.0))
