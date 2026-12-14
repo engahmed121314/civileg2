@@ -1696,7 +1696,7 @@ class ECPAdvancedBeam {
             requiredLength = ld_final,
             availableLength = effectiveAvailable,
             isSafe = ld_final <= effectiveAvailable,
-            codeReference = "ECP 203-2025 4-2-5-1 (printed 4-50), section 4-2-5-1 (printed 4-50), Tables 4-7/4-8/4-9"
+            codeReference = "ECP 203-2025 development length and splices of reinforcement (printed 4-50), Eq 4-66, Tables 4-7/4-8/4-9"
         )
     }
 
