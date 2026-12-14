@@ -4,6 +4,7 @@ import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.beam.BeamBarLayout
 import com.civileg.app.domain.calculations.beam.BeamRowFit
 import com.civileg.app.domain.calculations.base.*
+import com.civileg.app.domain.calculations.CrackSpacing
 import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.usecases.AnalyzeRebarInventory
 import kotlin.math.*
@@ -15,7 +16,7 @@ import kotlin.math.*
  * - تصميم الانحناء (Flexure) حسب ACI 318 الفصل التاسع
  * - تصميم القص (Shear) حسب ACI 318 الفصل الثاني والعشرين
  * - التحقق من الانحراف (Deflection) حسب ACI 318 القسم 24.2
- * - التحقق من عرض الشروخ (Crack Width) حسب ACI 318 القسم 24.5
+ * - تباعد حديد الشد حسب ACI 318-14 البند 24.3.2 وجدول 24.3.2
  * - حساب طول التثبيت (Development Length) حسب ACI 318 القسم 25.4.2
  * - مخططات عزم الانحناء والقص لجميع أنواع الكمرات
  * - تحليل المخزون (Inventory Analysis) مع البدائل الاقتصادية والآمنة
@@ -172,14 +173,15 @@ class ACIAdvancedBeam {
             analyzeBeamInventory(flexureResult, span, inv)
         }
 
-        // === التحقق من عرض الشروخ (Crack Width) - ACI 318 القسم 24.5 ===
+        // === تباعد حديد الشد - ACI 318-14 24.3.2, Table 24.3.2 ===
         val crackWidth = checkCrackWidthACI(
             result = flexureResult,
             fcPrime = fcPrime,
             moment = serviceMoment,
             effectiveDepth = effectiveDepth,
             width = width,
-            isExterior = false
+            isExterior = false,
+            fy = fy
         )
 
         // === التحقق من طول التثبيت (Development Length) - ACI 318 القسم 25.4.2 ===
@@ -189,7 +191,7 @@ class ACIAdvancedBeam {
         codeNotes.add(CodeReference.ACI.BEAM_FLEXURE)
         codeNotes.add(CodeReference.ACI.BEAM_SHEAR)
         codeNotes.add(CodeReference.ACI.SLAB_DEFLECTION)  // مرجع الانحراف
-        codeNotes.add("ACI 318 §24.5: Crack Width Control")
+        codeNotes.add("ACI 318-14 24.3.2, Table 24.3.2: crack control by spacing of the bonded reinforcement closest to the tension face. The text is read through the SBC 304-CR-18 reproduction; no ACI print is held")
         codeNotes.add(CodeReference.ACI.BEAM_DEVELOPMENT_LENGTH)
         codeNotes.add("Beam Type: ${beamType.displayName}")
 
@@ -397,39 +399,19 @@ class ACIAdvancedBeam {
     }
 
     // ========================================================================
-    //  فحص عرض الشروخ حسب ACI 318 القسم 24.5
+    //  تباعد حديد الشد حسب ACI 318-14 البند 24.3.2 وجدول 24.3.2
     // ========================================================================
 
     /**
-     * فحص عرض الشروخ حسب ACI 318 القسم 24.5 (طريقة مبسطة)
+     * تباعد حديد الشد حسب ACI 318-14 البند 24.3.2 وجدول 24.3.2.
      *
-     * ACI 318 يستخدم طريقة التحكم في الشروخ عن طريق التوزيع
-     * وحد أقصى لتباعد التسليح بدلاً من حساب عرض الشرخ المباشر.
+     * The same table SBC 304-CR-18 reproduces: s <= the lesser of 380(280/fs) - 2.5cc and 300(280/fs), fs from the
+     * unfactored moment or permitted as (2/3)fy (24.3.2.1). No ACI print is held here, so the text of 24.3.2 is read
+     * through the SBC reproduction, and the result says so rather than presenting the reading as if the ACI page
+     * had been read.
      *
-     * المعادلة المبسطة لعرض الشرخ (مشابهة لمعادلة Gergely-Lutz):
-     *   z = fs × dc × A^(1/3) / (3 × (db × A)^(1/3))
-     *   wk ≈ z / 1000  (تحويل تقريبي)
-     *
-     * أو بشكل مبسط أكثر:
-     *   wk ≈ 0.011 × fs × ∛(dc × A)
-     *
-     * حيث:
-     *   fs = إجهاد الحديد تحت حمل الخدمة (ksi)
-     *   dc = المسافة من مركز أقرب سيخ للسطح (in.)
-     *   A = مساحة الخرسانة المحيطة بكل سيخ (in.²)
-     *   db = قطر السيخ (in.)
-     *
-     * الحدود المسموحة:
-     *   z ≤ 175 kip/in للعناصر الداخلية → wk ≤ 0.41 mm
-     *   z ≤ 145 kip/in للعناصر الخارجية → wk ≤ 0.33 mm
-     *
-     * @param result نتيجة التسليح
-     * @param fcPrime مقاومة الأسطوانة (MPa)
-     * @param moment عزم الخدمة (kN.m)
-     * @param effectiveDepth العمق الفعال (mm)
-     * @param width عرض الكمرة (mm)
-     * @param isExterior هل العنصر خارجي؟
-     * @return CrackWidthCheckResult نتيجة فحص عرض الشروخ
+     * [isExterior] no longer selects a limit: Table 24.3.2 has one row for deformed bars, and the 145/175 kip/in z
+     * limits and the 0.33/0.41 mm allowables this function used to apply are not in 24.3 at all.
      */
     private fun checkCrackWidthACI(
         result: ReinforcementResult,
@@ -437,82 +419,54 @@ class ACIAdvancedBeam {
         moment: Double,
         effectiveDepth: Double,
         width: Double,
-        isExterior: Boolean
+        isExterior: Boolean,
+        fy: Double
     ): CrackWidthCheckResult {
         if (result.astProvided <= 0) {
             return CrackWidthCheckResult(
-                calculatedWidth = null,
-                allowableWidth = 0.41,
                 notComputed = CrackWidthNotComputedReason.NO_PROVIDED_STEEL,
-                codeReference = "ACI 318: Section 24.5 (Crack Width Control)",
-                clause = "ACI 318 Section 24.5"
+                codeReference = "ACI 318-14 24.3.2: no provided steel, so there is no bar spacing to limit",
+                clause = CrackSpacing.ACI_24_3_2
             )
         }
         if (effectiveDepth <= 0) {
             return CrackWidthCheckResult(
-                calculatedWidth = null,
-                allowableWidth = 0.41,
                 notComputed = CrackWidthNotComputedReason.NO_EFFECTIVE_DEPTH,
-                codeReference = "ACI 318: Section 24.5 (Crack Width Control)",
-                clause = "ACI 318 Section 24.5"
+                codeReference = "ACI 318-14 24.3.2.1: no effective depth, so fs cannot be read from the moment",
+                clause = CrackSpacing.ACI_24_3_2
             )
         }
-        // No service moment, no crack to measure. This used to return 0.000 mm, which read as a pass on the page.
-        if (moment <= 0.0) {
-            return CrackWidthCheckResult(
-                calculatedWidth = null,
-                allowableWidth = 0.41,
+        val fromMoment = moment > 0.0
+        val fs = when {
+            fromMoment -> CrackSpacing.fsFromServiceMomentMpa(moment, result.astProvided, effectiveDepth)
+            fy > 0.0 -> CrackSpacing.fsPermittedTwoThirdsFyMpa(fy)
+            else -> return CrackWidthCheckResult(
                 notComputed = CrackWidthNotComputedReason.ZERO_SERVICE_MOMENT,
-                codeReference = "ACI 318: Section 24.5 (Crack Width Control)",
-                clause = "ACI 318 Section 24.5"
+                codeReference = "ACI 318-14 24.3.2.1: no service moment and no fy, so fs cannot be read",
+                clause = CrackSpacing.ACI_24_3_2
             )
         }
-
-        // === حساب إجهاد الحديد تحت حمل الخدمة ===
-        // fs = M_service / (As × j × d)
-        // حيث j ≈ 0.875 (تقريبي لحساب مبسط)
-        val j = 0.875
-        val fs = (moment * 1e6) / (result.astProvided * j * effectiveDepth)  // MPa
-
-        // تحويل fs إلى ksi (1 ksi = 6.895 MPa)
-        val fsKsi = fs / 6.895
-
-        // === المسافة من مركز السيخ للسفح السفلي (dc) ===
-        // dc = cover + stirrup/2 + bar_dia/2
-        val dc = DEFAULT_COVER + 10.0 / 2.0 + result.barDiameter / 2.0  // mm
-        val dcIn = dc / 25.4  // تحويل إلى إنش
-
-        // === مساحة الخرسانة المحيطة بكل سيخ (A) ===
-        // A = b × s / (عدد الأسياخ)
-        // حيث s = التباعد بين الأسياخ
-        val spacing = if (result.numberOfBars > 1) {
-            (width - 2 * DEFAULT_COVER - result.numberOfBars * result.barDiameter) / (result.numberOfBars - 1)
+        val cover = DEFAULT_COVER
+        val clear = if (result.numberOfBars > 1) {
+            (width - 2 * cover - result.numberOfBars * result.barDiameter) / (result.numberOfBars - 1)
         } else {
-            width - 2 * DEFAULT_COVER
+            width - 2 * cover
         }
-        val spacingIn = spacing / 25.4  // تحويل إلى إنش
-        val A = width / 25.4 * spacingIn / result.numberOfBars  // in² (لكل سيخ)
-        val aCubed = if (A > 0) cbrt(A) else 1.0
-
-        // === حساب معامل z (Gergely-Lutz) ===
-        // z = fs × dc × ∛(A) (بالمقاسات الأمريكية)
-        // z = fs(ksi) × dc(in) × ∛(A(in²))
-        val z = fsKsi * dcIn * aCubed  // kip/in
-
-        // === تقدير عرض الشرخ من z ===
-        // العلاقة التقريبية: wk(mm) ≈ z / 425
-        val crackWidth = z / 425.0 * 25.4  // تحويل إلى mm
-
-        // === الحد المسموح حسب نوع العنصر ===
-        // ACI 24.5: z ≤ 175 kip/in للعناصر الداخلية (wk ≈ 0.41 mm )
-        //            z ≤ 145 kip/in للعناصر الخارجية (wk ≈ 0.33 mm )
-        val allowableWidth = if (isExterior) 0.33 else 0.41
-
+        val provided = clear + result.barDiameter
+        val maxSpacing = CrackSpacing.maxSpacingMm(fs, cover)
+        val basis = if (fromMoment) {
+            "fs = ${"%.0f".format(fs)} MPa from the unfactored moment"
+        } else {
+            "fs = ${"%.0f".format(fs)} MPa, the (2/3)fy that 24.3.2.1 permits, not a computed stress"
+        }
         return CrackWidthCheckResult(
-            calculatedWidth = crackWidth,
-            allowableWidth = allowableWidth,
-            clause = "ACI 318 Section 24.5",
-            codeReference = "ACI 318: Section 24.5 (z = ${String.format("%.0f", z)} kip/in, limit = ${if (isExterior) 145 else 175} kip/in)"
+            spacingProvidedMm = provided,
+            spacingMaxMm = maxSpacing,
+            clause = CrackSpacing.ACI_24_3_2,
+            codeReference = "ACI 318-14 Table 24.3.2: s = ${"%.1f".format(provided)} mm against " +
+                "${"%.1f".format(maxSpacing)} mm ($basis, cc = ${"%.0f".format(cover)} mm). " +
+                "The text of 24.3.2 is read through the SBC 304-CR-18 reproduction, which carries the same table; " +
+                "no ACI print is held"
         )
     }
 
