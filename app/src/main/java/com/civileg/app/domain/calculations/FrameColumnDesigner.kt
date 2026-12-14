@@ -108,7 +108,14 @@ object FrameColumnDesigner {
             hoMm = slenderness.hoMm
             heMm = slenderness.heMm
             lambda = slenderness.lambda
-            klass = slenderness.slendernessClass ?: SlendernessClass.Short
+            // A band is a verdict, and on this path it is the frame's only slenderness word. The classifier sets a band
+            // on every check it assessed, and an unassessed check has already returned above, so a null here means the
+            // two disagree. `?: Short` hid that by fabricating the mildest verdict on the scale. A member whose band is
+            // unknown is refused with its own reason instead, the same way an unassessed check is.
+            klass = slenderness.slendernessClass ?: return FrameColumnDesign(
+                memberId = member.id, assessed = false,
+                reason = "member ${member.id}: the slenderness was assessed but carries no band, so the column is not classified"
+            )
             exempt = slenderness.exemptSmallAxial
             basis = buildString {
                 append("He = ")
