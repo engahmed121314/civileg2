@@ -2567,23 +2567,8 @@ class CalculatorEngine @Inject constructor(
             DesignSafetyCheck("Flexure - Top", topMoment, topCapacity, "kN·m", topMoment <= topCapacity + 1e-6),
             DesignSafetyCheck("Flexure - Bottom", bottomMoment, bottomCapacity, "kN·m", bottomMoment <= bottomCapacity + 1e-6),
             DesignSafetyCheck("Shear Capacity", vu, totalShearCapacity, "kN", shearSafe),
-            DesignSafetyCheck("Deflection Check", defCheck.calculatedDeflection, defCheck.allowableDeflection, "mm", defCheck.isSafe),
-            // The card prints this list, not the engine's own row, so the crack state has to be on THIS row or the
-            // page says nothing. It is present whether or not a width came back: with a width it carries the number
-            // and its verdict, without one it carries the reason as the enum and reads as not assessed, which is not
-            // a pass. A condition that does not apply would be absent instead; this one applies to every beam.
-            crackWidthCheck?.let { cw ->
-                val width = cw.calculatedWidth
-                if (width != null) {
-                    DesignSafetyCheck("Crack Width", width, cw.allowableWidth, "mm", cw.isSafe)
-                } else {
-                    DesignSafetyCheck(
-                        "Crack Width", 0.0, cw.allowableWidth, "mm",
-                        isSafe = false, notAssessed = true, notComputedReason = cw.notComputed
-                    )
-                }
-            }
-        ).filterNotNull()
+            DesignSafetyCheck("Deflection Check", defCheck.calculatedDeflection, defCheck.allowableDeflection, "mm", defCheck.isSafe)
+        )
 
         val warnings = (topRes.warnings + bottomRes.warnings + shearRes.warnings + defCheck.warnings +
             listOfNotNull(defCheck.message.takeIf { it.isNotBlank() }) +
@@ -2725,6 +2710,19 @@ class CalculatorEngine @Inject constructor(
             )
         }
 
+        // The card prints this list, not the engine's own row, so the crack state is carried on a row built here,
+        // where the crack result is in scope. It is built once and carried rather than spliced into a list literal:
+        // the row is always present, because the condition applies to every beam in flexure. With a width it carries
+        // the number and its verdict; without one it carries the reason as the enum and reads as not assessed, which
+        // is not a pass.
+        val crackCheckRow: DesignSafetyCheck = crackWidthCheck.calculatedWidth?.let { w ->
+            DesignSafetyCheck("Crack Width", w, crackWidthCheck.allowableWidth, "mm", crackWidthCheck.isSafe)
+        } ?: DesignSafetyCheck(
+            "Crack Width", 0.0, crackWidthCheck.allowableWidth, "mm",
+            isSafe = false, notAssessed = true, notComputedReason = crackWidthCheck.notComputed
+        )
+        val safetyChecksWithCrack = safetyChecks + crackCheckRow
+
         return BeamResult(
             width = width, depth = height, mu = mu, vu = vu,
             crackWidthCheck = crackWidthCheck,
@@ -2752,7 +2750,7 @@ class CalculatorEngine @Inject constructor(
                 spacingAtSupport = supportSpacingMm, spacingAtMidspan = stirrupSpacing,
                 condensationZoneLength = supportZoneMm
             ),
-            safetyChecks = safetyChecks,
+            safetyChecks = safetyChecksWithCrack,
             // A check that did not run cannot read as a pass: a beam with no exposure class entered comes back not
             // safe with the reason on the crack-width row, rather than safe with the check never made.
             isSafe = flexureSafe && shearSafe && defCheck.isSafe && crackWidthCheck.isSafe,
