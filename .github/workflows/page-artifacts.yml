@@ -234,6 +234,20 @@ jobs:
             echo "::error::page ${{ matrix.page }}: a clause label or a bar callout lost its shape: see 04-clause-shape.txt"
             exit 1
           fi
+          # A sheet that prints no count-diameter callout has to say why, in its own case: PageArtifactTest writes
+          # 09-callouts.txt from the page's PageSpec.calloutsNoneWhy. A page with no callouts and no reason fails,
+          # and the message names the page and the field to fill, because a default here would be the silent pass
+          # this guard exists to prevent - a section that prints nothing would read as a sheet that prints its bars.
+          CALLOUTS=$(sed -n 's/^files=[0-9]* callouts=\([0-9]*\) problems=[0-9]*$/\1/p' "$OUT/04-clause-shape.txt" | head -1)
+          if [ "${CALLOUTS:-0}" = "0" ]; then
+            if [ -s "$OUT/09-callouts.txt" ]; then
+              echo "callouts: none, declared by the page:"
+              cat "$OUT/09-callouts.txt"
+            else
+              echo "::error::page ${{ matrix.page }} prints no count-diameter callout and its case declares no reason: add calloutsNoneWhy to its PageSpec in PageArtifactTest, or fix the sheet so it prints the bar callout it should"
+              exit 1
+            fi
+          fi
           # The same check across the two files: every diameter the DXF prints must appear in the PDF.
           # Reported, not fatal yet - no page has run it, and a page whose drawing reaches the PDF as a
           # bitmap has no text callout to match, so it has to be read once across all pages before it can

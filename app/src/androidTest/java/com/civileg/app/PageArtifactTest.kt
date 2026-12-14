@@ -1033,7 +1033,18 @@ class PageArtifactTest {
          */
         val requiredStrings: List<String> = emptyList(),
         /** Strings the page's exported report must print. The report is English-only, so these are its own list. */
-        val requiredReportStrings: List<String> = emptyList()
+        val requiredReportStrings: List<String> = emptyList(),
+        /**
+         * Why this page's sheet prints no count-diameter callout, or null when it prints one.
+         *
+         * The clause-shape checker counts callouts in the exported report. A sheet that prints none is not
+         * automatically wrong - a section, an elevation or a plate shows its bars graphically, and the strap
+         * schedule writes the diameter and the count in separate cells - but the reason has to be declared here,
+         * in the page's own case, and the workflow fails a page whose count is zero and whose reason is missing.
+         * A default here would be the silent pass this guard exists to prevent, and a second list in tools/ci
+         * would be a second place to forget a page.
+         */
+        val calloutsNoneWhy: String? = null
     )
 
     /**
@@ -1168,7 +1179,13 @@ class PageArtifactTest {
                 "Strap Beam Width (mm)" to "400", "Main Bar Diameter (mm)" to "18", "Cover (mm)" to "75"
             ),
             changeLabel = "Concrete fcu (MPa)", changeFrom = "28", changeTo = "30",
-            dxfText = "DXF"
+            dxfText = "DXF",
+            // Its schedule prints the diameter and the count in separate cells, and the only count-diameter text
+            // anywhere on the sheet is the engine's own refusal sentence - "9Ø20 leave 6.8 mm clear" - which is
+            // prose about a row that was not placed, not a callout. Verified on the exported DXF: 89 text entities,
+            // not one of them a callout.
+            calloutsNoneWhy = "its bar schedule prints the diameter and the count in separate cells, and its only " +
+                "count-diameter text is the engine's refusal sentence for the top mat it did not place"
             // No drawing anchor: this card's only text is the four view chips, and they are hardcoded English
             // literals in StrapFootingScreen.kt ("All", "Plan", "Section", "Detail"), so there is no resource
             // to anchor on. The frame anchors on the DXF control until this page carries the sheet and a titled
@@ -1293,6 +1310,14 @@ class PageArtifactTest {
         k.dump("01-page")
         k.shot("01-page")
         requireStrings(k, id, s.requiredStrings, s.requiredReportStrings)
+        // The callout classification, in the page's own case: a page that prints no count-diameter callout says
+        // why here, and the workflow fails the page when it prints none and says nothing.
+        s.calloutsNoneWhy?.let {
+            k.write(
+                "09-callouts.txt",
+                "# " + id + " declares that its sheet prints no count-diameter callout, and why.\n" + it + "\n"
+            )
+        }
 
         // Where this page puts its export controls, named by the page rather than assumed from the drawing pages:
         // the interactive ones carry drawing_export_dxf_desc on a toolbar icon, the label-driven ones export from
