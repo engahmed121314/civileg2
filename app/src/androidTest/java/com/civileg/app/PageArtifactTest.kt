@@ -1153,7 +1153,9 @@ class PageArtifactTest {
             // this the design tap returns nothing, the drawing never renders, and the DXF the contract asks for
             // cannot exist - which is exactly what the first run of this page found.
             preDesignTexts = listOf("Simply supported on beams"),
-            changeLabel = "Lx (mm)", changeFrom = "5000", changeTo = "5500"
+            changeLabel = "Lx (mm)", changeFrom = "5000", changeTo = "5500",
+            calloutsNoneWhy = "its result rows carry no bar string, and the rib bars reach the report only through " +
+                "the BBS table, whose diameter and count are separate cells"
         )
         // The strap page labels its fields through lbl_p1_edge, lbl_p2_int, lbl_distance_cc, lbl_width_b1 and its
         // siblings, steel_fcu_mpa and steel_fy_mpa. The "fcu (MPa)" this case used to ask for is another resource's
@@ -1193,6 +1195,8 @@ class PageArtifactTest {
         )
         "shear_wall" -> PageSpec(
             open = "home_shear_wall", design = "sw_design_button",
+            calloutsNoneWhy = "its result rows carry forces and areas, and the wall bars reach the report only " +
+                "through the BBS table, whose diameter and count are separate cells",
             // The page refuses to design without the base loads and the materials, and a page that refuses
             // draws no export control, so a spec that left them out made the artifact report a missing PDF for a
             // wall that was never designed. These are the fields the page itself marks as required, plus the two
@@ -1213,6 +1217,7 @@ class PageArtifactTest {
         // so it is matched on the English half, and its design control is a literal too.
         "post_tensioned" -> PageSpec(
             open = "home_post_tensioned", designText = "Calculate",
+            calloutsNoneWhy = "the strands are reported as a count and an area, with no count-diameter callout",
             labelsSub = listOf(
                 "Span (m)" to "8.0", "Width (mm)" to "3000", "Depth (mm)" to "250",
                 "Cover (mm)" to "40", "fcu (MPa)" to "30", "fy (MPa)" to "420"
@@ -1223,6 +1228,8 @@ class PageArtifactTest {
         // selection, which is still a change of input the page has to respond to.
         "hordi_slab" -> PageSpec(
             open = "home_hordi_slab", design = "hordi_slab_design_button",
+            calloutsNoneWhy = "its result rows carry no bar string, and the rib bars reach the report only through " +
+                "the BBS table, whose diameter and count are separate cells",
             pickLabel = "Support condition (deflection check)", pickOption = "Simply supported",
             changeFrom = "the page default support condition", changeTo = "Simply supported"
         )
@@ -1253,10 +1260,16 @@ class PageArtifactTest {
         // Left for the first run's dump: the steel page is seventeen fields with labels split between
         // stringResource and a literal parameter. A read against a real 01-page dump beats a guess.
         "steel" -> PageSpec(open = "home_steel", design = "steel_design_warehouse")
+        "steel" -> PageSpec(open = "home_steel", design = "steel_design_warehouse",
+            calloutsNoneWhy = "a steel section check has no bars: its report carries capacities, not reinforcement")
         // The two rows that closed on the ViewModel's own flag: their reports assert no verdict, and the question that
         // remained was whether the rendered screen still paints a green one somewhere else. The capture is the check.
         "wind_load" -> PageSpec(open = "home_wind_load", design = "wind_calc_button")
+        "wind_load" -> PageSpec(open = "home_wind_load", design = "wind_calc_button",
+            calloutsNoneWhy = "the wind load page reports pressures and coefficients and designs no reinforcement")
         "concrete_mix" -> PageSpec(open = "home_concrete_mix", design = "mix_calc_button")
+        "concrete_mix" -> PageSpec(open = "home_concrete_mix", design = "mix_calc_button",
+            calloutsNoneWhy = "a concrete mix design carries no reinforcement, so its report has no bar to call out")
         else -> throw AssertionError(
             "no artifact case is wired for page '" + id + "': add it to specFor() in PageArtifactTest " +
                 "and to the matrix in .github/workflows/page-artifacts.yml"
