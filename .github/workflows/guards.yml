@@ -58,6 +58,12 @@ jobs:
       - name: Run the inline-utilization-division guard's own test
         run: python tools/guards/test_no_inline_utilization_divisions_case.py
 
+      - name: Run printed-edition-year guard (no printed edition year reaches a reader)
+        run: python tools/guards/no_printed_edition_year.py
+
+      - name: Run the printed-edition-year guard's own test
+        run: python tools/guards/test_no_printed_edition_year_case.py
+
       - name: Run bar-row guard (no description standing in for a bar arrangement)
         run: python tools/guards/no_description_only_bar.py
 

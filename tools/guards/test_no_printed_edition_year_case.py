@@ -1,0 +1,174 @@
+#!/usr/bin/env python3
+"""no_printed_edition_year must catch a printed edition year in either language,
+in a Kotlin string or an Android string resource, and must not fire on a clause
+number, on a two-digit edition suffix, or on a quoted phrase inside a comment.
+
+It also runs the guard's real entry point against a temporary tree, so the three
+baseline rules that CI depends on are proven, not assumed: a violating file that
+is not in the baseline fails, a file whose count grew fails, and a file whose
+count fell without the baseline being updated fails.
+
+Run: python3 tools/guards/test_no_printed_edition_year_case.py
+"""
+import contextlib
+import importlib.util
+import io
+import json
+import sys
+import tempfile
+from pathlib import Path
+
+spec = importlib.util.spec_from_file_location("g", Path(__file__).with_name("no_printed_edition_year.py"))
+g = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(g)
+hit = g.matches
+
+MUST_CATCH = {
+    "ECP with edition year": "ECP 203-2025 4-2-2-1",
+    "SBC with edition year": "SBC 304-CR-2018 7.3.2",
+    "ACI with edition year": "ACI 318-2019 clause 18.3",
+    "code family then a year in words": "the ECP 203-2025 Eq 4-9 governs",
+    "Arabic code name, Latin digits": "الكود المصري 2025",
+    "Arabic code name, Arabic-Indic digits": "الكود المصري ٢٠٢٥",
+    "bare Arabic code word with a year": "كود 2025",
+    "lower case family": "ecp 203-2025",
+}
+
+MUST_NOT_CATCH = {
+    "code name with no year": "ECP 203 minimum thickness",
+    "clause number": "clause 24.2 of the code",
+    "table number": "Table 7.3.1.1 l/250",
+    "equation number": "Eq 4-9",
+    "two-digit edition suffix": "ACI 318-19 clause 18.3",
+    "copyright with no code family": "© 2025 Civil EG. All rights reserved.",
+    "a year in a load value": "live load 2025 N/m2",
+    "empty": "",
+}
+
+
+def check_patterns():
+    failures = []
+    for name, text in MUST_CATCH.items():
+        if not hit(text):
+            failures.append(f"did not catch: {name} -> {text!r}")
+    for name, text in MUST_NOT_CATCH.items():
+        if hit(text):
+            failures.append(f"caught something it should not: {name} -> {text!r}")
+    return failures
+
+
+def check_extraction():
+    """The guard reads strings, not comments, and reads both string files."""
+    failures = []
+    kt = '''val a = "ECP 203-2025 4-2-2-1"
+// "SBC 304-CR-2018 7.3.2" is quoted inside a comment and must not count
+/* "ACI 318-2019" in a block comment must not count either */
+val b = "ECP 203 minimum thickness"
+'''
+    with tempfile.TemporaryDirectory() as tmp:
+        p = Path(tmp) / "Sample.kt"
+        p.write_text(kt, encoding="utf-8")
+        hits = g.scan_file(p)
+        lines = [number for number, _ in hits]
+        if lines != [1]:
+            failures.append(f"Kotlin scan should find only line 1, found {lines}")
+
+    xml = '''<resources>
+    <!-- <string name="old">ECP 203-2025</string> -->
+    <string name="live">ECP 203-2025 4-2-2-1</string>
+    <string name="clean">ECP 203</string>
+</resources>
+'''
+    with tempfile.TemporaryDirectory() as tmp:
+        p = Path(tmp) / "strings.xml"
+        p.write_text(xml, encoding="utf-8")
+        hits = g.scan_file(p)
+        if len(hits) != 1:
+            failures.append(f"XML scan should find one live string, found {len(hits)}: {hits}")
+
+    wrapped = '''<resources>
+    <string name="wrapped">Minimum thickness per
+        ECP 203-2025 6-2-1-2-6-2</string>
+    <string name="twice">ECP 203-2025 and SBC 304-CR-2018 in one line</string>
+</resources>
+'''
+    with tempfile.TemporaryDirectory() as tmp:
+        p = Path(tmp) / "strings.xml"
+        p.write_text(wrapped, encoding="utf-8")
+        hits = g.scan_file(p)
+        if len(hits) != 2:
+            failures.append(
+                "XML scan should count the wrapped resource and both strings on one line "
+                f"(2 hits), found {len(hits)}: {hits}"
+            )
+    return failures
+
+
+def _tree(root: Path, literals):
+    """A minimal app tree: one Kotlin file whose string literals are given."""
+    kt = root / "app" / "src" / "main" / "java" / "Sample.kt"
+    kt.parent.mkdir(parents=True, exist_ok=True)
+    body = "\n".join(f'val s{i} = "{text}"' for i, text in enumerate(literals))
+    kt.write_text(body + "\n", encoding="utf-8")
+    return "app/src/main/java/Sample.kt"
+
+
+def _run(root: Path, baseline: dict):
+    """Run the guard's real entry point with ROOT and BASELINE pointed at a temp tree."""
+    old_root, old_baseline = g.ROOT, g.BASELINE
+    path = root / "baseline.json"
+    path.write_text(json.dumps(baseline), encoding="utf-8")
+    out = io.StringIO()
+    try:
+        g.ROOT, g.BASELINE = root, path
+        with contextlib.redirect_stdout(out):
+            code = g.main([])
+    finally:
+        g.ROOT, g.BASELINE = old_root, old_baseline
+    return code, out.getvalue()
+
+
+def check_baseline_rules():
+    """The three rules CI relies on, through main() rather than around it."""
+    failures = []
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        rel = _tree(root, ["ECP 203-2025 4-2-2-1"])
+
+        code, out = _run(root, {})
+        if code != 1 or "NEW" not in out or rel not in out:
+            failures.append(f"an unlisted violating file should fail with NEW; exit {code}: {out.strip()[:200]}")
+
+        code, out = _run(root, {rel: 1})
+        if code != 0:
+            failures.append(f"a file at its baseline should pass; exit {code}: {out.strip()[:200]}")
+
+        _tree(root, ["ECP 203-2025 4-2-2-1", "SBC 304-CR-2018 25.5.2.1"])
+        code, out = _run(root, {rel: 1})
+        if code != 1 or "GREW" not in out:
+            failures.append(f"a file above its baseline should fail with GREW; exit {code}: {out.strip()[:200]}")
+
+        code, out = _run(root, {rel: 3})
+        if code != 1 or "FELL" not in out:
+            failures.append(f"a file below its baseline should fail with FELL; exit {code}: {out.strip()[:200]}")
+
+        _tree(root, ["ECP 203 minimum thickness"])
+        code, out = _run(root, {})
+        if code != 0:
+            failures.append(f"a tree with no edition year should pass; exit {code}: {out.strip()[:200]}")
+    return failures
+
+
+def main():
+    failures = check_patterns() + check_extraction() + check_baseline_rules()
+    if failures:
+        print("no_printed_edition_year case test: FAILED")
+        for f in failures:
+            print("  " + f)
+        return 1
+    print("no_printed_edition_year case test: OK")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
