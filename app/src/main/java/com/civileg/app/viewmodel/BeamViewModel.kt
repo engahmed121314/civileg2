@@ -455,7 +455,7 @@ class BeamViewModel @Inject constructor(
                     designNotes = listOfNotNull(scopeNoteEn),
 
                     titleEn = "Beam Design Report - ${lastSupportType.displayNameEn}",
-                    subtitle = "Code: $codeName    Span=${lastSpan}m, ${res.width}x${res.depth}mm",
+                    subtitle = "Code: $codeName  •  Span=${lastSpan}m, ${res.width}x${res.depth}mm",
                     designType = "Beam (${lastSupportType.displayNameEn})",
                     inputs = inputsMap,
                     results = resultsMap,
