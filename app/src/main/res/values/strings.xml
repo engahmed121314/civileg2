@@ -4016,6 +4016,8 @@
     <string name="beam_shear_capacity">Shear capacity</string>
     <string name="beam_deflection">Deflection</string>
     <string name="beam_allowable_deflection">Allowable deflection</string>
+    <string name="beam_deflection_ratio">Deflection Ln/t (actual / table limit)</string>
+    <string name="beam_deflection_not_run">not run: the span/depth table does not apply to this member, a computed deflection is required</string>
     <string name="beam_steel_weight">Steel weight</string>
     <string name="beam_stirrup_legs">Stirrup legs</string>
     <string name="beam_stirrup_branches">%1$d branches</string>

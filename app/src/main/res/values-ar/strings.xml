@@ -4020,6 +4020,8 @@
     <string name="beam_shear_capacity">سعة القص</string>
     <string name="beam_deflection">الترخيم</string>
     <string name="beam_allowable_deflection">الترخيم المسموح</string>
+    <string name="beam_deflection_ratio">الترخيم: النسبة بين البحر والعمق (الفعلي / حد الجدول)</string>
+    <string name="beam_deflection_not_run">لم يُفحص: جدول النسبة بين البحر والعمق لا ينطبق على هذا العنصر، ويلزم حساب الترخيم</string>
     <string name="beam_steel_weight">وزن الحديد</string>
     <string name="beam_stirrup_legs">عدد فروع الكانة</string>
     <string name="beam_stirrup_branches">%1$d فرع</string>

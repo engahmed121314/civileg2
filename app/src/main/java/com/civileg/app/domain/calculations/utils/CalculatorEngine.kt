@@ -245,7 +245,14 @@ class CalculatorEngine @Inject constructor(
          * the page prints that reason instead of a width. A check that did not run is not a pass, and the verdict
          * below reads this field, so a beam with no exposure class entered cannot come back safe.
          */
-        val crackWidthCheck: com.civileg.app.domain.entities.CrackWidthCheckResult? = null
+        val crackWidthCheck: com.civileg.app.domain.entities.CrackWidthCheckResult? = null,
+        /**
+         * The deflection verdict the engine returned, with the ratio the code's table method compared. The card reads
+         * this instead of [deflection] and [allowableDeflection], which are 0.0 on the table path: no millimetre
+         * deflection is computed there, and two rows printing "0.00 mm" read as a comparison that was never made.
+         * Null only on a record saved before this field existed.
+         */
+        val deflectionCheck: com.civileg.app.domain.entities.DeflectionCheckResult? = null
     ) : Parcelable
 
     /**
@@ -2648,7 +2655,15 @@ class CalculatorEngine @Inject constructor(
             DesignSafetyCheck("Flexure - Top", topMoment, topCapacity, "kN·m", topMoment <= topCapacity + 1e-6),
             DesignSafetyCheck("Flexure - Bottom", bottomMoment, bottomCapacity, "kN·m", bottomMoment <= bottomCapacity + 1e-6),
             DesignSafetyCheck("Shear Capacity", vu, totalShearCapacity, "kN", shearSafe),
-            DesignSafetyCheck("Deflection Check", defCheck.calculatedDeflection, defCheck.allowableDeflection, "mm", defCheck.isSafe)
+            // The deflection verdict on this page is the code's span/depth table, so the row carries the ratio that
+            // method compared (Ln/t against the tabulated limit) and not two millimetre fields it never filled. Where
+            // the table does not apply to the member the row is not assessed, never failed: there is no verdict at all.
+            DesignSafetyCheck(
+                "Deflection Check", defCheck.ratioActual, defCheck.ratioLimit,
+                if (defCheck.tableApplies) "Ln/t" else "-", defCheck.isSafe,
+                notAssessed = !defCheck.tableApplies,
+                reason = defCheck.message.takeIf { !defCheck.tableApplies }
+            )
         )
 
         val warnings = (topRes.warnings + bottomRes.warnings + shearRes.warnings + defCheck.warnings +
@@ -2729,14 +2744,27 @@ class CalculatorEngine @Inject constructor(
                 isPass = shearSafe,
                 status = if (shearSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
             ),
+            // The code's span/depth table, not a computed deflection: the step states the ratio it compared, and where
+            // the table does not apply it says the calculation was not run instead of printing a limit nothing met.
             CalculationStep(
                 stepNumber = 6, title = "Deflection",
-                formula = "Δ ≤ L/250",
-                formulaWithValues = "Δ = ${"%.2f".format(defCheck.calculatedDeflection)} mm vs ${"%.2f".format(defCheck.allowableDeflection)} mm",
-                result = if (defCheck.isSafe) "OK" else "Exceeds limit", unit = "mm",
+                formula = "Ln/t ≤ the tabulated limit of the code's table (deflection calculation omitted)",
+                formulaWithValues = if (defCheck.tableApplies)
+                    "Ln/t = ${"%.1f".format(defCheck.ratioActual)} vs limit ${"%.1f".format(defCheck.ratioLimit)}"
+                else "not run: ${defCheck.message}",
+                result = when {
+                    !defCheck.tableApplies -> "NOT RUN"
+                    defCheck.isSafe -> "OK"
+                    else -> "Exceeds limit"
+                },
+                unit = if (defCheck.tableApplies) "Ln/t" else "-",
                 codeReference = ref,
                 isPass = defCheck.isSafe,
-                status = if (defCheck.isSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
+                status = when {
+                    !defCheck.tableApplies -> StepStatus.NOT_RUN
+                    defCheck.isSafe -> StepStatus.CHECK_PASS
+                    else -> StepStatus.CHECK_FAIL
+                }
             )
         )
 
@@ -2865,7 +2893,8 @@ class CalculatorEngine @Inject constructor(
             codeNotes = codeNotes + "Design load combination applied: " + loadCombination.description + " (" + loadCombination.name + ")",
             calculationSteps = steps,
             bentUp = bentUp,
-            coverMm = cover
+            coverMm = cover,
+            deflectionCheck = defCheck
         )
     }
 
