@@ -7,6 +7,7 @@ import com.civileg.app.domain.boq.BoqBuildUp
 import com.civileg.app.domain.boq.BoqBuildUpStore
 import com.civileg.app.domain.boq.BoqRateSheet
 import com.civileg.app.domain.boq.BoqWorkbookMapImport
+import com.civileg.app.domain.boq.BoqWorkbookSheet
 import com.civileg.app.domain.boq.BuildUpEntry
 import com.civileg.app.domain.boq.BuildUpResult
 import com.civileg.app.domain.boq.Country
@@ -162,12 +163,32 @@ class BoqBuildUpViewModel @Inject constructor(
     }
 
     /**
+     * Opens the workbook structure from the file the user picked.
+     *
+     * The office's workbook is an .xlsx, so it is read by [BoqWorkbookSheet] into the same structure a
+     * map file describes. A file that is not a workbook is read as the map JSON it has always been,
+     * so one picker opens both and the user does not have to know which file they are holding.
+     */
+    fun importStructure(bytes: ByteArray, fileName: String) {
+        val isWorkbook = bytes.size > 1 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte()
+        installMap(
+            if (isWorkbook) BoqWorkbookSheet.parse(bytes)
+            else BoqWorkbookMapImport.parse(bytes.toString(Charsets.UTF_8)),
+            fileName
+        )
+    }
+
+    /**
      * Replaces the workbook structure. Entries that belong to lines the new structure does not have
      * are kept in the record and counted, not deleted: importing the previous structure brings them
      * back, and a structure imported by mistake does not destroy what was measured.
      */
     fun importMap(json: String, fileName: String) {
-        when (val parsed = BoqWorkbookMapImport.parse(json)) {
+        installMap(BoqWorkbookMapImport.parse(json), fileName)
+    }
+
+    private fun installMap(parsed: WorkbookMapResult, fileName: String) {
+        when (parsed) {
             is WorkbookMapResult.Success -> {
                 map = parsed.map
                 val known = map.lines.map { it.lineId }.toSet()
