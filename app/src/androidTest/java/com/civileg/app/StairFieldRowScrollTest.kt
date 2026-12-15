@@ -1,6 +1,8 @@
 package com.civileg.app
 
 import android.content.res.Configuration
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollAction
@@ -124,19 +126,32 @@ class StairFieldRowScrollTest {
         val anchor = viewport.top + viewport.height / 3f
         val density = ctx.resources.displayMetrics.density
         assertTrue("the rejected beam width is not on screen after Design", displayed(field))
-        val fieldBounds = rule.onNodeWithTag("field_beamW").fetchSemanticsNode().boundsInRoot
-        // The design-code row is the row the position map sent the page to. Its own height is the tolerance: a row at
-        // the anchor measures zero from it, and a row that is not there measures at least its own height. Nothing here
-        // depends on how tall the viewport is.
+        val fieldNode = rule.onNodeWithTag("field_beamW").fetchSemanticsNode()
+        val fieldBounds = fieldNode.boundsInRoot
+        // The design-code row is the row the old position map sent the page to. Its own height is the tolerance: a row
+        // at the anchor measures zero from it, and a row that is not there measures at least its own height. Nothing
+        // here depends on how tall the viewport is.
         val fieldGap = abs(fieldBounds.top - anchor)
-        val code = runCatching { rule.onNodeWithText(ar(R.string.sw_design_code)).fetchSemanticsNode().boundsInRoot }.getOrNull()
-        val codeGap = code?.let { abs(it.top - anchor) } ?: Float.MAX_VALUE
-        val codeHeight = code?.let { it.bottom - it.top } ?: 0f
+        // Every node that carries the text, not just the first: the string is shared (DesignCodeSelectorRow renders it,
+        // and three other resources read "Design Code"), so a match list is the only way to tell a form row from a
+        // result line. The failure below prints signed bounds and the matched text so one run identifies the node.
+        val codeMatcher = hasText(ar(R.string.sw_design_code))
+        val codeNodes = runCatching { rule.onAllNodes(codeMatcher).fetchSemanticsNodes() }.getOrDefault(emptyList())
+        val codeNode = codeNodes.firstOrNull()
+        val codeBounds = codeNode?.boundsInRoot
+        val codeText = codeNode?.config?.getOrNull(SemanticsProperties.Text)?.joinToString(" | ") { it.text }
+        val codeGap = codeBounds?.let { abs(it.top - anchor) } ?: Float.MAX_VALUE
+        val codeHeight = codeBounds?.let { it.bottom - it.top } ?: 0f
+        val report = "anchor y=${anchor / density}dp (viewport top=${viewport.top / density}dp, " +
+            "bottom=${viewport.bottom / density}dp); " +
+            "beam width field top=${fieldBounds.top / density}dp bottom=${fieldBounds.bottom / density}dp " +
+            "(${fieldGap / density}dp from the anchor); " +
+            "\"Design Code\" matches=${codeNodes.size} " +
+            "top=${codeBounds?.let { it.top / density }}dp bottom=${codeBounds?.let { it.bottom / density }}dp " +
+            "text=\"$codeText\" (${codeGap / density}dp from the anchor, ${codeHeight / density}dp tall)"
         assertTrue(
             "a rejected beam width must not leave the design-code row at the page's anchor: the page scrolled by a " +
-                "stale item position instead of by the row that owns the rejected field. The beam width sits " +
-                "${(fieldGap / density).toInt()}dp from the anchor, the design-code row ${(codeGap / density).toInt()}dp, " +
-                "and the code row is ${(codeHeight / density).toInt()}dp tall.",
+                "stale item position instead of by the row that owns the rejected field. $report",
             codeGap > codeHeight && fieldGap < codeGap
         )
     }
