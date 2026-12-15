@@ -19,7 +19,7 @@ class ACIFootingWidthWarningTest {
     private fun design(axial1: Double, axial2: Double, columnWidth: Double, col2Width: Double, depth: Double = 600.0) =
         ACIFooting().designCombinedFooting(
             fcu = 30.0, fy = 420.0,
-            axialLoad1 = axial1, axial2 = axial2,
+            axialLoad1 = axial1, axialLoad2 = axial2,
             distanceBetweenColumns = 3000.0,
             soilBearingCapacity = 400.0,
             footingDepth = depth,
