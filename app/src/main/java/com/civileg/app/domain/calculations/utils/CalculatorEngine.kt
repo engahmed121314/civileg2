@@ -2961,7 +2961,13 @@ class CalculatorEngine @Inject constructor(
             val muX: Double
             val muY: Double
             if (isTwoWay) {
-                // ECP 203-2025 Table 6-1 / Eq 6-7, 6-8 apply only for live load <= 5 kN/m2
+                // ECP 203-2025 Table 6-1 / Eq 6-7, 6-8 apply only for live load <= 5 kN/m2.
+                // Above 5 kN/m2 the print's own cross-reference in the two-way slab clause names a table
+                // (جدول (٣-٦)) that carries no alpha and no beta: chapter 3 is six printed pages of load
+                // combinations and gamma factors and holds no table at all, and read as Table 6-3 - the way
+                // this print typesets a hyphen group, member part first and chapter part second - it is the
+                // minimum slab thickness table. So the print's own route to a live load above 5 kN/m2 leads
+                // nowhere, and stopping here is the correct direction rather than a missing table to implement.
                 require(domainCode != DesignCode.ECP || liveLoad <= 5.0) {
                     "Two-way ECP coefficient method (Table 6-1) is valid for live load <= 5 kN/m2; live load is $liveLoad kN/m2"
                 }
