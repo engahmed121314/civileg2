@@ -31,6 +31,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import javax.inject.Inject
 import com.civileg.app.domain.calculations.InputGuard
+import kotlin.math.hypot
 
 @HiltViewModel
 class FrameAnalysisViewModel @Inject constructor(
@@ -47,6 +48,30 @@ class FrameAnalysisViewModel @Inject constructor(
     private val _dimensions = MutableLiveData<List<Dimension>>(emptyList())
     private val _settings = MutableLiveData(FrameAnalysisSettings())
     private val _steelFy = MutableLiveData(355.0)
+
+    // === Model edit refusals ===
+
+    /**
+     * A model edit the page refused, in the terms the engineer needs in order to act on it.
+     * A refusal is a notice rather than a silent no-op: a canvas that drops a tap reads as a canvas that lost it, and
+     * the engineer's next move is to try again rather than to look at the model. The page turns each of these into a
+     * sentence in the page's own language.
+     */
+    sealed interface ModelNotice {
+        /** A joint already holds this coordinate; [existingId] is the one that does. */
+        data class DuplicateJoint(val existingId: Int) : ModelNotice
+
+        /** A member was asked for between two joints at one point, so it would have no length. */
+        data object ZeroLengthMember : ModelNotice
+    }
+
+    private val _modelNotice = MutableLiveData<ModelNotice?>(null)
+    val modelNotice: LiveData<ModelNotice?> get() = _modelNotice
+
+    /** Clears the notice once the page has shown it, so the same refusal can be shown again on the next attempt. */
+    fun clearModelNotice() {
+        _modelNotice.value = null
+    }
 
     // === Multi-selection state ===
     private val _selectedNodeIds = MutableLiveData<Set<Int>>(emptySet())
@@ -145,7 +170,11 @@ class FrameAnalysisViewModel @Inject constructor(
         restoringHistory = false
     }
 
+    /** Set once per drag when a move was refused, so a drag says why once instead of on every pointer move. */
+    private var dragRefusalNoticed = false
+
     fun beginNodeDrag() {
+        dragRefusalNoticed = false
         if (nodeDragSnapshot == null) {
             nodeDragSnapshot = snapshot()
         }
@@ -155,6 +184,18 @@ class FrameAnalysisViewModel @Inject constructor(
         val current = _nodes.value?.toMutableList() ?: return
         val index = current.indexOfFirst { it.id == nodeId }
         if (index < 0) return
+        // A joint is not dragged onto another joint: the drag stops where the two stop being distinct, and the page
+        // says why once. Merging them silently would delete a joint the engineer did not ask to delete.
+        val occupied = current.firstOrNull {
+            it.id != nodeId && hypot(it.x - x, it.y - y) <= FrameModelValidator.DUPLICATE_TOLERANCE_M
+        }
+        if (occupied != null) {
+            if (!dragRefusalNoticed) {
+                dragRefusalNoticed = true
+                _modelNotice.value = ModelNotice.DuplicateJoint(occupied.id)
+            }
+            return
+        }
         val node = current[index]
         if (node.x == x && node.y == y) return
         current[index] = node.copy(x = x, y = y)
@@ -163,6 +204,7 @@ class FrameAnalysisViewModel @Inject constructor(
     }
 
     fun endNodeDrag() {
+        dragRefusalNoticed = false
         val before = nodeDragSnapshot ?: return
         nodeDragSnapshot = null
         if (before.nodes != snapshot().nodes) {
@@ -542,24 +584,54 @@ class FrameAnalysisViewModel @Inject constructor(
     // Node Management
     // ========================================================================
 
-    fun addNode(x: Double, y: Double, support: SupportType = SupportType.Free): Int {
-        recordUndo()
+    /**
+     * Adds a joint, or refuses when another joint already holds that coordinate.
+     *
+     * Two joints at one point is not a drawing that looks slightly wrong: it is a model that cannot be solved, and it
+     * is how a frame of twelve joints at one coordinate was built, one tap at a time, with nothing on the page saying
+     * so. The tolerance is the validator's own ([FrameModelValidator.DUPLICATE_TOLERANCE_M]), so what this refuses is
+     * exactly what the validator reports.
+     *
+     * @return the new joint's id, or null when the coordinate is already taken.
+     */
+    fun addNode(x: Double, y: Double, support: SupportType = SupportType.Free): Int? {
         val current = _nodes.value?.toMutableList() ?: mutableListOf()
+        val occupied = current.firstOrNull {
+            hypot(it.x - x, it.y - y) <= FrameModelValidator.DUPLICATE_TOLERANCE_M
+        }
+        if (occupied != null) {
+            _modelNotice.value = ModelNotice.DuplicateJoint(occupied.id)
+            return null
+        }
+        recordUndo()
         val id = (current.maxOfOrNull { it.id } ?: 0) + 1
         current.add(FrameNode(id, x, y, support))
         _nodes.value = current
         return id
     }
 
-    fun updateNode(nodeId: Int, x: Double, y: Double, support: SupportType) {
-        val current = _nodes.value?.toMutableList() ?: return
+    /**
+     * Moves or re-supports a joint, or refuses when another joint already holds the target coordinate.
+     *
+     * @return true when the joint holds the values asked for afterwards, false when the move was refused.
+     */
+    fun updateNode(nodeId: Int, x: Double, y: Double, support: SupportType): Boolean {
+        val current = _nodes.value?.toMutableList() ?: return false
         val index = current.indexOfFirst { it.id == nodeId }
-        if (index < 0) return
+        if (index < 0) return false
+        val occupied = current.firstOrNull {
+            it.id != nodeId && hypot(it.x - x, it.y - y) <= FrameModelValidator.DUPLICATE_TOLERANCE_M
+        }
+        if (occupied != null) {
+            _modelNotice.value = ModelNotice.DuplicateJoint(occupied.id)
+            return false
+        }
         val updated = current[index].copy(x = x, y = y, support = support)
-        if (updated == current[index]) return
+        if (updated == current[index]) return true
         recordUndo()
         current[index] = updated
         _nodes.value = current
+        return true
     }
 
     fun setNodeSupport(nodeId: Int, support: SupportType) {
@@ -589,6 +661,15 @@ class FrameAnalysisViewModel @Inject constructor(
     // Member Management
     // ========================================================================
 
+    /**
+     * Adds a member, or refuses one whose two joints sit at the same point.
+     *
+     * A zero-length member has no stiffness to add and no length to design against: it is a member that exists in the
+     * tables and cannot be solved, which is how ten members came to sit on one coordinate with nothing on the page
+     * saying so.
+     *
+     * @return the new member's id, or null when it was refused.
+     */
     fun addMember(
         nodeI: Int, nodeJ: Int,
         materialType: FrameMaterialType,
@@ -596,7 +677,17 @@ class FrameAnalysisViewModel @Inject constructor(
         concreteSection: ConcreteSectionProps? = null,
         steelSectionName: String? = null,
         name: String = ""
-    ): Int {
+    ): Int? {
+        val nodesById = _nodes.value.orEmpty().associateBy { it.id }
+        val a = nodesById[nodeI]
+        val b = nodesById[nodeJ]
+        if (nodeI == nodeJ ||
+            (a != null && b != null &&
+                hypot(a.x - b.x, a.y - b.y) <= FrameModelValidator.ZERO_LENGTH_TOLERANCE_M)
+        ) {
+            _modelNotice.value = ModelNotice.ZeroLengthMember
+            return null
+        }
         recordUndo()
         val current = _members.value?.toMutableList() ?: mutableListOf()
         val id = (current.maxOfOrNull { it.id } ?: 0) + 1

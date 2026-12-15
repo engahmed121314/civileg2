@@ -41,8 +41,15 @@ data class FrameValidationIssue(
 
 object FrameModelValidator {
 
-    private const val DUPLICATE_TOLERANCE_M = 1e-4
-    private const val ZERO_LENGTH_TOLERANCE_M = 1e-6
+    /**
+     * How close two joints may be before they are the same point, in metres. The model layer refuses a joint at an
+     * occupied coordinate with this same tolerance, so what the canvas refuses is exactly what [validate] reports:
+     * one number, or the page and the validator end up disagreeing about whether a model is degenerate.
+     */
+    const val DUPLICATE_TOLERANCE_M = 1e-4
+
+    /** Two joints closer than this are one point for the purpose of a member's length, in metres. */
+    const val ZERO_LENGTH_TOLERANCE_M = 1e-6
     private const val ZERO_AREA_TOLERANCE_M2 = 1e-6
 
     fun validate(
