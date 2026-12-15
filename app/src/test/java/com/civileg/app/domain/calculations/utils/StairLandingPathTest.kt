@@ -25,7 +25,13 @@ class StairLandingPathTest {
     )
 
     @Test fun `a landing with length width and thickness is designed by the lane`() {
-        assertTrue(run(1200.0).landingRebar.startsWith("Ø"))
+        // The landing steel is the same callout shape as the flight steel, so the label starts with the count rather
+        // than with Ø: <bars per metre> Ø<dia> @ <spacing> mm, where the count is the selection's own number
+        // (1000 / spacing, the spacing having been derived from the required area).
+        assertTrue(
+            "landing label is not a bar callout: ${run(1200.0).landingRebar}",
+            run(1200.0).landingRebar.matches(Regex("""^\d+ Ø\d+ @ \d+ mm$"""))
+        )
     }
 
     @Test fun `a landing without a width gets no steel from a second path`() {
