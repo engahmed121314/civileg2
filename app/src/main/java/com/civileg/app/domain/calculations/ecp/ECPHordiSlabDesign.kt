@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.calculations.Warn
+import com.civileg.app.domain.calculations.warn
 
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.entities.BarBondClass
@@ -139,7 +140,9 @@ class ECPHordiSlabDesign : HordiSlabDesign {
             flexureSafe = false
             flexureFailedCheck = "flexure, applied moment exceeds the web resistance, ECP 203-2025 Eq. 4-1/4-2"
             asCalc = Double.POSITIVE_INFINITY
-            warnH(warnList, "Flexure inadequate: applied Mu exceeds the singly reinforced web resistance per Eq. 4-1/4-2 — enlarge rib")
+            warn(warnList,
+                "الانحناء غير كافٍ: عزم التصميم Mu يتجاوز مقاومة الشبكة المسلحة أحادياً وفق المعادلتين 4-1/4-2 — كبّر الضلع",
+                "Flexure inadequate: applied Mu exceeds the singly reinforced web resistance per Eq. 4-1/4-2 — enlarge rib")
         } else {
             var solved = (blockK * d - sqrt(disc)) / fyd
             // Lever-arm cap y ≤ 0.95d: shallow stress blocks use y = 0.95d.
@@ -166,7 +169,9 @@ class ECPHordiSlabDesign : HordiSlabDesign {
             if (cOverD > cMaxOverD) {
                 flexureSafe = false
                 flexureFailedCheck = "ductility c/d ${String.format("%.3f", cOverD)} > $cMaxText, ECP 203-2025 Table 4-1"
-                warnH(warnList, "Rib exceeds the ductility neutral-axis limit: c/d = ${String.format("%.3f", cOverD)} > $cMaxText (ECP 203-2025 Table 4-1) — enlarge rib")
+                warn(warnList,
+                    "الضلع يتجاوز حد المطاوعة للمحور المتعادل: c/d = ${String.format("%.3f", cOverD)} > $cMaxText (ECP 203-2025 جدول 4-1) — كبّر الضلع",
+                    "Rib exceeds the ductility neutral-axis limit: c/d = ${String.format("%.3f", cOverD)} > $cMaxText (ECP 203-2025 Table 4-1) — enlarge rib")
             }
         }
 
@@ -191,7 +196,9 @@ class ECPHordiSlabDesign : HordiSlabDesign {
             if (cOverDAdopted > cMaxOverD) {
                 flexureSafe = false
                 flexureFailedCheck = "adopted layout ductility c/d ${String.format("%.3f", cOverDAdopted)} > $cMaxText, ECP 203-2025 Table 4-1"
-                warnH(warnList, "Adopted layout $nBars × ${mainBarDiaMm.toInt()} mm raises c/d to ${String.format("%.3f", cOverDAdopted)} > $cMaxText (ECP 203-2025 Table 4-1) although the required area passed — enlarge rib; compression reinforcement not modelled")
+                warn(warnList,
+                    "التسليح المعتمد $nBars × ${mainBarDiaMm.toInt()} مم يرفع c/d إلى ${String.format("%.3f", cOverDAdopted)} > $cMaxText (ECP 203-2025 جدول 4-1) رغم نجاح المساحة المطلوبة — كبّر الضلع؛ تسليح الضغط غير ممثل في هذا التقدير",
+                    "Adopted layout $nBars × ${mainBarDiaMm.toInt()} mm raises c/d to ${String.format("%.3f", cOverDAdopted)} > $cMaxText (ECP 203-2025 Table 4-1) although the required area passed — enlarge rib; compression reinforcement not modelled")
             }
         }
 
@@ -204,7 +211,11 @@ class ECPHordiSlabDesign : HordiSlabDesign {
             if (!lay.ok) {
                 flexureSafe = false
                 flexureFailedCheck = "bar layout, ${lay.problem ?: "bars do not fit the rib"}${if (lay.problem?.contains("the design reference") == true) "" else " (the design reference)"}"
-                warnH(warnList, lay.problem ?: "Bars do not fit the rib")
+                // The specific reason comes from BeamBarLayout, which generates English only: the Arabic line states the
+                // finding and the reason itself stays in the English export and in the layout note above.
+                warn(warnList,
+                    "الأسياخ لا تتسع في هذا الضلع بالترتيب المطلوب؛ كبّر الضلع أو استخدم أسياخاً أكبر",
+                    lay.problem ?: "Bars do not fit the rib")
             } else if (lay.rows.size > 1) {
                 val dRows = d - (lay.centroidMm - lay.rowCentroidMm[0])
                 val aBlock = asProvided * fyd / blockK
@@ -213,7 +224,9 @@ class ECPHordiSlabDesign : HordiSlabDesign {
                 if (mCap < Mu - 1e-6) {
                     flexureSafe = false
                     flexureFailedCheck = "multi-row flexure, d falls to ${String.format("%.0f", dRows)} mm and the rib resists ${String.format("%.1f", mCap / 1e6)} kN.m < ${String.format("%.1f", designMoment)} kN.m (the design reference)"
-                    warnH(warnList, "With ${lay.rows.size} rows d falls to ${String.format("%.0f", dRows)} mm and the rib resists ${String.format("%.1f", mCap / 1e6)} kN.m < ${String.format("%.1f", designMoment)} kN.m — enlarge the rib or use larger bars")
+                    warn(warnList,
+                        "مع ${lay.rows.size} صفوف ينخفض d إلى ${String.format("%.0f", dRows)} مم ويقاوم الضلع ${String.format("%.1f", mCap / 1e6)} ك.ن.م < ${String.format("%.1f", designMoment)} ك.ن.م — كبّر الضلع أو استخدم أسياخاً أكبر",
+                        "With ${lay.rows.size} rows d falls to ${String.format("%.0f", dRows)} mm and the rib resists ${String.format("%.1f", mCap / 1e6)} kN.m < ${String.format("%.1f", designMoment)} kN.m — enlarge the rib or use larger bars")
                 }
             }
         }
@@ -224,10 +237,14 @@ class ECPHordiSlabDesign : HordiSlabDesign {
         var shearSafe = true
         if (!concreteOnlyEligible) {
             shearSafe = false
-            warnH(warnList, "Rib depth ${totalThickness.toInt()} mm exceeds the concrete-only exception of §4-2-2-1-6-d-2 (max(250, 2.5×topping, bw/2)); the exception only waives links when eligible — the code does not prohibit them, but shear reinforcement design is outside this engine's scope, so the rib cannot be qualified here")
+            warn(warnList,
+                "عمق الضلع ${totalThickness.toInt()} مم يتجاوز استثناء الخرسانة وحدها في البند 4-2-2-1-6-د-2 (الأقصى بين 250 و2.5×سماكة الطبانة وbw/2)؛ الاستثناء يعفي من الأذرع عند انطباقه فقط، والكود لا يمنعها، لكن تصميم تسليح القص خارج نطاق هذا المحرك، فلا يمكن تأهيل الضلع هنا",
+                "Rib depth ${totalThickness.toInt()} mm exceeds the concrete-only exception of §4-2-2-1-6-d-2 (max(250, 2.5×topping, bw/2)); the exception only waives links when eligible — the code does not prohibit them, but shear reinforcement design is outside this engine's scope, so the rib cannot be qualified here")
         } else if (designShear > vc) {
             shearSafe = false
-            warnH(warnList, "Shear demand ${String.format("%.1f", designShear)} kN exceeds the concrete-only capacity ${String.format("%.1f", vc)} kN (Eq. 4-29); §4-2-2-1-6-d-2 does not prohibit links, but designing them is outside this engine's scope — enlarge rib")
+            warn(warnList,
+                "قوة القص التصميمية ${String.format("%.1f", designShear)} ك.ن تتجاوز سعة الخرسانة وحدها ${String.format("%.1f", vc)} ك.ن (المعادلة 4-29)؛ البند 4-2-2-1-6-د-2 لا يمنع الأذرع، لكن تصميمها خارج نطاق هذا المحرك — كبّر الضلع",
+                "Shear demand ${String.format("%.1f", designShear)} kN exceeds the concrete-only capacity ${String.format("%.1f", vc)} kN (Eq. 4-29); §4-2-2-1-6-d-2 does not prohibit links, but designing them is outside this engine's scope — enlarge rib")
         } else {
             codeNotes.add("Concrete-only shear basis (Eq. 4-29) under §4-2-2-1-6-d-2 shallow-rib exception")
         }
@@ -242,7 +259,9 @@ class ECPHordiSlabDesign : HordiSlabDesign {
         val bondAssessed = barBondClass != BarBondClass.UNKNOWN
         if (!bondAssessed) {
             val w = "Bar surface/bond class UNKNOWN — result is a conservative estimate and cannot be accepted; declare barBondClass to qualify"
-            warnH(warnList, w)
+            warn(warnList,
+                "تصنيف سطح السيخ/التماسك غير محدد — النتيجة تقدير متحفظ ولا يمكن قبولها؛ حدد barBondClass للتأهيل",
+                w)
             missingInputWarnings.add(w)
         }
         // ── Serviceability — Table 4-10 deemed-to-satisfy Ln/t (ribbed slabs) ──
@@ -253,19 +272,33 @@ class ECPHordiSlabDesign : HordiSlabDesign {
         val servSite = "ECPHordiSlabDesign.design"
         val servNote = when {
             !serv.assessed -> com.civileg.app.domain.calculations.base.DeflectionNote.missingInput(
-                DesignCode.ECP, false, "enter the support condition and the loading applicability to run the deemed-to-satisfy check: ${serv.summary}", servSite)
+                DesignCode.ECP, false,
+                "enter the support condition and the loading applicability to run the deemed-to-satisfy check: ${serv.summary}",
+                servSite,
+                // The Arabic summary is empty on some of this engine's not-assessed paths, so the twin carries the
+                // instruction alone rather than ending on a colon with nothing after it.
+                ar = "أدخل حالة الاستناد وتطبيق الأحمال لتشغيل فحص جدول 4-10" +
+                    if (serv.summaryAr.isNotBlank()) ": ${serv.summaryAr}" else "")
             !serv.safe -> com.civileg.app.domain.calculations.base.DeflectionNote.notImplemented(
-                DesignCode.ECP, false, "${serv.summary}; the Table 4-10 ratio is not met, so a detailed deflection calculation is required and this page does not perform it", servSite)
+                DesignCode.ECP, false,
+                "${serv.summary}; the Table 4-10 ratio is not met, so a detailed deflection calculation is required and this page does not perform it",
+                servSite,
+                ar = "${serv.summaryAr}؛ نسبة جدول 4-10 غير محققة، فحساب الترخيم التفصيلي مطلوب وهذه الصفحة لا تجريه")
             else -> com.civileg.app.domain.calculations.base.DeflectionNote.exempt(DesignCode.ECP, false, serv.summary, serv.summaryAr, servSite)
         }
         if (!serv.assessed) {
-            // Unknown exemption conditions can never be SAFE: INCOMPLETE until declared/computed.
-            val needed = "Enter the inputs for the deflection check: " + servNote.text
-            warnH(warnList, needed)
-            missingInputWarnings.add(needed)
+            // Unknown exemption conditions can never be SAFE: INCOMPLETE until declared/computed. The warning carries
+            // both languages: the note's Arabic twin is the display text, the English is what the report exports, so
+            // a reader in either language gets the same sentence rather than an English one on an Arabic card.
+            val neededEn = "Enter the inputs for the deflection check: " + servNote.text
+            val neededAr = "أدخل مدخلات فحص الترخيم: " + servNote.textAr
+            warn(warnList, neededAr, neededEn)
+            missingInputWarnings.add(neededEn)
         } else if (!serv.safe) {
             val w = "Deflection deemed-to-satisfy FAILED: ${serv.summary} — increase depth or verify by detailed deflection calculation (§4-3-1-1)"
-            warnH(warnList, w)
+            warn(warnList,
+                "الترخيم بشرط deemed-to-satisfy غير محقق: ${serv.summaryAr} — زد العمق أو تحقق بحساب ترخيم تفصيلي (البند 4-3-1-1)",
+                w)
             failedCheckReasons.add(w)
         } else {
             codeNotes.add("Deflection deemed-to-satisfy PASS: ${serv.summary}")
@@ -279,7 +312,9 @@ class ECPHordiSlabDesign : HordiSlabDesign {
         if (!shearSafe) failedCheckReasons.add("Concrete-only shear check failed, ECP 203-2025 §4-2-2-1-6-d-2 / Eq. 4-29")
         if (!areaSufficient) failedCheckReasons.add("Adopted main bars provide less than the calculated required steel area")
 
-        if (!areaSufficient) warnH(warnList, "Adopted main bars provide less than the calculated required steel area")
+        if (!areaSufficient) warn(warnList,
+            "الأسياخ الرئيسية المعتمدة توفر أقل من مساحة التسليح المطلوبة المحسوبة",
+            "Adopted main bars provide less than the calculated required steel area")
         codeNotes.add("Estimate scope: positive-moment rectangular-web rib section + concrete-only shear. Anchorage, T-flange credit, negative moment and adopted detailing are outside this estimate — see ECP2020JoistCaseReview for declared cases.")
         if (!serv.assessed) codeNotes.add(servNote.line())
 
@@ -309,5 +344,3 @@ class ECPHordiSlabDesign : HordiSlabDesign {
     }
 }
 
-/** An English warning; the clause letter written in Arabic (د) is spelled d in the English twin, the screen keeps the original. */
-private fun warnH(list: MutableList<Warn>, text: String) { list += Warn(text, text.replace("د", "d")) }

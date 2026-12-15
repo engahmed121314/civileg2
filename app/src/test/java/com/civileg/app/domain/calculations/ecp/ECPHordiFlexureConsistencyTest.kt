@@ -17,7 +17,8 @@ class ECPHordiFlexureConsistencyTest {
         assertFalse(r.isSafe)
         assertTrue(r.providedReinforcement < r.requiredReinforcement)
         assertTrue(r.utilizationRatio > 1.0)
-        assertTrue(r.warnings.any { it.contains("Flexure") })
+        // The English sentence lives in the export list; warnings carries the Arabic twin for the same Warn.
+        assertTrue(r.warningsEn.orEmpty().any { it.contains("Flexure") })
     }
     @Test fun `sufficient low moment retains area and shear consistency`() {
         val r = design(10.0)

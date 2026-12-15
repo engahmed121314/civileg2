@@ -6,6 +6,7 @@ import com.civileg.app.domain.calculations.base.SlabSupportCondition
 import com.civileg.app.domain.entities.BarBondClass
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.LoadCombination
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -50,7 +51,38 @@ class HordiNoNotAssessedTest {
                 if (!res.serviceabilityAssessed) {
                     val owed = res.missingInputWarnings.orEmpty().filter { it.contains("deflection check", ignoreCase = true) }
                     assertTrue("$code $support $loading: deflection did not run but no missing-input warning names it", owed.isNotEmpty())
-                    assertTrue("$code $support $loading: the missing-input deflection warning is absent from the warnings", owed.all { it in res.warnings })
+                    // The sentence has to reach a list the UI actually prints, and which list that is depends on the
+                    // engine: a migrated engine builds Warn pairs, so the English sentence is the export entry at the
+                    // same index as the Arabic display line; an engine that sets no export list prints the sentence
+                    // itself, so it must be in the display list. Neither shape may swallow it.
+                    val export = res.warningsEn.orEmpty()
+                    val display = res.warnings
+                    owed.forEach { en ->
+                        val i = export.indexOf(en)
+                        if (i >= 0) {
+                            val twin = display.getOrNull(i).orEmpty()
+                            // The twin has to be that warning's own line at that index, and it must not be the English
+                            // string copied across - copying it is what the old helper did. The ECP engine is the one
+                            // this patch gave an authored Arabic line to, so the script check is pinned there and the
+                            // other engines are held to the pairing alone until their own rows migrate them.
+                            assertTrue("$code $support $loading: no twin at index $i for \"$en\"", twin.isNotEmpty())
+                            assertTrue("$code $support $loading: the display slot at index $i is the English string copied across", twin != en)
+                            if (code == DesignCode.ECP) {
+                                assertTrue("ECP $support $loading: the display slot at index $i is not Arabic: \"$twin\"",
+                                    twin.any { it in '\u0600'..'\u06FF' })
+                            }
+                        } else {
+                            // No export list on this engine (ACI 318 sets none and prints its own sentences), so the
+                            // sentence has to be among the printed warnings rather than only in the missing-input list.
+                            assertTrue("$code $support $loading: the missing-input sentence is in neither the export nor the display warnings", en in display)
+                        }
+                    }
+                    // A tripwire, not evidence about today: where an engine builds the pair, both lists map the same Warn
+                    // list and their sizes match by construction. It only fires if a later refactor builds the two lists
+                    // from different sources. Engines that set no export list are outside it - there is nothing to pair.
+                    if (export.isNotEmpty()) {
+                        assertEquals("$code $support $loading: warnings and warningsEn no longer pair up", res.warnings.size, export.size)
+                    }
                 } else {
                     assertTrue(
                         "$code $support $loading: deflection ran but no 'Deflection deemed-to-satisfy' line exists",

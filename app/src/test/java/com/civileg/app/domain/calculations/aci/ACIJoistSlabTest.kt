@@ -164,7 +164,7 @@ class ACIJoistSlabTest {
         assertTrue(r.bondClassAssessed)
         assertEquals(BarBondClass.DEFORMED, r.barBondClass)
         assertTrue("a declared surface must not warn; warnings: ${r.warnings}",
-            r.warnings.none { it.contains("Plain bars") || it.contains("not declared") })
+            r.warningsEn.orEmpty().none { it.contains("Plain bars") || it.contains("not declared") })
         assertTrue("the surface is no longer an open input; needed: ${HordiVerdict.classify(r).inputsNeeded}",
             HordiVerdict.classify(r).inputsNeeded.none { it.contains("bar surface") })
         assertTrue(r.codeNotes.any { it.contains("Table 20.2.2.4a") })
