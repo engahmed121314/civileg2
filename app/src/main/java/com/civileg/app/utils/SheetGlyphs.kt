@@ -28,20 +28,30 @@ object SheetGlyphs {
         val out = StringBuilder(text.length)
         val replaced = ArrayList<Char>(0)
         for (ch in text) {
-            val mapped: Char? = when {
+            // A mapping is a STRING, not a Char, because two of the characters the engines write have no
+            // single-character WinAnsi form: the minus sign and the arrow that means "use this". A one-for-one map
+            // could only drop them, and the replacement marker that stood in their place is unreadable.
+            val mapped: String? = when {
                 // Every diameter glyph the engines write: Greek capital and small phi, the mathematical diameter
                 // sign, and Latin O with and without stroke. WinAnsi has only the last-named, so they all become it.
-                ch == '\u03A6' || ch == '\u03C6' || ch == '\u2300' || ch == '\u00D8' || ch == '\u00F8' -> DIAMETER
-                ch in '\u0660'..'\u0669' -> ('0'.code + (ch.code - 0x0660)).toChar()
-                ch in '\u06F0'..'\u06F9' -> ('0'.code + (ch.code - 0x06F0)).toChar()
-                ch == '\u066B' -> '.'
-                ch == '\u066C' -> ','
+                ch == '\u03A6' || ch == '\u03C6' || ch == '\u2300' || ch == '\u00D8' || ch == '\u00F8' -> DIAMETER.toString()
+                ch in '\u0660'..'\u0669' -> ('0'.code + (ch.code - 0x0660)).toChar().toString()
+                ch in '\u06F0'..'\u06F9' -> ('0'.code + (ch.code - 0x06F0)).toChar().toString()
+                ch == '\u066B' -> "."
+                ch == '\u066C' -> ","
                 // The separator the report subtitles use. WinAnsi has no bullet, so it prints as the middle dot
                 // rather than becoming a '?' - which is what every subtitle header printed until this line existed.
-                ch == '\u2022' -> '\u00B7'
-                ch == '\n' || ch == '\t' -> ch
-                ch.code in 0x20..0x7E -> ch
-                ch.code in 0xA0..0xFF -> ch
+                ch == '\u2022' -> "\u00B7"
+                // The minus sign becomes the ASCII hyphen and the arrow becomes "->". WinAnsi has a code point for
+                // neither, so a label carrying one printed the replacement marker in the middle of its arithmetic.
+                // PdfDrawingGenerator.drawBilingualText sends every drawing label through printable(), and the writers
+                // still on Standard-14 Helvetica do the same; the engines write U+2212 in 78 Kotlin files and U+2192
+                // in the step lines of many of them, so this is not a rare label.
+                ch == '\u2212' -> "-"
+                ch == '\u2192' -> "->"
+                ch == '\n' || ch == '\t' -> ch.toString()
+                ch.code in 0x20..0x7E -> ch.toString()
+                ch.code in 0xA0..0xFF -> ch.toString()
                 else -> null
             }
             if (mapped != null) out.append(mapped) else {
