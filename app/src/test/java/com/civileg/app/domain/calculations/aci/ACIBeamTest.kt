@@ -27,6 +27,10 @@ class ACIBeamTest {
     companion object {
         private const val FCU = 30.0      // MPa (cube strength)
         private const val FY = 400.0      // MPa
+        // ACI 318 Table 9.3.1.1's baseline grade: the one 9.3.1.1.1's (0.4 + fy/700) factor is 1.0 at, and ACIBeam's
+        // own DEFAULT_FY. The interface's omitted-argument default is 360 (the ECP grade BeamDesign documents), so a
+        // deflection call that wants Grade 60 has to pass it.
+        private const val FY_GRADE_60 = 420.0  // MPa
         private const val WIDTH = 300.0   // mm
         private const val TOTAL_DEPTH = 600.0  // mm
         private const val EFF_DEPTH = 540.0    // mm
@@ -238,7 +242,7 @@ class ACIBeamTest {
     @Test
     fun checkDeflection_simplySupported_reasonableResult() {
         // SPAN is millimetres and checkDeflection takes metres (see the continuous-row test below for the working).
-        val result = beam.checkDeflection(SPAN / 1000.0, TOTAL_DEPTH, 0.01, SupportCondition.SIMPLY_SUPPORTED)
+        val result = beam.checkDeflection(SPAN / 1000.0, TOTAL_DEPTH, 0.01, SupportCondition.SIMPLY_SUPPORTED, FY_GRADE_60)
         assertNotNull(result)
         assertEquals("allowable deflection is span / 240", 25.0, result.allowableDeflection, 1e-9)
     }
@@ -249,8 +253,8 @@ class ACIBeamTest {
         // the limit as span * 1000 / 240, both of which only make sense with span in metres, which is how
         // BeamDeflectionTable9311Test calls it. This test passed SPAN directly, so it was designing a 6000 m beam,
         // its limit came out at 25000 mm, and the self-comparison below was 25000.0 >= 25000.0 x 0.9.
-        val simpleResult = beam.checkDeflection(SPAN / 1000.0, TOTAL_DEPTH, 0.01, SupportCondition.SIMPLY_SUPPORTED)
-        val contResult = beam.checkDeflection(SPAN / 1000.0, TOTAL_DEPTH, 0.01, SupportCondition.CONTINUOUS)
+        val simpleResult = beam.checkDeflection(SPAN / 1000.0, TOTAL_DEPTH, 0.01, SupportCondition.SIMPLY_SUPPORTED, FY_GRADE_60)
+        val contResult = beam.checkDeflection(SPAN / 1000.0, TOTAL_DEPTH, 0.01, SupportCondition.CONTINUOUS, FY_GRADE_60)
         // The 21-versus-16 the comment used to name lives in ratio, not in allowableDeflection: that field is
         // getDeflectionLimit(span) = span * 1000 / 240 = 25.0 for every support condition (ACIBeam.kt:285, :610).
         // The old assertion was contResult.allowableDeflection >= simpleResult.allowableDeflection * 0.9, which is
@@ -262,6 +266,11 @@ class ACIBeamTest {
         assertEquals(10.0 / 16.0, simpleResult.ratio, 1e-9)
         assertEquals(10.0 / 21.0, contResult.ratio, 1e-9)
         assertTrue("the continuous row must be the looser one", contResult.ratio < simpleResult.ratio)
+        // The factor follows the grade it is handed, it is not a fixed 1.0. At 360 MPa - the ECP grade this interface
+        // used to default to, which is why every call here now names its grade - the factor is 0.4 + 360/700 = 0.9143
+        // and the same beam reads 10 x 0.9143 / 16 = 0.5714 where the pin above says 0.625.
+        val atTheEcpGrade = beam.checkDeflection(SPAN / 1000.0, TOTAL_DEPTH, 0.01, SupportCondition.SIMPLY_SUPPORTED, 360.0)
+        assertEquals(10.0 * (0.4 + 360.0 / 700.0) / 16.0, atTheEcpGrade.ratio, 1e-9)
     }
 
     @Test
@@ -271,8 +280,8 @@ class ACIBeamTest {
         // gives 10/8 = 1.25 against 10/16 = 0.625, so the cantilever is exactly twice the simply supported ratio.
         // The old assertion allowed it to be as low as 0.9 of the simply supported one - a tolerance that could not
         // fail in the direction it named - and it compared two ratios produced by a 6 km span.
-        val simpleResult = beam.checkDeflection(SPAN / 1000.0, TOTAL_DEPTH, 0.01, SupportCondition.SIMPLY_SUPPORTED)
-        val cantResult = beam.checkDeflection(SPAN / 1000.0, TOTAL_DEPTH, 0.01, SupportCondition.CANTILEVER)
+        val simpleResult = beam.checkDeflection(SPAN / 1000.0, TOTAL_DEPTH, 0.01, SupportCondition.SIMPLY_SUPPORTED, FY_GRADE_60)
+        val cantResult = beam.checkDeflection(SPAN / 1000.0, TOTAL_DEPTH, 0.01, SupportCondition.CANTILEVER, FY_GRADE_60)
         assertEquals(10.0 / 8.0, cantResult.ratio, 1e-9)
         assertEquals(10.0 / 16.0, simpleResult.ratio, 1e-9)
         assertTrue("the cantilever row must be the stricter one", cantResult.ratio > simpleResult.ratio)
@@ -292,7 +301,7 @@ class ACIBeamTest {
     fun checkDeflection_reportsNoComputedDeflection() {
         // 9.3.1.1 permits omitting the deflection calculation when the depth limit is met, so the engine reports
         // the ratio and leaves the mm field at 0 rather than a number it did not compute.
-        val r = beam.checkDeflection(SPAN / 1000.0, TOTAL_DEPTH, 0.01, SupportCondition.SIMPLY_SUPPORTED)
+        val r = beam.checkDeflection(SPAN / 1000.0, TOTAL_DEPTH, 0.01, SupportCondition.SIMPLY_SUPPORTED, FY_GRADE_60)
         assertEquals(0.0, r.calculatedDeflection, 1e-12)
         assertTrue(r.message.contains("not computed"))
     }
