@@ -48,7 +48,7 @@ object ShearWallNoteArabic {
         },
 
         // ── ECP ─────────────────────────────────────────────────────────────────────────
-        rule("""^ECP 203(-\d{4})? §6-8: Shear Wall Design$""") { "ECP 203 بند 6-8: تصميم حوائط القص" },
+        rule("""^ECP 203(-\d{4})? §6-8: Shear Wall Design$""") { "ECP 203 بند \u200e6-8\u200e: تصميم حوائط القص" },
         rule("""^Wall Type: (.+)$""") { "نوع الحائط: " + wallType(it.groupValues[1]) },
         rule("""^γc = (\S+), γs = (\S+)$""") { "γc = ${it.groupValues[1]}، γs = ${it.groupValues[2]}" },
         rule("""^Flange: (\S+) × (\S+) mm, effective bw = (\S+) mm$""") {
@@ -66,37 +66,37 @@ object ShearWallNoteArabic {
         },
         rule("""^Wall shear \(ECP 203 Eq 6-65\), critical zone: qu = 1\.25 Q/\(bw d\) = (\S+) N/mm2; concrete term 0\.9 ac sqrt\(fcu/gc\) = (\S+) \(ac = (\S+), hw/Lw = (\S+)(.*?)\); mu_st = (\S+); qumax = (\S+) N/mm2\. Vu entered is taken as the shear from earthquake loads\.(, Pu >= 0\.05 fcu Ac: concrete term neglected, 6-8-3-5 c)?$""") {
             val neglected = if (it.groupValues[5].contains("neglected") || it.groupValues[8].isNotEmpty()) {
-                "، Pu ≥ 0.05 fcu Ac: أُهمل حد الخرسانة طبقاً للبند 6-8-3-5 ج"
+                "، Pu ≥ 0.05 fcu Ac: أُهمل حد الخرسانة طبقاً للبند \u200e6-8-3-5\u200e ج"
             } else ""
-            "قص الحائط (ECP 203 معادلة 6-65)، المنطقة الحرجة: qu = 1.25 Q/(bw d) = ${it.groupValues[1]} نيوتن/مم²؛ " +
+            "قص الحائط (ECP 203 معادلة \u200e6-65\u200e)، المنطقة الحرجة: qu = 1.25 Q/(bw d) = ${it.groupValues[1]} نيوتن/مم²؛ " +
                 "حد الخرسانة 0.9 ac √(fcu/gc) = ${it.groupValues[2]} (ac = ${it.groupValues[3]}، hw/Lw = ${it.groupValues[4]}$neglected)؛ " +
                 "mu_st = ${it.groupValues[6]}؛ qumax = ${it.groupValues[7]} نيوتن/مم². القص المُدخل Vu مأخوذ كقص ناتج عن أحمال الزلازل."
         },
         rule("""^6-5-2-2-1 also sets a floor of 0\.50 % of the concrete area required by design \(Ac,req\); this page does not compute Ac,req, so that floor is not applied here\.$""") {
-            "البند 6-5-2-2-1 يضع كذلك حداً أدنى 0.50 % من مساحة الخرسانة المطلوبة بالتصميم (Ac,req)؛ " +
+            "البند \u200e6-5-2-2-1\u200e يضع كذلك حداً أدنى 0.50 % من مساحة الخرسانة المطلوبة بالتصميم (Ac,req)؛ " +
                 "وهذه الصفحة لا تحسب Ac,req، فلا يُطبق ذلك الحد هنا."
         },
         rule("""^Vertical steel minimum \(Table 6-14\): fy = (\S+) MPa takes the 240 column, (\S+) % tension-side steel in bending$""") {
-            "الحد الأدنى للتسليح الرأسي (جدول 6-14): fy = ${it.groupValues[1]} ميجاباسكال يأخذ عمود 240، " +
+            "الحد الأدنى للتسليح الرأسي (جدول \u200e6-14\u200e): fy = ${it.groupValues[1]} ميجاباسكال يأخذ عمود 240، " +
                 "بنسبة ${it.groupValues[2]} % تسليحاً على جانب الشد في الانحناء"
         },
         rule("""^Horizontal steel minimum \(6-5-2-2-2\): fyv = (\S+) MPa takes the 240 column, (\S+) % of the section$""") {
-            "الحد الأدنى للتسليح الأفقي (6-5-2-2-2): fyv = ${it.groupValues[1]} ميجاباسكال يأخذ عمود 240، " +
+            "الحد الأدنى للتسليح الأفقي (\u200e6-5-2-2-2\u200e): fyv = ${it.groupValues[1]} ميجاباسكال يأخذ عمود 240، " +
                 "بنسبة ${it.groupValues[2]} % من المقطع"
         },
         rule("""^Table 6-14 row: section wholly in compression \(c >= Lw\), minimum 0\.40 % of the section, total of both faces\.$""") {
-            "صف جدول 6-14: المقطع في ضغط كامل (c ≥ Lw)، الحد الأدنى 0.40 % من المقطع مجموع الوجهين."
+            "صف جدول \u200e6-14\u200e: المقطع في ضغط كامل (c ≥ Lw)، الحد الأدنى 0.40 % من المقطع مجموع الوجهين."
         },
         rule("""^Table 6-14 row: bending \(c = (\S+) mm < Lw\), tension-side steel not less than (\S+) % of the section and the total not less than 0\.40 %\.$""") {
-            "صف جدول 6-14: انحناء (c = ${it.groupValues[1]} مم < Lw)، تسليح جانب الشد لا يقل عن ${it.groupValues[2]} % من المقطع " +
+            "صف جدول \u200e6-14\u200e: انحناء (c = ${it.groupValues[1]} مم < Lw)، تسليح جانب الشد لا يقل عن ${it.groupValues[2]} % من المقطع " +
                 "والمجموع لا يقل عن 0.40 %."
         },
         rule("""^Table 6-14: the stress state of a flanged wall is not derived.*$""") {
-            "جدول 6-14: حالة الإجهاد لحائط بشفة غير مُستنتجة (انحناء المقطع المشفَّف غير ممثل في هذه الصفحة)، " +
+            "جدول \u200e6-14\u200e: حالة الإجهاد لحائط بشفة غير مُستنتجة (انحناء المقطع المشفَّف غير ممثل في هذه الصفحة)، " +
                 "فلا تُفحص نسبة جانب الشد في صف الانحناء؛ والمجموع 0.40 % ينطبق في الصفين الممكنين وهو مفحوص أعلاه."
         },
         rule("""^Table 6-14: no flexure state is established \(the axial load is above the force at a = Lw = (\S+) kN, so the block model has no equilibrium depth\), and no state row is selected\. The total 0\.40 % row above still holds\.$""") {
-            "جدول 6-14: لم تُثبت حالة انحناء (الحمل المحوري أعلى من القوة عند a = Lw = ${it.groupValues[1]} ك.ن، " +
+            "جدول \u200e6-14\u200e: لم تُثبت حالة انحناء (الحمل المحوري أعلى من القوة عند a = Lw = ${it.groupValues[1]} ك.ن، " +
                 "فلا يوجد عمق تعادل لنموذج الكتلة المستطيلة)، ولم يُختَر أي صف حالة. ويظل صف المجموع 0.40 % أعلاه قائماً."
         },
         rule("""^Cross ties \((.+)\): (\S+) % of the section is distributed vertical steel, above the 1\.00 % beyond which the clause requires closed cross ties; they are required for this wall and this page does not schedule them$""") {
@@ -121,22 +121,22 @@ object ShearWallNoteArabic {
                 "والانحناء لم يُشغَّل، فلا تُثبت تلك الحالة؛ وهذه الصفحة لا تُرتب كانتات متقاطعة"
         },
         rule("""^bw >= hu/10 \(ECP 203(-\d{4})? 6-8-3-2\): hu = (\S+) mm, hu/10 = (\S+) mm, bw = (\S+) mm$""") {
-            "bw ≥ hu/10 (ECP 203 بند 6-8-3-2): hu = ${it.groupValues[2]} مم، hu/10 = ${it.groupValues[3]} مم، bw = ${it.groupValues[4]} مم"
+            "bw ≥ hu/10 (ECP 203 بند \u200e6-8-3-2\u200e): hu = ${it.groupValues[2]} مم، hu/10 = ${it.groupValues[3]} مم، bw = ${it.groupValues[4]} مم"
         },
         rule("""^Wall shear capacity \(ECP Eq 6-65\): effective depth d not entered \(the code gives no wall d for qu = Q/\(bw d\), Eq 4-24\)$""") {
-            "سعة قص الحائط (ECP معادلة 6-65): العمق الفعال d غير مُدخل " +
-                "(والكود لا يعطي عمقاً للحائط في qu = Q/(bw d)، معادلة 4-24)"
+            "سعة قص الحائط (ECP معادلة \u200e6-65\u200e): العمق الفعال d غير مُدخل " +
+                "(والكود لا يعطي عمقاً للحائط في qu = Q/(bw d)، معادلة \u200e4-24\u200e)"
         },
         rule("""^Wall thickness bw >= hu/10 \(ECP 203(-\d{4})? 6-8-3-2\): clear storey height hu not entered$""") {
-            "سمك الحائط bw ≥ hu/10 (ECP 203 بند 6-8-3-2): ارتفاع الدور الصافي hu غير مُدخل"
+            "سمك الحائط bw ≥ hu/10 (ECP 203 بند \u200e6-8-3-2\u200e): ارتفاع الدور الصافي hu غير مُدخل"
         },
         // An ordinary wall has no shear row. The sentence says which clause put the provision out of scope, that the
         // print gives none outside it, and what the rows above do report. The edition year is not in it, the way it is
         // not in the English: a typed year reads as though somebody checked that edition.
         rule("""^Wall shear: no shear row is given for an ordinary wall\. ECP 203 puts its wall shear provision in 6-8-3, and the scope clause of that section \(6-8-3-1\) limits it to ductile shear walls forming part of the seismic-force-resisting system; the print gives no wall shear clause outside that section\. 6-5-2 sets this wall's minimum steel, and that is what the rows above report\.$""") {
-            "لا يُعطى صف قص لحائط عادي. الكود المصري 203 يضع بند قص الحوائط في 6-8-3، وبند النطاق لهذا القسم (6-8-3-1) " +
+            "لا يُعطى صف قص لحائط عادي. الكود المصري 203 يضع بند قص الحوائط في \u200e6-8-3\u200e، وبند النطاق لهذا القسم (\u200e6-8-3-1\u200e) " +
                 "يقصره على حوائط القص المطيلية التي تشكل جزءاً من نظام مقاومة القوى الزلزالية؛ ولا يعطي الكود بند قص للحوائط " +
-                "خارج هذا القسم. والبند 6-5-2 يحدد الحد الأدنى لتسليح هذا الحائط، وهو ما تعرضه الصفوف أعلاه."
+                "خارج هذا القسم. والبند \u200e6-5-2\u200e يحدد الحد الأدنى لتسليح هذا الحائط، وهو ما تعرضه الصفوف أعلاه."
         },
         rule("""^Flexure capacity: (.+)$""") { "سعة الانحناء: " + flexureReason(it.groupValues[1]) },
         rule("""^Coupling beam: not designed on this page \(the wall itself is designed; the beam between the walls is not part of this page's output\)\.$""") {
@@ -278,13 +278,13 @@ object ShearWallNoteArabic {
         // ── check names ─────────────────────────────────────────────────────────────────
         rule("""^Flexure Mu <= Mn \(strain compatibility\)$""") { "الانحناء: Mu ≤ Mn (توافق التشكّل)" },
         rule("""^Axial load within what the block model carries in compression \(ECP 4-2-1-1\)$""") {
-            "الحمل المحوري داخل ما يحمله نموذج الكتلة في الضغط (ECP بند 4-2-1-1)"
+            "الحمل المحوري داخل ما يحمله نموذج الكتلة في الضغط (ECP بند \u200e4-2-1-1\u200e)"
         },
-        rule("""^Wall shear qu <= qumax \(Eq 6-65\)$""") { "قص الحائط: qu ≤ qumax (معادلة 6-65)" },
-        rule("""^Minimum wall thickness 120 mm \(6-5-1-1\)$""") { "أقل سمك للحائط 120 مم (بند 6-5-1-1)" },
-        rule("""^Vertical steel, total of both faces \(Table 6-14\)$""") { "التسليح الرأسي، مجموع الوجهين (جدول 6-14)" },
-        rule("""^Vertical steel, total of both faces \(6-8-3-3-1\)$""") { "التسليح الرأسي، مجموع الوجهين (بند 6-8-3-3-1)" },
-        rule("""^Tension-side vertical steel \(Table 6-14, bending\)$""") { "التسليح الرأسي على جانب الشد (جدول 6-14، انحناء)" },
+        rule("""^Wall shear qu <= qumax \(Eq 6-65\)$""") { "قص الحائط: qu ≤ qumax (معادلة \u200e6-65\u200e)" },
+        rule("""^Minimum wall thickness 120 mm \(6-5-1-1\)$""") { "أقل سمك للحائط 120 مم (بند \u200e6-5-1-1\u200e)" },
+        rule("""^Vertical steel, total of both faces \(Table 6-14\)$""") { "التسليح الرأسي، مجموع الوجهين (جدول \u200e6-14\u200e)" },
+        rule("""^Vertical steel, total of both faces \(6-8-3-3-1\)$""") { "التسليح الرأسي، مجموع الوجهين (بند \u200e6-8-3-3-1\u200e)" },
+        rule("""^Tension-side vertical steel \(Table 6-14, bending\)$""") { "التسليح الرأسي على جانب الشد (جدول \u200e6-14\u200e، انحناء)" },
         rule("""^Thickness \(hu/bw <= 10\)$""") { "السمك (hu/bw ≤ 10)" },
         rule("""^Horizontal steel, both faces \((.+)\)$""") { "التسليح الأفقي في الوجهين (بند ${it.groupValues[1]})" },
         rule("""^Horizontal bar spacing \((.+)\)$""") { "تباعد أسياخ التسليح الأفقي (بند ${it.groupValues[1]})" },
@@ -356,7 +356,7 @@ object ShearWallNoteArabic {
             r == "ductile wall: the end-zone bars are not entered (number per end, diameter and zone length), so the layout the flexure runs on is not known" ->
                 "حائط مطيل: تسليح منطقة الطرف غير مُدخل (العدد في كل طرف والقطر وطول المنطقة)، فالتوزيع الذي يعمل عليه الانحناء غير معروف"
             r.startsWith("axial load is above the range solved") ->
-                "الحمل المحوري أعلى من المدى المحلول (قرب الضغط الصافي، ولا يُطبق شرط e0 = 0.002 من البند 4-2-1-1 فقرة 7)"
+                "الحمل المحوري أعلى من المدى المحلول (قرب الضغط الصافي، ولا يُطبق شرط e0 = 0.002 من البند \u200e4-2-1-1\u200e فقرة 7)"
             r == "special wall: placement of the concentrated end steel is not specified" ->
                 "حائط خاص: موضع تسليح الطرف المركّز غير محدد"
             r == "no vertical layout satisfies rho_l >= 0.0025 with spacing >= 100 mm" ->
