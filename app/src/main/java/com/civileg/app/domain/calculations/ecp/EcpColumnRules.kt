@@ -35,6 +35,26 @@ object EcpColumnRules {
             "$limit ن/مم2، والقيمة المدخلة $entered ن/مم2. لا يتم إصدار تصميم: أدخل رتبة بحد أقصى $limit ن/مم2."
     }
 
+    /**
+     * The yield stress a column's steel is designed at, and the only place that value is formed.
+     *
+     * ECP 203-2025 4-2-1-5 item 4 caps the yield stress of a column's longitudinal reinforcement at 420 N/mm2, and the
+     * symbol list of 4-2-1-3 carries the same cap inside the definitions of fy and fyp. A capacity formed at the
+     * entered grade above that cap would be a section the code does not allow, and it would disagree with the axial
+     * capacity beside it about the same steel: the axial capacity already holds the entered grade to the cap. So every
+     * capacity of the column reads fy from here, and what it gets never exceeds [COLUMN_FY_LIMIT_MPA].
+     *
+     * Capping here is not the app choosing a grade. The pages refuse a grade above the cap at the door
+     * (CalculatorEngine.designColumn and ECPAdvancedColumn.designAdvancedColumn, both with [columnFyAboveLimit]), so an
+     * engineer who enters 500 is told to enter 420 or less and no design is issued. This function is for the capacities
+     * below the door, where the pinned rule is that a higher grade never raises the number
+     * (ColumnAxialFormulaTest.theYieldCapIsThePrints).
+     *
+     * The same 420 ceiling appears in 4-2-2-1-6 item ه for web reinforcement. That is a different family with its own
+     * definition: shear, punching and development length do not read this function.
+     */
+    fun columnFy(fyMpa: Double): Double = min(fyMpa, COLUMN_FY_LIMIT_MPA)
+
     /** Eq 4-11 / 6-4-3: e_min = max(0.05 x dimension in bending direction, 20 mm). */
     /** Material factors of ECP 203-2025 3-2-1-2 for one bending check. */
     data class MaterialFactors(val gammaC: Double, val gammaS: Double, val eMm: Double, val tMm: Double, val eOverT: Double, val brace: Double) {
@@ -181,7 +201,7 @@ object EcpColumnRules {
      * rather than a live rule: the comment at its call site carries the two pairs that show it.
      */
     fun eq412aAxialSteelDemand(puN: Double, fcuMpa: Double, concreteAreaMm2: Double, fyMpa: Double): Double {
-        val perMm2 = 0.67 * minOf(fyMpa, 420.0) - 0.35 * fcuMpa
+        val perMm2 = 0.67 * columnFy(fyMpa) - 0.35 * fcuMpa
         return if (perMm2 > 0.0) max(0.0, (puN - 0.35 * fcuMpa * concreteAreaMm2) / perMm2)
         else Double.POSITIVE_INFINITY
     }
