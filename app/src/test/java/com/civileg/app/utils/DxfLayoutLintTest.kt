@@ -20,7 +20,8 @@ class DxfLayoutLintTest {
         var total = 0
         var framed = 0
         for (case in DxfLintCases.all) {
-            val dxf = DxfExporter().renderToString(case.build())
+            val exporter = DxfExporter()
+            val dxf = exporter.renderToString(case.build())
             val parsed = DxfLayoutLint.parse(dxf)
             // Every check in the lint is a loop over a collection filtered out of the drawing, and a loop over
             // nothing records nothing: a sheet that stops emitting its frame comes back clean, exactly as a sheet
@@ -45,6 +46,17 @@ class DxfLayoutLintTest {
             val issues = DxfLayoutLint.lint(parsed)
             total += issues.size
             report.append(DxfLayoutLint.report(case.name, issues))
+            // The extent notes() fitted the paper to, printed only where something still fails: the next change to the
+            // fit is then arithmetic against a number instead of a reading of the code.
+            if (issues.isNotEmpty()) {
+                val fitted = exporter.lastSheetExtent
+                report.append("    fitted: left=")
+                    .append(fitted?.get(0)?.toString() ?: "not set by notes()")
+                    .append(" right=").append(fitted?.get(1)?.toString() ?: "-")
+                    .append(" top=").append(fitted?.get(2)?.toString() ?: "-")
+                    .append(" extentHeightMm=").append(fitted?.get(3)?.toString() ?: "-")
+                    .append('\n')
+            }
         }
         assertTrue(
             "no sheet in the sample set carried a closed SHEET border: the border and title-block checks examined nothing",

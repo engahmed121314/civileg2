@@ -10,6 +10,8 @@ import com.civileg.app.domain.boq.BoqWorkspaceResult
 import com.civileg.app.domain.boq.Country
 import com.civileg.app.domain.boq.ParameterKind
 import com.civileg.app.domain.boq.PriceChoice
+import com.civileg.app.domain.boq.BoqPriceJson
+import com.civileg.app.domain.boq.BoqPriceSheet
 import com.civileg.app.domain.boq.PriceImportResult
 import com.civileg.app.domain.boq.PriceWaiting
 import com.civileg.app.domain.boq.RateOrigin
@@ -120,6 +122,56 @@ class BoqWorkspaceViewModel @Inject constructor(
                     error = result.reason,
                     lastImport = summary(fileName, result.report.read, result.report.accepted, result.report.rejected.size, result.report.warnings)
                 )
+            }
+        }
+    }
+
+    /**
+     * Reads the price table from the file the office actually sends, which is an .xlsx.
+     *
+     * The workbook is read into a table by [BoqPriceSheet] and the table is written back out as the
+     * one payload shape this page stores, by [BoqPriceJson], so both ways in leave the same record
+     * behind and are read back by the same parser. A file that is not a workbook is read as that JSON
+     * directly, so one picker opens both.
+     *
+     * The reader's own report is what the user sees: it says how many rows were read, how many were
+     * accepted and why each refused row was refused. The stored payload only holds what was
+     * accepted, so reporting the stored parse instead would lose the refusals.
+     */
+    fun importPriceTableFile(bytes: ByteArray, fileName: String) {
+        val isWorkbook = bytes.size > 1 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte()
+        if (!isWorkbook) {
+            importPriceTable(fileName, bytes.toString(Charsets.UTF_8))
+            return
+        }
+        when (val parsed = BoqPriceSheet.parse(bytes, fileName)) {
+            is PriceImportResult.Failure -> _state.value = _state.value.copy(
+                error = parsed.reason,
+                lastImport = summary(
+                    fileName, parsed.report.read, parsed.report.accepted,
+                    parsed.report.rejected.size, parsed.report.warnings
+                )
+            )
+            is PriceImportResult.Success -> viewModelScope.launch {
+                val report = summary(
+                    fileName, parsed.report.read, parsed.report.accepted,
+                    parsed.report.rejected.size, parsed.report.warnings
+                )
+                when (val stored = repository.importPriceTable(BoqPriceJson.write(parsed.table), fileName)) {
+                    is PriceImportResult.Success -> {
+                        _state.value = _state.value.copy(
+                            priceBasis = stored.table.basis,
+                            currency = stored.table.currencies[state.value.country].orEmpty(),
+                            lastImport = report,
+                            error = null
+                        )
+                        refresh()
+                    }
+                    is PriceImportResult.Failure -> _state.value = _state.value.copy(
+                        error = stored.reason,
+                        lastImport = report
+                    )
+                }
             }
         }
     }
