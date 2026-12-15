@@ -12,8 +12,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
-import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipeUp
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -83,48 +81,57 @@ class FootingFieldRowScrollTest {
         scrollTo(field)
         rule.onNodeWithTag("field_combinedThickness").performTextReplacement("0")
         rule.waitForIdle()
-        // Put the field off screen by measurement, not by hoping one scroll does it. performScrollToNode scrolls the
-        // minimum distance that brings its target into view, so on a tall viewport the Design button can be on screen
-        // with the field still visible, and a visibility check then fails on a page whose scroll is fine. Drive the
-        // list until the field's bottom is above the viewport top, and if that cannot be reached, fail with the
-        // numbers instead of letting the case run on a premise it never established.
-        var swipes = 0
-        while (true) {
-            val viewport = scrollable().fetchSemanticsNode().boundsInRoot
-            val bottom = rule.onAllNodes(field).fetchSemanticsNodes().firstOrNull()?.boundsInRoot?.bottom
-            if (bottom != null && bottom <= viewport.top) break
-            if (swipes >= 10) {
-                assertTrue(
-                    "could not put the combined thickness above the viewport after $swipes swipes: its bottom is " +
-                        "${bottom}px against a viewport top of ${viewport.top}px, so the scroll under test would " +
-                        "have nothing to do and a result would prove nothing",
-                    false
-                )
-                break
-            }
-            scrollable().performTouchInput { swipeUp() }
-            rule.waitForIdle()
-            swipes++
-        }
+        // The case needs the press to have work to do, and it needs the page to do it - but it does not need the
+        // field off screen. There is not enough content below this field to push it above the viewport top: at the
+        // end of the list its bottom still sits below the top, so a precondition that demanded that failed on the
+        // page's geometry instead of on the scroll this case is about. What the case measures instead is the gap
+        // between the field and the anchor, before the press and after it: a page that never moved leaves the gap
+        // where it was, and a page that moved to another row does not close it.
+        val viewportBefore = scrollable().fetchSemanticsNode().boundsInRoot
+        val anchorBefore = viewportBefore.top + viewportBefore.height / 3f
+        val density = ctx.resources.displayMetrics.density
+        val fieldBefore = rule.onNodeWithTag("field_combinedThickness").fetchSemanticsNode().boundsInRoot.top
+        val gapBefore = abs(fieldBefore - anchorBefore) / density
         assertTrue(
-            "the Design button has to stay on screen while the field is pushed above it, or the press cannot be made",
+            "the Design button has to stay on screen, or the press cannot be made",
             displayed(hasText(ar(R.string.footing_design_now)))
         )
 
         rule.onNodeWithText(ar(R.string.footing_design_now)).performClick()
-        rule.waitUntil(20_000) { displayed(field) }
         rule.waitForIdle()
 
         val viewport = scrollable().fetchSemanticsNode().boundsInRoot
         val anchor = viewport.top + viewport.height / 3f
-        val density = ctx.resources.displayMetrics.density
-        val fieldGap = abs(rule.onNodeWithTag("field_combinedThickness").fetchSemanticsNode().boundsInRoot.top - anchor) / density
-        // The boundary row is the row a one-off shift would leave at the anchor. On screen whichever row the page
-        // anchored - it is three rows below the combined row, so a comparison between the two is well inside one
-        // viewport - and measured, not assumed.
-        val boundaryGap = abs(
-            rule.onNodeWithText(ar(R.string.footing_boundary_label)).fetchSemanticsNode().boundsInRoot.top - anchor
-        ) / density
+        // A row that the page did not bring back is not composed at all, so it is looked up without throwing: the
+        // failure then says what the page did instead of "node does not exist".
+        val fieldNode = runCatching { rule.onNodeWithTag("field_combinedThickness").fetchSemanticsNode() }.getOrNull()
+        assertTrue(
+            "after the press the field has to be on the page, or the page did not scroll to the row that owns it. " +
+                "Before the press its top was ${fieldBefore}px, ${gapBefore}dp from an anchor at ${anchorBefore}px; " +
+                "the viewport top is ${viewport.top}px.",
+            fieldNode != null
+        )
+        val fieldTop = fieldNode!!.boundsInRoot.top
+        val gapAfter = abs(fieldTop - anchor) / density
+        assertTrue(
+            "a rejected value has to move the page toward the row that owns its field. Before the press the field's " +
+                "top was ${fieldBefore}px, ${gapBefore}dp from an anchor at ${anchorBefore}px; after it the top is " +
+                "${fieldTop}px, ${gapAfter}dp from an anchor at ${anchor}px, with the viewport top at " +
+                "${viewport.top}px. There was a gap to close and the page did not close it.",
+            gapAfter < gapBefore || gapBefore <= 1f
+        )
+        // The boundary row is the row a one-off shift would leave at the anchor. It is on screen whichever row the page
+        // anchored, so its absence is not a way for this case to pass.
+        val fieldGap = abs(fieldTop - anchor) / density
+        val boundaryNode = runCatching {
+            rule.onNodeWithText(ar(R.string.footing_boundary_label)).fetchSemanticsNode()
+        }.getOrNull()
+        assertTrue(
+            "the boundary row has to be on the page after the press, or the two rows cannot be compared against the " +
+                "anchor: the field's top is ${fieldTop}px and the viewport top is ${viewport.top}px",
+            boundaryNode != null
+        )
+        val boundaryGap = abs(boundaryNode!!.boundsInRoot.top - anchor) / density
         assertTrue(
             "a rejected combined thickness must leave the row that owns it at the page's anchor. Measured from that " +
                 "anchor: the combined row is ${fieldGap}dp away and the boundary row is ${boundaryGap}dp away, so the " +
