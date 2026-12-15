@@ -536,12 +536,13 @@ fun ColumnScreen(
                     item { BoqTableCard(boqRows, title = stringResource(R.string.column_boq_title)) }
                 }
 
-                if (result.mx != 0.0 || result.my != 0.0) {
+                if ((result.mx != 0.0 || result.my != 0.0) && !result.pmCurves.isEmpty) {
                     item {
                         AppText(stringResource(R.string.column_biaxial_interaction_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         com.civileg.app.ui.compose.components.charts.BiaxialInteractionChart(
-                            mxPoints = emptyList(), // Needs wiring to ViewModel for actual curve
-                            myPoints = emptyList(),
+                            // The curves come from the result, built by the code's own diagram generator. The page has
+                            // no lists of its own to hand over: an emptyList here is what left this card blank.
+                            curves = result.pmCurves,
                             appliedMx = result.mx,
                             appliedMy = result.my,
                             appliedP = result.appliedAxial,
