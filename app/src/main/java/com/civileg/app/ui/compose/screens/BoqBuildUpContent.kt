@@ -92,13 +92,15 @@ fun BoqBuildUpContent(
             }
         }
     }
+    // The structure is either the workbook itself or the map file it was described in, so the
+    // picker hands over the bytes and the view model decides which of the two it was given.
     val structurePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let {
-            val text = pickedText(context, it)
-            if (text.isNullOrBlank()) {
+            val bytes = pickedBytes(context, it)
+            if (bytes == null || bytes.isEmpty()) {
                 Toast.makeText(context, unreadableText, Toast.LENGTH_LONG).show()
             } else {
-                viewModel.importMap(text, pickedName(context, it))
+                viewModel.importStructure(bytes, pickedName(context, it))
             }
         }
     }
@@ -113,7 +115,9 @@ fun BoqBuildUpContent(
                 ImportCard(
                     state = state,
                     onPickRates = { ratePicker.launch(arrayOf(SPREADSHEET_MIME, "application/octet-stream", "*/*")) },
-                    onPickStructure = { structurePicker.launch(arrayOf("application/json", "text/plain", "*/*")) }
+                    onPickStructure = {
+                        structurePicker.launch(arrayOf(SPREADSHEET_MIME, "application/json", "text/plain", "*/*"))
+                    }
                 )
             }
             val result = state.result
@@ -555,10 +559,6 @@ private const val SPREADSHEET_MIME = "application/vnd.openxmlformats-officedocum
 
 private fun pickedBytes(context: Context, uri: Uri): ByteArray? = runCatching {
     context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-}.getOrNull()
-
-private fun pickedText(context: Context, uri: Uri): String? = runCatching {
-    context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
 }.getOrNull()
 
 private fun pickedName(context: Context, uri: Uri): String = runCatching {
