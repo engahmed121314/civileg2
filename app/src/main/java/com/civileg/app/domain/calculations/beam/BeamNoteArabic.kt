@@ -48,20 +48,20 @@ object BeamNoteArabic {
         // ── Flexure, ECP 203-2025 ──
         OVER_SINGLE.matchEntire(text)?.let { m ->
             return "المقطع يتجاوز حد التسليح المفرد (K=${m.groupValues[1]} > K_max=${m.groupValues[2]} = Rmax/γc، " +
-                "ECP 203-2025 جدول 4-1 ومعادلة 4-4). مطلوب حديد ضغط (معادلتا 4-6 و4-7)"
+                "ECP 203-2025 جدول \u200e4-1\u200e ومعادلة 4-4). مطلوب حديد ضغط (معادلتا \u200e4-6\u200e و\u200e4-7\u200e)"
         }
         if (text.startsWith("Lever arm discriminant")) {
-            return "مميز ذراع العزم ≤ 0 — يُستخدم z = 0.7d (ECP 203-2025 البند 4-2-1-2-د؛ مطلوب تسليح مزدوج)"
+            return "مميز ذراع العزم ≤ 0 — يُستخدم z = 0.7d (ECP 203-2025 البند \u200e4-2-1-2\u200e-د؛ مطلوب تسليح مزدوج)"
         }
         if (text.startsWith("The section is past its singly reinforced capacity")) {
             return "المقطع يتجاوز قدرته بتسليح الشد فقط: هذا العزم يحتاج حديد ضغط أو مقطعاً أكبر، ويُطبع العزم المؤثر " +
                 "والمقاومة عند أقصى نسبة تسليح مسموحة في كارت الانحناء"
         }
         if (text.startsWith("Minimum reinforcement applied per ECP 203-2025")) {
-            return "طُبِّق أقل حديد وفق ECP 203-2025 البند 4-2-1-2-ح فقرة 1 ومعادلة 4-9 (النسب على b×d)"
+            return "طُبِّق أقل حديد وفق ECP 203-2025 البند \u200e4-2-1-2\u200e-ح فقرة 1 ومعادلة \u200e4-9\u200e (النسب على b×d)"
         }
         MIN_APPLIED.matchEntire(text)?.let { m ->
-            return "طُبِّق أقل حديد وفق ECP 203-2025 البند 4-2-1-2-ح فقرة 1 ومعادلة 4-9: " +
+            return "طُبِّق أقل حديد وفق ECP 203-2025 البند \u200e4-2-1-2\u200e-ح فقرة 1 ومعادلة \u200e4-9\u200e: " +
                 "As,min = ρ_min b d = ${m.groupValues[1]}% × ${m.groupValues[2]} × " +
                 "${m.groupValues[3]} = ${m.groupValues[4]} مم² (الحد الأدنى حكم على المطلوب)"
         }
@@ -127,26 +127,26 @@ object BeamNoteArabic {
 
         // ── Shear, ECP 203-2025 ──
         if (text.startsWith("Shear reinforcement at minimum per code")) {
-            return "تسليح القص عند الحد الأدنى (ECP 203-2025 البند 4-2-2-1-6 ومعادلة 4-40)"
+            return "تسليح القص عند الحد الأدنى (ECP 203-2025 البند \u200e4-2-2-1-6\u200e ومعادلة \u200e4-40\u200e)"
         }
         if (text.startsWith("WARNING: Shear stress exceeds maximum limit")) {
             return "تحذير: إجهاد القص يتجاوز الحد الأقصى — كبِّر المقطع أو زد مقاومة الخرسانة " +
-                "(ECP 203-2025 معادلة 4-27 وجدول 4-3)"
+                "(ECP 203-2025 معادلة \u200e4-27\u200e وجدول \u200e4-3\u200e)"
         }
         if (text.startsWith("ECP 203 4-2-2-1-6(b): four branches where the web width is 400 mm or more")) {
-            return "أربعة فروع للكانات: البند 4-2-2-1-6(ب) يطلبها عندما يساوي أو يزيد عرض جانب الكمرة عن 400 مم أو عندما يزيد العرض عن العمق، والمسافة بين الفروع لا تزيد عن 250 مم. عدد الفروع المستخدم هنا يتبع حد 250 مم، والزيادة فوق الأربعة التزام من التطبيق بذلك الحد لا رقم يطبعه البند. وحيث لا تُشترط الكانات، تُوزَّع الكانات ذات الخطافات الزلزالية على الطرفين بمسافة لا تزيد عن d/2 على طول الكمرة (18.6.4.6)"
+            return "أربعة فروع للكانات: البند \u200e4-2-2-1-6\u200e(ب) يطلبها عندما يساوي أو يزيد عرض جانب الكمرة عن 400 مم أو عندما يزيد العرض عن العمق، والمسافة بين الفروع لا تزيد عن 250 مم. عدد الفروع المستخدم هنا يتبع حد 250 مم، والزيادة فوق الأربعة التزام من التطبيق بذلك الحد لا رقم يطبعه البند. وحيث لا تُشترط الكانات، تُوزَّع الكانات ذات الخطافات الزلزالية على الطرفين بمسافة لا تزيد عن d/2 على طول الكمرة (18.6.4.6)"
         }
         if (text.startsWith("ECP 203 4-2-2-1-6(b): the overall depth was not supplied")) {
-            return "البند 4-2-2-1-6(ب) يقارن عرض الكمرة بعمقها، ولم يكن العمق الكلي متوفراً في هذا المسار، فقُورن العرض بالعمق الفعال وهو أصغر من العمق الكلي: كمرة يقع عرضها بينهما تأخذ أربعة فروع من التطبيق وليس من نص البند"
+            return "البند \u200e4-2-2-1-6\u200e(ب) يقارن عرض الكمرة بعمقها، ولم يكن العمق الكلي متوفراً في هذا المسار، فقُورن العرض بالعمق الفعال وهو أصغر من العمق الكلي: كمرة يقع عرضها بينهما تأخذ أربعة فروع من التطبيق وليس من نص البند"
         }
         if (text.startsWith("Shear stress exceeds maximum")) {
-            return "إجهاد القص يتجاوز الحد الأقصى — كبِّر المقطع (ECP 203-2025 معادلة 4-27 وجدول 4-3)"
+            return "إجهاد القص يتجاوز الحد الأقصى — كبِّر المقطع (ECP 203-2025 معادلة \u200e4-27\u200e وجدول \u200e4-3\u200e)"
         }
         QCU_UNCRACKED.matchEntire(text)?.let { m ->
-            return "q_cu (غير متشققة) = ${m.groupValues[1]} ميجاباسكال [ECP 203-2025 معادلة 4-29]"
+            return "q_cu (غير متشققة) = ${m.groupValues[1]} ميجاباسكال [ECP 203-2025 معادلة \u200e4-29\u200e]"
         }
         QCU_CRACKED.matchEntire(text)?.let { m ->
-            return "q_cu (متشققة) = ${m.groupValues[1]} ميجاباسكال [ECP 203-2025 معادلة 4-30]"
+            return "q_cu (متشققة) = ${m.groupValues[1]} ميجاباسكال [ECP 203-2025 معادلة \u200e4-30\u200e]"
         }
 
         // ── Section limits that are the app's, said as the app's ──
@@ -156,20 +156,20 @@ object BeamNoteArabic {
         }
         PROVIDED_BELOW_MIN.matchEntire(text)?.let { m ->
             return "الحديد الموفَّر As (${m.groupValues[1]} مم²) أقل من أقل حديد (${m.groupValues[2]} مم²) — " +
-                "يُستخدم الحد الأدنى (ECP 203-2025 معادلة 4-9)"
+                "يُستخدم الحد الأدنى (ECP 203-2025 معادلة \u200e4-9\u200e)"
         }
         MIN_REINFORCEMENT.matchEntire(text)?.let { m ->
             return "طُبِّق أقل حديد وفق ${m.groupValues[1]} — ρ_min = max(0.25√f'c/fy, 1.4/fy)"
         }
         if (text.startsWith("Minimum reinforcement applied per ")) return null
         ADV_MIN_ROW.matchEntire(text)?.let { m ->
-            return "طُبِّق أقل حديد: ρ_min = ${m.groupValues[1]}% من b d، أي As,min = ${m.groupValues[2]} مم² (ECP 203-2025 مع. 4-9)"
+            return "طُبِّق أقل حديد: ρ_min = ${m.groupValues[1]}% من b d، أي As,min = ${m.groupValues[2]} مم² (ECP 203-2025 مع. \u200e4-9\u200e)"
         }
         AS_MIN_ROW.matchEntire(text)?.let { m ->
-            return "أقل حديد: ρ_min = ${m.groupValues[1]}% من b d، أي As,min = ${m.groupValues[2]} مم² (ECP 203-2025 مع. 4-9)"
+            return "أقل حديد: ρ_min = ${m.groupValues[1]}% من b d، أي As,min = ${m.groupValues[2]} مم² (ECP 203-2025 مع. \u200e4-9\u200e)"
         }
         if (text.startsWith("Doubly reinforced section - compression steel required")) {
-            return "مقطع بتسليح مزدوج — مطلوب حديد ضغط (ECP 203-2025 البند 4-2-1-1 (د))"
+            return "مقطع بتسليح مزدوج — مطلوب حديد ضغط (ECP 203-2025 البند \u200e4-2-1-1\u200e (د))"
         }
         if (text.startsWith("Doubly reinforced - compression steel needed (ACI)")) {
             return "مقطع بتسليح مزدوج — مطلوب حديد ضغط (ACI 318 — تصميم المقطع بالتوافق مع توزيع الانفعال)"
@@ -288,7 +288,7 @@ object BeamNoteArabic {
         val used = if (bent.bentBars.size > 1)
             "، والتباعد المستخدم " + String.format(java.util.Locale.US, "%.0f", bent.spacingUsedMm) + " مم" else ""
         val clauses = when {
-            bent.reference.startsWith("ECP") -> "ECP 203-2025 البنود 4-2-2-1-6 و4-2-5-3 ومعادلات 4-35 إلى 4-38"
+            bent.reference.startsWith("ECP") -> "ECP 203-2025 البنود \u200e4-2-2-1-6\u200e و\u200e4-2-5-3\u200e ومعادلات \u200e4-35\u200e إلى \u200e4-38\u200e"
             bent.reference.startsWith("SBC") -> "SBC 304-CR-2018 البنود 22.5.10.6 و9.7.6.2 و9.7.3.8.1"
             else -> "ACI 318 البنود 22.5.10.6 و9.7.6.2 و9.7.3.8.1"
         }
@@ -307,7 +307,7 @@ object BeamNoteArabic {
         else ""
         return "الحديد المكسح اختيار تفصيلي وليس اشتراطاً من الكود: يوضع للقص الذي لا تحمله الخرسانة (Vu ناقص Vc)، " +
             relax +
-            "التباعد بين مواضع التكسية لا يزيد على d (البند 4-2-2-1-6)، والحد المستخدم $limit مم$used؛ " +
+            "التباعد بين مواضع التكسية لا يزيد على d (البند \u200e4-2-2-1-6\u200e)، والحد المستخدم $limit مم$used؛ " +
             "المواضع وقيمة القص من $clauses؛ والطرف الذي يأخذ التكسية ($ends) اختيار التطبيق."
     }
 
@@ -349,7 +349,7 @@ object BeamNoteArabic {
 
     /** The review's basis line, which names the edition the checks were run against. */
     fun basis(english: String): String = when (english.trim()) {
-        "ECP203-2020" -> "ECP 203 (جدول 4-1 ومعادلات القص 4-27 إلى 4-40)"
+        "ECP203-2020" -> "ECP 203 (جدول \u200e4-1\u200e ومعادلات القص \u200e4-27\u200e إلى \u200e4-40\u200e)"
         "ACI318M-14" -> "ACI 318M-14 (الفصل 22)"
         "SBC304-CR-2018" -> "SBC 304-CR-2018 (الفصل 22)"
         else -> english
