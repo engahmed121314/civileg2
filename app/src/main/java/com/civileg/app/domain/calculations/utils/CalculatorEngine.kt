@@ -163,6 +163,21 @@ class CalculatorEngine @Inject constructor(
             else -> placementProblem ?: ReinforcementResult.NOT_DESIGNED
         }
         val area: Double get() = if (numBars > 0) numBars * PI * (diameter.toDouble() / 2.0).pow(2.0) else if (spacing > 0) (1000.0/spacing) * PI * (diameter.toDouble() / 2.0).pow(2.0) else 0.0
+
+        /**
+         * The row as a bar callout: count, diameter and spacing, e.g. "5Ø12 @ 200 mm", and nothing else in the string.
+         *
+         * The count is passed in and never worked out here. It is the number the design's own schedule states for
+         * that mark (BbsGenerator), so a mark carries one number wherever it is printed; a count this row derived
+         * from its own spacing would be a second answer to a question the schedule already answered.
+         *
+         * Null when there is no count to state or the row carries no spacing: a callout without either is not a
+         * callout, and the caller prints [barString] instead.
+         */
+        fun barCallout(count: Int): String? = when {
+            !placeable || count <= 0 || spacing <= 0.0 -> null
+            else -> "${count}Ø${diameter} @ ${spacing.toInt()} mm"
+        }
     }
 
     @Parcelize
@@ -3309,7 +3324,7 @@ class CalculatorEngine @Inject constructor(
                 CalculationStep(
                     stepNumber = 4, title = "Main Flexural Steel",
                     formula = if (sbcAci) "ρ = 0.85f'c/fy·[1 − √(1 − 2Rn/(0.85f'c))], Rn = Mu/(φ b d²), φ from Table 21.2.2, As ≥ As,min (Table 7.6.1.1)" else "As = M / (0.87fy·j·d)",
-                    formulaWithValues = "As,req = ${"%.0f".format(mainRequired)} mm²/m → ${preferredDiameter}@${"%.0f".format(mainSpacing)} mm",
+                    formulaWithValues = "As,req = ${"%.0f".format(mainRequired)} mm²/m → Ø$preferredDiameter c/c ${"%.0f".format(mainSpacing)} mm",
                     result = "As,prov = ${"%.0f".format(mainProvided)} mm²/m", unit = "mm²/m",
                     codeReference = ref, isPass = flexureSafe,
                     status = if (flexureSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
@@ -3317,7 +3332,7 @@ class CalculatorEngine @Inject constructor(
                 CalculationStep(
                     stepNumber = 5, title = "Secondary Steel",
                     formula = if (domainCode == DesignCode.ECP) "As,sec = max(0.2·As,main (6-2-1-2-3 item 7), long-direction design)" else "As,sec = As,min (Table 7.6.1.1 / 8.6.1.1) on b·h",
-                    formulaWithValues = "As,req = ${"%.0f".format(secondaryRequired)} mm²/m → ${preferredDiameter}@${"%.0f".format(secondarySpacing)} mm",
+                    formulaWithValues = "As,req = ${"%.0f".format(secondaryRequired)} mm²/m → Ø$preferredDiameter c/c ${"%.0f".format(secondarySpacing)} mm",
                     result = "As,prov = ${"%.0f".format(secondaryProvided)} mm²/m", unit = "mm²/m",
                     codeReference = ref, isPass = secondarySafe,
                     status = if (secondarySafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL

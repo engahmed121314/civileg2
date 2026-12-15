@@ -782,7 +782,13 @@ object ElementDxfDrawings {
         slabGroups: List<com.civileg.app.domain.calculations.detailing.SlabBarDetailing.Group>? = null,
         slabCtx: com.civileg.app.domain.calculations.detailing.SlabBarDetailing.CodeContext? = null,
         /** The design code the page designed with, "ECP", "ACI" or "SBC". Blank keeps the old strength-field guess for callers that pass nothing. */
-        designCode: String = ""
+        designCode: String = "",
+        /** The bar count the design's own schedule states for mark 1. 0 = not supplied: the sheet prints no callout
+         *  rather than one it worked out from the spacing, because a count this drawing derived is a second answer to
+         *  a question the schedule already answered. */
+        mainBarCount: Int = 0,
+        /** The same, for mark 2. */
+        secBarCount: Int = 0
     ): DxfDrawable = DxfDrawable { ex ->
         require(lxMm > 0 && lyMm > 0 && thicknessMm > 0 && mainDiaMm > 0 && mainSpacingMm > 0)
         val sec = if (secDiaMm > 0.0 && secSpacingMm > 0.0) secDiaMm else mainDiaMm
@@ -816,6 +822,15 @@ object ElementDxfDrawings {
         val xMark2 = coverMm + (lxMm - 2.0 * coverMm) * (shownSec / 2) / maxOf(shownSec - 1, 1)
         callout(ex, "1", -r * 2.6, yMark1, coverMm + 5.0, yMark1, r)
         callout(ex, "2", xMark2, planY + lyMm + r * 2.2, xMark2, planY + lyMm - coverMm - 5.0, r)
+        // The arrangement as its own text beside the mark: count, diameter and spacing, and nothing else in the
+        // string, because the page gate reads every text that carries an "@" as a callout and requires exactly that
+        // shape. The count is the schedule's, so the mark carries one number here and in the report.
+        if (mainBarCount > 0) {
+            ex.addText(-r * 1.7, yMark1 - r * 1.9, "${mainBarCount}Ø${fmt(mainDiaMm)} @ ${fmt(spM)} mm", r * 0.8, "TEXT")
+        }
+        if (secBarCount > 0) {
+            ex.addText(xMark2 + r * 0.9, planY + lyMm + r * 3.4, "${secBarCount}Ø${fmt(sec)} @ ${fmt(spS)} mm", r * 0.8, "TEXT")
+        }
         // Section through lx
         ex.addViewTitle(0.0, secY + thicknessMm + 250.0, "SECTION (through short span)", r * 0.9, "TEXT")
         ex.rect(0.0, secY, lxMm, thicknessMm, "SLABS")
