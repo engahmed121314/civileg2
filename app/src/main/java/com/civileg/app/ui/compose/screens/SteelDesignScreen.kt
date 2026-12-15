@@ -2291,6 +2291,10 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
     var anchorBoltCount by remember { mutableStateOf("") }
     var anchorBoltDia by remember { mutableStateOf("") }
     var anchorHoleDia by remember { mutableStateOf("") }
+    // ECP 205 LRFD 8.10.6 decreases the strength only for a threaded part fabricated from a round steel bar; a bolt
+    // of a different grade takes 8.5.2 and 8.5.4 with no decrease. The engine applies whichever this says.
+    var anchorFabrication by remember { mutableStateOf(SteelBasePlateDesign.Companion.AnchorFabrication.ROUND_STEEL_BAR) }
+    var expandedFabrication by remember { mutableStateOf(false) }
     var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
     var bpResult by remember { mutableStateOf<Any?>(null) }
 
@@ -2425,6 +2429,42 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
                             }
                         }
                     }
+
+                    // How the anchor is made. ECP 205 LRFD 8.10.6 decreases the shear and tensile strength
+                    // by 15% for anchor bolts and threaded tie rods fabricated from round steel bars, and sends a bolt
+                    // of a different grade to 8.5.2 and 8.5.4 with no decrease. Nothing else on this page says which
+                    // one the design took, so it is asked here and named on the result.
+                    AppText(stringResource(R.string.steel_anchor_fabrication), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Medium)
+                    ExposedDropdownMenuBox(
+                        expanded = expandedFabrication,
+                        onExpandedChange = { expandedFabrication = !expandedFabrication }
+                    ) {
+                        OutlinedTextField(
+                            value = if (LocaleHelper.isArabic()) anchorFabrication.displayNameAr else anchorFabrication.displayNameEn,
+                            onValueChange = {},
+                            readOnly = true,
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedFabrication) },
+                            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable, true),
+                            shape = RoundedCornerShape(12.dp),
+                            textStyle = MaterialTheme.typography.bodySmall
+                        )
+                        ExposedDropdownMenu(
+                            expanded = expandedFabrication,
+                            onDismissRequest = { expandedFabrication = false }
+                        ) {
+                            for (fabrication in SteelBasePlateDesign.Companion.AnchorFabrication.entries) {
+                                DropdownMenuItem(
+                                    text = {
+                                        AppText(
+                                            if (LocaleHelper.isArabic()) fabrication.displayNameAr else fabrication.displayNameEn,
+                                            fontSize = AppFontSize.Caption
+                                        )
+                                    },
+                                    onClick = { anchorFabrication = fabrication; expandedFabrication = false; bpResult = null }
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -2460,7 +2500,8 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
                             a2OverA1 = a2OverA1.toDoubleOrNull() ?: 2.0,
                             boltDiameter = boltDiav,
                             holeDiameter = holeDiav,
-                            boltGrade = boltGrade
+                            boltGrade = boltGrade,
+                            anchorFabrication = anchorFabrication
                         )
                         bpResult = designer.designConcentricBasePlate(input, selectedCode)
                     }
@@ -2479,7 +2520,8 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
                             a2OverA1 = a2OverA1.toDoubleOrNull() ?: 2.0,
                             boltDiameter = boltDiav,
                             holeDiameter = holeDiav,
-                            boltGrade = boltGrade
+                            boltGrade = boltGrade,
+                            anchorFabrication = anchorFabrication
                         )
                         bpResult = designer.designEccentricBasePlate(input, selectedCode)
                     }
@@ -2497,7 +2539,8 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
                             numAnchorBolts = anchorBoltCount.trim().toIntOrNull(),
                             boltDiameter = boltDiav,
                             holeDiameter = holeDiav,
-                            boltGrade = boltGrade
+                            boltGrade = boltGrade,
+                            anchorFabrication = anchorFabrication
                         )
                         bpResult = designer.designPocketBasePlate(input, selectedCode)
                     }
@@ -2585,6 +2628,11 @@ private fun BasePlateConcentricResultCard(
             ResultRow(stringResource(R.string.steel_concrete_capacity), "${String.format("%.2f", res.concreteCapacity)} MPa")
             ResultRow(stringResource(R.string.steel_bolt_count), "${res.anchorBolts.numberOfBolts}")
             ResultRow(stringResource(R.string.steel_bolt_dia), "M${res.anchorBolts.boltDiameter.toInt()}")
+            ResultRow(
+                stringResource(R.string.steel_anchor_fabrication),
+                if (LocaleHelper.isArabic()) res.anchorBolts.anchorFabrication.displayNameAr
+                else res.anchorBolts.anchorFabrication.displayNameEn
+            )
             ResultRow(stringResource(R.string.steel_anchor_hole_dia), "Ø${res.anchorBolts.holeDiameter.toInt()} mm")
             ResultRow(stringResource(R.string.steel_bolt_spacing_label), "${res.anchorBolts.boltSpacing.toInt()} mm")
             ResultRow(stringResource(R.string.steel_bolt_edge_distance), "${res.anchorBolts.edgeDistance.toInt()} mm")
@@ -2670,6 +2718,11 @@ private fun BasePlateEccentricResultCard(
             ResultRow(stringResource(R.string.steel_effective_bearing_length), "${res.effectiveBearingLength.toInt()} mm")
             ResultRow(stringResource(R.string.steel_bolt_count), "${res.anchorBolts.numberOfBolts}")
             ResultRow(stringResource(R.string.steel_bolt_dia), "M${res.anchorBolts.boltDiameter.toInt()}")
+            ResultRow(
+                stringResource(R.string.steel_anchor_fabrication),
+                if (LocaleHelper.isArabic()) res.anchorBolts.anchorFabrication.displayNameAr
+                else res.anchorBolts.anchorFabrication.displayNameEn
+            )
             ResultRow(stringResource(R.string.steel_anchor_hole_dia), "Ø${res.anchorBolts.holeDiameter.toInt()} mm")
             ResultRow(stringResource(R.string.steel_embedment_length), "${res.anchorBolts.embedmentLength.toInt()} mm")
             ResultRow(stringResource(R.string.steel_utilization_ratio), "${(res.utilizationRatio * 100).toInt()}%")
@@ -2767,6 +2820,11 @@ private fun BasePlatePocketResultCard(
             ResultRow(stringResource(R.string.steel_concrete_cover), "${res.pocket.concreteCover.toInt()} mm")
             ResultRow(stringResource(R.string.steel_bolt_count), "${res.anchorBolts.numberOfBolts}")
             ResultRow(stringResource(R.string.steel_bolt_dia), "M${res.anchorBolts.boltDiameter.toInt()}")
+            ResultRow(
+                stringResource(R.string.steel_anchor_fabrication),
+                if (LocaleHelper.isArabic()) res.anchorBolts.anchorFabrication.displayNameAr
+                else res.anchorBolts.anchorFabrication.displayNameEn
+            )
             ResultRow(stringResource(R.string.steel_anchor_hole_dia), "Ø${res.anchorBolts.holeDiameter.toInt()} mm")
             ResultRow(stringResource(R.string.steel_utilization_ratio), "${(res.utilizationRatio * 100).toInt()}%")
             AppText(if (res.isSafe) stringResource(R.string.steel_status_safe) else stringResource(R.string.steel_status_unsafe), color = urColor, fontWeight = FontWeight.Bold)
