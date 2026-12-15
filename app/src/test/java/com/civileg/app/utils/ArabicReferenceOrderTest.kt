@@ -44,13 +44,13 @@ class ArabicReferenceOrderTest {
 
     @Test
     fun theMarksSitOnTheReferenceAndNotAroundTheSentence() {
-        val beam = source(SWEPT.first()).readText()
+        val beam = source("src/main/java/com/civileg/app/domain/calculations/beam/BeamNoteArabic.kt").readText()
         assertTrue(beam.contains("البند \\u200e4-2-2-1-6\\u200e"))
         assertTrue(beam.contains("جدول \\u200e4-1\\u200e"))
         assertTrue(beam.contains("معادلة \\u200e4-40\\u200e"))
         assertTrue(beam.contains("معادلة \\u200e4-27\\u200e"))
 
-        val wall = source(SWEPT.last()).readText()
+        val wall = source("src/main/java/com/civileg/app/domain/calculations/shearwall/ShearWallNoteArabic.kt").readText()
         assertTrue(wall.contains("بند \\u200e6-8\\u200e"))
         assertTrue(wall.contains("للبند \\u200e6-8-3-5\\u200e"))
         assertTrue(wall.contains("معادلة \\u200e6-65\\u200e"))
@@ -169,7 +169,8 @@ class ArabicReferenceOrderTest {
     private companion object {
         val SWEPT = listOf(
             "src/main/java/com/civileg/app/domain/calculations/beam/BeamNoteArabic.kt",
-            "src/main/java/com/civileg/app/domain/calculations/shearwall/ShearWallNoteArabic.kt"
+            "src/main/java/com/civileg/app/domain/calculations/shearwall/ShearWallNoteArabic.kt",
+            "src/main/java/com/civileg/app/domain/calculations/ecp/ECPStoreyDrift.kt"
         )
         val ARABIC = Regex("[\\u0600-\\u06FF]")
         val REFERENCE = Regex("\\d+(?:-\\d+)+(?:-[A-Za-z])?")
