@@ -41,7 +41,7 @@ class StoredInputRowsWalkTest {
         val rows = (savedInputs(DesignType.FOOTING, footingInputs) as SavedInputs.Rows).rows.toMap()
         assertEquals("180.0", rows["Load (saved field: soilPressure)"])
         assertEquals("25.0", rows["Fcu"])
-        assertEquals("cover", rows["Assessment Reasons [1] (saved basis)"])
+        assertEquals("cover", rows["Assessment reasons [1] (saved basis)"])
         assertTrue("the state word is not repeated", rows.keys.none { it.startsWith("Assessment (") || it == "Assessment" })
     }
 
