@@ -599,9 +599,19 @@ class FrameColumnDesignTest {
         val b = col.biaxial
         assertNotNull("the biaxial check must run for a slender minor axis", b)
         assertTrue(b!!.assessed)
-        // Pu/Pu = 0.336 takes the table's 1.20 row; the factor is (20/141.7)^1.2 + (14.4/141.7)^1.2 = 0.4233.
-        assertEquals(1.20, b.alphaC, 1e-9)
-        assertEquals(0.4233, b.factor, 1e-3)
+        // The factor is the engine's output at this section's own centroid, not a hand calculation, and this test says
+        // so instead of dressing it as one: M'x and M'y come out of the 20-point P-M diagram, and the two moments are
+        // the designer's magnified Mx and the out-of-plane Madd_b - three inputs the test does not enter. What it can
+        // pin is the formula and the table row; the factor itself is a regression value. The direction is checkable: a
+        // larger d' is a shorter lever arm, so less capacity and a higher factor. At the old literal d' = 50 this case
+        // gave 0.4233; at the section's own centroid it gives 0.4385.
+        assertEquals("the alpha row is the tabulated one for this ratio", alphaRowOf(b.axialRatio), b.alphaC, 1e-9)
+        assertEquals(
+            "the factor must be Eq 6-47 applied to the capacities the result reports",
+            Math.pow(b.momentXKnM / b.capacityXKnM, b.alphaC) + Math.pow(b.momentYKnM / b.capacityYKnM, b.alphaC),
+            b.factor, 1e-9
+        )
+        assertEquals("regression value at the section's own centroid", 0.4385, b.factor, 1e-3)
         assertEquals("x", b.governingAxis)
         assertEquals("the verdict is the interaction check, not a refusal", b.passes, col.isSafe)
         assertTrue("a member the code can design must come back designed", col.isSafe)
@@ -609,8 +619,9 @@ class FrameColumnDesignTest {
 
     @Test
     fun `a biaxial interaction above one still refuses the member, with the factor named`() {
-        // The same section at 800 kN: Pu/Pu = 0.672 takes the 1.25 row and the factor is 1.069, so Eq 6-47 fails and the
-        // member is refused on the check rather than on the absence of one.
+        // The same section at 800 kN: the ratio takes the 1.25 row, Eq 6-47 fails, and the member is refused on the
+        // check rather than on the absence of one. Same basis as the test above: the factor is engine output at the
+        // section's own centroid (1.069 at the old literal d' = 50, 1.0962 here), and the formula is what is pinned.
         val env = envelope(pair("1.4DL + 1.6LL", m = 40.0, compression = 800.0))
         val col = FrameColumnDesigner.design(
             columnMember(outOfPlaneHeMm = 4800.0), nodes(), env,
@@ -619,8 +630,13 @@ class FrameColumnDesignTest {
         )!!
         val b = col.biaxial!!
         assertTrue(b.assessed)
-        assertEquals(1.25, b.alphaC, 1e-9)
-        assertEquals(1.069, b.factor, 2e-3)
+        assertEquals("the alpha row is the tabulated one for this ratio", alphaRowOf(b.axialRatio), b.alphaC, 1e-9)
+        assertEquals(
+            "the factor must be Eq 6-47 applied to the capacities the result reports",
+            Math.pow(b.momentXKnM / b.capacityXKnM, b.alphaC) + Math.pow(b.momentYKnM / b.capacityYKnM, b.alphaC),
+            b.factor, 1e-9
+        )
+        assertEquals("regression value at the section's own centroid", 1.0962, b.factor, 2e-3)
         assertFalse(b.passes)
         assertFalse(col.isSafe)
         assertTrue(
@@ -734,5 +750,17 @@ class FrameColumnDesignTest {
         val col = designAll(member, env).column
         assertNotNull(col)
         assertTrue("a grade at the limit is still designed", col!!.assessed)
+    }
+
+    /**
+     * Table 6-12-ج, read as printed: the row at the largest tabulated ratio not above the demand, no interpolation.
+     * The test asserts the table mapping rather than the ratio, because the ratio depends on the bars the designer
+     * chooses and this test does not enter them.
+     */
+    private fun alphaRowOf(ratio: Double): Double = when {
+        ratio < 0.6 -> 1.20
+        ratio < 0.8 -> 1.25
+        ratio < 1.0 -> 1.30
+        else -> 1.40
     }
 }
