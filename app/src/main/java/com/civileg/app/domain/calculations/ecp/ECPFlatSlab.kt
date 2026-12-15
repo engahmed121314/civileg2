@@ -499,6 +499,40 @@ class ECPFlatSlab : FlatSlabDesign {
 
         codeNotes.add(fsT("تسليح رأس العمود (\u200e6-2-5-9\u200e) والفتحات (\u200e6-2-5-10\u200e) غير مشمولة في هذا الحساب", "Column-head reinforcement (6-2-5-9) and openings (6-2-5-10) are not covered by this calculation"))
 
+        // ── 9b. One-way shear (ECP 203-2025 4-2-2 item 1, Eq 4-29) ──────────
+        // 4-2-2 item 1 designs a slab, and fixes its thickness, on the basis that the concrete alone carries the
+        // shear, per Eq 4-29; item 2 hands the punching stress to 4-2-2-3. This page ran the punching check and nothing
+        // else, so a 180 mm panel and a 300 mm one came out with one shear verdict between them.
+        // The 250 mm line is the one 4-2-2-3 item 1-أ draws for the concrete-only basis: it holds for solid and flat
+        // slabs whose thickness at the critical section is under 250 mm. At or above it this row does not report a
+        // concrete-only pass - it says the concrete-only basis does not apply and links may not be avoided there.
+        val qcuOneWay = ECP2025ConcreteShear.oneWayQcu(input.fcu)
+        val vcOneWay = qcuOneWay * 1000.0 * dSlab / 1000.0            // kN per metre width
+        val avShort = input.lx / 2.0 - input.columnWidth / 2.0 - dSlab
+        val avLong = input.ly / 2.0 - input.columnDepth / 2.0 - dSlab
+        if (avShort <= 0.0 || avLong <= 0.0) {
+            // No section is formed, so no row is reported: a refusal is not a failed check, and a zero demand against a
+            // real capacity would read as a pass on a panel where nothing was checked.
+            warn(warnList,
+                "القص في اتجاه واحد غير مُشكَّل: المقطع على بعد d من وجه العمود يقع داخل منطقة التحميل، فلا يوجد مقطع للفحص (4-2-2 البند 1)",
+                "One-way shear section not formed: the section d from the column face falls inside the loaded area, so there is no section to check (4-2-2 item 1)")
+        } else {
+            val vuShort = wu * avShort / 1000.0                       // kN/m, short direction
+            val vuLong = wu * avLong / 1000.0                         // kN/m, long direction
+            val vuOneWay = max(vuShort, vuLong)
+            val oneWayOk = vuOneWay <= vcOneWay
+            safetyChecks.add(SafetyCheckItem("One-way shear (Eq 4-29)", vuOneWay, vcOneWay, "kN/m", oneWayOk))
+            if (!oneWayOk) warn(warnList,
+                "قوة القص في اتجاه واحد تتجاوز مقاومة الخرسانة وحدها (4-2-2 البند 1، المعادلة 4-29): زِد السماكة",
+                "One-way shear exceeds the concrete alone (4-2-2 item 1, Eq 4-29): increase the thickness")
+            codeNotes.add(String.format(
+                fsT("القص في اتجاه واحد (4-2-2 البند 1، المعادلة 4-29): qcu = 0.16 sqrt(fcu/gc) = %.2f N/mm2، Vc = %.1f kN/m مقابل Vu = %.1f kN/m (البحر القصير) و %.1f kN/m (الطويل) -> %s. البند 1-أ من 4-2-2-3 يجيز الاعتماد على الخرسانة وحدها للبلاطات المصمتة والمسطحة التي تقل سماكتها عن 250 مم عند المقطع الحرج؛ هذه اللوحة %.0f مم، %s",
+                    "One-way shear (4-2-2 item 1, Eq 4-29): qcu = 0.16 sqrt(fcu/gc) = %.2f N/mm2, Vc = %.1f kN/m against Vu = %.1f kN/m (short direction) and %.1f kN/m (long direction) -> %s. 4-2-2-3 item 1-a allows the concrete-only basis for solid and flat slabs under 250 mm at the critical section; this panel is %.0f mm, %s"),
+                qcuOneWay, vcOneWay, vuShort, vuLong, if (oneWayOk) "OK" else "FAIL", input.slabThickness,
+                fsT(if (input.slabThickness < 250.0) "فالاعتماد على الخرسانة وحدها في محله" else "والاعتماد على الخرسانة وحدها لا ينطبق، ولا تُستبعد الأذرع",
+                    if (input.slabThickness < 250.0) "so the concrete-only basis is the one that applies" else "so the concrete-only basis does not apply and links may not be avoided")))
+        }
+
         // ── 10. Minimum thickness, Table 6-3 ──────────────────────
         val exteriorPanel = input.panelType != PanelType.INTERIOR
         val minThk = getMinimumThickness(lnX, lnY, dropOk, input.fcu, input.fy, exteriorPanel)
