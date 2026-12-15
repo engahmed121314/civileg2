@@ -120,7 +120,12 @@ data class PlanState(
     val columnTypes: List<ColumnTypeDef> = emptyList(),
     val footingTypes: List<FootingTypeDef> = emptyList(),
     val elements: List<PlacedElement> = emptyList(),
-    val nextId: Int = 1
+    val nextId: Int = 1,
+    /**
+     * The id the next storey takes. It is a high-water mark rather than a count: a removed storey's id is never
+     * handed out again, so a storey that still carries that id on a saved drawing cannot come back as another one.
+     */
+    val nextStoreyId: Int = 1
 ) {
     fun columnType(id: String) = columnTypes.firstOrNull { it.id == id }
     fun footingType(id: String) = footingTypes.firstOrNull { it.id == id }
@@ -143,12 +148,13 @@ data class PlanState(
 
     fun remove(id: Int): PlanState = copy(elements = elements.filterNot { it.id == id })
 
-    /** Adds a storey, numbered after the highest one so a removed storey's id is never reused. */
+    /** Adds a storey, numbered from the high-water mark so a removed storey's id is never reused. */
     fun addStorey(heightMm: Double, structuralDepthMm: Double?): PlanState {
-        val id = (storeys.maxOfOrNull { it.id } ?: 0) + 1
+        val id = nextStoreyId
         return copy(
             storeys = storeys + Storey(id, heightMm, structuralDepthMm),
-            activeStoreyId = activeStoreyId ?: id
+            activeStoreyId = activeStoreyId ?: id,
+            nextStoreyId = id + 1
         )
     }
 
