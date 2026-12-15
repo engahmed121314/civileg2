@@ -97,7 +97,7 @@ class ECPWallOpening : WallOpeningDesign {
 
     companion object {
         /** The print has no clause for an opening in a wall. Shown as a page banner on the ECP lane, never as a result warning. */
-        const val COVERAGE_STATEMENT_AR = "العتب فوق الفتحة مصمم ببنود الكمرات في الكود المصري 203 (بند 6-3-1)، وهذه الصفحة لا تدّعي بندًا خاصًا بفتحة في حائط."
+        const val COVERAGE_STATEMENT_AR = "العتب فوق الفتحة مصمم ببنود الكمرات في الكود المصري 203 (بند \u200e6-3-1\u200e)، وهذه الصفحة لا تدّعي بندًا خاصًا بفتحة في حائط."
         const val COVERAGE_STATEMENT_EN = "The lintel over the opening is designed under the beam provisions of ECP 203 (6-3-1); this page does not claim a clause that treats an opening in a wall."
         private const val GAMMA_C = 1.5   //
         private const val GAMMA_S = 1.15  //
@@ -256,7 +256,7 @@ class ECPWallOpening : WallOpeningDesign {
         val hDia = max(8.0, 0.25 * vDia)                   //
         val asHFace = rhoH * t * 1000.0 / 2.0
         val hSpacing = min(min(15.0 * vDia, 200.0), floorTo5(area(hDia) * 1000.0 / asHFace))
-        steps.add("شبكة الحائط (جدول 6-14، ${vRow.ar}): رأسي ${fmt1(rhoV * 100)}% = ${fmt(asVFace)} مم²/م لكل وجه → Φ${vDia.toInt()}@${fmt(vSpacing)}، أفقي ${fmt1(rhoH * 100)}% = ${fmt(asHFace)} مم²/م لكل وجه → Φ${hDia.toInt()}@${fmt(hSpacing)}")
+        steps.add("شبكة الحائط (جدول \u200e6-14\u200e، ${vRow.ar}): رأسي ${fmt1(rhoV * 100)}% = ${fmt(asVFace)} مم²/م لكل وجه → Φ${vDia.toInt()}@${fmt(vSpacing)}، أفقي ${fmt1(rhoH * 100)}% = ${fmt(asHFace)} مم²/م لكل وجه → Φ${hDia.toInt()}@${fmt(hSpacing)}")
         stepsEn.add("Wall mesh (Table 6-14, ${vRow.en}): vertical ${fmt1(rhoV * 100)}% = ${fmt(asVFace)} mm2/m each face -> Ø${vDia.toInt()}@${fmt(vSpacing)}, horizontal ${fmt1(rhoH * 100)}% = ${fmt(asHFace)} mm2/m each face -> Ø${hDia.toInt()}@${fmt(hSpacing)}")
 
         // ───────── الحكم الوحيد للصفحة ─────────
@@ -267,7 +267,7 @@ class ECPWallOpening : WallOpeningDesign {
                 WallOpeningDesign.Status.FAIL
             }
             "STRUT_AND_TIE" -> {
-                warn(warnList, "Le/d = ${fmt1(ratio)} بين 1.25 و4.0: خارج حدود التطبيق (بند 6-3-1-1). الكمرات في هذا النطاق تُصمم بنموذج الضغط والشد (بند 4-2-2-1-7 و6-3-2-3) وهو غير منفذ هنا. زد ارتفاع العتب أو صمم بنموذج الضغط والشد.", "Le/d = ${fmt1(ratio)} is between 1.25 and 4.0: outside the limits of application (clause 6-3-1-1). Beams in this range are designed by strut-and-tie (clauses 4-2-2-1-7 and 6-3-2-3), which is not implemented here. Increase the lintel depth or design by strut-and-tie.")
+                warn(warnList, "Le/d = ${fmt1(ratio)} بين 1.25 و4.0: خارج حدود التطبيق (بند \u200e6-3-1-1\u200e). الكمرات في هذا النطاق تُصمم بنموذج الضغط والشد (بند \u200e4-2-2-1-7\u200e و\u200e6-3-2-3\u200e) وهو غير منفذ هنا. زد ارتفاع العتب أو صمم بنموذج الضغط والشد.", "Le/d = ${fmt1(ratio)} is between 1.25 and 4.0: outside the limits of application (clause 6-3-1-1). Beams in this range are designed by strut-and-tie (clauses 4-2-2-1-7 and 6-3-2-3), which is not implemented here. Increase the lintel depth or design by strut-and-tie.")
                 WallOpeningDesign.Status.NOT_ASSESSED
             }
             else -> {
@@ -283,10 +283,10 @@ class ECPWallOpening : WallOpeningDesign {
         }
 
         if (mode == "DEEP" || mode == "BEAM") {
-            steps.add("البحر الفعال (بند 6-3-1-2): Le = min(مراكز الدعامات = ${fmt1(cToC)}، الصافي + d = ${fmt1(clear + d)}، 1.05×الصافي = ${fmt1(1.05 * clear)}) = ${fmt1(le)} مم")
+            steps.add("البحر الفعال (بند \u200e6-3-1-2\u200e): Le = min(مراكز الدعامات = ${fmt1(cToC)}، الصافي + d = ${fmt1(clear + d)}، 1.05×الصافي = ${fmt1(1.05 * clear)}) = ${fmt1(le)} مم")
             stepsEn.add("Effective span (clause 6-3-1-2): Le = min(centre-to-centre = ${fmt1(cToC)}, clear + d = ${fmt1(clear + d)}, 1.05 x clear = ${fmt1(1.05 * clear)}) = ${fmt1(le)} mm")
             steps.add("d = ${fmt(h)} - ${fmt(cover)} - ${fmt(tr.stirrupDia)} - ${fmt(tr.barDia)}/2 = ${fmt1(d)} مم، Le/d = ${fmt1(ratio)} → " +
-                if (mode == "DEEP") "كمرة عميقة (Eq.6-29a)" else "كمرة عادية (Le/d > 4، بند 6-3-1-1)")
+                if (mode == "DEEP") "كمرة عميقة (Eq.6-29a)" else "كمرة عادية (Le/d > 4، بند \u200e6-3-1-1\u200e)")
             stepsEn.add("d = ${fmt(h)} - ${fmt(cover)} - ${fmt(tr.stirrupDia)} - ${fmt(tr.barDia)}/2 = ${fmt1(d)} mm, Le/d = ${fmt1(ratio)} -> " +
                 if (mode == "DEEP") "deep beam (Eq. 6-29a)" else "ordinary beam (Le/d > 4, clause 6-3-1-1)")
             val leM = le / 1000.0
@@ -308,9 +308,9 @@ class ECPWallOpening : WallOpeningDesign {
             stepsEn.add("Stirrups Ø${tr.stirrupDia.toInt()} ${tr.legs} legs @ ${fmt(tr.s)} mm (qsu = ${"%.3f".format(tr.qsu)} MPa, Eq. 4-33/4-34, minimum Eq. 4-40)")
         }
 
-        codeNotes.add("ECP 203-2025: تصميم العتب فوق الفتحة بالانحناء والقص على البحر الفعال (بند 6-3-1-2)، وتسليح الحائط الأدنى (جدول 6-14)")
+        codeNotes.add("ECP 203-2025: تصميم العتب فوق الفتحة بالانحناء والقص على البحر الفعال (بند \u200e6-3-1-2\u200e)، وتسليح الحائط الأدنى (جدول \u200e6-14\u200e)")
         codeNotes.add("الحمل المدخل يُعامل كحمل خطي نهائي شاملاً الوزن الذاتي، ويُشترط تأكيد ذلك صراحة قبل الحكم بالأمان")
-        codeNotes.add("الغطاء ${fmt(cover)} مم من جدول (2-21). عدد/قطر الأسياخ الأسفل (حتى ${MAX_BARS_ONE_LAYER} أسياخ بصف واحد، كانات لا تقل عن 100 مم) اختيار تفصيلي وليس شرطاً كودياً")
+        codeNotes.add("الغطاء ${fmt(cover)} مم من جدول (\u200e2-21\u200e). عدد/قطر الأسياخ الأسفل (حتى ${MAX_BARS_ONE_LAYER} أسياخ بصف واحد، كانات لا تقل عن 100 مم) اختيار تفصيلي وليس شرطاً كودياً")
 
         val designed = mode == "DEEP" || mode == "BEAM"
         val lintelRes = if (designed) tr.bars else EMPTY
