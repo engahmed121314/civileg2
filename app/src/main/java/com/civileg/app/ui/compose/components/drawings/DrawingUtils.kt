@@ -1523,6 +1523,7 @@ fun DrawScope.drawResultSummaryStrip(
     summary.steelLine?.let { steel ->
         drawTextAnnotated(steel, x + width * 0.67f, y + rowHeight + small * 1.05f, color, small)
     }
+
 }
 
 /**
@@ -1541,10 +1542,31 @@ fun DrawScope.drawSheetAnnotations(
     val small = cfg.annotationTextSmall
     if (summary != null) {
         val stripY = if (stackedSummary) y - small * 1.35f * stackedSummaryStripRows(summary) - small * 0.4f else y - small * 2.7f
+        // The notes go between the strip and the north arrow, and their height is MEASURED rather than allowed.
+        // Six of the nine pages that can carry notes carry none on a clean design and several on a talkative one, so
+        // one constant would leave a hole under the arrow on the first and clip the top of the sheet on the second,
+        // on the same page depending on the input. The order from the title block upward stays strip, notes, arrow.
+        val arrowGap = if (stackedSummary) small * 2.8f else small * 3.5f
+        val topMargin = small * 1.2f
+        val roomForNotes = (stripY - arrowGap - topMargin).coerceAtLeast(0f)
+        val notesHeight = resultCodeNotesHeight(summary, blockWidth, cfg)
+        val movedStripY = stripY - minOf(notesHeight, roomForNotes)
+        // The notes are the only thing that gives way: drawn first in the band the strip and the arrow vacated, and
+        // bounded so that a note which would not fit is not drawn at all and the block says how many did not fit.
+        // Nothing clips at the top, and no sentence is cut to fit.
+        drawResultCodeNotes(
+            summary = summary,
+            x = x,
+            y = movedStripY,
+            width = blockWidth,
+            cfg = cfg,
+            color = color,
+            bottomLimit = stripY - small * 0.2f
+        )
         drawResultSummaryStrip(
             summary = summary,
             x = x,
-            y = stripY,
+            y = movedStripY,
             width = blockWidth,
             cfg = cfg,
             color = color,
@@ -1552,7 +1574,7 @@ fun DrawScope.drawSheetAnnotations(
         )
         drawNorthArrow(
             x = x + blockWidth * 0.5f,
-            y = if (stackedSummary) stripY - small * 2.8f else y - small * 6.2f,
+            y = movedStripY - arrowGap,
             size = small * 1.4f,
             color = color
         )
@@ -1564,6 +1586,109 @@ fun DrawScope.drawSheetAnnotations(
             color = color
         )
     }
+}
+
+/**
+ * The result's own notes, printed on the sheet under the strip.
+ *
+ * Every note in [DrawingResultSummary.codeNotes] is drawn verbatim, in order, wrapped at the sheet width. Nothing is
+ * composed here: the text is the result's, and a renderer that rewrote it would be a second author of a fact. Nothing
+ * is cut here either - a wrapped note keeps every word, and a note that would run past the bottom of the sheet is not
+ * drawn at all, with one line saying how many notes did not fit. A truncated clause reads as a complete one, which is
+ * worse than an absent one.
+ *
+ * Called from the result strip itself rather than from each drawing, so a page cannot forget the notes: every sheet
+ * that draws a summary strip draws its notes with it.
+ */
+fun DrawScope.drawResultCodeNotes(
+    summary: DrawingResultSummary,
+    x: Float,
+    y: Float,
+    width: Float,
+    cfg: DrawingDimensionsConfig,
+    color: Color = DrawingColorDefaults.DimensionWhite,
+    bottomLimit: Float = cfg.screenHeightPx - cfg.annotationTextSmall * 2f
+): Float {
+    val notes = summary.codeNotes.filter { it.isNotBlank() }
+    if (notes.isEmpty()) return y
+    val small = cfg.annotationTextSmall
+    val lineHeight = small * 1.25f
+    var cursor = y
+    var printed = 0
+    for (lines in codeNoteLines(summary, width, cfg)) {
+        if (cursor + lineHeight * lines.size > bottomLimit) break
+        lines.forEachIndexed { i, line ->
+            drawTextAnnotated(line, x + small * 0.4f, cursor + small * 0.95f, color, small, bold = false)
+            if (i < lines.size - 1) cursor += lineHeight
+        }
+        cursor += lineHeight
+        printed++
+    }
+    val left = notes.size - printed
+    if (left > 0) {
+        // Never a cut sentence: say what is missing and how much of it.
+        drawTextAnnotated(
+            if (left == 1) "1 NOTE DID NOT FIT THE SHEET" else "$left NOTES DID NOT FIT THE SHEET",
+            x + small * 0.4f, cursor + small * 0.95f, color, small, bold = true
+        )
+        cursor += lineHeight
+    }
+    return cursor
+}
+
+/** The notes as wrapped lines, one entry per note. The measure comes from the same paint the drawing uses. */
+private fun codeNoteLines(
+    summary: DrawingResultSummary,
+    width: Float,
+    cfg: DrawingDimensionsConfig
+): List<List<String>> {
+    val notes = summary.codeNotes.filter { it.isNotBlank() }
+    if (notes.isEmpty()) return emptyList()
+    val small = cfg.annotationTextSmall
+    val paint = android.graphics.Paint().apply { textSize = small }
+    val usable = (width - small).coerceAtLeast(small)
+    return notes.map { wrapNoteLines(it, usable) { text -> paint.measureText(text).toFloat() } }
+}
+
+/**
+ * The height the notes will actually take at this width, measured the same way they are drawn.
+ *
+ * A caller that has to make room for them asks this rather than assuming a line count: a note wraps to as many lines
+ * as its words need at this sheet's width, and half of the pages that carry notes carry none on a clean design.
+ */
+fun DrawScope.resultCodeNotesHeight(
+    summary: DrawingResultSummary,
+    width: Float,
+    cfg: DrawingDimensionsConfig
+): Float {
+    val lines = codeNoteLines(summary, width, cfg)
+    if (lines.isEmpty()) return 0f
+    return lines.sumOf { it.size.toDouble() }.toFloat() * (cfg.annotationTextSmall * 1.25f)
+}
+
+/**
+ * One note wrapped to [maxWidth], every word kept.
+ *
+ * [widthOf] is the measure of a string, passed in so the wrapping can be tested without a canvas: a note whose tail is
+ * dropped by a wrap is the failure this exists to prevent, and a test that needs a device to see it would not run.
+ * A word wider than the sheet is kept whole rather than broken: a bar size cut in half reads as another bar size.
+ */
+internal fun wrapNoteLines(text: String, maxWidth: Float, widthOf: (String) -> Float): List<String> {
+    val words = text.trim().split(' ').filter { it.isNotEmpty() }
+    if (words.isEmpty()) return emptyList()
+    val lines = mutableListOf<String>()
+    var current = StringBuilder()
+    for (word in words) {
+        val candidate = if (current.isEmpty()) word else current.toString() + " " + word
+        if (current.isEmpty() || widthOf(candidate) <= maxWidth) {
+            current = StringBuilder(candidate)
+        } else {
+            lines.add(current.toString())
+            current = StringBuilder(word)
+        }
+    }
+    if (current.isNotEmpty()) lines.add(current.toString())
+    return lines
 }
 
 /** Footing-only layout: one short line per row so STATUS, UTIL and CODE do not overprint in the narrow strip. */
@@ -1607,6 +1732,7 @@ private fun DrawScope.drawStackedResultSummaryStrip(
         if (i > 0) drawLine(borderColor, Offset(x, y + rowHeight * i), Offset(x + width, y + rowHeight * i), cfg.strokeDefault)
         drawTextAnnotated(text, x + pad, y + rowHeight * i + small * 1.05f, if (i == 0) statusColor else color, small, bold = i == 0)
     }
+
 }
 
 /** Sheet-block text and the strip row counts live beside the summary they describe, in DrawingResultSummary.kt. */
