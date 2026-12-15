@@ -226,18 +226,18 @@ class ECPTank : TankDesign {
         val coverUsed = tankCover(fcu)
         val sheetRefs = mutableListOf<String>()
         sheetRefs += "COVER ${coverUsed.toInt()} mm: ECP 203-2025 TABLE 2-21 (NEAR-CONTINUOUS WETTING AND DRYING, 35 mm), ABOVE TABLE 4-13 SECTION 3 (${coverSection3(fcu).toInt()} mm AT fcu ${fcu.toInt()}); EVERY FACE IS AN APP DECISION."
-        sheetRefs += "LIQUID LOAD FACTOR 1.40: ECP 203-2025 EQ 3-3 (PRINTED 3-3)."
+        sheetRefs += "LIQUID LOAD FACTOR 1.40: ECP 203-2025 EQ 3-3."
         if (!isCircular) {
             sheetRefs += "MIN STEEL EACH FACE AND DIRECTION: ECP 203-2025 CLAUSE 4-3-2-7 ITEM 1, ${"%.3f".format(rhoMinSection3(wallThickness) * 100)}% OF b x t AT t = ${wallThickness.toInt()} mm."
             sheetRefs += "BASE BOTTOM FACE MIN STEEL: ECP 203-2025 CLAUSE 4-3-2-7 ITEM 2, 0.15% OF b x t."
-            sheetRefs += "SHEAR: ECP 203-2025 EQ 4-29 (PRINTED 4-19)."
-            if (betaCrTabulated(fy)) sheetRefs += "CRACK CONTROL: ECP 203-2025 TABLES 4-14/4-15 (PRINTED 4-74), SERVICE STEEL STRESS BY BAR DIAMETER."
+            sheetRefs += "SHEAR: ECP 203-2025 EQ 4-29."
+            if (betaCrTabulated(fy)) sheetRefs += "CRACK CONTROL: ECP 203-2025 TABLES 4-14/4-15, SERVICE STEEL STRESS BY BAR DIAMETER."
             sheetRefs += "5 BARS OF 12 mm PER METRE MINIMUM FLOOR: THE TANK DESIGN NOTES, NOT A CODE CLAUSE."
         } else {
             sheetRefs += "HOOP MIN STEEL: ECP 203-2025 CLAUSE 4-3-2-7 ITEM 1, EACH FACE, EACH DIRECTION; THE EQUAL SPLIT BETWEEN THE TWO FACES IS AN APP DECISION."
-            sheetRefs += "HOOP AND BASE SHEAR: ECP 203-2025 EQ 4-29 (PRINTED 4-19)."
+            sheetRefs += "HOOP AND BASE SHEAR: ECP 203-2025 EQ 4-29."
             sheetRefs += if (betaCrTabulated(fy))
-                "HOOP CRACK CONTROL: ECP 203-2025 TABLE 4-15 (PRINTED 4-74) SERVICE STEEL STRESS LIMIT."
+                "HOOP CRACK CONTROL: ECP 203-2025 TABLE 4-15 SERVICE STEEL STRESS LIMIT."
             else
                 "HOOP CRACK CONTROL: NO ROW AT fy ${fy.toInt()} IN TABLES 4-14/4-15 - THE HOOP VERDICT RESTS ON THE AREA CHECK."
         }
