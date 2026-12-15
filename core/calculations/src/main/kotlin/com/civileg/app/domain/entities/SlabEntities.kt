@@ -240,7 +240,14 @@ data class AdvancedSlabResult(
     val punchingOutsideDropCheck: PunchingShearCheckResult? = null,
     /** True when [concreteVolume] and [formworkArea] are per metre of width: a strip page whose inputs are a span
      *  and a section, with no panel width entered. Every label must then say "/m of width". */
-    val perMetreOfWidth: Boolean = false
+    val perMetreOfWidth: Boolean = false,
+    /** Why this result is not a complete assessment, in the words the page prints; null when it is complete.
+     *  A result whose own checks did not all run says so on itself, so a consumer never has to infer incompleteness
+     *  from a zero, from [flexureResult.assessedFailure], or from a phrase buried in [codeNotes]. Last in the
+     *  constructor so every existing caller keeps its meaning. */
+    val notAssessedReason: String? = null,
+    /** English mirror of [notAssessedReason] for the English export; null whenever the reason is null. */
+    val notAssessedReasonEn: String? = null
 ) : Parcelable
 
 @Parcelize

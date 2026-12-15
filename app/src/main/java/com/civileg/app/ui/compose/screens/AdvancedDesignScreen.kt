@@ -2052,6 +2052,16 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
                 }
             }
         }
+        // A result that is not a complete assessment says so on its own card, in one language, before the rows that
+        // could otherwise be read as a finished design. The sentence is the result's, not the page's.
+        r.notAssessedReason?.let { reason ->
+            item {
+                ResultCard("\u2066Assessment / \u2067التقييم\u2069\u2069") {
+                    ResultRow("Status", if (com.civileg.app.utils.LocaleHelper.isArabic()) "تقييم غير مكتمل" else "NOT A COMPLETE ASSESSMENT", bold = true)
+                    ResultRow("Reason", if (com.civileg.app.utils.LocaleHelper.isArabic()) reason else (r.notAssessedReasonEn ?: reason))
+                }
+            }
+        }
         item {
             ResultCard("\u2066Quantities / \u2067الكميات\u2069\u2069") {
                 // A strip page has a span and a section but no panel width, so its quantities are per metre of

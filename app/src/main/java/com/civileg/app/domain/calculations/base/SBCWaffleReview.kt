@@ -82,7 +82,12 @@ object SBCWaffleReview {
             reinforcementLayout = ReinforcementLayout(emptyBars, emptyBars, null, emptyList()),
             concreteVolume = 0.0, formworkArea = 0.0, inventoryAnalysis = null, postTensionCalculations = null,
             warnings = listOf("${review.assessment}: full panel design, detailing, quantities and fabrication are not issued"),
-            codeNotes = review.notes, waffleReview = review
+            codeNotes = review.notes, waffleReview = review,
+            // The result says on itself that it is not a complete assessment: panel analysis, shear, punching,
+            // deflection, quantities and detailing are not produced on this path, so no consumer has to read a zero
+            // or a sentence inside the notes to find that out.
+            notAssessedReason = "تصميم اللوحة الكامل والقص والثقب والترخيم والكميات والتفصيل غير صادرة من هذا المسار",
+            notAssessedReasonEn = "full panel design, shear, punching, deflection, quantities and detailing are not issued from this path"
         )
     }
 }
