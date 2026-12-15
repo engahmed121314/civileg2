@@ -258,11 +258,11 @@ class SBCBeamTest {
     fun `deflection - simply supported beam produces valid result`() {
         val result = engine.checkDeflection(
             span = 6.0, totalDepth = 500.0, reinforcementRatio = 0.01,
-            supportCondition = SupportCondition.SIMPLY_SUPPORTED
+            supportCondition = SupportCondition.SIMPLY_SUPPORTED, fy = 360.0
         )
         assertNotNull(result)
         // 9.3.1.1.1 multiplies the Table 9.3.1.1 minimum DEPTH by (0.4 + fy/700), so the allowed l/h is
-        // 16 / (0.4 + 360/700) = 17.500; ratio = 12 / 17.500 = 0.6857142857 (engine default fy 360).
+        // 16 / (0.4 + 360/700) = 17.500; ratio = 12 / 17.500 = 0.6857142857 at the fy = 360.0 passed above.
         assertEquals("ratio = (6000/500) / (16 / (0.4 + fy/700)), fy 360", 0.6857142857142857, result.ratio, 1e-9)
     }
 
@@ -270,11 +270,11 @@ class SBCBeamTest {
     fun `deflection - continuous beam has higher allowable ratio`() {
         val ssResult = engine.checkDeflection(
             span = 6.0, totalDepth = 500.0, reinforcementRatio = 0.01,
-            supportCondition = SupportCondition.SIMPLY_SUPPORTED
+            supportCondition = SupportCondition.SIMPLY_SUPPORTED, fy = 360.0
         )
         val contResult = engine.checkDeflection(
             span = 6.0, totalDepth = 500.0, reinforcementRatio = 0.01,
-            supportCondition = SupportCondition.CONTINUOUS
+            supportCondition = SupportCondition.CONTINUOUS, fy = 360.0
         )
         // Continuous beams have higher L/d ratio → more likely to pass
         assertTrue("Continuous ratio is lower", contResult.ratio < ssResult.ratio)
@@ -293,7 +293,7 @@ class SBCBeamTest {
     fun `deflection - deep beam should be safe`() {
         val result = engine.checkDeflection(
             span = 3.0, totalDepth = 600.0, reinforcementRatio = 0.01,
-            supportCondition = SupportCondition.SIMPLY_SUPPORTED
+            supportCondition = SupportCondition.SIMPLY_SUPPORTED, fy = 360.0
         )
         assertTrue("Deep beam should pass deflection check", result.isSafe)
     }
@@ -302,7 +302,7 @@ class SBCBeamTest {
     fun `deflection - shallow beam may fail`() {
         val result = engine.checkDeflection(
             span = 10.0, totalDepth = 200.0, reinforcementRatio = 0.01,
-            supportCondition = SupportCondition.SIMPLY_SUPPORTED
+            supportCondition = SupportCondition.SIMPLY_SUPPORTED, fy = 360.0
         )
         // Shallow beam with long span may not pass
         assertNotNull(result)
@@ -511,7 +511,7 @@ class SBCBeamTest {
     fun `deflection - zero span throws`() {
         engine.checkDeflection(
             span = 0.0, totalDepth = 500.0, reinforcementRatio = 0.01,
-            supportCondition = SupportCondition.SIMPLY_SUPPORTED
+            supportCondition = SupportCondition.SIMPLY_SUPPORTED, fy = 360.0
         )
     }
 
@@ -519,7 +519,7 @@ class SBCBeamTest {
     fun `deflection - zero totalDepth throws`() {
         engine.checkDeflection(
             span = 6.0, totalDepth = 0.0, reinforcementRatio = 0.01,
-            supportCondition = SupportCondition.SIMPLY_SUPPORTED
+            supportCondition = SupportCondition.SIMPLY_SUPPORTED, fy = 360.0
         )
     }
 
