@@ -44,6 +44,12 @@ import java.util.Locale
 import kotlin.math.hypot
 import kotlin.math.min
 
+/** The quantities sentence for a plan with nothing placed. The artifact case reads it by name, not by its wording. */
+private const val EMPTY_TAG = "plan2d_quantities_empty"
+
+/** The totals row. Its absence is the evidence that a plan with nothing placed prints no measured zero. */
+private const val TOTAL_TAG = "plan2d_quantities_total"
+
 /**
  * The drawing's test tag. The page artifact case taps a grid node inside this box, so the box has to be
  * nameable by the harness: a field the harness cannot name is a field it cannot test.
@@ -124,6 +130,13 @@ fun Plan2DScreen(
                     style = MaterialTheme.typography.bodySmall
                 )
             }
+            StoreyEditor(
+                storeys = state.storeys,
+                activeId = state.activeStoreyId,
+                onAdd = { h, d -> viewModel.addStorey(h, d) },
+                onSelect = { viewModel.selectStorey(it) },
+                onRemove = { viewModel.removeStorey(it) }
+            )
             TypeEditor(
                 onAddColumn = { viewModel.addColumnType(it) },
                 onAddFooting = { viewModel.addFootingType(it) },
@@ -194,6 +207,74 @@ fun Plan2DScreen(
             ) { Text(stringResource(R.string.export_autocad_dxf)) }
             exportError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }
+    }
+}
+
+/**
+ * The building's storeys: each one's height floor to floor, the structural depth at that floor, and which
+ * storey the plan is drawn for.
+ *
+ * Both numbers are the engineer's and neither is defaulted. A storey added without a depth is a storey whose
+ * columns have no clear height; the quantity table then shows the volumes it can compute and names the storey
+ * that stopped the rest, rather than substituting a depth.
+ */
+@Composable
+private fun StoreyEditor(
+    storeys: List<Storey>,
+    activeId: Int?,
+    onAdd: (Double, Double?) -> Unit,
+    onSelect: (Int) -> Unit,
+    onRemove: (Int) -> Unit
+) {
+    var height by remember { mutableStateOf("") }
+    var depth by remember { mutableStateOf("") }
+    var err by remember { mutableStateOf<String?>(null) }
+    val errFields = stringResource(R.string.plan2d_err_storey_fields)
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(stringResource(R.string.plan2d_storeys_title), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.plan2d_storeys_note), style = MaterialTheme.typography.bodySmall)
+        if (storeys.isEmpty()) {
+            Text(stringResource(R.string.plan2d_no_storeys), style = MaterialTheme.typography.bodySmall)
+        } else {
+            storeys.forEachIndexed { i, st ->
+                val depthMm = st.structuralDepthMm
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    FilterChip(
+                        selected = st.id == activeId,
+                        onClick = { onSelect(st.id) },
+                        label = {
+                            Text(
+                                if (depthMm != null) {
+                                    stringResource(R.string.plan2d_storey_chip_depth, i + 1, st.heightMm / 1000.0, depthMm / 1000.0)
+                                } else {
+                                    stringResource(R.string.plan2d_storey_chip_nodepth, i + 1, st.heightMm / 1000.0)
+                                }
+                            )
+                        }
+                    )
+                    TextButton(onClick = { onRemove(st.id) }) { Text(stringResource(R.string.plan2d_storey_remove)) }
+                }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            num(height, stringResource(R.string.plan2d_f_storey_height), Modifier.weight(1f)) { height = it }
+            num(depth, stringResource(R.string.plan2d_f_storey_depth), Modifier.weight(1f)) { depth = it }
+        }
+        OutlinedButton(onClick = {
+            val h = height.toDoubleOrNull()
+            val d = depth.toDoubleOrNull()
+            if (h == null || h <= 0.0) err = errFields
+            else {
+                err = null
+                height = ""
+                depth = ""
+                onAdd(h, if (d != null && d > 0.0) d else null)
+            }
+        }) { Text(stringResource(R.string.plan2d_add_storey)) }
+        err?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     }
 }
 
@@ -537,6 +618,9 @@ private fun PlanLegend(d: PlanDrawing.Drawing) {
 private fun QuantitiesTable(t: PlanQuantities.PlanQuantityTable) {
     val notConfirmed = stringResource(R.string.plan2d_not_confirmed)
     val rowElementFmt = stringResource(R.string.plan2d_row_element)
+    val rowStoreysFmt = stringResource(R.string.plan2d_row_storeys)
+    val rowStoreyOneFmt = stringResource(R.string.plan2d_row_storeys_one)
+    val rowReasonFmt = stringResource(R.string.plan2d_row_reason)
     val rowDiaFmt = stringResource(R.string.plan2d_row_dia)
     val rowTotalFmt = stringResource(R.string.plan2d_row_total)
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -545,11 +629,32 @@ private fun QuantitiesTable(t: PlanQuantities.PlanQuantityTable) {
         t.failures.forEach {
             Text("${it.typeName}: ${it.reason}", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }
+        // The plan-level reason, in the table's own words: a page that cannot compute says why instead of
+        // carrying a height nobody entered.
+        t.blockedReason?.let {
+            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        }
         if (!t.complete) Text(stringResource(R.string.plan2d_incomplete), color = MaterialTheme.colorScheme.error)
         t.elements.forEach { r ->
             val flag = if (r.designConfirmed) "" else "  " + notConfirmed
             Text(String.format(Locale.US, rowElementFmt,
                 r.mark, r.typeName, r.concreteM3, r.formworkM2, r.bbsSteelKg, flag), style = MaterialTheme.typography.bodySmall)
+            // A column's quantities are the sum over the storeys it runs through, so the row says how many and
+            // over what height, and names the storey that stopped the rest when one did.
+            if (r.kind == PlanElementKind.COLUMN) {
+                Text(
+                    if (r.storeyCount == 1) {
+                        String.format(Locale.US, rowStoreyOneFmt, r.mark, r.heightMm / 1000.0)
+                    } else {
+                        String.format(Locale.US, rowStoreysFmt, r.mark, r.storeyCount, r.heightMm / 1000.0)
+                    },
+                    style = MaterialTheme.typography.labelSmall
+                )
+            }
+            r.reason?.let {
+                Text(String.format(rowReasonFmt, r.mark, it), color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall)
+            }
         }
         if (t.elements.isNotEmpty()) {
             HorizontalDivider()
@@ -558,12 +663,14 @@ private fun QuantitiesTable(t: PlanQuantities.PlanQuantityTable) {
                     style = MaterialTheme.typography.bodySmall)
             }
             Text(String.format(Locale.US, rowTotalFmt,
-                t.totalConcreteM3, t.totalFormworkM2, t.totalBbsSteelKg), style = MaterialTheme.typography.bodyMedium)
+                t.totalConcreteM3, t.totalFormworkM2, t.totalBbsSteelKg), style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.testTag(TOTAL_TAG))
         } else if (t.nothingPlaced) {
             // Nothing is placed, so there is no quantity to total. A total row of zeros reads as a measured
             // zero, which is a different statement from "nothing has been placed yet". When a placed type
             // failed instead, the failure lines above already say why and no sentence is added here.
-            Text(stringResource(R.string.plan2d_quantities_empty), style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.plan2d_quantities_empty), style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.testTag(EMPTY_TAG))
         }
     }
 }
