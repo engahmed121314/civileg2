@@ -20,6 +20,9 @@
 #   7  the sheet's own text does not parse: a bar callout is not count, diameter, spacing, a label lost its
 #      item letter, a replacement marker stands where a glyph could not be printed, or the check could not
 #      read one of the files. "No non-ASCII text" passes every one of those, which is why it is not the check.
+#   8  the contract line excuses this page a 02-report.pdf and the page did not prove it may be excused: the
+#      case has to write report_control=absent after asserting no report control is on the page. Without that
+#      line an edit to the contract file would be enough to silence the PDF half of the page check.
 set -uo pipefail
 
 PAGE="${1:?usage: run-page-artifacts.sh <page>}"
@@ -107,6 +110,16 @@ for f in $REQUIRED; do
   [ -s "$OUT/$f" ] || MISSING="$MISSING $f"
 done
 
+# A page whose line omits 02-report.pdf is excused the PDF, and the excuse has to be proved by the page: its case
+# asserts that no report control is on the screen and then writes report_control=absent. A contract line on its own
+# cannot excuse a page, or a one-line edit to a data file would silence the PDF half of the check.
+REPORT_EXCUSED=0
+case " $REQUIRED " in
+  *" 02-report.pdf "*) : ;;
+  *) REPORT_EXCUSED=1 ;;
+esac
+REPORT_CONTROL=$(sed -n 's/^report_control=//p' "$OUT/02-report-absent.txt" 2>/dev/null | head -1)
+
 # Evidence from a step that threw. The harness catches the throw, records it and takes FAILED-<step>.png
 # and FAILED-<step>.txt at the moment of the failure (SampleKit.kt:393-399), then carries on with the next
 # step. Those files are the only thing that says what happened, and a gate that reports "missing
@@ -177,6 +190,9 @@ fi
 if [ "$EXIT_CODE" -eq 0 ] && [ "$GLYPH_EXIT" != "not-run" ] && [ "$GLYPH_EXIT" -ne 0 ]; then
   EXIT_CODE=7
 fi
+if [ "$EXIT_CODE" -eq 0 ] && [ "$REPORT_EXCUSED" -eq 1 ] && [ "$REPORT_CONTROL" != "absent" ]; then
+  EXIT_CODE=8
+fi
 
 {
   echo "page=$PAGE"
@@ -188,6 +204,7 @@ fi
   echo "failed_steps=${FAILED_STEPS:-none}"
   echo "failed_files=${FAILED_FILES:-0}"
   echo "overlaps_exit=$OVERLAP_EXIT"
+  echo "report_control=${REPORT_CONTROL:-not-stated}"
   echo "glyphs_exit=$GLYPH_EXIT"
   echo "package=${PACKAGE:-unknown}"
   echo "ci_sha=${GITHUB_SHA:-unknown}"

@@ -44,6 +44,12 @@ import java.util.Locale
 import kotlin.math.hypot
 import kotlin.math.min
 
+/** The quantities sentence for a plan with nothing placed. The artifact case reads it by name, not by its wording. */
+private const val EMPTY_TAG = "plan2d_quantities_empty"
+
+/** The totals row. Its absence is the evidence that a plan with nothing placed prints no measured zero. */
+private const val TOTAL_TAG = "plan2d_quantities_total"
+
 /**
  * The drawing's test tag. The page artifact case taps a grid node inside this box, so the box has to be
  * nameable by the harness: a field the harness cannot name is a field it cannot test.
@@ -644,12 +650,14 @@ private fun QuantitiesTable(t: PlanQuantities.PlanQuantityTable) {
                     style = MaterialTheme.typography.bodySmall)
             }
             Text(String.format(Locale.US, rowTotalFmt,
-                t.totalConcreteM3, t.totalFormworkM2, t.totalBbsSteelKg), style = MaterialTheme.typography.bodyMedium)
+                t.totalConcreteM3, t.totalFormworkM2, t.totalBbsSteelKg), style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.testTag(TOTAL_TAG))
         } else if (t.nothingPlaced) {
             // Nothing is placed, so there is no quantity to total. A total row of zeros reads as a measured
             // zero, which is a different statement from "nothing has been placed yet". When a placed type
             // failed instead, the failure lines above already say why and no sentence is added here.
-            Text(stringResource(R.string.plan2d_quantities_empty), style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.plan2d_quantities_empty), style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.testTag(EMPTY_TAG))
         }
     }
 }
