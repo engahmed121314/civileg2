@@ -10,7 +10,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * All three beam engines check deflection with the code's span/depth table - ECP 203-2025 Table 4-10 (printed 4-65),
+ * All three beam engines check deflection with the code's span/depth table - ECP 203-2025 Table 4-10,
  * ACI 318 Table 9.3.1.1, SBC 304 Table 9.3.1.1 - and that method compares a ratio, not a deflection in millimetres.
  * These pin the pair it compared, because the surface that prints the table's verdict has to print that pair: the two
  * millimetre fields are 0.0 on this path, and a row built from them read "0.00 mm" against "0.00 mm".
