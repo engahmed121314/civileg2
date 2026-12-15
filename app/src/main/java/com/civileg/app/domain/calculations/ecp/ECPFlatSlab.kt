@@ -81,7 +81,7 @@ class ECPFlatSlab : FlatSlabDesign {
         )
         /** Interior bay (both supports interior). */
         val BAY_INTERIOR = Table65(0.45, 0.25, 0.45, 0.15, 0.15, 0.15)
-        /** Exterior bay, type a (no edge beam): ext-neg 0.30, pos 0.50, int-neg 0.70 of M0 (Fig 6-9). */
+        /** Exterior bay, type أ (no edge beam): ext-neg 0.25, pos 0.30, int-neg 0.50 of M0, per Table 6-5. */
         val BAY_EXTERIOR = Table65(0.25, 0.30, 0.50, 0.05, 0.20, 0.20)
 
         private fun env(a: Table65, b: Table65) = Table65(
