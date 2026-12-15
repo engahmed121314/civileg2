@@ -6,6 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /**
  * The walk from a saved inputData string to the rows the stored-design page shows. Robolectric because the walk reads
@@ -16,6 +17,9 @@ import org.robolectric.RobolectricTestRunner
  * that the keyed walk hands the plain one the same labels and values it always did.
  */
 @RunWith(RobolectricTestRunner::class)
+// Pinned like the other two stored-input classes: Robolectric ships no android-all jar for the app target (36), and
+// these tests read stored JSON, not the SDK.
+@Config(sdk = [35])
 class StoredInputRowsWalkTest {
 
     private val footingInputs = """
