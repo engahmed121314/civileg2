@@ -138,7 +138,7 @@ object CodeReference {
         const val COMBINED_FOOTING = "ACI 318: Section 13.3 (Combined Footings) (clause not verified)"
         
         // الخزانات
-        const val TANK_HYDROSTATIC = "ACI 350-20: Liquid-Containing Structures (clause not verified)"
+        const val TANK_HYDROSTATIC = "ACI 350: Liquid-Containing Structures (clause not verified)"
         
         // الهياكل المعدنية
         const val STEEL_TENSION_MEMBER = "AISC 360: Chapter D (Tension Members) (clause not verified)"

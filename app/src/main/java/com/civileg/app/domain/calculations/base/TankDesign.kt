@@ -103,6 +103,50 @@ object TankSheetClauses {
     fun lines(codeRefs: List<String>): List<String> = codeRefs.ifEmpty { listOf(NOT_RECORDED) }
 }
 
+/**
+ * One bar line on a tank sheet: the label as its own text, the callout beside it.
+ *
+ * tools/ci/check-sheet-glyphs.py reads every printed text that contains "@" and requires it to be exactly count,
+ * diameter, spacing ("6\u00D812 @ 160mm"). A label glued in front of the bars ("Vertical: 6\u00D812 @ 160mm") is a
+ * callout that does not parse, so the sheet fails the gate and a reader gets no count to check against the
+ * schedule. The label therefore travels as its own string and the callout carries the three numbers alone.
+ */
+object TankSheetBarLine {
+    /** Count, diameter, spacing - the only shape a text carrying "@" may have on a sheet. */
+    fun callout(count: Int, diameterMm: Int, spacingMm: Int): String =
+        "$count\u00D8$diameterMm @ ${spacingMm}mm"
+
+    /** The label and its callout, as two entries, so the notes block prints two texts. */
+    fun notes(label: String, count: Int, diameterMm: Int, spacingMm: Int): List<String> =
+        listOf(label, callout(count, diameterMm, spacingMm))
+}
+
+/**
+ * The bar lines the tank section's notes block prints, from the numbers the design used.
+ *
+ * Here rather than inside the DXF writer so the sheet's own lines can be read by a test without a DXF: the notes
+ * block prints one entry per text, so a label and its callout are two entries and never one glued string.
+ */
+object TankSheetBarNotes {
+    /**
+     * @param wallCount bars per metre on the wall's main face, as the result records them
+     * @param horizontalDiaMm null when the horizontal wall bars are not drawn on this sheet
+     */
+    fun lines(
+        wallCount: Int, wallDiaMm: Double, wallSpacingMm: Double,
+        horizontalDiaMm: Double?, horizontalSpacingMm: Double?, coverMm: Double
+    ): List<String> {
+        val out = mutableListOf<String>()
+        out += TankSheetBarLine.notes("WALL MAIN", wallCount, wallDiaMm.toInt(), wallSpacingMm.toInt())
+        out += "COVER ${coverMm.toInt()} mm."
+        if (horizontalDiaMm != null && horizontalSpacingMm != null && horizontalDiaMm > 0.0 && horizontalSpacingMm > 0.0) {
+            val n = Math.round(1000.0 / horizontalSpacingMm).toInt()
+            out += TankSheetBarLine.notes("WALL HORIZONTAL, EACH FACE (SHOWN AS DOTS)", n, horizontalDiaMm.toInt(), horizontalSpacingMm.toInt())
+        }
+        return out
+    }
+}
+
 object TankSteelBasis {
     /** The single home of the tank steel ratio, kg of steel per m3 of concrete. An app estimate, not a code value. */
     const val KG_PER_M3 = 120.0
