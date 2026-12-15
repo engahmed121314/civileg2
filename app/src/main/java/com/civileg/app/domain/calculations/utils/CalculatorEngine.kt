@@ -9,6 +9,8 @@ import com.civileg.app.domain.calculations.CalculationFactory
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.fsT
 import com.civileg.app.domain.calculations.SlendernessClassifier
+import com.civileg.app.domain.calculations.column.ColumnPmCurve
+import com.civileg.app.domain.calculations.column.ColumnPmCurves
 import com.civileg.app.domain.calculations.column.ColumnSlendernessInputs
 import com.civileg.app.domain.calculations.column.SecondOrderLimit
 import com.civileg.app.domain.calculations.ecp.EcpColumnRules
@@ -264,6 +266,12 @@ class CalculatorEngine @Inject constructor(
         val concreteVolume: Double = 0.0, val steelWeight: Double = 0.0, val cost: Double = 0.0, val code: DesignCode = DesignCode.ECP,
         val axialCapacity: Double = 0.0, val appliedAxial: Double = 0.0,
         val mxCapacity: Double = 0.0, val myCapacity: Double = 0.0,
+        /**
+         * The P-M curves the biaxial card draws, one per axis, built by the code's own diagram generator when the result
+         * is produced. Empty with a [ColumnPmCurves.basis] reason when no curve could be built - never empty and silent,
+         * which is what the card was while it was handed an emptyList at the call site.
+         */
+        val pmCurves: ColumnPmCurves = ColumnPmCurves(),
         /**
          * lambda, or null when no ratio was formed: the bracing condition or the end condition was not entered, or the
          * classifier refused the geometry. Null is not zero. A 0.0 in this field reads as a computed ratio on every
@@ -1974,6 +1982,11 @@ class CalculatorEngine @Inject constructor(
             appliedAxial = puDesign,
             mxCapacity = mxCapacity,
             myCapacity = myCapacity,
+            pmCurves = ColumnPmCurve.of(
+                code = code, fcu = fcu, fy = fy,
+                widthMm = width, depthMm = depth, coverMm = cover,
+                tieDiaMm = res.tiesDiameter, barDiaMm = res.barDiameter, barCount = res.numberOfBars
+            ),
             slenderness = if (slendernessFormed) slenderness else null,
             isSlender = isSlender,
             slendernessAssessed = slendernessAssessed,
