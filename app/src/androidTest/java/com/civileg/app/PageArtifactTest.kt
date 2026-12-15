@@ -154,9 +154,20 @@ class PageArtifactTest {
                 "chip=st_sup_cont (continuous over landing)\n" +
                     "step=the support-condition chip was set to continuous over landing and the page recalculated\n"
             )
+            // The page refuses this state and says why: no continuous-flight analysis model exists, so the landing's
+            // hogging moment and its top steel are not designed. It offers nothing to export, and that is correct
+            // behaviour rather than a missing control - a case that asked for a report here was asking for a PDF of a
+            // refused design, which is what made this step red on every run for days.
+            k.expect("declared continuity refusal",
+                com.civileg.app.domain.calculations.base.STAIR_CONTINUITY_REFUSAL)
         }
 
-        k.step("declared continuity report") { pdfStep(k, "08-continuity-report") }
+        // A refused run still hands one thing over: the record of what was entered and what stopped it. That is a
+        // different control from the design report - the page swaps it in - so the case asks for it by its own tag
+        // rather than by pdf_report, which is not on the page in this state at all.
+        k.step("declared continuity refusal record") {
+            pdfStep(k, "08-continuity-report", tag = "stair_refusal_record")
+        }
     }
 
     /**

@@ -40,6 +40,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
 import androidx.compose.ui.res.stringResource
@@ -516,6 +517,10 @@ fun StairScreen(
                                 AppButton(
                                     label = stringResource(R.string.st_refusal_record),
                                     onClick = { viewModel.exportRefusalRecord(context) { } },
+                                    // The page swaps its design exports for this one when the run is refused, so the
+                                    // artifact case cannot ask for pdf_report here: this control is the refusal's own
+                                    // export, and it carries a handle the page owns.
+                                    modifier = Modifier.testTag("stair_refusal_record"),
                                     enabled = !isExporting,
                                     loading = isExporting,
                                     icon = Icons.Default.PictureAsPdf
@@ -704,7 +709,10 @@ fun StairScreen(
                                     viewModel.exportToPdf(context) { /* Handle complete */ }
                                 }
                             },
-                            modifier = Modifier.weight(1f),
+                            // A handle the page owns, so the artifact case never has to find this button by its text:
+                            // the text matcher matched the label node inside the button, and scrolling to that node
+                            // timed out at the case's report step on base and head alike.
+                            modifier = Modifier.weight(1f).testTag("stair_pdf_report"),
                             enabled = !isExporting && com.civileg.app.utils.StairResultGate.isDesignUsable(res),
                             loading = isExporting,
                             icon = Icons.Default.PictureAsPdf
