@@ -484,3 +484,20 @@ were the citation alone; the fourth carried a rule, so the rule was checked befo
 |---|---|---|---|
 | CO-TIE-1 | 6-8-2-2-3 (أ): the hoop spacing inside the confined length is the least of eight times the smallest longitudinal bar at a 420 grade or six times it at a 500 grade, 24 times the tie diameter, half the smaller column dimension, and 150 mm; the first hoop at half that spacing from the beam-column face, and elsewhere not more than twice it and not more than 200 mm | not cited here: the printed pages of this clause sit in the 6-84 to 6-87 stretch whose four footers are still unsettled, so the clause number is given without a page | Verified against the clause lane's item-level reading of the print (10 December, 600 dpi, digit-reversal rule applied, checked against the neighbouring headings). The rule in the KDoc matches that reading term for term, including the first hoop and the elsewhere spacing, so only the citation changed and no value moved. One consequence recorded: the 500-grade branch becomes unreachable from the column page once the ECP column fy refusal (4-2-1-5 item ٤) lands, because that refusal rejects any grade above 420 before the detailing is formed; the branch stays for a direct caller |
 | MS-01 | Minimum flexural steel of sections in flexure, ECP 203-2025: Eq [4-9] mu_min = 0.225 sqrt(fcu)/fy, not less than 1.1/fy, with the percentage floors on the actual concrete area Ac (0.25% ordinary mild steel; 0.15% at fcu <= 30, 0.18% at fcu >= 40, linear between) and item 1's 1.3x relief on the calculated ratio, capped at the Eq [4-9] value. Code reads this rule through EcpMinSteel.ratioEq49 only. The clause LETTER recorded by this row is SUPERSEDED: the row was written when the app read the item as ج, and ca9ff708a then established from the print that the flexure letter series hangs directly off 4-2-1-2 with no 4-2-1-2-4 node and that ح is minimum flexural steel, so the live citation is 4-2-1-2-ح and this row's letter claim is history, not the current reading. What survives from the original reading is the method and the equation: the equation identifies the clause, the number alone does not | 4-10 (minimum steel); 4-5 (maximum values) | Verified (primary) on the page image of the 2025 sixth-update scan, 445 pp, sha256 322001330e316b4caf0adf09b9f7bf982b8e13e37f5956961f548957b4a8ec84, read at the scan's native 2368 x 1640 px, 200 ppi: the headings, the letter's dot position, Eq [4-9], the Ac floors and the 1.3x relief. Page labels are read from the footer at native magnification, digit by digit, because 4 and 5 in the code's own numerals are indistinguishable at whole-page scale and a whole-page read of this very page got it wrong once. The chapter's PDF-index offset is 80 (PDF 81 is printed 4-1, PDF 85 is 4-5, PDF 90 is 4-10), but a page number is read from the footer and never derived |
+
+## ECP 203-2025 scan: printed-page offsets (verified 2026-12-15)
+
+The scan in use (`ECP203-2025-full-scan`, 445 pages) has no text layer and no
+outline, so a clause is found by rendering pages. The printed page number in
+the footer is **not** one book-wide offset from the PDF page: each chapter
+restarts its numbering at 1, so each chapter carries its own offset. Two are
+verified against the footers themselves, page by page:
+
+| Chapter | Printed page = PDF page − | Footers read on the render |
+|---|---|---|
+| 4 (limit states design method) | 80 | pdf 81 → 4-1, pdf 104 → 4-24, pdf 106 → 4-26, pdf 109 → 4-29, pdf 111 → 4-31, pdf 112 → 4-32 |
+| 6 (carries 6-2-5 flat slabs and 6-7 pile caps) | 191 | pdf 214 → 6-23, pdf 218 → 6-27 |
+
+Do not carry either offset into another chapter. Chapter 6's offset applied to a
+chapter 4 page lands 111 pages away from the clause, and the reverse does the
+same the other way.
