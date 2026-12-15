@@ -376,7 +376,7 @@ class SlabViewModel @Inject constructor(
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير تصميم البلاطة - ${inputs.type.displayNameAr}",
                     titleEn = "Slab Design Report - ${inputs.type.displayNameEn}",
-                    subtitle = "Code: $codeName  ·  Lx=${inputs.lx}m, Ly=${inputs.ly}m",
+                    subtitle = "Code: $codeName  •  Lx=${inputs.lx}m, Ly=${inputs.ly}m",
                     designType = inputs.type.displayNameEn,
                     inputs = inputsMap,
                     results = resultsMap,
