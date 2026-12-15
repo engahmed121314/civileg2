@@ -110,7 +110,15 @@ class Plan2DViewModel @Inject constructor(
         _selectedTypeId.value = typeId
     }
 
-    fun setGrid(grid: GridSpec) = update { it.copy(grid = grid, elements = it.elements.filter { e -> grid.contains(e.gridI, e.gridJ) }) }
+    /** Set when a grid change removed placed elements, so the page can say which ones. */
+    private val _gridNotice = MutableStateFlow<List<String>>(emptyList())
+    val gridNotice: StateFlow<List<String>> = _gridNotice.asStateFlow()
+
+    fun setGrid(grid: GridSpec) {
+        val change = _state.value.withGrid(grid)
+        _gridNotice.value = change.removedMarks
+        update { change.state }
+    }
 
     /** Adds a storey; the depth may be left out, and the quantity table then says which storey has no clear height. */
     fun addStorey(heightMm: Double, structuralDepthMm: Double?) = update { it.addStorey(heightMm, structuralDepthMm) }
