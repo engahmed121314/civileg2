@@ -845,7 +845,7 @@ class ColumnViewModel @Inject constructor(
                         listOfNotNull(drawingFailure),
 
                     titleEn = "Column Design Report - ${res.columnType}",
-                    subtitle = "Code: $codeName    ${res.width}x${res.depth}mm, H=${h}m",
+                    subtitle = "Code: $codeName  •  ${res.width}x${res.depth}mm, H=${h}m",
                     designType = "Column (${res.columnType})",
                     inputs = inputsMap,
                     results = resultsMap,
