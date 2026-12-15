@@ -402,9 +402,18 @@ class ACIFooting : FootingDesign {
         val s2 = (col2Depth / 2.0 + 150.0).coerceIn(300.0, 800.0)     // overhang past column 2
         val footingLength = 2.0 * maxOf(xResultant + s1, (distanceBetweenColumns - xResultant) + s2)
 
-        // ── Step 3: footing width from service bearing ──
+        // ── Step 3: footing width from service bearing, floored by the column and its critical section ──
         val requiredArea = totalWorkingLoad / soilBearingCapacity
-        val footingWidth = ceil((requiredArea * 1e6) / footingLength / 50.0) * 50.0  // round up to 50mm
+        val effectiveDepth = footingDepth - getMinCover() - 10.0
+        val bearingWidth = ceil((requiredArea * 1e6) / footingLength / 50.0) * 50.0  // round up to 50mm
+        // The bearing area is not the only thing that sets the width: the punching critical section sits d/2 from the
+        // column face (ACI 318M-14 22.6.4.1), so a width below column + d leaves that section outside the footing, where
+        // both side edges clip it. checkPunchingShear here takes no edge distances and uses the interior perimeter
+        // (alpha_s = 40), so it cannot refuse that geometry; sizing the width is what keeps the check describing the
+        // footing it designed. Column + d is an engineering choice, not a code requirement - see CombinedFootingPlanWidth.
+        val planWidth = CombinedFootingPlanWidth.size(bearingWidth, maxOf(columnWidth, col2Width), effectiveDepth)
+        val footingWidth = planWidth.widthMm
+        if (planWidth.governedByColumnPlusDepth) warnings.add(planWidth.note())
 
         val actualArea = footingLength * footingWidth / 1e6  // m²
         // Centroid sits at the resultant by construction → uniform pressure (CF-03:
@@ -416,7 +425,6 @@ class ACIFooting : FootingDesign {
         // satisfying equilibrium and geometric compatibility). Upward factored
         // pressure, column loads as point loads; critical sections at column
         // faces per Table 13.2.7.1 (CF-01). ──
-        val effectiveDepth = footingDepth - getMinCover() - 10.0
         val qu = (axialLoad1 + axialLoad2) / actualArea  // kN/m² factored
         val wLin = qu * footingWidth / 1000.0            // kN/m along the length
         val a1 = (footingLength / 2.0 - xResultant) / 1000.0   // m, col1 center from left edge
