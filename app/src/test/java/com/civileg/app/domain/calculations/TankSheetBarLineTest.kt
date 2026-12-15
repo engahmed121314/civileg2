@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations
 
 import com.civileg.app.domain.calculations.aci.ACITank
 import com.civileg.app.domain.calculations.base.TankResult
+import com.civileg.app.domain.calculations.base.TankSheetBarCount
 import com.civileg.app.domain.calculations.base.TankSheetBarNotes
 import com.civileg.app.domain.calculations.base.TankSheetBarLine
 import com.civileg.app.domain.calculations.base.TankType
@@ -121,6 +122,24 @@ class TankSheetBarLineTest {
     }
 
     @Test
+    fun aCountDerivedFromSpacingIsCeiledAndNotRounded() {
+        // Bars at 160 c/c across a metre sit at 0, 160 ... 960: seven of them. round(1000/160) said six, and a schedule
+        // that says six where the design places seven under-reports the take-off.
+        assertEquals(7, TankSheetBarCount.perMetre(0, 160.0))
+        assertEquals(9, TankSheetBarCount.perMetre(0, 120.0))
+        assertEquals(5, TankSheetBarCount.perMetre(0, 200.0))
+        assertEquals(0, TankSheetBarCount.perMetre(0, 0.0))
+    }
+
+    @Test
+    fun theDesignsOwnCountIsPrintedRatherThanASecondDerivationOfIt() {
+        assertEquals(6, TankSheetBarCount.perMetre(6, 160.0))
+        assertEquals("6\u00D812 @ 160mm", TankSheetBarNotes.lines(6, 12.0, 160.0, null, null, 35.0)[1])
+        // The horizontal pair has no count on the result, so the sheet derives it with the engines' rule.
+        assertEquals("9\u00D810 @ 120mm", TankSheetBarNotes.lines(6, 12.0, 160.0, 10.0, 120.0, 35.0)[4])
+    }
+
+    @Test
     fun theShapeIsTheOneTheCheckerAccepts() {
         // The exact string the gate sees, built the way the engines build it.
         val line = TankSheetBarLine.callout(6, 12, 160)
@@ -133,7 +152,7 @@ class TankSheetBarLineTest {
     fun theDxfNotesBlockPrintsEachLabelAndItsCalloutAsTwoEntries() {
         val lines = TankSheetBarNotes.lines(6, 12.0, 160.0, 10.0, 120.0, 35.0)
         assertEquals(
-            listOf("WALL MAIN", "6\u00D812 @ 160mm", "COVER 35 mm.", "WALL HORIZONTAL, EACH FACE (SHOWN AS DOTS)", "8\u00D810 @ 120mm"),
+            listOf("WALL MAIN", "6\u00D812 @ 160mm", "COVER 35 mm.", "WALL HORIZONTAL, EACH FACE (SHOWN AS DOTS)", "9\u00D810 @ 120mm"),
             lines
         )
         lines.filter { it.contains("@") }.forEach { text ->

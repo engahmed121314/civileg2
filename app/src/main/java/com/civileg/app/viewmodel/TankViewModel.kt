@@ -161,7 +161,10 @@ class TankViewModel @Inject constructor(
         val res = _result.value ?: return null
         if (res.coverMm <= 0.0) return null  // cover not recorded: no sheet, the screen keeps its fallback
         val base = res.baseReinforcement
-        val baseCount = if (base.spacing > 0.0) Math.round(1000.0 / base.spacing).toInt() else base.numBars
+        // The design's own count where the result carries one; otherwise the engines' rule, ceil(1000/spacing). The
+        // round() that stood here turned 160 c/c into 6 bars a metre where the design places 7, and the sheet then
+        // under-reported the take-off.
+        val baseCount = com.civileg.app.domain.calculations.base.TankSheetBarCount.perMetre(base.numBars, base.spacing)
         return com.civileg.app.utils.ElementDxfDrawings.tankSection(
             title = tankSheetTitle(res.type),
             widthMm = res.width * 1000.0,
@@ -170,8 +173,9 @@ class TankViewModel @Inject constructor(
             coverMm = res.coverMm,
             barDiaMm = res.wallVerticalBar.diameter.toDouble(),
             barSpacingMm = res.wallVerticalBar.spacing,
+            wallCountPerM = res.wallVerticalBar.numBars,
             baseThicknessMm = res.baseThickness,
-            baseBars = if (baseCount > 0) com.civileg.app.utils.ElementDxfDrawings.BarsPerM(base.diameter.toDouble(), baseCount) else null,
+            baseBars = if (baseCount > 0) com.civileg.app.utils.ElementDxfDrawings.BarsPerM(base.diameter.toDouble(), baseCount, base.spacing) else null,
             wallHDiaMm = res.wallHorizontalBar.diameter.toDouble().takeIf { it > 0.0 },
             wallHSpacingMm = res.wallHorizontalBar.spacing.takeIf { it > 0.0 },
             view = view,
