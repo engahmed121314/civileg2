@@ -27,8 +27,18 @@ class HordiRoomPersistenceTest {
    val projectId=db.projectDao().insertProject(Project(name="Hordi persistence diagnostic"))
    val r=CalculatorEngine(SettingsManager(ctx)).designSlab(4.0,5.0,5.0,3.0,30.0,400.0,250.0,12,
     DesignCode.ECP,CalculatorEngine.SlabType.HOLLOW_BLOCK,ribWidth=160.0,ribSpacing=500.0)
-   assertFalse(r.isSafe);assertFalse(r.bondClassAssessed)
-   assertTrue(r.warnings.any{it.contains("UNKNOWN")})
+   assertFalse("a Hordi result with an undeclared bond class must not be safe; warnings: ${r.warnings}", r.isSafe)
+   assertFalse("an undeclared bond class is unassessed, but the result reports it assessed; warnings: ${r.warnings}",
+    r.bondClassAssessed)
+   // The display side of a warning is the Arabic original, and the English twin is kept beside it for the exports, so
+   // the word UNKNOWN is in warningsEn and the Arabic sentence is in warnings. This used to look for UNKNOWN in
+   // warnings, where it can never be, so it failed on its own reading of the result rather than on the engine.
+   val arUnknown=r.warnings.indexOfFirst{it.contains("غير محدد")}
+   val enUnknown=r.warningsEn.orEmpty().indexOfFirst{it.contains("UNKNOWN")}
+   assertTrue(
+    "a Hordi result with no declared barBondClass must warn, in both projections, that the bond class is unknown. " +
+     "warnings (${r.warnings.size}): ${r.warnings}; warningsEn (${r.warningsEn?.size}): ${r.warningsEn}",
+    arUnknown>=0 && enUnknown>=0 && arUnknown==enUnknown)
    DesignRepository(db.designDao(),db.footingDao(),db.columnDao(),db.slabDao(),db.beamDao(),
     db.stairDao(),db.retainingWallDao(),db.tankDao(),db.inventoryDao())
     .saveSlabDesign(projectId,"Hordi diagnostic",r,4.0,5.0,30.0,400.0)
