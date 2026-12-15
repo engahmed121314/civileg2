@@ -3,6 +3,7 @@ package com.civileg.app.domain.calculations.ecp
 import com.civileg.app.domain.FlatSlabInput
 import com.civileg.app.domain.PanelType
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -54,11 +55,19 @@ class ECPFlatSlabPunchingDepthTest {
         )
         val r = engine.design(input)
         // Interior column, equal sides: bo = 4 (c + d), so the d the engine used is bo/4 - c. The section carries one d
-        // for both directions, which is the outer layer's, so the bar that sets it is the X-direction top bar. The layer
-        // offset between the two directions is not modelled by this engine and this pin does not pretend that it is.
+        // for both directions, and 4-2-4-3 does not say what that depth is when the two directions carry different
+        // bars, so the engine takes the mean: X in the outer layer at diaX/2 under the cover datum, Y one bar diameter
+        // below it at diaX + diaY/2.
         val dUsed = r.punchingPerimeter / 4.0 - 500.0
         val diaX = r.columnStripTopRebar.diameter.toDouble()
-        val expected = 200.0 - 25.0 - diaX / 2.0
+        val diaY = r.columnStripTopRebarY.diameter.toDouble()
+        val expected = 200.0 - 25.0 - (diaX / 2.0 + diaX + diaY / 2.0) / 2.0
         assertEquals(expected, dUsed, 1e-6)
+        // And the page says so, with the number it used, rather than leaving the choice in the code.
+        val note = r.codeNotes.firstOrNull { it.contains("Punching depth d =") || it.contains("عمق القص الثاقب") }
+        assertNotNull("the punching depth is stated on the page", note)
+        assertTrue("the note prints the depth it used", note!!.contains(String.format("%.1f", expected)))
+        assertTrue("the note does not present the mean as a code requirement",
+            note.contains("not a requirement of the code"))
     }
 }
