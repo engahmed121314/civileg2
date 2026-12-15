@@ -333,6 +333,18 @@ class ECPFlatSlab : FlatSlabDesign {
         val dirY = strips(m0Y, dPos - ASSUMED_BAR_DIA, dNeg - ASSUMED_BAR_DIA, colStripWidthY, midStripWidthY, floorColY, floorMidY, "Y")
         // Y mid-strip top uses slab depth minus one bar layer (no drop in the middle strip)
         val colPosX = dirX.cP; val colNegExtX = dirX.cNE; val colNegIntX = dirX.cNI
+
+        // ── 6-2-5-5 item هـ: the column moments, as a share of the column-strip negative moment ──
+        // The interior column is designed for 90 per cent and the exterior column for 50 per cent of the column-strip
+        // negative moment from Table 6-5. The clause divides that moment between the upper and lower columns "in
+        // proportion to their stiffness" and states no rule for the division, so no split is formed here: these are
+        // the totals the columns at those supports take, not their shares above and below the slab.
+        val interiorColumnMoment = 0.90 * colNegIntX
+        val exteriorColumnMoment = 0.50 * colNegExtX
+        codeNotes.add(String.format(
+            fsT("عزوم الأعمدة (6-2-5-5 البند هـ، جدول 6-5): العمود الداخلي 90%% = %.1f kN.m والعمود الخارجي 50%% = %.1f kN.m من العزم السالب في شريحة العمود. وتوزيع هذا العزم بين العمودين العلوي والسفلي بنسب حسب كزازتهما غير محسوب هنا لأن البند لا يذكر قاعدة لهذا التوزيع",
+                "Column moments (6-2-5-5 item هـ, Table 6-5): the interior column takes 90%% = %.1f kN.m and the exterior column 50%% = %.1f kN.m of the column-strip negative moment. The division of that moment between the upper and lower columns in proportion to their stiffness is not computed here, because the clause gives no rule for it"),
+            interiorColumnMoment, exteriorColumnMoment))
         val midPosX = dirX.mP; val midNegExtX = dirX.mNE; val midNegIntX = dirX.mNI
         val colTopRebarX = dirX.colTop; val colBotRebarX = dirX.colBot
         val midTopRebarX = dirX.midTop; val midBotRebarX = dirX.midBot
@@ -666,6 +678,8 @@ class ECPFlatSlab : FlatSlabDesign {
             panelMomentY = m0Y,
             columnStripMomentPos = colPosX,
             columnStripMomentNeg = maxOf(colNegExtX, colNegIntX),
+            columnMomentInterior = interiorColumnMoment,
+            columnMomentExterior = exteriorColumnMoment,
             middleStripMomentPos = midPosX,
             middleStripMomentNeg = maxOf(midNegExtX, midNegIntX),
             columnStripWidthX = colStripWidthX,

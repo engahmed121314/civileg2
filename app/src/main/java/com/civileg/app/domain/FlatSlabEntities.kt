@@ -136,7 +136,17 @@ data class FlatSlabResult(
     /** With the marker: the real ratio when the engine could still form one, else null. */
     override val utilizationMeasuredRatio: Double? = null,
     /** With the marker: the failed or not-formed check by name with its clause, so an n/a is never anonymous. */
-    override val utilizationMarkerCheck: String? = null
+    override val utilizationMarkerCheck: String? = null,
+    /**
+     * ECP 203-2025 6-2-5-5 item هـ: the interior column is designed for 90 per cent of the column-strip negative
+     * moment and the exterior column for 50 per cent, per Table 6-5. The clause divides that moment between the upper
+     * and lower columns "in proportion to their stiffness" and states no rule for the division, so no split is formed
+     * here: this is what the column at that support takes in total, not its share above or below the slab. Null on
+     * engines that do not form it.
+     */
+    val columnMomentInterior: Double? = null,
+    /** ECP 203-2025 6-2-5-5 item هـ: 50 per cent of the column-strip negative moment at the exterior support. */
+    val columnMomentExterior: Double? = null
 ) : UtilizationBearing
 
 data class SafetyCheckItem(
