@@ -2870,7 +2870,6 @@ class CalculatorEngine @Inject constructor(
                     toppingThickness = 50.0,
                     solidHeadSize = columnSize.coerceAtLeast(400.0),
                     columnWidth = columnSize,
-                    columnDepth = columnSize,
                     fcu = fcu,
                     fy = fy,
                     liveLoad = liveLoad,

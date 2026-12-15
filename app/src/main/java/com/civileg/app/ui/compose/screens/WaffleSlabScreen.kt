@@ -277,7 +277,6 @@ fun WaffleSlabScreen(
                                 toppingThickness = toppingThickness.toDoubleOrNull() ?: Double.NaN,
                                 solidHeadSize = 0.0,
                                 columnWidth = 0.0,
-                                columnDepth = 0.0,
                                 fcu = fcu.toDoubleOrNull() ?: Double.NaN,
                                 fy = fy.toDoubleOrNull() ?: Double.NaN,
                                 liveLoad = liveLoad.toDoubleOrNull() ?: Double.NaN,

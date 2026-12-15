@@ -17,7 +17,7 @@ class WaffleResultHeadAndColumnTest {
         WaffleSlabDesign.WaffleSlabInput(
             lx = 6000.0, ly = 7500.0, ribSpacing = 600.0, ribWidth = 150.0, ribHeight = 300.0,
             toppingThickness = 50.0, solidHeadSize = solidHeadSize,
-            columnWidth = columnWidth, columnDepth = columnWidth,
+            columnWidth = columnWidth,
             fcu = 30.0, fy = 400.0, liveLoad = 3.0, deadLoad = 3.0, clearCover = 25.0,
             supportCase = WaffleSlabDesign.SupportCase.ON_BEAMS
         )
