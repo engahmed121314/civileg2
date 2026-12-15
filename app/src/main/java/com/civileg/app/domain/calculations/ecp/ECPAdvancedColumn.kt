@@ -339,7 +339,9 @@ class ECPAdvancedColumn : ColumnDesign {
             is ColumnType.Circular -> columnType.diameter
             else -> sqrt(Ag)
         } - 50.0 // d = h - cover(40) - ties(~10)
-        val fs = fy / 1.15 // fy / γs
+        // The column's fy comes from one definition (EcpColumnRules.columnFy): the code's 420 N/mm2 ceiling on a
+        // column's longitudinal steel, the same value the axial capacity and the interaction diagram are formed at.
+        val fs = EcpColumnRules.columnFy(fy) / 1.15 // fy / γs
         // K-method لحساب قدرة العزم
         val As = reinforcementResult.astProvided
         val b = when(columnType) {
@@ -436,7 +438,7 @@ class ECPAdvancedColumn : ColumnDesign {
         // ECP 203 does NOT use a separate phi factor - gamma_c and gamma_s are sufficient
         val ast = if (Ast > 0) Ast.coerceAtMost(Ag * EcpColumnRules.maxSteelRatio(EcpColumnRules.Position.MIDDLE)) else 0.008 * Ag
         val concreteStress = 0.67 * fcu / GAMMA_C
-        val steelStress = fy / GAMMA_S
+        val steelStress = EcpColumnRules.columnFy(fy) / GAMMA_S
         val designCapacity = ALPHA * (concreteStress * (Ag - ast) + steelStress * ast)
         return designCapacity / 1000.0 // kN
     }
@@ -551,7 +553,7 @@ class ECPAdvancedColumn : ColumnDesign {
         val b = width
         val dPrime = COVER + STIRRUP_DIA                            // mm
         val d = h - dPrime                                         // mm to extreme tension steel
-        val fsYield = fy / GAMMA_S                                  // MPa
+        val fsYield = EcpColumnRules.columnFy(fy) / GAMMA_S          // MPa
 
         // ── تعريف طبقات التسليح (Bar Layer Model) ──
         // كل طبقة: Pair<distance from extreme compression fiber (mm), area (mm²)>
@@ -649,7 +651,7 @@ class ECPAdvancedColumn : ColumnDesign {
             val phiMn = Mn / 1e6          // kN.m
 
             // Tension controlled: εt ≥ εy
-            val epsilonYield = fy / ES
+            val epsilonYield = EcpColumnRules.columnFy(fy) / ES
             val isTensionControlled = epsilonTensionExtreme >= epsilonYield
 
             // Pure compression point override
@@ -828,7 +830,7 @@ class ECPAdvancedColumn : ColumnDesign {
         // ── نسبة التسليح الحلزوني المطلوبة ──
         // ρs ≥ 0.45 × (Ag/Ac - 1) × (0.67×fcu/(γc × fy/γs))
         val concreteDesignStress = 0.67 * fcu / GAMMA_C
-        val steelDesignStress = fy / GAMMA_S
+        val steelDesignStress = EcpColumnRules.columnFy(fy) / GAMMA_S
         val rhoSRequired = 0.45 * (Ag / Ac - 1.0) * (concreteDesignStress / steelDesignStress)
 
         // ── حساب مساحة الحلزون لكل لفة ──
@@ -893,7 +895,7 @@ class ECPAdvancedColumn : ColumnDesign {
         // 4-12-c: Pu = 0.40 fcu (Ac - Asc) + 0.76 fy Asc
         // fy and fyp are both capped at 420 N/mm2 in the clause. Neither equation carries a strength-reduction factor.
         val asc = reinforcementResult.astProvided
-        val fyCap = min(fy, 420.0)
+        val fyCap = EcpColumnRules.columnFy(fy)
         val puEqB = 0.35 * fcu * (Ac - asc) + 0.67 * fyCap * asc + 1.38 * fyCap * vSp   // N
         val puEqC = 0.40 * fcu * (Ac - asc) + 0.76 * fyCap * asc                        // N
         val governsB = puEqB <= puEqC
@@ -901,7 +903,7 @@ class ECPAdvancedColumn : ColumnDesign {
 
         // ── Moment capacity (approximate for circular) ──
         val dEff = diameter - cover - STIRRUP_DIA
-        val muCap = reinforcementResult.astProvided * (fy / GAMMA_S) * 0.8 * dEff / 1e6
+        val muCap = reinforcementResult.astProvided * (EcpColumnRules.columnFy(fy) / GAMMA_S) * 0.8 * dEff / 1e6
 
         codeNotes.add(String.format("Eq 4-12-b = %.1f kN, Eq 4-12-c = %.1f kN: %s governs",
             puEqB / 1000.0, puEqC / 1000.0, if (governsB) "Eq 4-12-b" else "Eq 4-12-c"))

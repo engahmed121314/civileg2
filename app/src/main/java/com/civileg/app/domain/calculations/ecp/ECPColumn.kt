@@ -43,10 +43,11 @@ class ECPColumn : ColumnDesign {
         // ECP 203-2025 Eq 4-12-a, tied columns with e <= max(0.05t, 20 mm) (Eq 4-11, same page):
         // Pu = 0.35 fcu (Ac - Asc) + 0.67 fy Asc >= Pu(applied).
         // Pure-axial capacity only; it does not cover columns with larger eccentricity.
-        // The fy <= 420 N/mm2 cap applied below is the code's, not the app's: the symbol list printed with
-        // Eq 4-12 states that the yield stress of the longitudinal steel shall not exceed 420 N/mm2, and the same
-        // cap for fyp.
-        val fyEff = minOf(fy, 420.0)
+        // The fy <= 420 N/mm2 cap is the code's, not the app's: the symbol list printed with Eq 4-12 states that the
+        // yield stress of the longitudinal steel shall not exceed 420 N/mm2, and the same cap for fyp. It is read from
+        // EcpColumnRules.columnFy, which is also what the interaction diagram below reads, so the two capacities of
+        // this column cannot be formed at two different grades.
+        val fyEff = EcpColumnRules.columnFy(fy)
         val designCapacity = 0.35 * fcu * (Ag - Ast) + 0.67 * fyEff * Ast
         InputGuard.finite("axialCapacity", designCapacity / 1000.0)
         
@@ -446,7 +447,10 @@ class ECPColumn : ColumnDesign {
 
         val d = depth - dPrime
         val AsHalf = Ast / 2.0  // Assume symmetric: half in each face
-        val fs = fy / gammaS
+        // The same fy the axial capacity is formed at: one definition for the whole column (EcpColumnRules.columnFy).
+        // Without it this diagram was built at the entered grade while the axial capacity was formed at the cap, so a
+        // 500 grade sized its steel against a section the code does not allow.
+        val fs = EcpColumnRules.columnFy(fy) / gammaS
         val fc = 0.67 * fcu / gammaC
         val points = mutableListOf<Pair<Double, Double>>()
 
