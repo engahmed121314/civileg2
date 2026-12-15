@@ -92,6 +92,20 @@ object PlanDrawing {
         val xs = state.grid.xLines
         val ys = state.grid.yLines
 
+        // No grid entered yet: there is nothing to draw, nothing to dimension and nothing to place on. A drawing of an
+        // invented bay is what this page used to open with, and it read as the engineer's own plot.
+        if (xs.isEmpty() || ys.isEmpty()) {
+            return Drawing(
+                xLinesMm = emptyList(), yLinesMm = emptyList(),
+                xLabels = emptyList(), yLabels = emptyList(),
+                xSpans = emptyList(), ySpans = emptyList(),
+                xOverallMm = 0.0, yOverallMm = 0.0,
+                elements = emptyList(), legend = emptyList(),
+                columnsWithoutFooting = emptyList(), unconfirmedMarks = emptyList(),
+                minXMm = 0.0, maxXMm = 0.0, minYMm = 0.0, maxYMm = 0.0
+            )
+        }
+
         val elements = state.elements.map { e ->
             val mark = state.markOf(e)
             val size = if (e.kind == PlanElementKind.COLUMN) columnSizes[e.typeId] else footingSizes[e.typeId]

@@ -24,8 +24,32 @@ object ConnectionReportNotes {
      *
      * [safeText] and [unsafeText] come from the caller so the screen keeps its string resources and the PDF keeps its
      * English, while both print the same numbers in the same order.
+     *
+     * [gapText] is the same rule for a design that did not run every check: a pass on the checks that ran is not a
+     * pass, so the line says which check did not run and the capacity above it cannot be read as a whole verdict.
+     * The caller composes the sentence in the page's language; empty means every check ran.
      */
-    fun verdict(capacity: Double, appliedForce: Double, isSafe: Boolean, safeText: String, unsafeText: String): String =
-        String.format("%.1f", capacity) + " kN / " + String.format("%.1f", appliedForce) + " kN - " +
-            (if (isSafe) safeText else unsafeText)
+    fun verdict(
+        capacity: Double,
+        appliedForce: Double,
+        isSafe: Boolean,
+        safeText: String,
+        unsafeText: String,
+        safeWithGapText: String = safeText,
+        gapText: String = ""
+    ): String {
+        val verdict = if (isSafe && gapText.isNotBlank()) safeWithGapText else if (isSafe) safeText else unsafeText
+        val head = String.format("%.1f", capacity) + " kN / " + String.format("%.1f", appliedForce) + " kN - " + verdict
+        return if (gapText.isBlank()) head else head + " - " + gapText
+    }
+
+    /** The short label of an unchecked check, from the "label: reason" form the engines write. */
+    fun labels(unchecked: List<String>): String = unchecked.joinToString(", ") { it.substringBefore(':').trim() }
+
+    /** [verdict]'s gap sentence in the report's English, the twin of the card's string resource. */
+    fun englishGap(unchecked: List<String>): String = when {
+        unchecked.isEmpty() -> ""
+        unchecked.size == 1 -> "1 check did not run: " + labels(unchecked)
+        else -> unchecked.size.toString() + " checks did not run: " + labels(unchecked)
+    }
 }
