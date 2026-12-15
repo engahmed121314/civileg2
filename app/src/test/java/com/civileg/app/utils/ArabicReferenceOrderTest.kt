@@ -170,7 +170,8 @@ class ArabicReferenceOrderTest {
         val SWEPT = listOf(
             "src/main/java/com/civileg/app/domain/calculations/beam/BeamNoteArabic.kt",
             "src/main/java/com/civileg/app/domain/calculations/shearwall/ShearWallNoteArabic.kt",
-            "src/main/java/com/civileg/app/domain/calculations/ecp/ECPStoreyDrift.kt"
+            "src/main/java/com/civileg/app/domain/calculations/ecp/ECPStoreyDrift.kt",
+            "src/main/java/com/civileg/app/domain/calculations/ecp/ECPFlatSlab.kt"
         )
         val ARABIC = Regex("[\\u0600-\\u06FF]")
         val REFERENCE = Regex("\\d+(?:-\\d+)+(?:-[A-Za-z])?")
