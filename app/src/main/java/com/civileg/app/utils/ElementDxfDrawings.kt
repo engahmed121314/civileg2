@@ -2683,6 +2683,8 @@ object ElementDxfDrawings {
          * the engines' own rule, ceil(1000/spacing), which is what [TankSheetBarCount] states.
          */
         wallCountPerM: Int = 0,
+        /** false when the engine refused the wall row: no bar shape, no callout, and the notes say so. */
+        wallPlaceable: Boolean = true,
         baseThicknessMm: Double = wallThicknessMm,
         baseBars: BarsPerM? = null,
         /** Horizontal wall bars, each face (cut across by the section, drawn as dots). Null = not drawn, not listed. */
@@ -2719,13 +2721,13 @@ object ElementDxfDrawings {
         val xl = x0 + t - c - barDiaMm / 2.0
         val xr = x1 - t + c + barDiaMm / 2.0
         val lenW = totalH - 2.0 * c
-        if (showBars) {
+        if (showBars && wallPlaceable) {
             ex.addLine2D(xl, c, xl, totalH - c, "REBAR")
             ex.addLine2D(xr, c, xr, totalH - c, "REBAR")
         }
-        val nWall = TankSheetBarCount.perMetre(wallCountPerM, barSpacingMm)
-        shapes += BarShape("1", listOf(0.0 to 0.0, 0.0 to lenW), barDiaMm, barSpacingMm, nWall, cutMm = lenW, basis = listOf("per 1 m run of wall, each wall"))
-        if (showBars) callout(ex, "1", xl + (xr - xl) * 0.5, totalH * 0.6, xl, totalH * 0.6, r)
+        val nWall = TankSheetBarCount.perMetre(wallCountPerM, barSpacingMm, wallPlaceable)
+        if (wallPlaceable && nWall > 0) shapes += BarShape("1", listOf(0.0 to 0.0, 0.0 to lenW), barDiaMm, barSpacingMm, nWall, cutMm = lenW, basis = listOf("per 1 m run of wall, each wall"))
+        if (showBars && wallPlaceable) callout(ex, "1", xl + (xr - xl) * 0.5, totalH * 0.6, xl, totalH * 0.6, r)
         // Horizontal wall bars (run along the wall, so the section cuts them): dots on both faces, wall bottom to top between covers.
         val hDraw = wallHDiaMm != null && wallHSpacingMm != null && wallHDiaMm > 0.0 && wallHSpacingMm > 0.0
         if (hDraw && showBars) {
@@ -2785,7 +2787,7 @@ object ElementDxfDrawings {
             title, sheetW, totalH,
             "WALL ${fmt(t)} BASE ${fmt(tb)} mm",
             "",
-            TankSheetBarNotes.lines(nWall, barDiaMm, barSpacingMm, wallHDiaMm, wallHSpacingMm, c) + listOf(
+            TankSheetBarNotes.lines(nWall, barDiaMm, barSpacingMm, wallHDiaMm, wallHSpacingMm, c, wallPlaceable) + listOf(
                 "BARS ARE DRAWN STRAIGHT. ANCHORAGE, LAPS AND BENDS BY THE DETAILER. PRELIMINARY."
             ) + codeRefs + warningLines(warnings),
             topGap = dim * 5.0

@@ -177,6 +177,7 @@ class SBCTank : TankDesign {
             safetyChecks = safetyChecks,
             warnings = warnList.map { it.display }, warningsEn = warnList.map { it.en },
             coverMm = MIN_COVER,
+            waterDepthMm = hW * 1000.0,
             codeRefs = sheetRefs
         )
     }

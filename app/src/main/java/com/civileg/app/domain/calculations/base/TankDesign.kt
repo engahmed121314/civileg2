@@ -49,6 +49,15 @@ data class TankResult(
     /** Cover the engine used (mm); 0 = not recorded. */
     val coverMm: Double = 0.0,
     /**
+     * The water depth the design used (mm); 0 = not recorded.
+     *
+     * The sheet, the PDF drawing and the screen all draw the water level from this one number. Each of them used to
+     * derive it again - "height - 300" on the sheet and the screen, "height x 0.85" in the PDF fallback - and the page
+     * floors the depth it designs for at 100 mm ([TankWaterDepth.forHeightMm]), so for a tank between 300 and 400 mm
+     * tall every surface drew a level the design did not use.
+     */
+    val waterDepthMm: Double = 0.0,
+    /**
      * The clause and table lines the engine actually applied, in the engine's own wording, one line each.
      *
      * The tank sheet prints these instead of a list kept beside the page: the sheet used to carry a hardcoded
@@ -122,6 +131,20 @@ object TankSheetBarLine {
 }
 
 /**
+ * The water depth a tank is designed for, from the height the user entered.
+ *
+ * The page's freeboard assumption is 300 mm and the depth is floored at 100 mm, so the shortest tank the page accepts
+ * (just over 300 mm) is designed for 100 mm of water rather than for nothing. One home for the rule: the result carries
+ * the depth, and every surface that draws a water level reads it instead of subtracting 300 again.
+ */
+object TankWaterDepth {
+    const val FREEBOARD_MM = 300.0
+    const val MIN_DEPTH_MM = 100.0
+
+    fun forHeightMm(heightMm: Double): Double = maxOf(MIN_DEPTH_MM, heightMm - FREEBOARD_MM)
+}
+
+/**
  * How many bars a metre a sheet prints.
  *
  * A count that is derived from a spacing is the engines' rule, ceil(1000/spacing): bars at 160 c/c across a metre sit
@@ -130,7 +153,12 @@ object TankSheetBarLine {
  * is the number the design chose, not a second derivation of it.
  */
 object TankSheetBarCount {
-    fun perMetre(designCount: Int, spacingMm: Double): Int = when {
+    /**
+     * @param placeable false when the engine refused this row: a refused row has no count, and the fallback below must
+     *   not manufacture one. A schedule printed for a mat the engine declined is worse than no row.
+     */
+    fun perMetre(designCount: Int, spacingMm: Double, placeable: Boolean = true): Int = when {
+        !placeable -> 0
         designCount > 0 -> designCount
         spacingMm > 0.0 -> kotlin.math.ceil(1000.0 / spacingMm).toInt()
         else -> 0
@@ -150,10 +178,16 @@ object TankSheetBarNotes {
      */
     fun lines(
         wallCount: Int, wallDiaMm: Double, wallSpacingMm: Double,
-        horizontalDiaMm: Double?, horizontalSpacingMm: Double?, coverMm: Double
+        horizontalDiaMm: Double?, horizontalSpacingMm: Double?, coverMm: Double,
+        /** false when the engine refused the wall row: the notes say no bars were placed instead of printing a callout. */
+        wallPlaceable: Boolean = true
     ): List<String> {
         val out = mutableListOf<String>()
-        out += TankSheetBarLine.notes("WALL MAIN", wallCount, wallDiaMm.toInt(), wallSpacingMm.toInt())
+        if (!wallPlaceable) {
+            out += "WALL MAIN: NO BARS PLACED (THE ENGINE RETURNED NO WALL BAR)"
+        } else {
+            out += TankSheetBarLine.notes("WALL MAIN", wallCount, wallDiaMm.toInt(), wallSpacingMm.toInt())
+        }
         out += "COVER ${coverMm.toInt()} mm."
         if (horizontalDiaMm != null && horizontalSpacingMm != null && horizontalDiaMm > 0.0 && horizontalSpacingMm > 0.0) {
             val n = TankSheetBarCount.perMetre(0, horizontalSpacingMm)

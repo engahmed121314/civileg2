@@ -278,6 +278,7 @@ class ECPTank : TankDesign {
             safetyChecks = safetyChecks,
             warnings = warnList.map { it.display }, warningsEn = warnList.map { it.en },
             coverMm = tankCover(fcu),
+            waterDepthMm = hW * 1000.0,
             codeRefs = sheetRefs
         )
     }
