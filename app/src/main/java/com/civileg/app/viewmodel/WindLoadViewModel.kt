@@ -332,17 +332,8 @@ class WindLoadViewModel @Inject constructor(
                     "Importance Factor (I)" to "${input.importanceFactor}"
                 )
 
-                val resultsMap = mapOf(
-                    "Top Wind Pressure (p_z)" to "${"%.2f".format(res.designWindPressure)} kN/m²",
-                    "Total Base Shear (F_base)" to "${"%.1f".format(res.totalBaseShear)} kN",
-                    "Overturning Moment" to "${"%.1f".format(res.overturningMoment)} kN.m",
-                    "Gust Factor (G)" to "${"%.3f".format(res.gustFactor)}",
-                    "Gust Factor Basis" to res.gustFactorBasis,
-                    "Exposure" to res.exposureLabel,
-                    "Kz at Roof (Table 27-2)" to "${"%.2f".format(res.kzAtTop)}",
-                    "Kz Basis" to res.kzBasis,
-                    "Roof Cp Basis" to res.roofCpBasis
-                )
+                // The report's result lines live in one function so the bases it discloses can be pinned by a test.
+                val resultsMap = com.civileg.app.utils.windReportResults(res)
 
                 val directory = context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS) ?: context.cacheDir
                 directory.mkdirs()
