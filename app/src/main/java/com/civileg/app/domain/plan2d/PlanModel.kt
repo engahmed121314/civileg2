@@ -74,6 +74,10 @@ data class GridSpec(
 
     fun contains(i: Int, j: Int): Boolean = i in xLines.indices && j in yLines.indices
 
+    /**
+     * The grid lines the spans describe. No spans means no lines: the single 0.0 that a naive running sum would
+     * produce is a node nobody entered, and a fabricated node becomes a column placed on a drawing.
+     */
     private fun lines(spans: List<Double>): List<Double> {
         if (spans.isEmpty()) return emptyList()
         val out = ArrayList<Double>(spans.size + 1)

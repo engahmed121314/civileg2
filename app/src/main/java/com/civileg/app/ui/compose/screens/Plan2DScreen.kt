@@ -398,14 +398,17 @@ private fun PlanCanvas(
             val gap = 4.dp.toPx()
             val band = 14.dp.toPx()
 
-            // Grid lines, run past the outer lines as the sheet runs them, and a dot at every node.
-            for (x in xs) {
-                drawLine(gridColor, pt(x, ys.first() - PlanDrawing.GRID_OVERHANG_MM), pt(x, ys.last() + PlanDrawing.GRID_OVERHANG_MM), strokeWidth = 1f)
+            // Grid lines, run past the outer lines as the sheet runs them, and a dot at every node. An axis with no
+            // spans has no lines, and there is nothing to run past: the plan is empty, not a single node at the origin.
+            if (xs.isNotEmpty() && ys.isNotEmpty()) {
+                for (x in xs) {
+                    drawLine(gridColor, pt(x, ys.first() - PlanDrawing.GRID_OVERHANG_MM), pt(x, ys.last() + PlanDrawing.GRID_OVERHANG_MM), strokeWidth = 1f)
+                }
+                for (y in ys) {
+                    drawLine(gridColor, pt(xs.first() - PlanDrawing.GRID_OVERHANG_MM, y), pt(xs.last() + PlanDrawing.GRID_OVERHANG_MM, y), strokeWidth = 1f)
+                }
+                for (x in xs) for (y in ys) drawCircle(gridColor, 3f, pt(x, y))
             }
-            for (y in ys) {
-                drawLine(gridColor, pt(xs.first() - PlanDrawing.GRID_OVERHANG_MM, y), pt(xs.last() + PlanDrawing.GRID_OVERHANG_MM, y), strokeWidth = 1f)
-            }
-            for (x in xs) for (y in ys) drawCircle(gridColor, 3f, pt(x, y))
 
             // Everything outside the plan hangs off the drawing extents, not off the outer grid lines:
             // the outermost columns and footings sit ON those lines, so a label placed against them would
