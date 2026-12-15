@@ -130,6 +130,19 @@ class SBCTank : TankDesign {
         // isSafe = no SUPPORTED check failed; rows outside the sourced scope carry notAssessed and are not failures
         val isSafe = safetyChecks.none { !it.isSafe && !it.notAssessed }
 
+        // The clause and table lines this run actually applied, in this engine's own wording: the sheet prints these
+        // (base/TankDesign.kt TankSheetClauses) instead of a list kept beside the page, which said the minimum steel was
+        // an app value while the design applies Table 11.6.1 and Table 7.6.1.1.
+        val sheetRefs = mutableListOf<String>()
+        sheetRefs += "FLUID LOAD FACTOR 1.40: SBC 304-CR-18 5.3.7(a) (PRINTED)."
+        sheetRefs += "WALL MIN STEEL: SBC 304-CR-18 TABLE 11.6.1 (PRINTED) ON GROSS AREA."
+        sheetRefs += "BASE SLAB MIN STEEL: SBC 304-CR-18 TABLE 7.6.1.1 (PRINTED)."
+        sheetRefs += "CRACK CONTROL: SBC 304-CR-18 TABLE 24.3.2 (PRINTED), fs UNFACTORED PER 24.3.2.1."
+        sheetRefs += "SHEAR: SBC 304-CR-18 22.5.5.1 AND 22.5.6.1 (PRINTED), PHI = 0.75."
+        if (isCircular) sheetRefs += "HOOP CRACKING: SBC 304-CR-18 19.2.3.1 (PRINTED), fr = 0.62 x sqrt(fc')."
+        sheetRefs += "COVER ${MIN_COVER.toInt()} mm EVERY FACE IS AN APP CONSTANT: NO SBC 304 LIQUID-FACE COVER IS LOCATED."
+        sheetRefs += "SCOPE: SBC 304-CR-18 1.4.8 EXCLUDES TANKS AND RESERVOIRS - THESE ARE GENERIC MEMBER CHECKS, NOT A TANK DESIGN."
+
         return TankResult(
             wallThickness = wallThickness,
             baseThickness = baseThickness,
@@ -162,7 +175,9 @@ class SBCTank : TankDesign {
                 "Leak test required before backfill"
             ),
             safetyChecks = safetyChecks,
-            warnings = warnList.map { it.display }, warningsEn = warnList.map { it.en }
+            warnings = warnList.map { it.display }, warningsEn = warnList.map { it.en },
+            coverMm = MIN_COVER,
+            codeRefs = sheetRefs
         )
     }
 

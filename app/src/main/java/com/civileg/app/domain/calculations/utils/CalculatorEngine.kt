@@ -614,7 +614,13 @@ class CalculatorEngine @Inject constructor(
         val codeAcceptanceComplete: Boolean = true,
         /** Engine warnings (display) and their English twin for the sheet; index-parallel, English twin empty when not migrated. */
         val warnings: List<String> = emptyList(),
-        val warningsEn: List<String>? = emptyList() // null when the row predates the field (a restored design)
+        val warningsEn: List<String>? = emptyList(), // null when the row predates the field (a restored design)
+        /**
+         * The clause and table lines the tank engine applied, in the engine's own wording; the sheet prints these through
+         * [com.civileg.app.domain.calculations.base.TankSheetClauses]. Empty = the row predates the field (a restored design),
+         * and the sheet then says so instead of printing a list kept beside the page.
+         */
+        val codeRefs: List<String> = emptyList()
     ) : Parcelable {
         val wallThick: Double get() = wallThickness
         val baseThick: Double get() = baseThickness
@@ -4322,7 +4328,8 @@ class CalculatorEngine @Inject constructor(
             wallVerticalBar = if (isCircularWall) tiesBar else wallBar,
             wallHorizontalBar = if (isCircularWall) wallBar else tiesBar,
             warnings = res.warnings,
-            warningsEn = res.warningsEn
+            warningsEn = res.warningsEn,
+            codeRefs = res.codeRefs
         )
     }
 
