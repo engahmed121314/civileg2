@@ -248,6 +248,13 @@ class CalculatorEngine @Inject constructor(
         val crackWidthCheck: com.civileg.app.domain.entities.CrackWidthCheckResult? = null
     ) : Parcelable
 
+    /**
+     * The two numbers of the ECP 203-2025 6-4-1 (ج) exemption: the factored axial load on the column and the 0.04 fcu Ac
+     * it does not exceed. Carried as numbers, not as a sentence, so each surface prints the clause in its own language.
+     */
+    @Parcelize
+    data class SlendernessExemption(val puKn: Double, val limitKn: Double) : Parcelable
+
     @Parcelize
     data class ColumnResult(
         val width: Double = 0.0, val depth: Double = 0.0, val pu: Double = 0.0,
@@ -257,7 +264,12 @@ class CalculatorEngine @Inject constructor(
         val concreteVolume: Double = 0.0, val steelWeight: Double = 0.0, val cost: Double = 0.0, val code: DesignCode = DesignCode.ECP,
         val axialCapacity: Double = 0.0, val appliedAxial: Double = 0.0,
         val mxCapacity: Double = 0.0, val myCapacity: Double = 0.0,
-        val slenderness: Double = 0.0, val isSlender: Boolean = false,
+        /**
+         * lambda, or null when no ratio was formed: the bracing condition or the end condition was not entered, or the
+         * classifier refused the geometry. Null is not zero. A 0.0 in this field reads as a computed ratio on every
+         * surface that prints it, and a ratio that was never formed must not print as a number.
+         */
+        val slenderness: Double? = null, val isSlender: Boolean = false,
         /**
          * ECP slenderness assessment state, shaped like the app's other verdict surfaces (SBCFooting's assessed /
          * notAssessedReason). False means the row was NOT assessed, and [slendernessNotAssessedInputs] carries the KEYS
@@ -275,6 +287,12 @@ class CalculatorEngine @Inject constructor(
          * the band. A stored column result is not recomputed, so its band cannot be recovered either.
          */
         val slendernessClass: SlendernessClass? = null,
+        /**
+         * ECP 203-2025 6-4-1 (ج): the member is outside Tables 6-7 and 6-8 because its factored axial load does not exceed
+         * 0.04 fcu Ac, so it carries no band. The two numbers that prove it travel with the result, so the page prints the
+         * clause and the margin rather than a band word for tables that were never applied. Null when it does not apply.
+         */
+        val slendernessExempt: SlendernessExemption? = null,
         /** He actually used, mm: Eq 6-33 / 6-34 from the entered inputs, or Ho when the row was not assessed. */
         val slendernessEffectiveLengthMm: Double = 0.0,
         /** Inclination from vertical, degrees. 0 is a vertical column and every inclined field below is unused. */
@@ -1417,6 +1435,14 @@ class CalculatorEngine @Inject constructor(
         // sections) is not used and nothing is converted between definitions.
         val radiusOfGyration = if (domainCode == DesignCode.ECP) minDimension else minDimension / sqrt(12.0)
         // ECP 6-4-1 (ج): a member whose factored axial load does not exceed 0.04 fcu Ac is not subject to the Table 6-7 / 6-8 limits.
+        // 6-4-1 (ج): the slenderness exemption. Tables 6-7 and 6-8 do not apply to a member whose maximum compression is
+        // not more than 0.04 fcu Ac.
+        //
+        // The same number sits in another clause with another purpose: 4-2-1-3 (ج) uses Pu(applied) not
+        // above 0.04 fcu Ac (Eq [4-10]) to allow the moment to be ignored and the section designed on e_min of Eq [4-11].
+        // Both are right; they are not interchangeable. Reading the 0.04 fcu Ac test in this engine as the 4-2-1-3 one, or
+        // the other way round, changes which check it exempts. The clause is named here and at the other site so neither
+        // reader has to work it out from the number.
         val ecpLowAxial = domainCode == DesignCode.ECP && puDesign * 1000.0 <= 0.04 * fcu * grossArea
         // The two ECP inputs, and what is missing when the row cannot be assessed. Decided from what the ENGINE was given,
         // never from the page state: one source, so the row and the numbers cannot disagree.
@@ -1469,14 +1495,29 @@ class CalculatorEngine @Inject constructor(
             ) else null
         val slenderness = if (ecpCheck != null) ecpCheck.lambda else effectiveLengthMm / radiusOfGyration.coerceAtLeast(1.0)
         val slendernessLimit = if (ecpCheck != null) ecpCheck.shortLimit else 22.0
-        // The band is the classifier's, except under 6-4-1 (ج) where the Tables do not apply and no slenderness effect is taken.
-        val slendernessClass = when {
-            ecpLowAxial -> SlendernessClass.Short
-            ecpCheck != null -> ecpCheck.slendernessClass ?: SlendernessClass.Short
+        // A ratio was formed only when the row ran and the classifier did not refuse the geometry (a zero side, a zero
+        // effective length or a zero clear height). Both refusals leave the ratio and the band null: nothing in their
+        // place, because a 0.0 prints as a computed ratio and a band prints as a verdict on a check that never ran.
+        val slendernessFormed = !slendernessRefused && (ecpCheck == null || ecpCheck.assessed)
+        // The band is the classifier's own word, except under 6-4-1 (ج) where the Tables do not apply and the band the
+        // page has always shown for an exempt column is the classifier's Short. A `?: Short` stood here and filled in a
+        // band for a check that never ran, which is the defect this line keeps out: no band is null, never Short.
+        val slendernessClass: SlendernessClass? = when {
+            !slendernessFormed -> null
+            // 6-4-1 (ج) takes the member out of Tables 6-7 and 6-8, so there is no band to give it: Short would be a
+            // position on a scale that was never applied, and the mildest-looking one. The page prints the clause and the
+            // two numbers that prove the exemption instead. The frame pages already read an exempt member this way
+            // (FrameAnalysisScreen suppresses the band for it); this line is the column page catching up.
+            ecpLowAxial -> null
+            ecpCheck != null -> ecpCheck.slendernessClass
             slenderness > slendernessLimit -> SlendernessClass.Slender
             else -> SlendernessClass.Short
         }
-        val isSlender = !slendernessRefused && slendernessClass != SlendernessClass.Short
+        // The second-order pass and the magnifier are driven by this, so it is read off the band and nothing else.
+        // Slender or NotPermitted is slender; Short is not; and no band is not either, which is the answer the old
+        // `!= Short` gave for both no-band states (a refused row, and 6-4-1 (ج)), so no input changes behaviour here.
+        val isSlender = slendernessClass == SlendernessClass.Slender ||
+            slendernessClass == SlendernessClass.NotPermitted
         // One statement of where He came from, used by the warnings and by the page's basis line.
         val heBasis = when {
             domainCode != DesignCode.ECP -> ""
@@ -1839,7 +1880,7 @@ class CalculatorEngine @Inject constructor(
             }
             if (slendernessRefused) add("Not designed: the " + slendernessMissingKeys.joinToString(" and ") { if (it == ColumnSlendernessInputs.KEY_BRACING) "bracing condition (braced / unbraced)" else "end condition (fixed / pinned at each end)" } + " was not entered. ECP 203-2025 6-4-5 needs both to form He, and He decides whether a second-order moment exists, so no slenderness, no second-order moment and no verdict are reported for this column. Nothing is assumed in their place.")
             if (inclined) add("Inclined column: theta = ${"%.2f".format(inclinationDeg)} deg from vertical, leaning ${if (leanAgainstH) "against" else "with"} the horizontal direction. ECP 203-2025 6-4-5 defines Ho between the restraining members of a VERTICAL column and does not define it for an inclined axis, so the member length is taken along the axis: ${"%.1f".format(memberLengthMm)} mm against ${"%.1f".format(clearHeight)} mm for the same vertical clear height, ${"%.1f".format(memberLengthMm - clearHeight)} mm longer. The entered axial force is vertical, so the design force is N = Nv cos(theta) = ${"%.1f".format(axialOnAxisKn)} kN and the vertical load alone puts V = Nv sin(theta) = ${"%.1f".format(abs(shearOnAxisKn))} kN of shear on the section.")
-            if (ecpLowAxial) add("ECP 203-2025 6-4-1 (ج): Pu = ${"%.0f".format(puDesign)} kN does not exceed 0.04 fcu Ac = ${"%.0f".format(0.04 * fcu * grossArea / 1000.0)} kN, so Tables 6-7 and 6-8 do not apply to this column and no slenderness effect is added. λ = ${"%.1f".format(slenderness)} is shown for information only.")
+            if (ecpLowAxial) add("ECP 203-2025 6-4-1 (ج): Pu = ${"%.0f".format(puDesign)} kN does not exceed 0.04 fcu Ac = ${"%.0f".format(0.04 * fcu * grossArea / 1000.0)} kN, so Tables 6-7 and 6-8 do not apply to this column and no slenderness effect is added." + if (slendernessFormed) " λ = ${"%.1f".format(slenderness)} is shown for information only." else "")
             if (!withinEcpMaxSlenderness) add("FAIL: slenderness λ = ${"%.1f".format(slenderness)} exceeds the Table 6-8 upper limit of ${"%.0f".format(ecpMaxSlenderness)} for a ${if (bracedAssumed) "braced" else "unbraced"} ${if (isCircular) "circular" else "rectangular"} column (ECP 203-2025 6-4-5). Above that limit the code gives no method for the column, so it is not permitted. Not applied here: the 6-4-5-b relaxation to Table 6-9-a, which needs primary moments from external loads, an e/t not above 0.05 and an ultimate load not above the tabulated Pu,applied/Pu ratio. Increase the section.")
             if (manualBars != null) add("Entered bars (${manualBars} \u00D8${preferredDiameter}) are used for every check; ties (\u00D8${"%.0f".format(res.tiesDiameter)} @ ${"%.0f".format(res.tiesSpacing ?: 0.0)} mm) are sized from the entered bar diameter.")
             // Plain statement of the sourced limit and of what the page did: no "NOT ASSESSED" wording, no instruction.
@@ -1933,11 +1974,12 @@ class CalculatorEngine @Inject constructor(
             appliedAxial = puDesign,
             mxCapacity = mxCapacity,
             myCapacity = myCapacity,
-            slenderness = slenderness,
+            slenderness = if (slendernessFormed) slenderness else null,
             isSlender = isSlender,
             slendernessAssessed = slendernessAssessed,
             slendernessNotAssessedInputs = ColumnSlendernessInputs.encode(slendernessMissingKeys),
             slendernessClass = slendernessClass,
+            slendernessExempt = if (ecpLowAxial) SlendernessExemption(puDesign, 0.04 * fcu * grossArea / 1000.0) else null,
             slendernessEffectiveLengthMm = effectiveLengthMm,
             inclinationDeg = inclinationDeg,
             axisLengthMm = if (inclined) memberLengthMm else 0.0,
@@ -1994,7 +2036,8 @@ class CalculatorEngine @Inject constructor(
                 momentMagnifier, axialCapacity, reinforcementPercent,
                 slendernessAssessed, effectiveLengthMm, if (isCircular) width else min(width, depth),
                 ecpMaxSlenderness, slendernessClass,
-                slendernessRefused, slendernessRefusalReason
+                slendernessRefused, slendernessRefusalReason,
+                slendernessExempt = ecpLowAxial, slendernessFormed = slendernessFormed
             )
         )
     }
@@ -2132,20 +2175,46 @@ class CalculatorEngine @Inject constructor(
         // and the sentence it prints are formed once, in designColumn, and this function only reports them.
         slendernessAssessed: Boolean = true, heMm: Double = 0.0, tMm: Double = 0.0,
         maxLimit: Double = 0.0, band: SlendernessClass? = null,
-        slendernessRefused: Boolean = false, slendernessRefusalReason: String? = null
+        slendernessRefused: Boolean = false, slendernessRefusalReason: String? = null,
+        // The two states that leave no band on an ECP member, passed in rather than recomputed here: 6-4-1 (ج) exempts
+        // the member from Tables 6-7 and 6-8, and a zero side, effective length or clear height forms no ratio at all.
+        // Both must print their own sentence: "Short column: at or below the Table 6-7 limit" is a claim about a limit
+        // that was never applied, and it is the sentence the sheet used to print for both.
+        slendernessExempt: Boolean = false, slendernessFormed: Boolean = true
     ): List<CalculationStep> {
-        val ref = when (code) {   // edition text follows the selected code (DesignCode.version), not a hardcoded year
-            DesignCode.ECP -> "${code.version} §4-2"
+        // One reference per step. A single canned "§4-2" sat under all five, and on the slenderness step it contradicted
+        // the sentence printed two lines above it, which names 6-4-4, Eq 6-33 / 6-34 and 6-4-5-1. Each clause below is
+        // the one this engine already cites where that step's number is computed: Eq 3-1 for the load combination (the
+        // same Eq 3-1 the load-combination row prints), 4-2-1-3 Eq 4-12-a for the axial capacity and for the eccentricity
+        // it is applied at, 6-4-7 for the longitudinal steel limits and the bar arrangement, and 6-4-4 / 6-4-5 for the
+        // slenderness. None of them is a new reading of the print.
+        //
+        // The edition text follows the selected code (DesignCode.version), never a hardcoded year.
+        //
+        // ACI and SBC keep one reference for the block. Their column clauses have not been read here, and a per-step split
+        // invented for them would put five unchecked numbers where one stood.
+        val blockRef = when (code) {
+            DesignCode.ECP -> ""
             DesignCode.ACI -> "${code.version} §22.4"
             DesignCode.SBC -> "${code.version} §6.6.4"
         }
+        fun stepRef(ecpClause: String) = if (code == DesignCode.ECP) "${code.version} $ecpClause" else blockRef
         val mResultant = sqrt(mx * mx + my * my)
         val eMm = if (puDesign > 0) mResultant / puDesign * 1000.0 else 0.0
         // ECP reports the classifier's band; ACI / SBC compare lambda against their own 22.
-        val slender = if (code == DesignCode.ECP && band != null) band != SlendernessClass.Short
-                      else slenderness > slendernessLimit
+        val slender = when {
+            // Neither state has a band, so neither may be called slender or short: nothing was compared.
+            slendernessExempt || !slendernessFormed -> false
+            code == DesignCode.ECP && band != null -> band != SlendernessClass.Short
+            else -> slenderness > slendernessLimit
+        }
+        // The expression the number came from, not a paraphrase of it. Eq [4-12-a] (4-2-1-3)
+        // reads Pu = 0.35 fcu (Ac - Asc) + 0.67 fy Asc, with fy not above 420 N/mm2. The line used to read
+        // "0.8·(0.67fcu/γc·Ac + fy/γs·As)", which is a different set of constants (0.8 x 0.67 / 1.5 = 0.357, not 0.35,
+        // and fy/1.15 rather than 0.67 fy), so an engineer checking the capacity by hand got a different answer from the
+        // one printed beside it.
         val axialFormula = when (code) {
-            DesignCode.ECP -> "Pu = 0.8·(0.67fcu/γc·Ac + fy/γs·As)"
+            DesignCode.ECP -> "Pu = 0.35·fcu·(Ac - Asc) + 0.67·fy·Asc, fy not above 420 N/mm² (Eq 4-12-a)"
             DesignCode.ACI -> "φPn = 0.65·0.80·(0.85f'c·Ac + fy·As)"
             DesignCode.SBC -> "φPn = 0.65·0.80·(0.85f'c·Ac + fy·As)"
         }
@@ -2156,21 +2225,21 @@ class CalculatorEngine @Inject constructor(
                 formula = "Pu = Pu,applied + γD·self-weight",
                 formulaWithValues = "Pu = ${"%.0f".format(pu)} + ${"%.2f".format(deadFactor)}×${"%.2f".format(selfWeightKn)} = ${"%.0f".format(puDesign)} kN, Mux = ${"%.1f".format(mx)} kN·m, Muy = ${"%.1f".format(my)} kN·m",
                 result = "Pu = ${"%.0f".format(puDesign)} kN, Mu = ${"%.1f".format(mResultant)} kN·m", unit = "kN·m",
-                codeReference = ref, status = StepStatus.CALCULATION
+                codeReference = stepRef("Eq 3-1"), status = StepStatus.CALCULATION
             ),
             CalculationStep(
                 stepNumber = 2, title = "Eccentricity", subtitle = "e = Mu / Pu",
                 formula = "e = Mu / Pu",
                 formulaWithValues = "e = ${"%.1f".format(mResultant)} / ${"%.0f".format(puDesign)} = ${"%.0f".format(eMm)} mm",
                 result = "${"%.0f".format(eMm)} mm", unit = "mm",
-                codeReference = ref, status = StepStatus.CALCULATION
+                codeReference = stepRef("4-2-1-3, Eq 4-12-a (the axial capacity is applied while e <= max(0.05t, 20 mm))"), status = StepStatus.CALCULATION
             ),
             CalculationStep(
                 stepNumber = 3, title = "Reinforcement", subtitle = "Required vs provided",
                 formula = "As,req → As,prov (ρ = As/Ag)",
                 formulaWithValues = "As,req = ${"%.0f".format(res.astRequired)} mm², As,prov = ${"%.0f".format(res.astProvided)} mm², ρ = ${"%.2f".format(reinforcementPercent)}%",
                 result = "${res.numberOfBars}Ø${res.barDiameter.toInt()}", unit = "mm²",
-                codeReference = ref, status = if (res.isSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL,
+                codeReference = stepRef("6-4-7 (longitudinal steel limits and bar arrangement)"), status = if (res.isSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL,
                 isPass = res.isSafe
             ),
             CalculationStep(
@@ -2178,7 +2247,7 @@ class CalculatorEngine @Inject constructor(
                 formula = axialFormula,
                 formulaWithValues = "Ag = ${"%.0f".format(if (code == DesignCode.ECP) width * depth else width * depth)} mm², As = ${"%.0f".format(res.astProvided)} mm²",
                 result = "φPn = ${"%.0f".format(axialCapacity)} kN · Pu = ${"%.0f".format(puDesign)} kN", unit = "kN",
-                codeReference = ref,
+                codeReference = stepRef("4-2-1-3, Eq 4-12-a"),
                 status = if (axialCapacity >= puDesign) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL,
                 isPass = axialCapacity >= puDesign
             ),
@@ -2192,24 +2261,31 @@ class CalculatorEngine @Inject constructor(
                     code != DesignCode.ECP ->
                         "λ = ${"%.1f".format(slenderness)} vs ${"%.0f".format(slendernessLimit)}; δ = ${if (momentMagnifier.isFinite()) "%.2f".format(momentMagnifier) else "none (Pu ≥ Pcr, unstable)"}"
                     slendernessRefused -> slendernessRefusalReason!!
+                    !slendernessFormed ->
+                        "no ratio was formed: the section side, the effective length or the clear height is zero, so there is nothing to divide"
                     else ->
                         "λ = He/t = ${"%.0f".format(heMm)}/${"%.0f".format(tMm)} = ${"%.1f".format(slenderness)} vs Table 6-7 ${"%.0f".format(slendernessLimit)}; Table 6-8 ceiling ${"%.0f".format(maxLimit)}; δ = ${if (momentMagnifier.isFinite()) "%.2f".format(momentMagnifier) else "none"}"
                 },
                 result = when {
                     slendernessRefused -> "Not designed: no slenderness, no second-order moment and no verdict for this column"
+                    slendernessExempt -> "Not classified: ECP 203-2025 6-4-1 (ج) takes this column out of Tables 6-7 and 6-8 because its axial load does not exceed 0.04 fcu Ac, so no band applies and no slenderness effect is added"
+                    !slendernessFormed -> "Not formed: the section and the clear height do not give a slenderness ratio, so there is no band to report"
                     code != DesignCode.ECP -> if (!slender) "Short column" else if (momentMagnifier.isFinite()) "Slender — second-order effects applied (δ=${"%.2f".format(momentMagnifier)})" else "Slender — UNSTABLE, no second-order result"
                     band == SlendernessClass.NotPermitted -> "Not permitted: above the Table 6-8 ceiling the code gives no method for the column"
                     band == SlendernessClass.Slender -> "Slender — additional moment Madd applied (6-4-5-2)"
                     else -> "Short column: at or below the Table 6-7 limit, slenderness effects are not computed"
                 },
-                unit = "", codeReference = ref,
+                unit = "", codeReference = stepRef("6-4-4 and 6-4-5 (He of Eq 6-33 / 6-34, 6-4-5-1; Madd of 6-4-5-2)"),
                 status = when {
                     !slendernessAssessed -> StepStatus.WARNING
+                    // Exempt and unformed are informational: neither compared anything, so neither may carry a pass.
+                    slendernessExempt || !slendernessFormed -> StepStatus.CALCULATION
                     code == DesignCode.ECP && band == SlendernessClass.NotPermitted -> StepStatus.CHECK_FAIL
                     slender -> StepStatus.WARNING
                     else -> StepStatus.CHECK_PASS
                 },
-                isPass = slendernessAssessed && !slender && band != SlendernessClass.NotPermitted
+                isPass = slendernessAssessed && !slendernessExempt && slendernessFormed && !slender &&
+                    band != SlendernessClass.NotPermitted
             )
         )
     }

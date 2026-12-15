@@ -676,24 +676,14 @@ class ColumnViewModel @Inject constructor(
                 val fcuVal = snap.fcu
                 val fyVal = snap.fy
 
-                // Generate drawing for PDF
-                // Use captured Compose drawing bitmap if available, otherwise fallback to PdfDrawingGenerator
-                val isSpiralTies = res.stirrups.description.contains("SPIRAL", ignoreCase = true)
-                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing(context)) ?: pendingDrawingBitmap ?: try {
-                    PdfDrawingGenerator.generateColumnDrawing(
-                        columnWidth = res.width,
-                        columnDepth = res.depth,
-                        columnHeight = h * 1000.0,
-                        numBars = res.reinforcement.numBars,
-                        barDia = res.reinforcement.diameter.toDouble(),
-                        tieDia = res.stirrups.diameter.toDouble(),
-                        tieSpacing = res.stirrups.spacing,
-                        cover = com.civileg.app.domain.calculations.column.ColumnCover.of(res),
-                        isSpiral = isSpiralTies,
-                        spiralPitch = if (isSpiralTies) res.stirrups.spacing else 0.0,
-                        sectionType = if (snap.isCircular) "Circular" else "Rectangular"
-                    )
-                } catch (e: Exception) { e.printStackTrace(); null }
+                // The drawing, or the reason there is none.
+                // A page whose drawing cannot be rendered does not get a picture of the phone in its place: a capture
+                // of the screen carries the app's own buttons and is not a drawing, so an export that attached one
+                // was claiming a drawing it did not have. The failure is named in the report instead.
+                val render = com.civileg.app.utils.DxfBitmapRenderer.renderOrReason(buildDxfDrawing(context))
+                val drawingBitmap = (render as? com.civileg.app.utils.DxfBitmapRenderer.RenderResult.Ok)?.bitmap
+                val drawingFailure = (render as? com.civileg.app.utils.DxfBitmapRenderer.RenderResult.Failed)?.reason
+                    ?.let { "The drawing could not be produced for this export: $it. No drawing is attached, and no picture of the screen is printed in its place." }
                 pendingDrawingBitmap = null  // consume after use
 
                 val codeName = when(snap.designCode) {
@@ -746,6 +736,24 @@ class ColumnViewModel @Inject constructor(
                         "${String.format("%.1f", res.shearOnAxisKn)} kN - designed to ECP 203/2025 4-2-2-1: q_u = ${String.format("%.2f", d.qU)} N/mm\u00B2, q_cu = ${String.format("%.2f", d.qCu)} N/mm\u00B2 (Eq [4-30] with the axial factor \u03b4c = ${String.format("%.3f", d.deltaC)} of [4-31]), q_su = ${String.format("%.2f", d.qSu)} N/mm\u00B2, A_st/s = ${String.format("%.3f", d.requiredSteelPerSpacingMm2PerMm)} mm\u00B2/mm, $verdict"
                     }
                 }
+                // No band word and no Yes/No when no ratio was formed. The ratio row below already says which input is
+                // missing, and a "Short" or a "No" under it would be the verdict a reader takes away from the table.
+                // An old saved result that carries no band keeps its own honest line: it was not recorded, which is not
+                // a verdict either.
+                // 6-4-1 (ج) is not a band: the member is outside Tables 6-7 and 6-8, so the row prints the clause and the
+                // two numbers that prove it. A reader can check those; "not applicable" alone would be a shrug.
+                val exempt = res.slendernessExempt
+                val bandWord: String? = when {
+                    res.slenderness == null -> null
+                    exempt != null -> "not applicable - 6-4-1 (ج): Pu = " +
+                        String.format("%.0f", exempt.puKn) + " kN does not exceed 0.04 fcu Ac = " +
+                        String.format("%.0f", exempt.limitKn) + " kN"
+                    res.slendernessClass != null -> res.slendernessClass.name
+                    else -> "not recorded (saved before the band existed)"
+                }
+                // No Yes/No for an exempt member either: nothing was checked, so there is no slenderness verdict to give.
+                val slenderWord: String? =
+                    if (res.slenderness == null || exempt != null) null else if (res.isSlender) "Yes" else "No"
                 val resultsMap = mutableMapOf(
                     "Status" to out.status.label,
                     "Axial Capacity" to out.axialCapacityText,
@@ -754,17 +762,14 @@ class ColumnViewModel @Inject constructor(
                     // A refused slenderness prints no lambda: a zero here reads as a computed value, and "(checked as
                     // braced)" claims a basis the engine does not use. The row names the missing input instead, the same
                     // way the slenderness row on the page does.
-                    "Slenderness Ratio" to if (res.slendernessAssessed) String.format("%.1f", res.slenderness)
-                        else "not computed: " + slendernessMissingWords(res),
-                    "Slenderness Class" to when {
-                        res.slendernessClass != null -> res.slendernessClass.name
-                        else -> "not recorded (saved before the band existed)"
-                    },
-                    "Is Slender" to when {
-                        !res.slendernessAssessed -> "not determined: the slenderness was not checked"
-                        res.isSlender -> "Yes"
-                        else -> "No"
-                    },
+                    "Slenderness Ratio" to (res.slenderness?.let { String.format("%.1f", it) }
+                        ?: ("not computed: " + slendernessMissingWords(res).ifBlank {
+                            "the section and the clear height do not form a slenderness ratio"
+                        })),
+                    // Both rows are removed below when no ratio was formed. A class word or a Yes/No beside "not
+                    // computed" is a verdict on a check that never ran, which is what this table used to print.
+                    "Slenderness Class" to (bandWord ?: ""),
+                    "Is Slender" to (slenderWord ?: ""),
                     "Inclination from vertical" to if (res.inclinationDeg > 0.0) "${String.format("%.2f", res.inclinationDeg)} deg" else "0 (vertical column)",
                     "Member length along the axis" to if (res.inclinationDeg > 0.0) "${String.format("%.1f", res.axisLengthMm)} mm" else "not applicable (vertical)",
                     "Shear on the section from the vertical load" to shearDesignRow,
@@ -773,6 +778,8 @@ class ColumnViewModel @Inject constructor(
                     "Steel Weight (net)" to out.steelWeightText,
                     "Bar Bending Schedule" to out.bbsStatusText
                 )
+                if (bandWord == null) resultsMap.remove("Slenderness Class")
+                if (slenderWord == null) resultsMap.remove("Is Slender")
                 
                 if (res.stirrups.zones.isNotEmpty()) {
                     res.stirrups.zones.forEachIndexed { i, zone ->
@@ -834,7 +841,8 @@ class ColumnViewModel @Inject constructor(
                     titleAr = "Column Design Report - ${res.columnType}",
                     // The validator's findings, in English, in the section the screen's card mirrors:
                     // contradictions first, then the warnings, each with the basis the card prints.
-                    designWarnings = ValidationNotes.of(_uiState.value.validationReport).english(),
+                    designWarnings = ValidationNotes.of(_uiState.value.validationReport).english() +
+                        listOfNotNull(drawingFailure),
 
                     titleEn = "Column Design Report - ${res.columnType}",
                     subtitle = "Code: $codeName    ${res.width}x${res.depth}mm, H=${h}m",
