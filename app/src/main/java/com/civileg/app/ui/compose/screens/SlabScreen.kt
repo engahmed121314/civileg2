@@ -449,8 +449,10 @@ fun SlabScreen(
                         viewModel.clearResult() // never leave a stale result on screen
                         val groups = buildSet {
                             when (selectedType) {
-                                CalculatorEngine.SlabType.FLAT -> { add("flat"); add("openings") }
-                                CalculatorEngine.SlabType.POST_TENSION -> { add("pt"); add("openings") }
+                                // FLAT and POST_TENSION have no branches here: the type selector offers only the types
+                                // this engine designs, and CalculatorEngine refuses both by name, pointing at the page
+                                // that does design them. The groups these two lines switched on ("flat", "pt",
+                                // "openings") are registered by no validation rule, so they validated nothing.
                                 CalculatorEngine.SlabType.HOLLOW_BLOCK -> add("rib")
                                 CalculatorEngine.SlabType.WAFFLE -> { add("rib"); add("waffle") }
                                 else -> {}
