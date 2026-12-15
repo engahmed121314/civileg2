@@ -215,11 +215,11 @@ class ECPFlatSlab : FlatSlabDesign {
             applicable = false
             notApplicableReasons.add(fsT("الحمل الحي > 2 × الحمل الميت", "live load > 2 x dead load"))
             notApplicableReasonsEn.add("live load > 2 x dead load")
-            warn(warnList, "الطريقة التجريبية غير قابلة للتطبيق: الحمل الحي > 2 × الحمل الميت (6-2-5-5-a).", "Empirical method not applicable: live load > 2 x dead load (6-2-5-5-a).")
+            warn(warnList, "الطريقة التجريبية غير قابلة للتطبيق: الحمل الحي > 2 × الحمل الميت (\u200e6-2-5-5-a\u200e).", "Empirical method not applicable: live load > 2 x dead load (6-2-5-5-a).")
         }
-        codeNotes.add(fsT("تتطلب قابلية التطبيق أيضًا ٣ صفوف من الألواح على الأقل وبحورًا متجاورة لا تختلف عن 10 % (6-2-5-5-a)؛ ليست مدخلًا، وتُفترض محققة من المستخدم", "Applicability also needs >= 3 rows of panels and adjacent spans within 10 % (6-2-5-5-a); not an input, assumed by the user"))
+        codeNotes.add(fsT("تتطلب قابلية التطبيق أيضًا ٣ صفوف من الألواح على الأقل وبحورًا متجاورة لا تختلف عن 10 % (\u200e6-2-5-5-a\u200e)؛ ليست مدخلًا، وتُفترض محققة من المستخدم", "Applicability also needs >= 3 rows of panels and adjacent spans within 10 % (6-2-5-5-a); not an input, assumed by the user"))
         if (input.designMethod == DesignMethod.EFM) {
-            warn(warnList, "طريقة الإطار المكافئ (Table 6-4) غير مُنفَّذة: النتائج بالطريقة التجريبية (6-2-5-5).", "Equivalent-frame method (Table 6-4) is not implemented: results use the empirical method (6-2-5-5).")
+            warn(warnList, "طريقة الإطار المكافئ (Table 6-4) غير مُنفَّذة: النتائج بالطريقة التجريبية (\u200e6-2-5-5\u200e).", "Equivalent-frame method (Table 6-4) is not implemented: results use the empirical method (6-2-5-5).")
         }
         if (input.panelType == PanelType.EDGE) {
             codeNotes.add(fsT("لوح طرفي: اتجاه اللوح ليس مدخلًا، لذلك تؤخذ الحصة الأكبر من Table 6-5 بين البحر الخارجي والبحر الداخلي عند كل موضع (غلاف)؛ بلا كمرة حافة (النوع a)", "Edge panel: orientation is not an input, so the larger of exterior-bay and interior-bay Table 6-5 shares is used per location (envelope); no edge beam assumed (type a)"))
@@ -238,7 +238,7 @@ class ECPFlatSlab : FlatSlabDesign {
             input.dropThickness >= input.slabThickness / 4.0 &&
             input.dropSizeX <= lMin / 2.0 + 1e-6 && input.dropSizeY <= lMin / 2.0 + 1e-6
         if (input.dropThickness > 0 && !dropOk) {
-            warn(warnList, "لوحة السقوط لا تحقق 6-2-5-2-d: السماكة أسفل البلاطة >= t/4، والامتداد >= L/6 على كل جانب و<= L/4 من البحر الأصغر (أو الامتداد غير مُدخَل). تُهمَل لوحة السقوط في الانحناء.", "Drop panel does not meet 6-2-5-2-d: thickness below slab >= t/4, extent >= L/6 each side and <= L/4 of the smaller span (or extent not given). Drop is ignored for flexure.")
+            warn(warnList, "لوحة السقوط لا تحقق \u200e6-2-5-2-d\u200e: السماكة أسفل البلاطة >= t/4، والامتداد >= L/6 على كل جانب و<= L/4 من البحر الأصغر (أو الامتداد غير مُدخَل). تُهمَل لوحة السقوط في الانحناء.", "Drop panel does not meet 6-2-5-2-d: thickness below slab >= t/4, extent >= L/6 each side and <= L/4 of the smaller span (or extent not given). Drop is ignored for flexure.")
         }
         val dNeg = if (dropOk) dSlab + input.dropThickness else dSlab
         val dPos = dSlab
@@ -348,7 +348,7 @@ class ECPFlatSlab : FlatSlabDesign {
             slabThicknessMm = input.slabThickness, spanMm = max(input.lx, input.ly)
         )
         codeNotes.add(String.format(
-            fsT("ECP 203-2025 6-2-5-7-2: لا يُطبَّق الاستغناء عن اشتراطات البند 6-2-5-7 الخاصة بنقل العزوم السالبة (%s)؛ يُستخدم معامل لامركزية قوى القص β = %.2f من Eq 6-25",
+            fsT("ECP 203-2025 6-2-5-7-2: لا يُطبَّق الاستغناء عن اشتراطات البند \u200e6-2-5-7\u200e الخاصة بنقل العزوم السالبة (%s)؛ يُستخدم معامل لامركزية قوى القص β = %.2f من Eq 6-25",
                 "ECP 203-2025 6-2-5-7-2: moment-transfer waiver not taken (%s); beta = %.2f from Eq 6-25 is used"),
             fsT(waiver.basisAr, waiver.basis), betaM))
         val Vu = q * betaM
@@ -389,14 +389,14 @@ class ECPFlatSlab : FlatSlabDesign {
         // outer section is never formed, and there the reader would otherwise be told the 60-row cap did it.
         if (studsDesigned && studZoneCeiling.pastCap && boundsUnsatisfiable) {
             codeNotes.add(String.format(
-                fsT("امتداد منطقة المسامير (ECP 203-2025 البند 4-2-2-3/6): الحد الأدنى المطبوع L_larger/6 = %.0f mm من محاور الأعمدة هو الحاكم، والمنطقة تمتد %.0f mm منه؛ الحد الأقصى المطبوع L_shorter/4 = %.0f mm لا يمكن تحقيقه عند نسبة الأبعاد L_larger/L_shorter = %.2f، فيُطبَّق الحد الأدنى كما هو مطبوع ويُبيَّن عدم تحقيق الحد الأقصى، ولا تُرفض اللوحة بسبب الامتداد",
+                fsT("امتداد منطقة المسامير (ECP 203-2025 البند \u200e4-2-2-3\u200e/6): الحد الأدنى المطبوع L_larger/6 = %.0f mm من محاور الأعمدة هو الحاكم، والمنطقة تمتد %.0f mm منه؛ الحد الأقصى المطبوع L_shorter/4 = %.0f mm لا يمكن تحقيقه عند نسبة الأبعاد L_larger/L_shorter = %.2f، فيُطبَّق الحد الأدنى كما هو مطبوع ويُبيَّن عدم تحقيق الحد الأقصى، ولا تُرفض اللوحة بسبب الامتداد",
                     "Stud-zone extent (ECP 203-2025 4-2-2-3 item 6): the printed minimum L_larger/6 = %.0f mm from the column axes governs and the zone reaches %.0f mm from them; the printed maximum L_shorter/4 = %.0f mm cannot be met at the aspect ratio L_larger/L_shorter = %.2f, so the minimum is applied as printed, the maximum is reported as unmet, and the panel is not refused on the extent"),
                 max(input.lx, input.ly) / 6.0, studZoneCeiling.neededMm,
                 studZoneCeiling.capMm, max(input.lx, input.ly) / min(input.lx, input.ly)))
         }
         if (studZonePastCeiling) {
             codeNotes.add(String.format(
-                fsT("حد امتداد منطقة المسامير (ECP 203-2025 البند 4-2-2-3/6): الامتداد المطلوب %.0f mm من محور العمود يتجاوز ربع البحر الأقصر، %.0f mm من %.0f mm، والعدد لا يُقصّ إلى الحد: زِد سماكة البلاطة أو أبعاد العمود أو أضف لوحة سقوط",
+                fsT("حد امتداد منطقة المسامير (ECP 203-2025 البند \u200e4-2-2-3\u200e/6): الامتداد المطلوب %.0f mm من محور العمود يتجاوز ربع البحر الأقصر، %.0f mm من %.0f mm، والعدد لا يُقصّ إلى الحد: زِد سماكة البلاطة أو أبعاد العمود أو أضف لوحة سقوط",
                     "Stud-zone extent cap (ECP 203-2025 4-2-2-3 item 6): the zone needs %.0f mm from the column axis, past the quarter of the shorter span, %.0f mm of %.0f mm; the rows are not trimmed to the cap, so increase the slab thickness, enlarge the column, or add a drop panel"),
                 studZoneCeiling.neededMm, studZoneCeiling.capMm, studZoneCeiling.shortSpanMm))
         }
@@ -412,7 +412,7 @@ class ECPFlatSlab : FlatSlabDesign {
                 safetyChecks.add(SafetyCheckItem("Punching d/2 beyond the studs (Eq 4-46)", punchingResult.vu, outerVc, "kN", outerSectionPassed && !studZonePastCeiling))
                 val outerStatus = when {
                     studZonePastCeiling -> fsT(
-                        "مرفوض (حد الربع في البند 4-2-2-3/6، والأرقام في الملاحظة أعلاه)",
+                        "مرفوض (حد الربع في البند \u200e4-2-2-3\u200e/6، والأرقام في الملاحظة أعلاه)",
                         "REFUSED (quarter-span cap, 4-2-2-3 item 6; the numbers are in the note above)")
                     outerSectionPassed -> "OK"
                     studRowsCapped -> String.format(
@@ -422,7 +422,7 @@ class ECPFlatSlab : FlatSlabDesign {
                     else -> fsT("FAIL (زِد عدد صفوف المسامير أو سماكة البلاطة)", "FAIL (increase the stud rows or the slab thickness)")
                 }
                 codeNotes.add(String.format(
-                    fsT("المقطع الخارجي على d/2 بعد منطقة التسليح (4-2-2-3 البند 3-b، Fig 4-14): bo = %.0f mm، السعة = %.1f kN مقابل Vu = %.1f kN -> %s",
+                    fsT("المقطع الخارجي على d/2 بعد منطقة التسليح (\u200e4-2-2-3\u200e البند 3-b، Fig 4-14): bo = %.0f mm، السعة = %.1f kN مقابل Vu = %.1f kN -> %s",
                         "Outer section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14): bo = %.0f mm, capacity = %.1f kN against Vu = %.1f kN -> %s"),
                     outerBo, outerVc, punchingResult.vu, outerStatus))
             }
@@ -444,7 +444,7 @@ class ECPFlatSlab : FlatSlabDesign {
             if (minReach > maxReach) {
                 // The two printed limits cannot both hold. Neither is preferred: the row names both and the extension.
                 warnFmt(warnList,
-                    "حدود امتداد مسامير القص في 4-2-2-3 البند 6 متعارضة: الحد الأدنى L/6 للباكية الأكبر من محور العمود = %.0f mm أكبر من الحد الأقصى L/4 للباكية الأقصر = %.0f mm؛ لا يُفضَّل أحدهما على الآخر، والامتداد المنفذ %.0f mm من المحور",
+                    "حدود امتداد مسامير القص في \u200e4-2-2-3\u200e البند 6 متعارضة: الحد الأدنى L/6 للباكية الأكبر من محور العمود = %.0f mm أكبر من الحد الأقصى L/4 للباكية الأقصر = %.0f mm؛ لا يُفضَّل أحدهما على الآخر، والامتداد المنفذ %.0f mm من المحور",
                     "The stud extension limits of 4-2-2-3 item 6 conflict: the minimum, L/6 of the larger bay from the column axis = %.0f mm, exceeds the maximum, L/4 of the shorter bay = %.0f mm; neither is preferred, and the extension provided is %.0f mm from the axis",
                     minReach, maxReach, studReach)
             } else if (studReach > maxReach) {
@@ -458,10 +458,10 @@ class ECPFlatSlab : FlatSlabDesign {
                     " The extension is %.0f mm from the column axis; the minimum is L/6 of the larger bay = %.0f mm and the maximum is L/4 of the shorter bay = %.0f mm (4-2-2-3 item 6)."),
                 studReach, minReach, maxReach)
             val rowsNote = if (studRowsCapped)
-                fsT("صفوف المسامير: %d بمسافة %.0f mm، عند الحد الأقصى لعدد الصفوف، والمقطع على d/2 بعدها لا تقاومه الخرسانة وحدها (4-2-2-3 البند 3-b، Eq 4-46). %s%s%s",
+                fsT("صفوف المسامير: %d بمسافة %.0f mm، عند الحد الأقصى لعدد الصفوف، والمقطع على d/2 بعدها لا تقاومه الخرسانة وحدها (\u200e4-2-2-3\u200e البند 3-b، Eq 4-46). %s%s%s",
                     "Stud rows: %d at %.0f mm, at the row limit; concrete alone does not resist at the section d/2 beyond it (4-2-2-3 item 3-b, Eq 4-46). %s%s%s")
             else
-                fsT("صفوف المسامير: %d بمسافة %.0f mm، بحيث تقاوم الخرسانة وحدها عند المقطع على d/2 بعد منطقة التسليح (4-2-2-3 البند 3-b، Eq 4-46). %s%s%s",
+                fsT("صفوف المسامير: %d بمسافة %.0f mm، بحيث تقاوم الخرسانة وحدها عند المقطع على d/2 بعد منطقة التسليح (\u200e4-2-2-3\u200e البند 3-b، Eq 4-46). %s%s%s",
                     "Stud rows: %d at %.0f mm, so concrete alone resists at the section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Eq 4-46). %s%s%s")
             codeNotes.add(String.format(rowsNote, punchingResult.studRows, punchingResult.studSpacing, positionNote, offsetNote, reachNote))
         } else {
@@ -497,7 +497,7 @@ class ECPFlatSlab : FlatSlabDesign {
                 punchingResult.studDia.toInt(), punchingResult.studSpacing, punchingResult.studRows, punchingResult.vsProvided))
         }
 
-        codeNotes.add(fsT("تسليح رأس العمود (6-2-5-9) والفتحات (6-2-5-10) غير مشمولة في هذا الحساب", "Column-head reinforcement (6-2-5-9) and openings (6-2-5-10) are not covered by this calculation"))
+        codeNotes.add(fsT("تسليح رأس العمود (\u200e6-2-5-9\u200e) والفتحات (\u200e6-2-5-10\u200e) غير مشمولة في هذا الحساب", "Column-head reinforcement (6-2-5-9) and openings (6-2-5-10) are not covered by this calculation"))
 
         // ── 10. Minimum thickness, Table 6-3 ──────────────────────
         val exteriorPanel = input.panelType != PanelType.INTERIOR
