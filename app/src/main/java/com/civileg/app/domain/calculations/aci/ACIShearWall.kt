@@ -254,12 +254,17 @@ class ACIShearWall : ShearWallDesign {
             compressionDepth = fr?.a ?: Double.NaN,
             neutralAxisDepth = fr?.c ?: Double.NaN,
             verticalReinforcement = vertRebar,
+            // The bars are the SBC function's own choice, so the basis it recorded is the basis to state. When the
+            // flexure could not run, the bars come from this engine's fallback and their basis is not known here:
+            // null, and the page says nothing rather than claim the minimum or a demand.
+            verticalBarsSizedFromDemand = fr?.verticalSizedFromDemand,
             boundaryElementType = null,
             boundaryElementReinforcement = null,
             shearCapacity = Double.NaN,
             concreteShearCapacity = Double.NaN,
             steelShearCapacity = Double.NaN,
             horizontalReinforcement = horzRebar,
+            horizontalBarsSizedFromDemand = aciShear.horizontalSizedFromDemand,
             // No slenderness is assessed here, so no pass is claimed and no ratio is reported.
             slendernessOk = false,
             slendernessRatio = Double.NaN,
