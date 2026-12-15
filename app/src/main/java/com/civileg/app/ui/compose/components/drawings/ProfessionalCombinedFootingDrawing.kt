@@ -48,6 +48,8 @@ fun ProfessionalCombinedFootingDrawing(
     viewMode: Int = 0,
     designCode: DesignCode = DesignCode.ECP,
     resultSummary: DrawingResultSummary? = null,
+    /** Why a row the drawing does not show is missing, printed under the table. A blank row reads as an omission. */
+    refusalNotes: List<String> = emptyList(),
     modifier: Modifier = Modifier
 ) {
     // ── InputGuard: validate key dimensions before drawing ─────────────────
@@ -432,14 +434,27 @@ fun ProfessionalCombinedFootingDrawing(
                 textColor = textColor,
                 textSize = cfg.tableTextSize
             )
+            // One note block under the table, starting below the rows that are drawn whichever rows those are: the top-row
+            // source statement and the sentences for the rows the design does not hold share it, so a design with no top
+            // row still prints its sentence where the table ends.
+            val noteStartY = tblTop + cfg.sectionLabelTextSize * 0.8f + tblHeadH + rows.size * tblRowH + cfg.tableTextSize * 1.6f
+            // wrap to the table width so the notes never run under the sheet block (about 0.52 em per character)
+            val maxChars = maxOf(12, (tblWidth / (cfg.tableTextSize * 0.52f)).toInt())
+            var noteY = noteStartY
             if (longTopCount > 0) {
                 // Source and bend statement for the top length (same text family as the PDF footnote and the DXF sheet).
-                val noteY = tblTop + cfg.sectionLabelTextSize * 0.8f + tblHeadH + rows.size * tblRowH + cfg.tableTextSize * 1.6f
-                // wrap to the table width so the notes never run under the sheet block (about 0.52 em per character)
-                val maxChars = maxOf(12, (tblWidth / (cfg.tableTextSize * 0.52f)).toInt())
                 val noteLines = wrapNote("\u2462 = cover to cover + one 90\u00b0 hook (12\u03c6, length after the +), no cut-off. Src: ECP 203 Table 4-7; the design reference. No bend arc; not for fabrication.", maxChars)
-                noteLines.forEachIndexed { i, line ->
-                    drawTextAnnotated(line, tblLeft, noteY + i * cfg.tableTextSize * 1.3f, textColor, cfg.tableTextSize)
+                noteLines.forEach { line ->
+                    drawTextAnnotated(line, tblLeft, noteY, textColor, cfg.tableTextSize)
+                    noteY += cfg.tableTextSize * 1.3f
+                }
+            }
+            // A row the design does not hold is stated here, under the table that would have carried it: the screen is
+            // read before the PDF, and a blank line reads as an omission rather than as a fact about the design.
+            refusalNotes.forEach { note ->
+                wrapNote(note, maxChars).forEach { line ->
+                    drawTextAnnotated(line, tblLeft, noteY, textColor, cfg.tableTextSize)
+                    noteY += cfg.tableTextSize * 1.3f
                 }
             }
         } // end reinforcement table

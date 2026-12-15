@@ -1544,7 +1544,14 @@ object ElementDxfDrawings {
         /** Column size across the footing width; > 0 (with widthMm and the counts) adds the plan view above the elevation. */
         columnDepthMm: Double = 0.0,
         /** Uniform soil pressure (kPa) under the elevation, as on screen; 0 = not drawn. */
-        soilPressureKpa: Double = 0.0
+        soilPressureKpa: Double = 0.0,
+        /**
+         * The sentence for each bar row the design does not hold, printed in the sheet's notes block.
+         *
+         * A sheet that prints marks 1 and 2 and no mark 3 reads as an omission, not as a design that carries no hogging
+         * steel. The strap footing's sheet already carries its top-row refusal this way (StrapFootingViewModel.kt:136-137).
+         */
+        refusalNotes: List<String> = emptyList()
     ): DxfDrawable = DxfDrawable { ex ->
         // Top bars: cover to cover + one 90 deg hook (CombinedTopBar: the design reference, ECP 203-2025 Table 4-7).
         val topStraight = com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(lengthMm, coverMm)
@@ -1646,6 +1653,8 @@ object ElementDxfDrawings {
                 markNotes += "CUT LENGTH INCLUDES THE BEND DEDUCTION; THE BEND ARC IS DRAWN AT THE BEND DIAMETER"
             }
         }
+        // A row the design does not hold is stated in the notes, beside the marks the sheet does print.
+        markNotes += refusalNotes
         ex.notes(
             title,
             if (hasCounts) sectionX + widthMm else lengthMm,
