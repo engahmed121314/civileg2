@@ -496,7 +496,7 @@ class PageArtifactTest {
             val beforeLines = beforeDump.lines().filter { it.isNotBlank() }.toSet()
             val before = k.screenTexts()
             k.tap(k.RN("frame_start_use") and hasClickAction() and hasAnyAncestor(startPanel(k)))
-            val responded = runCatching { k.waitTextChanged(before, 60000) }.isSuccess
+            val responded = runCatching { k.waitTextChanged(before, 60000) }.getOrDefault(false)
             val after = k.dump("05-after-input-change")
             val changed = after.lines().filter { it.isNotBlank() && it !in beforeLines }
             k.write("06-input-change.txt",
@@ -537,7 +537,7 @@ class PageArtifactTest {
                 if (targetFound) {
                     runCatching {
                         k.tap(target)
-                        responded = runCatching { k.waitTextChanged(before, 60000) }.isSuccess
+                        responded = runCatching { k.waitTextChanged(before, 60000) }.getOrDefault(false)
                     }
                 }
                 rule.waitForIdle()
@@ -1558,7 +1558,7 @@ class PageArtifactTest {
         val beforeDesign = k.screenTexts()
         if (design != null) {
             k.tap(design)
-            val moved = runCatching { k.waitTextChanged(beforeDesign, 120000) }.isSuccess
+            val moved = runCatching { k.waitTextChanged(beforeDesign, 120000) }.getOrDefault(false)
             if (!moved) {
                 k.failures += "DESIGN " + (s.design ?: s.designText) +
                     ": the page showed the same text after the design tap within 120s"
