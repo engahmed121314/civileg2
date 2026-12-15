@@ -309,7 +309,9 @@ fun WindLoadScreen(
                 val context = androidx.compose.ui.platform.LocalContext.current
 
                 AppButton(
-                    label = "تصدير تقرير PDF برو (3 قطاعات)",
+                    // Was a hardcoded Arabic literal: an English user saw Arabic on this button, and the count
+                    // the 11 December note removed was back in it. A resource, both locales, no count.
+                    label = stringResource(R.string.export_pdf_pro_report),
                     testTag = "wind_load_export_pdf",
                     onClick = { viewModel.exportToPdf(context) },
                     modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
@@ -317,6 +319,19 @@ fun WindLoadScreen(
                     contentOverride = onColorFor(MaterialTheme.colorScheme.tertiary),
                     fontWeight = FontWeight.Bold,
                     icon = Icons.Default.PictureAsPdf
+                )
+
+                // The drawing as geometry, the same control the other twelve pages carry. The PDF's drawing is a
+                // bitmap; this is the file a detailer can open and measure.
+                AppButton(
+                    label = stringResource(R.string.wind_load_export_dxf),
+                    testTag = "wind_load_export_dxf",
+                    onClick = { viewModel.exportToDxf(context) },
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                    containerOverride = MaterialTheme.colorScheme.secondary,
+                    contentOverride = onColorFor(MaterialTheme.colorScheme.secondary),
+                    fontWeight = FontWeight.Bold,
+                    icon = Icons.Default.Description
                 )
 
                 // Summary cards

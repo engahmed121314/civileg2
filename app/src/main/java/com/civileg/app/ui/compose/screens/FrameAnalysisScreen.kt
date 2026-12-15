@@ -169,6 +169,23 @@ fun FrameAnalysisScreen(
         errorMsg?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
     }
 
+    // A refused model edit, said in the page's own language: this screen holds the joints tab and the modeler tab, so
+    // both of the paths that can be refused are under this effect.
+    val modelNotice by viewModel.modelNotice.observeAsState()
+    val duplicateJointFmt = stringResource(R.string.frame_notice_duplicate_joint)
+    val zeroLengthMemberMsg = stringResource(R.string.frame_notice_zero_length_member)
+    LaunchedEffect(modelNotice) {
+        modelNotice?.let { notice ->
+            val text = when (notice) {
+                is FrameAnalysisViewModel.ModelNotice.DuplicateJoint ->
+                    String.format(java.util.Locale.ROOT, duplicateJointFmt, notice.existingId)
+                FrameAnalysisViewModel.ModelNotice.ZeroLengthMember -> zeroLengthMemberMsg
+            }
+            Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+            viewModel.clearModelNotice()
+        }
+    }
+
     /** The card for one member: its design result if the engine produced one, and the member itself either way. */
     fun memberCardFor(memberId: Int): FrameMemberCardModel? {
         val member = members.firstOrNull { it.id == memberId } ?: return null
@@ -1070,10 +1087,12 @@ internal fun NodesTab(
                             viewModel.setJointTransverseBeams(
                                 editingNode!!.id, editTransCount, editTransWidth.toDoubleOrNull() ?: 0.0
                             )
+                            showAddDialog = false
                         } else {
-                            viewModel.addNode(x, y, editSupport)
+                            // A joint at an occupied coordinate is refused by the model, which says why; the dialog
+                            // stays open so the typed numbers are not lost.
+                            if (viewModel.addNode(x, y, editSupport) != null) showAddDialog = false
                         }
-                        showAddDialog = false
                     }
                 )
             },
@@ -1460,6 +1479,9 @@ internal fun MembersTab(
                             val newMemberId = viewModel.addMember(
                                 nI, nJ, editMaterial, editMemberType, concreteSec, steelSectionChoice, editName
                             )
+                            // A refused member (two joints at one point) keeps the dialog open with what was typed in
+                            // it; the page says why the member was not made.
+                            if (newMemberId == null) return@AppButton
                             if (editMaterial == FrameMaterialType.Steel) {
                                 viewModel.setMemberOutOfPlaneHe(newMemberId, outOfPlaneHe)
                             }

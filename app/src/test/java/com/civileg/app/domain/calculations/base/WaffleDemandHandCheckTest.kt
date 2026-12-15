@@ -46,7 +46,6 @@ class WaffleDemandHandCheckTest {
             toppingThickness = 50.0,
             solidHeadSize = 1000.0,
             columnWidth = 400.0,
-            columnDepth = 400.0,
             fcu = 30.0,
             fy = 400.0,
             liveLoad = 3.0,
