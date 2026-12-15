@@ -3699,16 +3699,46 @@ object ElementDxfDrawings {
         // prints, fits the paper. That condition is monotone in the denominator, so the first scale that fits is the
         // answer and it cannot overshoot.
         val pad = (maxOf(widthMm, heightMm) * 0.08).coerceIn(40.0, maxOf(260.0, widthMm * 0.03))
-        val blockWidth = (widthMm * 0.55).coerceIn(150.0, maxOf(2100.0, widthMm * 0.30))
-        val blockH = blockWidth * 0.28
         val contentBottom = minOf(0.0, contentMinY())
+        // The drawing as it was actually emitted, not as the caller described it. Dimension lines, callouts and view
+        // titles sit outside the nominal box - a 300x600 section puts its vertical dimension at x = -66 - so a fit
+        // measured on widthMm alone puts the paper's edge inside the drawing.
+        //
+        // The dimension strings are the half that only exists after the flush: writeDimension places a string clear of
+        // the other dimension lines and records the box it wrote, but until it runs there is nothing to record. So the
+        // queue is flushed HERE, before the fit, at the height the provisional scale implies - a string one paper step
+        // off is a blemish, a string outside the border is a defect - and the bounds are read afterwards.
+        run {
+            val provisional = SheetPaper.fit(
+                SheetPaper.A4_LANDSCAPE,
+                maxOf(1.0, contentMaxX() - minOf(0.0, contentMinX())) + 2.0 * pad,
+                maxOf(1.0, maxOf(heightMm, contentMaxY()) - contentBottom) + 2.0 * pad
+            ).denominator
+            flushDimensionText(minOf(SheetPaper.BODY_TEXT_MM * provisional, minOf(widthMm, heightMm) / 20.0) * 0.85)
+        }
+        val contentLeft = minOf(0.0, contentMinX())
+        val contentRight = maxOf(widthMm, contentMaxX())
+        val contentTop = maxOf(heightMm, contentMaxY())
 
-        data class Band(val th: Double, val wrapped: List<String>, val notesTop: Double, val extra: Double, val extentHeightMm: Double)
+        data class Band(
+            val th: Double, val wrapped: List<String>, val notesTop: Double, val extra: Double,
+            val extentHeightMm: Double, val blockTop: Double, val blockBottom: Double,
+            val blockWidthMm: Double, val blockHeightMm: Double
+        )
+
+        // The title block is the paper's, not the drawing's: 90 x 25 paper mm on every sheet, so a 300 mm beam section
+        // and a 15 m plan print the same block. It used to be 0.55 x the drawing's width, which made it a 165 x 46 mm
+        // stub on a small sheet (16 x 5 paper mm at 1:10, holding six lines of text) and a 4455 mm billboard on a
+        // large one.
+        val blockPaperW = 90.0
+        val blockPaperH = 25.0
 
         val availableHeightMm = SheetPaper.A4_LANDSCAPE.heightMm - 2.0 * SheetPaper.MARGIN_MM
         val availableWidthMm = SheetPaper.A4_LANDSCAPE.widthMm - 2.0 * SheetPaper.MARGIN_MM
 
-        fun bandFor(textHeight: Double): Band {
+        fun bandFor(textHeight: Double, denominator: Int, topMm: Double): Band {
+            val blockWidth = blockPaperW * denominator
+            val blockH = blockPaperH * denominator
             val noteTextH = textHeight * 0.78
             val notePitch = textHeight * 1.45
             val notesWidth = (widthMm + pad * 0.55).coerceAtLeast(widthMm * 0.5)
@@ -3738,44 +3768,92 @@ object ElementDxfDrawings {
             val extra = maxOf(0.0, -(pad + 40.0) - blockBottom) + (if (titleBelowNotes) blockH * 0.35 else 0.0)
             // The sheet's own extent: the drawing from its top down to the bottom of the title block, with one margin
             // at each end. The notes band is inside that distance, so it is counted once.
-            val extentHeight = heightMm - blockBottom + 2.0 * pad
-            return Band(textHeight, wrapped, notesTop, extra, extentHeight)
+            // The same top the scale loop checks, so the height that is checked is the height that is fitted. It used
+            // to read contentTop while the loop checked an augmented top, and a value computed and not used is how a
+            // patch that looked right changed nothing.
+            val extentHeight = topMm - blockBottom + 2.0 * pad
+            return Band(textHeight, wrapped, notesTop, extra, extentHeight, blockTop, blockBottom, blockWidth, blockH)
         }
 
         // No sheet is set in text larger than a twentieth of its short side: on a 2.0 m footing that is 100 mm, so a
         // dimension string reads against the drawing instead of swamping it. The bound only bites on small sheets,
         // where the scale would otherwise inflate the text.
         val textCeilingMm = minOf(widthMm, heightMm) / 20.0
-        fun bandAt(denominator: Int) = bandFor(minOf(SheetPaper.BODY_TEXT_MM * denominator, textCeilingMm))
-        var band = bandAt(SheetPaper.STANDARD_SCALES.last())
+        fun bandAt(denominator: Int, topMm: Double) =
+            bandFor(minOf(SheetPaper.BODY_TEXT_MM * denominator, textCeilingMm), denominator, topMm)
+        var band = bandAt(SheetPaper.STANDARD_SCALES.last(), contentTop)
+        // The queued dimension strings are part of the drawing even though they are written later: a string pushed
+        // clear of its extension lines sits outside the endpoints the queue reported. Each candidate is measured with
+        // the strings it would print at its own text height, so the scale that is chosen is one the annotation fits.
+        var left = contentLeft
+        var right = contentRight
+        var top = contentTop
         for (candidate in SheetPaper.STANDARD_SCALES) {
-            val candidateBand = bandAt(candidate)
-            if (candidateBand.extentHeightMm <= availableHeightMm * candidate &&
-                widthMm + 2.0 * pad <= availableWidthMm * candidate) {
+            // Anything queued after the flush above (a sheet that adds a dimension at the end) is still measured here.
+            val dims = pendingDimensionExtent(minOf(SheetPaper.BODY_TEXT_MM * candidate, textCeilingMm) * 0.85)
+            val candidateBand = bandAt(candidate, maxOf(contentTop, dims?.get(3) ?: contentTop))
+            val l = minOf(contentLeft, dims?.get(0) ?: contentLeft)
+            val r = maxOf(contentRight, dims?.get(2) ?: contentRight)
+            val t = maxOf(contentTop, dims?.get(3) ?: contentTop)
+            if (t - candidateBand.blockBottom + 2.0 * pad <= availableHeightMm * candidate &&
+                r - l + 2.0 * pad <= availableWidthMm * candidate) {
                 band = candidateBand
+                left = l; right = r; top = t
                 break
             }
         }
-        val fit = SheetPaper.fit(SheetPaper.A4_LANDSCAPE, widthMm + 2.0 * pad, band.extentHeightMm)
+        val fit = SheetPaper.fit(SheetPaper.A4_LANDSCAPE, right - left + 2.0 * pad, band.extentHeightMm)
+        lastSheetExtent = doubleArrayOf(left, right, top, band.extentHeightMm)
         val th = band.th
         flushDimensionText(th * 0.85)
         val noteTextH = th * 0.78
         val notePitch = th * 1.45
-        // The frame is the PAPER, not the content: A4 at the scale the fit settled on, so the drawing sits inside its
-        // margins and the rest of the page is the page. Drawing the frame around the content is what made every sheet
-        // content-shaped and let the page shrink it.
-        addSheetFrame(
-            contentWidth = fit.paper.widthMm * fit.denominator,
-            contentHeight = fit.paper.heightMm * fit.denominator,
-            title = title,
-            // The scale goes in the title block's own SCALE field, not appended to line1. Appending it made the
-            // subtitle longer than the frame wraps, and the frame wraps a long subtitle at the word boundary nearest
-            // its middle - which cut line1 itself in two, so a phrase a reader looks for ("14 risers / 13 treads") was
-            // printed as two TEXT records. line1 stays one string here, and the scale a client reads is the field.
-            subtitle = line1,
-            scaleText = fit.scaleLabel,
-            extraBottom = band.extra
+        // The frame IS the paper, drawn as the paper and nothing else.
+        //
+        // This used to hand the paper's size to addSheetFrame(contentWidth, contentHeight), a function that frames
+        // CONTENT: it pads its content by up to 260 model mm on every side and draws its title band below the
+        // content's bottom edge. Given the paper as its content it drew a border 15370 model mm wide where A4 at 1:50
+        // is 14850 - the 260 cap twice, 10.4 paper mm of it on each side - and hung the whole title block 3.2 to
+        // 3.9 m under the paper. A sheet that says A4 has to be A4, and its title block has to be on it.
+        //
+        // The block goes in the space the notes band already reserves for it (blockTop..blockBottom in bandFor), so
+        // nothing moves except the border, which stops being padded.
+        val paperLeft = left - pad
+        val paperBottom = band.blockBottom - pad
+        val paperRight = paperLeft + fit.paper.widthMm * fit.denominator
+        val paperTop = paperBottom + fit.paper.heightMm * fit.denominator
+        addPolyline(
+            listOf(paperLeft to paperBottom, paperRight to paperBottom, paperRight to paperTop, paperLeft to paperTop),
+            "SHEET", closed = true
         )
+        run {
+            // The block is the paper's: 90 x 25 paper mm at the bottom right of every sheet, in paper text heights.
+            val bw = band.blockWidthMm
+            val bh = band.blockHeightMm
+            val bx = paperRight - pad - bw
+            val by = paperBottom + pad
+            addPolyline(listOf(bx to by, bx + bw to by, bx + bw to by + bh, bx to by + bh), "TITLE", closed = true)
+            addLine2D(bx + bw * 0.55, by, bx + bw * 0.55, by + bh, "TITLE")
+            addLine2D(bx, by + bh * 0.42, bx + bw, by + bh * 0.42, "TITLE")
+            val paperMm = fit.denominator.toDouble()
+            fun cell(text: String, x: Double, y: Double, paperHeightMm: Double, cellWidth: Double) {
+                if (text.isBlank()) return
+                val wanted = paperHeightMm * paperMm
+                val h = minOf(wanted, cellWidth * 0.94 / (text.length.coerceAtLeast(1) * 0.62))
+                addText(x, y, text, h, "TITLE")
+            }
+            val leftCol = bw * 0.55
+            val rightCol = bw * 0.42
+            cell(title, bx + bw * 0.02, by + bh * 0.70, 3.5, leftCol * 0.96)
+            cell(line1, bx + bw * 0.02, by + bh * 0.50, 2.5, leftCol * 0.96)
+            cell("PROJECT: $sheetProject", bx + bw * 0.02, by + bh * 0.30, 2.0, leftCol * 0.96)
+            cell("ENGINEER: $sheetEngineer", bx + bw * 0.02, by + bh * 0.12, 2.0, leftCol * 0.96)
+            cell("SCALE: ${fit.scaleLabel}", bx + bw * 0.57, by + bh * 0.70, 2.5, rightCol)
+            cell("DATE: ${java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())}",
+                bx + bw * 0.57, by + bh * 0.50, 2.0, rightCol)
+            cell("ALL DIMENSIONS IN MILLIMETRES", bx + bw * 0.57, by + bh * 0.30, 1.8, rightCol)
+            cell("DO NOT SCALE FROM DRAWING", bx + bw * 0.57, by + bh * 0.12, 1.8, rightCol)
+        }
         var y = band.notesTop
         if (line2.isNotBlank()) addText(widthMm * 0.55, y, line2, th * 0.8, "TEXT")
         y -= th * 1.8

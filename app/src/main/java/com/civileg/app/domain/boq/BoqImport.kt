@@ -118,6 +118,19 @@ object BoqImport {
                 rejected += RejectedEntry(where, "date \"$date\" is not a yyyy-mm-dd date")
                 return@forEachIndexed
             }
+            // A price read from a file that states only the month it belongs to carries that
+            // precision, so the page prints the month rather than a day nobody wrote. A row that
+            // says nothing is a row whose date is a day, which is what an ISO date is.
+            val precisionLabel = string(row, "precision")?.trim().orEmpty()
+            val precision = when {
+                precisionLabel.isEmpty() -> DatePrecision.DAY
+                precisionLabel.equals("DAY", ignoreCase = true) -> DatePrecision.DAY
+                precisionLabel.equals("MONTH", ignoreCase = true) -> DatePrecision.MONTH
+                else -> {
+                    rejected += RejectedEntry(where, "precision \"$precisionLabel\" is not DAY or MONTH")
+                    return@forEachIndexed
+                }
+            }
             if (!seen.add(country to no)) {
                 rejected += RejectedEntry(where, "duplicate row $no for ${country.labelAr}")
                 return@forEachIndexed
@@ -133,6 +146,7 @@ object BoqImport {
                 unit = unit,
                 price = price,
                 date = date,
+                datePrecision = precision,
                 section = string(row, "section").orEmpty().trim(),
                 kind = string(row, "kind").orEmpty().trim()
             )

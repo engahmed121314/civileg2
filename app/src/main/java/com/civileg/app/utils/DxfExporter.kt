@@ -176,6 +176,41 @@ class DxfExporter {
      * member whose paper text (2.5 mm) is that height, so the dimension text comes out the same size as the sheet's
      * other text. The block's text height is DIMTXT x DIMSCALE by construction, and a test holds it there.
      */
+    /**
+     * Where the queued dimension strings will sit at [textHeightMm], in model coordinates, without writing them.
+     *
+     * The queue knows the two endpoints of each dimension line; the flush decides where the string goes, and a string
+     * pushed clear of the extension lines sits outside those endpoints. A sheet that fits its paper to the bounds
+     * therefore measured a drawing without its dimension text: a 1.8 x 2.6 m footing put its plan string 32 mm left of
+     * a border fitted to the line it annotates. This is that geometry, computed the same way the flush places it,
+     * before anything is written, so the fit can see it.
+     */
+    fun pendingDimensionExtent(textHeightMm: Double): DoubleArray? {
+        if (pendingDims.isEmpty() || textHeightMm <= 0.0) return null
+        val h = textHeightMm
+        var x0 = Double.MAX_VALUE; var y0 = Double.MAX_VALUE
+        var x1 = -Double.MAX_VALUE; var y1 = -Double.MAX_VALUE
+        pendingDims.forEach { d ->
+            // A string is centred on its dimension line, clear of the extension lines by its own height, and its width
+            // is the writer's 0.62 x height advance for the characters it carries.
+            val w = d.text.length.coerceAtLeast(1) * 0.62 * h + 2.0 * h
+            if (d.vertical) {
+                val cy = (d.y1 + d.y2) / 2.0
+                if (d.base - w / 2.0 < x0) x0 = d.base - w / 2.0
+                if (d.base + w / 2.0 > x1) x1 = d.base + w / 2.0
+                if (cy - h < y0) y0 = cy - h
+                if (cy + h > y1) y1 = cy + h
+            } else {
+                val cx = (d.x1 + d.x2) / 2.0
+                if (cx - w / 2.0 < x0) x0 = cx - w / 2.0
+                if (cx + w / 2.0 > x1) x1 = cx + w / 2.0
+                if (d.base - h < y0) y0 = d.base - h
+                if (d.base + h > y1) y1 = d.base + h
+            }
+        }
+        return if (x0 == Double.MAX_VALUE) null else doubleArrayOf(x0, y0, x1, y1)
+    }
+
     fun flushDimensionText(minHeight: Double) {
         if (pendingDims.isEmpty()) return
         // A sheet states its annotation height once; the safety flush at the end of the document asks with 0 and
@@ -419,6 +454,14 @@ class DxfExporter {
      * under the drawing asks for this instead of assuming the element stops at y = 0: soil hatch, pressure
      * diagrams and their labels run well below it.
      */
+    /**
+     * The extent the last notes() block fitted its paper to: left, right, top, band height in model millimetres.
+     *
+     * Diagnostic only. The layout lint prints it for a sheet that still fails, so the next change to the fit is
+     * arithmetic against a number instead of another reading of the code.
+     */
+    var lastSheetExtent: DoubleArray? = null
+
     fun contentMinY(): Double = if (boundsInitialized) minY else 0.0
 
     /** Leftmost X the drawing has reached (0 when nothing is drawn yet). */

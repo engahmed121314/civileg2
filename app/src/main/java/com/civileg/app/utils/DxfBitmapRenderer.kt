@@ -200,9 +200,34 @@ object DxfBitmapRenderer {
     }
 
     /** Returns null when the drawing has no geometry or cannot be rendered. */
-    fun render(drawing: DxfDrawable?, widthPx: Int = 2000): Bitmap? = try {
-        if (drawing == null) null else renderPrims(parse(DxfExporter().renderToString(drawing)), widthPx)
-    } catch (e: Throwable) { null }
+    /**
+     * What a render produced: the bitmap, or the reason there is none.
+     *
+     * The export used to take a null bitmap as "no drawing this time" and substitute a screenshot of the phone, so a
+     * renderer that had failed looked exactly like a page with nothing to draw. A caller that gets [Failed] can say
+     * so; a caller that gets a null cannot.
+     */
+    sealed class RenderResult {
+        data class Ok(val bitmap: Bitmap) : RenderResult()
+        data class Failed(val reason: String) : RenderResult()
+    }
+
+    /** Render, and say why when it fails. Every failure is reported, never swallowed. */
+    fun renderOrReason(drawing: DxfDrawable?, widthPx: Int = 2000): RenderResult {
+        if (drawing == null) return RenderResult.Failed("the page produced no drawing data")
+        return try {
+            val prims = parse(DxfExporter().renderToString(drawing))
+            if (prims.isEmpty()) return RenderResult.Failed("the drawing data held no entities")
+            val bitmap = renderPrims(prims, widthPx)
+                ?: return RenderResult.Failed("the drawing data has no extent to draw")
+            RenderResult.Ok(bitmap)
+        } catch (e: Throwable) {
+            RenderResult.Failed("the drawing could not be rasterised: " + (e.message ?: e.javaClass.simpleName))
+        }
+    }
+
+    fun render(drawing: DxfDrawable?, widthPx: Int = 2000): Bitmap? =
+        (renderOrReason(drawing, widthPx) as? RenderResult.Ok)?.bitmap
 
     fun renderPrims(prims: List<Prim>, widthPx: Int): Bitmap? {
         val b = bounds(prims) ?: return null
