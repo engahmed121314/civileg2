@@ -59,7 +59,7 @@ class SBCTank : TankDesign {
         safetyChecks.add(TankSafetyCheck(
             "Code Scope", 0.0, 0.0, "-",
             false,
-            "NOT ASSESSED as a tank: SBC 304-CR-18 1.4.8 excludes tanks and reservoirs. The rows below are generic member checks, not a tank design; tank-specific rules (environmental min steel 0.20%, crack width 0.25 mm, fs limit min(0.6fy, 240), liquid-face cover, H/12 sizing) have no printed source in the supplied references",
+            "NOT ASSESSED as a tank: SBC 304 1.4.8 excludes tanks and reservoirs. The rows below are generic member checks, not a tank design; tank-specific rules (environmental min steel 0.20%, crack width 0.25 mm, fs limit min(0.6fy, 240), liquid-face cover, H/12 sizing) have no printed source in the supplied references",
             notAssessed = true
         ))
 
@@ -134,14 +134,14 @@ class SBCTank : TankDesign {
         // (base/TankDesign.kt TankSheetClauses) instead of a list kept beside the page, which said the minimum steel was
         // an app value while the design applies Table 11.6.1 and Table 7.6.1.1.
         val sheetRefs = mutableListOf<String>()
-        sheetRefs += "FLUID LOAD FACTOR 1.40: SBC 304-CR-18 5.3.7(a) (PRINTED)."
-        sheetRefs += "WALL MIN STEEL: SBC 304-CR-18 TABLE 11.6.1 (PRINTED) ON GROSS AREA."
-        sheetRefs += "BASE SLAB MIN STEEL: SBC 304-CR-18 TABLE 7.6.1.1 (PRINTED)."
-        sheetRefs += "CRACK CONTROL: SBC 304-CR-18 TABLE 24.3.2 (PRINTED), fs UNFACTORED PER 24.3.2.1."
-        sheetRefs += "SHEAR: SBC 304-CR-18 22.5.5.1 AND 22.5.6.1 (PRINTED), PHI = 0.75."
-        if (isCircular) sheetRefs += "HOOP CRACKING: SBC 304-CR-18 19.2.3.1 (PRINTED), fr = 0.62 x sqrt(fc')."
+        sheetRefs += "FLUID LOAD FACTOR 1.40: SBC 304 5.3.7(a)."
+        sheetRefs += "WALL MIN STEEL: SBC 304 TABLE 11.6.1 ON GROSS AREA."
+        sheetRefs += "BASE SLAB MIN STEEL: SBC 304 TABLE 7.6.1.1."
+        sheetRefs += "CRACK CONTROL: SBC 304 TABLE 24.3.2, fs UNFACTORED PER 24.3.2.1."
+        sheetRefs += "SHEAR: SBC 304 22.5.5.1 AND 22.5.6.1, PHI = 0.75."
+        if (isCircular) sheetRefs += "HOOP CRACKING: SBC 304 19.2.3.1, fr = 0.62 x sqrt(fc')."
         sheetRefs += "COVER ${MIN_COVER.toInt()} mm EVERY FACE IS AN APP CONSTANT: NO SBC 304 LIQUID-FACE COVER IS LOCATED."
-        sheetRefs += "SCOPE: SBC 304-CR-18 1.4.8 EXCLUDES TANKS AND RESERVOIRS - THESE ARE GENERIC MEMBER CHECKS, NOT A TANK DESIGN."
+        sheetRefs += "SCOPE: SBC 304 1.4.8 EXCLUDES TANKS AND RESERVOIRS - THESE ARE GENERIC MEMBER CHECKS, NOT A TANK DESIGN."
 
         return TankResult(
             wallThickness = wallThickness,
@@ -159,14 +159,14 @@ class SBCTank : TankDesign {
             maxShearWall = GAMMA_W * hW * hW / 2.0 * FLUID_LOAD_FACTOR,
             factorOfSafetyUplift = upliftFS,
             structuralSystem = when (type) {
-                TankType.RECTANGULAR_GROUND -> "SBC 304-CR-18 (generic member checks; tanks excluded by 1.4.8, NOT ASSESSED): Ground Rectangular - Cantilever Wall"
-                TankType.CIRCULAR_GROUND -> "SBC 304-CR-18 (generic member checks; tanks excluded by 1.4.8, NOT ASSESSED): Ground Circular - Hoop Tension"
-                TankType.RECTANGULAR_ELEVATED -> "SBC 304-CR-18 (generic member checks; tanks excluded by 1.4.8, NOT ASSESSED): Elevated Rectangular"
-                TankType.CIRCULAR_ELEVATED -> "SBC 304-CR-18 (generic member checks; tanks excluded by 1.4.8, NOT ASSESSED): Elevated Circular"
-                TankType.RECTANGULAR_UNDERGROUND -> "SBC 304-CR-18 (generic member checks; tanks excluded by 1.4.8, NOT ASSESSED): Underground Rectangular"
-                TankType.CIRCULAR_UNDERGROUND -> "SBC 304-CR-18 (generic member checks; tanks excluded by 1.4.8, NOT ASSESSED): Underground Circular"
-                TankType.RECTANGULAR -> "SBC 304-CR-18 (generic member checks; tanks excluded by 1.4.8, NOT ASSESSED): Rectangular Tank"
-                TankType.CIRCULAR -> "SBC 304-CR-18 (generic member checks; tanks excluded by 1.4.8, NOT ASSESSED): Circular Tank"
+                TankType.RECTANGULAR_GROUND -> "SBC 304 (generic member checks; tanks excluded by 1.4.8, NOT ASSESSED): Ground Rectangular - Cantilever Wall"
+                TankType.CIRCULAR_GROUND -> "SBC 304 (generic member checks; tanks excluded by 1.4.8, NOT ASSESSED): Ground Circular - Hoop Tension"
+                TankType.RECTANGULAR_ELEVATED -> "SBC 304 (generic member checks; tanks excluded by 1.4.8, NOT ASSESSED): Elevated Rectangular"
+                TankType.CIRCULAR_ELEVATED -> "SBC 304 (generic member checks; tanks excluded by 1.4.8, NOT ASSESSED): Elevated Circular"
+                TankType.RECTANGULAR_UNDERGROUND -> "SBC 304 (generic member checks; tanks excluded by 1.4.8, NOT ASSESSED): Underground Rectangular"
+                TankType.CIRCULAR_UNDERGROUND -> "SBC 304 (generic member checks; tanks excluded by 1.4.8, NOT ASSESSED): Underground Circular"
+                TankType.RECTANGULAR -> "SBC 304 (generic member checks; tanks excluded by 1.4.8, NOT ASSESSED): Rectangular Tank"
+                TankType.CIRCULAR -> "SBC 304 (generic member checks; tanks excluded by 1.4.8, NOT ASSESSED): Circular Tank"
             },
             recommendations = listOf(
                 "Use water-stop at all construction joints",
@@ -237,7 +237,7 @@ class SBCTank : TankDesign {
         val shearSafe = maxShear <= Vc
         safetyChecks.add(TankSafetyCheck(
             "Wall Shear", maxShear, Vc, "kN/m",
-            shearSafe, "SBC 304-CR-18 Table 22.5.5.1: Vc = least of (a)/(b)/(c), λ=1.0 normalweight; φ=0.75 (Table 21.2.1(b), printed)"
+            shearSafe, "SBC 304 Table 22.5.5.1: Vc = least of (a)/(b)/(c), λ=1.0 normalweight; φ=0.75 (Table 21.2.1(b), printed)"
         ))
 
         // ضبط الشقوق حسب SBC 304: إجهاد الحديد عند الخدمة (عزم غير مضروب في المعامل —
@@ -266,13 +266,13 @@ class SBCTank : TankDesign {
         val rhoActualD = asProvided / (b * d)
         safetyChecks.add(TankSafetyCheck(
             "Wall Flexural Minimum", rhoActualD * 100.0, rhoMinFlex * 100.0, "%",
-            rhoActualD >= rhoMinFlex - 1e-9, "SBC 304-CR-18 9.6.1.2: ρ >= max(0.25√f'c/fy, 1.4/fy) on b×d", direction = CheckDirection.MINIMUM
+            rhoActualD >= rhoMinFlex - 1e-9, "SBC 304 9.6.1.2: ρ >= max(0.25√f'c/fy, 1.4/fy) on b×d", direction = CheckDirection.MINIMUM
         ))
 
         codeNotes.add(CodeReference.SBC.TANK_HYDROSTATIC)
         codeNotes.add(String.format("SBC 304: f'c=%.1f MPa (0.8×fcu)", fcPrime))
-        codeNotes.add(String.format("Vertical: %dØ%d @ %dmm", barsPerMeter, barDiameter.toInt(), spacing.toInt()))
-        codeNotes.add(String.format("Horizontal: %dØ%d @ %dmm", hBarsPerMeter, hBarDia.toInt(), hSpacing.toInt()))
+        codeNotes.addAll(TankSheetBarLine.notes("VERTICAL", barsPerMeter, barDiameter.toInt(), spacing.toInt()))
+        codeNotes.addAll(TankSheetBarLine.notes("HORIZONTAL", hBarsPerMeter, hBarDia.toInt(), hSpacing.toInt()))
 
         return ReinforcementResult(
             astRequired = asRequired,
@@ -341,8 +341,8 @@ class SBCTank : TankDesign {
         ))
 
         codeNotes.add("SBC 304: Circular Tank - Hoop Tension")
-        codeNotes.add(String.format("Hoop: %dØ%d @ %dmm", hoopBarsPerMeter, hoopBarDia.toInt(), hoopSpacing.toInt()))
-        codeNotes.add(String.format("Vertical: %dØ%d @ %dmm", vertBarsPerMeter, vertBarDia.toInt(), vertSpacing.toInt()))
+        codeNotes.addAll(TankSheetBarLine.notes("HOOP", hoopBarsPerMeter, hoopBarDia.toInt(), hoopSpacing.toInt()))
+        codeNotes.addAll(TankSheetBarLine.notes("VERTICAL", vertBarsPerMeter, vertBarDia.toInt(), vertSpacing.toInt()))
 
         if (!isCrackSafe) {
             warnEn(warnList, "SBC 304: circular hoop cracking-onset indicator exceeded (indicator only); consider increasing wall thickness")
@@ -413,8 +413,7 @@ class SBCTank : TankDesign {
         ))
         if (!baseShearSafe) warnEn(warnList, "SBC 304: Base one-way shear FAILED — increase base thickness")
 
-        codeNotes.add(String.format("Base: %dØ%d @ %dmm (each way)", 
-            barsPerMeter, barDiameter.toInt(), spacing.toInt()))
+        codeNotes.addAll(TankSheetBarLine.notes("BASE, EACH WAY", barsPerMeter, barDiameter.toInt(), spacing.toInt()))
 
         return ReinforcementResult(
             astRequired = asRequired,

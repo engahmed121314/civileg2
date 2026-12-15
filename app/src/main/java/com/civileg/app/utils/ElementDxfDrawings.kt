@@ -1,5 +1,6 @@
 package com.civileg.app.utils
 
+import com.civileg.app.domain.calculations.base.TankSheetBarNotes
 import com.civileg.app.domain.calculations.column.ColumnBarPlacement
 import com.civileg.app.domain.drawing.SheetPaper
 import com.civileg.app.domain.calculations.utils.BeamSteelTakeoff
@@ -2772,9 +2773,7 @@ object ElementDxfDrawings {
             title, sheetW, totalH,
             "WALL ${fmt(t)} BASE ${fmt(tb)} mm",
             "",
-            listOf(
-                "WALL MAIN Ø${fmt(barDiaMm)} @ ${fmt(barSpacingMm)}, COVER ${fmt(c)} mm.",
-            ) + (if (hDraw) listOf("WALL HORIZONTAL Ø${fmt(wallHDiaMm!!)} @ ${fmt(wallHSpacingMm!!)} EACH FACE (SHOWN AS DOTS).") else emptyList()) + listOf(
+            TankSheetBarNotes.lines(nWall, barDiaMm, barSpacingMm, wallHDiaMm, wallHSpacingMm, c) + listOf(
                 "BARS ARE DRAWN STRAIGHT. ANCHORAGE, LAPS AND BENDS BY THE DETAILER. PRELIMINARY."
             ) + codeRefs + warningLines(warnings),
             topGap = dim * 5.0
