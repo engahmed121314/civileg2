@@ -32,13 +32,35 @@ object BoqEstimator {
     }
 
     fun columnRows(result: ColumnResult, heightM: Double, mark: String = "Column"): List<BoqRow> {
-        val formwork = 2 * (result.width + result.depth) * heightM / 1000.0
         return listOf(
             item(1, "Concrete - $mark", "m3", result.concreteVolume),
             item(2, "Reinforcement steel - $mark (${com.civileg.app.domain.calculations.base.ColumnSteelBasis.NOTE})", "kg", result.steelWeight),
-            item(3, "Formwork - $mark (four faces)", "m2", formwork)
+            item(3, "Formwork - $mark (four faces)", "m2", columnFormworkM2(result.width, result.depth, heightM))
         )
     }
+
+    /**
+     * Concrete and formwork for a column section over [heightM], from the section alone.
+     *
+     * Volume is geometry: the section the engineer typed times the storey height he typed. It does not depend
+     * on a design result, so it must not disappear when slenderness cannot be computed for want of a structural
+     * depth. No steel row: the bars come from the design and only from the design.
+     *
+     * [columnRows] uses [columnFormworkM2] too, so the formwork formula lives in one place.
+     */
+    fun columnSectionRows(
+        sectionWidthMm: Double,
+        sectionDepthMm: Double,
+        heightM: Double,
+        mark: String = "Column"
+    ): List<BoqRow> = listOf(
+        item(1, "Concrete - $mark", "m3", sectionWidthMm / 1000.0 * sectionDepthMm / 1000.0 * heightM),
+        item(3, "Formwork - $mark (four faces)", "m2", columnFormworkM2(sectionWidthMm, sectionDepthMm, heightM))
+    )
+
+    /** Formwork on four faces of a rectangular column over [heightM]. */
+    private fun columnFormworkM2(sectionWidthMm: Double, sectionDepthMm: Double, heightM: Double): Double =
+        2 * (sectionWidthMm + sectionDepthMm) * heightM / 1000.0
 
     fun footingRows(
         result: FootingResult,

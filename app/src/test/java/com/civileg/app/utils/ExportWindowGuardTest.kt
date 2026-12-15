@@ -87,7 +87,16 @@ class ExportWindowGuardTest {
         )
         val dxfSentences = Regex("no \\.dxf file appeared in the app documents folder within \\$\\{lastDxfWaitMs / 1000\\}s")
             .findAll(file(PAGE_ARTIFACT).readText()).count()
-        assertEquals("all four DXF call sites must print the window they waited", 4, dxfSentences)
+        // Count the call sites instead of pinning a number: a fixed count goes stale the moment a case is added, which is
+        // how this read 4 while the file already had five sites that each print their window. Every site must print it,
+        // and the page must not drop below the four cases this guard was written for.
+        val dxfCallSites = TestSourceScan.codeLines(file(PAGE_ARTIFACT))
+            .count { (_, line) -> line.contains("exportDxf(") && !line.contains("fun exportDxf(") }
+        assertEquals(
+            "every DXF call site must print the window it waited: $dxfCallSites sites, $dxfSentences sentences",
+            dxfCallSites, dxfSentences
+        )
+        assertTrue("the page must still exercise at least the four DXF cases this guard was written for", dxfCallSites >= 4)
 
         val tank = memberBody(TANK, "private fun exportDxf(")
         assertTrue("the tank wait and its sentence must come from one value", tank.contains("val windowMs = 30_000L"))

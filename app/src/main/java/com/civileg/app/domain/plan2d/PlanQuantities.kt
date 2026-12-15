@@ -23,7 +23,16 @@ class PlanQuantities(private val engine: CalculatorEngine) {
         val formworkM2: Double,
         val bbsSteelKg: Double,
         /** False when the design result is not a confirmed pass: the row is a quantity only. */
-        val designConfirmed: Boolean
+        val designConfirmed: Boolean,
+        /** How many storeys this row covers. A footing is one-off and covers one. */
+        val storeyCount: Int = 1,
+        /** The height the row's volumes were computed over, mm: the sum of the storeys it covers. */
+        val heightMm: Double = 0.0,
+        /**
+         * Why part of the row could not be computed, naming the storey that is short of a number; null when the
+         * row is whole. A row that says which storey has no structural depth tells the engineer what to type.
+         */
+        val reason: String? = null
     )
 
     data class DiameterRow(val diameterMm: Int, val barCount: Int, val lengthM: Double, val weightKg: Double)
@@ -38,12 +47,18 @@ class PlanQuantities(private val engine: CalculatorEngine) {
         val totalFormworkM2: Double,
         val totalBbsSteelKg: Double,
         val failures: List<TypeFailure>,
+        /**
+         * Set when nothing about the columns could be computed at all, with the reason. Null when the plan has
+         * no columns or when they were computed.
+         */
+        val blockedReason: String? = null,
         /** Designed plan size (width, depth) per column type id, mm, from the design result. */
         val columnSizes: Map<String, Pair<Double, Double>> = emptyMap(),
         /** Designed plan size (length, width) per footing type id, mm, from the design result. */
         val footingSizes: Map<String, Pair<Double, Double>> = emptyMap()
     ) {
-        val complete: Boolean get() = failures.isEmpty()
+        val complete: Boolean
+            get() = failures.isEmpty() && blockedReason == null && elements.none { it.reason != null }
 
         /**
          * True when there is nothing to total: the plan holds no element that produced a quantity and no
@@ -53,34 +68,75 @@ class PlanQuantities(private val engine: CalculatorEngine) {
          * here rather than in the screen so every reader of the table decides it the same way. A plan whose
          * every placed type failed is not this case: it has failures to show and no totals either.
          */
-        val nothingPlaced: Boolean get() = elements.isEmpty() && failures.isEmpty()
+        val nothingPlaced: Boolean
+            get() = elements.isEmpty() && failures.isEmpty() && blockedReason == null
     }
 
     fun compute(state: PlanState): PlanQuantityTable {
         val rows = ArrayList<ElementRow>()
         val bbs = ArrayList<BbsEntry>()
         val failures = ArrayList<TypeFailure>()
-        val colCache = HashMap<String, Result<CalculatorEngine.ColumnResult>>()
+        // A column is designed per clear height, so two storeys of the same clear height share one design call.
+        val colCache = HashMap<Pair<String, Double>, Result<CalculatorEngine.ColumnResult>>()
         val ftgCache = HashMap<String, Result<CalculatorEngine.FootingResult>>()
+        var blocked: String? = null
 
         for (e in state.elements) {
             val mark = state.markOf(e)
             when (e.kind) {
                 PlanElementKind.COLUMN -> {
                     val t = state.columnType(e.typeId) ?: continue
-                    val res = colCache.getOrPut(t.id) { runCatching { designColumn(t) } }
-                    res.onFailure { addFailure(failures, t.name, it) }
-                    val r = res.getOrNull() ?: continue
-                    val entries = runCatching { BbsGenerator.generateColumnBbs(mark, r, t.clearHeightMm, fcuMpa = t.fcuMpa, fyMpa = t.fyMpa) }
-                        .onFailure { addFailure(failures, t.name, it) }.getOrNull() ?: continue
-                    val boq = BoqEstimator.columnRows(r, t.clearHeightMm / 1000.0, mark)
-                    bbs += entries
+                    if (state.storeys.isEmpty()) {
+                        // A column's height is the storeys it runs through. With no storey there is no height,
+                        // and a height nobody entered is exactly what this table must not carry.
+                        blocked = BLOCKED_NO_STOREY
+                        continue
+                    }
+                    var concrete = 0.0
+                    var formwork = 0.0
+                    var steel = 0.0
+                    var confirmed = true
+                    var designFailed = false
+                    val missingDepth = ArrayList<String>()
+                    for (st in state.storeys) {
+                        // Volumes are geometry: his section over his storey height, with or without a design.
+                        val section = BoqEstimator.columnSectionRows(t.widthMm, t.depthMm, st.heightMm / 1000.0, mark)
+                        concrete += section.firstOrNull { it.unit == "m3" }?.quantity ?: 0.0
+                        formwork += section.firstOrNull { it.unit == "m2" }?.quantity ?: 0.0
+                        val clear = st.clearHeightMm
+                        if (clear == null) {
+                            // No structural depth: no clear height, so no slenderness and no bars for this
+                            // storey. The volumes above still stand and the row names the storey.
+                            confirmed = false
+                            missingDepth += "storey ${st.id}"
+                            continue
+                        }
+                        val res = colCache.getOrPut(t.id to clear) { runCatching { designColumn(t, clear) } }
+                        res.onFailure { addFailure(failures, t.name, it) }
+                        val r = res.getOrNull()
+                        // A type that cannot be designed at all gets a failure line and no row, as before: a row of
+                        // volumes for a section the engine refused would be a number nobody stands behind.
+                        if (r == null) { confirmed = false; designFailed = true; continue }
+                        // The bars run the physical height of the storey; the design used the clear height.
+                        val entries = runCatching {
+                            BbsGenerator.generateColumnBbs(mark, r, st.heightMm, fcuMpa = t.fcuMpa, fyMpa = t.fyMpa)
+                        }.onFailure { addFailure(failures, t.name, it) }.getOrNull()
+                        if (entries == null) { confirmed = false; designFailed = true; continue }
+                        bbs += entries
+                        steel += entries.sumOf { it.totalWeightKg }
+                        if (!r.confirmedSafe) confirmed = false
+                    }
+                    if (designFailed) continue
                     rows += ElementRow(
                         mark, e.kind, t.name,
-                        concreteM3 = boq.firstOrNull { it.unit == "m3" }?.quantity ?: r.concreteVolume,
-                        formworkM2 = boq.firstOrNull { it.unit == "m2" }?.quantity ?: 0.0,
-                        bbsSteelKg = entries.sumOf { it.totalWeightKg },
-                        designConfirmed = r.confirmedSafe
+                        concreteM3 = concrete,
+                        formworkM2 = formwork,
+                        bbsSteelKg = steel,
+                        designConfirmed = confirmed,
+                        storeyCount = state.storeys.size,
+                        heightMm = state.totalHeightMm,
+                        reason = if (missingDepth.isEmpty()) null else
+                            "no structural depth on ${missingDepth.joinToString(", ")}: slenderness and steel were not computed there"
                     )
                 }
                 PlanElementKind.FOOTING -> {
@@ -120,14 +176,17 @@ class PlanQuantities(private val engine: CalculatorEngine) {
             totalFormworkM2 = rows.sumOf { it.formworkM2 },
             totalBbsSteelKg = rows.sumOf { it.bbsSteelKg },
             failures = failures.distinct(),
-            columnSizes = colCache.mapNotNull { (k, v) -> v.getOrNull()?.let { k to (it.width to it.depth) } }.toMap(),
+            blockedReason = blocked,
+            // One entry per type, whichever of its clear heights was designed last.
+            columnSizes = colCache.mapNotNull { (k, v) -> v.getOrNull()?.let { k.first to (it.width to it.depth) } }
+                .toMap(),
             footingSizes = ftgCache.mapNotNull { (k, v) -> v.getOrNull()?.let { k to (it.length to it.width) } }.toMap()
         )
     }
 
-    private fun designColumn(t: ColumnTypeDef) = engine.designColumn(
+    private fun designColumn(t: ColumnTypeDef, clearHeightMm: Double) = engine.designColumn(
         width = t.widthMm, depth = t.depthMm, pu = t.puKn,
-        fcu = t.fcuMpa, fy = t.fyMpa, code = t.code, clearHeight = t.clearHeightMm
+        fcu = t.fcuMpa, fy = t.fyMpa, code = t.code, clearHeight = clearHeightMm
     )
 
     private fun designFooting(t: FootingTypeDef) = engine.calculateFooting(
@@ -138,5 +197,11 @@ class PlanQuantities(private val engine: CalculatorEngine) {
 
     private fun addFailure(list: MutableList<TypeFailure>, name: String, e: Throwable) {
         list += TypeFailure(name, e.message ?: e.javaClass.simpleName)
+    }
+
+    companion object {
+        /** The one reason a plan with columns and no storey can give, in the words the page prints. */
+        const val BLOCKED_NO_STOREY =
+            "No storey yet: a column's height is the storeys it runs through, so add a storey with its height and its structural depth"
     }
 }
