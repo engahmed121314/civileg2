@@ -207,7 +207,12 @@ class FlatSlabSampleUiTest {
         }
         k.step("2-ecp-unsafe") {
             k.tapClickable(hasText("ECP 203")); k.setField("Slab Thk (mm)", "150"); design("2")
-            k.expect("2", "665.0 / 349.1", "FAIL", "71.42", "30.00")
+            // Vu is the load side and does not involve the depth. Vc is the punching capacity at the mean of the two
+            // directions' depths: X top phi16 gives 150 - 25 - 8 = 117, the phi20 below it gives 150 - 25 - 16 - 10 = 99,
+            // so d = 108, bo = 4(400 + 108) = 2032, lambda_s = 1, qcup = 0.316 sqrt(20) = 1.4132 (Eq 4-46-c governs),
+            // and Vc = 1.4132 x 2032 x 108 / 1000 = 310.1 kN. The old 349.1 was the same formula at d = 119, the
+            // constant phi12/2 depth this branch replaced.
+            k.expect("2", "665.0 / 310.1", "FAIL", "71.42", "30.00")
             expectGaugeAbove("2", 100.0)
             k.expectAbsent("2", "the punching section d/2 beyond the reinforced zone")
             k.export("2-ecp-failing", k.L("PDF Report"))
@@ -217,7 +222,10 @@ class FlatSlabSampleUiTest {
         k.step("2-aci") { k.tapClickable(hasText("ACI 318")); design("2a"); k.expect("2a", "813.6 / 314.3", "FAIL", "17.96", "20.83") }
         k.step("3-ecp-pair") {
             k.tapClickable(hasText("ECP 203")); k.setField("Slab Thk (mm)", "250"); design("3a"); k.expect("3a", "10.06")
-            k.setField("Slab Thk (mm)", "300"); design("3b"); k.expect("3b", "936.7 / 1017.3 kN", "6.23"); k.shot("3b-viewall")
+            // Same arithmetic at 300 mm: X top phi12 gives 300 - 25 - 6 = 269, the phi14 below it gives
+            // 300 - 25 - 12 - 7 = 256, so d = 262.5, bo = 4(400 + 262.5) = 2650, qcup = 1.4132 again, and
+            // Vc = 1.4132 x 2650 x 262.5 / 1000 = 983.1 kN. The old 1017.3 was the phi12/2 constant at d = 269.
+            k.setField("Slab Thk (mm)", "300"); design("3b"); k.expect("3b", "936.7 / 983.1 kN", "6.23"); k.shot("3b-viewall")
             expectGauge("3b")
         }
         k.step("3-sbc") {
