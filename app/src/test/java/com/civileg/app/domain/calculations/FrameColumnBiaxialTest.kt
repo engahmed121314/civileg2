@@ -15,7 +15,12 @@ import org.junit.Test
  *  - a 300 x 600 section with 8 bars of 16 mm has 1608.5 mm2 in total; the perimeter rule puts the two extra pairs on the
  *    vertical faces, so the layers about x (top and bottom faces) carry 2 bars each and the layers about y (the two side
  *    faces) carry 4 bars each;
- *  - about x that is 2 x 2 bars = 804.2 mm2, about y 2 x 4 bars = 1608.5 mm2.
+ *  - about x that is 2 x 2 bars = 804.2 mm2, about y 2 x 4 bars = 1608.5 mm2;
+ *  - d' is the engine's own centroid inset, cover 40 + tie 10 + half of D16 = 58 mm, because the cover this engine
+ *    carries is its 40 mm minimum. The numbers below were recomputed at that d' when the diagram stopped using the
+ *    literal 50, by the same hand walk the commit that changed it used: a bracket of two neutral-axis depths around
+ *    Pu = 1000 kN, each point from Cc = 0.67 x 30 / 1.5 x b x a, the two steel forces at 365.217 MPa (fy / 1.15), and
+ *    a straight interpolation between them.
  */
 class FrameColumnBiaxialTest {
 
@@ -36,35 +41,35 @@ class FrameColumnBiaxialTest {
 
     @Test
     fun `the capacity the symmetric assumption would have used is higher than the axis can carry`() {
-        // The old route handed the whole area to each axis with b and h swapped. For this layout that gives 320.0 kN.m
-        // about x where the steel actually in those layers gives 247.6 kN.m: a 29 per cent overstatement on the axis whose
-        // layers are the thin ones. The overstatement is not confined to the weak axis, which is why the join uses the
-        // distribution for both.
+        // The old route handed the whole area to each axis with b and h swapped. For this layout that gives 315.4 kN.m
+        // about x where the steel actually in those layers gives 245.3 kN.m: a 28.6 per cent overstatement on the axis
+        // whose layers are the thin ones. The overstatement is not confined to the weak axis, which is why the join uses
+        // the distribution for both.
         val split = ColumnBarDistribution.of(300.0, 600.0, 50.0, 10.0, 16.0, 8)
         val engine = ECPColumn()
-        val symmetricX = engine.uniaxialMomentCapacity(fcu, fy, 300.0, 600.0, split.symmetricTotalMm2, 1000.0)
+        val symmetricX = engine.uniaxialMomentCapacity(fcu, fy, 300.0, 600.0, split.symmetricTotalMm2, 1000.0, 16.0)
         val check = FrameColumnBiaxial.check(fcu, fy, 300.0, 600.0, 50.0, 10.0, 16.0, 8, 1000.0, 50.0, 30.0, 2500.0)
-        assertEquals(320.0, symmetricX, 0.5)
-        assertEquals(247.6, check.capacityXKnM, 0.5)
+        assertEquals(315.386, symmetricX, 0.01)
+        assertEquals(245.311, check.capacityXKnM, 0.01)
         assertTrue("the split route must not exceed the symmetric one", check.capacityXKnM < symmetricX)
     }
 
     @Test
     fun `the factor is Eq 6-47 with the alpha of the tabulated row at or below the ratio`() {
         // Pu(applied)/Pu = 1000 / 2500 = 0.40, which is the table's own 1.20 point: alpha = 1.20, not interpolated.
-        // factor = (50 / 247.618)^1.20 + (30 / 143.269)^1.20 = 0.2998, so the section passes.
+        // factor = (50 / 245.311)^1.20 + (30 / 137.415)^1.20 = 0.148287 + 0.161029 = 0.30932, so the section passes.
         val r = FrameColumnBiaxial.check(fcu, fy, 300.0, 600.0, 50.0, 10.0, 16.0, 8, 1000.0, 50.0, 30.0, 2500.0)
         assertTrue(r.assessed)
         assertEquals(0.40, r.axialRatio, 1e-9)
         assertEquals(1.20, r.alphaC, 1e-9)
-        assertEquals(247.618, r.capacityXKnM, 0.01)
-        assertEquals(143.269, r.capacityYKnM, 0.01)
-        assertEquals(0.20192, r.utilizationX, 1e-4)
-        assertEquals(0.20940, r.utilizationY, 1e-4)
-        assertEquals(0.29980, r.factor, 1e-4)
+        assertEquals(245.311, r.capacityXKnM, 0.01)
+        assertEquals(137.415, r.capacityYKnM, 0.01)
+        assertEquals(0.20382, r.utilizationX, 1e-4)
+        assertEquals(0.21832, r.utilizationY, 1e-4)
+        assertEquals(0.30932, r.factor, 1e-4)
         assertTrue(r.passes)
-        // The two terms are (0.20192)^1.2 = 0.14663 and (0.20940)^1.2 = 0.15317, so y carries the larger share and is
-        // the governing axis: 0.14663 + 0.15317 = 0.29980.
+        // The two terms are (0.20382)^1.2 = 0.148287 and (0.21832)^1.2 = 0.161029, so y carries the larger share and is
+        // the governing axis: 0.148287 + 0.161029 = 0.30932.
         assertEquals("y", r.governingAxis)
     }
 
