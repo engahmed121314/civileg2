@@ -369,7 +369,7 @@ class ECPFlatSlab : FlatSlabDesign {
         val topBarDepthMm = (barDepthX + barDepthY) / 2.0
         val hPunch = input.slabThickness + if (dropOk) input.dropThickness else 0.0
         codeNotes.add(String.format(
-            fsT("عمق القص الثاقب d = %.1f مم: متوسط عمقي الاتجاهين (X = %.1f مم لتسليح علوي \u03c6%.0f في الطبقة الخارجية، Y = %.1f مم لتسليح \u03c6%.0f تحته بقطر سيخ). بند 4-2-4-3 يعطي عمقًا واحدًا فقط: \"d هو عمق البلاطة الفعال كما هو مبين في شكل (4-15)\"، ولا يعالج اختلاف أقطار التسليح بين الاتجاهين، فالمتوسط اختيار التطبيق وليس نصًّا في الكود",
+            fsT("عمق القص الثاقب d = %.1f مم: متوسط عمقي الاتجاهين (X = %.1f مم لتسليح علوي \u03c6%.0f في الطبقة الخارجية، Y = %.1f مم لتسليح \u03c6%.0f تحته بقطر سيخ). بند \u200e4-2-4-3\u200e يعطي عمقًا واحدًا فقط: \"d هو عمق البلاطة الفعال كما هو مبين في شكل (\u200e4-15\u200e)\"، ولا يعالج اختلاف أقطار التسليح بين الاتجاهين، فالمتوسط اختيار التطبيق وليس نصًّا في الكود",
                 "Punching depth d = %.1f mm: the mean of the two directions' effective depths (X = %.1f mm to the outer-layer top bar phi%.0f, Y = %.1f mm to the phi%.0f bar one diameter below it). 4-2-4-3 gives one depth only, \"d is the effective depth of the slab as shown in figure (4-15)\", and does not address the two directions carrying different bars, so the mean is the app's reading, not a requirement of the code"),
             hPunch - input.clearCover - topBarDepthMm,
             hPunch - input.clearCover - barDepthX, diaXTop,

@@ -164,11 +164,13 @@ class ECPFlatSlabTest {
 
     @Test
     fun `punching_interior_matchesEq446c_andEq625`() {
-        // d = 250 - 25 - 6 = 219; b1 = b2 = 619; bo = 2476
-        // q_cup = 0.316 sqrt(30/1.5) = 1.413 N/mm2 -> Vc = 766 kN; Vu = 16.35 x 45 x 1.15 = 846 kN
+        // The punching depth is the mean of the two directions: the X top bar's centroid 6 mm under the cover datum
+        // and the Y bar one diameter below it at 19 mm give d = 250 - 25 - 12.5 = 212.5. b1 = b2 = 400 + 212.5 = 612.5;
+        // bo = 4 x 612.5 = 2450. q_cup = 0.316 sqrt(30/1.5) = 1.4132 N/mm2 -> Vc = 1.4132 x 2450 x 212.5 / 1000 = 735.7 kN;
+        // Vu = 16.35 x 45 x 1.15 = 846 kN.
         val r = flatSlab.design(defaultInput())
-        assertEquals(2476.0, r.punchingPerimeter, 1.0)
-        assertEquals(766.3, r.punchingShearVc, 1.0)
+        assertEquals(2450.0, r.punchingPerimeter, 1.0)
+        assertEquals(735.7, r.punchingShearVc, 1.0)
         assertEquals(846.1, r.punchingShearVu, 1.0)
         assertNotNull("Vu > Vc needs punching reinforcement (h >= 250 mm)", r.punchingReinforcement)
     }
@@ -425,15 +427,16 @@ class ECPFlatSlabTest {
     fun `headline_isCapacityMargin_notTheBarFitRatio`() {
         // On a passing panel the bar-fit ratio lands at 0.99 by construction (As,req 1733 / As,prov 1745 here), so it
         // used to be the headline on every slab that passed. The headline is the largest demand/capacity member
-        // instead: minimum thickness 203/250 = 0.81, with punching 846.1/1056.8 = 0.80 just behind it.
+        // instead: punching 846.1/1022.4 = 0.828, with minimum thickness 203/250 = 0.811 just behind it.
         val r = flatSlab.design(defaultInput())
         assertTrue(r.isSafe)
-        assertEquals(202.857 / 250.0, r.utilizationRatio, 0.005)
-        assertEquals("Governing: minimum thickness (Table 6-3)", r.utilizationBasis)
+        assertEquals(846.1 / 1022.4, r.utilizationRatio, 0.005)
+        assertTrue("punching governs here: 0.828 against 0.811 for minimum thickness",
+            r.utilizationBasis!!.endsWith("punching shear"))
         // every member of the comparison is printed, including the one kept out of the headline
         assertTrue(
             "the four members must be printed with their bases",
-            r.codeNotes.any { it.startsWith("Utilisation members:") && it.contains("punching 80.1%") && it.contains("flexure 99.3%") }
+            r.codeNotes.any { it.startsWith("Utilisation members:") && it.contains("punching 82.8%") && it.contains("flexure 99.3%") }
         )
         assertTrue(
             "the note must say why flexure is out of the headline",
