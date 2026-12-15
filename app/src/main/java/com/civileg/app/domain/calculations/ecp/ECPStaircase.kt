@@ -747,7 +747,8 @@ class ECPStaircase : StaircaseDesign {
      * اختيار أسياخ رئيسية (مقاسات مترية)
      * Spacing kept within 100–200 mm: the 200 mm cap is §6-2-1-2-3 item 4
      * (max main-bar spacing in moment zones); 100 mm is a practical floor.
-     * النتيجة بصيغة: "7 Ø12 @ 143 mm" — العدد والقطر والمسافة
+     * النتيجة بصيغة: "7 Ø12 @ 142 mm" — العدد والقطر والمسافة.
+     * المسافة تُقصّ إلى العدد الصحيح ولا تُقرَّب لأعلى: التقريب لأعلى يوسّع المسافة ويضع حديداً أقل من المحسوب.
      */
     private fun selectBars(requiredArea: Double): String {
         val availableBars = listOf(10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0)
@@ -764,6 +765,8 @@ class ECPStaircase : StaircaseDesign {
         // The label states the count as well as the diameter and the spacing: a bar callout a reader can take off
         // the sheet, not a spacing that leaves him counting bars per metre. The count is the one this selection
         // already computed, and the parsers below still read the diameter and the spacing out of the same string.
+        // The spacing is truncated, never rounded up: a printed pitch larger than 1000/numBars puts less steel on the
+        // sheet than the calculation provided, and truncation is the safe direction.
         return "$numBars Ø${barDia.toInt()} @ ${spacing.toInt()} mm"
     }
 

@@ -507,6 +507,8 @@ class ACIStaircase : StaircaseDesign {
         // computed, so a reader takes a bar off the page instead of working it out from the spacing. The parsers
         // that read the diameter and the spacing back out split on "Ø" and " @ ", so the count in front leaves them
         // reading the same two numbers.
+        // Truncated, never rounded up: a printed pitch larger than 1000/numBars puts less steel on the sheet than the
+        // calculation provided.
         return "$numBars Ø${barDia.toInt()} @ ${spacing.toInt()} mm"
     }
 
