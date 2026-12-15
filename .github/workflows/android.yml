@@ -247,6 +247,14 @@ jobs:
       - name: Run unit tests
         run: ./gradlew testFreeDebugUnitTest testPlayDebugUnitTest --no-daemon
 
+      # The failing test names and the first line of each failure, in the log. The test-report artifact
+      # needs a token to download, so a lane reading only this log could not name the test that failed:
+      # run 49086905025 was red for a day on two tests and nobody could say which two. Prints on success
+      # too, so "(0 failing of N tests)" is visible rather than inferred from silence.
+      - name: Print the failing tests
+        if: always()
+        run: python3 tools/ci/print-failing-tests.py
+
       - name: Generate JaCoCo coverage report
         run: ./gradlew :app:jacocoTestReport --no-daemon
 

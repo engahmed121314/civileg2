@@ -198,6 +198,23 @@ jobs:
             if [ -s "$OUT/$f" ]; then cat "$OUT/$f"; else echo "(absent or empty)"; fi
             echo "::endgroup::"
           done
+          # Every press the run made, and the dumps taken at the moment a press was refused. A page that
+          # writes no sheet reads the same in the log whether the control was never composed, was composed
+          # but never reached, or was pressed and produced nothing: result.txt only carries the summary.
+          # Run 49092540645 reported "missing= 02-report.pdf 03-drawing.dxf" with no line saying why, and
+          # the reason was in a dump the log never printed. These two groups print it.
+          echo "::group::page ${{ matrix.page }} presses"
+          shopt -s nullglob
+          found=0
+          for f in "$OUT"/EXPORT-*.txt; do
+            found=1
+            echo "== ${f##*/}"
+            cat "$f"
+          done
+          if [ "$found" = 0 ]; then echo "(no EXPORT-* dump: no press was refused)"; fi
+          echo "== press lines from every dump"
+          grep -h '^# *press ' "$OUT"/*.txt 2>/dev/null < /dev/null || echo "(no press lines: no export was attempted)"
+          echo "::endgroup::"
 
       # The checker's exit code is a contract: 0 clean, 1 text stacked on text, 2 a file could not be
       # read. Every non-zero code fails this step, because a checker that could not open the file has no
