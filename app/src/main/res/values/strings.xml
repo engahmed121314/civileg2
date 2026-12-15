@@ -414,6 +414,8 @@
     <string name="frame_press_solve">Press \'Solve\' to start analysis</string>
     <string name="frame_validation_title">Model validation</string>
     <string name="frame_validation_ok">OK</string>
+    <string name="export_pdf_pro_report">Export PDF Pro Report</string>
+    <string name="wind_load_export_dxf">Export DXF</string>
     <string name="frame_export_dxf">Export DXF</string>
     <string name="frame_dxf_error">DXF export failed: %1$s</string>
     <string name="frame_share_dxf">Share DXF</string>
