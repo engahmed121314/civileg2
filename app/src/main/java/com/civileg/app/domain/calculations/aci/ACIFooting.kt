@@ -402,18 +402,20 @@ class ACIFooting : FootingDesign {
         val s2 = (col2Depth / 2.0 + 150.0).coerceIn(300.0, 800.0)     // overhang past column 2
         val footingLength = 2.0 * maxOf(xResultant + s1, (distanceBetweenColumns - xResultant) + s2)
 
-        // ── Step 3: footing width from service bearing, floored by the column and its critical section ──
+        // ── Step 3: footing width from service bearing ──
         val requiredArea = totalWorkingLoad / soilBearingCapacity
         val effectiveDepth = footingDepth - getMinCover() - 10.0
-        val bearingWidth = ceil((requiredArea * 1e6) / footingLength / 50.0) * 50.0  // round up to 50mm
-        // The bearing area is not the only thing that sets the width: the punching critical section sits d/2 from the
-        // column face (ACI 318M-14 22.6.4.1), so a width below column + d leaves that section outside the footing, where
-        // both side edges clip it. checkPunchingShear here takes no edge distances and uses the interior perimeter
-        // (alpha_s = 40), so it cannot refuse that geometry; sizing the width is what keeps the check describing the
-        // footing it designed. Column + d is an engineering choice, not a code requirement - see CombinedFootingPlanWidth.
-        val planWidth = CombinedFootingPlanWidth.size(bearingWidth, maxOf(columnWidth, col2Width), effectiveDepth)
-        val footingWidth = planWidth.widthMm
-        if (planWidth.governedByColumnPlusDepth) warnings.add(planWidth.note())
+        val footingWidth = ceil((requiredArea * 1e6) / footingLength / 50.0) * 50.0  // round up to 50mm
+        // The bearing area sets the width, and this engine has nothing else that may set it. The punching critical
+        // section sits d/2 from the column face (ACI 318M-14 22.6.4.1), so a width below column + d puts that section
+        // outside the footing, where both side edges clip it, and checkPunchingShear here takes no edge distances and
+        // uses the interior perimeter (alpha_s = 40), so it cannot see that. The width is not widened to hide it:
+        // column + d is not a code value in ACI 318, ECP 203 or SBC 304, and a footing silently resized past the
+        // bearing check is a different footing from the one the hand checks describe. The result says what it is.
+        val sectionWidth = maxOf(columnWidth, col2Width) + effectiveDepth
+        if (footingWidth < sectionWidth - 1e-6) warnings.add(String.format(
+            "ACI: the plan width %.0f mm comes from the bearing area and is less than the column plus the effective depth %.0f mm, so the punching section at d/2 = %.0f mm from the column face lies outside the footing on both sides; the punching row below is not the section this footing has",
+            footingWidth, sectionWidth, effectiveDepth / 2.0))
 
         val actualArea = footingLength * footingWidth / 1e6  // m²
         // Centroid sits at the resultant by construction → uniform pressure (CF-03:
