@@ -404,7 +404,18 @@ class ACIFooting : FootingDesign {
 
         // ── Step 3: footing width from service bearing ──
         val requiredArea = totalWorkingLoad / soilBearingCapacity
+        val effectiveDepth = footingDepth - getMinCover() - 10.0
         val footingWidth = ceil((requiredArea * 1e6) / footingLength / 50.0) * 50.0  // round up to 50mm
+        // The bearing area sets the width, and this engine has nothing else that may set it. The punching critical
+        // section sits d/2 from the column face (ACI 318M-14 22.6.4.1), so a width below column + d puts that section
+        // outside the footing, where both side edges clip it, and checkPunchingShear here takes no edge distances and
+        // uses the interior perimeter (alpha_s = 40), so it cannot see that. The width is not widened to hide it:
+        // column + d is not a code value in ACI 318, ECP 203 or SBC 304, and a footing silently resized past the
+        // bearing check is a different footing from the one the hand checks describe. The result says what it is.
+        val sectionWidth = maxOf(columnWidth, col2Width) + effectiveDepth
+        if (footingWidth < sectionWidth - 1e-6) warnings.add(String.format(
+            "ACI: the plan width %.0f mm comes from the bearing area and is less than the column plus the effective depth %.0f mm, so the punching section at d/2 = %.0f mm from the column face lies outside the footing on both sides; the punching row below is not the section this footing has",
+            footingWidth, sectionWidth, effectiveDepth / 2.0))
 
         val actualArea = footingLength * footingWidth / 1e6  // m²
         // Centroid sits at the resultant by construction → uniform pressure (CF-03:
@@ -416,7 +427,6 @@ class ACIFooting : FootingDesign {
         // satisfying equilibrium and geometric compatibility). Upward factored
         // pressure, column loads as point loads; critical sections at column
         // faces per Table 13.2.7.1 (CF-01). ──
-        val effectiveDepth = footingDepth - getMinCover() - 10.0
         val qu = (axialLoad1 + axialLoad2) / actualArea  // kN/m² factored
         val wLin = qu * footingWidth / 1000.0            // kN/m along the length
         val a1 = (footingLength / 2.0 - xResultant) / 1000.0   // m, col1 center from left edge
