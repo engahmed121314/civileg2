@@ -21,8 +21,11 @@ object SlabDrawingPackageBuilder {
         memberMark: String = "S1",
         codeVersion: String = "ECP 203"
     ): ElementReinforcementLayout {
-        require(result.waffleReview == null && result.flexureResult.engineeringAcceptance) {
-            "Cannot issue fabrication drawing: slab assessment is incomplete or contains a partial waffle review"
+        // The result's own assessment decides this, not a phrase inside the notes and not the waffle review alone: a
+        // result that says it is incomplete is refused, and the refusal carries the reason the result gave.
+        require(result.notAssessedReason == null && result.flexureResult.engineeringAcceptance) {
+            "Cannot issue fabrication drawing: slab assessment is incomplete" +
+                (result.notAssessedReasonEn?.let { ": $it" } ?: " or contains a partial waffle review")
         }
         val layout = result.reinforcementLayout
 
