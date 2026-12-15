@@ -37,6 +37,12 @@ data class PriceRow(
      * what it always was - a month label for the reader - and is never read as the date.
      */
     val date: String,
+    /**
+     * How well [date] is known. A price list that states only the month a price belongs to gives
+     * [DatePrecision.MONTH]; the date then holds that month's first day, and every surface prints
+     * the month rather than a day the file never wrote.
+     */
+    val datePrecision: DatePrecision = DatePrecision.DAY,
     val section: String = "",
     val kind: String = ""
 ) {
@@ -252,7 +258,9 @@ object BoqPricing {
     fun stampOf(table: PriceTable, row: PriceRow, source: String = table.name + " row " + row.no): RateStamp? {
         val currency = table.currencyFor(row.country)
         if (currency.isBlank()) return null
-        val accepted = RateStamp.of(row.price, currency, row.country, row.date, RateOrigin.IMPORTED, source)
+        val accepted = RateStamp.of(
+            row.price, currency, row.country, row.date, RateOrigin.IMPORTED, source, row.datePrecision
+        )
         return (accepted as? RateStampResult.Accepted)?.stamp
     }
 
@@ -336,6 +344,7 @@ object BoqPricing {
         // components that did resolve are returned so the screen can show what is still missing.
         val resolved = mutableListOf<ResolvedComponent>()
         val componentDates = mutableListOf<String>()
+        var anyMonthPrecision = false
         for (component in recipe.components) {
             val row = table.row(country, component.no)
                 ?: return unpriced(PriceWaiting.ComponentMissing(component.no), resolved, recipe.note)
@@ -368,6 +377,7 @@ object BoqPricing {
                     resolved, recipe.note
                 )
             componentDates += row.date
+            if (row.datePrecision == DatePrecision.MONTH) anyMonthPrecision = true
             resolved += ResolvedComponent(
                 no = row.no,
                 description = row.description,
@@ -400,7 +410,9 @@ object BoqPricing {
             source = recipe.components.joinToString("+") { it.no.toString() },
             mixedDates = dates.size > 1,
             pricedFrom = dates.first(),
-            componentCount = recipe.components.size
+            componentCount = recipe.components.size,
+            // A sum of rows is known to the day only when every row in it was priced to the day.
+            datePrecision = if (anyMonthPrecision) DatePrecision.MONTH else DatePrecision.DAY
         )
         return PriceResolution(PriceSource.COMPOSITE, stamp, null, resolved, recipe.note)
     }
