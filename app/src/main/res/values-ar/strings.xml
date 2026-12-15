@@ -411,6 +411,8 @@
     <string name="frame_press_solve">اضغط على زر \'حل\' لبدء التحليل</string>
     <string name="frame_validation_title">التحقق من النموذج</string>
     <string name="frame_validation_ok">حسنًا</string>
+    <string name="export_pdf_pro_report">تصدير تقرير PDF برو</string>
+    <string name="wind_load_export_dxf">تصدير DXF</string>
     <string name="frame_export_dxf">تصدير DXF</string>
     <string name="frame_dxf_error">فشل تصدير DXF: %1$s</string>
     <string name="frame_share_dxf">مشاركة DXF</string>
@@ -1470,6 +1472,9 @@
     <string name="frame_export_pdf">تصدير PDF</string>
     <string name="frame_nodes_count">العقد: %d</string>
     <string name="frame_add_node">إضافة عقدة</string>
+    <string name="frame_notice_duplicate_joint">توجد عقدة رقم %1$d عند نفس النقطة. اضغط عليها لاستخدامها، أو ضع هذه العقدة في مكان آخر.</string>
+    <string name="frame_notice_zero_length_member">العضو يحتاج عقدتين في نقطتين مختلفتين. حرّك إحداهما، أو اختر عقدة أخرى.</string>
+    <string name="frame_canvas_no_extent">كل العقد في نقطة واحدة، فلا يوجد ما يُرسم. حرّك عقدة، أو احذف العقد الزائدة وارسم الإطار من جديد.</string>
     <string name="frame_no_nodes">لا توجد عقد</string>
     <string name="frame_add_or_template">أضف عقد أو استخدم قالب</string>
     <string name="frame_support">ركيزة</string>
@@ -1870,6 +1875,8 @@
     <string name="steel_wind_kmh">الرياح (km/h)</string>
     <string name="steel_max_deflection">أقصى انحراف</string>
     <string name="steel_status_safe">اجتاز الفحص</string>
+    <string name="steel_status_safe_partial">اجتاز الفحوص التي تمت</string>
+    <string name="steel_connection_checks_did_not_run">%1$d فحص لم يتم: %2$s</string>
     <string name="steel_status_unsafe">لم يجتز الفحص ✗</string>
 
     <!-- ExecutionLogScreen migrated strings -->
@@ -3132,6 +3139,7 @@
     <string name="plan2d_quantities_note">مقروءة من نتائج التصميم. اختر نوعاً ثم اضغط عقدة الشبكة للوضع، واضغطها مرة أخرى للحذف.</string>
     <string name="plan2d_incomplete">فشل تصميم بعض الأنواع. الإجمالي لا يشملها.</string>
     <string name="plan2d_quantities_empty">لم يوضع أي عنصر بعد. اختر نوعاً ثم اضغط عقدة شبكة لتظهر كمياته هنا.</string>
+    <string name="plan2d_no_grid">لا توجد شبكة بعد. اكتب فتحات المحاور بالأعلى واضغط تطبيق الشبكة، ويُرسم المخطط من أرقامك.</string>
     <string name="plan2d_err_spans">يجب أن تكون الفتحات أرقاماً موجبة بالمم، مفصولة بفواصل</string>
     <string name="plan2d_err_column_fields">املأ كل حقول العمود بأرقام موجبة</string>
     <string name="plan2d_err_footing_fields">املأ كل حقول القاعدة بأرقام موجبة</string>

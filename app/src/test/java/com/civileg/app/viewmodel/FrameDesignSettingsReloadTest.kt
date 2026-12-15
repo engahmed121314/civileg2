@@ -265,8 +265,8 @@ class FrameDesignSettingsReloadTest {
     fun `saving writes the settings the analysis was run with`() {
         val projectId = project()
         val vm = viewModel()
-        val a = vm.addNode(0.0, 0.0)
-        val b = vm.addNode(0.0, 3.0)
+        val a = vm.addNode(0.0, 0.0)!!
+        val b = vm.addNode(0.0, 3.0)!!
         vm.addMemberBetween(a, b)
         vm.setColumnBracing(ColumnBracing.Braced)
         vm.setColumnBracingMinor(ColumnBracing.Braced)

@@ -380,7 +380,9 @@ class SteelViewModel @Inject constructor(
                                 conn.appliedForce,
                                 conn.isSafe,
                                 "SAFE",
-                                "CHECK FAILS"
+                                "CHECK FAILS",
+                                safeWithGapText = "SAFE ON THE CHECKS THAT RAN",
+                                gapText = com.civileg.app.utils.ConnectionReportNotes.englishGap(conn.uncheckedChecksEn)
                             )
                         )
                     }
@@ -443,6 +445,21 @@ class SteelViewModel @Inject constructor(
                     ))
                 }
 
+                // A connection check the engine could not run is a row of its own: not a pass, not a failure, and the
+                // banner above the table names it, so the report cannot carry a capacity with a verdict that reads
+                // as a pass while a check behind it never ran.
+                res.connectionDesign?.uncheckedChecksEn.orEmpty().forEach { gap ->
+                    safetyChecks.add(com.civileg.app.domain.entities.GenericSafetyCheck(
+                        name = gap.substringBefore(':').trim(),
+                        calculated = 0.0,
+                        limit = 0.0,
+                        unit = "-",
+                        passed = false,
+                        notAssessed = true,
+                        reason = gap
+                    ))
+                }
+
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير تصميم قطاع معدني - ${stored.section.displayName}",
                     // The validator's findings, in English, in the section the screen's card mirrors:
@@ -452,8 +469,10 @@ class SteelViewModel @Inject constructor(
                     // English page of the same rule the card uses. A connection whose notes carry no twin prints none
                     // here, exactly as the English screen shows none.
                     connectionNotes = com.civileg.app.utils.ConnectionReportNotes.forPage(
-                        warnings = res.connectionDesign?.warnings.orEmpty(),
-                        warningsEn = res.connectionDesign?.warningsEn,
+                        warnings = res.connectionDesign?.warnings.orEmpty() +
+                            res.connectionDesign?.uncheckedChecks.orEmpty(),
+                        warningsEn = res.connectionDesign?.warningsEn.orEmpty() +
+                            res.connectionDesign?.uncheckedChecksEn.orEmpty(),
                         isArabic = false
                     ),
                     titleEn = "Steel Member Design Report — ${stored.section.displayName}",
@@ -467,8 +486,9 @@ class SteelViewModel @Inject constructor(
                     outputPath = file.absolutePath,
                     // No methodology section rather than a canned one: the steel member and connection results carry no calculation steps.
                     defaultCalculationSteps = false,
-                    // No assessmentPending here: the steel member result carries no incompleteness
-                    // state, so the export flag stays at its default.
+                    // The member's own result carries no incompleteness state; its end connection can, and when a
+                    // check did not run the banner says so and names the row instead of printing a clean pass.
+                    assessmentPending = res.connectionDesign?.uncheckedChecksEn?.isNotEmpty() == true,
                 ).pdfFile
 
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {

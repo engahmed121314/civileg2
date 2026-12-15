@@ -90,16 +90,23 @@ object EcpColumnRules {
     data class LambdaExtension(val lambda: Double, val maxLoadRatio: Double)
 
     /**
-     * Table 6-9-أ (rectangular, printed 6-43) and 6-9-ب (circular): rectangular 35 @ 0.50 braced, 25 @ 0.50 and
-     * 30 @ 0.30 unbraced; circular 28 @ 0.50 braced, 20 @ 0.50 and 23 @ 0.30 unbraced. A lower load ratio buys a
-     * higher lambda, so the row returned is the one with the largest lambda among those whose ratio the column does
-     * not exceed; null when it exceeds every row, which is the case 6-4-5-ب does not cover at all.
+     * Table 6-9-أ (rectangular, printed 6-43) and 6-9-ب (circular, printed 6-44): the rows that carry a column state -
+     * rectangular 35 @ 0.50 braced and 25 @ 0.50 unbraced, circular 28 @ 0.50 braced and 20 @ 0.50 unbraced. The row
+     * returned is the one with the largest lambda among those whose ratio the column does not exceed; null when it
+     * exceeds every row, which is the case 6-4-5-ب does not cover at all.
+     *
+     * Each printed table carries a third row - 30 @ 0.30 rectangular, 23 @ 0.30 circular - whose حالة العمود cell is
+     * ruled and EMPTY on the print, read at 900 dpi on both pages. The print does not say whether that row is the braced
+     * or the unbraced case, so it cannot be applied to a member whose bracing condition is known: the app does not use
+     * it. It was previously listed as unbraced, which handed out a relief the print does not support at a load ratio of
+     * 0.30 or less. Dropping it here, in the helper, is deliberate: a call-site check leaves the wrong row in the one
+     * place the next caller will look.
      */
     fun lambdaExtension(circular: Boolean, braced: Boolean, loadRatio: Double): LambdaExtension? {
         val rows = if (circular) {
-            if (braced) listOf(28.0 to 0.50) else listOf(20.0 to 0.50, 23.0 to 0.30)
+            if (braced) listOf(28.0 to 0.50) else listOf(20.0 to 0.50)
         } else {
-            if (braced) listOf(35.0 to 0.50) else listOf(25.0 to 0.50, 30.0 to 0.30)
+            if (braced) listOf(35.0 to 0.50) else listOf(25.0 to 0.50)
         }
         return rows.filter { loadRatio <= it.second + 1e-12 }
             .maxByOrNull { it.first }

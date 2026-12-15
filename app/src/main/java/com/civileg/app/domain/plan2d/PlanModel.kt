@@ -62,9 +62,20 @@ data class GridSpec(
     val xLines: List<Double> get() = lines(xSpansMm)
     val yLines: List<Double> get() = lines(ySpansMm)
 
+    /**
+     * True when the engineer has not entered the plot's grid yet.
+     *
+     * A plan starts with no grid rather than with an invented one. Three 5000 bays and two 4000 bays were a default
+     * nobody typed, and a drawing of a plot that is not his is worse than a drawing with nothing on it: the numbers on
+     * this page dimension what he entered, or they mean nothing. Nothing can be placed until a grid exists, and the
+     * page says so where the drawing would be.
+     */
+    val isEmpty: Boolean get() = xSpansMm.isEmpty() || ySpansMm.isEmpty()
+
     fun contains(i: Int, j: Int): Boolean = i in xLines.indices && j in yLines.indices
 
     private fun lines(spans: List<Double>): List<Double> {
+        if (spans.isEmpty()) return emptyList()
         val out = ArrayList<Double>(spans.size + 1)
         var acc = 0.0
         out.add(acc)
@@ -79,7 +90,8 @@ data class GridSpec(
 }
 
 data class PlanState(
-    val grid: GridSpec = GridSpec.uniform(3, 5000.0, 2, 4000.0),
+    /** No grid until he enters one: see [GridSpec.isEmpty]. */
+    val grid: GridSpec = GridSpec(emptyList(), emptyList()),
     val columnTypes: List<ColumnTypeDef> = emptyList(),
     val footingTypes: List<FootingTypeDef> = emptyList(),
     val elements: List<PlacedElement> = emptyList(),

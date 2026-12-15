@@ -196,6 +196,38 @@ class SteelConnectionDesignTest {
         )
     }
 
+    /**
+     * The bolted card's citations follow the card it is printed on.
+     *
+     * designBoltedConnection is the AISC J3 function: the ACI and SBC selections both call it, and the
+     * connection tab calls it under every chip, because it takes no code argument at all. It used to add
+     * CodeReference.ECP.STEEL_BOLTED_CONNECTION, "ECP 205-2007: Chapter 10 (Bolted Connections) (clause not
+     * verified)", to both note lists - an ECP citation with a chapter number that is wrong even on the ECP
+     * basis, since bolted connections are chapter 8 in the copy held here and chapter 10 is concentrated
+     * forces. Nothing replaces it.
+     */
+    @Test
+    fun designBoltedConnection_carriesNoEcpReference() {
+        val r = designer.designBoltedConnection(
+            boltDiameter = 20.0,
+            boltGrade = BoltGrade.GRADE_8_8,
+            numberOfBolts = 4,
+            boltPattern = BoltPattern.DOUBLE_ROW,
+            boltConnectionType = BoltConnectionType.BEARING,
+            appliedShear = 100.0,
+            plateThickness = 10.0,
+            fuPlate = 400.0,
+            edgeDistance = 40.0,
+            spacing = 75.0
+        )
+        // The AISC J3 notes are still there, so this removed the ECP line and not the note list.
+        assertTrue("the AISC J3 notes must still print: " + r.codeNotes, r.codeNotes.any { it.contains("J3") })
+        assertFalse("no ECP citation belongs on this card: " + r.codeNotes, r.codeNotes.any { it.contains("ECP") })
+        assertFalse("nor on the English twin: " + r.warningsEn, r.warningsEn.any { it.contains("ECP") })
+        // Removing a citation moves no number: 84.834 kN at these inputs.
+        assertEquals(84.834, r.controllingCapacity, 0.01)
+    }
+
     @Test
     fun selectOptimalBolt_findsSuitableBolt() {
         val options = designer.selectOptimalBolt(

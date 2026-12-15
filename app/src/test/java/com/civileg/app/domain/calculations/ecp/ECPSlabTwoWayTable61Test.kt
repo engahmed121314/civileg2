@@ -11,12 +11,12 @@ import org.junit.Test
  *
  * Clause refs (docs/CLAUSE_LOG.md TW-01..TW-05, VERIFIED from the owner's
  * ECP 203-2020 PDF, printed tables):
- *  - §6-1-2-6-3, Eq. 6-7a/b/c: M = coeff·w·L²/d, d = 8 / 10 / 12 by continuity
+ *  - 6-2-1-2-3, Eq. 6-7a/b/c: M = coeff·w·L²/d, d = 8 / 10 / 12 by continuity
  *  - Table 6-1 / Eq. 6-8: alpha = 0.5r − 0.15, beta = 0.35/r²
  *
- * Panel: short span a = 5000 mm, long span b = 6000 mm → r = 1.2
- *   alpha = 0.5·1.2 − 0.15 = 0.45
- *   beta  = 0.35 / 1.44    = 0.2430556
+ * Panel: short span a = 5000 mm, long span b = 6000 mm → r = 1.2, which is one of Table 6-1's printed cells
+ *   alpha = 0.5·1.2 − 0.15 = 0.45   (the table prints 0.45 there)
+ *   beta  = 0.35 / 1.44    = 0.2430556, but the table prints 0.25 and the greater governs
  */
 class ECPSlabTwoWayTable61Test {
 
@@ -42,7 +42,7 @@ class ECPSlabTwoWayTable61Test {
             )
         )
         assertEquals(0.45 / 12.0, c.positiveShort, tol)   // 0.0375
-        assertEquals(0.2430556 / 12.0, c.positiveLong, tol) // 0.02025463
+        assertEquals(0.25 / 12.0, c.positiveLong, tol) // 0.02083333; the printed cell, not the closed form
         assertEquals(c.positiveShort, c.negativeShort, tol)
         assertEquals(c.positiveLong, c.negativeLong, tol)
     }
@@ -57,7 +57,7 @@ class ECPSlabTwoWayTable61Test {
             )
         )
         assertEquals(0.45 / 8.0, c.positiveShort, tol)     // 0.05625
-        assertEquals(0.2430556 / 8.0, c.positiveLong, tol) // 0.03038194
+        assertEquals(0.25 / 8.0, c.positiveLong, tol)  // 0.03125; the printed cell, not the closed form
         assertEquals(0.0, c.negativeShort, tol)
         assertEquals(0.0, c.negativeLong, tol)
     }
@@ -73,7 +73,7 @@ class ECPSlabTwoWayTable61Test {
             )
         )
         assertEquals(0.45 / 12.0, c.positiveShort, tol)
-        assertEquals(0.2430556 / 8.0, c.positiveLong, tol)
+        assertEquals(0.25 / 8.0, c.positiveLong, tol)
         assertEquals(c.positiveShort, c.negativeShort, tol)
         assertEquals(0.0, c.negativeLong, tol)
     }
@@ -108,7 +108,8 @@ class ECPSlabTwoWayTable61Test {
 
     @Test
     fun `table61_r2_0_boundary_matchesEq6-8`() {
-        // r = 2.0 (a = 5000, b = 10000): alpha = 0.85, beta = 0.0875 (Table 6-1)
+        // r = 2.0 (a = 5000, b = 10000): alpha = 0.85, which the table prints; beta = 0.0875 comes from
+        // Eq 6-8 and is the greater of the two there - Table 6-1 prints 0.08 at r = 2.0
         val c = slab.designTwoWaySlab(
             25.0, 360.0, 200.0, 5000.0, 10000.0,
             supports(
@@ -135,5 +136,33 @@ class ECPSlabTwoWayTable61Test {
         ).momentCoefficients
         assertEquals(0.85 / 12.0, wide.positiveShort, tol)
         assertEquals(0.0875 / 12.0, wide.positiveLong, tol)
+    }
+
+    @Test
+    fun `table61_r1_2_printedCellGovernsTheClosedForm`() {
+        // Table 6-1 prints beta = 0.25 at r = 1.2; Eq 6-8 gives 0.2430556. The printed cell is the greater and
+        // governs, so a panel at this ratio is not designed on the approximation.
+        val c = coeffs(
+            supports(
+                EdgeCondition.FIXED, EdgeCondition.FIXED,
+                EdgeCondition.FIXED, EdgeCondition.FIXED
+            )
+        )
+        assertEquals(0.25, c.positiveLong * 12.0, tol)
+    }
+
+    @Test
+    fun `table61_offCellRatio_usesTheClosedForm`() {
+        // r = 1.25 is not a printed cell of Table 6-1: the table gives no value there and Eq 6-8 governs,
+        // beta = 0.35 / 1.5625 = 0.224.
+        val c = slab.designTwoWaySlab(
+            25.0, 360.0, 200.0, 4000.0, 5000.0,
+            supports(
+                EdgeCondition.FIXED, EdgeCondition.FIXED,
+                EdgeCondition.FIXED, EdgeCondition.FIXED
+            ),
+            12.0, LoadCombination.DEAD_LIVE
+        ).momentCoefficients
+        assertEquals(0.224, c.positiveLong * 12.0, 1e-6)
     }
 }

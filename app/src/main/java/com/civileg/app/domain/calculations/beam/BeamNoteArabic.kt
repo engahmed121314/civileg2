@@ -114,6 +114,17 @@ object BeamNoteArabic {
             return "لا يمكن تكسيح أي سيخ: الأسياخ الباقية لا تتحمل العزم عند نقطة بداية الميل، أو أن الميل يتجاوز محور المسند."
         }
 
+        // ── The analysis the moment coefficients come from ──
+        if (text.startsWith("Analysis: linear elastic, no moment redistribution")) {
+            return "التحليل مرن خطي بدون إعادة توزيع للعزوم: عزم المسند وعزم منتصف البحر هما معاملا المرونة لحالة الاستناد المعلنة، والتصميم يستخدم الأكبر منهما."
+        }
+        if (text.startsWith("A fixed end is a support that restrains rotation")) {
+            return "الطرف المثبَّت مسند يمنع الدوران ويستطيع تحمل عزم السلب عنده. إن لم يستطع، فالكمرة ببساطة الاستناد: عزم منتصف البحر wu·L²/8 أي ثلاثة أمثال wu·L²/24 المصمَّم عليه هنا، ورقم السلب المطبوع في هذه الصفحة wu·L²/12 يساوي ثلثي wu·L²/8 الذي يحمله البحر فعلاً."
+        }
+        if (text.startsWith("The fixed end is a support that restrains rotation")) {
+            return "الطرف المثبَّت مسند يمنع الدوران ويستطيع تحمل عزم السلب عنده. إن لم يستطع، فالكمرة ببساطة الاستناد: عزم منتصف البحر wu·L²/8 مقابل 9·wu·L²/128 المصمَّم عليه هنا، أي 1.78 مثلاً، وحديد السلب لا يقاوم شيئاً."
+        }
+
         // ── Shear, ECP 203-2025 ──
         if (text.startsWith("Shear reinforcement at minimum per code")) {
             return "تسليح القص عند الحد الأدنى (ECP 203-2025 البند 4-2-2-1-6 ومعادلة 4-40)"

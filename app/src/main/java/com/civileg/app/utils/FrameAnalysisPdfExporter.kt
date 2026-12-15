@@ -337,6 +337,18 @@ object FrameAnalysisPdfExporter {
                         document.add(styledEnglishParagraph(
                             "Utilization - P-M: ${String.format("%.0f", col.pmUtilization * 100)}%$axialRow$shearRow | ${DesignVerdict.text(col.isSafe, cr.basis)}",
                             arabicFont, 9f))
+                        col.biaxial?.let { b ->
+                            document.add(styledEnglishParagraph(
+                                if (b.assessed)
+                                    String.format(
+                                        java.util.Locale.US,
+                                        "Biaxial - ECP 6-47: Mx/M'x = %.3f | My/M'y = %.3f | alpha_c = %.2f | sum = %.3f (governing axis %s)",
+                                        b.utilizationX, b.utilizationY, b.alphaC, b.factor, b.governingAxis
+                                    )
+                                else "Biaxial - ECP 6-47: not assessed - ${b.reason}",
+                                arabicFont, 9f
+                            ))
+                        }
                         for (w in exportWarnings(col.warnings, col.warningsEn)) document.add(styledEnglishParagraph(w, arabicFont, 8f))
                         continue
                     }
