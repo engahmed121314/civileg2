@@ -87,14 +87,16 @@ fun BoqWorkspaceContent(
         viewModel.start(if (projectId > 0) projectId else null)
     }
 
+    // The price table is either the office's workbook or the JSON this page stores, so the picker
+    // hands over the bytes and the view model decides which of the two it was given.
     val pricePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let {
             val name = fileName(context, it)
-            val text = readText(context, it)
-            if (text.isNullOrBlank()) {
+            val bytes = readBytes(context, it)
+            if (bytes == null || bytes.isEmpty()) {
                 Toast.makeText(context, noTableText, Toast.LENGTH_LONG).show()
             } else {
-                viewModel.importPriceTable(name, text)
+                viewModel.importPriceTableFile(bytes, name)
             }
         }
     }
@@ -122,7 +124,9 @@ fun BoqWorkspaceContent(
                     hasRecipes = state.hasRecipes,
                     lastImport = state.lastImport,
                     error = state.error,
-                    onPickPrice = { pricePicker.launch(arrayOf("application/json", "text/plain", "*/*")) },
+                    onPickPrice = {
+                        pricePicker.launch(arrayOf(SPREADSHEET_MIME, "application/json", "text/plain", "*/*"))
+                    },
                     onPickItems = { itemsPicker.launch(arrayOf("application/json", "text/plain", "*/*")) }
                 )
             }
@@ -637,6 +641,12 @@ private fun trimNumber(value: Double): String =
     else String.format(Locale.US, "%.3f", value).trimEnd('0').trimEnd('.')
 
 private fun money(value: Double): String = String.format(Locale.US, "%.2f", value)
+
+private const val SPREADSHEET_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+private fun readBytes(context: Context, uri: Uri): ByteArray? = runCatching {
+    context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+}.getOrNull()
 
 private fun readText(context: Context, uri: Uri): String? = runCatching {
     context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
