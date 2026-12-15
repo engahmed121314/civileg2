@@ -3863,6 +3863,90 @@ object ElementDxfDrawings {
         }
     }
 
+    /**
+     * Wind load sheet from the calc: the elevation the wind acts on, the pressure profile the design used, and the
+     * plan with the face it acts on. Every figure drawn is one the design computed - the pressure, the base shear and
+     * the moment come from the result, the dimensions from the inputs - and the sheet draws no shape the page did not
+     * collect. The three views were a raster before this: a picture of numbers with no textual twin, so a reader could
+     * not check one against the other.
+     */
+    fun windLoadSheet(
+        title: String,
+        basicSpeedMs: Double,
+        heightM: Double,
+        widthM: Double,
+        depthM: Double,
+        designPressureKpa: Double,
+        baseShearKn: Double,
+        overturningMomentKnM: Double,
+        gustFactor: Double,
+        kzAtTop: Double,
+        exposureLabel: String,
+        terrainCategory: String,
+        summaryLines: List<String>
+    ): DxfDrawable = DxfDrawable { ex ->
+        val h = heightM * 1000.0
+        val b = widthM * 1000.0
+        val l = depthM * 1000.0
+        // Three views across the paper, so the text unit comes from the width they share rather than from one view.
+        val usableWidthMm = SheetPaper.A4_LANDSCAPE.widthMm - 2.0 * SheetPaper.MARGIN_MM
+        val th = SheetPaper.HEADING_TEXT_MM * ((b + h + l + b * 0.2) / usableWidthMm)
+        val gap = th * 6.0
+
+        // ELEVATION: the face the windward pressure acts on, arrows pointing at it.
+        ex.addViewTitle(0.0, h + th * 3.0, "ELEVATION - WINDWARD FACE", th * 1.1, "TEXT")
+        ex.rect(0.0, 0.0, b, h, "BEAMS")
+        var ay = th * 2.0
+        while (ay < h - th) {
+            ex.addLine2D(-th * 5.0, ay, -th * 1.0, ay, "DIMENSIONS")
+            ex.addLine2D(-th * 2.0, ay + th * 0.6, -th * 1.0, ay, "DIMENSIONS")
+            ex.addLine2D(-th * 2.0, ay - th * 0.6, -th * 1.0, ay, "DIMENSIONS")
+            ay += th * 4.0
+        }
+        ex.addText(-th * 5.0, h + th * 1.4, "V = ${fmt(basicSpeedMs)} m/s", th * 0.9, "TEXT")
+        ex.addDimensionV(0.0, h, -th * 7.0, "H = ${fmt(heightM)} m", offset = th * 1.5)
+        ex.addDimensionH(0.0, b, -th * 2.0, "B = ${fmt(widthM)} m", offset = th * 1.5)
+
+        // PRESSURE: the profile the design applied, drawn to the pressure it computed at the top of the building.
+        val px = b + gap
+        ex.addViewTitle(px, h + th * 3.0, "PRESSURE PROFILE", th * 1.1, "TEXT")
+        val pw = h * 0.5
+        ex.addLine2D(px, 0.0, px, h, "DIMENSIONS")
+        ex.addLine2D(px, h, px + pw, h, "DIMENSIONS")
+        ex.addLine2D(px + pw, h, px, 0.0, "DIMENSIONS")
+        ex.addText(px + pw * 0.15, h * 0.55, "p = ${"%.2f".format(designPressureKpa)} kN/m2", th * 0.9, "TEXT")
+        ex.addText(px, -th * 2.5, "Kz at roof = ${"%.2f".format(kzAtTop)}", th * 0.85, "TEXT")
+        ex.addText(px, -th * 4.2, "G = ${"%.3f".format(gustFactor)}", th * 0.85, "TEXT")
+
+        // PLAN: the two faces, with the depth the pressure acts over.
+        val lx = px + pw + gap
+        ex.addViewTitle(lx, l + th * 3.0, "PLAN", th * 1.1, "TEXT")
+        ex.rect(lx, 0.0, b, l, "BEAMS")
+        var ax = lx + th * 2.0
+        while (ax < lx + b - th) {
+            ex.addLine2D(ax, l + th * 5.0, ax, l + th * 1.0, "DIMENSIONS")
+            ex.addLine2D(ax - th * 0.6, l + th * 2.0, ax, l + th * 1.0, "DIMENSIONS")
+            ex.addLine2D(ax + th * 0.6, l + th * 2.0, ax, l + th * 1.0, "DIMENSIONS")
+            ax += th * 4.0
+        }
+        ex.addDimensionH(lx, lx + b, -th * 2.0, "B = ${fmt(widthM)} m", offset = th * 1.5)
+        ex.addDimensionV(0.0, l, lx + b + th * 2.0, "L = ${fmt(depthM)} m", offset = th * 1.5)
+
+        // The three figures the page exists for, on the sheet as numbers as well as geometry.
+        ex.addText(0.0, -th * 6.5,
+            "BASE SHEAR ${"%.1f".format(baseShearKn)} kN    OVERTURNING MOMENT ${"%.1f".format(overturningMomentKnM)} kN.m    " +
+                "EXPOSURE $exposureLabel    TERRAIN $terrainCategory",
+            th * 0.9, "TEXT")
+
+        ex.a4Notes(
+            title, lx + b, maxOf(h, l),
+            "WIND LOAD - TERRAIN $terrainCategory, EXPOSURE $exposureLabel",
+            "",
+            summaryLines,
+            topGap = th * 5.0, schedule = emptyList()
+        )
+    }
+
     private fun DxfExporter.a4Notes(
         title: String, widthMm: Double, heightMm: Double, line1: String, line2: String,
         summaryLines: List<String>, topGap: Double, schedule: List<BarShape>

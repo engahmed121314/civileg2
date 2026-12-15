@@ -2951,6 +2951,8 @@ fun SteelResultCard(res: SteelMemberResult) {
             // composed by the engine and read by nothing, so a failed connection reached the drawing and stopped there.
             res.connectionDesign?.let { conn ->
                 Spacer(modifier = Modifier.height(4.dp))
+                val isArabicPage = LocaleHelper.isArabic()
+                val unchecked = if (isArabicPage) conn.uncheckedChecks else conn.uncheckedChecksEn
                 ResultRow(
                     stringResource(R.string.steel_connection_design),
                     ConnectionReportNotes.verdict(
@@ -2958,12 +2960,24 @@ fun SteelResultCard(res: SteelMemberResult) {
                         conn.appliedForce,
                         conn.isSafe,
                         stringResource(R.string.steel_status_safe),
-                        stringResource(R.string.steel_status_unsafe)
+                        stringResource(R.string.steel_status_unsafe),
+                        safeWithGapText = stringResource(R.string.steel_status_safe_partial),
+                        // The capacity above is not a whole verdict when a check did not run: the line says which,
+                        // in the page's own language, and the reason follows with the notes.
+                        gapText = if (unchecked.isEmpty()) "" else stringResource(
+                            R.string.steel_connection_checks_did_not_run,
+                            unchecked.size,
+                            ConnectionReportNotes.labels(unchecked)
+                        )
                     )
                 )
                 // One language per page, through the same rule the report uses, so the card and the PDF cannot diverge.
                 EngineWarningsCard(
-                    ConnectionReportNotes.forPage(conn.warnings, conn.warningsEn, LocaleHelper.isArabic())
+                    ConnectionReportNotes.forPage(
+                        conn.warnings + conn.uncheckedChecks,
+                        conn.warningsEn + conn.uncheckedChecksEn,
+                        isArabicPage
+                    )
                 )
             }
         }

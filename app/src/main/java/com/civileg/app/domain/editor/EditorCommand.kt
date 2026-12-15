@@ -26,8 +26,8 @@ class AddNodeCommand(
     override val description = "إضافة عقدة عند ($x, $y)"
 
     override fun execute() {
-        viewModel.addNode(x, y, support)
-        resultingNodeId = viewModel.nodes.value?.maxOfOrNull { it.id } ?: -1
+        // A refused joint leaves this at -1, so undo does not delete whichever joint happens to be last in the model.
+        resultingNodeId = viewModel.addNode(x, y, support) ?: -1
     }
 
     override fun undo() {
