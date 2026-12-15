@@ -514,7 +514,7 @@ class ECPFlatSlab : FlatSlabDesign {
             // No section is formed, so no row is reported: a refusal is not a failed check, and a zero demand against a
             // real capacity would read as a pass on a panel where nothing was checked.
             warn(warnList,
-                "القص في اتجاه واحد غير مُشكَّل: المقطع على بعد d من وجه العمود يقع داخل منطقة التحميل، فلا يوجد مقطع للفحص (4-2-2 البند 1)",
+                "القص في اتجاه واحد غير مُشكَّل: المقطع على بعد d من وجه العمود يقع داخل منطقة التحميل، فلا يوجد مقطع للفحص (\u200e4-2-2\u200e البند 1)",
                 "One-way shear section not formed: the section d from the column face falls inside the loaded area, so there is no section to check (4-2-2 item 1)")
         } else {
             val vuShort = wu * avShort / 1000.0                       // kN/m, short direction
@@ -523,10 +523,10 @@ class ECPFlatSlab : FlatSlabDesign {
             val oneWayOk = vuOneWay <= vcOneWay
             safetyChecks.add(SafetyCheckItem("One-way shear (Eq 4-29)", vuOneWay, vcOneWay, "kN/m", oneWayOk))
             if (!oneWayOk) warn(warnList,
-                "قوة القص في اتجاه واحد تتجاوز مقاومة الخرسانة وحدها (4-2-2 البند 1، المعادلة 4-29): زِد السماكة",
+                "قوة القص في اتجاه واحد تتجاوز مقاومة الخرسانة وحدها (\u200e4-2-2\u200e البند 1، المعادلة \u200e4-29\u200e): زِد السماكة",
                 "One-way shear exceeds the concrete alone (4-2-2 item 1, Eq 4-29): increase the thickness")
             codeNotes.add(String.format(
-                fsT("القص في اتجاه واحد (4-2-2 البند 1، المعادلة 4-29): qcu = 0.16 sqrt(fcu/gc) = %.2f N/mm2، Vc = %.1f kN/m مقابل Vu = %.1f kN/m (البحر القصير) و %.1f kN/m (الطويل) -> %s. البند 1-أ من 4-2-2-3 يجيز الاعتماد على الخرسانة وحدها للبلاطات المصمتة والمسطحة التي تقل سماكتها عن 250 مم عند المقطع الحرج؛ هذه اللوحة %.0f مم، %s",
+                fsT("القص في اتجاه واحد (\u200e4-2-2\u200e البند 1، المعادلة \u200e4-29\u200e): qcu = 0.16 sqrt(fcu/gc) = %.2f N/mm2، Vc = %.1f kN/m مقابل Vu = %.1f kN/m (البحر القصير) و %.1f kN/m (الطويل) -> %s. البند 1-أ من \u200e4-2-2-3\u200e يجيز الاعتماد على الخرسانة وحدها للبلاطات المصمتة والمسطحة التي تقل سماكتها عن 250 مم عند المقطع الحرج؛ هذه اللوحة %.0f مم، %s",
                     "One-way shear (4-2-2 item 1, Eq 4-29): qcu = 0.16 sqrt(fcu/gc) = %.2f N/mm2, Vc = %.1f kN/m against Vu = %.1f kN/m (short direction) and %.1f kN/m (long direction) -> %s. 4-2-2-3 item 1-a allows the concrete-only basis for solid and flat slabs under 250 mm at the critical section; this panel is %.0f mm, %s"),
                 qcuOneWay, vcOneWay, vuShort, vuLong, if (oneWayOk) "OK" else "FAIL", input.slabThickness,
                 fsT(if (input.slabThickness < 250.0) "فالاعتماد على الخرسانة وحدها في محله" else "والاعتماد على الخرسانة وحدها لا ينطبق، ولا تُستبعد الأذرع",
