@@ -13,7 +13,8 @@ import java.text.Bidi
  *
  * This is the guard for the engine string-literal sweep, and the same shape as ArabicClauseRefsTest for the
  * resources: it reads the swept sources, resolves every reference the way the shaper would, and fails naming the
- * file, the line and the drawn order when one comes out reversed. Adding a family is one line in [SWEPT].
+ * file, the line, the drawn order and the note the reference sits in when one comes out reversed. Adding a family is
+ * one line in [SWEPT].
  *
  * A reference that the read shows already in order is left alone rather than wrapped; the guard does not require
  * marks, it requires order, which is the property that matters and the one a new reference cannot fake.
@@ -29,9 +30,7 @@ class ArabicReferenceOrderTest {
                 for (match in REFERENCE.findAll(literal)) {
                     count++
                     val drawn = drawnOrder(literal, match.range.first, match.range.last + 1)
-                    if (drawn != match.value) {
-                        found += "  $relative:$line: ${match.value} is drawn as $drawn"
-                    }
+                    if (drawn != match.value) found += describe(relative, line, literal, match, drawn)
                 }
             }
         }
@@ -55,6 +54,33 @@ class ArabicReferenceOrderTest {
         assertTrue(wall.contains("للبند \\u200e6-8-3-5\\u200e"))
         assertTrue(wall.contains("معادلة \\u200e6-65\\u200e"))
         assertTrue(wall.contains("جدول \\u200e6-14\\u200e"))
+    }
+
+    @Test
+    fun aReversedReferenceNamesTheNoteItSitsIn() {
+        // The failure a lane sees has to name the string, not only the file: three Arabic notes were repaired today and
+        // each one needed a search from the file and line to the sentence that carried the reference.
+        val literal = "عزوم الأعمدة (6-2-5-5 البند هـ) في البلاطة المسطحة"
+        val match = REFERENCE.find(literal)!!
+        val message = describe("SomeNote.kt", 42, literal, match, drawnOrder(literal, match.range.first, match.range.last + 1))
+        assertTrue("the failure does not name the file and line: $message", message.contains("SomeNote.kt:42"))
+        assertTrue("the failure does not name the reference: $message", message.contains(match.value))
+        assertTrue("the failure does not quote the note: $message", message.contains("عزوم الأعمدة"))
+        assertTrue("the failure does not say how it is drawn: $message", message.contains("is drawn as"))
+    }
+
+    /**
+     * The failure line for one reversed reference. It names the file and line, the reference, how the shaper draws it,
+     * and the note it sits in: without the note a lane has to search from the file and line to the sentence, and that
+     * search happened three times on 15 December.
+     */
+    private fun describe(relative: String, line: Int, literal: String, match: MatchResult, drawn: String): String {
+        val from = maxOf(0, match.range.first - 40)
+        val to = minOf(literal.length, match.range.last + 1 + 40)
+        val excerpt = literal.substring(from, to).replace("\n", " ").trim()
+        val lead = if (from > 0) "..." else ""
+        val tail = if (to < literal.length) "..." else ""
+        return "  $relative:$line: ${match.value} is drawn as $drawn\n      in the note: $lead$excerpt$tail"
     }
 
     /** Normal string literals of [file] with Kotlin escapes resolved; comments, raw strings and chars skipped. */
