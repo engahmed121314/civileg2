@@ -378,6 +378,16 @@ class SteelDesignEngine {
     /**
      * فحص عمود تحت حمل محوري + عزم انحناء (معادلة التفاعل)
      * AISC H1: Pu/φPn + Mux/(φb×Mnx) + Muy/(φb×Mny) ≤ 1.0
+     *
+     * Mnx in the equation is the chapter-F capacity ([localBucklingMn], then lateral-torsional buckling
+     * over the unbraced length), the same φMn the beam path prints for the same section, so a column and
+     * a beam of one section cannot disagree. [L] is the length the slenderness is measured over and [Lb]
+     * the unbraced length the buckling is measured over; they are separate inputs because a column can be
+     * braced between its ends.
+     *
+     * The equation and its 0.2 axial threshold are row S-08 of docs/CLAUSE_LOG.md (AISC 360 H1,
+     * verified against a secondary source). The ECP 205 clause that adopts the same equation is not
+     * verified: no print is available, and the code notes say so.
      */
     fun checkColumnCombined(
         Pu: Double,           // kN
@@ -386,7 +396,8 @@ class SteelDesignEngine {
         section: SectionProperties,
         grade: SteelGrade = SteelGrade.ST37,
         K: Double = 1.0,
-        L: Double = 3000.0
+        L: Double = 3000.0,   // mm - the length the slenderness is measured over
+        Lb: Double = L        // mm - the unbraced length the lateral-torsional buckling is measured over
     ): ColumnDesignResult {
         // ── InputGuard (ADR-010) — ECP 205 ──
         InputGuard.notNull("section", section)
@@ -401,10 +412,16 @@ class SteelDesignEngine {
 
         // 2. فحص الانحناء حول X مع LTB (إن وجد Lb)
         // استخدم LTB capacity إذا كان متاحاً وإلا البلاستيكي
-        val MnxFull = fyOf(section, grade) * section.Zx / 1e6
+        // Mnx is chapter F, the same nominal moment designBeam prints: Mp for a compact section,
+        // the F3/F5 reduction for a noncompact or slender one, then LTB over the unbraced length.
+        val MnxFull = localBucklingMn(section, grade)
         val MnyFull = fyOf(section, grade) * section.Zy / 1e6
         // للتبسيط: إذا كان العمود طويل غير مدعوم جانبياً، خفّض Mnx بـ LTB
-        val MnxLTB = if (L > 0) calculateLtbCapacity(MnxFull, L, section, grade) else MnxFull
+        val MnxLTB = if (Lb > 0) {
+            calculateLtbCapacity(MnxFull, Lb, section, grade, rpg = webRpg(section, grade))
+        } else {
+            MnxFull
+        }
         val Mnx = PHI_BENDING * min(MnxFull, MnxLTB)  // kN.m
         val Mny = PHI_BENDING * MnyFull  // kN.m
 
