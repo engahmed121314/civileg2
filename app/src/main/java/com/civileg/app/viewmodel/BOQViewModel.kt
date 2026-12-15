@@ -8,13 +8,13 @@ import com.civileg.app.domain.entities.*
 import com.civileg.app.db.UserUnitPrices
 import com.civileg.app.db.userUnitPrices
 import com.civileg.app.domain.usecases.CalculateElementBoq
+import com.civileg.app.domain.boq.FormworkTakeoff
 import com.civileg.app.utils.EstimationEngine
 import com.civileg.app.db.Design
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 import javax.inject.Inject
-import kotlin.math.pow
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.utils.LocaleHelper
 import kotlinx.coroutines.Dispatchers
@@ -111,16 +111,26 @@ class BOQViewModel @Inject constructor(
             )
         }
 
-        // تقدير الشدة (Formwork) بناءً على نوع العنصر
-        val formworkArea = estimateFormwork(design)
-        if (formworkArea > 0) {
-            items += BoqItem(
+        // Formwork is a measurement, not an estimate: the row carries the area the saved design's own
+        // dimensions give, or says no quantity is issued. No factor turns a stored volume into an area.
+        when (val formwork = formworkQuantity(design)) {
+            is FormworkTakeoff.Quantity.Measured -> if (formwork.areaM2 > 0.0) {
+                items += BoqItem(
+                    itemId = "${typeLabel}_FORM_001",
+                    description = "${design.name} — Formwork",
+                    category = BoqCategory.FORMWORK,
+                    unit = "m²",
+                    quantity = formwork.areaM2,
+                    unitPrice = prices.formworkPerM2
+                )
+            }
+            is FormworkTakeoff.Quantity.NotAvailable -> items += BoqItem(
                 itemId = "${typeLabel}_FORM_001",
-                description = "${design.name} — Formwork",
+                description = "${design.name} — Formwork: NOT AVAILABLE (${formwork.reason})",
                 category = BoqCategory.FORMWORK,
-                unit = "m²",
-                quantity = formworkArea,
-                unitPrice = prices.formworkPerM2
+                unit = "n/a",
+                quantity = 0.0,
+                unitPrice = null
             )
         }
 
@@ -128,86 +138,40 @@ class BOQViewModel @Inject constructor(
     }
 
     /**
-     * تقدير مساحة الشدة بناءً على نوع العنصر والقيم المخزنة
-     * [FIX] Improved estimation factors based on actual element geometry
-     * instead of crude multiplier × volume approach.
+     * The formwork row's quantity for a saved design, measured from the design's own dimensions.
+     *
+     * A design that carries no dimensions gets no area. The row then says no quantity is issued,
+     * instead of multiplying the stored concrete volume by a per-type constant, which is what this
+     * function used to do: 4 V^(2/3) x 1000 for a column, 500 V^(2/3) for a tank, and a flat 6.67 m2
+     * for a slab with no panel dimensions. See [FormworkTakeoff].
      */
-    private fun estimateFormwork(design: Design): Double {
-        // Try to extract dimensions from inputData for accurate estimation
-        val inputJson = try { JSONObject(design.inputData) } catch (_: Exception) { null }
-        
-        if (inputJson != null && inputJson.length() > 2) {
-            val formArea = calculateFormworkFromInput(design.type, inputJson)
-            if (formArea > 0) return formArea
+    private fun formworkQuantity(design: Design): FormworkTakeoff.Quantity {
+        val input = try { JSONObject(design.inputData) } catch (_: Exception) { null }
+        if (input == null || input.length() <= 2) {
+            return FormworkTakeoff.Quantity.NotAvailable(FormworkTakeoff.NO_DIMENSIONS)
         }
-        
-        // Fallback: use improved estimation based on element type
-        val factor = when (design.type) {
-            com.civileg.app.db.DesignType.SLAB -> 1.0 / 0.15  // area = volume / avg thickness
-            com.civileg.app.db.DesignType.COLUMN -> {
-                // Estimate perimeter × height from volume
-                // Assume roughly square column: V = b² × h, formwork ≈ 4b × h = 4V^(2/3)
-                if (design.concreteVolume > 0) 4.0 * design.concreteVolume.pow(2.0 / 3.0) * 1000.0 else 0.0
-            }
-            com.civileg.app.db.DesignType.BEAM -> {
-                // Formwork = (2d + b) × L ≈ 3 × V / (b×d) × sqrt(b×d) approximately
-                if (design.concreteVolume > 0) 3.5 * design.concreteVolume.pow(2.0 / 3.0) * 800.0 else 0.0
-            }
-            com.civileg.app.db.DesignType.FOOTING -> {
-                // 5 sides: perimeter × thickness + bottom area
-                if (design.concreteVolume > 0) 5.0 * design.concreteVolume.pow(2.0 / 3.0) * 600.0 else 0.0
-            }
-            com.civileg.app.db.DesignType.STAIRCASE -> {
-                if (design.concreteVolume > 0) 2.5 * design.concreteVolume.pow(2.0 / 3.0) * 700.0 else 0.0
-            }
-            com.civileg.app.db.DesignType.WATER_TANK -> {
-                if (design.concreteVolume > 0) 4.0 * design.concreteVolume.pow(2.0 / 3.0) * 500.0 else 0.0
-            }
-            com.civileg.app.db.DesignType.RETAINING_WALL -> {
-                if (design.concreteVolume > 0) 3.0 * design.concreteVolume.pow(2.0 / 3.0) * 500.0 else 0.0
-            }
-            else -> 3.0
+        return when (design.type) {
+            com.civileg.app.db.DesignType.SLAB -> FormworkTakeoff.slabSoffit(
+                input.optDouble("spanX", input.optDouble("lx", 0.0)),
+                input.optDouble("spanY", input.optDouble("ly", 0.0))
+            )
+            com.civileg.app.db.DesignType.COLUMN -> FormworkTakeoff.columnFaces(
+                input.optDouble("width", input.optDouble("b", 0.0)),
+                input.optDouble("depth", input.optDouble("h", 0.0)),
+                input.optDouble("height", input.optDouble("L", 0.0))
+            )
+            com.civileg.app.db.DesignType.BEAM -> FormworkTakeoff.beamSidesAndSoffit(
+                input.optDouble("width", input.optDouble("b", 0.0)),
+                input.optDouble("depth", input.optDouble("h", 0.0)),
+                input.optDouble("span", input.optDouble("L", 0.0))
+            )
+            com.civileg.app.db.DesignType.FOOTING -> FormworkTakeoff.footingSidesAndBottom(
+                input.optDouble("length", input.optDouble("L", 0.0)),
+                input.optDouble("width", input.optDouble("B", 0.0)),
+                input.optDouble("thickness", input.optDouble("t", 0.0))
+            )
+            else -> FormworkTakeoff.Quantity.NotAvailable(FormworkTakeoff.NO_DIMENSIONS)
         }
-        return if (design.concreteVolume > 0) {
-            factor.coerceIn(0.1, 10000.0)
-        } else 0.0
-    }
-
-    /**
-     * [NEW] Calculate formwork area from detailed input data
-     */
-    private fun calculateFormworkFromInput(
-        type: com.civileg.app.db.DesignType,
-        input: JSONObject
-    ): Double {
-        return try {
-            when (type) {
-                com.civileg.app.db.DesignType.SLAB -> {
-                    val lx = input.optDouble("spanX", input.optDouble("lx", 0.0))
-                    val ly = input.optDouble("spanY", input.optDouble("ly", 0.0))
-                    if (lx > 0 && ly > 0) lx * ly else 0.0  // soffit only
-                }
-                com.civileg.app.db.DesignType.COLUMN -> {
-                    val w = input.optDouble("width", input.optDouble("b", 0.0))
-                    val d = input.optDouble("depth", input.optDouble("h", 0.0))
-                    val h = input.optDouble("height", input.optDouble("L", 0.0)) / 1000.0  // mm → m
-                    if (w > 0 && h > 0) 2.0 * (w + d) * h / 1e6 else 0.0
-                }
-                com.civileg.app.db.DesignType.BEAM -> {
-                    val w = input.optDouble("width", input.optDouble("b", 0.0))
-                    val d = input.optDouble("depth", input.optDouble("h", 0.0))
-                    val span = input.optDouble("span", input.optDouble("L", 0.0))
-                    beamFormworkM2(w, d, span)
-                }
-                com.civileg.app.db.DesignType.FOOTING -> {
-                    val l = input.optDouble("length", input.optDouble("L", 0.0))
-                    val w = input.optDouble("width", input.optDouble("B", 0.0))
-                    val t = input.optDouble("thickness", input.optDouble("t", 0.0))
-                    if (l > 0 && w > 0 && t > 0) (2.0 * (l + w) * t + l * w) / 1e6 else 0.0
-                }
-                else -> 0.0
-            }
-        } catch (_: Exception) { 0.0 }
     }
 
     /**
@@ -745,7 +709,10 @@ internal fun steelKgToTons(kg: Double): Double = kg / 1000.0
 
 /** Beam formwork (two sides plus soffit): b and h in mm, span in m, result in m2. */
 internal fun beamFormworkM2(bMm: Double, hMm: Double, spanM: Double): Double =
-    if (bMm > 0 && hMm > 0 && spanM > 0) (2.0 * hMm + bMm) / 1000.0 * spanM else 0.0
+    when (val measured = com.civileg.app.domain.boq.FormworkTakeoff.beamSidesAndSoffit(bMm, hMm, spanM)) {
+        is com.civileg.app.domain.boq.FormworkTakeoff.Quantity.Measured -> measured.areaM2
+        else -> 0.0
+    }
 
 /**
  * Prices a design's BOQ lines only from the unit prices the user entered (concrete per m3, steel per kg).
