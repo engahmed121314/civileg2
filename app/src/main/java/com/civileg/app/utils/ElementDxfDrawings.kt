@@ -974,11 +974,16 @@ object ElementDxfDrawings {
             val cx = (widthMm - columnWidthMm) / 2.0
             ex.rect(cx, thicknessMm, columnWidthMm, columnStubHeightMm, "COLUMNS")
         }
-        val barY = coverMm + barDiaMm / 2.0
-        var x = coverMm
-        while (x <= widthMm - coverMm) {
-            ex.rebar(x, barY, barDiaMm)
-            x += barSpacingMm.coerceAtLeast(50.0)
+        // A result that holds no bottom bars arrives with a spacing of 0.0, and the old line floored it at 50 mm and
+        // drew a layout nobody designed. Zero bars is a design state the sheet states; it is not a spacing to invent.
+        val hasBottomBars = barDiaMm > 0.0 && barSpacingMm > 0.0
+        if (hasBottomBars) {
+            val barY = coverMm + barDiaMm / 2.0
+            var x = coverMm
+            while (x <= widthMm - coverMm) {
+                ex.rebar(x, barY, barDiaMm)
+                x += barSpacingMm
+            }
         }
         dimensionOutline(ex, widthMm, thicknessMm + columnStubHeightMm)
         // When the pressure diagram is drawn, reserve the room it takes so the notes and the
@@ -991,7 +996,8 @@ object ElementDxfDrawings {
             title,
             widthMm,
             thicknessMm + columnStubHeightMm,
-            "BOTTOM " + SheetBarCallout.spacingText(SheetBarCallout.runCount(widthMm, coverMm, barSpacingMm), barDiaMm, barSpacingMm),
+            if (hasBottomBars) "BOTTOM " + SheetBarCallout.spacingText(SheetBarCallout.runCount(widthMm, coverMm, barSpacingMm), barDiaMm, barSpacingMm)
+            else "BOTTOM: NOT DESIGNED (NO BOTTOM BARS IN THE RESULT)",
             "T=${fmt(thicknessMm)} mm"
         )
     }
