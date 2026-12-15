@@ -97,6 +97,19 @@ data class BlockShearResult(
 class SteelConnectionDesign {
 
     companion object {
+
+        /**
+         * The block shear check this entry point cannot run, as an unchecked check: label first, then the
+         * reason. AISC J4.3 needs the gross and net shear areas and the net tension area of the bolt group;
+         * designBoltedConnection takes them as optional areas and this path passes none, because the member
+         * path has no bolt geometry to pass. Reported rather than omitted, so a card cannot print the
+         * capacity as a complete verdict.
+         */
+        const val BLOCK_SHEAR_NOT_CHECKED =
+            "AISC J4.3 / ECP 205 القص الكتلي: لم يُفحص - مساحات القص والشد للوصلة غير مُمرّرة إلى هذا الاستدعاء، فلا يمكن تكوين الفحص."
+        const val BLOCK_SHEAR_NOT_CHECKED_EN =
+            "AISC J4.3 / ECP 205 block shear: not checked - the shear and tension areas of the bolt group are not supplied to this call, so the check cannot be formed."
+
         // ===================== معاملات المقاومة (Resistance Factors) =====================
 
         // معامل المقاومة للوصلة المساميرية (تحمل / قص / شد) - AISC 360-J3 و ECP 205-5
@@ -703,8 +716,6 @@ class SteelConnectionDesign {
             warningsEn.add("⚠️ Bolt spacing (${finalSpacing.toInt()} mm) exceeds the maximum (${maxSpacing.toInt()} mm) per AISC J3.5")
         }
 
-        codeNotes.add(CodeReference.ECP.STEEL_BOLTED_CONNECTION)
-        codeNotesEn.add(CodeReference.ECP.STEEL_BOLTED_CONNECTION)
         codeNotes.add("📌 AISC 360-J3.4: المسافة الدنيا من الحافة = ${minEdgeDist.toInt()} مم")
         codeNotesEn.add("📌 AISC 360-J3.4: minimum edge distance = ${minEdgeDist.toInt()} mm")
         codeNotes.add("📌 AISC 360-J3.3: المسافة الدنيا بين المسامير = 3×Ø = ${minSpacing.toInt()} مم")
@@ -1286,7 +1297,7 @@ class SteelConnectionDesign {
      *
      * اللحام: عند [ecpWeldRules] = true يُصمَّم بقواعد ECP 205 LRFD الفصل 9 ([designEcpWeldedConnection])،
      * ولا يُعدّ مكافئاً لصيغة AISC 360 J2؛ وعند false (استدعاء محرك AISC) تبقى صيغة J2.
-     * المسامير: فحوص J3/J4 المنفذة أعلاه.
+     * المسامير: فحوص J3 المنفذة أعلاه. J4.3 (القص الكتلي) لا يُنفّذ من هذه النقطة: يحتاج مساحات القص والشد لمجموعة البراغي، وهذه النقطة لا تُمرّر أياً منها، فيُبلّغ عنه كفحص لم يتم.
      * Fu وFy للمعدن الأساسي: عند [ecpWeldRules] = true من الجدول 1.1 في ECP 205 LRFD حسب سُمك اللوح (الدرجات St 37 و44 و52)،
      * وعند false تبقى قيم الدرجة في الكيان كما هي (ACI وSBC لا تتغير).
      * نوع الوصلة: [ecpJoint]، والافتراضي تراكب لأن مسار العضو لا يسأل عن نوع الوصلة، وهو الجانب الآمن (Eq 9.6).
@@ -1311,6 +1322,10 @@ class SteelConnectionDesign {
         val warningsEn = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
         val calculations = StringBuilder()
+        // Checks this result does not include, each with the reason it could not run. A capacity alone is not
+        // a verdict, so the card and the report print these beside it.
+        val unchecked = mutableListOf<String>()
+        val uncheckedEn = mutableListOf<String>()
 
         // Strength of the plate: ECP reads Table 1.1 by the plate thickness; the AISC call keeps the entity grade's values.
         if (ecpWeldRules) {
@@ -1438,6 +1453,14 @@ class SteelConnectionDesign {
             }
         }
 
+        // A bolted connection leaves AISC J4.3 out of this result: designBoltedConnection takes the shear and
+        // tension areas as optional arguments and this path passes none, so the check is skipped there and
+        // nothing on the page used to say so.
+        if (connectionType is ConnectionType.Bolted || connectionType is ConnectionType.Hybrid) {
+            unchecked.add(BLOCK_SHEAR_NOT_CHECKED)
+            uncheckedEn.add(BLOCK_SHEAR_NOT_CHECKED_EN)
+        }
+
         if (isSeismic) {
             codeNotes.add("ECP 205: لا يُنص على فصل زلزالي مستقل لوصلات الإنشاء المعدني - تُطبَّق مقاومات LRFD المعتادة")
         }
@@ -1456,7 +1479,9 @@ class SteelConnectionDesign {
             warningsEn = warningsEn,
             endPlateThickness = plateThickness,
             requiredMinWeldSizeMm = weldSizeRefusedMin ?: 0.0,
-            weldSizeBelowMinimum = weldSizeRefusedMin != null
+            weldSizeBelowMinimum = weldSizeRefusedMin != null,
+            uncheckedChecks = unchecked,
+            uncheckedChecksEn = uncheckedEn
         )
     }
 

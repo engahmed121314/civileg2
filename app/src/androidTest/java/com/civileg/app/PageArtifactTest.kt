@@ -570,23 +570,27 @@ class PageArtifactTest {
             // Solve is the app-bar button. Its label and its press are separate nodes on this page, so the control is
             // resolved as whichever node carries both.
             k.tapHere(frameControl(k, k.R_("frame_solve")))
-            // A solve is proved by the results strip leaving its "appears after the solve" state, which it does only
-            // when the page holds a result. Waiting on "the page's text changed" was satisfied by the Solve pill
-            // repainting itself, which is how a 400 ms "solve" was recorded on a page that had not solved anything.
+            // A solve is proved by the page's own statement that a result exists: the maximum-value readout carries
+            // the tag frame_results_ready and is drawn only when the page is solved (FrameWorkspaceScreen.kt, where
+            // maxValue is passed only under `solved`). Waiting on "the page's text changed" was satisfied by the Solve
+            // pill repainting itself, which is how a 400 ms "solve" was recorded on a page that had not solved
+            // anything. This case used to wait on frame_results_strip_ready, which is set inside FrameMemberCardStrip -
+            // a composable with no call site anywhere in the app - so that tag could not appear and the wait could only
+            // time out, which read as the frames page being unable to solve when it had already solved.
             // waitUntil returns Unit, so the Result is the proof that the wait finished rather than a Boolean.
             val solved = runCatching {
-                rule.waitUntil(180_000) { k.existsUnmerged(hasTestTag("frame_results_strip_ready")) }
+                rule.waitUntil(180_000) { k.existsUnmerged(hasTestTag("frame_results_ready")) }
             }.isSuccess
             stamp(k, "05-after-solve")
             k.shot("10-solved-canvas")
             if (!solved) {
                 k.write("10-solved-canvas.txt",
-                    "The results strip was still in its appears-after-the-solve state after 180 s. The page's text " +
-                    "at that moment:\n\n" +
+                    "No frame_results_ready node appeared within 180 s of Solve, so the page never stated that it " +
+                    "held a result. The page's text at that moment:\n\n" +
                         k.screenTexts().joinToString("\n")
                 )
-                k.failures += "SOLVE: the results strip was still in its appears-after-the-solve state after 180 s, so " +
-                    "no result exists; the page's text at that moment is in 10-solved-canvas.txt"
+                k.failures += "SOLVE: no frame_results_ready node appeared within 180 s of Solve, so no result " +
+                    "exists; the page's text at that moment is in 10-solved-canvas.txt"
             }
             if (!k.exists(k.RD("frame_tab_results"))) {
                 k.failures += "SOLVE: the result-tables control is not on the page after Solve"

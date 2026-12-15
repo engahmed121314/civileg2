@@ -2571,7 +2571,18 @@ class CalculatorEngine @Inject constructor(
             listOfNotNull(defCheck.message.takeIf { it.isNotBlank() }) +
             shearReview.checks.filterNot { it.passed }.map { "${it.name}: ${it.value} ${it.unit}; limit ${it.limit}. ${it.redesign} [${it.clause}]" } +
             shearReview.unresolved.map { "PRELIMINARY: $it" }).distinct()
-        val codeNotes = (topRes.codeNotes + bottomRes.codeNotes + shearRes.codeNotes).distinct()
+        // The moment coefficients are the elastic ones for the declared support, and the card says so. A reader who
+        // takes the hogging number for a support that cannot restrain rotation is designing a different beam from the
+        // one the page drew: the midspan moment he needs is the simply supported one, and it is larger.
+        val supportNotes = buildList {
+            add("Analysis: linear elastic, no moment redistribution. The support and midspan moments are the elastic coefficients for the declared support condition, and the design uses the larger of the two.")
+            when (supportType) {
+                SupportType.FIXED_FIXED -> add("A fixed end is a support that restrains rotation and can develop the hogging moment at the support. If it cannot, the beam is simply supported: the midspan moment is wu·L²/8, three times the wu·L²/24 designed here, and the hogging number this page prints, wu·L²/12, is two thirds of the wu·L²/8 the span would actually carry.")
+                SupportType.FIXED_HINGED -> add("The fixed end is a support that restrains rotation and can develop the hogging moment there. If it cannot, the beam is simply supported: the midspan moment is wu·L²/8 against the 9·wu·L²/128 designed here, 1.78 times as much, and the hogging steel has nothing to resist.")
+                else -> {}
+            }
+        }
+        val codeNotes = (topRes.codeNotes + bottomRes.codeNotes + shearRes.codeNotes + supportNotes).distinct()
         val ref = when (code) {   // edition text follows the selected code (DesignCode.version), not a hardcoded year
             DesignCode.ECP -> "${code.version} §4"
             DesignCode.ACI -> "${code.version} §9"
@@ -2588,7 +2599,15 @@ class CalculatorEngine @Inject constructor(
             ),
             CalculationStep(
                 stepNumber = 2, title = "Design Moment",
-                formula = "Support/midspan coefficients (support-dependent)",
+                // The shear step below already prints its formula per support case; the moment step printed the words
+                // "support-dependent" and two numbers, so a reader could not see which coefficient produced them.
+                formula = if (customMoment != null) "M = the moment entered on the page (no coefficient)"
+                else when (supportType) {
+                    SupportType.CANTILEVER -> "M = wu·L²/2 (hogging at the support)"
+                    SupportType.FIXED_FIXED -> "Mtop = wu·L²/12, Mbottom = wu·L²/24 (elastic coefficients)"
+                    SupportType.FIXED_HINGED -> "Mtop = wu·L²/8, Mbottom = 9·wu·L²/128 (elastic coefficients)"
+                    SupportType.HINGED_HINGED, SupportType.ROLLER_HINGED -> "M = wu·L²/8 (elastic coefficient)"
+                },
                 formulaWithValues = "Mtop = ${"%.2f".format(topMoment)} kN·m, Mbottom = ${"%.2f".format(bottomMoment)} kN·m",
                 result = "Mu = ${"%.1f".format(mu)} kN·m", unit = "kN·m",
                 codeReference = ref
@@ -2870,7 +2889,6 @@ class CalculatorEngine @Inject constructor(
                     toppingThickness = 50.0,
                     solidHeadSize = columnSize.coerceAtLeast(400.0),
                     columnWidth = columnSize,
-                    columnDepth = columnSize,
                     fcu = fcu,
                     fy = fy,
                     liveLoad = liveLoad,
@@ -2943,7 +2961,13 @@ class CalculatorEngine @Inject constructor(
             val muX: Double
             val muY: Double
             if (isTwoWay) {
-                // ECP 203-2025 Table 6-1 / Eq 6-7, 6-8 apply only for live load <= 5 kN/m2
+                // ECP 203-2025 Table 6-1 / Eq 6-7, 6-8 apply only for live load <= 5 kN/m2.
+                // Above 5 kN/m2 the print's own cross-reference in the two-way slab clause names a table
+                // (جدول (٣-٦)) that carries no alpha and no beta: chapter 3 is six printed pages of load
+                // combinations and gamma factors and holds no table at all, and read as Table 6-3 - the way
+                // this print typesets a hyphen group, member part first and chapter part second - it is the
+                // minimum slab thickness table. So the print's own route to a live load above 5 kN/m2 leads
+                // nowhere, and stopping here is the correct direction rather than a missing table to implement.
                 require(domainCode != DesignCode.ECP || liveLoad <= 5.0) {
                     "Two-way ECP coefficient method (Table 6-1) is valid for live load <= 5 kN/m2; live load is $liveLoad kN/m2"
                 }
@@ -4493,7 +4517,7 @@ class CalculatorEngine @Inject constructor(
         val domainCode = code
         val seismicEngine = CalculationFactory.getSeismicDesign(domainCode)
 
-        // Snap the zone factor to the nearest ECP 201 zone (Table 8-1: 0.10/0.125/0.15/0.20/0.25/0.30)
+        // Snap the zone factor to the nearest ECP 201 zone (Table 8-2(أ): 0.10/0.125/0.15/0.20/0.25/0.30)
         val seismicZone = when {
             input.zone <= 0.1125 -> SeismicZone.ZONE_1
             input.zone <= 0.1375 -> SeismicZone.ZONE_2
