@@ -940,14 +940,33 @@ private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
                 // The band is the classifier's own word - Short, Slender or NotPermitted - resolved through a string, not a
                 // phrase composed here. A row that was never assessed does not reach this branch: it is the one above, and
                 // it prints the missing input instead of a band.
-                val band = when (result.slendernessClass) {
+                // 6-4-1 (ج): the member is outside Tables 6-7 and 6-8, so there is no band. The row prints the clause and
+                // the two numbers that prove the exemption, and never a band word for tables that were not applied.
+                val exempt = result.slendernessExempt
+                val band = if (exempt != null) {
+                    stringResource(
+                        R.string.column_slenderness_exempt_fmt,
+                        String.format("%.0f", exempt.puKn),
+                        String.format("%.0f", exempt.limitKn)
+                    )
+                } else when (result.slendernessClass) {
                     com.civileg.app.domain.entities.SlendernessClass.NotPermitted -> stringResource(R.string.column_not_permitted_tag)
                     com.civileg.app.domain.entities.SlendernessClass.Slender -> stringResource(R.string.column_slender_tag)
                     com.civileg.app.domain.entities.SlendernessClass.Short -> stringResource(R.string.column_short_tag)
                     // A result saved before the band existed: it was not recorded, so the old two-way flag is all there is.
                     null -> if (result.isSlender) stringResource(R.string.column_slender_tag) else stringResource(R.string.column_short_tag)
                 }
-                ResultDataRow(stringResource(R.string.column_slenderness), "${String.format("%.1f", result.slenderness)} ($band)")
+                // The branch above covers a refused row. This one can still hold a result whose section or clear height
+                // formed no ratio at all, so the number is printed only when there is one.
+                val lambda = result.slenderness
+                if (lambda != null) {
+                    ResultDataRow(stringResource(R.string.column_slenderness), "${String.format("%.1f", lambda)} ($band)")
+                } else {
+                    ResultDataRow(
+                        stringResource(R.string.column_slenderness),
+                        stringResource(R.string.column_slenderness_not_assessed)
+                    )
+                }
             }
             if (result.inclinationDeg > 0.0) {
                 ResultDataRow(stringResource(R.string.column_inclination_row), "${String.format("%.2f", result.inclinationDeg)}\u00B0")
