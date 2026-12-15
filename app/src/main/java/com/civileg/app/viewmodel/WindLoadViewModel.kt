@@ -262,6 +262,50 @@ class WindLoadViewModel @Inject constructor(
         _result.postValue(null)
     }
 
+    /**
+     * The sheet as geometry, for the DXF beside the PDF and for the page's own DXF export.
+     *
+     * Null until there is a result: a drawing of a wind load that was never computed would print the inputs and no
+     * answer, which is a sheet claiming a design it does not have.
+     */
+    fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
+        val res = _result.value ?: return null
+        val input = buildInput()
+        val lines = mutableListOf<String>()
+        lines.add("TOP PRESSURE ${"%.2f".format(res.designWindPressure)} kN/m2, BASE SHEAR ${"%.1f".format(res.totalBaseShear)} kN.")
+        lines.add("OVERTURNING MOMENT ${"%.1f".format(res.overturningMoment)} kN.m ABOUT THE BASE.")
+        lines.add("GUST FACTOR G = ${"%.3f".format(res.gustFactor)} (${res.gustFactorBasis}).")
+        lines.add("Kz AT ROOF ${"%.2f".format(res.kzAtTop)} - ${res.kzBasis}.")
+        lines.add("ROOF Cp - ${res.roofCpBasis}.")
+        lines.add("PRESSURES ARE THE DESIGN VALUES THIS CALC APPLIED. NO COMBINATION WITH DEAD OR LIVE LOAD IS DRAWN.")
+        return com.civileg.app.utils.ElementDxfDrawings.windLoadSheet(
+            title = "WIND LOAD",
+            basicSpeedMs = input.basicWindSpeed,
+            heightM = input.buildingHeight,
+            widthM = input.buildingWidth,
+            depthM = input.buildingDepth,
+            designPressureKpa = res.designWindPressure,
+            baseShearKn = res.totalBaseShear,
+            overturningMomentKnM = res.overturningMoment,
+            gustFactor = res.gustFactor,
+            kzAtTop = res.kzAtTop,
+            exposureLabel = res.exposureLabel,
+            terrainCategory = input.terrainCategory.name,
+            summaryLines = lines
+        )
+    }
+
+    /** One-tap DXF, the same control the other pages carry. */
+    fun exportToDxf(context: android.content.Context, onComplete: (java.io.File?) -> Unit = {}) {
+        com.civileg.app.utils.DxfQuickExport.export(
+            context = context,
+            drawing = buildDxfDrawing(),
+            baseName = "WindLoad",
+            scope = viewModelScope,
+            onComplete = onComplete
+        )
+    }
+
     /** Export Wind Load Analysis report to PDF with 3-view engineering drawings. */
     fun exportToPdf(context: android.content.Context, onComplete: (java.io.File?) -> Unit = {}) {
         val res = _result.value ?: return
@@ -315,6 +359,7 @@ class WindLoadViewModel @Inject constructor(
                     // the checks are empty. False states "not asserted safe" rather than claiming one.
                     isSafe = false,
                     drawingBitmap = drawingBitmap,
+                    drawing = buildDxfDrawing(),
                     outputPath = file.absolutePath,
                     // No methodology section rather than a canned one: the wind result carries no calculation steps.
                     defaultCalculationSteps = false,

@@ -27,6 +27,11 @@ class PlanDxfBuilder(
 ) : DxfDrawable {
 
     override fun exportToDxf(exporter: DxfExporter) {
+        // A plan with no grid has nothing to draw: no grid lines, no dimension chains, and no plan corners for the title
+        // block, legend and schedule to be placed against. Refused here, by name, instead of failing on xs.first() or
+        // ys.last() further down, so every caller - the page, a test fixture, a future exporter - gets the same
+        // sentence rather than a NoSuchElementException from a line that says nothing about the grid.
+        require(!state.grid.isEmpty) { "the plan has no grid to export" }
         val xs = state.grid.xLines
         val ys = state.grid.yLines
         val ext = 1500.0

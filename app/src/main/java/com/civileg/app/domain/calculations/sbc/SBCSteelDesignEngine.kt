@@ -55,9 +55,19 @@ class SBCSteelDesignEngine {
         private const val PHI_WELD = 0.75              // معامل مقاومة اللحام (AISC J2.4)
         private const val PHI_RUPTURE = 0.75           // AISC D2-2 تمزق المقطع الصافي
         private const val PHI_BEARING = 0.75           // AISC J3.10 تحمل الصفائح
-        private const val PHI_BLOCK_SHEAR = 0.75       // AISC J4.3 القص الكتلي
         private const val PHI_BOLT_SHEAR = 0.75        // AISC J3.2 قص البراغي
         private const val MIN_PLATE_THICKNESS = 12.0   // mm - أقل سماكة للوح القاعدة
+
+        /**
+         * The block shear check a bolted connection cannot be given here, as an unchecked check: the label
+         * first, then the reason. AISC J4.3 needs the gross and net shear areas and the net tension area of
+         * the bolt group; ConnectionType.Bolted carries no pitch, edge distance or gauge, so they cannot be
+         * formed. Reported instead of a capacity, so no page prints this connection as a complete verdict.
+         */
+        const val BLOCK_SHEAR_NOT_CHECKED =
+            "AISC J4.3 / SBC 306 القص الكتلي: لم يُفحص - الوصلة لا تحمل مسافة براغي ولا مسافة حافة ولا خط شبكة، فلا يمكن تكوين مساحات القص والشد. مساحة مسمار واحد ليست وصلة."
+        const val BLOCK_SHEAR_NOT_CHECKED_EN =
+            "AISC J4.3 / SBC 306 block shear: not checked - the connection carries no bolt pitch, edge distance or gauge, so the shear and tension areas cannot be formed. A single bolt's area is not a bolt group."
     }
 
     // =====================================================================
@@ -692,6 +702,10 @@ class SBCSteelDesignEngine {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
         val calculations = StringBuilder()
+        // Checks this result does not include, each with the reason it could not run. A capacity alone is not
+        // a verdict, so the card and the report print these beside it rather than under it.
+        val unchecked = mutableListOf<String>()
+        val uncheckedEn = mutableListOf<String>()
 
         codeNotes.add(CodeReference.SBC.STEEL_BOLTED_CONNECTION)
         codeNotes.add("SBC 306: تصميم الوصلات (Chapter J - يتبع AISC 360-16)")
@@ -711,6 +725,8 @@ class SBCSteelDesignEngine {
                 calculations.append(boltResult.third)
                 warnings.addAll(boltResult.fourth)
                 codeNotes.addAll(boltResult.fifth)
+                unchecked.add(BLOCK_SHEAR_NOT_CHECKED)
+                uncheckedEn.add(BLOCK_SHEAR_NOT_CHECKED_EN)
             }
             is ConnectionType.Welded -> {
                 // فحص الوصلة الملحومة - AISC J2 / SBC 306
@@ -747,6 +763,8 @@ class SBCSteelDesignEngine {
                 warnings.addAll(boltResult.fourth)
                 warnings.addAll(weldResult.fourth)
                 codeNotes.add("SBC 306 / AISC J1.7: الوصلات المركبة (لحام + مسامير)")
+                unchecked.add(BLOCK_SHEAR_NOT_CHECKED)
+                uncheckedEn.add(BLOCK_SHEAR_NOT_CHECKED_EN)
             }
         }
 
@@ -761,7 +779,9 @@ class SBCSteelDesignEngine {
             detailedCalculations = calculations.toString(),
             warnings = warnings,
             codeNotes = codeNotes,
-            endPlateThickness = plateThickness
+            endPlateThickness = plateThickness,
+            uncheckedChecks = unchecked,
+            uncheckedChecksEn = uncheckedEn
         )
     }
 
@@ -806,17 +826,22 @@ class SBCSteelDesignEngine {
         val singleBoltTension = PHI_TENSION_BOLT * 0.75 * fuBolt * Ab / 1000.0  // kN
         val totalTension = singleBoltTension * n
 
-        // القص الكتلي (Block Shear) - AISC J4.3
-        val Agv = lc * plateThickness  // mm² (مساحة القص الإجمالية تقريبية)
-        val Ant = (lc - db / 2.0) * plateThickness  // mm² (مساحة الشد الصافية تقريبية)
-        val Anv = (lc - db) * plateThickness  // mm² (مساحة القص الصافية تقريبية)
-
-        val Rn_bs_yield = 0.6 * grade.fy * Agv + grade.fu * Ant
-        val Rn_bs_rupture = 0.6 * grade.fu * Anv + grade.fu * Ant
-        val Rn_bs = PHI_BLOCK_SHEAR * min(Rn_bs_yield, Rn_bs_rupture) / 1000.0  // kN
-
+        // Block shear (AISC J4.3) is not computed here. J4.3 needs the gross and net shear areas and the net
+        // tension area of the bolt group: the shear length along the line of bolts, the edge distance and the
+        // gauge. ConnectionType.Bolted carries the diameter, grade, count, pattern and type only, and this
+        // engine is handed no geometry, so those areas cannot be formed. The version this replaces made them
+        // up from a single bolt (lc = 3db): Agv = lc*t, Ant = (lc - db/2)*t, Anv = (lc - db)*t. No area in that
+        // set contains the bolt count, so its 199.8 kN at a 10 mm plate came out the same at 4 bolts and at
+        // 10, and it governed every SBC connection this app designs. A ceiling that does not move with the
+        // number of bolts is not a check, and printing it as one failed members that pass. The gap is reported
+        // as an unchecked check (see designConnection) instead of as a capacity.
+        //
+        // Bearing still carries its own 3db edge-distance assumption in the tearout branch above. It is the
+        // same kind of assumption, but that branch scales with the bolt count and does not govern a group of
+        // four or more, so it is left as it is rather than changed in the same patch.
+        //
         // السعة الحاكمة
-        val capacity = min(min(totalBoltShear, totalBearing), min(totalTension, Rn_bs))
+        val capacity = min(min(totalBoltShear, totalBearing), totalTension)
         val isSafe = capacity >= appliedForce
 
         calc.append("=== فحص الوصلة المساميرية (SBC 306 / AISC J3) ===\n")
@@ -825,13 +850,11 @@ class SBCSteelDesignEngine {
         calc.append("مقاومة القص لكل مسمار: ${String.format("%.1f", singleBoltShear)} kN, الإجمالي: ${String.format("%.1f", totalBoltShear)} kN\n")
         calc.append("مقاومة التحمل لكل مسمار: ${String.format("%.1f", rnBearing)} kN, الإجمالي: ${String.format("%.1f", totalBearing)} kN\n")
         calc.append("مقاومة الشد لكل مسمار: ${String.format("%.1f", singleBoltTension)} kN, الإجمالي: ${String.format("%.1f", totalTension)} kN\n")
-        calc.append("مقاومة القص الكتلي (Block Shear): ${String.format("%.1f", Rn_bs)} kN\n")
         calc.append("السعة الحاكمة: ${String.format("%.1f", capacity)} kN\n")
         calc.append("نسبة الاستغلال: ${String.format("%.2f", appliedForce / capacity.coerceAtLeast(0.001))}\n")
 
         codeNotes.add(CodeReference.SBC.STEEL_BOLTED_CONNECTION)
         codeNotes.add("AISC J3.6 / SBC 306: فحص القص للمسمار")
-        codeNotes.add("AISC J4.3 / SBC 306: فحص القص الكتلي (Block Shear)")
 
         if (isSeismic) {
             // SBC 301: متطلبات إضافية للوصلات الزلزالية

@@ -187,6 +187,23 @@ fun FrameWorkspaceScreen(
         errorMsg?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
     }
 
+    // A refused edit is said out loud in the page's own language and cleared, so the next refusal of the same kind is
+    // shown again. The sentence names what to do, because the engineer's next move is the point of it.
+    val modelNotice by viewModel.modelNotice.observeAsState()
+    val duplicateJointFmt = stringResource(R.string.frame_notice_duplicate_joint)
+    val zeroLengthMemberMsg = stringResource(R.string.frame_notice_zero_length_member)
+    LaunchedEffect(modelNotice) {
+        modelNotice?.let { notice ->
+            val text = when (notice) {
+                is FrameAnalysisViewModel.ModelNotice.DuplicateJoint ->
+                    String.format(Locale.ROOT, duplicateJointFmt, notice.existingId)
+                FrameAnalysisViewModel.ModelNotice.ZeroLengthMember -> zeroLengthMemberMsg
+            }
+            Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+            viewModel.clearModelNotice()
+        }
+    }
+
     val solved = result?.hasResults == true
     val geometry = remember(nodes) { frameGeometryOf(nodes) }
     val steelDefaultSection = remember {
@@ -295,9 +312,13 @@ fun FrameWorkspaceScreen(
                 // untouched - see FrameWorkspaceTapRules.
                 tap.memberId?.let { expandedCard = memberCardFor(it) }
             } else {
+                // A joint at a coordinate another joint already holds is refused by the model, and the refusal is what
+                // the page shows. Nothing is chained here, so a refused tap leaves the pending start where it was.
                 val target = tap.nodeId ?: viewModel.addNode(snap(tap.worldX), snap(tap.worldY))
                 val start = pendingNodeId
-                if (start == null) {
+                if (target == null) {
+                    Unit
+                } else if (start == null) {
                     pendingNodeId = target
                 } else if (start != target) {
                     val section = if (newMaterial == FrameMaterialType.Concrete) {
@@ -336,13 +357,22 @@ fun FrameWorkspaceScreen(
         }
     }
 
-    val summary = t(
-        "${geometry.axes.size} بحور · ${geometry.levels.size} طوابق",
-        "${geometry.axes.size} bays · ${geometry.levels.size} storeys"
-    ) + " · " + t(
+    // The bay and storey numbers are counts of distinct joint coordinates, so a model whose joints all sit at one
+    // point has one line on each axis and no bay and no storey at all. "1 بحور · 1 طوابق" there described a frame
+    // that does not exist. The counts are of the bays between lines, not of the lines themselves.
+    val bayStorey = if (geometry.axes.size >= 2 && geometry.levels.size >= 2) {
+        t(
+            "${geometry.axes.size - 1} بحور · ${geometry.levels.size - 1} طوابق",
+            "${geometry.axes.size - 1} bays · ${geometry.levels.size - 1} storeys"
+        )
+    } else {
+        t("لا بحر ولا طابق بعد", "no bay or storey yet")
+    }
+    val summary = bayStorey + " · " + t(
         "${nodes.size} عقدة · ${members.size} عضو · كود ${codeName(settingsVal.designCode)}",
         "${nodes.size} joints · ${members.size} members · ${codeName(settingsVal.designCode)} code"
     )
+    val noExtentHint = stringResource(R.string.frame_canvas_no_extent)
 
     Box(modifier = Modifier.fillMaxSize().background(PageBackground)) {
         Scaffold(
@@ -497,7 +527,8 @@ fun FrameWorkspaceScreen(
                             viewport = viewport,
                             onViewportChange = { viewport = it },
                             onTap = { handleTap(it) },
-                            fitRequest = fitRequest
+                            fitRequest = fitRequest,
+                            noExtentHint = noExtentHint
                         )
                     } else {
                         FrameDrawingCanvas(
@@ -818,7 +849,7 @@ private fun copySelectionOneStoreyUp(
             val existing = nodes.firstOrNull {
                 abs(it.x - node.x) < 1e-6 && abs(it.y - (node.y + storeyHeight)) < 1e-6
             }
-            map[node.id] = existing?.id ?: viewModel.addNode(node.x, node.y + storeyHeight)
+            map[node.id] = existing?.id ?: viewModel.addNode(node.x, node.y + storeyHeight) ?: continue
         }
         val newI = map[ni.id] ?: continue
         val newJ = map[nj.id] ?: continue
@@ -983,12 +1014,18 @@ private fun FrameCanvasOverlay(
                 }
                 Spacer(Modifier.weight(1f))
                 if (maxValue != null) {
+                    // The page's own statement that a result exists, as a tag and not only as a number: maxValue is
+                    // passed in only when the page is solved (see the call site above, which guards it on `solved`),
+                    // so this node is drawn exactly when there is a result to show. A device case that wants to know
+                    // whether the solve produced anything waits on this rather than on wording, and rather than on
+                    // FrameMemberCardStrip's tags - that composable has no call site and its tags cannot appear.
                     AppText(
                         text = t("أقصى قيمة ", "Maximum ") + String.format(Locale.ROOT, "%.1f", maxValue.first) +
                             if (unit.isBlank()) "" else " $unit",
                         color = ChipText,
                         fontSize = FrameCanvasType.caption,
-                        maxLines = 1
+                        maxLines = 1,
+                        modifier = Modifier.testTag("frame_results_ready")
                     )
                 }
             }
