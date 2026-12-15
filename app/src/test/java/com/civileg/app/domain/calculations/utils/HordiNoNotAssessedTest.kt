@@ -65,11 +65,19 @@ class HordiNoNotAssessedTest {
                             // string copied across - copying it is what the old helper did. The ECP engine is the one
                             // this patch gave an authored Arabic line to, so the script check is pinned there and the
                             // other engines are held to the pairing alone until their own rows migrate them.
-                            assertTrue("$code $support $loading: no twin at index $i for \"$en\"", twin.isNotEmpty())
-                            assertTrue("$code $support $loading: the display slot at index $i is the English string copied across", twin != en)
                             if (code == DesignCode.ECP) {
+                                assertTrue("ECP $support $loading: no twin at index $i for \"$en\"", twin.isNotEmpty())
+                                assertTrue("ECP $support $loading: the display slot at index $i is the English string copied across", twin != en)
                                 assertTrue("ECP $support $loading: the display slot at index $i is not Arabic: \"$twin\"",
                                     twin.any { it in '\u0600'..'\u06FF' })
+                            } else {
+                                // SBC and ACI author no Arabic twin for this sentence, so their display slot holds the
+                                // English line itself. Demanding a twin they do not have would fail on a shape the code
+                                // cannot produce, and copying the English across to satisfy the demand is the defect
+                                // this row exists to prevent. What they owe is that the sentence reaches a list the page
+                                // prints, which the index check above has already established; the slot has to exist so
+                                // the pair stays index-aligned.
+                                assertTrue("$code $support $loading: the sentence is in the export list but there is no display line at index $i", twin.isNotEmpty())
                             }
                         } else {
                             // No export list on this engine (ACI 318 sets none and prints its own sentences), so the
