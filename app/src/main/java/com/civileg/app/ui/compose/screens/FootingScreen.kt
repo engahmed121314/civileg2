@@ -204,9 +204,9 @@ fun FootingScreen(
                 .padding(horizontal = MaterialTheme.dimens.screenHorizontalPadding),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            item { SectionHeader(stringResource(R.string.footing_inputs), R.drawable.ic_footing) }
+            item(key = "footing_header") { SectionHeader(stringResource(R.string.footing_inputs), R.drawable.ic_footing) }
 
-            item {
+            item(key = "footing_type") {
                 Column {
                     AppText(stringResource(R.string.footing_type_label), fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 4.dp))
                     ExposedDropdownMenuBox(
@@ -254,21 +254,21 @@ fun FootingScreen(
                 }
             }
 
-            item {
+            item(key = "footing_dimensions") {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     ValidatedNumberField(form, "colLength", colLength, stringResource(R.string.footing_column_length_mm), { colLength = it; touch("colLength") }, Modifier.weight(1f))
                     ValidatedNumberField(form, "colWidth", colWidth, stringResource(R.string.footing_column_width_mm), { colWidth = it; touch("colWidth") }, Modifier.weight(1f))
                 }
             }
 
-            item {
+            item(key = "footing_materials") {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     ValidatedNumberField(form, "fcu", fcu, stringResource(R.string.footing_fcu_label), { fcu = it; touch("fcu") }, Modifier.weight(1f))
                     ValidatedNumberField(form, "fy", fy, stringResource(R.string.footing_fy_label), { fy = it; touch("fy") }, Modifier.weight(1f))
                 }
             }
 
-            item {
+            item(key = "footing_loads") {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     ValidatedNumberField(form, "axialLoad", axialLoad, stringResource(R.string.footing_pu1_label), { axialLoad = it; touch("axialLoad") }, Modifier.weight(1f))
                     ValidatedNumberField(form, "soilCapacity", soilCapacity, stringResource(R.string.footing_soil_label), { soilCapacity = it; touch("soilCapacity") }, Modifier.weight(1f))
@@ -276,7 +276,7 @@ fun FootingScreen(
             }
 
             if (selectedType != CalculatorEngine.FootingType.COMBINED) {
-                item {
+                item(key = "footing_service_load") {
                     // Unfactored column load for plan size and bearing. Pu above is used for strength checks; neither is derived from the other.
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         ValidatedNumberField(form, "axialServiceLoad", axialServiceLoad, stringResource(R.string.footing_ps_label), { axialServiceLoad = it; touch("axialServiceLoad") }, Modifier.weight(1f))
@@ -285,7 +285,7 @@ fun FootingScreen(
             }
 
             if (selectedType == CalculatorEngine.FootingType.COMBINED) {
-                item {
+                item(key = "footing_combined") {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         ValidatedNumberField(form, "axialLoad2", axialLoad2, stringResource(R.string.footing_pu2_label), { axialLoad2 = it; touch("axialLoad2") }, Modifier.weight(1f))
                         ValidatedNumberField(form, "colDistance", colDistance, stringResource(R.string.footing_distance_label), { colDistance = it; touch("colDistance") }, Modifier.weight(1f))
@@ -297,7 +297,7 @@ fun FootingScreen(
                 }
             }
 
-            item {
+            item(key = "footing_boundary") {
                 AppText(stringResource(R.string.footing_boundary_label), fontWeight = FontWeight.Bold)
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OptionalInputGroup(
@@ -319,14 +319,14 @@ fun FootingScreen(
                 }
             }
 
-            item {
+            item(key = "footing_code") {
                 DesignCodeSelectorRow(
                     selectedCode = selectedCode,
                     onCodeSelected = { if (selectedCode != it) viewModel.clearResult(); selectedCode = it }
                 )
             }
 
-            item {
+            item(key = "footing_site") {
                 AppText(stringResource(R.string.boq_site_title), fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     ValidatedNumberField(form, "excavationDepth", excavationDepth, stringResource(R.string.boq_excavation_depth), { excavationDepth = it; touch("excavationDepth") }, Modifier.weight(1f))
@@ -338,7 +338,7 @@ fun FootingScreen(
             }
 
             if (selectedType == CalculatorEngine.FootingType.ISOLATED) {
-                item {
+                item(key = "footing_column_starter") {
                     AppText(stringResource(R.string.footing_col_starter_title), fontWeight = FontWeight.Bold)
                     AppText(
                         stringResource(R.string.footing_col_starter_hint),
@@ -360,14 +360,24 @@ fun FootingScreen(
             }
 
             item {
-                // LazyColumn item index per field (the combined-only row shifts later rows by one).
-                val shift = 1 // the combined-only row or the service-load row always occupies item 5
-                val fieldItemIndex = mapOf(
-                    "colLength" to 2, "colWidth" to 2, "fcu" to 3, "fy" to 3,
-                    "axialLoad" to 4, "soilCapacity" to 4, "axialServiceLoad" to 5, "axialLoad2" to 5, "colDistance" to 5, "combinedThickness" to 5,
-                    "maxLeft" to 5 + shift, "maxRight" to 5 + shift,
-                    "excavationDepth" to 7 + shift, "workingSpace" to 7 + shift, "blindingThickness" to 7 + shift,
-                    "colBarDia" to 9, "colBarCount" to 9, "colTieDia" to 9, "colTieSpacing" to 9, "colHeight" to 9
+                // The row that owns each field, by the row's own key. This was a map of item positions with a
+                // hand-maintained `shift = 1` for the combined-only row, and the shift was correct only because the
+                // service-load row and the combined row are mutually exclusive and equal in count: exactly one of them
+                // exists whatever the foundation type, so every later index stayed put. That is a coincidence the page
+                // had to keep, and nothing on the page checked it. A key names the row it means and cannot drift.
+                val fieldRowKey = mapOf(
+                    "colLength" to "footing_dimensions", "colWidth" to "footing_dimensions",
+                    "fcu" to "footing_materials", "fy" to "footing_materials",
+                    "axialLoad" to "footing_loads", "soilCapacity" to "footing_loads",
+                    "axialServiceLoad" to "footing_service_load",
+                    "axialLoad2" to "footing_combined", "colDistance" to "footing_combined",
+                    "combinedThickness" to "footing_combined",
+                    "maxLeft" to "footing_boundary", "maxRight" to "footing_boundary",
+                    "excavationDepth" to "footing_site", "workingSpace" to "footing_site",
+                    "blindingThickness" to "footing_site",
+                    "colBarDia" to "footing_column_starter", "colBarCount" to "footing_column_starter",
+                    "colTieDia" to "footing_column_starter", "colTieSpacing" to "footing_column_starter",
+                    "colHeight" to "footing_column_starter"
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 FormErrorSummary(form)
@@ -421,7 +431,7 @@ fun FootingScreen(
                         if (!checked.isValid) {
                             scope.launch {
                                 form.focusFirstInvalid(checked) { id ->
-                                    fieldItemIndex[id]?.let { listState.scrollItemToCenter(it) }
+                                    fieldRowKey[id]?.let { listState.scrollItemToCenter(it) }
                                 }
                             }
                             return@AppButton
