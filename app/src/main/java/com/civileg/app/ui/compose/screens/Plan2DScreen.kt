@@ -7,6 +7,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -75,6 +76,10 @@ fun Plan2DScreen(
     val table by viewModel.table.collectAsState()
     val kind by viewModel.selectedKind.collectAsState()
     val selectedId by viewModel.selectedTypeId.collectAsState()
+    val selectedRoomType by viewModel.selectedRoomType.collectAsState()
+    // Drawing a room: taps add corners to this list and the first corner closes the polygon.
+    var roomMode by remember { mutableStateOf(false) }
+    var corners by remember { mutableStateOf(emptyList<RoomNode>()) }
     val gridNotice by viewModel.gridNotice.collectAsState()
     val context = LocalContext.current
     var exportError by remember { mutableStateOf<String?>(null) }
@@ -168,6 +173,22 @@ fun Plan2DScreen(
                 }
             }
 
+            RoomEditor(
+                rooms = state.rooms,
+                roomType = selectedRoomType,
+                roomMode = roomMode,
+                pendingCorners = corners.size,
+                hasStorey = state.storeys.isNotEmpty(),
+                onToggleMode = {
+                    roomMode = !roomMode
+                    corners = emptyList()
+                },
+                onType = { viewModel.selectRoomType(it) },
+                onRemove = { viewModel.removeRoom(it) },
+                areaOf = { room -> state.roomAreaM2(room) },
+                offGrid = state.roomsOffGrid.size
+            )
+
             val drawing = remember(state, table) {
                 PlanDrawing.of(
                     state,
@@ -176,11 +197,33 @@ fun Plan2DScreen(
                     table?.elements.orEmpty().filter { !it.designConfirmed }.map { it.mark }.toSet()
                 )
             }
+            // A corner tapped before a grid change may name a line that no longer exists; only the ones still on the
+            // grid are drawn, so the shape being built can never index past the grid.
+            val pendingMm = corners.filter { state.grid.contains(it.i, it.j) }
+                .map { state.grid.xLines[it.i] to state.grid.yLines[it.j] }
             PlanCanvas(
                 drawing,
                 modifier = Modifier.bringIntoViewRequester(canvasIntoView),
                 noGridHint = stringResource(R.string.plan2d_no_grid),
-                onNode = { i, j -> viewModel.tapNode(i, j) }
+                pendingCornersMm = pendingMm,
+                onNode = { i, j ->
+                    val type = selectedRoomType
+                    val first = corners.firstOrNull()
+                    if (roomMode && type != null) {
+                        when {
+                            // Tapping the first corner again closes the room, once it has three corners.
+                            first != null && corners.size >= 3 && first.i == i && first.j == j -> {
+                                viewModel.addRoom(type, corners)
+                                corners = emptyList()
+                            }
+                            // The same corner twice in one room is not a shape.
+                            corners.any { it.i == i && it.j == j } -> Unit
+                            else -> corners = corners + RoomNode(i, j)
+                        }
+                    } else {
+                        viewModel.tapNode(i, j)
+                    }
+                }
             )
             PlanLegend(drawing)
 
@@ -206,6 +249,90 @@ fun Plan2DScreen(
                 }
             ) { Text(stringResource(R.string.export_autocad_dxf)) }
             exportError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        }
+    }
+}
+
+/** The room type's name in the reader's language. */
+@Composable
+private fun roomTypeLabel(t: RoomType): String = stringResource(
+    when (t) {
+        RoomType.BEDROOM -> R.string.plan2d_room_bedroom
+        RoomType.LIVING -> R.string.plan2d_room_living
+        RoomType.KITCHEN -> R.string.plan2d_room_kitchen
+        RoomType.BATHROOM -> R.string.plan2d_room_bathroom
+        RoomType.CORRIDOR -> R.string.plan2d_room_corridor
+        RoomType.BALCONY -> R.string.plan2d_room_balcony
+        RoomType.STORAGE -> R.string.plan2d_room_storage
+        RoomType.OTHER -> R.string.plan2d_room_other
+    }
+)
+
+/**
+ * The rooms of the storey the plan is drawn for: the type to draw, the mode that turns taps into corners, and
+ * the list of what has been drawn with the area of each.
+ *
+ * A room's area is geometry from his spans, so it is shown as soon as the room is closed and it needs nothing
+ * from a design. Rooms need a storey to sit on, and with no storey the drawing is not offered at all rather than
+ * producing rooms that belong nowhere.
+ */
+@Composable
+private fun RoomEditor(
+    rooms: List<Room>,
+    roomType: RoomType?,
+    roomMode: Boolean,
+    pendingCorners: Int,
+    hasStorey: Boolean,
+    onToggleMode: () -> Unit,
+    onType: (RoomType) -> Unit,
+    onRemove: (Int) -> Unit,
+    areaOf: (Room) -> Double,
+    offGrid: Int
+) {
+    val areaFmt = stringResource(R.string.plan2d_room_area)
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(stringResource(R.string.plan2d_rooms_title), style = MaterialTheme.typography.titleMedium)
+        if (!hasStorey) {
+            Text(stringResource(R.string.plan2d_rooms_need_storey), style = MaterialTheme.typography.bodySmall)
+            return@Column
+        }
+        Text(stringResource(R.string.plan2d_rooms_note), style = MaterialTheme.typography.bodySmall)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            FilterChip(
+                selected = roomMode,
+                onClick = onToggleMode,
+                label = { Text(stringResource(R.string.plan2d_draw_rooms)) }
+            )
+            if (roomMode) {
+                Text(
+                    stringResource(R.string.plan2d_room_hint, pendingCorners),
+                    style = MaterialTheme.typography.labelSmall
+                )
+            }
+        }
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+        ) {
+            RoomType.values().forEach { t ->
+                FilterChip(selected = roomType == t, onClick = { onType(t) }, label = { Text(roomTypeLabel(t)) })
+            }
+        }
+        rooms.forEachIndexed { i, room ->
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    String.format(areaFmt, i + 1, roomTypeLabel(room.type), areaOf(room)),
+                    style = MaterialTheme.typography.bodySmall
+                )
+                TextButton(onClick = { onRemove(room.id) }) { Text(stringResource(R.string.plan2d_storey_remove)) }
+            }
+        }
+        if (offGrid > 0) {
+            Text(
+                stringResource(R.string.plan2d_rooms_off_grid, offGrid),
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall
+            )
         }
     }
 }
@@ -377,6 +504,8 @@ private fun PlanCanvas(
     modifier: Modifier = Modifier,
     /** Said on the drawing when no grid has been entered, so an empty canvas is explained where it is seen. */
     noGridHint: String = "",
+    /** The corners of a room being drawn, in mm, so the engineer sees the shape before closing it. */
+    pendingCornersMm: List<Pair<Double, Double>> = emptyList(),
     onNode: (Int, Int) -> Unit
 ) {
     val gridColor = MaterialTheme.colorScheme.outline
@@ -489,6 +618,31 @@ private fun PlanCanvas(
                     drawLine(gridColor, pt(xs.first() - PlanDrawing.GRID_OVERHANG_MM, y), pt(xs.last() + PlanDrawing.GRID_OVERHANG_MM, y), strokeWidth = 1f)
                 }
                 for (x in xs) for (y in ys) drawCircle(gridColor, 3f, pt(x, y))
+            }
+
+            // Rooms of the storey being drawn, under the structure so a column on a corner reads on top. The label
+            // is the sheet's own, so the page and the exported drawing name the room the same way.
+            val roomColor = Color(0xFF6D4C41)
+            for (room in drawing.rooms) {
+                if (room.pointsMm.size < 3) continue
+                val path = androidx.compose.ui.graphics.Path()
+                room.pointsMm.forEachIndexed { k, p ->
+                    val o = pt(p.first, p.second)
+                    if (k == 0) path.moveTo(o.x, o.y) else path.lineTo(o.x, o.y)
+                }
+                path.close()
+                drawPath(path, roomColor.copy(alpha = 0.10f))
+                drawPath(path, roomColor, style = Stroke(1.5f))
+                val cx = room.pointsMm.sumOf { it.first } / room.pointsMm.size
+                val cy = room.pointsMm.sumOf { it.second } / room.pointsMm.size
+                val c = pt(cx, cy)
+                text(room.label, c.x, c.y, dimPx, labelArgb, android.graphics.Paint.Align.CENTER)
+            }
+            // The shape being drawn: its corners and the segments between them, open until it is closed.
+            if (pendingCornersMm.isNotEmpty()) {
+                val open = pendingCornersMm.map { pt(it.first, it.second) }
+                for (k in 0 until open.size - 1) drawLine(roomColor, open[k], open[k + 1], strokeWidth = 2f)
+                open.forEach { drawCircle(roomColor, 5f, it) }
             }
 
             // Everything outside the plan hangs off the drawing extents, not off the outer grid lines:
@@ -622,6 +776,7 @@ private fun QuantitiesTable(t: PlanQuantities.PlanQuantityTable) {
     val rowStoreyOneFmt = stringResource(R.string.plan2d_row_storeys_one)
     val rowReasonFmt = stringResource(R.string.plan2d_row_reason)
     val rowDiaFmt = stringResource(R.string.plan2d_row_dia)
+    val areasFmt = stringResource(R.string.plan2d_storey_areas)
     val rowTotalFmt = stringResource(R.string.plan2d_row_total)
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(stringResource(R.string.plan2d_quantities_title), style = MaterialTheme.typography.titleMedium)
@@ -653,6 +808,16 @@ private fun QuantitiesTable(t: PlanQuantities.PlanQuantityTable) {
             }
             r.reason?.let {
                 Text(String.format(rowReasonFmt, r.mark, it), color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        // The areas carried forward: one line per storey that exists, with its bathrooms, so a later price has
+        // both figures and neither is totalled without the storey it belongs to.
+        if (t.storeys.any { it.rooms.isNotEmpty() }) {
+            HorizontalDivider()
+            Text(stringResource(R.string.plan2d_areas_title), style = MaterialTheme.typography.titleSmall)
+            t.storeys.forEach { sa ->
+                Text(String.format(Locale.US, areasFmt, sa.storeyId, sa.areaM2, sa.bathrooms),
                     style = MaterialTheme.typography.bodySmall)
             }
         }

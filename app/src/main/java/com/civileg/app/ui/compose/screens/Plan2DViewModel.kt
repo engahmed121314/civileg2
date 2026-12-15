@@ -127,6 +127,18 @@ class Plan2DViewModel @Inject constructor(
 
     fun selectStorey(id: Int) = update { it.selectStorey(id) }
 
+    /** The room type the next drawn room takes. Null until one is chosen, and drawing does nothing then. */
+    private val _selectedRoomType = MutableStateFlow<RoomType?>(null)
+    val selectedRoomType: StateFlow<RoomType?> = _selectedRoomType.asStateFlow()
+
+    fun selectRoomType(type: RoomType) {
+        _selectedRoomType.value = type
+    }
+
+    fun addRoom(type: RoomType, corners: List<RoomNode>) = update { it.addRoom(type, corners) }
+
+    fun removeRoom(id: Int) = update { it.removeRoom(id) }
+
     fun addColumnType(t: ColumnTypeDef) = update { it.copy(columnTypes = it.columnTypes.filterNot { x -> x.id == t.id } + t) }
 
     fun addFootingType(t: FootingTypeDef) = update { it.copy(footingTypes = it.footingTypes.filterNot { x -> x.id == t.id } + t) }

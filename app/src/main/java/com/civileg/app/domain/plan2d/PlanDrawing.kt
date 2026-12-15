@@ -74,11 +74,26 @@ object PlanDrawing {
         val minXMm: Double,
         val maxXMm: Double,
         val minYMm: Double,
-        val maxYMm: Double
+        val maxYMm: Double,
+        /** The rooms of the storey being drawn, under the structure. Empty when none is drawn. */
+        val rooms: List<RoomShape> = emptyList()
     ) {
         val widthMm: Double get() = (maxXMm - minXMm).coerceAtLeast(1.0)
         val heightMm: Double get() = (maxYMm - minYMm).coerceAtLeast(1.0)
     }
+
+    /** One room as the page and the sheet draw it: the polygon in mm and the label at its centre. */
+    data class RoomShape(val label: String, val pointsMm: List<Pair<Double, Double>>, val areaM2: Double)
+
+    /**
+     * A room's label: its number on the storey, its type and its area.
+     *
+     * English on purpose and shared by the page and the sheet, like every other label the drawing carries, so the
+     * two cannot disagree; the room list under the drawing is the localized one.
+     */
+    fun roomLabel(index: Int, room: Room, areaM2: Double): String =
+        "ROOM ${index + 1} ${room.type.name} " +
+            String.format(java.util.Locale.US, "%.2f", areaM2) + " m2"
 
     /** How far the grid lines run past the outermost line, in mm, as the sheet draws them. */
     const val GRID_OVERHANG_MM = 2500.0
@@ -154,7 +169,14 @@ object PlanDrawing {
             legend = legend(state, columnSizes, footingSizes),
             columnsWithoutFooting = state.columnsWithoutFooting().map { state.markOf(it) },
             unconfirmedMarks = elements.filter { !it.confirmed && it.sizeMm != null }.map { it.mark },
-            minXMm = minX, maxXMm = maxX, minYMm = minY, maxYMm = maxY
+            minXMm = minX, maxXMm = maxX, minYMm = minY, maxYMm = maxY,
+            rooms = state.roomsOnGrid.mapIndexed { i, room ->
+                RoomShape(
+                    label = roomLabel(i, room, state.roomAreaM2(room)),
+                    pointsMm = room.corners.map { xs[it.i] to ys[it.j] },
+                    areaM2 = state.roomAreaM2(room)
+                )
+            }
         )
     }
 
