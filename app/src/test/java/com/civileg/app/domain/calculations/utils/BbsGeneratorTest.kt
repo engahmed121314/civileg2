@@ -963,8 +963,11 @@ class BbsGeneratorFootingCoverTest {
         // A combined footing result carries a top mat (hogging between the columns) and its own transverse diameter. The schedule
         // emitted the two bottom rows only, at the bottom diameter, so the top mat was priced at zero and the transverse bars at the
         // wrong size.
-        val r = footing(75.0).copy(
-            isCombined = true, transverseBarDiameter = 16, reinforcementTopX = 19,
+        val base = footing(75.0)
+        val r = base.copy(
+            isCombined = true, reinforcementTopX = 19,
+            // The result states its transverse row now, rather than a diameter whose 0 meant "same as main".
+            transverseBottom = CalculatorEngine.ReinforcementBar(numBars = base.barsY, diameter = 16),
             topBarLength = 4150.0, topBarHookLength = 168.0, topBarDiameter = 14
         )
         val e = BbsGenerator.generateFootingBbs("CF1", r)

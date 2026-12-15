@@ -36,6 +36,7 @@ import androidx.compose.runtime.livedata.observeAsState
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.domain.calculations.base.FootingCover
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
+import com.civileg.app.domain.calculations.utils.FootingRowNotes
 import com.civileg.app.domain.calculations.utils.BbsGenerator
 import com.civileg.app.R
 import androidx.compose.ui.res.stringResource
@@ -593,6 +594,23 @@ fun FootingScreen(
                                     fontSize = 11.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
+                                // A bar row the design does not hold is stated here, in the page's own language. The drawing
+                                // and the exported sheet print the same sentence (FootingRowNotes), so the page, the screen
+                                // drawing and the sheet cannot say different things about the same row - and a row that
+                                // simply disappears from the table stops reading as an omission.
+                                FootingRowNotes.missing(res).forEach { row ->
+                                    Spacer(Modifier.height(6.dp))
+                                    AppText(
+                                        stringResource(
+                                            when (row) {
+                                                FootingRowNotes.Row.LONGITUDINAL_TOP -> R.string.footing_row_note_top
+                                                FootingRowNotes.Row.TRANSVERSE_BOTTOM -> R.string.footing_row_note_transverse
+                                            }
+                                        ),
+                                        fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
                         }
                     }
@@ -757,8 +775,12 @@ fun FootingScreen(
                                     longBottomCount = res.barsX,
                                     longTopDia = res.topBarDiameter.toDouble(),
                                     longTopCount = res.reinforcementTopX,
-                                    transBottomDia = (res.transverseBarDiameter.takeIf { it > 0 } ?: res.barDiameter).toDouble(),
-                                    transBottomCount = res.barsY,
+                                    // The row the design states, or none: the old line drew a transverse mesh at the
+                                    // main diameter whenever the result carried no transverse row of its own.
+                                    transBottomDia = res.transverseBottom?.diameter?.toDouble() ?: 0.0,
+                                    transBottomCount = res.transverseBottom?.numBars ?: 0,
+                                    // A row the design does not hold is not drawn, and is stated under the table instead.
+                                    refusalNotes = FootingRowNotes.forResult(res),
                                     cover = res.coverMm,
                                     soilPressureMax = res.soilPressure,
                                     soilPressureMin = res.soilPressure,
@@ -847,8 +869,9 @@ fun FootingScreen(
                             longBottomCount = res.barsX,
                             longTopDia = res.topBarDiameter.toDouble(),
                             longTopCount = res.reinforcementTopX,
-                            transBottomDia = (res.transverseBarDiameter.takeIf { it > 0 } ?: res.barDiameter).toDouble(),
-                            transBottomCount = res.barsY,
+                            transBottomDia = res.transverseBottom?.diameter?.toDouble() ?: 0.0,
+                            transBottomCount = res.transverseBottom?.numBars ?: 0,
+                            refusalNotes = FootingRowNotes.forResult(res),
                             cover = res.coverMm,
                             soilPressureMax = res.soilPressure,
                             soilPressureMin = res.soilPressure,

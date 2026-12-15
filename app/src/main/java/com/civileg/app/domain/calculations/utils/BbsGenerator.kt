@@ -380,16 +380,19 @@ object BbsGenerator {
             totalWeightKg = result.barsX * lenX / 1000.0 * (result.barDiameter.toDouble().pow(2)/162.0)
         ))
 
-        val transDia = if (result.transverseBarDiameter > 0) result.transverseBarDiameter else result.barDiameter
-        entries.add(BbsEntry(
-            memberMark = mark, barMark = "02",
-            diameter = transDia,
-            shapeCode = 0, count = result.barsY,
-            lengthA = lenY,
-            lengthB = 0.0,
-            totalLengthPerBar = lenY,
-            totalWeightKg = result.barsY * lenY / 1000.0 * (transDia.toDouble().pow(2)/162.0)
-        ))
+        // The transverse row only when the design states one. A result with no transverse row issues no bar mark 02:
+        // it used to price the row at the main diameter, which is a bar the design never selected.
+        result.transverseBottom?.let { trans ->
+            entries.add(BbsEntry(
+                memberMark = mark, barMark = "02",
+                diameter = trans.diameter,
+                shapeCode = 0, count = trans.numBars,
+                lengthA = lenY,
+                lengthB = 0.0,
+                totalLengthPerBar = lenY,
+                totalWeightKg = trans.numBars * lenY / 1000.0 * (trans.diameter.toDouble().pow(2)/162.0)
+            ))
+        }
 
         // Top mat between the columns: present only when the design carries it (reinforcementTopX 0 = no hogging, no top mat).
         if (result.reinforcementTopX > 0 && result.topBarLength > 0.0) {

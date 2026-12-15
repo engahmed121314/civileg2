@@ -234,12 +234,16 @@ class FootingViewModel @Inject constructor(
                 columnPositionsMm = listOf(c1, c2),
                 widthMm = res.width,
                 longBottomCount = res.barsX,
-                transCount = res.barsY,
-                transDiaMm = (res.transverseBarDiameter.takeIf { it > 0 } ?: res.barDiameter).toDouble(),
+                // The transverse row the design states, or nothing at all when it holds none: the old line fell back
+                // to the main diameter, which drew a row no design had selected.
+                transCount = res.transverseBottom?.numBars ?: 0,
+                transDiaMm = res.transverseBottom?.diameter?.toDouble() ?: 0.0,
                 topCount = res.reinforcementTopX,
                 topDiaMm = res.topBarDiameter.toDouble(),
                 columnDepthMm = res.column1Size.second,
-                soilPressureKpa = res.soilPressure
+                soilPressureKpa = res.soilPressure,
+                // The sheet says which row the design does not hold: a missing mark is a fact about the design, not a gap.
+                refusalNotes = com.civileg.app.domain.calculations.utils.FootingRowNotes.forResult(res)
             )
         }
         return com.civileg.app.utils.ElementDxfDrawings.footingSection(

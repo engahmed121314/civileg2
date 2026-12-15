@@ -424,8 +424,15 @@ class CalculatorEngine @Inject constructor(
         val isCombined: Boolean = false,
         val distanceBetweenColumns: Double = 0.0,
         val reinforcementTopX: Int = 0,
-        /** Transverse bottom bar diameter (mm) of a combined footing; 0 = same as [barDiameter]. */
-        val transverseBarDiameter: Int = 0,
+        /**
+         * The transverse bottom row of the footing, or null when the design holds none. It used to be an Int,
+         * `transverseBarDiameter`, whose 0 was documented as "same as barDiameter": one value for two different
+         * states, so every reader had to guess whether the design had a transverse row at the main diameter or no
+         * transverse row at all - and the sheet and the schedule guessed "same as main". Stating the row makes both
+         * cases expressible, and it is the shape the combined engines already carry (count, diameter, spacing).
+         * Spacing 0 = the design does not carry a spacing for this row.
+         */
+        val transverseBottom: ReinforcementBar? = null,
         /** Top bar straight length (mm, cover to cover) and hook tail (mm, 0 = none); source text in [topLengthSource]. */
         val topBarLength: Double = 0.0,
         val topBarHookLength: Double = 0.0,
@@ -3493,7 +3500,10 @@ class CalculatorEngine @Inject constructor(
                 ),
                 isSafe = combinedRes.isSafe, code = combinedRes.code,
                 concreteVolume = concreteVolume, steelWeight = steelWeight, cost = cost,
-                barsX = numBarsX, barsY = numBarsY, barDiameter = barDia, transverseBarDiameter = transDia,
+                barsX = numBarsX, barsY = numBarsY, barDiameter = barDia,
+                // The transverse row the design selected: its own diameter when a column strip governs, the main mesh
+                // otherwise (the engine's own transDia falls back to barDia where it is formed, not here).
+                transverseBottom = ReinforcementBar(numBars = numBarsY, diameter = transDia),
                 utilizationRatio = combinedRes.soilPressure / soil,
                 safetyChecks = safetyChecks,
                 column1Size = Pair(colB, colT),
@@ -3639,6 +3649,9 @@ class CalculatorEngine @Inject constructor(
             isSafe = res.isSafe, code = res.code,
             concreteVolume = concreteVolume, steelWeight = steelWeight, cost = cost,
             barsX = numBarsX, barsY = numBarsY, barDiameter = barDia,
+            // The isolated design is one mesh both ways at one bar size and spacing. That is stated here rather than
+            // left to a reader's "0 means same as main" fallback, so a design with no transverse row can say so.
+            transverseBottom = ReinforcementBar(numBars = numBarsY, diameter = barDia, spacing = spacing),
             // The isolated design's steel is numBars x the full plan dimension, so the schedule prices that length.
             bottomBarDesignLengthXMm = lengthM * 1000.0, bottomBarDesignLengthYMm = widthM * 1000.0,
             utilizationRatio = res.soilPressure / soil,
@@ -3832,6 +3845,12 @@ class CalculatorEngine @Inject constructor(
                 barsX = res.footing1.reinforcement.numberOfBars,
                 barsY = res.footing1.reinforcement.numberOfBars,
                 barDiameter = res.footing1.reinforcement.barDiameter.toInt(),
+                // A pad is one mesh both ways, stated rather than left to a reader's fallback.
+                transverseBottom = ReinforcementBar(
+                    numBars = res.footing1.reinforcement.numberOfBars,
+                    diameter = res.footing1.reinforcement.barDiameter.toInt(),
+                    spacing = res.footing1.reinforcement.spacing
+                ),
                 // No band: the pads are sized so q1 lands at the allowable, and the verdict above already
                 // refuses anything past soil * 1.001, so a 0.0..1.5 clamp could only ever hide the one case
                 // it was written for - a footing the engine could not size down. Print the real ratio.
@@ -3855,6 +3874,11 @@ class CalculatorEngine @Inject constructor(
                 barsX = res.footing2.reinforcement.numberOfBars,
                 barsY = res.footing2.reinforcement.numberOfBars,
                 barDiameter = res.footing2.reinforcement.barDiameter.toInt(),
+                transverseBottom = ReinforcementBar(
+                    numBars = res.footing2.reinforcement.numberOfBars,
+                    diameter = res.footing2.reinforcement.barDiameter.toInt(),
+                    spacing = res.footing2.reinforcement.spacing
+                ),
                 utilizationRatio = if (soil > 0) q2 / soil else 0.0,
                 safetyChecks = footing2Checks
             ),
