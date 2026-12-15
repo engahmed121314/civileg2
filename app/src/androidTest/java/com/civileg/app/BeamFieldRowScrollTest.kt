@@ -12,6 +12,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -69,11 +71,32 @@ class BeamFieldRowScrollTest {
         scrollTo(field)
         rule.onNodeWithTag("field_barDiameter").performTextReplacement("0")
         rule.waitForIdle()
-        scrollTo(hasText(ar(R.string.beam_design_now)))
+        // Put the field off screen by measurement, not by hoping one scroll does it. performScrollToNode scrolls the
+        // minimum distance that brings its target into view, so on a tall viewport the Design button can be on screen
+        // with the field still visible, and a visibility check then fails on a page whose scroll is fine. Drive the
+        // list until the field's bottom is above the viewport top, and if that cannot be reached, fail with the
+        // numbers instead of letting the case run on a premise it never established.
+        var swipes = 0
+        while (true) {
+            val viewport = scrollable().fetchSemanticsNode().boundsInRoot
+            val bottom = rule.onAllNodes(field).fetchSemanticsNodes().firstOrNull()?.boundsInRoot?.bottom
+            if (bottom != null && bottom <= viewport.top) break
+            if (swipes >= 10) {
+                assertTrue(
+                    "could not put the bar diameter above the viewport after $swipes swipes: its bottom is " +
+                        "${bottom}px against a viewport top of ${viewport.top}px, so the scroll under test would " +
+                        "have nothing to do and a result would prove nothing",
+                    false
+                )
+                break
+            }
+            scrollable().performTouchInput { swipeUp() }
+            rule.waitForIdle()
+            swipes++
+        }
         assertTrue(
-            "the bar diameter was still on screen after scrolling to the Design button, so the scroll under test " +
-                "would have nothing to do and a green result would prove nothing",
-            !displayed(field)
+            "the Design button has to stay on screen while the field is pushed above it, or the press cannot be made",
+            displayed(hasText(ar(R.string.beam_design_now)))
         )
 
         rule.onNodeWithText(ar(R.string.beam_design_now)).performClick()
