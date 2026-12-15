@@ -164,7 +164,7 @@ class TankViewModel @Inject constructor(
         // The design's own count where the result carries one; otherwise the engines' rule, ceil(1000/spacing). The
         // round() that stood here turned 160 c/c into 6 bars a metre where the design places 7, and the sheet then
         // under-reported the take-off.
-        val baseCount = com.civileg.app.domain.calculations.base.TankSheetBarCount.perMetre(base.numBars, base.spacing)
+        val baseCount = com.civileg.app.domain.calculations.base.TankSheetBarCount.perMetre(base.numBars, base.spacing, base.placeable)
         return com.civileg.app.utils.ElementDxfDrawings.tankSection(
             title = tankSheetTitle(res.type),
             widthMm = res.width * 1000.0,
@@ -174,12 +174,15 @@ class TankViewModel @Inject constructor(
             barDiaMm = res.wallVerticalBar.diameter.toDouble(),
             barSpacingMm = res.wallVerticalBar.spacing,
             wallCountPerM = res.wallVerticalBar.numBars,
+            wallPlaceable = res.wallVerticalBar.placeable,
             baseThicknessMm = res.baseThickness,
-            baseBars = if (baseCount > 0) com.civileg.app.utils.ElementDxfDrawings.BarsPerM(base.diameter.toDouble(), baseCount, base.spacing) else null,
+            baseBars = if (base.placeable && baseCount > 0) com.civileg.app.utils.ElementDxfDrawings.BarsPerM(base.diameter.toDouble(), baseCount, base.spacing) else null,
             wallHDiaMm = res.wallHorizontalBar.diameter.toDouble().takeIf { it > 0.0 },
             wallHSpacingMm = res.wallHorizontalBar.spacing.takeIf { it > 0.0 },
             view = view,
-            waterDepthMm = (res.height - 0.3) * 1000.0,   // the engine's water depth = height - 300 mm freeboard
+            // The level the design used, from the result: 0 = a saved row that recorded none, and the sheet then draws no
+            // water level rather than deriving one from the height.
+            waterDepthMm = res.waterDepthMm,
             basePressureKpa = res.waterPressure,
             codeRefs = com.civileg.app.domain.calculations.base.TankSheetClauses.lines(res.codeRefs),
             warnings = com.civileg.app.domain.calculations.exportWarnings(res.warnings, res.warningsEn)
@@ -222,8 +225,10 @@ class TankViewModel @Inject constructor(
                         verticalRebarSpacing = res.wallVerticalBar.spacing.toDouble(),
                         horizontalRebarDia = res.wallHorizontalBar.diameter.toDouble(),
                         horizontalRebarSpacing = res.wallHorizontalBar.spacing.toDouble(),
-                        waterLevel = res.height * 0.85,
-                        foundationDepth = if (res.type == CalculatorEngine.TankType.UNDERGROUND || res.type == CalculatorEngine.TankType.CIRCULAR_UNDERGROUND) res.height * 0.3 else 0.0
+                        waterLevel = res.waterDepthMm / 1000.0,
+                        // The drawing's foundation depth is the depth the user entered, or nothing: 0.3 x the height was a
+                        // dimension the design never used, drawn on an underground tank's section.
+                        foundationDepth = if ((res.type == CalculatorEngine.TankType.UNDERGROUND || res.type == CalculatorEngine.TankType.CIRCULAR_UNDERGROUND) && excavationDepthM > 0.0) excavationDepthM else 0.0
                     )
                 } catch (e: Exception) { null }
                 pendingDrawingBitmap = null  // consume after use

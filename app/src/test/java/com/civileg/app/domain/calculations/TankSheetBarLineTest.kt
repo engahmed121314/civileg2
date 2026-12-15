@@ -122,6 +122,17 @@ class TankSheetBarLineTest {
     }
 
     @Test
+    fun aRefusedRowPrintsNoCountAndNoCallout() {
+        // placeable = false is the engine refusing the row: no layout exists, so the fallback must not manufacture one.
+        assertEquals(0, TankSheetBarCount.perMetre(0, 160.0, placeable = false))
+        assertEquals(0, TankSheetBarCount.perMetre(7, 160.0, placeable = false))
+        val lines = TankSheetBarNotes.lines(0, 12.0, 160.0, null, null, 35.0, wallPlaceable = false)
+        assertEquals("WALL MAIN: NO BARS PLACED (THE ENGINE RETURNED NO WALL BAR)", lines[0])
+        assertTrue("a refused row prints no callout at all: $lines", lines.none { it.contains("@") })
+        assertEquals("COVER 35 mm.", lines[1])
+    }
+
+    @Test
     fun aCountDerivedFromSpacingIsCeiledAndNotRounded() {
         // Bars at 160 c/c across a metre sit at 0, 160 ... 960: seven of them. round(1000/160) said six, and a schedule
         // that says six where the design places seven under-reports the take-off.

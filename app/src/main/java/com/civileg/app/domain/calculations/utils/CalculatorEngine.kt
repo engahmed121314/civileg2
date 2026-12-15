@@ -668,6 +668,12 @@ class CalculatorEngine @Inject constructor(
         val calculationSteps: @RawValue List<CalculationStep> = emptyList(),
         /** Cover used by the tank engines (mm); 0 = not recorded. */
         val coverMm: Double = 0.0,
+        /**
+         * The water depth the design used (mm); 0 = not recorded (a saved row). The sheet, the PDF drawing and the screen
+         * draw the water level from this one number, so none of them re-derives it: the page floors the depth at 100 mm,
+         * and "height - 300" is not that number for a tank between 300 and 400 mm tall.
+         */
+        val waterDepthMm: Double = 0.0,
         /** Wall bars by direction (rectangular: vertical = main, horizontal = distribution; circular: horizontal = hoop). */
         val wallVerticalBar: ReinforcementBar = ReinforcementBar(),
         val wallHorizontalBar: ReinforcementBar = ReinforcementBar(),
@@ -4355,7 +4361,7 @@ class CalculatorEngine @Inject constructor(
         val hM = height / 1000.0
         // Size the plan area for the requested capacity at the depth the design actually uses
         // (water depth = height - 300 mm freeboard). Sizing on the full height delivered less than requested.
-        val waterDepthMm = max(100.0, height - 300.0)
+        val waterDepthMm = com.civileg.app.domain.calculations.base.TankWaterDepth.forHeightMm(height)
         val planAreaM2 = capacity / (waterDepthMm / 1000.0)
         val isCircularType = type == TankType.CIRCULAR_GROUND || type == TankType.CIRCULAR_ELEVATED ||
             type == TankType.CIRCULAR_UNDERGROUND
@@ -4373,25 +4379,36 @@ class CalculatorEngine @Inject constructor(
 
         val res = tankEngine.calculateTank(sideMm, sideMm, height, waterDepthMm, fcu, fy, baseType)
 
+        // A row the engine did not produce carries no bars and says so. The old fallbacks here (preferredDiameter, 200 mm)
+        // invented a bar for an absent one, so a sheet could print a layout for a row the engine never designed.
+        val wallPlaceable = res.wallReinforcement.barDiameter > 0.0 && res.wallReinforcement.spacing > 0.0
         val wallBar = ReinforcementBar(
             numBars = res.wallReinforcement.numberOfBars,
-            diameter = res.wallReinforcement.barDiameter.toInt().takeIf { it > 0 } ?: preferredDiameter,
-            spacing = res.wallReinforcement.spacing.takeIf { it > 0 } ?: 200.0,
-            weightKg = res.steelWeight * 0.5
+            diameter = res.wallReinforcement.barDiameter.toInt(),
+            spacing = res.wallReinforcement.spacing,
+            weightKg = res.steelWeight * 0.5,
+            placeable = wallPlaceable,
+            placementProblem = "the tank engine returned no wall bar to place"
         )
 
         val isCircularWall = type == TankType.CIRCULAR_GROUND || type == TankType.CIRCULAR_ELEVATED ||
             type == TankType.CIRCULAR_UNDERGROUND
         // ReinforcementResult.tiesDiameter/tiesSpacing carry the other wall direction (rectangular: horizontal; circular: vertical)
+        val tiesPlaceable = res.wallReinforcement.tiesDiameter > 0.0 && res.wallReinforcement.tiesSpacing > 0.0
         val tiesBar = ReinforcementBar(
-            diameter = res.wallReinforcement.tiesDiameter.toInt().takeIf { it > 0 } ?: preferredDiameter,
-            spacing = res.wallReinforcement.tiesSpacing.takeIf { it > 0 } ?: 200.0
+            diameter = res.wallReinforcement.tiesDiameter.toInt(),
+            spacing = res.wallReinforcement.tiesSpacing,
+            placeable = tiesPlaceable,
+            placementProblem = "the tank engine returned no second-direction wall bar to place"
         )
+        val basePlaceable = res.baseReinforcement.barDiameter > 0.0 && res.baseReinforcement.spacing > 0.0
         val baseBar = ReinforcementBar(
             numBars = res.baseReinforcement.numberOfBars,
-            diameter = res.baseReinforcement.barDiameter.toInt().takeIf { it > 0 } ?: preferredDiameter,
-            spacing = res.baseReinforcement.spacing.takeIf { it > 0 } ?: 200.0,
-            weightKg = res.steelWeight * 0.5
+            diameter = res.baseReinforcement.barDiameter.toInt(),
+            spacing = res.baseReinforcement.spacing,
+            weightKg = res.steelWeight * 0.5,
+            placeable = basePlaceable,
+            placementProblem = "the tank engine returned no base bar to place"
         )
 
         val checks = res.safetyChecks.map {
@@ -4475,6 +4492,7 @@ class CalculatorEngine @Inject constructor(
             calculationSteps = steps,
             utilizationRatio = tankUtilization,
             coverMm = res.coverMm.takeIf { it > 0.0 } ?: 50.0,  // ECP: the one tank cover (Table 2-21 over Table 4-13); otherwise MIN_COVER of ACITank/SBCTank
+            waterDepthMm = res.waterDepthMm,
             wallVerticalBar = if (isCircularWall) tiesBar else wallBar,
             wallHorizontalBar = if (isCircularWall) wallBar else tiesBar,
             warnings = res.warnings,
