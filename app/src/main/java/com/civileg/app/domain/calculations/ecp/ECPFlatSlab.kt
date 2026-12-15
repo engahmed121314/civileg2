@@ -135,7 +135,9 @@ class ECPFlatSlab : FlatSlabDesign {
         val codeNotes = mutableListOf<String>()
         val safetyChecks = mutableListOf<SafetyCheckItem>()
 
-        codeNotes.add(fsT("ECP 203-2025 §6-5: تصميم البلاطة المسطحة", "ECP 203-2025 §6-5: Flat Slab Design"))
+        // 6-2-5 is flat slab design in the print; §6-5 is a different section. A reader who follows a wrong section number
+        // finds another subject and stops trusting the citations that are right. Both languages sit in this one call.
+        codeNotes.add(fsT("ECP 203-2025 6-2-5: تصميم البلاطة المسطحة", "ECP 203-2025 6-2-5: Flat Slab Design"))
         codeNotes.add(fsT("الطريقة: ${input.designMethod.displayNameArFor(DesignCode.ECP)}", "Method: ${input.designMethod.displayNameFor(DesignCode.ECP)}"))
         codeNotes.add("γc = $GAMMA_C, γs = $GAMMA_S")
 

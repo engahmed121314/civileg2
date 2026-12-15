@@ -143,6 +143,9 @@ fun storeyIndex(y: Double, levels: List<Double>): Int {
     return best + 1
 }
 
+/** The smallest model extent that can be fitted, in metres. Below this the model is one point, not a frame. */
+const val MIN_MODEL_EXTENT_M = 1e-3
+
 /** Viewport that fits the whole model inside the canvas with room for the axis and level bubbles. */
 fun fitFrameViewport(
     nodes: List<FrameNode>,
@@ -152,6 +155,11 @@ fun fitFrameViewport(
 ): ModelerViewport {
     if (nodes.isEmpty() || widthPx <= 1f || heightPx <= 1f) return ModelerViewport()
     val g = frameGeometryOf(nodes)
+    // A model with no extent cannot be fitted. Dividing by its zero width is what put this page at 30000 px per metre,
+    // where the whole canvas spans 36 mm and every later tap snaps into the same quarter metre, so one joint became
+    // twelve at one coordinate. The default viewport is the honest answer here, and the canvas says the model has no
+    // extent instead of drawing a frame that is not there.
+    if (g.maxX - g.minX < MIN_MODEL_EXTENT_M || g.maxY - g.minY < MIN_MODEL_EXTENT_M) return ModelerViewport()
     val usableW = (widthPx - paddingPx * 2f).coerceAtLeast(40f)
     val usableH = (heightPx - paddingPx * 2f).coerceAtLeast(40f)
     val scale = min(usableW / g.widthM.toFloat(), usableH / g.heightM.toFloat()).coerceIn(2f, 30000f)
@@ -181,6 +189,9 @@ fun fitFrameViewportToWidth(
 ): ModelerViewport {
     if (nodes.isEmpty() || widthPx <= 1f || heightPx <= 1f) return ModelerViewport()
     val g = frameGeometryOf(nodes)
+    // Same rule as [fitFrameViewport]: a model that is one point keeps the default scale, so the drawing cannot be
+    // thrown to a scale at which every tap lands in the same quarter metre.
+    if (g.maxX - g.minX < MIN_MODEL_EXTENT_M || g.maxY - g.minY < MIN_MODEL_EXTENT_M) return ModelerViewport()
     val usableW = (widthPx - paddingPx * 2f).coerceAtLeast(40f)
     val scale = (usableW / g.widthM.toFloat()).coerceIn(2f, 30000f)
     val cx = (g.minX + g.maxX) / 2.0
@@ -214,6 +225,16 @@ private val SupportColor = FrameCanvasColors.textMutedOnDark
 private val LoadColor = FrameCanvasColors.load
 private val HintText = FrameCanvasColors.hint
 
+/**
+ * The narrowest model the canvas will frame by width.
+ *
+ * frameGeometryOf floors widthM at 1e-6 so the division in fitFrameViewportToWidth cannot be infinite, which means a
+ * model with no width - a single joint, or a column whose two joints share an x - still produces a scale: millions of
+ * pixels per metre, capped at 30000. Framing that is not framing anything, and it leaves the user drawing on a canvas
+ * where a joint is 30 px wide. Below this width the canvas keeps the view it has.
+ */
+private const val MIN_FITTABLE_WIDTH_M = 0.001
+
 @Composable
 fun FrameWorkspaceCanvas(
     nodes: List<FrameNode>,
@@ -230,6 +251,8 @@ fun FrameWorkspaceCanvas(
     onViewportChange: (ModelerViewport) -> Unit,
     onTap: (FrameCanvasTap) -> Unit,
     fitRequest: Int,
+    /** Said on the canvas when every joint sits at one point, so an empty drawing is explained where it is seen. */
+    noExtentHint: String = "",
     modifier: Modifier = Modifier
 ) {
     val textMeasurer = rememberTextMeasurer()
@@ -241,18 +264,29 @@ fun FrameWorkspaceCanvas(
     val onViewportChangeState by rememberUpdatedState(onViewportChange)
     val onTapState by rememberUpdatedState(onTap)
 
+    val geometry = remember(nodes) { frameGeometryOf(nodes) }
+
     // Fit when the model is loaded or the canvas is first measured. Panning and zooming after that are the user's.
     LaunchedEffect(fitRequest, canvasSize.width, canvasSize.height, nodes.size) {
         if (canvasSize.width > 0 && canvasSize.height > 0 && nodes.isNotEmpty()) {
-            onViewportChangeState(
-                fitFrameViewportToWidth(nodes, canvasSize.width.toFloat(), canvasSize.height.toFloat())
-            )
+            // A model with no width has nothing to frame by width, and fitFrameViewportToWidth divides by
+            // geometry.widthM, which frameGeometryOf floors at 1e-6: one joint, or a column whose two joints share an
+            // x, asks for a scale of millions and lands on the 30000 px/m cap. The drawing then sits at 30 px per
+            // millimetre, and the next joint placed on that view is a fortieth of a millimetre away in world space,
+            // so snap() - a 0.25 m grid - puts it on the same point as the first. What that leaves is a zero-length
+            // member drawn on top of its own joint, and a press at its midpoint is a press on a joint: the member
+            // tool places a node there instead of opening the member, which is exactly what its own rule says to do.
+            // Keep the view where it is until the model spans something worth framing.
+            if (geometry.widthM > MIN_FITTABLE_WIDTH_M) {
+                onViewportChangeState(
+                    fitFrameViewportToWidth(nodes, canvasSize.width.toFloat(), canvasSize.height.toFloat())
+                )
+            }
         }
     }
 
     val solved = result?.hasResults == true
     val diagrams = if (solved) result?.memberDiagrams.orEmpty() else emptyList()
-    val geometry = remember(nodes) { frameGeometryOf(nodes) }
     val fitScale = remember(nodes, canvasSize) {
         if (nodes.isEmpty() || canvasSize.width == 0) 1f
         else fitFrameViewportToWidth(nodes, canvasSize.width.toFloat(), canvasSize.height.toFloat()).scale
@@ -296,6 +330,13 @@ fun FrameWorkspaceCanvas(
             if (nodes.isEmpty()) {
                 drawCentredHint(textMeasurer, "لا يوجد إطار مرسوم بعد", size.height / 2f)
                 return@Canvas
+            }
+
+            // Every joint at one point is not an empty model: the tables count joints and the drawing has nothing to
+            // show. Said on the drawing itself, because that is where the engineer is looking when the page reads as
+            // broken.
+            if (geometry.axes.size < 2 && geometry.levels.size < 2 && noExtentHint.isNotEmpty()) {
+                drawCentredHint(textMeasurer, noExtentHint, size.height / 2f)
             }
 
             // ---- grid, axes, levels -------------------------------------------------------

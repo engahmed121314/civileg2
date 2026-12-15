@@ -190,16 +190,17 @@ class SBCSteelDesignEngineTest {
     // ---------------------------------------------------------------
 
     @Test
-    fun `characterized bolted connection block shear governs`() {
+    fun `characterized bolted connection is governed by bolt shear, not by an invented block shear`() {
         // db=20, A325 (Fu=830), n=4, plate 10, S355:
         //   Ab = 314.16 mm2
-        //   shear  = 0.75*0.45*830*314.16/1000 * 4 = 352.0 kN
+        //   shear  = 0.75*0.45*830*314.16/1000 * 4 = 352.0 kN  <- governs
         //   bearing= 0.75*2.4*510*20*10/1000 * 4    = 734.4 kN
         //   tension= 0.75*0.75*830*314.16/1000 * 4  = 586.7 kN
-        //   block shear (lc=60): Agv=600, Ant=500, Anv=400
-        //     yield   = 0.6*355*600 + 510*500 = 382,800 N
-        //     rupture = 0.6*510*400 + 510*500 = 377,400 N
-        //     phiRn = 0.75*377400/1000 = 283.1 kN  <- governs
+        // This vector used to pin 283.1 kN from a block shear computed on one bolt's areas
+        // (Agv=600, Ant=500, Anv=400 at lc=60). Those areas carry no bolt count, so that number was the same
+        // at 4 bolts and at 10 and governed every SBC connection; the check needs a pitch, an edge distance
+        // and a gauge the entity does not have, so it is reported as not checked instead (see
+        // SbcConnectionBlockShearGapTest).
         val bolted = ConnectionType.Bolted(
             boltDiameter = 20.0, boltGrade = BoltGrade.A325,
             numberOfBolts = 4, boltPattern = BoltPattern.SINGLE_ROW,
@@ -209,8 +210,9 @@ class SBCSteelDesignEngineTest {
             connectionType = bolted, appliedForce = 250.0,
             plateThickness = 10.0, grade = SteelGrade.S355, isSeismic = false
         )
-        assertClose(283.1, r.capacity, "bolted capacity (block shear)")
+        assertClose(352.0, r.capacity, "bolted capacity (bolt shear)")
         assertTrue(r.isSafe)
+        assertEquals("the block shear check did not run, and says so", 1, r.uncheckedChecks.size)
     }
 
     // ---------------------------------------------------------------
