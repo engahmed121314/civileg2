@@ -227,10 +227,12 @@ class SBCShearWall : ShearWallDesign {
             isSafe = overallSafe, utilizationRatio = maxUtil,
             flexuralOk = flexOk, momentCapacity = phiMn, axialCapacity = phiPn,
             compressionDepth = a, neutralAxisDepth = c, verticalReinforcement = vertRebar,
+            verticalBarsSizedFromDemand = flexRes?.verticalSizedFromDemand,
             boundaryElementType = BoundaryElementType.NONE, boundaryElementReinforcement = null,
             shearCapacity = Double.NaN,
             concreteShearCapacity = Double.NaN, steelShearCapacity = Double.NaN,
             horizontalReinforcement = horzRebar,
+            horizontalBarsSizedFromDemand = sbcShear.horizontalSizedFromDemand,
             slendernessOk = slenderOk, slendernessRatio = slendernessRatio,
             couplingBeamResult = couplingResult,
             concreteVolumePerStory = concreteVolPerStory, steelWeightPerStory = totalWeight,
@@ -241,7 +243,14 @@ class SBCShearWall : ShearWallDesign {
 
     internal class SbcFlexResult(
         val c: Double, val a: Double, val phi: Double, val phiMn: Double, val phiPnMax: Double,
-        val mnOk: Boolean, val axialOk: Boolean, val rebar: RebarResult)
+        val mnOk: Boolean, val axialOk: Boolean, val rebar: RebarResult,
+        /**
+         * true when the smallest layout that meets rho_l >= 0.0025 (11.6.2 a) did not carry the demand, so a
+         * larger layout was selected. false means that smallest layout already satisfied Mu <= phi Mn at Pu, so
+         * the bars are the code minimum with the app choosing the bar and the spacing, not an area computed from
+         * a load. The page states which of the two it is; without this it can only print the bars and say nothing.
+         */
+        val verticalSizedFromDemand: Boolean)
     internal class SbcFlex(val result: SbcFlexResult?, val reason: String?)
 
     /** beta1, SBC 304-CR-18 Table 22.2.2.4.3: 0.85 up to 28 MPa, 0.85 - 0.05 (f'c - 28)/7 to 55, then 0.65. */
@@ -323,7 +332,7 @@ class SBCShearWall : ShearWallDesign {
         if (cands.isEmpty()) return SbcFlex(null, "no vertical layout satisfies rho_l >= 0.0025 with spacing >= 100 mm")
         cands.sortBy { it.ast }
         var lastReason = ""
-        for (cd in cands) {
+        for ((layoutIndex, cd) in cands.withIndex()) {
             val ag = lw * h
             val po = (0.85 * fc * (ag - cd.ast) + fy * cd.ast) / 1000.0
             val phiPnMax = 0.65 * 0.80 * po
@@ -345,7 +354,10 @@ class SBCShearWall : ShearWallDesign {
             val rebar = RebarResult(
                 bars = 2 * cd.layers.size, diameter = cd.dia.toInt(), spacing = cd.s.toInt(),
                 providedArea = cd.ast, requiredArea = 0.0025 * h * lw, ratio = 1.0)
-            return SbcFlex(SbcFlexResult(c, min(sbcBeta1(fc) * c, lw), phi, phiMn, phiPnMax, true, true, rebar), null)
+            // layoutIndex 0 is the smallest layout the minimum ratio allows: when it carries the demand the bars
+            // are the code minimum, and any later index means a larger layout was needed to carry it.
+            return SbcFlex(SbcFlexResult(c, min(sbcBeta1(fc) * c, lw), phi, phiMn, phiPnMax, true, true, rebar,
+                verticalSizedFromDemand = layoutIndex > 0), null)
         }
         // No layout in the range works: report the largest layout so the failure is visible and not a pass.
         val cd = cands.last()
@@ -362,12 +374,17 @@ class SBCShearWall : ShearWallDesign {
         val phiMn = if (c.isNaN()) 0.0 else sbcDesignPoint(lw, h, fc, fy, cd.layers, c).second
         val rebar = RebarResult(bars = 2 * cd.layers.size, diameter = cd.dia.toInt(), spacing = cd.s.toInt(),
             providedArea = cd.ast, requiredArea = 0.0025 * h * lw, ratio = 1.0)
+        // Every layout in the range was tried and the largest one is reported: the demand, not the minimum ratio,
+        // is what set these bars, and the failing row above says the layout is still short.
         return SbcFlex(SbcFlexResult(if (c.isNaN()) lw / 2 else c, if (c.isNaN()) lw / 2 else min(sbcBeta1(fc) * c, lw),
-            0.65, phiMn, phiPnMax, !axialOver && phiMn >= mu, !axialOver, rebar), null)
+            0.65, phiMn, phiPnMax, !axialOver && phiMn >= mu, !axialOver, rebar,
+            verticalSizedFromDemand = true), null)
     }
 
     internal class SbcShear(
-        val rebar: RebarResult, val check: ShearWallSafetyCheck?, val note: String?, val unassessedNote: String?
+        val rebar: RebarResult, val check: ShearWallSafetyCheck?, val note: String?, val unassessedNote: String?,
+        /** true when the shear demand asked for more than the 0.0025 floor (11.6.2 b), so the demand set the bars. */
+        val horizontalSizedFromDemand: Boolean
     )
 
     /**
@@ -422,15 +439,18 @@ class SBCShearWall : ShearWallDesign {
                    else min(acv * (alphaC * rootFc + rho * fyt) / 1000.0, capVn)
         }
 
-        /** The total horizontal steel ratio the wall needs at strength reduction factor [phi]. */
-        fun ratioReqAt(phi: Double): Double {
+        /** The ratio the shear demand alone asks for, before the 0.0025 floor and before the cap no steel can fix. */
+        fun ratioFromDemand(phi: Double): Double {
             val needVn = vu / phi
-            return if (needVn > capVn) minRatio else if (ordinary) {
-                max(minRatio, max(0.0, needVn - vc) * 1000.0 / (fyt * d) / h)
+            return if (needVn > capVn) 0.0 else if (ordinary) {
+                max(0.0, needVn - vc) * 1000.0 / (fyt * d) / h
             } else {
-                max(minRatio, (needVn * 1000.0 / acv - alphaC * rootFc) / fyt)
+                (needVn * 1000.0 / acv - alphaC * rootFc) / fyt
             }
         }
+
+        /** The total horizontal steel ratio the wall needs at strength reduction factor [phi]. */
+        fun ratioReqAt(phi: Double): Double = max(minRatio, ratioFromDemand(phi))
 
         /** The bar layout the wall needs at strength reduction factor [phi]: (diameter, spacing, provided mm2/m). */
         fun layoutAt(phi: Double): Triple<Double, Double, Double> {
@@ -473,6 +493,9 @@ class SBCShearWall : ShearWallDesign {
         // phi x Vn larger still, so nothing about the second pass can make the wall less safe.
         val phiForSizing = if (phi == PHI_SHEAR_EARTHQUAKE) PHI_SHEAR_EARTHQUAKE else PHI_SHEAR
         val (dia, s, prov) = layoutAt(phiForSizing)
+        // The floor is 0.0025 either way; the page has to be able to say which of the two set the bars, so the
+        // demand is kept apart from the floor instead of being folded into it by the max().
+        val horizontalSizedFromDemand = ratioFromDemand(phiForSizing) > minRatio + 1e-12
         // requiredArea is the steel the wall needs at the factor it was sized at, and ratio is provided over that. Both
         // were set to the provided area and to 1.0 while this function was rewritten for the 21.2.4.1 condition, which
         // made every wall read as exactly its own requirement and hid a wall carrying 2 per cent more steel than asked.
@@ -497,7 +520,8 @@ class SBCShearWall : ShearWallDesign {
             else "")
         val fails = vu > phiVn + 1e-9
         return if (ordinary) {
-            SbcShear(rebar, ShearWallSafetyCheck("Wall shear Vu <= phi Vn ($label 11.5.4)", vu, phiVn, "kN", !fails), note, null)
+            SbcShear(rebar, ShearWallSafetyCheck("Wall shear Vu <= phi Vn ($label 11.5.4)", vu, phiVn, "kN", !fails), note, null,
+                horizontalSizedFromDemand)
         } else if (phi == null) {
             // The factor cannot be selected, so a PASS is not established and no pass row is written. A FAILURE is
             // another matter: phi 0.60 can only be below 0.75, so a wall already over phi Vn at 0.75 fails under any
@@ -513,11 +537,11 @@ class SBCShearWall : ShearWallDesign {
                 if (fails) ShearWallSafetyCheck(
                     "Wall shear Vu <= phi Vn ($label 18.10.4) - cap 0.66 sqrt(f'c) Acv (18.10.4.4) exceeded at phi 0.75, 21.2.4.1 not evaluated",
                     vu, phiVn, "kN", false) else null,
-                note, unassessedNote)
+                note, unassessedNote, horizontalSizedFromDemand)
         } else {
             SbcShear(rebar, ShearWallSafetyCheck(
                 "Wall shear Vu <= phi Vn ($label 18.10.4, phi " + String.format("%.2f", phiUsed) + " per 21.2.4.1)",
-                vu, phiVn, "kN", !fails), note, null)
+                vu, phiVn, "kN", !fails), note, null, horizontalSizedFromDemand)
         }
     }
 
