@@ -19,6 +19,7 @@ import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.core.engineering.StrapFootingDesignEngine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -244,8 +245,12 @@ class EngineeringDetailExpansionTest {
     @Test
     fun `unstable column output carries no infinity or NaN`() {
         val r = engine.designColumn(width = 200.0, depth = 200.0, pu = 3000.0, fcu = 25.0, fy = 360.0, code = DesignCode.ECP, clearHeight = 6000.0)
-        val nums = listOf(r.pu, r.mx, r.my, r.axialCapacity, r.mxCapacity, r.myCapacity, r.slenderness, r.utilizationRatio, r.steelWeight, r.cost)
+        val nums = listOf(r.pu, r.mx, r.my, r.axialCapacity, r.mxCapacity, r.myCapacity, r.utilizationRatio, r.steelWeight, r.cost)
         assertTrue(nums.all { it.isFinite() })
+        // This call enters no bracing condition, so no slenderness ratio was formed and the field is null rather than
+        // 0.0. Null is what keeps a number that was never computed off the page; the finiteness check above no longer
+        // has a fabricated zero to pass.
+        assertNull(r.slenderness)
         // all {} and none {} are true of an empty list: the unstable column has to have emitted its checks and its
         // steps before either of the two assertions below says anything about them.
         assertTrue("the unstable column must emit its safety checks", r.safetyChecks.isNotEmpty())
