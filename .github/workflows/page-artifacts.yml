@@ -266,11 +266,52 @@ jobs:
             echo "::error::page ${{ matrix.page }}: a clause label or a bar callout lost its shape: see 04-clause-shape.txt"
             exit 1
           fi
-          # The same check across the two files: every diameter the DXF prints must appear in the PDF.
-          # Reported, not fatal yet - no page has run it, and a page whose drawing reaches the PDF as a
-          # bitmap has no text callout to match, so it has to be read once across all pages before it can
-          # gate anything. The file says what it found either way.
-          python3 tools/ci/check-clause-shape.py --require-callouts 0 --dxf "$OUT/03-drawing.dxf" "$OUT/02-report.pdf" 2>&1 | tee "$OUT/04-clause-shape-cross.txt" || true
+          # A sheet that prints no count-diameter callout has to say why, in its own case: PageArtifactTest writes
+          # 09-callouts.txt from the page's PageSpec.calloutsNoneWhy. A page with no callouts and no reason fails,
+          # and the message names the page and the field to fill, because a default here would be the silent pass
+          # this guard exists to prevent - a section that prints nothing would read as a sheet that prints its bars.
+          CALLOUTS=$(sed -n 's/^files=[0-9]* callouts=\([0-9]*\) problems=[0-9]*$/\1/p' "$OUT/04-clause-shape.txt" | head -1)
+          if [ "${CALLOUTS:-0}" = "0" ]; then
+            if [ -s "$OUT/09-callouts.txt" ]; then
+              echo "callouts: none, declared by the page:"
+              cat "$OUT/09-callouts.txt"
+            else
+              echo "::error::page ${{ matrix.page }} prints no count-diameter callout and its case declares no reason: add calloutsNoneWhy to its PageSpec in PageArtifactTest, or fix the sheet so it prints the bar callout it should"
+              exit 1
+            fi
+          fi
+          # The same check across the two files: every callout the DXF prints as its own text must appear in the
+          # PDF. Fatal now, because the two ways it used to pass on nothing are closed: the checker reads a callout
+          # as a token in a text entity rather than a substring of a sentence, and it reports exit 3 when the DXF
+          # prints no callout at all instead of passing an empty comparison. Exit 3 is not a page failure and says
+          # so in its own words, because a drawing that prints no callout is a fact about the page, not a defect in
+          # it - the report-side count above is what decides whether that page is allowed to print none.
+          # Written to the file first and read back, so the verdict survives the pipe: "| tee ... || true" was how
+          # this ran while it was report-only, and that form throws the exit code away - PIPESTATUS holds the status
+          # of the "true", not of the checker. An if condition is also exempt from a shell running with -e, so a
+          # non-zero verdict reaches the case below instead of ending the step early.
+          if python3 tools/ci/check-clause-shape.py --require-callouts 0 --dxf "$OUT/03-drawing.dxf" "$OUT/02-report.pdf" > "$OUT/04-clause-shape-cross.txt" 2>&1; then
+            CROSS=0
+          else
+            CROSS=$?
+          fi
+          cat "$OUT/04-clause-shape-cross.txt"
+          echo "clause-shape cross exit=$CROSS (0 clean, 3 nothing to cross-check, 4 a callout in one file and not the other, 2 a file could not be read)"
+          case "$CROSS" in
+            0) echo "cross: every callout the DXF prints is in the PDF" ;;
+            3)
+              echo "cross: page ${{ matrix.page }} prints no callout in its DXF as its own text entity, so there was nothing to compare; that is not a failure of this page - the report-side count above is what allows it to print none, and 04-clause-shape-cross.txt names it"
+              ;;
+            4)
+              echo "::error::page ${{ matrix.page }}: a bar callout the DXF prints is missing from the PDF - the drawing carries a bar the report does not: see 04-clause-shape-cross.txt"
+              exit 1 ;;
+            2)
+              echo "::error::page ${{ matrix.page }}: the cross-check could not read one of the two files (exit 2), so it compared nothing: a comparison nobody could make is not a pass"
+              exit 1 ;;
+            *)
+              echo "::error::page ${{ matrix.page }}: the cross-check exited $CROSS, which is not a verdict"
+              exit 1 ;;
+          esac
           python3 tools/ci/check-sheet-overlaps.py "$OUT/02-report.pdf" "$OUT/03-drawing.dxf" 2>&1 | tee "$OUT/04-overlaps.txt"
           CODE=${PIPESTATUS[0]}
           echo "checker exit=$CODE (0 clean, 1 text stacked on text, 2 a file could not be read)"

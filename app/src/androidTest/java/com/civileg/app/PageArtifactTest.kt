@@ -399,6 +399,15 @@ class PageArtifactTest {
         k.step("dxf") { dxfStep(k, hasText("DXF")) }
         k.settleForeground()
         k.step("pdf") { pdfStep(k) }
+        // Code-derived, not read from an exported report: the seismic page reports base shear and its
+        // distribution and designs no reinforcement, so its report has no bar to call out. The first artifact run
+        // that exports this page's PDF confirms or corrects this.
+        k.write(
+            "09-callouts.txt",
+            "# seismic declares that its sheet prints no count-diameter callout, and why.\n" +
+                "the seismic page reports base shear and its distribution and designs no reinforcement, so its " +
+                "report has no bar to call out\n"
+        )
 
         k.step("input change") {
             // Re-open the page before probing it. The export steps recover the foreground by going back,
@@ -490,6 +499,15 @@ class PageArtifactTest {
         scrollStartPanel(k, toEnd = true)
         k.shot("01-page")
         k.dump("01-page")
+        // Code-derived, not read from an exported report: the frames page reports member forces from the analysis
+        // and designs no reinforcement, so its report has no bar to call out. The first artifact run that exports
+        // this page's PDF confirms or corrects this.
+        k.write(
+            "09-callouts.txt",
+            "# frame declares that its sheet prints no count-diameter callout, and why.\n" +
+                "the frame page reports member forces from the analysis and designs no reinforcement on it, so its " +
+                "report has no bar to call out\n"
+        )
 
         k.step("start panel") {
             // Presence, not layout: both card titles are in the tree. Whether the cards are on the glass with the
@@ -1320,7 +1338,18 @@ class PageArtifactTest {
          */
         val requiredStrings: List<String> = emptyList(),
         /** Strings the page's exported report must print. The report is English-only, so these are its own list. */
-        val requiredReportStrings: List<String> = emptyList()
+        val requiredReportStrings: List<String> = emptyList(),
+        /**
+         * Why this page's sheet prints no count-diameter callout, or null when it prints one.
+         *
+         * The clause-shape checker counts callouts in the exported report. A sheet that prints none is not
+         * automatically wrong - a section, an elevation or a plate shows its bars graphically, and the strap
+         * schedule writes the diameter and the count in separate cells - but the reason has to be declared here,
+         * in the page's own case, and the workflow fails a page whose count is zero and whose reason is missing.
+         * A default here would be the silent pass this guard exists to prevent, and a second list in tools/ci
+         * would be a second place to forget a page.
+         */
+        val calloutsNoneWhy: String? = null
     )
 
     /**
@@ -1429,7 +1458,9 @@ class PageArtifactTest {
             // this the design tap returns nothing, the drawing never renders, and the DXF the contract asks for
             // cannot exist - which is exactly what the first run of this page found.
             preDesignTexts = listOf("Simply supported on beams"),
-            changeLabel = "Lx (mm)", changeFrom = "5000", changeTo = "5500"
+            changeLabel = "Lx (mm)", changeFrom = "5000", changeTo = "5500",
+            calloutsNoneWhy = "its result rows carry no bar string, and the rib bars reach the report only through " +
+                "the BBS table, whose diameter and count are separate cells"
         )
         // The strap page labels its fields through lbl_p1_edge, lbl_p2_int, lbl_distance_cc, lbl_width_b1 and its
         // siblings, steel_fcu_mpa and steel_fy_mpa. The "fcu (MPa)" this case used to ask for is another resource's
@@ -1455,7 +1486,13 @@ class PageArtifactTest {
                 "Strap Beam Width (mm)" to "400", "Main Bar Diameter (mm)" to "18", "Cover (mm)" to "75"
             ),
             changeLabel = "Concrete fcu (MPa)", changeFrom = "28", changeTo = "30",
-            dxfText = "DXF"
+            dxfText = "DXF",
+            // Its schedule prints the diameter and the count in separate cells, and the only count-diameter text
+            // anywhere on the sheet is the engine's own refusal sentence - "9Ø20 leave 6.8 mm clear" - which is
+            // prose about a row that was not placed, not a callout. Verified on the exported DXF: 89 text entities,
+            // not one of them a callout.
+            calloutsNoneWhy = "its bar schedule prints the diameter and the count in separate cells, and its only " +
+                "count-diameter text is the engine's refusal sentence for the top mat it did not place"
             // No drawing anchor: this card's only text is the four view chips, and they are hardcoded English
             // literals in StrapFootingScreen.kt ("All", "Plan", "Section", "Detail"), so there is no resource
             // to anchor on. The frame anchors on the DXF control until this page carries the sheet and a titled
@@ -1463,6 +1500,8 @@ class PageArtifactTest {
         )
         "shear_wall" -> PageSpec(
             open = "home_shear_wall", design = "sw_design_button",
+            calloutsNoneWhy = "its result rows carry forces and areas, and the wall bars reach the report only " +
+                "through the BBS table, whose diameter and count are separate cells",
             // The page refuses to design without the base loads and the materials, and a page that refuses
             // draws no export control, so a spec that left them out made the artifact report a missing PDF for a
             // wall that was never designed. These are the fields the page itself marks as required, plus the two
@@ -1483,6 +1522,7 @@ class PageArtifactTest {
         // so it is matched on the English half, and its design control is a literal too.
         "post_tensioned" -> PageSpec(
             open = "home_post_tensioned", designText = "Calculate",
+            calloutsNoneWhy = "the strands are reported as a count and an area, with no count-diameter callout",
             labelsSub = listOf(
                 "Span (m)" to "8.0", "Width (mm)" to "3000", "Depth (mm)" to "250",
                 "Cover (mm)" to "40", "fcu (MPa)" to "30", "fy (MPa)" to "420"
@@ -1493,6 +1533,8 @@ class PageArtifactTest {
         // selection, which is still a change of input the page has to respond to.
         "hordi_slab" -> PageSpec(
             open = "home_hordi_slab", design = "hordi_slab_design_button",
+            calloutsNoneWhy = "its result rows carry no bar string, and the rib bars reach the report only through " +
+                "the BBS table, whose diameter and count are separate cells",
             pickLabel = "Support condition (deflection check)", pickOption = "Simply supported",
             changeFrom = "the page default support condition", changeTo = "Simply supported"
         )
@@ -1523,10 +1565,16 @@ class PageArtifactTest {
         // Left for the first run's dump: the steel page is seventeen fields with labels split between
         // stringResource and a literal parameter. A read against a real 01-page dump beats a guess.
         "steel" -> PageSpec(open = "home_steel", design = "steel_design_warehouse")
+        "steel" -> PageSpec(open = "home_steel", design = "steel_design_warehouse",
+            calloutsNoneWhy = "a steel section check has no bars: its report carries capacities, not reinforcement")
         // The two rows that closed on the ViewModel's own flag: their reports assert no verdict, and the question that
         // remained was whether the rendered screen still paints a green one somewhere else. The capture is the check.
         "wind_load" -> PageSpec(open = "home_wind_load", design = "wind_calc_button")
+        "wind_load" -> PageSpec(open = "home_wind_load", design = "wind_calc_button",
+            calloutsNoneWhy = "the wind load page reports pressures and coefficients and designs no reinforcement")
         "concrete_mix" -> PageSpec(open = "home_concrete_mix", design = "mix_calc_button")
+        "concrete_mix" -> PageSpec(open = "home_concrete_mix", design = "mix_calc_button",
+            calloutsNoneWhy = "a concrete mix design carries no reinforcement, so its report has no bar to call out")
         else -> throw AssertionError(
             "no artifact case is wired for page '" + id + "': add it to specFor() in PageArtifactTest " +
                 "and to the matrix in .github/workflows/page-artifacts.yml"
@@ -1580,6 +1628,14 @@ class PageArtifactTest {
         k.dump("01-page")
         k.shot("01-page")
         requireStrings(k, id, s.requiredStrings, s.requiredReportStrings)
+        // The callout classification, in the page's own case: a page that prints no count-diameter callout says
+        // why here, and the workflow fails the page when it prints none and says nothing.
+        s.calloutsNoneWhy?.let {
+            k.write(
+                "09-callouts.txt",
+                "# " + id + " declares that its sheet prints no count-diameter callout, and why.\n" + it + "\n"
+            )
+        }
 
         // Where this page puts its export controls, named by the page rather than assumed from the drawing pages:
         // the interactive ones carry drawing_export_dxf_desc on a toolbar icon, the label-driven ones export from
