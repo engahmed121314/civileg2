@@ -22,7 +22,20 @@ data class DeflectionCheckResult(
     /** The L/360 limit that share is checked against, Eq 4-76. Zero when the check did not run. */
     val liveLoadAllowable: Double = 0.0,
     /** The live-load share against its own limit: a verdict of its own, not the total-deflection verdict. */
-    val liveLoadOk: Boolean = true
+    val liveLoadOk: Boolean = true,
+    /**
+     * The span/depth ratio the code's table method compared, mm/mm: [ratioActual] against [ratioLimit]. Zero when that
+     * method did not run. A surface that prints the table method's verdict prints this pair, because no millimetre
+     * deflection is computed on that path and a row built from the two millimetre fields above reads "0.00 mm".
+     */
+    val ratioActual: Double = 0.0,
+    val ratioLimit: Double = 0.0,
+    /**
+     * False when the code's table method does not apply to this member (ECP 203-2025 Table 4-10 covers spans up to 6 m,
+     * cantilevers up to 2 m, and fy up to 500 N/mm2), so the table gives no verdict at all: the row is not run, and it
+     * is neither a pass nor a fail.
+     */
+    val tableApplies: Boolean = true
 ) : Parcelable
 
 /**

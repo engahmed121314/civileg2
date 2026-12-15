@@ -811,8 +811,16 @@ private fun BeamResultCard(result: CalculatorEngine.BeamResult) {
             ResultRow(stringResource(R.string.beam_max_shear), "${"%.1f".format(result.appliedShear)} kN")
             ResultRow(stringResource(R.string.beam_moment_capacity), "${"%.1f".format(result.momentCapacity)} kN.m")
             ResultRow(stringResource(R.string.beam_shear_capacity), "${"%.1f".format(result.shearCapacity)} kN")
-            ResultRow(stringResource(R.string.beam_deflection), "${"%.2f".format(result.deflection)} mm")
-            ResultRow(stringResource(R.string.beam_allowable_deflection), "${"%.2f".format(result.allowableDeflection)} mm")
+            // The deflection check on this page is the code's span/depth table, not a computed deflection: the card
+            // prints the ratio that was compared and never a millimetre number the engine did not produce. Where the
+            // table does not apply to the member, the row says so instead of printing a ratio nothing judged.
+            result.deflectionCheck?.let { defl ->
+                ResultRow(
+                    stringResource(R.string.beam_deflection_ratio),
+                    if (defl.tableApplies) "%.1f / %.1f".format(defl.ratioActual, defl.ratioLimit)
+                    else stringResource(R.string.beam_deflection_not_run)
+                )
+            }
             ResultRow(stringResource(R.string.lbl_concrete_volume), "${"%.3f".format(result.concreteVolume)} m³")
             ResultRow(stringResource(R.string.beam_steel_weight), "${"%.1f".format(result.steelWeight)} kg")
             SteelBasisNote(BeamSteelBasis.NOTE, R.string.beam_steel_basis)
