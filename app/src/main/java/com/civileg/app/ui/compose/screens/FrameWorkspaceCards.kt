@@ -564,6 +564,24 @@ fun FrameMemberExpandedCard(
                                 Spacer(Modifier.height(6.dp))
                                 UtilisationRow("الانحناء", column.pmUtilization, column.isSafe)
                                 UtilisationRow("القص", column.shearUtilization, column.isSafe)
+                                // The biaxial row: both axis utilizations, the interaction factor, its alpha-c and the
+                                // governing axis, so a reviewer can check Eq 6-47 against Table 6-12-c themselves.
+                                column.biaxial?.let { b ->
+                                    Spacer(Modifier.height(4.dp))
+                                    AppText(
+                                        text = if (b.assessed)
+                                            "ثنائي المحور (6-47): Mx/M'x = " +
+                                                String.format(Locale.ROOT, "%.3f", b.utilizationX) +
+                                                "، My/M'y = " + String.format(Locale.ROOT, "%.3f", b.utilizationY) +
+                                                "، αc = " + String.format(Locale.ROOT, "%.2f", b.alphaC) +
+                                                "، المجموع = " + String.format(Locale.ROOT, "%.3f", b.factor) +
+                                                " (المحور الحاكم " + b.governingAxis + ")"
+                                        else
+                                            "ثنائي المحور: لم يُجرَ — " + b.reason,
+                                        color = CardMuted,
+                                        fontSize = FrameCanvasType.caption
+                                    )
+                                }
                                 if (column.axialAssessed) {
                                     UtilisationRow("المحوري", column.axialUtilization, column.isSafe)
                                 } else {

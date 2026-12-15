@@ -556,6 +556,54 @@ class FrameColumnDesignTest {
         }
     }
 
+    // ── 4a. A slender minor axis is designed biaxially, not refused ─────────────────────────────────────────────
+    //
+    // The page used to refuse: the column was designed in one plane and the other direction had a second-order moment
+    // with no check to put it through. It now takes a capacity from the steel in each axis's own extreme layers and
+    // decides on Eq 6-47 with the alpha-c of Table 6-12-ج.
+
+    @Test
+    fun `a slender minor axis is checked by Eq 6-47 instead of being refused`() {
+        val env = envelope(pair("1.4DL + 1.6LL", m = 20.0, compression = 400.0))
+        val col = FrameColumnDesigner.design(
+            columnMember(outOfPlaneHeMm = 4800.0), nodes(), env,
+            slenderness(SlendernessClass.Short, lambda = 9.0, he = 2700.0), DesignCode.ECP,
+            ColumnBracing.Braced, ColumnBracing.Unbraced
+        )!!
+        assertTrue("the minor axis is slender, which is what used to trigger the refusal", col.outOfPlaneSlender)
+        val b = col.biaxial
+        assertNotNull("the biaxial check must run for a slender minor axis", b)
+        assertTrue(b!!.assessed)
+        // Pu/Pu = 0.336 takes the table's 1.20 row; the factor is (20/141.7)^1.2 + (14.4/141.7)^1.2 = 0.4233.
+        assertEquals(1.20, b.alphaC, 1e-9)
+        assertEquals(0.4233, b.factor, 1e-3)
+        assertEquals("x", b.governingAxis)
+        assertEquals("the verdict is the interaction check, not a refusal", b.passes, col.isSafe)
+        assertTrue("a member the code can design must come back designed", col.isSafe)
+    }
+
+    @Test
+    fun `a biaxial interaction above one still refuses the member, with the factor named`() {
+        // The same section at 800 kN: Pu/Pu = 0.672 takes the 1.25 row and the factor is 1.069, so Eq 6-47 fails and the
+        // member is refused on the check rather than on the absence of one.
+        val env = envelope(pair("1.4DL + 1.6LL", m = 40.0, compression = 800.0))
+        val col = FrameColumnDesigner.design(
+            columnMember(outOfPlaneHeMm = 4800.0), nodes(), env,
+            slenderness(SlendernessClass.Short, lambda = 9.0, he = 2700.0), DesignCode.ECP,
+            ColumnBracing.Braced, ColumnBracing.Unbraced
+        )!!
+        val b = col.biaxial!!
+        assertTrue(b.assessed)
+        assertEquals(1.25, b.alphaC, 1e-9)
+        assertEquals(1.069, b.factor, 2e-3)
+        assertFalse(b.passes)
+        assertFalse(col.isSafe)
+        assertTrue(
+            "the sheet names the equation and the factor: '${col.warningsEn}'",
+            col.warningsEn.any { it.contains("Eq 6-47") && it.contains("1.0") }
+        )
+    }
+
     // ── 4. The out-of-plane direction is declared, checked, or the member carries no verdict ───────────────────
 
     @Test
