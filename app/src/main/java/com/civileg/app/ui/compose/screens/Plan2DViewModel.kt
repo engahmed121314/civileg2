@@ -112,6 +112,13 @@ class Plan2DViewModel @Inject constructor(
 
     fun setGrid(grid: GridSpec) = update { it.copy(grid = grid, elements = it.elements.filter { e -> grid.contains(e.gridI, e.gridJ) }) }
 
+    /** Adds a storey; the depth may be left out, and the quantity table then says which storey has no clear height. */
+    fun addStorey(heightMm: Double, structuralDepthMm: Double?) = update { it.addStorey(heightMm, structuralDepthMm) }
+
+    fun removeStorey(id: Int) = update { it.removeStorey(id) }
+
+    fun selectStorey(id: Int) = update { it.selectStorey(id) }
+
     fun addColumnType(t: ColumnTypeDef) = update { it.copy(columnTypes = it.columnTypes.filterNot { x -> x.id == t.id } + t) }
 
     fun addFootingType(t: FootingTypeDef) = update { it.copy(footingTypes = it.footingTypes.filterNot { x -> x.id == t.id } + t) }

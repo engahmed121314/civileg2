@@ -21,9 +21,27 @@ data class ColumnTypeDef(
     val puKn: Double,
     val fcuMpa: Double,
     val fyMpa: Double,
-    val code: DesignCode,
-    val clearHeightMm: Double = 3000.0
+    val code: DesignCode
 )
+
+/**
+ * One storey of the building.
+ *
+ * Two numbers, both entered. [heightMm] is the height floor to floor: the column's physical length, which the
+ * concrete and formwork volumes and the bar lengths use. [structuralDepthMm] is the beam or slab depth at that
+ * floor, and clear height = height - depth, which is what the column design uses for slenderness and buckling.
+ *
+ * Neither is defaulted. A storey whose depth has not been entered has no clear height, and the quantities say
+ * so on the element's row rather than substituting a depth or a height nobody typed.
+ */
+data class Storey(
+    val id: Int,
+    val heightMm: Double,
+    val structuralDepthMm: Double? = null
+) {
+    /** Floor to floor minus the structural depth, or null when the depth is missing or leaves nothing clear. */
+    val clearHeightMm: Double? get() = structuralDepthMm?.let { heightMm - it }?.takeIf { it > 0.0 }
+}
 
 data class FootingTypeDef(
     val id: String,
@@ -92,6 +110,13 @@ data class GridSpec(
 data class PlanState(
     /** No grid until he enters one: see [GridSpec.isEmpty]. */
     val grid: GridSpec = GridSpec(emptyList(), emptyList()),
+    /**
+     * The building's storeys, defined once. A fresh plan has none: a column's height is the storeys it runs
+     * through, and until the engineer enters them there is no height to compute with.
+     */
+    val storeys: List<Storey> = emptyList(),
+    /** The storey the plan is drawn for. Rooms belong to a storey; the columns run through all of them. */
+    val activeStoreyId: Int? = null,
     val columnTypes: List<ColumnTypeDef> = emptyList(),
     val footingTypes: List<FootingTypeDef> = emptyList(),
     val elements: List<PlacedElement> = emptyList(),
@@ -117,6 +142,31 @@ data class PlanState(
     }
 
     fun remove(id: Int): PlanState = copy(elements = elements.filterNot { it.id == id })
+
+    /** Adds a storey, numbered after the highest one so a removed storey's id is never reused. */
+    fun addStorey(heightMm: Double, structuralDepthMm: Double?): PlanState {
+        val id = (storeys.maxOfOrNull { it.id } ?: 0) + 1
+        return copy(
+            storeys = storeys + Storey(id, heightMm, structuralDepthMm),
+            activeStoreyId = activeStoreyId ?: id
+        )
+    }
+
+    /** Removes a storey; when it was the active one, the first storey left takes over. */
+    fun removeStorey(id: Int): PlanState {
+        val left = storeys.filterNot { it.id == id }
+        return copy(
+            storeys = left,
+            activeStoreyId = if (activeStoreyId == id) left.firstOrNull()?.id else activeStoreyId
+        )
+    }
+
+    fun selectStorey(id: Int): PlanState = if (storeys.any { it.id == id }) copy(activeStoreyId = id) else this
+
+    fun storey(id: Int?): Storey? = storeys.firstOrNull { it.id == id }
+
+    /** The building's height: the sum of the storey heights, because a column runs through every storey. */
+    val totalHeightMm: Double get() = storeys.sumOf { it.heightMm }
 
     /** True when a footing is placed on the node (i, j). */
     fun hasFootingAt(i: Int, j: Int): Boolean =

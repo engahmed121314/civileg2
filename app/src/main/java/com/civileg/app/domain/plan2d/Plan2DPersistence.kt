@@ -22,7 +22,10 @@ object Plan2DPersistence {
         val columnTypes: List<ColumnTypeDef>,
         val footingTypes: List<FootingTypeDef>,
         val nextId: Int,
-        val elements: List<ElementRow>
+        val elements: List<ElementRow>,
+        /** The building's storeys; empty on a plan saved before storeys existed. */
+        val storeys: List<Storey> = emptyList(),
+        val activeStoreyId: Int? = null
     )
 
     /** One placed element as it is stored: no design values, only the identity and where it sits. */
@@ -42,7 +45,9 @@ object Plan2DPersistence {
         nextId = state.nextId,
         elements = state.elements.map {
             ElementRow(it.id, it.kind, it.typeId, it.gridI, it.gridJ)
-        }
+        },
+        storeys = state.storeys,
+        activeStoreyId = state.activeStoreyId
     )
 
     /**
@@ -62,6 +67,10 @@ object Plan2DPersistence {
             grid = grid,
             columnTypes = snapshot.columnTypes,
             footingTypes = snapshot.footingTypes,
+            storeys = snapshot.storeys,
+            // An active id that names no storey would draw a plan of nothing; the first storey takes over.
+            activeStoreyId = snapshot.activeStoreyId?.takeIf { id -> snapshot.storeys.any { it.id == id } }
+                ?: snapshot.storeys.firstOrNull()?.id,
             elements = elements,
             nextId = maxOf(snapshot.nextId, highestId + 1)
         )

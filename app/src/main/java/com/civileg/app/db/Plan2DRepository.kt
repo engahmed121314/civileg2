@@ -5,16 +5,25 @@ import com.civileg.app.domain.plan2d.FootingTypeDef
 import com.civileg.app.domain.plan2d.Plan2DPersistence
 import com.civileg.app.domain.plan2d.PlanElementKind
 import com.civileg.app.domain.plan2d.PlanState
+import com.civileg.app.domain.plan2d.Storey
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
 import com.google.gson.reflect.TypeToken
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** The two type lists as they are stored in plan_2d.typesJson, in one field. */
+/**
+ * Everything plan_2d.typesJson holds: the two type lists and the building's storeys.
+ *
+ * Storeys went into this payload rather than a table of their own because they are small and always read
+ * whole, the same reason the types are here. A row written before storeys existed has no field for them and
+ * reads as a plan with no storeys, which is the true state of that plan.
+ */
 internal data class Plan2DTypesPayload(
     val columnTypes: List<ColumnTypeDef> = emptyList(),
-    val footingTypes: List<FootingTypeDef> = emptyList()
+    val footingTypes: List<FootingTypeDef> = emptyList(),
+    val storeys: List<Storey> = emptyList(),
+    val activeStoreyId: Int? = null
 )
 
 /**
@@ -66,7 +75,9 @@ class Plan2DRepository @Inject constructor(private val dao: Plan2DDao) {
                         columnTypes = types.columnTypes,
                         footingTypes = types.footingTypes,
                         nextId = stored.plan.nextElementId,
-                        elements = elements
+                        elements = elements,
+                        storeys = types.storeys,
+                        activeStoreyId = types.activeStoreyId
                     )
                 )
             )
@@ -82,7 +93,11 @@ class Plan2DRepository @Inject constructor(private val dao: Plan2DDao) {
             projectId = projectId,
             gridXSpansJson = gson.toJson(snapshot.gridXSpansMm),
             gridYSpansJson = gson.toJson(snapshot.gridYSpansMm),
-            typesJson = gson.toJson(Plan2DTypesPayload(snapshot.columnTypes, snapshot.footingTypes)),
+            typesJson = gson.toJson(
+                Plan2DTypesPayload(
+                    snapshot.columnTypes, snapshot.footingTypes, snapshot.storeys, snapshot.activeStoreyId
+                )
+            ),
             nextElementId = snapshot.nextId,
             // The two high-water columns are NOT NULL in the fixed migration, but the model derives a mark
             // from placement order, so the highest mark in use of a kind is simply how many of that kind are
@@ -108,6 +123,6 @@ class Plan2DRepository @Inject constructor(private val dao: Plan2DDao) {
 
     companion object {
         /** Version of the payload this class writes; bump it when a row needs reading differently. */
-        const val SCHEMA_VERSION = 1
+        const val SCHEMA_VERSION = 2
     }
 }
