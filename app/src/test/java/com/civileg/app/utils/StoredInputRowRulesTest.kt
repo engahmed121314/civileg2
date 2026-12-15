@@ -5,6 +5,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /**
  * The three rules the saved-inputs section applies to a stored key, decided without a JSON parser: a state word the
@@ -13,6 +16,10 @@ import org.junit.Test
  *
  * The walk itself is checked in StoredInputRowsWalkTest, which needs a JSON implementation.
  */
+// The rule decisions are plain Kotlin, but the walk they feed reaches org.json, which is a stub in a
+// plain JVM test. Robolectric supplies the implementation, pinned to the newest API it ships a jar for.
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
 class StoredInputRowRulesTest {
 
     private fun row(type: DesignType, key: String, label: String = "Load", value: String = "12.5") =

@@ -5,6 +5,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /**
  * The notes stored with a seismic row, and the four answers the stored-design page has to tell apart: no notes were
@@ -14,6 +15,8 @@ import org.robolectric.RobolectricTestRunner
  * warning, and a warning must not be translated after the fact: each line carries the language it was raised in.
  */
 @RunWith(RobolectricTestRunner::class)
+// Robolectric has no android-all jar past API 35, and the app targets 36; these tests read stored JSON, not the SDK.
+@Config(sdk = [35])
 class StoredDesignNotesTest {
 
     @Test
