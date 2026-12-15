@@ -976,7 +976,7 @@ object PdfDrawingGenerator {
 
         // Bottom main bars in section (circles)
         val barR = maxOf(mainDia.toFloat() * 0.4f, 4f)
-        val numBarsInSection = minOf((spanX * 1000 / mainSpacing).toInt(), 12)
+        val numBarsInSection = SlabSectionBars.drawn(spanX * 1000, mainSpacing, SlabSectionBars.MAIN_LIMIT)
         val barStartX = secL + visCover + barR
         val barEndX = secL + secViewW - visCover - barR
         for (i in 0 until numBarsInSection) {
@@ -988,7 +988,7 @@ object PdfDrawingGenerator {
         // Distribution bars ABOVE main bars at bottom (both layers at bottom per engineering practice)
         // [FIX: Distribution bars were incorrectly drawn at TOP — moved to bottom, above main bars]
         val distBarR = maxOf(distDia.toFloat() * 0.35f, 3f)
-        val numDistBars = minOf((spanX * 1000 / distSpacing).toInt(), 8)
+        val numDistBars = SlabSectionBars.drawn(spanX * 1000, distSpacing, SlabSectionBars.DIST_LIMIT)
         val distStartX = secL + visCover + distBarR
         val distEndX = secL + secViewW - visCover - distBarR
         val distY = secT + actualSecH - visCover - barR - distBarR - 2f  // just above main bars
@@ -1011,7 +1011,7 @@ object PdfDrawingGenerator {
         // Top support bars (negative moment reinforcement at supports — NOT distribution bars)
         // [FIX: Added proper top steel for continuous slabs, matching Compose drawing behavior]
         val topBarR = maxOf(mainDia.toFloat() * 0.35f, 3f)
-        val topBarCount = minOf((spanX * 1000 / mainSpacing).toInt(), 6)
+        val topBarCount = SlabSectionBars.drawn(spanX * 1000, mainSpacing, SlabSectionBars.TOP_LIMIT)
         if (topBarCount > 1) {
             val topBarStep = (secViewW * 0.3f) / (topBarCount - 1)
             for (i in 0 until topBarCount) {
@@ -1026,6 +1026,19 @@ object PdfDrawingGenerator {
 
         // Section title (bilingual)
         canvas.drawTextCentered("SECTION B-B", secL + secViewW / 2f, secT - 20f, textPaint(DIM_TEXT, 18f, true))
+
+        // A section draws a representation, not a census: a 10 m slab at 100 mm holds 101 bars and the section has a
+        // few hundred pixels. When it draws fewer than the run holds, the sheet says so here, where the reader is
+        // looking at the bars. Nothing reads a number back from these circles - the schedule states the spacing and
+        // the take-off states the counts.
+        if (SlabSectionBars.indicative(spanX * 1000, mainSpacing, SlabSectionBars.MAIN_LIMIT) ||
+            SlabSectionBars.indicative(spanX * 1000, distSpacing, SlabSectionBars.DIST_LIMIT)
+        ) {
+            canvas.drawTextCentered(
+                SlabSectionBars.INDICATIVE_NOTE,
+                secL + secViewW / 2f, secT - 6f, textPaint(DIM_TEXT, 12f, false)
+            )
+        }
 
         // ===== REINFORCEMENT SCHEDULE TABLE (bottom) =====
         drawRebarTable(canvas,
