@@ -47,7 +47,20 @@ data class TankResult(
     /** English twin of [warnings], index-parallel; empty when not migrated. */
     val warningsEn: List<String>? = emptyList(), // null when the row predates the field (a restored design)
     /** Cover the engine used (mm); 0 = not recorded. */
-    val coverMm: Double = 0.0
+    val coverMm: Double = 0.0,
+    /**
+     * The clause and table lines the engine actually applied, in the engine's own wording, one line each.
+     *
+     * The tank sheet prints these instead of a list kept beside the page: the sheet used to carry a hardcoded
+     * per-code list in the ViewModel, and on the ECP rectangular path that list named Table 4-13 as the cover
+     * source (25 mm at fcu 30) while the engine had taken 35 mm from Table 2-21, and called the minimum-steel
+     * rule an app value while the engine applied clause 4-3-2-7 item 1. A document an engineer hands over cannot
+     * cite a table the number on the same sheet did not come from.
+     *
+     * Empty means the row predates the field (a restored design): [TankSheetClauses.lines] then says so on the
+     * sheet rather than printing a guess.
+     */
+    val codeRefs: List<String> = emptyList()
 ) : Parcelable {
     /** A supported check actually failed (outranks any incomplete assessment). */
     val hasFailedCheck: Boolean get() = safetyChecks.any { !it.isSafe && !it.notAssessed }
@@ -75,6 +88,21 @@ data class TankSafetyCheck(
  * words beside it cannot drift apart. Before this the 120 was three separate copies (ECP literal, SBC and ACI private
  * constants) and the row said "indicative ratio" without naming the ratio.
  */
+/**
+ * What a tank sheet's notes block prints as its clause lines.
+ *
+ * One function, so the drawing, the DXF, the PDF and the calculation read from the result the engine produced and
+ * cannot drift from it. A result that recorded nothing gets one line that says nothing was recorded - never the
+ * engine's silence read as "no clause applies".
+ */
+object TankSheetClauses {
+    const val NOT_RECORDED: String =
+        "CLAUSES: NONE RECORDED ON THIS RESULT (SAVED BEFORE THE SHEET CARRIED THEM); RERUN THE DESIGN TO PRINT THEM."
+
+    /** The lines to print: the engine's own, or the one line that says there are none. */
+    fun lines(codeRefs: List<String>): List<String> = codeRefs.ifEmpty { listOf(NOT_RECORDED) }
+}
+
 object TankSteelBasis {
     /** The single home of the tank steel ratio, kg of steel per m3 of concrete. An app estimate, not a code value. */
     const val KG_PER_M3 = 120.0

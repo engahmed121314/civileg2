@@ -219,6 +219,29 @@ class ECPTank : TankDesign {
         if (isUnderground) recommendations.add("توفير طبقة ردم نظيفة حول الخزان")
         if (wallThickness > 350) recommendations.add("اعتبار استخدام سائل إضافي بلاستيكي (Superplasticizer) للقذف")
 
+        // The clause and table lines this run actually applied, in this engine's own wording. The sheet prints these
+        // (base/TankDesign.kt TankSheetClauses) instead of a list kept beside the page: that list named Table 4-13 as
+        // the cover source while the cover below comes from Table 2-21, and called the minimum-steel rule an app value
+        // while the design applies clause 4-3-2-7 item 1.
+        val coverUsed = tankCover(fcu)
+        val sheetRefs = mutableListOf<String>()
+        sheetRefs += "COVER ${coverUsed.toInt()} mm: ECP 203-2025 TABLE 2-21 (NEAR-CONTINUOUS WETTING AND DRYING, 35 mm), ABOVE TABLE 4-13 SECTION 3 (${coverSection3(fcu).toInt()} mm AT fcu ${fcu.toInt()}); EVERY FACE IS AN APP DECISION."
+        sheetRefs += "LIQUID LOAD FACTOR 1.40: ECP 203-2025 EQ 3-3 (PRINTED 3-3)."
+        if (!isCircular) {
+            sheetRefs += "MIN STEEL EACH FACE AND DIRECTION: ECP 203-2025 CLAUSE 4-3-2-7 ITEM 1, ${"%.3f".format(rhoMinSection3(wallThickness) * 100)}% OF b x t AT t = ${wallThickness.toInt()} mm."
+            sheetRefs += "BASE BOTTOM FACE MIN STEEL: ECP 203-2025 CLAUSE 4-3-2-7 ITEM 2, 0.15% OF b x t."
+            sheetRefs += "SHEAR: ECP 203-2025 EQ 4-29 (PRINTED 4-19)."
+            if (betaCrTabulated(fy)) sheetRefs += "CRACK CONTROL: ECP 203-2025 TABLES 4-14/4-15 (PRINTED 4-74), SERVICE STEEL STRESS BY BAR DIAMETER."
+            sheetRefs += "5 BARS OF 12 mm PER METRE MINIMUM FLOOR: THE TANK DESIGN NOTES, NOT A CODE CLAUSE."
+        } else {
+            sheetRefs += "HOOP MIN STEEL: ECP 203-2025 CLAUSE 4-3-2-7 ITEM 1, EACH FACE, EACH DIRECTION; THE EQUAL SPLIT BETWEEN THE TWO FACES IS AN APP DECISION."
+            sheetRefs += "HOOP AND BASE SHEAR: ECP 203-2025 EQ 4-29 (PRINTED 4-19)."
+            sheetRefs += if (betaCrTabulated(fy))
+                "HOOP CRACK CONTROL: ECP 203-2025 TABLE 4-15 (PRINTED 4-74) SERVICE STEEL STRESS LIMIT."
+            else
+                "HOOP CRACK CONTROL: NO ROW AT fy ${fy.toInt()} IN TABLES 4-14/4-15 - THE HOOP VERDICT RESTS ON THE AREA CHECK."
+        }
+
         return TankResult(
             wallThickness = wallThickness,
             baseThickness = baseThickness,
@@ -253,7 +276,8 @@ class ECPTank : TankDesign {
             recommendations = recommendations,
             safetyChecks = safetyChecks,
             warnings = warnList.map { it.display }, warningsEn = warnList.map { it.en },
-            coverMm = tankCover(fcu)
+            coverMm = tankCover(fcu),
+            codeRefs = sheetRefs
         )
     }
 

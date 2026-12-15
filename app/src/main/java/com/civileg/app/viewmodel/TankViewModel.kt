@@ -136,29 +136,6 @@ class TankViewModel @Inject constructor(
     }
 
     /** Standalone DXF sheet for the current tank design (null when no result). */
-    /** Code lines printed in the sheet notes. Each names the clause or table the engine used, or says it is not a located clause. */
-    private fun tankCodeRefs(res: com.civileg.app.domain.calculations.utils.CalculatorEngine.TankResult): List<String> {
-        val rectangular = res.type.name.contains("RECTANGULAR")
-        return when (res.code) {
-            com.civileg.app.domain.entities.DesignCode.ECP -> listOfNotNull(
-                "COVER: ECP 203-2025 TABLE 4-13 (SECTION 3, WATER-RETAINING).",
-                "LIQUID LOAD FACTOR 1.4: ECP 203-2025 EQ 3-3.".takeIf { rectangular },
-                "MIN STEEL PER FACE AND DIRECTION: APP VALUE, ECP 203-2025 TABLE 6-14 HAS NO THICKNESS RULE.".takeIf { rectangular },
-                "MIN STEEL: APP VALUE, ECP 203-2025 CLAUSE NOT LOCATED.".takeIf { !rectangular },
-                "CRACK CONTROL BETA-CR: ECP 203-2025 TABLES 4-14 / 4-15.".takeIf { rectangular },
-                "CRACK WIDTH CHECK NOT COMPUTED (NO LOCATED CLAUSE).".takeIf { !rectangular }
-            )
-            com.civileg.app.domain.entities.DesignCode.SBC -> listOf(
-                "FLUID LOAD FACTOR 1.4: SBC 304-CR-18 5.3.7(a).",
-                "MIN STEEL: APP VALUE, NO SBC TANK RULE LOCATED."
-            )
-            else -> listOf(
-                "FLUID LOAD FACTOR 1.4: ACI 318-14 5.3.7(a).",
-                "MIN FLEXURAL STEEL: ACI 318-14 9.6.1.2.",
-                "MIN STEEL: APP VALUE, NO ACI 350 TANK RULE LOCATED."
-            )
-        }
-    }
 
     /**
      * The sheet title in words, not the type's display label read as two nouns: "TANK Rectangular Ground" reads as
@@ -200,7 +177,7 @@ class TankViewModel @Inject constructor(
             view = view,
             waterDepthMm = (res.height - 0.3) * 1000.0,   // the engine's water depth = height - 300 mm freeboard
             basePressureKpa = res.waterPressure,
-            codeRefs = tankCodeRefs(res),
+            codeRefs = com.civileg.app.domain.calculations.base.TankSheetClauses.lines(res.codeRefs),
             warnings = com.civileg.app.domain.calculations.exportWarnings(res.warnings, res.warningsEn)
         )
     }

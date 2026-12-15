@@ -136,6 +136,19 @@ class ACITank : TankDesign {
         // isSafe = no SUPPORTED check failed; rows outside the sourced scope carry notAssessed and are not failures
         val isSafe = safetyChecks.none { !it.isSafe && !it.notAssessed }
 
+        // The clause and table lines this run actually applied, in this engine's own wording: the sheet prints these
+        // (base/TankDesign.kt TankSheetClauses) instead of a list kept beside the page, which on this code path said the
+        // minimum steel was an app value while the design applies Table 11.6.1 and 9.6.1.2.
+        val sheetRefs = mutableListOf<String>()
+        sheetRefs += "FLUID LOAD FACTOR 1.40: ACI 318-14 5.3.7(a) (AS PRINTED IN SBC 304-CR-18)."
+        sheetRefs += "WALL MIN STEEL: ACI 318-14 TABLE 11.6.1 (PRINTED) ON GROSS AREA, AND 9.6.1.2 ON b x d."
+        sheetRefs += "BASE SLAB MIN STEEL: ACI 318-14 TABLE 7.6.1.1 (PRINTED)."
+        sheetRefs += "CRACK CONTROL: ACI 318-14 TABLE 24.3.2 (PRINTED), fs UNFACTORED PER 24.3.2.1."
+        sheetRefs += "SHEAR: ACI 318-14 TABLE 22.5.5.1 AND 22.5.6.1 (PRINTED), PHI = 0.75."
+        if (isCircular) sheetRefs += "HOOP CRACKING: ACI 318-14 19.2.3.1 (PRINTED), fr = 0.62 x sqrt(fc')."
+        sheetRefs += "COVER ${MIN_COVER.toInt()} mm EVERY FACE IS AN APP CONSTANT: NO ACI 350 LIQUID-FACE COVER IS VERIFIED."
+        sheetRefs += "SCOPE: SBC 304-CR-18 1.4.8 EXCLUDES TANKS AND RESERVOIRS - THESE ARE GENERIC MEMBER CHECKS, NOT A TANK DESIGN."
+
         return TankResult(
             wallThickness = wallThickness,
             baseThickness = baseThickness,
@@ -168,7 +181,9 @@ class ACITank : TankDesign {
                 "Perform leak test before backfill (underground tanks)"
             ),
             safetyChecks = safetyChecks,
-            warnings = warnList.map { it.display }, warningsEn = warnList.map { it.en }
+            warnings = warnList.map { it.display }, warningsEn = warnList.map { it.en },
+            coverMm = MIN_COVER,
+            codeRefs = sheetRefs
         )
     }
 
