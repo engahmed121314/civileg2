@@ -157,6 +157,10 @@ class SBCStaircaseTest {
             waistThickness = 200.0, fcu = 25.0, fy = 360.0
         )
         val result = engine.designStaircase(input)
+        // The absence is over the notes, so say the stair emitted its sourced notes: the sibling test above pins
+        // notes.contains("Table 7.6.1.1"), and an engine that wrote no notes satisfies the absence for free.
+        assertTrue("the stair must emit its Table 7.6.1.1 note",
+            result.codeNotes.joinToString(" | ").contains("Table 7.6.1.1"))
         assertTrue(result.codeNotes.none { it.contains("Seismic") || it.contains("زلزال") })
     }
 

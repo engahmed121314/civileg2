@@ -66,3 +66,10 @@ frame            01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-
 wall_opening     01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 quality_engineer 01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 advanced_design  01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
+# plan2d writes every file below but 02-report.pdf: the page has no report control at all, so there is no PDF to
+# export until that control exists (the PDF row's work). The line is short on purpose and this is the commit that says
+# why, which is the contract's own rule for taking an obligation off a page. The absence is not taken on trust: the
+# page's case searches the page for every report control the app uses and fails if it finds one, so a control that
+# exists cannot be excused by this line. When the control lands, the line grows.
+# It also does not owe 08-drawing.png: its drawing is a Compose canvas, not the sheet it exports.
+plan2d           01-page.png 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt

@@ -37,6 +37,10 @@ class ECPAdvancedSlabStripDeflectionTest {
     @Test
     fun withNothingDeclaredTheCheckDoesNotRunAndSaysNothing() {
         val r = oneWay(null)
+        // Nothing else in this test proves the slab was designed, so an engine that returned nothing would satisfy
+        // all four absences below. The strip's own required steel is that proof; the number itself is pinned in
+        // EcpStripServiceabilityTest, so only its presence is claimed here.
+        assertTrue("the strip must have been designed for the absences to mean anything", r.flexureResult.requiredReinforcement > 0)
         assertNull(r.deflectionCheck)
         assertTrue(r.warnings.none { it.contains("eflection") })
         assertTrue((r.flexureResult.missingInputWarnings ?: emptyList()).none { it.contains("eflection") })

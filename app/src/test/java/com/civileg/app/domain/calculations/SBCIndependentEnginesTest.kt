@@ -78,7 +78,7 @@ class SBCIndependentEnginesTest {
         val beam = SBCBeam()
         val result = beam.checkDeflection(
             span = 6.0, totalDepth = 500.0, reinforcementRatio = 0.01,
-            supportCondition = SupportCondition.SIMPLY_SUPPORTED
+            supportCondition = SupportCondition.SIMPLY_SUPPORTED, fy = 360.0
         )
         assertNotNull(result)
     }

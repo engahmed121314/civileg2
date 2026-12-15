@@ -90,6 +90,9 @@ class ECPTable614StateTest {
     @Test
     fun noEnvelopeRowIsPrinted() {
         val r = engine.designWall(wall(2000.0))
+        // The absence is over the notes, so say the wall emitted notes: every ordinary wall carries its Table 6-14
+        // row note, which the two tests above assert, and an engine that wrote no notes satisfies the absence free.
+        assertTrue("the wall must emit its Table 6-14 row note", r.codeNotes.any { it.startsWith("Table 6-14 row:") })
         assertTrue(r.codeNotes.none { it.contains("envelope") })
     }
 }

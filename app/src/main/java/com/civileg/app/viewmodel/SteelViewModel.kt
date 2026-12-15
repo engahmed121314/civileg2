@@ -660,7 +660,10 @@ class SteelViewModel @Inject constructor(
                     "Column Section" to colSection,
                     "Plate Width" to "${result.plateWidth} mm",
                     "Plate Length" to "${result.plateLength} mm",
-                    "Plate Thickness" to "${result.plateThickness} mm"
+                    "Plate Thickness" to "${result.plateThickness} mm",
+                    // The basis the ECP 8.10.6 factor followed, printed with the inputs so the paper says which
+                    // anchor the capacities beside it were computed for.
+                    "Anchor Fabrication" to result.anchorBolts.anchorFabrication.displayNameEn
                 )
                 val resultsMap = mapOf(
                     "Plate Width" to "${String.format("%.1f", result.plateWidth)} mm",

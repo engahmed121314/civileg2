@@ -1240,6 +1240,52 @@ class SweepKit(
         mark("dxf_match", "n/a: no DXF export on this screen")
     }
 
+    /**
+     * The 2D plan, which the generic body cannot run.
+     *
+     * There is no design control and no design code to select, the grid is typed as two comma lists rather than as
+     * tagged fields, and the export control stays disabled until an element is placed. A case that stopped at the open
+     * would report a page with no drawing for a page that had nothing to draw, which is what this one used to do. So it
+     * creates the project a plan lives in, enters a grid, adds a column type, taps its chip and taps the drawing, and
+     * only then asks for the DXF.
+     *
+     * It owes no PDF: the page has no report control, and the artifact contract line for plan2d says so.
+     */
+    fun plan2dPage(c: SweepCase) {
+        openPage(c)
+        // The plan is stored inside a project, so the route opens on the picker first.
+        if (kit.exists(kit.R_("plan2d_pick_new_name"))) {
+            kit.setField("Project name", "sweep-" + System.currentTimeMillis().toString().takeLast(6))
+            kit.tap(kit.R_("plan2d_pick_create"))
+        }
+        kit.waitVisible(kit.R_("plan2d_quantities_title"))
+        kit.setField("X spans (mm, comma separated)", "5000,5000")
+        kit.setField("Y spans (mm, comma separated)", "4000,4000")
+        kit.hideKeyboard()
+        kit.tap(kit.R_("plan2d_apply_grid"))
+        // A column's height comes from the storeys it runs through, so the storey is this page's input after the
+        // grid: without it the table is blocked and the total this case waits for never appears.
+        kit.setField("Height mm, floor to floor", "3000")
+        kit.setField("Structural depth mm", "600")
+        kit.hideKeyboard()
+        kit.tap(kit.R_("plan2d_add_storey"))
+        kit.tap(kit.R_("plan2d_add_column_type"))
+        kit.tap(kit.L("CT1", substring = true) and hasClickAction())
+        kit.tap(hasTestTag("plan2d_canvas"))
+        kit.waitVisible(hasTestTag("plan2d_quantities_total"))
+        capture(c)
+        // No probe here: the generic one types into the first numeric field and then presses a design control this page
+        // does not have. The grid and the placement are this page's inputs, and the artifact case drives both and writes
+        // the before/after pair, so the sweep records that rather than half-running a second probe.
+        mark("input_change", "n/a")
+        mark("input_change_field", "grid and placement are driven by the artifact case, which writes 04/05")
+        mark("computed", "one column placed through its chip and the drawing")
+        mark("computed_evidence", "the placed column's row and the total are on the page before the export")
+        exportDxf(c)
+        mark("pdf", "n/a")
+        mark("pdf_file", "no report control on this page: it owes no PDF until one exists")
+    }
+
     /** The generic body: open, sub-tab, code, inputs, calculate, dump, frame, safety card, suggestions, PDF, DXF. */
     fun runGeneric(c: SweepCase) {
         openPage(c)
