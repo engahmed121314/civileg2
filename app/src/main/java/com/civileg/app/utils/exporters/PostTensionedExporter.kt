@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import com.civileg.app.domain.calculations.base.posttensioned.PTAssessment
 import com.civileg.app.domain.calculations.base.posttensioned.PostTensionedResult
+import com.civileg.app.domain.calculations.utils.BarRun
 import com.civileg.app.domain.calculations.base.posttensioned.TORSION_NOT_ASSESSED
 import com.civileg.app.domain.calculations.base.posttensioned.TorsionVerdict
 import com.civileg.app.utils.DxfExporter
@@ -196,7 +197,10 @@ object PostTensionedExporter {
                 barMark = "S1",
                 diameter = it.diameter.toInt(),
                 shapeCode = 51,
-                count = (i.span * 1000 / it.spacing.coerceAtLeast(1.0)).toInt() + 1,
+                // The run's own count, from the one rule the repository states in BarRun: the old expression
+                // truncated the spaces before it added the closing bar, so a span that does not divide by the spacing
+                // was billed one bar short (3.0 m at 160 mm: 19 bars for a run that needs 20).
+                count = BarRun.count(i.span * 1000, it.spacing.coerceAtLeast(1.0)),
                 totalLengthMm = 2 * (i.width + i.depth),
                 weightKg = 0.0
             )
