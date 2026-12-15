@@ -875,7 +875,16 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         return cands.any { lastDump.contains(it) || nd.contains(norm(it)) }
     }
     fun expect(case: String, vararg parts: String) {
-        for (p in parts) if (!dumpHas(p)) failures += "EXPECT $case: text not found: $p"
+        for (p in parts) if (!dumpHas(p)) {
+            // "not found" is not diagnosable when the missing text is a capacity pair: the capacity is a function of the
+            // punching depth, and the page now prints that depth as a note with both direction depths beside it. Carrying
+            // those lines into the failure makes one run enough to tell a stale expectation from a wrong engine, instead
+            // of another round trip for an artifact that does not contain them.
+            val depth = lastDump.lineSequence()
+                .filter { it.contains("Punching depth") || it.contains("عمق القص الثاقب") }
+                .joinToString(" | ")
+            failures += "EXPECT $case: text not found: $p" + if (depth.isEmpty()) "" else " [depth note: $depth]"
+        }
     }
     /**
      * Asserts the page does not show these, translating each literal the way [expect] does.

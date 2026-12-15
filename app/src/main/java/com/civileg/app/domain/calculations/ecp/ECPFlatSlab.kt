@@ -367,12 +367,32 @@ class ECPFlatSlab : FlatSlabDesign {
         codeNotes.add(String.format(
             fsT("حمل العمود Q = %.2f x %.2f x %.2f x %.2f = %.1f kN؛ beta = %.2f (Eq 6-25)؛ Vu = Q x beta = %.1f kN", "Column load Q = %.2f x %.2f x %.2f x %.2f = %.1f kN; beta = %.2f (Eq 6-25); Vu = Q x beta = %.1f kN"),
             wu, lxM, lyM, share, q, betaM, Vu))
+        // The depth Eq 4-44 divides by is the depth of the top steel the design above chose, not the depth of a bar
+        // nobody designed. The engine forms one d for both directions, and the two directions do not sit at the same
+        // depth: the X bars lie in the outer layer and the Y bars sit a bar diameter below them, so the depth to the
+        // Y centroid is diaX + diaY/2 under the cover datum. ECP 203-2025 4-2-4-3 gives one symbol only - "d is the
+        // effective depth of the slab as shown in figure (4-15)" - and says nothing about the two directions carrying
+        // different bars, so the app takes the mean of the two depths and prints it on the page below. The mean is the
+        // app's reading of an undefined case, not a requirement of the code.
+        val diaXTop = dirX.colTop.diameter.toDouble()
+        val diaYTop = dirY.colTop.diameter.toDouble()
+        val barDepthX = diaXTop / 2.0                  // X bars in the outer layer
+        val barDepthY = diaXTop + diaYTop / 2.0        // Y bars one bar diameter below them
+        val topBarDepthMm = (barDepthX + barDepthY) / 2.0
+        val hPunch = input.slabThickness + if (dropOk) input.dropThickness else 0.0
+        codeNotes.add(String.format(
+            fsT("عمق القص الثاقب d = %.1f مم: متوسط عمقي الاتجاهين (X = %.1f مم لتسليح علوي \u03c6%.0f في الطبقة الخارجية، Y = %.1f مم لتسليح \u03c6%.0f تحته بقطر سيخ). بند \u200e4-2-4-3\u200e يعطي عمقًا واحدًا فقط: \"d هو عمق البلاطة الفعال كما هو مبين في شكل (\u200e4-15\u200e)\"، ولا يعالج اختلاف أقطار التسليح بين الاتجاهين، فالمتوسط اختيار التطبيق وليس نصًّا في الكود",
+                "Punching depth d = %.1f mm: the mean of the two directions' effective depths (X = %.1f mm to the outer-layer top bar phi%.0f, Y = %.1f mm to the phi%.0f bar one diameter below it). 4-2-4-3 gives one depth only, \"d is the effective depth of the slab as shown in figure (4-15)\", and does not address the two directions carrying different bars, so the mean is the app's reading, not a requirement of the code"),
+            hPunch - input.clearCover - topBarDepthMm,
+            hPunch - input.clearCover - barDepthX, diaXTop,
+            hPunch - input.clearCover - barDepthY, diaYTop))
         val punchingResult = punchingCheck(
             vu = Vu, fcu = input.fcu, fy = input.fy,
             slabThickness = input.slabThickness, dropThickness = if (dropOk) input.dropThickness else 0.0,
             columnWidth = input.columnWidth, columnDepth = input.columnDepth,
             cover = input.clearCover, panelType = input.panelType, edgeOffsetMm = input.edgeOffsetMm,
-            longSpanMm = max(input.lx, input.ly), shortSpanMm = min(input.lx, input.ly)
+            longSpanMm = max(input.lx, input.ly), shortSpanMm = min(input.lx, input.ly),
+            topBarDepthMm = topBarDepthMm
         )
         val studsDesigned = punchingResult.needsReinforcement && punchingResult.vsProvided > 0.0
         // With studs the governing capacity is the reinforced one (Eq 4-47-a: 0.12 ls sqrt(fcu/gc) + qsup, capped at qsup-max Eq 4-47-c); the concrete-only Vc (Eq 4-46) is information.
@@ -482,14 +502,15 @@ class ECPFlatSlab : FlatSlabDesign {
         // Second critical section at d/2 outside the drop panel (slab depth only), shear reduced by the load inside it.
         var outerOk = true
         if (dropOk) {
-            val dOut = input.slabThickness - input.clearCover - ASSUMED_BAR_DIA / 2.0
+            val dOut = input.slabThickness - input.clearCover - topBarDepthMm
             val inside = (input.dropSizeX + dOut) / 1000.0 * (input.dropSizeY + dOut) / 1000.0
             val vuOut = max(0.0, (q - wu * inside * share)) * betaM
             val outer = punchingCheck(
                 vu = vuOut, fcu = input.fcu, fy = input.fy,
                 slabThickness = input.slabThickness, dropThickness = 0.0,
                 columnWidth = input.dropSizeX, columnDepth = input.dropSizeY,
-                cover = input.clearCover, panelType = input.panelType, edgeOffsetMm = input.edgeOffsetMm
+                cover = input.clearCover, panelType = input.panelType, edgeOffsetMm = input.edgeOffsetMm,
+                topBarDepthMm = topBarDepthMm
             )
             outerOk = outer.isSafe && !outer.needsReinforcement
             safetyChecks.add(SafetyCheckItem("Punching outside drop panel", outer.vu, outer.vc, "kN", outerOk))
@@ -1028,7 +1049,12 @@ class ECPFlatSlab : FlatSlabDesign {
         slabThickness: Double, dropThickness: Double,
         columnWidth: Double, columnDepth: Double,
         cover: Double, panelType: PanelType, edgeOffsetMm: Double?,
-        longSpanMm: Double? = null, shortSpanMm: Double? = null
+        longSpanMm: Double? = null, shortSpanMm: Double? = null,
+        /** Distance from the cover datum to the depth the punching section is measured to, mm. The flat-slab design
+         *  passes the mean of its two directions' bar depths here (4-2-4-3 defines one d and does not say what to do
+         *  when the two directions carry different bars). The default is the phi12 the engine used to assume, for a
+         *  caller that has no design to read the bar from. */
+        topBarDepthMm: Double = ASSUMED_BAR_DIA / 2.0
     ): FlatSlabDesign.PunchingShearResult {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -1037,7 +1063,10 @@ class ECPFlatSlab : FlatSlabDesign {
         InputGuard.positive("columnDepth", columnDepth)
 
         val h = slabThickness + max(dropThickness, 0.0)
-        val d = h - cover - ASSUMED_BAR_DIA / 2.0
+        // d as the caller hands it in: the designed bar's depth, or the mean of the two directions in the flat-slab
+        // design path, where the engine used to assume a phi12 whatever it had designed. Eq 4-44/4-46 put that depth
+        // into both bo and vc.
+        val d = h - cover - topBarDepthMm
         // Critical section at d/2 from the loaded area (Fig 4-13). A side that runs out to a free edge stops d/2
         // from the column face, so it enters as c + d/2; only a side that passes right round the column carries
         // the full c + d. Interior: bo = 2 (c1 + d) + 2 (c2 + d). Edge, with the free edge taken perpendicular to

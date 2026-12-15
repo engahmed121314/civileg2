@@ -53,7 +53,7 @@ class FlatSlabDxfSheetTest {
             "SECTION A-A (COLUMN STRIP)", "SECTION B-B (MIDDLE STRIP)",
             // This panel used to print a verdict line saying the punching section d/2 beyond the reinforced zone
             // (ECP 203-2025 4-2-2-3 item 3-b, Fig 4-14) had not been assessed. That section is built and checked now
-            // and carries Vu here (846.1 kN against 1891.5 kN), so the sheet states a verdict. The incomplete-verdict
+            // and carries Vu here (846.1 kN against 1812.8 kN), so the sheet states a verdict. The incomplete-verdict
             // line itself is still exercised below, with a reason that carries its clause.
             "VERDICT: SAFE",
             "NO OPENINGS IN THIS DESIGN. OPENINGS NEAR COLUMNS REQUIRE A PUNCHING RECHECK."
