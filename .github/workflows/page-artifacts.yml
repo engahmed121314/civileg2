@@ -22,7 +22,7 @@ on:
   workflow_dispatch:
     inputs:
       page:
-        description: 'Page id from the matrix: stairs, footing, seismic, beam, column, slab, strip, raft, strap_footing, pile, retaining_wall, shear_wall, tank, steel, hordi_slab, flat_slab, waffle_slab, post_tensioned, frame, wind_load, concrete_mix. "all" or empty runs every page.'
+        description: 'Page id from the matrix: stairs, footing, seismic, beam, column, slab, strip, raft, strap_footing, pile, retaining_wall, shear_wall, tank, steel, hordi_slab, flat_slab, waffle_slab, post_tensioned, frame, wind_load, concrete_mix, plan2d. "all" or empty runs every page.'
         required: false
         default: 'all'
         type: string
@@ -55,7 +55,7 @@ jobs:
           # One list, one place. A page id here must also have a branch in PageArtifactTest.page(),
           # and it must be the app's own route (Screen.kt) so the artifact, the sweep's pageId and the
           # row that closes all carry one name: stairs, footing, beam, column, slab, flat_slab, ...
-          PAGES="stairs footing seismic beam column slab strip raft strap_footing pile retaining_wall shear_wall tank steel hordi_slab flat_slab waffle_slab post_tensioned frame wind_load concrete_mix"
+          PAGES="stairs footing seismic beam column slab strip raft strap_footing pile retaining_wall shear_wall tank steel hordi_slab flat_slab waffle_slab post_tensioned frame wind_load concrete_mix plan2d"
           REQ="${REQUESTED:-all}"
           if [ -z "$REQ" ] || [ "$REQ" = "all" ]; then
             LIST="$PAGES"
@@ -211,15 +211,30 @@ jobs:
           set -uo pipefail
           OUT="app/build/page-artifacts/${{ matrix.page }}"
           TRACKED=" footing "
-          # Name the file that is missing, and the page it is missing from. The guard fires on either file
-          # alone, so "no exported PDF or DXF to check" sent the reader to the wrong half of the output on
-          # run 48076371437: seismic's PDF was there, readable, five pages, and only the DXF was absent.
+          # Which files this page owes comes from its contract line, not from this step. A page whose line does not ask
+          # for 02-report.pdf has no PDF to check, and demanding one here would fail the page on a file it was never
+          # supposed to write; plan2d is that page until it has a report control. Every other line asks for both files,
+          # so for them this changes nothing.
+          LINE=$(awk -v p="${{ matrix.page }}" '$1==p {print; exit}' tools/ci/page-artifact-contract.txt)
           MISSING=""
-          [ -s "$OUT/02-report.pdf" ] || MISSING="$MISSING 02-report.pdf"
-          [ -s "$OUT/03-drawing.dxf" ] || MISSING="$MISSING 03-drawing.dxf"
+          case " $LINE " in *" 02-report.pdf "*) [ -s "$OUT/02-report.pdf" ] || MISSING="$MISSING 02-report.pdf" ;; esac
+          case " $LINE " in *" 03-drawing.dxf "*) [ -s "$OUT/03-drawing.dxf" ] || MISSING="$MISSING 03-drawing.dxf" ;; esac
           if [ -n "$MISSING" ]; then
             echo "::error::page ${{ matrix.page }} has no sheet to check, missing:$MISSING"
             exit 1
+          fi
+          # The checks below read the exported PDF. A page that owes none gets this step's verdict from its line and
+          # nothing else, said out loud so the artifact does not read as a page that passed a sheet check it never ran.
+          if [ ! -s "$OUT/02-report.pdf" ]; then
+            # The excuse is the page's to prove, not the contract file's: its case writes report_control=absent only
+            # after asserting that no report control is on the screen. A page that grows a control, or whose case
+            # never ran, fails here instead of being excused by a line in a data file.
+            if ! grep -qx 'report_control=absent' "$OUT/result.txt" 2>/dev/null; then
+              echo "::error::page ${{ matrix.page }} is excused a 02-report.pdf by its contract line but did not prove it: no report_control=absent in result.txt"
+              exit 1
+            fi
+            echo "page ${{ matrix.page }} owes no 02-report.pdf and its case proved no report control is on the page, so the PDF checks do not run"
+            exit 0
           fi
           command -v pdftotext >/dev/null || { echo "::error::pdftotext is missing: the PDF cannot be read"; exit 1; }
           # The shape of a clause label and of a bar callout, on the same two files. A clause whose item

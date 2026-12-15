@@ -410,7 +410,23 @@ class ECPColumn : ColumnDesign {
      * @param Ast total reinforcement area (mm²)
      * @param dPrime distance from face to reinforcement centroid (mm)
      * @param numPoints number of points to generate (default 20)
-     * @return List of pairs (Mu_kNm, Pu_kN)
+     * @return List of pairs (Mu_kNm, Pu_kN), ordered by Pu ascending, starting at pure tension
+     *
+     * The curve used to start at a degenerate c = 0 point and then clip itself: every point was pushed to
+     * (abs(Mu), max(Pu, 0.0)), so the whole tension branch collapsed onto the P = 0 axis as a wall of points with
+     * different moments and the curve had no tension end at all. [momentCapacityAt] walks consecutive segments to
+     * bracket the applied axial load, so on that shape every segment at P = 0 bracketed any demand at P = 0 and the
+     * moment it returned there was whichever of them came last: 82.4 kN.m instead of 94.2 kN.m on a 400 x 400 section
+     * at fcu 30, fy 420, Ast 1600.
+     *
+     * The curve now starts at pure tension, Pu = -Ast fy / gamma_s with M = 0, which is the c -> 0 limit of the same
+     * sweep; keeps Pu signed, so the tension branch exists; and is returned in ascending Pu, so every consecutive pair
+     * is one bracket of the axial load and no pair has a zero axial span. It carries the magnitude of M only, because
+     * the section and its steel are symmetric: the negative-moment branch is the mirror of this one and every consumer
+     * compares |M| with the demand.
+     *
+     * This is a verdict input, not a drawing. calculateReinforcement sizes the steel by asking [momentCapacityAt] for
+     * the capacity at the applied Pu and stopping at the first area that covers the design moment.
      */
     fun generateInteractionDiagram(
         fcu: Double,
@@ -434,19 +450,20 @@ class ECPColumn : ColumnDesign {
         val fc = 0.67 * fcu / gammaC
         val points = mutableListOf<Pair<Double, Double>>()
 
-        // App method: vary the neutral axis depth from 0 to h.
-        for (i in 0..numPoints) {
-            val c = (i.toDouble() / numPoints) * depth * 1.2  // Go slightly beyond h for pure tension
-            val a = min(0.8 * c, depth)  // Whitney stress block, β₁=0.8 for ECP
+        // Pure tension: both faces at yield, no concrete. It is the c -> 0 limit of the sweep below, added explicitly so
+        // the curve has an end there instead of a wall of points at P = 0.
+        points.add(Pair(0.0, -Ast * fs / 1000.0))
 
-            // Concrete contribution
+        // One section at one neutral-axis depth. Returns (|Mu|, Pu) in kN.m and kN, or null when the arithmetic
+        // produced a non-finite number.
+        fun pointAt(c: Double): Pair<Double, Double>? {
+            val a = min(0.8 * c, depth)  // Whitney stress block, β₁=0.8 for ECP
             val Cc = if (a > 0) fc * width * a else 0.0  // N
-            val Mc = Cc * (d - a / 2.0) / 1e6  // kN·m
 
             // Steel strains and stresses
             val epsilonCu = 0.003
-            val epsilonS1 = if (c > 0) epsilonCu * (d - c) / c else 0.0  // Tension steel
-            val epsilonS2 = if (c > 0) epsilonCu * (c - dPrime) / c else 0.0  // Compression steel
+            val epsilonS1 = epsilonCu * (d - c) / c  // Tension steel
+            val epsilonS2 = epsilonCu * (c - dPrime) / c  // Compression steel
 
             // ECP 203: Steel stress = min(ε × Es, fy/γs) for tension, max(-fy/γs, ε×Es) for compression
             val fs1 = if (epsilonS1 >= 0) min(epsilonS1 * 200000.0, fs) else max(epsilonS1 * 200000.0, -fs)
@@ -459,15 +476,30 @@ class ECPColumn : ColumnDesign {
             // Pu = Cc + Fs2 - Fs1 (compression positive)
             val Pu = (Cc + Fs2 - Fs1) / 1000.0  // kN
             // Mu about the section centroid, compression above it positive. A tension force Fs1 acts
-            // below the centroid at (d - h/2): its moment adds to that of Cc and Fs2 (the previous
-            // expression subtracted it).
+            // below the centroid at (d - h/2): its moment adds to that of Cc and Fs2.
             val Mu = (Cc * (depth / 2.0 - a / 2.0) + Fs2 * (depth / 2.0 - dPrime) + Fs1 * (d - depth / 2.0)) / 1e6  // kN·m
 
-            if (Pu.isFinite() && Mu.isFinite()) {
-                points.add(Pair(abs(Mu), max(Pu, 0.0)))  // Only compression side
-            }
+            return if (Pu.isFinite() && Mu.isFinite()) Pair(abs(Mu), Pu) else null
         }
-        return points
+
+        // App method: vary the neutral axis depth upward from a small positive value. c = 0 is not a section, so the
+        // sweep starts at the first step and the pure-tension point above stands in for the limit.
+        for (i in 1..numPoints) {
+            pointAt((i.toDouble() / numPoints) * depth * 1.2)?.let { points.add(it) }
+        }
+        // The main sweep stops at 1.2 h, where a = 0.8 c is still short of the full depth: on the 400 x 400 case its last
+        // point carried Pu = 2469.7 kN while the section's pure-compression limit is 2717.6 kN. momentCapacityAt answers 0
+        // above the largest Pu of the curve, so every column loaded above that was sized against a curve that ended
+        // before its own limit and was told no steel works. The sweep continues to twice the depth, where a = h and the
+        // steel strains have saturated.
+        for (j in 1..8) {
+            pointAt(depth * (1.2 + 0.1 * j))?.let { points.add(it) }
+        }
+        // The pure-compression end itself: a = h, both faces at fy / gamma_s in compression, no moment.
+        points.add(Pair(0.0, (fc * width * depth + AsHalf * (fs - fc) + AsHalf * fs) / 1000.0))
+
+        // Ordered by axial load, so a consecutive pair is one bracket of Pu and no pair spans zero axial load.
+        return points.sortedBy { it.second }
     }
 
     override fun getMinReinforcementRatio(): Double = 0.008  // 0.8%

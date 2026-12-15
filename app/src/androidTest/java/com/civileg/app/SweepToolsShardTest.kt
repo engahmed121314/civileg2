@@ -47,8 +47,13 @@ class SweepToolsShardTest {
         val BOQ = one("boq", "boq", "home_boq", pdfLabels = listOf("Export PDF", "PDF Report", "تصدير PDF"))
         val SPIRIT_LEVEL = one("spirit_level", "spirit_level", "tool_spirit_level", note = "sensor page: no calculation, PDF is the reading record")
         val RULER = one("ruler", "ruler", "tool_ruler", note = "sensor page: no calculation")
-        val PLAN_2D = one("plan_2d", "plan_2d", "plan2d_title", hasDxf = true,
-            dxfLabels = listOf("Export AutoCAD DXF", "DXF"), note = "DXF written to cacheDir then opened through a VIEW intent")
+        // The plan has no report control at all, so it owes no PDF and this case does not ask for one: the artifact
+        // contract line for plan2d says the same. It does owe a drawing, and the generic body could never reach it -
+        // there is no Design control, and the export is disabled until something is placed - so the case has its own
+        // body that creates a project, enters a grid and places one column through its chip and the drawing.
+        val PLAN_2D = one("plan_2d", "plan_2d", "plan2d_title", hasPdf = false, hasDxf = true,
+            dxfLabels = listOf("Export AutoCAD DXF", "DXF"),
+            note = "no report control on this page, so no PDF; DXF written to cacheDir then opened through a VIEW intent")
         val REBAR_TOOL = three("rebar_tool", "rebar_tool", "home_rebar_tool")
         val CONCRETE_MIX = one("concrete_mix", "concrete_mix", "home_concrete_mix", note = "no design-code selector on this screen (no DesignCode reference in ConcreteMixScreen.kt); cement type and exposure are wave 2")
         val WIND_LOAD = one("wind_load", "wind_load", "home_wind_load")
@@ -101,7 +106,7 @@ class SweepToolsShardTest {
     @Test(timeout = 900_000) fun page_boq() = s.page(BOQ)
     @Test(timeout = 600_000) fun page_spirit_level() = s.page(SPIRIT_LEVEL)
     @Test(timeout = 600_000) fun page_ruler() = s.page(RULER)
-    @Test(timeout = 900_000) fun page_plan_2d() = s.page(PLAN_2D)
+    @Test(timeout = 900_000) fun page_plan_2d() = s.page(PLAN_2D) { s.plan2dPage(it) }
     @Test(timeout = 900_000) fun page_rebar_tool() = s.page(REBAR_TOOL)
     @Test(timeout = 900_000) fun page_concrete_mix() = s.page(CONCRETE_MIX)
     @Test(timeout = 600_000) fun page_wind_load() = s.page(WIND_LOAD)

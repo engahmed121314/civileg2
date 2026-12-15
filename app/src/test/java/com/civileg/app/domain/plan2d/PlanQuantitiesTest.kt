@@ -16,8 +16,17 @@ class PlanQuantitiesTest {
     private val q = PlanQuantities(engine)
     private val col = ColumnTypeDef("CT1", "CT1", 300.0, 600.0, 1200.0, 30.0, 400.0, DesignCode.ECP)
 
+    // One storey of 3.60 m with a 0.60 m structural depth: the design sees a 3.00 m clear height and the bars
+    // run the 3.60 m the storey actually is. Both numbers are the engineer's, so both are in the test.
+    private val storey = Storey(1, 3600.0, 600.0)
+
     private fun state(vararg nodes: Pair<Int, Int>): PlanState {
-        var s = PlanState(grid = GridSpec(listOf(5000.0, 5000.0), listOf(4000.0, 4000.0)), columnTypes = listOf(col))
+        var s = PlanState(
+            grid = GridSpec(listOf(5000.0, 5000.0), listOf(4000.0, 4000.0)),
+            storeys = listOf(storey),
+            activeStoreyId = 1,
+            columnTypes = listOf(col)
+        )
         nodes.forEach { s = s.place(PlanElementKind.COLUMN, "CT1", it.first, it.second) }
         return s
     }
@@ -35,15 +44,20 @@ class PlanQuantitiesTest {
         val r = engine.designColumn(width = 300.0, depth = 600.0, pu = 1200.0, fcu = 30.0, fy = 400.0,
             code = DesignCode.ECP, clearHeight = 3000.0)
         // The plan passes the strengths its column type carries, so the lap is issued here too.
-        val expected = BbsGenerator.generateColumnBbs("C1", r, 3000.0, fcuMpa = col.fcuMpa, fyMpa = col.fyMpa)
+        // The bars run the storey's physical height; the design above used the 3.00 m clear height.
+        val expected = BbsGenerator.generateColumnBbs("C1", r, 3600.0, fcuMpa = col.fcuMpa, fyMpa = col.fyMpa)
             .sumOf { it.totalWeightKg }
         assertEquals(expected, q.compute(state(0 to 0)).totalBbsSteelKg, 1e-9)
     }
 
     @Test fun `invalid type shows a failure and adds nothing`() {
         val bad = col.copy(id = "CT1", widthMm = -1.0)
-        val s = PlanState(grid = GridSpec(listOf(5000.0), listOf(4000.0)), columnTypes = listOf(bad))
-            .place(PlanElementKind.COLUMN, "CT1", 0, 0)
+        val s = PlanState(
+            grid = GridSpec(listOf(5000.0), listOf(4000.0)),
+            storeys = listOf(storey),
+            activeStoreyId = 1,
+            columnTypes = listOf(bad)
+        ).place(PlanElementKind.COLUMN, "CT1", 0, 0)
         val t = q.compute(s)
         assertFalse(t.complete)
         assertEquals(1, t.failures.size)
@@ -77,8 +91,12 @@ class PlanQuantitiesTest {
      */
     @Test fun `a placed type that fails is not an empty plan`() {
         val bad = col.copy(widthMm = -1.0)
-        val s = PlanState(grid = GridSpec(listOf(5000.0), listOf(4000.0)), columnTypes = listOf(bad))
-            .place(PlanElementKind.COLUMN, "CT1", 0, 0)
+        val s = PlanState(
+            grid = GridSpec(listOf(5000.0), listOf(4000.0)),
+            storeys = listOf(storey),
+            activeStoreyId = 1,
+            columnTypes = listOf(bad)
+        ).place(PlanElementKind.COLUMN, "CT1", 0, 0)
         val t = q.compute(s)
         assertTrue(t.elements.isEmpty())
         assertFalse(t.nothingPlaced)

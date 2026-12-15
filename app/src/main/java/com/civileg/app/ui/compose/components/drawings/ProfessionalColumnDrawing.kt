@@ -541,18 +541,33 @@ private fun DrawScope.drawCrossSection(
         }
     }
 
-    // Cover dimensions on right and bottom
+    // Cover dimensions on right and bottom. Each line carries the value, not the bare letter: the cover is a real
+    // dimension (40 mm on every code here except SBC), and a dimension line labelled "c" is a line a reader has to
+    // guess at while every other dimension on the sheet carries its number. The label is centred on its own line and
+    // clamped inside the section's box, so a tight layout cannot push it out of view.
     val native = drawContext.canvas.nativeCanvas
+    val coverText = "c=${cover.toInt()}"
+    val dimPaint = android.graphics.Paint().apply {
+        color = C.DimLine.toArgb(); textSize = 12f; textAlign = android.graphics.Paint.Align.CENTER
+    }
     // Right cover
     val rCovX = cx + dw + 14f
     drawLine(C.DimLine.copy(alpha = 0.7f), Offset(rCovX, centerY), Offset(rCovX + covPx, centerY), 0.8f)
-    native.drawText("c", rCovX + covPx / 2f - 4f, centerY - 6f,
-        android.graphics.Paint().apply { color = C.DimLine.toArgb(); textSize = 12f })
+    native.drawText(
+        coverText,
+        (rCovX + covPx / 2f).coerceIn(left + 18f, left + width - 18f),
+        centerY - 6f,
+        dimPaint
+    )
     // Bottom cover
     val bCovY = cy + dh + 14f
     drawLine(C.DimLine.copy(alpha = 0.7f), Offset(centerX, bCovY), Offset(centerX, bCovY + covPx), 0.8f)
-    native.drawText("c", centerX + 4f, bCovY + covPx / 2f + 4f,
-        android.graphics.Paint().apply { color = C.DimLine.toArgb(); textSize = 12f })
+    native.drawText(
+        coverText,
+        centerX + 4f,
+        (bCovY + covPx / 2f + 4f).coerceIn(top + 10f, top + height - 4f),
+        dimPaint
+    )
 
     drawLabel(lbl.sectionAA, left + width / 2f, top + height - 8f, 26f, true)
 }
