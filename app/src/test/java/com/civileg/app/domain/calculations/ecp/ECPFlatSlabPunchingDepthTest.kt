@@ -60,7 +60,7 @@ class ECPFlatSlabPunchingDepthTest {
         // below it at diaX + diaY/2.
         val dUsed = r.punchingPerimeter / 4.0 - 500.0
         val diaX = r.columnStripTopRebar.diameter.toDouble()
-        val diaY = r.columnStripTopRebarY.diameter.toDouble()
+        val diaY = r.columnStripTopRebarY!!.diameter.toDouble()
         val expected = 200.0 - 25.0 - (diaX / 2.0 + diaX + diaY / 2.0) / 2.0
         assertEquals(expected, dUsed, 1e-6)
         // And the page says so, with the number it used, rather than leaving the choice in the code.
