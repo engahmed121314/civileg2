@@ -629,10 +629,14 @@ object ElementDxfDrawings {
         val ins = coverMm + stirrupDiaMm
         ex.hLine(ins, depthMm - ins, spanMm - ins, "REBAR")
         ex.hLine(ins, ins, spanMm - ins, "REBAR")
-        var s = coverMm
-        while (s <= spanMm - coverMm) {
-            ex.vLine(s, coverMm, depthMm - coverMm, "STIRRUPS")
-            s += stirrupSpacingMm.coerceAtLeast(50.0)
+        // No floor: a result that holds no stirrups carries a spacing of 0.0, and a 50 mm pitch here would be a
+        // layout nothing designed. The elevation draws its outline and leaves the stirrups out.
+        if (stirrupSpacingMm > 0.0) {
+            var s = coverMm
+            while (s <= spanMm - coverMm) {
+                ex.vLine(s, coverMm, depthMm - coverMm, "STIRRUPS")
+                s += stirrupSpacingMm
+            }
         }
         ex.notes(title, spanMm, depthMm, "SPAN ${fmt(spanMm)} mm", "MAIN Ø${fmt(mainBarDiaMm)}")
     }
@@ -738,11 +742,15 @@ object ElementDxfDrawings {
         ex.rect(0.0, 0.0, spanMm, thicknessMm, "SLABS")
         val botY = coverMm + mainBarDiaMm / 2.0
         val topY = thicknessMm - coverMm - temperatureBarDiaMm / 2.0
-        var x = coverMm
-        while (x <= spanMm - coverMm) {
-            ex.rebar(x, botY, mainBarDiaMm)
-            if (temperatureBarDiaMm > 0.0) ex.rebar(x, topY, temperatureBarDiaMm)
-            x += mainSpacingMm.coerceAtLeast(50.0)
+        // No floor: a spacing of 0.0 means the result holds no main bars, and a 50 mm pitch would be a layout nobody
+        // designed. The note below states the same absence.
+        if (mainSpacingMm > 0.0) {
+            var x = coverMm
+            while (x <= spanMm - coverMm) {
+                ex.rebar(x, botY, mainBarDiaMm)
+                if (temperatureBarDiaMm > 0.0) ex.rebar(x, topY, temperatureBarDiaMm)
+                x += mainSpacingMm
+            }
         }
         dimensionOutline(ex, spanMm, thicknessMm)
         ex.notes(
@@ -1522,15 +1530,20 @@ object ElementDxfDrawings {
     ): DxfDrawable = DxfDrawable { ex ->
         ex.sheetFrame(widthMm, heightMm)
         ex.rect(0.0, 0.0, widthMm, heightMm, "WALLS")
-        var x = coverMm
-        while (x <= widthMm - coverMm) {
-            ex.vLine(x, coverMm, heightMm - coverMm, "REBAR")
-            x += verticalSpacingMm.coerceAtLeast(50.0)
+        // No floors: a run whose spacing is 0.0 holds no bars, and a 50 mm pitch would be a layout nothing designed.
+        if (verticalSpacingMm > 0.0) {
+            var x = coverMm
+            while (x <= widthMm - coverMm) {
+                ex.vLine(x, coverMm, heightMm - coverMm, "REBAR")
+                x += verticalSpacingMm
+            }
         }
-        var y = coverMm
-        while (y <= heightMm - coverMm) {
-            ex.hLine(coverMm, y, widthMm - coverMm, "STIRRUPS")
-            y += horizontalSpacingMm.coerceAtLeast(50.0)
+        if (horizontalSpacingMm > 0.0) {
+            var y = coverMm
+            while (y <= heightMm - coverMm) {
+                ex.hLine(coverMm, y, widthMm - coverMm, "STIRRUPS")
+                y += horizontalSpacingMm
+            }
         }
         dimensionOutline(ex, widthMm, heightMm)
         ex.notes(
@@ -1610,9 +1623,11 @@ object ElementDxfDrawings {
             val y = coverMm + barDiaMm + transDiaMm / 2.0
             val step = if (transCount > 1) (lengthMm - 2 * coverMm) / (transCount - 1) else 0.0
             for (i in 0 until transCount) ex.rebar(if (transCount > 1) coverMm + i * step else lengthMm / 2.0, y, transDiaMm)
-        } else if (!hasCounts) {
+        } else if (!hasCounts && barSpacingMm > 0.0) {
+            // The floor is gone: with no count and a spacing of 0.0 there is no run to draw, and a 50 mm pitch would
+            // be a layout nothing designed.
             var x = coverMm
-            while (x <= lengthMm - coverMm) { ex.rebar(x, barY, barDiaMm); x += barSpacingMm.coerceAtLeast(50.0) }
+            while (x <= lengthMm - coverMm) { ex.rebar(x, barY, barDiaMm); x += barSpacingMm }
         }
         val th = (maxOf(lengthMm, thicknessMm * 1.2) / 95.0).coerceIn(15.0, 150.0)
         if (hasCounts) {
@@ -2084,10 +2099,14 @@ object ElementDxfDrawings {
         // Bars sit on a circle, so in elevation they project at cy + r cos(theta), not on a square.
         val angles = (0 until mainBarCount.coerceAtLeast(0)).map { 2.0 * Math.PI * it / mainBarCount }
         angles.forEach { a -> ex.hLine(coverMm, cy + r * Math.cos(a), L - coverMm, "REBAR") }
-        var x = coverMm
-        while (x <= L - coverMm) {
-            ex.vLine(x, coverMm, D - coverMm, "STIRRUPS")
-            x += tieSpacingMm.coerceAtLeast(50.0)
+        // No floor: a tie spacing of 0.0 means the result states no ties, and a 50 mm pitch would be a layout nothing
+        // designed.
+        if (tieSpacingMm > 0.0) {
+            var x = coverMm
+            while (x <= L - coverMm) {
+                ex.vLine(x, coverMm, D - coverMm, "STIRRUPS")
+                x += tieSpacingMm
+            }
         }
         val th = (L / 95.0).coerceIn(20.0, 150.0)
         val k = 4.0
