@@ -1347,7 +1347,8 @@ class SBCAdvancedColumn : ColumnDesign {
         // معاملات التعديل (ACI 25.4.2.4)
         val psiT = 1.0  // أسياخ سفلية (ليست علوية)
         val psiE = 1.0  // غير مطلية
-        val psiS = if (barDiameter <= 19.0) 0.8 else 1.0
+        // Table 25.4.2.4: the size factor is 0.8 for Dia 20 and smaller bars, so a Dia 20 bar takes it and a Dia 22 does not.
+        val psiS = if (barDiameter <= 20.0) 0.8 else 1.0
         val lambda = 1.0 // خرسانة عادية الوزن
 
         // ACI 25.4.2.2: ld = (fy × ψt × ψe × ψs) / (1.1 × λ × √fc') × db
