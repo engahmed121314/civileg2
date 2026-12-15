@@ -189,6 +189,31 @@ class FrameColumnDesignTest {
         assertTrue(col.asProvidedMm2 >= col.asRequiredMm2 - 1e-6)
     }
 
+    // ── A check that carries no band is refused, not stamped Short ─────────────────────────────────────────────
+
+    /**
+     * The frame path filled a missing band in with Short, the mildest verdict on the scale, so a column the classifier
+     * never classified was designed as a short column. A band is a verdict and needs a check that produced one.
+     */
+    @Test
+    fun `an assessed check with no band is refused, not stamped Short`() {
+        val member = columnMember()
+        val env = envelope(pair("1.4DL + 1.6LL", m = 40.0, compression = 800.0))
+        val noBand = SlendernessCheck(
+            memberId = 1, assessed = true, bracing = ColumnBracing.Braced,
+            hoMm = 3000.0, alphaI = 2.0, alphaJ = 2.0,
+            heFormulaAMm = 3000.0, heFormulaBMm = 3000.0, heMm = 3000.0,
+            tMm = 300.0, lambda = 10.0, shortLimit = 15.0, maxLimit = 30.0,
+            slendernessClass = null
+        )
+        val r = FrameColumnDesigner.design(
+            member, nodes(), env, noBand, DesignCode.ECP, ColumnBracing.Braced
+        )!!
+        assertFalse("no band, so the member is not designed", r.assessed)
+        assertTrue("and the reason names the missing band", r.reason!!.contains("no band"))
+        assertNull("and no band word is invented", r.slendernessClass)
+    }
+
     // ── 3. Slenderness: the added moment enters the design moment ──────────────────────────────────────────────
 
     @Test
