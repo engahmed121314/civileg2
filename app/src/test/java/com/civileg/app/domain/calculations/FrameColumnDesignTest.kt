@@ -263,12 +263,37 @@ class FrameColumnDesignTest {
 
     @Test
     fun `the ECP relaxation is not offered on a code that has no such clause`() {
-        val member = columnMember()
+        val member = columnMember(outOfPlaneHeMm = null)
         val env = envelope(pair("1.4DL + 1.6LL", m = 40.0, compression = 800.0))
-        val r = FrameColumnDesigner.design(
+        val aci = FrameColumnDesigner.design(
             member, nodes(), env, slenderness(SlendernessClass.NotPermitted, lambda = 34.0), DesignCode.ACI, ColumnBracing.Braced
         )!!
-        assertTrue(r.warnings.none { it.contains("6-4-5-b") })
+        val ecp = FrameColumnDesigner.design(
+            member, nodes(), env, slenderness(SlendernessClass.NotPermitted, lambda = 34.0), DesignCode.ECP, ColumnBracing.Braced
+        )!!
+        // The control, on the code that has the clause: same member, same envelope, same classifier verdict.
+        assertTrue(
+            "the ECP run must carry the relaxation before its absence on ACI means anything",
+            ecp.warnings.any { it.contains("6-4-5-b") }
+        )
+        // The ACI path does not read the ECP classifier's verdict: for a non-ECP code the class is formed inside the
+        // designer, from lambda = He/(t/root12) against 6.2.5's limit of 22, so SlendernessClass.NotPermitted cannot be
+        // reached on ACI and the Table 6-8 sentence - an ECP table number - is never printed in an ACI run. That makes
+        // the design itself, not a warning count, what the absence rests on: the member was assessed, its class and its
+        // basis are its own, and no ECP clause appears anywhere in what it says.
+        assertTrue("the ACI run must assess the member before its silence means anything", aci.assessed)
+        assertEquals(SlendernessClass.Slender, aci.slendernessClass)
+        assertEquals(3000.0 / (300.0 / sqrt(12.0)), aci.lambda, 1e-9)
+        assertTrue("basis was '${aci.slendernessBasis}'", aci.slendernessBasis.contains("6.2.5"))
+        assertTrue(aci.warnings.none { it.contains("6-4-5-b") })
+        assertTrue(aci.warnings.none { it.contains("Table 6-8") })
+        // A slender ACI member is designed with the second-order magnifier (6.6.4.5.2) rather than refused, so what this
+        // run says is the column engine's own: the minimum-reinforcement note (ACI 318-10.6.1) and its shear note. Neither
+        // is a slenderness sentence and the ECP relaxation is not among them - the old count of one read that as a miss.
+        assertTrue(
+            "the ACI run must speak before its silence about the relaxation means anything",
+            aci.warnings.isNotEmpty()
+        )
     }
 
     @Test

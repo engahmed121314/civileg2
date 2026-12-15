@@ -44,7 +44,10 @@ interface BeamDesign {
         totalDepth: Double,       // mm - عمق الكمرة
         reinforcementRatio: Double, // نسبة التسليح
         supportCondition: SupportCondition,
-        fy: Double = 360.0        // MPa - إجهاد الخضوع الفعلي للصلب (ECP 203 §6-3-1 يستخدمه في معامل التعديل)
+        // MPa - إجهاد الخضوع الفعلي للصلب. Required, with no default: a default here is a steel grade nobody entered
+        // reaching the span/depth factor (0.4 + fy/700). 360 was the ECP grade and 420 the ACI baseline, so either
+        // value fabricated a number for the other codes' beams; the caller must say which grade it is grading.
+        fy: Double
     ): DeflectionCheckResult
 
     /**

@@ -192,6 +192,11 @@ class DeepBeamDesignTest {
     fun `well proportioned deep beam is safe`() {
         val result = design.design(input(providedTie = 1200.0))
         assertTrue(result.isSafe)
+        // DeepBeamDesign builds its checks as one unconditional listOf of eight entries: classification, strut
+        // force, tie reinforcement, minimum reinforcement, distributed transverse Av, distributed spacing, shear
+        // capacity and node bearing. Every result therefore carries eight, and all { it.passed } is true of an
+        // empty list, so the count is asserted before the absence.
+        assertEquals("the design emits its eight checks", 8, result.checks.size)
         assertTrue(result.checks.all { it.passed })
         assertTrue(result.warnings.isEmpty())
     }
