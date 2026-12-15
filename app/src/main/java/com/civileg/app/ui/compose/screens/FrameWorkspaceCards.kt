@@ -141,6 +141,15 @@ private fun governingUtilisation(card: FrameMemberCardModel): Pair<Double, Strin
     return concrete.momentUtilization to "الانحناء"
 }
 
+/**
+ * PARKED, not wired. This composable has no call site anywhere in the app: the canvas became the page and a member
+ * opens on tap, so the strip this drew is not part of any screen. It is left here rather than deleted because its
+ * card model is still the shape the member card uses, but nothing may wait on the tags it sets - a device case that
+ * waited on "frame_results_strip_ready" could never see it and spent two runs reporting a frames page that had solved
+ * as a page that could not solve. The page's own statement that a result exists is the maximum-value readout's
+ * "frame_results_ready" tag in FrameWorkspaceScreen.kt.
+ */
+@Suppress("unused")
 @Composable
 fun FrameMemberCardStrip(
     cards: List<FrameMemberCardModel>,

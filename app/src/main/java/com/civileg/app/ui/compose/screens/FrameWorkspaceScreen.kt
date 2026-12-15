@@ -1014,12 +1014,18 @@ private fun FrameCanvasOverlay(
                 }
                 Spacer(Modifier.weight(1f))
                 if (maxValue != null) {
+                    // The page's own statement that a result exists, as a tag and not only as a number: maxValue is
+                    // passed in only when the page is solved (see the call site above, which guards it on `solved`),
+                    // so this node is drawn exactly when there is a result to show. A device case that wants to know
+                    // whether the solve produced anything waits on this rather than on wording, and rather than on
+                    // FrameMemberCardStrip's tags - that composable has no call site and its tags cannot appear.
                     AppText(
                         text = t("أقصى قيمة ", "Maximum ") + String.format(Locale.ROOT, "%.1f", maxValue.first) +
                             if (unit.isBlank()) "" else " $unit",
                         color = ChipText,
                         fontSize = FrameCanvasType.caption,
-                        maxLines = 1
+                        maxLines = 1,
+                        modifier = Modifier.testTag("frame_results_ready")
                     )
                 }
             }

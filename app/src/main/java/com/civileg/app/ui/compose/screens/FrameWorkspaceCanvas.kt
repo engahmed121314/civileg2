@@ -225,6 +225,16 @@ private val SupportColor = FrameCanvasColors.textMutedOnDark
 private val LoadColor = FrameCanvasColors.load
 private val HintText = FrameCanvasColors.hint
 
+/**
+ * The narrowest model the canvas will frame by width.
+ *
+ * frameGeometryOf floors widthM at 1e-6 so the division in fitFrameViewportToWidth cannot be infinite, which means a
+ * model with no width - a single joint, or a column whose two joints share an x - still produces a scale: millions of
+ * pixels per metre, capped at 30000. Framing that is not framing anything, and it leaves the user drawing on a canvas
+ * where a joint is 30 px wide. Below this width the canvas keeps the view it has.
+ */
+private const val MIN_FITTABLE_WIDTH_M = 0.001
+
 @Composable
 fun FrameWorkspaceCanvas(
     nodes: List<FrameNode>,
@@ -254,18 +264,29 @@ fun FrameWorkspaceCanvas(
     val onViewportChangeState by rememberUpdatedState(onViewportChange)
     val onTapState by rememberUpdatedState(onTap)
 
+    val geometry = remember(nodes) { frameGeometryOf(nodes) }
+
     // Fit when the model is loaded or the canvas is first measured. Panning and zooming after that are the user's.
     LaunchedEffect(fitRequest, canvasSize.width, canvasSize.height, nodes.size) {
         if (canvasSize.width > 0 && canvasSize.height > 0 && nodes.isNotEmpty()) {
-            onViewportChangeState(
-                fitFrameViewportToWidth(nodes, canvasSize.width.toFloat(), canvasSize.height.toFloat())
-            )
+            // A model with no width has nothing to frame by width, and fitFrameViewportToWidth divides by
+            // geometry.widthM, which frameGeometryOf floors at 1e-6: one joint, or a column whose two joints share an
+            // x, asks for a scale of millions and lands on the 30000 px/m cap. The drawing then sits at 30 px per
+            // millimetre, and the next joint placed on that view is a fortieth of a millimetre away in world space,
+            // so snap() - a 0.25 m grid - puts it on the same point as the first. What that leaves is a zero-length
+            // member drawn on top of its own joint, and a press at its midpoint is a press on a joint: the member
+            // tool places a node there instead of opening the member, which is exactly what its own rule says to do.
+            // Keep the view where it is until the model spans something worth framing.
+            if (geometry.widthM > MIN_FITTABLE_WIDTH_M) {
+                onViewportChangeState(
+                    fitFrameViewportToWidth(nodes, canvasSize.width.toFloat(), canvasSize.height.toFloat())
+                )
+            }
         }
     }
 
     val solved = result?.hasResults == true
     val diagrams = if (solved) result?.memberDiagrams.orEmpty() else emptyList()
-    val geometry = remember(nodes) { frameGeometryOf(nodes) }
     val fitScale = remember(nodes, canvasSize) {
         if (nodes.isEmpty() || canvasSize.width == 0) 1f
         else fitFrameViewportToWidth(nodes, canvasSize.width.toFloat(), canvasSize.height.toFloat()).scale
