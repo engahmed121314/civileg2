@@ -451,7 +451,13 @@ class ECPWallOpening : WallOpeningDesign {
         val rhoMinBeam = max(0.4 / fy, if (fy <= 240.0) 0.0015 else 0.0010)
         val rhoMinDeep = if (fy <= 240.0) 0.0030 else 0.0025
         val rhoMin = if (deep) rhoMinDeep else rhoMinBeam
-        val rho = max(qsu / fyd, rhoMin)                         // Eq.4-34 / 4-56-f
+        // 4-2-2-1-6-1 (هـ): the yield stress of the shear reinforcement is taken as not more than 420 N/mm².
+        // The flexural steel keeps the entered fy, but the stirrup ratio may not credit more than 420: at fy = 500
+        // the uncapped value made rho 19% low and the printed spacing 19% wide - the permissive direction, on the
+        // one number this page prints for shear. The minimum ratio below is the clause's own 0.4/fy and stays as it
+        // is, because a lower fy there can only add steel.
+        val fydShear = min(fy, 420.0) / GAMMA_S
+        val rho = max(qsu / fydShear, rhoMin)                    // Eq.4-34 / 4-56-f
         val innerWidth = b - 2.0 * cover
         val legs = max(2, ceil(max(innerWidth, 0.0) / 250.0).toInt() + 1)   // (ب): الأفرع لا تبعد أكثر من 250 مم
         val sCalc = legs * area(sd) / (rho * b)
