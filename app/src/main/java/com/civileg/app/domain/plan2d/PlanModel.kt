@@ -118,6 +118,24 @@ data class PlanState(
 
     fun remove(id: Int): PlanState = copy(elements = elements.filterNot { it.id == id })
 
+    /**
+     * The plan with a new grid, and only the elements that still sit on it.
+     *
+     * A smaller grid cannot hold the elements that were on the lines it no longer has, so they go. What they are is
+     * [GridChange.removedMarks], and the page says which ones: an element that disappears because the engineer retyped
+     * the bays must not vanish without a word, which is a different thing from the engineer deleting it.
+     */
+    fun withGrid(grid: GridSpec): GridChange {
+        val removed = elements.filter { !grid.contains(it.gridI, it.gridJ) }
+        return GridChange(
+            state = copy(grid = grid, elements = elements - removed.toSet()),
+            removedMarks = removed.map { markOf(it) }
+        )
+    }
+
+    /** The plan after a grid change, and the marks the change removed. */
+    data class GridChange(val state: PlanState, val removedMarks: List<String>)
+
     /** True when a footing is placed on the node (i, j). */
     fun hasFootingAt(i: Int, j: Int): Boolean =
         elements.any { it.kind == PlanElementKind.FOOTING && it.gridI == i && it.gridJ == j }

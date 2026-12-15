@@ -69,6 +69,7 @@ fun Plan2DScreen(
     val table by viewModel.table.collectAsState()
     val kind by viewModel.selectedKind.collectAsState()
     val selectedId by viewModel.selectedTypeId.collectAsState()
+    val gridNotice by viewModel.gridNotice.collectAsState()
     val context = LocalContext.current
     var exportError by remember { mutableStateOf<String?>(null) }
     val dxfFailed = stringResource(R.string.plan2d_dxf_failed)
@@ -114,6 +115,15 @@ fun Plan2DScreen(
             }
 
             GridEditor(state.grid) { viewModel.setGrid(it) }
+            // A smaller grid drops the elements on the lines it no longer has. The page says which ones: an element that
+            // disappears because he retyped the bays must not vanish without a word.
+            if (gridNotice.isNotEmpty()) {
+                Text(
+                    stringResource(R.string.plan2d_grid_removed, gridNotice.joinToString(", ")),
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
             TypeEditor(
                 onAddColumn = { viewModel.addColumnType(it) },
                 onAddFooting = { viewModel.addFootingType(it) },

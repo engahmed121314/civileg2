@@ -110,7 +110,15 @@ class Plan2DViewModel @Inject constructor(
         _selectedTypeId.value = typeId
     }
 
-    fun setGrid(grid: GridSpec) = update { it.copy(grid = grid, elements = it.elements.filter { e -> grid.contains(e.gridI, e.gridJ) }) }
+    /** Set when a grid change removed placed elements, so the page can say which ones. */
+    private val _gridNotice = MutableStateFlow<List<String>>(emptyList())
+    val gridNotice: StateFlow<List<String>> = _gridNotice.asStateFlow()
+
+    fun setGrid(grid: GridSpec) {
+        val change = _state.value.withGrid(grid)
+        _gridNotice.value = change.removedMarks
+        update { change.state }
+    }
 
     fun addColumnType(t: ColumnTypeDef) = update { it.copy(columnTypes = it.columnTypes.filterNot { x -> x.id == t.id } + t) }
 
