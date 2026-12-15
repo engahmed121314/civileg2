@@ -61,6 +61,11 @@ flat_slab        01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-
 waffle_slab      01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 post_tensioned   01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 seismic          01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
+# wind_load and concrete_mix are in the matrix with no line here, so the gate failed them with exit 6
+# before it looked at anything they produced: an undeclared page is not a page that owes nothing. Declared to
+# the same six files as every other page; what they actually produce is the next measurement, not a guess.
+wind_load        01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
+concrete_mix     01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 # frame's sheet frame is 10-solved-canvas.png, written by frame(k): this page does not go through pageCase.
 frame            01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 wall_opening     01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
