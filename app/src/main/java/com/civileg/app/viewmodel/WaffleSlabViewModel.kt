@@ -227,7 +227,7 @@ class WaffleSlabViewModel @Inject constructor(
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير فحص أعصاب بلاطة وافل",
                     titleEn = "Waffle Slab Design Report",
-                    subtitle = "Code: $codeName    Lx=${input.lx/1000.0}m x Ly=${input.ly/1000.0}m",
+                    subtitle = "Code: $codeName  •  Lx=${input.lx/1000.0}m x Ly=${input.ly/1000.0}m",
                     designType = "Waffle Slab",
                     inputs = inputsMap,
                     results = resultsMap,
