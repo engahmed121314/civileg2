@@ -503,7 +503,11 @@ class ACIStaircase : StaircaseDesign {
         val barArea = PI * barDia * barDia / 4
         val numBars = ceil(requiredArea / barArea).toInt().coerceAtLeast(5)
         val spacing = 1000.0 / numBars
-        return "Ø${barDia.toInt()} @ ${spacing.toInt()} mm c/c"
+        // The label states the count as well as the diameter and the spacing: the count this selection already
+        // computed, so a reader takes a bar off the page instead of working it out from the spacing. The parsers
+        // that read the diameter and the spacing back out split on "Ø" and " @ ", so the count in front leaves them
+        // reading the same two numbers.
+        return "$numBars Ø${barDia.toInt()} @ ${spacing.toInt()} mm"
     }
 
     /** ACI 318-14 Table 7.6.1.1 / Table 24.4.3.2: 0.0020 below fy 420, else greater of 0.0018x420/fy and 0.0014. */
@@ -525,9 +529,9 @@ class ACIStaircase : StaircaseDesign {
         for (d in listOf(10.0, 12.0, 16.0)) {
             val area = PI * d * d / 4
             val spacing = min(floor(area * 1000.0 / requiredAreaPerM / 10.0) * 10.0, floor(maxSpacing / 10.0) * 10.0)
-            if (spacing >= 100.0) return "Ø${d.toInt()} @ ${spacing.toInt()} mm c/c"
+            if (spacing >= 100.0) return "${Math.round(1000.0 / spacing).toInt()} Ø${d.toInt()} @ ${spacing.toInt()} mm"
         }
-        return "Ø16 @ 100 mm c/c"
+        return "10 Ø16 @ 100 mm"
     }
 
     private fun parseBarArea(barString: String): Double {
