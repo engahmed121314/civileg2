@@ -20,6 +20,16 @@ class StrapFootingReportVerdictTest {
 
     private val engine = CalculatorEngine(mockk(relaxed = true))
 
+    /**
+     * The clear gap this row reported before the footing cover became an input.
+     *
+     * The ECP cover default was a hardcoded 75 mm then, so the usable width inside an Ø8 stirrup was
+     * 400 - 2 x (75 + 8) = 234 mm and the design chose 9Ø20: (234 - 180) / 8 = 6.75 mm. FootingCover's
+     * ECP default is 50 mm now, so the usable width is 284 mm, the design chooses 10Ø20 and the gap is
+     * (284 - 200) / 9 = 9.33 mm. The row is refused on either number, which is what this test is about.
+     */
+    private val clearGapBeforeTheCoverBecameAnInputMm = 6.75
+
     /** 600 and 900 kN over 4.0 m, columns 350x450 and 400x500, soil 180, fcu 28, fy 420, strap beam 400 mm. */
     private fun medium(code: DesignCode = DesignCode.ECP) = engine.calculateStrapFooting(
         600.0, 900.0, 4000.0, 350.0, 450.0, 400.0, 500.0, 180.0, 28.0, 420.0, code, 20, 400.0
@@ -36,7 +46,11 @@ class StrapFootingReportVerdictTest {
         assertTrue("the area the row needs is provided, which says nothing about whether it fits", flexure.isSafe)
         // The row carries its own limit and the gap the chosen bars actually leave, so the table can be read alone.
         assertEquals(30.0, placement.limit, 1e-6)
-        assertEquals(6.75, placement.value, 0.01)
+        assertEquals(
+            "10Ø20 in a 400 mm beam at the ECP 50 mm cover leave (284 - 200) / 9 = 9.33 mm; before the " +
+                "cover became an input this row read $clearGapBeforeTheCoverBecameAnInputMm mm",
+            9.3333, placement.value, 0.01
+        )
         assertEquals("mm", placement.unit)
         assertTrue("the row carries the engine's refusal: ${placement.reason}", placement.reason.orEmpty().contains("cannot be placed in a 400 mm section"))
         assertFalse("the design is not safe over a refused row", r.isSafe)

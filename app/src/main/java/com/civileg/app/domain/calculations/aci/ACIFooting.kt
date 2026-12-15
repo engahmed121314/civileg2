@@ -133,7 +133,7 @@ class ACIFooting : FootingDesign {
         val Vu_x = q_factored * (L / 1000.0) * max(cantX - d / 1000.0, 0.0)  // kN
         val Vu_y = q_factored * (B / 1000.0) * max(cantY - d / 1000.0, 0.0)  // kN
         // One-way shear capacity: Vc = φ × 0.17√f'c × b × d (ACI 318-22.5.5.1)
-        val fc_prime = 0.8 * fcu
+        val fc_prime = fcu
         val vc_oneWay = 0.17 * sqrt(fc_prime)  // MPa
         val Vc_x = PHI_SHEAR * vc_oneWay * (L / 1000.0) * d / 1000.0 * 1000.0  // kN
         val Vc_y = PHI_SHEAR * vc_oneWay * (B / 1000.0) * d / 1000.0 * 1000.0  // kN
@@ -217,8 +217,8 @@ class ACIFooting : FootingDesign {
         // ACI 318-22: فحص قص الاختراق
         // b0 = 2(c1 + c2) + 4d (محيط الاختراق)
         val b0 = 2.0 * (columnWidth + columnDepth) + 4.0 * effectiveDepth
-        // ACI يستخدم f'c (اسطوانة) = 0.8 × fcu (مكعب)
-        val fc_prime = 0.8 * fcu
+        // f'c is the strength the user entered: under ACI the field is labelled f'c and passes straight through.
+        val fc_prime = fcu
         // ACI 22.6.5.2(b): vc = min(vc1, vc2, vc3) where vc3 = 0.083*(2+αs*d/bo)*λ*√f'c
         // αs = 40 for interior, 30 for edge, 20 for corner columns
         val alphaS = 40.0  // default interior column
@@ -270,7 +270,7 @@ class ACIFooting : FootingDesign {
         direction: FootingDirection
     ): ReinforcementResult {
         InputGuard.positive("fcu", fcu)
-        return flexurePerMeterFc(0.8 * fcu, fy, footingDepth, effectiveDepth, designMoment, direction)
+        return flexurePerMeterFc(fcu, fy, footingDepth, effectiveDepth, designMoment, direction)
     }
 
     /** Same flexure design with f'c (cylinder) entered directly: no conversion from fcu is applied. */
@@ -491,7 +491,7 @@ class ACIFooting : FootingDesign {
         val xRight = lengthM - (a2 + col2Depth / 2000.0 + dM)
         if (xRight > 0.0) vuOneWay = maxOf(vuOneWay, wLin * xRight)
 
-        val fcPrime = 0.8 * fcu
+        val fcPrime = fcu
         val vcOneWay = PHI_SHEAR * 0.17 * sqrt(fcPrime) * footingWidth * effectiveDepth / 1000.0  // kN (§22.5.5.1)
         val isOneWayShearSafe = vuOneWay <= vcOneWay
         if (!isOneWayShearSafe) {
@@ -582,12 +582,15 @@ class ACIFooting : FootingDesign {
     }
 
         override fun getMinFootingThickness(): Double = 300.0
-    override fun getMinCover(): Double = 75.0
+    /** Set by the caller when the user entered a cover; null keeps the per-code default. */
+    override var coverMm: Double? = null
+
+    override fun getMinCover(): Double = coverMm ?: FootingCover.defaultMm(DesignCode.ACI)
     override fun getPunchingShearCapacity(fcu: Double, perimeter: Double, effectiveDepth: Double): Double {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("perimeter", perimeter)
         InputGuard.positive("effectiveDepth", effectiveDepth)
-        val fc_prime = 0.8 * fcu
+        val fc_prime = fcu
         return PHI_SHEAR * 0.33 * sqrt(fc_prime) * perimeter * effectiveDepth / 1000.0
     }
 }

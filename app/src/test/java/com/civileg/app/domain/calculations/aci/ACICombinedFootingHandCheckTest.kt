@@ -9,7 +9,9 @@ import org.junit.Test
  * ACI combined footing, same hand case as the SBC twin (same ACI 318-14 basis, factor 1.4):
  *   L = 4300mm, W = 2100mm, q = 197.75 kPa, w = 581.4 kN/m, d = 515mm
  *   bottom (overhang at col1 face): M+ = +163.5 kNm -> min-governed 1200 mm2/m (Table 8.6.1.1)
- *   top (hogging at zero-shear x=2.58): M- = -509.6 kNm -> 1344.3 mm2/m
+ *   top (hogging at zero-shear x=2.58): M- = -509.6 kNm -> Rn = 509.6e6/4.3/(0.9*1000*515^2) = 1.0168 MPa
+ *     rho = (0.85*30/400)*(1-sqrt(1-2*1.0168/25.5)) = 0.0025946 -> 1336.2 mm2/m
+ *     (f'c = 30, the strength entered and used as entered; read as 0.8 x 30 = 24 it was 1344.3)
  *   COMB-6 regression guard: the sign convention was INVERTED (momentAt = -w*x^2/2 + ...),
  *   which designed the between-columns hogging peak as BOTTOM steel and the overhang
  *   sagging as TOP steel. Top demand must exceed bottom demand on this case.
@@ -26,7 +28,7 @@ class ACICombinedFootingHandCheckTest {
 
     @Test fun topExceedsBottomAndProvidedCovers() {
         assertEquals(1200.0, r.reinforcement.astRequired, 0.5)
-        assertEquals(1344.3, r.topReinforcement!!.astRequired, 2.0)
+        assertEquals(1336.2, r.topReinforcement!!.astRequired, 2.0)
         assertTrue(r.topReinforcement!!.astRequired > r.reinforcement.astRequired)
         assertTrue(r.reinforcement.astProvided >= r.reinforcement.astRequired)
         assertTrue(r.topReinforcement!!.astProvided >= r.topReinforcement!!.astRequired)

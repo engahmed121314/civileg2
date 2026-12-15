@@ -94,6 +94,13 @@ interface FootingDesign {
 
     // حدود الكود
     fun getMinFootingThickness(): Double
+
+    /**
+     * Clear cover the caller asked for, mm. Set from the user's input; null means the engine uses the
+     * one per-code default in [FootingCover]. Every footing kind and the bar schedule read cover through
+     * [getMinCover], so a design and its schedule cannot disagree.
+     */
+    var coverMm: Double?
     fun getMinCover(): Double
     fun getPunchingShearCapacity(fcu: Double, perimeter: Double, effectiveDepth: Double): Double
 }

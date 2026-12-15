@@ -15,13 +15,15 @@ import org.junit.Test
  *
  * Also: a spacing clamp at 100 mm must not silently deliver less steel than required.
  *
- * Hand calculations (fcu=25 -> f'c=20, d=415 mm, h_gross = 415+75+10 = 500 mm):
+ * Hand calculations (f'c = 25 MPa, the strength entered and used as entered, d=415 mm, h_gross = 415+75+10 = 500 mm):
  *   fy=400: rho_min = 0.0020 -> As,min = 0.0020*1000*500 = 1000 mm2/m
  *   fy=500: rho_min = max(0.0018*420/500, 0.0014) = 0.001512 -> As,min = 756 mm2/m
  *   Mu = 620 kN.m/m: Rn = 620e6/(0.9*1000*415^2) = 4.0 MPa
- *     rho = (0.85*20/400)*(1-sqrt(1-2*4.0/17)) = 0.011576 -> As = 4804 mm2/m
- *     -> 25 mm bars @ 100 mm provide 4909 mm2/m (pre-fix picked 18mm clamped at 100 -> 2545 mm2/m, isSafe=true)
- *   Mu = 900 kN.m/m: As = 7709 mm2/m > 25mm@100 can deliver -> must report unsafe.
+ *     rho = (0.85*25/400)*(1-sqrt(1-2*4.0/21.25)) = 0.011176 -> As = 4638 mm2/m
+ *     -> 25 mm bars @ 100 mm provide 4909 mm2/m (before the strength basis was stated the same entry
+ *        was read as f'c = 20 and gave 4804 mm2/m, so the required steel falls 3.5%)
+ *   Mu = 900 kN.m/m: Rn = 5.806 MPa, rho = (0.85*25/400)*(1-sqrt(1-2*5.806/21.25)) = 0.017352
+ *     -> As = 7201 mm2/m > 25mm@100 can deliver -> must report unsafe.
  */
 class SBCFootingMinSteelTest {
     private val footing = SBCFooting()
@@ -42,7 +44,7 @@ class SBCFootingMinSteelTest {
     @Test
     fun highDemandStepsUpBarDiameterInsteadOfClampingSpacing() {
         val r = footing.calculateFootingReinforcement(25.0, 400.0, 2000.0, 2000.0, 415.0, 620.0, FootingDirection.LONG)
-        assertEquals(4804.0, r.astRequired, 5.0)
+        assertEquals(4638.0, r.astRequired, 5.0)
         assertEquals(25.0, r.barDiameter, 0.01)
         assertTrue("provided ${r.astProvided} must cover required ${r.astRequired}", r.astProvided >= r.astRequired)
         assertTrue(r.isSafe)
