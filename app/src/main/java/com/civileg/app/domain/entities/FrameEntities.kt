@@ -347,6 +347,8 @@ data class FrameColumnDesign(
     val axialAssessed: Boolean = false,      // ECP Eq 4-12-a holds only for e <= max(0.05t, 20 mm)
     // What the axial row states when the check did not hold: the eccentricity against its own limit, so the card names
     // the two numbers instead of a bare verdict. 0 = the values were not derived (no axial demand, or no section).
+    // The biaxial check of Eq 6-47 with Table 6-12-c, when the minor axis is slender and both axes carry a moment.
+    val biaxial: com.civileg.app.domain.calculations.FrameColumnBiaxial.Result? = null,
     val axialEccentricityMm: Double = 0.0,
     val axialEccentricityLimitMm: Double = 0.0,
     val pmUtilization: Double = 0.0,

@@ -153,13 +153,20 @@ fun Plan2DScreen(
                     table?.elements.orEmpty().filter { !it.designConfirmed }.map { it.mark }.toSet()
                 )
             }
-            PlanCanvas(drawing, modifier = Modifier.bringIntoViewRequester(canvasIntoView), onNode = { i, j -> viewModel.tapNode(i, j) })
+            PlanCanvas(
+                drawing,
+                modifier = Modifier.bringIntoViewRequester(canvasIntoView),
+                noGridHint = stringResource(R.string.plan2d_no_grid),
+                onNode = { i, j -> viewModel.tapNode(i, j) }
+            )
             PlanLegend(drawing)
 
             table?.let { QuantitiesTable(it) }
 
             Button(
-                enabled = table?.elements?.isNotEmpty() == true,
+                // An affordance, not a rule: the builder refuses a plan with no grid and says so, and this only keeps the
+                // control from inviting a tap that cannot work. Same predicate, deciding nothing.
+                enabled = !state.grid.isEmpty && table?.elements?.isNotEmpty() == true,
                 onClick = {
                     exportError = null
                     try {
@@ -277,6 +284,8 @@ private fun num(value: String, label: String, modifier: Modifier, onChange: (Str
 private fun PlanCanvas(
     drawing: PlanDrawing.Drawing,
     modifier: Modifier = Modifier,
+    /** Said on the drawing when no grid has been entered, so an empty canvas is explained where it is seen. */
+    noGridHint: String = "",
     onNode: (Int, Int) -> Unit
 ) {
     val gridColor = MaterialTheme.colorScheme.outline
@@ -361,6 +370,15 @@ private fun PlanCanvas(
                 paint.textSize = sizePx
                 paint.textAlign = align
                 drawContext.canvas.nativeCanvas.drawText(t, x, y, paint)
+            }
+
+            // No grid: the page has nothing to draw yet. Said on the drawing itself, because an empty box is otherwise
+            // indistinguishable from a broken one, and because the grid is his to enter.
+            if (drawing.xLinesMm.isEmpty() || drawing.yLinesMm.isEmpty()) {
+                if (noGridHint.isNotEmpty()) {
+                    text(noGridHint, size.width / 2f, size.height / 2f, 13.sp.toPx(), labelArgb, android.graphics.Paint.Align.CENTER)
+                }
+                return@Canvas
             }
 
             val xs = drawing.xLinesMm

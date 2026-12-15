@@ -632,7 +632,15 @@ data class ConnectionDesignResult(
     // ECP 205 LRFD Table 9.6: the weld leg is below the minimum for the thicker part joined, so a weld
     // that small is not a permitted weld and no capacity is printed for it. 0 when the size is admissible.
     val requiredMinWeldSizeMm: Double = 0.0,
-    val weldSizeBelowMinimum: Boolean = false
+    val weldSizeBelowMinimum: Boolean = false,
+    /**
+     * Checks this connection does not include, each written as "label: reason". A capacity on its own is not a
+     * verdict: every page that prints [capacity] prints these beside it, so a partial design cannot read as a
+     * pass. Empty when every check the clause set requires actually ran.
+     */
+    val uncheckedChecks: List<String> = emptyList(),
+    /** English twin of [uncheckedChecks], same rule as [warningsEn]: one entry per entry, same order. */
+    val uncheckedChecksEn: List<String> = emptyList()
 ) : Parcelable
 
 @Parcelize
