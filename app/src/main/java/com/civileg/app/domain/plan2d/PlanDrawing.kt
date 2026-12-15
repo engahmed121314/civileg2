@@ -142,10 +142,12 @@ object PlanDrawing {
             )
         }
 
-        var minX = xs.first() - GRID_OVERHANG_MM
-        var maxX = xs.last() + GRID_OVERHANG_MM
-        var minY = ys.first() - GRID_OVERHANG_MM
-        var maxY = ys.last() + GRID_OVERHANG_MM
+        // An axis with no spans has no lines: there is nothing to hang an overhang on, so the extents start at the
+        // origin and the elements below widen them. A drawing of an empty grid is empty, not a dot at (0, 0).
+        var minX = (xs.firstOrNull() ?: 0.0) - GRID_OVERHANG_MM
+        var maxX = (xs.lastOrNull() ?: 0.0) + GRID_OVERHANG_MM
+        var minY = (ys.firstOrNull() ?: 0.0) - GRID_OVERHANG_MM
+        var maxY = (ys.lastOrNull() ?: 0.0) + GRID_OVERHANG_MM
         for (e in elements) {
             val s = e.sizeMm ?: continue
             minX = minOf(minX, e.centreXMm - s.first / 2)
@@ -161,8 +163,8 @@ object PlanDrawing {
             yLabels = ys.indices.map { (it + 1).toString() },
             xSpans = spans(xs),
             ySpans = spans(ys),
-            xOverallMm = xs.last() - xs.first(),
-            yOverallMm = ys.last() - ys.first(),
+            xOverallMm = (xs.lastOrNull() ?: 0.0) - (xs.firstOrNull() ?: 0.0),
+            yOverallMm = (ys.lastOrNull() ?: 0.0) - (ys.firstOrNull() ?: 0.0),
             elements = elements,
             legend = legend(state, columnSizes, footingSizes),
             columnsWithoutFooting = state.columnsWithoutFooting().map { state.markOf(it) },

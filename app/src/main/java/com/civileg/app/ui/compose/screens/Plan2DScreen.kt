@@ -80,6 +80,7 @@ fun Plan2DScreen(
     // Drawing a room: taps add corners to this list and the first corner closes the polygon.
     var roomMode by remember { mutableStateOf(false) }
     var corners by remember { mutableStateOf(emptyList<RoomNode>()) }
+    val gridNotice by viewModel.gridNotice.collectAsState()
     val context = LocalContext.current
     var exportError by remember { mutableStateOf<String?>(null) }
     val dxfFailed = stringResource(R.string.plan2d_dxf_failed)
@@ -125,6 +126,15 @@ fun Plan2DScreen(
             }
 
             GridEditor(state.grid) { viewModel.setGrid(it) }
+            // A smaller grid drops the elements on the lines it no longer has. The page says which ones: an element that
+            // disappears because he retyped the bays must not vanish without a word.
+            if (gridNotice.isNotEmpty()) {
+                Text(
+                    stringResource(R.string.plan2d_grid_removed, gridNotice.joinToString(", ")),
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
             StoreyEditor(
                 storeys = state.storeys,
                 activeId = state.activeStoreyId,
@@ -598,14 +608,17 @@ private fun PlanCanvas(
             val gap = 4.dp.toPx()
             val band = 14.dp.toPx()
 
-            // Grid lines, run past the outer lines as the sheet runs them, and a dot at every node.
-            for (x in xs) {
-                drawLine(gridColor, pt(x, ys.first() - PlanDrawing.GRID_OVERHANG_MM), pt(x, ys.last() + PlanDrawing.GRID_OVERHANG_MM), strokeWidth = 1f)
+            // Grid lines, run past the outer lines as the sheet runs them, and a dot at every node. An axis with no
+            // spans has no lines, and there is nothing to run past: the plan is empty, not a single node at the origin.
+            if (xs.isNotEmpty() && ys.isNotEmpty()) {
+                for (x in xs) {
+                    drawLine(gridColor, pt(x, ys.first() - PlanDrawing.GRID_OVERHANG_MM), pt(x, ys.last() + PlanDrawing.GRID_OVERHANG_MM), strokeWidth = 1f)
+                }
+                for (y in ys) {
+                    drawLine(gridColor, pt(xs.first() - PlanDrawing.GRID_OVERHANG_MM, y), pt(xs.last() + PlanDrawing.GRID_OVERHANG_MM, y), strokeWidth = 1f)
+                }
+                for (x in xs) for (y in ys) drawCircle(gridColor, 3f, pt(x, y))
             }
-            for (y in ys) {
-                drawLine(gridColor, pt(xs.first() - PlanDrawing.GRID_OVERHANG_MM, y), pt(xs.last() + PlanDrawing.GRID_OVERHANG_MM, y), strokeWidth = 1f)
-            }
-            for (x in xs) for (y in ys) drawCircle(gridColor, 3f, pt(x, y))
 
             // Rooms of the storey being drawn, under the structure so a column on a corner reads on top. The label
             // is the sheet's own, so the page and the exported drawing name the room the same way.

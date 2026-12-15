@@ -34,6 +34,11 @@ class PlanDxfBuilder(
         require(!state.grid.isEmpty) { "the plan has no grid to export" }
         val xs = state.grid.xLines
         val ys = state.grid.yLines
+        // A plan with no bay in a direction has no lines, and a drawing of it would be a sheet of nothing. The export
+        // button reports this message rather than writing a DXF that claims a grid.
+        require(xs.isNotEmpty() && ys.isNotEmpty()) {
+            "the plan has no grid: a drawing needs at least one bay in each direction"
+        }
         val ext = 1500.0
         val textH = 150.0
 

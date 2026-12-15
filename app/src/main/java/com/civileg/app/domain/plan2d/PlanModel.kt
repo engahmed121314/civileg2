@@ -138,6 +138,10 @@ data class GridSpec(
         return kotlin.math.abs(twiceArea) / 2.0 / 1_000_000.0
     }
 
+    /**
+     * The grid lines the spans describe. No spans means no lines: the single 0.0 that a naive running sum would
+     * produce is a node nobody entered, and a fabricated node becomes a column placed on a drawing.
+     */
     private fun lines(spans: List<Double>): List<Double> {
         if (spans.isEmpty()) return emptyList()
         val out = ArrayList<Double>(spans.size + 1)
@@ -193,6 +197,24 @@ data class PlanState(
     }
 
     fun remove(id: Int): PlanState = copy(elements = elements.filterNot { it.id == id })
+
+    /**
+     * The plan with a new grid, and only the elements that still sit on it.
+     *
+     * A smaller grid cannot hold the elements that were on the lines it no longer has, so they go. What they are is
+     * [GridChange.removedMarks], and the page says which ones: an element that disappears because the engineer retyped
+     * the bays must not vanish without a word, which is a different thing from the engineer deleting it.
+     */
+    fun withGrid(grid: GridSpec): GridChange {
+        val removed = elements.filter { !grid.contains(it.gridI, it.gridJ) }
+        return GridChange(
+            state = copy(grid = grid, elements = elements - removed.toSet()),
+            removedMarks = removed.map { markOf(it) }
+        )
+    }
+
+    /** The plan after a grid change, and the marks the change removed. */
+    data class GridChange(val state: PlanState, val removedMarks: List<String>)
 
     /** Adds a storey, numbered from the high-water mark so a removed storey's id is never reused. */
     fun addStorey(heightMm: Double, structuralDepthMm: Double?): PlanState {
