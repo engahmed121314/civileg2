@@ -355,12 +355,19 @@ class ECPFlatSlab : FlatSlabDesign {
         codeNotes.add(String.format(
             fsT("حمل العمود Q = %.2f x %.2f x %.2f x %.2f = %.1f kN؛ beta = %.2f (Eq 6-25)؛ Vu = Q x beta = %.1f kN", "Column load Q = %.2f x %.2f x %.2f x %.2f = %.1f kN; beta = %.2f (Eq 6-25); Vu = Q x beta = %.1f kN"),
             wu, lxM, lyM, share, q, betaM, Vu))
+        // The depth Eq 4-44 divides by is the depth of the top steel the design above chose, not the depth of a bar
+        // nobody designed. The section this engine forms carries one d for both directions, which describes the outer
+        // layer, so the bar that sets it is the X-direction top bar; the offset between the two layers (the Y bars sit
+        // a bar diameter below the X bars) is NOT modelled here, exactly as it was not modelled before, and modelling
+        // it is its own change: it would move every punching capacity in this engine by about a tenth.
+        val topBarDepthMm = dirX.colTop.diameter.toDouble() / 2.0
         val punchingResult = punchingCheck(
             vu = Vu, fcu = input.fcu, fy = input.fy,
             slabThickness = input.slabThickness, dropThickness = if (dropOk) input.dropThickness else 0.0,
             columnWidth = input.columnWidth, columnDepth = input.columnDepth,
             cover = input.clearCover, panelType = input.panelType, edgeOffsetMm = input.edgeOffsetMm,
-            longSpanMm = max(input.lx, input.ly), shortSpanMm = min(input.lx, input.ly)
+            longSpanMm = max(input.lx, input.ly), shortSpanMm = min(input.lx, input.ly),
+            topBarDepthMm = topBarDepthMm
         )
         val studsDesigned = punchingResult.needsReinforcement && punchingResult.vsProvided > 0.0
         // With studs the governing capacity is the reinforced one (Eq 4-47-a: 0.12 ls sqrt(fcu/gc) + qsup, capped at qsup-max Eq 4-47-c); the concrete-only Vc (Eq 4-46) is information.
@@ -470,14 +477,15 @@ class ECPFlatSlab : FlatSlabDesign {
         // Second critical section at d/2 outside the drop panel (slab depth only), shear reduced by the load inside it.
         var outerOk = true
         if (dropOk) {
-            val dOut = input.slabThickness - input.clearCover - ASSUMED_BAR_DIA / 2.0
+            val dOut = input.slabThickness - input.clearCover - topBarDepthMm
             val inside = (input.dropSizeX + dOut) / 1000.0 * (input.dropSizeY + dOut) / 1000.0
             val vuOut = max(0.0, (q - wu * inside * share)) * betaM
             val outer = punchingCheck(
                 vu = vuOut, fcu = input.fcu, fy = input.fy,
                 slabThickness = input.slabThickness, dropThickness = 0.0,
                 columnWidth = input.dropSizeX, columnDepth = input.dropSizeY,
-                cover = input.clearCover, panelType = input.panelType, edgeOffsetMm = input.edgeOffsetMm
+                cover = input.clearCover, panelType = input.panelType, edgeOffsetMm = input.edgeOffsetMm,
+                topBarDepthMm = topBarDepthMm
             )
             outerOk = outer.isSafe && !outer.needsReinforcement
             safetyChecks.add(SafetyCheckItem("Punching outside drop panel", outer.vu, outer.vc, "kN", outerOk))
@@ -980,7 +988,10 @@ class ECPFlatSlab : FlatSlabDesign {
         slabThickness: Double, dropThickness: Double,
         columnWidth: Double, columnDepth: Double,
         cover: Double, panelType: PanelType, edgeOffsetMm: Double?,
-        longSpanMm: Double? = null, shortSpanMm: Double? = null
+        longSpanMm: Double? = null, shortSpanMm: Double? = null,
+        /** Distance from the cover datum to the centroid of the top bar that crosses this section, mm. The default is
+         *  the phi12 the engine used to assume, for a caller that has no design to read the bar from. */
+        topBarDepthMm: Double = ASSUMED_BAR_DIA / 2.0
     ): FlatSlabDesign.PunchingShearResult {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -989,7 +1000,9 @@ class ECPFlatSlab : FlatSlabDesign {
         InputGuard.positive("columnDepth", columnDepth)
 
         val h = slabThickness + max(dropThickness, 0.0)
-        val d = h - cover - ASSUMED_BAR_DIA / 2.0
+        // d to the bar that is actually there. A phi16 top bar is 8 mm below the cover datum, not the 6 mm of the
+        // assumed phi12, and Eq 4-44/4-46 put that depth into both bo and vc.
+        val d = h - cover - topBarDepthMm
         // Critical section at d/2 from the loaded area (Fig 4-13). A side that runs out to a free edge stops d/2
         // from the column face, so it enters as c + d/2; only a side that passes right round the column carries
         // the full c + d. Interior: bo = 2 (c1 + d) + 2 (c2 + d). Edge, with the free edge taken perpendicular to
