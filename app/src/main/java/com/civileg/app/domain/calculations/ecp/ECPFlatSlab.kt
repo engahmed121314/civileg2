@@ -342,7 +342,7 @@ class ECPFlatSlab : FlatSlabDesign {
         val interiorColumnMoment = 0.90 * colNegIntX
         val exteriorColumnMoment = 0.50 * colNegExtX
         codeNotes.add(String.format(
-            fsT("عزوم الأعمدة (6-2-5-5 البند هـ، جدول 6-5): العمود الداخلي 90%% = %.1f kN.m والعمود الخارجي 50%% = %.1f kN.m من العزم السالب في شريحة العمود. وتوزيع هذا العزم بين العمودين العلوي والسفلي بنسب حسب كزازتهما غير محسوب هنا لأن البند لا يذكر قاعدة لهذا التوزيع",
+            fsT("عزوم الأعمدة (\u200e6-2-5-5\u200e البند هـ، جدول \u200e6-5\u200e): العمود الداخلي 90%% = %.1f kN.m والعمود الخارجي 50%% = %.1f kN.m من العزم السالب في شريحة العمود. وتوزيع هذا العزم بين العمودين العلوي والسفلي بنسب حسب كزازتهما غير محسوب هنا لأن البند لا يذكر قاعدة لهذا التوزيع",
                 "Column moments (6-2-5-5 item هـ, Table 6-5): the interior column takes 90%% = %.1f kN.m and the exterior column 50%% = %.1f kN.m of the column-strip negative moment. The division of that moment between the upper and lower columns in proportion to their stiffness is not computed here, because the clause gives no rule for it"),
             interiorColumnMoment, exteriorColumnMoment))
         val midPosX = dirX.mP; val midNegExtX = dirX.mNE; val midNegIntX = dirX.mNI
