@@ -36,6 +36,9 @@ object SheetGlyphs {
                 ch in '\u06F0'..'\u06F9' -> ('0'.code + (ch.code - 0x06F0)).toChar()
                 ch == '\u066B' -> '.'
                 ch == '\u066C' -> ','
+                // The separator the report subtitles use. WinAnsi has no bullet, so it prints as the middle dot
+                // rather than becoming a '?' - which is what every subtitle header printed until this line existed.
+                ch == '\u2022' -> '\u00B7'
                 ch == '\n' || ch == '\t' -> ch
                 ch.code in 0x20..0x7E -> ch
                 ch.code in 0xA0..0xFF -> ch
