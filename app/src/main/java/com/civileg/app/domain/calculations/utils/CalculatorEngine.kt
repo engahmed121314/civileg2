@@ -914,7 +914,16 @@ class CalculatorEngine @Inject constructor(
         val axialRatio = if (axialCapacity > 0) Pu / axialCapacity else 0.0
         val flexRatio = if (flexuralCapacity > 0) Mu / flexuralCapacity else 0.0
         val shearRatio = if (shearCapacity > 0) Vu / shearCapacity else 0.0
-        val utilization = max(axialRatio, max(flexRatio, shearRatio))
+        // Axial force and moment together are judged by the interaction equation, not by the larger of
+        // the two independent ratios: 0.60 axial + 0.60 flexure passes on max() and fails AISC H1-1a.
+        // The ACI and SBC paths already reach their engines' checkCombinedLoading for this case.
+        val combined = if (Pu > 0.0 && Mu > 0.0) {
+            engine.checkColumnCombined(Pu, Mu, 0.0, props, ecpGrade, 1.0, Lmm, Lbmm)
+        } else {
+            null
+        }
+        val utilization = combined?.flexuralCheck?.utilizationRatio
+            ?: max(axialRatio, max(flexRatio, shearRatio))
 
         warnings.addAll(beam.warnings)
         warnings.addAll(compression.warnings)
@@ -922,7 +931,14 @@ class CalculatorEngine @Inject constructor(
         warningsEn.addAll(compression.warningsEn.orEmpty())
         codeNotes.addAll(beam.codeNotes)
         codeNotes.addAll(compression.codeNotes)
-        codeNotes.add("ECP 205 — utilization = max(axial, flexure, shear) = ${"%.3f".format(utilization)}")
+        if (combined != null) {
+            warnings.addAll(combined.warnings)
+            warningsEn.addAll(combined.warningsEn.orEmpty())
+            codeNotes.addAll(combined.codeNotes)
+            codeNotes.add("ECP 205 — utilization = the AISC H1 interaction = ${"%.3f".format(utilization)}")
+        } else {
+            codeNotes.add("ECP 205 — utilization = max(axial, flexure, shear) = ${"%.3f".format(utilization)}")
+        }
 
         val bucklingCheck = if (memberType == SteelMemberType.COLUMN || Pu > 0) BucklingCheckResult(
             slendernessRatio = compression.slendernessRatio,
@@ -939,7 +955,7 @@ class CalculatorEngine @Inject constructor(
             flexuralCapacity = flexuralCapacity,
             shearCapacity = shearCapacity,
             utilizationRatio = utilization,
-            isSafe = utilization <= 1.0 && beam.isSafe && compression.isSafe,
+            isSafe = (combined?.isSafe ?: (utilization <= 1.0)) && beam.isSafe && compression.isSafe,
             connectionDesign = autoDesignMemberConnection(
                 code = DesignCode.ECP,
                 appliedForce = memberEndForce(Pu, Mu, Vu, section.depth),
