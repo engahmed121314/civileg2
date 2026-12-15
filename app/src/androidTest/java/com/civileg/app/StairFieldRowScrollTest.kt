@@ -1,6 +1,7 @@
 package com.civileg.app
 
 import android.content.res.Configuration
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -142,13 +143,26 @@ class StairFieldRowScrollTest {
         val codeText = codeNode?.config?.getOrNull(SemanticsProperties.Text)?.joinToString(" | ") { it.text }
         val codeGap = codeBounds?.let { abs(it.top - anchor) } ?: Float.MAX_VALUE
         val codeHeight = codeBounds?.let { it.bottom - it.top } ?: 0f
+        // Walk the matched node's ancestors and name each one, so a run says where the text lives instead of leaving it
+        // to be guessed from a height. Nothing on the page changes; this only describes the tree the test already holds.
+        fun describe(node: SemanticsNode?, depth: Int = 0): String {
+            if (node == null || depth > 6) return ""
+            val tag = node.config.getOrNull(SemanticsProperties.TestTag)
+            val role = node.config.getOrNull(SemanticsProperties.Role)
+            val text = node.config.getOrNull(SemanticsProperties.Text)?.joinToString("|") { it.text }
+            val b = node.boundsInRoot
+            val me = "  " + "  ".repeat(depth) + "#$depth tag=$tag role=$role text=\"$text\" " +
+                "top=${b.top / density}dp bottom=${b.bottom / density}dp"
+            return me + "\n" + describe(node.parent, depth + 1)
+        }
         val report = "anchor y=${anchor / density}dp (viewport top=${viewport.top / density}dp, " +
             "bottom=${viewport.bottom / density}dp); " +
             "beam width field top=${fieldBounds.top / density}dp bottom=${fieldBounds.bottom / density}dp " +
             "(${fieldGap / density}dp from the anchor); " +
             "\"Design Code\" matches=${codeNodes.size} " +
             "top=${codeBounds?.let { it.top / density }}dp bottom=${codeBounds?.let { it.bottom / density }}dp " +
-            "text=\"$codeText\" (${codeGap / density}dp from the anchor, ${codeHeight / density}dp tall)"
+            "text=\"$codeText\" (${codeGap / density}dp from the anchor, ${codeHeight / density}dp tall)\n" +
+            "matched node ancestry:\n" + describe(codeNode)
         assertTrue(
             "a rejected beam width must not leave the design-code row at the page's anchor: the page scrolled by a " +
                 "stale item position instead of by the row that owns the rejected field. $report",
