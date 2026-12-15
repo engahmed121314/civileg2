@@ -37,6 +37,16 @@ class PlanQuantities(private val engine: CalculatorEngine) {
 
     data class DiameterRow(val diameterMm: Int, val barCount: Int, val lengthM: Double, val weightKg: Double)
 
+    /** One room on a storey: its number there, its type and its area from the grid. */
+    data class RoomRow(val index: Int, val type: RoomType, val areaM2: Double)
+
+    /**
+     * The rooms of one storey, with the two figures a later price needs: the storey's total area and how many of
+     * its rooms are bathrooms. Only storeys that exist appear here, so an area is never totalled without the
+     * storey it belongs to.
+     */
+    data class StoreyAreas(val storeyId: Int, val areaM2: Double, val bathrooms: Int, val rooms: List<RoomRow>)
+
     data class TypeFailure(val typeName: String, val reason: String)
 
     data class PlanQuantityTable(
@@ -47,6 +57,8 @@ class PlanQuantities(private val engine: CalculatorEngine) {
         val totalFormworkM2: Double,
         val totalBbsSteelKg: Double,
         val failures: List<TypeFailure>,
+        /** The areas of every storey that exists, in storey order. Empty when the plan has no storey. */
+        val storeys: List<StoreyAreas> = emptyList(),
         /**
          * Set when nothing about the columns could be computed at all, with the reason. Null when the plan has
          * no columns or when they were computed.
@@ -177,6 +189,15 @@ class PlanQuantities(private val engine: CalculatorEngine) {
             totalBbsSteelKg = rows.sumOf { it.bbsSteelKg },
             failures = failures.distinct(),
             blockedReason = blocked,
+            storeys = state.storeys.map { st ->
+                val rooms = st.rooms.mapIndexed { i, r -> RoomRow(i + 1, r.type, state.grid.roomAreaM2(r)) }
+                StoreyAreas(
+                    storeyId = st.id,
+                    areaM2 = rooms.sumOf { it.areaM2 },
+                    bathrooms = rooms.count { it.type == RoomType.BATHROOM },
+                    rooms = rooms
+                )
+            },
             // One entry per type, whichever of its clear heights was designed last.
             columnSizes = colCache.mapNotNull { (k, v) -> v.getOrNull()?.let { k.first to (it.width to it.depth) } }
                 .toMap(),

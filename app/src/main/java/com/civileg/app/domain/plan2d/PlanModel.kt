@@ -37,11 +37,39 @@ data class ColumnTypeDef(
 data class Storey(
     val id: Int,
     val heightMm: Double,
-    val structuralDepthMm: Double? = null
+    val structuralDepthMm: Double? = null,
+    /** The rooms drawn on this storey, in the order they were drawn. A room belongs to one storey. */
+    val rooms: List<Room> = emptyList()
 ) {
     /** Floor to floor minus the structural depth, or null when the depth is missing or leaves nothing clear. */
     val clearHeightMm: Double? get() = structuralDepthMm?.let { heightMm - it }?.takeIf { it > 0.0 }
+
+    /** Adds a room, numbered after the highest one on this storey. */
+    fun addRoom(type: RoomType, corners: List<RoomNode>): Storey {
+        val id = (rooms.maxOfOrNull { it.id } ?: 0) + 1
+        return copy(rooms = rooms + Room(id, type, corners))
+    }
+
+    fun removeRoom(id: Int): Storey = copy(rooms = rooms.filterNot { it.id == id })
 }
+
+/**
+ * The room types a plan carries. A bathroom is one of them, not a separate idea: counting the bathrooms on a
+ * storey is counting the rooms of this type.
+ */
+enum class RoomType { BEDROOM, LIVING, KITCHEN, BATHROOM, CORRIDOR, BALCONY, STORAGE, OTHER }
+
+/**
+ * A room's corner: a node on the grid.
+ *
+ * Rooms are drawn on the axes the engineer entered, so an area is exact from his spans and a room edge can
+ * never float in the middle of a bay with a position nobody typed. A partition that needs its own line gets a
+ * span of its own.
+ */
+data class RoomNode(val i: Int, val j: Int)
+
+/** A room: its type and the corners it is closed through. The area comes from the grid, never from a stored number. */
+data class Room(val id: Int, val type: RoomType, val corners: List<RoomNode>)
 
 data class FootingTypeDef(
     val id: String,
@@ -91,6 +119,24 @@ data class GridSpec(
     val isEmpty: Boolean get() = xSpansMm.isEmpty() || ySpansMm.isEmpty()
 
     fun contains(i: Int, j: Int): Boolean = i in xLines.indices && j in yLines.indices
+
+    /**
+     * The area of a room in m2, by the shoelace formula over the grid lines its corners sit on.
+     *
+     * Zero when the room is not a closed polygon of three or more corners or when a corner is not on the grid:
+     * there is no area to report for a shape that is not on his axes, and a made-up one would be worse.
+     */
+    fun roomAreaM2(room: Room): Double {
+        if (room.corners.size < 3) return 0.0
+        var twiceArea = 0.0
+        for (k in room.corners.indices) {
+            val a = room.corners[k]
+            val b = room.corners[(k + 1) % room.corners.size]
+            if (!contains(a.i, a.j) || !contains(b.i, b.j)) return 0.0
+            twiceArea += xLines[a.i] * yLines[b.j] - xLines[b.i] * yLines[a.j]
+        }
+        return kotlin.math.abs(twiceArea) / 2.0 / 1_000_000.0
+    }
 
     private fun lines(spans: List<Double>): List<Double> {
         if (spans.isEmpty()) return emptyList()
@@ -170,6 +216,44 @@ data class PlanState(
     fun selectStorey(id: Int): PlanState = if (storeys.any { it.id == id }) copy(activeStoreyId = id) else this
 
     fun storey(id: Int?): Storey? = storeys.firstOrNull { it.id == id }
+
+    /** The rooms of the storey the plan is drawn for. */
+    val rooms: List<Room> get() = storey(activeStoreyId)?.rooms.orEmpty()
+
+    /**
+     * The rooms whose every corner still sits on the grid.
+     *
+     * A grid the engineer retypes can leave a room with a corner on a line that no longer exists. Such a room is
+     * not drawn and its area is not claimed, because a corner off the axes has no position to draw at and an
+     * area for it would be a guess. The room is kept, not deleted: the page reports it rather than losing it.
+     */
+    val roomsOnGrid: List<Room> get() = rooms.filter { r -> r.corners.all { grid.contains(it.i, it.j) } }
+
+    /** The rooms of the active storey whose corners no longer sit on the grid, so the page can say so. */
+    val roomsOffGrid: List<Room> get() = rooms - roomsOnGrid.toSet()
+
+    /**
+     * Adds a room to the active storey.
+     *
+     * Refused, returning this unchanged, when there is no active storey, when fewer than three corners are
+     * given, when two corners are the same node, or when a corner is not on the grid: a room whose area would
+     * be a guess is not added at all.
+     */
+    fun addRoom(type: RoomType, corners: List<RoomNode>): PlanState {
+        val active = storey(activeStoreyId) ?: return this
+        if (corners.size < 3) return this
+        if (corners.map { it.i to it.j }.toSet().size != corners.size) return this
+        if (corners.any { !grid.contains(it.i, it.j) }) return this
+        return copy(storeys = storeys.map { if (it.id == active.id) it.addRoom(type, corners) else it })
+    }
+
+    fun removeRoom(id: Int): PlanState {
+        val active = storey(activeStoreyId) ?: return this
+        return copy(storeys = storeys.map { if (it.id == active.id) it.removeRoom(id) else it })
+    }
+
+    /** The room's area in m2, computed from the grid rather than stored. */
+    fun roomAreaM2(room: Room): Double = grid.roomAreaM2(room)
 
     /** The building's height: the sum of the storey heights, because a column runs through every storey. */
     val totalHeightMm: Double get() = storeys.sumOf { it.heightMm }

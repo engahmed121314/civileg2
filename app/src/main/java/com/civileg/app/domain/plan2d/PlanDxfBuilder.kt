@@ -65,6 +65,23 @@ class PlanDxfBuilder(
             exporter.addDimensionV(ys.first(), ys.last(), xs.first() - ext - 1500.0, fmt(ys.last() - ys.first()), "DIMS", offset = 500.0)
         }
 
+        // Rooms of the storey this sheet is drawn for, under the structure so a column on a corner reads on top.
+        // A room whose corner no longer sits on the grid is not drawn and gets no area: there is no position for it.
+        state.roomsOnGrid.forEachIndexed { i, room ->
+            val pts = room.corners.map { xs[it.i] to ys[it.j] }
+            if (pts.size < 3) return@forEachIndexed
+            exporter.addPolyline(pts, "ROOMS", closed = true)
+            val area = state.roomAreaM2(room)
+            val cx = pts.sumOf { it.first } / pts.size
+            val cy = pts.sumOf { it.second } / pts.size
+            exporter.addText(cx, cy, PlanDrawing.roomLabel(i, room, area), textH * 0.8, "TEXT")
+        }
+        val offGridRooms = state.roomsOffGrid.size
+        if (offGridRooms > 0) {
+            exporter.addText(xs.first(), ys.first() - ext - 1500.0,
+                "$offGridRooms ROOM(S) NOT DRAWN: A CORNER IS NO LONGER ON THE GRID.", textH * 0.8, "TEXT")
+        }
+
         // Footings first so column outlines draw over them
         for (e in state.elements.filter { it.kind == PlanElementKind.FOOTING }) {
             val cx = xs[e.gridI]; val cy = ys[e.gridJ]
