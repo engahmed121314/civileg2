@@ -464,9 +464,16 @@ class SBCFooting : FootingDesign {
         val footingLength = 2.0 * maxOf(xResultant + s1, (distanceBetweenColumns - xResultant) + s2)
 
         // Width from service bearing (the old unlabelled 1.1 self-weight allowance is dropped,
-        // matching the ACI engine; rounding to 50mm up partly compensates)
+        // matching the ACI engine; rounding to 50mm up partly compensates), floored by the column and its critical section
         val requiredArea = totalWorkingLoad / soilBearingCapacity
-        val footingWidth = ceil((requiredArea * 1e6) / footingLength / 50.0) * 50.0
+        val effectiveDepth = footingDepth - getMinCover() - 10.0
+        val bearingWidth = ceil((requiredArea * 1e6) / footingLength / 50.0) * 50.0
+        // The bearing area is not the only thing that sets the width: the punching critical section sits d/2 from the
+        // column face (SBC 304-CR-2018 22.6.4.1), so a width below column + d leaves that section outside the footing,
+        // clipped by both side edges - a case this engine does not assess. See CombinedFootingPlanWidth.
+        val planWidth = CombinedFootingPlanWidth.size(bearingWidth, maxOf(columnWidth, col2Width), effectiveDepth)
+        val footingWidth = planWidth.widthMm
+        if (planWidth.governedByColumnPlusDepth) warnings.add(planWidth.note())
 
         val actualArea = footingLength * footingWidth / 1e6
         val soilPressure = totalWorkingLoad / actualArea
@@ -478,7 +485,6 @@ class SBCFooting : FootingDesign {
         // zero-shear point carries TOP steel (SBC-COMB-2: the old q*(L/2)^2/8 had no
         // statics basis, returned no top steel at all, and one-way shear was measured
         // from midspan instead of d from the column faces).
-        val effectiveDepth = footingDepth - getMinCover() - 10.0
         val qu = (axialLoad1 + axialLoad2) / actualArea
         val wLin = qu * footingWidth / 1000.0            // kN/m along the length
         val a1 = (footingLength / 2.0 - xResultant) / 1000.0   // m, col1 center from left edge

@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.calculations.ColumnPosition
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.domain.calculations.base.CombinedFootingPlanWidth
 import com.civileg.app.domain.calculations.utils.CombinedTopBar
 import kotlin.math.*
 
@@ -192,9 +193,16 @@ class ECPCombinedFooting {
         val lengthM = max(sqrt(areaRequired * 2.5), minLength)  // L/B ~ 2.5
         val length = ceil(lengthM * 20.0) / 20.0  // Round up to 50 mm
 
-        // Width from area requirement
+        // Width from the bearing area, floored by the column and its punching critical section (CombinedFootingPlanWidth)
         val widthM = areaRequired / length
-        val width = ceil(widthM * 20.0) / 20.0  // Round up to 50 mm
+        val bearingWidthM = ceil(widthM * 20.0) / 20.0  // Round up to 50 mm
+        val effectiveDepth = footingThickness - MIN_COVER - 10.0  // mm (cover + half bar)
+        // The bearing area is not the only thing that sets the width: the critical section for punching sits d/2 from the
+        // column face (ECP 203-2025 4-46), so a width below column + d leaves that section outside the footing, clipped
+        // by both side edges - a case this engine does not assess. See CombinedFootingPlanWidth.
+        val planWidth = CombinedFootingPlanWidth.size(bearingWidthM * 1000.0, max(col1Width, col2Width), effectiveDepth)
+        val width = planWidth.widthMm / 1000.0
+        if (planWidth.governedByColumnPlusDepth) warnings.add(planWidth.note())
 
         // Verify actual area
         val actualArea = length * width
@@ -207,7 +215,7 @@ class ECPCombinedFooting {
         val col2X = col1X + Lcol                      // m, left edge to col2 centre
 
         // ==================== 6. Effective Depth ====================
-        val effectiveDepth = footingThickness - MIN_COVER - 10.0  // mm (cover + half bar)
+        // effectiveDepth is set beside the width it sizes (step 5): the same d decides both.
         val d = effectiveDepth
 
         // ==================== 7. Soil Pressure (Ultimate Level) ====================
