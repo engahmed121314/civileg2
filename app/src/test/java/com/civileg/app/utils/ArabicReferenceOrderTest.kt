@@ -171,7 +171,8 @@ class ArabicReferenceOrderTest {
             "src/main/java/com/civileg/app/domain/calculations/beam/BeamNoteArabic.kt",
             "src/main/java/com/civileg/app/domain/calculations/shearwall/ShearWallNoteArabic.kt",
             "src/main/java/com/civileg/app/domain/calculations/ecp/ECPStoreyDrift.kt",
-            "src/main/java/com/civileg/app/domain/calculations/ecp/ECPFlatSlab.kt"
+            "src/main/java/com/civileg/app/domain/calculations/ecp/ECPFlatSlab.kt",
+            "src/main/java/com/civileg/app/domain/calculations/wallopenings/ECPWallOpening.kt"
         )
         val ARABIC = Regex("[\\u0600-\\u06FF]")
         val REFERENCE = Regex("\\d+(?:-\\d+)+(?:-[A-Za-z])?")
