@@ -157,14 +157,25 @@ fun StairScreen(
     // Shared field-anchored validation (see ui/compose/validation). No silent defaults.
     val form = rememberFormValidationState()
     val listState = rememberLazyListState()
-    // LazyColumn item index that holds each field (fields share rows).
-    val fieldItemIndex = mapOf(
-        "span" to 2, "riser" to 2, "tread" to 3, "deadLoad" to 3,
-        "liveLoad" to 4, "fcu" to 4, "fy" to 5, "stairWidth" to 5,
-        "landingLength" to 6, "landingWidth" to 6, "landingThickness" to 6,
-        "botDia" to 7, "botSp" to 7, "topDia" to 8, "topSp" to 8,
-        "beamW" to 8, "beamH" to 8, "beamCover" to 8, "stirDia" to 8, "stirSp" to 8, "beamSpan" to 8,
-        "cageH" to 8, "cageL" to 8, "cageSp" to 8, "cageDia" to 8, "stepDia" to 8, "stepSp" to 8
+    // The row that owns each field, by the row's own key. This was a map of item positions, and every conditional
+    // block on the page was outside it: the support, landing, manual-steel, beam and cage fields all live in one item,
+    // and the map sent the top bars and every beam field to the design-code row below them. A key cannot drift when a
+    // row or a conditional block is added, because it names the row instead of counting to it.
+    val fieldRowKey = mapOf(
+        "span" to "stair_dimensions_row", "riser" to "stair_dimensions_row",
+        "tread" to "stair_geometry", "deadLoad" to "stair_geometry",
+        "liveLoad" to "stair_loads", "fcu" to "stair_loads",
+        "fy" to "stair_materials", "stairWidth" to "stair_materials",
+        "landingLength" to "stair_support_and_steel", "landingWidth" to "stair_support_and_steel",
+        "landingThickness" to "stair_support_and_steel",
+        "botDia" to "stair_support_and_steel", "botSp" to "stair_support_and_steel",
+        "topDia" to "stair_support_and_steel", "topSp" to "stair_support_and_steel",
+        "beamW" to "stair_support_and_steel", "beamH" to "stair_support_and_steel",
+        "beamCover" to "stair_support_and_steel", "stirDia" to "stair_support_and_steel",
+        "stirSp" to "stair_support_and_steel", "beamSpan" to "stair_support_and_steel",
+        "cageH" to "stair_support_and_steel", "cageL" to "stair_support_and_steel",
+        "cageSp" to "stair_support_and_steel", "cageDia" to "stair_support_and_steel",
+        "stepDia" to "stair_support_and_steel", "stepSp" to "stair_support_and_steel"
     )
     // Any input change makes the shown result stale: drop it and that field's old error.
     fun touch(id: String) {
@@ -196,9 +207,9 @@ fun StairScreen(
                 .padding(horizontal = MaterialTheme.dimens.screenHorizontalPadding),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            item { SectionHeader(stringResource(R.string.stair_dimensions), R.drawable.ic_stairs) }
+            item(key = "stair_header") { SectionHeader(stringResource(R.string.stair_dimensions), R.drawable.ic_stairs) }
 
-            item {
+            item(key = "stair_type") {
                 ExposedDropdownMenuBox(
                     expanded = expandedType,
                     onExpandedChange = { expandedType = !expandedType },
@@ -240,35 +251,35 @@ fun StairScreen(
                 }
             }
 
-            item {
+            item(key = "stair_dimensions_row") {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     ValidatedNumberField(form, "span", span, stringResource(R.string.stair_horizontal_length), { span = it; touch("span") }, Modifier.weight(1f))
                     ValidatedNumberField(form, "riser", riser, stringResource(R.string.stair_riser), { riser = it; touch("riser") }, Modifier.weight(1f))
                 }
             }
 
-            item {
+            item(key = "stair_geometry") {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     ValidatedNumberField(form, "tread", tread, stringResource(R.string.stair_tread_mm), { tread = it; touch("tread") }, Modifier.weight(1f))
                     ValidatedNumberField(form, "deadLoad", deadLoad, stringResource(R.string.stair_dead_load_kn_m2), { deadLoad = it; touch("deadLoad") }, Modifier.weight(1f))
                 }
             }
 
-            item {
+            item(key = "stair_loads") {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     ValidatedNumberField(form, "liveLoad", liveLoad, stringResource(R.string.stair_live_load_kn_m2), { liveLoad = it; touch("liveLoad") }, Modifier.weight(1f))
                     ValidatedNumberField(form, "fcu", fcu, stringResource(R.string.stair_fcu_mpa), { fcu = it; touch("fcu") }, Modifier.weight(1f))
                 }
             }
 
-            item {
+            item(key = "stair_materials") {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     ValidatedNumberField(form, "fy", fy, stringResource(R.string.stair_fy_mpa), { fy = it; touch("fy") }, Modifier.weight(1f))
                     ValidatedNumberField(form, "stairWidth", stairWidth, stringResource(R.string.st_width), { stairWidth = it; touch("stairWidth") }, Modifier.weight(1f))
                 }
             }
 
-            item {
+            item(key = "stair_support_and_steel") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     val stepModel = selectedType == CalculatorEngine.StairType.CANTILEVER ||
                         selectedType == CalculatorEngine.StairType.SPIRAL
@@ -351,7 +362,7 @@ fun StairScreen(
                 }
             }
 
-            item {
+            item(key = "stair_code") {
                 DesignCodeSelectorRow(
                     selectedCode = selectedCode,
                     onCodeSelected = {
@@ -423,7 +434,7 @@ fun StairScreen(
                         if (!checked.isValid) {
                             scope.launch {
                                 form.focusFirstInvalid(checked) { id ->
-                                    fieldItemIndex[id]?.let { listState.scrollItemToCenter(it) }
+                                    fieldRowKey[id]?.let { listState.scrollItemToCenter(it) }
                                 }
                             }
                             return@AppButton

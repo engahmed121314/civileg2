@@ -1,0 +1,120 @@
+package com.civileg.app
+
+import android.content.res.Configuration
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextReplacement
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import java.util.Locale
+import kotlin.math.abs
+
+/**
+ * The stair page sends a rejected field to the row that owns it.
+ *
+ * The page held a map of item positions and every conditional block was outside it: the support, landing, manual-steel,
+ * beam and cage fields all live in one item, and the map sent the top bars and every beam field to the design-code row
+ * below them. A rejected beam width therefore scrolled the page to the code chips while the message named the beam
+ * width.
+ *
+ * The field cannot be the row at the anchor on this page: it lives deep inside a tall item, so the item's top is what
+ * reaches the anchor and the field sits well below it. What must hold instead is that the design-code row - the row the
+ * stale position pointed at - is not the row at the anchor, and that the rejected field is on screen at all.
+ *
+ * The tolerance is the design-code row's own height, measured from the row itself, rather than a distance picked for
+ * the viewport: `scrollItemToCenter` puts the anchored row's top exactly at the anchor, so a row at the anchor measures
+ * zero and any row that is not there measures at least its own height away. The second clause says the same thing in
+ * the direction that matters - the rejected field's row has to be the nearer of the two - so a layout where the code
+ * row sat closer to the anchor than the field would fail rather than pass on the first clause alone. A row that is not
+ * on screen at all is not at the anchor either, and that case is named rather than left to the comparison.
+ *
+ * Margins on the fixed page, from the row contents rather than from a guess: the anchored item always draws the support
+ * title and its chips, the manual-steel toggle, the beam toggle, and the cage and step fields - about 580dp with the
+ * beam card open, which this case opens - so the code row below it measures roughly 596dp from the anchor against a
+ * code row about 60dp tall. On the old code the code row is the anchored row and measures zero. There is no reachable
+ * layout between the two, and if one were ever built the assertion fails on the fixed page rather than passing: the
+ * exact-boundary case is a loud red, not a silent green.
+ */
+class StairFieldRowScrollTest {
+
+    @get:Rule
+    val rule = createAndroidComposeRule<MainActivity>()
+
+    private val ctx get() = InstrumentationRegistry.getInstrumentation().targetContext
+
+    private fun ar(id: Int): String {
+        val c = Configuration(ctx.resources.configuration)
+        c.setLocale(Locale("ar"))
+        return ctx.createConfigurationContext(c).getString(id)
+    }
+
+    private fun scrollable() = rule.onAllNodes(hasScrollAction())[0]
+
+    private fun scrollTo(m: SemanticsMatcher) {
+        rule.waitUntil(20_000) { runCatching { scrollable().performScrollToNode(m); true }.getOrDefault(false) }
+        rule.waitForIdle()
+    }
+
+    private fun displayed(matcher: SemanticsMatcher): Boolean =
+        runCatching { rule.onNode(matcher).assertIsDisplayed(); true }.getOrDefault(false)
+
+    @Test
+    fun aRejectedBeamWidthDoesNotLandThePageOnTheDesignCodeRow() {
+        rule.onNodeWithText(ar(R.string.nav_design_hub)).performClick()
+        rule.waitForIdle()
+        scrollTo(hasText(ar(R.string.home_stair)))
+        rule.onNodeWithText(ar(R.string.home_stair)).performClick()
+        rule.waitForIdle()
+
+        // The beam fields only exist once the page is told the stair is carried on beams, and only then is a beam
+        // width validated at all: the row that owns the field is created by this press.
+        scrollTo(hasText(ar(R.string.st_beam_supported)))
+        rule.onNodeWithText(ar(R.string.st_beam_supported)).performClick()
+        rule.waitForIdle()
+
+        val field = hasTestTag("field_beamW")
+        scrollTo(field)
+        rule.onNodeWithTag("field_beamW").performTextReplacement("0")
+        rule.waitForIdle()
+        scrollTo(hasText(ar(R.string.stair_design_now)))
+        assertTrue(
+            "the beam width was still on screen after scrolling to the Design button, so the scroll under test would " +
+                "have nothing to do and a green result would prove nothing",
+            !displayed(field)
+        )
+
+        rule.onNodeWithText(ar(R.string.stair_design_now)).performClick()
+        rule.waitUntil(20_000) { displayed(field) }
+        rule.waitForIdle()
+
+        val viewport = scrollable().fetchSemanticsNode().boundsInRoot
+        val anchor = viewport.top + viewport.height / 3f
+        val density = ctx.resources.displayMetrics.density
+        assertTrue("the rejected beam width is not on screen after Design", displayed(field))
+        val fieldBounds = rule.onNodeWithTag("field_beamW").fetchSemanticsNode().boundsInRoot
+        // The design-code row is the row the position map sent the page to. Its own height is the tolerance: a row at
+        // the anchor measures zero from it, and a row that is not there measures at least its own height. Nothing here
+        // depends on how tall the viewport is.
+        val fieldGap = abs(fieldBounds.top - anchor)
+        val code = runCatching { rule.onNodeWithText(ar(R.string.sw_design_code)).fetchSemanticsNode().boundsInRoot }.getOrNull()
+        val codeGap = code?.let { abs(it.top - anchor) } ?: Float.MAX_VALUE
+        val codeHeight = code?.let { it.bottom - it.top } ?: 0f
+        assertTrue(
+            "a rejected beam width must not leave the design-code row at the page's anchor: the page scrolled by a " +
+                "stale item position instead of by the row that owns the rejected field. The beam width sits " +
+                "${(fieldGap / density).toInt()}dp from the anchor, the design-code row ${(codeGap / density).toInt()}dp, " +
+                "and the code row is ${(codeHeight / density).toInt()}dp tall.",
+            codeGap > codeHeight && fieldGap < codeGap
+        )
+    }
+}
