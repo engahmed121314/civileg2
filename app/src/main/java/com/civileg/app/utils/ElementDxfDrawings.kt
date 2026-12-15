@@ -1,5 +1,6 @@
 package com.civileg.app.utils
 
+import com.civileg.app.domain.calculations.base.TankSheetBarCount
 import com.civileg.app.domain.calculations.base.TankSheetBarNotes
 import com.civileg.app.domain.calculations.column.ColumnBarPlacement
 import com.civileg.app.domain.drawing.SheetPaper
@@ -2181,7 +2182,7 @@ object ElementDxfDrawings {
     }
 
     /** Bars of one retaining wall / tank element per metre run: diameter in mm and number of bars per metre (the calc's own bar selection). */
-    data class BarsPerM(val diaMm: Double, val countPerM: Int)
+    data class BarsPerM(val diaMm: Double, val countPerM: Int, /** The design's own spacing (mm); 0 = not passed, derived from the count. */ val spacingMm: Double = 0.0)
 
     /**
      * Retaining wall section: base slab, tapered stem, and every bar the calc selected, with a bar schedule.
@@ -2671,6 +2672,11 @@ object ElementDxfDrawings {
         coverMm: Double,
         barDiaMm: Double,
         barSpacingMm: Double,
+        /**
+         * Bars per metre on the main wall face, as the result records it. Zero = not passed, and the sheet falls back to
+         * the engines' own rule, ceil(1000/spacing), which is what [TankSheetBarCount] states.
+         */
+        wallCountPerM: Int = 0,
         baseThicknessMm: Double = wallThicknessMm,
         baseBars: BarsPerM? = null,
         /** Horizontal wall bars, each face (cut across by the section, drawn as dots). Null = not drawn, not listed. */
@@ -2711,7 +2717,7 @@ object ElementDxfDrawings {
             ex.addLine2D(xl, c, xl, totalH - c, "REBAR")
             ex.addLine2D(xr, c, xr, totalH - c, "REBAR")
         }
-        val nWall = if (barSpacingMm > 0.0) Math.round(1000.0 / barSpacingMm).toInt() else 0
+        val nWall = TankSheetBarCount.perMetre(wallCountPerM, barSpacingMm)
         shapes += BarShape("1", listOf(0.0 to 0.0, 0.0 to lenW), barDiaMm, barSpacingMm, nWall, cutMm = lenW, basis = listOf("per 1 m run of wall, each wall"))
         if (showBars) callout(ex, "1", xl + (xr - xl) * 0.5, totalH * 0.6, xl, totalH * 0.6, r)
         // Horizontal wall bars (run along the wall, so the section cuts them): dots on both faces, wall bottom to top between covers.
@@ -2734,7 +2740,7 @@ object ElementDxfDrawings {
             val y = c + baseBars.diaMm / 2.0
             if (showBars) ex.addLine2D(x0 + c, y, x1 - c, y, "REBAR")
             val len = x1 - x0 - 2.0 * c
-            shapes += BarShape("2", listOf(0.0 to 0.0, len to 0.0), baseBars.diaMm, 1000.0 / baseBars.countPerM, baseBars.countPerM, cutMm = len, basis = listOf("per 1 m run of wall"))
+            shapes += BarShape("2", listOf(0.0 to 0.0, len to 0.0), baseBars.diaMm, baseBars.spacingMm.takeIf { it > 0.0 } ?: (1000.0 / baseBars.countPerM), baseBars.countPerM, cutMm = len, basis = listOf("per 1 m run of wall"))
             if (showBars) callout(ex, "2", (x0 + x1) / 2.0, -dim * 4.4, (x0 + x1) / 2.0, y, r)
         }
 

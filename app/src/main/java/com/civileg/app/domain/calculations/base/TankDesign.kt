@@ -122,6 +122,22 @@ object TankSheetBarLine {
 }
 
 /**
+ * How many bars a metre a sheet prints.
+ *
+ * A count that is derived from a spacing is the engines' rule, ceil(1000/spacing): bars at 160 c/c across a metre sit
+ * at 0, 160 ... 960, seven of them. Rounding the same number gives six, and a schedule that says six where the design
+ * places seven under-reports the take-off. Where the result carries its own count, that count is the one printed: it
+ * is the number the design chose, not a second derivation of it.
+ */
+object TankSheetBarCount {
+    fun perMetre(designCount: Int, spacingMm: Double): Int = when {
+        designCount > 0 -> designCount
+        spacingMm > 0.0 -> kotlin.math.ceil(1000.0 / spacingMm).toInt()
+        else -> 0
+    }
+}
+
+/**
  * The bar lines the tank section's notes block prints, from the numbers the design used.
  *
  * Here rather than inside the DXF writer so the sheet's own lines can be read by a test without a DXF: the notes
@@ -140,7 +156,7 @@ object TankSheetBarNotes {
         out += TankSheetBarLine.notes("WALL MAIN", wallCount, wallDiaMm.toInt(), wallSpacingMm.toInt())
         out += "COVER ${coverMm.toInt()} mm."
         if (horizontalDiaMm != null && horizontalSpacingMm != null && horizontalDiaMm > 0.0 && horizontalSpacingMm > 0.0) {
-            val n = Math.round(1000.0 / horizontalSpacingMm).toInt()
+            val n = TankSheetBarCount.perMetre(0, horizontalSpacingMm)
             out += TankSheetBarLine.notes("WALL HORIZONTAL, EACH FACE (SHOWN AS DOTS)", n, horizontalDiaMm.toInt(), horizontalSpacingMm.toInt())
         }
         return out
