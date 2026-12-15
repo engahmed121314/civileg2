@@ -361,7 +361,8 @@ class DesignRepository @Inject constructor(
             put("baseShear", result.baseShear)
             put("storyDrift", result.storyDrift)
             put("timePeriod", result.timePeriod)
-            put("spectralAcceleration", result.spectralAcceleration)
+            // Null when the save path could not reach Sa(T1): a key that is absent says "not computed", where a 0.0 would read as a value.
+            result.spectralAcceleration?.let { put("spectralAcceleration", it) }
             put("status", result.status)
         }.toString()
         val designId = saveGeneralDesign(projectId, DesignType.SEISMIC, name, result.isSafe, 0.0, 0.0, 0.0, 0.0, result, result.code.displayName, inputData, id = id)

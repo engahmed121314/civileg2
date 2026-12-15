@@ -707,7 +707,12 @@ class CalculatorEngine @Inject constructor(
     @Parcelize
     data class SeismicResult(
         val baseShear: Double, val storyDrift: Double,
-        val timePeriod: Double = 0.0, val spectralAcceleration: Double = 0.0,
+        val timePeriod: Double = 0.0,
+        /**
+         * Sa at T1, g. Null, never 0.0, when it was not computed: the page computes it from the design spectrum, and a
+         * save path that cannot reach it stores null rather than a zero a reader would read as a value.
+         */
+        val spectralAcceleration: Double? = null,
         val forcesPerFloor: Map<Int, Double> = emptyMap(),
         val isSafe: Boolean, val code: DesignCode,
         /** "FAIL" = a source-supported check failed; "INCOMPLETE" = required checks not assessed. isSafe is false for both: do not display INCOMPLETE as a known failure. */
@@ -716,7 +721,16 @@ class CalculatorEngine @Inject constructor(
         val importance: Double = 1.0,
         val reductionFactor: Double = 5.0,
         val totalWeight: Double = 0.0,
-        val height: Double = 0.0
+        val height: Double = 0.0,
+        /**
+         * The notes the design raised, as the page showed them, and their English twins - named as SeismicDesign.Result
+         * names them. A row saved before these fields existed reads back with all four empty, which is not the same
+         * thing as a design that raised no warning; the stored-design page tells the two apart (SavedNotes).
+         */
+        val governingWarnings: List<String> = emptyList(),
+        val governingWarningsEn: List<String> = emptyList(),
+        val warnings: List<String> = emptyList(),
+        val warningsEn: List<String> = emptyList()
     ) : Parcelable
 
     // --- Steel Dictionary & Design ---

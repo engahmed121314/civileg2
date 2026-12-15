@@ -3800,6 +3800,16 @@
     <string name="project_page_pages">Project pages</string>
     <string name="stored_result_note">This is the stored result, as saved. It is not recomputed.</string>
     <string name="stored_result_unreadable">The stored result could not be read.</string>
+    <string name="stored_inputs_section">Saved inputs</string>
+    <string name="stored_inputs_note">The values the design was computed from, as saved. Not recomputed.</string>
+    <string name="stored_inputs_unreadable">The saved inputs could not be read.</string>
+    <string name="stored_notes_section">Saved warnings</string>
+    <string name="stored_notes_unreadable">The saved warnings could not be read.</string>
+    <string name="stored_notes_none_raised">The saved design raised no warnings.</string>
+    <string name="stored_notes_governing_ar">Governing warning (Arabic)</string>
+    <string name="stored_notes_governing_en">Governing warning (English)</string>
+    <string name="stored_notes_warning_ar">Warning (Arabic)</string>
+    <string name="stored_notes_warning_en">Warning (English)</string>
     <string name="project_page_status_safe">Checks passed</string>
     <string name="project_page_status_failed">A listed check failed</string>
     <string name="project_page_type_combined_footing">Combined footing</string>
