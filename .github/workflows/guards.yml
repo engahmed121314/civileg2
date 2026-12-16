@@ -69,6 +69,12 @@ jobs:
 
       - name: Run the bar-row guard's own test
         run: python tools/guards/test_no_description_only_bar_case.py
+      - name: Run resource apostrophe guard (a bare apostrophe in a values file fails the build)
+        run: python tools/guards/resource_apostrophes.py
+
+      - name: Run the resource apostrophe guard's own test
+        run: python tools/guards/test_resource_apostrophes_case.py
+
       - name: Run resource strings compile guard
         run: python tools/guards/resource_strings_compile.py
 
