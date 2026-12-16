@@ -40,11 +40,9 @@ class ShearWallBoundaryExtentTest {
     )
 
     @Test
-    fun `SBC ordinary boundary element is not cut below the clause length by the old cap`() {
-        val (type, be) = SBCShearWall().designBoundaryElements(input())
-        // c/lw = 0.77, past every ordinary-wall trigger, so this depth is a special boundary element.
-        assertEquals(BoundaryElementType.SPECIAL, type)
-        assertNotNull(be)
-        assertEquals("0.01 x 3061.13 x 300", 9183.4, be!!.requiredArea, 0.5)
+    fun `SBC boundary element takes the clause zone, 2661 mm, not the capped 1333`() {
+        val design = SBCShearWall().designBoundaryElements(input())
+        assertEquals(BoundaryElementType.SPECIAL, design.type)
+        assertEquals("max(3061.13 - 400, 3061.13/2)", 2661.13, design.lengthMm, 0.5)
     }
 }

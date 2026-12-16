@@ -84,13 +84,24 @@ class ShearWallBoundaryReachabilityTest {
     }
 
     @Test
-    fun `the SBC page states that no boundary element is designed there`() {
+    fun `the SBC page reports the zone from the clause and states what it does not design`() {
+        // SBC 304-CR-18 18.10.6.3 requires a special boundary element here (extreme fibre stress 12.9 MPa against
+        // 0.2 f'c = 6.0), and 18.10.6.4(a) sets the zone at max(c - 0.1 lw, c/2) = 351.14 mm for c = 702.28 mm.
         val r = SBCShearWall().designWall(input(500.0))
-        assertEquals(BoundaryElementType.NONE, r.boundaryElementType)
-        assertNull(r.boundaryElementReinforcement)
+        assertEquals(BoundaryElementType.SPECIAL, r.boundaryElementType)
+        assertEquals(351.14, r.boundaryElementLength, 0.5)
+        assertNull("no longitudinal steel is claimed for the zone", r.boundaryElementReinforcement)
         assertTrue(
-            "and says which clause it would need",
-            r.unassessed.any { it.contains("boundary element", ignoreCase = true) && it.contains("18.10.6") }
+            "and the note cites the clause",
+            r.codeNotes.any { it.contains("18.10.6.4(a)") && it.contains("351") }
+        )
+        assertTrue(
+            "the gaps the print leaves are stated",
+            r.unassessed.any { it.contains("18.10.6.4") && it.contains("no minimum") }
+        )
+        assertTrue(
+            "and the confinement amount is stated from the table",
+            r.codeNotes.any { it.contains("18.10.6.4(f)") }
         )
     }
 }

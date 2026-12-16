@@ -16,9 +16,7 @@ import org.junit.Test
  * so k = 20.4 x 300 = 6120 in both, and the axial force the block carries at a = lw is pMax = 6120 x 4000 = 24480 kN.
  *
  *  - Pu 20000 kN, Mu 0: a = Pu/k = 3268.0 mm, c = 3845.0 mm, clause zone max(c - 400, c/2) = 3445.0 mm, inside the
- *    wall, so a zone is produced. Its steel is the axial term, not the 1% minimum: Pu x zone/lw = 17225 kN, and over
- *    phi 0.65 that is 26500 kN against fcDesign x zone x bw = 21084 kN, so
- *    As = (26500 - 21084) x 1000 / (420 - 20.4) = 13553.8 mm2, above the 1% minimum of 10335 mm2.
+ *    wall, so the zone is reported.
  *  - Pu 24000 kN, Mu 0: a = 3921.6 mm, c = 4613.6 mm, and the clause zone would be 4213.6 mm on a 4000 mm wall. No
  *    zone is produced: a zone longer than the wall is not a number this model can report.
  *  - Pu 30000 kN, Mu 0: above pMax = 24480 kN, so the block has no depth inside the wall at all. No zone is produced,
@@ -26,7 +24,7 @@ import org.junit.Test
  */
 class ShearWallZoneBoundedTest {
 
-    private fun input(pu: Double) = ShearWallInput(
+    private fun input(pu: Double, mu: Double = 0.0) = ShearWallInput(
         wallType = WallType.SPECIAL,
         wallLength = 4000.0,
         wallThickness = 300.0,
@@ -34,7 +32,7 @@ class ShearWallZoneBoundedTest {
         numberOfStories = 10,
         axialLoad = pu,
         shearForce = 0.0,
-        bendingMoment = 0.0,
+        bendingMoment = mu,
         fcu = 30.0,
         fy = 420.0,
         fyv = 250.0,
@@ -42,23 +40,37 @@ class ShearWallZoneBoundedTest {
     )
 
     @Test
+    fun `the SBC trigger is the clause stress test, not a c over d threshold`() {
+        // Mu 4000 kN.m, Pu 3000 kN on the same wall: the extreme fibre stress is 3000e3/(300 x 4000) +
+        // 6 x 4000e6/(300 x 4000^2) = 2.50 + 5.00 = 7.50 MPa, above 0.2 f'c = 6.0 MPa, so 18.10.6.3 requires a special
+        // boundary element. The depth that comes with it is shallow: the block carries the axial load alone,
+        // a = 3000e3/6120 = 490.2 mm, c = 576.7 mm, c/d = 0.18, which the app's old c/d > 0.3 trigger read as no
+        // element at all. Zone = max(576.7 - 400, 576.7/2) = 288.4 mm.
+        val design = SBCShearWall().designBoundaryElements(input(3000.0, 4000.0))
+        assertEquals("the stress test governs, not c/d", BoundaryElementType.SPECIAL, design.type)
+        assertEquals(288.35, design.lengthMm, 0.5)
+    }
+
+    @Test
     fun `SBC zone inside the wall is still produced, 3445 mm`() {
-        val (_, be) = SBCShearWall().designBoundaryElements(input(20000.0))
-        assertNotNull(be)
-        assertEquals("(26500 - 21084) x 1000 / 399.6", 13553.8, be!!.requiredArea, 0.5)
+        val design = SBCShearWall().designBoundaryElements(input(20000.0))
+        assertEquals(BoundaryElementType.SPECIAL, design.type)
+        assertEquals("max(3845.0 - 400, 3845.0/2)", 3445.0, design.lengthMm, 0.5)
     }
 
     @Test
     fun `SBC zone that would run past the wall is not produced`() {
-        val (type, be) = SBCShearWall().designBoundaryElements(input(24000.0))
-        assertEquals("the element is still required", BoundaryElementType.SPECIAL, type)
-        assertNull("but no zone is sized", be)
+        val design = SBCShearWall().designBoundaryElements(input(24000.0))
+        assertEquals("the element is still required", BoundaryElementType.SPECIAL, design.type)
+        assertTrue("but no zone is sized", design.lengthMm.isNaN())
+        assertNotNull("and the reason is stated", design.refusal)
     }
 
     @Test
     fun `SBC axial demand past what the block carries at a = lw produces no zone`() {
-        val (_, be) = SBCShearWall().designBoundaryElements(input(30000.0))
-        assertNull(be)
+        val design = SBCShearWall().designBoundaryElements(input(30000.0))
+        assertTrue(design.lengthMm.isNaN())
+        assertNotNull(design.refusal)
     }
 
     @Test

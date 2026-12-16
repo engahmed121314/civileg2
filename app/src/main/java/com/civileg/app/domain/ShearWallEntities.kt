@@ -89,7 +89,9 @@ data class BoundaryElementDesign(
     val type: BoundaryElementType,
     val reinforcement: RebarResult?,
     val lengthMm: Double = Double.NaN,
-    val refusal: String? = null
+    val refusal: String? = null,
+    /** Statements the design makes about itself, with the clause each comes from, for the page to print. */
+    val notes: List<String> = emptyList()
 )
 
 data class ShearWallResult(

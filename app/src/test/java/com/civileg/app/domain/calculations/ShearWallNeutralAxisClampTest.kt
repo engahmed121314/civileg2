@@ -13,12 +13,10 @@ import org.junit.Test
  * With no moment the quadratic's block implies T < 0, so the section is in compression over its whole depth and the
  * block carries the axial load alone: a = Pu / k = 10.0e6 / 6120 = 1634.0 mm, c = 1634.0 / 0.85 = 1922.35 mm.
  * Check: C = 6120 x 1634.0 = 10.00e6 N = 10000 kN = Pu, and T = 0.
- * 18.10.6.4(a) then puts the boundary element at max(c - 0.1 lw, c/2) = max(1522.35, 961.18) = 1522.35 mm, and its 1%
- * minimum steel at 0.01 x 1522.35 x 300 = 4567.06 mm2. The axial term in that minimum stays negative
- * (Pu x zone/lw = 3806 kN against fcDesign x zone x bw = 9317 kN), so the 1% governs.
+ * 18.10.6.4(a) then puts the boundary element at max(c - 0.1 lw, c/2) = max(1522.35, 961.18) = 1522.35 mm.
  *
- * The engines used to coerce c to 0.5 d = 0.4 lw = 1600 mm here, which gave a 1200 mm zone and 3600 mm2: 21% short of
- * the equilibrium on a wall in compression over its whole depth.
+ * The engine used to coerce c to 0.5 d = 0.4 lw = 1600 mm here, which gave a 1200 mm zone: 21% short of the
+ * equilibrium on a wall in compression over its whole depth.
  */
 class ShearWallNeutralAxisClampTest {
 
@@ -38,9 +36,9 @@ class ShearWallNeutralAxisClampTest {
     )
 
     @Test
-    fun `a wall in full compression keeps its own neutral axis depth, 1922 mm not 1600`() {
-        val (_, be) = SBCShearWall().designBoundaryElements(input())
-        assertNotNull(be)
-        assertEquals("0.01 x 1522.35 x 300", 4567.06, be!!.requiredArea, 0.5)
+    fun `a wall in full compression keeps its own zone, 1522 mm not 1200`() {
+        val design = SBCShearWall().designBoundaryElements(input())
+        assertEquals(BoundaryElementType.SPECIAL, design.type)
+        assertEquals("max(1922.35 - 400, 1922.35/2)", 1522.35, design.lengthMm, 0.5)
     }
 }

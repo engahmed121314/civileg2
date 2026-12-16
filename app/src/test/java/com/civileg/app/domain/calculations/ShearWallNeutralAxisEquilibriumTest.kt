@@ -25,10 +25,10 @@ import org.junit.Test
  *    rhs = 10.0e9 + 5.0e5 x 1200 = 1.06e10; a = 3200 - sqrt(3200^2 - 2 x 1.06e10 / 6120) = 596.93 mm.
  *    C = 6120 x 596.93 = 3653.2 kN, T = C - Pu = 3153.2 kN, c = 596.93 / 0.85 = 702.28 mm.
  *    Check the moment about the centroid: 3653.2 x (2000 - 298.47) + 3153.2 x 1200 = 10.00e6 kN.mm = 10000 kN.m.
- *    Boundary element = max(c - 400, c/2) = 351.14 mm, its 1% minimum 0.01 x 351.14 x 300 = 1053.41 mm2.
+ *    Boundary element = max(c - 400, c/2) = 351.14 mm.
  * 2. SBC, Mu 2000 kN.m, Pu 5000 kN: the quadratic's block gives T < 0, so the block carries Pu alone,
  *    a = 5.0e6 / 6120 = 816.99 mm, c = 961.17 mm. C = 5000 kN = Pu, T = 0, which is the equilibrium of a section in
- *    compression over its whole depth. Zone = 561.17 mm, its 1% minimum 1683.51 mm2.
+ *    compression over its whole depth. Zone = max(961.17 - 400, 961.17/2) = 561.17 mm.
  * 3. ACI, Mu 10000 kN.m, Pu 500 kN. fc = 24, k = 0.85 x 24 x 300 = 6120, phi 0.9, d = 3200.
  *    rhs = 10.0e9 / 0.9 + 5.0e5 x 1200 = 1.1711e10; a = 3200 - sqrt(3200^2 - 2 x 1.1711e10 / 6120) = 667.64 mm.
  *    C = 4086.0 kN, T = 3586.0 kN, c = 785.46 mm. Moment about the centroid:
@@ -53,17 +53,16 @@ class ShearWallNeutralAxisEquilibriumTest {
     )
 
     @Test
-    fun `SBC flexure equilibrium gives c = 702_3 mm`() {
-        val (_, be) = SBCShearWall().designBoundaryElements(input(10000.0, 500.0))
-        assertNotNull(be)
-        assertEquals("0.01 x 351.14 x 300", 1053.41, be!!.requiredArea, 0.5)
+    fun `SBC flexure equilibrium gives c = 702_3 mm and a 351 mm zone`() {
+        val design = SBCShearWall().designBoundaryElements(input(10000.0, 500.0))
+        assertEquals(BoundaryElementType.SPECIAL, design.type)
+        assertEquals("max(702.28 - 400, 702.28/2)", 351.14, design.lengthMm, 0.5)
     }
 
     @Test
     fun `SBC compression-only branch still carries the axial load alone, c = 961_2 mm`() {
-        val (_, be) = SBCShearWall().designBoundaryElements(input(2000.0, 5000.0))
-        assertNotNull(be)
-        assertEquals("0.01 x 561.17 x 300", 1683.51, be!!.requiredArea, 0.5)
+        val design = SBCShearWall().designBoundaryElements(input(2000.0, 5000.0))
+        assertEquals("max(961.17 - 400, 961.17/2)", 561.17, design.lengthMm, 0.5)
     }
 
     @Test

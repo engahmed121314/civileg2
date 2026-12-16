@@ -148,15 +148,25 @@ class SBCShearWall : ShearWallDesign {
         sbcFlex.reason?.let { unassessed.add("Flexure and axial: $it") }
         unassessed.add("Slenderness: no SBC 304 slenderness limit is applied on this page")
         if (input.wallType == WallType.COUPLED) unassessed.add("Coupling beam (SBC 304 18.10.7): the beam demand is not computed from the wall analysis")
-        if (input.wallType != WallType.ORDINARY) {
-            val sigma = if (input.flangeThickness > 0.0) Double.NaN
-                else input.axialLoad * 1000.0 / (bw * Lw) + 6.0 * input.bendingMoment * 1e6 / (bw * Lw * Lw)
-            unassessed.add(
-                if (sigma.isNaN()) "Boundary elements (SBC 304 18.10.6.3): flanged wall, effective flange stress not modelled"
-                else if (sigma > 0.2 * input.fcu) String.format(
-                    "Special boundary element required by 18.10.6.3 (extreme fibre stress %.1f MPa > 0.2 f'c = %.1f MPa, gross section); detailing to 18.10.6.4 is not applied", sigma, 0.2 * input.fcu)
-                else String.format(
-                    "Special boundary element not required by 18.10.6.3 (%.1f MPa <= 0.2 f'c = %.1f MPa); end detailing to 18.10.6.5 is not applied", sigma, 0.2 * input.fcu))
+        // Boundary elements, SBC 304-CR-18 18.10.6: the requirement, the zone and the confinement amount are reported
+        // from the clause; the two things the print does not give are stated as gaps rather than filled.
+        val be: BoundaryElementDesign? = if (input.wallType != WallType.ORDINARY && input.flangeThickness <= 0.0) {
+            designBoundaryElements(input)
+        } else null
+        if (be != null) {
+            codeNotes.addAll(be.notes)
+            if (be.type != BoundaryElementType.NONE) {
+                unassessed.add("Boundary element longitudinal steel (18.10.6.4): the print sets no minimum for the zone, so none is designed here and the zone carries the distributed vertical steel")
+                unassessed.add("Boundary element hoops (18.10.6.4(e)): the spacing requirement, which refers to 18.7.5.2(a) through (e) and 18.7.5.3, is not verified here")
+                unassessed.add("Boundary element trigger (18.10.6.2): the displacement route needs the design displacement, which is not entered, so only the 18.10.6.3 stress route is applied")
+            } else {
+                val sigma = input.axialLoad * 1000.0 / (bw * Lw) + 6.0 * input.bendingMoment * 1e6 / (bw * Lw * Lw)
+                codeNotes.add(String.format(
+                    "Special boundary element not required by 18.10.6.3 (extreme fibre stress %.1f MPa <= 0.2 f'c = %.1f MPa, gross section)",
+                    sigma, 0.2 * input.fcu))
+            }
+        } else if (input.flangeThickness > 0.0 && input.wallType != WallType.ORDINARY) {
+            unassessed.add("Boundary elements (SBC 304 18.10.6.3): flanged wall, effective flange stress not modelled")
         }
         // sbcWallShear always states a result: a wall over the cap comes back with a failing row, not with null. The
         // null branch that stood here could never be taken, and its sentence described a state the function does not have.
@@ -199,7 +209,8 @@ class SBCShearWall : ShearWallDesign {
                 spacingUsed, 450.0, "mm", spacingUsed <= 450.0))
         }
 
-        // Boundary elements: the former 1 % / c-over-d rules have no SBC 304 source; see the 18.10.6.3 line in unassessed.
+        // Boundary elements: reported above from 18.10.6.3 and 18.10.6.4(a). The former 1 % and c-over-d rules had no
+        // source in the print and are gone.
 
         // Coupling beam and slenderness H/t: no SBC 304 source implemented, rows removed (see unassessed).
         val couplingResult: CouplingBeamResult? = null
@@ -228,7 +239,9 @@ class SBCShearWall : ShearWallDesign {
             flexuralOk = flexOk, momentCapacity = phiMn, axialCapacity = phiPn,
             compressionDepth = a, neutralAxisDepth = c, verticalReinforcement = vertRebar,
             verticalBarsSizedFromDemand = flexRes?.verticalSizedFromDemand,
-            boundaryElementType = BoundaryElementType.NONE, boundaryElementReinforcement = null,
+            boundaryElementType = be?.type,
+            boundaryElementReinforcement = null,
+            boundaryElementLength = be?.lengthMm ?: Double.NaN,
             shearCapacity = Double.NaN,
             concreteShearCapacity = Double.NaN, steelShearCapacity = Double.NaN,
             horizontalReinforcement = horzRebar,
@@ -723,12 +736,23 @@ class SBCShearWall : ShearWallDesign {
     // ══════════════════════════════════════════════════════════════════
 
     /**
-     * Check if boundary elements are required and design them.
+     * Special boundary element for SBC 304-CR-18 18.10.6, read from the print.
      *
-     * SBC 304 criteria (similar to ACI 318):
-     *  - Special walls: BE required when c/d > 0.3
-     *  - Ordinary walls: BE when c/d > 0.5
-     *  - Coupled walls: BE when c/d > 0.3
+     * 18.10.6.3: structural walls not designed in accordance with 18.10.6.2 shall have special boundary elements where
+     * the maximum extreme fibre compressive stress, for the factored load combinations including earthquake effects,
+     * exceeds 0.2 f'c, calculated on the gross section with a linearly elastic model, and the element may be
+     * discontinued where that stress falls under 0.15 f'c. The c/d thresholds this used to trigger on, 0.3 and 0.2 for
+     * a special wall and 0.5 and 0.35 for an ordinary one, are not in that clause and are gone.
+     *
+     * 18.10.6.4(a): the element extends horizontally from the extreme compression fibre a distance at least the greater
+     * of c - 0.1 lw and c/2, c the largest neutral axis depth for the factored axial force and nominal moment strength
+     * consistent with the design displacement. That is the zone reported here.
+     *
+     * What this does not design, because the print does not state it: 18.10.6.4 sets no longitudinal minimum for the
+     * zone, so the 1 % of the zone area this used to apply is gone, and the zone's vertical steel is the distributed
+     * vertical steel the page designs. The hoop spacing of 18.10.6.4(e), which refers to 18.7.5.2(a) through (e) and
+     * 18.7.5.3 with a modified hx and a one-third spacing limit, is not verified here. The confinement amount of
+     * 18.10.6.4(f) is stated as the ratio its table sets, with the numbers, and no bars are selected from it.
      */
     override fun designBoundaryElements(input: ShearWallInput): BoundaryElementDesign {
         // ── InputGuard (ADR-010) — SBC 304 ──
@@ -740,34 +764,19 @@ class SBCShearWall : ShearWallDesign {
 
         val Lw = input.wallLength
         val bw = input.wallThickness
-        val d = 0.8 * Lw
         val cover = input.clearCover
+
+        // 18.10.6.3 trigger: extreme fibre stress on the gross section, linearly elastic, from the factored loads.
+        val sigma = input.axialLoad * 1000.0 / (bw * Lw) + 6.0 * input.bendingMoment * 1e6 / (bw * Lw * Lw)
+        if (sigma.isNaN() || sigma <= 0.2 * input.fcu) {
+            return BoundaryElementDesign(BoundaryElementType.NONE, null)
+        }
+        val beType = BoundaryElementType.SPECIAL
 
         val c = calculateNeutralAxisDepth(
             Mu = input.bendingMoment, Pu = input.axialLoad,
             Lw = Lw, bw = bw, fcu = input.fcu, fy = input.fy
         )
-        val cOverD = c / d
-
-        // Determine BE requirement
-        val beType = when (input.wallType) {
-            WallType.SPECIAL, WallType.COUPLED -> {
-                when {
-                    cOverD > 0.3 -> BoundaryElementType.SPECIAL
-                    cOverD > 0.2 -> BoundaryElementType.STANDARD
-                    else -> BoundaryElementType.NONE
-                }
-            }
-            WallType.ORDINARY -> {
-                when {
-                    cOverD > 0.5 -> BoundaryElementType.SPECIAL
-                    cOverD > 0.35 -> BoundaryElementType.STANDARD
-                    else -> BoundaryElementType.NONE
-                }
-            }
-        }
-
-        if (beType == BoundaryElementType.NONE) return BoundaryElementDesign(BoundaryElementType.NONE, null)
 
         // No depth inside the wall means no zone: past the axial force the block carries at a = lw the model has no
         // equilibrium depth, and a clause zone that would run past the wall is not a zone this model can report.
@@ -778,14 +787,8 @@ class SBCShearWall : ShearWallDesign {
                 input.axialLoad, pMaxN / 1000.0, Lw))
         }
 
-        // Boundary element length
-        // 18.10.6.4(a): the boundary element extends at least the greater of c - 0.1.lw and c/2 from the extreme
-        // compression fiber. That is a minimum, so the Lw/3 cap this used to carry is gone: past c = 1.33 lw it took
-        // the length under the clause, and for an ordinary wall max(c, lw/4) it cut a length the clause allows.
-        val clauseBeLength = when (input.wallType) {
-            WallType.SPECIAL, WallType.COUPLED -> maxOf(c - 0.1 * Lw, c / 2.0)
-            WallType.ORDINARY -> max(c, Lw / 4.0)
-        }
+        // 18.10.6.4(a): the greater of c - 0.1 lw and c/2 from the extreme compression fibre.
+        val clauseBeLength = maxOf(c - 0.1 * Lw, c / 2.0)
         if (clauseBeLength > Lw) {
             return BoundaryElementDesign(beType, null, Double.NaN, String.format(
                 "the clause zone %.0f mm runs past the wall it belongs to (lw = %.0f mm), so no boundary zone is sized",
@@ -794,64 +797,24 @@ class SBCShearWall : ShearWallDesign {
         val beLength = (if (input.endZoneLength > 0) maxOf(input.endZoneLength, clauseBeLength) else clauseBeLength)
             .coerceAtLeast(2 * cover + 100.0)
 
-        // Longitudinal reinforcement in BE
-        val beArea = beLength * bw
-        val minLongitAs = 0.01 * beArea
-        // No gamma factors in SBC 304: block stress 0.85.f'c on f'c = 0.8.fcu, steel at fy.
-        val fcDesign = 0.85 * 0.8 * input.fcu
-        val fsDesign = input.fy
-
-        val PuBe = input.axialLoad * 1000.0 * (beLength / Lw)
-        var reqAsBe = if (fcDesign > 0) {
-            max(minLongitAs, (PuBe / PHI_AXIAL - fcDesign * beArea) / (fsDesign - fcDesign))
-        } else minLongitAs
-        reqAsBe = max(0.0, reqAsBe)
-
-        // Select bars
-        var beBarDia = 16.0
-        var beBarCount = 4
-        var beBarSpacing = 100.0
-        for (dia in BAR_DIAMETERS) {
-            val area = PI * dia * dia / 4
-            val count = ceil(reqAsBe / area).toInt().coerceAtLeast(4)
-            val nLayers = ceil(count / 2.0).toInt()
-            val spacing = if (nLayers > 1) (beLength - 2 * 30.0) / (nLayers - 1) else beLength
-            if (spacing >= 75.0 && spacing <= 200.0 && count <= 12) {
-                beBarDia = dia; beBarCount = count; beBarSpacing = spacing; break
-            }
+        val notes = mutableListOf<String>()
+        notes.add(String.format(
+            "Boundary element (18.10.6.4(a)): zone %.0f mm from the extreme compression face, c = %.0f mm; the zone's vertical steel is the distributed vertical steel designed on this page",
+            beLength, c))
+        // 18.10.6.4(f) / Table 18.10.6.4(f): Ash/(s bc) for a rectilinear hoop is at least the greater of the two
+        // expressions. Ach is taken over the core inside the clear cover, which is the cover the page is given.
+        val coreL = (beLength - 2 * cover).coerceAtLeast(0.0)
+        val coreT = (bw - 2 * cover).coerceAtLeast(0.0)
+        val ach = coreL * coreT
+        val ag = beLength * bw
+        if (ach > 0.0) {
+            val fcPrime = 0.8 * input.fcu
+            val rho = maxOf(0.3 * (ag / ach - 1.0), 0.09) * fcPrime / input.fy
+            notes.add(String.format(
+                "Confinement (18.10.6.4(f), Table 18.10.6.4(f)): Ash/(s bc) for a rectilinear hoop shall be at least the greater of 0.3 (Ag/Ach - 1) f'c/fyt and 0.09 f'c/fyt = %.4f with Ag/Ach = %.3f; the hoop spacing of 18.10.6.4(e) is not verified here and no bars are selected from this ratio",
+                rho, ag / ach))
         }
-        val provAsBe = beBarCount * PI * beBarDia * beBarDia / 4
-
-        // Confinement ties — SBC 304
-        val tieCover = 25.0
-        val coreLength = beLength - 2 * tieCover
-        val coreThickness = bw - 2 * tieCover
-        val Ach = coreLength * coreThickness
-        // 18.10.6.4(e) -> Table 18.7.5.2, rectilinear hoops:
-        // rho_s = max(0.3.(Ag/Ach - 1), 0.09) . f'c/fyt. The previous 0.12.fcu/fy.(Ag/Ach - 1)
-        // mixed the spiral coefficient with cube strength and no 0.09 floor.
-        val requiredVolRatio = if (Ach > 0) {
-            maxOf(0.3 * (beArea / Ach - 1.0), 0.09) * (0.8 * input.fcu) / input.fy
-        } else 0.0
-
-        val tieDia = max(8.0, beBarDia / 4.0).coerceAtLeast(10.0)
-        val tieArea = PI * tieDia * tieDia / 4
-        val maxTieSpacing = when (beType) {
-            BoundaryElementType.SPECIAL -> minOf(beLength / 4.0, 6 * beBarDia, 100.0)
-            BoundaryElementType.STANDARD -> minOf(beLength / 3.0, 8 * beBarDia, 150.0)
-            BoundaryElementType.NONE -> 200.0
-        }
-        val tieSpacing = if (requiredVolRatio > 0 && coreLength > 0) {
-            (tieArea * (coreLength - 2 * tieDia) / (requiredVolRatio * Ach))
-                .coerceIn(50.0, maxTieSpacing)
-        } else maxTieSpacing
-
-        return BoundaryElementDesign(beType, RebarResult(
-            bars = beBarCount, diameter = beBarDia.toInt(),
-            spacing = tieSpacing.toInt(),
-            providedArea = provAsBe, requiredArea = reqAsBe,
-            ratio = if (reqAsBe > 0) provAsBe / reqAsBe else 1.0
-        ))
+        return BoundaryElementDesign(beType, null, beLength, null, notes)
     }
 
     // ══════════════════════════════════════════════════════════════════
