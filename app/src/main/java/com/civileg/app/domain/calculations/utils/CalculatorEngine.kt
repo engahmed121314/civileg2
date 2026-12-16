@@ -2886,8 +2886,12 @@ class CalculatorEngine @Inject constructor(
         // ── Crack width on the live path ──
         // The service moment is the unfactored pair through the same support-dependent coefficients the design used,
         // on the face that carries the larger of the two: a cantilever's tension face is its top, everything else
-        // sags. The steel is the provided steel on that face, and the limit is the exposure class's own number - a
-        // class that was not entered is a check that did not run, never a default class.
+        // sags. The steel is the provided steel on that face.
+        // Which rule judges it is the selected code's own rule. ECP 203 limits a calculated crack width against the
+        // exposure class's Wkmax, and a class that was not entered is a check that did not run, never a default
+        // class. ACI 318-14 and SBC 304-CR-18 24.3.2 do not limit a width at all: they limit the spacing of the
+        // bonded reinforcement closest to the tension face, by Table 24.3.2, from fs and cc. That rule lives in
+        // CrackSpacing, the same object the advanced beam pages call, so the table has one copy in the tree.
         val wService = wDl + wLl
         val serviceMomentSagging = when (supportType) {
             SupportType.CANTILEVER -> 0.0
@@ -2904,49 +2908,78 @@ class CalculatorEngine @Inject constructor(
         val crackFaceIsBottom = serviceMomentSagging >= serviceMomentHogging
         val crackFaceSteel = if (crackFaceIsBottom) bottomRes else topRes
         val serviceMomentGoverning = maxOf(serviceMomentSagging, serviceMomentHogging)
-        val crackWidthCheck = if (exposureClass == null) {
-            com.civileg.app.domain.entities.CrackWidthCheckResult(
-                calculatedWidth = null,
-                allowableWidth = 0.0,
-                notComputed = com.civileg.app.domain.entities.CrackWidthNotComputedReason.EXPOSURE_CLASS_NOT_ENTERED,
-                codeReference = "ECP 203 Table 4-11 exposure class of the tension surface",
-                clause = "ECP 203 Table 4-11"
+        // A spacing check for the codes that limit spacing instead of a width. The exposure class plays no part:
+        // it is an ECP durability input, and neither ACI 24.3.2 nor SBC 24.3.2 reads it.
+        fun spacingCrackCheck(codeName: String, clause: String, sourceNote: String) =
+            com.civileg.app.domain.calculations.CrackSpacingCheck.of(
+                codeName = codeName,
+                clause = clause,
+                sourceNote = sourceNote,
+                sectionWidthMm = width,
+                coverMm = cover,
+                numberOfBars = crackFaceSteel.numberOfBars,
+                barDiameterMm = crackFaceSteel.barDiameter,
+                steelAreaMm2 = crackFaceSteel.astProvided,
+                effectiveDepthMm = effectiveDepth,
+                serviceMomentKnm = serviceMomentGoverning,
+                fyMpa = fy
             )
-        } else if (crackFaceSteel.astProvided <= 0.0 || crackFaceSteel.numberOfBars <= 0) {
-            com.civileg.app.domain.entities.CrackWidthCheckResult(
-                calculatedWidth = null,
-                allowableWidth = exposureClass.crackWidthLimitMm,
-                notComputed = com.civileg.app.domain.entities.CrackWidthNotComputedReason.NO_PROVIDED_STEEL,
-                codeReference = "ECP 203 Table 4-11 exposure class of the tension surface",
-                clause = "ECP 203 Table 4-11"
-            )
-        } else if (serviceMomentGoverning <= 0.0) {
-            com.civileg.app.domain.entities.CrackWidthCheckResult(
-                calculatedWidth = null,
-                allowableWidth = exposureClass.crackWidthLimitMm,
-                notComputed = com.civileg.app.domain.entities.CrackWidthNotComputedReason.ZERO_SERVICE_MOMENT,
-                codeReference = "ECP 203 Table 4-11 exposure class of the tension surface",
-                clause = "ECP 203 Table 4-11"
-            )
-        } else {
-            val terms = com.civileg.app.domain.calculations.beam.EcpCrackWidth.terms(
-                com.civileg.app.domain.calculations.beam.EcpCrackWidth.Inputs(
-                    sectionWidthMm = width,
-                    sectionDepthMm = height,
-                    effectiveDepthMm = effectiveDepth,
-                    steelAreaMm2 = crackFaceSteel.astProvided,
-                    barDiameterMm = crackFaceSteel.barDiameter,
-                    fcuMpa = fcu,
-                    serviceMomentKnm = serviceMomentGoverning,
-                    exposureClass = exposureClass
+        val crackWidthCheck = when (code) {
+            DesignCode.ECP ->     if (exposureClass == null) {
+                com.civileg.app.domain.entities.CrackWidthCheckResult(
+                    calculatedWidth = null,
+                    allowableWidth = 0.0,
+                    notComputed = com.civileg.app.domain.entities.CrackWidthNotComputedReason.EXPOSURE_CLASS_NOT_ENTERED,
+                    codeReference = "ECP 203 Table 4-11 exposure class of the tension surface",
+                    clause = "ECP 203 Table 4-11"
                 )
+            } else if (crackFaceSteel.astProvided <= 0.0 || crackFaceSteel.numberOfBars <= 0) {
+                com.civileg.app.domain.entities.CrackWidthCheckResult(
+                    calculatedWidth = null,
+                    allowableWidth = exposureClass.crackWidthLimitMm,
+                    notComputed = com.civileg.app.domain.entities.CrackWidthNotComputedReason.NO_PROVIDED_STEEL,
+                    codeReference = "ECP 203 Table 4-11 exposure class of the tension surface",
+                    clause = "ECP 203 Table 4-11"
+                )
+            } else if (serviceMomentGoverning <= 0.0) {
+                com.civileg.app.domain.entities.CrackWidthCheckResult(
+                    calculatedWidth = null,
+                    allowableWidth = exposureClass.crackWidthLimitMm,
+                    notComputed = com.civileg.app.domain.entities.CrackWidthNotComputedReason.ZERO_SERVICE_MOMENT,
+                    codeReference = "ECP 203 Table 4-11 exposure class of the tension surface",
+                    clause = "ECP 203 Table 4-11"
+                )
+            } else {
+                val terms = com.civileg.app.domain.calculations.beam.EcpCrackWidth.terms(
+                    com.civileg.app.domain.calculations.beam.EcpCrackWidth.Inputs(
+                        sectionWidthMm = width,
+                        sectionDepthMm = height,
+                        effectiveDepthMm = effectiveDepth,
+                        steelAreaMm2 = crackFaceSteel.astProvided,
+                        barDiameterMm = crackFaceSteel.barDiameter,
+                        fcuMpa = fcu,
+                        serviceMomentKnm = serviceMomentGoverning,
+                        exposureClass = exposureClass
+                    )
+                )
+                com.civileg.app.domain.entities.CrackWidthCheckResult(
+                    calculatedWidth = terms.widthMm(),
+                    allowableWidth = exposureClass.crackWidthLimitMm,
+                    notComputed = null,
+                    codeReference = "ECP 203 Table 4-11 exposure class of the tension surface",
+                    clause = "ECP 203 Table 4-11"
+                )
+            }
+            DesignCode.ACI -> spacingCrackCheck(
+                codeName = "ACI 318-14",
+                clause = com.civileg.app.domain.calculations.CrackSpacing.ACI_24_3_2,
+                sourceNote = "The text of 24.3.2 is read through the SBC 304-CR-18 reproduction, which " +
+                    "carries the same table; no ACI print is held"
             )
-            com.civileg.app.domain.entities.CrackWidthCheckResult(
-                calculatedWidth = terms.widthMm(),
-                allowableWidth = exposureClass.crackWidthLimitMm,
-                notComputed = null,
-                codeReference = "ECP 203 Table 4-11 exposure class of the tension surface",
-                clause = "ECP 203 Table 4-11"
+            DesignCode.SBC -> spacingCrackCheck(
+                codeName = "SBC 304-CR-18",
+                clause = com.civileg.app.domain.calculations.CrackSpacing.SBC_24_3_2,
+                sourceNote = ""
             )
         }
 

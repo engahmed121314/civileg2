@@ -46,6 +46,47 @@ class BeamCrackWidthWiringTest {
         assertFalse("the verdict reads the check", r.isSafe)
     }
 
+    /**
+     * ACI and SBC do not limit a crack width in 24.3: they limit the spacing of the bar closest to the tension face.
+     * The row has to be the spacing row, read from the selected code's own table, and it has to run without an
+     * exposure class - that input is ECP's, and neither code reads it here.
+     */
+    private fun designFor(code: DesignCode, exposure: EcpExposureClass?) = engine.designBeam(
+        width = 300.0, height = 600.0, span = 5.0, fcu = 25.0, fy = 400.0,
+        deadLoad = 15.0, liveLoad = 10.0, preferredDiameter = 16, code = code,
+        exposureClass = exposure
+    )
+
+    @Test
+    fun `an SBC beam is judged by Table 24 point 3 point 2 and not by ECP's exposure limit`() {
+        val r = designFor(DesignCode.SBC, null)
+        val check = r.crackWidthCheck!!
+        assertTrue("no exposure class is needed for a spacing rule", check.isComputed)
+        assertNull("a spacing rule prints no width", check.calculatedWidth)
+        assertTrue("the row carries the spacing the section provides", check.hasSpacing)
+        assertTrue(
+            "the citation is the code's own table",
+            check.clause.startsWith("SBC 304-CR-18 24.3.2")
+        )
+        assertFalse("no ECP table is named at an SBC beam", check.codeReference.contains("ECP"))
+        assertEquals(
+            "the row's verdict is the spacing against the table's limit",
+            check.spacingProvidedMm!! <= check.spacingMaxMm!!,
+            check.isSafe
+        )
+    }
+
+    @Test
+    fun `an ACI beam is judged by ACI's own table, not by ECP's`() {
+        val r = designFor(DesignCode.ACI, null)
+        val check = r.crackWidthCheck!!
+        assertTrue("no exposure class is needed for a spacing rule", check.isComputed)
+        assertTrue(check.hasSpacing)
+        assertTrue(check.clause.startsWith("ACI 318-14 24.3.2"))
+        assertFalse("no ECP table is named at an ACI beam", check.codeReference.contains("ECP"))
+        assertFalse("the ECP exposure reason is not what an ACI beam reports", check.notComputed == CrackWidthNotComputedReason.EXPOSURE_CLASS_NOT_ENTERED)
+    }
+
     @Test
     fun `an entered exposure class carries its own limit and the verdict reads the computed width`() {
         val r = design(EcpExposureClass.SECOND)
