@@ -78,4 +78,4 @@ plan2d           01-page.png 03-drawing.dxf 01-page.txt 04-before-input-change.t
 # runner will excuse it. It does owe 02-card.txt and 02-card.png: the card a tap opens is the page's whole point, and a
 # page whose tap opens nothing has to fail here rather than look finished. The input-change pair moves the foundation
 # depth in the advanced settings and reads the level the page prints.
-plan2d_section   01-page.png 02-card.png 01-page.txt 02-card.txt 04-before-input-change.txt 05-after-input-change.txt
+plan2d_section   01-page.png 02-card.png 03-card-detail.png 01-page.txt 02-card.txt 03-card-detail.txt 04-before-input-change.txt 05-after-input-change.txt

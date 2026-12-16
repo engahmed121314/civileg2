@@ -102,7 +102,13 @@ fun Plan2DSectionScreen(
         )
     }) { padding ->
         Column(
-            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
+            Modifier
+                .padding(padding)
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                // The app draws its own bar over the bottom of the screen, and a card that ends under it is a card the
+                // reader has to guess the last line of. The inset is added here so the page can always be scrolled clear.
+                .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(stringResource(R.string.plan2d_section_disclaimer), style = MaterialTheme.typography.bodySmall)
@@ -219,21 +225,23 @@ private fun SectionCanvas(
         val density = LocalDensity.current
         val widthPx = with(density) { maxWidth.toPx() }
         val heightPx = with(density) { maxHeight.toPx() }
-        val padPx = with(density) { 18.dp.toPx() }
+        // A gutter on the left holds the level labels, so they never sit on the drawing or on a member's mark.
+        val leftPx = with(density) { 52.dp.toPx() }
+        val padPx = with(density) { 14.dp.toPx() }
         val spanX = (drawing.maxXMm - drawing.minXMm).coerceAtLeast(1.0)
         val spanY = (drawing.maxYMm - drawing.minYMm).coerceAtLeast(1.0)
         val scale = min(
-            (widthPx - 2 * padPx) / spanX.toFloat(),
+            (widthPx - leftPx - padPx) / spanX.toFloat(),
             (heightPx - 2 * padPx) / spanY.toFloat()
         )
         val barTolerancePx = with(density) { 10.dp.toPx() }
 
         fun px(xMm: Double, yMm: Double): Offset = Offset(
-            padPx + ((xMm - drawing.minXMm) * scale).toFloat(),
+            leftPx + ((xMm - drawing.minXMm) * scale).toFloat(),
             heightPx - padPx - ((yMm - drawing.minYMm) * scale).toFloat()
         )
 
-        fun modelX(offset: Offset): Double = drawing.minXMm + (offset.x - padPx) / scale
+        fun modelX(offset: Offset): Double = drawing.minXMm + (offset.x - leftPx) / scale
         fun modelY(offset: Offset): Double = drawing.minYMm + (heightPx - padPx - offset.y) / scale
 
         Canvas(
@@ -271,7 +279,7 @@ private fun SectionCanvas(
                 drawText(
                     textMeasurer = measurer,
                     text = "${level.label} m",
-                    topLeft = Offset(2f, left.y - 22f),
+                    topLeft = Offset(2f, left.y - 14f),
                     style = labelStyle
                 )
             }

@@ -1246,6 +1246,13 @@ class PageArtifactTest {
                     "missing=" + missingText + "\n"
             )
             missing.forEach { k.failures += "CARD: " + it }
+            // A second frame with the card scrolled into view: the page's own point is the design, the verdict and the
+            // cost together, and a frame that cuts the card off at the bottom shows none of them.
+            if (opened) {
+                k.scrollTo(hasTestTag("plan2d_section_card"))
+                k.shot("03-card-detail")
+                k.dump("03-card-detail")
+            }
         }
 
         k.step("input change") {
