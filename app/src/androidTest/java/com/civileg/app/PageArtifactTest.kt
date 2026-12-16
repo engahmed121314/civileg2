@@ -1249,7 +1249,9 @@ class PageArtifactTest {
             // A second frame with the card scrolled into view: the page's own point is the design, the verdict and the
             // cost together, and a frame that cuts the card off at the bottom shows none of them.
             if (opened) {
-                k.scrollTo(hasTestTag("plan2d_section_card"))
+                // Scrolled to the cost heading, not to the card: the card is taller than the screen, and its top rows
+                // alone show the size without the verdict and the cost the page exists to put in front of him.
+                k.scrollTo(hasText(cost))
                 k.shot("03-card-detail")
                 k.dump("03-card-detail")
             }

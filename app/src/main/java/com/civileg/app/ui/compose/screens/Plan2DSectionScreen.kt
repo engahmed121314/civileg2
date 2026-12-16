@@ -215,21 +215,26 @@ private fun SectionCanvas(
     val labelStyle = MaterialTheme.typography.labelSmall.copy(color = labelColor)
     val groundColor = MaterialTheme.colorScheme.onSurface
 
-    BoxWithConstraints(
-        Modifier
-            .fillMaxWidth()
-            .height(420.dp)
-            .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(12.dp))
-            .testTag(SECTION_CANVAS_TAG)
-    ) {
+    // The box takes the section's own proportions: a facade one storey tall is wide and low, and drawn inside a tall
+    // fixed box it sits as a small band in the middle of empty space. The floor keeps a drawing of a tall building
+    // readable, and the ceiling stops a single-storey section from shrinking the bars to nothing.
+    val spanX = (drawing.maxXMm - drawing.minXMm).coerceAtLeast(1.0)
+    val spanY = (drawing.maxYMm - drawing.minYMm).coerceAtLeast(1.0)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val boxHeight = maxOf(240.dp, minOf(520.dp, maxWidth / (spanX / spanY).toFloat()))
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(boxHeight)
+                .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(12.dp))
+                .testTag(SECTION_CANVAS_TAG)
+        ) {
         val density = LocalDensity.current
         val widthPx = with(density) { maxWidth.toPx() }
-        val heightPx = with(density) { maxHeight.toPx() }
+        val heightPx = with(density) { boxHeight.toPx() }
         // A gutter on the left holds the level labels, so they never sit on the drawing or on a member's mark.
         val leftPx = with(density) { 52.dp.toPx() }
         val padPx = with(density) { 14.dp.toPx() }
-        val spanX = (drawing.maxXMm - drawing.minXMm).coerceAtLeast(1.0)
-        val spanY = (drawing.maxYMm - drawing.minYMm).coerceAtLeast(1.0)
         val scale = min(
             (widthPx - leftPx - padPx) / spanX.toFloat(),
             (heightPx - 2 * padPx) / spanY.toFloat()
@@ -327,6 +332,7 @@ private fun SectionCanvas(
                     style = labelStyle
                 )
             }
+        }
         }
     }
 }
