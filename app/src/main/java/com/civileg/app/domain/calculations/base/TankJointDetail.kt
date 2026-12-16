@@ -30,4 +30,20 @@ object TankJointDetail {
     /** The level the lap reaches, measured from the top of the base slab; null when there is no lap. */
     fun lapTopMm(baseTopMm: Double, bondLengths: TankBondLengths): Double? =
         lapMm(bondLengths)?.let { baseTopMm + it }
+
+    /**
+     * The cutting length of a wall bar that is spliced once at the joint: the straight length the engine designed plus
+     * the lap it recorded. A straight-bar cut is a quantity short by one lap per spliced bar, and the take-off is what
+     * reaches the BOQ, so this is the number the schedule must carry.
+     *
+     * With no recorded lap the straight length is returned unchanged - the caller prints [cutBasis] beside it so the
+     * schedule says the lap is missing instead of looking like a complete cut.
+     */
+    fun cutLengthMm(straightMm: Double, bondLengths: TankBondLengths): Double =
+        straightMm + (lapMm(bondLengths) ?: 0.0)
+
+    /** The line the schedule prints under a cut length: the lap it carries, or that none could be counted. */
+    fun cutBasis(bondLengths: TankBondLengths): String =
+        lapText(bondLengths)?.let { "CUT INCLUDES ONE $it AT THE WALL-BASE JOINT." }
+            ?: "CUT EXCLUDES ANY LAP: THE ENGINE RECORDED NO DEVELOPMENT LENGTH FOR THIS DESIGN."
 }

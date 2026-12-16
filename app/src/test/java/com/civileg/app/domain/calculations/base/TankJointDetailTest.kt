@@ -63,4 +63,28 @@ class TankJointDetailTest {
         val r = ECPTank().calculateTank(5000.0, 5000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.RECTANGULAR_GROUND)
         assertEquals("LAP 796 mm (1.3 Ld, ECP 203 CLAUSE 4-2-5-4-1)", TankJointDetail.lapText(r.bondLengths))
     }
+
+    @Test
+    fun theCutLengthCarriesTheLap() {
+        // the wall bar runs the wall height less two covers: 2700 - 2 x 35 = 2630 mm in the hand case. One lap is
+        // 796.23 mm, so the bar the schedule prices is 2630 + 796.23 = 3426.23 mm, not 2630.
+        assertEquals(3426.23, TankJointDetail.cutLengthMm(2630.0, recorded), 0.5)
+        assertTrue(TankJointDetail.cutBasis(recorded).startsWith("CUT INCLUDES ONE LAP 796 mm"))
+    }
+
+    @Test
+    fun anUnrecordedLapLeavesTheCutStraightAndSaysSo() {
+        val none = TankBondLengths()
+        assertEquals(2630.0, TankJointDetail.cutLengthMm(2630.0, none), 1e-9)
+        assertTrue(TankJointDetail.cutBasis(none).contains("CUT EXCLUDES ANY LAP"))
+        assertTrue(TankJointDetail.cutBasis(none).contains("NO DEVELOPMENT LENGTH"))
+    }
+
+    @Test
+    fun theTakeOffUsesTheEngineNumber() {
+        // end to end: the engine's lap for the hand case is what the schedule adds to the straight cut
+        val r = ECPTank().calculateTank(5000.0, 5000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.RECTANGULAR_GROUND)
+        val straight = 3000.0 - 2.0 * 35.0
+        assertEquals(straight + 796.23, TankJointDetail.cutLengthMm(straight, r.bondLengths), 1.0)
+    }
 }

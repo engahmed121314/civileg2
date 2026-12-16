@@ -1,48 +1,26 @@
 package com.civileg.app.domain.calculations.ecp
 
-import kotlin.math.sqrt
+import com.civileg.app.domain.calculations.beam.RcDevelopmentLength
 
 /**
  * ECP 203-2025 anchorage and splice lengths for tank reinforcement.
  *
- * Every coefficient below was read from the ECP 203-2025 scan (6th update, 445 pages, no text layer), page by page,
- * and the clause or table it came from is named beside it. The tank sheet printed no anchorage and no lap at all
- * before this object existed, so a contractor holding the drawing had no length to cut a bar to.
+ * The formulas are not written here. [RcDevelopmentLength] is the app's one ECP implementation of Eq [4-66] with
+ * Eq [4-67], the Tables 4-7/4-8 coefficients, the clause 4-2-5-1 (ج) minimums and the clause 4-2-5-4-1 lap rule, and
+ * the DXF detailing helper already delegates to it for that reason. This object is the tank's call site: it names the
+ * coefficients the tank takes and hands them over, so a tank lap and a beam lap cannot drift apart.
  *
- * - Clause 4-2-5-1 (ب), Eq [4-66]:
- *     Ld = (alpha * beta * eta / (4 * fbu)) * (fy / gammaS) * phi
- * - Eq [4-67]: fbu = 0.30 * sqrt(fcu / gammaC)
- * - Clause 4-2-5-1 (ج): Ld is not less than 40 phi and not less than 300 mm for a deformed bar
- *   (35 phi and 400 mm are the plain-bar-with-hook floor, which no tank bar is).
- * - Table (4-7): alpha, the end-shape factor. The straight end is 1.00 in tension and in
- *   compression; every hooked row is smaller. The tank engine does not design hook geometry, so it takes the
- *   straight-end value, which is the longest and therefore the conservative one.
- * - Table (4-8): beta, the surface factor. Deformed bar 0.75 in tension, 0.45 in compression;
- *   plain bar 1.00 in tension, 0.70 in compression. Tank bars are deformed.
- * - Clause 4-2-5-1 (ب): eta = 1.30 for a horizontal bar in tension with more than 300 mm of
- *   concrete cast below it, 1.00 in every other position.
- * - Clause 4-2-5-4-1 (ب) and (ج): a tension lap is Ld when the steel at the section is
- *   at least twice the required area and no more than half of it is spliced; it is 1.3 Ld otherwise.
- *
- * gammaC and gammaS are the partial factors the tank engine already designs with (1.5 and 1.15); this object does
- * not introduce a second set.
+ * What the tank takes, and why:
+ * - alpha: Table (4-7)'s straight end, 1.00. The engine designs no hook geometry, and the straight end is the longest
+ *   row of that table, so the number errs long rather than short.
+ * - beta: Table (4-8)'s ribbed bar in tension, 0.75. Tank bars are deformed.
+ * - eta: clause 4-2-5-1 (ب), 1.30 for a horizontal bar in tension with more than 300 mm of concrete cast below it and
+ *   1.00 otherwise. A wall's horizontal or hoop bars stand under the whole height of the lift, so they take 1.30; a
+ *   vertical bar takes 1.00; a base bar takes 1.30 only when the base slab is thicker than 300 mm.
+ * - lap: clause 4-2-5-4-1, 1.3 Ld unless the steel at the section is at least twice the required area and no more than
+ *   half of it is spliced.
  */
 object EcpTankBondLength {
-
-    /** gamma_c, the concrete partial factor the tank engine designs with. */
-    const val GAMMA_C = 1.5
-
-    /** gamma_s, the steel partial factor the tank engine designs with. */
-    const val GAMMA_S = 1.15
-
-    /** Table (4-7): a straight bar end, tension and compression. */
-    const val ALPHA_STRAIGHT = 1.0
-
-    /** Table (4-8): a deformed bar in tension. */
-    const val BETA_DEFORMED_TENSION = 0.75
-
-    /** Table (4-8): a deformed bar in compression. */
-    const val BETA_DEFORMED_COMPRESSION = 0.45
 
     /** Clause 4-2-5-1 (ب): a horizontal bar in tension with more than 300 mm of concrete cast below it. */
     const val ETA_HORIZONTAL = 1.30
@@ -50,17 +28,8 @@ object EcpTankBondLength {
     /** Clause 4-2-5-1 (ب): every other bar position. */
     const val ETA_OTHER = 1.00
 
-    /** Clause 4-2-5-1 (ج): the deformed-bar floor, 40 phi ... */
-    private const val FLOOR_DIAMETERS = 40.0
-
-    /** ... and 300 mm, whichever is greater. */
-    private const val FLOOR_MM = 300.0
-
-    /** Eq [4-67]: fbu = 0.30 * sqrt(fcu / gammaC), N/mm2. */
-    fun bondStress(fcu: Double): Double = 0.30 * sqrt(fcu / GAMMA_C)
-
     /**
-     * Eq [4-66] with the clause 4-2-5-1 (ج) floor, in mm.
+     * Eq [4-66] with Eq [4-67] and the clause 4-2-5-1 (ج) minimum, in mm, for a ribbed bar with a straight end.
      *
      * @param eta 1.30 for a horizontal bar with more than 300 mm of concrete cast below it, 1.00 otherwise.
      */
@@ -68,12 +37,18 @@ object EcpTankBondLength {
         diameterMm: Double,
         fcu: Double,
         fy: Double,
-        beta: Double = BETA_DEFORMED_TENSION,
         eta: Double = ETA_OTHER
-    ): Double {
-        val ld = ALPHA_STRAIGHT * beta * eta / (4.0 * bondStress(fcu)) * (fy / GAMMA_S) * diameterMm
-        return maxOf(ld, FLOOR_DIAMETERS * diameterMm, FLOOR_MM)
-    }
+    ): Double = RcDevelopmentLength.ecpTension(
+        fcuMpa = fcu,
+        fyMpa = fy,
+        dbMm = diameterMm,
+        topBarWithMoreThan300mmBelow = eta >= ETA_HORIZONTAL,
+        endShapeAlpha = 1.0,
+        surface = RcDevelopmentLength.BarSurface.DEFORMED
+    ).length
+
+    /** Eq [4-67] alone, N/mm2, kept for the test that pins the stress the length is built on. */
+    fun bondStress(fcu: Double): Double = 0.30 * kotlin.math.sqrt(fcu / RcDevelopmentLength.ECP_GAMMA_C)
 
     /**
      * Clause 4-2-5-4-1: a tension lap is Ld when the steel at the section is at least twice the required area and no
@@ -86,8 +61,9 @@ object EcpTankBondLength {
         asProvided: Double,
         asRequired: Double,
         splicedFraction: Double
-    ): Double {
-        val plainLapAllowed = asProvided >= 2.0 * asRequired && splicedFraction <= 0.5 + 1e-9
-        return if (plainLapAllowed) developmentLengthMm else 1.3 * developmentLengthMm
-    }
+    ): Double = RcDevelopmentLength.ecpTensionLap(
+        ld = developmentLengthMm,
+        asProvidedOverRequired = if (asRequired > 0.0) asProvided / asRequired else null,
+        fractionLapped = splicedFraction
+    )
 }

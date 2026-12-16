@@ -2774,7 +2774,13 @@ object ElementDxfDrawings {
             ex.addLine2D(xr, c, xr, totalH - c, "REBAR")
         }
         val nWall = TankSheetBarCount.perMetre(wallCountPerM, barSpacingMm, wallPlaceable)
-        if (wallPlaceable && nWall > 0) shapes += BarShape("1", listOf(0.0 to 0.0, 0.0 to lenW), barDiaMm, barSpacingMm, nWall, cutMm = lenW, basis = listOf("per 1 m run of wall, each wall"))
+        // The cut length carries the lap the engine recorded: a straight-bar cut is a quantity short by one lap per
+        // spliced bar. With no recorded length the cut stays straight and the basis line says the lap is missing.
+        val wallCut = TankJointDetail.cutLengthMm(lenW, bondLengths)
+        if (wallPlaceable && nWall > 0) shapes += BarShape(
+            "1", listOf(0.0 to 0.0, 0.0 to lenW), barDiaMm, barSpacingMm, nWall, cutMm = wallCut,
+            basis = listOf("per 1 m run of wall, each wall", TankJointDetail.cutBasis(bondLengths))
+        )
         if (showBars && wallPlaceable) callout(ex, "1", xl + (xr - xl) * 0.5, totalH * 0.6, xl, totalH * 0.6, r)
         // Horizontal wall bars (run along the wall, so the section cuts them): dots on both faces, wall bottom to top between covers.
         val hDraw = wallHDiaMm != null && wallHSpacingMm != null && wallHDiaMm > 0.0 && wallHSpacingMm > 0.0
