@@ -46,6 +46,17 @@ class IfcWriter(private val context: Context) {
     private val headerLines = mutableListOf<String>()
 
     /**
+     * What the writer refused to put in the file, one line per element, with the reason.
+     *
+     * The writer states what the design states or it writes nothing: a bar of an assumed diameter and a member of an
+     * assumed rectangle are numbers the engine never produced. Whoever wires IFC export reads this and prints it.
+     */
+    private val refusals = mutableListOf<String>()
+
+    /** The refusals of the last [writeIfc] call, in the order they happened. */
+    fun refusals(): List<String> = refusals.toList()
+
+    /**
      * Write a complete IFC file to disk.
      *
      * @param projectName Project name for IfcProject.Name
@@ -63,6 +74,7 @@ class IfcWriter(private val context: Context) {
         entityCounter = 0
         entityLines.clear()
         headerLines.clear()
+        refusals.clear()
 
         // Initialize header
         initHeader(projectName)
@@ -189,6 +201,13 @@ class IfcWriter(private val context: Context) {
     // ════════════════════════════════════════════════════════════════════
 
     private fun writeElement(element: IfcElement, storeyId: Int) {
+        // A model carries what the design states. An element whose shape cannot be written from its own profile is
+        // refused here, once, instead of being written from a default: the 12 mm bar and the 300 x 500 rectangle the
+        // writer used to substitute were numbers nothing designed.
+        if (!statesItsOwnShape(element)) {
+            refuse(element, "no usable profile: the element states no dimensions for its shape")
+            return
+        }
         when (element.entityType) {
             "IfcBeam" -> writeBeam(element, storeyId)
             "IfcColumn" -> writeColumn(element, storeyId)
@@ -198,6 +217,34 @@ class IfcWriter(private val context: Context) {
             "IfcReinforcingBar" -> writeReinforcingBar(element, storeyId)
             else -> Log.w(TAG, "Unsupported IFC element type: ${element.entityType}")
         }
+    }
+
+    /** True when the element's profile states the dimensions the entity it is written as needs. */
+    private fun statesItsOwnShape(element: IfcElement): Boolean {
+        val profile = element.geometry.extrusionProfile
+        return when (element.entityType) {
+            "IfcReinforcingBar" -> IfcProfiles.barDiameterMm(profile?.dimensions) != null
+            "IfcBeam", "IfcColumn", "IfcMember" ->
+                IfcProfiles.statesDimensions(profile?.dimensions, requiredDimensions(profile?.profileType))
+            // A slab and a footing are written from their placement and shape representation, not from a profile.
+            else -> true
+        }
+    }
+
+    /** How many dimensions a profile of [type] states, so a profile that states fewer can be refused. */
+    private fun requiredDimensions(type: IfcProfileType?): Int = when (type) {
+        IfcProfileType.RECTANGLE -> 2
+        IfcProfileType.CIRCLE -> 1
+        IfcProfileType.I_SECTION -> 4
+        IfcProfileType.T_SECTION -> 4
+        IfcProfileType.L_SECTION -> 3
+        IfcProfileType.PIPE -> 2
+        null -> 1
+    }
+
+    private fun refuse(element: IfcElement, reason: String) {
+        refusals += "${element.entityType} '${element.name}': $reason"
+        Log.w(TAG, "IFC element refused: ${element.entityType} '${element.name}': $reason")
     }
 
     private fun writeBeam(element: IfcElement, storeyId: Int) {
@@ -291,8 +338,10 @@ class IfcWriter(private val context: Context) {
         val profileId = nextId()
 
         writeMaterial(materialId, "Reinforcing Steel")
-        val barDiameter = element.geometry.extrusionProfile?.dimensions?.first() ?: 12.0
-        writeProfileDef(profileId, IfcProfile(IfcProfileType.CIRCLE, doubleArrayOf(barDiameter)))
+        // statesItsOwnShape has already refused a bar with no diameter, so this is the design's own number. IFC's
+        // circle profile takes a radius: passing the diameter through wrote a bar twice the size the design made.
+        val barDiameter = IfcProfiles.barDiameterMm(element.geometry.extrusionProfile?.dimensions)!!
+        writeProfileDef(profileId, IfcProfile(IfcProfileType.CIRCLE, doubleArrayOf(IfcProfiles.circleRadiusMm(barDiameter))))
         val shapeRepId = nextId()
         entityLines.add("${ref(shapeRepId)}=IFCSHAPEREPRESENTATION(${ref(nextId())},'Body','SweptSolid',(${ref(profileId)}));")
         writeLocalPlacement(placementId, element.placementMatrix[12] * MILLIMETER, element.placementMatrix[13] * MILLIMETER, element.placementMatrix[14] * MILLIMETER)
@@ -307,8 +356,15 @@ class IfcWriter(private val context: Context) {
         entityLines.add("${ref(id)}=IFCMATERIAL('${globalId()}',$,'$name',$,$);")
     }
 
-    private fun writeProfileDef(id: Int, profile: IfcProfile?) {
-        val p = profile ?: IfcProfile(IfcProfileType.RECTANGLE, doubleArrayOf(300.0, 500.0))
+    /**
+     * The profile definition line for the profile an element states, or false when it states none.
+     *
+     * It used to substitute a 300 x 500 rectangle for every member, column and beam without a profile, which is a size
+     * nothing designed. A caller that reaches here with no profile writes no line, and writeElement has already
+     * refused the element, so this false is a safety net rather than the refusal itself.
+     */
+    private fun writeProfileDef(id: Int, profile: IfcProfile?): Boolean {
+        val p = profile ?: return false
         when (p.profileType) {
             IfcProfileType.RECTANGLE -> {
                 val b = p.dimensions[0]
@@ -330,6 +386,7 @@ class IfcWriter(private val context: Context) {
                 entityLines.add("${ref(id)}=IFCARBITRARYCLOSED_PROFILEDEF('${globalId()}',$,.AREA.,$,${ref(nextId())});")
             }
         }
+        return true
     }
 
     private fun writeLocalPlacement(id: Int, x: Double, y: Double, z: Double) {
