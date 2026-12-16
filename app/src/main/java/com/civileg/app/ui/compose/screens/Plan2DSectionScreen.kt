@@ -221,7 +221,10 @@ private fun SectionCanvas(
     val spanX = (drawing.maxXMm - drawing.minXMm).coerceAtLeast(1.0)
     val spanY = (drawing.maxYMm - drawing.minYMm).coerceAtLeast(1.0)
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val boxHeight = maxOf(240.dp, minOf(520.dp, maxWidth / (spanX / spanY).toFloat()))
+        // Held in a local: inside the Box below the width belongs to that box's own scope, and the outer one is not
+        // reachable there. This is what broke the instrumentation compile on the diagnostic run of this branch.
+        val boxWidth = maxWidth
+        val boxHeight = maxOf(240.dp, minOf(520.dp, boxWidth / (spanX / spanY).toFloat()))
         Box(
             Modifier
                 .fillMaxWidth()
@@ -230,7 +233,7 @@ private fun SectionCanvas(
                 .testTag(SECTION_CANVAS_TAG)
         ) {
         val density = LocalDensity.current
-        val widthPx = with(density) { maxWidth.toPx() }
+        val widthPx = with(density) { boxWidth.toPx() }
         val heightPx = with(density) { boxHeight.toPx() }
         // A gutter on the left holds the level labels, so they never sit on the drawing or on a member's mark.
         val leftPx = with(density) { 52.dp.toPx() }
