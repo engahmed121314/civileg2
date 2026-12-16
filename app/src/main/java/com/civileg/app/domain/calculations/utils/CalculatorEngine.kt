@@ -3440,23 +3440,19 @@ class CalculatorEngine @Inject constructor(
             val lengthM = combinedRes.requiredLength / 1000.0
             val thickM = combinedRes.requiredThickness / 1000.0
             val concreteVolume = widthM * lengthM * thickM
-            val barDia = combinedRes.reinforcement.barDiameter.toInt().takeIf { it > 0 } ?: preferredDiameter
-            val spacing = combinedRes.reinforcement.spacing.takeIf { it > 0 } ?: preferredSpacing
-            // Bar counts come from the engine's own selection. ECP reports whole-width counts (longBottomBars / transBottomBars); ACI and SBC report bars PER METRE
-            // of width at the engine's spacing, so the whole-width count is ceil(width / spacing). Only when the engine gave nothing is the preferred spacing used.
-            fun acrossWidth(r: com.civileg.app.domain.entities.ReinforcementResult): Int =
-                if (code == DesignCode.ECP || r.spacing <= 0.0) r.numberOfBars else ceil(combinedRes.requiredWidth / r.spacing).toInt()
-            val numBarsX = acrossWidth(combinedRes.reinforcement).takeIf { it > 0 }
-                ?: max(5, ceil((combinedRes.requiredWidth - 100.0) / spacing).toInt())
-            // ACI/SBC: the transverse mat is the designed column-strip steel (engine's transverseReinforcement), the governing (largest provided) strip applied
-            // over the full length: conservative, no strip zoning is invented. ECP maps its own count (whole-width) as before.
-            val stripGov = if (code == DesignCode.ECP) null
-                else combinedRes.transverseReinforcement.filter { it.barDiameter > 0.0 && it.spacing > 0.0 }.maxByOrNull { it.astProvided }
-            val transDia = stripGov?.barDiameter?.toInt() ?: barDia
-            val numBarsY = (if (code == DesignCode.ECP) combinedRes.transverseReinforcement.firstOrNull()?.numberOfBars else null)?.takeIf { it > 0 }
-                ?: max(5, ceil((combinedRes.requiredLength - 100.0) / (stripGov?.spacing ?: spacing)).toInt())
+            // The rows the design states, read rather than recovered: the counts, diameters and spacings come from the
+            // result, and a row the design does not hold is zero - so the sheet and the schedule draw and price nothing
+            // there, instead of a preferred diameter, a floor of 5 bars, a 150 mm spacing nobody chose or a 100 mm
+            // deduction for a cover the page may not use. CombinedFootingSheetBars is the same rule the page's own
+            // drawing path uses, so the screen, the PDF, the DXF and the schedule cannot disagree about one design.
+            val rows = com.civileg.app.domain.calculations.utils.CombinedFootingSheetBars.forDesign(combinedRes)
+            val barDia = rows.longitudinal.diaMm.toInt()
+            val spacing = rows.longitudinal.spacingMm
+            val numBarsX = rows.longitudinal.count
+            val numBarsY = rows.transverse.count
+            val transDia = rows.transverse.diaMm.toInt()
             val topMat = combinedRes.topReinforcement
-            val topCount = topMat?.let { acrossWidth(it) } ?: 0
+            val topCount = rows.top.count
             val barAreaSingle = PI / 4.0 * barDia * barDia
             // Bottom and transverse bars as placed: L - 2 cover and B - 2 cover, straight (CombinedTopBar.straightMm, the same length the sheet and the BBS use).
             // The cover the combined engine itself used for d (ECP combined 75 mm, not the isolated-footing 50 mm), so weight, sheet, BBS and DXF share one value.
