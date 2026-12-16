@@ -185,7 +185,8 @@ class TankViewModel @Inject constructor(
             waterDepthMm = res.waterDepthMm,
             basePressureKpa = res.waterPressure,
             codeRefs = com.civileg.app.domain.calculations.base.TankSheetClauses.lines(res.codeRefs),
-            warnings = com.civileg.app.domain.calculations.exportWarnings(res.warnings, res.warningsEn)
+            warnings = com.civileg.app.domain.calculations.exportWarnings(res.warnings, res.warningsEn),
+            bondLengths = res.bondLengths
         )
     }
 
