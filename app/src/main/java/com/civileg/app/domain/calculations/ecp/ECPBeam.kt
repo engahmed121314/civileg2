@@ -500,7 +500,17 @@ class ECPBeam : BeamDesign {
         if (dpShift > 0.5) extra.add("Compression steel needs ${cl?.rows?.size} rows: d' increased by ${"%.0f".format(dpShift)} mm and the design repeated with it")
         if (!converged) extra.add("The bar rows and the effective depth do not settle: the section is too small for this moment. Enlarge it; the numbers shown are not a design.")
         val layoutOk = converged && (tl?.ok ?: true) && (cl?.ok ?: true)
-        return res.copy(isSafe = res.isSafe && layoutOk, codeNotes = (listOf(res.codeNotes) + extra).joinToString("\n"))
+        // A layout that does not fit is a refused row, not a bar count with a warning beside it: barString prints the
+        // reason in place of the count and the schedule skips the row. The counts and areas stay as computed because
+        // the sibling checks are computed from this same object.
+        val layoutProblem = listOfNotNull(tl?.problem, cl?.problem).firstOrNull()
+            ?: "the bar rows and the effective depth do not settle: the section is too small for this moment"
+        return res.copy(
+            isSafe = res.isSafe && layoutOk,
+            placeable = layoutOk,
+            placementProblem = if (layoutOk) null else layoutProblem,
+            codeNotes = (listOf(res.codeNotes) + extra).joinToString("\n")
+        )
     }
 
     private fun doublyAt(
