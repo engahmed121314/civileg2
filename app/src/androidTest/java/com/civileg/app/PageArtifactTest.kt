@@ -1201,6 +1201,14 @@ class PageArtifactTest {
         planNode(1, 0)
         k.waitVisible(hasTestTag("plan2d_quantities_total"))
 
+        // The three rates the plan prices with, typed here rather than assumed: a card that shows a cost only because
+        // the case left a rate behind would be showing a number nobody entered, and the page is meant to price from
+        // his rates and nothing else.
+        k.setField("Concrete rate per m3", "2000")
+        k.setField("Steel rate per ton", "30000")
+        k.setField("Formwork rate per m2", "300")
+        k.hideKeyboard()
+
         k.step("section opened") {
             k.tap(k.R_("plan2d_section_open"))
             k.waitVisible(hasTestTag("plan2d_section_canvas"))
