@@ -3257,7 +3257,7 @@
     <string name="plan2d_section_thickness">السماكة: %1$s مم</string>
     <string name="plan2d_section_required_thickness">التصميم يتطلب %1$s مم على الأقل</string>
     <string name="plan2d_section_length">الطول: %1$s مم</string>
-    <string name="plan2d_section_loads_slab">الأحمال المستخدمة: ميت %1$s وحي %2$s، كيلونيوتن/م2</string>
+    <string name="plan2d_section_loads_slab">الأحمال المستخدمة: ميت %1$s وحي %2$s، كيلونيوتن/م²</string>
     <string name="plan2d_section_loads_beam">الأحمال المستخدمة: ميت %1$s وحي %2$s، كيلونيوتن/م</string>
     <string name="plan2d_section_storey">الدور %1$d</string>
     <string name="plan2d_section_safety">الأمان</string>
@@ -3270,7 +3270,8 @@
     <string name="plan2d_section_gap_no_column">لا يوجد عمود على خط القطاع.</string>
     <string name="plan2d_section_gap_not_priced">غير مسعّر: اكتب %1$s في المخطط.</string>
     <string name="plan2d_section_bars">التسليح</string>
-    <string name="plan2d_section_bar_count">%1$d سيخ قطر %2$d مم</string>
+    <string name="plan2d_section_bar_line">%1$d سيخ قطر %2$d مم، %3$s</string>
+    <string name="plan2d_section_no_footing">لا قاعدة تحت %1$s على هذا الخط: ضع قاعدة على المخطط فتظهر هنا عند منسوب التأسيس.</string>
     <string name="plan2d_section_bar_spacing">تباعد %1$s مم</string>
     <string name="plan2d_section_no_bars">هذا العنصر بلا أسياخ في نتيجة تصميمه.</string>
     <string name="plan2d_section_bar_column_main">أسياخ رئيسية</string>
@@ -3286,15 +3287,15 @@
     <string name="plan2d_section_settings_hint">المعايير التي يعمل بها هذا القطاع. لا شيء منها نتيجة تصميم.</string>
     <string name="plan2d_section_setting_storey">ارتفاع الدور (م)</string>
     <string name="plan2d_section_setting_foundation">عمق التأسيس تحت الأرض (م)</string>
-    <string name="plan2d_section_setting_slab_dead">الحمل الميت للبلاطة (كيلونيوتن/م2)</string>
-    <string name="plan2d_section_setting_slab_live">الحمل الحي للبلاطة (كيلونيوتن/م2)</string>
+    <string name="plan2d_section_setting_slab_dead">الحمل الميت للبلاطة (كيلونيوتن/م²)</string>
+    <string name="plan2d_section_setting_slab_live">الحمل الحي للبلاطة (كيلونيوتن/م²)</string>
     <string name="plan2d_section_setting_beam_dead">الحمل الميت للكمرة (كيلونيوتن/م)</string>
     <string name="plan2d_section_setting_beam_live">الحمل الحي للكمرة (كيلونيوتن/م)</string>
     <string name="plan2d_section_setting_reset">إرجاع المعايير</string>
     <string name="plan2d_section_err_number">القيمة هنا رقم موجب، أو اتركها فارغة ليعمل التصميم بدون هذا المدخل.</string>
     <string name="plan2d_section_card_title">%1$s %2$s</string>
     <string name="plan2d_section_not_designable">لا توجد نتيجة تصميم لهذا العنصر.</string>
-    <string name="plan2d_section_cost_line">خرسانة %1$.3f م3، شدات %2$.2f م2، حديد %3$.1f كجم</string>
+    <string name="plan2d_section_cost_line">خرسانة %1$.3f م³، شدات %2$.2f م²، حديد %3$.1f كجم</string>
     <string name="col_dwg_elevation">الواجهة</string>
     <string name="col_dwg_cross_section">القطاع العرضي</string>
     <string name="col_dwg_section_aa">القطاع A-A</string>

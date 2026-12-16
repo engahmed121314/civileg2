@@ -164,6 +164,26 @@ class Plan2DSectionTest {
     }
 
     @Test
+    fun `a column the plan places no footing under is named, and no footing is drawn for it`() {
+        // The plan's own footing is under C1; nothing was placed under C2. A footing drawn under C2 would be a member
+        // nobody designed, so the drawing carries none there and the page is told which column to name.
+        val d = section.build(plan(oneStorey()), SectionSettings())
+
+        assertEquals(listOf("C2"), d.missingFootingMarks)
+        assertEquals(1, d.members.count { it.kind == Plan2DSection.Kind.FOOTING })
+    }
+
+    @Test
+    fun `a footing under every column on the line leaves nothing to name`() {
+        val state = plan(oneStorey()).place(PlanElementKind.FOOTING, "FT1", 1, 0)
+
+        val d = section.build(state, SectionSettings())
+
+        assertTrue(d.missingFootingMarks.isEmpty())
+        assertEquals(2, d.members.count { it.kind == Plan2DSection.Kind.FOOTING })
+    }
+
+    @Test
     fun `a plan with no storey uses the standard height and the drawing says so`() {
         val d = section.build(plan(emptyList()), SectionSettings())
 

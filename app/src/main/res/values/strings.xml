@@ -3257,7 +3257,7 @@
     <string name="plan2d_section_thickness">Thickness: %1$s mm</string>
     <string name="plan2d_section_required_thickness">The design requires at least %1$s mm</string>
     <string name="plan2d_section_length">Length: %1$s mm</string>
-    <string name="plan2d_section_loads_slab">Loads used: %1$s dead and %2$s live, kN/m2</string>
+    <string name="plan2d_section_loads_slab">Loads used: %1$s dead and %2$s live, kN/m²</string>
     <string name="plan2d_section_loads_beam">Loads used: %1$s dead and %2$s live, kN/m</string>
     <string name="plan2d_section_storey">Storey %1$d</string>
     <string name="plan2d_section_safety">Safety</string>
@@ -3270,7 +3270,8 @@
     <string name="plan2d_section_gap_no_column">No column sits on the section line.</string>
     <string name="plan2d_section_gap_not_priced">Not priced: enter %1$s on the plan.</string>
     <string name="plan2d_section_bars">Reinforcement</string>
-    <string name="plan2d_section_bar_count">%1$d bars of %2$d mm</string>
+    <string name="plan2d_section_bar_line">%1$d bars of %2$d mm, %3$s</string>
+    <string name="plan2d_section_no_footing">No footing under %1$s on this line: place one on the plan and it appears here at the foundation level.</string>
     <string name="plan2d_section_bar_spacing">spacing %1$s mm</string>
     <string name="plan2d_section_no_bars">This member carries no bars in its design result.</string>
     <string name="plan2d_section_bar_column_main">Main bars</string>
@@ -3286,15 +3287,15 @@
     <string name="plan2d_section_settings_hint">The standards this section runs on. None of them is a design result.</string>
     <string name="plan2d_section_setting_storey">Storey height (m)</string>
     <string name="plan2d_section_setting_foundation">Foundation depth below ground (m)</string>
-    <string name="plan2d_section_setting_slab_dead">Slab dead load (kN/m2)</string>
-    <string name="plan2d_section_setting_slab_live">Slab live load (kN/m2)</string>
+    <string name="plan2d_section_setting_slab_dead">Slab dead load (kN/m²)</string>
+    <string name="plan2d_section_setting_slab_live">Slab live load (kN/m²)</string>
     <string name="plan2d_section_setting_beam_dead">Beam dead load (kN/m)</string>
     <string name="plan2d_section_setting_beam_live">Beam live load (kN/m)</string>
     <string name="plan2d_section_setting_reset">Reset to the standards</string>
     <string name="plan2d_section_err_number">A value here is a positive number, or empty to run the design without that input.</string>
     <string name="plan2d_section_card_title">%1$s %2$s</string>
     <string name="plan2d_section_not_designable">No design result for this member.</string>
-    <string name="plan2d_section_cost_line">Concrete %1$.3f m3, formwork %2$.2f m2, steel %3$.1f kg</string>
+    <string name="plan2d_section_cost_line">Concrete %1$.3f m³, formwork %2$.2f m², steel %3$.1f kg</string>
     <string name="col_dwg_elevation">ELEVATION</string>
     <string name="col_dwg_cross_section">CROSS SECTION</string>
     <string name="col_dwg_section_aa">SECTION A-A</string>

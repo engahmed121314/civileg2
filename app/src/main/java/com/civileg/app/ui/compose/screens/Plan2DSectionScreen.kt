@@ -152,6 +152,16 @@ fun Plan2DSectionScreen(
                 }
             )
 
+            if (section.missingFootingMarks.isNotEmpty()) {
+                // A column with no footing under it has nothing drawn at the foundation level. The page says which
+                // column it is and what to do, instead of drawing a footing nobody designed.
+                Text(
+                    stringResource(R.string.plan2d_section_no_footing, section.missingFootingMarks.joinToString(", ")),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+
             LevelsRow(section)
 
             selected?.let { MemberCard(it) }
@@ -184,7 +194,7 @@ private fun LevelsRow(drawing: Plan2DSection.Drawing) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(stringResource(R.string.plan2d_section_levels), style = MaterialTheme.typography.titleSmall)
         for (level in drawing.levels) {
-            Text("${level.label} m", style = MaterialTheme.typography.bodySmall)
+            Text(numeric("${level.label} m"), style = MaterialTheme.typography.bodySmall)
         }
     }
 }
@@ -286,7 +296,7 @@ private fun SectionCanvas(
                 drawLine(labelColor.copy(alpha = 0.35f), left, right, strokeWidth = 1f)
                 drawText(
                     textMeasurer = measurer,
-                    text = "${level.label} m",
+                    text = numeric("${level.label} m"),
                     topLeft = Offset(2f, left.y - 14f),
                     style = labelStyle
                 )
@@ -413,8 +423,10 @@ private fun MemberCard(member: Plan2DSection.Member) {
                 Text(stringResource(R.string.plan2d_section_no_bars), style = MaterialTheme.typography.bodySmall)
             } else {
                 for (bar in facts.bars.distinctBy { it.group }) {
+                    // One sentence for the whole line rather than a count glued to a label with a Latin comma: in
+                    // Arabic the comma splits the run and the group name lands on the wrong side of the numbers.
                     Text(
-                        stringResource(R.string.plan2d_section_bar_count, bar.count, bar.diameterMm) + ", " + barGroupLabel(bar.group),
+                        stringResource(R.string.plan2d_section_bar_line, bar.count, bar.diameterMm, barGroupLabel(bar.group)),
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }
@@ -548,6 +560,15 @@ private fun positive(text: String): Double? {
 
 private fun format(value: Double, decimals: Int): String =
     String.format(Locale.US, "%.${decimals}f", value)
+
+/**
+ * A number and its unit, kept as one run.
+ *
+ * Arabic is read right to left, so a bare "+3.00 m" reaches the reader as "m 3.00+": the sign has no direction of its
+ * own and takes the paragraph's, and the unit jumps to the far side of the number. A first-strong isolate around the
+ * pair keeps the number, its sign and its unit in the order they were written. The plan's chips isolate the same way.
+ */
+private fun numeric(value: String): String = "\u2066" + value + "\u2069"
 
 @Composable
 private fun kindLabel(kind: Plan2DSection.Kind): String = when (kind) {
