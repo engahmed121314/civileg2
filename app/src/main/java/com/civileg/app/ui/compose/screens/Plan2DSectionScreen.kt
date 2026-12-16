@@ -50,6 +50,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
+import com.civileg.app.domain.calculations.beam.BeamNoteArabic
 import com.civileg.app.domain.plan2d.Plan2DSection
 import com.civileg.app.domain.plan2d.SectionSettings
 import java.util.Locale
@@ -224,6 +225,10 @@ private fun SectionCanvas(
     // the contrast ratchet counts, and it does not follow the app when the scale changes.
     val labelStyle = MaterialTheme.typography.labelSmall.copy(color = labelColor)
     val groundColor = MaterialTheme.colorScheme.onSurface
+    // A selected member's fill is the container colour, so its mark has to be the colour that reads on it: printed in
+    // the muted label colour it vanished into the fill, and a card that says which member is selected while hiding
+    // its name is worse than no highlight.
+    val selectedMarkColor = MaterialTheme.colorScheme.onPrimaryContainer
 
     // The box takes the section's own proportions: a facade one storey tall is wide and low, and drawn inside a tall
     // fixed box it sits as a small band in the middle of empty space. The floor keeps a drawing of a tall building
@@ -289,11 +294,12 @@ private fun SectionCanvas(
             val groundRight = px(drawing.maxXMm, 0.0)
             drawLine(groundColor, groundLeft, groundRight, strokeWidth = 2f)
 
-            // Levels, so a member can be read against the floor it belongs to.
+            // Levels, so a member can be read against the floor it belongs to. Ground already has its own solid
+            // line above; drawing the faint level line over it would put two lines at one level.
             for (level in drawing.levels) {
                 val left = px(drawing.minXMm, level.yMm)
                 val right = px(drawing.maxXMm, level.yMm)
-                drawLine(labelColor.copy(alpha = 0.35f), left, right, strokeWidth = 1f)
+                if (level.yMm != 0.0) drawLine(labelColor.copy(alpha = 0.35f), left, right, strokeWidth = 1f)
                 drawText(
                     textMeasurer = measurer,
                     text = numeric("${level.label} m"),
@@ -350,7 +356,7 @@ private fun SectionCanvas(
                     textMeasurer = measurer,
                     text = member.mark,
                     topLeft = Offset(at.x + 2f, at.y + dy),
-                    style = labelStyle
+                    style = if (member.id == selectedMemberId) labelStyle.copy(color = selectedMarkColor) else labelStyle
                 )
             }
         }
@@ -392,7 +398,7 @@ private fun MemberCard(member: Plan2DSection.Member) {
                 style = MaterialTheme.typography.titleMedium
             )
             member.storeyId?.let {
-                Text(stringResource(R.string.plan2d_section_storey, it), style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.plan2d_section_storey, it.toString()), style = MaterialTheme.typography.bodySmall)
             }
             facts.widthMm?.let { w ->
                 facts.depthMm?.let { d ->
@@ -434,7 +440,12 @@ private fun MemberCard(member: Plan2DSection.Member) {
                     // One sentence for the whole line rather than a count glued to a label with a Latin comma: in
                     // Arabic the comma splits the run and the group name lands on the wrong side of the numbers.
                     Text(
-                        stringResource(R.string.plan2d_section_bar_line, bar.count, bar.diameterMm, barGroupLabel(bar.group)),
+                        stringResource(
+                            R.string.plan2d_section_bar_line,
+                            bar.count.toString(),
+                            bar.diameterMm.toString(),
+                            barGroupLabel(bar.group)
+                        ),
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }
@@ -445,12 +456,22 @@ private fun MemberCard(member: Plan2DSection.Member) {
             when (val verdict = facts.verdict) {
                 is Plan2DSection.Verdict.Safe ->
                     Text(stringResource(R.string.plan2d_section_safe), style = MaterialTheme.typography.bodyMedium)
-                is Plan2DSection.Verdict.NotSafe ->
+                is Plan2DSection.Verdict.NotSafe -> {
                     Text(
                         stringResource(R.string.plan2d_section_not_safe),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.error
                     )
+                    // The checks the engine returned that did not pass, named, with the numbers it compared. A verdict
+                    // that says only "not safe" leaves him nothing to act on.
+                    for (check in verdict.failing) {
+                        Text(
+                            failingCheckText(member.kind, check),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
                 is Plan2DSection.Verdict.NotDesigned -> {
                     Text(stringResource(R.string.plan2d_section_not_designed), style = MaterialTheme.typography.bodyMedium)
                     Text(notDesignedText(verdict), style = MaterialTheme.typography.bodySmall)
@@ -479,7 +500,12 @@ private fun CostRows(cost: Plan2DSection.Cost) {
         return
     }
     Text(
-        stringResource(R.string.plan2d_section_cost_line, cost.concreteM3, cost.formworkM2, cost.steelKg),
+        stringResource(
+            R.string.plan2d_section_cost_line,
+            format(cost.concreteM3, 3),
+            format(cost.formworkM2, 2),
+            format(cost.steelKg, 1)
+        ),
         style = MaterialTheme.typography.bodySmall
     )
     Text(
@@ -577,6 +603,23 @@ private fun format(value: Double, decimals: Int): String =
  * pair keeps the number, its sign and its unit in the order they were written. The plan's chips isolate the same way.
  */
 private fun numeric(value: String): String = "\u2066" + value + "\u2069"
+
+/**
+ * One failing check as the card prints it: the engine's own name for the check, then the value it compared against
+ * its limit. The name is translated only where the app already translates it, and the numbers are isolated so a Latin
+ * pair inside an Arabic sentence keeps the order it was written in.
+ */
+private fun failingCheckText(kind: Plan2DSection.Kind, check: Plan2DSection.FailingCheck): String {
+    val name = if (kind == Plan2DSection.Kind.BEAM) BeamNoteArabic.checkName(check.name) else check.name
+    val value = check.value
+    val limit = check.limit
+    val numbers = when {
+        value != null && limit != null -> numeric("${format(value, 2)} / ${format(limit, 2)} ${check.unit}".trim())
+        value != null -> numeric("${format(value, 2)} ${check.unit}".trim())
+        else -> ""
+    }
+    return if (numbers.isEmpty()) name else name + "  " + numbers
+}
 
 @Composable
 private fun kindLabel(kind: Plan2DSection.Kind): String = when (kind) {
