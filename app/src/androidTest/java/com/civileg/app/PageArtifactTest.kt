@@ -124,55 +124,6 @@ class PageArtifactTest {
             }
         }
 
-        k.step("the footing at the foundation level") {
-            // The page's footing is the plan's footing: designed, drawn at the foundation level, and answering a tap
-            // with its own card. A section with no footing under a column says so instead, which is why the note's
-            // absence is part of this record: both columns on this line carry one.
-            val res = rule.activity.resources
-            val footingLabel = res.getString(R.string.plan2d_section_kind_footing)
-            // The note's own opening words, with the placeholder taken out: the page joins the marks of every
-            // column it has no footing for, so matching a whole sentence would miss the case where both are missing.
-            val noFooting = res.getString(R.string.plan2d_section_no_footing, "X").substringBefore("X").trim()
-            val notDesigned = res.getString(R.string.plan2d_section_not_designed)
-            val page = k.dump("03-footing-page")
-            val box = rule.onAllNodes(hasTestTag("plan2d_section_canvas"))[0].fetchSemanticsNode().boundsInRoot
-            val tried = ArrayList<String>()
-            var opened = false
-            var card = ""
-            outer@ for (fy in listOf(0.95f, 0.92f, 0.89f, 0.86f, 0.83f)) {
-                for (fx in listOf(0.18f, 0.22f, 0.15f, 0.25f, 0.3f, 0.12f)) {
-                    rule.onRoot().performTouchInput {
-                        click(Offset(box.left + box.width * fx, box.top + box.height * fy))
-                    }
-                    rule.waitForIdle()
-                    tried.add(String.format(Locale.US, "%.2f/%.2f", fx, fy))
-                    if (k.exists(hasTestTag("plan2d_section_card"))) {
-                        card = k.dump("03-footing-card")
-                        if (card.contains(footingLabel)) {
-                            opened = true
-                            break@outer
-                        }
-                    }
-                }
-            }
-            if (opened) k.shot("03-footing-card")
-            val wrong = ArrayList<String>()
-            if (page.contains(noFooting)) wrong.add("the page names a column with no footing, so a footing was not placed under every column on the line")
-            if (!opened) wrong.add("no tap on the drawing opened the footing's card; points tried: " + tried.joinToString(", "))
-            if (opened && card.contains(notDesigned)) wrong.add("the footing's card reads not designed, so the plan's footing type was never designed")
-            val wrongText = if (wrong.isEmpty()) "none" else wrong.joinToString(" | ")
-            k.write(
-                "03-footing-check.txt",
-                "footings=one under each of the two columns on the line\n" +
-                    "page_names_missing_footing=" + page.contains(noFooting) + "\n" +
-                    "tapped=" + tried.joinToString(", ") + "\n" +
-                    "footing_card_opened=" + opened + "\n" +
-                    "card_carries_footing_label=" + card.contains(footingLabel) + "\n" +
-                    "missing=" + wrongText + "\n"
-            )
-            wrong.forEach { k.failures += "FOOTING: " + it }
-        }
-
         k.step("input change") {
             val before = k.dump("04-before-input-change")
             val beforeLines = before.lines().filter { it.isNotBlank() }.toSet()
@@ -1320,6 +1271,55 @@ class PageArtifactTest {
                 k.shot("03-card-detail")
                 k.dump("03-card-detail")
             }
+        }
+
+        k.step("the footing at the foundation level") {
+            // The page's footing is the plan's footing: designed, drawn at the foundation level, and answering a tap
+            // with its own card. A section with no footing under a column says so instead, which is why the note's
+            // absence is part of this record: both columns on this line carry one.
+            val res = rule.activity.resources
+            val footingLabel = res.getString(R.string.plan2d_section_kind_footing)
+            // The note's own opening words, with the placeholder taken out: the page joins the marks of every
+            // column it has no footing for, so matching a whole sentence would miss the case where both are missing.
+            val noFooting = res.getString(R.string.plan2d_section_no_footing, "X").substringBefore("X").trim()
+            val notDesigned = res.getString(R.string.plan2d_section_not_designed)
+            val page = k.dump("03-footing-page")
+            val box = rule.onAllNodes(hasTestTag("plan2d_section_canvas"))[0].fetchSemanticsNode().boundsInRoot
+            val tried = ArrayList<String>()
+            var opened = false
+            var card = ""
+            outer@ for (fy in listOf(0.95f, 0.92f, 0.89f, 0.86f, 0.83f)) {
+                for (fx in listOf(0.18f, 0.22f, 0.15f, 0.25f, 0.3f, 0.12f)) {
+                    rule.onRoot().performTouchInput {
+                        click(Offset(box.left + box.width * fx, box.top + box.height * fy))
+                    }
+                    rule.waitForIdle()
+                    tried.add(String.format(Locale.US, "%.2f/%.2f", fx, fy))
+                    if (k.exists(hasTestTag("plan2d_section_card"))) {
+                        card = k.dump("03-footing-card")
+                        if (card.contains(footingLabel)) {
+                            opened = true
+                            break@outer
+                        }
+                    }
+                }
+            }
+            if (opened) k.shot("03-footing-card")
+            val wrong = ArrayList<String>()
+            if (page.contains(noFooting)) wrong.add("the page names a column with no footing, so a footing was not placed under every column on the line")
+            if (!opened) wrong.add("no tap on the drawing opened the footing's card; points tried: " + tried.joinToString(", "))
+            if (opened && card.contains(notDesigned)) wrong.add("the footing's card reads not designed, so the plan's footing type was never designed")
+            val wrongText = if (wrong.isEmpty()) "none" else wrong.joinToString(" | ")
+            k.write(
+                "03-footing-check.txt",
+                "footings=one under each of the two columns on the line\n" +
+                    "page_names_missing_footing=" + page.contains(noFooting) + "\n" +
+                    "tapped=" + tried.joinToString(", ") + "\n" +
+                    "footing_card_opened=" + opened + "\n" +
+                    "card_carries_footing_label=" + card.contains(footingLabel) + "\n" +
+                    "missing=" + wrongText + "\n"
+            )
+            wrong.forEach { k.failures += "FOOTING: " + it }
         }
 
         k.step("input change") {
