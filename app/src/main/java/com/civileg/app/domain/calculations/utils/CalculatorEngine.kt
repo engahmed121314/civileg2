@@ -439,13 +439,34 @@ class CalculatorEngine @Inject constructor(
         val isCombined: Boolean = false,
         val distanceBetweenColumns: Double = 0.0,
         val reinforcementTopX: Int = 0,
-        /** Transverse bottom bar diameter (mm) of a combined footing; 0 = same as [barDiameter]. */
-        val transverseBarDiameter: Int = 0,
+        /**
+         * The transverse bottom row of the footing, or null when the design holds none. It used to be an Int,
+         * `transverseBarDiameter`, whose 0 was documented as "same as barDiameter": one value for two different
+         * states, so every reader had to guess whether the design had a transverse row at the main diameter or no
+         * transverse row at all - and the sheet and the schedule guessed "same as main". Stating the row makes both
+         * cases expressible, and it is the shape the combined engines already carry (count, diameter, spacing).
+         * Spacing 0 = the design does not carry a spacing for this row.
+         */
+        val transverseBottom: ReinforcementBar? = null,
         /** Top bar straight length (mm, cover to cover) and hook tail (mm, 0 = none); source text in [topLengthSource]. */
         val topBarLength: Double = 0.0,
         val topBarHookLength: Double = 0.0,
         val topLengthSource: String = "",
-        val topBarDiameter: Int = 16,
+        /**
+         * The top bar diameter the design states, mm, or 0 when it states none.
+         *
+         * It defaulted to 16, so a result with no top mat - or with a top count and no diameter - answered 16 mm to every
+         * reader, and the schedule priced a bar nobody designed. A diameter is a fact about the design, so it is 0 unless
+         * the design states one; [topRowStated] is the row itself, and it is what readers use.
+         */
+        val topBarDiameter: Int = 0,
+        /**
+         * The longitudinal top (hogging) row the design states, or null when it holds none.
+         *
+         * Same rule as [transverseBottom]: the row is stated or absent, never inferred. A count with no diameter is not a
+         * row, and this shape says so without a reader having to combine three fields and guess.
+         */
+        val topRow: ReinforcementBar? = null,
         /**
          * The length per bar the design priced for each bottom group, mm: the number this result's steelWeight was computed from.
          * The schedule prices these lengths instead of assuming a cover-and-bend-up shape of its own.
@@ -465,7 +486,33 @@ class CalculatorEngine @Inject constructor(
         val serviceLoadKn: Double? = null,
         /** Checks the engine could not compute (unsupported geometry). Not a failure and not a pass: the verdict stays pending, a computed failure still wins. */
         val assessmentIncomplete: List<String> = emptyList()
-    ) : Parcelable
+    ) : Parcelable {
+        /**
+         * The top row a reader may draw or price: [topRow] when the engine set it, otherwise the loose [reinforcementTopX]
+         * and [topBarDiameter] when both are stated. Null when no diameter is stated.
+         *
+         * It exists so the readers - the schedule, the exported sheet, the screen drawing and the row sentences - share
+         * one rule instead of each writing its own fallback, which is how the main diameter and the 16 mm default got
+         * into a sheet. It substitutes nothing: no main diameter, no 16.
+         */
+        val topRowStated: ReinforcementBar?
+            get() = topRow ?: if (reinforcementTopX > 0 && topBarDiameter > 0)
+                ReinforcementBar(numBars = reinforcementTopX, diameter = topBarDiameter) else null
+        /**
+         * The transverse bottom row a reader may draw or price: [transverseBottom] when the engine set it, otherwise - for a
+         * result that is not combined - the one mesh both ways an isolated pad is, read from the record's own [barsY] and
+         * [barDiameter]. Null for a combined result that states no row, and for any record that states no count or diameter.
+         *
+         * This is not the substitution the row model removed. An isolated footing's transverse row IS the same mesh both
+         * ways - that is how this class builds it - so those two stated fields already say what the row is, and a record
+         * written before the row existed (a saved design, a hand-built one) still reads correctly. A combined result that
+         * states no row prints none: its barsY and barDiameter describe the longitudinal mesh, and reusing them for the
+         * transverse row is the fabrication this batch exists to stop.
+         */
+        val transverseRowStated: ReinforcementBar?
+            get() = transverseBottom ?: if (!isCombined && barsY > 0 && barDiameter > 0)
+                ReinforcementBar(numBars = barsY, diameter = barDiameter) else null
+    }
 
     @Parcelize
     data class StrapFootingResult(
@@ -1136,14 +1183,11 @@ class CalculatorEngine @Inject constructor(
         codeNotes.addAll(col.codeNotes)
         codeNotes.add("SBC 306 — utilization = ${"%.3f".format(utilization)}")
 
-        val deflectionCheck = DeflectionCheckResult(
-            calculatedDeflection = beam.deflection,
-            allowableDeflection = beam.deflectionAllowable,
-            ratio = beam.deflectionRatio,
-            isSafe = beam.deflection <= beam.deflectionAllowable + 1e-9,
-            message = "SBC 306 deflection check",
-            recommendation = if (beam.deflection > beam.deflectionAllowable) "افحص الانحراف أو زد القطاع" else ""
-        )
+        // No service live load is an input on the member page, so the deflection this run could compute is
+        // measured against a load of zero: 0.0 mm against the allowable, printed as a pass over nothing.
+        // No check is reported; the card and the report state that it was not run and why
+        // (SteelDeflectionNotes), which is a different statement from a check that ran and passed.
+        val deflectionCheck: DeflectionCheckResult? = null
 
         val bucklingCheck = if (memberType == SteelMemberType.COLUMN || Pu > 0) BucklingCheckResult(
             slendernessRatio = col.slendernessRatio,
@@ -2857,8 +2901,12 @@ class CalculatorEngine @Inject constructor(
         // ── Crack width on the live path ──
         // The service moment is the unfactored pair through the same support-dependent coefficients the design used,
         // on the face that carries the larger of the two: a cantilever's tension face is its top, everything else
-        // sags. The steel is the provided steel on that face, and the limit is the exposure class's own number - a
-        // class that was not entered is a check that did not run, never a default class.
+        // sags. The steel is the provided steel on that face.
+        // Which rule judges it is the selected code's own rule. ECP 203 limits a calculated crack width against the
+        // exposure class's Wkmax, and a class that was not entered is a check that did not run, never a default
+        // class. ACI 318-14 and SBC 304-CR-18 24.3.2 do not limit a width at all: they limit the spacing of the
+        // bonded reinforcement closest to the tension face, by Table 24.3.2, from fs and cc. That rule lives in
+        // CrackSpacing, the same object the advanced beam pages call, so the table has one copy in the tree.
         val wService = wDl + wLl
         val serviceMomentSagging = when (supportType) {
             SupportType.CANTILEVER -> 0.0
@@ -2875,49 +2923,78 @@ class CalculatorEngine @Inject constructor(
         val crackFaceIsBottom = serviceMomentSagging >= serviceMomentHogging
         val crackFaceSteel = if (crackFaceIsBottom) bottomRes else topRes
         val serviceMomentGoverning = maxOf(serviceMomentSagging, serviceMomentHogging)
-        val crackWidthCheck = if (exposureClass == null) {
-            com.civileg.app.domain.entities.CrackWidthCheckResult(
-                calculatedWidth = null,
-                allowableWidth = 0.0,
-                notComputed = com.civileg.app.domain.entities.CrackWidthNotComputedReason.EXPOSURE_CLASS_NOT_ENTERED,
-                codeReference = "ECP 203 Table 4-11 exposure class of the tension surface",
-                clause = "ECP 203 Table 4-11"
+        // A spacing check for the codes that limit spacing instead of a width. The exposure class plays no part:
+        // it is an ECP durability input, and neither ACI 24.3.2 nor SBC 24.3.2 reads it.
+        fun spacingCrackCheck(codeName: String, clause: String, sourceNote: String) =
+            com.civileg.app.domain.calculations.CrackSpacingCheck.of(
+                codeName = codeName,
+                clause = clause,
+                sourceNote = sourceNote,
+                sectionWidthMm = width,
+                coverMm = cover,
+                numberOfBars = crackFaceSteel.numberOfBars,
+                barDiameterMm = crackFaceSteel.barDiameter,
+                steelAreaMm2 = crackFaceSteel.astProvided,
+                effectiveDepthMm = effectiveDepth,
+                serviceMomentKnm = serviceMomentGoverning,
+                fyMpa = fy
             )
-        } else if (crackFaceSteel.astProvided <= 0.0 || crackFaceSteel.numberOfBars <= 0) {
-            com.civileg.app.domain.entities.CrackWidthCheckResult(
-                calculatedWidth = null,
-                allowableWidth = exposureClass.crackWidthLimitMm,
-                notComputed = com.civileg.app.domain.entities.CrackWidthNotComputedReason.NO_PROVIDED_STEEL,
-                codeReference = "ECP 203 Table 4-11 exposure class of the tension surface",
-                clause = "ECP 203 Table 4-11"
-            )
-        } else if (serviceMomentGoverning <= 0.0) {
-            com.civileg.app.domain.entities.CrackWidthCheckResult(
-                calculatedWidth = null,
-                allowableWidth = exposureClass.crackWidthLimitMm,
-                notComputed = com.civileg.app.domain.entities.CrackWidthNotComputedReason.ZERO_SERVICE_MOMENT,
-                codeReference = "ECP 203 Table 4-11 exposure class of the tension surface",
-                clause = "ECP 203 Table 4-11"
-            )
-        } else {
-            val terms = com.civileg.app.domain.calculations.beam.EcpCrackWidth.terms(
-                com.civileg.app.domain.calculations.beam.EcpCrackWidth.Inputs(
-                    sectionWidthMm = width,
-                    sectionDepthMm = height,
-                    effectiveDepthMm = effectiveDepth,
-                    steelAreaMm2 = crackFaceSteel.astProvided,
-                    barDiameterMm = crackFaceSteel.barDiameter,
-                    fcuMpa = fcu,
-                    serviceMomentKnm = serviceMomentGoverning,
-                    exposureClass = exposureClass
+        val crackWidthCheck = when (code) {
+            DesignCode.ECP ->     if (exposureClass == null) {
+                com.civileg.app.domain.entities.CrackWidthCheckResult(
+                    calculatedWidth = null,
+                    allowableWidth = 0.0,
+                    notComputed = com.civileg.app.domain.entities.CrackWidthNotComputedReason.EXPOSURE_CLASS_NOT_ENTERED,
+                    codeReference = "ECP 203 Table 4-12 maximum crack width for the exposure class of the tension surface",
+                    clause = "ECP 203 Table 4-12"
                 )
+            } else if (crackFaceSteel.astProvided <= 0.0 || crackFaceSteel.numberOfBars <= 0) {
+                com.civileg.app.domain.entities.CrackWidthCheckResult(
+                    calculatedWidth = null,
+                    allowableWidth = exposureClass.crackWidthLimitMm,
+                    notComputed = com.civileg.app.domain.entities.CrackWidthNotComputedReason.NO_PROVIDED_STEEL,
+                    codeReference = "ECP 203 Table 4-12 maximum crack width for the exposure class of the tension surface",
+                    clause = "ECP 203 Table 4-12"
+                )
+            } else if (serviceMomentGoverning <= 0.0) {
+                com.civileg.app.domain.entities.CrackWidthCheckResult(
+                    calculatedWidth = null,
+                    allowableWidth = exposureClass.crackWidthLimitMm,
+                    notComputed = com.civileg.app.domain.entities.CrackWidthNotComputedReason.ZERO_SERVICE_MOMENT,
+                    codeReference = "ECP 203 Table 4-12 maximum crack width for the exposure class of the tension surface",
+                    clause = "ECP 203 Table 4-12"
+                )
+            } else {
+                val terms = com.civileg.app.domain.calculations.beam.EcpCrackWidth.terms(
+                    com.civileg.app.domain.calculations.beam.EcpCrackWidth.Inputs(
+                        sectionWidthMm = width,
+                        sectionDepthMm = height,
+                        effectiveDepthMm = effectiveDepth,
+                        steelAreaMm2 = crackFaceSteel.astProvided,
+                        barDiameterMm = crackFaceSteel.barDiameter,
+                        fcuMpa = fcu,
+                        serviceMomentKnm = serviceMomentGoverning,
+                        exposureClass = exposureClass
+                    )
+                )
+                com.civileg.app.domain.entities.CrackWidthCheckResult(
+                    calculatedWidth = terms.widthMm(),
+                    allowableWidth = exposureClass.crackWidthLimitMm,
+                    notComputed = null,
+                    codeReference = "ECP 203 Table 4-12 maximum crack width for the exposure class of the tension surface",
+                    clause = "ECP 203 Table 4-12"
+                )
+            }
+            DesignCode.ACI -> spacingCrackCheck(
+                codeName = "ACI 318-14",
+                clause = com.civileg.app.domain.calculations.CrackSpacing.ACI_24_3_2,
+                sourceNote = "The text of 24.3.2 is read through the SBC 304-CR-18 reproduction, which " +
+                    "carries the same table; no ACI print is held"
             )
-            com.civileg.app.domain.entities.CrackWidthCheckResult(
-                calculatedWidth = terms.widthMm(),
-                allowableWidth = exposureClass.crackWidthLimitMm,
-                notComputed = null,
-                codeReference = "ECP 203 Table 4-11 exposure class of the tension surface",
-                clause = "ECP 203 Table 4-11"
+            DesignCode.SBC -> spacingCrackCheck(
+                codeName = "SBC 304-CR-18",
+                clause = com.civileg.app.domain.calculations.CrackSpacing.SBC_24_3_2,
+                sourceNote = ""
             )
         }
 
@@ -3464,23 +3541,19 @@ class CalculatorEngine @Inject constructor(
             val lengthM = combinedRes.requiredLength / 1000.0
             val thickM = combinedRes.requiredThickness / 1000.0
             val concreteVolume = widthM * lengthM * thickM
-            val barDia = combinedRes.reinforcement.barDiameter.toInt().takeIf { it > 0 } ?: preferredDiameter
-            val spacing = combinedRes.reinforcement.spacing.takeIf { it > 0 } ?: preferredSpacing
-            // Bar counts come from the engine's own selection. ECP reports whole-width counts (longBottomBars / transBottomBars); ACI and SBC report bars PER METRE
-            // of width at the engine's spacing, so the whole-width count is ceil(width / spacing). Only when the engine gave nothing is the preferred spacing used.
-            fun acrossWidth(r: com.civileg.app.domain.entities.ReinforcementResult): Int =
-                if (code == DesignCode.ECP || r.spacing <= 0.0) r.numberOfBars else ceil(combinedRes.requiredWidth / r.spacing).toInt()
-            val numBarsX = acrossWidth(combinedRes.reinforcement).takeIf { it > 0 }
-                ?: max(5, ceil((combinedRes.requiredWidth - 100.0) / spacing).toInt())
-            // ACI/SBC: the transverse mat is the designed column-strip steel (engine's transverseReinforcement), the governing (largest provided) strip applied
-            // over the full length: conservative, no strip zoning is invented. ECP maps its own count (whole-width) as before.
-            val stripGov = if (code == DesignCode.ECP) null
-                else combinedRes.transverseReinforcement.filter { it.barDiameter > 0.0 && it.spacing > 0.0 }.maxByOrNull { it.astProvided }
-            val transDia = stripGov?.barDiameter?.toInt() ?: barDia
-            val numBarsY = (if (code == DesignCode.ECP) combinedRes.transverseReinforcement.firstOrNull()?.numberOfBars else null)?.takeIf { it > 0 }
-                ?: max(5, ceil((combinedRes.requiredLength - 100.0) / (stripGov?.spacing ?: spacing)).toInt())
+            // The rows the design states, read rather than recovered: the counts, diameters and spacings come from the
+            // result, and a row the design does not hold is zero - so the sheet and the schedule draw and price nothing
+            // there, instead of a preferred diameter, a floor of 5 bars, a 150 mm spacing nobody chose or a 100 mm
+            // deduction for a cover the page may not use. CombinedFootingSheetBars is the same rule the page's own
+            // drawing path uses, so the screen, the PDF, the DXF and the schedule cannot disagree about one design.
+            val rows = com.civileg.app.domain.calculations.utils.CombinedFootingSheetBars.forDesign(combinedRes)
+            val barDia = rows.longitudinal.diaMm.toInt()
+            val spacing = rows.longitudinal.spacingMm
+            val numBarsX = rows.longitudinal.count
+            val numBarsY = rows.transverse.count
+            val transDia = rows.transverse.diaMm.toInt()
             val topMat = combinedRes.topReinforcement
-            val topCount = topMat?.let { acrossWidth(it) } ?: 0
+            val topCount = rows.top.count
             val barAreaSingle = PI / 4.0 * barDia * barDia
             // Bottom and transverse bars as placed: L - 2 cover and B - 2 cover, straight (CombinedTopBar.straightMm, the same length the sheet and the BBS use).
             // The cover the combined engine itself used for d (ECP combined 75 mm, not the isolated-footing 50 mm), so weight, sheet, BBS and DXF share one value.
@@ -3521,7 +3594,10 @@ class CalculatorEngine @Inject constructor(
                 ),
                 isSafe = combinedRes.isSafe, code = combinedRes.code,
                 concreteVolume = concreteVolume, steelWeight = steelWeight, cost = cost,
-                barsX = numBarsX, barsY = numBarsY, barDiameter = barDia, transverseBarDiameter = transDia,
+                barsX = numBarsX, barsY = numBarsY, barDiameter = barDia,
+                // The transverse row the design selected: its own diameter when a column strip governs, the main mesh
+                // otherwise (the engine's own transDia falls back to barDia where it is formed, not here).
+                transverseBottom = ReinforcementBar(numBars = numBarsY, diameter = transDia),
                 utilizationRatio = combinedRes.soilPressure / soil,
                 safetyChecks = safetyChecks,
                 column1Size = Pair(colB, colT),
@@ -3533,7 +3609,12 @@ class CalculatorEngine @Inject constructor(
                 topBarLength = topStraightMm,
                 topBarHookLength = topHookMm,
                 topLengthSource = if (topCount > 0) com.civileg.app.domain.calculations.utils.CombinedTopBar.source(topDiaMm, combinedRes.requiredThickness, coverTopMm) else "",
-                topBarDiameter = topMat?.barDiameter?.toInt()?.takeIf { it > 0 } ?: 16,
+                // The row the design states, or none. A count with no diameter is not a row: this line used to answer 16 mm
+                // for that state, and the schedule priced it as a bar nobody designed.
+                topRow = if (topCount > 0 && topDiaMm > 0.0)
+                    ReinforcementBar(numBars = topCount, diameter = topDiaMm.toInt(), spacing = topMat?.spacing ?: 0.0)
+                else null,
+                topBarDiameter = if (topCount > 0 && topDiaMm > 0.0) topDiaMm.toInt() else 0,
                 // The combined design's steel is straight, cover to cover (totalLengthX/Y above); the schedule prices the same length.
                 bottomBarDesignLengthXMm = com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(lengthM * 1000.0, coverPlaced),
                 bottomBarDesignLengthYMm = com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(widthM * 1000.0, coverPlaced),
@@ -3667,6 +3748,9 @@ class CalculatorEngine @Inject constructor(
             isSafe = res.isSafe, code = res.code,
             concreteVolume = concreteVolume, steelWeight = steelWeight, cost = cost,
             barsX = numBarsX, barsY = numBarsY, barDiameter = barDia,
+            // The isolated design is one mesh both ways at one bar size and spacing. That is stated here rather than
+            // left to a reader's "0 means same as main" fallback, so a design with no transverse row can say so.
+            transverseBottom = ReinforcementBar(numBars = numBarsY, diameter = barDia, spacing = spacing),
             // The isolated design's steel is numBars x the full plan dimension, so the schedule prices that length.
             bottomBarDesignLengthXMm = lengthM * 1000.0, bottomBarDesignLengthYMm = widthM * 1000.0,
             utilizationRatio = res.soilPressure / soil,
@@ -3860,6 +3944,12 @@ class CalculatorEngine @Inject constructor(
                 barsX = res.footing1.reinforcement.numberOfBars,
                 barsY = res.footing1.reinforcement.numberOfBars,
                 barDiameter = res.footing1.reinforcement.barDiameter.toInt(),
+                // A pad is one mesh both ways, stated rather than left to a reader's fallback.
+                transverseBottom = ReinforcementBar(
+                    numBars = res.footing1.reinforcement.numberOfBars,
+                    diameter = res.footing1.reinforcement.barDiameter.toInt(),
+                    spacing = res.footing1.reinforcement.spacing
+                ),
                 // No band: the pads are sized so q1 lands at the allowable, and the verdict above already
                 // refuses anything past soil * 1.001, so a 0.0..1.5 clamp could only ever hide the one case
                 // it was written for - a footing the engine could not size down. Print the real ratio.
@@ -3883,6 +3973,11 @@ class CalculatorEngine @Inject constructor(
                 barsX = res.footing2.reinforcement.numberOfBars,
                 barsY = res.footing2.reinforcement.numberOfBars,
                 barDiameter = res.footing2.reinforcement.barDiameter.toInt(),
+                transverseBottom = ReinforcementBar(
+                    numBars = res.footing2.reinforcement.numberOfBars,
+                    diameter = res.footing2.reinforcement.barDiameter.toInt(),
+                    spacing = res.footing2.reinforcement.spacing
+                ),
                 utilizationRatio = if (soil > 0) q2 / soil else 0.0,
                 safetyChecks = footing2Checks
             ),

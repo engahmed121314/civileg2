@@ -280,6 +280,21 @@ class BbsGeneratorTest {
         assertTrue("Y bar totalWeightKg should be positive", entries[1].totalWeightKg > 0)
     }
 
+    @Test
+    fun `a combined result with no transverse row schedules the longitudinal row instead of refusing`() {
+        // The row is decided before barsY is judged: this result states no transverse row, so barsY = 0 is the design saying
+        // so, not a broken record. The longitudinal row is scheduled and no mark 02 is issued.
+        val r = validFootingResult().copy(isCombined = true, transverseBottom = null, barsY = 0)
+        val marks = BbsGenerator.generateFootingBbs("F1", r).map { it.barMark }
+        assertEquals(listOf("01"), marks)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `an isolated result with no transverse count still refuses`() {
+        // An isolated pad is one mesh both ways, so a zero count there is an invalid record and must keep failing.
+        BbsGenerator.generateFootingBbs("F1", validFootingResult().copy(barsY = 0))
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun `generateFootingBbs should throw for blank mark`() {
         BbsGenerator.generateFootingBbs("  ", validFootingResult())
@@ -833,6 +848,10 @@ class BbsGeneratorTest {
             width = w, length = l, thickness = 500.0,
             soilPressure = 150.0, allowablePressure = 200.0,
             reinforcementBottom = ReinforcementBar(diameter = 16, spacing = 150.0, numBars = 12),
+            // The pad's own counts and diameter: an isolated pad is one mesh both ways, and the schedule reads the
+            // transverse row from these when the record carries no row of its own. Without them this fixture described a
+            // pad with no transverse mesh at all, which is not a pad the engine can produce.
+            barsX = 12, barsY = 12, barDiameter = 16,
             isSafe = true, code = DesignCode.ECP,
             concreteVolume = 1.2, steelWeight = 90.0, cost = 0.0
         )
@@ -963,8 +982,11 @@ class BbsGeneratorFootingCoverTest {
         // A combined footing result carries a top mat (hogging between the columns) and its own transverse diameter. The schedule
         // emitted the two bottom rows only, at the bottom diameter, so the top mat was priced at zero and the transverse bars at the
         // wrong size.
-        val r = footing(75.0).copy(
-            isCombined = true, transverseBarDiameter = 16, reinforcementTopX = 19,
+        val base = footing(75.0)
+        val r = base.copy(
+            isCombined = true, reinforcementTopX = 19,
+            // The result states its transverse row now, rather than a diameter whose 0 meant "same as main".
+            transverseBottom = CalculatorEngine.ReinforcementBar(numBars = base.barsY, diameter = 16),
             topBarLength = 4150.0, topBarHookLength = 168.0, topBarDiameter = 14
         )
         val e = BbsGenerator.generateFootingBbs("CF1", r)

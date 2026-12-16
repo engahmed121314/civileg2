@@ -467,6 +467,12 @@ class ECPAdvancedBeam {
             barDiameter = selectedDia, numberOfBars = numBars,
             tiesDiameter = 0.0, tiesSpacing = 0.0,
             isSafe = layoutOk && astRequired <= maxSteel, utilizationRatio = finalAst / astProvided,
+            // A layout that does not fit is a refused row, not a bar count with a warning beside it: barString prints
+            // this sentence in place of the count, and the schedule skips the row. astProvided and numberOfBars stay as
+            // computed because the deflection, crack and development checks below are computed from this same object.
+            placeable = layoutOk,
+            placementProblem = if (layoutOk) null else (pick.layout.problem
+                ?: "the bar rows and the effective depth do not settle: the section is too small for this moment"),
             // bars sit in the web, in rows: spacing of the first row across the web width (was b_eff, the flange width)
             spacing = if (pick.layout.rows[0] > 1) (webWidth - 2 * COVER) / (pick.layout.rows[0] - 1) else 0.0
         )
@@ -692,6 +698,12 @@ class ECPAdvancedBeam {
             barDiameter = selectedDia, numberOfBars = numBars,
             tiesDiameter = 0.0, tiesSpacing = 0.0,
             isSafe = layoutOk && astRequired <= maxSteel, utilizationRatio = finalAst / astProvided,
+            // A layout that does not fit is a refused row, not a bar count with a warning beside it: barString prints
+            // this sentence in place of the count, and the schedule skips the row. astProvided and numberOfBars stay as
+            // computed because the deflection, crack and development checks below are computed from this same object.
+            placeable = layoutOk,
+            placementProblem = if (layoutOk) null else (pick.layout.problem
+                ?: "the bar rows and the effective depth do not settle: the section is too small for this moment"),
             // bars sit in the web, in rows: spacing of the first row across the web width (was b_eff, the flange width)
             spacing = if (pick.layout.rows[0] > 1) (webWidth - 2 * COVER) / (pick.layout.rows[0] - 1) else 0.0
         )
@@ -901,6 +913,10 @@ class ECPAdvancedBeam {
             tiesSpacing = 0.0,
             isSafe = layoutOk,
             utilizationRatio = astFlexure / astProvided,
+            // The refused row prints the reason instead of a count, the same rule as the two sections above.
+            placeable = layoutOk,
+            placementProblem = if (layoutOk) null else (pick.layout.problem
+                ?: "the bar rows and the effective depth do not settle: the section is too small for this moment"),
             codeNotes = listOf(
                 "Deep beam flexure per ECP 203 Section 4-2-2-7",
                 "Horizontal: Ø${stirrupDia_h.toInt()} @ ${spacing_h.toInt()} mm (both faces)",

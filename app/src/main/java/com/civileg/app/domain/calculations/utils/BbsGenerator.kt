@@ -350,7 +350,12 @@ object BbsGenerator {
         InputGuard.positive("thickness", result.thickness)       // mm
         InputGuard.positive("barDiameter", result.barDiameter)
         InputGuard.positive("barsX", result.barsX)
-        InputGuard.positive("barsY", result.barsY)
+        // The transverse row is decided before its count is judged. A combined design that states no transverse row carries
+        // barsY = 0 legitimately, and this check threw before the row could be omitted, so a design with no transverse row
+        // could not be scheduled at all. Every other record keeps the check it had: an isolated pad is one mesh both ways, so
+        // a zero there is still an invalid record, and a stated row still has to carry bars.
+        val transRow = result.transverseRowStated
+        if (!result.isCombined || transRow != null) InputGuard.positive("barsY", result.barsY)
 
         val entries = mutableListOf<BbsEntry>()
         val lx = result.length
@@ -380,29 +385,36 @@ object BbsGenerator {
             totalWeightKg = result.barsX * lenX / 1000.0 * (result.barDiameter.toDouble().pow(2)/162.0)
         ))
 
-        val transDia = if (result.transverseBarDiameter > 0) result.transverseBarDiameter else result.barDiameter
-        entries.add(BbsEntry(
-            memberMark = mark, barMark = "02",
-            diameter = transDia,
-            shapeCode = 0, count = result.barsY,
-            lengthA = lenY,
-            lengthB = 0.0,
-            totalLengthPerBar = lenY,
-            totalWeightKg = result.barsY * lenY / 1000.0 * (transDia.toDouble().pow(2)/162.0)
-        ))
+        // The transverse row only when the design states one. A result with no transverse row issues no bar mark 02:
+        // it used to price the row at the main diameter, which is a bar the design never selected. An isolated record that
+        // predates the row still states its mesh both ways in barsY and barDiameter, and that is read as the row.
+        transRow?.let { trans ->
+            entries.add(BbsEntry(
+                memberMark = mark, barMark = "02",
+                diameter = trans.diameter,
+                shapeCode = 0, count = trans.numBars,
+                lengthA = lenY,
+                lengthB = 0.0,
+                totalLengthPerBar = lenY,
+                totalWeightKg = trans.numBars * lenY / 1000.0 * (trans.diameter.toDouble().pow(2)/162.0)
+            ))
+        }
 
-        // Top mat between the columns: present only when the design carries it (reinforcementTopX 0 = no hogging, no top mat).
-        if (result.reinforcementTopX > 0 && result.topBarLength > 0.0) {
-            val topDia = if (result.topBarDiameter > 0) result.topBarDiameter else result.barDiameter
+        // Top mat between the columns: present only when the design states it. The row is read, and nothing is substituted:
+        // this block used to price the row at the main diameter when the result carried no top diameter, and the result
+        // used to answer 16 mm when the design stated none, so a bar nobody designed reached the schedule either way.
+        val topRow = result.topRowStated
+        if (topRow != null && topRow.placeable && topRow.numBars > 0 && topRow.diameter > 0 && result.topBarLength > 0.0) {
+            val topDia = topRow.diameter
             val hookMm = result.topBarHookLength.coerceAtLeast(0.0)
             val lenTop = result.topBarLength + hookMm
             entries.add(BbsEntry(
                 memberMark = mark, barMark = "03",
                 diameter = topDia,
-                shapeCode = if (hookMm > 0.0) 21 else 0, count = result.reinforcementTopX,
+                shapeCode = if (hookMm > 0.0) 21 else 0, count = topRow.numBars,
                 lengthA = result.topBarLength, lengthB = hookMm,
                 totalLengthPerBar = lenTop,
-                totalWeightKg = result.reinforcementTopX * lenTop / 1000.0 * (topDia.toDouble().pow(2)/162.0)
+                totalWeightKg = topRow.numBars * lenTop / 1000.0 * (topDia.toDouble().pow(2)/162.0)
             ))
         }
         return entries

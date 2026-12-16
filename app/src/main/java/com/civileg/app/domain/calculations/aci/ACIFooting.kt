@@ -148,7 +148,30 @@ class ACIFooting : FootingDesign {
         codeNotes.add(String.format("One-way shear capacity: %.2f MPa", vc_oneWay))
 
         // 11. فحص قص الاختراق
-        val punchingCheck = checkPunchingShear(fcu, columnWidth, columnDepth, d, loads.factoredKn, loadCombination)
+        // The bearing area sets the plan, and nothing else may: a footing resized past the bearing check is a different
+        // footing from the one the hand checks describe. But the critical section at d/2 from the column face
+        // (ACI 318M-14 22.6.4.1) then lies outside the footing on both sides, and checkPunchingShear takes no edge
+        // distances and uses the interior perimeter (alpha_s = 40), so it cannot see that. The check is declined rather
+        // than answered, and the result says what it is.
+        val sectionB = columnWidth + d
+        val sectionL = columnDepth + d
+        val punchingFitsPlan = B >= sectionB && L >= sectionL
+        val punchingReason =
+            "the punching critical section at d/2 from the column face does not fit inside this footing: the plan is " +
+                "${B.toInt()} x ${L.toInt()} mm and the section needs at least column + d = ${sectionB.toInt()} x " +
+                "${sectionL.toInt()} mm, so it runs off the footing edges on both sides. ACI 318M-14 22.6.4.1 gives " +
+                "the interior section only, and the plan comes from the bearing area and is not widened to hide this: " +
+                "column + d is not a code value and a footing resized past the bearing check is a different footing " +
+                "from the one the hand checks describe. Punching was not checked."
+        val punchingCheck = if (punchingFitsPlan) {
+            checkPunchingShear(fcu, columnWidth, columnDepth, d, loads.factoredKn, loadCombination)
+        } else {
+            ShearCheckResult(
+                appliedShear = 0.0, shearCapacity = 0.0, isSafe = false, utilizationRatio = 0.0, criticalPerimeter = 0.0,
+                warnings = listOf(punchingReason), assessed = false, notAssessedReason = punchingReason
+            )
+        }
+        if (!punchingFitsPlan) warnings.add(punchingReason)
 
         // 12. تصميم التسليح في الاتجاهين
         val reinfX = flexurePerMeter(fcu, fy, footingDepth, d, Mu_x / (L / 1000.0), FootingDirection.SHORT)
@@ -198,7 +221,8 @@ class ACIFooting : FootingDesign {
                 && reinfX.isSafe
                 && reinfY.isSafe,
             warnings = warnings,
-            codeNotes = codeNotes
+            codeNotes = codeNotes,
+            assessmentIncomplete = if (punchingCheck.assessed) emptyList() else listOf(punchingReason)
         )
     }
 

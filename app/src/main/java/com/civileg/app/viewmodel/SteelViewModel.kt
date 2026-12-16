@@ -435,13 +435,26 @@ class SteelViewModel @Inject constructor(
                         passed = buckling.isSafe
                     ))
                 }
-                res.deflectionCheck?.let { defl ->
+                val memberDeflection = res.deflectionCheck
+                if (memberDeflection != null) {
                     safetyChecks.add(com.civileg.app.domain.entities.GenericSafetyCheck(
                         name = "Deflection Check",
-                        calculated = defl.calculatedDeflection,
-                        limit = defl.allowableDeflection,
+                        calculated = memberDeflection.calculatedDeflection,
+                        limit = memberDeflection.allowableDeflection,
                         unit = "mm",
-                        passed = defl.isSafe
+                        passed = memberDeflection.isSafe
+                    ))
+                } else if (res.refusal == null) {
+                    // A check that did not run is a row of its own, with its reason: a report that simply leaves
+                    // the row out lets a reader take serviceability as covered.
+                    safetyChecks.add(com.civileg.app.domain.entities.GenericSafetyCheck(
+                        name = "Deflection Check",
+                        calculated = 0.0,
+                        limit = 0.0,
+                        unit = "mm",
+                        passed = false,
+                        notAssessed = true,
+                        reason = com.civileg.app.domain.entities.SteelDeflectionNotes.NOT_RUN_EN
                     ))
                 }
 

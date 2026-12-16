@@ -23,7 +23,10 @@ class WallOpeningTest {
         fcu = 25.0,
         fy = 360.0,
         loadAboveOpeningKNm = 50.0,
-        loadBasisConfirmed = true
+        loadBasisConfirmed = true,
+        exposure = com.civileg.app.domain.calculations.exposure.Exposure(
+            com.civileg.app.domain.calculations.exposure.SurfaceExposure.INTERIOR
+        )
     )
 
     // Hand calculation, ECP 203-2025: h = 3000-900-1200 = 900, b = 200, w = 50 kN/m.

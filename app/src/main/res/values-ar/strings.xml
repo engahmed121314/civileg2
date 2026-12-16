@@ -834,6 +834,11 @@
     <string name="wo_stress_tension">شد</string>
     <string name="wo_stress_compression">ضغط</string>
     <string name="wo_stress_bending">انحناء</string>
+    <string name="wo_exposure_not_entered">التعرض: غير محدد</string>
+    <string name="wo_exposure_interior">داخلي</string>
+    <string name="wo_exposure_weather">معرض للجو</string>
+    <string name="wo_exposure_ground">ملامس للتربة</string>
+    <string name="wo_exposure_cast_against">مصبوب على التربة</string>
     <string name="wo_wall_height">ارتفاع الحائط (مم)</string>
     <string name="wo_wall_thickness">سماكة الحائط (مم)</string>
     <string name="wo_wall_length">طول الحائط (مم)</string>
@@ -4116,6 +4121,8 @@
     <string name="frame_more_actions">المزيد</string>
     <string name="frame_model_summary">بيانات الإطار</string>
     <string name="footing_punching_interior_only">فحص الاختراق يغطي عموداً داخلياً فقط؛ العمود الطرفي أو الركني غير مفحوص هنا.</string>
+    <string name="footing_row_note_top">التصميم لا يحتوي على صف علوي طولي: لا يرسم أي سيخ علوي ولا يدخل في الجدول.</string>
+    <string name="footing_row_note_transverse">التصميم لا يحدد صف سفلي عرضي: لا يرسم شيء ولا يدخل في الجدول.</string>
     <string name="beam_crack_width">عرض الشروخ (ECP 203 جدول ‎4-12‎)</string>
     <string name="beam_exposure_class">فئة التعرض لسطح الشد (ECP 203 جدول ‎4-12‎)</string>
     <string name="waffle_drawing_title" formatted="false">رسم بلاطة الوافل</string>

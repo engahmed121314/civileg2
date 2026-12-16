@@ -35,7 +35,10 @@ class AciSbcWallOpeningFyCapTest {
         loadAboveOpeningKNm = 80.0,
         loadBasisConfirmed = true,
         openingOffsetFromLeftMm = null,
-        coverMm = 25.0
+        coverMm = 25.0,
+        exposure = com.civileg.app.domain.calculations.exposure.Exposure(
+            com.civileg.app.domain.calculations.exposure.SurfaceExposure.INTERIOR
+        )
     )
 
     @Test
