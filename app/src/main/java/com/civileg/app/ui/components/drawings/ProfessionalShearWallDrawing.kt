@@ -60,6 +60,8 @@ fun ProfessionalShearWallDrawing(
     horizontalRebar: RebarResult,
     boundaryElementType: BoundaryElementType?,
     boundaryRebar: RebarResult?,
+    /** The zone the engine sized, mm from the extreme compression face; NaN when none was sized. */
+    boundaryElementLengthMm: Double = Double.NaN,
     couplingBeamResult: CouplingBeamResult?,
     wallType: WallType,
     wallShape: String,
@@ -112,6 +114,7 @@ fun ProfessionalShearWallDrawing(
             wallLength = wallLength, wallThickness = wallThickness,
             verticalRebar = verticalRebar, horizontalRebar = horizontalRebar,
             boundaryElementType = boundaryElementType, boundaryRebar = boundaryRebar,
+            boundaryElementLengthMm = boundaryElementLengthMm,
             wallShape = wallShape
         )
 
@@ -283,6 +286,7 @@ private fun DrawScope.drawWallSection(
     horizontalRebar: RebarResult,
     boundaryElementType: BoundaryElementType?,
     boundaryRebar: RebarResult?,
+    boundaryElementLengthMm: Double,
     wallShape: String
 ) {
     val pad = 40f
@@ -343,8 +347,12 @@ private fun DrawScope.drawWallSection(
     }
 
     // ── Boundary element zones ───────────────────────────────────
-    val beLen = if (boundaryElementType != null && boundaryElementType != BoundaryElementType.NONE) {
-        max(drawLw * 0.12f, 30f)
+    // The zone the engine sized, scaled to the drawn wall. Nothing is drawn when the engine reported no length:
+    // 12 per cent of the wall was the drawing inventing a number the design never produced.
+    val beLen = if (boundaryElementType != null && boundaryElementType != BoundaryElementType.NONE &&
+        boundaryElementLengthMm.isFinite() && boundaryElementLengthMm > 0.0 && wallLength > 0.0
+    ) {
+        (drawLw * (boundaryElementLengthMm / wallLength).toFloat()).coerceIn(0f, drawLw)
     } else 0f
 
     if (beLen > 0) {

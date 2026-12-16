@@ -730,7 +730,7 @@ class SBCShearWall : ShearWallDesign {
      *  - Ordinary walls: BE when c/d > 0.5
      *  - Coupled walls: BE when c/d > 0.3
      */
-    override fun designBoundaryElements(input: ShearWallInput): Pair<BoundaryElementType, RebarResult?> {
+    override fun designBoundaryElements(input: ShearWallInput): BoundaryElementDesign {
         // ── InputGuard (ADR-010) — SBC 304 ──
         InputGuard.notNull("input", input)
         InputGuard.positive("input.fcu", input.fcu)
@@ -767,12 +767,16 @@ class SBCShearWall : ShearWallDesign {
             }
         }
 
-        if (beType == BoundaryElementType.NONE) return Pair(BoundaryElementType.NONE, null)
+        if (beType == BoundaryElementType.NONE) return BoundaryElementDesign(BoundaryElementType.NONE, null)
 
         // No depth inside the wall means no zone: past the axial force the block carries at a = lw the model has no
         // equilibrium depth, and a clause zone that would run past the wall is not a zone this model can report.
         val pMaxN = 0.85 * 0.8 * input.fcu * bw * Lw
-        if (input.axialLoad * 1000.0 > pMaxN) return Pair(beType, null)
+        if (input.axialLoad * 1000.0 > pMaxN) {
+            return BoundaryElementDesign(beType, null, Double.NaN, String.format(
+                "the axial demand %.0f kN is above the %.0f kN the compression block carries at a = lw = %.0f mm, so the block model has no depth inside the wall and no boundary zone is sized",
+                input.axialLoad, pMaxN / 1000.0, Lw))
+        }
 
         // Boundary element length
         // 18.10.6.4(a): the boundary element extends at least the greater of c - 0.1.lw and c/2 from the extreme
@@ -782,7 +786,11 @@ class SBCShearWall : ShearWallDesign {
             WallType.SPECIAL, WallType.COUPLED -> maxOf(c - 0.1 * Lw, c / 2.0)
             WallType.ORDINARY -> max(c, Lw / 4.0)
         }
-        if (clauseBeLength > Lw) return Pair(beType, null)
+        if (clauseBeLength > Lw) {
+            return BoundaryElementDesign(beType, null, Double.NaN, String.format(
+                "the clause zone %.0f mm runs past the wall it belongs to (lw = %.0f mm), so no boundary zone is sized",
+                clauseBeLength, Lw))
+        }
         val beLength = (if (input.endZoneLength > 0) maxOf(input.endZoneLength, clauseBeLength) else clauseBeLength)
             .coerceAtLeast(2 * cover + 100.0)
 
@@ -838,7 +846,7 @@ class SBCShearWall : ShearWallDesign {
                 .coerceIn(50.0, maxTieSpacing)
         } else maxTieSpacing
 
-        return Pair(beType, RebarResult(
+        return BoundaryElementDesign(beType, RebarResult(
             bars = beBarCount, diameter = beBarDia.toInt(),
             spacing = tieSpacing.toInt(),
             providedArea = provAsBe, requiredArea = reqAsBe,

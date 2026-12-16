@@ -197,7 +197,9 @@ class ECPShearWall : ShearWallDesign {
         // Both rows can only pass, for the same reason: the layout is sized from the ratio the row states.
 
         // ── 5. Boundary element design ────────────────────────────
-        val (beType, beRebar) = designBoundaryElements(input)
+        val be = designBoundaryElements(input)
+        val beType = be.type
+        val beRebar = be.reinforcement
         if (beType != BoundaryElementType.NONE) {
             codeNotes.add(String.format("Boundary element: %s", beType.displayName))
             beRebar?.let {
@@ -394,6 +396,9 @@ class ECPShearWall : ShearWallDesign {
             verticalBarsSizedFromDemand = vertLayout.sizedFromDemand,
             boundaryElementType = beType,
             boundaryElementReinforcement = beRebar,
+            // ECP 203-2025 6-8-3-3-3: the concentrated end zone is c/2 from Fig 6-42, read off the flexural neutral
+            // axis this page already reports, so the drawing draws the zone the design took rather than a fraction.
+            boundaryElementLength = if (beRebar != null && c.isFinite()) c / 2.0 else Double.NaN,
             shearCapacity = Vn,
             concreteShearCapacity = Vc,
             steelShearCapacity = Vs,
@@ -656,7 +661,7 @@ class ECPShearWall : ShearWallDesign {
      * End-zone (concentrated) vertical steel and ties for ductile walls.
      * ECP 203-2025 6-8-3-3-3; ordinary walls return NONE.
      */
-    override fun designBoundaryElements(input: ShearWallInput): Pair<BoundaryElementType, RebarResult?> {
+    override fun designBoundaryElements(input: ShearWallInput): BoundaryElementDesign {
         InputGuard.notNull("input", input)
         InputGuard.positive("fcu", input.fcu)
         InputGuard.positive("fy", input.fy)
@@ -665,7 +670,7 @@ class ECPShearWall : ShearWallDesign {
 
         // ECP 203-2025 6-8-3 (concentrated end steel, ties) applies to ductile walls only (6-8-3-1).
         // No ECP criterion for ordinary walls was found: nothing is designed or shown for them.
-        if (input.wallType == WallType.ORDINARY) return Pair(BoundaryElementType.NONE, null)
+        if (input.wallType == WallType.ORDINARY) return BoundaryElementDesign(BoundaryElementType.NONE, null)
 
         val Lw = input.wallLength
         val bw = input.wallThickness
@@ -715,7 +720,7 @@ class ECPShearWall : ShearWallDesign {
             requiredArea = reqAsBe,
             ratio = provAsBe / reqAsBe
         )
-        return Pair(BoundaryElementType.SPECIAL, rebarResult)
+        return BoundaryElementDesign(BoundaryElementType.SPECIAL, rebarResult)
     }
 
     // ══════════════════════════════════════════════════════════════════

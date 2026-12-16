@@ -692,6 +692,7 @@ private fun ShearWallSheet(uiState: ShearWallUiState, result: ShearWallResult) {
             horizontalRebar = result.horizontalReinforcement,
             boundaryElementType = result.boundaryElementType,
             boundaryRebar = result.boundaryElementReinforcement,
+            boundaryElementLengthMm = result.boundaryElementLength,
             couplingBeamResult = result.couplingBeamResult,
             wallType = inp.wallType,
             wallShape = snap.wallShape,
