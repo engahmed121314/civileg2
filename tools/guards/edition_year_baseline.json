@@ -72,7 +72,6 @@
   "app/src/main/java/com/civileg/app/domain/entities/FrameEntities.kt": 6,
   "app/src/main/java/com/civileg/app/shared/reporting/PdfDrawingGenerator.kt": 1,
   "app/src/main/java/com/civileg/app/ui/compose/components/LocalizedCheckNames.kt": 8,
-  "app/src/main/java/com/civileg/app/ui/compose/components/LocalizedEngineNotes.kt": 4,
   "app/src/main/java/com/civileg/app/ui/compose/screens/AdvancedDesignScreen.kt": 1,
   "app/src/main/java/com/civileg/app/ui/compose/screens/FootingScreen.kt": 2,
   "app/src/main/java/com/civileg/app/ui/compose/screens/PostTensionedScreen.kt": 1,
@@ -92,13 +91,11 @@
   "app/src/main/java/com/civileg/app/viewmodel/SlabViewModel.kt": 1,
   "app/src/main/java/com/civileg/app/viewmodel/StairViewModel.kt": 2,
   "app/src/main/java/com/civileg/app/viewmodel/StripFoundationViewModel.kt": 3,
-  "app/src/main/java/com/civileg/app/viewmodel/TankViewModel.kt": 5,
   "app/src/main/java/com/civileg/app/viewmodel/WaffleSlabViewModel.kt": 1,
-  "app/src/main/res/values-ar/strings.xml": 18,
+  "app/src/main/res/values-ar/strings.xml": 14,
   "app/src/main/res/values-ar/waffle_scope.xml": 8,
-  "app/src/main/res/values/strings.xml": 20,
+  "app/src/main/res/values/strings.xml": 16,
   "app/src/main/res/values/waffle_scope.xml": 8,
-  "core/calculations/src/main/kotlin/com/civileg/app/domain/entities/CodeReference.kt": 35,
   "core/calculations/src/main/kotlin/com/civileg/app/domain/entities/SlabEntities.kt": 1,
   "core/calculations/src/main/kotlin/com/civileg/core/engine/rc/sbc/SBC304Engine.kt": 2
 }

@@ -127,7 +127,7 @@ object ColumnPmCurve {
         ).map { PmCurvePoint(momentKnM = it.first, axialKn = it.second) }
         return ColumnPmCurves(
             aboutX = x, aboutY = y,
-            basis = "ECP 203-2025: each axis from the steel in its own extreme layers, at the section's own d'"
+            basis = "ECP 203: each axis from the steel in its own extreme layers, at the section's own d'"
         )
     }
 }

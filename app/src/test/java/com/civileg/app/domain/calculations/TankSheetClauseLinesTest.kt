@@ -61,18 +61,22 @@ class TankSheetClauseLinesTest {
     @Test
     fun eachCodeNamesItsOwnTablesAndNotAnotherCodes() {
         val ecp = ecpRect.codeRefs.joinToString("\n")
+        // The sheet names the code and does not print its edition: the export guard refuses an edition year on a
+        // sheet and its baseline may only shrink, so this assertion used to require the one string the guard now
+        // fails on. Both directions are pinned: the code is named, the year is not.
         assertTrue(ecp, ecp.contains("ECP 203"))
+        assertFalse("the ECP sheet may not print the edition year: $ecp", ecp.contains("ECP 203-2025"))
         assertFalse("the ECP sheet may not borrow an ACI table: $ecp", ecp.contains("TABLE 11.6.1"))
 
         val aci = aciRect.codeRefs.joinToString("\n")
-        assertTrue(aci, aci.contains("ACI 318 TABLE 11.6.1"))
+        assertTrue(aci, aci.contains("ACI 318-14 TABLE 11.6.1"))
         assertTrue(aci, aci.contains("TABLE 7.6.1.1"))
         assertTrue(aci, aci.contains("TABLE 24.3.2"))
         assertFalse("the ACI sheet may not print the ECP cover table: $aci", aci.contains("TABLE 2-21"))
         assertFalse("the ACI sheet may not print the ECP minimum-steel clause: $aci", aci.contains("4-3-2-7"))
 
         val sbc = sbcRect.codeRefs.joinToString("\n")
-        assertTrue(sbc, sbc.contains("SBC 304 TABLE 11.6.1"))
+        assertTrue(sbc, sbc.contains("SBC 304-CR-18 TABLE 11.6.1"))
         assertTrue(sbc, sbc.contains("TABLE 7.6.1.1"))
         assertFalse("the SBC sheet may not print the ECP cover table: $sbc", sbc.contains("TABLE 2-21"))
     }
