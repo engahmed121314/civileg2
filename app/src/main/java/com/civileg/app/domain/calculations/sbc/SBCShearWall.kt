@@ -949,19 +949,19 @@ class SBCShearWall : ShearWallDesign {
         val fsDesign = fy
         val beta1 = calculateBeta1(0.8 * fcu)
 
-        var c = 50.0
-        for (i in 1..60) {
-            val a = beta1 * c
-            val leverArm = d - a / 2.0
-            if (leverArm <= 0) break
-            val AsEst = max(0.0, (MuNmm - PuN * (d - Lw / 2.0)) / (fsDesign * leverArm))
-            val newA = if (bw > 0 && fcDesign > 0) {
-                (AsEst * fsDesign + PuN) / (fcDesign * bw)
-            } else a
-            c = newA / beta1
-            if (abs(c - newA / beta1) < 0.1) break
-        }
-        return c.coerceIn(0.0, 0.5 * d)
+        // Neutral axis depth from the section equilibrium, not from an iteration. Same balance as the ACI engine with
+        // no strength-reduction factor and with the block stress on f'c = 0.8 fcu:
+        //     fcDesign bw a (d - a/2) = Mu + Pu (d - lw/2),  c = a / beta1,  T = fcDesign bw a - Pu
+        // The loop this replaces solved T = [Mu - Pu (d - lw/2)] / (d - a/2) and iterated a = (T + Pu)/(fcDesign bw),
+        // which puts the axial term on the wrong side of the balance. When T < 0 the block carries the axial load
+        // alone: a = Pu / (fcDesign bw).
+        val k = fcDesign * bw
+        if (k <= 0.0) return 0.0
+        val rhs = MuNmm + PuN * (d - Lw / 2.0)
+        val disc = d * d - 2.0 * rhs / k
+        val aBlock = if (disc < 0.0) d else d - sqrt(disc)
+        val aUsed = if (k * aBlock - PuN < 0.0) PuN / k else aBlock
+        return (aUsed / beta1).coerceIn(0.0, 0.5 * d)
     }
 
     // ══════════════════════════════════════════════════════════════════
