@@ -1289,17 +1289,12 @@ class AISCSteelDesignEngine {
             Mnx  // No LTB concern
         }
 
-        // ---- Deflection check (serviceability) ----
-        val span = if (Lb > 0) Lb else 6000.0  // mm
-        val Ix = section.ix
-        val deltaMax = span / 360.0
-        val wRef = 8.0 * Mux / ((span / 1000.0).pow(2)).coerceAtLeast(1.0)
-        val Lm = span / 1000.0
-        val Im4 = Ix / 1e12
-        val delta = if (Im4 > 0) {
-            5.0 * wRef * Lm.pow(4) / (384.0 * (E_STEEL * 1000.0) * Im4) * 1000.0
-        } else 0.0
-        val deflectionRatio = if (deltaMax > 0) delta / deltaMax else 0.0
+        // ---- Deflection check: not computed ----
+        // It used to be back-solved here: wRef = 8 Mux / span^2, over a span of Lb or a hardcoded 6000 mm.
+        // Both numbers were invented - no service load and no span are inputs of this call - so the ratio was
+        // a number that looked like a serviceability check and was not one. It is reported as 0.0, which every
+        // reader of this field already treats as "not available", and no check is claimed.
+        val deflectionRatio = 0.0
 
         // ---- Determine governing check ----
         val ratioMx = if (phiMnx > 0) Mux / phiMnx else if (Mux > 0) Double.MAX_VALUE else 0.0

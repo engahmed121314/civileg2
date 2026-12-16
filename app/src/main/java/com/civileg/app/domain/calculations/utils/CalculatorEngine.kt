@@ -1115,14 +1115,11 @@ class CalculatorEngine @Inject constructor(
         codeNotes.addAll(col.codeNotes)
         codeNotes.add("SBC 306 — utilization = ${"%.3f".format(utilization)}")
 
-        val deflectionCheck = DeflectionCheckResult(
-            calculatedDeflection = beam.deflection,
-            allowableDeflection = beam.deflectionAllowable,
-            ratio = beam.deflectionRatio,
-            isSafe = beam.deflection <= beam.deflectionAllowable + 1e-9,
-            message = "SBC 306 deflection check",
-            recommendation = if (beam.deflection > beam.deflectionAllowable) "افحص الانحراف أو زد القطاع" else ""
-        )
+        // No service live load is an input on the member page, so the deflection this run could compute is
+        // measured against a load of zero: 0.0 mm against the allowable, printed as a pass over nothing.
+        // No check is reported; the card and the report state that it was not run and why
+        // (SteelDeflectionNotes), which is a different statement from a check that ran and passed.
+        val deflectionCheck: DeflectionCheckResult? = null
 
         val bucklingCheck = if (memberType == SteelMemberType.COLUMN || Pu > 0) BucklingCheckResult(
             slendernessRatio = col.slendernessRatio,
