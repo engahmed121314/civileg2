@@ -350,7 +350,12 @@ object BbsGenerator {
         InputGuard.positive("thickness", result.thickness)       // mm
         InputGuard.positive("barDiameter", result.barDiameter)
         InputGuard.positive("barsX", result.barsX)
-        InputGuard.positive("barsY", result.barsY)
+        // The transverse row is decided before its count is judged. A combined design that states no transverse row carries
+        // barsY = 0 legitimately, and this check threw before the row could be omitted, so a design with no transverse row
+        // could not be scheduled at all. Every other record keeps the check it had: an isolated pad is one mesh both ways, so
+        // a zero there is still an invalid record, and a stated row still has to carry bars.
+        val transRow = result.transverseRowStated
+        if (!result.isCombined || transRow != null) InputGuard.positive("barsY", result.barsY)
 
         val entries = mutableListOf<BbsEntry>()
         val lx = result.length
@@ -383,7 +388,7 @@ object BbsGenerator {
         // The transverse row only when the design states one. A result with no transverse row issues no bar mark 02:
         // it used to price the row at the main diameter, which is a bar the design never selected. An isolated record that
         // predates the row still states its mesh both ways in barsY and barDiameter, and that is read as the row.
-        result.transverseRowStated?.let { trans ->
+        transRow?.let { trans ->
             entries.add(BbsEntry(
                 memberMark = mark, barMark = "02",
                 diameter = trans.diameter,

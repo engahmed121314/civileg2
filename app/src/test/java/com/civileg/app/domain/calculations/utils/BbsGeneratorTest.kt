@@ -280,6 +280,21 @@ class BbsGeneratorTest {
         assertTrue("Y bar totalWeightKg should be positive", entries[1].totalWeightKg > 0)
     }
 
+    @Test
+    fun `a combined result with no transverse row schedules the longitudinal row instead of refusing`() {
+        // The row is decided before barsY is judged: this result states no transverse row, so barsY = 0 is the design saying
+        // so, not a broken record. The longitudinal row is scheduled and no mark 02 is issued.
+        val r = validFootingResult().copy(isCombined = true, transverseBottom = null, barsY = 0)
+        val marks = BbsGenerator.generateFootingBbs("F1", r).map { it.barMark }
+        assertEquals(listOf("01"), marks)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `an isolated result with no transverse count still refuses`() {
+        // An isolated pad is one mesh both ways, so a zero count there is an invalid record and must keep failing.
+        BbsGenerator.generateFootingBbs("F1", validFootingResult().copy(barsY = 0))
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun `generateFootingBbs should throw for blank mark`() {
         BbsGenerator.generateFootingBbs("  ", validFootingResult())
