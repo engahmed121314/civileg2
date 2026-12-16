@@ -45,7 +45,7 @@ class CombinedFootingScreenBarsTest {
         assertEquals(rows.longitudinal.count, r.barsX)
         assertEquals(rows.longitudinal.diaMm.toInt(), r.barDiameter)
         assertEquals(rows.transverse.count, r.barsY)
-        assertEquals(rows.transverse.diaMm.toInt(), r.transverseBarDiameter)
+        assertEquals(rows.transverse.diaMm.toInt(), r.transverseBottom?.diameter)
         assertTrue("the design places bars in both rows", r.barsX > 0 && r.barsY > 0)
     }
 
@@ -60,7 +60,7 @@ class CombinedFootingScreenBarsTest {
         )
         // The transverse row is spread along the length, so the count that row implies is the engine's own number.
         assertEquals(ecp.transBottomBarCount, r.barsY)
-        assertEquals(ecp.transBottomBarDia, r.transverseBarDiameter)
+        assertEquals(ecp.transBottomBarDia, r.transverseBottom?.diameter)
         assertEquals(ecp.longBottomBarCount, r.barsX)
         assertEquals(ecp.longBottomBarDia, r.barDiameter)
     }
