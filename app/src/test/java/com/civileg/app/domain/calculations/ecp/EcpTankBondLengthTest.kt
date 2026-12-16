@@ -2,7 +2,6 @@ package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.calculations.base.TankType
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -104,11 +103,37 @@ class EcpTankBondLengthTest {
     }
 
     @Test
-    fun theCircularPathRecordsNoLengthRatherThanAZero() {
-        // The row covers the rectangular tank. The circular path computes no bond length yet, and says so by
-        // recording nothing, so no surface can print a zero a contractor could cut to.
+    fun theCircularTankCarriesItsHoopLengths() {
+        // L = B = 5 m, so the radius is 2.5 m, H = 3.0 m, hW = 2.7 m, fcu 30, fy 420. The circular engine takes the
+        // wall to max(H/12, 200) = 250 mm and the base to max(B/10, floor) = 500 mm, chooses a phi 10 hoop and
+        // vertical bar and a phi 14 base bar. Hand arithmetic at 51.041 mm per mm of bar (eta 1.00) and 66.353 mm per
+        // mm (eta 1.30):
+        //   vertical phi 10, eta 1.00: 51.041 x 10 = 510.41; lap 1.3 x = 663.53
+        //   hoop phi 10, eta 1.30:     66.353 x 10 = 663.53; lap 1.3 x = 862.59
+        //   base phi 14, eta 1.30:     66.353 x 14 = 928.94; lap 1.3 x = 1207.62
         val r = ECPTank().calculateTank(5000.0, 5000.0, 3000.0, 2700.0, fcu, fy, TankType.CIRCULAR_GROUND)
-        assertFalse(r.bondLengths.isRecorded)
-        assertTrue(r.codeRefs.none { it.startsWith("DEVELOPMENT AND LAP") })
+        assertTrue(r.bondLengths.isRecorded)
+        assertEquals(510.41, r.bondLengths.wallVerticalDevelopmentMm, 0.5)
+        assertEquals(663.53, r.bondLengths.wallVerticalLapMm, 1.0)
+        assertEquals(663.53, r.bondLengths.wallHorizontalDevelopmentMm, 0.5)
+        assertEquals(862.59, r.bondLengths.wallHorizontalLapMm, 1.0)
+        assertEquals(928.94, r.bondLengths.baseDevelopmentMm, 0.5)
+        assertEquals(1207.62, r.bondLengths.baseLapMm, 1.0)
+        // the sheet calls the circumferential group what it is on this path
+        val line = r.codeRefs.firstOrNull { it.startsWith("DEVELOPMENT AND LAP") }
+        assertTrue("the circular sheet must carry the anchorage and lap line", line != null)
+        assertTrue(line!!.contains("HOOP Ld 664"))
+        assertTrue(line.contains("BASE Ld 929"))
+    }
+
+    @Test
+    fun aBaseOfThreeHundredMillimetresOrLessDropsEtaToUnity() {
+        // Clause 4-2-5-1 (ب) makes eta 1.30 for a horizontal bar only when more than 300 mm of concrete sits below it.
+        // A 2 m tank takes a 250 mm base (max(B/10, floor)), so its base bars are the 1.00 case: phi 12 at 51.041 mm
+        // per mm is 612.49 mm, where the 1.30 case would have printed 796.23 mm.
+        val r = ECPTank().calculateTank(2000.0, 2000.0, 1500.0, 1200.0, fcu, fy, TankType.RECTANGULAR_GROUND)
+        assertEquals(250.0, r.baseThickness, 1e-9)
+        assertEquals(612.49, r.bondLengths.baseDevelopmentMm, 0.5)
+        assertEquals(796.23, r.bondLengths.baseLapMm, 1.0)
     }
 }
