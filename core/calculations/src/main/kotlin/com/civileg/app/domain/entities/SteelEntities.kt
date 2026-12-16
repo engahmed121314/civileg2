@@ -478,11 +478,25 @@ private fun calculateIyPlateGirder(h: Double, bfTop: Double, bfBot: Double, tfTo
     return bfTop.pow(3) * tfTop / 12.0 + bfBot.pow(3) * tfBot / 12.0 + (h - tfTop - tfBot) * tw.pow(3) / 12.0
 }
 
+/**
+ * Steel grades and their strengths, MPa.
+ *
+ * The three ECP grades are ECP 205 §1.3.3, whose table prints the minimum yield and ultimate strength in
+ * t/cm2 in two thickness bands: t <= 40 mm gives St 37 2.40/3.70, St 44 2.80/4.40 and St 52 3.60/5.20, and
+ * 40 < t <= 100 mm gives 2.15/3.40, 2.55/4.10 and 3.35/4.90. The printed page is recorded in
+ * docs/CLAUSE_LOG.md.
+ *
+ * The MPa below are the printed thin-band numbers read as though a t/cm2 were 100 MPa, which is not the
+ * conversion the rest of the tree uses: EcpSteelStrength converts with 98.0665. They are left exactly as they
+ * were, because changing them moves a resistance and the thickness band is not an input yet. The ECP design
+ * path does not read them at all: EcpGradeBridge maps every ECP grade to EcpSteelStrength.Printed, which
+ * carries both bands and converts with 98.0665.
+ */
 @Parcelize
 enum class SteelGrade(val displayName: String, val fy: Double, val fu: Double, val codeReference: String) : Parcelable {
-    ST37("St37", 240.0, 360.0, "ECP 205-2.1"),
-    ST44("St44", 280.0, 440.0, "ECP 205-2.1"),
-    ST52("ST52", 360.0, 520.0, "ECP 205-2.1"),
+    ST37("St37", 240.0, 360.0, "ECP 205 §1.3.3"),
+    ST44("St44", 280.0, 440.0, "ECP 205 §1.3.3"),
+    ST52("ST52", 360.0, 520.0, "ECP 205 §1.3.3"),
     A36("A36", 250.0, 400.0, "AISC 360-A3.1"),
     A572_G50("A572 Gr.50", 345.0, 450.0, "AISC 360-A3.1"),
     A992("A992", 345.0, 450.0, "AISC 360-A3.1"),
