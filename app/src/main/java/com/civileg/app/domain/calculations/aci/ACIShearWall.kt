@@ -632,17 +632,33 @@ class ACIShearWall : ShearWallDesign {
         val PuN = input.axialLoad * 1000.0
         val beta1 = calculateBeta1(fc)
 
-        var c = 50.0
-        for (i in 1..60) {
-            val a = beta1 * c
-            val leverArm = d - a / 2.0
-            if (leverArm <= 0) break
-            val As = max(0.0, (MuNmm / PHI_FLEXURE - PuN * (d - Lw / 2.0)) / (fy * leverArm))
-            val newA = if (bw > 0 && fc > 0) (As * fy + PuN) / (0.85 * fc * bw) else a
-            c = newA / beta1
-            if (abs(c - newA / beta1) < 0.1) break
-        }
-        return c.coerceIn(0.0, 0.5 * d)
+        // Neutral axis depth from the section equilibrium, not from an iteration.
+        //
+        // Forces: the compression block C = 0.85 fc bw a, at a/2 from the compression face; the tension steel force T at
+        // d = 0.8 lw; the factored axial load Pu at the wall centroid lw/2. Moment about the centroid:
+        //     Mu / phi = C (lw/2 - a/2) + T (d - lw/2)
+        // and vertical equilibrium gives C = T + Pu, so T = C - Pu. Substituting and collecting:
+        //     0.85 fc bw a (d - a/2) = Mu / phi + Pu (d - lw/2)
+        // a quadratic in a, with c = a / beta1 and T = 0.85 fc bw a - Pu.
+        //
+        // The loop this replaces solved T = [Mu/phi - Pu (d - lw/2)] / (d - a/2) and then iterated a = (T + Pu)/(0.85 fc
+        // bw). That is this balance with the axial term on the wrong side: it subtracts the Pu moment from the design
+        // moment and divides the result by the steel's lever arm, where the equilibrium adds that moment to the design
+        // moment and puts the axial force on the compression side, in C = T + Pu. With Pu = 0 the two are the same
+        // equation; every difference between them is the axial term. On this wall at fcu 30, Mu 2000 kN.m and
+        // Pu 1000 kN the loop settles at c = 255.8 mm and the equilibrium gives 211.5 mm.
+        //
+        // When the quadratic's block implies compression steel (T < 0) the section is in compression over its whole
+        // depth and the block carries the axial load alone: a = Pu / (0.85 fc bw), which is the answer the loop reached
+        // with the steel clamped at zero, so that case does not move. When the discriminant closes, the moment is past
+        // what the block can take inside the depth and a is taken at d.
+        val k = 0.85 * fc * bw
+        if (k <= 0.0) return 0.0
+        val rhs = MuNmm / PHI_FLEXURE + PuN * (d - Lw / 2.0)
+        val disc = d * d - 2.0 * rhs / k
+        val aBlock = if (disc < 0.0) d else d - sqrt(disc)
+        val aUsed = if (k * aBlock - PuN < 0.0) PuN / k else aBlock
+        return (aUsed / beta1).coerceIn(0.0, 0.5 * d)
     }
 
     // ══════════════════════════════════════════════════════════════════
