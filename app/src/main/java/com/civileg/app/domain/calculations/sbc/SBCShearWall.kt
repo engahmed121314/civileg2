@@ -770,16 +770,15 @@ class SBCShearWall : ShearWallDesign {
         if (beType == BoundaryElementType.NONE) return Pair(BoundaryElementType.NONE, null)
 
         // Boundary element length
-        val beLength = if (input.endZoneLength > 0) {
-            input.endZoneLength
-        } else {
-            when (input.wallType) {
-                // 18.10.6.4(a): the boundary element extends at least the
-                // greater of c - 0.1.lw and c/2 from the extreme compression fiber.
-                WallType.SPECIAL, WallType.COUPLED -> maxOf(c - 0.1 * Lw, c / 2.0).coerceAtMost(Lw / 3.0)
-                WallType.ORDINARY -> max(c, Lw / 4.0).coerceAtMost(Lw / 3.0)
-            }
-        }.coerceAtMost(Lw / 3.0).coerceAtLeast(2 * cover + 100.0)
+        // 18.10.6.4(a): the boundary element extends at least the greater of c - 0.1.lw and c/2 from the extreme
+        // compression fiber. That is a minimum, so the Lw/3 cap this used to carry is gone: past c = 1.33 lw it took
+        // the length under the clause, and for an ordinary wall max(c, lw/4) it cut a length the clause allows.
+        val clauseBeLength = when (input.wallType) {
+            WallType.SPECIAL, WallType.COUPLED -> maxOf(c - 0.1 * Lw, c / 2.0)
+            WallType.ORDINARY -> max(c, Lw / 4.0)
+        }
+        val beLength = (if (input.endZoneLength > 0) maxOf(input.endZoneLength, clauseBeLength) else clauseBeLength)
+            .coerceAtLeast(2 * cover + 100.0)
 
         // Longitudinal reinforcement in BE
         val beArea = beLength * bw
