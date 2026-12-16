@@ -261,6 +261,20 @@ data class PlanState(
     /** The rooms of the active storey whose corners no longer sit on the grid, so the page can say so. */
     val roomsOffGrid: List<Room> get() = rooms - roomsOnGrid.toSet()
 
+    /** True when every corner of the room still sits on the grid, so the room can be drawn and its area claimed. */
+    fun isOnGrid(room: Room): Boolean = room.corners.all { grid.contains(it.i, it.j) }
+
+    /**
+     * The rooms a grid change left stranded, each with the number it carries on its storey.
+     *
+     * A room the drawing cannot show is still the engineer's room: it is kept, and the page names it by the number and
+     * the type he gave it, with its own delete beside it. A count alone told him something was wrong and left him no
+     * way to find which room, and a row printing an area of 0.00 for a room nobody could measure read as a measured
+     * fact. This is the list the page names them from.
+     */
+    fun strandedRooms(): List<Pair<Int, Room>> =
+        rooms.mapIndexedNotNull { index, room -> if (isOnGrid(room)) null else (index + 1) to room }
+
     /**
      * Adds a room to the active storey.
      *

@@ -3173,6 +3173,8 @@
     <string name="plan2d_room_hint">الأركان حتى الآن: %1$d</string>
     <string name="plan2d_room_area">غرفة %1$d، %2$s: %3$.2f م2</string>
     <string name="plan2d_rooms_off_grid">%1$d غرفة لها ركن لم يعد على الشبكة، فلا تُرسم ولا تُحسب لها مساحة. أعد الشبكة أو ارسمها من جديد.</string>
+    <string name="plan2d_room_stranded">الغرفة %1$d، %2$s: ركن منها لم يعد على الشبكة، فلا مساحة لها ولا تُرسم</string>
+    <string name="plan2d_rooms_off_grid_note">احذف الغرفة المعلّقة من الأسفل، أو أعد الشبكة إلى الخط الذي كان عليه ركنها.</string>
     <string name="plan2d_room_bedroom">غرفة نوم</string>
     <string name="plan2d_room_living">معيشة</string>
     <string name="plan2d_room_kitchen">مطبخ</string>

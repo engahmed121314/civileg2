@@ -128,6 +128,29 @@ class Plan2DRoomTest {
     }
 
     @Test
+    fun `a stranded room is named by its number and its type, and the rooms still on the grid are not`() {
+        val s = plan(Storey(1, 3000.0, 600.0))
+            .addRoom(RoomType.BEDROOM, rect(RoomNode(0, 0), RoomNode(1, 1)))
+            .addRoom(RoomType.BATHROOM, rect(RoomNode(1, 1), RoomNode(2, 2)))
+        // The engineer retypes the grid one bay shorter: the bathroom corner on line 2 is gone, the bedroom stays.
+        // It has to be a grid the plan is not already on: copying the plan's own two-bay grid back onto it shrinks
+        // nothing, and a test that shrinks nothing asserts about a plan it never changed.
+        val smaller = s.copy(grid = GridSpec(listOf(5000.0), listOf(4000.0, 4000.0)))
+        assertNotEquals(s.grid.xSpansMm.size, smaller.grid.xSpansMm.size)
+
+        val stranded = smaller.strandedRooms()
+
+        // Named by the number it carries on its storey and the type he gave it, so the page can point at one room
+        // rather than report a count. A row that printed an area for it would be printing a number nobody measured.
+        assertEquals(1, stranded.size)
+        assertEquals(2, stranded[0].first)
+        assertEquals(RoomType.BATHROOM, stranded[0].second.type)
+        assertFalse(smaller.isOnGrid(stranded[0].second))
+        assertTrue(smaller.isOnGrid(smaller.rooms[0]))
+        assertTrue(smaller.strandedRooms().none { it.second.type == RoomType.BEDROOM })
+    }
+
+    @Test
     fun `the drawing carries the room polygon and its label`() {
         val s = plan(Storey(1, 3000.0, 600.0))
             .addRoom(RoomType.BATHROOM, rect(RoomNode(0, 0), RoomNode(1, 1)))

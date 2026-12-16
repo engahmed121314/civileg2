@@ -1,0 +1,18 @@
+plan2d: a room a grid change strands is named, and prints no area
+
+A grid retyped smaller can leave a room with a corner on a line that no longer exists. The plan kept that room,
+left it out of the drawing and counted it in one sentence - "1 room(s) have a corner that is no longer on the
+grid" - which told him something was wrong without telling him which room. The room's own row then printed
+"Room 2, Bathroom: 0.00 m2", an area for a room nobody could measure, which reads as a measured fact.
+
+Now the room is named by the number it carries on its storey and the type he gave it, in the same list as the
+rooms that are still on the grid, in the page's error colour, with no area printed at all. It keeps its own
+delete, so a room the drawing cannot show is not a room he is stuck with, and the sentence under the list says
+what the two ways out are: delete it, or move the grid back to the line its corner was on.
+
+PlanState carries the list the page names them from (strandedRooms, with isOnGrid beside it), so the naming is
+one decision rather than a filter written again in the screen.
+
+Proved by a unit test on the domain and by a device step in the plan2d page case: it retypes the grid one bay
+shorter after drawing a bathroom, and asserts the page prints the stranded row and does not print the zero-area
+row for that room.
