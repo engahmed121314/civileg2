@@ -1130,8 +1130,12 @@ class PageArtifactTest {
                 rule.onRoot().performTouchInput { click(Offset(box.left + x, box.top + y)) }
                 rule.waitForIdle()
             }
-            k.tap(k.R_("plan2d_draw_rooms"))
+            // Room mode is a toggle, and the rooms step above left it on. Tapping it blindly turns it off, and then every
+            // corner tap lands on the drawing as a placement instead of as a corner: run 49850345216 drew no second room
+            // at all. The hint only exists while room mode is on, so the page itself says whether the toggle is needed.
             k.tap(k.R_("plan2d_room_bedroom"))
+            val noCorners = rule.activity.resources.getString(R.string.plan2d_room_hint, 0)
+            if (!k.exists(k.L(noCorners))) k.tap(k.R_("plan2d_draw_rooms"))
             k.scrollTo(hasTestTag("plan2d_canvas"))
             node(1, 0); node(2, 0); node(2, 1); node(1, 1); node(1, 0)
 
