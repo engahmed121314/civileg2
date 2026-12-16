@@ -80,6 +80,8 @@ private const val CANVAS_TAG = "plan2d_canvas"
 fun Plan2DScreen(
     projectId: Long,
     onNavigateBack: () -> Unit = {},
+    /** Opens the facade section of this project: the cross-section page over the same plan. */
+    onOpenSection: () -> Unit = {},
     viewModel: Plan2DViewModel = hiltViewModel()
 ) {
     // The plan belongs to one project: load that project's saved plan once per project id.
@@ -136,6 +138,12 @@ fun Plan2DScreen(
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodySmall
                 )
+            }
+
+            // The section is cut through this plan, so it is opened from here rather than from a tile of its own: the
+            // plan and the section are one project, and a page that opened the wrong project would draw another site.
+            OutlinedButton(onClick = onOpenSection, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.plan2d_section_open))
             }
 
             saveError?.let {

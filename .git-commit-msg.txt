@@ -1,0 +1,26 @@
+plan2d: a facade section that draws the design results and nothing else
+
+The 2D page drew a plan and stopped there: no elevation, and nothing on it carried a member's own design
+result. This adds the cross-section on the facade, cut through the columns of one grid line: the columns over
+their full height, the beam and the slab of every floor, and the footings below them, each drawn with the bars
+its own design produced. A tap on any element, or on any bar in it, opens a card with that member's
+dimensions, its reinforcement, its verdict and its cost.
+
+Every number is a design result:
+- Columns: the same CalculatorEngine.designColumn, BoqEstimator.columnRows and per-storey clear height the
+  plan's quantity table already uses, cached per type and clear height the same way.
+- Footings: calculateFooting and footingRows, placed one foundation depth below ground.
+- Beams and slabs: designBeam and designSlab per bay, at the loads the app's own pages seed, with the slab
+  re-run at the thickness the design itself demands so the drawn thickness is the design's number.
+- A member whose design could not run carries no size, no bars and no verdict; its card names the missing
+  input: no structural depth on the storey, no column type to take strength and load from, or the engine's
+  own refusal.
+
+Costs are priced only from the rates typed on the plan, through the same MaterialPrices the plan's cost rows
+read: a member with any rate missing is NOT PRICED and says which rate to enter, never a partial sum.
+
+Levels: the plan's own storeys decide the floor heights, because the column designs were computed against
+them; a plan with no storey falls back to the standard height and the page says so. The foundation depth has
+no home in the plan, so it comes from the advanced settings, as do the two load pairs, all of them seeded
+from the standards the slab and beam pages already use (2.5 and 3.0 kN/m2, 15.0 and 10.0 kN/m), and all of
+them editable and stored per project beside the plan.

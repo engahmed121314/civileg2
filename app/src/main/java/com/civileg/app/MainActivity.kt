@@ -494,6 +494,14 @@ fun AppNavigation(
                     val projectId = backStackEntry.arguments?.getString("projectId")?.toLongOrNull() ?: 0L
                     Plan2DScreen(
                         projectId = projectId,
+                        onNavigateBack = { navController.popBackStack() },
+                        onOpenSection = { navController.navigate("plan_2d_section/$projectId") }
+                    )
+                }
+                composable(AppScreen.Plan2DSection.route) { backStackEntry ->
+                    val projectId = backStackEntry.arguments?.getString("projectId")?.toLongOrNull() ?: 0L
+                    Plan2DSectionScreen(
+                        projectId = projectId,
                         onNavigateBack = { navController.popBackStack() }
                     )
                 }
