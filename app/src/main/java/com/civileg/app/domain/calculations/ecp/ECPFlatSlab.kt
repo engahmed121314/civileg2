@@ -353,20 +353,35 @@ class ECPFlatSlab : FlatSlabDesign {
         val share = tributaryShare(input.panelType)
         val q = wu * lxM * lyM * share            // kN, design shear at the column (6-2-5-7-3)
         val betaM = betaEq625(input.panelType)
-        // 6-2-5-7-2: the page has no adjacent-span, edge-beam or cantilever input, so those conditions cannot be met here.
+        // 6-2-5-7-2: the waiver is evaluated on the answers the page now collects. A condition the engineer left blank
+        // arrives here as null and cannot be met, so the waiver stays untaken and the note says which condition is
+        // missing - a blank is never read as a zero that would satisfy it.
         val waiver = EcpMomentTransferWaiver.evaluate(
             panel = input.panelType, liveLoadKnM2 = input.liveLoad,
-            adjacentSpanDifferencePercent = null, edgeBeamDepthMm = null, cantileverBeyondColumnMm = null,
+            adjacentSpanDifferencePercent = input.adjacentSpanDifferencePercent,
+            edgeBeamDepthMm = input.edgeBeamDepthMm,
+            cantileverBeyondColumnMm = input.cantileverBeyondColumnMm,
             slabThicknessMm = input.slabThickness, spanMm = max(input.lx, input.ly)
         )
-        codeNotes.add(String.format(
-            fsT("ECP 203-2025 6-2-5-7-2: لا يُطبَّق الاستغناء عن اشتراطات البند \u200e6-2-5-7\u200e الخاصة بنقل العزوم السالبة (%s)؛ يُستخدم معامل لامركزية قوى القص β = %.2f من Eq 6-25",
-                "ECP 203-2025 6-2-5-7-2: moment-transfer waiver not taken (%s); beta = %.2f from Eq 6-25 is used"),
-            fsT(waiver.basisAr, waiver.basis), betaM))
-        val Vu = q * betaM
+        // Taken, the clause dispenses with the moment-transfer requirements of 6-2-5-7, and Eq 6-25's beta is part of
+        // 6-2-5-7-3, so no eccentricity amplification is applied. The print does not state what beta becomes; 1.0 is
+        // the app's reading of a dispensed requirement, and it is printed as such rather than presented as the code's.
+        val betaUsed = if (waiver.applies) 1.0 else betaM
+        if (waiver.applies) {
+            codeNotes.add(String.format(
+                fsT("ECP 203-2025 6-2-5-7-2: استُوفي شرط الاستغناء عن اشتراطات نقل العزوم السالبة (%s)، فلا يُطبَّق معامل لامركزية القوى β = %.2f من Eq 6-25 ويُستخدم β = 1.00. البند لا ينص على قيمة β بعد الاستغناء، وهذا اختيار التطبيق لا نصًّا في الكود",
+                    "ECP 203-2025 6-2-5-7-2: the waiver of the negative-moment transfer requirements is taken (%s), so the Eq 6-25 eccentricity factor beta = %.2f is not applied and beta = 1.00 is used. The clause does not state what beta becomes once the waiver is taken; 1.00 is the app's reading, not the code's"),
+                fsT(waiver.basisAr, waiver.basis), betaM))
+        } else {
+            codeNotes.add(String.format(
+                fsT("ECP 203-2025 6-2-5-7-2: لا يُطبَّق الاستغناء عن اشتراطات البند \u200e6-2-5-7\u200e الخاصة بنقل العزوم السالبة (%s)؛ يُستخدم معامل لامركزية قوى القص β = %.2f من Eq 6-25",
+                    "ECP 203-2025 6-2-5-7-2: moment-transfer waiver not taken (%s); beta = %.2f from Eq 6-25 is used"),
+                fsT(waiver.basisAr, waiver.basis), betaM))
+        }
+        val Vu = q * betaUsed
         codeNotes.add(String.format(
             fsT("حمل العمود Q = %.2f x %.2f x %.2f x %.2f = %.1f kN؛ beta = %.2f (Eq 6-25)؛ Vu = Q x beta = %.1f kN", "Column load Q = %.2f x %.2f x %.2f x %.2f = %.1f kN; beta = %.2f (Eq 6-25); Vu = Q x beta = %.1f kN"),
-            wu, lxM, lyM, share, q, betaM, Vu))
+            wu, lxM, lyM, share, q, betaUsed, Vu))
         // The depth Eq 4-44 divides by is the depth of the top steel the design above chose, not the depth of a bar
         // nobody designed. The engine forms one d for both directions, and the two directions do not sit at the same
         // depth: the X bars lie in the outer layer and the Y bars sit a bar diameter below them, so the depth to the
@@ -504,7 +519,7 @@ class ECPFlatSlab : FlatSlabDesign {
         if (dropOk) {
             val dOut = input.slabThickness - input.clearCover - topBarDepthMm
             val inside = (input.dropSizeX + dOut) / 1000.0 * (input.dropSizeY + dOut) / 1000.0
-            val vuOut = max(0.0, (q - wu * inside * share)) * betaM
+            val vuOut = max(0.0, (q - wu * inside * share)) * betaUsed
             val outer = punchingCheck(
                 vu = vuOut, fcu = input.fcu, fy = input.fy,
                 slabThickness = input.slabThickness, dropThickness = 0.0,
