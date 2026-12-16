@@ -42,6 +42,9 @@ class BeamCrackWidthWiringTest {
             check.notComputed
         )
         assertEquals("no class, no allowable width", 0.0, check.allowableWidth, 0.0)
+        assertEquals("the row names the table that gives the limit, not the one that picks the class", "ECP 203 Table 4-12", check.clause)
+        assertTrue("and the citation names it too", check.codeReference.contains("Table 4-12"))
+        assertFalse("Table 4-11 classifies the surface; it does not set Wkmax", check.codeReference.contains("Table 4-11"))
         assertFalse("a check that did not run cannot read as safe", check.isSafe)
         assertFalse("the verdict reads the check", r.isSafe)
     }
@@ -94,6 +97,7 @@ class BeamCrackWidthWiringTest {
         assertTrue("the live path must carry a crack-width result", check != null)
         assertTrue("an entered class produces a width", check!!.isComputed)
         assertEquals("the limit is the class's own number", 0.20, check.allowableWidth, 0.0)
+        assertEquals("the row cites the table the limit comes from", "ECP 203 Table 4-12", check.clause)
         assertTrue("a cracked section under service moment has a positive width", check.calculatedWidth!! > 0.0)
         assertEquals(
             "the row's verdict is the width against the class limit",

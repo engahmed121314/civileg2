@@ -2930,24 +2930,24 @@ class CalculatorEngine @Inject constructor(
                     calculatedWidth = null,
                     allowableWidth = 0.0,
                     notComputed = com.civileg.app.domain.entities.CrackWidthNotComputedReason.EXPOSURE_CLASS_NOT_ENTERED,
-                    codeReference = "ECP 203 Table 4-11 exposure class of the tension surface",
-                    clause = "ECP 203 Table 4-11"
+                    codeReference = "ECP 203 Table 4-12 maximum crack width for the exposure class of the tension surface",
+                    clause = "ECP 203 Table 4-12"
                 )
             } else if (crackFaceSteel.astProvided <= 0.0 || crackFaceSteel.numberOfBars <= 0) {
                 com.civileg.app.domain.entities.CrackWidthCheckResult(
                     calculatedWidth = null,
                     allowableWidth = exposureClass.crackWidthLimitMm,
                     notComputed = com.civileg.app.domain.entities.CrackWidthNotComputedReason.NO_PROVIDED_STEEL,
-                    codeReference = "ECP 203 Table 4-11 exposure class of the tension surface",
-                    clause = "ECP 203 Table 4-11"
+                    codeReference = "ECP 203 Table 4-12 maximum crack width for the exposure class of the tension surface",
+                    clause = "ECP 203 Table 4-12"
                 )
             } else if (serviceMomentGoverning <= 0.0) {
                 com.civileg.app.domain.entities.CrackWidthCheckResult(
                     calculatedWidth = null,
                     allowableWidth = exposureClass.crackWidthLimitMm,
                     notComputed = com.civileg.app.domain.entities.CrackWidthNotComputedReason.ZERO_SERVICE_MOMENT,
-                    codeReference = "ECP 203 Table 4-11 exposure class of the tension surface",
-                    clause = "ECP 203 Table 4-11"
+                    codeReference = "ECP 203 Table 4-12 maximum crack width for the exposure class of the tension surface",
+                    clause = "ECP 203 Table 4-12"
                 )
             } else {
                 val terms = com.civileg.app.domain.calculations.beam.EcpCrackWidth.terms(
@@ -2966,8 +2966,8 @@ class CalculatorEngine @Inject constructor(
                     calculatedWidth = terms.widthMm(),
                     allowableWidth = exposureClass.crackWidthLimitMm,
                     notComputed = null,
-                    codeReference = "ECP 203 Table 4-11 exposure class of the tension surface",
-                    clause = "ECP 203 Table 4-11"
+                    codeReference = "ECP 203 Table 4-12 maximum crack width for the exposure class of the tension surface",
+                    clause = "ECP 203 Table 4-12"
                 )
             }
             DesignCode.ACI -> spacingCrackCheck(
