@@ -164,6 +164,14 @@ class Plan2DSection(private val engine: CalculatorEngine) {
         val storeyHeightFromSettings: Boolean = false,
         /** Page-level reasons, for a section that could not be cut at all. */
         val gaps: List<Gap> = emptyList(),
+        /**
+         * The columns on the section line the plan places no footing under.
+         *
+         * The drawing has nothing at the foundation level under those columns, because the plan has no footing there
+         * and a footing this page invented would be a member nobody designed. The page names the column instead, so a
+         * reader sees the reason rather than an empty space at the bottom of the drawing.
+         */
+        val missingFootingMarks: List<String> = emptyList(),
         /** The settings this drawing was built with, so the page can show the numbers it used. */
         val settings: SectionSettings = SectionSettings()
     )
@@ -360,6 +368,16 @@ class Plan2DSection(private val engine: CalculatorEngine) {
             )
         }
 
+        // A column on this line with no footing placed under it. Nothing is drawn under it at the foundation level,
+        // and the page names it rather than leaving a gap the reader has to notice.
+        val missingFootingMarks = onLine
+            .filter { c ->
+                state.elements.none {
+                    it.kind == PlanElementKind.FOOTING && it.gridI == c.gridI && it.gridJ == c.gridJ
+                }
+            }
+            .map { state.markOf(it) }
+
         // Beams and slabs: one of each per bay between two drawn columns, on every storey.
         var beamIndex = 0
         var slabIndex = 0
@@ -489,6 +507,7 @@ class Plan2DSection(private val engine: CalculatorEngine) {
         return Drawing(
             members = members,
             levels = levels,
+            missingFootingMarks = missingFootingMarks,
             foundationDepthMm = settings.foundationDepthMm,
             totalHeightMm = topOfBuilding,
             minXMm = minX,
