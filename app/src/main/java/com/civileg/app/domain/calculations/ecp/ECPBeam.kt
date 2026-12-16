@@ -200,6 +200,13 @@ class ECPBeam : BeamDesign {
             tiesDiameter = 0.0,  // ليس للكمرات
             tiesSpacing = 0.0,
             isSafe = utilizationRatio <= 1.0 && astRequired <= maxSteel && barLayout.ok,
+            // A layout that does not fit is a refused row, not a bar count with a warning beside it: barString prints
+            // the reason in place of the count and the schedule skips the row. ACIBeam and SBCBeam carry this on their
+            // singly reinforced row; this path is the one ECPAdvancedBeam:135 calls, so without it a 120 x 300 section
+            // under a 6 m span printed "14Ø25" beside a note saying the bars do not fit.
+            placeable = barLayout.ok,
+            placementProblem = if (barLayout.ok) null else (barLayout.problem
+                ?: "the bars do not fit the section: enlarge it"),
             utilizationRatio = utilizationRatio,
             warnings = warnings,
             codeNotes = codeNotes,
@@ -500,7 +507,18 @@ class ECPBeam : BeamDesign {
         if (dpShift > 0.5) extra.add("Compression steel needs ${cl?.rows?.size} rows: d' increased by ${"%.0f".format(dpShift)} mm and the design repeated with it")
         if (!converged) extra.add("The bar rows and the effective depth do not settle: the section is too small for this moment. Enlarge it; the numbers shown are not a design.")
         val layoutOk = converged && (tl?.ok ?: true) && (cl?.ok ?: true)
-        return res.copy(isSafe = res.isSafe && layoutOk, codeNotes = (listOf(res.codeNotes) + extra).joinToString("\n"))
+        // A layout that does not fit is a refused row, not a bar count with a warning beside it: barString prints the
+        // reason in place of the count and the schedule skips the row. The counts and areas stay as computed because
+        // the sibling checks are computed from this same object.
+        val layoutProblem = listOfNotNull(tl?.problem, cl?.problem).firstOrNull()
+            ?: "the bar rows and the effective depth do not settle: the section is too small for this moment"
+        // DoublyReinforcedResult carries no placeable row of its own: the refusal is carried by isSafe and by the
+        // note below, and the bar row that prints is the ReinforcementResult the caller builds.
+        if (!layoutOk) extra.add(layoutProblem)
+        return res.copy(
+            isSafe = res.isSafe && layoutOk,
+            codeNotes = (listOf(res.codeNotes) + extra).joinToString("\n")
+        )
     }
 
     private fun doublyAt(

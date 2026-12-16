@@ -3004,6 +3004,27 @@ fun SteelResultCard(res: SteelMemberResult) {
                 stringResource(if (res.isSafe) R.string.steel_status_safe else R.string.steel_status_unsafe)
             )
 
+            // A check that did not run is stated, not left out. No service load is an input on this page, so a
+            // deflection row here would print 0.0 mm against the allowable and read as a pass over nothing.
+            val memberDeflection = res.deflectionCheck
+            if (memberDeflection != null) {
+                ResultRow(
+                    stringResource(R.string.steel_deflection),
+                    "${String.format("%.1f", memberDeflection.calculatedDeflection)} / " +
+                        "${String.format("%.1f", memberDeflection.allowableDeflection)} mm"
+                )
+            } else {
+                AppTextBlock(
+                    LocaleHelper.text(
+                        com.civileg.app.domain.entities.SteelDeflectionNotes.NOT_RUN_AR,
+                        com.civileg.app.domain.entities.SteelDeflectionNotes.NOT_RUN_EN
+                    ),
+                    fontSize = AppFontSize.Caption,
+                    color = Color(0xFFF57C00),
+                    modifier = Modifier.padding(top = 2.dp)
+                )
+            }
+
             // The end connection the engine designed is part of this result: it is what the drawing below shows, and a
             // connection that cannot carry the end force is a member that cannot. Its verdict and its own notes were
             // composed by the engine and read by nothing, so a failed connection reached the drawing and stopped there.

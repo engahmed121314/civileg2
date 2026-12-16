@@ -29,7 +29,7 @@ class ECPTankFixAuditCTest {
         val check = r.safetyChecks.first { it.name == "Wall Shear Capacity" }
         val expected = 0.16 * sqrt(30.0 / 1.5) * 1000.0 * 259.0 / 1000.0 // 185.3 kN/m (Eq 4-29)
         assertEquals(expected, check.limit, 0.5)
-        assertTrue(check.description.contains("Eq 4-29 (printed 4-19)"))
+        assertTrue(check.description.contains("Eq 4-29"))
     }
 
     @Test

@@ -289,6 +289,12 @@ class SBCBeam : BeamDesign {
             tiesDiameter = 0.0,
             tiesSpacing = 0.0,
             isSafe = utilizationRatio <= 1.0 && hasSinglyReinforcedSolution && rho <= rhoMaxTc && chosen.layout.ok,
+            // A layout that does not fit is a refused row, not a bar count with a warning beside it: barString prints
+            // the reason in place of the count and the schedule skips the row. The counts and areas stay as computed
+            // because the sibling checks are computed from this same object.
+            placeable = chosen.layout.ok,
+            placementProblem = if (chosen.layout.ok) null else (chosen.layout.problem
+                ?: "the bars do not fit the section: enlarge it"),
             compressionSteelRequired = cannotBeDesigned,
             utilizationRatio = utilizationRatio,
             warnings = warnings,

@@ -93,6 +93,15 @@ PATTERNS = [
     # the problem. Arabic-Indic digits included; "وهذه الصفحة" (this page, the app page)
     # stays out because the printed word does not follow it.
     re.compile("(?:\u0627\u0644)?\u0635\u0641\u062d\u0629\\s*(?:\u0627\u0644)?\u0645\u0637\u0628\u0648\u0639\u0629\\s*[\\d\u0660-\u0669]"),
+    # ── Dec 16: the plural ──
+    # "printed pages 4-18" put an s between the word and the number, so the
+    # "printed page <digit>" pattern above never saw it. One letter was the whole
+    # gap, so the fix is the plural and nothing wider. A wider version was tried
+    # on 11 December - any page-shaped number a few words after the printed word -
+    # and it flagged twelve lines in twelve files, every one a table number
+    # ("one printed row of Table 4-1"), which the rule keeps. A guard that teaches
+    # people to ignore it is worse than a narrow one.
+    re.compile(r"printed\s+pages\s*[\d\u0660-\u0669]"),
 ]
 
 # Case-insensitive, for every pattern above and any added later: a capital letter

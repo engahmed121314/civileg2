@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.ecp
 
+import com.civileg.app.domain.calculations.ColumnPosition
 import com.civileg.app.domain.entities.DesignCode
 import kotlin.math.max
 import kotlin.math.min
@@ -168,6 +169,25 @@ object EcpColumnRules {
      * (0.25 + 0.015 lambda_i) per cent of the required concrete area. One coefficient, one limit, one consumer.
      */
     fun shortLimitLambdaI(braced: Boolean): Double = if (braced) 50.0 else 35.0
+
+    /**
+     * The same position rule in the vocabulary the punching check already uses, so a page that collected the column's
+     * position for punching does not collect it again for the steel ceiling. One fact, one name:
+     * [ColumnPosition.INTERIOR] is the middle column of the table, [ColumnPosition.EDGE] the edge column and
+     * [ColumnPosition.CORNER] the corner column.
+     */
+    fun steelPosition(position: ColumnPosition): Position = when (position) {
+        ColumnPosition.INTERIOR -> Position.MIDDLE
+        ColumnPosition.EDGE -> Position.EDGE
+        ColumnPosition.CORNER -> Position.CORNER
+    }
+
+    /** The position as a sentence needs it, so a limit and its basis are printed from one place. */
+    fun positionLabel(position: Position): String = when (position) {
+        Position.MIDDLE -> "an interior column"
+        Position.EDGE -> "an edge column"
+        Position.CORNER -> "a corner column"
+    }
 
     /** Max longitudinal steel: 4% middle, 5% edge, 6% corner columns; 8% only at laps. */
     fun maxSteelRatio(position: Position, atLap: Boolean = false): Double =

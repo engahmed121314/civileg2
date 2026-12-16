@@ -48,7 +48,10 @@ class AciSbcWallOpeningTest {
         coverMm: Double = 25.0
     ) = WallOpeningDesign.Inputs(
         wallHeightMm, wallThicknessMm, openingWidthMm, openingHeightMm, openingFromBaseMm,
-        wallLengthMm, fcu, fy, loadAboveOpeningKNm, loadBasisConfirmed, openingOffsetFromLeftMm, coverMm
+        wallLengthMm, fcu, fy, loadAboveOpeningKNm, loadBasisConfirmed, openingOffsetFromLeftMm, coverMm,
+        exposure = com.civileg.app.domain.calculations.exposure.Exposure(
+            com.civileg.app.domain.calculations.exposure.SurfaceExposure.INTERIOR
+        )
     )
 
     // 1. ACI beam lane: full PASS with the hand-calc values above (ACI 318M-14).

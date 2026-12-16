@@ -39,6 +39,11 @@ MUST_CATCH = {
     "Arabic page word before printed word": "// (\u0627\u0644\u062c\u062f\u0648\u0644 8-3، \u0635\u0641\u062d\u0629 \u0645\u0637\u0628\u0648\u0639\u0629 123)",
     "Arabic page word with the article": "// \u0627\u0644\u062c\u062f\u0648\u0644 8-3، \u0627\u0644\u0635\u0641\u062d\u0629 \u0627\u0644\u0645\u0637\u0628\u0648\u0639\u0629 123",
     "Arabic page word, Arabic-Indic digits": "// \u0627\u0644\u0635\u0641\u062d\u0629 \u0627\u0644\u0645\u0637\u0628\u0648\u0639\u0629 \u0661\u0662\u0663",
+    # Dec 16: the plural. "printed pages 4-18" put one letter between the printed
+    # word and the number, so the "printed page <digit>" pattern never saw it and
+    # three files carried it.
+    "printed pages, plural with a range": " * Shear design of a column section to ECP 203/2025 4-2-2-1, printed pages 4-17 to 4-21.",
+    "printed pages, plural joined by and": " * ECP 203/2025 6-8-1-3 (\u0648) and 6-8-2-2-6 (\u0623), printed pages 6-80 and 6-84.",
     # Dec 11: the shapes that shipped inside values-ar because an invisible mark
     # sat between the page word and the number. These are the three column notes
     # as they were written before the fix, with their LRM / RLM characters intact.
@@ -69,6 +74,9 @@ MUST_NOT = {
     # Dec 10: the new pattern must leave the app's own page alone.
     "Arabic, this page": "// \u0648\u0647\u0630\u0647 \u0627\u0644\u0635\u0641\u062d\u0629 \u0644\u0627 \u062a\u062a\u062d\u0642\u0642 \u0645\u0646 \u0647\u0630\u0627 \u0627\u0644\u062a\u0641\u0635\u064a\u0644",
     "Arabic, the same row in the table": "// \u0645\u0623\u062e\u0648\u0630\u0629 \u0645\u0646 \u0627\u0644\u0635\u0641 \u0646\u0641\u0633\u0647 \u0641\u064a \u0627\u0644\u062c\u062f\u0648\u0644.",
+    # Dec 16: the plural pattern must still leave prose and a table number alone.
+    "the plural with no number after it": " * chapter 3 is six printed pages of load tables",
+    "a table number after the printed word": " * one printed row of Table 4-1",
     # Dec 11: stripping the bidi marks must not turn ordinary Arabic prose into a citation.
     "Arabic note with marks, no page": "    <string name=\"note_col_ties\">\u200f\u0643\u0627\u0646\u0627\u062a \u0642\u0637\u0631 %1$s \u0645\u0645 \u0643\u0644 %2$s \u0645\u0645</string>",
     "Arabic clause with marks, no page": "    <string name=\"n\">\u200f\u200eECP 203-2025\u200e \u0627\u0644\u0628\u0646\u062f \u200e6-4-7\u200e (\u0623): \u200e\u03c1min\u200e = \u200e0.80%\u200e</string>",
