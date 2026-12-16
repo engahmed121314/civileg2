@@ -61,7 +61,11 @@ class TankSheetClauseLinesTest {
     @Test
     fun eachCodeNamesItsOwnTablesAndNotAnotherCodes() {
         val ecp = ecpRect.codeRefs.joinToString("\n")
-        assertTrue(ecp, ecp.contains("ECP 203-2025"))
+        // The sheet names the code and does not print its edition: the export guard refuses an edition year on a
+        // sheet and its baseline may only shrink, so this assertion used to require the one string the guard now
+        // fails on. Both directions are pinned: the code is named, the year is not.
+        assertTrue(ecp, ecp.contains("ECP 203"))
+        assertFalse("the ECP sheet may not print the edition year: $ecp", ecp.contains("ECP 203-2025"))
         assertFalse("the ECP sheet may not borrow an ACI table: $ecp", ecp.contains("TABLE 11.6.1"))
 
         val aci = aciRect.codeRefs.joinToString("\n")
