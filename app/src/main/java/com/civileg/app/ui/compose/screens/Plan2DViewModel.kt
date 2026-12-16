@@ -4,11 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.civileg.app.db.Plan2DRepository
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
+import com.civileg.app.domain.entities.MaterialPrices
 import com.civileg.app.domain.plan2d.*
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -53,25 +52,6 @@ class Plan2DViewModel @Inject constructor(
 
     private var projectId: Long? = null
     private var writable = false
-    private val saveRequests = Channel<PlanState>(Channel.CONFLATED)
-
-    init {
-        viewModelScope.launch {
-            for (pending in saveRequests) {
-                val id = projectId ?: continue
-                try {
-                    repository.save(id, pending)
-                    _saveError.value = null
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    // The write was refused and rolled back, so the plan stored before it is untouched.
-                    // Report it instead of crashing, and do not pretend the change was saved.
-                    _saveError.value = e.message ?: e.javaClass.simpleName
-                }
-            }
-        }
-    }
 
     /**
      * Loads the plan of [projectId] once. A saved plan replaces the current state; a project with no plan
@@ -143,6 +123,12 @@ class Plan2DViewModel @Inject constructor(
 
     fun addFootingType(t: FootingTypeDef) = update { it.copy(footingTypes = it.footingTypes.filterNot { x -> x.id == t.id } + t) }
 
+    /**
+     * The unit rates he typed. They are his plan's, saved with it, and nothing prices without them: an empty rate
+     * is a line without a cost, not a rate the app supplies.
+     */
+    fun setPrices(prices: MaterialPrices) = update { it.copy(prices = prices) }
+
     /** Places the selected type on node (i, j), or removes the element of that kind already there. */
     fun tapNode(i: Int, j: Int) {
         val id = _selectedTypeId.value ?: return
@@ -170,6 +156,19 @@ class Plan2DViewModel @Inject constructor(
         val next = change(_state.value)
         _state.value = next
         recompute(next)
-        if (writable && projectId != null) saveRequests.trySend(next)
+        persist(next)
+    }
+
+    /**
+     * Writes [state] through the repository, which owns the write.
+     *
+     * The write is deliberately not launched in [viewModelScope]: that scope is cancelled when the page closes,
+     * and a write cancelled there is an edit the engineer made and lost. The repository finishes it and reports
+     * the outcome here, so a failure still reaches the page while it is open.
+     */
+    private fun persist(state: PlanState) {
+        val id = projectId ?: return
+        if (!writable) return
+        repository.saveSoon(id, state) { failure -> _saveError.value = failure }
     }
 }

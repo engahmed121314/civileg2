@@ -6,9 +6,17 @@ import com.civileg.app.domain.plan2d.Plan2DPersistence
 import com.civileg.app.domain.plan2d.PlanElementKind
 import com.civileg.app.domain.plan2d.PlanState
 import com.civileg.app.domain.plan2d.Storey
+import com.civileg.app.domain.entities.MaterialPrices
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
 import com.google.gson.reflect.TypeToken
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -23,7 +31,9 @@ internal data class Plan2DTypesPayload(
     val columnTypes: List<ColumnTypeDef> = emptyList(),
     val footingTypes: List<FootingTypeDef> = emptyList(),
     val storeys: List<Storey> = emptyList(),
-    val activeStoreyId: Int? = null
+    val activeStoreyId: Int? = null,
+    /** The unit prices he typed for this plan; absent on a row written before the page priced anything. */
+    val prices: MaterialPrices = MaterialPrices()
 )
 
 /**
@@ -45,11 +55,35 @@ class Plan2DRepository @Inject constructor(private val dao: Plan2DDao) {
         data class Unreadable(val reason: String) : Load
     }
 
+    /**
+     * The writes this repository owns, on one thread so two edits cannot land out of order.
+     *
+     * A save used to run in the page's own coroutine scope, and that scope is cancelled the moment the page
+     * closes. An engineer who typed a grid and pressed back left the write in flight and lost it: the plan came
+     * back as it was before the edit, which is the one thing this page must never do with his own input. The
+     * write now belongs to the repository, which is a singleton, so leaving the page cannot cancel it.
+     */
+    private val writes = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
+
+    /**
+     * The newest queued write per project, so a read cannot answer with the state before it.
+     *
+     * Opening a project a moment after editing it is ordinary: the engineer presses back, taps the same project
+     * again. Without this the read can win the race and show him the plan as it was before the edit he just made,
+     * which looks like the edit was lost even though it was written. Guarded by [pendingLock] because the write
+     * clears its own entry from the writer thread.
+     */
+    private val pending = HashMap<Long, Job>()
+    private val pendingSeq = HashMap<Long, Long>()
+    private val pendingLock = Any()
+
     // A plan can carry a non-finite value from the engine; the default Gson throws on those.
     private val gson: Gson = GsonBuilder().serializeSpecialFloatingPointValues().create()
     private val doubleList = object : TypeToken<List<Double>>() {}.type
 
     suspend fun load(projectId: Long): Load {
+        // A read never answers with a state older than a write this repository already accepted for the project.
+        synchronized(pendingLock) { pending[projectId] }?.join()
         val stored = dao.load(projectId) ?: return Load.Absent
         return try {
             val xSpans: List<Double> = gson.fromJson(stored.plan.gridXSpansJson, doubleList) ?: emptyList()
@@ -77,7 +111,8 @@ class Plan2DRepository @Inject constructor(private val dao: Plan2DDao) {
                         nextId = stored.plan.nextElementId,
                         elements = elements,
                         storeys = types.storeys,
-                        activeStoreyId = types.activeStoreyId
+                        activeStoreyId = types.activeStoreyId,
+                        prices = types.prices
                     )
                 )
             )
@@ -95,7 +130,8 @@ class Plan2DRepository @Inject constructor(private val dao: Plan2DDao) {
             gridYSpansJson = gson.toJson(snapshot.gridYSpansMm),
             typesJson = gson.toJson(
                 Plan2DTypesPayload(
-                    snapshot.columnTypes, snapshot.footingTypes, snapshot.storeys, snapshot.activeStoreyId
+                    snapshot.columnTypes, snapshot.footingTypes, snapshot.storeys, snapshot.activeStoreyId,
+                    snapshot.prices
                 )
             ),
             nextElementId = snapshot.nextId,
@@ -119,6 +155,46 @@ class Plan2DRepository @Inject constructor(private val dao: Plan2DDao) {
             )
         }
         dao.save(header, elements)
+    }
+
+    /**
+     * Queues [state] to be written and returns at once, so the caller does not wait on the database.
+     *
+     * The write is owned by this repository rather than by the screen that asked for it: a page that closes
+     * while a write is queued cannot cancel it. [onResult] is called once the write has settled, with null when
+     * it landed and the failure's own words when it did not; the plan stored before it is what remains then.
+     *
+     * Writes run on one thread in the order they were queued, so the last edit the engineer made is the state
+     * that ends up stored, whatever order the database happens to schedule them in.
+     */
+    fun saveSoon(projectId: Long, state: PlanState, onResult: (String?) -> Unit = {}): Job {
+        // A number for this write, so a write that finishes cannot clear the entry of one queued after it.
+        var seq = 0L
+        synchronized(pendingLock) {
+            seq = (pendingSeq[projectId] ?: 0L) + 1L
+            pendingSeq[projectId] = seq
+        }
+        // LAZY so the job is in the map before it can finish and clear its own entry.
+        val job = writes.launch(start = CoroutineStart.LAZY) {
+            try {
+                save(projectId, state)
+                onResult(null)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                onResult(e.message ?: e.javaClass.simpleName)
+            } finally {
+                synchronized(pendingLock) {
+                    if (pendingSeq[projectId] == seq) {
+                        pending.remove(projectId)
+                        pendingSeq.remove(projectId)
+                    }
+                }
+            }
+        }
+        synchronized(pendingLock) { pending[projectId] = job }
+        job.start()
+        return job
     }
 
     companion object {

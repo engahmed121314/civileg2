@@ -37,7 +37,11 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import kotlinx.coroutines.launch
 import com.civileg.app.R
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.domain.entities.MaterialPrices
 import com.civileg.app.domain.plan2d.*
+import com.civileg.app.pricing.PriceManager
+import com.civileg.app.trial.TrialKind
+import com.civileg.app.trial.TrialQuota
 import com.civileg.app.utils.DxfExporter
 import com.civileg.app.utils.ExportUtils
 import java.io.File
@@ -50,6 +54,16 @@ private const val EMPTY_TAG = "plan2d_quantities_empty"
 
 /** The totals row. Its absence is the evidence that a plan with nothing placed prints no measured zero. */
 private const val TOTAL_TAG = "plan2d_quantities_total"
+
+/** The plan's cost. Its absence is the evidence that a plan whose rates are not all entered prints no total. */
+private const val COST_TOTAL_TAG = "plan2d_cost_total"
+
+/** Said instead of a cost total when a rate the plan needs has not been entered. */
+private const val COST_UNPRICED_TAG = "plan2d_cost_unpriced"
+
+/** The name the plan's sheet is published under, and the type it is published as. */
+private const val EXPORT_FILE_NAME = "Plan_2D.dxf"
+private const val DXF_MIME = "application/dxf"
 
 /**
  * The drawing's test tag. The page artifact case taps a grid node inside this box, so the box has to be
@@ -83,9 +97,16 @@ fun Plan2DScreen(
     val gridNotice by viewModel.gridNotice.collectAsState()
     val context = LocalContext.current
     var exportError by remember { mutableStateOf<String?>(null) }
+    // Where the last export landed, kept on the page: a toast is gone in two seconds and the path is the answer.
+    var exportedTo by remember { mutableStateOf<String?>(null) }
+    // A refusal printed while the plan had no grid must not sit on a page that can export now: it would read as a
+    // page still refusing a drawing it is able to write.
+    LaunchedEffect(state.grid.isEmpty) { if (!state.grid.isEmpty) exportError = null }
     val dxfFailed = stringResource(R.string.plan2d_dxf_failed)
     val dxfFailedFmt = stringResource(R.string.plan2d_dxf_failed_detail)
     val unknownText = stringResource(R.string.plan2d_unknown)
+    val noGridReason = stringResource(R.string.plan2d_export_no_grid)
+    val exportedFmt = stringResource(R.string.plan2d_export_saved)
     // Picking a type is what starts placement, so the drawing has to be where the reader is looking when they
     // pick it. The canvas is 1103 px of a 2222 px page and the chips sit above it, so without this the reader
     // selects a type and then has to find the drawing and scroll to it before the tap they were just invited
@@ -227,28 +248,67 @@ fun Plan2DScreen(
             )
             PlanLegend(drawing)
 
-            table?.let { QuantitiesTable(it) }
+            table?.let { t ->
+                QuantitiesTable(t)
+                // A plan with nothing placed has no cost to show: the sentence in the table already says so, and a
+                // cost block of zeros under it would read as a priced empty building.
+                if (t.elements.isNotEmpty()) {
+                    val currency = remember {
+                        runCatching { PriceManager.getCurrency(context).name }.getOrDefault("EGP")
+                    }
+                    val estimate = remember(t, state.prices, currency) {
+                        PlanBoq.estimate(state, t, state.prices, currency)
+                    }
+                    CostEditor(state.prices) { viewModel.setPrices(it) }
+                    CostTable(estimate, currency)
+                }
+            }
 
+            // The control is pressable in every state. A disabled button is a dead end: it says nothing, and the
+            // engineer has to work out which of the page's inputs it is waiting for. Pressing it either writes the
+            // drawing or says why it could not, and that sentence is what he needs.
             Button(
-                // An affordance, not a rule: the builder refuses a plan with no grid and says so, and this only keeps the
-                // control from inviting a tap that cannot work. Same predicate, deciding nothing.
-                enabled = !state.grid.isEmpty && table?.elements?.isNotEmpty() == true,
                 onClick = {
                     exportError = null
+                    exportedTo = null
+                    val refusal = PlanExport.refusal(state)
+                    if (refusal != null) {
+                        exportError = when (refusal) {
+                            PlanExport.Refusal.NO_GRID -> noGridReason
+                        }
+                        return@Button
+                    }
+                    // The free version's daily drawing limit is a refusal of its own, and it has its own words.
+                    if (TrialQuota.enabled && TrialQuota.remaining(TrialKind.DRAWING) <= 0) {
+                        exportError = TrialQuota.endedMessage()
+                        return@Button
+                    }
                     try {
                         val drawing = viewModel.dxfBuilder()
-                        val bbs = table?.bbs.orEmpty()
-                        val file = drawing?.let {
-                            DxfExporter.forExport(context).exportDxf(it, File(context.cacheDir, "Plan_2D.dxf").absolutePath, bbs)
+                        if (drawing == null) {
+                            exportError = dxfFailed
+                            return@Button
                         }
-                        if (file != null) ExportUtils.openFile(context, file, "application/dxf")
-                        else exportError = dxfFailed
+                        val bbs = table?.bbs.orEmpty()
+                        val file = DxfExporter.forExport(context)
+                            .exportDxf(drawing, File(context.cacheDir, EXPORT_FILE_NAME).absolutePath, bbs)
+                        if (file == null) {
+                            // The writer returns nothing when the export was refused rather than when it failed, so the
+                            // page says the one thing it can stand behind instead of a bare "failed".
+                            exportError = dxfFailed
+                            return@Button
+                        }
+                        // Where the file went is the point of pressing export: the drawing is published where he can
+                        // find it, and the page keeps the place on screen after the file opens.
+                        exportedTo = ExportUtils.saveToDownloads(context, file, DXF_MIME, EXPORT_FILE_NAME)
+                        ExportUtils.openFile(context, file, DXF_MIME)
                     } catch (e: Throwable) {
                         exportError = String.format(dxfFailedFmt, e.message?.take(100) ?: unknownText)
                     }
                 }
             ) { Text(stringResource(R.string.export_autocad_dxf)) }
             exportError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            exportedTo?.let { Text(String.format(exportedFmt, it), style = MaterialTheme.typography.bodySmall) }
         }
     }
 }
@@ -836,6 +896,125 @@ private fun QuantitiesTable(t: PlanQuantities.PlanQuantityTable) {
             // failed instead, the failure lines above already say why and no sentence is added here.
             Text(stringResource(R.string.plan2d_quantities_empty), style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.testTag(EMPTY_TAG))
+        }
+    }
+}
+
+/** A rate as it is shown in its field: empty when he has not entered one, a plain number when he has. */
+private fun rateText(v: Double?): String = when {
+    v == null -> ""
+    v % 1.0 == 0.0 -> v.toLong().toString()
+    else -> v.toString()
+}
+
+/** A rate as it is read from its field: null when the field is empty, and null when what is in it is not a rate. */
+private fun rateOf(text: String): Double? =
+    if (text.isBlank()) null else text.trim().toDoubleOrNull()?.takeIf { it > 0.0 }
+
+/** A money amount, in the reader's number grouping but with a point as the decimal mark, as the sheet prints it. */
+private fun amount(v: Double): String = String.format(Locale.US, "%,.2f", v)
+
+/** The string that names a rate the plan is missing, so the page asks for the one it needs instead of "a price". */
+private fun priceKindRes(k: PlanBoq.PriceKind): Int = when (k) {
+    PlanBoq.PriceKind.CONCRETE -> R.string.plan2d_price_concrete
+    PlanBoq.PriceKind.STEEL -> R.string.plan2d_price_steel
+    PlanBoq.PriceKind.FORMWORK -> R.string.plan2d_price_formwork
+}
+
+/**
+ * The rates the plan is priced with: concrete per m3, steel per ton, formwork per m2.
+ *
+ * They are the engineer's numbers and nobody else's. Nothing is prefilled from the app's price table, because a
+ * rate he did not type on this plan is a rate the app supplied, and a cost built on it would read as his. What he
+ * enters is saved with the plan, so reopening the project prices it the same way without retyping.
+ */
+@Composable
+private fun CostEditor(prices: MaterialPrices, onChange: (MaterialPrices) -> Unit) {
+    // Seeded once. The block is composed after the plan has loaded, and re-seeding it on every change would move
+    // the cursor out from under him while he types.
+    var concrete by remember { mutableStateOf(rateText(prices.concretePerM3)) }
+    var steel by remember { mutableStateOf(rateText(prices.steelPerTon)) }
+    var formwork by remember { mutableStateOf(rateText(prices.formworkPerM2)) }
+    var err by remember { mutableStateOf<String?>(null) }
+    val errText = stringResource(R.string.plan2d_err_price)
+
+    fun publish(c: String, s: String, f: String) {
+        val cv = rateOf(c)
+        val sv = rateOf(s)
+        val fv = rateOf(f)
+        // A field with something in it that is not a positive number is refused and named, rather than read as an
+        // empty rate: "20o0" must not quietly price the plan as if the rate had been left out.
+        if ((c.isNotBlank() && cv == null) || (s.isNotBlank() && sv == null) || (f.isNotBlank() && fv == null)) {
+            err = errText
+            return
+        }
+        err = null
+        onChange(MaterialPrices(concretePerM3 = cv, steelPerTon = sv, formworkPerM2 = fv))
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(stringResource(R.string.plan2d_cost_title), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.plan2d_cost_note), style = MaterialTheme.typography.bodySmall)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            num(concrete, stringResource(R.string.plan2d_f_price_concrete), Modifier.weight(1f)) {
+                concrete = it; publish(concrete, steel, formwork)
+            }
+            num(steel, stringResource(R.string.plan2d_f_price_steel), Modifier.weight(1f)) {
+                steel = it; publish(concrete, steel, formwork)
+            }
+            num(formwork, stringResource(R.string.plan2d_f_price_formwork), Modifier.weight(1f)) {
+                formwork = it; publish(concrete, steel, formwork)
+            }
+        }
+        err?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+    }
+}
+
+/**
+ * The cost of each element the plan holds, and the plan's total.
+ *
+ * An element whose rates are not all entered carries no cost and names the rate it is missing; the total is
+ * printed only when every element carries one, because a sum of the priced lines would read as the plan's cost
+ * and would be short by exactly the element the engineer has not priced yet.
+ */
+@Composable
+private fun CostTable(estimate: PlanBoq.PlanEstimate, currency: String) {
+    val rowFmt = stringResource(R.string.plan2d_cost_row)
+    val rowUnpricedFmt = stringResource(R.string.plan2d_cost_row_unpriced)
+    val totalFmt = stringResource(R.string.plan2d_cost_total)
+    val totalUnpriced = stringResource(R.string.plan2d_cost_total_unpriced)
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        estimate.marks.forEach { m ->
+            val cost = m.cost
+            if (cost != null) {
+                Text(
+                    String.format(Locale.US, rowFmt, m.mark, m.typeName, amount(cost), currency),
+                    style = MaterialTheme.typography.bodySmall
+                )
+            } else {
+                val parts = ArrayList<String>()
+                for (k in m.missing) parts += stringResource(priceKindRes(k))
+                Text(
+                    String.format(Locale.US, rowUnpricedFmt, m.mark, m.typeName, parts.joinToString(", ")),
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        }
+        HorizontalDivider()
+        val total = estimate.total
+        if (total != null) {
+            Text(
+                String.format(Locale.US, totalFmt, amount(total), currency),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.testTag(COST_TOTAL_TAG)
+            )
+        } else {
+            Text(
+                totalUnpriced,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.testTag(COST_UNPRICED_TAG)
+            )
         }
     }
 }

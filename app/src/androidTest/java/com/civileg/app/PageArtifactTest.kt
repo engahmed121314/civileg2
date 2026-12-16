@@ -5,11 +5,15 @@ import android.content.IntentFilter
 import android.os.Build
 import android.os.Environment
 import android.os.ParcelFileDescriptor
+import android.provider.MediaStore
 import com.civileg.app.domain.calculations.base.SeismicSpectrumType
 import com.civileg.app.domain.calculations.base.SeismicStoreyModel
 import com.civileg.app.domain.calculations.base.SeismicZone
 import com.civileg.app.domain.calculations.base.SoilType
 import com.civileg.app.domain.calculations.ecp.ECPSeismic
+import com.civileg.app.domain.plan2d.GridSpec
+import com.civileg.app.domain.plan2d.PlanDrawing
+import com.civileg.app.domain.plan2d.PlanState
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -822,9 +826,14 @@ class PageArtifactTest {
         // a project is also the only way the drawing has a stored grid.
         k.tap(k.R_("toolbox_title"))
         k.tap(k.R_("plan2d_title"))
-        k.setField("Project name", "plan-" + k.sha.take(7))
+        // The name this case gives its project, kept so the reopen step can find the same project again.
+        val projectName = "plan-" + k.sha.take(7)
+        k.setField("Project name", projectName)
         k.tap(k.R_("plan2d_pick_create"))
-        k.waitVisible(k.R_("plan2d_quantities_title"))
+        // The page's own grid field, not its quantities heading: a brand-new project has no stored plan, so the page
+        // draws no quantities block at all until a grid is applied. Waiting for the heading timed out on a page that was
+        // open and correct, which is what run 49706794038 recorded.
+        k.waitVisible(k.R_("plan2d_x_spans"))
         k.hideKeyboard()
 
         k.step("plan opened") {
@@ -832,6 +841,25 @@ class PageArtifactTest {
             // about quantities yet, which is a different state from a plan that says nothing is placed.
             if (k.exists(hasTestTag("plan2d_quantities_total"))) {
                 k.failures += "OPEN: a total row is printed for a project with no stored plan"
+            }
+            // Export is pressable before anything is entered, and pressing it says why it cannot draw yet. A disabled
+            // button would say nothing, and the engineer would have to guess which input it was waiting for.
+            val res = rule.activity.resources
+            val noGrid = res.getString(R.string.plan2d_export_no_grid)
+            k.tap(k.R_("export_autocad_dxf"))
+            // The project name was typed a moment ago and the keyboard can still be animating out over the page, which
+            // truncates the dump and reads as "the sentence is not on the page" for a sentence that is (run 49711317554).
+            k.hideKeyboard()
+            val opened = k.dump("00-export-with-no-grid")
+            k.shot("00-export-with-no-grid")
+            val printed = opened.contains(noGrid)
+            k.write("00-export-with-no-grid.txt",
+                "pressed=Export AutoCAD (DXF), with no grid entered\n" +
+                    "expected=" + noGrid + "\n" +
+                    "printed=" + printed + "\n"
+            )
+            if (!printed) {
+                k.failures += "EXPORT: pressing Export with no grid does not say why it cannot draw (\"$noGrid\")"
             }
         }
 
@@ -897,6 +925,159 @@ class PageArtifactTest {
             }
         }
 
+        k.step("reopened") {
+            // The grid and the storey are the project's, not the screen's memory. Leaving the page and opening the same
+            // project again is the only way to tell a saved plan from a page that still remembers what was typed at it:
+            // the screen is gone, its view model with it, and what is left is the row in the database.
+            k.tap(k.RD("back"))
+            k.waitVisible(k.R_("plan2d_pick_title"))
+            k.tap(k.L(projectName, substring = true))
+            k.waitVisible(k.R_("plan2d_quantities_title"))
+            val again = k.dump("10-reopened")
+            k.shot("10-reopened")
+            // Every fact asserted here is a number he typed, read back off the page: the two bay lists in the grid fields,
+            // the storey's height on its chip, and the column's row carrying the height of the storey it runs through.
+            // A page drawing a constant, or a page whose plan was never written, fails on one of these lines.
+            // Built with the page's own formatting calls, so the assertions hold in the language the page draws in: the
+            // storey chip comes from its string resource with its arguments, and the column's row from the same
+            // Locale.US format the table uses.
+            val res = rule.activity.resources
+            val storeyChip = res.getString(R.string.plan2d_storey_chip_depth, 1, 3.00, 0.60)
+            val columnRow = String.format(Locale.US, res.getString(R.string.plan2d_row_storeys_one), "C1", 3.00)
+            val missing = ArrayList<String>()
+            if (!again.contains("5000,5000")) missing += "the X spans he typed (5000,5000) are not in the X grid field"
+            if (!again.contains("4000,4000")) missing += "the Y spans he typed (4000,4000) are not in the Y grid field"
+            if (!again.contains(storeyChip)) missing += "the storey he typed is not on the page as \"$storeyChip\""
+            if (!again.contains("C1")) missing += "the column he placed is not in the quantities table"
+            if (!again.contains(columnRow)) missing += "the column's row does not carry his storey height as \"$columnRow\""
+            val missingText = if (missing.isEmpty()) "none" else missing.joinToString(" | ")
+            k.write("10-reopened.txt",
+                "project=" + projectName + "\n" +
+                    "reopened_from=the project picker, after leaving the plan page\n" +
+                    "missing=" + missingText + "\n"
+            )
+            missing.forEach { k.failures += "REOPEN: " + it }
+        }
+
+        k.step("rooms") {
+            // A room is drawn on his grid, on the storey the plan is showing. The page accepts a tap only near a grid
+            // node, so the case computes where the drawing puts node (i, j) from the same helpers the canvas uses: a tap
+            // anywhere else places nothing and the step would prove nothing about the page.
+            val spans = GridSpec(listOf(5000.0, 5000.0), listOf(4000.0, 4000.0))
+            k.tap(k.R_("plan2d_draw_rooms"))
+            k.tap(k.R_("plan2d_room_bathroom"))
+            k.scrollTo(hasTestTag("plan2d_canvas"))
+
+            fun node(i: Int, j: Int) {
+                val box = rule.onAllNodes(hasTestTag("plan2d_canvas"))[0].fetchSemanticsNode().boundsInRoot
+                val drawing = PlanDrawing.of(PlanState(grid = spans), emptyMap(), emptyMap())
+                val margin = 76f * k.context.resources.displayMetrics.density
+                val scale = PlanDrawing.fitScale(drawing, box.width, box.height, margin)
+                val midX = (drawing.minXMm + drawing.maxXMm) / 2.0
+                val midY = (drawing.minYMm + drawing.maxYMm) / 2.0
+                val x = box.width / 2f + ((drawing.xLinesMm[i] - midX) * scale).toFloat()
+                val y = box.height / 2f - ((drawing.yLinesMm[j] - midY) * scale).toFloat()
+                rule.onRoot().performTouchInput { click(Offset(box.left + x, box.top + y)) }
+                rule.waitForIdle()
+            }
+
+            // The first bay: A1, B1, B2, A2, then the first corner again closes the room.
+            node(0, 0); node(1, 0); node(1, 1); node(0, 1); node(0, 0)
+            val rooms = k.dump("11-rooms")
+            k.shot("11-rooms")
+            // His own spans give the area: one 5000 mm bay by one 4000 mm bay is 20 m2, and a bathroom is a room type
+            // rather than a separate idea, so the storey counts it as one.
+            // The rows are read in the page's own language: the artifact runs in whichever locale the device is set to, and
+            // an English literal would report a missing row on a page that prints it in Arabic.
+            val res = rule.activity.resources
+            val roomRow = String.format(res.getString(R.string.plan2d_room_area), 1, res.getString(R.string.plan2d_room_bathroom), 20.0)
+            val storey1Areas = String.format(Locale.US, res.getString(R.string.plan2d_storey_areas), 1, 20.0, 1)
+            val wrong = ArrayList<String>()
+            // The row carries the area, so this one assertion covers both the type and the 20 m2 his spans give it. A
+            // second check on the English literal "20.00 m2" was wrong on a page drawing in Arabic: the number and the
+            // unit are the page's to format, and it formats them in its own language (run 49709113090 failed on it).
+            if (!rooms.contains(roomRow)) wrong += "the room drawn on the plan is not listed as \"$roomRow\""
+            if (!rooms.contains(storey1Areas))
+                wrong += "the storey's area and its bathroom count are not carried into the quantities (\"$storey1Areas\")"
+            val wrongText = if (wrong.isEmpty()) "none" else wrong.joinToString(" | ")
+            k.write("11-rooms.txt",
+                "drawn=one bathroom over the first bay, corners A1 B1 B2 A2, closed on A1\n" +
+                    "expected_area_m2=20.00\nmissing=" + wrongText + "\n"
+            )
+            wrong.forEach { k.failures += "ROOMS: " + it }
+        }
+
+        k.step("second storey") {
+            // Storeys are defined once and the plan is drawn for one of them: a room belongs to the storey it was drawn
+            // on, so the second storey shows none, and storey 1's area is still carried under its own name.
+            k.setField("Height mm, floor to floor", "3300")
+            k.setField("Structural depth mm", "600")
+            k.hideKeyboard()
+            k.tap(k.R_("plan2d_add_storey"))
+            val res = rule.activity.resources
+            val storey2Chip = res.getString(R.string.plan2d_storey_chip_depth, 2, 3.30, 0.60)
+            val storey1Chip = res.getString(R.string.plan2d_storey_chip_depth, 1, 3.00, 0.60)
+            val storey1Areas = String.format(Locale.US, res.getString(R.string.plan2d_storey_areas), 1, 20.0, 1)
+            val roomRow = String.format(res.getString(R.string.plan2d_room_area), 1, res.getString(R.string.plan2d_room_bathroom), 20.0)
+            k.tap(k.L(storey2Chip))
+            val perStorey = k.dump("12-second-storey")
+            k.shot("12-second-storey")
+            val wrong = ArrayList<String>()
+            if (perStorey.contains(roomRow)) wrong += "the room drawn on storey 1 is listed while storey 2 is shown"
+            if (!perStorey.contains(storey1Areas))
+                wrong += "storey 1's area and bathrooms are not carried per storey (\"$storey1Areas\")"
+            val wrongText = if (wrong.isEmpty()) "none" else wrong.joinToString(" | ")
+            k.write("12-second-storey.txt",
+                "second_storey=3300 mm floor to floor, 600 mm structural depth\n" +
+                    "shown=storey 2\nmissing=" + wrongText + "\n"
+            )
+            wrong.forEach { k.failures += "STOREY: " + it }
+            // Back to the storey the room is on, so the sheet this page exports is the plan he is looking at.
+            k.tap(k.L(storey1Chip))
+        }
+
+        k.step("cost") {
+            // Nothing is priced until he types a rate. The page says so and prints no total, which is a different
+            // statement from a total of zeros over a plan nobody has priced.
+            val res = rule.activity.resources
+            val unpricedTotal = res.getString(R.string.plan2d_cost_total_unpriced)
+            val before = k.dump("13-cost-unpriced")
+            k.shot("13-cost-unpriced")
+            val wrong = ArrayList<String>()
+            if (!before.contains(unpricedTotal)) {
+                wrong += "with no rate entered the page does not say the plan is not priced (\"$unpricedTotal\")"
+            }
+
+            k.setField("Concrete rate per m3", "2000")
+            k.setField("Steel rate per ton", "30000")
+            k.setField("Formwork rate per m2", "300")
+            k.hideKeyboard()
+            k.waitVisible(hasTestTag("plan2d_cost_total"))
+            val after = k.dump("13-cost")
+            k.shot("13-cost")
+            if (after.contains(unpricedTotal)) {
+                wrong += "the page still says the plan is not priced after all three rates were entered"
+            }
+            // The total is held to the page's own row: one column is placed, so exactly two amounts are printed, the
+            // element's cost and the plan's total, and they have to be the same number. A total that does not add up
+            // from the rows it is printed under is the defect this check exists for.
+            val currency = com.civileg.app.pricing.PriceManager.getCurrency(k.context).name
+            val amounts = Regex("([0-9][0-9,]*\\.[0-9][0-9]) " + Regex.escape(currency))
+                .findAll(after).map { it.groupValues[1] }.toList()
+            if (amounts.size != 2) {
+                wrong += "the page prints " + amounts.size + " priced amounts for one placed element and a total: " + amounts
+            } else if (amounts[0] != amounts[1]) {
+                wrong += "the total (" + amounts[1] + ") is not the element's own cost (" + amounts[0] + ")"
+            }
+            k.write("13-cost.txt",
+                "rates=concrete 2000 per m3, steel 30000 per ton, formwork 300 per m2\n" +
+                    "currency=" + currency + "\n" +
+                    "amounts=" + amounts.joinToString(", ") + "\n" +
+                    "missing=" + (if (wrong.isEmpty()) "none" else wrong.joinToString(" | ")) + "\n"
+            )
+            wrong.forEach { k.failures += "COST: " + it }
+        }
+
         k.step("dxf") {
             val button = k.R_("export_autocad_dxf")
             if (dxfButtonMissing(k, "03-drawing", button)) return@step
@@ -913,6 +1094,19 @@ class PageArtifactTest {
                 )
                 if (st.parseError != null || st.entities <= 0) {
                     k.failures += "DXF: the drawing has no readable entities (" + (st.parseError ?: "0 entities") + ")"
+                }
+                // The room drawn on the plan is on the sheet: the drawing he exports is the plan he is looking at, not
+                // a grid with nothing on it.
+                if (!st.layers.contains("ROOMS")) {
+                    k.failures += "DXF: the exported sheet carries no ROOMS layer, so the room drawn on the plan is not on it"
+                }
+                // The file has to land where he can find it, not only in the app's cache: the system's Downloads
+                // collection is what his Files app and any download list show him.
+                val published = awaitPublished("Plan_2D.dxf", 20_000)
+                if (published == null) {
+                    k.failures += "DXF: the exported file never appeared in the system Downloads collection, so he cannot find it"
+                } else {
+                    File(k.out, "03-drawing-published.txt").writeText("downloads=" + published + "\n")
                 }
             }
         }
@@ -1866,5 +2060,34 @@ class PageArtifactTest {
     companion object {
         const val PAGE_ARG = "pageArtifact"
         const val SHA_ARG = SampleKit.SHA_ARG
+    }
+
+    /**
+     * The row the system's Downloads collection holds for [name], or null when it holds none within [waitMs].
+     *
+     * A file written only into the app's own folders is not a file the engineer can find. This asks the collection
+     * his Files app reads, so "the export lands where he can find it" is checked against that, not against the app's
+     * own view of its storage.
+     */
+    private fun awaitPublished(name: String, waitMs: Long): String? {
+        val deadline = System.currentTimeMillis() + waitMs
+        val projection = arrayOf(
+            MediaStore.MediaColumns.DISPLAY_NAME,
+            MediaStore.MediaColumns.RELATIVE_PATH,
+            MediaStore.MediaColumns.SIZE
+        )
+        while (System.currentTimeMillis() < deadline) {
+            val found = runCatching {
+                context.contentResolver.query(
+                    MediaStore.Downloads.EXTERNAL_CONTENT_URI, projection,
+                    MediaStore.MediaColumns.DISPLAY_NAME + "=?", arrayOf(name), null
+                )?.use { c ->
+                    if (c.moveToFirst()) (c.getString(1) ?: "") + name + " (" + c.getLong(2) + " bytes)" else null
+                }
+            }.getOrNull()
+            if (found != null) return found
+            Thread.sleep(500)
+        }
+        return null
     }
 }

@@ -168,6 +168,30 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
     }
 
     fun hideKeyboard() {
+        askWindowForNoKeyboard()
+        // Asking for the keyboard to go is not the same as it being gone: hideSoftInputFromWindow returns
+        // at once and the IME animates out over the next frames, so the next capture can still photograph
+        // it over the page. Run 48416168920 did: the keypad was up, the walk never got past it, and the
+        // case was recorded as "card not on this screen" for a card that was there.
+        if (awaitImeGone(3000)) return
+        // Asking the window again loses the same race a second time: a recomposition that re-applies focus to a
+        // text field puts the IME back a frame after it was hidden, which is what run 49715294386 photographed
+        // over the first dump of plan2d after this method had already given up. The focused view this can reach is
+        // the Compose host, and the ui-test surface here exposes no clear-focus action for the field inside it, so
+        // the last resort is the key the engineer presses: BACK goes to the IME while it is up and closes it
+        // without leaving the page, and it is only pressed while the IME window is visible, so it cannot pop the
+        // screen.
+        for (attempt in 0 until 2) {
+            if (!imeVisible()) return
+            runCatching { Espresso.pressBack() }
+            rule.waitForIdle()
+            if (awaitImeGone(2000)) return
+            askWindowForNoKeyboard()
+        }
+    }
+
+    /** Asks the window and the focused Compose field to drop the keyboard. Says nothing about whether it went. */
+    private fun askWindowForNoKeyboard() {
         rule.activity.runOnUiThread {
             rule.activity.currentFocus?.let { view ->
                 (rule.activity.getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
@@ -176,17 +200,18 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
             }
         }
         rule.waitForIdle()
-        // Asking for the keyboard to go is not the same as it being gone: hideSoftInputFromWindow returns
-        // at once and the IME animates out over the next frames, so the next capture can still photograph
-        // it over the page. Run 48416168920 did: the keypad was up, the walk never got past it, and the
-        // case was recorded as "card not on this screen" for a card that was there.
-        val deadline = System.currentTimeMillis() + 3000
+    }
+
+    /** Waits for the IME window to leave, and says whether it did. */
+    private fun awaitImeGone(timeoutMs: Long): Boolean {
+        val deadline = System.currentTimeMillis() + timeoutMs
         while (System.currentTimeMillis() < deadline) {
-            if (!imeVisible()) return
+            if (!imeVisible()) return true
             runCatching { Espresso.closeSoftKeyboard() }
             rule.waitForIdle()
             android.os.SystemClock.sleep(120)
         }
+        return !imeVisible()
     }
 
     /**
@@ -634,27 +659,36 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
                 seen.getOrPut(t) { LinkedHashSet() }.add(pos?.let { Pair(roundTo10(it.first), roundTo10(it.second)) })
             }
         }
-        toTop()
-        // Small steps, sampled after every one: a swipe over most of the viewport can carry a short
-        // card - the utilization card is about one card tall - past the sample points between two
-        // reads, and its text then never enters the walk even though it is on the page.
-        var quiet = 0
-        for (pass in 0 until 220) {
-            val before = seen.size
-            sample()
-            quiet = if (seen.size == before) quiet + 1 else 0
-            if (quiet >= 8) break
-            smallUp()
+        // The walk is run once more if the keyboard came back over the page while it ran: a dump taken with the IME
+        // up is short of the page, and run 49715294386 lost the whole plan2d case to the first dump being truncated
+        // that way. One retry after dismissing it again, because the keyboard arriving mid-walk is not the page's
+        // fault and re-walking costs a second, while a truncated dump reads as a page that lost its text.
+        for (attempt in 0 until 2) {
+            seen.clear()
+            toTop()
+            // Small steps, sampled after every one: a swipe over most of the viewport can carry a short
+            // card - the utilization card is about one card tall - past the sample points between two
+            // reads, and its text then never enters the walk even though it is on the page.
+            var quiet = 0
+            for (pass in 0 until 220) {
+                val before = seen.size
+                sample()
+                quiet = if (seen.size == before) quiet + 1 else 0
+                if (quiet >= 8) break
+                smallUp()
+                rule.waitForIdle()
+            }
+            // One jump to the last item, then collect what is on screen: the tail must be in the dump
+            // whatever the walk did in the middle.
+            runCatching {
+                rule.onAllNodes(hasScrollAction())[pageScrollerIndex()]
+                    .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.ScrollToIndex) { it(5000) }
+            }
             rule.waitForIdle()
+            sample()
+            if (!imeVisible()) break
+            hideKeyboard()
         }
-        // One jump to the last item, then collect what is on screen: the tail must be in the dump
-        // whatever the walk did in the middle.
-        runCatching {
-            rule.onAllNodes(hasScrollAction())[pageScrollerIndex()]
-                .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.ScrollToIndex) { it(5000) }
-        }
-        rule.waitForIdle()
-        sample()
         // A dump is a claim that this is what the page holds, so it is only written when the walk covered
         // the page. Run 48416168920 wrote "card not on this screen" for a card that was there: the soft
         // keyboard was up, the walk could not get past it, and the dump stopped at the keyboard's top edge.

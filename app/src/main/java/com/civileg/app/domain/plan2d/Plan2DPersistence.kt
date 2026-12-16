@@ -1,5 +1,7 @@
 package com.civileg.app.domain.plan2d
 
+import com.civileg.app.domain.entities.MaterialPrices
+
 /**
  * Maps a [PlanState] to the rows the database stores and back, and nothing else.
  *
@@ -27,7 +29,9 @@ object Plan2DPersistence {
         val storeys: List<Storey> = emptyList(),
         val activeStoreyId: Int? = null,
         /** The next storey id. Zero on a plan saved before storeys carried one, and then rebuilt from the storeys. */
-        val nextStoreyId: Int = 0
+        val nextStoreyId: Int = 0,
+        /** The unit prices he typed. A plan saved before the page priced anything reads as unpriced. */
+        val prices: MaterialPrices = MaterialPrices()
     )
 
     /** One placed element as it is stored: no design values, only the identity and where it sits. */
@@ -50,7 +54,8 @@ object Plan2DPersistence {
         },
         storeys = state.storeys,
         activeStoreyId = state.activeStoreyId,
-        nextStoreyId = state.nextStoreyId
+        nextStoreyId = state.nextStoreyId,
+        prices = state.prices
     )
 
     /**
@@ -77,7 +82,8 @@ object Plan2DPersistence {
             elements = elements,
             nextId = maxOf(snapshot.nextId, highestId + 1),
             // A stored high-water mark that sits behind the storeys it wrote must not hand out an id already in use.
-            nextStoreyId = maxOf(snapshot.nextStoreyId, (snapshot.storeys.maxOfOrNull { it.id } ?: 0) + 1)
+            nextStoreyId = maxOf(snapshot.nextStoreyId, (snapshot.storeys.maxOfOrNull { it.id } ?: 0) + 1),
+            prices = snapshot.prices
         )
     }
 

@@ -1,7 +1,11 @@
 package com.civileg.app.utils
 
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import android.widget.Toast
 import androidx.core.content.FileProvider
 import java.io.File
@@ -80,5 +84,51 @@ object ExportUtils {
         val out = File(dir, file.name)
         file.copyTo(out, overwrite = true)
         return out
+    }
+
+    /**
+     * Publishes [file] where the engineer can find it, and returns where that is in words he can act on.
+     *
+     * An export that lands only in the app's cache is a file he cannot reach: the cache can be cleared by the system
+     * the moment the app closes, and no file manager on a modern Android shows it. On Android 10 and later the copy
+     * goes into the system Downloads collection through MediaStore, so it appears in his Files app and in any
+     * download list, needs no permission, and stays until he deletes it. On the older versions this app still runs
+     * on, the public Downloads folder needs a permission the app does not hold, so the copy goes into the app's own
+     * Downloads folder and the returned text names that path instead of claiming a place it did not reach.
+     *
+     * The copy is returned as text, not shown as a toast: a toast is gone in two seconds, and the one thing the
+     * engineer needs after pressing export is where the file went.
+     */
+    fun saveToDownloads(context: Context, file: File, mimeType: String, displayName: String): String {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            try {
+                val values = ContentValues().apply {
+                    put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
+                    put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
+                    put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                    put(MediaStore.MediaColumns.IS_PENDING, 1)
+                }
+                val resolver = context.contentResolver
+                val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                if (uri != null) {
+                    val written = runCatching {
+                        resolver.openOutputStream(uri)?.use { out -> file.inputStream().use { it.copyTo(out) } } != null
+                    }.getOrDefault(false)
+                    if (written) {
+                        values.clear()
+                        values.put(MediaStore.MediaColumns.IS_PENDING, 0)
+                        resolver.update(uri, values, null, null)
+                        return Environment.DIRECTORY_DOWNLOADS + "/" + displayName
+                    }
+                    // A half-written row would show him a file that does not open: take it back out.
+                    runCatching { resolver.delete(uri, null, null) }
+                }
+            } catch (e: Exception) {
+                // Fall through to the app's own folder; the caller still gets a place that exists.
+            }
+        }
+        val dir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.filesDir
+        val copy = copyToDir(file, dir)
+        return copy.absolutePath
     }
 }
