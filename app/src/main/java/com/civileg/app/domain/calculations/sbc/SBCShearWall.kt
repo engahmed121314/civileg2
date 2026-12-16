@@ -959,8 +959,13 @@ class SBCShearWall : ShearWallDesign {
         val rhs = MuNmm + PuN * (d - Lw / 2.0)
         val disc = d * d - 2.0 * rhs / k
         val aBlock = if (disc < 0.0) d else d - sqrt(disc)
-        val aUsed = if (k * aBlock - PuN < 0.0) PuN / k else aBlock
-        return (aUsed / beta1).coerceIn(0.0, 0.5 * d)
+        // The 0.5 d = 0.4 lw clamp that used to sit on the returned depth is gone: no clause sets it, and 18.10.6.4(a)
+        // asks for the largest neutral axis depth the section develops, so a limit that can only shorten it cannot come
+        // from the code. The equilibrium bounds itself: the flexure root is always under d, since a = d - sqrt(disc)
+        // with disc >= 0, and the compression branch cannot carry the load over a block longer than the wall, so it is
+        // taken at lw. What the clamp used to catch, a runaway iteration, no longer exists.
+        val aUsed = if (k * aBlock - PuN < 0.0) min(PuN / k, Lw) else aBlock
+        return (aUsed / beta1).coerceAtLeast(0.0)
     }
 
     // ══════════════════════════════════════════════════════════════════
