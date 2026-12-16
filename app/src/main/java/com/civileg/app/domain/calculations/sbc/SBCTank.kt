@@ -177,6 +177,7 @@ class SBCTank : TankDesign {
             safetyChecks = safetyChecks,
             warnings = warnList.map { it.display }, warningsEn = warnList.map { it.en },
             coverMm = MIN_COVER,
+            waterDepthMm = hW * 1000.0,
             codeRefs = sheetRefs
         )
     }
@@ -271,8 +272,8 @@ class SBCTank : TankDesign {
 
         codeNotes.add(CodeReference.SBC.TANK_HYDROSTATIC)
         codeNotes.add(String.format("SBC 304: f'c=%.1f MPa (0.8×fcu)", fcPrime))
-        codeNotes.add(String.format("Vertical: %dØ%d @ %dmm", barsPerMeter, barDiameter.toInt(), spacing.toInt()))
-        codeNotes.add(String.format("Horizontal: %dØ%d @ %dmm", hBarsPerMeter, hBarDia.toInt(), hSpacing.toInt()))
+        codeNotes.addAll(TankSheetBarLine.notes("VERTICAL", barsPerMeter, barDiameter.toInt(), spacing.toInt()))
+        codeNotes.addAll(TankSheetBarLine.notes("HORIZONTAL", hBarsPerMeter, hBarDia.toInt(), hSpacing.toInt()))
 
         return ReinforcementResult(
             astRequired = asRequired,
@@ -341,8 +342,8 @@ class SBCTank : TankDesign {
         ))
 
         codeNotes.add("SBC 304: Circular Tank - Hoop Tension")
-        codeNotes.add(String.format("Hoop: %dØ%d @ %dmm", hoopBarsPerMeter, hoopBarDia.toInt(), hoopSpacing.toInt()))
-        codeNotes.add(String.format("Vertical: %dØ%d @ %dmm", vertBarsPerMeter, vertBarDia.toInt(), vertSpacing.toInt()))
+        codeNotes.addAll(TankSheetBarLine.notes("HOOP", hoopBarsPerMeter, hoopBarDia.toInt(), hoopSpacing.toInt()))
+        codeNotes.addAll(TankSheetBarLine.notes("VERTICAL", vertBarsPerMeter, vertBarDia.toInt(), vertSpacing.toInt()))
 
         if (!isCrackSafe) {
             warnEn(warnList, "SBC 304: circular hoop cracking-onset indicator exceeded (indicator only); consider increasing wall thickness")
@@ -413,8 +414,7 @@ class SBCTank : TankDesign {
         ))
         if (!baseShearSafe) warnEn(warnList, "SBC 304: Base one-way shear FAILED — increase base thickness")
 
-        codeNotes.add(String.format("Base: %dØ%d @ %dmm (each way)", 
-            barsPerMeter, barDiameter.toInt(), spacing.toInt()))
+        codeNotes.addAll(TankSheetBarLine.notes("BASE, EACH WAY", barsPerMeter, barDiameter.toInt(), spacing.toInt()))
 
         return ReinforcementResult(
             astRequired = asRequired,

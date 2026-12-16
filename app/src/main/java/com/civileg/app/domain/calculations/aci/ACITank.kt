@@ -183,6 +183,7 @@ class ACITank : TankDesign {
             safetyChecks = safetyChecks,
             warnings = warnList.map { it.display }, warningsEn = warnList.map { it.en },
             coverMm = MIN_COVER,
+            waterDepthMm = hW * 1000.0,
             codeRefs = sheetRefs
         )
     }
@@ -290,8 +291,8 @@ class ACITank : TankDesign {
         codeNotes.add("ACI 318-14 (= SBC 304-CR-18): Water-Retaining Structure")
         codeNotes.add(String.format("f'c=%.0f MPa (0.8×fcu), φ_flex=%.2f", fcPrime, PHI_FLEXURE))
         codeNotes.add(String.format("Fluid load factor: %.1f", FLUID_LOAD_FACTOR))
-        codeNotes.add(String.format("Vertical: %dØ%d @ %dmm", barsPerMeter, barDiameter.toInt(), spacing.toInt()))
-        codeNotes.add(String.format("Horizontal: %dØ%d @ %dmm", hBarsPerMeter, hBarDia.toInt(), hSpacing.toInt()))
+        codeNotes.addAll(TankSheetBarLine.notes("VERTICAL", barsPerMeter, barDiameter.toInt(), spacing.toInt()))
+        codeNotes.addAll(TankSheetBarLine.notes("HORIZONTAL", hBarsPerMeter, hBarDia.toInt(), hSpacing.toInt()))
         codeNotes.add(String.format("ρ=%.4f", rhoFinal))
 
         return ReinforcementResult(
@@ -370,8 +371,8 @@ class ACITank : TankDesign {
 
         codeNotes.add("ACI 318-14: Circular Tank - Hoop Tension")
         codeNotes.add(String.format("T_max = γw×H×R × %.1f = %.1f kN/m", FLUID_LOAD_FACTOR, maxHoopTension))
-        codeNotes.add(String.format("Hoop: %dØ%d @ %dmm", hoopBarsPerMeter, hoopBarDia.toInt(), hoopSpacing.toInt()))
-        codeNotes.add(String.format("Vertical: %dØ%d @ %dmm", vertBarsPerMeter, vertBarDia.toInt(), vertSpacing.toInt()))
+        codeNotes.addAll(TankSheetBarLine.notes("HOOP", hoopBarsPerMeter, hoopBarDia.toInt(), hoopSpacing.toInt()))
+        codeNotes.addAll(TankSheetBarLine.notes("VERTICAL", vertBarsPerMeter, vertBarDia.toInt(), vertSpacing.toInt()))
 
         if (!isCrackSafe) {
             warnEn(warnList, "ACI 318: circular hoop cracking-onset indicator exceeded (indicator only); consider increasing wall thickness")
@@ -448,8 +449,7 @@ class ACITank : TankDesign {
         ))
         if (!baseShearSafe) warnEn(warnList, "ACI 318: Base one-way shear FAILED — increase base thickness")
 
-        codeNotes.add(String.format("Base: %dØ%d @ %dmm (each way)", 
-            barsPerMeter, barDiameter.toInt(), spacing.toInt()))
+        codeNotes.addAll(TankSheetBarLine.notes("BASE, EACH WAY", barsPerMeter, barDiameter.toInt(), spacing.toInt()))
 
         return ReinforcementResult(
             astRequired = asRequired,

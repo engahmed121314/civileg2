@@ -42,7 +42,6 @@
   "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPShearWall.kt": 3,
   "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPSlab.kt": 9,
   "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPStrapFooting.kt": 1,
-  "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPTank.kt": 16,
   "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPWaffleSlabDesign.kt": 2,
   "app/src/main/java/com/civileg/app/domain/calculations/ecp/EcpColumnRules.kt": 3,
   "app/src/main/java/com/civileg/app/domain/calculations/exposure/Exposure.kt": 2,

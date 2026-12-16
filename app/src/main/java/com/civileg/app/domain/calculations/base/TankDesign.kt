@@ -49,6 +49,15 @@ data class TankResult(
     /** Cover the engine used (mm); 0 = not recorded. */
     val coverMm: Double = 0.0,
     /**
+     * The water depth the design used (mm); 0 = not recorded.
+     *
+     * The sheet, the PDF drawing and the screen all draw the water level from this one number. Each of them used to
+     * derive it again - "height - 300" on the sheet and the screen, "height x 0.85" in the PDF fallback - and the page
+     * floors the depth it designs for at 100 mm ([TankWaterDepth.forHeightMm]), so for a tank between 300 and 400 mm
+     * tall every surface drew a level the design did not use.
+     */
+    val waterDepthMm: Double = 0.0,
+    /**
      * The clause and table lines the engine actually applied, in the engine's own wording, one line each.
      *
      * The tank sheet prints these instead of a list kept beside the page: the sheet used to carry a hardcoded
@@ -101,6 +110,91 @@ object TankSheetClauses {
 
     /** The lines to print: the engine's own, or the one line that says there are none. */
     fun lines(codeRefs: List<String>): List<String> = codeRefs.ifEmpty { listOf(NOT_RECORDED) }
+}
+
+/**
+ * One bar line on a tank sheet: the label as its own text, the callout beside it.
+ *
+ * tools/ci/check-sheet-glyphs.py reads every printed text that contains "@" and requires it to be exactly count,
+ * diameter, spacing ("6\u00D812 @ 160mm"). A label glued in front of the bars ("Vertical: 6\u00D812 @ 160mm") is a
+ * callout that does not parse, so the sheet fails the gate and a reader gets no count to check against the
+ * schedule. The label therefore travels as its own string and the callout carries the three numbers alone.
+ */
+object TankSheetBarLine {
+    /** Count, diameter, spacing - the only shape a text carrying "@" may have on a sheet. */
+    fun callout(count: Int, diameterMm: Int, spacingMm: Int): String =
+        "$count\u00D8$diameterMm @ ${spacingMm}mm"
+
+    /** The label and its callout, as two entries, so the notes block prints two texts. */
+    fun notes(label: String, count: Int, diameterMm: Int, spacingMm: Int): List<String> =
+        listOf(label, callout(count, diameterMm, spacingMm))
+}
+
+/**
+ * The water depth a tank is designed for, from the height the user entered.
+ *
+ * The page's freeboard assumption is 300 mm and the depth is floored at 100 mm, so the shortest tank the page accepts
+ * (just over 300 mm) is designed for 100 mm of water rather than for nothing. One home for the rule: the result carries
+ * the depth, and every surface that draws a water level reads it instead of subtracting 300 again.
+ */
+object TankWaterDepth {
+    const val FREEBOARD_MM = 300.0
+    const val MIN_DEPTH_MM = 100.0
+
+    fun forHeightMm(heightMm: Double): Double = maxOf(MIN_DEPTH_MM, heightMm - FREEBOARD_MM)
+}
+
+/**
+ * How many bars a metre a sheet prints.
+ *
+ * A count that is derived from a spacing is the engines' rule, ceil(1000/spacing): bars at 160 c/c across a metre sit
+ * at 0, 160 ... 960, seven of them. Rounding the same number gives six, and a schedule that says six where the design
+ * places seven under-reports the take-off. Where the result carries its own count, that count is the one printed: it
+ * is the number the design chose, not a second derivation of it.
+ */
+object TankSheetBarCount {
+    /**
+     * @param placeable false when the engine refused this row: a refused row has no count, and the fallback below must
+     *   not manufacture one. A schedule printed for a mat the engine declined is worse than no row.
+     */
+    fun perMetre(designCount: Int, spacingMm: Double, placeable: Boolean = true): Int = when {
+        !placeable -> 0
+        designCount > 0 -> designCount
+        spacingMm > 0.0 -> kotlin.math.ceil(1000.0 / spacingMm).toInt()
+        else -> 0
+    }
+}
+
+/**
+ * The bar lines the tank section's notes block prints, from the numbers the design used.
+ *
+ * Here rather than inside the DXF writer so the sheet's own lines can be read by a test without a DXF: the notes
+ * block prints one entry per text, so a label and its callout are two entries and never one glued string.
+ */
+object TankSheetBarNotes {
+    /**
+     * @param wallCount bars per metre on the wall's main face, as the result records them
+     * @param horizontalDiaMm null when the horizontal wall bars are not drawn on this sheet
+     */
+    fun lines(
+        wallCount: Int, wallDiaMm: Double, wallSpacingMm: Double,
+        horizontalDiaMm: Double?, horizontalSpacingMm: Double?, coverMm: Double,
+        /** false when the engine refused the wall row: the notes say no bars were placed instead of printing a callout. */
+        wallPlaceable: Boolean = true
+    ): List<String> {
+        val out = mutableListOf<String>()
+        if (!wallPlaceable) {
+            out += "WALL MAIN: NO BARS PLACED (THE ENGINE RETURNED NO WALL BAR)"
+        } else {
+            out += TankSheetBarLine.notes("WALL MAIN", wallCount, wallDiaMm.toInt(), wallSpacingMm.toInt())
+        }
+        out += "COVER ${coverMm.toInt()} mm."
+        if (horizontalDiaMm != null && horizontalSpacingMm != null && horizontalDiaMm > 0.0 && horizontalSpacingMm > 0.0) {
+            val n = TankSheetBarCount.perMetre(0, horizontalSpacingMm)
+            out += TankSheetBarLine.notes("WALL HORIZONTAL, EACH FACE (SHOWN AS DOTS)", n, horizontalDiaMm.toInt(), horizontalSpacingMm.toInt())
+        }
+        return out
+    }
 }
 
 object TankSteelBasis {

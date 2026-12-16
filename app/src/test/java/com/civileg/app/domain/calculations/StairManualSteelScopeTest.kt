@@ -31,9 +31,10 @@ class StairManualSteelScopeTest {
     @Test
     fun `the ECP lane designs on the entered bars`() {
         val manual = ECPStaircase().designStaircase(input(manual = true))
-        assertEquals("Ø16 @ 150 mm c/c", manual.mainRebar)
+        // The label now states the count as well: bars per metre from the entered spacing, 1000/150 rounded.
+        assertEquals("7 Ø16 @ 150 mm", manual.mainRebar)
         assertEquals(16.0 * 16.0 * Math.PI / 4.0 * 1000.0 / 150.0, manual.mainRebarArea, 0.5)
-        assertEquals("Ø12 @ 200 mm c/c", manual.flightTopRebar)
+        assertEquals("5 Ø12 @ 200 mm", manual.flightTopRebar)
     }
 
     @Test

@@ -323,11 +323,18 @@ object FrameAnalysisPdfExporter {
                                     "Out of plane: Madd_b = ${fmt(col.maddOutOfPlaneKnM)} kN.m at the governing pair (Eq 6-36, 6-37 on b = ${fmt(col.outOfPlaneSideMm)} mm) | not added to the design moment",
                                     arabicFont, 9f))
                         }
+                        // The label is its own text and the row follows it. The gate fails any text carrying an "@" that
+                        // does not parse as count, diameter, spacing - "Ties: T10 @ 180 mm" was exactly that - and it fails
+                        // a sheet that prints a diameter sign with no parseable callout, so the rows carry neither.
+                        document.add(styledEnglishParagraph("Steel", arabicFont, 9f))
                         document.add(styledEnglishParagraph(
-                            "Steel: ${col.numBars}T${col.barDia.toInt()} = ${String.format("%.0f", col.asProvidedMm2)} mm^2 (required ${String.format("%.0f", col.asRequiredMm2)} mm^2)",
+                            "${FrameSheetCallouts.longitudinal(col.numBars, col.barDia)} = ${String.format("%.0f", col.asProvidedMm2)} mm^2 (required ${String.format("%.0f", col.asRequiredMm2)} mm^2)",
                             arabicFont, 9f))
-                        if (col.tiesDia > 0.0)
-                            document.add(styledEnglishParagraph("Ties: T${col.tiesDia.toInt()} @ ${col.tiesSpacingMm.toInt()} mm", arabicFont, 9f))
+                        if (col.tiesDia > 0.0) {
+                            document.add(styledEnglishParagraph("Ties", arabicFont, 9f))
+                            document.add(styledEnglishParagraph(
+                                FrameSheetCallouts.transverse(col.tiesDia, col.tiesSpacingMm), arabicFont, 9f))
+                        }
                         val axialRow = if (col.axialAssessed)
                             " | Axial: capacity ${fmt(col.axialCapacityKn)} kN, ${String.format("%.0f", col.axialUtilization * 100)}%"
                         else ""
@@ -359,14 +366,21 @@ object FrameAnalysisPdfExporter {
                             document.add(styledEnglishParagraph("Moment and shear are governed by different load combinations.", arabicFont, 9f))
                     }
                     if (cr.numBarsBot > 0) {
-                        document.add(styledEnglishParagraph("As req = ${String.format("%.0f", cr.asRequired)} mm^2 | Bottom: ${cr.numBarsBot}T${cr.barDia.toInt()} = ${String.format("%.0f", cr.asBot)} mm^2", arabicFont, 9f))
+                        document.add(styledEnglishParagraph("As req = ${String.format("%.0f", cr.asRequired)} mm^2", arabicFont, 9f))
+                        document.add(styledEnglishParagraph("Bottom", arabicFont, 9f))
+                        document.add(styledEnglishParagraph(
+                            "${FrameSheetCallouts.longitudinal(cr.numBarsBot, cr.barDia)} = ${String.format("%.0f", cr.asBot)} mm^2",
+                            arabicFont, 9f))
                     } else {
                         // No layout was issued for this member: the sheet carries the reason, not a bar count of zero.
                         document.add(styledEnglishParagraph("As req = ${String.format("%.0f", cr.asRequired)} mm^2 | no reinforcement layout: the required steel does not fit the section width in one layer", arabicFont, 9f))
                         for (w in exportWarnings(cr.warnings, cr.warningsEn)) document.add(styledEnglishParagraph(w, arabicFont, 8f))
                     }
-                    if (cr.stirrupDia > 0)
-                        document.add(styledEnglishParagraph("Stirrups: T${cr.stirrupDia.toInt()} @ ${cr.stirrupSpacing.toInt()} mm", arabicFont, 9f))
+                    if (cr.stirrupDia > 0) {
+                        document.add(styledEnglishParagraph("Stirrups", arabicFont, 9f))
+                        document.add(styledEnglishParagraph(
+                            FrameSheetCallouts.transverse(cr.stirrupDia, cr.stirrupSpacing), arabicFont, 9f))
+                    }
                     document.add(styledEnglishParagraph("Utilization - Moment: ${String.format("%.0f", cr.momentUtilization * 100)}% | Shear: ${String.format("%.0f", cr.shearUtilization * 100)}% | ${DesignVerdict.text(cr.isSafe, cr.basis)}", arabicFont, 9f))
                 }
             }

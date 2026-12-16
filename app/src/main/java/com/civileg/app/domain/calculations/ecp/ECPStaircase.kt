@@ -328,6 +328,10 @@ class ECPStaircase : StaircaseDesign {
         var minSteelArea = 0.0
         var mainRebar = ""
         var mainRebarArea = 0.0
+        // The count the selection produced, carried to the result so a sheet prints the design's number and not one
+        // divided out of the spacing at print time.
+        var mainBarCount: Int? = null
+        var distributionBarCount: Int? = null
         var refined = false
         while (true) {
             K = Mu / (input.fcu * b * d * d)
@@ -342,7 +346,11 @@ class ECPStaircase : StaircaseDesign {
             val astFlexure = if (fs > 0 && leverArm > 0) Mu / (fs * leverArm) else 0.0
             minSteelArea = minSteelRatio * b * d
             astRequired = max(astFlexure, minSteelArea)
-            mainRebar = selectBars(astRequired)
+            run {
+                val pick = pickBars(astRequired)
+                mainRebar = pick.label
+                mainBarCount = pick.count
+            }
             mainRebarArea = parseBarArea(mainRebar)
             val selectedRadius = barDiameterOf(mainRebar) / 2.0
             if (!refined && selectedRadius > mainBarRadiusMm) {
@@ -361,7 +369,8 @@ class ECPStaircase : StaircaseDesign {
         if (manualMain) {
             val md = input.manualMainDia!!
             val ms = input.manualMainSpacing!!
-            mainRebar = "Ø$md @ ${ms.toInt()} mm c/c"
+            mainRebar = "${Math.round(1000.0 / ms).toInt()} Ø$md @ ${ms.toInt()} mm"
+            mainBarCount = Math.round(1000.0 / ms).toInt()
             mainRebarArea = PI * md * md / 4.0 * 1000.0 / ms
             codeNotes.add("Manual bottom steel entered by the user: $mainRebar (${"%.0f".format(mainRebarArea)} mm²/m); the checks below run on the entered bars. Effective depth is kept from the auto pass.")
         }
@@ -403,7 +412,9 @@ class ECPStaircase : StaircaseDesign {
         // 4 bars per metre (spacing ≤ 250 mm). The bars run across the stair width and are
         // spaced along the flight length; the issued spec is a per-metre spacing spec.
         val distAreaRequired = 0.2 * mainRebarArea
-        val distributionRebar = selectDistBars(distAreaRequired)
+        val distPick = pickDistBars(distAreaRequired)
+        val distributionRebar = distPick.label
+        distributionBarCount = distPick.count
         val distributionRebarArea = parseDistBarArea(distributionRebar)
 
         codeNotes.add("Main reinforcement: $mainRebar (${String.format("%.0f", mainRebarArea)} mm²/m)")
@@ -437,7 +448,7 @@ class ECPStaircase : StaircaseDesign {
         val topRequired = max(topFlexureArea, topMeshFloor)
         val manualTop = input.manualTopDia != null && input.manualTopSpacing != null &&
             input.manualTopDia > 0 && input.manualTopSpacing > 0.0
-        val topRebar = if (manualTop) "Ø${input.manualTopDia} @ ${input.manualTopSpacing!!.toInt()} mm c/c" else selectBars(topRequired)
+        val topRebar = if (manualTop) "${Math.round(1000.0 / input.manualTopSpacing!!).toInt()} Ø${input.manualTopDia} @ ${input.manualTopSpacing!!.toInt()} mm" else selectBars(topRequired)
         val topRebarArea = if (manualTop) PI * input.manualTopDia!! * input.manualTopDia / 4.0 * 1000.0 / input.manualTopSpacing!! else parseBarArea(topRebar)
         if (manualMain) {
             safetyChecks.add(StairSafetyCheck(
@@ -627,6 +638,8 @@ class ECPStaircase : StaircaseDesign {
             reactionB = reactionB,
             mainRebar = mainRebar,
             mainRebarArea = mainRebarArea,
+            mainBarCount = mainBarCount,
+            distributionBarCount = distributionBarCount,
             distributionRebar = distributionRebar,
             distributionRebarArea = distributionRebarArea,
             effectiveDepth = dEffective,
@@ -747,9 +760,13 @@ class ECPStaircase : StaircaseDesign {
      * اختيار أسياخ رئيسية (مقاسات مترية)
      * Spacing kept within 100–200 mm: the 200 mm cap is §6-2-1-2-3 item 4
      * (max main-bar spacing in moment zones); 100 mm is a practical floor.
-     * النتيجة بصيغة: "Ø12 @ 150 mm c/c"
+     * النتيجة بصيغة: "7 Ø12 @ 142 mm" — العدد والقطر والمسافة.
+     * المسافة تُقصّ إلى العدد الصحيح ولا تُقرَّب لأعلى: التقريب لأعلى يوسّع المسافة ويضع حديداً أقل من المحسوب.
      */
-    private fun selectBars(requiredArea: Double): String {
+    /** A bar selection: the label a sheet prints, and the count the selection produced, so no caller derives one. */
+    private data class BarPick(val label: String, val count: Int)
+
+    private fun pickBars(requiredArea: Double): BarPick {
         val availableBars = listOf(10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0)
         val barDia = availableBars.firstOrNull {
             val area = PI * it * it / 4
@@ -761,24 +778,33 @@ class ECPStaircase : StaircaseDesign {
         val barArea = PI * barDia * barDia / 4
         val numBars = ceil(requiredArea / barArea).toInt().coerceAtLeast(5)
         val spacing = 1000.0 / numBars
-        return "Ø${barDia.toInt()} @ ${spacing.toInt()} mm c/c"
+        // The label states the count as well as the diameter and the spacing: a bar callout a reader can take off
+        // the sheet, not a spacing that leaves him counting bars per metre. The count is the one this selection
+        // already computed, and the parsers below still read the diameter and the spacing out of the same string.
+        // The spacing is truncated, never rounded up: a printed pitch larger than 1000/numBars puts less steel on the
+        // sheet than the calculation provided, and truncation is the safe direction.
+        return BarPick("$numBars Ø${barDia.toInt()} @ ${spacing.toInt()} mm", numBars)
     }
+
+    private fun selectBars(requiredArea: Double): String = pickBars(requiredArea).label
 
     /**
      * اختيار أسياخ التوزيع — §6-2-1-2-3 item 7:
      * area ≥ 1/5 of the main steel and at least 4 bars per metre (spacing ≤ 250 mm).
      * The spec is per metre of flight length; bars run across the stair width.
      */
-    private fun selectDistBars(requiredAreaPerM: Double): String {
+    private fun pickDistBars(requiredAreaPerM: Double): BarPick {
         val availableBars = listOf(8.0, 10.0, 12.0)
         for (d in availableBars) {
             val area = PI * d * d / 4
             val spacingRaw = floor(area * 1000.0 / requiredAreaPerM / 10.0) * 10.0
             val spacing = spacingRaw.coerceAtMost(250.0)  // ≥ 4 bars per metre
-            if (spacing >= 100.0) return "Ø${d.toInt()} @ ${spacing.toInt()} mm c/c"
+            if (spacing >= 100.0) return BarPick("${Math.round(1000.0 / spacing).toInt()} Ø${d.toInt()} @ ${spacing.toInt()} mm", Math.round(1000.0 / spacing).toInt())
         }
-        return "Ø12 @ 100 mm c/c"
+        return BarPick("10 Ø12 @ 100 mm", 10)
     }
+
+    private fun selectDistBars(requiredAreaPerM: Double): String = pickDistBars(requiredAreaPerM).label
 
     /**
      * حساب مساحة الحديد الرئيسي من النص (mm²/m)

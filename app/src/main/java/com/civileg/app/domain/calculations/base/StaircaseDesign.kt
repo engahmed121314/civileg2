@@ -217,7 +217,11 @@ data class StaircaseResult(
     // Separated reinforcement outputs. Empty string = not designed.
     val flightBottomRebar: String = "",     // defaults mirror legacy mainRebar
     val flightTopRebar: String = "",        // top/negative-moment steel (continuity)
-    val landingRebar: String = ""           // landing slab steel; empty = not designed
+    val landingRebar: String = "",          // landing slab steel; empty = not designed
+    /** Bars per metre the main selection produced, the number its own label states; null when this path computed none. */
+    val mainBarCount: Int? = null,
+    /** Bars per metre the distribution selection produced; null when this path computed none. */
+    val distributionBarCount: Int? = null
 )
 
 /**

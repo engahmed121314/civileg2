@@ -266,7 +266,8 @@ class SBCStaircase : StaircaseDesign {
 
         // اختيار حديد رئيسي
         if (!flexureSolutionExists) codeNotes.add("No singly reinforced flexural solution: demand exceeds the implemented section model; minimum steel is not a valid design for this demand")
-        val mainRebar = selectBars(astRequired)
+        val mainPick = pickBars(astRequired)
+        val mainRebar = mainPick.label
         val mainRebarArea = parseBarArea(mainRebar)
         val rhoProvided = mainRebarArea / (b * d)
         run {
@@ -288,7 +289,8 @@ class SBCStaircase : StaircaseDesign {
         // ECP 203 rule (6-2-1-2-3 item 7); no SBC clause supplies it, so it is not used.
         // Area is mm2 per metre of flight length; bars run across the width, spacing is along the flight.
         val distAreaFinal = distributionAreaPerM(input.fy, waistThickness)
-        val distributionRebar = selectDistBars(distAreaFinal, waistThickness)
+        val distPick = pickDistBars(distAreaFinal, waistThickness)
+        val distributionRebar = distPick.label
         val distributionRebarArea = parseBarArea(distributionRebar)
 
         codeNotes.add("Main reinforcement: $mainRebar (${String.format("%.0f", mainRebarArea)} mm²/m)")
@@ -441,6 +443,8 @@ class SBCStaircase : StaircaseDesign {
             reactionA = reactionA,
             reactionB = reactionB,
             mainRebar = mainRebar,
+            mainBarCount = mainPick.count,
+            distributionBarCount = distPick.count,
             mainRebarArea = mainRebarArea,
             distributionRebar = distributionRebar,
             distributionRebarArea = distributionRebarArea,
@@ -482,7 +486,11 @@ class SBCStaircase : StaircaseDesign {
      * permits by agreement between producer and purchaser. 19 and 29 were ASTM No. 6 and No. 9 in millimetres; ES
      * 262 prints neither and no Saudi producer rolls them.
      */
-    private fun selectBars(requiredArea: Double): String {
+    /** A bar selection: the label a sheet prints, and the count the selection produced, so no caller derives one. */
+    /** Internal because pickDistBars is internal: a private type may not leak through an internal signature. */
+    internal data class BarPick(val label: String, val count: Int)
+
+    private fun pickBars(requiredArea: Double): BarPick {
         val availableBars = listOf(12.0, 16.0, 20.0, 22.0, 25.0, 28.0, 32.0)
         val barDia = availableBars.firstOrNull {
             val area = PI * it * it / 4
@@ -494,8 +502,16 @@ class SBCStaircase : StaircaseDesign {
         val barArea = PI * barDia * barDia / 4
         val numBars = ceil(requiredArea / barArea).toInt().coerceAtLeast(5)
         val spacing = 1000.0 / numBars
-        return "Ø${barDia.toInt()} @ ${spacing.toInt()} mm c/c"
+        // The label states the count as well as the diameter and the spacing: the count this selection already
+        // computed, so a reader takes a bar off the page instead of working it out from the spacing. The parsers
+        // that read the diameter and the spacing back out split on "Ø" and " @ ", so the count in front leaves them
+        // reading the same two numbers.
+        // Truncated, never rounded up: a printed pitch larger than 1000/numBars puts less steel on the sheet than the
+        // calculation provided.
+        return BarPick("$numBars Ø${barDia.toInt()} @ ${spacing.toInt()} mm", numBars)
     }
+
+    private fun selectBars(requiredArea: Double): String = pickBars(requiredArea).label
 
     /** SBC 304-CR-18 Table 7.6.1.1 / Table 24.4.3.2, checked on the page images. */
     internal fun minSteelRatioFor(fy: Double): Double =
@@ -509,15 +525,19 @@ class SBCStaircase : StaircaseDesign {
      * Spacing may not exceed the lesser of 4h and 300 mm: SBC 304-CR-18 24.4.3.3.
      * This differs from the ACI 318-14 translation (5h, 450), so the two engines carry their own limits.
      */
-    internal fun selectDistBars(requiredAreaPerM: Double, hMm: Double): String {
+    internal fun pickDistBars(requiredAreaPerM: Double, hMm: Double): BarPick {
         val maxSpacing = min(4.0 * hMm, 300.0)
         for (d in listOf(10.0, 12.0, 16.0)) {
             val area = PI * d * d / 4
             val spacing = min(floor(area * 1000.0 / requiredAreaPerM / 10.0) * 10.0, floor(maxSpacing / 10.0) * 10.0)
-            if (spacing >= 100.0) return "Ø${d.toInt()} @ ${spacing.toInt()} mm c/c"
+            if (spacing >= 100.0) return BarPick("${Math.round(1000.0 / spacing).toInt()} Ø${d.toInt()} @ ${spacing.toInt()} mm", Math.round(1000.0 / spacing).toInt())
         }
-        return "Ø16 @ 100 mm c/c"
+        return BarPick("10 Ø16 @ 100 mm", 10)
     }
+
+    /** The label alone, for the callers that only print one. */
+    internal fun selectDistBars(requiredAreaPerM: Double, hMm: Double): String =
+        pickDistBars(requiredAreaPerM, hMm).label
 
     private fun parseBarArea(barString: String): Double {
         if (barString.contains("None")) return 0.0

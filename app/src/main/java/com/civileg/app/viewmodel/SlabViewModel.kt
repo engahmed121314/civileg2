@@ -201,6 +201,42 @@ class SlabViewModel @Inject constructor(
         saveSlab(projectId, name, result)
     }
 
+    /**
+     * The design's own bar schedule for this slab, from BbsGenerator: the same list the PDF's schedule prints,
+     * with the spans in the order the sheet draws them (short span first, the direction the calc designs as main).
+     *
+     * Its counts are the numbers the sheet states beside a mark, so one mark carries one number wherever it is
+     * printed - report row, schedule, plan callout.
+     */
+    private fun slabBbsEntries(
+        res: CalculatorEngine.SlabResult,
+        inputs: SlabStoredInputs
+    ): List<com.civileg.app.domain.calculations.utils.BbsEntry> = runCatching {
+        val lxMm = minOf(inputs.lx, inputs.ly) * 1000.0
+        val lyMm = maxOf(inputs.lx, inputs.ly) * 1000.0
+        BbsGenerator.generateSlabBbs(
+            "S1", res, lxMm, lyMm,
+            // Same cover as the screen table, so the PDF and the screen agree.
+            coverMm = res.coverMm.takeIf { it > 0.0 } ?: 25.0,
+            lapContext = com.civileg.app.domain.calculations.utils.SlabLapContext.of(
+                inputs.code, inputs.fcu, inputs.fy, inputs.ts
+            ),
+            crank = if (crankBottomBars && res.coverMm > 0.0)
+                BbsGenerator.slabCrank(
+                    res.thickness, res.coverMm, res.reinforcementMain.diameter,
+                    lxMm - inputs.columnSize,
+                    slabSupportCondition
+                )
+            else null
+        )
+    }.getOrDefault(emptyList())
+
+    /** The bars the schedule states for one mark: its pieces added up, because a stock split prints a mark twice. */
+    private fun markCount(
+        entries: List<com.civileg.app.domain.calculations.utils.BbsEntry>,
+        mark: String
+    ): Int = entries.filter { it.barMark == mark }.sumOf { it.count }
+
     /** Standalone DXF sheet for the current slab design (null when no result). */
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
         val res = _result.value ?: return null
@@ -209,6 +245,7 @@ class SlabViewModel @Inject constructor(
         if (res.type == CalculatorEngine.SlabType.SOLID && inputs.lx > 0.0 && inputs.ly > 0.0 && res.reinforcementMain.spacing > 0.0) {
             // One cover for calc and drawing: the value the engine used for d (SlabDesign.getMinCover).
             val engineCover = if (res.coverMm > 0.0) res.coverMm else com.civileg.app.domain.calculations.CalculationFactory.getSlabDesign(res.code).getMinCover()
+            val slabBbs = slabBbsEntries(res, inputs)
             val coverNote = if (res.code == DesignCode.ECP)
                 "Cover ${engineCover.toInt()} mm is the value used in the calculation (ECP 203-2025 Table 4-13, slab, exposure class ${res.exposureClass}), chosen on the page"
             else "Cover ${engineCover.toInt()} mm is the value used in the calculation"
@@ -229,6 +266,10 @@ class SlabViewModel @Inject constructor(
                 // A result reloaded from an older save has no top mesh field (Gson leaves it null), hence the nullable view.
                 topDiaMm = if ((res.topMeshBar as CalculatorEngine.ReinforcementBar?)?.let { it.spacing > 0.0 } == true) res.topMeshBar.diameter.toDouble() else 0.0,
                 topSpacingMm = (res.topMeshBar as CalculatorEngine.ReinforcementBar?)?.spacing ?: 0.0,
+                // The counts the schedule states, so the callout on the plan is the schedule's number and not one
+                // this drawing worked out from the spacing.
+                mainBarCount = markCount(slabBbs, "01"),
+                secBarCount = markCount(slabBbs, "02"),
                 code = res.code,
                 reviewNotes = (if (res.code == DesignCode.ACI) listOf("ACI 318-14 evaluated from SBC 304-CR-18 text") else emptyList()) + listOf(
                     "Bottom mesh of a simply supported slab only, as calculated; support top steel, continuity, curtailment and bent-up bars are not designed or drawn",
@@ -343,11 +384,19 @@ class SlabViewModel @Inject constructor(
                     "Thickness" to "${res.thickness} mm",
                     "Bar Diameter" to "${inputs.preferredDiameter} mm"
                 )
+                // One schedule for this export: its counts feed the report rows, and the same list is the
+                // PDF's schedule section.
+                val bbs = slabBbsEntries(res, inputs)
                 val resultsMap = mutableMapOf(
                     "Moment Mx" to "${String.format("%.2f", res.momentX)} kN.m",
                     "Moment My" to (if (res.longAsMinGoverns) "As,min governs" else if (res.momentY <= 0.0) "-" else "${String.format("%.2f", res.momentY)} kN.m"),
-                    "Main Reinforcement" to res.reinforcementMain.barString,
-                    "Secondary Reinforcement" to res.reinforcementSecondary.barString,
+                    // The count is the schedule's, so the report row and the plan callout state one number for one
+                    // mark. The callout shape is what the sheet gate reads; barString is the fallback when the
+                    // schedule gave no count.
+                    "Main Reinforcement" to (res.reinforcementMain.barCallout(markCount(bbs, "01"))
+                        ?: res.reinforcementMain.barString),
+                    "Secondary Reinforcement" to (res.reinforcementSecondary.barCallout(markCount(bbs, "02"))
+                        ?: res.reinforcementSecondary.barString),
                     "Min Thickness" to "${String.format("%.0f", res.minThickness)} mm",
                     "Punching Safe" to if (res.punchingSafe) "PASS" else "FAIL",
                     "Utilization" to com.civileg.app.utils.DesignNumberFormat.percent(res.utilizationRatio),
@@ -384,23 +433,7 @@ class SlabViewModel @Inject constructor(
                     isSafe = res.isSafe,
                     assessmentPending = safetyChecks.any { it.notAssessed },
                     calculationSteps = res.calculationSteps,
-                    bbsEntries = runCatching {
-                        BbsGenerator.generateSlabBbs(
-                            "S1", res, inputs.lx * 1000.0, inputs.ly * 1000.0,
-                            // Same cover as the screen table, so the PDF and the screen agree.
-                            coverMm = res.coverMm.takeIf { it > 0.0 } ?: 25.0,
-                            lapContext = com.civileg.app.domain.calculations.utils.SlabLapContext.of(
-                                inputs.code, inputs.fcu, inputs.fy, inputs.ts
-                            ),
-                            crank = if (crankBottomBars && res.coverMm > 0.0)
-                                BbsGenerator.slabCrank(
-                                    res.thickness, res.coverMm, res.reinforcementMain.diameter,
-                                    inputs.lx * 1000.0 - inputs.columnSize,
-                                    slabSupportCondition
-                                )
-                            else null
-                        )
-                    }.getOrDefault(emptyList()),
+                    bbsEntries = bbs,
                     boqRows = BoqEstimator.slabRows(res, inputs.lx, inputs.ly, "S1"),
                     inputWarnings = inputWarnings,
                     // The engine's findings, in their English projection: the report is English-only and prints them
