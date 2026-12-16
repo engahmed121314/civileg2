@@ -822,7 +822,9 @@ class PageArtifactTest {
         // a project is also the only way the drawing has a stored grid.
         k.tap(k.R_("toolbox_title"))
         k.tap(k.R_("plan2d_title"))
-        k.setField("Project name", "plan-" + k.sha.take(7))
+        // The name this case gives its project, kept so the reopen step can find the same project again.
+        val projectName = "plan-" + k.sha.take(7)
+        k.setField("Project name", projectName)
         k.tap(k.R_("plan2d_pick_create"))
         k.waitVisible(k.R_("plan2d_quantities_title"))
         k.hideKeyboard()
@@ -895,6 +897,34 @@ class PageArtifactTest {
             if (!placed.contains("C1 CT1")) {
                 k.failures += "PLACED: no row for the placed column (C1 CT1) in the page dump"
             }
+        }
+
+        k.step("reopened") {
+            // The grid and the storey are the project's, not the screen's memory. Leaving the page and opening the same
+            // project again is the only way to tell a saved plan from a page that still remembers what was typed at it:
+            // the screen is gone, its view model with it, and what is left is the row in the database.
+            k.tap(k.RD("back"))
+            k.waitVisible(k.R_("plan2d_pick_title"))
+            k.tap(k.L(projectName, substring = true))
+            k.waitVisible(k.R_("plan2d_quantities_title"))
+            val again = k.dump("10-reopened")
+            k.shot("10-reopened")
+            // Every fact asserted here is a number he typed, read back off the page: the two bay lists in the grid fields,
+            // the storey's height on its chip, and the column's row carrying the height of the storey it runs through.
+            // A page drawing a constant, or a page whose plan was never written, fails on one of these lines.
+            val missing = ArrayList<String>()
+            if (!again.contains("5000,5000")) missing += "the X spans he typed (5000,5000) are not in the X grid field"
+            if (!again.contains("4000,4000")) missing += "the Y spans he typed (4000,4000) are not in the Y grid field"
+            if (!again.contains("3.00 m")) missing += "the storey height he typed (3000 mm, shown as 3.00 m) is not on the page"
+            if (!again.contains("C1")) missing += "the column he placed is not in the quantities table"
+            if (!again.contains("1 storey, 3.00 m")) missing += "the column's row does not carry his storey height (1 storey, 3.00 m)"
+            val missingText = if (missing.isEmpty()) "none" else missing.joinToString(" | ")
+            k.write("10-reopened.txt",
+                "project=" + projectName + "\n" +
+                    "reopened_from=the project picker, after leaving the plan page\n" +
+                    "missing=" + missingText + "\n"
+            )
+            missing.forEach { k.failures += "REOPEN: " + it }
         }
 
         k.step("dxf") {
