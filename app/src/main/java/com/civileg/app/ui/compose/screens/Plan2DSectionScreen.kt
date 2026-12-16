@@ -335,13 +335,21 @@ private fun SectionCanvas(
                 }
             }
 
-            // Marks, so the card and the drawing name the same member.
+            // Marks, so the card and the drawing name the same member. Each kind is placed where its own outline
+            // leaves room: a column's top corner is the slab's, so its mark sits low on the column above its footing,
+            // and the beam's sits low inside the beam. Printed all at the top corner, C1 and S1 landed on each other
+            // and read as one word.
             for (member in drawing.members) {
-                val at = px(member.rect.x0Mm, member.rect.y1Mm)
+                val (at, dy) = when (member.kind) {
+                    Plan2DSection.Kind.COLUMN -> px(member.rect.x0Mm, member.rect.y0Mm) to -14f
+                    Plan2DSection.Kind.BEAM -> px(member.rect.x0Mm, member.rect.y0Mm) to -14f
+                    Plan2DSection.Kind.FOOTING -> px(member.rect.x0Mm, member.rect.y1Mm) to 2f
+                    Plan2DSection.Kind.SLAB -> px(member.rect.x0Mm, member.rect.y1Mm) to -12f
+                }
                 drawText(
                     textMeasurer = measurer,
                     text = member.mark,
-                    topLeft = Offset(at.x + 2f, at.y - 12f),
+                    topLeft = Offset(at.x + 2f, at.y + dy),
                     style = labelStyle
                 )
             }
