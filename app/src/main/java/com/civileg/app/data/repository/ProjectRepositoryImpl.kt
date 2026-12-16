@@ -6,6 +6,8 @@ import com.civileg.app.db.ProjectDao
 import com.civileg.app.db.Project
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.DomainProject
+import com.civileg.app.domain.entities.ProjectRecordSave
+import com.civileg.app.domain.entities.StoredDesignCode
 import com.civileg.app.domain.entities.ElementType
 import com.civileg.app.domain.repository.ProjectRepository
 import kotlinx.coroutines.flow.Flow
@@ -21,7 +23,10 @@ class ProjectRepositoryImpl @Inject constructor(
         id = id.toInt(),
         name = name,
         date = createdAt.time,
-        designCode = DesignCode.entries.firstOrNull { it.name.equals(code, ignoreCase = true) } ?: DesignCode.ECP,
+        // A code this build does not know still opens as ECP, because a page has to design under
+        // something; StoredDesignCode names the substitution so the row can say it, and keeps the
+        // stored string so a save does not write ECP over it.
+        designCode = StoredDesignCode.resolve(code).code,
         elementType = ElementType.BEAM,
         inputs = emptyMap(),
         results = emptyMap(),
@@ -38,10 +43,18 @@ class ProjectRepositoryImpl @Inject constructor(
         projectDao.getProjectById(id.toLong())?.toDomain()
 
     override suspend fun saveProject(project: DomainProject): Long {
+        // A save writes the name, the notes and the code it was given, and keeps what the domain model
+        // does not carry: the project's location, its client name, and a stored code this build cannot
+        // read. Building a fresh row here used to blank the first two and overwrite the third.
+        val stored = if (project.id != 0) projectDao.getProjectById(project.id.toLong()) else null
+        val fields = ProjectRecordSave.fields(
+            stored?.let { ProjectRecordSave.Stored(it.code, it.location, it.clientName) },
+            project.designCode
+        )
         val entity = Project(
             id = project.id.toLong(), name = project.name,
-            location = "", clientName = "",
-            description = project.notes, code = project.designCode.name
+            location = fields.location, clientName = fields.clientName,
+            description = project.notes, code = fields.code
         )
         return if (project.id == 0) projectDao.insertProject(entity) else { projectDao.updateProject(entity); project.id.toLong() }
     }
