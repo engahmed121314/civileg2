@@ -4,6 +4,7 @@ import androidx.lifecycle.asFlow
 import com.civileg.app.data.local.PreferencesManager
 import com.civileg.app.db.ProjectDao
 import com.civileg.app.db.Project
+import com.civileg.app.db.ProjectStatus
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.DomainProject
 import com.civileg.app.domain.entities.ProjectRecordSave
@@ -12,6 +13,7 @@ import com.civileg.app.domain.entities.ElementType
 import com.civileg.app.domain.repository.ProjectRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import java.util.Date
 import javax.inject.Inject
 
 class ProjectRepositoryImpl @Inject constructor(
@@ -48,13 +50,26 @@ class ProjectRepositoryImpl @Inject constructor(
         // read. Building a fresh row here used to blank the first two and overwrite the third.
         val stored = if (project.id != 0) projectDao.getProjectById(project.id.toLong()) else null
         val fields = ProjectRecordSave.fields(
-            stored?.let { ProjectRecordSave.Stored(it.code, it.location, it.clientName) },
+            stored?.let {
+                ProjectRecordSave.Stored(
+                    code = it.code,
+                    location = it.location,
+                    clientName = it.clientName,
+                    status = it.status.name,
+                    createdAt = it.createdAt.time
+                )
+            },
             project.designCode
         )
         val entity = Project(
             id = project.id.toLong(), name = project.name,
             location = fields.location, clientName = fields.clientName,
-            description = project.notes, code = fields.code
+            description = project.notes, code = fields.code,
+            // A save is not a completion and not a creation: the row keeps the status and the creation
+            // time it already had, and only a new row gets the defaults.
+            status = fields.status?.let { name -> ProjectStatus.entries.firstOrNull { it.name == name } }
+                ?: ProjectStatus.ACTIVE,
+            createdAt = fields.createdAt?.let { Date(it) } ?: Date()
         )
         return if (project.id == 0) projectDao.insertProject(entity) else { projectDao.updateProject(entity); project.id.toLong() }
     }

@@ -86,6 +86,25 @@ class StoredDesignCodeTest {
     }
 
     @Test
+    fun aSaveKeepsTheRowsStatusAndCreationTime() {
+        // 2026-01-05T09:30:00Z, a project marked completed: a save must not make it active again.
+        val createdAt = 1767605400000L
+        val stored = ProjectRecordSave.Stored(
+            code = "ECP", location = "Cairo", clientName = "Delta", status = "COMPLETED", createdAt = createdAt
+        )
+        val fields = ProjectRecordSave.fields(stored, DesignCode.ECP)
+        assertEquals("COMPLETED", fields.status)
+        assertEquals(createdAt, fields.createdAt)
+    }
+
+    @Test
+    fun aNewRowHasNoStatusOrCreationTimeToKeep() {
+        val fields = ProjectRecordSave.fields(null, DesignCode.ECP)
+        assertEquals(null, fields.status)
+        assertEquals(null, fields.createdAt)
+    }
+
+    @Test
     fun aSaveKeepsAnUnreadableCodeAlongsideTheStoredEntries() {
         val stored = ProjectRecordSave.Stored(code = "SBC_2024_X", location = "Alexandria", clientName = "Hassan")
         val fields = ProjectRecordSave.fields(stored, DesignCode.ECP)
