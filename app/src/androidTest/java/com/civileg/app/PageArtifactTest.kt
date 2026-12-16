@@ -1473,6 +1473,8 @@ class PageArtifactTest {
             if (opened) k.shot("03-footing-card")
             val wrong = ArrayList<String>()
             if (page.contains(noFooting)) wrong.add("the page names a column with no footing, so a footing was not placed under every column on the line")
+            // The line the building stands on used to be drawn with no label and no row in المناسيب.
+            if (!page.contains("\u00b10.00")) wrong.add("the ground line carries no level label")
             if (!opened) wrong.add("no tap on the drawing opened the footing's card; points tried: " + tried.joinToString(", "))
             if (opened && card.contains(notDesigned)) wrong.add("the footing's card reads not designed, so the plan's footing type was never designed")
             val wrongText = if (wrong.isEmpty()) "none" else wrong.joinToString(" | ")
