@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.utils
 
 import com.civileg.app.domain.calculations.base.FootingCover
+import com.civileg.app.domain.calculations.base.TankBondLengths
 
 import com.civileg.app.domain.calculations.sbc.SBCColumn
 import com.civileg.app.utils.LocaleHelper
@@ -716,7 +717,16 @@ class CalculatorEngine @Inject constructor(
          * [com.civileg.app.domain.calculations.base.TankSheetClauses]. Empty = the row predates the field (a restored design),
          * and the sheet then says so instead of printing a list kept beside the page.
          */
-        val codeRefs: List<String> = emptyList()
+        val codeRefs: List<String> = emptyList(),
+        /**
+         * The anchorage and lap lengths the tank engine computed (mm); all zero = not recorded.
+         *
+         * Carried here because this class is its own copy of the tank result and the sheet reads this one: the DXF
+         * section takes the lengths from it, and a view model that reached past this class to the engine result would
+         * be reading a second source for the same design. Last in the list, so no existing positional construction of
+         * this class shifts.
+         */
+        val bondLengths: TankBondLengths = TankBondLengths()
     ) : Parcelable {
         val wallThick: Double get() = wallThickness
         val baseThick: Double get() = baseThickness
@@ -4559,7 +4569,8 @@ class CalculatorEngine @Inject constructor(
             wallHorizontalBar = if (isCircularWall) wallBar else tiesBar,
             warnings = res.warnings,
             warningsEn = res.warningsEn,
-            codeRefs = res.codeRefs
+            codeRefs = res.codeRefs,
+            bondLengths = res.bondLengths
         )
     }
 
