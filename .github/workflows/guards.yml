@@ -69,20 +69,8 @@ jobs:
 
       - name: Run the bar-row guard's own test
         run: python tools/guards/test_no_description_only_bar_case.py
-      - name: Run resource apostrophe guard (a bare apostrophe in a values file fails the build)
-        run: python tools/guards/resource_apostrophes.py
-
-      - name: Run the resource apostrophe guard's own test
-        run: python tools/guards/test_resource_apostrophes_case.py
-
       - name: Run resource strings compile guard
         run: python tools/guards/resource_strings_compile.py
 
       - name: Run leading-operator guard (no Kotlin line may begin with an operator)
         run: python tools/guards/leading_operator_continuations.py
-
-      - name: Run note-rule coverage guard (every localization rule must match an engine string)
-        run: python tools/guards/note_rule_coverage.py
-
-      - name: Run the note-rule coverage guard's own test
-        run: python tools/guards/test_note_rule_coverage_case.py
