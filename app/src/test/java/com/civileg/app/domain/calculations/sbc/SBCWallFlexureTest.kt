@@ -53,7 +53,20 @@ class SBCWallFlexureTest {
         assertTrue("the wall must emit its own rows: ${r.safetyChecks.map { it.name }}", r.safetyChecks.isNotEmpty())
         assertTrue(r.safetyChecks.none { it.name.startsWith("Flexure") })
         assertTrue(r.unassessed.any { it.startsWith("Flexure and axial") })
-        assertTrue(r.unassessed.any { it.startsWith("Special boundary element required by 18.10.6.3") })
+        // The requirement is a finding, not a gap: since 18.10.6.3 and 18.10.6.4(a) were read from the print, the page
+        // designs the zone and reports it, so it states the requirement in its notes and states only what the print
+        // leaves open in unassessed. Asserting an unassessed "required by 18.10.6.3" line here would pin the page to
+        // the state where it designed nothing.
+        assertEquals(BoundaryElementType.SPECIAL, r.boundaryElementType)
+        assertTrue("the zone is reported", r.boundaryElementLength.isFinite())
+        assertTrue(
+            "the requirement and the zone are in the notes",
+            r.codeNotes.any { it.startsWith("Boundary element (18.10.6.4(a))") }
+        )
+        assertTrue(
+            "and the gaps the print leaves are stated",
+            r.unassessed.any { it.startsWith("Boundary element longitudinal steel (18.10.6.4)") }
+        )
         assertNull(r.boundaryElementReinforcement)
     }
 
