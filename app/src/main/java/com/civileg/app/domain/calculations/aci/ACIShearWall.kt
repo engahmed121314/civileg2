@@ -499,33 +499,25 @@ class ACIShearWall : ShearWallDesign {
 
         // Neutral axis depth
         val c = calculateNeutralAxisDepth(input)
-        val cOverLw = c / Lw
 
         // ── Determine if BE needed ──────────────────────────────────
+        // 18.10.6.3, read the way the page's own note reads it: an element is required where the extreme fibre
+        // stress from the factored axial load and moment exceeds 0.2 f'c. The criterion that stood here keyed on
+        // the neutral axis depth against Lw/6 and then on two further ratios of it, and none of those three numbers
+        // is the test the page prints: the engine computed the clause's criterion for the note and decided the
+        // design on a different rule.
+        val sigmaG = if (input.flangeThickness > 0.0) Double.NaN
+            else input.axialLoad * 1000.0 / (bw * Lw) + 6.0 * input.bendingMoment * 1e6 / (bw * Lw * Lw)
         val beType = when (input.wallType) {
-            WallType.SPECIAL -> {
-                // ACI 18.10.6.3: c ≥ Lw/6 or Pu > 0.35 × f'c × Ag
-                val puRatio = input.axialLoad * 1000.0 / (0.35 * fc * Lw * bw).coerceAtLeast(1.0)
-                when {
-                    cOverLw > 0.167 || puRatio > 1.0 -> BoundaryElementType.SPECIAL
-                    cOverLw > 0.10 -> BoundaryElementType.STANDARD
-                    else -> BoundaryElementType.NONE
-                }
+            // A flanged wall's effective flange stress is not modelled, so the test is not answered and no element
+            // is claimed; the page carries that gap in its unassessed list.
+            WallType.SPECIAL, WallType.COUPLED -> when {
+                sigmaG.isNaN() -> BoundaryElementType.NONE
+                sigmaG > 0.2 * input.fcu -> BoundaryElementType.SPECIAL
+                else -> BoundaryElementType.NONE
             }
-            WallType.COUPLED -> {
-                when {
-                    cOverLw > 0.167 -> BoundaryElementType.SPECIAL
-                    cOverLw > 0.10 -> BoundaryElementType.STANDARD
-                    else -> BoundaryElementType.NONE
-                }
-            }
-            WallType.ORDINARY -> {
-                when {
-                    cOverLw > 0.25 -> BoundaryElementType.SPECIAL
-                    cOverLw > 0.15 -> BoundaryElementType.STANDARD
-                    else -> BoundaryElementType.NONE
-                }
-            }
+            // 18.10.6 governs special structural walls; an ordinary wall is designed by 11.5 and gets no element.
+            WallType.ORDINARY -> BoundaryElementType.NONE
         }
 
         if (beType == BoundaryElementType.NONE) {
