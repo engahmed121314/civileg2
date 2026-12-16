@@ -1120,6 +1120,7 @@ class PageArtifactTest {
             k.setField("Y spans (mm, comma separated)", "4000")
             k.hideKeyboard()
             k.tap(k.R_("plan2d_apply_grid"))
+            rule.waitForIdle()
             val dump = k.dump("12-stranded-room")
             k.shot("12-stranded-room")
             val res = rule.activity.resources
@@ -1134,7 +1135,7 @@ class PageArtifactTest {
             if (dump.contains(zeroArea)) wrong.add("the stranded room is printed with a measured zero area (\"" + zeroArea + "\")")
             val wrongText = if (wrong.isEmpty()) "none" else wrong.joinToString(" | ")
             k.write(
-                "12-stranded-room.txt",
+                "14-stranded-room.txt",
                 "change=the grid retyped one bay shorter, so the room corner on line 2 no longer exists\n" +
                     "expected_named_row=" + strandedRow + "\n" +
                     "missing=" + wrongText + "\n"
