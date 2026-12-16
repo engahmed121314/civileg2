@@ -153,17 +153,15 @@ class ACIAdvancedColumn : ColumnDesign {
         }
 
         // ── Step 3: Reinforcement design ──
-        val reinforcementResult = if (short) {
-            designShortColumn(
-                fcPrime, fy, b, h, Ag, Pu, MxDesign, MyDesign,
-                isSpiral, clearCover, warnings, codeNotes
-            )
-        } else {
-            designShortColumn(
-                fcPrime, fy, b, h, Ag, Pu, MxDesign, MyDesign,
-                isSpiral, clearCover, warnings, codeNotes
-            )
-        }
+        // One sizing method for this code: the strain-compatibility biaxial contour the basic ACI column sizes with
+        // (ACIColumn.calculateReinforcement), on the moments above after slenderness. This used to size from
+        // max(axial area, Mu/(0.8 d fy)), a lever arm that is not an interaction and took the larger of two separately
+        // derived areas: at 400x400, fcu 30, fy 420, Pu 1500 kN, Mx 60 kN.m, My 200 kN.m it chose 1810 mm2 where the
+        // contour needs 7854, and the biaxial check below then called that section unsafe while this result called it
+        // safe. Passing fcu, not fcPrime: the base engine makes the cube-to-cylinder conversion itself (R3).
+        val reinforcementResult = baseDesign.calculateReinforcement(
+            fcu, fy, b, h, Pu, MxDesign, MyDesign, loadCombination
+        )
 
         // ── Step 4: Capacity calculations ──
         val As = reinforcementResult.astProvided
@@ -942,162 +940,6 @@ class ACIAdvancedColumn : ColumnDesign {
      * For Pu/(φAg) > 0.1×fc': compression controls, use axial formula.
      * For Pu/(φAg) ≤ 0.1×fc': use interaction diagram or approximate formula.
      */
-    private fun designShortColumn(
-        fcPrime: Double, fy: Double,
-        b: Double, h: Double, Ag: Double,
-        Pu: Double, Mx: Double, My: Double,
-        isSpiral: Boolean,
-        clearCover: Double,
-        warnings: MutableList<String>,
-        codeNotes: MutableList<String>
-    ): ReinforcementResult {
-        val phi = if (isSpiral) PHI_SPIRAL else PHI_TIED
-        val alpha = if (isSpiral) 0.85 else 0.80 // ACI 22.4.2.2 Pn,max limit
-        val Pu_N = Pu * 1000.0 // Convert to N
-
-        // Check if compression controls
-        val stressRatio = Pu_N / (phi * Ag)
-        val compressionThreshold = 0.1 * fcPrime
-
-        // Minimum and maximum reinforcement ratios per ACI 10.6.1.1
-        val rhoMin = 0.01
-        val rhoMax = 0.08
-        val AsMin = rhoMin * Ag
-        val AsMax = rhoMax * Ag
-
-        // Estimate required steel area
-        // ACI simplified: Pu = φ × [0.85×fc'×(Ag - Ast) + fy×Ast]
-        // Solving for Ast: Ast = (Pu/φ - 0.85×fc'×Ag) / (fy - 0.85×fc')
-        val numerator = Pu_N / (phi * alpha) - 0.85 * fcPrime * Ag
-        val denominator = fy - 0.85 * fcPrime
-        val AsRequired = if (abs(denominator) > 1.0) numerator / denominator else 0.0
-
-        // If there is significant moment, increase reinforcement
-        val Mu = sqrt(Mx * Mx + My * My) // Resultant moment (kN.m)
-        val Mu_Nmm = Mu * 1e6 // N·mm
-
-        // Approximate moment contribution to required steel
-        val d = h - clearCover - TIE_BAR_EXTRA
-        val leverArm = 0.8 * d // Approximate lever arm for column
-        val AsMoment = if (leverArm > 0 && fy > 0) Mu_Nmm / (leverArm * fy) else 0.0
-
-        // Total required steel: axial + moment contribution
-        var astRequired = max(AsRequired, AsMoment)
-        astRequired = astRequired.coerceIn(AsMin, AsMax)
-
-        if (AsRequired < AsMin) {
-            warnings.add("تم تطبيق نسبة التسليح الدنيا (1%) حسب ACI 10.6.1.1")
-            codeNotes.add("ACI 10.6.1.1: ρmin = 1% applied (governs)")
-        }
-
-        // Compression load ratio check
-        if (stressRatio > 0.1 * fcPrime) {
-            codeNotes.add(String.format("ACI 10.6.2: Compression controls (Pu/φAg = %.1f > 0.1fc' = %.1f)", 
-                stressRatio, 0.1 * fcPrime
-            ))
-        }
-
-        // Select bar diameter and number
-        var selectedBarDia = 16.0
-        var numberOfBars = 4
-        var astProvided = 0.0
-
-        // Find optimal bar combination
-        for (dia in ACI_BAR_DIAMETERS) {
-            val barArea = PI * dia * dia / 4.0
-            val n = ceil(astRequired / barArea).toInt().coerceIn(4, 16)
-
-            // Check if bars fit in the section (ACI 25.2)
-            val minSpacing = max(dia, 25.0)
-            val perimeter = 2.0 * (b + h) - 8.0 * clearCover // usable perimeter
-            val maxBarsBySpacing = (perimeter / (dia + minSpacing)).toInt()
-
-            if (n <= maxBarsBySpacing || n <= 12) {
-                val asProv = n * barArea
-                if (asProv >= astRequired && asProv <= AsMax) {
-                    selectedBarDia = dia
-                    numberOfBars = n
-                    astProvided = asProv
-                    break
-                }
-            }
-        }
-
-        if (astProvided < astRequired) {
-            // Fallback: use the smallest bars that work
-            for (dia in ACI_BAR_DIAMETERS) {
-                val barArea = PI * dia * dia / 4.0
-                val n = ceil(astRequired / barArea).toInt().coerceIn(4, 20)
-                val asProv = n * barArea
-                if (asProv >= astRequired && asProv <= AsMax) {
-                    selectedBarDia = dia
-                    numberOfBars = n
-                    astProvided = asProv
-                    break
-                }
-            }
-        }
-
-        astProvided = numberOfBars * PI * selectedBarDia * selectedBarDia / 4.0
-
-        // Design ties or spirals
-        val tiesDiameter = if (isSpiral) {
-            // Spiral tie: typically smaller than longitudinal bars
-            if (selectedBarDia <= 25.0) 10.0 else 12.0
-        } else {
-            // Tied column: ACI 25.7.2.2
-            if (selectedBarDia <= 32.0) 10.0 else 12.0
-        }
-
-        val tiesSpacing = if (isSpiral) {
-            // Spiral spacing is handled separately, put nominal value
-            val spiralResult = designSpiralReinforcement(fcPrime, fy, ColumnType.Rectangular(b, h), Ag, clearCover)
-            spiralResult.first
-        } else {
-            // ACI 25.7.2.1: min of 16db, 48dtie, min(b,h), 300mm
-            minOf(
-                16.0 * selectedBarDia,
-                48.0 * tiesDiameter,
-                min(b, h),
-                300.0
-            ).coerceIn(40.0, 300.0)
-        }
-
-        // Safety check: verify capacity
-        val capacity = calculateAxialCapacityWithPhi(fcPrime, fy, b, h, astProvided, Ag, isSpiral)
-        val utilizationRatio = if (capacity > 0) Pu / capacity else 2.0
-        val isSafe = utilizationRatio <= 1.0
-
-        // Check maximum spacing
-        if (tiesSpacing > 150.0) {
-            codeNotes.add(String.format("ACI 25.7.2.3: Tighter spacing may be needed near joints (so/2 ≤ %.0fmm)", tiesSpacing / 2))
-        }
-
-        val description = if (isSpiral) {
-            String.format("Spiral: %dØ%d + Spiral Ø%d @ %.0fmm", 
-                numberOfBars, selectedBarDia.toInt(), tiesDiameter.toInt(), tiesSpacing
-            )
-        } else {
-            String.format("%dØ%d, Ties Ø%d @ %.0fmm", 
-                numberOfBars, selectedBarDia.toInt(), tiesDiameter.toInt(), tiesSpacing
-            )
-        }
-
-        return ReinforcementResult(
-            astRequired = astRequired,
-            astProvided = astProvided,
-            barDiameter = selectedBarDia,
-            numberOfBars = numberOfBars,
-            tiesDiameter = tiesDiameter,
-            tiesSpacing = tiesSpacing,
-            isSafe = isSafe,
-            utilizationRatio = utilizationRatio,
-            warnings = warnings,
-            codeNotes = codeNotes,
-            spacing = tiesSpacing,
-            description = description
-        )
-    }
 
     // ═══════════════════════════════════════════════════════════════════
     // PUNCHING SHEAR  (ACI 318-22.6)
