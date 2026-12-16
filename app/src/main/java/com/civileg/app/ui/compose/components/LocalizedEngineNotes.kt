@@ -41,7 +41,7 @@ internal val noteRules: List<NoteRule> = listOf(
     NoteRule(Regex("""^(\d+)mm ties @ (\d+)mm c/c$"""), R.string.note_col_ties),
     NoteRule(Regex("""^Vu \(([\d.]+) kN\) ≤ (?:φ)?Vc → Concrete alone sufficient$"""), R.string.note_col_concrete_alone),
     NoteRule(Regex("""^Minimum reinforcement applied$"""), R.string.note_min_reinf_applied),
-    NoteRule(Regex("""^Provided steel ([\d.]+) mm2 exceeds the ([\d.]+)% limit(?: of (?:an interior|an edge|a corner) column)?: increase the section$"""), R.string.note_reinf_exceeds_max),
+    NoteRule(Regex("""^Provided steel ([\d.]+) mm2 exceeds the ([\d.]+)% limit(?: of [^:]+)?: increase the section$"""), R.string.note_reinf_exceeds_max),
     NoteRule(Regex("""^ECP 203 4-2-1-3 \(c\), Eq 4-12-a \(valid for e <= max\(0\.05t, 20 mm\)\)$"""), R.string.note_col_axial_ref),
     NoteRule(Regex("""^ECP 203 Sec\. 6-4-7 \(a\): .*$"""), R.string.note_col_rho_min_ref),
     NoteRule(Regex("""^ECP 203 Sec\. 6-4-7 \(b\): .*$"""), R.string.note_col_rho_max_ref),
