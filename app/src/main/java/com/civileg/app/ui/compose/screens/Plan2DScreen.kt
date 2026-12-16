@@ -207,7 +207,8 @@ fun Plan2DScreen(
                 onType = { viewModel.selectRoomType(it) },
                 onRemove = { viewModel.removeRoom(it) },
                 areaOf = { room -> state.roomAreaM2(room) },
-                offGrid = state.roomsOffGrid.size
+                offGrid = state.roomsOffGrid.size,
+                strandedIds = state.strandedRooms().map { it.second.id }.toSet()
             )
 
             val drawing = remember(state, table) {
@@ -347,7 +348,8 @@ private fun RoomEditor(
     onType: (RoomType) -> Unit,
     onRemove: (Int) -> Unit,
     areaOf: (Room) -> Double,
-    offGrid: Int
+    offGrid: Int,
+    strandedIds: Set<Int>
 ) {
     val areaFmt = stringResource(R.string.plan2d_room_area)
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -379,10 +381,20 @@ private fun RoomEditor(
             }
         }
         rooms.forEachIndexed { i, room ->
+            // A stranded room is named, not measured. Its corner is on a line the grid no longer has, so it has no
+            // area to print: a 0.00 m2 row for a room nobody could measure reads as a measured fact, and a count alone
+            // told him something was wrong without telling him which room. It keeps its own delete, so a room the
+            // drawing cannot show is not a room he is stuck with.
+            val stranded = room.id in strandedIds
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    String.format(areaFmt, i + 1, roomTypeLabel(room.type), areaOf(room)),
-                    style = MaterialTheme.typography.bodySmall
+                    if (stranded) {
+                        stringResource(R.string.plan2d_room_stranded, i + 1, roomTypeLabel(room.type))
+                    } else {
+                        String.format(areaFmt, i + 1, roomTypeLabel(room.type), areaOf(room))
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (stranded) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
                 )
                 TextButton(onClick = { onRemove(room.id) }) { Text(stringResource(R.string.plan2d_storey_remove)) }
             }
@@ -390,6 +402,11 @@ private fun RoomEditor(
         if (offGrid > 0) {
             Text(
                 stringResource(R.string.plan2d_rooms_off_grid, offGrid),
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall
+            )
+            Text(
+                stringResource(R.string.plan2d_rooms_off_grid_note),
                 color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodySmall
             )

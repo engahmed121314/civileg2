@@ -3167,6 +3167,8 @@
     <string name="plan2d_room_hint">Corners so far: %1$d</string>
     <string name="plan2d_room_area">Room %1$d, %2$s: %3$.2f m2</string>
     <string name="plan2d_rooms_off_grid">%1$d room(s) have a corner that is no longer on the grid, so they are not drawn and carry no area. Move the grid back or draw them again.</string>
+    <string name="plan2d_room_stranded">Room %1$d, %2$s: a corner is no longer on the grid, so it has no area and is not drawn</string>
+    <string name="plan2d_rooms_off_grid_note">Delete a stranded room below, or move the grid back to the line its corner was on.</string>
     <string name="plan2d_room_bedroom">Bedroom</string>
     <string name="plan2d_room_living">Living</string>
     <string name="plan2d_room_kitchen">Kitchen</string>

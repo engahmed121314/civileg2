@@ -1111,6 +1111,37 @@ class PageArtifactTest {
             }
         }
 
+        k.step("a stranded room is named") {
+            // The room drawn above sits on the first bay of a 2 by 2 grid. Retyping the grid one bay shorter strands its
+            // far corner on a line that no longer exists: the page must name that room, by its number and its type, and
+            // must not print an area for it. A count alone leaves him hunting for which room, and a 0.00 m2 row for a
+            // room nobody could measure reads as a measured fact.
+            k.setField("X spans (mm, comma separated)", "5000")
+            k.setField("Y spans (mm, comma separated)", "4000")
+            k.hideKeyboard()
+            k.tap(k.R_("plan2d_apply_grid"))
+            val dump = k.dump("12-stranded-room")
+            k.shot("12-stranded-room")
+            val res = rule.activity.resources
+            val strandedRow = res.getString(
+                R.string.plan2d_room_stranded,
+                1,
+                res.getString(R.string.plan2d_room_bathroom)
+            )
+            val zeroArea = String.format(res.getString(R.string.plan2d_room_area), 1, res.getString(R.string.plan2d_room_bathroom), 0.0)
+            val wrong = ArrayList<String>()
+            if (!dump.contains(strandedRow)) wrong.add("the stranded room is not named as \"" + strandedRow + "\"")
+            if (dump.contains(zeroArea)) wrong.add("the stranded room is printed with a measured zero area (\"" + zeroArea + "\")")
+            val wrongText = if (wrong.isEmpty()) "none" else wrong.joinToString(" | ")
+            k.write(
+                "12-stranded-room.txt",
+                "change=the grid retyped one bay shorter, so the room corner on line 2 no longer exists\n" +
+                    "expected_named_row=" + strandedRow + "\n" +
+                    "missing=" + wrongText + "\n"
+            )
+            wrong.forEach { k.failures += "STRANDED ROOM: " + it }
+        }
+
         k.step("no report control") {
             // The contract line for this page omits 02-report.pdf, and the excuse is the page's to prove. First the
             // form the tree already uses for an absence (BeamValidationUiTest.kt:103): the shared report label is not
