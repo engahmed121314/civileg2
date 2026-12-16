@@ -96,6 +96,8 @@ fun FlatSlabScreen(
     var adjacentSpanDiff by remember { mutableStateOf("") }
     var edgeBeamDepth by remember { mutableStateOf("") }
     var cantileverBeyond by remember { mutableStateOf("") }
+    // The three waiver answers above are folded away until asked for: the block is optional and the page is long.
+    var showWaiverInputs by remember { mutableStateOf(false) }
     var fcu by remember { mutableStateOf("30") }
     var fy by remember { mutableStateOf("400") }
     var liveLoad by remember { mutableStateOf("3.0") }
@@ -103,7 +105,7 @@ fun FlatSlabScreen(
     var clearCover by remember { mutableStateOf("25") }
     var showDropInputs by remember { mutableStateOf(false) }
     // An edited input makes the shown result stale: drop it so it cannot be read, exported or saved as the new case.
-    LaunchedEffect(panelType, designMethod, designCode, lx, ly, slabThickness, dropThickness, dropSizeX, dropSizeY, columnWidth, columnDepth, edgeOffset, adjacentSpanDiff, edgeBeamDepth, cantileverBeyond, fcu, fy, liveLoad, floorFinish, clearCover, showDropInputs) { viewModel.clearResult() }
+    LaunchedEffect(panelType, designMethod, designCode, lx, ly, slabThickness, dropThickness, dropSizeX, dropSizeY, columnWidth, columnDepth, edgeOffset, adjacentSpanDiff, edgeBeamDepth, cantileverBeyond, showWaiverInputs, fcu, fy, liveLoad, floorFinish, clearCover, showDropInputs) { viewModel.clearResult() }
 
     val result by viewModel.result.observeAsState()
     val isLoading by viewModel.isLoading.observeAsState(false)
@@ -268,7 +270,22 @@ item {
                 // 6-2-5-7-2: the waiver of the moment-transfer requirements is decided on these three answers, and
                 // only the ones the panel type can use are asked for. Blank refuses the waiver and says which
                 // condition was not answered; it is never read as a zero that satisfies the condition.
-                if (panelType == PanelType.INTERIOR) {
+                // Folded by default: the page already runs to sixteen screens of blocks, and this is an optional
+                // relaxation, not an input every design needs. A collapsed block leaves the page exactly as long as
+                // it was before the waiver existed, so the sample walks that capture this page still reach the card.
+                if (panelType != PanelType.CORNER) {
+                    item {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().minimumInteractiveComponentSize().toggleable(value = showWaiverInputs, role = Role.Switch, onValueChange = { showWaiverInputs = it }),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            AppText(stringResource(R.string.fs_waiver_toggle), fontWeight = FontWeight.Medium, fontSize = AppFontSize.Body)
+                            Switch(checked = showWaiverInputs, onCheckedChange = null)
+                        }
+                    }
+                }
+                if (showWaiverInputs && panelType == PanelType.INTERIOR) {
                     item {
                         PremiumInputField(
                             adjacentSpanDiff, stringResource(R.string.fs_adjacent_span_diff), { adjacentSpanDiff = it },
@@ -283,7 +300,7 @@ item {
                         )
                     }
                 }
-                if (panelType == PanelType.EDGE) {
+                if (showWaiverInputs && panelType == PanelType.EDGE) {
                     item {
                         PremiumInputField(
                             edgeBeamDepth, stringResource(R.string.fs_edge_beam_depth), { edgeBeamDepth = it },

@@ -810,6 +810,7 @@
     <string name="fs_edge_beam_depth">Edge beam depth (mm)</string>
     <string name="fs_cantilever_beyond">Cantilever beyond the column (mm)</string>
     <string name="fs_waiver_note">Edge panels: ECP 203 6-2-5-7-2(b) waives the moment-transfer requirements on either a rigid edge beam not less than three times the slab thickness, or a cantilever beyond the column not less than a quarter of the span. Fill one, or leave both empty and the waiver is not taken.</string>
+    <string name="fs_waiver_toggle">Moment-transfer waiver (6-2-5-7-2)</string>
     <string name="fs_design_button">Design Flat Slab</string>
     <string name="fs_load_summary">Load Summary</string>
     <string name="fs_dead_load">Dead Load</string>

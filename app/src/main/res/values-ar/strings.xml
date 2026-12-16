@@ -807,6 +807,7 @@
     <string name="fs_edge_beam_depth">عمق الكمرة الطرفية (مم)</string>
     <string name="fs_cantilever_beyond">الكانتليفر خارج العمود (مم)</string>
     <string name="fs_waiver_note">اللوح الطرفي: البند ‎6-2-5-7-2‎(ب) من الكود المصري 203 يستغني عن اشتراطات نقل العزوم السالبة بكمرة طرفية جاسئة لا يقل عمقها عن ثلاثة أمثال سمك البلاطة، أو بكانتليفر خارج العمود لا يقل عن ربع البحر. أدخل أحدهما، أو اتركهما فارغين فلا يُؤخذ الاستغناء.</string>
+    <string name="fs_waiver_toggle">الاستغناء عن نقل العزوم (‎6-2-5-7-2‎)</string>
     <string name="fs_design_button">تصميم بلاطة مسطحة</string>
     <string name="fs_load_summary">ملخص الأحمال</string>
     <string name="fs_dead_load">حمل ميت</string>
