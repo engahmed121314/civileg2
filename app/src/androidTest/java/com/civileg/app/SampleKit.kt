@@ -176,9 +176,11 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         if (awaitImeGone(3000)) return
         // Asking the window again loses the same race a second time: a recomposition that re-applies focus to a
         // text field puts the IME back a frame after it was hidden, which is what run 49715294386 photographed
-        // over the first dump of plan2d after this method had already given up. The last resort is the key the
-        // engineer presses: BACK goes to the IME while it is up and closes it without leaving the page, and it is
-        // only pressed while the IME window is visible, so it cannot pop the screen.
+        // over the first dump of plan2d after this method had already given up. The focused view this can reach is
+        // the Compose host, and the ui-test surface here exposes no clear-focus action for the field inside it, so
+        // the last resort is the key the engineer presses: BACK goes to the IME while it is up and closes it
+        // without leaving the page, and it is only pressed while the IME window is visible, so it cannot pop the
+        // screen.
         for (attempt in 0 until 2) {
             if (!imeVisible()) return
             runCatching { Espresso.pressBack() }
@@ -195,15 +197,6 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
                 (rule.activity.getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
                     .hideSoftInputFromWindow(view.windowToken, 0)
                 view.clearFocus()
-            }
-        }
-        // The activity's focused view is the Compose host, not the field inside it, so clearing focus there leaves the
-        // field still focused in the composition and free to bring the IME back on the next recomposition.
-        runCatching {
-            for (n in rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Focused))
-                .fetchSemanticsNodes()) {
-                if (n.config.getOrNull(SemanticsProperties.Focused) != true) continue
-                n.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.ClearFocus)?.action?.invoke()
             }
         }
         rule.waitForIdle()
