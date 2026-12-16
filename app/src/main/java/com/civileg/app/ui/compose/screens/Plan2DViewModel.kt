@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.civileg.app.db.Plan2DRepository
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
+import com.civileg.app.domain.entities.MaterialPrices
 import com.civileg.app.domain.plan2d.*
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
@@ -121,6 +122,12 @@ class Plan2DViewModel @Inject constructor(
     fun addColumnType(t: ColumnTypeDef) = update { it.copy(columnTypes = it.columnTypes.filterNot { x -> x.id == t.id } + t) }
 
     fun addFootingType(t: FootingTypeDef) = update { it.copy(footingTypes = it.footingTypes.filterNot { x -> x.id == t.id } + t) }
+
+    /**
+     * The unit rates he typed. They are his plan's, saved with it, and nothing prices without them: an empty rate
+     * is a line without a cost, not a rate the app supplies.
+     */
+    fun setPrices(prices: MaterialPrices) = update { it.copy(prices = prices) }
 
     /** Places the selected type on node (i, j), or removes the element of that kind already there. */
     fun tapNode(i: Int, j: Int) {
