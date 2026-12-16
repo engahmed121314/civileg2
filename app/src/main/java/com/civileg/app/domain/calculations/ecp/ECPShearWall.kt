@@ -398,6 +398,74 @@ class ECPShearWall : ShearWallDesign {
             }
         }
 
+        // ── 7c. Coupling beams between shear walls, 6-8-3-7 ─────────────────────────────────────────────────
+        // Printed 6-93 (scan PDF 286) items (أ) and (ب), printed 6-94 (scan PDF 287) items (ج) to (هـ). The clause
+        // is banded on the clear span over the overall depth: at or above 4 the beam follows 6-8-2-3-1, at or below
+        // 2 it is reinforced with two intersecting diagonal groups symmetric about midspan, and between the two
+        // either is allowed. Its shear is capped by Eq 6-66, qu = 2 Asd fy sin(alpha) / (b d gamma_s) not above
+        // 0.7 sqrt(fcu / gamma_c), and the demand that cap is compared with comes from the frame analysis, which this
+        // page does not perform: the entered shear is the engineer's value, named as such.
+        val cbLn = input.couplingBeamClearSpan
+        val cbH = input.couplingBeamHeight
+        if (input.wallType != WallType.ORDINARY && cbLn > 0.0 && cbH > 0.0) {
+            val lnOverH = cbLn / cbH
+            when {
+                lnOverH >= 4.0 -> codeNotes.add(
+                    "Coupling beam (6-8-3-7 أ): Ln/h = %.2f, at or above 4, so the beam follows the frame-beam " +
+                        "conditions of 6-8-2-3-1.".format(lnOverH))
+                lnOverH <= 2.0 -> codeNotes.add(
+                    "Coupling beam (6-8-3-7 ب): Ln/h = %.2f, at or below 2, so it is reinforced with two " +
+                        "intersecting groups of diagonal bars symmetric about midspan (Fig 6-44).".format(lnOverH))
+                else -> codeNotes.add(
+                    "Coupling beam (6-8-3-7 ج): Ln/h = %.2f, between 2 and 4, so either the 6-8-2-3-1 conditions " +
+                        "or the two diagonal groups of Fig 6-44 apply.".format(lnOverH))
+            }
+            val cbB = input.couplingBeamLength
+            val cbD = input.couplingBeamEffectiveDepth
+            val nDiag = input.couplingDiagonalBarCount
+            val dDiag = input.couplingDiagonalBarDiameter
+            val alphaDeg = input.couplingDiagonalAngleDeg
+            if (nDiag != null && dDiag != null && dDiag > 0.0) {
+                // 6-8-3-7 (د): each diagonal group holds at least four bars.
+                safetyChecks.add(ShearWallSafetyCheck(
+                    "Diagonal bars per group (6-8-3-7 د)", nDiag.toDouble(), 4.0, "bars",
+                    nDiag >= 4, direction = CheckDirection.MINIMUM))
+            }
+            if (cbB > 0.0 && cbD != null && cbD > 0.0 && nDiag != null && dDiag != null && alphaDeg != null) {
+                val asd = nDiag * PI * dDiag * dDiag / 4.0
+                val qu = 2.0 * asd * input.fy * sin(Math.toRadians(alphaDeg)) / (cbB * cbD * GAMMA_S)
+                val quCap = 0.7 * sqrt(input.fcu / GAMMA_C)
+                safetyChecks.add(ShearWallSafetyCheck(
+                    "Coupling beam qu vs 0.7 sqrt(fcu/gamma_c) (Eq 6-66)", qu, quCap, "N/mm2",
+                    qu <= quCap, direction = CheckDirection.CAPACITY))
+                val vCapKn = quCap * cbB * cbD / 1000.0
+                val demand = input.couplingBeamShear
+                if (demand == null) {
+                    // A blank demand is a refusal that names the input, not a zero that passes.
+                    unassessed.add(
+                        "Coupling beam shear demand (6-8-3-7 هـ): the shear on the beam was not entered, so the " +
+                            "capacity of Eq 6-66 has nothing to be compared with. The demand comes from the frame " +
+                            "analysis, which this page does not perform.")
+                } else {
+                    safetyChecks.add(ShearWallSafetyCheck(
+                        "Coupling beam shear vs Eq 6-66 capacity", demand, vCapKn, "kN",
+                        demand <= vCapKn, direction = CheckDirection.CAPACITY))
+                    codeNotes.add(
+                        "Coupling beam shear (6-8-3-7 هـ): the demand %.0f kN is the value entered by the engineer, " +
+                            "not one this app derived; Eq 6-66 capacity = %.0f kN.".format(demand, vCapKn))
+                }
+            } else {
+                unassessed.add(
+                    "Coupling beam (6-8-3-7 هـ): the beam width, its effective depth, the diagonal bar count and " +
+                        "diameter or the diagonal angle is not entered, so Eq 6-66 is not assessed.")
+            }
+            // (د) also requires the diagonal groups to be tied per 6-8-2-3-2 and anchored in the wall by at least
+            // Ld. Neither is a number this page computes, and neither is claimed here.
+            codeNotes.add(
+                "Coupling beam detailing (6-8-3-7 د): the diagonal groups are tied to 6-8-2-3-2 and anchored in " +
+                    "the wall by at least the development length Ld; this page does not compute or schedule either.")
+        }
+
         // ── 8. Quantities per story ────────────────────────────────
         val concreteVolPerStory = Lw * bw * input.wallHeight / 1e9  // m³
         val vertBarsCount = vertRebar.bars.toDouble()
@@ -782,10 +850,11 @@ class ECPShearWall : ShearWallDesign {
     // 5. COUPLING BEAM DESIGN
     // ══════════════════════════════════════════════════════════════════
 
-    // Coupling beams (ECP 203-2025 6-8-7): no sourced rule is implemented, so the function
-    // returns null and the coupled-wall case is reported in the unassessed list. The former
-    // body (0.15 diagonal trigger, 30% shear redistribution, transverse spacing rule) was
-    // unsourced and is deleted rather than kept behind a null.
+    // Coupling beams: 6-8-3-7's own checks are reported as rows in designWall (the Ln/h band, the diagonal-bar
+    // minimum, Eq 6-66's stress cap and the entered demand against its capacity), because none of them sizes a
+    // beam. This function still returns no beam design: the bar schedule and the transverse steel the former body
+    // invented (0.15 diagonal trigger, 30% shear redistribution, a transverse spacing rule) were unsourced and are
+    // not reinstated here.
     override fun designCouplingBeam(input: ShearWallInput): CouplingBeamResult? = null
 
     // ══════════════════════════════════════════════════════════════════
