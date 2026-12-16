@@ -133,7 +133,10 @@ class Plan2DRoomTest {
             .addRoom(RoomType.BEDROOM, rect(RoomNode(0, 0), RoomNode(1, 1)))
             .addRoom(RoomType.BATHROOM, rect(RoomNode(1, 1), RoomNode(2, 2)))
         // The engineer retypes the grid one bay shorter: the bathroom corner on line 2 is gone, the bedroom stays.
-        val smaller = s.copy(grid = GridSpec(listOf(5000.0, 5000.0), listOf(4000.0, 4000.0)))
+        // It has to be a grid the plan is not already on: copying the plan's own two-bay grid back onto it shrinks
+        // nothing, and a test that shrinks nothing asserts about a plan it never changed.
+        val smaller = s.copy(grid = GridSpec(listOf(5000.0), listOf(4000.0, 4000.0)))
+        assertNotEquals(s.grid.xSpansMm.size, smaller.grid.xSpansMm.size)
 
         val stranded = smaller.strandedRooms()
 
