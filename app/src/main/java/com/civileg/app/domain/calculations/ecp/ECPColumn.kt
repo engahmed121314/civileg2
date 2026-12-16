@@ -81,7 +81,14 @@ class ECPColumn : ColumnDesign {
         momentX: Double,
         momentY: Double,
         loadCombination: LoadCombination,
-        circular: Boolean
+        circular: Boolean,
+        /**
+         * Where the column sits. It sets the maximum longitudinal steel the design is sized against: 4% of Ag for an
+         * interior column, 5% at an edge and 6% at a corner (EcpColumnRules.maxSteelRatio). Defaulting it keeps every
+         * caller that has not asked the engineer for a position on the interior rule, and the verdict below names the
+         * position it used, so a limit is never applied without being printed.
+         */
+        position: EcpColumnRules.Position = EcpColumnRules.Position.MIDDLE
     ): ReinforcementResult {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -130,7 +137,9 @@ class ECPColumn : ColumnDesign {
         // Table 4-1 stress block 0.67 fcu/gc over a = 0.8 c, eps_cu 0.003, steel stress fy/gs), at the
         // design moment Pu x max(e, e_min). The previous moment factor 1 + Mu/(Pu 0.1 h) had no source.
         val minSteel = getMinReinforcementRatio() * Ag
-        val maxSteel = getMaxReinforcementRatio() * Ag
+        // The ceiling is the position's, not the interior column's for every column: a corner column may hold 6% of Ag,
+        // and sizing it against 4% reported a legal section as one to enlarge.
+        val maxSteel = EcpColumnRules.maxSteelRatio(position) * Ag
         // bending dimension t is the depth of the diagram, the other side is the width
         val diagramDepth = bendDim
         val diagramWidth = if (bendDim == depth) width else depth
@@ -244,7 +253,7 @@ class ECPColumn : ColumnDesign {
             failReasons += "FAIL: no bar diameter from 12 to 25 mm gives the required steel within the bar-count limit (70 mm clear on the perimeter of ${"%.0f".format(width)} x ${"%.0f".format(depth)} mm). Increase the section."
         }
         if (!pmFound) {
-            failReasons += "Section cannot carry Pu=${"%.0f".format(axialLoad)} kN with M=${"%.1f".format(designMomentKnm)} kN.m within the ${"%.1f".format(getMaxReinforcementRatio() * 100)}% steel limit: increase the section"
+            failReasons += "Section cannot carry Pu=${"%.0f".format(axialLoad)} kN with M=${"%.1f".format(designMomentKnm)} kN.m within the ${"%.1f".format(EcpColumnRules.maxSteelRatio(position) * 100)}% steel limit of ${EcpColumnRules.positionLabel(position)}: increase the section"
         } else if (!pmSafe) {
             // A refused diagram check prints no ratio: the 2.0 marker means there was no capacity at this Pu to divide by.
             failReasons += if (momentUtilization == 2.0) {
@@ -259,7 +268,7 @@ class ECPColumn : ColumnDesign {
             failReasons += "Axial demand Pu=${"%.0f".format(axialLoad)} kN exceeds the axial capacity ${"%.0f".format(capacity)} kN (utilisation ${"%.3f".format(axialUtilization)}): increase the section"
         }
         if (astProvided > maxSteel + 1e-9) {
-            failReasons += "Provided steel ${"%.0f".format(astProvided)} mm2 exceeds the ${"%.1f".format(getMaxReinforcementRatio() * 100)}% limit: increase the section"
+            failReasons += "Provided steel ${"%.0f".format(astProvided)} mm2 exceeds the ${"%.1f".format(EcpColumnRules.maxSteelRatio(position) * 100)}% limit of ${EcpColumnRules.positionLabel(position)}: increase the section"
         }
         failReasons.forEach { warnEn(warn, it) }
 
