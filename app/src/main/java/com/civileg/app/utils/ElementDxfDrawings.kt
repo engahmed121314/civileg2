@@ -72,7 +72,7 @@ object ElementDxfDrawings {
             title,
             widthMm,
             depthMm,
-            "STIRRUPS Ø${fmt(stirrupDiaMm)} @ ${fmt(stirrupSpacingMm)} mm",
+            "STIRRUPS " + SheetBarCallout.spacingText(0, stirrupDiaMm, stirrupSpacingMm),
             "MAIN ${mainBarCount}Ø${fmt(mainBarDiaMm)}"
         )
     }
@@ -165,8 +165,8 @@ object ElementDxfDrawings {
         }
         ex.addLine2D(zone, elevY - 120.0, zone, elevY - 40.0, "TEXT")
         ex.addLine2D(spanMm - zone, elevY - 120.0, spanMm - zone, elevY - 40.0, "TEXT")
-        ex.addText(zone * 0.25, elevY - 200.0, "@ ${fmt(sSup)}", maxOf(r * 0.7, spanMm / 110.0), "TEXT")
-        ex.addText(spanMm * 0.45, elevY - 200.0, "@ ${fmt(sMid)}", maxOf(r * 0.7, spanMm / 110.0), "TEXT")
+        ex.addText(zone * 0.25, elevY - 200.0, "${fmt(sSup)} mm C/C", maxOf(r * 0.7, spanMm / 110.0), "TEXT")
+        ex.addText(spanMm * 0.45, elevY - 200.0, "${fmt(sMid)} mm C/C", maxOf(r * 0.7, spanMm / 110.0), "TEXT")
         ex.addDimensionH(0.0, spanMm, elevY - 420.0, fmt(spanMm), offset = 100.0)
         // Supports of the selected case, under the elevation ends (the Compose drawing on the page draws
         // the same set): pin + roller for the hinged cases, a fixed wall at each fixed end, the wall on
@@ -208,7 +208,7 @@ object ElementDxfDrawings {
             var ly = elevY - 700.0
             ex.addText(0.0, ly, "1 BOTTOM ${(bottomCount - bentN).coerceAtLeast(0)}\u00D8${fmt(bottomDiaMm)} FULL LENGTH" + (if (bentN > 0) " (+${bentN} BENT UP, MARK 5)" else ""), lh, "TEXT"); ly -= lh * 1.8
             if (topCount > 0 && topDiaMm > 0.0) { ex.addText(0.0, ly, "2 TOP ${topCount}\u00D8${fmt(topDiaMm)} FULL LENGTH", lh, "TEXT"); ly -= lh * 1.8 }
-            val stirTxt = (if (kotlin.math.abs(sSup - sMid) < 1e-6) "@ ${fmt(sMid)}" else "@ ${fmt(sSup)} SUPPORT ZONE, @ ${fmt(sMid)} MID-SPAN") +
+            val stirTxt = (if (kotlin.math.abs(sSup - sMid) < 1e-6) "${fmt(sMid)} mm C/C" else "${fmt(sSup)} SUPPORT ZONE, ${fmt(sMid)} MID-SPAN C/C") +
                 (if (stirrupSpacingNominal) " (NOMINAL MINIMUM DETAILING, NOT A DESIGNED SPACING)" else "")
             ex.addText(0.0, ly, "3 STIRRUP \u00D8${fmt(stirrupDiaMm)} $stirTxt" + (if (stirrupLegs > 2) " ($stirrupLegs LEGS)" else ""), lh, "TEXT")
             if (bent != null) { ly -= lh * 1.8; ex.addText(0.0, ly, "MARK 5 - BENT-UP ${bentN}\u00D8${fmt(bent.barDiaMm)} AT ${fmt(bent.angleDeg)} DEG, MID-DEPTH CROSSING ${bent.bentBars.joinToString(", ") { fmt(it.midDepthMm) }} mm FROM THE SUPPORT AXIS (CODE RULES, STIRRUPS NOT REDUCED)", lh, "TEXT") }
@@ -283,7 +283,7 @@ object ElementDxfDrawings {
             leg("1 BOTTOM ${shownBottom}\u00D8${fmt(bottomDiaMm)}")
             if (atSupportBent) leg("MARK 5 - BENT-UP ${bentN}\u00D8${fmt(bent!!.barDiaMm)} ON TOP HERE")
             if (topCount > 0 && topDiaMm > 0.0) leg("2 TOP ${topCount}\u00D8${fmt(topDiaMm)}")
-            leg("3 STIRRUP \u00D8${fmt(stirrupDiaMm)} @ ${fmt(shownSpacing)}" + (if (stirrupLegs > 2) " ($stirrupLegs LEGS)" else ""))
+            leg("3 STIRRUP " + SheetBarCallout.spacingText(0, stirrupDiaMm, shownSpacing) + (if (stirrupLegs > 2) " ($stirrupLegs LEGS)" else ""))
             when (sectionCut) {
                 BeamSectionCut.SUPPORT -> leg("ZONE: 0 TO ${fmt(zone)} AND ${fmt(spanMm - zone)} TO ${fmt(spanMm)} mm")
                 BeamSectionCut.MID -> leg("ZONE: ${fmt(zone)} TO ${fmt(spanMm - zone)} mm")
@@ -381,7 +381,7 @@ object ElementDxfDrawings {
         val sheetH = allElevY + depthMm + 300.0
         if (part == BeamSheetPart.ALL || part == BeamSheetPart.REBAR) barShapesPanel(ex, panelLeft, sheetH, panelW, sheetH, shapes, "BAR SHAPES")
         val termNotes = ArrayList<String>()
-        if (stirrupSpacingNominal) termNotes += "Stirrup spacing \u00D8${fmt(stirrupDiaMm)} @ ${fmt(sMid)} mm is nominal minimum detailing: the shear demand does not exceed the concrete capacity the code allows without stirrups, so no stirrup was sized for shear and the spacing printed is the code maximum for the minimum detailing, not a spacing the design governed."
+        if (stirrupSpacingNominal) termNotes += "Stirrup spacing \u00D8${fmt(stirrupDiaMm)} at ${fmt(sMid)} mm centres is nominal minimum detailing: the shear demand does not exceed the concrete capacity the code allows without stirrups, so no stirrup was sized for shear and the spacing printed is the code maximum for the minimum detailing, not a spacing the design governed."
         if (stirrupLegs > 4) termNotes += "Stirrups: four branches where the web width is 400 mm or more, or where the width exceeds the depth, with the spacing between branches not more than 250 mm (ECP 203 4-2-2-1-6(b)). $stirrupLegs branches here: the extra branches are the app holding the 250 mm bound, not a number the clause prints. Where the overall depth is not supplied, the width-against-depth trigger is evaluated on the effective depth, which is smaller, so it can ask for four branches where the clause would not; the result card says which depth was used. Where hoops are not required, stirrups with seismic hooks at both ends are spaced at not more than d/2 throughout the beam (SBC 304 18.6.4.6)."
         termNotes += "Bar termination: all ${bottomCount} bottom bars run the full length into the supports, more than the one third (simple support) or one fourth (other support) of the positive bars that must enter the support at least 150 mm, SBC 304-CR-2018 9.7.3.8.1-2: OK"
         termNotes += "Anchorage at the support face: required development length NOT COMPUTED on this sheet (the design code is not known here and the concrete input is cube strength fcu" + (if (fcuMpa > 0.0) " = ${fmt(fcuMpa)} MPa" else "") + "); the support must provide the code development length"
@@ -439,9 +439,17 @@ object ElementDxfDrawings {
     ): DxfDrawable = DxfDrawable { ex ->
         val drawElev = part == 0 || part == 1
         val drawSec = part == 0 || part == 2
-        require(widthMm > 0 && depthMm > 0 && heightMm > 0 && barCount >= 4 && barDiaMm > 0 && tieDiaMm > 0)
+        // The tie spacing is required, not floored. A column's ties are mandatory detailing, so a result that carries no
+        // tie spacing is not a design this sheet can draw: the floor that used to stand here printed "17Ø10 @ 50" in the
+        // callout and put a 50 mm pitch in the schedule, a spacing nothing designed. Removing it alone would be worse -
+        // the tie walk below steps by sT, so a zero spacing hangs it, and the per-metre line divides by sT - so the
+        // input is refused here instead, beside the tie diameter that is refused for the same reason.
+        require(
+            widthMm > 0 && depthMm > 0 && heightMm > 0 && barCount >= 4 && barDiaMm > 0 && tieDiaMm > 0 &&
+                tieSpacingMm > 0
+        ) { "the column sheet needs a tie spacing: a result with none has no ties to draw or schedule" }
         val r = (widthMm / 5.0).coerceIn(60.0, 120.0)
-        val sT = tieSpacingMm.coerceAtLeast(50.0)
+        val sT = tieSpacingMm
         val f = 3.0
         val lap = if (fyMpa > 0.0) Detailing.lsc(barDiaMm, fyMpa) else 0.0
         val hook = 12.0 * barDiaMm
@@ -546,7 +554,7 @@ object ElementDxfDrawings {
             var ly = -760.0
             ex.addText(secX, ly, "MARKS", lt, "TEXT"); ly -= lt * 1.8
             ex.addText(secX, ly, "1  MAIN BARS ${barCount}\u00D8${fmt(barDiaMm)}", lt, "TEXT"); ly -= lt * 1.8
-            ex.addText(secX, ly, "2  TIE \u00D8${fmt(tieDiaMm)} @ ${fmt(sT)} mm, 135 deg hooks", lt, "TEXT"); ly -= lt * 1.8
+            ex.addText(secX, ly, "2  TIE " + SheetBarCallout.spacingText(0, tieDiaMm, sT) + ", 135 deg hooks", lt, "TEXT"); ly -= lt * 1.8
             if (nCrossSets > 0) ex.addText(secX, ly, if (useDiamond) "3  INNER CLOSED STIRRUP \u00D8${fmt(tieDiaMm)}" else "3  CROSSTIE \u00D8${fmt(tieDiaMm)}", lt, "TEXT")
         }
         // Shapes and schedule
@@ -629,10 +637,14 @@ object ElementDxfDrawings {
         val ins = coverMm + stirrupDiaMm
         ex.hLine(ins, depthMm - ins, spanMm - ins, "REBAR")
         ex.hLine(ins, ins, spanMm - ins, "REBAR")
-        var s = coverMm
-        while (s <= spanMm - coverMm) {
-            ex.vLine(s, coverMm, depthMm - coverMm, "STIRRUPS")
-            s += stirrupSpacingMm.coerceAtLeast(50.0)
+        // No floor: a result that holds no stirrups carries a spacing of 0.0, and a 50 mm pitch here would be a
+        // layout nothing designed. The elevation draws its outline and leaves the stirrups out.
+        if (stirrupSpacingMm > 0.0) {
+            var s = coverMm
+            while (s <= spanMm - coverMm) {
+                ex.vLine(s, coverMm, depthMm - coverMm, "STIRRUPS")
+                s += stirrupSpacingMm
+            }
         }
         ex.notes(title, spanMm, depthMm, "SPAN ${fmt(spanMm)} mm", "MAIN Ø${fmt(mainBarDiaMm)}")
     }
@@ -738,18 +750,22 @@ object ElementDxfDrawings {
         ex.rect(0.0, 0.0, spanMm, thicknessMm, "SLABS")
         val botY = coverMm + mainBarDiaMm / 2.0
         val topY = thicknessMm - coverMm - temperatureBarDiaMm / 2.0
-        var x = coverMm
-        while (x <= spanMm - coverMm) {
-            ex.rebar(x, botY, mainBarDiaMm)
-            if (temperatureBarDiaMm > 0.0) ex.rebar(x, topY, temperatureBarDiaMm)
-            x += mainSpacingMm.coerceAtLeast(50.0)
+        // No floor: a spacing of 0.0 means the result holds no main bars, and a 50 mm pitch would be a layout nobody
+        // designed. The note below states the same absence.
+        if (mainSpacingMm > 0.0) {
+            var x = coverMm
+            while (x <= spanMm - coverMm) {
+                ex.rebar(x, botY, mainBarDiaMm)
+                if (temperatureBarDiaMm > 0.0) ex.rebar(x, topY, temperatureBarDiaMm)
+                x += mainSpacingMm
+            }
         }
         dimensionOutline(ex, spanMm, thicknessMm)
         ex.notes(
             title,
             spanMm,
             thicknessMm,
-            "MAIN Ø${fmt(mainBarDiaMm)} @ ${fmt(mainSpacingMm)} mm",
+            "MAIN " + SheetBarCallout.spacingText(SheetBarCallout.runCount(spanMm, coverMm, mainSpacingMm), mainBarDiaMm, mainSpacingMm),
             "T=${fmt(thicknessMm)} mm",
             summaryLines
         )
@@ -959,11 +975,16 @@ object ElementDxfDrawings {
             val cx = (widthMm - columnWidthMm) / 2.0
             ex.rect(cx, thicknessMm, columnWidthMm, columnStubHeightMm, "COLUMNS")
         }
-        val barY = coverMm + barDiaMm / 2.0
-        var x = coverMm
-        while (x <= widthMm - coverMm) {
-            ex.rebar(x, barY, barDiaMm)
-            x += barSpacingMm.coerceAtLeast(50.0)
+        // A result that holds no bottom bars arrives with a spacing of 0.0, and the old line floored it at 50 mm and
+        // drew a layout nobody designed. Zero bars is a design state the sheet states; it is not a spacing to invent.
+        val hasBottomBars = barDiaMm > 0.0 && barSpacingMm > 0.0
+        if (hasBottomBars) {
+            val barY = coverMm + barDiaMm / 2.0
+            var x = coverMm
+            while (x <= widthMm - coverMm) {
+                ex.rebar(x, barY, barDiaMm)
+                x += barSpacingMm
+            }
         }
         dimensionOutline(ex, widthMm, thicknessMm + columnStubHeightMm)
         // When the pressure diagram is drawn, reserve the room it takes so the notes and the
@@ -976,7 +997,8 @@ object ElementDxfDrawings {
             title,
             widthMm,
             thicknessMm + columnStubHeightMm,
-            "BOTTOM Ø${fmt(barDiaMm)} @ ${fmt(barSpacingMm)} mm",
+            if (hasBottomBars) "BOTTOM " + SheetBarCallout.spacingText(SheetBarCallout.runCount(widthMm, coverMm, barSpacingMm), barDiaMm, barSpacingMm)
+            else "BOTTOM: NOT DESIGNED (NO BOTTOM BARS IN THE RESULT)",
             "T=${fmt(thicknessMm)} mm"
         )
     }
@@ -1165,7 +1187,7 @@ object ElementDxfDrawings {
             }
             val ly = thicknessMm + stub + 1100.0
             ex.addText(0.0, ly, if (dowelsOk) "DOWELS: ${cdat.barCount} Ø${fmt(cdat.barDiaMm)} (FROM COLUMN DATA)" else "DOWELS: NOT DEFINED (NO COLUMN BAR DATA)", r * 0.7, "TEXT")
-            ex.addText(0.0, ly - 100.0, if (tiesOk) "TIES: Ø${fmt(cdat.tieDiaMm)} @ ${fmt(cdat.tieSpacingMm)} THROUGH THE FOOTING DEPTH" else "TIES: NOT DEFINED (NO COLUMN TIE DATA)", r * 0.7, "TEXT")
+            ex.addText(0.0, ly - 100.0, if (tiesOk) "TIES: " + SheetBarCallout.spacingText(0, cdat.tieDiaMm, cdat.tieSpacingMm) + " THROUGH THE FOOTING DEPTH" else "TIES: NOT DEFINED (NO COLUMN TIE DATA)", r * 0.7, "TEXT")
             ex.addText(0.0, ly - 200.0, if (cdat.heightDefined) "COLUMN HEIGHT Hc = ${fmt(cdat.columnHeightMm)} (STUB SHOWN BROKEN)" else "COLUMN HEIGHT: NOT DEFINED", r * 0.7, "TEXT")
             if (dowelsOk && lapMm == null) ex.addText(0.0, ly - 300.0, "DOWEL LAP: NOT DEFINED (" + (if (code == "ECP") "NO ECP LAP VALUE CITED" else "SBC 25.5.5.1(a) COVERS fy <= 420 MPa") + ")", r * 0.7, "TEXT")
             if (cdat.heightDefined) {
@@ -1245,8 +1267,10 @@ object ElementDxfDrawings {
             }
         }
         // Bar count and spacing per mark beside the plan, taken from the same values that cut the bars.
-        ex.addText(widthMm + 550.0, planY + lengthMm * 0.5, "1: $nW Ø${fmt(barDiaMm)}@${fmt(sp)}", r * 0.7, "TEXT")
-        ex.addText(widthMm + 550.0, planY + lengthMm * 0.5 - r * 1.2, "2: $nL Ø${fmt(barDiaMm)}@${fmt(sp)}", r * 0.7, "TEXT")
+        ex.addText(widthMm + 550.0, planY + lengthMm * 0.5, "1:", r * 0.7, "TEXT")
+            ex.addText(widthMm + 550.0 + r * 1.4, planY + lengthMm * 0.5, SheetBarCallout.of(nW, barDiaMm, sp), r * 0.7, "TEXT")
+        ex.addText(widthMm + 550.0, planY + lengthMm * 0.5 - r * 1.2, "2:", r * 0.7, "TEXT")
+            ex.addText(widthMm + 550.0 + r * 1.4, planY + lengthMm * 0.5 - r * 1.2, SheetBarCallout.of(nL, barDiaMm, sp), r * 0.7, "TEXT")
         callout(ex, "1", -r * 2.6, yb + r * 0.5, coverMm, yb, r)
         // The mark 2 balloon sits at 4.6r, not 2.6r: at 2.6r it landed on the section thickness dimension text
         // (a "500" under a "2" balloon on a 2000 mm footing), which reads as a dimension. 4.6r clears the
@@ -1324,7 +1348,7 @@ object ElementDxfDrawings {
         } else {
             anchorNotes += "Column dowels: NOT DEFINED (no column bar data entered). Not drawn."
         }
-        anchorNotes += if (tiesOk) "Column ties Ø${fmt(cdat.tieDiaMm)} @ ${fmt(cdat.tieSpacingMm)} mm continue through the footing depth down to the dowel foot (spacing from the column data)" else "Column ties in the footing: NOT DEFINED (no tie data entered). Not drawn."
+        anchorNotes += if (tiesOk) "Column ties Ø${fmt(cdat.tieDiaMm)} at ${fmt(cdat.tieSpacingMm)} mm centres continue through the footing depth down to the dowel foot (spacing from the column data)" else "Column ties in the footing: NOT DEFINED (no tie data entered). Not drawn."
         anchorNotes += if (cdat.heightDefined) "Column height Hc = ${fmt(cdat.columnHeightMm)} mm (stub on the sheet is drawn broken, not to scale)" else "Column height: NOT DEFINED"
         // ══════════════════════════════════════════════════════════
         //  DETAIL BAND: COLUMN SECTION, DOWEL, EXCAVATION
@@ -1389,7 +1413,7 @@ object ElementDxfDrawings {
                 }
                 var ty = cy - 300.0
                 ty = block(bx, ty, if (dowelsOk) "MAIN BARS: ${cdat.barCount} Ø${fmt(cdat.barDiaMm)}" else "MAIN BARS: NOT DEFINED (NO COLUMN BAR DATA)")
-                ty = block(bx, ty - 80.0, if (tiesOk) "TIES: Ø${fmt(cdat.tieDiaMm)} @ ${fmt(cdat.tieSpacingMm)}" else "TIES: NOT DEFINED (NO COLUMN TIE DATA)")
+                ty = block(bx, ty - 80.0, if (tiesOk) "TIES: " + SheetBarCallout.spacingText(0, cdat.tieDiaMm, cdat.tieSpacingMm) else "TIES: NOT DEFINED (NO COLUMN TIE DATA)")
                 block(bx, ty - 80.0, "CLEAR COVER: NOT DEFINED (THE FOOTING CALC DOES NOT DESIGN THE COLUMN)")
             }
 
@@ -1499,23 +1523,28 @@ object ElementDxfDrawings {
     ): DxfDrawable = DxfDrawable { ex ->
         ex.sheetFrame(widthMm, heightMm)
         ex.rect(0.0, 0.0, widthMm, heightMm, "WALLS")
-        var x = coverMm
-        while (x <= widthMm - coverMm) {
-            ex.vLine(x, coverMm, heightMm - coverMm, "REBAR")
-            x += verticalSpacingMm.coerceAtLeast(50.0)
+        // No floors: a run whose spacing is 0.0 holds no bars, and a 50 mm pitch would be a layout nothing designed.
+        if (verticalSpacingMm > 0.0) {
+            var x = coverMm
+            while (x <= widthMm - coverMm) {
+                ex.vLine(x, coverMm, heightMm - coverMm, "REBAR")
+                x += verticalSpacingMm
+            }
         }
-        var y = coverMm
-        while (y <= heightMm - coverMm) {
-            ex.hLine(coverMm, y, widthMm - coverMm, "STIRRUPS")
-            y += horizontalSpacingMm.coerceAtLeast(50.0)
+        if (horizontalSpacingMm > 0.0) {
+            var y = coverMm
+            while (y <= heightMm - coverMm) {
+                ex.hLine(coverMm, y, widthMm - coverMm, "STIRRUPS")
+                y += horizontalSpacingMm
+            }
         }
         dimensionOutline(ex, widthMm, heightMm)
         ex.notes(
             title,
             widthMm,
             heightMm,
-            "VERT Ø${fmt(verticalBarDiaMm)} @ ${fmt(verticalSpacingMm)}",
-            "HORZ Ø${fmt(horizontalBarDiaMm)} @ ${fmt(horizontalSpacingMm)}",
+            "VERT " + SheetBarCallout.spacingText(SheetBarCallout.runCount(widthMm, coverMm, verticalSpacingMm), verticalBarDiaMm, verticalSpacingMm),
+            "HORZ " + SheetBarCallout.spacingText(SheetBarCallout.runCount(heightMm, coverMm, horizontalSpacingMm), horizontalBarDiaMm, horizontalSpacingMm),
             (if (thicknessMm > 0.0) listOf("WALL THICKNESS ${fmt(thicknessMm)} mm") else emptyList()) + summaryLines
         )
     }
@@ -1594,9 +1623,11 @@ object ElementDxfDrawings {
             val y = coverMm + barDiaMm + transDiaMm / 2.0
             val step = if (transCount > 1) (lengthMm - 2 * coverMm) / (transCount - 1) else 0.0
             for (i in 0 until transCount) ex.rebar(if (transCount > 1) coverMm + i * step else lengthMm / 2.0, y, transDiaMm)
-        } else if (!hasCounts) {
+        } else if (!hasCounts && barSpacingMm > 0.0) {
+            // The floor is gone: with no count and a spacing of 0.0 there is no run to draw, and a 50 mm pitch would
+            // be a layout nothing designed.
             var x = coverMm
-            while (x <= lengthMm - coverMm) { ex.rebar(x, barY, barDiaMm); x += barSpacingMm.coerceAtLeast(50.0) }
+            while (x <= lengthMm - coverMm) { ex.rebar(x, barY, barDiaMm); x += barSpacingMm }
         }
         val th = (maxOf(lengthMm, thicknessMm * 1.2) / 95.0).coerceIn(15.0, 150.0)
         if (hasCounts) {
@@ -1663,7 +1694,7 @@ object ElementDxfDrawings {
             sheetH,
             // Kept short on purpose: the cut-length tail lives in the notes block, and a long
             // subtitle can reach the DATE cell of the title block.
-            if (hasCounts) "BOTTOM $longBottomCount x D${fmt(barDiaMm)}" + (if (topCount > 0) ", TOP $topCount x D${fmt(topDiaMm)}" else "") else "MAIN D${fmt(barDiaMm)} @ ${fmt(barSpacingMm)} mm",
+            if (hasCounts) "BOTTOM $longBottomCount x D${fmt(barDiaMm)}" + (if (topCount > 0) ", TOP $topCount x D${fmt(topDiaMm)}" else "") else "MAIN " + SheetBarCallout.spacingText(SheetBarCallout.runCount(lengthMm, coverMm, barSpacingMm), barDiaMm, barSpacingMm),
             "L=${fmt(lengthMm)} mm",
             markNotes
         )
@@ -2070,10 +2101,14 @@ object ElementDxfDrawings {
         // Bars sit on a circle, so in elevation they project at cy + r cos(theta), not on a square.
         val angles = (0 until mainBarCount.coerceAtLeast(0)).map { 2.0 * Math.PI * it / mainBarCount }
         angles.forEach { a -> ex.hLine(coverMm, cy + r * Math.cos(a), L - coverMm, "REBAR") }
-        var x = coverMm
-        while (x <= L - coverMm) {
-            ex.vLine(x, coverMm, D - coverMm, "STIRRUPS")
-            x += tieSpacingMm.coerceAtLeast(50.0)
+        // No floor: a tie spacing of 0.0 means the result states no ties, and a 50 mm pitch would be a layout nothing
+        // designed.
+        if (tieSpacingMm > 0.0) {
+            var x = coverMm
+            while (x <= L - coverMm) {
+                ex.vLine(x, coverMm, D - coverMm, "STIRRUPS")
+                x += tieSpacingMm
+            }
         }
         val th = (L / 95.0).coerceIn(20.0, 150.0)
         val k = 4.0
@@ -2087,7 +2122,7 @@ object ElementDxfDrawings {
         ex.addDimensionH(sx - sd / 2.0, sx + sd / 2.0, sy - sd / 2.0 - th * 2.5, fmt(D), offset = th * 2.0)
         val tx = sx + sd / 2.0 + th * 4.0
         ex.addText(tx, sy + th * 2.0, "$mainBarCount Ø${fmt(mainBarDiaMm)} MAIN BARS", th * 1.1, "TEXT")
-        ex.addText(tx, sy, "TIES Ø${fmt(tieDiaMm)} @ ${fmt(tieSpacingMm)}", th * 1.1, "TEXT")
+        ex.addText(tx, sy, "TIES " + SheetBarCallout.spacingText(0, tieDiaMm, tieSpacingMm), th * 1.1, "TEXT")
         ex.addText(tx, sy - th * 2.0, "COVER ${fmt(coverMm)} mm TO TIES", th * 1.1, "TEXT")
         dimensionOutline(ex, L, D)
         return sy + sd / 2.0
@@ -2169,7 +2204,7 @@ object ElementDxfDrawings {
             sheetW,
             planY + capWidthMm + th * 9.0,
             "CAP ${fmt(capLengthMm)} x ${fmt(capWidthMm)} x ${fmt(capThicknessMm)} mm, $pattern",
-            if (capBars > 0 && capBarDiaMm > 0.0) "CAP BOTTOM $capBars x Ø${fmt(capBarDiaMm)}" + (if (capBarSpacingMm > 0.0) " @ ${fmt(capBarSpacingMm)} mm" else "") else "CAP REINFORCEMENT: NOT DEFINED",
+            if (capBars > 0 && capBarDiaMm > 0.0) "CAP BOTTOM " + SheetBarCallout.spacingText(capBars, capBarDiaMm, capBarSpacingMm) else "CAP REINFORCEMENT: NOT DEFINED",
             notes + warningLines(warnings),
             bandShareOfPaper = 0.25,
             overflowLine = { n ->
@@ -2310,7 +2345,7 @@ object ElementDxfDrawings {
             "STEM H=${fmt(h)} ABOVE BASE",
             "BASE t=${fmt(tb)}, TOTAL H=${fmt(totalH)} mm",
             listOf(
-                "STEM MAIN Ø${fmt(barDiaMm)} @ ${fmt(barSpacingMm)}, COVER ${fmt(c)} mm (EARTH FACE).",
+                "STEM MAIN " + SheetBarCallout.spacingText(SheetBarCallout.runCount(stemHeightMm, coverMm, barSpacingMm), barDiaMm, barSpacingMm) + ", COVER ${fmt(c)} mm (EARTH FACE).",
                 "BARS ARE DRAWN STRAIGHT. ANCHORAGE, LAPS AND BENDS BY THE DETAILER. PRELIMINARY."
             ) + (if (maxBearingKpa > 0.0) listOf("BEARING UNDER BASE (ENGINE): QMAX=${"%.0f".format(maxBearingKpa)} kPa" + (if (minBearingKpa != 0.0) ", QMIN=${"%.0f".format(minBearingKpa)} kPa." else ".")) else emptyList()) + codeRefs,
             topGap = dim * 5.0, schedule = if (showBars) shapes else emptyList()
@@ -2546,7 +2581,7 @@ object ElementDxfDrawings {
                     y += sp
                 }
             }
-            ex.addText(runMm * 0.30, py0 + w + th * 1.5, "MAIN Ø${fmt(barDiaMm)} @ ${fmt(barSpacingMm)} | SECONDARY Ø${fmt(distBarDiaMm)} @ ${fmt(distBarSpacingMm)}" + (if (topBarDiaMm > 0.0 && topBarSpacingMm > 0.0) " | TOP Ø${fmt(topBarDiaMm)} @ ${fmt(topBarSpacingMm)}" else ""), th * 0.8, "TEXT")
+            ex.addText(runMm * 0.30, py0 + w + th * 1.5, "MAIN " + SheetBarCallout.spacingText(SheetBarCallout.runCount(runMm, coverMm, barSpacingMm), barDiaMm, barSpacingMm) + " | SECONDARY " + SheetBarCallout.spacingText(0, distBarDiaMm, distBarSpacingMm) + (if (topBarDiaMm > 0.0 && topBarSpacingMm > 0.0) " | TOP " + SheetBarCallout.spacingText(0, topBarDiaMm, topBarSpacingMm) else ""), th * 0.8, "TEXT")
             ex.addDimensionV(py0, py0 + w, runMm + 150.0, fmt(w), offset = 100.0)
             // Mark callouts on the plan (below the plan, leaders up to the bars).
             run {
@@ -4265,7 +4300,7 @@ object ElementDxfDrawings {
         else if (!oneWay) n += "Ribs spanning ${fmt(lyMm)} mm: not computed, concrete outline only"
         n += "Bar schedule: lap length not included, cut lengths are the drawn bar length (lap splices NOT COMPUTED: concrete input is cube strength fcu, no ECP or f'c lap clause is implemented)"
         n += "Section 3:1, plan at true scale, rib positions are a schematic (centred in the panel); cover ${fmt(coverMm)} mm"
-        ex.notes(title, panelLeft + panelW, sheetH, "RIB ${fmt(ribWidthMm)} x ${fmt(hTot)} @ ${fmt(ribSpacingMm)} c/c", "", reviewNotes + n +
+        ex.notes(title, panelLeft + panelW, sheetH, "RIB ${fmt(ribWidthMm)} x ${fmt(hTot)} AT ${fmt(ribSpacingMm)} mm CENTRES", "", reviewNotes + n +
             (if (warnings.isEmpty()) emptyList() else listOf("WARNINGS:") + warnings.map { "- $it" }))
     }
 }
