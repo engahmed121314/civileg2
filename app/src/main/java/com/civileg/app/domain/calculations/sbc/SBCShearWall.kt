@@ -769,6 +769,11 @@ class SBCShearWall : ShearWallDesign {
 
         if (beType == BoundaryElementType.NONE) return Pair(BoundaryElementType.NONE, null)
 
+        // No depth inside the wall means no zone: past the axial force the block carries at a = lw the model has no
+        // equilibrium depth, and a clause zone that would run past the wall is not a zone this model can report.
+        val pMaxN = 0.85 * 0.8 * input.fcu * bw * Lw
+        if (input.axialLoad * 1000.0 > pMaxN) return Pair(beType, null)
+
         // Boundary element length
         // 18.10.6.4(a): the boundary element extends at least the greater of c - 0.1.lw and c/2 from the extreme
         // compression fiber. That is a minimum, so the Lw/3 cap this used to carry is gone: past c = 1.33 lw it took
@@ -777,6 +782,7 @@ class SBCShearWall : ShearWallDesign {
             WallType.SPECIAL, WallType.COUPLED -> maxOf(c - 0.1 * Lw, c / 2.0)
             WallType.ORDINARY -> max(c, Lw / 4.0)
         }
+        if (clauseBeLength > Lw) return Pair(beType, null)
         val beLength = (if (input.endZoneLength > 0) maxOf(input.endZoneLength, clauseBeLength) else clauseBeLength)
             .coerceAtLeast(2 * cover + 100.0)
 

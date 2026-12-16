@@ -1,0 +1,79 @@
+package com.civileg.app.domain.calculations
+
+import com.civileg.app.domain.*
+import com.civileg.app.domain.calculations.aci.ACIShearWall
+import com.civileg.app.domain.calculations.sbc.SBCShearWall
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * The boundary zone is bounded by the wall it belongs to, and a wall the block model has no depth for refuses.
+ *
+ * Wall 4000 x 300, fcu 30, fy 420. Both engines carry the same block stress here: 0.85 x 0.8 x 30 = 0.85 x 24 = 20.4,
+ * so k = 20.4 x 300 = 6120 in both, and the axial force the block carries at a = lw is pMax = 6120 x 4000 = 24480 kN.
+ *
+ *  - Pu 20000 kN, Mu 0: a = Pu/k = 3268.0 mm, c = 3845.0 mm, clause zone max(c - 400, c/2) = 3445.0 mm, inside the
+ *    wall, so a zone is produced. Its steel is the axial term, not the 1% minimum: Pu x zone/lw = 17225 kN, and over
+ *    phi 0.65 that is 26500 kN against fcDesign x zone x bw = 21084 kN, so
+ *    As = (26500 - 21084) x 1000 / (420 - 20.4) = 13553.8 mm2, above the 1% minimum of 10335 mm2.
+ *  - Pu 24000 kN, Mu 0: a = 3921.6 mm, c = 4613.6 mm, and the clause zone would be 4213.6 mm on a 4000 mm wall. No
+ *    zone is produced: a zone longer than the wall is not a number this model can report.
+ *  - Pu 30000 kN, Mu 0: above pMax = 24480 kN, so the block has no depth inside the wall at all. No zone is produced,
+ *    and on the ACI page the bound is stated with the axial demand in it.
+ */
+class ShearWallZoneBoundedTest {
+
+    private fun input(pu: Double) = ShearWallInput(
+        wallType = WallType.SPECIAL,
+        wallLength = 4000.0,
+        wallThickness = 300.0,
+        wallHeight = 3000.0,
+        numberOfStories = 10,
+        axialLoad = pu,
+        shearForce = 0.0,
+        bendingMoment = 0.0,
+        fcu = 30.0,
+        fy = 420.0,
+        fyv = 250.0,
+        clearCover = 25.0
+    )
+
+    @Test
+    fun `SBC zone inside the wall is still produced, 3445 mm`() {
+        val (_, be) = SBCShearWall().designBoundaryElements(input(20000.0))
+        assertNotNull(be)
+        assertEquals("(26500 - 21084) x 1000 / 399.6", 13553.8, be!!.requiredArea, 0.5)
+    }
+
+    @Test
+    fun `SBC zone that would run past the wall is not produced`() {
+        val (type, be) = SBCShearWall().designBoundaryElements(input(24000.0))
+        assertEquals("the element is still required", BoundaryElementType.SPECIAL, type)
+        assertNull("but no zone is sized", be)
+    }
+
+    @Test
+    fun `SBC axial demand past what the block carries at a = lw produces no zone`() {
+        val (_, be) = SBCShearWall().designBoundaryElements(input(30000.0))
+        assertNull(be)
+    }
+
+    @Test
+    fun `ACI axial demand past pMax produces no zone`() {
+        val (_, be) = ACIShearWall().designBoundaryElements(input(30000.0))
+        assertNull(be)
+    }
+
+    @Test
+    fun `the ACI page states the bound instead of printing a zone`() {
+        val r = ACIShearWall().designWall(input(30000.0))
+        assertTrue(
+            "the refusal names the axial demand",
+            r.unassessed.any { it.contains("Boundary element (18.10.6.4)") && it.contains("30000") && it.contains("24480") }
+        )
+        assertNull("and no zone is reported", r.boundaryElementReinforcement)
+    }
+}

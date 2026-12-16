@@ -219,6 +219,11 @@ class ACIShearWall : ShearWallDesign {
         val basisNotes = mutableListOf(
             "ACI 318-14 evaluated from SBC 304-CR-18 text: the strength entered is used as f'c (no cube conversion in the text)")
         sbcF.reason?.let { unassessed.add("Flexure and axial: $it") }
+        if (beType != BoundaryElementType.NONE && beRebar == null) {
+            unassessed.add(String.format(
+                "Boundary element (18.10.6.4): the axial demand %.0f kN is above the %.0f kN the compression block carries at a = lw = %.0f mm, so the block model has no depth inside the wall and no boundary zone is sized",
+                input.axialLoad, 0.85 * fc * bw * Lw / 1000.0, Lw))
+        }
         if (input.wallType != WallType.ORDINARY) {
             val sg = if (input.flangeThickness > 0.0) Double.NaN
                 else input.axialLoad * 1000.0 / (bw * Lw) + 6.0 * input.bendingMoment * 1e6 / (bw * Lw * Lw)
@@ -523,6 +528,12 @@ class ACIShearWall : ShearWallDesign {
         if (beType == BoundaryElementType.NONE) {
             return Pair(BoundaryElementType.NONE, null)
         }
+
+        // The block model has a depth inside the wall only while the axial demand is under what the block carries at
+        // a = lw, pMax = 0.85 fc bw lw. Past that there is no equilibrium depth to report, so no zone is produced rather
+        // than a number the model cannot stand behind; designWall states the bound.
+        val pMaxN = 0.85 * fc * bw * Lw
+        if (input.axialLoad * 1000.0 > pMaxN) return Pair(beType, null)
 
         // ── BE length ───────────────────────────────────────────────
         val beLength = if (input.endZoneLength > 0) {
