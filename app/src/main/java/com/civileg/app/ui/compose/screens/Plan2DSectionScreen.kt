@@ -45,11 +45,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
 import com.civileg.app.domain.plan2d.Plan2DSection
@@ -206,6 +204,9 @@ private fun SectionCanvas(
     val barColor = MaterialTheme.colorScheme.error
     val selectedBarColor = MaterialTheme.colorScheme.primary
     val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
+    // Labels on the drawing read the theme's own type scale: a font size typed into a canvas is the kind of literal
+    // the contrast ratchet counts, and it does not follow the app when the scale changes.
+    val labelStyle = MaterialTheme.typography.labelSmall.copy(color = labelColor)
     val groundColor = MaterialTheme.colorScheme.onSurface
 
     BoxWithConstraints(
@@ -271,7 +272,7 @@ private fun SectionCanvas(
                     textMeasurer = measurer,
                     text = "${level.label} m",
                     topLeft = Offset(2f, left.y - 22f),
-                    style = TextStyle(fontSize = 9.sp, color = labelColor)
+                    style = labelStyle
                 )
             }
 
@@ -315,7 +316,7 @@ private fun SectionCanvas(
                     textMeasurer = measurer,
                     text = member.mark,
                     topLeft = Offset(at.x + 2f, at.y - 12f),
-                    style = TextStyle(fontSize = 8.sp, color = labelColor)
+                    style = labelStyle
                 )
             }
         }
