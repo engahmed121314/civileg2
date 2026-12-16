@@ -370,13 +370,13 @@ class ECPFlatSlab : FlatSlabDesign {
         // with 7-3. So the amplification stays and only the 7-1 requirements are dropped.
         if (waiver.applies) {
             codeNotes.add(String.format(
-                fsT("ECP 203-2025 6-2-5-7-2: استُوفي شرط الاستغناء عن اشتراطات البند \u200e6-2-5-7-1\u200e الخاصة بنقل العزوم السالبة من البلاطة إلى الأعمدة (%s)؛ ويبقى معامل لامركزية القوى β = %.2f من Eq 6-25 في البند \u200e6-2-5-7-3\u200e لأن البند \u200e7-2\u200e لا يستغني عن \u200e7-3\u200e",
-                    "ECP 203-2025 6-2-5-7-2: the requirements of 6-2-5-7-1 on transferring negative moments from the slab to the columns are waived (%s); the eccentricity factor beta = %.2f from Eq 6-25 in 6-2-5-7-3 still applies, because 7-2 does not dispense with 7-3"),
+                fsT("ECP 203 6-2-5-7-2: استُوفي شرط الاستغناء عن اشتراطات البند \u200e6-2-5-7-1\u200e الخاصة بنقل العزوم السالبة من البلاطة إلى الأعمدة (%s)؛ ويبقى معامل لامركزية القوى β = %.2f من Eq 6-25 في البند \u200e6-2-5-7-3\u200e لأن البند \u200e7-2\u200e لا يستغني عن \u200e7-3\u200e",
+                    "ECP 203 6-2-5-7-2: the requirements of 6-2-5-7-1 on transferring negative moments from the slab to the columns are waived (%s); the eccentricity factor beta = %.2f from Eq 6-25 in 6-2-5-7-3 still applies, because 7-2 does not dispense with 7-3"),
                 fsT(waiver.basisAr, waiver.basis), betaM))
         } else {
             codeNotes.add(String.format(
-                fsT("ECP 203-2025 6-2-5-7-2: لا يُطبَّق الاستغناء عن اشتراطات البند \u200e6-2-5-7-1\u200e الخاصة بنقل العزوم السالبة (%s)؛ يُستخدم معامل لامركزية قوى القص β = %.2f من Eq 6-25",
-                    "ECP 203-2025 6-2-5-7-2: moment-transfer waiver not taken (%s); beta = %.2f from Eq 6-25 is used"),
+                fsT("ECP 203 6-2-5-7-2: لا يُطبَّق الاستغناء عن اشتراطات البند \u200e6-2-5-7-1\u200e الخاصة بنقل العزوم السالبة (%s)؛ يُستخدم معامل لامركزية قوى القص β = %.2f من Eq 6-25",
+                    "ECP 203 6-2-5-7-2: moment-transfer waiver not taken (%s); beta = %.2f from Eq 6-25 is used"),
                 fsT(waiver.basisAr, waiver.basis), betaM))
         }
         val Vu = q * betaM

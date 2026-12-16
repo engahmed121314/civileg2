@@ -34,7 +34,7 @@
   "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPBeam.kt": 6,
   "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPColumn.kt": 6,
   "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPDoublyReinforcedBeam.kt": 2,
-  "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPFlatSlab.kt": 28,
+  "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPFlatSlab.kt": 26,
   "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPFooting.kt": 1,
   "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPHordiSlabDesign.kt": 10,
   "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPPileFoundation.kt": 13,

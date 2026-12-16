@@ -806,10 +806,10 @@
     <string name="fs_edge_offset">Free edge (mm)</string>
     <string name="fs_edge_offset_note">Edge and corner panels: clear distance from the column face to the free edge. Leave it empty to build the outer punching section on the column face; the row then says so.</string>
     <string name="fs_adjacent_span_diff">Adjacent span difference (%)</string>
-    <string name="fs_adjacent_span_diff_note">Interior panels: how far the adjacent span differs from this one, per cent. ECP 203-2025 6-2-5-7-2(a) waives the moment-transfer requirements when the live load is not above 4 kN/m2 and the adjacent spans differ by not more than 20%. Leave it empty and the waiver is not taken; the row says the condition was not answered.</string>
+    <string name="fs_adjacent_span_diff_note">Interior panels: how far the adjacent span differs from this one, per cent. ECP 203 6-2-5-7-2(a) waives the moment-transfer requirements when the live load is not above 4 kN/m2 and the adjacent spans differ by not more than 20%. Leave it empty and the waiver is not taken; the row says the condition was not answered.</string>
     <string name="fs_edge_beam_depth">Edge beam depth (mm)</string>
     <string name="fs_cantilever_beyond">Cantilever beyond the column (mm)</string>
-    <string name="fs_waiver_note">Edge panels: ECP 203-2025 6-2-5-7-2(b) waives the moment-transfer requirements on either a rigid edge beam not less than three times the slab thickness, or a cantilever beyond the column not less than a quarter of the span. Fill one, or leave both empty and the waiver is not taken.</string>
+    <string name="fs_waiver_note">Edge panels: ECP 203 6-2-5-7-2(b) waives the moment-transfer requirements on either a rigid edge beam not less than three times the slab thickness, or a cantilever beyond the column not less than a quarter of the span. Fill one, or leave both empty and the waiver is not taken.</string>
     <string name="fs_design_button">Design Flat Slab</string>
     <string name="fs_load_summary">Load Summary</string>
     <string name="fs_dead_load">Dead Load</string>
