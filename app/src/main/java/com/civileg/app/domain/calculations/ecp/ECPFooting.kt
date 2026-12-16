@@ -595,7 +595,11 @@ class ECPFooting : FootingDesign {
         // transBottomAs is per meter width; the total requirement is per-meter x footing length.
         val reinfTrans = barsToReinforcement(
             r.transBottomAs * r.footingLength, r.transBottomBars,
-            "ECP combined: transverse bottom steel (per-meter requirement times footing length)"
+            "ECP combined: transverse bottom steel (per-meter requirement times footing length)",
+            // The layout the selector placed this row at. Left at 0 it told every caller the design set no spacing, and a
+            // reader that needed one had to derive it from the footing geometry - the same defect the longitudinal row
+            // was fixed for. The row's own number travels with it.
+            spacing = r.transBottomBarSpacing
         )
 
         val punch1Util = if (r.punchingCol1Capacity > 0) r.punchingCol1Applied / r.punchingCol1Capacity else Double.POSITIVE_INFINITY
