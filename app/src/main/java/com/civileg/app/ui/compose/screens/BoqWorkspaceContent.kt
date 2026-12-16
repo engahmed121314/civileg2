@@ -54,6 +54,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
 import com.civileg.app.domain.boq.BoqRow
 import com.civileg.app.domain.boq.Country
+import com.civileg.app.domain.boq.DataIssue
 import com.civileg.app.domain.boq.ParameterKind
 import com.civileg.app.domain.boq.PriceChoice
 import com.civileg.app.domain.boq.PriceSource
@@ -460,9 +461,14 @@ private fun ItemRow(
         reasonText(row, arabic)?.let {
             Text(it, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        row.item.dataIssue?.let {
+        row.item.dataIssue?.let { issue ->
             Text(
-                stringResource(R.string.boqws_data_issue),
+                stringResource(
+                    // A repeated item number is not the same defect as a unit conflict, and the row says
+                    // which one it is carrying instead of one sentence for every issue.
+                    if (issue == DataIssue.SOURCE_NUMBER_REPEATED) R.string.boqws_data_issue_repeated_number
+                    else R.string.boqws_data_issue
+                ),
                 fontSize = 10.sp,
                 color = MaterialTheme.colorScheme.error
             )

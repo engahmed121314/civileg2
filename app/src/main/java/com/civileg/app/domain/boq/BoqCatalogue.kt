@@ -374,6 +374,7 @@ object BoqCatalogue {
         CatalogueItem(
             id = "b052",
             sourceNo = "53",
+            dataIssue = DataIssue.SOURCE_NUMBER_REPEATED,
             section = TradeSection.CEILINGS,
             unit = BoqUnit.M2,
             descriptionAr = "بالمتر المسطح توريد وتركيب اسقف معلقة من ترابيع ماصة للصوت من الصوف الزجاجى ذات سطح مطلى مضاد للاتربة ولا تتاثر بالمياة مقاس ( 60 * 60 ) بسمك 12مم من نوعية ecophon focusa او ما يماثلها طبقا للمواصفات الامريكية  ASTM C 423  والبلاطات تتحمل التنظيف بالماء ومواد االتعقيموالمنظفات الكيميائية والبلاطات لا تقدم بيئة لتكاثر الاجسام العضوية الميكروسكوبية ويمكن تنظيف البلاطات تنظيفا رطبا بالماء والبلاطات تتوافق مع المعايير الفيدرالية الامريكية ومقاومة الحريق وابعائ الادخنة السامة طبقا للمواصفات  ASTM  E  1264 والسعر يشمل الاكسسوارات من نوعية  LAY ON  حيث يكون كامل الوجه المرئى من الاكسسوارات ظاهرا وجميع الاكسسوارات مصنعة من الصاج المسحوب على البارد مدهون بالزنك الكتروستاتيك  او مجلفن طبقا للمواصفات الامريكية  ASTM  AM 653/653 مغطى بطبقة من الغطاء المعدنى بعرض 25مم على القطاعات الظاهرة وتكون الزوايا والنهايات مصنعة من نفس مواد قطاعات  الاكسسوار وبنفس اللون والسعر يشمل الواح جبسية على الداير سمك 12 مم وجميع الاكسسوارات اللازمة وكل مايلزم لنهو العمل كاملا طبقا للمواصفات الفنية واصول الصناعة"
@@ -388,6 +389,7 @@ object BoqCatalogue {
         CatalogueItem(
             id = "b054",
             sourceNo = "53",
+            dataIssue = DataIssue.SOURCE_NUMBER_REPEATED,
             section = TradeSection.METALWORK,
             unit = BoqUnit.LM,
             descriptionAr = "بالمتر الطولى توريد وتركيب هندريل عبارة عن مواسير من استنلس ستيل قطر 2 بوصة لزوم صالة الجيم ومحمل على السعر عمل حامل كل واحد متر وكل مايلزم من وسائل التثبيت بالتجاليد طبقا للرسومات والمواصفات الفنية واصول الصناعة"
@@ -557,6 +559,17 @@ object BoqCatalogue {
 
     val byId: Map<String, CatalogueItem> = items.associateBy { it.id }
 
+    /**
+     * The source item numbers more than one catalogue item prints.
+     *
+     * The catalogue is a transcription of the tender workbook, so a repeated number is either the
+     * workbook's own or this transcription's, and only the workbook can say which item keeps it. The
+     * number is therefore not corrected here and not guessed at: every item that prints a repeated
+     * number carries [DataIssue.SOURCE_NUMBER_REPEATED], and this set is the record of how many are open.
+     */
+    val repeatedSourceNumbers: Set<String> =
+        items.groupBy { it.sourceNo }.filterValues { it.size > 1 }.keys
+
     fun inSection(section: TradeSection): List<CatalogueItem> = items.filter { it.section == section }
 
     fun sectionCount(section: TradeSection): Int = items.count { it.section == section }
@@ -579,7 +592,14 @@ enum class DataIssue {
     UNIT_CONFLICT,
 
     /** A component of this item is printed in a unit that cannot price the item. */
-    COMPONENT_UNIT_CONFLICT
+    COMPONENT_UNIT_CONFLICT,
+
+    /**
+     * Another catalogue item prints the same source item number, so the number alone does not identify
+     * the line. The workbook settles which item keeps it; until then the import matches such a line by
+     * its unit and reports it as unmatched when the unit does not separate the two.
+     */
+    SOURCE_NUMBER_REPEATED
 }
 
 /** Trade sections, in the order the workbook groups them. */
