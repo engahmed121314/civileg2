@@ -80,6 +80,7 @@ data class TankResult(
      * tall every surface drew a level the design did not use.
      */
     val waterDepthMm: Double = 0.0,
+    /**
      * The anchorage and lap lengths this design needs (mm); all zero = not recorded.
      *
      * The sheet prints them only when [TankBondLengths.isRecorded] is true, and says nothing rather than printing a
