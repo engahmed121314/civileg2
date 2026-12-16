@@ -15,7 +15,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Opens the 2D plan of a project.
@@ -101,9 +103,17 @@ fun Plan2DProjectPickerScreen(
                         creating = true
                         scope.launch {
                             val id = viewModel.createProject(newName)
-                            newName = ""
-                            creating = false
-                            onOpenProject(id)
+                            // The insert runs on the database's dispatcher. Navigation is the screen's, and a
+                            // NavController may only be driven from the main thread: returning from withContext is
+                            // not a guarantee of being back on it, and the page-artifact harness resumes this
+                            // continuation on a background worker. NavController threw "Method setCurrentState must
+                            // be called on the main thread" at the navigate call in MainActivity and the app died
+                            // before the plan page was composed, so the press did nothing but crash.
+                            withContext(Dispatchers.Main.immediate) {
+                                newName = ""
+                                creating = false
+                                onOpenProject(id)
+                            }
                         }
                     }
                 ) {
