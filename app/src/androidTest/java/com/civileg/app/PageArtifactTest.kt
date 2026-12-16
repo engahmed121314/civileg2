@@ -10,6 +10,9 @@ import com.civileg.app.domain.calculations.base.SeismicStoreyModel
 import com.civileg.app.domain.calculations.base.SeismicZone
 import com.civileg.app.domain.calculations.base.SoilType
 import com.civileg.app.domain.calculations.ecp.ECPSeismic
+import com.civileg.app.domain.plan2d.GridSpec
+import com.civileg.app.domain.plan2d.PlanDrawing
+import com.civileg.app.domain.plan2d.PlanState
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -826,7 +829,10 @@ class PageArtifactTest {
         val projectName = "plan-" + k.sha.take(7)
         k.setField("Project name", projectName)
         k.tap(k.R_("plan2d_pick_create"))
-        k.waitVisible(k.R_("plan2d_quantities_title"))
+        // The page's own grid field, not its quantities heading: a brand-new project has no stored plan, so the page
+        // draws no quantities block at all until a grid is applied. Waiting for the heading timed out on a page that was
+        // open and correct, which is what run 49706794038 recorded.
+        k.waitVisible(k.R_("plan2d_x_spans"))
         k.hideKeyboard()
 
         k.step("plan opened") {
@@ -912,12 +918,18 @@ class PageArtifactTest {
             // Every fact asserted here is a number he typed, read back off the page: the two bay lists in the grid fields,
             // the storey's height on its chip, and the column's row carrying the height of the storey it runs through.
             // A page drawing a constant, or a page whose plan was never written, fails on one of these lines.
+            // Built with the page's own formatting calls, so the assertions hold in the language the page draws in: the
+            // storey chip comes from its string resource with its arguments, and the column's row from the same
+            // Locale.US format the table uses.
+            val res = rule.activity.resources
+            val storeyChip = res.getString(R.string.plan2d_storey_chip_depth, 1, 3.00, 0.60)
+            val columnRow = String.format(Locale.US, res.getString(R.string.plan2d_row_storeys_one), "C1", 3.00)
             val missing = ArrayList<String>()
             if (!again.contains("5000,5000")) missing += "the X spans he typed (5000,5000) are not in the X grid field"
             if (!again.contains("4000,4000")) missing += "the Y spans he typed (4000,4000) are not in the Y grid field"
-            if (!again.contains("3.00 m")) missing += "the storey height he typed (3000 mm, shown as 3.00 m) is not on the page"
+            if (!again.contains(storeyChip)) missing += "the storey he typed is not on the page as \"$storeyChip\""
             if (!again.contains("C1")) missing += "the column he placed is not in the quantities table"
-            if (!again.contains("1 storey, 3.00 m")) missing += "the column's row does not carry his storey height (1 storey, 3.00 m)"
+            if (!again.contains(columnRow)) missing += "the column's row does not carry his storey height as \"$columnRow\""
             val missingText = if (missing.isEmpty()) "none" else missing.joinToString(" | ")
             k.write("10-reopened.txt",
                 "project=" + projectName + "\n" +
@@ -925,6 +937,83 @@ class PageArtifactTest {
                     "missing=" + missingText + "\n"
             )
             missing.forEach { k.failures += "REOPEN: " + it }
+        }
+
+        k.step("rooms") {
+            // A room is drawn on his grid, on the storey the plan is showing. The page accepts a tap only near a grid
+            // node, so the case computes where the drawing puts node (i, j) from the same helpers the canvas uses: a tap
+            // anywhere else places nothing and the step would prove nothing about the page.
+            val spans = GridSpec(listOf(5000.0, 5000.0), listOf(4000.0, 4000.0))
+            k.tap(k.R_("plan2d_draw_rooms"))
+            k.tap(k.R_("plan2d_room_bathroom"))
+            k.scrollTo(hasTestTag("plan2d_canvas"))
+
+            fun node(i: Int, j: Int) {
+                val box = rule.onAllNodes(hasTestTag("plan2d_canvas"))[0].fetchSemanticsNode().boundsInRoot
+                val drawing = PlanDrawing.of(PlanState(grid = spans), emptyMap(), emptyMap())
+                val margin = 76f * k.context.resources.displayMetrics.density
+                val scale = PlanDrawing.fitScale(drawing, box.width, box.height, margin)
+                val midX = (drawing.minXMm + drawing.maxXMm) / 2.0
+                val midY = (drawing.minYMm + drawing.maxYMm) / 2.0
+                val x = box.width / 2f + ((drawing.xLinesMm[i] - midX) * scale).toFloat()
+                val y = box.height / 2f - ((drawing.yLinesMm[j] - midY) * scale).toFloat()
+                rule.onRoot().performTouchInput { click(Offset(box.left + x, box.top + y)) }
+                rule.waitForIdle()
+            }
+
+            // The first bay: A1, B1, B2, A2, then the first corner again closes the room.
+            node(0, 0); node(1, 0); node(1, 1); node(0, 1); node(0, 0)
+            val rooms = k.dump("11-rooms")
+            k.shot("11-rooms")
+            // His own spans give the area: one 5000 mm bay by one 4000 mm bay is 20 m2, and a bathroom is a room type
+            // rather than a separate idea, so the storey counts it as one.
+            // The rows are read in the page's own language: the artifact runs in whichever locale the device is set to, and
+            // an English literal would report a missing row on a page that prints it in Arabic.
+            val res = rule.activity.resources
+            val roomRow = String.format(res.getString(R.string.plan2d_room_area), 1, res.getString(R.string.plan2d_room_bathroom), 20.0)
+            val storey1Areas = String.format(Locale.US, res.getString(R.string.plan2d_storey_areas), 1, 20.0, 1)
+            val wrong = ArrayList<String>()
+            // The row carries the area, so this one assertion covers both the type and the 20 m2 his spans give it. A
+            // second check on the English literal "20.00 m2" was wrong on a page drawing in Arabic: the number and the
+            // unit are the page's to format, and it formats them in its own language (run 49709113090 failed on it).
+            if (!rooms.contains(roomRow)) wrong += "the room drawn on the plan is not listed as \"$roomRow\""
+            if (!rooms.contains(storey1Areas))
+                wrong += "the storey's area and its bathroom count are not carried into the quantities (\"$storey1Areas\")"
+            val wrongText = if (wrong.isEmpty()) "none" else wrong.joinToString(" | ")
+            k.write("11-rooms.txt",
+                "drawn=one bathroom over the first bay, corners A1 B1 B2 A2, closed on A1\n" +
+                    "expected_area_m2=20.00\nmissing=" + wrongText + "\n"
+            )
+            wrong.forEach { k.failures += "ROOMS: " + it }
+        }
+
+        k.step("second storey") {
+            // Storeys are defined once and the plan is drawn for one of them: a room belongs to the storey it was drawn
+            // on, so the second storey shows none, and storey 1's area is still carried under its own name.
+            k.setField("Height mm, floor to floor", "3300")
+            k.setField("Structural depth mm", "600")
+            k.hideKeyboard()
+            k.tap(k.R_("plan2d_add_storey"))
+            val res = rule.activity.resources
+            val storey2Chip = res.getString(R.string.plan2d_storey_chip_depth, 2, 3.30, 0.60)
+            val storey1Chip = res.getString(R.string.plan2d_storey_chip_depth, 1, 3.00, 0.60)
+            val storey1Areas = String.format(Locale.US, res.getString(R.string.plan2d_storey_areas), 1, 20.0, 1)
+            val roomRow = String.format(res.getString(R.string.plan2d_room_area), 1, res.getString(R.string.plan2d_room_bathroom), 20.0)
+            k.tap(k.L(storey2Chip))
+            val perStorey = k.dump("12-second-storey")
+            k.shot("12-second-storey")
+            val wrong = ArrayList<String>()
+            if (perStorey.contains(roomRow)) wrong += "the room drawn on storey 1 is listed while storey 2 is shown"
+            if (!perStorey.contains(storey1Areas))
+                wrong += "storey 1's area and bathrooms are not carried per storey (\"$storey1Areas\")"
+            val wrongText = if (wrong.isEmpty()) "none" else wrong.joinToString(" | ")
+            k.write("12-second-storey.txt",
+                "second_storey=3300 mm floor to floor, 600 mm structural depth\n" +
+                    "shown=storey 2\nmissing=" + wrongText + "\n"
+            )
+            wrong.forEach { k.failures += "STOREY: " + it }
+            // Back to the storey the room is on, so the sheet this page exports is the plan he is looking at.
+            k.tap(k.L(storey1Chip))
         }
 
         k.step("dxf") {
@@ -943,6 +1032,11 @@ class PageArtifactTest {
                 )
                 if (st.parseError != null || st.entities <= 0) {
                     k.failures += "DXF: the drawing has no readable entities (" + (st.parseError ?: "0 entities") + ")"
+                }
+                // The room drawn on the plan is on the sheet: the drawing he exports is the plan he is looking at, not
+                // a grid with nothing on it.
+                if (!st.layers.contains("ROOMS")) {
+                    k.failures += "DXF: the exported sheet carries no ROOMS layer, so the room drawn on the plan is not on it"
                 }
             }
         }
