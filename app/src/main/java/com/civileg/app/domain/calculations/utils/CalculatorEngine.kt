@@ -483,6 +483,20 @@ class CalculatorEngine @Inject constructor(
         val topRowStated: ReinforcementBar?
             get() = topRow ?: if (reinforcementTopX > 0 && topBarDiameter > 0)
                 ReinforcementBar(numBars = reinforcementTopX, diameter = topBarDiameter) else null
+        /**
+         * The transverse bottom row a reader may draw or price: [transverseBottom] when the engine set it, otherwise - for a
+         * result that is not combined - the one mesh both ways an isolated pad is, read from the record's own [barsY] and
+         * [barDiameter]. Null for a combined result that states no row, and for any record that states no count or diameter.
+         *
+         * This is not the substitution the row model removed. An isolated footing's transverse row IS the same mesh both
+         * ways - that is how this class builds it - so those two stated fields already say what the row is, and a record
+         * written before the row existed (a saved design, a hand-built one) still reads correctly. A combined result that
+         * states no row prints none: its barsY and barDiameter describe the longitudinal mesh, and reusing them for the
+         * transverse row is the fabrication this batch exists to stop.
+         */
+        val transverseRowStated: ReinforcementBar?
+            get() = transverseBottom ?: if (!isCombined && barsY > 0 && barDiameter > 0)
+                ReinforcementBar(numBars = barsY, diameter = barDiameter) else null
     }
 
     @Parcelize

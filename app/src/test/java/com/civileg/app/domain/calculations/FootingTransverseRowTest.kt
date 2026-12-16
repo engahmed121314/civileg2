@@ -44,7 +44,10 @@ class FootingTransverseRowTest {
 
     @Test
     fun `a result with no transverse row issues no transverse bar mark`() {
-        val r = isolated().copy(transverseBottom = null)
+        // A combined footing whose design states no transverse row. An isolated pad cannot express this state: its
+        // transverse row is the same mesh both ways, and the schedule reads that from barsY and barDiameter when the row
+        // itself is absent from an older record.
+        val r = isolated().copy(isCombined = true, transverseBottom = null, barsY = 0)
         val marks = BbsGenerator.generateFootingBbs("F1", r).map { it.barMark }
         assertFalse("no transverse row: the schedule must not issue bar mark 02, found $marks", marks.contains("02"))
         assertTrue("the longitudinal row is still issued", marks.contains("01"))

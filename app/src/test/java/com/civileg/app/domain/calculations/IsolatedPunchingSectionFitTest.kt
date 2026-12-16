@@ -50,8 +50,10 @@ class IsolatedPunchingSectionFitTest {
         width: Double, length: Double, assessed: Boolean, safe: Boolean,
         warnings: List<String>, incomplete: List<String>
     ) {
-        // The section needs column + d, which is over 1100 mm here: the plan is under that and must stay there.
-        assertTrue("the plan must not be resized past the bearing check: $width x $length", width < 1100.0 && length < 1100.0)
+        // The smallest section requirement of the three codes here is column + d = 400 + (800 - 75 - 10) = 1115 mm (SBC's
+        // d; ACI's is the same and ECP's is larger on a 50 mm cover). "Not resized" means the plan stays below the section it
+        // cannot hold - and 1100 is the SBC plan itself (bearing area, 50 mm rounding), so the bound must be the section.
+        assertTrue("the plan must not be resized past the bearing check: $width x $length", width < 1115.0 && length < 1115.0)
         assertFalse("a section that is not there cannot pass", safe)
         assertFalse("and it must not be reported as a performed check", assessed)
         assertTrue("the reason must reach the page: $warnings", warnings.any { it.contains("does not fit inside this footing") })

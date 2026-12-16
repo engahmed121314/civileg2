@@ -777,8 +777,9 @@ fun FootingScreen(
                                     longTopCount = res.topRowStated?.numBars ?: 0,
                                     // The row the design states, or none: the old line drew a transverse mesh at the
                                     // main diameter whenever the result carried no transverse row of its own.
-                                    transBottomDia = res.transverseBottom?.diameter?.toDouble() ?: 0.0,
-                                    transBottomCount = res.transverseBottom?.numBars ?: 0,
+                                    // The row the design states, through the same accessor the schedule reads.
+                                    transBottomDia = res.transverseRowStated?.diameter?.toDouble() ?: 0.0,
+                                    transBottomCount = res.transverseRowStated?.numBars ?: 0,
                                     // A row the design does not hold is not drawn, and is stated under the table instead.
                                     refusalNotes = FootingRowNotes.forResult(res),
                                     cover = res.coverMm,
@@ -869,8 +870,9 @@ fun FootingScreen(
                             longBottomCount = res.barsX,
                             longTopDia = res.topRowStated?.diameter?.toDouble() ?: 0.0,
                             longTopCount = res.topRowStated?.numBars ?: 0,
-                            transBottomDia = res.transverseBottom?.diameter?.toDouble() ?: 0.0,
-                            transBottomCount = res.transverseBottom?.numBars ?: 0,
+                            // The row the design states, through the same accessor the schedule reads.
+                            transBottomDia = res.transverseRowStated?.diameter?.toDouble() ?: 0.0,
+                            transBottomCount = res.transverseRowStated?.numBars ?: 0,
                             refusalNotes = FootingRowNotes.forResult(res),
                             cover = res.coverMm,
                             soilPressureMax = res.soilPressure,

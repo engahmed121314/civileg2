@@ -236,8 +236,10 @@ class FootingViewModel @Inject constructor(
                 longBottomCount = res.barsX,
                 // The transverse row the design states, or nothing at all when it holds none: the old line fell back
                 // to the main diameter, which drew a row no design had selected.
-                transCount = res.transverseBottom?.numBars ?: 0,
-                transDiaMm = res.transverseBottom?.diameter?.toDouble() ?: 0.0,
+                // The same accessor the schedule reads: an isolated record that predates the row still states its mesh both
+                // ways, and the sheet must draw the row the schedule prices.
+                transCount = res.transverseRowStated?.numBars ?: 0,
+                transDiaMm = res.transverseRowStated?.diameter?.toDouble() ?: 0.0,
                 // The row the design states, or nothing: the sheet draws no top bar mark for a row the design does not hold.
                 topCount = res.topRowStated?.numBars ?: 0,
                 topDiaMm = res.topRowStated?.diameter?.toDouble() ?: 0.0,

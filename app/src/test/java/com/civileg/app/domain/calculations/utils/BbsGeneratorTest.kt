@@ -833,6 +833,10 @@ class BbsGeneratorTest {
             width = w, length = l, thickness = 500.0,
             soilPressure = 150.0, allowablePressure = 200.0,
             reinforcementBottom = ReinforcementBar(diameter = 16, spacing = 150.0, numBars = 12),
+            // The pad's own counts and diameter: an isolated pad is one mesh both ways, and the schedule reads the
+            // transverse row from these when the record carries no row of its own. Without them this fixture described a
+            // pad with no transverse mesh at all, which is not a pad the engine can produce.
+            barsX = 12, barsY = 12, barDiameter = 16,
             isSafe = true, code = DesignCode.ECP,
             concreteVolume = 1.2, steelWeight = 90.0, cost = 0.0
         )

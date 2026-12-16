@@ -381,8 +381,9 @@ object BbsGenerator {
         ))
 
         // The transverse row only when the design states one. A result with no transverse row issues no bar mark 02:
-        // it used to price the row at the main diameter, which is a bar the design never selected.
-        result.transverseBottom?.let { trans ->
+        // it used to price the row at the main diameter, which is a bar the design never selected. An isolated record that
+        // predates the row still states its mesh both ways in barsY and barDiameter, and that is read as the row.
+        result.transverseRowStated?.let { trans ->
             entries.add(BbsEntry(
                 memberMark = mark, barMark = "02",
                 diameter = trans.diameter,
