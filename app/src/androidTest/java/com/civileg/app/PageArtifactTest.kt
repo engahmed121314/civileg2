@@ -5,6 +5,7 @@ import android.content.IntentFilter
 import android.os.Build
 import android.os.Environment
 import android.os.ParcelFileDescriptor
+import android.provider.MediaStore
 import com.civileg.app.domain.calculations.base.SeismicSpectrumType
 import com.civileg.app.domain.calculations.base.SeismicStoreyModel
 import com.civileg.app.domain.calculations.base.SeismicZone
@@ -841,6 +842,25 @@ class PageArtifactTest {
             if (k.exists(hasTestTag("plan2d_quantities_total"))) {
                 k.failures += "OPEN: a total row is printed for a project with no stored plan"
             }
+            // Export is pressable before anything is entered, and pressing it says why it cannot draw yet. A disabled
+            // button would say nothing, and the engineer would have to guess which input it was waiting for.
+            val res = rule.activity.resources
+            val noGrid = res.getString(R.string.plan2d_export_no_grid)
+            k.tap(k.R_("export_autocad_dxf"))
+            // The project name was typed a moment ago and the keyboard can still be animating out over the page, which
+            // truncates the dump and reads as "the sentence is not on the page" for a sentence that is (run 49711317554).
+            k.hideKeyboard()
+            val opened = k.dump("00-export-with-no-grid")
+            k.shot("00-export-with-no-grid")
+            val printed = opened.contains(noGrid)
+            k.write("00-export-with-no-grid.txt",
+                "pressed=Export AutoCAD (DXF), with no grid entered\n" +
+                    "expected=" + noGrid + "\n" +
+                    "printed=" + printed + "\n"
+            )
+            if (!printed) {
+                k.failures += "EXPORT: pressing Export with no grid does not say why it cannot draw (\"$noGrid\")"
+            }
         }
 
         k.step("input change") {
@@ -1079,6 +1099,14 @@ class PageArtifactTest {
                 // a grid with nothing on it.
                 if (!st.layers.contains("ROOMS")) {
                     k.failures += "DXF: the exported sheet carries no ROOMS layer, so the room drawn on the plan is not on it"
+                }
+                // The file has to land where he can find it, not only in the app's cache: the system's Downloads
+                // collection is what his Files app and any download list show him.
+                val published = awaitPublished("Plan_2D.dxf", 20_000)
+                if (published == null) {
+                    k.failures += "DXF: the exported file never appeared in the system Downloads collection, so he cannot find it"
+                } else {
+                    File(k.out, "03-drawing-published.txt").writeText("downloads=" + published + "\n")
                 }
             }
         }
@@ -2032,5 +2060,34 @@ class PageArtifactTest {
     companion object {
         const val PAGE_ARG = "pageArtifact"
         const val SHA_ARG = SampleKit.SHA_ARG
+    }
+
+    /**
+     * The row the system's Downloads collection holds for [name], or null when it holds none within [waitMs].
+     *
+     * A file written only into the app's own folders is not a file the engineer can find. This asks the collection
+     * his Files app reads, so "the export lands where he can find it" is checked against that, not against the app's
+     * own view of its storage.
+     */
+    private fun awaitPublished(name: String, waitMs: Long): String? {
+        val deadline = System.currentTimeMillis() + waitMs
+        val projection = arrayOf(
+            MediaStore.MediaColumns.DISPLAY_NAME,
+            MediaStore.MediaColumns.RELATIVE_PATH,
+            MediaStore.MediaColumns.SIZE
+        )
+        while (System.currentTimeMillis() < deadline) {
+            val found = runCatching {
+                context.contentResolver.query(
+                    MediaStore.Downloads.EXTERNAL_CONTENT_URI, projection,
+                    MediaStore.MediaColumns.DISPLAY_NAME + "=?", arrayOf(name), null
+                )?.use { c ->
+                    if (c.moveToFirst()) (c.getString(1) ?: "") + name + " (" + c.getLong(2) + " bytes)" else null
+                }
+            }.getOrNull()
+            if (found != null) return found
+            Thread.sleep(500)
+        }
+        return null
     }
 }
