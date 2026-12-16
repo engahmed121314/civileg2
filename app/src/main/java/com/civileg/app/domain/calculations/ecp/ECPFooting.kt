@@ -590,7 +590,11 @@ class ECPFooting : FootingDesign {
         )
         val reinfTop = if (r.longTopAs > 0) barsToReinforcement(
             r.longTopAs, r.longTopBars,
-            "ECP combined: top steel between columns (hogging at the zero-shear point)"
+            "ECP combined: top steel between columns (hogging at the zero-shear point)",
+            // The layout the selector placed this row at, the same way the bottom and transverse rows already carry theirs.
+            // Left at the parameter's 0 the mapped top row told every reader the design set no spacing, so the sheet printed
+            // 0 mm for a row the engine had placed at a real spacing - a number the design holds printed as nothing.
+            spacing = r.longTopBarSpacing
         ) else null
         // transBottomAs is per meter width; the total requirement is per-meter x footing length.
         val reinfTrans = barsToReinforcement(
