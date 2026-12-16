@@ -837,6 +837,11 @@
     <string name="wo_stress_tension">Tension</string>
     <string name="wo_stress_compression">Compression</string>
     <string name="wo_stress_bending">Bending</string>
+    <string name="wo_exposure_not_entered">Exposure: not entered</string>
+    <string name="wo_exposure_interior">Interior</string>
+    <string name="wo_exposure_weather">Exposed to weather</string>
+    <string name="wo_exposure_ground">In contact with ground</string>
+    <string name="wo_exposure_cast_against">Cast against ground</string>
     <string name="wo_wall_height">Wall Height (mm)</string>
     <string name="wo_wall_thickness">Wall Thickness (mm)</string>
     <string name="wo_wall_length">Wall Length (mm)</string>
@@ -4129,6 +4134,8 @@
     <!-- Scope of the isolated footing's punching check. The engine states it on every isolated result; the page
          prints this resource and the exported report prints the engine's English sentence. -->
     <string name="footing_punching_interior_only">The punching check covers an interior column; an edge or corner column is not checked here.</string>
+    <string name="footing_row_note_top">The design holds no longitudinal top row: no top bars are drawn or priced.</string>
+    <string name="footing_row_note_transverse">The design states no transverse bottom row: none is drawn or priced.</string>
     <string name="beam_crack_width">Crack width (ECP 203 Table 4-12)</string>
     <string name="beam_exposure_class">Exposure class of the tension surface (ECP 203 Table 4-12)</string>
     <string name="waffle_drawing_title" formatted="false">Waffle slab drawing</string>

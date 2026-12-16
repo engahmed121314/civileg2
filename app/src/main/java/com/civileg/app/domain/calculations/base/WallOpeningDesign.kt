@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.base
 
+import com.civileg.app.domain.calculations.exposure.Exposure
+
 /**
  * واجهة تصميم فتحات الحوائط (Wall Opening Design) عبر الأكواد المختلفة (ECP/ACI/SBC).
  *
@@ -33,7 +35,12 @@ interface WallOpeningDesign {
          * حالة إجهاد الحائط التي يختار بها جدول 6-14 صف النسبة الرأسية. الافتراضي [WallStressState.UNSTATED]:
          * تُؤخذ النسبة الحاكمة ويُسمّى الصف على اللوحة، وهو سلوك محافظ لا يترك الصفحة بلا نسبة.
          */
-        val stressState: WallStressState = WallStressState.UNSTATED
+        val stressState: WallStressState = WallStressState.UNSTATED,
+        /**
+         * The exposure of the wall's surface. The printed cover table keys its minimum on it, so a null here is
+         * not a mild exposure: the cover check refuses with that reason rather than reading the mildest row.
+         */
+        val exposure: Exposure? = null
     )
 
     data class ReinforcementResult(

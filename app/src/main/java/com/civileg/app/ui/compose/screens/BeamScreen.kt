@@ -277,6 +277,11 @@ fun BeamScreen(
             }
 
             item {
+                // The exposure class is ECP 203's (Table 4-11), and on this page it does one thing: pick the
+                // Wkmax (Table 4-12) the ECP crack row measures against. ACI 318-14 and SBC 304-CR-18 24.3.2 limit
+                // a bar spacing from fs and cc and never read a class, so the chips are shown only where they mean
+                // something: a control that changes nothing on two codes reads as an input that was applied.
+                if (selectedCode == DesignCode.ECP) {
                 AppText(stringResource(R.string.beam_exposure_class), fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -303,6 +308,7 @@ fun BeamScreen(
                             modifier = Modifier.weight(1f)
                         )
                     }
+                }
                 }
                 Spacer(modifier = Modifier.height(10.dp))
                 AppText(stringResource(R.string.beam_link_steel_type), fontWeight = FontWeight.Bold)

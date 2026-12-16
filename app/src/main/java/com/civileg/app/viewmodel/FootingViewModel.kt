@@ -234,12 +234,19 @@ class FootingViewModel @Inject constructor(
                 columnPositionsMm = listOf(c1, c2),
                 widthMm = res.width,
                 longBottomCount = res.barsX,
-                transCount = res.barsY,
-                transDiaMm = (res.transverseBarDiameter.takeIf { it > 0 } ?: res.barDiameter).toDouble(),
-                topCount = res.reinforcementTopX,
-                topDiaMm = res.topBarDiameter.toDouble(),
+                // The transverse row the design states, or nothing at all when it holds none: the old line fell back
+                // to the main diameter, which drew a row no design had selected.
+                // The same accessor the schedule reads: an isolated record that predates the row still states its mesh both
+                // ways, and the sheet must draw the row the schedule prices.
+                transCount = res.transverseRowStated?.numBars ?: 0,
+                transDiaMm = res.transverseRowStated?.diameter?.toDouble() ?: 0.0,
+                // The row the design states, or nothing: the sheet draws no top bar mark for a row the design does not hold.
+                topCount = res.topRowStated?.numBars ?: 0,
+                topDiaMm = res.topRowStated?.diameter?.toDouble() ?: 0.0,
                 columnDepthMm = res.column1Size.second,
-                soilPressureKpa = res.soilPressure
+                soilPressureKpa = res.soilPressure,
+                // The sheet says which row the design does not hold: a missing mark is a fact about the design, not a gap.
+                refusalNotes = com.civileg.app.domain.calculations.utils.FootingRowNotes.forResult(res)
             )
         }
         return com.civileg.app.utils.ElementDxfDrawings.footingSection(

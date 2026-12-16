@@ -617,6 +617,12 @@ class SBCAdvancedBeam {
             tiesDiameter = 0.0,
             tiesSpacing = 0.0,
             isSafe = utilizationRatio <= 1.0 && pick.layout.ok,
+            // A layout that does not fit is a refused row, not a bar count with a warning beside it: barString prints
+            // the reason in place of the count and the schedule skips the row. The counts and areas stay as computed
+            // because the sibling checks are computed from this same object.
+            placeable = pick.layout.ok,
+            placementProblem = if (pick.layout.ok) null else (pick.layout.problem
+                ?: "the bars do not fit the section: enlarge it"),
             utilizationRatio = utilizationRatio,
             warnings = warnings,
             codeNotes = codeNotes
@@ -822,6 +828,9 @@ class SBCAdvancedBeam {
             tiesDiameter = stirrupDia,
             tiesSpacing = stirrupSpacing,
             isSafe = utilizationRatio <= 1.0 && layoutOk,
+            placeable = layoutOk,
+            placementProblem = if (layoutOk) null else (pick.layout.problem
+                ?: "the bar rows and the effective depth do not settle: the section is too small for this moment"),
             utilizationRatio = utilizationRatio,
             warnings = warnings,
             codeNotes = codeNotes

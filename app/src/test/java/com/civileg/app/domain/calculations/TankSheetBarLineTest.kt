@@ -32,14 +32,8 @@ class TankSheetBarLineTest {
     private val year = Regex("\\b(19|20)\\d{2}\\b")
     /** The page-citation shape tools/guards/no_page_citations.py refuses: the word printed followed by a page range. */
     private val pageCitation = Regex("(?i)printed\\s+(page\\s+)?\\d+[-\\u2013]\\d+")
-    /**
-     * The printed-edition-year rule covers four-digit years. The guard counts four-digit years near a code family and
-     * its scope note excludes two-digit designations.
-     *
-     * Master prints "ACI 318-14" and "SBC 304-CR-18" on sheets; TankSheetClauseLinesTest, RetainingWallTankSheetTest,
-     * SlabVerdictPhrasePurgeTest, and ACIShearWallTest require those strings.
-     */
-    private val editionDesignation = Regex("(?i)\\b(ECP|ACI|SBC)\\s*\\d{3}\\s*[-\\u2013]\\s*(?:19|20)\\d{2}")
+    /** A code name carrying its edition ("ECP 203-2025", "ACI 318-14", "SBC 304-CR-18"): the sheet prints the name only. */
+    private val editionDesignation = Regex("(?i)\\b(ECP|ACI|SBC)\\s*\\d{3}\\s*[-\\u2013]\\s*[0-9A-Z]")
 
     private val ecpRect = ECPTank().calculateTank(5000.0, 5000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.RECTANGULAR_GROUND)
     private val ecpCirc = ECPTank().calculateTank(5000.0, 5000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.CIRCULAR_GROUND)

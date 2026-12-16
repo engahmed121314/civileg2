@@ -44,4 +44,28 @@ object CrackSpacing {
 
     /** 24.3.2.1: the stress the clause permits in place of the calculated one, 2/3 fy. */
     fun fsPermittedTwoThirdsFyMpa(fyMpa: Double): Double = 2.0 * fyMpa / 3.0
+
+    /**
+     * The centre-to-centre spacing the section provides, from the bars it carries: the clear width between the
+     * outermost bars, shared out over the gaps between them, plus one bar diameter. A single bar has no neighbour
+     * to be spaced from, so its spacing is the clear width the section leaves beside it plus its own diameter.
+     *
+     * This is the same arithmetic the advanced beam pages run, kept here so the live beam page and those pages
+     * cannot drift into two spacings for one section.
+     */
+    fun spacingProvidedMm(
+        widthMm: Double,
+        coverMm: Double,
+        numberOfBars: Int,
+        barDiameterMm: Double
+    ): Double {
+        require(numberOfBars >= 1) { "a spacing needs at least one bar" }
+        val clearWidth = widthMm - 2.0 * coverMm
+        val clear = if (numberOfBars > 1) {
+            (clearWidth - numberOfBars * barDiameterMm) / (numberOfBars - 1)
+        } else {
+            clearWidth
+        }
+        return clear + barDiameterMm
+    }
 }

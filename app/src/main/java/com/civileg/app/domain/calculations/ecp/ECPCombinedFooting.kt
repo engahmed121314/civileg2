@@ -78,6 +78,16 @@ data class CombinedFootingResult(
     val transBottomBarCount: Int = 0,
     val transBottomBarDia: Int = 0,
     /**
+     * Centre-to-centre spacing of the transverse bottom bars along the footing length, mm: the layout the selector
+     * placed them at. Carried for the same reason as [longBottomBarSpacing] - the sheet reads a layout, not a bar
+     * re-derived from the geometry - and 0 has the same meaning: the design holds no bars for this group.
+     */
+    val transBottomBarSpacing: Double = 0.0,
+    /**
+     * Centre-to-centre spacing of the longitudinal top (hogging) bars across the footing width, mm, on the same terms.
+     */
+    val longTopBarSpacing: Double = 0.0,
+    /**
      * Centre-to-centre spacing of the longitudinal bottom bars across the footing width, mm: the layout the selector
      * placed them at, (width - 2 x MIN_COVER) / (count - 1). It is the design's own layout number, not a per-metre
      * count and not a clause value. 0 = the design holds no bars for this group, the convention of the counts above.
@@ -453,10 +463,12 @@ class ECPCombinedFooting {
             longTopBars = longTopBarResult.label,
             longTopBarCount = longTopBarResult.count,
             longTopBarDia = longTopBarResult.dia,
+            longTopBarSpacing = longTopBarResult.spacingMm,
             transBottomAs = transBottomAsMm2 / 100.0,
             transBottomBars = transBottomBarResult.label,
             transBottomBarCount = transBottomBarResult.count,
             transBottomBarDia = transBottomBarResult.dia,
+            transBottomBarSpacing = transBottomBarResult.spacingMm,
             oneWayShearVu = vuMax,
             oneWayShearVc = vc,
             oneWayShearSafe = oneWayShearSafe,
