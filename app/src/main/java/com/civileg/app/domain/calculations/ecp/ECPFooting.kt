@@ -262,7 +262,7 @@ class ECPFooting : FootingDesign {
         val punchingReason =
             "the punching critical section at d/2 from the column face does not fit inside this footing: the plan is " +
                 "${B.toInt()} x ${L.toInt()} mm and the section needs at least column + d = ${sectionB.toInt()} x " +
-                "${sectionL.toInt()} mm, so it runs off the footing edges on both sides. ECP 203-2025 4-46 gives the " +
+                "${sectionL.toInt()} mm, so it runs off the footing edges on both sides. ECP 203 4-46 gives the " +
                 "interior section only, and the plan comes from the bearing area and is not widened to hide this: " +
                 "column + d is not a code value and a footing resized past the bearing check is a different footing " +
                 "from the one the hand checks describe. Punching was not checked."
