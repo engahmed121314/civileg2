@@ -10,6 +10,8 @@ import com.civileg.app.domain.calculations.base.SeismicStoreyModel
 import com.civileg.app.domain.calculations.base.SeismicZone
 import com.civileg.app.domain.calculations.base.SoilType
 import com.civileg.app.domain.calculations.ecp.ECPSeismic
+import com.civileg.app.domain.calculations.utils.CalculatorEngine
+import com.civileg.app.domain.calculations.utils.FootingRowNotes
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -277,6 +279,114 @@ class PageArtifactTest {
                 k.failures += "input change: axialLoad 1500 -> 1800 left every visible line of the page unchanged"
             }
         }
+
+        // The same page designs a combined footing, and a combined footing is the one design here that can hold no top row.
+        // It is a mode of this page rather than a route of its own (Screen.kt has no combined entry), so it is driven inside
+        // the footing page's case: one page, one artifact set, both modes.
+        //
+        // The numbers are the unit test's own case (CombinedFootingSheetBarsTest, "an ecp design with no top steel reports a
+        // row that draws nothing"): equal column loads, 400 mm square columns 3 m apart, 500 mm deep on 250 kPa soil at
+        // fcu 25 / fy 360. Nothing here is picked to force the state. Whichever of the two the design states is recorded in
+        // 09-combined-rows.txt, and what the case asserts is that the page and the exported sheet agree about it and that
+        // the row which is not drawn is stated on both - a page that prints nothing and a sheet that prints no mark must
+        // not both pass.
+        k.step("09 combined rows") {
+            pickFootingType(CalculatorEngine.FootingType.ISOLATED, CalculatorEngine.FootingType.COMBINED)
+            for ((id, value) in listOf(
+                "colWidth" to "400", "colLength" to "400", "fcu" to "25", "fy" to "360",
+                "axialLoad" to "500", "soilCapacity" to "250", "axialLoad2" to "500",
+                "colDistance" to "3.0", "combinedThickness" to "500"
+            )) setTaggedField(id, value)
+            k.hideKeyboard()
+            val beforeCombined = k.screenTexts()
+            k.tap(k.R_("footing_design_now"))
+            if (!k.waitTextChanged(beforeCombined, 60000)) {
+                k.failures += "09 combined: the design tap changed nothing on the page"
+            }
+            k.shotCard("09-combined-drawing", k.R_("footing_drawing_title"))
+            k.dump("09-combined-page")
+
+            val noteTop = k.textIn(Locale.ENGLISH, "footing_row_note_top")
+            val noteTransverse = k.textIn(Locale.ENGLISH, "footing_row_note_transverse")
+            val pageSaysTop = k.dumpHas(noteTop)
+            val pageSaysTransverse = k.dumpHas(noteTransverse)
+
+            if (dxfButtonMissing(k, "09-combined-drawing", k.RD("drawing_export_dxf_desc"))) return@step
+            val dxf = exportDxf(k, "09-combined-drawing", k.RD("drawing_export_dxf_desc"))
+            if (dxf == null) {
+                k.failures += "09 combined: no .dxf appeared in the app documents folder within ${lastDxfWaitMs / 1000}s"
+                return@step
+            }
+            // The sheet's own text, joined and whitespace-collapsed before it is searched: a note wraps to the sheet width,
+            // so one sentence can arrive as two TEXT entities and a line-by-line contains() would miss it.
+            val sheetTexts = dxfTexts(dxf)
+            val sheet = sheetTexts.joinToString(" ").replace(Regex("\\s+"), " ")
+            val sheetHasTopMark = sheet.contains("3 TOP LONG.")
+            val sheetHasTransverseMark = sheet.contains("2 TRANS. BOTTOM")
+            // The clause each sentence has to leave on the sheet, taken from the sentence itself rather than retyped: the
+            // part before the colon fits one wrapped line at any sheet size, and a reworded sentence is checked as it now
+            // reads instead of quietly matching nothing.
+            fun clause(row: FootingRowNotes.Row) = row.sentence.substringBefore(": ").removePrefix("The design ")
+            val sheetSaysTop = sheet.contains(clause(FootingRowNotes.Row.LONGITUDINAL_TOP))
+            val sheetSaysTransverse = sheet.contains(clause(FootingRowNotes.Row.TRANSVERSE_BOTTOM))
+
+            // Both artefacts, both rows: the mark and the sentence are opposites, and each has to be on the artefact that
+            // owes it. Either check alone passes a page that says nothing about a row it also does not draw.
+            if (sheetHasTopMark) {
+                k.expectAbsent("09 combined: a top row is designed", noteTop)
+                if (sheetSaysTop) k.failures +=
+                    "09 combined: the sheet prints mark 3 and the sentence that says the design holds no top row"
+            } else {
+                k.expect("09 combined: no top row is designed", noteTop)
+                if (!sheetSaysTop) k.failures +=
+                    "09 combined: the design holds no top row and the page says so, but the sheet's notes do not"
+            }
+            if (sheetHasTransverseMark) {
+                k.expectAbsent("09 combined: a transverse row is designed", noteTransverse)
+                if (sheetSaysTransverse) k.failures +=
+                    "09 combined: the sheet prints mark 2 and the sentence that says the design holds no transverse row"
+            } else {
+                k.expect("09 combined: no transverse row is designed", noteTransverse)
+                if (!sheetSaysTransverse) k.failures +=
+                    "09 combined: the design holds no transverse row and the page says so, but the sheet's notes do not"
+            }
+            k.write("09-combined-rows.txt",
+                "# what the combined design states, and what each artefact says about the rows it does not hold\n" +
+                    "sha=" + (InstrumentationRegistry.getArguments().getString(SHA_ARG) ?: "unknown") + "\n" +
+                    "dxf=" + dxf.name + " bytes=" + dxf.length() + " text_entities=" + sheetTexts.size + "\n" +
+                    "top_row_designed=" + sheetHasTopMark + "\n" +
+                    "transverse_row_designed=" + sheetHasTransverseMark + "\n" +
+                    "page_says_no_top_row=" + pageSaysTop + "\n" +
+                    "page_says_no_transverse_row=" + pageSaysTransverse + "\n" +
+                    "sheet_says_no_top_row=" + sheetSaysTop + "\n" +
+                    "sheet_says_no_transverse_row=" + sheetSaysTransverse + "\n" +
+                    "# the guard is exercised only when a row the design does not hold was drawn nowhere and stated on both\n" +
+                    "guard_exercised=" + ((!sheetHasTopMark && pageSaysTop && sheetSaysTop) ||
+                        (!sheetHasTransverseMark && pageSaysTransverse && sheetSaysTransverse)) + "\n" +
+                    "\n# every text the sheet carries, in file order\n" + sheetTexts.joinToString("\n") + "\n"
+            )
+        }
+    }
+
+    /**
+     * Picks a footing type from the page's type field.
+     *
+     * The field's value and the menu items are the enum's own names, which are not string resources: they carry both
+     * languages themselves, so the field is found by either and the case works on an English and an Arabic page alike.
+     */
+    private fun pickFootingType(shown: CalculatorEngine.FootingType, wanted: CalculatorEngine.FootingType) {
+        val field = hasText(shown.displayNameEn) or hasText(shown.displayNameAr)
+        rule.waitUntil(20000) {
+            runCatching { rule.onAllNodes(hasScrollAction())[0].performScrollToNode(field) }
+            rule.onAllNodes(field).fetchSemanticsNodes().isNotEmpty()
+        }
+        rule.onAllNodes(field)[0].performClick()
+        rule.waitForIdle()
+        val item = (hasText(wanted.displayNameEn) or hasText(wanted.displayNameAr)) and hasClickAction()
+        rule.waitUntil(10000) { rule.onAllNodes(item).fetchSemanticsNodes().isNotEmpty() }
+        rule.onAllNodes(item).onLast()
+            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        rule.waitForIdle()
     }
 
     /**
