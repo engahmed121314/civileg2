@@ -58,6 +58,9 @@ data class ShearWallUiState(
     val endBarDiameter: String = "",
     val endZoneLength: String = "",
     val endZoneError: Boolean = false,
+    /** ECP 6-8-3-3-3 (d): the tie diameter, whose 24 x d term enters s0. Blank = not entered, and the sheet says the term was left out. */
+    val tieDiameter: String = "",
+    val tieDiameterError: Boolean = false,
     // Results
     val result: ShearWallResult? = null,
     /** The exact input the shown result was calculated from. Drawings and exports use this, never the live text fields. */
@@ -135,7 +138,7 @@ private fun ShearWallUiState.inputKey(): List<Any?> = listOf(
     wallType, wallShape, designCode, wallLength, wallThickness, storyHeight, numberOfStories,
     axialLoad, shearForce, bendingMoment, fcu, fy, fyv, clearCover, flangeWidth, flangeThickness,
     couplingBeamLength, couplingBeamHeight, couplingBeamClearSpan, clearHeight, shearDepth,
-    endBarCount, endBarDiameter, endZoneLength)
+    endBarCount, endBarDiameter, endZoneLength, tieDiameter)
 
 /** True when a result is shown and any input (or the code) was edited since it was calculated. */
 fun ShearWallUiState.inputsChanged(): Boolean = calcSnapshot?.let { it.inputKey() != inputKey() } ?: false
@@ -233,6 +236,10 @@ class ShearWallViewModel @Inject constructor(
         _uiState.update { it.copy(shearDepth = value, shearDepthError = false) }
     }
 
+    fun updateTieDiameter(value: String) {
+        _uiState.update { it.copy(tieDiameter = value, tieDiameterError = false) }
+    }
+
     fun updateEndZone(count: String? = null, diameter: String? = null, length: String? = null) {
         _uiState.update {
             it.copy(
@@ -326,6 +333,18 @@ class ShearWallViewModel @Inject constructor(
             }
         }
 
+        // The tie diameter is optional and independent of the end-zone bars: it only narrows s0.
+        var tieDia: Double? = null
+        val tieT = state.tieDiameter.trim()
+        if (tieT.isNotEmpty()) {
+            val d = tieT.toDoubleOrNull()
+            if (d == null || d <= 0.0) {
+                _uiState.update { it.copy(tieDiameterError = true, errors = listOf("Tie diameter: enter a diameter in mm, or leave it blank")) }
+                return
+            }
+            tieDia = d
+        }
+
         InputGuard.positive("wallLength", wallLen)
         InputGuard.positive("wallThickness", wallThk)
         InputGuard.positive("storyHeight", storyH)
@@ -364,7 +383,8 @@ class ShearWallViewModel @Inject constructor(
                     shearDepth = shearD,
                     endZoneLength = endLen,
                     endBarCount = endCount,
-                    endBarDiameter = endDia
+                    endBarDiameter = endDia,
+                    tieDiameter = tieDia
                 )
 
                 val domainCode = when (state.designCode) {

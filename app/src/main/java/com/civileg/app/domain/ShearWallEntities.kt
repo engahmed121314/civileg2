@@ -54,7 +54,13 @@ data class ShearWallInput(
     /** ECP ductile walls: bars in the concentrated steel at EACH end, and their diameter (mm). null = not entered, so the
      *  flexure of a ductile wall does not run. The zone length they are spread over is [endZoneLength] (0 = not entered). */
     val endBarCount: Int? = null,
-    val endBarDiameter: Double? = null
+    val endBarDiameter: Double? = null,
+    /**
+     * ECP 203-2025 6-8-3-3-3 (d) sends the concentrated end bars to the column tie rule, whose s0 takes 24 x the
+     * tie diameter. That term needs a diameter this page never collected, so it was never applied and the spacing
+     * the sheet printed was only an upper bound. null = not entered, and the sheet says the term was left out.
+     */
+    val tieDiameter: Double? = null
 )
 
 // ══════════════════════════════════════════════════════════════

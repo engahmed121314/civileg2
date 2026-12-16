@@ -247,6 +247,19 @@ class ECPShearWall : ShearWallDesign {
         // says nothing about them, which is true, instead of saying something is missing, which reads as a check
         // that a user could satisfy. The axial-load case above the solved range is NOT deleted: that one is a
         // missing computation that would move a flexure result, and it stays reported.
+        // 6-8-3-3-3 (d) refers the end-zone bars to the column tie rule, whose s0 takes 24 x the tie diameter. With
+        // no diameter entered that term cannot be applied and the spacing on the sheet is only an upper bound; the
+        // sheet says so rather than leaving the reader to assume the whole rule was read.
+        if (input.wallType != WallType.ORDINARY && beType != BoundaryElementType.NONE &&
+            (input.tieDiameter == null || input.tieDiameter <= 0.0)
+        ) {
+            codeNotes.add(
+                "Tie spacing s0: the 24 x tie diameter term of 6-8-2-3-2, referred by 6-8-3-3-3 (d), was not " +
+                    "applied because the tie diameter was not entered, so the spacing shown is an upper bound. " +
+                    "Enter the tie diameter and the term is applied."
+            )
+        }
+
         if (input.wallType == WallType.ORDINARY) {
             // ECP 203-2025 6-5-1-1 / 6-5-3: wall thickness >= 120 mm.
             safetyChecks.add(ShearWallSafetyCheck("Minimum wall thickness 120 mm (6-5-1-1)", bw, 120.0, "mm", bw >= 120.0, direction = CheckDirection.MINIMUM))
@@ -706,11 +719,18 @@ class ECPShearWall : ShearWallDesign {
         // not this one: the app applies it here as its own conservative choice, since a spacing tighter
         // than the clause demands is always permitted. The 6 branch is the smaller, tighter spacing.
         // The tie-diameter rule below is the app's: UNVERIFIED, listed in the patch notes.
-        // The 24 x tie-diameter term is in the clause and is not applied because the tie diameter is not an
-        // input: the value is an upper bound on s0.
+        // The 24 x tie-diameter term of the clause is applied when the tie diameter is entered (see below); with no
+        // diameter entered the spacing printed is an upper bound on s0, and the sheet says so.
+        // The half-section term is half the smaller dimension of the end zone. When the zone length was not
+        // entered, the wall thickness is the only dimension known, so it is used and said: the spacing is then read
+        // on a larger dimension than the zone would give, which is the unconservative side, and a note on the sheet
+        // is the least this engine can do about it.
         val smallerDim = if (input.endZoneLength > 0) min(input.endZoneLength, bw) else bw
         val barDiaTerm = if (input.fy > 420.0) 6.0 * beBarDia else 8.0 * beBarDia
-        val tieSpacing = minOf(barDiaTerm, smallerDim / 2.0, 150.0)
+        // The 24 x tie diameter term of the referred rule, applied from the diameter the engineer enters. Until the
+        // page collected one, this term could not be applied and the spacing printed was an upper bound on s0.
+        val tieDiaTerm = input.tieDiameter?.takeIf { it > 0.0 }?.let { 24.0 * it }
+        val tieSpacing = minOf(barDiaTerm, tieDiaTerm ?: Double.MAX_VALUE, smallerDim / 2.0, 150.0)
 
         val rebarResult = RebarResult(
             bars = beBarCount,

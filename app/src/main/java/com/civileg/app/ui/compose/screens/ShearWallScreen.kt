@@ -245,6 +245,12 @@ fun ShearWallScreen(
                     }
                 }
                 item {
+                    DesignInputField(uiState.tieDiameter, "Tie diameter (mm) - optional",
+                        { viewModel.updateTieDiameter(it) }, Modifier.fillMaxWidth(),
+                        isError = uiState.tieDiameterError,
+                        supportingText = "6-8-3-3-3 (d): s0 takes 24 x the tie diameter. Blank = that term is not applied and the sheet says so")
+                }
+                item {
                     DesignInputField(uiState.endZoneLength, "End zone length (mm) - optional",
                         { viewModel.updateEndZone(length = it) }, Modifier.fillMaxWidth(),
                         isError = uiState.endZoneError,
