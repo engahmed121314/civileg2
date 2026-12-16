@@ -6,6 +6,7 @@ import com.civileg.app.domain.plan2d.Plan2DPersistence
 import com.civileg.app.domain.plan2d.PlanElementKind
 import com.civileg.app.domain.plan2d.PlanState
 import com.civileg.app.domain.plan2d.Storey
+import com.civileg.app.domain.entities.MaterialPrices
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
 import com.google.gson.reflect.TypeToken
@@ -30,7 +31,9 @@ internal data class Plan2DTypesPayload(
     val columnTypes: List<ColumnTypeDef> = emptyList(),
     val footingTypes: List<FootingTypeDef> = emptyList(),
     val storeys: List<Storey> = emptyList(),
-    val activeStoreyId: Int? = null
+    val activeStoreyId: Int? = null,
+    /** The unit prices he typed for this plan; absent on a row written before the page priced anything. */
+    val prices: MaterialPrices = MaterialPrices()
 )
 
 /**
@@ -108,7 +111,8 @@ class Plan2DRepository @Inject constructor(private val dao: Plan2DDao) {
                         nextId = stored.plan.nextElementId,
                         elements = elements,
                         storeys = types.storeys,
-                        activeStoreyId = types.activeStoreyId
+                        activeStoreyId = types.activeStoreyId,
+                        prices = types.prices
                     )
                 )
             )
@@ -126,7 +130,8 @@ class Plan2DRepository @Inject constructor(private val dao: Plan2DDao) {
             gridYSpansJson = gson.toJson(snapshot.gridYSpansMm),
             typesJson = gson.toJson(
                 Plan2DTypesPayload(
-                    snapshot.columnTypes, snapshot.footingTypes, snapshot.storeys, snapshot.activeStoreyId
+                    snapshot.columnTypes, snapshot.footingTypes, snapshot.storeys, snapshot.activeStoreyId,
+                    snapshot.prices
                 )
             ),
             nextElementId = snapshot.nextId,

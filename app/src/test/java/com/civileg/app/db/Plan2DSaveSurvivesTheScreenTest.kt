@@ -3,6 +3,7 @@ package com.civileg.app.db
 import android.app.Application
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.civileg.app.domain.entities.MaterialPrices
 import com.civileg.app.domain.plan2d.GridSpec
 import com.civileg.app.domain.plan2d.PlanState
 import kotlinx.coroutines.CoroutineScope
@@ -105,5 +106,21 @@ class Plan2DSaveSurvivesTheScreenTest {
         repository.saveSoon(projectId = projectId + 9999, state = PlanState(grid = typed)) { failure = it }.join()
         assertTrue("a refused write must report a failure, not silence", failure != null && failure != "not called")
         assertNull("nothing may be stored for a project that does not exist", db.plan2DDao().plan(projectId + 9999))
+    }
+
+    @Test
+    fun `the rates he typed come back with the plan`() = runBlocking {
+        // The rates are the plan's own input: reopening the project must price it the same way without retyping, and
+        // a plan that lost them would show every element as unpriced with nothing on the page to explain it.
+        val priced = PlanState(
+            grid = typed,
+            prices = MaterialPrices(concretePerM3 = 2000.0, steelPerTon = 30000.0, formworkPerM2 = 300.0)
+        )
+        repository.saveSoon(projectId, priced).join()
+
+        val back = loaded()
+        assertEquals(2000.0, back.prices.concretePerM3!!, 0.0)
+        assertEquals(30000.0, back.prices.steelPerTon!!, 0.0)
+        assertEquals(300.0, back.prices.formworkPerM2!!, 0.0)
     }
 }

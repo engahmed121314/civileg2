@@ -3131,7 +3131,7 @@
     <!-- Plan2D (slice0) -->
     <string name="plan2d_title">2D Plan</string>
     <string name="plan2d_sub">Place columns and footings, get quantities and DXF</string>
-    <string name="plan2d_disclaimer">Quantities only. No prices. Not a structural safety confirmation. Footing bar schedule rows are review quantities, not issued detailing.</string>
+    <string name="plan2d_disclaimer">Quantities from the design results, priced only from the rates you type. Not a structural safety confirmation. Footing bar schedule rows are review quantities, not issued detailing.</string>
     <string name="plan2d_x_spans">X spans (mm, comma separated)</string>
     <string name="plan2d_y_spans">Y spans (mm, comma separated)</string>
     <string name="plan2d_apply_grid">Apply grid</string>
@@ -3178,6 +3178,19 @@
     <string name="plan2d_areas_title">Areas by storey</string>
     <string name="plan2d_storey_areas">Storey %1$d: %2$.2f m2, %3$d bathrooms</string>
     <string name="plan2d_quantities_empty">Nothing placed yet. Choose a type, then tap a grid node, and its quantities appear here.</string>
+    <string name="plan2d_cost_title">Cost</string>
+    <string name="plan2d_cost_note">Priced only from the rates you type here. Nothing is priced from a rate built into the app, and a rate left empty keeps its line not priced.</string>
+    <string name="plan2d_f_price_concrete">Concrete rate per m3</string>
+    <string name="plan2d_f_price_steel">Steel rate per ton</string>
+    <string name="plan2d_f_price_formwork">Formwork rate per m2</string>
+    <string name="plan2d_cost_row">%1$s %2$s: %3$s %4$s</string>
+    <string name="plan2d_cost_row_unpriced">%1$s %2$s: not priced, enter %3$s</string>
+    <string name="plan2d_cost_total">Total: %1$s %2$s</string>
+    <string name="plan2d_cost_total_unpriced">Total: not priced. Enter the rates above and every element carries its cost.</string>
+    <string name="plan2d_price_concrete">the concrete rate per m3</string>
+    <string name="plan2d_price_steel">the steel rate per ton</string>
+    <string name="plan2d_price_formwork">the formwork rate per m2</string>
+    <string name="plan2d_err_price">A rate is a positive number, or empty to leave it unpriced.</string>
     <string name="plan2d_no_grid">No grid yet. Enter your bay spacings above and press Apply grid: the plan is drawn from your numbers.</string>
     <string name="plan2d_grid_removed">The new grid removed %1$s from the plan. Place the element again if you meant to keep it.</string>
     <string name="plan2d_err_spans">Spans must be positive numbers in mm, separated by commas</string>

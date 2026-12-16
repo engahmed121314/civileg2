@@ -1016,6 +1016,48 @@ class PageArtifactTest {
             k.tap(k.L(storey1Chip))
         }
 
+        k.step("cost") {
+            // Nothing is priced until he types a rate. The page says so and prints no total, which is a different
+            // statement from a total of zeros over a plan nobody has priced.
+            val res = rule.activity.resources
+            val unpricedTotal = res.getString(R.string.plan2d_cost_total_unpriced)
+            val before = k.dump("13-cost-unpriced")
+            k.shot("13-cost-unpriced")
+            val wrong = ArrayList<String>()
+            if (!before.contains(unpricedTotal)) {
+                wrong += "with no rate entered the page does not say the plan is not priced (\"$unpricedTotal\")"
+            }
+
+            k.setField("Concrete rate per m3", "2000")
+            k.setField("Steel rate per ton", "30000")
+            k.setField("Formwork rate per m2", "300")
+            k.hideKeyboard()
+            k.waitVisible(hasTestTag("plan2d_cost_total"))
+            val after = k.dump("13-cost")
+            k.shot("13-cost")
+            if (after.contains(unpricedTotal)) {
+                wrong += "the page still says the plan is not priced after all three rates were entered"
+            }
+            // The total is held to the page's own row: one column is placed, so exactly two amounts are printed, the
+            // element's cost and the plan's total, and they have to be the same number. A total that does not add up
+            // from the rows it is printed under is the defect this check exists for.
+            val currency = com.civileg.app.pricing.PriceManager.getCurrency(k.context).name
+            val amounts = Regex("([0-9][0-9,]*\\.[0-9][0-9]) " + Regex.escape(currency))
+                .findAll(after).map { it.groupValues[1] }.toList()
+            if (amounts.size != 2) {
+                wrong += "the page prints " + amounts.size + " priced amounts for one placed element and a total: " + amounts
+            } else if (amounts[0] != amounts[1]) {
+                wrong += "the total (" + amounts[1] + ") is not the element's own cost (" + amounts[0] + ")"
+            }
+            k.write("13-cost.txt",
+                "rates=concrete 2000 per m3, steel 30000 per ton, formwork 300 per m2\n" +
+                    "currency=" + currency + "\n" +
+                    "amounts=" + amounts.joinToString(", ") + "\n" +
+                    "missing=" + (if (wrong.isEmpty()) "none" else wrong.joinToString(" | ")) + "\n"
+            )
+            wrong.forEach { k.failures += "COST: " + it }
+        }
+
         k.step("dxf") {
             val button = k.R_("export_autocad_dxf")
             if (dxfButtonMissing(k, "03-drawing", button)) return@step

@@ -1,6 +1,7 @@
 package com.civileg.app.domain.plan2d
 
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.domain.entities.MaterialPrices
 
 /**
  * Slice 0 of the 2D plan: a rectangular grid on which column and isolated-footing
@@ -167,6 +168,12 @@ data class PlanState(
     val storeys: List<Storey> = emptyList(),
     /** The storey the plan is drawn for. Rooms belong to a storey; the columns run through all of them. */
     val activeStoreyId: Int? = null,
+    /**
+     * The unit prices he typed for this plan, and nothing else. Every rate is null until he enters one, and a
+     * rate that is null leaves its line NOT PRICED rather than substituting a rate built into the app: a cost
+     * the engineer did not put a price behind is a number that reads as his and is not.
+     */
+    val prices: MaterialPrices = MaterialPrices(),
     val columnTypes: List<ColumnTypeDef> = emptyList(),
     val footingTypes: List<FootingTypeDef> = emptyList(),
     val elements: List<PlacedElement> = emptyList(),

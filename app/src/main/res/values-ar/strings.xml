@@ -3131,7 +3131,7 @@
     <!-- Plan2D (slice0) -->
     <string name="plan2d_title">مخطط 2D</string>
     <string name="plan2d_sub">ضع الأعمدة والقواعد واحصل على الكميات وملف DXF</string>
-    <string name="plan2d_disclaimer">كميات فقط، بدون أسعار. ليس تأكيداً للأمان الإنشائي. صفوف حديد القواعد للمراجعة وليست تفريد حديد معتمد.</string>
+    <string name="plan2d_disclaimer">كميات من نتائج التصميم، وتسعير من الأسعار التي تكتبها فقط. ليس تأكيداً للأمان الإنشائي. صفوف حديد القواعد للمراجعة وليست تفريد حديد معتمد.</string>
     <string name="plan2d_x_spans">فتحات المحور X (مم، مفصولة بفواصل)</string>
     <string name="plan2d_y_spans">فتحات المحور Y (مم، مفصولة بفواصل)</string>
     <string name="plan2d_apply_grid">تطبيق الشبكة</string>
@@ -3178,6 +3178,19 @@
     <string name="plan2d_areas_title">المساحات بالأدوار</string>
     <string name="plan2d_storey_areas">دور %1$d: %2$.2f م2، %3$d حمام</string>
     <string name="plan2d_quantities_empty">لم يوضع أي عنصر بعد. اختر نوعاً ثم اضغط عقدة شبكة لتظهر كمياته هنا.</string>
+    <string name="plan2d_cost_title">التكلفة</string>
+    <string name="plan2d_cost_note">التسعير من الأسعار التي تكتبها هنا فقط. لا يُسعَّر شيء بسعر مدمج في التطبيق، والسعر المتروك فارغاً يبقي سطره بدون تسعير.</string>
+    <string name="plan2d_f_price_concrete">سعر الخرسانة للمتر المكعب</string>
+    <string name="plan2d_f_price_steel">سعر الحديد للطن</string>
+    <string name="plan2d_f_price_formwork">سعر الشدات للمتر المربع</string>
+    <string name="plan2d_cost_row">%1$s %2$s: %3$s %4$s</string>
+    <string name="plan2d_cost_row_unpriced">%1$s %2$s: بدون تسعير، اكتب %3$s</string>
+    <string name="plan2d_cost_total">الإجمالي: %1$s %2$s</string>
+    <string name="plan2d_cost_total_unpriced">الإجمالي: بدون تسعير. اكتب الأسعار أعلاه وتظهر تكلفة كل عنصر.</string>
+    <string name="plan2d_price_concrete">سعر الخرسانة للمتر المكعب</string>
+    <string name="plan2d_price_steel">سعر الحديد للطن</string>
+    <string name="plan2d_price_formwork">سعر الشدات للمتر المربع</string>
+    <string name="plan2d_err_price">السعر رقم موجب، أو فارغ لتركه بدون تسعير.</string>
     <string name="plan2d_no_grid">لا توجد شبكة بعد. اكتب فتحات المحاور بالأعلى واضغط تطبيق الشبكة، ويُرسم المخطط من أرقامك.</string>
     <string name="plan2d_grid_removed">حذفت الشبكة الجديدة %1$s من المخطط. أعد وضع العنصر إن أردت الإبقاء عليه.</string>
     <string name="plan2d_err_spans">يجب أن تكون الفتحات أرقاماً موجبة بالمم، مفصولة بفواصل</string>
