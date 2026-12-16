@@ -202,6 +202,13 @@ if [ "$EXIT_CODE" -eq 0 ]; then
   case "$OVERLAP_EXIT" in
     0) : ;;
     1) if [ "${SHEET_VERDICT_PAGES#* $PAGE }" != "$SHEET_VERDICT_PAGES" ]; then EXIT_CODE=4; fi ;;
+    not-run)
+      # The checker never ran because this page owes no 02-report.pdf, so there is no second file to compare and no
+      # sheet question to answer. That is not the "nobody read it" case this code exists for: the page's own case has
+      # to have proved the excuse, which is the same pair the workflow's sheet step demands before it excuses a page.
+      # Without this, a page with no report control could never reach 0: plan2d produced every file it owes, passed
+      # its case with no failures, and was still marked 5 (run 49713415560).
+      if [ "$REPORT_EXCUSED" -eq 1 ] && [ "$REPORT_CONTROL" = "absent" ]; then : ; else EXIT_CODE=5; fi ;;
     *) EXIT_CODE=5 ;;
   esac
 fi
