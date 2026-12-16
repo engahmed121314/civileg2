@@ -242,7 +242,7 @@ private fun SectionCanvas(
                     detectTapGestures { tap ->
                         val xMm = modelX(tap)
                         val yMm = modelY(tap)
-                        val toleranceMm = barTolerancePx / scale
+                        val toleranceMm = (barTolerancePx / scale).toDouble()
                         // Bars first: a bar sits inside its member, so a member hit would swallow every bar tap.
                         for (member in drawing.members) {
                             for (bar in member.facts.bars) {
@@ -430,7 +430,9 @@ private fun CostRows(cost: Plan2DSection.Cost) {
     Text(stringResource(R.string.plan2d_cost_title), style = MaterialTheme.typography.titleSmall)
     val amount = cost.amount
     if (amount == null) {
-        val missing = cost.missingRates.joinToString(", ") { rateLabel(it) }
+        val missingLabels = ArrayList<String>()
+        for (rate in cost.missingRates) missingLabels.add(rateLabel(rate))
+        val missing = missingLabels.joinToString(", ")
         Text(
             stringResource(R.string.plan2d_section_gap_not_priced, missing),
             style = MaterialTheme.typography.bodySmall,
@@ -469,13 +471,13 @@ private fun AdvancedSettingsCard(
                 label = stringResource(R.string.plan2d_section_setting_storey),
                 initial = format(settings.storeyHeightMm / 1000.0, 2),
                 generation = generation,
-                onValue = { text -> onChange(settings.copy(storeyHeightMm = it * 1000.0)) }
+                onValue = { text -> positive(text)?.let { metres -> onChange(settings.copy(storeyHeightMm = metres * 1000.0)) } }
             )
             SettingField(
                 label = stringResource(R.string.plan2d_section_setting_foundation),
                 initial = format(settings.foundationDepthMm / 1000.0, 2),
                 generation = generation,
-                onValue = { text -> onChange(settings.copy(foundationDepthMm = it * 1000.0)) }
+                onValue = { text -> positive(text)?.let { metres -> onChange(settings.copy(foundationDepthMm = metres * 1000.0)) } }
             )
             SettingField(
                 label = stringResource(R.string.plan2d_section_setting_slab_dead),
