@@ -291,4 +291,34 @@ class CompositeBeamDesignTest {
         // 18.6 kN/m on an 8.0 m simply supported span: 18.6 x 8.0^2 / 8 = 148.8 kNm
         assertEquals(148.8, CompositeBeamDesign.designMomentKNm(plainLoads(CompositeDesignCode.SBC)), 1e-9)
     }
+
+    /**
+     * The page printed one verdict while the demand came from SBC 304 and the composite route did not. The note is
+     * what makes the basis visible, and it has to name both sides rather than one.
+     */
+    @Test
+    fun sbcCompositeBeamStatesWhichBasisEachSideUses() {
+        val notes = CompositeBeamDesign.design(input(CompositeDesignCode.SBC)).notes
+        val note = notes.firstOrNull { it.startsWith("Basis:") }
+        assertNotNull("an SBC composite beam must state its basis", note)
+        assertTrue("the demand side is SBC 304's", note!!.contains("SBC 304-CR-18"))
+        assertTrue("the composite route is named", note.contains("AISC 360-16 Chapter I"))
+        assertTrue(
+            "the note says the resistance route is not in SBC 304",
+            note.contains("SBC 304 demand over a resistance route SBC 304 does not contain")
+        )
+        assertTrue(
+            "the SBC clauses the concrete values come from are named",
+            note.contains("22.2.2.4.1") && note.contains("Table 22.2.2.4.3") && note.contains("19.2.2.1")
+        )
+    }
+
+    @Test
+    fun theSbcBasisNoteIsNotPrintedForAnotherCode() {
+        val notes = CompositeBeamDesign.design(input(CompositeDesignCode.ECP)).notes
+        assertTrue(
+            "no SBC basis is claimed for an ECP beam",
+            notes.none { it.startsWith("Basis:") }
+        )
+    }
 }

@@ -175,6 +175,33 @@ object CompositeBeamDesign {
         }
     }
 
+    /**
+     * What the selected code supplies for this page, and what it does not.
+     *
+     * SBC 304-CR-18 is a concrete code. Its composite provisions are 16.4, horizontal shear transfer in composite
+     * concrete flexural members; 10.2.2, composite columns; and 20.5, headed shear stud reinforcement, which is the
+     * ASTM A1044 stud rail and not a stud connector. Chapter 17 covers headed studs as anchors. None of them designs
+     * a steel beam acting compositely with a slab through headed studs, so the connector capacity and the composite
+     * section on this page come from the steel design route, AISC 360-16 Chapter I - the route this app's steel
+     * engine already cites. The demand side and the concrete parameters are SBC 304's own, and the note names the
+     * clauses they come from.
+     *
+     * A page that mixed two bases and printed one verdict without saying so left the engineer to assume the whole
+     * result was the code they selected. This returns null where the note would be untrue or unverifiable: no SBC
+     * print is held for the other two codes' composite clauses, so nothing is claimed about them here.
+     */
+    fun basisNote(code: CompositeDesignCode): String? = when (code) {
+        CompositeDesignCode.SBC -> "Basis: the loads and the concrete values are SBC 304-CR-18's own - the " +
+            "Table 5.3.1 factors, 0.85 fc' (22.2.2.4.1), beta1 (Table 22.2.2.4.3), phi = 0.90 (Table 21.2.1 and " +
+            "21.2.2) and Ec = 4700 sqrt(fc') (19.2.2.1). The composite action and the headed-stud connector are " +
+            "not SBC 304's: that Code has no provision for a steel beam acting compositely with a slab through " +
+            "studs. Its composite clauses are 16.4 (horizontal shear transfer in composite concrete flexural " +
+            "members), 10.2.2 (composite columns) and 20.5 (headed shear stud reinforcement, the ASTM A1044 stud " +
+            "rail), and Chapter 17 covers headed studs as anchors. Those come from AISC 360-16 Chapter I, so this " +
+            "result is SBC 304 demand over a resistance route SBC 304 does not contain."
+        else -> null
+    }
+
     fun deadLoadKNPerM(input: CompositeBeamInput): Double {
         val slabSelfWeight = CONCRETE_UNIT_WEIGHT_KN_M3 *
             (input.slabThicknessMm / 1000.0) * input.beamSpacingM
@@ -268,6 +295,7 @@ object CompositeBeamDesign {
 
         val warnings = mutableListOf<String>()
         val notes = mutableListOf<String>()
+        basisNote(input.code)?.let { notes.add(it) }
 
         if (steelTensionKN > concreteCompressionKN + 1e-6) {
             warnings.add(
