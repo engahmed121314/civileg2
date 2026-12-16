@@ -50,8 +50,10 @@ interface ShearWallDesign {
      *
      * Default null: an engine that has not implemented a coupling-beam route says "not designed" rather than
      * returning a verdict. The page prints its refusal for a coupled wall on that null, so a code whose route
-     * needs a demand the app cannot compute (ECP 6-8-3-7 leaves the width, depth, angle and demand to the app;
-     * ACI 18.10.7 needs a coupling-beam demand nothing computes yet) is silent instead of guessing.
+     * needs a demand the app cannot compute (ECP 6-8-3-7 bands the beam on its clear span over its depth, caps its
+     * shear stress with Eq 6-66 and takes the demand as the engineer's entered value, all of which the ECP wall
+     * engine reports as rows rather than here; ACI 18.10.7 needs a coupling-beam demand nothing computes yet) is
+     * silent instead of guessing.
      */
     fun designCouplingBeam(input: ShearWallInput): com.civileg.app.domain.CouplingBeamResult? = null
 

@@ -48,6 +48,13 @@ data class ShearWallInput(
     val clearHeight: Double? = null,
     /** Coupling-beam design shear (kN). null = not entered (coupling beam not assessed). */
     val couplingBeamShear: Double? = null,
+    /** Effective depth d of the coupling beam (mm), for Eq 6-66's qu = 2 Asd fy sin(alpha) / (b d gamma_s). */
+    val couplingBeamEffectiveDepth: Double? = null,
+    /** Bars in one diagonal group of a coupling beam, and their diameter (mm). 6-8-3-7 (د) requires at least 4. */
+    val couplingDiagonalBarCount: Int? = null,
+    val couplingDiagonalBarDiameter: Double? = null,
+    /** Inclination of the diagonal bars to the beam axis, degrees (alpha of Eq 6-66). */
+    val couplingDiagonalAngleDeg: Double? = null,
     /** Effective depth d (mm) of the wall section for the shear stress qu = Q/(bw d), ECP 203-2025 Eq 4-24
      *. The code gives no wall-specific d, so the user enters it. null = wall shear not assessed. */
     val shearDepth: Double? = null,
