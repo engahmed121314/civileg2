@@ -244,8 +244,11 @@ jobs:
           done
           echo "ROBOLECTRIC_DEPS_DIR=$DIR" >> "$GITHUB_ENV"
 
+      # :core:calculations holds the engine tests. The two unqualified task names above match the
+      # :app flavours only - a library module has no free/play variant - so its tests never ran here,
+      # and the module is imported by the app's design pages. Named explicitly.
       - name: Run unit tests
-        run: ./gradlew testFreeDebugUnitTest testPlayDebugUnitTest --no-daemon
+        run: ./gradlew testFreeDebugUnitTest testPlayDebugUnitTest :core:calculations:testDebugUnitTest --no-daemon
 
       # The failing test names and the first line of each failure, in the log. The test-report artifact
       # needs a token to download, so a lane reading only this log could not name the test that failed:
@@ -254,6 +257,10 @@ jobs:
       - name: Print the failing tests
         if: always()
         run: python3 tools/ci/print-failing-tests.py
+
+      - name: Run the failing-test printer's own test
+        if: always()
+        run: python3 tools/ci/test_print_failing_tests_case.py
 
       - name: Generate JaCoCo coverage report
         run: ./gradlew :app:jacocoTestReport --no-daemon
