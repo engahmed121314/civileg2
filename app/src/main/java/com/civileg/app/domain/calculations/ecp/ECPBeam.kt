@@ -505,10 +505,11 @@ class ECPBeam : BeamDesign {
         // the sibling checks are computed from this same object.
         val layoutProblem = listOfNotNull(tl?.problem, cl?.problem).firstOrNull()
             ?: "the bar rows and the effective depth do not settle: the section is too small for this moment"
+        // DoublyReinforcedResult carries no placeable row of its own: the refusal is carried by isSafe and by the
+        // note below, and the bar row that prints is the ReinforcementResult the caller builds.
+        if (!layoutOk) extra.add(layoutProblem)
         return res.copy(
             isSafe = res.isSafe && layoutOk,
-            placeable = layoutOk,
-            placementProblem = if (layoutOk) null else layoutProblem,
             codeNotes = (listOf(res.codeNotes) + extra).joinToString("\n")
         )
     }
