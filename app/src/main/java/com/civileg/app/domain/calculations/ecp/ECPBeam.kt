@@ -200,6 +200,13 @@ class ECPBeam : BeamDesign {
             tiesDiameter = 0.0,  // ليس للكمرات
             tiesSpacing = 0.0,
             isSafe = utilizationRatio <= 1.0 && astRequired <= maxSteel && barLayout.ok,
+            // A layout that does not fit is a refused row, not a bar count with a warning beside it: barString prints
+            // the reason in place of the count and the schedule skips the row. ACIBeam and SBCBeam carry this on their
+            // singly reinforced row; this path is the one ECPAdvancedBeam:135 calls, so without it a 120 x 300 section
+            // under a 6 m span printed "14Ø25" beside a note saying the bars do not fit.
+            placeable = barLayout.ok,
+            placementProblem = if (barLayout.ok) null else (barLayout.problem
+                ?: "the bars do not fit the section: enlarge it"),
             utilizationRatio = utilizationRatio,
             warnings = warnings,
             codeNotes = codeNotes,

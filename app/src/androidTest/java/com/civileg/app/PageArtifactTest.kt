@@ -314,7 +314,7 @@ class PageArtifactTest {
             if (dxfButtonMissing(k, "09-combined-drawing", k.RD("drawing_export_dxf_desc"))) return@step
             val dxf = exportDxf(k, "09-combined-drawing", k.RD("drawing_export_dxf_desc"))
             if (dxf == null) {
-                k.failures += "09 combined: no .dxf appeared in the app documents folder within ${lastDxfWaitMs / 1000}s"
+                k.failures += "09 combined: no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s"
                 return@step
             }
             // The sheet's own text, joined and whitespace-collapsed before it is searched: a note wraps to the sheet width,
