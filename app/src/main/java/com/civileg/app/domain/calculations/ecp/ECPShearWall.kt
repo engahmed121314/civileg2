@@ -370,6 +370,41 @@ class ECPShearWall : ShearWallDesign {
             }
         }
 
+        // ── 7b. Flexural strength against the larger of cracking and the applied moment ────────────────────
+        // ECP 203-2025 6-8-3-4 (ج), printed page 6-92 (scan PDF 285): "يجب التأكد من أن المقاومة القصوى للانحناء
+        // لقطاع حائط القص لا تقل عن القيمة الأكبر من مقاومة التشريخ للقطاع أو العزوم القصوى المعرض لها القطاع."
+        // Mn is the capacity this engine computes with the distributed and the concentrated vertical steel both
+        // counted, which is what 6-8-3-4 (ب) on the same page requires. Mcr is Eq 4-71-a, fctr Ig / yt, with fctr
+        // from Eq 4-71-b/c printed on page 4-61 (scan PDF 141): 0.6 sqrt(fcu) for fy up to 500 N/mm2 and
+        // 0.37 sqrt(fcu) above. The section is taken rectangular because that is the section the flexure solves; an
+        // L/T wall does not reach here, its flexure refuses it.
+        if (thicknessRuleApplies(input) && flex != null) {
+            val fctr = if (input.fy <= 500.0) 0.6 * sqrt(input.fcu) else 0.37 * sqrt(input.fcu)
+            val ig = bw * Lw * Lw * Lw / 12.0
+            val mcrKnm = fctr * ig / (Lw / 2.0) / 1e6
+            val muKnm = input.bendingMoment
+            val crackingGoverns = mcrKnm >= muKnm
+            val requiredKnm = if (crackingGoverns) mcrKnm else muKnm
+            safetyChecks.add(ShearWallSafetyCheck(
+                "Flexural strength vs max(Mcr, Mu) (6-8-3-4 ج)",
+                Mn, requiredKnm, "kN.m", Mn >= requiredKnm - 1e-9, direction = CheckDirection.MINIMUM
+            ))
+            // The row says which of the two terms it compared against, and that the moment is the engineer's own
+            // input: a pass that does not say which term governed cannot be told from a pass on the other one.
+            if (crackingGoverns) {
+                codeNotes.add(
+                    "Flexural strength (6-8-3-4 ج): the cracking resistance governs, Mcr = %.0f kN.m (fctr = %.2f " +
+                        "N/mm2, Eq 4-71-b/c, page 4-61; Ig = bw Lw^3/12, yt = Lw/2), against the entered moment " +
+                        "%.0f kN.m. Mn = %.0f kN.m.".format(mcrKnm, fctr, muKnm, Mn))
+            } else {
+                codeNotes.add(
+                    "Flexural strength (6-8-3-4 ج): the moment entered by the engineer governs, %.0f kN.m, above the " +
+                        "cracking resistance Mcr = %.0f kN.m (fctr = %.2f N/mm2, Eq 4-71-b/c, page 4-61). That " +
+                        "moment is the demand supplied on the page, not one this app derived. Mn = %.0f kN.m."
+                            .format(muKnm, mcrKnm, fctr, Mn))
+            }
+        }
+
         // ── 8. Quantities per story ────────────────────────────────
         val concreteVolPerStory = Lw * bw * input.wallHeight / 1e9  // m³
         val vertBarsCount = vertRebar.bars.toDouble()
