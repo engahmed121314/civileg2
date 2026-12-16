@@ -40,6 +40,8 @@ import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.MaterialPrices
 import com.civileg.app.domain.plan2d.*
 import com.civileg.app.pricing.PriceManager
+import com.civileg.app.trial.TrialKind
+import com.civileg.app.trial.TrialQuota
 import com.civileg.app.utils.DxfExporter
 import com.civileg.app.utils.ExportUtils
 import java.io.File
@@ -58,6 +60,10 @@ private const val COST_TOTAL_TAG = "plan2d_cost_total"
 
 /** Said instead of a cost total when a rate the plan needs has not been entered. */
 private const val COST_UNPRICED_TAG = "plan2d_cost_unpriced"
+
+/** The name the plan's sheet is published under, and the type it is published as. */
+private const val EXPORT_FILE_NAME = "Plan_2D.dxf"
+private const val DXF_MIME = "application/dxf"
 
 /**
  * The drawing's test tag. The page artifact case taps a grid node inside this box, so the box has to be
@@ -91,9 +97,16 @@ fun Plan2DScreen(
     val gridNotice by viewModel.gridNotice.collectAsState()
     val context = LocalContext.current
     var exportError by remember { mutableStateOf<String?>(null) }
+    // Where the last export landed, kept on the page: a toast is gone in two seconds and the path is the answer.
+    var exportedTo by remember { mutableStateOf<String?>(null) }
+    // A refusal printed while the plan had no grid must not sit on a page that can export now: it would read as a
+    // page still refusing a drawing it is able to write.
+    LaunchedEffect(state.grid.isEmpty) { if (!state.grid.isEmpty) exportError = null }
     val dxfFailed = stringResource(R.string.plan2d_dxf_failed)
     val dxfFailedFmt = stringResource(R.string.plan2d_dxf_failed_detail)
     val unknownText = stringResource(R.string.plan2d_unknown)
+    val noGridReason = stringResource(R.string.plan2d_export_no_grid)
+    val exportedFmt = stringResource(R.string.plan2d_export_saved)
     // Picking a type is what starts placement, so the drawing has to be where the reader is looking when they
     // pick it. The canvas is 1103 px of a 2222 px page and the chips sit above it, so without this the reader
     // selects a type and then has to find the drawing and scroll to it before the tap they were just invited
@@ -251,26 +264,51 @@ fun Plan2DScreen(
                 }
             }
 
+            // The control is pressable in every state. A disabled button is a dead end: it says nothing, and the
+            // engineer has to work out which of the page's inputs it is waiting for. Pressing it either writes the
+            // drawing or says why it could not, and that sentence is what he needs.
             Button(
-                // An affordance, not a rule: the builder refuses a plan with no grid and says so, and this only keeps the
-                // control from inviting a tap that cannot work. Same predicate, deciding nothing.
-                enabled = !state.grid.isEmpty && table?.elements?.isNotEmpty() == true,
                 onClick = {
                     exportError = null
+                    exportedTo = null
+                    val refusal = PlanExport.refusal(state)
+                    if (refusal != null) {
+                        exportError = when (refusal) {
+                            PlanExport.Refusal.NO_GRID -> noGridReason
+                        }
+                        return@Button
+                    }
+                    // The free version's daily drawing limit is a refusal of its own, and it has its own words.
+                    if (TrialQuota.enabled && TrialQuota.remaining(TrialKind.DRAWING) <= 0) {
+                        exportError = TrialQuota.endedMessage()
+                        return@Button
+                    }
                     try {
                         val drawing = viewModel.dxfBuilder()
-                        val bbs = table?.bbs.orEmpty()
-                        val file = drawing?.let {
-                            DxfExporter.forExport(context).exportDxf(it, File(context.cacheDir, "Plan_2D.dxf").absolutePath, bbs)
+                        if (drawing == null) {
+                            exportError = dxfFailed
+                            return@Button
                         }
-                        if (file != null) ExportUtils.openFile(context, file, "application/dxf")
-                        else exportError = dxfFailed
+                        val bbs = table?.bbs.orEmpty()
+                        val file = DxfExporter.forExport(context)
+                            .exportDxf(drawing, File(context.cacheDir, EXPORT_FILE_NAME).absolutePath, bbs)
+                        if (file == null) {
+                            // The writer returns nothing when the export was refused rather than when it failed, so the
+                            // page says the one thing it can stand behind instead of a bare "failed".
+                            exportError = dxfFailed
+                            return@Button
+                        }
+                        // Where the file went is the point of pressing export: the drawing is published where he can
+                        // find it, and the page keeps the place on screen after the file opens.
+                        exportedTo = ExportUtils.saveToDownloads(context, file, DXF_MIME, EXPORT_FILE_NAME)
+                        ExportUtils.openFile(context, file, DXF_MIME)
                     } catch (e: Throwable) {
                         exportError = String.format(dxfFailedFmt, e.message?.take(100) ?: unknownText)
                     }
                 }
             ) { Text(stringResource(R.string.export_autocad_dxf)) }
             exportError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            exportedTo?.let { Text(String.format(exportedFmt, it), style = MaterialTheme.typography.bodySmall) }
         }
     }
 }
