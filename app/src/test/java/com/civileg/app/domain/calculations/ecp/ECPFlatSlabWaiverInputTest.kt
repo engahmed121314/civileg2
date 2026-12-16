@@ -27,11 +27,12 @@ class ECPFlatSlabWaiverInputTest {
     @Test
     fun `interior panel with equal adjacent spans and a light live load takes the waiver`() {
         val r = engine.design(input(diff = 0.0))
-        // Taken: no eccentricity amplification, so Vu is the column load itself.
-        assertEquals(735.75, r.punchingShearVu, 1.0)
+        // Taken - but the waiver names 6-2-5-7-1 only, and beta comes from Eq 6-25 in 6-2-5-7-3, which 7-2 does not
+        // dispense with. So the amplification stays and Vu is still 1.15 x Q = 846.1 kN.
+        assertEquals(846.1, r.punchingShearVu, 1.0)
         assertTrue(
-            "the note says the waiver is taken and names the conditions: ${r.codeNotes}",
-            r.codeNotes.any { it.contains("6-2-5-7-2") && it.contains("waiver of the negative-moment") }
+            "the note says the waiver is taken and that beta survives it: ${r.codeNotes}",
+            r.codeNotes.any { it.contains("6-2-5-7-2") && it.contains("are waived") && it.contains("6-2-5-7-3") }
         )
     }
 
@@ -54,10 +55,14 @@ class ECPFlatSlabWaiverInputTest {
 
     @Test
     fun `edge panel with a rigid edge beam takes the waiver on either condition`() {
-        // 3 x 250 mm = 750 mm, so an 800 mm beam satisfies 6-2-5-7-2(b) item 1 on its own.
+        // 3 x 250 mm = 750 mm, so an 800 mm beam satisfies 6-2-5-7-2(b) item 1 on its own. Edge column: Q = 367.9 kN,
+        // and beta = 1.30 from 6-2-5-7-3 still applies, so Vu = 478.2 kN.
         val r = engine.design(input(panel = PanelType.EDGE, beam = 800.0))
-        // Edge column: Q = 16.35 x 45 x 0.5 = 367.9 kN, beta 1.30 would give 478.2 kN.
-        assertEquals(367.9, r.punchingShearVu, 1.0)
+        assertEquals(478.2, r.punchingShearVu, 1.0)
+        assertTrue(
+            "the edge waiver is recorded as taken: ${r.codeNotes}",
+            r.codeNotes.any { it.contains("6-2-5-7-2") && it.contains("are waived") }
+        )
     }
 
     @Test
