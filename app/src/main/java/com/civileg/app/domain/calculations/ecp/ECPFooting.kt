@@ -252,7 +252,29 @@ class ECPFooting : FootingDesign {
         // (c1+d)(c2+d) at d/2 from the face. Statics, replaces the flat 0.9 factor that had no source.
         val punchArea_m2 = (columnWidth + dSafe) / 1000.0 * (columnDepth + dSafe) / 1000.0
         val netPunchForce = (loads.factoredKn - q_factored * punchArea_m2).coerceAtLeast(0.001)
-        val punchingCheck = checkPunchingShear(fcu, columnWidth, columnDepth, dSafe, netPunchForce, loadCombination)
+        // The bearing area sets the plan, and nothing else may: a footing resized past the bearing check is a different
+        // footing from the one the hand checks describe. But the critical section at d/2 from the column face
+        // (ECP 203-2025 4-46) then lies outside the footing on both sides, and checkPunchingShear builds the interior
+        // perimeter only. The check is declined rather than answered, and the result says what it is.
+        val sectionB = columnWidth + dSafe
+        val sectionL = columnDepth + dSafe
+        val punchingFitsPlan = B >= sectionB && L >= sectionL
+        val punchingReason =
+            "the punching critical section at d/2 from the column face does not fit inside this footing: the plan is " +
+                "${B.toInt()} x ${L.toInt()} mm and the section needs at least column + d = ${sectionB.toInt()} x " +
+                "${sectionL.toInt()} mm, so it runs off the footing edges on both sides. ECP 203-2025 4-46 gives the " +
+                "interior section only, and the plan comes from the bearing area and is not widened to hide this: " +
+                "column + d is not a code value and a footing resized past the bearing check is a different footing " +
+                "from the one the hand checks describe. Punching was not checked."
+        val punchingCheck = if (punchingFitsPlan) {
+            checkPunchingShear(fcu, columnWidth, columnDepth, dSafe, netPunchForce, loadCombination)
+        } else {
+            ShearCheckResult(
+                appliedShear = 0.0, shearCapacity = 0.0, isSafe = false, utilizationRatio = 0.0, criticalPerimeter = 0.0,
+                warnings = listOf(punchingReason), assessed = false, notAssessedReason = punchingReason
+            )
+        }
+        if (!punchingFitsPlan) warnings.add(punchingReason)
 
         // 13. التسليح التوزيعي (distribution steel) - 20% من التسليح الرئيسي
         val mainAs = max(reinfX.astRequired, reinfY.astRequired)
@@ -309,7 +331,7 @@ class ECPFooting : FootingDesign {
             // column at an edge or a corner needs a shorter section and a different alpha (4-2-2-3), and this page has no
             // input that says where the column sits, so every footing it can produce is the interior case. Said as scope,
             // not as a fault: nothing here is for the user to fix.
-            assessmentIncomplete = listOf(PUNCHING_INTERIOR_ONLY)
+            assessmentIncomplete = listOf(PUNCHING_INTERIOR_ONLY) + if (punchingCheck.assessed) emptyList() else listOf(punchingReason)
         )
     }
 
