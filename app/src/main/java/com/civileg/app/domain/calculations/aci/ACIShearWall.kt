@@ -481,6 +481,14 @@ class ACIShearWall : ShearWallDesign {
      *  - ρs = 0.12 × f'c / fy × (Ag/Ach - 1)
      *  - Tie spacing: min(hc/4, 6db, 100mm) for special
      */
+    /**
+     * The boundary element length of ACI 18.10.6.4, from the clause's own two terms: the element extends from the
+     * extreme compression fibre at least the larger of c - 0.1 Lw and c/2, capped at Lw/3 and floored at twice the
+     * cover plus 100 mm, the two limits this lane already applied.
+     */
+    internal fun boundaryElementLengthMm(c: Double, lw: Double, cover: Double): Double =
+        maxOf(c - 0.1 * lw, c / 2.0).coerceAtMost(lw / 3.0).coerceAtLeast(2 * cover + 100.0)
+
     override fun designBoundaryElements(input: ShearWallInput): Pair<BoundaryElementType, RebarResult?> {
         val fc = input.fcu * CUBE_TO_CYLINDER
         val fy = input.fy
@@ -525,10 +533,15 @@ class ACIShearWall : ShearWallDesign {
         }
 
         // ── BE length ───────────────────────────────────────────────
+        // Where the engineer entered a zone, that is the zone. Where they did not, the length is the one the clause
+        // prints: 18.10.6.4 makes the boundary element extend from the extreme compression fibre at least the larger
+        // of c - 0.1 Lw and c/2, which is the reading the SBC engine records for the same text
+        // (SBCShearWall.kt, 18.10.6.4(a)) and the one this lane evaluates ACI from. The former expression here,
+        // max(c, Lw/6), matched neither term of that clause and no other printed rule.
         val beLength = if (input.endZoneLength > 0) {
             input.endZoneLength
         } else {
-            max(c, Lw / 6.0).coerceAtMost(Lw / 3.0)
+            boundaryElementLengthMm(c, Lw, cover)
         }.coerceAtMost(Lw / 3.0).coerceAtLeast(2 * cover + 100.0)
 
         // ── Longitudinal reinforcement ──────────────────────────────
@@ -622,7 +635,7 @@ class ACIShearWall : ShearWallDesign {
     // HELPER: NEUTRAL AXIS DEPTH
     // ══════════════════════════════════════════════════════════════════
 
-    private fun calculateNeutralAxisDepth(input: ShearWallInput): Double {
+    internal fun calculateNeutralAxisDepth(input: ShearWallInput): Double {
         val fc = input.fcu * CUBE_TO_CYLINDER
         val fy = input.fy
         val Lw = input.wallLength
