@@ -47,6 +47,12 @@ data class ShearWallUiState(
     val couplingBeamLength: String = "0",
     val couplingBeamHeight: String = "0",
     val couplingBeamClearSpan: String = "0",
+    /** 6-8-3-7: the beam's effective depth, its diagonal steel and that steel's angle, plus the shear demand. */
+    val couplingBeamEffectiveDepth: String = "",
+    val couplingDiagonalBarCount: String = "",
+    val couplingDiagonalBarDiameter: String = "",
+    val couplingDiagonalAngleDeg: String = "",
+    val couplingBeamShear: String = "",
     /** Clear storey height hu in mm. Blank = not entered, so the bw >= hu/10 check does not run. 0 or negative = invalid. */
     val clearHeight: String = "",
     val clearHeightError: Boolean = false,
@@ -138,7 +144,8 @@ private fun ShearWallUiState.inputKey(): List<Any?> = listOf(
     wallType, wallShape, designCode, wallLength, wallThickness, storyHeight, numberOfStories,
     axialLoad, shearForce, bendingMoment, fcu, fy, fyv, clearCover, flangeWidth, flangeThickness,
     couplingBeamLength, couplingBeamHeight, couplingBeamClearSpan, clearHeight, shearDepth,
-    endBarCount, endBarDiameter, endZoneLength, tieDiameter)
+    endBarCount, endBarDiameter, endZoneLength, tieDiameter, couplingBeamEffectiveDepth,
+    couplingDiagonalBarCount, couplingDiagonalBarDiameter, couplingDiagonalAngleDeg, couplingBeamShear)
 
 /** True when a result is shown and any input (or the code) was edited since it was calculated. */
 fun ShearWallUiState.inputsChanged(): Boolean = calcSnapshot?.let { it.inputKey() != inputKey() } ?: false
@@ -258,13 +265,23 @@ class ShearWallViewModel @Inject constructor(
     fun updateCoupling(
         couplingBeamLength: String? = null,
         couplingBeamHeight: String? = null,
-        couplingBeamClearSpan: String? = null
+        couplingBeamClearSpan: String? = null,
+        couplingBeamEffectiveDepth: String? = null,
+        couplingDiagonalBarCount: String? = null,
+        couplingDiagonalBarDiameter: String? = null,
+        couplingDiagonalAngleDeg: String? = null,
+        couplingBeamShear: String? = null
     ) {
         _uiState.update {
             it.copy(
                 couplingBeamLength = couplingBeamLength ?: it.couplingBeamLength,
                 couplingBeamHeight = couplingBeamHeight ?: it.couplingBeamHeight,
-                couplingBeamClearSpan = couplingBeamClearSpan ?: it.couplingBeamClearSpan
+                couplingBeamClearSpan = couplingBeamClearSpan ?: it.couplingBeamClearSpan,
+                couplingBeamEffectiveDepth = couplingBeamEffectiveDepth ?: it.couplingBeamEffectiveDepth,
+                couplingDiagonalBarCount = couplingDiagonalBarCount ?: it.couplingDiagonalBarCount,
+                couplingDiagonalBarDiameter = couplingDiagonalBarDiameter ?: it.couplingDiagonalBarDiameter,
+                couplingDiagonalAngleDeg = couplingDiagonalAngleDeg ?: it.couplingDiagonalAngleDeg,
+                couplingBeamShear = couplingBeamShear ?: it.couplingBeamShear
             )
         }
     }
@@ -298,6 +315,11 @@ class ShearWallViewModel @Inject constructor(
         val cbLen = state.couplingBeamLength.toDoubleOrNull() ?: 0.0
         val cbH = state.couplingBeamHeight.toDoubleOrNull() ?: 0.0
         val cbSpan = state.couplingBeamClearSpan.toDoubleOrNull() ?: 0.0
+        val cbD = state.couplingBeamEffectiveDepth.trim().toDoubleOrNull()
+        val cbDiagN = state.couplingDiagonalBarCount.trim().toIntOrNull()
+        val cbDiagD = state.couplingDiagonalBarDiameter.trim().toDoubleOrNull()
+        val cbDiagA = state.couplingDiagonalAngleDeg.trim().toDoubleOrNull()
+        val cbShear = state.couplingBeamShear.trim().toDoubleOrNull()
         // Blank = not entered (optional). A typed value must be a positive number.
         val huText = state.clearHeight.trim()
         val clearH: Double? = if (huText.isEmpty()) null else huText.toDoubleOrNull()
@@ -379,6 +401,11 @@ class ShearWallViewModel @Inject constructor(
                     couplingBeamLength = cbLen,
                     couplingBeamHeight = cbH,
                     couplingBeamClearSpan = cbSpan,
+                    couplingBeamEffectiveDepth = cbD,
+                    couplingDiagonalBarCount = cbDiagN,
+                    couplingDiagonalBarDiameter = cbDiagD,
+                    couplingDiagonalAngleDeg = cbDiagA,
+                    couplingBeamShear = cbShear,
                     clearHeight = clearH,
                     shearDepth = shearD,
                     endZoneLength = endLen,
