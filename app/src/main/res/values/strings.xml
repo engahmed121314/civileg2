@@ -445,6 +445,7 @@
     <string name="archive_location_hint">Location (optional)</string>
     <string name="archive_create">Create</string>
     <string name="archive_code_label">Design Code: %s</string>
+    <string name="archive_code_unrecognised">Saved under %s, a design code this version does not recognise: its pages open under ECP, and a save keeps the stored code.</string>
     <string name="archive_design_count">%d designs</string>
     <string name="archive_type_beams">Beams</string>
     <string name="archive_type_columns">Columns</string>

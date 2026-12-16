@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.domain.entities.StoredDesignCode
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -325,6 +326,15 @@ private fun ProjectCard(
                         text = stringResource(R.string.archive_code_label, project.code),
                         style = MaterialTheme.typography.bodySmall
                     )
+                    // A stored code this build cannot read opens as ECP on every page. The card shows
+                    // the stored string as it is written, and says what opening it will do.
+                    if (StoredDesignCode.resolve(project.code).substituted) {
+                        AppText(
+                            text = stringResource(R.string.archive_code_unrecognised, project.code),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
                     AppText(
                         text = SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(project.createdAt),
                         style = MaterialTheme.typography.labelSmall,

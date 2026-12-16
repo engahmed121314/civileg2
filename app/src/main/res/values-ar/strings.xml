@@ -442,6 +442,7 @@
     <string name="archive_location_hint">الموقع (اختياري)</string>
     <string name="archive_create">إنشاء</string>
     <string name="archive_code_label">كود التصميم: %s</string>
+    <string name="archive_code_unrecognised">محفوظ بكود %s، وهو كود لا تعرفه هذه النسخة: صفحاته تفتح بكود ECP، والحفظ يبقي الكود المحفوظ.</string>
     <string name="archive_design_count">%d تصميم</string>
     <string name="archive_type_beams">كمرات</string>
     <string name="archive_type_columns">أعمدة</string>
