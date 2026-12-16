@@ -74,6 +74,26 @@ data class CouplingBeamResult(
 // COMPLETE SHEAR WALL RESULT
 // ══════════════════════════════════════════════════════════════
 
+/**
+ * What an engine designed at a wall end, and the zone it sized.
+ *
+ * [lengthMm] is the boundary element length the engine took from its own rule, measured from the extreme
+ * compression face: the number the page and the drawing print. NaN means the engine reports no length for this
+ * wall, and a caller must say nothing rather than fall back to a fraction of the wall.
+ *
+ * [refusal] is why no zone was sized when the model has none for this demand (an axial load past what the
+ * compression block carries inside the wall, or a zone that would run past the wall). It is stated, never
+ * clamped: a silent cap and a silent refusal are the same fault.
+ */
+data class BoundaryElementDesign(
+    val type: BoundaryElementType,
+    val reinforcement: RebarResult?,
+    val lengthMm: Double = Double.NaN,
+    val refusal: String? = null,
+    /** Statements the design makes about itself, with the clause each comes from, for the page to print. */
+    val notes: List<String> = emptyList()
+)
+
 data class ShearWallResult(
     val isSafe: Boolean,
     val utilizationRatio: Double,
@@ -94,6 +114,8 @@ data class ShearWallResult(
     val verticalBarsSizedFromDemand: Boolean? = null,
     val boundaryElementType: BoundaryElementType?,
     val boundaryElementReinforcement: RebarResult?,
+    /** The boundary element length the engine sized, mm from the extreme compression face; NaN when none is sized. */
+    val boundaryElementLength: Double = Double.NaN,
     // Shear
     val shearCapacity: Double,             // kN
     val concreteShearCapacity: Double,     // kN

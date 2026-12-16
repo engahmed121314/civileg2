@@ -275,6 +275,32 @@ object ShearWallNoteArabic {
         // exactly the wall that needed no ties, while the wall that needed them had no row at all. Both cases are
         // notes now, worded above.)
 
+        // ── boundary elements (18.10.6) ─────────────────────────────────────────────────
+        rule("""^Boundary element \(18\.10\.6\.4\): the axial demand (\S+) kN is above the (\S+) kN the compression block carries at a = lw = (\S+) mm, so the block model has no depth inside the wall and no boundary zone is sized$""") {
+            "عنصر حدي (18.10.6.4): الحمل المحوري ${it.groupValues[1]} ك.ن أعلى من ${it.groupValues[2]} ك.ن التي تحملها كتلة الانضغاط عند a = lw = ${it.groupValues[3]} مم، فلا عمق توازن للنموذج داخل الحائط ولا تُصمَّم منطقة حدية"
+        },
+        rule("""^Boundary elements \(18\.10\.6\.4\): none is designed or reported on this page, because the ACI text for the zone, its longitudinal steel and its confinement is not held in the tree; the model's own bound is stated here when the block has no depth for the demand$""") {
+            "العناصر الحدية (18.10.6.4): لا يُصمَّم ولا يُعرض أي عنصر في هذه الصفحة، لأن نص ACI للمنطقة وتسليحها الطولي وتفاصيلها غير متوفر؛ ويُذكر هنا حد النموذج نفسه عندما لا يكون لكتلة الانضغاط عمق للطلب"
+        },
+        rule("""^Boundary element longitudinal steel \(18\.10\.6\.4\): the print sets no minimum for the zone, so none is designed here and the zone carries the distributed vertical steel$""") {
+            "التسليح الطولي للعنصر الحدي (18.10.6.4): لا تحدد الطبعة حدًا أدنى للمنطقة، فلا يُصمَّم هنا، وتحمل المنطقة التسليح الرأسي الموزع"
+        },
+        rule("""^Boundary element hoops \(18\.10\.6\.4\(e\)\): the spacing requirement, which refers to 18\.7\.5\.2\(a\) through \(e\) and 18\.7\.5\.3, is not verified here$""") {
+            "كانات العنصر الحدي (18.10.6.4(e)): شرط التباعد الذي يحيل إلى 18.7.5.2(a) إلى (e) و18.7.5.3 غير مُتحقَّق منه هنا"
+        },
+        rule("""^Boundary element trigger \(18\.10\.6\.2\): the displacement route needs the design displacement, which is not entered, so only the 18\.10\.6\.3 stress route is applied$""") {
+            "شرط العنصر الحدي (18.10.6.2): مسار الإزاحة يحتاج إزاحة التصميم وهي غير مُدخلة، لذلك يُطبَّق مسار الإجهاد 18.10.6.3 فقط"
+        },
+        rule("""^Special boundary element not required by 18\.10\.6\.3 \(extreme fibre stress (\S+) MPa <= 0\.2 f'c = (\S+) MPa, gross section\)$""") {
+            "لا يُشترط عنصر حدي خاص وفق 18.10.6.3 (إجهاد الليف الأقصى ${it.groupValues[1]} م.ب ≤ 0.2 f'c = ${it.groupValues[2]} م.ب، المقطع الكلي)"
+        },
+        rule("""^Boundary element \(18\.10\.6\.4\(a\)\): zone (\S+) mm from the extreme compression face, c = (\S+) mm; the zone's vertical steel is the distributed vertical steel designed on this page$""") {
+            "العنصر الحدي (18.10.6.4(a)): المنطقة ${it.groupValues[1]} مم من وجه الانضغاط الأقصى، c = ${it.groupValues[2]} مم؛ والتسليح الرأسي للمنطقة هو التسليح الرأسي الموزع المصمَّم في هذه الصفحة"
+        },
+        rule("""^Confinement \(18\.10\.6\.4\(f\), Table 18\.10\.6\.4\(f\)\): Ash/\(s bc\) for a rectilinear hoop shall be at least the greater of 0\.3 \(Ag/Ach - 1\) f'c/fyt and 0\.09 f'c/fyt = (\S+) with Ag/Ach = (\S+); the hoop spacing of 18\.10\.6\.4\(e\) is not verified here and no bars are selected from this ratio$""") {
+            "التحزيز (18.10.6.4(f)، الجدول 18.10.6.4(f)): Ash/(s bc) للكانة المستطيلة لا يقل عن الأكبر من 0.3 (Ag/Ach - 1) f'c/fyt و0.09 f'c/fyt = ${it.groupValues[1]} عند Ag/Ach = ${it.groupValues[2]}؛ وتباعد الكانات وفق 18.10.6.4(e) غير مُتحقَّق منه هنا ولا تُختار أسياخ من هذه النسبة"
+        },
+
         // ── check names ─────────────────────────────────────────────────────────────────
         rule("""^Flexure Mu <= Mn \(strain compatibility\)$""") { "الانحناء: Mu ≤ Mn (توافق التشكّل)" },
         rule("""^Axial load within what the block model carries in compression \(ECP 4-2-1-1\)$""") {

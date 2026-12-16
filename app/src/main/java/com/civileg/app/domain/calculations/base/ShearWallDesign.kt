@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.base
 
+import com.civileg.app.domain.BoundaryElementDesign
 import com.civileg.app.domain.BoundaryElementType
 import com.civileg.app.domain.ShearWallInput
 import com.civileg.app.domain.ShearWallResult
@@ -41,9 +42,10 @@ interface ShearWallDesign {
     /**
      * Design boundary elements when compression zone is large.
      *
-     * @return boundary element type and required reinforcement
+     * @return the element type, the reinforcement, the zone length the engine sized, and the reason when it sized
+     *   none. The result is what the page and the drawing read; neither recomputes a zone of its own.
      */
-    fun designBoundaryElements(input: ShearWallInput): Pair<BoundaryElementType, com.civileg.app.domain.RebarResult?>
+    fun designBoundaryElements(input: ShearWallInput): BoundaryElementDesign
 
     /**
      * Design coupling beam for coupled shear walls.

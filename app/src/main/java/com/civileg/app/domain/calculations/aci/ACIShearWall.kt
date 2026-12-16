@@ -176,13 +176,9 @@ class ACIShearWall : ShearWallDesign {
         // wiped by the section-9 clear and computed its cap from bw x d, 20 percent below the clause.
 
         // ── 5. Boundary elements ────────────────────────────────────
-        val (beType, beRebar) = designBoundaryElements(input)
-        if (beType != BoundaryElementType.NONE) {
-            codeNotes.add(String.format("Boundary element: %s (ACI 18.10.6)", beType.displayName))
-            beRebar?.let {
-                codeNotes.add(String.format("  BE: %dΦ%d @ %d mm", it.bars, it.diameter, it.spacing))
-            }
-        }
+        val be = designBoundaryElements(input)
+        val beType = be.type
+        val beRebar = be.reinforcement
 
         // ── 6. Coupling beam ────────────────────────────────────────
         // No coupling beam row and no coupling beam note: the beam demand is not computed from the wall
@@ -206,6 +202,7 @@ class ACIShearWall : ShearWallDesign {
         codeNotes.removeAll { it.startsWith("φMn =") || it.startsWith("φPn =") || it.startsWith("Neutral axis") ||
             it.startsWith("Boundary element") || it.startsWith("  BE:") || it.startsWith("Coupling beam:") || it.startsWith("φ_flex") }
         codeNotes.add("ACI 318-14 evaluated from SBC 304-CR-18 text")
+
         fr?.let {
             safetyChecks.add(ShearWallSafetyCheck("Flexure Mu <= phi Mn (ACI 318-14 via SBC 304 22.4)", input.bendingMoment, it.phiMn, "kN.m", it.mnOk))
             safetyChecks.add(ShearWallSafetyCheck("Axial Pu <= phi Pn,max (ACI 318-14 via SBC 304 22.4.2.1)", input.axialLoad, it.phiPnMax, "kN", it.axialOk))
@@ -219,6 +216,11 @@ class ACIShearWall : ShearWallDesign {
         val basisNotes = mutableListOf(
             "ACI 318-14 evaluated from SBC 304-CR-18 text: the strength entered is used as f'c (no cube conversion in the text)")
         sbcF.reason?.let { unassessed.add("Flexure and axial: $it") }
+        if (beType != BoundaryElementType.NONE && beRebar == null) {
+            unassessed.add(String.format(
+                "Boundary element (18.10.6.4): the axial demand %.0f kN is above the %.0f kN the compression block carries at a = lw = %.0f mm, so the block model has no depth inside the wall and no boundary zone is sized",
+                input.axialLoad, 0.85 * fc * bw * Lw / 1000.0, Lw))
+        }
         if (input.wallType != WallType.ORDINARY) {
             val sg = if (input.flangeThickness > 0.0) Double.NaN
                 else input.axialLoad * 1000.0 / (bw * Lw) + 6.0 * input.bendingMoment * 1e6 / (bw * Lw * Lw)
@@ -235,6 +237,8 @@ class ACIShearWall : ShearWallDesign {
                 else String.format(
                     "Special boundary element not required by 18.10.6.3 via SBC 304 (%.1f MPa <= 0.2 f'c = %.1f MPa); end detailing to 18.10.6.5 is not applied", sg, 0.2 * input.fcu))
         }
+        unassessed.add(
+            "Boundary elements (18.10.6.4): none is designed or reported on this page, because the ACI text for the zone, its longitudinal steel and its confinement is not held in the tree; the model's own bound is stated here when the block has no depth for the demand")
         aciShear.let { s ->
             s.check?.let { safetyChecks.add(it) }
             s.note?.let { codeNotes.add(it) }
@@ -258,8 +262,12 @@ class ACIShearWall : ShearWallDesign {
             // flexure could not run, the bars come from this engine's fallback and their basis is not known here:
             // null, and the page says nothing rather than claim the minimum or a demand.
             verticalBarsSizedFromDemand = fr?.verticalSizedFromDemand,
+            // Not reported: no ACI text is held in the tree, so this page does not assert a boundary element or a zone
+            // (ACIShearWallTest.designWall_doesNotAssertBoundaryElementTypeWithoutHeldText). What the model itself
+            // cannot do is still stated, in unassessed: an axial demand past what the block carries inside the wall.
             boundaryElementType = null,
             boundaryElementReinforcement = null,
+            boundaryElementLength = Double.NaN,
             shearCapacity = Double.NaN,
             concreteShearCapacity = Double.NaN,
             steelShearCapacity = Double.NaN,
@@ -481,7 +489,7 @@ class ACIShearWall : ShearWallDesign {
      *  - ρs = 0.12 × f'c / fy × (Ag/Ach - 1)
      *  - Tie spacing: min(hc/4, 6db, 100mm) for special
      */
-    override fun designBoundaryElements(input: ShearWallInput): Pair<BoundaryElementType, RebarResult?> {
+    override fun designBoundaryElements(input: ShearWallInput): BoundaryElementDesign {
         val fc = input.fcu * CUBE_TO_CYLINDER
         val fy = input.fy
         val Lw = input.wallLength
@@ -521,7 +529,17 @@ class ACIShearWall : ShearWallDesign {
         }
 
         if (beType == BoundaryElementType.NONE) {
-            return Pair(BoundaryElementType.NONE, null)
+            return BoundaryElementDesign(BoundaryElementType.NONE, null)
+        }
+
+        // The block model has a depth inside the wall only while the axial demand is under what the block carries at
+        // a = lw, pMax = 0.85 fc bw lw. Past that there is no equilibrium depth to report, so no zone is produced rather
+        // than a number the model cannot stand behind; designWall states the bound.
+        val pMaxN = 0.85 * fc * bw * Lw
+        if (input.axialLoad * 1000.0 > pMaxN) {
+            return BoundaryElementDesign(beType, null, Double.NaN, String.format(
+                "the axial demand %.0f kN is above the %.0f kN the compression block carries at a = lw = %.0f mm, so the block model has no depth inside the wall and no boundary zone is sized",
+                input.axialLoad, pMaxN / 1000.0, Lw))
         }
 
         // ── BE length ───────────────────────────────────────────────
@@ -574,14 +592,14 @@ class ACIShearWall : ShearWallDesign {
                 .coerceIn(50.0, maxTieSp)
         } else maxTieSp
 
-        return Pair(beType, RebarResult(
+        return BoundaryElementDesign(beType, RebarResult(
             bars = beBarCount,
             diameter = beBarDia.toInt(),
             spacing = tieSpacing.toInt(),
             providedArea = provAsBe,
             requiredArea = reqAsBe,
             ratio = if (reqAsBe > 0) provAsBe / reqAsBe else 1.0
-        ))
+        ), lengthMm = beLength)
     }
 
     // ══════════════════════════════════════════════════════════════════
@@ -632,17 +650,33 @@ class ACIShearWall : ShearWallDesign {
         val PuN = input.axialLoad * 1000.0
         val beta1 = calculateBeta1(fc)
 
-        var c = 50.0
-        for (i in 1..60) {
-            val a = beta1 * c
-            val leverArm = d - a / 2.0
-            if (leverArm <= 0) break
-            val As = max(0.0, (MuNmm / PHI_FLEXURE - PuN * (d - Lw / 2.0)) / (fy * leverArm))
-            val newA = if (bw > 0 && fc > 0) (As * fy + PuN) / (0.85 * fc * bw) else a
-            c = newA / beta1
-            if (abs(c - newA / beta1) < 0.1) break
-        }
-        return c.coerceIn(0.0, 0.5 * d)
+        // Neutral axis depth from the section equilibrium, not from an iteration.
+        //
+        // Forces: the compression block C = 0.85 fc bw a, at a/2 from the compression face; the tension steel force T at
+        // d = 0.8 lw; the factored axial load Pu at the wall centroid lw/2. Moment about the centroid:
+        //     Mu / phi = C (lw/2 - a/2) + T (d - lw/2)
+        // and vertical equilibrium gives C = T + Pu, so T = C - Pu. Substituting and collecting:
+        //     0.85 fc bw a (d - a/2) = Mu / phi + Pu (d - lw/2)
+        // a quadratic in a, with c = a / beta1 and T = 0.85 fc bw a - Pu.
+        //
+        // The loop this replaces solved T = [Mu/phi - Pu (d - lw/2)] / (d - a/2) and then iterated a = (T + Pu)/(0.85 fc
+        // bw). That is this balance with the axial term on the wrong side: it subtracts the Pu moment from the design
+        // moment and divides the result by the steel's lever arm, where the equilibrium adds that moment to the design
+        // moment and puts the axial force on the compression side, in C = T + Pu. With Pu = 0 the two are the same
+        // equation; every difference between them is the axial term. On this wall at fcu 30, Mu 2000 kN.m and
+        // Pu 1000 kN the loop settles at c = 255.8 mm and the equilibrium gives 211.5 mm.
+        //
+        // When the quadratic's block implies compression steel (T < 0) the section is in compression over its whole
+        // depth and the block carries the axial load alone: a = Pu / (0.85 fc bw), which is the answer the loop reached
+        // with the steel clamped at zero, so that case does not move. When the discriminant closes, the moment is past
+        // what the block can take inside the depth and a is taken at d.
+        val k = 0.85 * fc * bw
+        if (k <= 0.0) return 0.0
+        val rhs = MuNmm / PHI_FLEXURE + PuN * (d - Lw / 2.0)
+        val disc = d * d - 2.0 * rhs / k
+        val aBlock = if (disc < 0.0) d else d - sqrt(disc)
+        val aUsed = if (k * aBlock - PuN < 0.0) PuN / k else aBlock
+        return (aUsed / beta1).coerceIn(0.0, 0.5 * d)
     }
 
     // ══════════════════════════════════════════════════════════════════
