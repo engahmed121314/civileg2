@@ -188,6 +188,30 @@ class Plan2DSectionTest {
     }
 
     @Test
+    fun `a member whose design result exists but failed a check reads as not safe, never blank`() {
+        // A load the section cannot carry: the design still runs and still returns a size and bars, and the verdict it
+        // returns is the failure. A page that dropped a failed verdict, or defaulted it to safe, is the defect this
+        // assertion exists for.
+        val heavy = ColumnTypeDef("CT2", "COL 300x600 heavy", 300.0, 600.0, 9000.0, 30.0, 400.0, DesignCode.ECP)
+        val state = PlanState(
+            grid = GridSpec(listOf(5000.0, 5000.0), listOf(4000.0, 4000.0)),
+            storeys = oneStorey(),
+            activeStoreyId = 1,
+            columnTypes = listOf(heavy),
+            footingTypes = listOf(ftg)
+        ).place(PlanElementKind.COLUMN, "CT2", 0, 0)
+
+        val d = section.build(state, SectionSettings())
+        val column = d.members.first { it.kind == Plan2DSection.Kind.COLUMN }
+
+        assertTrue(column.facts.verdict is Plan2DSection.Verdict.NotSafe)
+        // The design did run: a member that was never designed is a different case, and it must not be able to pass
+        // this test by being blank.
+        assertNotNull(column.facts.widthMm)
+        assertTrue(column.facts.bars.isNotEmpty())
+    }
+
+    @Test
     fun `the standards are the ones the slab and beam pages already seed`() {
         val s = SectionSettings()
 

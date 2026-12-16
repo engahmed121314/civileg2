@@ -66,6 +66,7 @@ class PageArtifactTest {
                 "seismic" -> seismic(k)
                 "frame" -> frame(k)
                 "plan2d" -> plan2d(k)
+                "plan2d_section" -> plan2dSection(k)
                 else -> pageCase(k, page, specFor(page))
             }
         }
@@ -1142,6 +1143,166 @@ class PageArtifactTest {
             // Written only after the absence held. The runner and the workflow both require this line before a page may
             // be excused a PDF, so a page that grows a control cannot be excused by editing the contract file.
             k.write("02-report-absent.txt",
+                "report_control=absent\n" +
+                    "searched=" + labels.size + " report labels, " + literals.size + " literals, " + tags.size +
+                    " tags, plus drawing_export_pdf_desc, in English and Arabic\n"
+            )
+        }
+    }
+
+    /**
+     * The facade section. It is cut through the plan, so the case builds the plan first: a project, a grid, a storey,
+     * and a column on two nodes of the first line, which gives the section a bay to cut through.
+     *
+     * What is asserted is the page's own claim, not a constant in the case: a tap on the drawing opens a member card
+     * carrying that member's safety heading and its cost, and changing the foundation depth in the advanced settings
+     * moves the level the page prints. The card and the level are read back off the page's own string resources, so the
+     * assertions hold in whichever language the device draws in.
+     *
+     * The page owes no 02-report.pdf and no 03-drawing.dxf: it has no report control and no export of its own, and its
+     * contract line says so. The absence of the report control is proved below rather than taken on trust.
+     */
+    private fun plan2dSection(k: SampleKit) {
+        k.tap(k.R_("toolbox_title"))
+        k.tap(k.R_("plan2d_title"))
+        val projectName = "sec-" + k.sha.take(7)
+        k.setField("Project name", projectName)
+        k.tap(k.R_("plan2d_pick_create"))
+        k.waitVisible(k.R_("plan2d_x_spans"))
+        k.hideKeyboard()
+        k.setField("X spans (mm, comma separated)", "5000,5000")
+        k.setField("Y spans (mm, comma separated)", "4000,4000")
+        k.hideKeyboard()
+        k.tap(k.R_("plan2d_apply_grid"))
+        k.setField("Height mm, floor to floor", "3000")
+        k.setField("Structural depth mm", "600")
+        k.hideKeyboard()
+        k.tap(k.R_("plan2d_add_storey"))
+        k.tap(k.R_("plan2d_add_column_type"))
+        k.tap(k.L("CT1", substring = true) and hasClickAction())
+
+        // Two columns on the first grid line, tapped where the plan's own drawing puts those nodes: the same helpers
+        // the plan canvas uses, so a tap lands on a node rather than near one.
+        val spans = GridSpec(listOf(5000.0, 5000.0), listOf(4000.0, 4000.0))
+        fun planNode(i: Int, j: Int) {
+            val box = rule.onAllNodes(hasTestTag("plan2d_canvas"))[0].fetchSemanticsNode().boundsInRoot
+            val drawing = PlanDrawing.of(PlanState(grid = spans), emptyMap(), emptyMap())
+            val margin = 76f * k.context.resources.displayMetrics.density
+            val scale = PlanDrawing.fitScale(drawing, box.width, box.height, margin)
+            val midX = (drawing.minXMm + drawing.maxXMm) / 2.0
+            val midY = (drawing.minYMm + drawing.maxYMm) / 2.0
+            val x = box.width / 2f + ((drawing.xLinesMm[i] - midX) * scale).toFloat()
+            val y = box.height / 2f - ((drawing.yLinesMm[j] - midY) * scale).toFloat()
+            rule.onRoot().performTouchInput { click(Offset(box.left + x, box.top + y)) }
+            rule.waitForIdle()
+        }
+        k.scrollTo(hasTestTag("plan2d_canvas"))
+        planNode(0, 0)
+        planNode(1, 0)
+        k.waitVisible(hasTestTag("plan2d_quantities_total"))
+
+        k.step("section opened") {
+            k.tap(k.R_("plan2d_section_open"))
+            k.waitVisible(hasTestTag("plan2d_section_canvas"))
+            k.dump("01-page")
+            k.shot("01-page")
+        }
+
+        k.step("a member answers a tap") {
+            // The drawing is a canvas, so the case finds a member the way a reader does: it taps the drawing until a
+            // card opens, and records every point it tried. A page whose taps land nowhere fails here with the list.
+            val box = rule.onAllNodes(hasTestTag("plan2d_section_canvas"))[0].fetchSemanticsNode().boundsInRoot
+            val tried = ArrayList<String>()
+            var opened = false
+            outer@ for (fx in listOf(0.5f, 0.35f, 0.65f, 0.2f, 0.8f)) {
+                for (fy in listOf(0.55f, 0.7f, 0.85f, 0.4f, 0.25f)) {
+                    rule.onRoot().performTouchInput {
+                        click(Offset(box.left + box.width * fx, box.top + box.height * fy))
+                    }
+                    rule.waitForIdle()
+                    tried.add(String.format(Locale.US, "%.2f/%.2f", fx, fy))
+                    if (k.exists(hasTestTag("plan2d_section_card"))) {
+                        opened = true
+                        break@outer
+                    }
+                }
+            }
+            val res = rule.activity.resources
+            val safety = res.getString(R.string.plan2d_section_safety)
+            val cost = res.getString(R.string.plan2d_cost_title)
+            val cardDump = k.dump("02-card")
+            k.shot("02-card")
+            val missing = ArrayList<String>()
+            if (!opened) missing.add("no tap on the drawing opened a member card; points tried: " + tried.joinToString(", "))
+            if (!cardDump.contains(safety)) missing.add("the card does not carry its safety heading: " + safety)
+            if (!cardDump.contains(cost)) missing.add("the card does not carry its cost line: " + cost)
+            val missingText = if (missing.isEmpty()) "none" else missing.joinToString(" | ")
+            k.write(
+                "02-card.txt",
+                "tapped=" + tried.joinToString(", ") + "\n" +
+                    "card_opened=" + opened + "\n" +
+                    "expected_safety_heading=" + safety + "\n" +
+                    "expected_cost_heading=" + cost + "\n" +
+                    "missing=" + missingText + "\n"
+            )
+            missing.forEach { k.failures += "CARD: " + it }
+        }
+
+        k.step("input change") {
+            // The foundation depth is the page's own advanced setting, and the level it prints is drawn from it. A page
+            // that ignores its settings, or a drawing that is not rebuilt when one changes, fails on this comparison.
+            val before = k.dump("04-before-input-change")
+            k.tap(k.R_("plan2d_section_settings_title"))
+            val foundationLabel = rule.activity.resources.getString(R.string.plan2d_section_setting_foundation)
+            k.setField(foundationLabel, "1.20")
+            k.hideKeyboard()
+            val after = k.dump("05-after-input-change")
+            val fromLevel = String.format(Locale.US, "-%.2f m", 1.50)
+            val toLevel = String.format(Locale.US, "-%.2f m", 1.20)
+            val wrong = ArrayList<String>()
+            if (!before.contains(fromLevel)) wrong.add("the standard foundation level (" + fromLevel + ") is not on the page before the change")
+            if (!after.contains(toLevel)) wrong.add("the foundation level he set (" + toLevel + ") is not on the page after the change")
+            if (after == before) wrong.add("the page is unchanged after the foundation depth was changed")
+            val wrongText = if (wrong.isEmpty()) "none" else wrong.joinToString(" | ")
+            k.write(
+                "06-input-change.txt",
+                "field=the foundation depth below ground, in advanced settings\n" +
+                    "from=1.50 m (the standard)\n" +
+                    "to=1.20 m\n" +
+                    "level_before=" + fromLevel + "\n" +
+                    "level_after=" + toLevel + "\n" +
+                    "missing=" + wrongText + "\n"
+            )
+            wrong.forEach { k.failures += "INPUT CHANGE: " + it }
+        }
+
+        k.step("no report control") {
+            // The contract line omits 02-report.pdf, and the excuse is the page's to prove: first the shared report
+            // label in both languages, then the app's whole PDF vocabulary, so a page-local control is caught too.
+            for (locale in listOf(Locale.ENGLISH, Locale("ar"))) {
+                rule.onNodeWithText(k.textIn(locale, "pdf_report")).assertDoesNotExist()
+            }
+            val labels = PageLabels.pdfRes.values.flatten().toSet()
+            val literals = PageLabels.pdfLiteral.values.flatten().toSet()
+            val tags = PageLabels.pdfTag.values.toSet()
+            val found = ArrayList<String>()
+            for (name in labels) {
+                if (runCatching { k.exists(k.R_(name)) }.getOrDefault(false)) found += "label " + name
+            }
+            for (literal in literals) {
+                if (k.exists(k.L(literal))) found += "literal " + literal
+            }
+            for (tag in tags) {
+                if (k.exists(hasTestTag(tag))) found += "tag " + tag
+            }
+            if (k.exists(k.RD("drawing_export_pdf_desc"))) found += "content description drawing_export_pdf_desc"
+            if (found.isNotEmpty()) {
+                k.failures += "REPORT: this page carries a report control (" + found.joinToString(", ") +
+                    "), so it owes 02-report.pdf and its contract line must not omit it"
+                return@step
+            }
+            k.write(
+                "02-report-absent.txt",
                 "report_control=absent\n" +
                     "searched=" + labels.size + " report labels, " + literals.size + " literals, " + tags.size +
                     " tags, plus drawing_export_pdf_desc, in English and Arabic\n"
