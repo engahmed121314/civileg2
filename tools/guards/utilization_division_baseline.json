@@ -4,7 +4,6 @@
   "app/src/main/java/com/civileg/app/domain/calculations/FrameColumnDesigner.kt": 2,
   "app/src/main/java/com/civileg/app/domain/calculations/JointClassifier.kt": 1,
   "app/src/main/java/com/civileg/app/domain/calculations/aci/ACIAdvancedBeam.kt": 1,
-  "app/src/main/java/com/civileg/app/domain/calculations/aci/ACIAdvancedColumn.kt": 1,
   "app/src/main/java/com/civileg/app/domain/calculations/aci/ACIBeam.kt": 3,
   "app/src/main/java/com/civileg/app/domain/calculations/aci/ACIColumn.kt": 3,
   "app/src/main/java/com/civileg/app/domain/calculations/aci/ACIDoublyReinforcedBeam.kt": 2,
