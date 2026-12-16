@@ -6,6 +6,7 @@ import com.civileg.app.domain.calculations.warnEn
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.TankDesign
 import com.civileg.app.domain.calculations.base.TankSheetBarLine
+import com.civileg.app.domain.calculations.base.TankBondLengths
 import com.civileg.app.domain.calculations.base.TankSteelBasis
 import com.civileg.app.domain.calculations.base.TankResult
 import com.civileg.app.domain.calculations.base.TankSafetyCheck
@@ -234,6 +235,40 @@ class ECPTank : TankDesign {
             sheetRefs += "SHEAR: ECP 203 EQ 4-29."
             if (betaCrTabulated(fy)) sheetRefs += "CRACK CONTROL: ECP 203 TABLES 4-14/4-15, SERVICE STEEL STRESS BY BAR DIAMETER."
             sheetRefs += "5 BARS OF 12 mm PER METRE MINIMUM FLOOR: THE TANK DESIGN NOTES, NOT A CODE CLAUSE."
+        }
+        // The lengths a bar is cut to (ECP 203-2025 clause 4-2-5-1 Eq 4-66 and Eq 4-67, clause 4-2-5-4-1 for the lap).
+        // Vertical bars sit in the wall lift, so eta = 1.00. Horizontal bars in the wall and the bars in the base have
+        // the wall or the base slab cast below them, which is more than the 300 mm of clause 4-2-5-1 (ب), so eta = 1.30.
+        // Both groups are taken as spliced at one section, the conservative reading of a construction joint; at a
+        // splicedFraction of 1.0 the clause 4-2-5-4-1 area test cannot allow a plain lap, so the areas passed for the
+        // horizontal group (the engine keeps no separate pair for it) cannot change its answer.
+        val bondLengths = if (isCircular) TankBondLengths() else {
+            val verticalLd = EcpTankBondLength.developmentLengthMm(
+                wallDesignResult.barDiameter, fcu, fy, eta = EcpTankBondLength.ETA_OTHER
+            )
+            val horizontalLd = EcpTankBondLength.developmentLengthMm(
+                wallDesignResult.tiesDiameter, fcu, fy, eta = EcpTankBondLength.ETA_HORIZONTAL
+            )
+            val baseLd = EcpTankBondLength.developmentLengthMm(
+                baseDesignResult.barDiameter, fcu, fy, eta = EcpTankBondLength.ETA_HORIZONTAL
+            )
+            TankBondLengths(
+                wallVerticalDevelopmentMm = verticalLd,
+                wallVerticalLapMm = EcpTankBondLength.lapLengthMm(
+                    verticalLd, wallDesignResult.astProvided, wallDesignResult.astRequired, 1.0
+                ),
+                wallHorizontalDevelopmentMm = horizontalLd,
+                wallHorizontalLapMm = EcpTankBondLength.lapLengthMm(
+                    horizontalLd, wallDesignResult.astProvided, wallDesignResult.astRequired, 1.0
+                ),
+                baseDevelopmentMm = baseLd,
+                baseLapMm = EcpTankBondLength.lapLengthMm(
+                    baseLd, baseDesignResult.astProvided, baseDesignResult.astRequired, 1.0
+                )
+            )
+        }
+        if (bondLengths.isRecorded) {
+            sheetRefs += "DEVELOPMENT AND LAP: ECP 203 EQ 4-66 WITH EQ 4-67 AND THE 40-PHI FLOOR OF CLAUSE 4-2-5-1; LAP 1.3 Ld BY CLAUSE 4-2-5-4-1. VERTICAL Ld ${bondLengths.wallVerticalDevelopmentMm.roundToInt()} mm, LAP ${bondLengths.wallVerticalLapMm.roundToInt()} mm; HORIZONTAL Ld ${bondLengths.wallHorizontalDevelopmentMm.roundToInt()} mm, LAP ${bondLengths.wallHorizontalLapMm.roundToInt()} mm; BASE Ld ${bondLengths.baseDevelopmentMm.roundToInt()} mm, LAP ${bondLengths.baseLapMm.roundToInt()} mm."
         } else {
             sheetRefs += "HOOP MIN STEEL: ECP 203 CLAUSE 4-3-2-7 ITEM 1, EACH FACE, EACH DIRECTION; THE EQUAL SPLIT BETWEEN THE TWO FACES IS AN APP DECISION."
             sheetRefs += "HOOP AND BASE SHEAR: ECP 203 EQ 4-29."
@@ -279,6 +314,7 @@ class ECPTank : TankDesign {
             warnings = warnList.map { it.display }, warningsEn = warnList.map { it.en },
             coverMm = tankCover(fcu),
             waterDepthMm = hW * 1000.0,
+            bondLengths = bondLengths,
             codeRefs = sheetRefs
         )
     }
