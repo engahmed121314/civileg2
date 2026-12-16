@@ -34,7 +34,9 @@ object FootingRowNotes {
     fun missing(r: FootingResult): List<Row> {
         if (!r.isCombined) return emptyList()
         val out = ArrayList<Row>(2)
-        if (r.reinforcementTopX <= 0) out.add(Row.LONGITUDINAL_TOP)
+        // A count with no diameter is not a row: the result used to answer 16 mm for that state, which is the size the sheet
+        // would have printed. The row is read through the one accessor the schedule and the drawings read.
+        if (r.topRowStated == null) out.add(Row.LONGITUDINAL_TOP)
         val t = r.transverseBottom
         if (t == null || !t.placeable || t.numBars <= 0) out.add(Row.TRANSVERSE_BOTTOM)
         return out

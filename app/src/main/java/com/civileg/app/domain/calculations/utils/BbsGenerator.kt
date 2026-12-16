@@ -394,18 +394,21 @@ object BbsGenerator {
             ))
         }
 
-        // Top mat between the columns: present only when the design carries it (reinforcementTopX 0 = no hogging, no top mat).
-        if (result.reinforcementTopX > 0 && result.topBarLength > 0.0) {
-            val topDia = if (result.topBarDiameter > 0) result.topBarDiameter else result.barDiameter
+        // Top mat between the columns: present only when the design states it. The row is read, and nothing is substituted:
+        // this block used to price the row at the main diameter when the result carried no top diameter, and the result
+        // used to answer 16 mm when the design stated none, so a bar nobody designed reached the schedule either way.
+        val topRow = result.topRowStated
+        if (topRow != null && topRow.placeable && topRow.numBars > 0 && topRow.diameter > 0 && result.topBarLength > 0.0) {
+            val topDia = topRow.diameter
             val hookMm = result.topBarHookLength.coerceAtLeast(0.0)
             val lenTop = result.topBarLength + hookMm
             entries.add(BbsEntry(
                 memberMark = mark, barMark = "03",
                 diameter = topDia,
-                shapeCode = if (hookMm > 0.0) 21 else 0, count = result.reinforcementTopX,
+                shapeCode = if (hookMm > 0.0) 21 else 0, count = topRow.numBars,
                 lengthA = result.topBarLength, lengthB = hookMm,
                 totalLengthPerBar = lenTop,
-                totalWeightKg = result.reinforcementTopX * lenTop / 1000.0 * (topDia.toDouble().pow(2)/162.0)
+                totalWeightKg = topRow.numBars * lenTop / 1000.0 * (topDia.toDouble().pow(2)/162.0)
             ))
         }
         return entries

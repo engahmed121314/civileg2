@@ -238,8 +238,9 @@ class FootingViewModel @Inject constructor(
                 // to the main diameter, which drew a row no design had selected.
                 transCount = res.transverseBottom?.numBars ?: 0,
                 transDiaMm = res.transverseBottom?.diameter?.toDouble() ?: 0.0,
-                topCount = res.reinforcementTopX,
-                topDiaMm = res.topBarDiameter.toDouble(),
+                // The row the design states, or nothing: the sheet draws no top bar mark for a row the design does not hold.
+                topCount = res.topRowStated?.numBars ?: 0,
+                topDiaMm = res.topRowStated?.diameter?.toDouble() ?: 0.0,
                 columnDepthMm = res.column1Size.second,
                 soilPressureKpa = res.soilPressure,
                 // The sheet says which row the design does not hold: a missing mark is a fact about the design, not a gap.
