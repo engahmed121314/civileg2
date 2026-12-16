@@ -29,6 +29,16 @@ object SheetPaper {
     const val BODY_TEXT_MM = 2.5
     const val HEADING_TEXT_MM = 3.5
 
+    /**
+     * A size in the sheet's body text, as a multiple of [BODY_TEXT_MM].
+     *
+     * The note block's line pitch, schedule row, cell baseline and block foot are multiples of the body size rather
+     * than millimetres of their own, so the block follows the one constant the sheet is set in. At today's 2.5 mm those
+     * multiples are exactly the literals the block used to carry: 1.8 is 4.5, 2.0 is 5.0, 1.5 is 3.75, 2.4 is 6.0 and
+     * 1.6 is 4.0, and 0.8 is the 2.0 mm advance the wrapped line was counted at.
+     */
+    fun bodyTextMm(multiple: Double): Double = BODY_TEXT_MM * multiple
+
     /** The drafting scales a sheet may print, as denominators. */
     val STANDARD_SCALES = listOf(1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000)
 
