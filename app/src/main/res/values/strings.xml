@@ -837,6 +837,11 @@
     <string name="wo_stress_tension">Tension</string>
     <string name="wo_stress_compression">Compression</string>
     <string name="wo_stress_bending">Bending</string>
+    <string name="wo_exposure_not_entered">Exposure: not entered</string>
+    <string name="wo_exposure_interior">Interior</string>
+    <string name="wo_exposure_weather">Exposed to weather</string>
+    <string name="wo_exposure_ground">In contact with ground</string>
+    <string name="wo_exposure_cast_against">Cast against ground</string>
     <string name="wo_wall_height">Wall Height (mm)</string>
     <string name="wo_wall_thickness">Wall Thickness (mm)</string>
     <string name="wo_wall_length">Wall Length (mm)</string>

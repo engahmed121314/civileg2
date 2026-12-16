@@ -834,6 +834,11 @@
     <string name="wo_stress_tension">شد</string>
     <string name="wo_stress_compression">ضغط</string>
     <string name="wo_stress_bending">انحناء</string>
+    <string name="wo_exposure_not_entered">التعرض: غير محدد</string>
+    <string name="wo_exposure_interior">داخلي</string>
+    <string name="wo_exposure_weather">معرض للجو</string>
+    <string name="wo_exposure_ground">ملامس للتربة</string>
+    <string name="wo_exposure_cast_against">مصبوب على التربة</string>
     <string name="wo_wall_height">ارتفاع الحائط (مم)</string>
     <string name="wo_wall_thickness">سماكة الحائط (مم)</string>
     <string name="wo_wall_length">طول الحائط (مم)</string>

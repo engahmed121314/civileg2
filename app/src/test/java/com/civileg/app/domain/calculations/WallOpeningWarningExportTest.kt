@@ -30,7 +30,10 @@ class WallOpeningWarningExportTest {
         fcu = 30.0,
         fy = 400.0,
         loadAboveOpeningKNm = 20.0,
-        loadBasisConfirmed = true
+        loadBasisConfirmed = true,
+        exposure = com.civileg.app.domain.calculations.exposure.Exposure(
+            com.civileg.app.domain.calculations.exposure.SurfaceExposure.INTERIOR
+        )
     )
 
     private fun assertExportsEnglish(res: WallOpeningDesign.Result, mustContain: String) {

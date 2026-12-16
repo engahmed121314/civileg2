@@ -2,8 +2,11 @@ package com.civileg.app.domain.calculations.wallopenings
 
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.Warn
+import com.civileg.app.domain.calculations.warn
 import com.civileg.app.domain.calculations.warnEn
 import com.civileg.app.domain.calculations.base.WallOpeningDesign
+import com.civileg.app.domain.calculations.exposure.CoverOutcome
+import com.civileg.app.domain.calculations.exposure.WallCoverRule
 import kotlin.math.PI
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -323,6 +326,40 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
             utilization = util
         )
 
+        // ── concrete cover: the minimum the printed table gives this member ────────────────────────────────
+        // The page takes the cover as an input. This is the check that the input is a cover the code allows, and
+        // the minimum is read from the table's own rows (WallCoverRule), never from a number carried here. A cover
+        // below it is a FAIL and not a warning: a warning on a sheet reads as advice, and the detail as drawn does
+        // not meet the code. An exposure the engineer has not entered refuses the check with that reason, because
+        // the mildest row is a fabricated default.
+        val largestBarMm = maxOf(vDia, hDia, tr?.barDia ?: 0.0)
+        val coverRead = inputs.exposure?.let { WallCoverRule.cover(it, largestBarMm) }
+        val finalStatus: WallOpeningDesign.Status = when {
+            status == WallOpeningDesign.Status.FAIL -> status
+            coverRead == null -> {
+                warn(warnList,
+                    "لم يُحدد تعرض سطح الحائط، فلا يمكن قراءة الحد الأدنى للغطاء من جدول \u200e20.6.1.3.1\u200e. اختر التعرض: داخلي، أو معرض للجو، أو ملامس للتربة، أو مصبوب على التربة.",
+                    "The wall's surface exposure was not entered, so no minimum cover can be read from Table 20.6.1.3.1. Select the exposure: interior, exposed to weather, in contact with ground, or cast against ground.")
+                WallOpeningDesign.Status.NOT_ASSESSED
+            }
+            coverRead is CoverOutcome.Refused -> {
+                warn(warnList, coverRead.reasonAr, coverRead.reasonEn)
+                WallOpeningDesign.Status.NOT_ASSESSED
+            }
+            coverRead is CoverOutcome.Cover && cover + 1e-9 < coverRead.mm -> {
+                warn(warnList,
+                    "الغطاء المدخل ${fmt(cover)} مم أقل من الحد الأدنى ${fmt(coverRead.mm)} مم (جدول \u200e20.6.1.3.1\u200e، ${coverRead.governingRow}).",
+                    "The entered cover ${fmt(cover)} mm is below the minimum ${fmt(coverRead.mm)} mm (Table 20.6.1.3.1, ${coverRead.governingRow}).")
+                WallOpeningDesign.Status.FAIL
+            }
+            coverRead is CoverOutcome.Cover -> {
+                codeNotes.add("الغطاء ${fmt(cover)} مم لا يقل عن الحد الأدنى ${fmt(coverRead.mm)} مم (جدول \u200e20.6.1.3.1\u200e، ${coverRead.governingRow}).")
+                codeNotes.add("Cover ${fmt(cover)} mm is not less than the minimum ${fmt(coverRead.mm)} mm (Table 20.6.1.3.1, ${coverRead.governingRow}).")
+                status
+            }
+            else -> status
+        }
+
         val vRes = WallOpeningDesign.ReinforcementResult(
             barDiameterMm = vDia,
             numberOfBars = ceil(1000.0 / vSpacing).toInt(),
@@ -338,7 +375,7 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
             sillReinforcement = EMPTY,
             verticalReinforcementEachSide = vRes,
             maxStressMpa = 0.0,
-            status = status,
+            status = finalStatus,
             warnings = warnList.map { it.display },
             warningsEn = warnList.map { it.en },
             codeNotes = codeNotes,

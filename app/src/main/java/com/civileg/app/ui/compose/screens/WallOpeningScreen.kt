@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
 import com.civileg.app.domain.calculations.base.WallOpeningDesign
+import com.civileg.app.domain.calculations.exposure.SurfaceExposure
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.ui.compose.components.CodeSelectorChips
 import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
@@ -106,6 +107,10 @@ fun WallOpeningScreen(
     var selectedCode by rememberSaveable { mutableStateOf(defaultDesignCode()) }
     // صف جدول 6-14 يُختار من حالة الإجهاد. الافتراضي UNSTATED = الصف الحاكم، ويُسمّى على اللوحة.
     var wallStressState by rememberSaveable { mutableStateOf(WallOpeningDesign.WallStressState.UNSTATED) }
+    // The wall's surface exposure, for the cover minimum the printed table gives. No default: the cover check
+    // refuses with that reason until the engineer says which surface this wall is, and the mildest row is never
+    // assumed on their behalf.
+    var surfaceExposure by rememberSaveable { mutableStateOf<SurfaceExposure?>(null) }
 
     // Stale-result invalidation: the shown result is only valid for the exact
     // inputs it was calculated from. Any later edit clears it (same rule as BeamScreen.touch).
@@ -117,7 +122,8 @@ fun WallOpeningScreen(
         fcu = fcu, fy = fy, loadAboveOpeningKNm = loadAboveOpeningKNm,
         openingOffsetLeftMm = openingOffsetLeftMm, coverMm = coverMm,
         codeName = selectedCode.name, loadBasisConfirmed = loadBasisConfirmed,
-        stressState = wallStressState
+        stressState = wallStressState,
+        surfaceExposure = surfaceExposure
     )
     LaunchedEffect(currentInputs) {
         if (shouldInvalidateWallOpeningResult(viewModel.result.value != null, calculatedInputs, currentInputs)) {
@@ -194,6 +200,22 @@ fun WallOpeningScreen(
                         )
                     }
                 }
+            }
+
+            item {
+                CodeSelectorChips(
+                    selectedCode = surfaceExposure?.name ?: "NONE",
+                    codes = listOf(
+                        "NONE" to stringResource(R.string.wo_exposure_not_entered),
+                        SurfaceExposure.INTERIOR.name to stringResource(R.string.wo_exposure_interior),
+                        SurfaceExposure.EXPOSED_TO_WEATHER.name to stringResource(R.string.wo_exposure_weather),
+                        SurfaceExposure.IN_CONTACT_WITH_GROUND.name to stringResource(R.string.wo_exposure_ground),
+                        SurfaceExposure.CAST_AGAINST_GROUND.name to stringResource(R.string.wo_exposure_cast_against)
+                    ),
+                    onCodeSelected = { name ->
+                        surfaceExposure = SurfaceExposure.values().firstOrNull { it.name == name }
+                    }
+                )
             }
 
             // حالة إجهاد الحائط تختار صف جدول 6-14. الافتراضي "حاكم": يُؤخذ الصف الحاكم ويُسمّى على اللوحة.
@@ -386,7 +408,8 @@ fun WallOpeningScreen(
                                 openingOffsetFromLeftMm = openingOffsetLeftMm.trim().toDoubleOrNull(),
                                 coverMm = coverMm.toDoubleOrNull() ?: return@AppButton,
                                 loadBasisConfirmed = loadBasisConfirmed,
-                                stressState = wallStressState
+                                stressState = wallStressState,
+                                exposure = surfaceExposure?.let { com.civileg.app.domain.calculations.exposure.Exposure(it) }
                             )
                             calculatedInputs = currentInputs
                         },
@@ -778,7 +801,9 @@ internal data class WallOpeningInputSnapshot(
     val codeName: String,
     val loadBasisConfirmed: Boolean,
     /** Row of the wall stress-state table the design ran for: it sets the vertical mesh ratio. */
-    val stressState: WallOpeningDesign.WallStressState
+    val stressState: WallOpeningDesign.WallStressState,
+    /** The surface exposure the cover minimum was read for. null = not entered. */
+    val surfaceExposure: SurfaceExposure? = null
 )
 
 /**

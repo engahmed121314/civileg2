@@ -44,7 +44,10 @@ class WallOpeningVerdictRowsTest {
                                             loadBasisConfirmed = confirmed,
                                             openingOffsetFromLeftMm = 300.0,
                                             coverMm = 25.0,
-                                            stressState = state
+                                            stressState = state,
+                                            exposure = com.civileg.app.domain.calculations.exposure.Exposure(
+                                                com.civileg.app.domain.calculations.exposure.SurfaceExposure.INTERIOR
+                                            )
                                         )
                                     )
     }

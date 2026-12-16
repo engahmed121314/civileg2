@@ -46,7 +46,9 @@ class WallOpeningViewModel @Inject constructor(
         openingOffsetFromLeftMm: Double? = null,
         coverMm: Double = 25.0,
         loadBasisConfirmed: Boolean = false,
-        stressState: WallOpeningDesign.WallStressState = WallOpeningDesign.WallStressState.UNSTATED
+        stressState: WallOpeningDesign.WallStressState = WallOpeningDesign.WallStressState.UNSTATED,
+        /** The wall's surface exposure, for the cover minimum. null = not entered, and the cover check says so. */
+        exposure: com.civileg.app.domain.calculations.exposure.Exposure? = null
     ) {
         lastCode = code
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.Default) {
@@ -66,7 +68,8 @@ class WallOpeningViewModel @Inject constructor(
                     openingOffsetFromLeftMm = openingOffsetFromLeftMm,
                     coverMm = coverMm,
                     loadBasisConfirmed = loadBasisConfirmed,
-                    stressState = stressState
+                    stressState = stressState,
+                    exposure = exposure
                 )
                 val res = design.design(inputs)
                 _result.postValue(res)
