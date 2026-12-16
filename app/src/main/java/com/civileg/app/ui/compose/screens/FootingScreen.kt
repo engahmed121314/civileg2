@@ -773,8 +773,8 @@ fun FootingScreen(
                                     col2Depth = res.column1Size.second,
                                     longBottomDia = res.barDiameter.toDouble(),
                                     longBottomCount = res.barsX,
-                                    longTopDia = res.topBarDiameter.toDouble(),
-                                    longTopCount = res.reinforcementTopX,
+                                    longTopDia = res.topRowStated?.diameter?.toDouble() ?: 0.0,
+                                    longTopCount = res.topRowStated?.numBars ?: 0,
                                     // The row the design states, or none: the old line drew a transverse mesh at the
                                     // main diameter whenever the result carried no transverse row of its own.
                                     transBottomDia = res.transverseBottom?.diameter?.toDouble() ?: 0.0,
@@ -867,8 +867,8 @@ fun FootingScreen(
                             col2Depth = res.column1Size.second,
                             longBottomDia = res.barDiameter.toDouble(),
                             longBottomCount = res.barsX,
-                            longTopDia = res.topBarDiameter.toDouble(),
-                            longTopCount = res.reinforcementTopX,
+                            longTopDia = res.topRowStated?.diameter?.toDouble() ?: 0.0,
+                            longTopCount = res.topRowStated?.numBars ?: 0,
                             transBottomDia = res.transverseBottom?.diameter?.toDouble() ?: 0.0,
                             transBottomCount = res.transverseBottom?.numBars ?: 0,
                             refusalNotes = FootingRowNotes.forResult(res),

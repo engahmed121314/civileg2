@@ -437,7 +437,21 @@ class CalculatorEngine @Inject constructor(
         val topBarLength: Double = 0.0,
         val topBarHookLength: Double = 0.0,
         val topLengthSource: String = "",
-        val topBarDiameter: Int = 16,
+        /**
+         * The top bar diameter the design states, mm, or 0 when it states none.
+         *
+         * It defaulted to 16, so a result with no top mat - or with a top count and no diameter - answered 16 mm to every
+         * reader, and the schedule priced a bar nobody designed. A diameter is a fact about the design, so it is 0 unless
+         * the design states one; [topRowStated] is the row itself, and it is what readers use.
+         */
+        val topBarDiameter: Int = 0,
+        /**
+         * The longitudinal top (hogging) row the design states, or null when it holds none.
+         *
+         * Same rule as [transverseBottom]: the row is stated or absent, never inferred. A count with no diameter is not a
+         * row, and this shape says so without a reader having to combine three fields and guess.
+         */
+        val topRow: ReinforcementBar? = null,
         /**
          * The length per bar the design priced for each bottom group, mm: the number this result's steelWeight was computed from.
          * The schedule prices these lengths instead of assuming a cover-and-bend-up shape of its own.
@@ -457,7 +471,19 @@ class CalculatorEngine @Inject constructor(
         val serviceLoadKn: Double? = null,
         /** Checks the engine could not compute (unsupported geometry). Not a failure and not a pass: the verdict stays pending, a computed failure still wins. */
         val assessmentIncomplete: List<String> = emptyList()
-    ) : Parcelable
+    ) : Parcelable {
+        /**
+         * The top row a reader may draw or price: [topRow] when the engine set it, otherwise the loose [reinforcementTopX]
+         * and [topBarDiameter] when both are stated. Null when no diameter is stated.
+         *
+         * It exists so the readers - the schedule, the exported sheet, the screen drawing and the row sentences - share
+         * one rule instead of each writing its own fallback, which is how the main diameter and the 16 mm default got
+         * into a sheet. It substitutes nothing: no main diameter, no 16.
+         */
+        val topRowStated: ReinforcementBar?
+            get() = topRow ?: if (reinforcementTopX > 0 && topBarDiameter > 0)
+                ReinforcementBar(numBars = reinforcementTopX, diameter = topBarDiameter) else null
+    }
 
     @Parcelize
     data class StrapFootingResult(
@@ -3515,7 +3541,12 @@ class CalculatorEngine @Inject constructor(
                 topBarLength = topStraightMm,
                 topBarHookLength = topHookMm,
                 topLengthSource = if (topCount > 0) com.civileg.app.domain.calculations.utils.CombinedTopBar.source(topDiaMm, combinedRes.requiredThickness, coverTopMm) else "",
-                topBarDiameter = topMat?.barDiameter?.toInt()?.takeIf { it > 0 } ?: 16,
+                // The row the design states, or none. A count with no diameter is not a row: this line used to answer 16 mm
+                // for that state, and the schedule priced it as a bar nobody designed.
+                topRow = if (topCount > 0 && topDiaMm > 0.0)
+                    ReinforcementBar(numBars = topCount, diameter = topDiaMm.toInt(), spacing = topMat?.spacing ?: 0.0)
+                else null,
+                topBarDiameter = if (topCount > 0 && topDiaMm > 0.0) topDiaMm.toInt() else 0,
                 // The combined design's steel is straight, cover to cover (totalLengthX/Y above); the schedule prices the same length.
                 bottomBarDesignLengthXMm = com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(lengthM * 1000.0, coverPlaced),
                 bottomBarDesignLengthYMm = com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(widthM * 1000.0, coverPlaced),
