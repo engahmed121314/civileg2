@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Hand-calc verified tests for the ACI 318M-14 / SBC 304-CR-18 wall-opening lanes.
+ * Hand-calc verified tests for the ACI 318M / SBC 304 wall-opening lanes.
  * Every expected number is derived below from the cited printed page.
  *
  * Common beam-case inputs (test 1 / 4 / 6):
@@ -54,7 +54,7 @@ class AciSbcWallOpeningTest {
         )
     )
 
-    // 1. ACI beam lane: full PASS with the hand-calc values above (ACI 318M-14).
+    // 1. ACI beam lane: full PASS with the hand-calc values above (ACI 318M).
     @Test
     fun aci_beam_passesWithHandCalcNumbers() {
         val r = ACIWallOpening().design(inputs())

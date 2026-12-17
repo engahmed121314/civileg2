@@ -31,11 +31,19 @@ class ACIShearWallFyCapTest {
 
     @Test
     fun wallWebSteel_creditsNoMoreThan420() {
-        val at420 = wall.calculateShearStrength(wallInput(420.0))
-        val at500 = wall.calculateShearStrength(wallInput(500.0))
+        // Asserted on the page, not on a helper: the ACI engine has no shear helper of its own any more, and the
+        // row and the bars a user reads are the shared SBC 304 function's. The entered fyv changes nothing the
+        // page prints above 420 MPa, which is what the cap means.
+        val at420 = wall.designWall(wallInput(420.0))
+        val at500 = wall.designWall(wallInput(500.0))
+        val row420 = at420.safetyChecks.first { it.name.startsWith("Wall shear") }
+        val row500 = at500.safetyChecks.first { it.name.startsWith("Wall shear") }
 
-        assertTrue("the steel must actually carry shear for this to mean anything", at420.second > 0.0)
-        assertEquals("Vc does not depend on fyv", at420.first, at500.first, 1e-9)
-        assertEquals("Vs must not credit yield above the 420 MPa row", at420.second, at500.second, 1e-9)
+        assertTrue("the steel must actually carry shear for this to mean anything", row420.limit > 0.0)
+        assertEquals("phi Vn must not credit yield above the 420 MPa row", row420.limit, row500.limit, 1e-9)
+        assertEquals("the bar diameter the page prints", at420.horizontalReinforcement.diameter,
+            at500.horizontalReinforcement.diameter)
+        assertEquals("the bar spacing the page prints", at420.horizontalReinforcement.spacing,
+            at500.horizontalReinforcement.spacing)
     }
 }

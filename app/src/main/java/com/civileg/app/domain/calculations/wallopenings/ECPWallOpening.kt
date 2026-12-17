@@ -14,7 +14,7 @@ import kotlin.math.sqrt
 import com.civileg.app.domain.calculations.ecp.ECP2025FlexureLimits
 
 /**
- * تصميم الكمرة العلوية (العتب) فوق فتحة في حائط خرساني مسلح حسب ECP 203-2025.
+ * تصميم الكمرة العلوية (العتب) فوق فتحة في حائط خرساني مسلح حسب ECP 203.
  *
  * كل معادلة من الكود المصري 203-2025:
  *  - γc = 1.50، γs = 1.15 ........................
@@ -252,11 +252,20 @@ class ECPWallOpening : WallOpeningDesign {
         steps.add("شبكة الحائط (جدول \u200e6-14\u200e، ${vRow.ar}): رأسي ${fmt1(rhoV * 100)}% = ${fmt(asVFace)} مم²/م لكل وجه → Φ${vDia.toInt()}@${fmt(vSpacing)}، أفقي ${fmt1(rhoH * 100)}% = ${fmt(asHFace)} مم²/م لكل وجه → Φ${hDia.toInt()}@${fmt(hSpacing)}")
         stepsEn.add("Wall mesh (Table 6-14, ${vRow.en}): vertical ${fmt1(rhoV * 100)}% = ${fmt(asVFace)} mm2/m each face -> Ø${vDia.toInt()}@${fmt(vSpacing)}, horizontal ${fmt1(rhoH * 100)}% = ${fmt(asHFace)} mm2/m each face -> Ø${hDia.toInt()}@${fmt(hSpacing)}")
 
+        // The depth the refusal below quotes: with the smallest bars tried, this is the largest effective depth any
+        // trial can have, so a non-positive value here means no trial has one.
+        val dSmallest = h - cover - STIRRUP_DIAS.first() - BAR_DIAS.first() / 2.0
+
         // ───────── الحكم الوحيد للصفحة ─────────
         var util = 0.0
         val status: WallOpeningDesign.Status = when (mode) {
             "NO_SECTION" -> {
-                warn(warnList, "ارتفاع العتب فوق الفتحة صغير جداً (h = ${fmt(h)} مم) ولا يكفي للغطاء والكانات. زد المسافة بين الفتحة وقمة الحائط.", "Lintel depth above the opening is too small (h = ${fmt(h)} mm) to fit the cover and the stirrups. Increase the distance between the opening and the top of the wall.")
+                // The effective depth is the number that cannot be formed, so the refusal names it instead of letting a
+                // clamped zero stand in for it. The smallest bars tried are the ones that decide whether any trial has a
+                // positive depth at all, so that is the depth quoted.
+                warn(warnList,
+                    "ارتفاع العتب فوق الفتحة h = ${fmt(h)} مم لا يكفي للغطاء والكانات والأسياخ: بأصغر كانة وسيخ مُجرَّبين (Φ${STIRRUP_DIAS.first().toInt()} وΦ${BAR_DIAS.first().toInt()}) يكون العمق الفعال d = h − الغطاء − قطر الكانة − نصف قطر السيخ = ${fmt(dSmallest)} مم، وهو ليس موجباً. ارفع الفتحة أو زد ارتفاع الحائط؛ ولا يُعرض تصميم للعتب.",
+                    "Lintel depth above the opening h = ${fmt(h)} mm does not fit the cover, the stirrups and the bars: with the smallest stirrup and bar tried (Φ${STIRRUP_DIAS.first().toInt()} and Φ${BAR_DIAS.first().toInt()}) the effective depth is d = h - cover - stirrup diameter - half the bar diameter = ${fmt(dSmallest)} mm, which is not positive. Raise the opening or increase the wall height; no lintel design is reported.")
                 WallOpeningDesign.Status.FAIL
             }
             "STRUT_AND_TIE" -> {
@@ -301,7 +310,7 @@ class ECPWallOpening : WallOpeningDesign {
             stepsEn.add("Stirrups Ø${tr.stirrupDia.toInt()} ${tr.legs} legs @ ${fmt(tr.s)} mm (qsu = ${"%.3f".format(tr.qsu)} MPa, Eq. 4-33/4-34, minimum Eq. 4-40)")
         }
 
-        codeNotes.add("ECP 203-2025: تصميم العتب فوق الفتحة بالانحناء والقص على البحر الفعال (بند \u200e6-3-1-2\u200e)، وتسليح الحائط الأدنى (جدول \u200e6-14\u200e)")
+        codeNotes.add("ECP 203: تصميم العتب فوق الفتحة بالانحناء والقص على البحر الفعال (بند \u200e6-3-1-2\u200e)، وتسليح الحائط الأدنى (جدول \u200e6-14\u200e)")
         codeNotes.add("الحمل المدخل يُعامل كحمل خطي نهائي شاملاً الوزن الذاتي، ويُشترط تأكيد ذلك صراحة قبل الحكم بالأمان")
         codeNotes.add("الغطاء ${fmt(cover)} مم هو القيمة المُدخلة، ولم يُقرأ من جدول. لا يُحسب حد أدنى للغطاء على هذه الصفحة: جدول \u200e4-13\u200e يحتاج قسم تعرض سطح الشد (جدول \u200e4-11\u200e) وصفاً من جداول \u200e2-21\u200e إلى \u200e2-23\u200e، والصفحة لا تجمعهما، فلا يُخمّن غطاء. عدد/قطر الأسياخ الأسفل (حتى ${MAX_BARS_ONE_LAYER} أسياخ بصف واحد، كانات لا تقل عن 100 مم) اختيار تفصيلي وليس شرطاً كودياً")
 
@@ -309,7 +318,9 @@ class ECPWallOpening : WallOpeningDesign {
         val lintelRes = if (designed) tr.bars else EMPTY
         val detail = WallOpeningDesign.LintelDetail(
             depthMm = h,
-            effectiveDepthMm = max(d, 0.0),
+            // The depth as computed, not clamped: on a refused section it is the number that could not be formed, and a
+            // zero here would print as a plausible depth beside a design that was never produced.
+            effectiveDepthMm = d,
             spanMm = if (le.isFinite()) le else 0.0,
             clearSpanMm = clear,
             spanToDepth = if (ratio.isFinite()) ratio else 0.0,

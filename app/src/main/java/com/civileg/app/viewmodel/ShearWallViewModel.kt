@@ -47,6 +47,12 @@ data class ShearWallUiState(
     val couplingBeamLength: String = "0",
     val couplingBeamHeight: String = "0",
     val couplingBeamClearSpan: String = "0",
+    /** 6-8-3-7: the beam's effective depth, its diagonal steel and that steel's angle, plus the shear demand. */
+    val couplingBeamEffectiveDepth: String = "",
+    val couplingDiagonalBarCount: String = "",
+    val couplingDiagonalBarDiameter: String = "",
+    val couplingDiagonalAngleDeg: String = "",
+    val couplingBeamShear: String = "",
     /** Clear storey height hu in mm. Blank = not entered, so the bw >= hu/10 check does not run. 0 or negative = invalid. */
     val clearHeight: String = "",
     val clearHeightError: Boolean = false,
@@ -58,6 +64,9 @@ data class ShearWallUiState(
     val endBarDiameter: String = "",
     val endZoneLength: String = "",
     val endZoneError: Boolean = false,
+    /** ECP 6-8-3-3-3 (d): the tie diameter, whose 24 x d term enters s0. Blank = not entered, and the sheet says the term was left out. */
+    val tieDiameter: String = "",
+    val tieDiameterError: Boolean = false,
     // Results
     val result: ShearWallResult? = null,
     /** The exact input the shown result was calculated from. Drawings and exports use this, never the live text fields. */
@@ -103,7 +112,7 @@ internal fun shearWallPdfResults(state: ShearWallUiState, res: ShearWallResult):
     val resultsMap = mutableMapOf<String, String>()
     // A design short of complete says so: the row prints PRELIMINARY, never an empty cell that reads as a pass.
     resultsMap["Overall verdict"] = if (res.verdict == ShearWallVerdict.INCOMPLETE) "PRELIMINARY" else res.verdict.name
-    resultsMap["Code basis"] = if (state.designCode == "ACI") "ACI 318-14 evaluated from SBC 304-CR-18 text" else state.designCode
+    resultsMap["Code basis"] = if (state.designCode == "ACI") "ACI 318 evaluated from SBC 304 text" else state.designCode
     resultsMap["Vertical Rebar"] = "${res.verticalReinforcement.bars}Φ${res.verticalReinforcement.diameter} @ ${res.verticalReinforcement.spacing}mm"
     resultsMap["Horizontal Rebar"] = "${res.horizontalReinforcement.bars}Φ${res.horizontalReinforcement.diameter} @ ${res.horizontalReinforcement.spacing}mm"
     when {
@@ -135,7 +144,8 @@ private fun ShearWallUiState.inputKey(): List<Any?> = listOf(
     wallType, wallShape, designCode, wallLength, wallThickness, storyHeight, numberOfStories,
     axialLoad, shearForce, bendingMoment, fcu, fy, fyv, clearCover, flangeWidth, flangeThickness,
     couplingBeamLength, couplingBeamHeight, couplingBeamClearSpan, clearHeight, shearDepth,
-    endBarCount, endBarDiameter, endZoneLength)
+    endBarCount, endBarDiameter, endZoneLength, tieDiameter, couplingBeamEffectiveDepth,
+    couplingDiagonalBarCount, couplingDiagonalBarDiameter, couplingDiagonalAngleDeg, couplingBeamShear)
 
 /** True when a result is shown and any input (or the code) was edited since it was calculated. */
 fun ShearWallUiState.inputsChanged(): Boolean = calcSnapshot?.let { it.inputKey() != inputKey() } ?: false
@@ -233,6 +243,10 @@ class ShearWallViewModel @Inject constructor(
         _uiState.update { it.copy(shearDepth = value, shearDepthError = false) }
     }
 
+    fun updateTieDiameter(value: String) {
+        _uiState.update { it.copy(tieDiameter = value, tieDiameterError = false) }
+    }
+
     fun updateEndZone(count: String? = null, diameter: String? = null, length: String? = null) {
         _uiState.update {
             it.copy(
@@ -251,13 +265,23 @@ class ShearWallViewModel @Inject constructor(
     fun updateCoupling(
         couplingBeamLength: String? = null,
         couplingBeamHeight: String? = null,
-        couplingBeamClearSpan: String? = null
+        couplingBeamClearSpan: String? = null,
+        couplingBeamEffectiveDepth: String? = null,
+        couplingDiagonalBarCount: String? = null,
+        couplingDiagonalBarDiameter: String? = null,
+        couplingDiagonalAngleDeg: String? = null,
+        couplingBeamShear: String? = null
     ) {
         _uiState.update {
             it.copy(
                 couplingBeamLength = couplingBeamLength ?: it.couplingBeamLength,
                 couplingBeamHeight = couplingBeamHeight ?: it.couplingBeamHeight,
-                couplingBeamClearSpan = couplingBeamClearSpan ?: it.couplingBeamClearSpan
+                couplingBeamClearSpan = couplingBeamClearSpan ?: it.couplingBeamClearSpan,
+                couplingBeamEffectiveDepth = couplingBeamEffectiveDepth ?: it.couplingBeamEffectiveDepth,
+                couplingDiagonalBarCount = couplingDiagonalBarCount ?: it.couplingDiagonalBarCount,
+                couplingDiagonalBarDiameter = couplingDiagonalBarDiameter ?: it.couplingDiagonalBarDiameter,
+                couplingDiagonalAngleDeg = couplingDiagonalAngleDeg ?: it.couplingDiagonalAngleDeg,
+                couplingBeamShear = couplingBeamShear ?: it.couplingBeamShear
             )
         }
     }
@@ -291,6 +315,11 @@ class ShearWallViewModel @Inject constructor(
         val cbLen = state.couplingBeamLength.toDoubleOrNull() ?: 0.0
         val cbH = state.couplingBeamHeight.toDoubleOrNull() ?: 0.0
         val cbSpan = state.couplingBeamClearSpan.toDoubleOrNull() ?: 0.0
+        val cbD = state.couplingBeamEffectiveDepth.trim().toDoubleOrNull()
+        val cbDiagN = state.couplingDiagonalBarCount.trim().toIntOrNull()
+        val cbDiagD = state.couplingDiagonalBarDiameter.trim().toDoubleOrNull()
+        val cbDiagA = state.couplingDiagonalAngleDeg.trim().toDoubleOrNull()
+        val cbShear = state.couplingBeamShear.trim().toDoubleOrNull()
         // Blank = not entered (optional). A typed value must be a positive number.
         val huText = state.clearHeight.trim()
         val clearH: Double? = if (huText.isEmpty()) null else huText.toDoubleOrNull()
@@ -324,6 +353,18 @@ class ShearWallViewModel @Inject constructor(
                 }
                 endCount = n; endDia = dd; endLen = ll
             }
+        }
+
+        // The tie diameter is optional and independent of the end-zone bars: it only narrows s0.
+        var tieDia: Double? = null
+        val tieT = state.tieDiameter.trim()
+        if (tieT.isNotEmpty()) {
+            val d = tieT.toDoubleOrNull()
+            if (d == null || d <= 0.0) {
+                _uiState.update { it.copy(tieDiameterError = true, errors = listOf("Tie diameter: enter a diameter in mm, or leave it blank")) }
+                return
+            }
+            tieDia = d
         }
 
         InputGuard.positive("wallLength", wallLen)
@@ -360,11 +401,17 @@ class ShearWallViewModel @Inject constructor(
                     couplingBeamLength = cbLen,
                     couplingBeamHeight = cbH,
                     couplingBeamClearSpan = cbSpan,
+                    couplingBeamEffectiveDepth = cbD,
+                    couplingDiagonalBarCount = cbDiagN,
+                    couplingDiagonalBarDiameter = cbDiagD,
+                    couplingDiagonalAngleDeg = cbDiagA,
+                    couplingBeamShear = cbShear,
                     clearHeight = clearH,
                     shearDepth = shearD,
                     endZoneLength = endLen,
                     endBarCount = endCount,
-                    endBarDiameter = endDia
+                    endBarDiameter = endDia,
+                    tieDiameter = tieDia
                 )
 
                 val domainCode = when (state.designCode) {

@@ -3361,6 +3361,7 @@
     <string name="qt_diameter_mm">Diameter (mm)</string>
     <string name="qt_length_per_bar_m">Length per bar (m)</string>
     <string name="qt_number_of_bars">Number of bars</string>
+    <string name="qt_enter_number">Enter a valid number in: %1$s</string>
     <string name="qt_calculate">Calculate</string>
     <string name="qt_results">Results</string>
     <string name="qt_weight_kg_m">Weight (kg/m)</string>

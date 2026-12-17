@@ -123,22 +123,6 @@ class SBCShearWallTest {
         assertTrue("Longer wall higher capacity", longWall.first > shortWall.first)
     }
 
-    @Test
-    fun calculateShearStrength_returnsPositiveValues() {
-        val (Vc, Vs) = wall.calculateShearStrength(defaultInput())
-        assertTrue("Vc >= 0", Vc >= 0)
-        assertTrue("Vs >= 0", Vs >= 0)
-    }
-
-    @Test
-    fun calculateShearStrength_thickerWall_higherShearCapacity() {
-        val thin = wall.calculateShearStrength(defaultInput(wallThickness = 200.0))
-        val thick = wall.calculateShearStrength(defaultInput(wallThickness = 400.0))
-        val thinTotal = thin.first + thin.second
-        val thickTotal = thick.first + thick.second
-        assertTrue("Thicker wall higher shear capacity", thickTotal > thinTotal)
-    }
-
     // ═══════════════════════════════════════════════════════════════
     // 4. Boundary elements & Slenderness
     // ═══════════════════════════════════════════════════════════════

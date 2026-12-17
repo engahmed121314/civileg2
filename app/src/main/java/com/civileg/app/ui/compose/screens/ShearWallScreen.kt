@@ -91,8 +91,12 @@ fun ShearWallScreen(
         // Hoisted out of the LazyColumn's item scope on purpose: `remember` is @Composable and the item
         // blocks are LazyListScope, which is not a composable context. The value and the guard below are
         // unchanged; only the place it is computed moved.
-        val codeNotesAr = remember(uiState.result?.codeNotes) {
-            ShearWallNoteArabic.notes(uiState.result?.codeNotes.orEmpty())
+        // The basis lines ride with the notes: a verdict the user cannot trace back to an edition and a strength
+        // reading is a verdict he has to trust rather than check, and the basis is true whether the wall passes or not.
+        val codeNotesAr = remember(uiState.result?.codeNotes, uiState.result?.basisNotes) {
+            ShearWallNoteArabic.notes(
+                uiState.result?.basisNotes.orEmpty() + uiState.result?.codeNotes.orEmpty()
+            )
         }
         LazyColumn(
             modifier = Modifier
@@ -128,7 +132,7 @@ fun ShearWallScreen(
 
                         if (uiState.designCode == "ACI") {
                             Spacer(Modifier.height(6.dp))
-                            AppText("ACI 318-14 evaluated from SBC 304-CR-18 text", style = MaterialTheme.typography.bodySmall,
+                            AppText("ACI 318 evaluated from SBC 304 text", style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.primary)
                         }
                         Spacer(Modifier.height(12.dp))
@@ -245,6 +249,12 @@ fun ShearWallScreen(
                     }
                 }
                 item {
+                    DesignInputField(uiState.tieDiameter, "Tie diameter (mm) - optional",
+                        { viewModel.updateTieDiameter(it) }, Modifier.fillMaxWidth(),
+                        isError = uiState.tieDiameterError,
+                        supportingText = "6-8-3-3-3 (d): s0 takes 24 x the tie diameter. Blank = that term is not applied and the sheet says so")
+                }
+                item {
                     DesignInputField(uiState.endZoneLength, "End zone length (mm) - optional",
                         { viewModel.updateEndZone(length = it) }, Modifier.fillMaxWidth(),
                         isError = uiState.endZoneError,
@@ -291,21 +301,42 @@ fun ShearWallScreen(
                 }
             }
 
-            // ── Coupling beam: not collected, because this page does not design it ──
-            // Three dimensions for a beam the page does not design read as a design that happened. The beam is its own
-            // row of work (designed and printed, or stated as not designed); until then the page says so here.
+            // ── Coupling beam, ECP 203 6-8-3-7 ──
+            // The clause is banded on the clear span over the overall depth, caps the beam's shear stress with
+            // Eq 6-66 and takes the demand as the engineer's value, so those are the inputs it needs. The beam is not
+            // sized here: the page reports the clause's checks and states that it does not design the beam.
             if (uiState.wallType == WallType.COUPLED) {
+                item { DesignSectionHeader("Coupling beam (6-8-3-7)", Icons.Default.Science) }
                 item {
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        AppText(
-                            text = "The coupling beam is not designed on this page: this page designs the wall itself. Its dimensions are not collected, so nothing entered here can feed a check that does not run.",
-                            modifier = Modifier.padding(12.dp),
-                            style = MaterialTheme.typography.bodySmall
-                        )
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        DesignInputField(uiState.couplingBeamClearSpan, "Clear span Ln (mm)",
+                            { viewModel.updateCoupling(couplingBeamClearSpan = it) }, Modifier.weight(1f))
+                        DesignInputField(uiState.couplingBeamHeight, "Overall depth h (mm)",
+                            { viewModel.updateCoupling(couplingBeamHeight = it) }, Modifier.weight(1f))
                     }
+                }
+                item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        DesignInputField(uiState.couplingBeamLength, "Width b (mm)",
+                            { viewModel.updateCoupling(couplingBeamLength = it) }, Modifier.weight(1f))
+                        DesignInputField(uiState.couplingBeamEffectiveDepth, "Effective depth d (mm)",
+                            { viewModel.updateCoupling(couplingBeamEffectiveDepth = it) }, Modifier.weight(1f))
+                    }
+                }
+                item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        DesignInputField(uiState.couplingDiagonalBarCount, "Diagonal bars per group",
+                            { viewModel.updateCoupling(couplingDiagonalBarCount = it) }, Modifier.weight(1f))
+                        DesignInputField(uiState.couplingDiagonalBarDiameter, "Diagonal bar dia (mm)",
+                            { viewModel.updateCoupling(couplingDiagonalBarDiameter = it) }, Modifier.weight(1f))
+                        DesignInputField(uiState.couplingDiagonalAngleDeg, "Diagonal angle (deg)",
+                            { viewModel.updateCoupling(couplingDiagonalAngleDeg = it) }, Modifier.weight(1f))
+                    }
+                }
+                item {
+                    DesignInputField(uiState.couplingBeamShear, "Beam shear demand (kN) - from the frame analysis",
+                        { viewModel.updateCoupling(couplingBeamShear = it) }, Modifier.fillMaxWidth(),
+                        supportingText = "6-8-3-7 checks this against the Eq 6-66 capacity. Left blank, the check refuses rather than passing at zero.")
                 }
             }
 

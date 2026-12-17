@@ -48,13 +48,26 @@ data class ShearWallInput(
     val clearHeight: Double? = null,
     /** Coupling-beam design shear (kN). null = not entered (coupling beam not assessed). */
     val couplingBeamShear: Double? = null,
+    /** Effective depth d of the coupling beam (mm), for Eq 6-66's qu = 2 Asd fy sin(alpha) / (b d gamma_s). */
+    val couplingBeamEffectiveDepth: Double? = null,
+    /** Bars in one diagonal group of a coupling beam, and their diameter (mm). 6-8-3-7 (د) requires at least 4. */
+    val couplingDiagonalBarCount: Int? = null,
+    val couplingDiagonalBarDiameter: Double? = null,
+    /** Inclination of the diagonal bars to the beam axis, degrees (alpha of Eq 6-66). */
+    val couplingDiagonalAngleDeg: Double? = null,
     /** Effective depth d (mm) of the wall section for the shear stress qu = Q/(bw d), ECP 203-2025 Eq 4-24
      *. The code gives no wall-specific d, so the user enters it. null = wall shear not assessed. */
     val shearDepth: Double? = null,
     /** ECP ductile walls: bars in the concentrated steel at EACH end, and their diameter (mm). null = not entered, so the
      *  flexure of a ductile wall does not run. The zone length they are spread over is [endZoneLength] (0 = not entered). */
     val endBarCount: Int? = null,
-    val endBarDiameter: Double? = null
+    val endBarDiameter: Double? = null,
+    /**
+     * ECP 203 6-8-3-3-3 (d) sends the concentrated end bars to the column tie rule, whose s0 takes 24 x the
+     * tie diameter. That term needs a diameter this page never collected, so it was never applied and the spacing
+     * the sheet printed was only an upper bound. null = not entered, and the sheet says the term was left out.
+     */
+    val tieDiameter: Double? = null
 )
 
 // ══════════════════════════════════════════════════════════════

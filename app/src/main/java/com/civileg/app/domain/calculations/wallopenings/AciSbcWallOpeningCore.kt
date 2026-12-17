@@ -15,14 +15,14 @@ import kotlin.math.min
 import kotlin.math.sqrt
 
 /**
- * Shared ACI 318M-14 / SBC 304-CR-2018 engine for a wall opening lintel.
+ * Shared ACI 318M / SBC 304 engine for a wall opening lintel.
  *
  * The two codes print the same clause numbering (SBC 304-CR is adopted from
- * ACI 318-14 with amendments); the one amendment that changes a number used
+ * ACI 318 with amendments); the one amendment that changes a number used
  * here is the lintel shear equation, selected per lane by [Lane.sbcShear].
  *
  * Every equation cites its clause or table number together with the code it comes
- * from (ACI 318M-14 metric, or SBC 304-CR-18). [Lane] holds those strings, so a
+ * from (ACI 318M metric, or SBC 304). [Lane] holds those strings, so a
  * message never carries the same number twice:
  *  - phi = 0.90 flexure (tension-controlled), 0.75 shear: Table 21.2.1 ..... ACI / SBC
  *  - Tension-controlled boundary et >= ety + 0.003: Table 21.2.2;
@@ -250,6 +250,8 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
         // ── wall mesh rows ────────────────────────────────────────────────
         val twoLayers = b > 250.0                       // 11.7.2.3
         val layers = if (twoLayers) 2 else 1
+        val vDia = 10.0                                  // detailing choice
+        val hDia = 8.0                                   // detailing choice
         val rhoV: Double
         val rhoH: Double
         val meshCap: Double
@@ -259,12 +261,14 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
             meshCap = min(d / 5.0, 300.0)               // 9.9.4.3
             meshRef = "${lane.pDeepReinf} / ${lane.pDeepSpacing}"
         } else {
-            if (fy >= 420.0) { rhoV = 0.0012; rhoH = 0.0020 } else { rhoV = 0.0015; rhoH = 0.0025 } // Table 11.6.1
+            // Table 11.6.1, the 16 mm-or-smaller rows: this page draws T10 vertical and T8 horizontal, so the bar
+            // size is fixed by construction and fy alone picks the row. The selection itself lives in
+            // SbcWallMinMesh, shared with the wall page, so the two cannot drift apart.
+            val minRow = com.civileg.app.domain.calculations.sbc.SbcWallMinMesh.row(fy, maxOf(vDia, hDia))
+            rhoV = minRow.rhoL; rhoH = minRow.rhoT
             meshCap = min(3.0 * b, 450.0)               // 11.7.2.1 / 11.7.3.1
             meshRef = lane.pWallMin
         }
-        val vDia = 10.0                                  // detailing choice
-        val hDia = 8.0                                   // detailing choice
         val asVFace = rhoV * b * 1000.0 / layers
         val asHFace = rhoH * b * 1000.0 / layers
         val vSpacing = min(meshCap, floorTo5(area(vDia) * 1000.0 / asVFace))
@@ -292,7 +296,7 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
         codeNotes.add("Analysis model (not a code provision): simply supported lintel strip over the opening, span L = min(pier c/c, Ln + d), uniform factored load; the user confirms the factored load basis on screen.")
         codeNotes.add("lambda = 1.0 (normalweight concrete), ${lane.pLambda}. phi = 0.90 flexure / 0.75 shear, ${lane.pPhi}.")
         if (lane.sbcShear) {
-            codeNotes.add("SBC 22.5.5.1 as printed: \"Vu <= phi(Vc + 0.66*sqrt(fc')*bw*d)\"; the 0.17*sqrt(fc') equation is not printed in SBC 304-CR-18 and is not used. Vc here is computed by the detailed Table 22.5.5.1, least of rows (a)-(c).")
+            codeNotes.add("SBC 22.5.5.1 as printed: \"Vu <= phi(Vc + 0.66*sqrt(fc')*bw*d)\"; the 0.17*sqrt(fc') equation is not printed in SBC 304 and is not used. Vc here is computed by the detailed Table 22.5.5.1, least of rows (a)-(c).")
         }
         if (!deep) {
             codeNotes.add("Wall mesh minima from ${lane.pWallMin}, whose condition (in-plane Vu <= 0.5*phi*Vc, clause 11.6.1) is not computed here; the ratios shown are the table minimums.")
@@ -449,7 +453,7 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
         } else {
             vcN = 0.17 * LAMBDA * sqrt(fc) * b * d      // 22.5.5.1 (ACI)
         }
-        // Yield used for the shear reinforcement, capped at 420 MPa: SBC 304-CR-18 22.5.3.3 sends the
+        // Yield used for the shear reinforcement, capped at 420 MPa: SBC 304 22.5.3.3 sends the
         // fy and fyt used to calculate Vs to the limits in 20.2.2.4, and Table 20.2.2.4a gives 420 for
         // a deformed bar under Shear - the 550 there is welded wire reinforcement only, and the table has no row for
         // bent bars. The flexural steel above keeps the entered fy; only the Vs and Av,min terms take the cap.

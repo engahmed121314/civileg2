@@ -9,7 +9,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The conditional strength reduction factor of SBC 304-CR-18 21.2.4.1 (ACI 318-14 21.2.4.1), for a special or
+ * The conditional strength reduction factor of SBC 304 21.2.4.1 (ACI 318 21.2.4.1), for a special or
  * coupled wall: phi = 0.60 where the nominal shear strength is below the shear that develops the nominal moment
  * strength, and 0.75 where it is not.
  *
@@ -36,7 +36,7 @@ class SBCWallShearPhiTest {
         // A wall strong in flexure relative to its shear capacity is the one 21.2.4.1 governs: Mn 20000 kN.m at the
         // entered Pu gives a shear at nominal moment of 20000 x 800 / 3000 = 5333 kN, far above Vn, so the wall would
         // fail in shear long before it developed its moment, and phi is 0.60.
-        val r = engine.sbcWallShear(special, "ACI 318-14 via SBC 304", mnAtPu = 20000.0)!!
+        val r = engine.sbcWallShear(special, "ACI 318 via SBC 304", mnAtPu = 20000.0)!!
         val row = r.check
         assertTrue("no shear row was reported", row != null)
         assertTrue("the row does not name the clause and the phi: ${row!!.name}",
@@ -54,7 +54,7 @@ class SBCWallShearPhiTest {
     fun `a nominal moment above the shear at nominal moment keeps phi at 0-75 and says it was evaluated`() {
         // Mn 2000 kN.m gives a shear at nominal moment of 533 kN, far below Vn: the wall reaches its moment strength
         // long before its shear strength, so the table factor stands.
-        val r = engine.sbcWallShear(special, "ACI 318-14 via SBC 304", mnAtPu = 2000.0)!!
+        val r = engine.sbcWallShear(special, "ACI 318 via SBC 304", mnAtPu = 2000.0)!!
         val row = r.check!!
         assertTrue("the row should carry the table factor: ${row.name}", row.name.contains("0.75"))
         assertTrue("the note does not say the condition was evaluated: ${r.note}",
@@ -75,7 +75,7 @@ class SBCWallShearPhiTest {
 
     @Test
     fun `a zero design moment is refused rather than read as an infinite ratio`() {
-        val r = engine.sbcWallShear(special.copy(bendingMoment = 0.0), "ACI 318-14 via SBC 304", mnAtPu = 2000.0)!!
+        val r = engine.sbcWallShear(special.copy(bendingMoment = 0.0), "ACI 318 via SBC 304", mnAtPu = 2000.0)!!
         assertNull("a shear row was reported on a zero design moment: ${r.check?.name}", r.check)
         assertTrue("the refusal does not name the zero moment: ${r.unassessedNote}",
             r.unassessedNote!!.contains("design moment is zero"))

@@ -19,10 +19,11 @@ import org.junit.Test
  * nothing at all. The ECP engine states both; the SBC engine left both null, and the ACI engine builds its result
  * from the SBC functions, so both of those lanes printed no basis for their steel at all.
  *
- * The numbers here are the engine's own layouts, not a code check: the vertical layout is the smallest that meets
- * rho_l >= 0.0025 (11.6.2 a) and then carries Mu at Pu, and the horizontal ratio is the demand against the 0.0025
- * floor (11.6.2 b). A vertical flag of false therefore means the smallest layout the floor allows already carried
- * the moment, and a horizontal flag of false means the demand asked for less than the floor.
+ * The numbers here are the engine's own layouts, not a code check: the vertical layout meets the Table 11.6.1 row
+ * when the ordinary-wall shear threshold applies, otherwise the 0.0025 minimum in 11.6.2 a, and then carries Mu at
+ * Pu. The horizontal layout uses the code minimum applicable to its shear branch. A vertical flag of false means
+ * the smallest layout the floor allows already carried the moment; a horizontal false flag means demand asked for
+ * less than the applicable floor.
  */
 class ShearWallBarBasisTest {
 
@@ -44,15 +45,16 @@ class ShearWallBarBasisTest {
 
     @Test
     fun sbc_verticalBarsAreTheMinimumLayoutWhenThatLayoutCarriesTheMoment() {
-        // 2000 x 200 mm wall, Pu = 500 kN, Mu = 700 kN.m. The smallest layout the floor allows is
-        // 1257 mm2 and carries phi Mn = 870 kN.m at that axial load, so it carries 700 and no larger
-        // layout is selected.
+        // 2000 x 200 mm wall, Pu = 500 kN, Mu = 700 kN.m. Vu = 100 kN does not exceed 0.5 phi Vc, so Table
+        // 11.6.1's row governs instead of the 0.0025 of 11.6.2 a: rho_l = 0.0012 for bars 16 mm or smaller at
+        // fy >= 420, i.e. 960 mm2 on this wall. The smallest layout the engine builds over it is 12 bars of
+        // 10 mm = 12 x 78.54 = 942.48 mm2, which carries Mu = 700 kN.m, so no larger layout is selected.
         val result = SBCShearWall().designWall(
             wall(wallLength = 2000.0, wallThickness = 200.0, axialLoad = 500.0, shearForce = 100.0, bendingMoment = 700.0)
         )
         val flexure = result.safetyChecks.first { it.name.startsWith("Flexure") }
         assertTrue("the minimum layout carries Mu = 700 kN.m", flexure.isSafe)
-        assertEquals(1257.0, result.verticalReinforcement.providedArea, 1.0)
+        assertEquals(942.48, result.verticalReinforcement.providedArea, 1.0)
         assertEquals("the bars are the code minimum, not an area sized from a demand",
             false, result.verticalBarsSizedFromDemand)
     }

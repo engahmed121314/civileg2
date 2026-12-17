@@ -37,9 +37,9 @@ object ShearWallNoteArabic {
             val bars = "${it.groupValues[2]}Φ${it.groupValues[3]}$spaced"
             "$which: $bars (As = ${it.groupValues[6]} مم²، المطلوب = ${it.groupValues[8]} مم²)"
         },
-        rule("""^Flexure \(SBC 304-CR-18 22\.2/22\.4, 21\.2\.2\): c = (\S+) mm, a = beta1 c = (\S+) mm, phi = (\S+), phi Mn = (\S+) kN\.m \(Mu = (\S+)\), phi Pn,max = 0\.65 x 0\.80 Po = (\S+) kN\.( Entered strength used as f'c\.)?$""") {
+        rule("""^Flexure \(SBC 304 22\.2/22\.4, 21\.2\.2\): c = (\S+) mm, a = beta1 c = (\S+) mm, phi = (\S+), phi Mn = (\S+) kN\.m \(Mu = (\S+)\), phi Pn,max = 0\.65 x 0\.80 Po = (\S+) kN\.( Entered strength used as f'c\.)?$""") {
             val strength = if (it.groupValues[7].isNotEmpty()) " والمقاومة المُدخلة مستخدمة كـ f'c." else ""
-            "الانحناء (SBC 304-CR-18 22.2/22.4، 21.2.2): c = ${it.groupValues[1]} مم، a = beta1 c = ${it.groupValues[2]} مم، " +
+            "الانحناء (SBC 304 22.2/22.4، 21.2.2): c = ${it.groupValues[1]} مم، a = beta1 c = ${it.groupValues[2]} مم، " +
                 "phi = ${it.groupValues[3]}، phi Mn = ${it.groupValues[4]} ك.ن.م (Mu = ${it.groupValues[5]})، " +
                 "phi Pn,max = 0.65 × 0.80 Po = ${it.groupValues[6]} ك.ن.$strength"
         },
@@ -130,27 +130,80 @@ object ShearWallNoteArabic {
         rule("""^Wall thickness bw >= hu/10 \(ECP 203(-\d{4})? 6-8-3-2\): clear storey height hu not entered$""") {
             "سمك الحائط bw ≥ hu/10 (ECP 203 بند \u200e6-8-3-2\u200e): ارتفاع الدور الصافي hu غير مُدخل"
         },
-        // An ordinary wall has no shear row. The sentence says which clause put the provision out of scope, that the
-        // print gives none outside it, and what the rows above do report. The edition year is not in it, the way it is
-        // not in the English: a typed year reads as though somebody checked that edition.
-        rule("""^Wall shear: no shear row is given for an ordinary wall\. ECP 203 puts its wall shear provision in 6-8-3, and the scope clause of that section \(6-8-3-1\) limits it to ductile shear walls forming part of the seismic-force-resisting system; the print gives no wall shear clause outside that section\. 6-5-2 sets this wall's minimum steel, and that is what the rows above report\.$""") {
-            "لا يُعطى صف قص لحائط عادي. الكود المصري 203 يضع بند قص الحوائط في \u200e6-8-3\u200e، وبند النطاق لهذا القسم (\u200e6-8-3-1\u200e) " +
-                "يقصره على حوائط القص المطيلية التي تشكل جزءاً من نظام مقاومة القوى الزلزالية؛ ولا يعطي الكود بند قص للحوائط " +
-                "خارج هذا القسم. والبند \u200e6-5-2\u200e يحدد الحد الأدنى لتسليح هذا الحائط، وهو ما تعرضه الصفوف أعلاه."
+        // An ordinary wall has no shear row. The sentence names what the print actually gives: 6-5 states no in-plane
+        // shear strength for a reinforced wall, the only wall shear strength clause is Eq 6-65 under 6-8-3-5, and the
+        // 6-5-3-6 waiver covers a wall the code treats as unreinforced, which this one is not. It does not read as an
+        // excuse for a check the app forgot, and it does not settle 6-5-1-4 against 6-8-3-1 - that conflict is in the
+        // register. The edition year is not in it, the way it is not in the English: a typed year reads as though
+        // somebody checked that edition.
+        rule("""^Wall shear: no shear row is given for an ordinary wall\. 6-5 states no in-plane shear strength for a reinforced wall: the print's only wall shear strength clause is Eq 6-65, under 6-8-3-5, and 6-8-3-1 scopes that section to ductile shear walls forming part of the seismic-force-resisting system\. 6-5-3-6 waives the shear calculation for a wall it treats as unreinforced where the design horizontal shear is under 0\.25 of the design vertical axial force, or the mean service shear stress is under 0\.40 N/mm2; this wall is reinforced to the 6-5-2 minimums, so that waiver is not its case\. No shear check is computed here and none is withheld\. 6-5-2 sets this wall's minimum steel, and that is what the rows above report\.$""") {
+                "لا يُعطى صف قص لحائط عادي. البند \u200e6-5\u200e لا يذكر مقاومة قص في مستوى الحائط لحائط مسلح: وبند " +
+                "مقاومة القص الوحيد في الكود هو المعادلة \u200e6-65\u200e ضمن البند \u200e6-8-3-5\u200e، وبند \u200e6-8-3-1\u200e يقصر هذا " +
+                "القسم على حوائط القص المطيلية التي تشكل جزءاً من نظام مقاومة القوى الزلزالية. والبند \u200e6-5-3-6\u200e " +
+                "يتجاوز عن حساب مقاومة القص لحائط يُعتبر في حكم غير المسلح إذا كانت قوة القص الأفقية التصميمية " +
+                "أقل من 0.25 من القوة المركزية الرأسية التصميمية، أو كان إجهاد قص التشغيل المتوسط أقل من 0.40 " +
+                "نيوتن/مم²؛ وهذا الحائط مسلح بالحدود الدنيا للبند \u200e6-5-2\u200e، فلا ينطبق عليه هذا التجاوز. ولا يُحسب " +
+                "هنا أي فحص قص ولا يُحجب أي فحص. والبند \u200e6-5-2\u200e يحدد الحد الأدنى لتسليح هذا الحائط، وهو ما تعرضه " +
+                "الصفوف أعلاه."
         },
         rule("""^Flexure capacity: (.+)$""") { "سعة الانحناء: " + flexureReason(it.groupValues[1]) },
-        rule("""^Coupling beam: not designed on this page \(the wall itself is designed; the beam between the walls is not part of this page's output\)\.$""") {
-            "كمرة الربط: لا تُصمم في هذه الصفحة (الحائط نفسه مصمم؛ والكمرة بين الحائطين ليست من مخرجات هذه الصفحة)."
+        rule("""^Coupling beam: the wall is designed on this page; the beam between the walls is not sized here, but its 6-8-3-7 band, the Eq 6-66 stress and the entered demand against that capacity are checked\.$""") {
+            "كمرة الربط: الحائط هو المصمم في هذه الصفحة؛ والكمرة بين الحائطين لا تُصمّم أبعادها هنا، لكن يُفحص بند ‎6-8-3-7‎ لها وإجهاد المعادلة ‎6-66‎ والحمل المُدخل مقابل تلك السعة."
         },
+        rule("""^Tie spacing s0: the 24 x tie diameter term of 6-8-2-3-2, referred by 6-8-3-3-3 \(d\), was not applied because the tie diameter was not entered, so the spacing shown is an upper bound\. Enter the tie diameter and the term is applied\.$""") {
+            "تباعد الكانات s0: لم يُطبَّق حد ٢٤ × قطر الكانة الوارد في البند ‎6-8-2-3-2‎ والمُحال إليه من البند ‎6-8-3-3-3 (d)‎ لأن قطر الكانة لم يُدخل، فالتباعد المعروض حد أعلى. أدخل قطر الكانة فيُطبَّق الحد."
+        },
+        rule("""^Coupling beam qu vs 0\.7 sqrt\(fcu/gamma_c\) \(Eq 6-66\)$""") {
+            "كمرة الربط: qu مقابل ٠.٧ √(fcu/γc) (المعادلة ‎6-66‎)"
+        },
+        rule("""^Coupling beam shear vs Eq 6-66 capacity$""") {
+            "قص كمرة الربط مقابل سعة المعادلة ‎6-66‎"
+        },
+        // ── the rows an Arabic item letter used to hide ──────────────────────────────────
+        // The coverage test skipped any candidate containing an Arabic letter, so every note that named
+        // its clause item - the flexure row, the coupling-beam band, its demand, its detailing - was
+        // outside it and could print English on the Arabic page. The skip is gone; these are the
+        // wordings it was hiding. Each keeps the note's own numbers.
+        rule("""^Flexural strength \(6-8-3-4 ج\): the cracking resistance governs, Mcr = (\S+) kN\.m \(fctr = (\S+) N/mm2, Eq 4-71-b/c; Ig = bw Lw\^3/12, yt = Lw/2\), against the entered moment (\S+) kN\.m\. Mn = (\S+) kN\.m\.$""") {
+            "مقاومة الانحناء (‎6-8-3-4‎ ج): عزم التشقق هو الحاكم، Mcr = ${it.groupValues[1]} ك.ن.م (fctr = ${it.groupValues[2]} N/mm2، المعادلة ‎4-71-b‎/c؛ Ig = bw Lw^3/12، yt = Lw/2)، مقابل العزم المُدخل ${it.groupValues[3]} ك.ن.م. Mn = ${it.groupValues[4]} ك.ن.م."
+        },
+        rule("""^Flexural strength \(6-8-3-4 ج\): the moment entered by the engineer governs, (\S+) kN\.m, above the cracking resistance Mcr = (\S+) kN\.m \(fctr = (\S+) N/mm2, Eq 4-71-b/c\)\. That moment is the demand supplied on the page, not one this app derived\. Mn = (\S+) kN\.m\.$""") {
+            "مقاومة الانحناء (‎6-8-3-4‎ ج): العزم المُدخل من المهندس هو الحاكم، ${it.groupValues[1]} ك.ن.م، وهو أعلى من عزم التشقق Mcr = ${it.groupValues[2]} ك.ن.م (fctr = ${it.groupValues[3]} N/mm2، المعادلة ‎4-71-b‎/c). هذا العزم هو الحمل المُدخل في الصفحة وليس قيمة اشتقها التطبيق. Mn = ${it.groupValues[4]} ك.ن.م."
+        },
+        rule("""^Flexural strength vs max\(Mcr, Mu\) \(6-8-3-4 ج\)$""") {
+            "مقاومة الانحناء مقابل الأكبر من Mcr و Mu (6-8-3-4 ج)"
+        },
+        rule("""^Coupling beam \(6-8-3-7 أ\): Ln/h = (\S+), at or above 4, so the beam follows the frame-beam conditions of 6-8-2-3-1\.$""") {
+            "كمرة الربط (‎6-8-3-7‎ أ): Ln/h = ${it.groupValues[1]}، أي 4 أو أكثر، فتتبع الكمرة اشتراطات كمرات الإطار في البند ‎6-8-2-3-1‎."
+        },
+        rule("""^Coupling beam \(6-8-3-7 ب\): Ln/h = (\S+), at or below 2, so it is reinforced with two intersecting groups of diagonal bars symmetric about midspan \(Fig 6-44\)\.$""") {
+            "كمرة الربط (‎6-8-3-7‎ ب): Ln/h = ${it.groupValues[1]}، أي 2 أو أقل، فتُسلَّح بمجموعتين متقاطعتين من الأسياخ القطرية متماثلتين حول منتصف البحر (شكل ‎6-44‎)."
+        },
+        rule("""^Coupling beam \(6-8-3-7 ج\): Ln/h = (\S+), between 2 and 4, so either the 6-8-2-3-1 conditions or the two diagonal groups of Fig 6-44 apply\.$""") {
+            "كمرة الربط (‎6-8-3-7‎ ج): Ln/h = ${it.groupValues[1]}، بين 2 و4، فيجوز اتباع اشتراطات البند ‎6-8-2-3-1‎ أو المجموعتين القطريتين في شكل ‎6-44‎."
+        },
+        rule("""^Coupling beam shear demand \(6-8-3-7 هـ\): the shear on the beam was not entered, so the capacity of Eq 6-66 has nothing to be compared with\. The demand comes from the frame analysis, which this page does not perform\.$""") {
+            "حمل القص على كمرة الربط (‎6-8-3-7‎ هـ): لم يُدخل القص على الكمرة، فليس لسعة المعادلة ‎6-66‎ ما تُقارن به. والحمل يأتي من تحليل الإطار، وهو ما لا تجريه هذه الصفحة."
+        },
+        rule("""^Coupling beam shear \(6-8-3-7 هـ\): the demand (\S+) kN is the value entered by the engineer, not one this app derived; Eq 6-66 capacity = (\S+) kN\.$""") {
+            "قص كمرة الربط (‎6-8-3-7‎ هـ): الحمل ${it.groupValues[1]} ك.ن هو قيمة أدخلها المهندس وليست قيمة اشتقها التطبيق؛ وسعة المعادلة ‎6-66‎ = ${it.groupValues[2]} ك.ن."
+        },
+        rule("""^Coupling beam \(6-8-3-7 هـ\): the beam width, its effective depth, the diagonal bar count and diameter or the diagonal angle is not entered, so Eq 6-66 is not assessed\.$""") {
+            "كمرة الربط (‎6-8-3-7‎ هـ): لم يُدخل عرض الكمرة أو عمقها الفعال أو عدد الأسياخ القطرية وقطرها أو زاوية الميل، فلا تُقيَّم المعادلة ‎6-66‎."
+        },
+        rule("""^Coupling beam detailing \(6-8-3-7 د\): the diagonal groups are tied to 6-8-2-3-2 and anchored in the wall by at least the development length Ld; this page does not compute or schedule either\.$""") {
+            "تفصيل كمرة الربط (‎6-8-3-7‎ د): تُربط المجموعات القطرية وفق البند ‎6-8-2-3-2‎ وتُثبَّت في الحائط بطول تثبيت لا يقل عن Ld؛ وهذه الصفحة لا تحسب أياً منهما ولا تجدوله."
+        },
+        rule("""^Diagonal bars per group \(6-8-3-7 د\)$""") {
+            "عدد الأسياخ القطرية في المجموعة (‎6-8-3-7‎ د)"
+        },
+
         rule("""^End-zone vertical steel \(As,req <= As,prov\)$""") {
             "تسليح منطقة الطرف الرأسي (As,req ≤ As,prov)"
         },
 
         // ── ACI ─────────────────────────────────────────────────────────────────────────
         rule("""^ACI 318: Shear Wall Design$""") { "ACI 318: تصميم حوائط القص" },
-        rule("""^φ_flex = (\S+), φ_comp = (\S+), φ_shear = (\S+)$""") {
-            "φ_flex = ${it.groupValues[1]}، φ_comp = ${it.groupValues[2]}، φ_shear = ${it.groupValues[3]}"
-        },
         rule("""^Flange width = (\S+) mm$""") { "عرض الشفة = ${it.groupValues[1]} مم" },
         rule("""^ACI 18\.10\.1: Wall length < 5× thickness — design as column$""") {
             "ACI 18.10.1: طول الحائط أقل من 5 أمثال السمك — يُصمم كعمود"
@@ -170,8 +223,8 @@ object ShearWallNoteArabic {
         rule("""^Neutral axis c = (\S+) mm, a = β1×c = (\S+) mm$""") {
             "محور التعادل c = ${it.groupValues[1]} مم، a = β1 × c = ${it.groupValues[2]} مم"
         },
-        rule("""^ACI 318-14 evaluated from SBC 304-CR-18 text(: .*)?$""") {
-            "ACI 318-14 مُقيَّم من نص SBC 304-CR-18"
+        rule("""^ACI 318 evaluated from SBC 304 text(: .*)?$""") {
+            "ACI 318 مُقيَّم من نص SBC 304"
         },
         rule("""^Special boundary element required by 18\.10\.6\.3 via SBC 304: extreme fibre stress (\S+) MPa > 0\.2 f'c = (\S+) MPa$""") {
             "عنصر حدي خاص مطلوب بالبند 18.10.6.3 من خلال SBC 304: إجهاد الليف الأقصى ${it.groupValues[1]} ميجاباسكال > 0.2 f'c = ${it.groupValues[2]} ميجاباسكال"
@@ -190,8 +243,8 @@ object ShearWallNoteArabic {
             "عنصر حدي خاص غير مطلوب بالبند 18.10.6.3 من خلال SBC 304 (${it.groupValues[1]} ميجاباسكال ≤ 0.2 f'c = ${it.groupValues[2]} ميجاباسكال)؛ " +
                 "ولا تُطبق تفاصيل الطرف بالبند 18.10.6.5"
         },
-        rule("""^Coupling beam \(ACI 318-14 18\.10\.7\): the beam demand is not computed from the wall analysis, so 18\.10\.7\.1 to 18\.10\.7\.3 are not checked$""") {
-            "كمرة الربط (ACI 318-14 بند 18.10.7): الطلب على الكمرة لا يُحسب من تحليل الحائط، فلا تُفحص البنود 18.10.7.1 إلى 18.10.7.3"
+        rule("""^Coupling beam \(ACI 318 18\.10\.7\): the beam demand is not computed from the wall analysis, so 18\.10\.7\.1 to 18\.10\.7\.3 are not checked$""") {
+            "كمرة الربط (ACI 318 بند 18.10.7): الطلب على الكمرة لا يُحسب من تحليل الحائط، فلا تُفحص البنود 18.10.7.1 إلى 18.10.7.3"
         },
 
         // ── SBC ─────────────────────────────────────────────────────────────────────────
@@ -213,21 +266,14 @@ object ShearWallNoteArabic {
             val which = if (it.groupValues[1] == "Vertical") "رأسي" else "أفقي"
             "النسبة ρ ($which) = ${it.groupValues[2]} < الحد الأدنى ${it.groupValues[3]}"
         },
-        // 21.2.4.1: the factor is now chosen by a condition, so the note carries the clause, the factor it produced and
-        // the formation behind it. Two shapes, one per branch, and the branch that sized the steel says so.
-        rule("""^Wall shear, (SBC 304-CR-18 11\.5\.4|SBC 304-CR-18 18\.10\.4|ACI 318-14 via SBC 304): d = 0\.8 lw = (\S+) mm, Vn = (\S+) kN \(cap (\S+) kN\), phi\*Vn\((\S+)\) = (\S+) kN vs Vu = (\S+) kN\. Entered strength used as f'c, lambda = 1\..*SBC 304-CR-18 21\.2\.4\.1: Vn = (\S+) kN is below the shear at the nominal moment strength, Mn x Vu / Mu = (\S+) x (\S+) / (\S+) = (\S+) kN, so phi = 0\.60, and the steel was sized at 0\.60 because the condition held at the 0\.75 design\.$""") {
-            "قص الحائط، ${it.groupValues[1]}: d = 0.8 lw = ${it.groupValues[2]} مم، Vn = ${it.groupValues[3]} ك.ن (الحد ${it.groupValues[4]} ك.ن)، " +
-                "phi*Vn(${it.groupValues[5]}) = ${it.groupValues[6]} ك.ن مقابل Vu = ${it.groupValues[7]} ك.ن. المقاومة المُدخلة مستخدمة كـ f'c، lambda = 1. " +
-"البند SBC 304-CR-18 21.2.4.1: Vn = ${it.groupValues[8]} ك.ن أقل من القص عند مقاومة العزم الاسمية، " +
-                "Mn x Vu / Mu = ${it.groupValues[9]} × ${it.groupValues[10]} / ${it.groupValues[11]} = ${it.groupValues[12]} ك.ن، " +
-                "لذا phi = 0.60، وصُمم التسليح على 0.60 لأن الشرط تحقق عند تصميم 0.75."
+        // 21.2.4.1: the factor is chosen by a condition, so the note carries the clause, the factor it produced, and
+        // the sentence that the formation is this app's reading - the clause states the condition in words only. Two
+        // shapes, one per branch, and the branch that sized the steel says so.
+        rule("""^Wall shear, (SBC 304 11\.5\.4|SBC 304 18\.10\.4|ACI 318 via SBC 304): d = 0\.8 lw = (\S+) mm, Vn = (\S+) kN \(cap (\S+) kN\), phi\*Vn\((\S+)\) = (\S+) kN vs Vu = (\S+) kN\. Entered strength used as f'c, lambda = 1\.\ SBC\ 304\ 21\.2\.4\.1:\ Vn\ =\ (\S+)\ kN\ is\ below\ the\ shear\ at\ the\ nominal\ moment\ strength,\ so\ phi\ =\ 0\.60,\ and\ the\ steel\ was\ sized\ at\ 0\.60\ because\ the\ condition\ held\ at\ the\ 0\.75\ design\.\ The\ clause\ states\ the\ condition\ in\ words\ and\ gives\ no\ formation\ for\ it;\ the\ shear\ at\ the\ nominal\ moment\ strength\ is\ taken\ here\ as\ Mn\ x\ Vu\ /\ Mu\ =\ (\S+)\ x\ (\S+)\ /\ (\S+)\ =\ (\S+)\ kN,\ this\ app's\ reading\ of\ it\.$""") {
+            "قص الحائط، ${it.groupValues[1]}: d = 0.8 lw = ${it.groupValues[2]} مم، Vn = ${it.groupValues[3]} ك.ن (الحد ${it.groupValues[4]} ك.ن)، phi*Vn(${it.groupValues[5]}) = ${it.groupValues[6]} ك.ن مقابل Vu = ${it.groupValues[7]} ك.ن. المقاومة المُدخلة مستخدمة كـ f'c، lambda = 1. البند SBC 304 21.2.4.1: Vn = ${it.groupValues[8]} ك.ن أقل من القص عند مقاومة العزم الاسمية، لذا phi = 0.60، وصُمم التسليح على 0.60 لأن الشرط تحقق عند تصميم 0.75. والبند يضع الشرط بعبارة ولا يعطي صيغة له؛ ويُؤخذ القص عند مقاومة العزم الاسمية هنا على أنه Mn x Vu / Mu = ${it.groupValues[9]} × ${it.groupValues[10]} / ${it.groupValues[11]} = ${it.groupValues[12]} ك.ن، وهو قراءة هذا التطبيق من نسبة التحليل."
         },
-        rule("""^Wall shear, (SBC 304-CR-18 11\.5\.4|SBC 304-CR-18 18\.10\.4|ACI 318-14 via SBC 304): d = 0\.8 lw = (\S+) mm, Vn = (\S+) kN \(cap (\S+) kN\), phi\*Vn\((\S+)\) = (\S+) kN vs Vu = (\S+) kN\. Entered strength used as f'c, lambda = 1\..*SBC 304-CR-18 21\.2\.4\.1 evaluated: Vn = (\S+) kN is not below the shear at the nominal moment strength, Mn x Vu / Mu = (\S+) x (\S+) / (\S+) = (\S+) kN, so phi = 0\.75\.$""") {
-            "قص الحائط، ${it.groupValues[1]}: d = 0.8 lw = ${it.groupValues[2]} مم، Vn = ${it.groupValues[3]} ك.ن (الحد ${it.groupValues[4]} ك.ن)، " +
-                "phi*Vn(${it.groupValues[5]}) = ${it.groupValues[6]} ك.ن مقابل Vu = ${it.groupValues[7]} ك.ن. المقاومة المُدخلة مستخدمة كـ f'c، lambda = 1. " +
-"البند SBC 304-CR-18 21.2.4.1 مُقيَّم: Vn = ${it.groupValues[8]} ك.ن ليس أقل من القص عند مقاومة العزم الاسمية، " +
-                "Mn x Vu / Mu = ${it.groupValues[9]} × ${it.groupValues[10]} / ${it.groupValues[11]} = ${it.groupValues[12]} ك.ن، " +
-                "لذا phi = 0.75."
+        rule("""^Wall shear, (SBC 304 11\.5\.4|SBC 304 18\.10\.4|ACI 318 via SBC 304): d = 0\.8 lw = (\S+) mm, Vn = (\S+) kN \(cap (\S+) kN\), phi\*Vn\((\S+)\) = (\S+) kN vs Vu = (\S+) kN\. Entered strength used as f'c, lambda = 1\.\ SBC\ 304\ 21\.2\.4\.1\ evaluated:\ the\ clause\ states\ the\ condition\ in\ words\ and\ gives\ no\ formation\ for\ it;\ the\ shear\ at\ the\ nominal\ moment\ strength\ is\ taken\ here\ as\ Mn\ x\ Vu\ /\ Mu\ =\ (\S+)\ x\ (\S+)\ /\ (\S+)\ =\ (\S+)\ kN,\ this\ app's\ reading\ of\ it,\ and\ Vn\ =\ (\S+)\ kN\ is\ not\ below\ that,\ so\ phi\ =\ 0\.75\.$""") {
+            "قص الحائط، ${it.groupValues[1]}: d = 0.8 lw = ${it.groupValues[2]} مم، Vn = ${it.groupValues[3]} ك.ن (الحد ${it.groupValues[4]} ك.ن)، phi*Vn(${it.groupValues[5]}) = ${it.groupValues[6]} ك.ن مقابل Vu = ${it.groupValues[7]} ك.ن. المقاومة المُدخلة مستخدمة كـ f'c، lambda = 1. البند SBC 304 21.2.4.1 مُقيَّم: البند يضع الشرط بعبارة ولا يعطي صيغة له؛ ويُؤخذ القص عند مقاومة العزم الاسمية هنا على أنه Mn x Vu / Mu = ${it.groupValues[8]} × ${it.groupValues[9]} / ${it.groupValues[10]} = ${it.groupValues[11]} ك.ن، وهو قراءة هذا التطبيق من نسبة التحليل، و Vn = ${it.groupValues[12]} ك.ن ليس أقل من ذلك، لذا phi = 0.75."
         },
         rule("""^Special/coupled wall shear \(SBC 304 18\.10\.4, phi per 21\.2\.4\.1\): phi could not be selected\. 21\.2\.4\.1 needs the shear at the nominal moment strength, and that needs a nominal moment strength at the entered axial load and a non-zero design moment: (this engine computes no nominal moment strength for this wall|the entered design moment is zero), so the 0\.60 case is not covered by this result and no row is reported\.$""") {
             val why = if (it.groupValues[1].startsWith("this engine"))
@@ -236,21 +282,61 @@ object ShearWallNoteArabic {
                 "البند 21.2.4.1 يحتاج القص عند مقاومة العزم الاسمية، وذلك يحتاج مقاومة عزم اسمية عند القوة المحورية المُدخلة وعزماً تصميماً لا يساوي صفراً: " +
                 why + "، لذا لا تغطي هذه النتيجة حالة 0.60 ولا يُعرض صف."
         },
-        rule("""^Wall shear, (SBC 304-CR-18 11\.5\.4|SBC 304-CR-18 18\.10\.4|ACI 318-14 via SBC 304): d = 0\.8 lw = (\S+) mm, Vn = (\S+) kN \(cap (\S+) kN\), phi\*Vn\(0\.75\) = (\S+) kN vs Vu = (\S+) kN\. Entered strength used as f'c, lambda = 1\.( .*)?$""") {
-            val groupCap = if (it.groupValues[7].isNotEmpty()) {
-                " ويُؤخذ الحائط كأحد مقاطع رأسية تشترك في قوة أفقية واحدة، فيحكم حد المجموعة 0.66 Acv (18.10.4.4)؛ " +
-                    "ولا يُطبق حد المقطع الواحد 0.83 Acw من البند نفسه."
-            } else ""
+        // Ordinary wall below 11.6.1's threshold: the note carries the table's row and the threshold arithmetic, so this
+        // shape comes before the plain one - it is the same prefix with a suffix the plain rule must not swallow.
+        rule("""^Wall shear, (SBC 304 11\.5\.4|SBC 304 18\.10\.4|ACI 318 via SBC 304): d = 0\.8 lw = (\S+) mm, Vn = (\S+) kN \(cap (\S+) kN\), phi\*Vn\((\S+)\) = (\S+) kN vs Vu = (\S+) kN\. Entered strength used as f'c, lambda = 1\.\ Horizontal\ steel\ minimum\ \(Table\ 11\.6\.1\):\ Vu\ =\ (\S+)\ kN\ does\ not\ exceed\ 0\.5\ phi\ Vc\ =\ 0\.5\ x\ (\S+)\ x\ (\S+)\ =\ (\S+)\ kN,\ so\ rho_t\ =\ (\S+)\ governs\ instead\ of\ the\ 0\.0025\ of\ 11\.6\.2\ b\ \(row:\ (.+)\)\.$""") {
+            "قص الحائط، ${it.groupValues[1]}: d = 0.8 lw = ${it.groupValues[2]} مم، Vn = ${it.groupValues[3]} ك.ن (الحد ${it.groupValues[4]} ك.ن)، phi*Vn(${it.groupValues[5]}) = ${it.groupValues[6]} ك.ن مقابل Vu = ${it.groupValues[7]} ك.ن. المقاومة المُدخلة مستخدمة كـ f'c، lambda = 1. الحد الأدنى للتسليح الأفقي (جدول 11.6.1): Vu = ${it.groupValues[8]} ك.ن لا يتجاوز 0.5 phi Vc = 0.5 × ${it.groupValues[9]} × ${it.groupValues[10]} = ${it.groupValues[11]} ك.ن، فيحكم rho_t = ${it.groupValues[12]} بدلاً من 0.0025 في البند 11.6.2 b (الصف: ${it.groupValues[13]})."
+        },
+        // Special or coupled wall at the table factor: the group cap sentence is part of the note and is worded here.
+        rule("""^Wall shear, (SBC 304 11\.5\.4|SBC 304 18\.10\.4|ACI 318 via SBC 304): d = 0\.8 lw = (\S+) mm, Vn = (\S+) kN \(cap (\S+) kN\), phi\*Vn\((\S+)\) = (\S+) kN vs Vu = (\S+) kN\. Entered strength used as f'c, lambda = 1\.\ The\ wall\ is\ taken\ as\ one\ of\ a\ group\ of\ vertical\ segments\ sharing\ a\ common\ lateral\ force,\ so\ the\ group\ cap\ 0\.66\ Acv\ governs\ \(18\.10\.4\.4\)\.\ The\ same\ clause\ caps\ any\ one\ vertical\ segment\ at\ 0\.83\ Acw;\ a\ wall\ entered\ as\ a\ single\ segment\ has\ Acw\ =\ Acv,\ so\ that\ cap\ is\ the\ higher\ of\ the\ two\ and\ does\ not\ govern\ here\.$""") {
             "قص الحائط، ${it.groupValues[1]}: d = 0.8 lw = ${it.groupValues[2]} مم، Vn = ${it.groupValues[3]} ك.ن " +
-                "(الحد ${it.groupValues[4]} ك.ن)، phi·Vn(0.75) = ${it.groupValues[5]} ك.ن مقابل Vu = ${it.groupValues[6]} ك.ن. " +
-                "المقاومة المُدخلة مستخدمة كـ f'c، و lambda = 1.$groupCap"
+                "(الحد ${it.groupValues[4]} ك.ن)، phi·Vn(${it.groupValues[5]}) = ${it.groupValues[6]} ك.ن مقابل Vu = ${it.groupValues[7]} ك.ن. " +
+                "المقاومة المُدخلة مستخدمة كـ f'c، و lambda = 1. " +
+                "ويُؤخذ الحائط كأحد مقاطع رأسية تشترك في قوة أفقية واحدة، فيحكم حد المجموعة 0.66 Acv (18.10.4.4). " +
+                "والبند نفسه يحد كل مقطع رأسي واحد بـ 0.83 Acw؛ والحائط المُدخل كمقطع واحد له Acw = Acv، " +
+                "فهذا الحد هو الأعلى من الاثنين ولا يحكم هنا."
         },
-        rule("""^Special/coupled wall shear \(SBC 304 18\.10\.4, phi per 21\.2\.4\.1\): phi = 0\.75 used\. 21\.2\.4\.1 sets phi = 0\.60 where the nominal shear strength is less than the shear at the nominal moment strength; that shear is not computed here, so the 0\.60 case is not covered by this result and no row is reported\.$""") {
-            "قص حائط خاص/مزدوج (SBC 304 بند 18.10.4، و phi حسب 21.2.4.1): استُخدم phi = 0.75. " +
-                "والبند 21.2.4.1 يضع phi = 0.60 حيث تقل مقاومة القص الاسمية عن القص عند مقاومة العزم الاسمية؛ " +
-                "وهذا القص غير محسوب هنا، فلا تغطي هذه النتيجة حالة 0.60 ولا يُعرض لها صف."
+        // Ordinary wall at or above the threshold: the prefix with no suffix at all.
+        rule("""^Wall shear, (SBC 304 11\.5\.4|SBC 304 18\.10\.4|ACI 318 via SBC 304): d = 0\.8 lw = (\S+) mm, Vn = (\S+) kN \(cap (\S+) kN\), phi\*Vn\((\S+)\) = (\S+) kN vs Vu = (\S+) kN\. Entered strength used as f'c, lambda = 1\.$""") {
+            "قص الحائط، ${it.groupValues[1]}: d = 0.8 lw = ${it.groupValues[2]} مم، Vn = ${it.groupValues[3]} ك.ن " +
+                "(الحد ${it.groupValues[4]} ك.ن)، phi·Vn(${it.groupValues[5]}) = ${it.groupValues[6]} ك.ن مقابل Vu = ${it.groupValues[7]} ك.ن. " +
+                "المقاومة المُدخلة مستخدمة كـ f'c، و lambda = 1."
         },
-        rule("""^Slenderness: no SBC 304 slenderness limit is applied on this page$""") {
+        // The basis statement: how the entered strength was read. It is provenance, not a disclaimer, so it names the
+        // code and the reading rather than saying a code was followed. No edition year: a note that reaches a sheet
+        // carries the code, the clause and the strength reading, and the edition is stated once in the code label.
+        rule("""^Basis: ECP 203 6-8-3, read from the print\. The entered strength is fcu \(cube\) and is used directly, with gamma_c = 1\.5 and gamma_s = 1\.15 and no cube-to-cylinder conversion\.$""") {
+            "الأساس: البند \u200e6-8-3\u200e من الكود المصري 203، مقروءاً من الطبع. والمقاومة المُدخلة هي fcu (مكعب) وتُستخدم مباشرة، " +
+                "بمعاملات gamma_c = 1.5 و gamma_s = 1.15 ودون تحويل من المكعب إلى الأسطوانة."
+        },
+        rule("""^Basis: SBC 304, read from the print\. The entered strength is used as f'c \(cylinder\), lambda = 1 for normal-weight concrete, and the fyt used for the shear steel is capped at 420 MPa \(22\.5\.3\.3 and Table 20\.2\.2\.4a\)\.$""") {
+            "الأساس: SBC 304، مقروءاً من الطبع. والمقاومة المُدخلة تُستخدم كـ f'c (أسطوانة)، و lambda = 1 للخرسانة " +
+                "العادية الوزن، و fyt المستخدم لتسليح القص محدود بـ 420 ميجاباسكال (\u200e22.5.3.3\u200e وجدول \u200e20.2.2.4a\u200e)."
+        },
+        // 11.7.3.1's lw/5 is conditional, and the page says which branch held the spacing.
+        rule("""^Transverse spacing \(11\.7\.3\.1\): s = (\S+) mm is within lw/5 = (\S+) mm, which applies because in-plane shear reinforcement is required for strength here - the demand, not the minimum ratio, set it\.$""") {
+            "تباعد التسليح العرضي (11.7.3.1): s = ${it.groupValues[1]} مم داخل lw/5 = ${it.groupValues[2]} مم، وهو الحاكم لأن تسليح " +
+                "القص الأفقي مطلوب للمقاومة هنا، والطلب هو ما حدّد النسبة لا الحد الأدنى."
+        },
+        rule("""^Transverse spacing \(11\.7\.3\.1\): s = (\S+) mm is within the lesser of 3h and 450 mm = (\S+) mm; lw/5 = (\S+) mm does not apply because in-plane shear reinforcement is not required for strength here, the minimum ratio having set it\.$""") {
+            "تباعد التسليح العرضي (11.7.3.1): s = ${it.groupValues[1]} مم داخل الأصغر من 3h و450 مم = ${it.groupValues[2]} مم؛ " +
+                "ولا ينطبق lw/5 = ${it.groupValues[3]} مم لأن تسليح القص الأفقي غير مطلوب للمقاومة هنا، إذ حدّدت النسبة الحد الأدنى."
+        },
+        // 11.7.2.1's lw/3 is conditional in the same way, and the page says which branch held the spacing.
+        rule("""^Longitudinal spacing \(11\.7\.2\.1\): s = (\S+) mm is within lw/3 = (\S+) mm, which applies because in-plane shear reinforcement is required for strength here - the demand, not the minimum ratio, set it\.$""") {
+            "تباعد التسليح الطولي (11.7.2.1): s = ${it.groupValues[1]} مم داخل lw/3 = ${it.groupValues[2]} مم، وهو الحاكم لأن تسليح " +
+                "القص الأفقي مطلوب للمقاومة هنا، والطلب هو ما حدّد النسبة لا الحد الأدنى."
+        },
+        rule("""^Longitudinal spacing \(11\.7\.2\.1\): s = (\S+) mm is within the lesser of 3h and 450 mm = (\S+) mm; lw/3 = (\S+) mm does not apply because in-plane shear reinforcement is not required for strength here, the minimum ratio having set it\.$""") {
+            "تباعد التسليح الطولي (11.7.2.1): s = ${it.groupValues[1]} مم داخل الأصغر من 3h و450 مم = ${it.groupValues[2]} مم؛ " +
+                "ولا ينطبق lw/3 = ${it.groupValues[3]} مم لأن تسليح القص الأفقي غير مطلوب للمقاومة هنا، إذ حدّدت النسبة الحد الأدنى."
+        },
+        rule("""^Vertical steel minimum \(Table 11\.6\.1\): Vu = (\S+) kN does not exceed 0\.5 phi Vc = 0\.5 x (\S+) x (\S+) = (\S+) kN, so rho_l = (\S+) governs instead of the 0\.0025 of 11\.6\.2 a \(row: (.+)\)\.$""") {
+            "الحد الأدنى للتسليح الرأسي (جدول 11.6.1): Vu = ${it.groupValues[1]} ك.ن لا يتجاوز 0.5 phi Vc = " +
+                "0.5 × ${it.groupValues[2]} × ${it.groupValues[3]} = ${it.groupValues[4]} ك.ن، فيحكم rho_l = ${it.groupValues[5]} " +
+                "بدلاً من 0.0025 في البند 11.6.2 a (الصف: ${it.groupValues[6]})."
+        },
+                rule("""^Slenderness: no SBC 304 slenderness limit is applied on this page$""") {
             "النحافة: لا يُطبق حد نحافة من SBC 304 في هذه الصفحة"
         },
         rule("""^Boundary elements \(SBC 304 18\.10\.6\.3\): flanged wall, effective flange stress not modelled$""") {
@@ -267,10 +353,7 @@ object ShearWallNoteArabic {
         rule("""^Coupling beam \(SBC 304 18\.10\.7\): the beam demand is not computed from the wall analysis$""") {
             "كمرة الربط (SBC 304 بند 18.10.7): الطلب على الكمرة لا يُحسب من تحليل الحائط"
         },
-        rule("""^Wall shear \(SBC 304 11\.5\.4\): Vu exceeds the 0\.83 sqrt\(f'c\) h d limit or inputs invalid; see check row$""") {
-            "قص الحائط (SBC 304 بند 11.5.4): Vu يتجاوز حد 0.83 √f'c · h · d أو أن المدخلات غير صحيحة؛ راجع صف الفحص"
-        },
-        rule("""^Wall shear Vu <= phi Vn \((.+)\)$""") { "قص الحائط Vu ≤ phi Vn (${it.groupValues[1]})" },
+                rule("""^Wall shear Vu <= phi Vn \((.+)\)$""") { "قص الحائط Vu ≤ phi Vn (${it.groupValues[1]})" },
         // (Removed with the row itself: the "Cross ties not required" row. It could only pass, and it appeared on
         // exactly the wall that needed no ties, while the wall that needed them had no row at all. Both cases are
         // notes now, worded above.)
@@ -317,10 +400,10 @@ object ShearWallNoteArabic {
         rule("""^Vertical bar spacing \((.+)\)$""") { "تباعد أسياخ التسليح الرأسي (بند ${it.groupValues[1]})" },
         rule("""^Flexure \(Mu/φMn\)$""") { "الانحناء (Mu/φMn)" },
         rule("""^Axial \(Pu/φPn\)$""") { "المحوري (Pu/φPn)" },
-        rule("""^Flexure Mu <= phi Mn \((ACI 318-14 via SBC 304|SBC) 22\.4\)$""") {
+        rule("""^Flexure Mu <= phi Mn \((ACI 318 via SBC 304|SBC) 22\.4\)$""") {
             "الانحناء: Mu ≤ phi Mn (${it.groupValues[1]} بند 22.4)"
         },
-        rule("""^Axial Pu <= phi Pn,max \((ACI 318-14 via SBC 304|SBC) 22\.4\.2\.1\)$""") {
+        rule("""^Axial Pu <= phi Pn,max \((ACI 318 via SBC 304|SBC) 22\.4\.2\.1\)$""") {
             "المحوري: Pu ≤ phi Pn,max (${it.groupValues[1]} بند 22.4.2.1)"
         },
         rule("""^Web reinforcement rho_l and rho_t >= 0\.0025 \(SBC 18\.10\.2\.1\)$""") {
@@ -328,6 +411,12 @@ object ShearWallNoteArabic {
         },
         rule("""^Web reinforcement spacing <= 450 mm \(SBC 18\.10\.2\.1\)$""") {
             "تباعد تسليح الشبكة ≤ 450 مم (SBC بند 18.10.2.1)"
+        },
+        rule("""^Web reinforcement rho_l >= the Table 11\.6\.1 row \(SBC 18\.10\.2\.1 reduced\)$""") {
+            "تسليح الشبكة الرأسي: rho_l ≥ قيمة جدول 11.6.1 (SBC بند 18.10.2.1 بعد التخفيض)"
+        },
+        rule("""^Web reinforcement rho_t >= the Table 11\.6\.1 row \(SBC 18\.10\.2\.1 reduced\)$""") {
+            "تسليح الشبكة الأفقي: rho_t ≥ قيمة جدول 11.6.1 (SBC بند 18.10.2.1 بعد التخفيض)"
         }
     )
 
@@ -385,8 +474,8 @@ object ShearWallNoteArabic {
                 "الحمل المحوري أعلى من المدى المحلول (قرب الضغط الصافي، ولا يُطبق شرط e0 = 0.002 من البند \u200e4-2-1-1\u200e فقرة 7)"
             r == "special wall: placement of the concentrated end steel is not specified" ->
                 "حائط خاص: موضع تسليح الطرف المركّز غير محدد"
-            r == "no vertical layout satisfies rho_l >= 0.0025 with spacing >= 100 mm" ->
-                "لا يوجد توزيع رأسي يحقق rho_l ≥ 0.0025 بمسافة ≥ 100 مم"
+            r == "no vertical layout satisfies the minimum rho_l with spacing >= 100 mm" ->
+                "لا يوجد توزيع رأسي يحقق الحد الأدنى لـ rho_l بمسافة ≥ 100 مم"
             r == "phi Pn is not monotonic in c for this section" ->
                 "phi Pn غير مطّرد في c لهذا المقطع"
             else -> r
