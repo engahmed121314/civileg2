@@ -243,7 +243,7 @@ class ECPBeam : BeamDesign {
         axialLoad: Double,
         loadCombination: LoadCombination,
         totalDepthMm: Double,
-        /** Which member of ECP 203-2025 4-2-2-1-6(د)(٢) the page was told this is. NOT_ENTERED means it was not asked. */
+        /** Which member of ECP 203 4-2-2-1-6(د)(٢) the page was told this is. NOT_ENTERED means it was not asked. */
         concreteOnlyCase: ConcreteOnlyShearCase = ConcreteOnlyShearCase.NOT_ENTERED
     ): ShearReinforcementResult {
         InputGuard.positive("fcu", fcu)
@@ -275,7 +275,7 @@ class ECPBeam : BeamDesign {
         // إجهاد حديد الكانات لا يتجاوز 420 ن/مم² — البند ٤-٢-٢-١-٦(هـ)، ص ٤-٢٣
         val fydWeb = minOf(fy, 420.0) / GAMMA_S
         
-        // ECP 203-2025 4-2-2-1-6(د)(٢): the concrete alone may be relied on for shear only for a buried
+        // ECP 203 4-2-2-1-6(د)(٢): the concrete alone may be relied on for shear only for a buried
         // beam or a hollow slab, and only where the depth does not exceed max(250 mm, 2.5 x the flange thickness, half
         // the web width). Two halves to that condition, and only one of them can be answered here: the geometry is the
         // printed expression, shared with the rib path, and the case is not - no page asks whether a beam is buried.
@@ -301,17 +301,17 @@ class ECPBeam : BeamDesign {
             // Eq (4-29). The demand is under the uncracked capacity and the geometry is inside the limit, so the
             // absence of links below is the clause's requirement, not an omission by the app.
             requiredStirrups = 0.0
-            warnings.add("Shear is carried by the concrete alone: ECP 203-2025 4-2-2-1-6(d)(2) requires an element of this kind to be designed on that basis (Eq 4-29), the page was told this member is a ${concreteOnlyCase.labelEn}, and ${"%.0f".format(depthForCaseMm)} mm is inside the max(250 mm, 2.5 x flange thickness, half the web width) = ${"%.0f".format(concreteOnlyDepthLimitMm)} mm limit, so no shear reinforcement is required")
+            warnings.add("Shear is carried by the concrete alone: ECP 203 4-2-2-1-6(d)(2) requires an element of this kind to be designed on that basis (Eq 4-29), the page was told this member is a ${concreteOnlyCase.labelEn}, and ${"%.0f".format(depthForCaseMm)} mm is inside the max(250 mm, 2.5 x flange thickness, half the web width) = ${"%.0f".format(concreteOnlyDepthLimitMm)} mm limit, so no shear reinforcement is required")
         } else if (concreteOnlyCaseSupplied) {
             // Named, but over the limit: the case cannot be taken at this depth, and the links stand as the minimum.
             requiredStirrups = minStirrups
-            warnings.add("Shear reinforcement is the 4-2-2-1-6(a) minimum: the page was told this member is a ${concreteOnlyCase.labelEn}, but ECP 203-2025 4-2-2-1-6(d)(2) allows the concrete alone only up to max(250 mm, 2.5 x flange thickness, half the web width) = ${"%.0f".format(concreteOnlyDepthLimitMm)} mm and this beam is ${"%.0f".format(depthForCaseMm)} mm deep, so the concrete-only case is not taken")
+            warnings.add("Shear reinforcement is the 4-2-2-1-6(a) minimum: the page was told this member is a ${concreteOnlyCase.labelEn}, but ECP 203 4-2-2-1-6(d)(2) allows the concrete alone only up to max(250 mm, 2.5 x flange thickness, half the web width) = ${"%.0f".format(concreteOnlyDepthLimitMm)} mm and this beam is ${"%.0f".format(depthForCaseMm)} mm deep, so the concrete-only case is not taken")
         } else {
             requiredStirrups = minStirrups
             // The demand is under the uncracked concrete resistance, but that is not by itself licence for the concrete
             // to carry the shear. Say what the links are: the clause's minimum for a beam, with the concrete-only case
             // of 4-2-2-1-6(د)(٢) named and the reason it is not taken.
-            warnings.add("Shear reinforcement is the 4-2-2-1-6(a) minimum, not a concrete-only design: ECP 203-2025 4-2-2-1-6(d)(2) lets the concrete alone carry the shear only for a buried beam or a hollow slab, and only up to a depth of max(250 mm, 2.5 x flange thickness, half the web width) = ${"%.0f".format(concreteOnlyDepthLimitMm)} mm here, which this ${"%.0f".format(depthForCaseMm)} mm deep beam is ${if (concreteOnlyGeometryEligible) "inside" else "over"}; this page does not ask whether the beam is buried, so the case is not taken and the links are the clause's minimum for a beam.")
+            warnings.add("Shear reinforcement is the 4-2-2-1-6(a) minimum, not a concrete-only design: ECP 203 4-2-2-1-6(d)(2) lets the concrete alone carry the shear only for a buried beam or a hollow slab, and only up to a depth of max(250 mm, 2.5 x flange thickness, half the web width) = ${"%.0f".format(concreteOnlyDepthLimitMm)} mm here, which this ${"%.0f".format(depthForCaseMm)} mm deep beam is ${if (concreteOnlyGeometryEligible) "inside" else "over"}; this page does not ask whether the beam is buried, so the case is not taken and the links are the clause's minimum for a beam.")
         }
         
         // اختيار قطر الكانة (8, 10, 12 مم) — بحد أدنى 8 مم طبقاً للبند ٤-٢-٢-١-٦(أ)، ص ٤-٢٣

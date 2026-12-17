@@ -55,8 +55,8 @@ class BeamMinimumStirrupsClaimTest {
     fun theClaimIsNotTheOneThatSaidTheConcreteCarriesTheShear() {
         val r = ecp(width = 300.0, d = 842.0, vuKn = 160.4, h = 900.0)
         assertFalse(
-            r.warnings.any { it.contains("Shear reinforcement at minimum per code") },
-            "the old sentence read as if the concrete carried the shear"
+            "the old sentence read as if the concrete carried the shear",
+            r.warnings.any { it.contains("Shear reinforcement at minimum per code") }
         )
     }
 
