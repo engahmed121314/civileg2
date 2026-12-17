@@ -336,12 +336,7 @@ object ShearWallNoteArabic {
                 "0.5 × ${it.groupValues[2]} × ${it.groupValues[3]} = ${it.groupValues[4]} ك.ن، فيحكم rho_l = ${it.groupValues[5]} " +
                 "بدلاً من 0.0025 في البند 11.6.2 a (الصف: ${it.groupValues[6]})."
         },
-        rule("""^Special/coupled wall shear \(SBC 304 18\.10\.4, phi per 21\.2\.4\.1\): phi = 0\.75 used\. 21\.2\.4\.1 sets phi = 0\.60 where the nominal shear strength is less than the shear at the nominal moment strength; that shear is not computed here, so the 0\.60 case is not covered by this result and no row is reported\.$""") {
-            "قص حائط خاص/مزدوج (SBC 304 بند 18.10.4، و phi حسب 21.2.4.1): استُخدم phi = 0.75. " +
-                "والبند 21.2.4.1 يضع phi = 0.60 حيث تقل مقاومة القص الاسمية عن القص عند مقاومة العزم الاسمية؛ " +
-                "وهذا القص غير محسوب هنا، فلا تغطي هذه النتيجة حالة 0.60 ولا يُعرض لها صف."
-        },
-        rule("""^Slenderness: no SBC 304 slenderness limit is applied on this page$""") {
+                rule("""^Slenderness: no SBC 304 slenderness limit is applied on this page$""") {
             "النحافة: لا يُطبق حد نحافة من SBC 304 في هذه الصفحة"
         },
         rule("""^Boundary elements \(SBC 304 18\.10\.6\.3\): flanged wall, effective flange stress not modelled$""") {
@@ -358,10 +353,7 @@ object ShearWallNoteArabic {
         rule("""^Coupling beam \(SBC 304 18\.10\.7\): the beam demand is not computed from the wall analysis$""") {
             "كمرة الربط (SBC 304 بند 18.10.7): الطلب على الكمرة لا يُحسب من تحليل الحائط"
         },
-        rule("""^Wall shear \(SBC 304 11\.5\.4\): Vu exceeds the 0\.83 sqrt\(f'c\) h d limit or inputs invalid; see check row$""") {
-            "قص الحائط (SBC 304 بند 11.5.4): Vu يتجاوز حد 0.83 √f'c · h · d أو أن المدخلات غير صحيحة؛ راجع صف الفحص"
-        },
-        rule("""^Wall shear Vu <= phi Vn \((.+)\)$""") { "قص الحائط Vu ≤ phi Vn (${it.groupValues[1]})" },
+                rule("""^Wall shear Vu <= phi Vn \((.+)\)$""") { "قص الحائط Vu ≤ phi Vn (${it.groupValues[1]})" },
         // (Removed with the row itself: the "Cross ties not required" row. It could only pass, and it appeared on
         // exactly the wall that needed no ties, while the wall that needed them had no row at all. Both cases are
         // notes now, worded above.)
