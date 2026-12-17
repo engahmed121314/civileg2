@@ -208,10 +208,10 @@ class PageArtifactTest {
         // surfaces owe it: the page in the language it is showing, resolved from the resource, and the report in the
         // engine's English. Until the engine's field reached FootingResult, neither printed it and every structural
         // check stayed green, which is why the sentence is asserted by name rather than left to a screenshot.
-        val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        // The target context can be English while the activity renders in Arabic. Declare the rendered locale.
         requireStrings(
             k, "footing",
-            onPage = listOf(context.getString(com.civileg.app.R.string.footing_punching_interior_only)),
+            onPage = listOf(rule.activity.getString(com.civileg.app.R.string.footing_punching_interior_only)),
             inReport = listOf(com.civileg.app.domain.calculations.ecp.ECPFooting.PUNCHING_INTERIOR_ONLY)
         )
 
