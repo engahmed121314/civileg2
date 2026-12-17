@@ -93,6 +93,7 @@ fun Plan2DScreen(
     val saveError by viewModel.saveError.collectAsState()
     val table by viewModel.table.collectAsState()
     val planLoads by viewModel.planLoads.collectAsState()
+    val memberDesigns by viewModel.memberDesigns.collectAsState()
     val kind by viewModel.selectedKind.collectAsState()
     val selectedId by viewModel.selectedTypeId.collectAsState()
     val selectedRoomType by viewModel.selectedRoomType.collectAsState()
@@ -271,6 +272,16 @@ fun Plan2DScreen(
 
             table?.let { t ->
                 QuantitiesTable(t)
+                // The beams, and the design the beam page saved for each. The page owns the design and its
+                // save point; this card only reads the store back and hands the geometry over.
+                PlanMemberCard(
+                    beams = planLoads?.result?.beams.orEmpty(),
+                    designs = memberDesigns,
+                    keyOf = { viewModel.memberKey(it) },
+                    onOpenMember = { beam ->
+                        if (viewModel.openMember(beam)) onOpenPage("project/$projectId/beam")
+                    }
+                )
                 PlanElementTable(
                     state = state,
                     table = t,
