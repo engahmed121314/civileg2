@@ -2168,10 +2168,16 @@ class CalculatorEngine @Inject constructor(
                 else -> maxOf(biaxialUtilization, puDesign / axialCapacity)
             },
             isDuctile = isSafe && ratioSafe,
-            // Seismic: SBC 304-CR-18 18.7.5.1, the greatest of the depth, one-sixth of the clear span and 450 mm.
-            // No other code's value is held, so ACI and ECP leave it at 0.0 (not computed). Nothing reads this field.
+            // Seismic: the confined length each code states. SBC 304-CR-18 18.7.5.1 takes the greatest of the column
+            // depth, one-sixth of the clear span and 450 mm; ECP 203-2025 6-8-1-3 takes the greatest of the larger
+            // section dimension, one-sixth of the clear height and 500 mm. They are not the same rule and ECP is not
+            // computed from the SBC one. ACI holds no such rule here and leaves 0.0, which the page prints as nothing.
             confinementLength = if (isSeismic) {
-                if (domainCode == DesignCode.SBC) SBCColumn.confinedLengthLo(max(width, depth), memberLengthMm) else 0.0
+                when (domainCode) {
+                    DesignCode.SBC -> SBCColumn.confinedLengthLo(max(width, depth), memberLengthMm)
+                    DesignCode.ECP -> EcpColumnRules.confinedLengthLo(max(width, depth), memberLengthMm)
+                    else -> 0.0
+                }
             } else max(6.0 * res.barDiameter, 300.0),
             warnings = warnings,
             warningsEn = warningsEn,

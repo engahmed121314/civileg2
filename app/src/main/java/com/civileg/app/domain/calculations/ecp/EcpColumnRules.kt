@@ -171,6 +171,18 @@ object EcpColumnRules {
     fun shortLimitLambdaI(braced: Boolean): Double = if (braced) 50.0 else 35.0
 
     /**
+     * ECP 203-2025 6-8-1-3, the item on the critical region length (المنطقة الحرجة), printed page 6-80: at each end of a
+     * column, measured from the face where the column meets the beam, the length is the greatest of one-sixth of the
+     * column's clear height, the larger dimension of the column section, and 500 mm.
+     *
+     * Read from the print, not from the SBC clause beside it. The two differ in both terms that matter: SBC 304-CR-18
+     * 18.7.5.1 takes the column DEPTH, while this takes the larger section dimension, and its floor is 500 mm where the
+     * SBC floor is 450. Applying the SBC formula to an ECP column under-computes the zone.
+     */
+    fun confinedLengthLo(largerDimensionMm: Double, clearSpanMm: Double): Double =
+        maxOf(largerDimensionMm, clearSpanMm / 6.0, 500.0)
+
+    /**
      * The same position rule in the vocabulary the punching check already uses, so a page that collected the column's
      * position for punching does not collect it again for the steel ceiling. One fact, one name:
      * [ColumnPosition.INTERIOR] is the middle column of the table, [ColumnPosition.EDGE] the edge column and
