@@ -80,3 +80,9 @@ jobs:
 
       - name: Run note-factor parity guard's own test
         run: python tools/guards/test_note_factor_parity_case.py
+
+      - name: Run check-name coverage guard (every check name has a localized entry, or is baselined)
+        run: python tools/guards/check_name_coverage.py
+
+      - name: Run the check-name coverage guard's own test
+        run: python tools/guards/test_check_name_coverage_case.py

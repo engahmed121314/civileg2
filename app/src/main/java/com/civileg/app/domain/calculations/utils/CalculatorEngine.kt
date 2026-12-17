@@ -2807,8 +2807,8 @@ class CalculatorEngine @Inject constructor(
         val cost = 0.0  // not priced: no verified unit rates; a cost exists only from user-entered prices
 
         val safetyChecks = listOf(
-            DesignSafetyCheck("Flexure - Top", topMoment, topCapacity, "kN·m", topMoment <= topCapacity + 1e-6),
-            DesignSafetyCheck("Flexure - Bottom", bottomMoment, bottomCapacity, "kN·m", bottomMoment <= bottomCapacity + 1e-6),
+            DesignSafetyCheck(CheckNameRule.withPosition("Flexure", "Top"), topMoment, topCapacity, "kN·m", topMoment <= topCapacity + 1e-6),
+            DesignSafetyCheck(CheckNameRule.withPosition("Flexure", "Bottom"), bottomMoment, bottomCapacity, "kN·m", bottomMoment <= bottomCapacity + 1e-6),
             DesignSafetyCheck("Shear Capacity", vu, totalShearCapacity, "kN", shearSafe),
             // The deflection verdict on this page is the code's span/depth table, so the row carries the ratio that
             // method compared (Ln/t against the tabulated limit) and not two millimetre fields it never filled. Where
@@ -3880,16 +3880,16 @@ class CalculatorEngine @Inject constructor(
         // One check object per fact, read where it belongs. This list used to be built once and handed to BOTH pads and
         // to the strap beam, so a pad's own checks carried the other pad's punching and the strap beam's flexure and
         // shear, and the screen and the PDF showed them as its own.
-        val bearing1 = DesignSafetyCheck("Soil Bearing - Footing 1", q1, soil, "kPa",
+        val bearing1 = DesignSafetyCheck(CheckNameRule.withLabel("Soil Bearing", "Footing 1"), q1, soil, "kPa",
             isSafe = res.reactionsComputed && q1 <= soil * 1.001,
             notAssessed = !res.reactionsComputed, reason = if (res.reactionsComputed) null else reactionReason)
-        val bearing2 = DesignSafetyCheck("Soil Bearing - Footing 2", q2, soil, "kPa",
+        val bearing2 = DesignSafetyCheck(CheckNameRule.withLabel("Soil Bearing", "Footing 2"), q2, soil, "kPa",
             isSafe = res.reactionsComputed && q2 <= soil * 1.001,
             notAssessed = !res.reactionsComputed, reason = if (res.reactionsComputed) null else reactionReason)
-        val punching1 = DesignSafetyCheck("Punching Shear - Footing 1", res.punchingShear1, res.punchingCapacity1, "kN",
+        val punching1 = DesignSafetyCheck(CheckNameRule.withLabel("Punching Shear", "Footing 1"), res.punchingShear1, res.punchingCapacity1, "kN",
             isSafe = res.footing1ThicknessSatisfied && res.punchingShear1 <= res.punchingCapacity1,
             notAssessed = !res.footing1ThicknessSatisfied, reason = if (res.footing1ThicknessSatisfied) null else thicknessReason)
-        val punching2 = DesignSafetyCheck("Punching Shear - Footing 2", res.punchingShear2, res.punchingCapacity2, "kN",
+        val punching2 = DesignSafetyCheck(CheckNameRule.withLabel("Punching Shear", "Footing 2"), res.punchingShear2, res.punchingCapacity2, "kN",
             isSafe = res.footing2ThicknessSatisfied && res.punchingShear2 <= res.punchingCapacity2,
             notAssessed = !res.footing2ThicknessSatisfied, reason = if (res.footing2ThicknessSatisfied) null else thicknessReason)
         val strapFlexureCheck = DesignSafetyCheck("Strap Beam Flexure (As)", res.strapAsRequired, res.strapAsProvided, "mm²",
@@ -3920,11 +3920,11 @@ class CalculatorEngine @Inject constructor(
             direction = CheckDirection.MINIMUM
         )
         // Footing flexure steel is judged by the engine (reinforcement.isSafe); it was missing from this verdict.
-        val flexure1 = DesignSafetyCheck("Flexure Steel - Footing 1", res.footing1.reinforcement.areaProvided, res.footing1.reinforcement.areaRequired, "mm²",
+        val flexure1 = DesignSafetyCheck(CheckNameRule.withLabel("Flexure Steel", "Footing 1"), res.footing1.reinforcement.areaProvided, res.footing1.reinforcement.areaRequired, "mm²",
             isSafe = !depthTooSmall("Footing 1") && res.footing1.reinforcement.isSafe,
             notAssessed = depthTooSmall("Footing 1"), reason = if (depthTooSmall("Footing 1")) depthReason else null,
             direction = CheckDirection.MINIMUM)
-        val flexure2 = DesignSafetyCheck("Flexure Steel - Footing 2", res.footing2.reinforcement.areaProvided, res.footing2.reinforcement.areaRequired, "mm²",
+        val flexure2 = DesignSafetyCheck(CheckNameRule.withLabel("Flexure Steel", "Footing 2"), res.footing2.reinforcement.areaProvided, res.footing2.reinforcement.areaRequired, "mm²",
             isSafe = !depthTooSmall("Footing 2") && res.footing2.reinforcement.isSafe,
             notAssessed = depthTooSmall("Footing 2"), reason = if (depthTooSmall("Footing 2")) depthReason else null,
             direction = CheckDirection.MINIMUM)

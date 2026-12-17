@@ -10,7 +10,12 @@ import com.civileg.app.R
  *
  * The engines name checks in English and other code matches on those names, so the
  * name stays as the key and only the text shown on screen is translated. A name that
- * is not listed is shown unchanged. A trailing " - Footing 1" style suffix is kept.
+ * is not listed is shown unchanged, and check_name_coverage.py keeps the list of those
+ * shrinking so the fallback cannot become the normal case.
+ *
+ * A suffix after " - " is read by CheckNameRule: a position word (Top, Bottom) is prose and
+ * is localized, a member label (Footing 1) is a mark and stays Latin in brackets. Both read
+ * as labels on an Arabic line, so neither leaves an English tail after an Arabic name.
  */
 private val checkNameResources: Map<String, Int> = mapOf(
     "OT FS" to R.string.check_ot_fs,
@@ -21,6 +26,8 @@ private val checkNameResources: Map<String, Int> = mapOf(
     "Shear" to R.string.check_shear,
     "One-Way Shear" to R.string.check_one_way_shear,
     "Punching Shear" to R.string.check_punching_shear,
+    // The head of "Flexure - Top" / "Flexure - Bottom": the position word is localized, the head is this.
+    "Flexure" to R.string.check_flexure,
     "Flexure Steel" to R.string.check_flexure_steel,
     "Max Bar Spacing" to R.string.check_max_bar_spacing,
     "Strap Beam Shear" to R.string.check_strap_beam_shear,
@@ -102,25 +109,22 @@ private val checkNameResources: Map<String, Int> = mapOf(
 
 @Composable
 fun localizedCheckName(name: String): String {
-    val flagPrefix = "Assumption/model flag: "
-    if (name.startsWith(flagPrefix)) return stringResource(R.string.chk_st_flag_prefix) + " " + localizedCheckName(name.removePrefix(flagPrefix))
-    val geoPrefix = "Geometry limit: "
-    if (name.startsWith(geoPrefix)) return stringResource(R.string.chk_st_geo_prefix) + " " + localizedCheckName(name.removePrefix(geoPrefix))
-    checkNameResources[name]?.let { return stringResource(it) }
-    val parts = name.split(" - ", limit = 2)
-    val base = checkNameResources[parts[0]] ?: return name
-    val head = stringResource(base)
-    return if (parts.size == 2) "$head - ${parts[1]}" else head
-}
-
-/**
- * Same names for non-composable callers (the PDF report). Arabic build: the Arabic string, read with an Arabic configuration so it does not
- * depend on which context the caller holds. English build, or a name that is not listed: the engine name unchanged.
- */
-fun localizedCheckNameText(context: android.content.Context, name: String): String {
-    if (!com.civileg.app.utils.LocaleHelper.isArabic()) return name
-    val res = checkNameResources[name] ?: return name
-    val cfg = android.content.res.Configuration(context.resources.configuration)
-    cfg.setLocale(java.util.Locale("ar"))
-    return context.createConfigurationContext(cfg).getString(res)
+    val parsed = com.civileg.app.domain.calculations.utils.CheckNameRule.parse(name)
+    val headRes = com.civileg.app.domain.calculations.utils.CheckNameRule.headKey(parsed)
+        ?.let { checkNameResources[it] }
+    val headText = if (headRes == null) null else stringResource(headRes)
+    val position = com.civileg.app.domain.calculations.utils.CheckNameRule.positionOf(parsed)
+    val positionText = if (position == null) null else stringResource(
+        if (position == "Top") R.string.check_position_top else R.string.check_position_bottom)
+    val prefixTexts = mutableListOf<String>()
+    for (prefix in com.civileg.app.domain.calculations.utils.CheckNameRule.prefixesOf(parsed)) {
+        prefixTexts += stringResource(
+            when (prefix) {
+                com.civileg.app.domain.calculations.utils.CheckName.Prefix.ASSUMPTION_FLAG -> R.string.chk_st_flag_prefix
+                com.civileg.app.domain.calculations.utils.CheckName.Prefix.GEOMETRY_LIMIT -> R.string.chk_st_geo_prefix
+            })
+    }
+    // Null means the head has no mapping: the engine name is what the row shows, and the coverage guard counts it.
+    return com.civileg.app.domain.calculations.utils.CheckNameRule.assemble(parsed, headText, positionText, prefixTexts)
+        ?: name
 }
