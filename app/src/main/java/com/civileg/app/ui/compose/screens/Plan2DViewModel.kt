@@ -186,6 +186,25 @@ class Plan2DViewModel @Inject constructor(
         return runCatching { MemberDesignStore.load(context, id, live) }.getOrDefault(emptyMap())
     }
 
+    /**
+     * The inputs a design of [beam] is made on, as the plan derives them now. Null when there is no take-down to
+     * read them from, and then a design is neither stale nor fresh - the plan says nothing it cannot support.
+     */
+    fun fingerprintOf(beam: PlanLoadPath.BeamRow, inputs: PlanLoadPath.Inputs): MemberDesign.Fingerprint? =
+        runCatching {
+            MemberDesign.Fingerprint(
+                deadKn = beam.deadKn,
+                liveKn = beam.liveKn,
+                widthMm = inputs.beamWidthMm,
+                depthMm = inputs.beamDepthMm,
+                code = inputs.code.name
+            )
+        }.getOrNull()
+
+    /** The same inputs for the page as it stands, from the take-down it is showing. */
+    fun fingerprintOf(beam: PlanLoadPath.BeamRow): MemberDesign.Fingerprint? =
+        _planLoads.value?.inputs?.let { fingerprintOf(beam, it) }
+
     /** The key a beam of the plan is stored under: its storey and the two nodes it runs between. */
     fun memberKey(beam: PlanLoadPath.BeamRow): String =
         MemberDesign.beamKey(beam.storeyId, beam.fromI, beam.fromJ, beam.toI, beam.toJ)
@@ -206,7 +225,8 @@ class Plan2DViewModel @Inject constructor(
                 widthMm = inputs.beamWidthMm,
                 depthMm = inputs.beamDepthMm,
                 deadKn = beam.deadKn,
-                liveKn = beam.liveKn
+                liveKn = beam.liveKn,
+                fingerprint = fingerprintOf(beam, inputs) ?: return false
             )
         )
         return true

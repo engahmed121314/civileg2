@@ -31,7 +31,12 @@ object PlanPrefill {
         val widthMm: Double?,
         val depthMm: Double?,
         val deadKn: Double,
-        val liveKn: Double
+        val liveKn: Double,
+        /**
+         * The inputs the plan derived this member from. The page hands it back when it saves, so the plan can
+         * tell later whether the design still answers the question the plan is asking.
+         */
+        val fingerprint: MemberDesign.Fingerprint
     )
 
     private var pendingColumn: Column? = null

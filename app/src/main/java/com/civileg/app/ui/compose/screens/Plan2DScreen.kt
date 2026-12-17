@@ -278,6 +278,7 @@ fun Plan2DScreen(
                 beams = planLoads?.result?.beams,
                 designs = memberDesigns,
                 keyOf = { viewModel.memberKey(it) },
+                fingerprintOf = { viewModel.fingerprintOf(it) },
                 onOpenMember = { beam ->
                     if (viewModel.openMember(beam)) onOpenPage("project/$projectId/beam")
                 }

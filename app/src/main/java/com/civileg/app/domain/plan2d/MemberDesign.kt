@@ -41,10 +41,53 @@ object MemberDesign {
     )
 
     /**
-     * A design and the moment the page saved it. The stamp is written by the store, never by the page, so it is
-     * the time the design was saved rather than the time the page was opened.
+     * The inputs a design was made on, as the plan derived them when it handed the member over: the beam's two
+     * loads over its whole length, the section it was drawn with, and the code it was designed to.
+     *
+     * The key is the geometry and geometry is not the whole story: the floor loads and the section can change
+     * while the beam stays between the same two nodes, and a design made on the old numbers would then sit on a
+     * member the plan no longer derives. This is what the store compares against, so that case is caught.
+     *
+     * It cannot be the whole story, and does not pretend to be: fcu, fy and anything typed on the beam page are
+     * not the plan's to hold, so a change there is not visible from here.
      */
-    data class Stored(val result: BeamResult, val designedAtMs: Long)
+    data class Fingerprint(
+        val deadKn: Double,
+        val liveKn: Double,
+        val widthMm: Double,
+        val depthMm: Double,
+        val code: String
+    ) {
+        /**
+         * True when [other] is the same set of inputs. Compared at the precision the page prints - loads to two
+         * decimals, sections to the whole millimetre - because a design made on 527.4375 and one made on 527.44 kN
+         * are the same design to the engineer reading it.
+         */
+        fun matches(other: Fingerprint?): Boolean = other != null &&
+            close(deadKn, other.deadKn, LOAD_TOLERANCE_KN) &&
+            close(liveKn, other.liveKn, LOAD_TOLERANCE_KN) &&
+            close(widthMm, other.widthMm, SECTION_TOLERANCE_MM) &&
+            close(depthMm, other.depthMm, SECTION_TOLERANCE_MM) &&
+            code == other.code
+
+        private fun close(a: Double, b: Double, tolerance: Double): Boolean = kotlin.math.abs(a - b) < tolerance
+    }
+
+    /** Loads compared to the hundredth of a kilonewton, the precision the plan prints them at. */
+    const val LOAD_TOLERANCE_KN = 0.005
+
+    /** Sections compared to the half millimetre, so a value printed as the same whole millimetre compares equal. */
+    const val SECTION_TOLERANCE_MM = 0.5
+
+    /**
+     * A design, the moment the page saved it, and the inputs it was made on. The stamp is written by the store,
+     * never by the page, so it is the time the design was saved rather than the time the page was opened.
+     */
+    data class Stored(
+        val result: BeamResult,
+        val designedAtMs: Long,
+        val fingerprint: Fingerprint
+    )
 
     /** A beam's key: its storey and the two nodes it runs between, e.g. "s1:0,0-1,0". */
     fun beamKey(storeyId: Int, fromI: Int, fromJ: Int, toI: Int, toJ: Int): String =
