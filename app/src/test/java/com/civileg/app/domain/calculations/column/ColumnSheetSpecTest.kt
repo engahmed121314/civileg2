@@ -96,13 +96,29 @@ class ColumnSheetSpecTest {
         )
     }
 
+    /**
+     * The DXF's printed text: the values of group code 1, which is where TEXT and MTEXT carry their text.
+     *
+     * A DXF is a strict sequence of (group code, value) pairs, so it is read that way rather than searched as one
+     * string. Searching the whole file made this test fail on a coordinate: the writer prints geometry under codes
+     * 10 and 20, a section drawn at 2000 mm prints the bare value "2000", and a regex for a year matched it. A
+     * coordinate is not printed text, and an edition year can only ever appear in one.
+     */
+    private fun printedStrings(dxf: String): List<String> {
+        val lines = dxf.lines().dropLastWhile { it.isBlank() }
+        return (0 until lines.size - 1 step 2).filter { lines[it].trim() == "1" }.map { lines[it + 1] }
+    }
+
     @Test
     fun `the sheet prints no Arabic and no edition year`() {
         val dxf = DxfExporter().renderToString(plain().build())
-        assertFalse("the drawing carries Arabic: $dxf", dxf.any { it.code in 0x0600..0x06FF })
+        val printed = printedStrings(dxf)
+        // A test that read an empty list would pass and prove nothing.
+        assertTrue("the sheet printed no text at all: $dxf", printed.any { it.isNotBlank() })
+        assertFalse("the drawing prints Arabic: $printed", printed.any { s -> s.any { it.code in 0x0600..0x06FF } })
         assertFalse(
-            "the drawing prints an edition year: $dxf",
-            Regex("20\\d\\d").containsMatchIn(dxf)
+            "the drawing prints an edition year: $printed",
+            printed.any { Regex("\\b(19|20)\\d\\d\\b").containsMatchIn(it) }
         )
     }
 
