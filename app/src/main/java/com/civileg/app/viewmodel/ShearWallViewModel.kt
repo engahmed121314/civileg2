@@ -460,7 +460,9 @@ class ShearWallViewModel @Inject constructor(
         val res = state.result ?: return null
         val inp = state.resultInput ?: return null
         val lines = mutableListOf("ONE STORY ELEVATION. BOUNDARY ELEMENT AND COUPLING BEAM STEEL NOT DRAWN.")
-        lines.add("CODE: ${snap.designCode}" + (if (snap.designCode == "ACI") " (ACI 318-14 EVALUATED FROM SBC 304-CR-18 TEXT)" else ""))
+        // No edition year in the sheet's code line, for the same reason the PDF's Code basis row carries none: the
+        // sheet names the code, not the edition the copy was printed in.
+        lines.add("CODE: ${snap.designCode}" + (if (snap.designCode == "ACI") " (ACI 318 EVALUATED FROM SBC 304 TEXT)" else ""))
         lines.add("VERDICT: " + if (res.verdict == com.civileg.app.domain.ShearWallVerdict.INCOMPLETE) DesignVerdict.PRELIMINARY_UNAUDITED else res.verdict.name)
         res.safetyChecks.forEach { lines.add("${it.name}: ${"%.3f".format(it.value)} / ${"%.3f".format(it.limit)} ${it.unit} ${if (it.isSafe) "PASS" else "FAIL"}") }
         return com.civileg.app.utils.ElementDxfDrawings.wallElevation(
