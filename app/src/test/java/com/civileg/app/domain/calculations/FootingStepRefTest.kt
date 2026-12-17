@@ -34,7 +34,7 @@ class FootingStepRefTest {
      * one that carries [FootingDesignResult.minimumSteel]; the page's record does not.
      */
     private fun lane(code: DesignCode): FootingDesignResult = when (code) {
-        DesignCode.ECP -> ECPFooting()
+        DesignCode.ECP -> ECPFooting().also { it.coverMm = 50.0 }
         DesignCode.ACI -> ACIFooting()
         DesignCode.SBC -> SBCFooting()
     }.designIsolatedFooting(

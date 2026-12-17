@@ -1467,6 +1467,8 @@
     <string name="footing_strength_basis_ecp">Basis: fcu, cube strength, used as entered. Switching to SBC or ACI reads the same number as f\'c, a cylinder strength.</string>
     <string name="footing_strength_basis_fc">Basis: f\'c, cylinder strength, used as entered. Switching to ECP reads the same number as fcu, a cube strength.</string>
     <string name="footing_cover_table_hint">Table 4-13 with the largest bar floor: %1$s mm</string>
+    <string name="footing_cover_row_label">Environment of the footing (Tables 2-21 to 2-23)</string>
+    <string name="footing_cover_answer">Cover from</string>
     <string name="footing_ps_label">Service Load Ps (kN, unfactored)</string>
     <string name="footing_pu1_label">Axial Load Pu1 (kN)</string>
     <string name="footing_soil_label">Soil Capacity (kN/m²)</string>

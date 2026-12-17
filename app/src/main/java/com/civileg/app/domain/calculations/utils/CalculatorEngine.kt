@@ -502,7 +502,14 @@ class CalculatorEngine @Inject constructor(
         /** Entered unfactored column load (kN) the bearing check used. Null on a record saved before this input existed: the basis is unknown, not reinterpreted. */
         val serviceLoadKn: Double? = null,
         /** Checks the engine could not compute (unsupported geometry). Not a failure and not a pass: the verdict stays pending, a computed failure still wins. */
-        val assessmentIncomplete: List<String> = emptyList()
+        val assessmentIncomplete: List<String> = emptyList(),
+        /**
+         * The table the cover was read from, or null when no table gave it. A cover the user typed is his own input
+         * and names itself in [coverRow] instead; a table the code prints is named, so a reader can check the number.
+         */
+        val coverTable: String? = null,
+        /** The row of that table, or the basis when the cover was the user's own input. */
+        val coverRow: String? = null
     ) : Parcelable {
         /**
          * The top row a reader may draw or price: [topRow] when the engine set it, otherwise the loose [reinforcementTopX]
@@ -3577,7 +3584,13 @@ class CalculatorEngine @Inject constructor(
         combinedThickness: Double = 600.0,
         /** Cover the user entered, mm. Null = the one per-code default (FootingCover). Set on the engine so the design and the
          *  bar schedule below report the same number. */
-        coverMm: Double? = null
+        coverMm: Double? = null,
+        /**
+         * The ECP inputs a footing's cover is read from: the exposure class of the tension surface, fcu, and the
+         * environment row of Tables 2-21 to 2-23. An isolated ECP footing has no cover without them or a typed
+         * [coverMm]: the code prints no cast-against-ground cover, so there is no constant to fall back on.
+         */
+        ecpCover: com.civileg.app.domain.calculations.exposure.EcpColumnInputs? = null
     ): FootingResult {
         InputGuard.positive("p", p)
         InputGuard.positive("fcu", fcu)
@@ -3607,7 +3620,40 @@ class CalculatorEngine @Inject constructor(
             "Property-line limits (Max Left / Max Right) are not supported: the footing/column offset and the axis of left/right are not modelled, so the limit cannot be checked. Clear the limit fields; no result is issued with an unchecked limit."
         }
         val footingEngine = CalculationFactory.getFootingDesign(domainCode)
-        footingEngine.coverMm = coverMm
+        // ECP cover, resolved once and read by the design, the bar schedule and the card alike.
+        // Table 4-13, in the group for all elements except walls and solid slabs, floored at the largest bar diameter,
+        // against the clause 2-4-3-2-7 floor of Tables 2-21 to 2-23: both are minimums, so the larger governs, and the
+        // result names the table and the row that won. A cover the user typed is his own input and is used as given.
+        // With none of the three there is no cover the code prints, so an isolated ECP footing refuses below instead of
+        // being designed on a constant: the 50 mm that used to reach every ECP footing came from nowhere in the code.
+        // The largest-bar floor uses the diameter the page asks for, because the design chooses its bar from the cover
+        // and cannot choose it before; the row the result carries states the value it was floored against.
+        val ecpCoverRead: com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover? =
+            if (domainCode == DesignCode.ECP && type == FootingType.ISOLATED) {
+                when {
+                    coverMm != null -> com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover(
+                        coverMm!!, "", "the cover entered on the page, not read from a table"
+                    )
+                    ecpCover != null -> when (val read =
+                        com.civileg.app.domain.calculations.exposure.EcpColumnCover.cover(
+                            ecpCover.exposureClass, ecpCover.fcuNmm2, preferredDiameter.toDouble(),
+                            ecpCover.durability,
+                            com.civileg.app.domain.calculations.exposure.EcpCoverGroup.GENERAL
+                        )
+                    ) {
+                        is com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover -> read
+                        is com.civileg.app.domain.calculations.exposure.CoverOutcome.Refused ->
+                            throw IllegalArgumentException(read.reasonEn)
+                    }
+                    else -> null
+                }
+            } else null
+        require(domainCode != DesignCode.ECP || type != FootingType.ISOLATED || ecpCoverRead != null) {
+            "No cover to design this ECP footing on. ECP 203 reads it from Table 4-13 by the exposure class of the " +
+                "tension surface and fcu, and from the floor of clause 2-4-3-2-7 in Tables 2-21 to 2-23. Enter the " +
+                "exposure class and the environment row, or the cover itself; no constant stands in for them."
+        }
+        footingEngine.coverMm = ecpCoverRead?.mm ?: coverMm
 
         // The combined design's requested depth is the screen's thickness field (default 600 mm, the value it always used). The isolated design keeps
         // its own 600 mm request: the field belongs to the combined page and must not move the single footing.
@@ -3845,6 +3891,8 @@ class CalculatorEngine @Inject constructor(
             column1Size = Pair(colB, colT),
             calculationSteps = steps,
             coverMm = footingEngine.getMinCover(),
+            coverTable = ecpCoverRead?.governingTable?.takeIf { it.isNotBlank() },
+            coverRow = ecpCoverRead?.governingRow,
             serviceLoadKn = ps,
             // The engine states the scope of what it could not complete - for an isolated footing, that the punching
             // check covers an interior column only (ECPFooting.PUNCHING_INTERIOR_ONLY). It was dropped here: the field

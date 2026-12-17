@@ -17,7 +17,7 @@ class ECPFootingTest {
 
     @Before
     fun setup() {
-        footing = ECPFooting()
+        footing = ECPFooting().also { it.coverMm = 50.0 }
     }
 
     // ═══════════════════════════════════════════════════════════════

@@ -3,9 +3,13 @@ package com.civileg.app.domain.calculations.ecp
 import com.civileg.app.domain.calculations.exposure.CoverOutcome
 import com.civileg.app.domain.calculations.exposure.EcpColumnCover
 import com.civileg.app.domain.calculations.exposure.EcpCoverGroup
+import com.civileg.app.domain.calculations.exposure.EcpColumnInputs
 import com.civileg.app.domain.calculations.exposure.EcpDurabilityRow
 import com.civileg.app.domain.calculations.exposure.EcpExposureClass
+import com.civileg.app.domain.calculations.utils.CalculatorEngine
+import com.civileg.app.domain.entities.DesignCode
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -47,15 +51,15 @@ class EcpFootingCoverResolutionTest {
     @Test
     fun anEcpFootingWithNoExposureInputHasNoCoverRatherThanAConstant() {
         val footing = ECPFooting()
-        val e = assertThrows(IllegalStateException::class.java) { footing.getMinCover() }
+        val e = assertThrows(IllegalArgumentException::class.java) { footing.getMinCover() }
         val message = e.message ?: ""
         assertTrue(
-            "the refusal names the exposure class: $message",
-            message.contains("exposure class", ignoreCase = true)
+            "the refusal names the cover field, which this page has: $message",
+            message.contains("cover", ignoreCase = true)
         )
         assertTrue(
-            "and the environment row: $message",
-            message.contains("environment row", ignoreCase = true)
+            "and does not send the page to an input it does not carry: $message",
+            !message.contains("exposure class", ignoreCase = true)
         )
     }
 
@@ -110,5 +114,55 @@ class EcpFootingCoverResolutionTest {
         assertEquals(35.0, EcpDurabilityRow.CARBONATION_HUMID.coverMm, 0.0)
         assertEquals(45.0, EcpDurabilityRow.CARBONATION_HUMID.prestressedCoverMm, 0.0)
         assertEquals("2-21", EcpDurabilityRow.CARBONATION_HUMID.table.number)
+    }
+
+    // ---- the footing itself, once the page supplies the two inputs ----
+
+    private val engine = CalculatorEngine(io.mockk.mockk(relaxed = true))
+
+    private fun design(
+        coverMm: Double? = null,
+        ecpCover: EcpColumnInputs? = null
+    ) = engine.calculateFooting(
+        type = CalculatorEngine.FootingType.ISOLATED,
+        p = 1200.0, ps = 800.0, fcu = 30.0, fy = 360.0, soil = 150.0, colB = 300.0, colT = 500.0,
+        code = DesignCode.ECP,
+        coverMm = coverMm,
+        ecpCover = ecpCover
+    )
+
+    @Test
+    fun anEcpFootingGivenTheClassAndTheRowReportsTheTableThatGoverned() {
+        // Class 3 at fcu 30 is 30 mm in Table 4-13; the continuously humid row of Table 2-21 is 35 mm, so the row
+        // governs and the result says which table and which row the 35 mm came from.
+        val r = design(ecpCover = EcpColumnInputs(EcpExposureClass.THIRD, 30.0, EcpDurabilityRow.CARBONATION_HUMID))
+        assertEquals(35.0, r.coverMm, 0.0)
+        assertEquals("Table 2-21", r.coverTable)
+        assertTrue("the row is named: ${r.coverRow}", r.coverRow!!.contains("35"))
+    }
+
+    @Test
+    fun anEcpFootingWhereTableThirteenGovernsNamesTableThirteen() {
+        // Class 1 at fcu 30 is 20 mm in Table 4-13, and the very dry row of Table 2-21 is 20 mm too: a tie leaves the
+        // table this rule reads directly governing, and the result names it.
+        val r = design(ecpCover = EcpColumnInputs(EcpExposureClass.FIRST, 30.0, EcpDurabilityRow.CARBONATION_VERY_DRY))
+        assertEquals(20.0, r.coverMm, 0.0)
+        assertEquals("Table 4-13", r.coverTable)
+    }
+
+    @Test
+    fun aCoverTheUserTypedIsUsedAsGivenAndNamesItself() {
+        val r = design(coverMm = 60.0)
+        assertEquals(60.0, r.coverMm, 0.0)
+        assertNull("no table gave this cover, so none is named", r.coverTable)
+        assertTrue("and the row says where it came from: ${r.coverRow}", r.coverRow!!.contains("entered"))
+    }
+
+    @Test
+    fun anEcpFootingWithNoClassNoRowAndNoTypedCoverIsRefused() {
+        val e = assertThrows(IllegalArgumentException::class.java) { design() }
+        val message = e.message ?: ""
+        assertTrue("names the exposure class: $message", message.contains("exposure class"))
+        assertTrue("and the environment row: $message", message.contains("environment row"))
     }
 }
