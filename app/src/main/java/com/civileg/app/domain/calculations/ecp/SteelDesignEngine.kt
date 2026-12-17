@@ -15,10 +15,11 @@ class SteelDesignEngine {
 
     companion object {
         // معاملات المقاومة المستخدمة في هذا المحرك: انحناء 0.85، ضغط 0.80، شد خضوع 0.85 / تمزق 0.70
-        // (وليست قيم AISC 0.90). لا نسخة من ECP 205 متاحة للتحقق منها، فهي مثبتة كما هي في هذا الملف
-        private const val PHI_BENDING = 0.85      // معامل المقاومة للانحناء - ECP 205-LRFD
-        private const val PHI_COMPRESSION = 0.80  // معامل المقاومة للضغط - ECP 205-LRFD
-        private const val PHI_SHEAR = 0.9         // معامل المقاومة للقص - لم يرد في المصادر المفتوحة لـ ECP 205؛ محتفظ بقيمة AISC
+        // الانحناء والقص والشد مقروءة من طبعة الكود: قاعدة الانحناء 5.1.2، قاعدة القص 5.2.2، وقاعدة الشد 3.1.1.
+        // معامل الضغط 0.80 لم تُقرأ قاعدته من الطبعة بعد، فهو مثبت كما هو حتى تُقرأ.
+        private const val PHI_BENDING = 0.85      // معامل المقاومة للانحناء - ECP 205-LRFD 5.1.2
+        private const val PHI_COMPRESSION = 0.80  // معامل المقاومة للضغط - لم تُقرأ قاعدته من الطبعة بعد
+        private const val PHI_SHEAR = 0.85        // معامل المقاومة للقص - ECP 205-LRFD 5.2.2
         /**
          * E and G as ECP 205 LRFD section 1.3.2 prints them: E = 2100 t/cm2 and G = 810 t/cm2, at 98.0665 MPa per t/cm2, which is
          * 205,939.65 and 79,433.87 MPa; taken as 205,939 and 79,434. This is the code's number. It is not 200000 or 77000, and nobody should
@@ -26,6 +27,9 @@ class SteelDesignEngine {
          */
         private const val E_STEEL = 205939.0       // معامل مرونة الصلب MPa (ECP 205 LRFD 1.3.2: 2100 t/cm2)
         private const val G_STEEL = 79434.0        // معامل القص MPa (ECP 205 LRFD 1.3.2: 810 t/cm2)
+
+        /** One tonne-force in kN, the unit ECP 205 5.2.2 prints Vn in: 1 t = 9.80665 kN. */
+        private const val KN_PER_TON = 9.80665
     }
 
     /**
@@ -69,6 +73,45 @@ class SteelDesignEngine {
 
     private fun fyOf(section: SectionProperties, grade: SteelGrade): Double =
         grade.strength(governingThickness(section)).fyMpa
+
+    /**
+     * Fy in t/cm2. ECP 205 writes its classification and shear limits as a tabulated coefficient
+     * over sqrt(Fy) in these units, so those clauses are read in this unit and not in MPa.
+     */
+    private fun tFyOf(section: SectionProperties, grade: SteelGrade): Double =
+        fyOf(section, grade) / EcpSteelStrength.T_PER_CM2_TO_MPA
+
+    /**
+     * The clause a slender section's flexural capacity would need, or null when the section is not
+     * slender. A slender flange needs 5.1.3.3 (Eq 5.18 and Eq 5.19) and a slender web needs 6.2,
+     * and neither is implemented from the print yet, so such a section is refused rather than
+     * computed to the AISC equations that stood in for them.
+     */
+    fun slenderFlexureClause(section: SectionProperties, grade: SteelGrade): String? {
+        val limits = EcpSectionClassification.iSectionFlexure(
+            EcpSectionClassification.Fabrication.ROLLED, tFyOf(section, grade)
+        )
+        val flange = (section.b - section.tw) / (2.0 * section.tf) > limits.flange.nonCompact
+        val web = (section.h - 2.0 * section.tf) / section.tw > limits.web.nonCompact
+        return when {
+            flange && web -> "5.1.3.3 / 6.2"
+            flange -> "5.1.3.3"
+            web -> "6.2"
+            else -> null
+        }
+    }
+
+    /** The refusal that stands where a slender section's capacity would be. Empty when it is not slender. */
+    fun slenderRefusalEn(section: SectionProperties, grade: SteelGrade): String {
+        val clause = slenderFlexureClause(section, grade) ?: return ""
+        return "Slender section, not designed: its flexural capacity needs ECP 205 $clause, which this engine does not implement yet, so no capacity is computed for it"
+    }
+
+    /** Arabic twin of [slenderRefusalEn]. Empty when the section is not slender. */
+    fun slenderRefusalAr(section: SectionProperties, grade: SteelGrade): String {
+        val clause = slenderFlexureClause(section, grade) ?: return ""
+        return "مقطع نحيف لم يُصمَّم: قدرة الانحناء تحتاج قاعدة ECP 205 $clause وهي غير منفذة في هذا المحرك بعد، فلا تُحسب له قدرة"
+    }
 
     // ===================== نتائج الفحص =====================
     data class SteelCheckResult(
@@ -137,6 +180,17 @@ class SteelDesignEngine {
         // ── InputGuard (ADR-010) — ECP 205 ──
         InputGuard.notNull("section", section)
         InputGuard.notNull("grade", grade)
+        // A slender section's capacity needs a clause this engine does not implement. The class is
+        // still reported, so the reader sees the class and the refusal side by side.
+        val refusalEn = slenderRefusalEn(section, grade)
+        if (refusalEn.isNotEmpty()) {
+            return SteelCheckResult(
+                utilizationRatio = 0.0,
+                isSafe = false,
+                classification = "Not assessed (لم يُفحص)",
+                details = refusalEn
+            )
+        }
         val Zx_mm3 = section.Zx // mm³
         // C-65: nominal capacity with local-buckling reduction (before C-65 it was always Fy·Zx
         // and the page flagged noncompact/slender sections as not assessed).
@@ -178,21 +232,28 @@ class SteelDesignEngine {
         // ── InputGuard (ADR-010) — ECP 205 ──
         InputGuard.notNull("section", section)
         InputGuard.notNull("grade", grade)
-        // [FIX] Shear area uses web depth (h - 2tf), not full depth
         val hw = (section.h - 2 * section.tf).coerceAtLeast(0.001)
         val Aw = hw * section.tw // mm² - مساحة الجذع
-        // [FIX] Web shear-buckling reduction Cv (ECP 205 / AISC G2). Cv = 1 for stocky webs,
-        // reduces Vn for slender unstiffened webs (h/tw above the inelastic-buckling limit).
         val hOverTw = hw / section.tw.coerceAtLeast(0.001)
-        val kShear = 5.34 // kv unstiffened web (AISC 360-16 G2.1(b)(2)(i); adopted basis, ECP 205 text not available)
-        val cvLimit1 = 1.10 * sqrt(kShear * E_STEEL / fyOf(section, grade))
-        val cvLimit2 = 1.37 * sqrt(kShear * E_STEEL / fyOf(section, grade))
-        val Cv = when {
-            hOverTw <= cvLimit1 -> 1.0
-            hOverTw <= cvLimit2 -> cvLimit1 / hOverTw
-            else -> 1.51 * kShear * E_STEEL / (hOverTw * hOverTw * fyOf(section, grade))
+        // ECP 205 5.2.2, unstiffened webs: phi_v = 0.85 and Vn in tons from one of three
+        // expressions, keyed on h/tw against 112/sqrt(Fyw) and 139/sqrt(Fyw), with 9500 in the
+        // third. Fyw is in t/cm2, so the bands and the 9500 are used as the print writes them and
+        // the tons are converted to kN once at the end.
+        val tFy = tFyOf(section, grade)
+        val band1 = 112.0 / sqrt(tFy)
+        val band2 = 139.0 / sqrt(tFy)
+        val awCm2 = Aw / 100.0
+        val vnTons = when {
+            hOverTw <= band1 -> 0.6 * tFy * awCm2
+            hOverTw <= band2 -> 0.6 * tFy * awCm2 * band1 / hOverTw
+            else -> awCm2 * 9500.0 / (hOverTw * hOverTw)
         }
-        val Vn = 0.6 * fyOf(section, grade) * Aw * Cv / 1000.0 // kN
+        val equation = when {
+            hOverTw <= band1 -> "5.22"
+            hOverTw <= band2 -> "5.23"
+            else -> "5.24"
+        }
+        val Vn = vnTons * KN_PER_TON // kN
         val phiVn = PHI_SHEAR * Vn
         val ratio = Vu / phiVn
 
@@ -200,7 +261,7 @@ class SteelDesignEngine {
             utilizationRatio = ratio,
             isSafe = ratio <= 1.0,
             classification = if (ratio <= 1.0) "Within limit" else "Exceeds limit",
-            details = "φVn = ${"%.1f".format(phiVn)} kN, Aw = ${"%.0f".format(Aw)} mm², h/tw = ${"%.1f".format(hOverTw)}, Cv = ${"%.3f".format(Cv)}"
+            details = "φVn = ${"%.1f".format(phiVn)} kN, Aw = ${"%.0f".format(Aw)} mm², h/tw = ${"%.1f".format(hOverTw)}, Vn = ${"%.2f".format(vnTons)} t (ECP 205 5.2.2 Eq $equation)"
         )
     }
 
@@ -249,6 +310,32 @@ class SteelDesignEngine {
         val warn = mutableListOf<Warn>()
         val codeNotes = mutableListOf<String>()
 
+        // A slender section is refused before anything is computed. Its flexural capacity needs a
+        // clause this engine does not implement, so the page lists it as not designed and says
+        // which clause it would need; the classification still reports the class beside it.
+        val refusalEn = slenderRefusalEn(section, grade)
+        if (refusalEn.isNotEmpty()) {
+            return BeamDesignResult(
+                momentCheck = SteelCheckResult(
+                    utilizationRatio = 0.0,
+                    isSafe = false,
+                    classification = "Not assessed (لم يُفحص)",
+                    details = refusalEn
+                ),
+                shearCheck = checkBeamShear(Vu, section, grade),
+                deflectionCheck = checkBeamDeflection(w_LL, span, section),
+                localBucklingCheck = checkLocalBuckling(section, grade),
+                isSafe = false,
+                warnings = listOf(slenderRefusalAr(section, grade)),
+                warningsEn = listOf(refusalEn),
+                codeNotes = listOf(
+                    CodeReference.ECP.STEEL_BEAM_FLEXURE,
+                    "Section: ${section.name} (${grade.getGradeName()})",
+                    refusalEn
+                )
+            )
+        }
+
         val momentCheck = checkBeamMoment(Mu, section, grade, Lb)
         val shearCheck = checkBeamShear(Vu, section, grade)
         val deflectionCheck = checkBeamDeflection(w_LL, span, section)
@@ -287,15 +374,11 @@ class SteelDesignEngine {
         if (!deflectionCheck.isSafe) warn(warn, "الانحراف يتجاوز الحد المسموح", "Deflection exceeds the allowable limit")
         if (ltbCheck != null && !ltbCheck.isSafe) warn(warn, "الالتواء الجانبي يتجاوز القدرة - قلّل طول الدعم الجانبي أو اختر مقطعاً أكبر", "Lateral-torsional buckling exceeds the capacity - shorten the unbraced length or choose a larger section")
 
-        // C-65/C-71: flexural capacity carries the full local-buckling treatment:
-        // F3 flange reduction (non-slender web) or F5 with Rpg (slender web).
-        // Nothing in this path is left unassessed.
-        val lambdaRw = 5.70 * sqrt(E_STEEL / fyOf(section, grade))
-        val lambdaWeb = (section.h - 2 * section.tf) / section.tw
-        if (lambdaWeb > lambdaRw) {
-            codeNotes.add("Slender web: AISC 360-16 F5 adopted basis (ECP 205 text not available) — Mn = Rpg×Fcr×Sx, Rpg=${"%.3f".format(webRpg(section, grade))} (F5-6)")
-        } else if (localBucklingCheck.classification.startsWith("Noncompact") || localBucklingCheck.classification.startsWith("Slender")) {
-            codeNotes.add("Flexural capacity includes flange local-buckling reduction — AISC 360-16, adopted basis (ECP 205 text not available), F3-1/F3-2")
+        // The slender branches are refused above, so this path carries the compact and noncompact
+        // flange cases only. The noncompact reduction is still the AISC F3-1 interpolation; the
+        // print's own form is 5.1.3.2 Eq 5.16, which is not implemented yet.
+        if (localBucklingCheck.classification.startsWith("Noncompact")) {
+            codeNotes.add("Flexural capacity uses the AISC F3-1 interpolation for a noncompact flange; ECP 205 5.1.3.2 Eq 5.16 is not implemented yet")
         }
 
         return BeamDesignResult(
@@ -412,8 +495,30 @@ class SteelDesignEngine {
 
         // 2. فحص الانحناء حول X مع LTB (إن وجد Lb)
         // استخدم LTB capacity إذا كان متاحاً وإلا البلاستيكي
-        // Mnx is chapter F, the same nominal moment designBeam prints: Mp for a compact section,
-        // the F3/F5 reduction for a noncompact or slender one, then LTB over the unbraced length.
+        // The beam path's refusal, for the same reason: the interaction equation cannot run without
+        // a flexural capacity, and a slender section's needs a clause this engine does not implement.
+        val refusalEn = slenderRefusalEn(section, grade)
+        if (refusalEn.isNotEmpty()) {
+            val axialOnly = checkColumnCompression(Pu, section, grade, K, L)
+            return ColumnDesignResult(
+                axialCheck = axialOnly.axialCheck,
+                flexuralCheck = SteelCheckResult(
+                    utilizationRatio = 0.0,
+                    isSafe = false,
+                    classification = "Not assessed (لم يُفحص)",
+                    details = refusalEn
+                ),
+                slendernessRatio = axialOnly.slendernessRatio,
+                isSlender = axialOnly.isSlender,
+                isSafe = false,
+                warnings = listOf(slenderRefusalAr(section, grade)),
+                warningsEn = listOf(refusalEn),
+                codeNotes = listOf(CodeReference.ECP.STEEL_COMBINED_STRESS, refusalEn)
+            )
+        }
+
+        // Mnx is chapter F, the same nominal moment designBeam prints: Mp for a compact section or
+        // the noncompact reduction, then LTB over the unbraced length.
         val MnxFull = localBucklingMn(section, grade)
         val MnyFull = fyOf(section, grade) * section.Zy / 1e6
         // للتبسيط: إذا كان العمود طويل غير مدعوم جانبياً، خفّض Mnx بـ LTB
@@ -547,47 +652,42 @@ class SteelDesignEngine {
 
     /**
      * Nominal flexural capacity with local buckling (C-65) and slender-web F5 (C-71).
-     * AISC 360-16, adopted basis (ECP 205 text not available; ECP 205 is AISC-based):
-     *  Web not slender (λw ≤ 5.70√(E/Fy)):
-     *   compact (Table B4.1b, flange case 10 λp = 0.38√(E/Fy), web case 15
-     *    λp = 3.76√(E/Fy)): Mn = Mp = Fy·Zx (F2-1).
-     *   noncompact flange (λp < λf ≤ λr = 1.0√(E/Fy)): Mn = Mp − (Mp − 0.7Fy·Sx)·
+     * The classification limits are ECP 205 Table 2.12a and Table 2.12c, read through
+     * [EcpSectionClassification]. The reductions below are still the engine's adopted AISC forms
+     * (F3-1, F3-2, F5), which the print replaces with its own equations in a later row:
+     *  Web not slender (λw ≤ λr from Table 2.12a):
+     *   compact flange (Table 2.12c): Mn = Mp = Fy·Zx (F2-1).
+     *   noncompact flange (λpf < λf ≤ λrf): Mn = Mp − (Mp − 0.7Fy·Sx)·
      *    (λf − λpf)/(λrf − λpf) — F3-1
      *   slender flange: Mn = 0.9·E·kc·Sx/λf², kc = 4/sqrt(h/tw) limited 0.35..0.76 —
      *    F3-2.
-     *  Slender web (λw > 5.70√(E/Fy)): Chapter F5 with Rpg (F5-6):
+     *  Slender web (λw > λrw): Chapter F5 with Rpg (F5-6):
      *   compact flange: Mn = Rpg·Fy·Sx (F5-1);
      *   noncompact flange: Mn = Rpg·[Fy − 0.3Fy·(λf−λpf)/(λrf−λpf)]·Sx (F5-7/F5-8);
      *   slender flange: Mn = Rpg·[0.9·E·kc/λf²]·Sx (F5-7/F5-9).
      */
     fun localBucklingMn(section: SectionProperties, grade: SteelGrade): Double {
-        val E = E_STEEL
+        // A slender section's capacity would come from a clause this engine does not implement, so
+        // it is refused rather than computed. Callers reachable from a form check
+        // [slenderFlexureClause] first and return a refusal; this throw is the belt for a call that
+        // reaches this function anyway.
+        require(slenderFlexureClause(section, grade) == null) { slenderRefusalEn(section, grade) }
         val fy = fyOf(section, grade)
         val Mp = fy * section.Zx / 1e6            // kN.m
         val Sx = section.Sx
+        val limits = EcpSectionClassification.iSectionFlexure(
+            EcpSectionClassification.Fabrication.ROLLED, tFyOf(section, grade)
+        )
         val lambdaF = (section.b - section.tw) / (2.0 * section.tf)
-        val lambdaPf = 0.38 * sqrt(E / fy)
-        val lambdaRf = 1.0 * sqrt(E / fy)
-        val lambdaW = (section.h - 2.0 * section.tf) / section.tw
-        val lambdaRw = 5.70 * sqrt(E / fy)
-        val hOverTw = (section.h - 2.0 * section.tf) / section.tw
-        val kc = (4.0 / sqrt(hOverTw)).coerceIn(0.35, 0.76)
-        if (lambdaW > lambdaRw) {
-            val rpg = webRpg(section, grade)
-            val fcr = when {
-                lambdaF <= lambdaPf -> fy
-                lambdaF <= lambdaRf -> fy - 0.3 * fy * (lambdaF - lambdaPf) / (lambdaRf - lambdaPf)
-                else -> 0.9 * E * kc / (lambdaF * lambdaF)
-            }
-            return rpg * fcr * Sx / 1e6
-        }
+        val lambdaPf = limits.flange.compact
+        val lambdaRf = limits.flange.nonCompact
         return when {
             lambdaF <= lambdaPf -> Mp
             lambdaF <= lambdaRf -> {
                 val m07 = 0.7 * fy * Sx / 1e6
                 Mp - (Mp - m07) * (lambdaF - lambdaPf) / (lambdaRf - lambdaPf)
             }
-            else -> 0.9 * E * kc * Sx / (lambdaF * lambdaF) / 1e6
+            else -> throw IllegalStateException(slenderRefusalEn(section, grade))
         }
     }
 
@@ -613,20 +713,26 @@ class SteelDesignEngine {
 
     /**
      * فحص الانبعاج المحلي للقطاعات المدرفلة (تصنيف المقطع)
-     * AISC 360-16 Table B4.1b (members in flexure), adopted basis (ECP 205 text not
-     * available): flange case 10 λp = 0.38√(E/Fy), λr = 1.0√(E/Fy);
-     * web case 15 λp = 3.76√(E/Fy), λr = 5.70√(E/Fy).
-     * Previously the web used 1.49√(E/Fy) — the COMPRESSION limit of Table B4.1a —
-     * and the noncompact limits were λp×1.5 (flange) / 3.0√ (web), both unsourced.
+     * ECP 205 2.3.1, Classification of Steel Sections, through [EcpSectionClassification]: the
+     * limits are the coefficients of Table 2.12a (stiffened web) and Table 2.12c (outstand flange)
+     * over sqrt(Fy in t/cm2), for a rolled I section in major-axis flexure. The print's web cell is
+     * the bending column at alpha 0.5 and psi -1; the flange cell is the compression and bending
+     * column with the tip in compression, uniformly stressed.
+     * The limits this replaces were AISC Table B4.1b case 10 and case 15 (0.38, 1.0, 3.76 and 5.70
+     * over sqrt(E/Fy)); before those the web used 1.49 sqrt(E/Fy), the AISC compression limit, and
+     * the noncompact limits were λp x 1.5 (flange) and 3.0 sqrt (web), both unsourced.
      */
     private fun checkLocalBuckling(section: SectionProperties, grade: SteelGrade): SteelCheckResult {
+        val limits = EcpSectionClassification.iSectionFlexure(
+            EcpSectionClassification.Fabrication.ROLLED, tFyOf(section, grade)
+        )
         val lambdaFlange = (section.b - section.tw) / (2 * section.tf)
-        val lambdaPf = 0.38 * sqrt(E_STEEL / fyOf(section, grade))
-        val lambdaRf = 1.0 * sqrt(E_STEEL / fyOf(section, grade))
+        val lambdaPf = limits.flange.compact
+        val lambdaRf = limits.flange.nonCompact
 
         val lambdaWeb = (section.h - 2 * section.tf) / section.tw
-        val lambdaPw = 3.76 * sqrt(E_STEEL / fyOf(section, grade))
-        val lambdaRw = 5.70 * sqrt(E_STEEL / fyOf(section, grade))
+        val lambdaPw = limits.web.compact
+        val lambdaRw = limits.web.nonCompact
 
         val flangeClass = when {
             lambdaFlange <= lambdaPf -> 0
@@ -649,7 +755,7 @@ class SteelDesignEngine {
             utilizationRatio = max(lambdaFlange / lambdaPf, lambdaWeb / lambdaPw),
             isSafe = true, // هذا فحص تصنيف وليس فحص أمان — القدرة تُخفَّض في localBucklingMn
             classification = classification,
-            details = "Flange λf=${"%.1f".format(lambdaFlange)} (λp=${"%.1f".format(lambdaPf)}, λr=${"%.1f".format(lambdaRf)}), Web λw=${"%.1f".format(lambdaWeb)} (λp=${"%.1f".format(lambdaPw)}, λr=${"%.1f".format(lambdaRw)}) [AISC 360-16 Table B4.1b, adopted basis]"
+            details = "Flange λf=${"%.1f".format(lambdaFlange)} (λp=${"%.1f".format(lambdaPf)}, λr=${"%.1f".format(lambdaRf)}), Web λw=${"%.1f".format(lambdaWeb)} (λp=${"%.1f".format(lambdaPw)}, λr=${"%.1f".format(lambdaRw)}) [ECP 205 Table 2.12a and Table 2.12c]"
         )
     }
 

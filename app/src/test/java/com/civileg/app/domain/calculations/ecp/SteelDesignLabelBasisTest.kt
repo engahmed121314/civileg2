@@ -13,10 +13,10 @@ import org.junit.Test
  * Hand case, IPE 300, St 37 (ECP 205 LRFD Table 1.1: Fy = 2.40 t/cm2 for t <= 40 mm, x 98.0665 = 235.36 MPa; E = 2100 t/cm2 = 205,939 MPa, the value ECP 205 LRFD 1.3.2 prints; this is the code's number, not 200000), section values as the other steel tests use them:
  *   Zx = 628000 mm3, Ix = 8.356e7 mm4, h = 300 mm, tw = 7.1 mm, tf = 10.7 mm.
  *
- * 1. Shear:  hw = 300 - 2 x 10.7 = 278.6 mm, Aw = 278.6 x 7.1 = 1978.06 mm2, h/tw = 39.24.
- *    1.10 sqrt(5.34 E/Fy) = 1.10 x sqrt(5.34 x 205939 / 235.36) = 1.10 x 68.35 = 75.19 > 39.24, so Cv = 1.
- *    Vn = 0.6 x 235.36 x 1978.06 / 1000 = 279.33 kN; phiVn = 0.9 x 279.33 = 251.40 kN.
- *    Vu = 200 -> 200 / 251.40 = 0.7955. Vu = 300 -> 1.1933.
+ * 1. Shear (ECP 205 5.2.2): hw = 300 - 2 x 10.7 = 278.6 mm, Aw = 278.6 x 7.1 = 1978.06 mm2, h/tw = 39.24.
+ *    112/sqrt(2.40) = 72.30 > 39.24, so Vn = 0.6 x Fyw x Aw = 0.6 x 2.40 x 19.7806 = 28.484 t.
+ *    phiVn = 0.85 x 28.484 x 9.80665 = 237.43 kN.
+ *    Vu = 200 -> 200 / 237.43 = 0.8423. Vu = 300 -> 1.2635.
  *
  * 2. Moment: compact flange and compact web, so Mn = Fy Zx = 235.36 x 628000 / 1e6 = 147.81 kN.m;
  *    phiMn = 0.85 x 147.81 = 125.63 kN.m. Mu = 50 -> 0.3980; 80 -> 0.6368; 140 -> 1.1143.
@@ -42,12 +42,12 @@ class SteelDesignLabelBasisTest {
     @Test
     fun `shear ratio and label follow the hand capacity`() {
         val passing = engine.checkBeamShear(200.0, ipe300, SteelGrade.ST37)
-        assertEquals(0.7955, passing.utilizationRatio, 0.0005)
+        assertEquals(0.8423, passing.utilizationRatio, 0.0005)
         assertEquals("Within limit", passing.classification)
         assertTrue(passing.isSafe)
 
         val failing = engine.checkBeamShear(300.0, ipe300, SteelGrade.ST37)
-        assertEquals(1.1933, failing.utilizationRatio, 0.0005)
+        assertEquals(1.2635, failing.utilizationRatio, 0.0005)
         assertEquals("Exceeds limit", failing.classification)
         assertFalse(failing.isSafe)
     }

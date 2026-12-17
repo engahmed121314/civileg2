@@ -214,9 +214,10 @@ class CorrectedEquationsTest {
         val result = engine.checkBeamShear(100.0, section, SteelDesignEngine.SteelGrade.ST37)
 
         // Aw should be (450 - 2*14) * 7.6 = 422 * 7.6 = 3207.2 mm²
+        // This method pins the shear AREA only. The capacity and the phi on it are asserted in
+        // steelShearAreaVerification below, which reads the engine's utilization ratio, so a value
+        // computed here and never asserted is left out rather than sitting next to a live assertion.
         val expectedAw = (450.0 - 2 * 14.0) * 7.6
-        val expectedVn = 0.6 * (2.40 * 98.0665) * expectedAw / 1000.0 // kN, Table 1.1 St 37, t <= 40 mm
-        val expectedPhiVn = 0.9 * expectedVn
 
         // Parse from details: "Aw = XXXX mm²"
         val awMatch = Regex("""Aw = ([\d.]+) mm""").find(result.details)
@@ -940,10 +941,10 @@ class CorrectedEquationsTest {
         val result = engine.checkBeamShear(100.0, section, SteelDesignEngine.SteelGrade.ST37)
 
         // Vn = 0.6 * Fy * Aw / 1000 = 0.6 * 235.36 * 3207.2 / 1000 = 452.91 kN (St 37, t <= 40 mm, Table 1.1)
-        // φVn = 0.9 * 452.91 = 407.62 kN
-        // ratio = 100 / (0.9 x 452.91) = 100 / 407.62 = 0.2453
+        // φVn = 0.85 * 452.91 = 385.0 kN (ECP 205 5.2.2 prints phi_v = 0.85)
+        // ratio = 100 / (0.85 x 452.91) = 100 / 385.0 = 0.2598
         val Aw = (450.0 - 2*14.0) * 7.6
-        val expectedRatio = 100.0 / (0.9 * 0.6 * (2.40 * 98.0665) * Aw / 1000.0)
+        val expectedRatio = 100.0 / (0.85 * 0.6 * (2.40 * 98.0665) * Aw / 1000.0)
         // Expected value is computed in double from exact inputs (Table 1.1 print x 98.0665, Aw from the section), the same product the engine forms:
         // the difference is floating point only, so a relative 1e-9 holds.
         assertEquals("Shear utilization", expectedRatio, result.utilizationRatio, expectedRatio * 1e-9)
