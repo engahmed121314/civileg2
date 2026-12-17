@@ -97,9 +97,11 @@ class AISC360EngineTest {
         val lambdaR = 1.0 * kotlin.math.sqrt(200_000.0 / Fy)
         val lambda = 15.0 // بين λp و λr -> غير مضغوط
         val result = AISC360Engine.calculateNominalMomentNonCompact(Fy, Zx, Sx, lambda, lambdaP, lambdaR)
-        // Should be ≤ Mp and ≥ 0.70 * My
-        assertTrue("Mn must not exceed plastic moment Mp", result <= Mp * (1 + tolerance))
-        assertTrue("Mn must be >= 0.70 * My", result >= 0.70 * My * (1 - tolerance))
+        // The band "Mn <= Mp and Mn >= 0.70 My" admits every competing branch: Mp 517.50 for the fully plastic
+        // branch, 0.70 My 326.03 for the slender branch, and Fy*Sx 465.75 for a wrong formula all sit inside it, so
+        // the test could not fail on any of them. The value the interpolation itself produces is pinned instead.
+        // Mn = Mp - (Mp - 0.70 My) * (lambda - lambdaP) / (lambdaR - lambdaP) = 442.455 kN.m
+        assertEquals("Mn of the non-compact interpolation branch", 442.46e6, result, 442.46e6 * tolerance)
     }
 
     @Test
@@ -156,7 +158,9 @@ class AISC360EngineTest {
         val ho = 300.0 // mm
 
         val result = AISC360Engine.calculateLr(rts, E, Fy, J, c, Sx, ho)
-        assertTrue("Lr must be positive", result > 0)
+        // Lr > 0 and Lr > Lp hold for any positive coefficient, so they pinned nothing: 3404.52 with the coefficient
+        // the engine uses and 3055.3 with the older 1.75 both passed. The length is pinned.
+        assertEquals("Lr from the engine's own coefficient", 3404.52, result, 3404.52 * tolerance)
         assertTrue("Lr must be > Lp for same section", result > AISC360Engine.calculateLp(rts, E, Fy))
     }
 
@@ -173,10 +177,23 @@ class AISC360EngineTest {
         val MD = 100.0
 
         val cb = AISC360Engine.calculateCb(Mmax, MA, MB, MC, MD)
-        // For uniform moment: Cb = 1.25 + 0.125*(1+1+1+1) - 0.5*... = depends on formula
-        // At minimum Cb = 1.0 for doubly symmetric sections in single curvature with equal end moments
-        assertTrue("Cb must be >= 1.0", cb >= 1.0)
-        assertTrue("Cb must be <= 3.0 (conservative upper bound)", cb <= 3.0)
+        // "Cb >= 1.0 and Cb <= 3.0" could not fail: the engine coerces into [1.0, 2.5], so a formula that dropped
+        // the 3MA + 4MB + 3MC terms and returned 5.0 was clamped to 2.5 and passed. The value is pinned.
+        // Uniform moment: 12.5*100 / (2.5*100 + 3*100 + 4*100 + 3*100) = 1250 / 1250 = 1.0
+        assertEquals("Cb for uniform moment", 1.0, cb, 1e-9)
+    }
+
+    @Test
+    fun testLTB_CbFactor_ClampedAtUpperBound() {
+        // Reverse curvature at the ends: MA, MB and MC are zero, so the unclamped formula gives
+        // 12.5*100 / (2.5*100) = 5.0 and the engine's coerceIn brings it to 2.5. This exercises the clamp itself;
+        // the uniform case above sits on the lower bound and cannot tell a clamp from a coincidence.
+        val cb = AISC360Engine.calculateCb(100.0, 0.0, 0.0, 0.0, 0.0)
+        assertEquals("Cb clamped to the AISC upper bound", 2.5, cb, 1e-9)
+
+        // A case strictly inside the range, so the clamp cannot be what passes the test.
+        val mixed = AISC360Engine.calculateCb(100.0, 75.0, 50.0, 25.0, 0.0)
+        assertEquals("Cb inside the range", 1250.0 / 750.0, mixed, 1e-9)
     }
 
     // =========================================================================
