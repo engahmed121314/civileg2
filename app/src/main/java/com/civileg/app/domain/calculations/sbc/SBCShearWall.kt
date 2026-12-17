@@ -676,6 +676,12 @@ class SBCShearWall : ShearWallDesign {
      * @return Pair<Mn_kN_m, Pn_kN> (nominal, before φ)
      */
     override fun calculateFlexuralStrength(input: ShearWallInput): Pair<Double, Double> {
+        val s = sbcFlexuralState(input)
+        return Pair(s.mn, s.pn)
+    }
+
+    /** Nominal Mn and Pn with the section's own phi, in the shape the ACI engine reports. */
+    internal fun sbcFlexuralState(input: ShearWallInput): SbcFlexuralState {
         // ── InputGuard (ADR-010) — SBC 304 ──
         InputGuard.notNull("input", input)
         InputGuard.positive("input.fcu", input.fcu)
@@ -698,22 +704,35 @@ class SBCShearWall : ShearWallDesign {
         val fsDesign = fy
         val Ag = Lw * bw
 
-        // Iterative neutral axis solution
+        // phi and the section are solved together, as the ACI engine's state does: Table 21.2.2 sets phi by the net
+        // tensile strain the section reaches, phi sets the steel the design moment asks for, and the steel sets the
+        // strain. The section is not clamped into the tension-controlled band - the clamp that stood here rewrote
+        // the neutral axis to c <= 0.3 d, which sized the steel from a lever arm the section does not have.
+        val beta1 = calculateBeta1(0.8 * fcu)
+
+        fun aFor(asArea: Double): Double =
+            if (bw > 0 && fcDesign > 0) (asArea * fsDesign + PuN) / (fcDesign * bw) else 0.0
+
+        fun asFor(phi: Double, a: Double): Double {
+            val lever = d - a / 2.0
+            if (lever <= 0.0) return Double.NaN
+            return max(0.0, (MuNmm / phi - PuN * (d - Lw / 2.0)) / (fsDesign * lever))
+        }
+
         var a = 50.0
-        for (iteration in 1..60) {
-            val leverArm = d - a / 2.0
-            if (leverArm <= 0) break
-            val AsTension = max(0.0, (MuNmm - PuN * (d - Lw / 2.0)) / (fsDesign * leverArm))
-            a = if (bw > 0 && fcDesign > 0) {
-                (AsTension * fsDesign + PuN) / (fcDesign * bw)
-            } else a
-            val beta1 = calculateBeta1(0.8 * fcu)
-            a = (a / beta1).coerceAtMost(0.3 * d) * beta1
+        var phi = 0.9
+        repeat(200) {
+            val asTrial = asFor(phi, a)
+            if (!asTrial.isNaN()) {
+                a = 0.5 * (a + aFor(asTrial))
+                val cTrial = a / beta1.coerceAtLeast(0.01)
+                phi = sbcPhi(0.003 * (d - cTrial) / cTrial, fsDesign)
+            }
         }
 
         val leverArm = d - a / 2.0
         val AsRequired = if (leverArm > 0) {
-            max(0.0, (MuNmm - PuN * (d - Lw / 2.0)) / (fsDesign * leverArm))
+            max(0.0, (MuNmm / phi - PuN * (d - Lw / 2.0)) / (fsDesign * leverArm))
         } else 0.0
 
         val distAsPerMeter = RHO_V_MIN * bw * 1000.0
@@ -741,8 +760,13 @@ class SBCShearWall : ShearWallDesign {
         var compCount = max(2, tenCount / 3)
         val AsCompProvided = compCount * PI * compDia * compDia / 4
 
-        // Nominal moment capacity Mn (before φ)
-        val Mn = (AsProvided * fsDesign * leverArm + PuN * (d - Lw / 2.0)) / 1e6
+        // Nominal moment capacity Mn, at the section the provided steel makes: the bars chosen above change a and c,
+        // and the strain, phi and Mn follow from them rather than from the trial lever arm.
+        val aProv = aFor(AsProvided)
+        val cProv = aProv / beta1.coerceAtLeast(0.01)
+        val epsT = 0.003 * (d - cProv) / cProv
+        val phiUsed = sbcPhi(epsT, fsDesign)
+        val Mn = (AsProvided * fsDesign * (d - aProv / 2.0) + PuN * (d - Lw / 2.0)) / 1e6
 
         // Nominal axial capacity Pn (before φ)
         // Eq 22.4.2.2: Po = 0.85.f'c.(Ag - Ast) + fy.Ast - the 0.85 belongs
@@ -751,8 +775,25 @@ class SBCShearWall : ShearWallDesign {
         val AstCapped = totalAs.coerceAtMost(Ag * 0.08)
         val Pn = (fcDesign * (Ag - AstCapped) + fsDesign * AstCapped) / 1000.0
 
-        return Pair(Mn, Pn)
+        return SbcFlexuralState(AsRequired, AsProvided, cProv, aProv, epsT, phiUsed, Mn, Pn)
     }
+
+    /**
+     * The flexural state of a wall at its design moment, in the same shape the ACI engine reports: the steel asked
+     * for, the steel provided, the section the provided steel makes, the strain there, and the phi Table 21.2.2
+     * assigns to it. Mn and Pn are nominal; the phi is the section's own, not the tension-controlled 0.90 by
+     * assumption.
+     */
+    internal class SbcFlexuralState(
+        val asReq: Double,
+        val asProv: Double,
+        val c: Double,
+        val a: Double,
+        val epsT: Double,
+        val phi: Double,
+        val mn: Double,
+        val pn: Double
+    )
 
     // ══════════════════════════════════════════════════════════════════
     // 4. BOUNDARY ELEMENT DESIGN — SBC 304 §11
