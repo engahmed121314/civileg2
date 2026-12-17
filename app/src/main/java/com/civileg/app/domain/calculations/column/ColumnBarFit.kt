@@ -108,7 +108,13 @@ object ColumnBarFit {
         val ag = if (i.circular) PI * i.widthMm * i.widthMm / 4.0 else i.widthMm * i.depthMm
         val asProv = n * a
         val rho = asProv / ag * 100.0
-        val (rMin, rMax) = ratioLimits(i.code)
+        val (rMin, rMaxCode) = ratioLimits(i.code)
+        // The maximum that applies to THIS column when the caller knows it. ECP 203-2025 gives 4, 5 or 6 per cent by
+        // column position and 8 at a lap (EcpColumnRules.maxSteelRatio), and the engine already computes that area -
+        // ColumnViewModel passes auto.maxReinforcementArea. Without this line an edge column holding 5.2 per cent was
+        // told it was above a 4 per cent maximum and its bar choice read unsafe, which is a legal design reported as a
+        // failure. maxSteelMm2 is 0 when the caller does not know the position, and the code's own limit stands.
+        val rMax = if (i.maxSteelMm2 > 0.0 && ag > 0.0) i.maxSteelMm2 / ag * 100.0 else rMaxCode
         val src = if (i.code == Code.ECP) "the design reference / ECP 203-2025" else "SBC 304-CR 2018 25.2.3"
         val notes = mutableListOf<String>()
         var countErr: String? = null
