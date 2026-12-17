@@ -15,6 +15,7 @@ import com.civileg.app.domain.calculations.sbc.SbcCh18MemberLimits
 import com.civileg.app.domain.calculations.exportWarnings
 import com.civileg.app.domain.modeler.FrameSceneView
 import com.civileg.app.domain.modeler.ModelerLayerVisibility
+import com.civileg.app.domain.modeler.TransverseBeamLoadTransfer
 import com.civileg.app.viewmodel.DiagramType
 import com.itextpdf.io.font.PdfEncodings
 import com.itextpdf.kernel.font.PdfFont
@@ -28,6 +29,7 @@ import com.itextpdf.layout.element.*
 import com.itextpdf.layout.properties.*
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.util.Locale
 import kotlin.math.*
 
 /**
@@ -87,7 +89,8 @@ object FrameAnalysisPdfExporter {
         result: FrameAnalysisResult?,
         slabs: List<SlabPanel> = emptyList(),
         sceneView: FrameSceneView? = null,
-        concreteResults: List<ConcreteMemberDesignResult> = emptyList()
+        concreteResults: List<ConcreteMemberDesignResult> = emptyList(),
+        secondaryBeams: List<TransverseSecondaryBeam> = emptyList()
     ): File {
         val file = File(context.getExternalFilesDir(null) ?: context.cacheDir, "FrameAnalysis_${System.currentTimeMillis()}.pdf")
         try {
@@ -114,9 +117,16 @@ object FrameAnalysisPdfExporter {
             .setFontSize(11f).setTextAlignment(TextAlignment.CENTER)
             .setMarginBottom(15f))
 
+        val secondaryTransfers = secondaryBeams.map { beam ->
+            beam to TransverseBeamLoadTransfer.resolve(beam, nodes, members, settings.designCode)
+        }
+        val secondaryDrawingLoads = secondaryTransfers.mapNotNull { (_, transfer) ->
+            (transfer as? TransverseBeamLoadTransfer.Result.Resolved)?.drawingLoad
+        }
+
         // Frame drawing as bitmap
         val bitmap = generateFrameBitmap(
-            nodes, members, memberLoads, nodalLoads, slabs, result, DiagramType.BMD, sceneView
+            nodes, members, memberLoads + secondaryDrawingLoads, nodalLoads, slabs, result, DiagramType.BMD, sceneView
         )
         if (bitmap != null) {
             val imgData = com.itextpdf.io.image.ImageDataFactory.create(bitmap.toByteArray(Bitmap.CompressFormat.PNG, 100))
@@ -172,6 +182,33 @@ object FrameAnalysisPdfExporter {
             memTable.addCell(Cell().add(Paragraph(releases).setFontSize(7f)))
         }
         document.add(memTable)
+
+        if (secondaryTransfers.isNotEmpty()) {
+            document.add(Paragraph("Transverse secondary beams").setBold().setFontSize(14f).setMarginTop(15f))
+            document.add(Paragraph("Unfactored gravity transfer only: R = w x bay spacing. The drawing shows DL + LL; the solver applies the two cases separately. The secondary beam and its connection are not designed here.").setFontSize(8f))
+            fun num(value: Double?) = value?.let { String.format(Locale.ROOT, "%.3f", it) } ?: "not stated"
+            for ((beam, transfer) in secondaryTransfers) {
+                document.add(Paragraph("Secondary beam ${beam.id}: receiver M${beam.memberId}, " +
+                    "${num(beam.positionM)} m from I, bay ${num(beam.baySpacingM)} m, slab width per side ${num(beam.slabWidthM)} m, " +
+                    "net section ${num(beam.widthMm)} x ${num(beam.netDepthMm)} mm").setFontSize(8f).setBold())
+                when (transfer) {
+                    is TransverseBeamLoadTransfer.Result.Rejected ->
+                        document.add(Paragraph("Not assessed: transfer refused (${transfer.issue.name}).").setFontSize(8f))
+                    is TransverseBeamLoadTransfer.Result.Resolved -> {
+                        val sides = if (beam.slabSides == SecondarySlabSides.Edge) "edge, one side" else "interior, two sides"
+                        val distribution = if (transfer.coefficients == null) "one-way" else "two-way (ECP)"
+                        document.add(Paragraph("$distribution; $sides. Slab DL ${num(beam.deadSlabKNm2)} and LL ${num(beam.liveSlabKNm2)} kN/m2; " +
+                            "beam self-weight ${num(transfer.selfWeightKNm)} kN/m. " +
+                            "Downward reaction: DL ${num(transfer.deadReactionKN)} kN, LL ${num(transfer.liveReactionKN)} kN.").setFontSize(8f))
+                        transfer.coefficients?.let {
+                            document.add(Paragraph("${TransverseBeamLoadTransfer.ECP_SOURCE}: alpha ${num(it.alpha)}, beta ${num(it.beta)}. " +
+                                "Bending-equivalent load: DL ${num(transfer.deadBendingKNm)}, LL ${num(transfer.liveBendingKNm)} kN/m. " +
+                                "Only the beta reaction is transferred to the frame.").setFontSize(8f))
+                        }
+                    }
+                }
+            }
+        }
 
         // === Slab Panels Table ===
         if (slabs.isNotEmpty()) {
@@ -813,8 +850,11 @@ object FrameAnalysisPdfExporter {
                     val t = (load.position / max(member.getLength(nodes), 1e-9)).toFloat().coerceIn(0f, 1f)
                     val px = x1 + dx * t
                     val py = y1 + dy * t
-                    canvas.drawLine(px - nx * 28f, py - ny * 28f, px, py, loadPaint)
-                    canvas.drawText("P=${fmt(load.value)}", px + 5f, py - 8f, loadPaint)
+                    val direction = if (load.value >= 0.0) 1f else -1f
+                    canvas.drawLine(px - nx * 28f * direction, py - ny * 28f * direction, px, py, loadPaint)
+                    val label = if (load.loadCase == TransverseBeamLoadTransfer.DRAWING_LOAD_CASE) "R(DL+LL)=${fmt(abs(load.value))} kN"
+                        else "P=${fmt(load.value)}"
+                    canvas.drawText(label, px + 5f, py - 8f, loadPaint)
                 }
                 MemberLoadType.Moment -> {
                     val px = (x1 + x2) / 2f

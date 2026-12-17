@@ -266,6 +266,23 @@ class FrameDxfBuilderTest {
         assertFalse(dxf, Regex("[\u0600-\u06FF]").containsMatchIn(dxf))
     }
 
+    @Test
+    fun secondaryBeamHasAServiceReactionLabelAndDownwardArrowAtItsConnection() {
+        // M3 runs right-to-left at y=3 m; 3 m from I is x=1 m. Negative local point load is downward here.
+        val load = MemberLoad(3, MemberLoadType.PointLoad, -105.0, 3.0, TransverseBeamLoadTransfer.DRAWING_LOAD_CASE)
+        val dxf = FrameDxfBuilder.build(squareNodes, squareMembers, emptyList(), listOf(load), emptyList())
+        assertTrue(dxf.contains("R(DL+LL)=105.00 kN"))
+        val tags = tags(dxf)
+        val lines = tags.indices.filter { tags[it] == (0 to "LINE") }.map { i ->
+            tags.drop(i + 1).takeWhile { it.first != 0 }.toMap()
+        }
+        val shaft = lines.single {
+            it[8]?.startsWith("LOAD_SECONDARY_") == true && it[10]?.toDouble() == 1000.0 && it[11]?.toDouble() == 1000.0
+        }
+        assertEquals(3000.0, shaft.getValue(21).toDouble(), 0.0)
+        assertTrue(shaft.getValue(20).toDouble() > shaft.getValue(21).toDouble())
+    }
+
     private fun tags(dxf: String): List<Pair<Int, String>> {
         val lines = dxf.trimEnd('\n').split('\n')
         assertEquals("DXF group codes must pair with a value", 0, lines.size % 2)

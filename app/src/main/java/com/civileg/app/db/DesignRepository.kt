@@ -604,7 +604,8 @@ class DesignRepository @Inject constructor(
         isSafe: Boolean,
         utilizationRatio: Double,
         verdict: String,
-        id: Long = 0L
+        id: Long = 0L,
+        secondaryBeams: List<com.civileg.app.domain.entities.TransverseSecondaryBeam> = emptyList()
     ): SavedRows {
         val inputData = JSONObject().apply {
             put("schemaVersion", 2)
@@ -613,6 +614,7 @@ class DesignRepository @Inject constructor(
             put("nodalLoads", gson.toJson(nodalLoads))
             put("memberLoads", gson.toJson(memberLoads))
             put("slabs", gson.toJson(slabs))
+            if (secondaryBeams.isNotEmpty()) put("secondaryBeams", org.json.JSONArray(gson.toJson(secondaryBeams)))
             put("dimensions", gson.toJson(dimensions))
             put("steelFy", steelFy)
             put("verdict", verdict)

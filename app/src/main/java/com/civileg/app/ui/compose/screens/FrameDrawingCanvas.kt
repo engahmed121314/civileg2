@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.civileg.app.R
+import com.civileg.app.domain.modeler.TransverseBeamLoadTransfer
 import com.civileg.app.domain.calculations.SteelFrameDesign
 import com.civileg.app.domain.frameview.DiagramLabels
 import com.civileg.app.domain.frameview.FrameResultViews
@@ -1307,17 +1308,20 @@ private fun DrawScope.drawMemberLoadArrows(
         val ny = dx / L
         val arrowLen = 35f
 
-        val tipX = baseX + nx * arrowLen
-        val tipY = baseY + ny * arrowLen
+        val sign = if (mLoad.value >= 0.0) 1f else -1f
+        val tipX = baseX + nx * arrowLen * sign
+        val tipY = baseY + ny * arrowLen * sign
 
         drawLine(Color(0xFFD32F2F), Offset(baseX, baseY), Offset(tipX, tipY), strokeWidth = 2f)
-        val angle = atan2(ny, nx)
+        val angle = atan2(ny * sign, nx * sign)
         drawLine(Color(0xFFD32F2F), Offset(tipX, tipY), Offset(tipX - 6f * cos(angle - 0.5f), tipY - 6f * sin(angle - 0.5f)), strokeWidth = 2f)
         drawLine(Color(0xFFD32F2F), Offset(tipX, tipY), Offset(tipX - 6f * cos(angle + 0.5f), tipY - 6f * sin(angle + 0.5f)), strokeWidth = 2f)
 
         drawText(
             textMeasurer = textMeasurer,
-            text = context.getString(R.string.frame_point_load_format, mLoad.value),
+            text = if (mLoad.loadCase == TransverseBeamLoadTransfer.DRAWING_LOAD_CASE)
+                context.getString(R.string.frame_secondary_arrow, kotlin.math.abs(mLoad.value))
+            else context.getString(R.string.frame_point_load_format, mLoad.value),
             topLeft = Offset(tipX - 12, tipY + 4),
             style = TextStyle(color = Color(0xFFD32F2F), fontSize = 10.sp, fontWeight = FontWeight.Bold)
         )

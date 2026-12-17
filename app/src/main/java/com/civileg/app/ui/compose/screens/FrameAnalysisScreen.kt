@@ -252,7 +252,7 @@ fun FrameAnalysisScreen(
                                         val file = FrameAnalysisPdfExporter.generateFrameAnalysisPdf(
                                             context, inputs.nodes, inputs.members, inputs.nodalLoads,
                                             inputs.memberLoads, inputs.settings, inputs.result,
-                                            inputs.slabs, inputs.sceneView, concreteResults
+                                            inputs.slabs, inputs.sceneView, concreteResults, inputs.secondaryBeams
                                         )
                                         withContext(Dispatchers.Main) {
                                             val uri = androidx.core.content.FileProvider.getUriForFile(
@@ -1532,7 +1532,7 @@ internal fun LoadsTab(
 ) {
     var showNodalDialog by remember { mutableStateOf(false) }
     var showMemberDialog by remember { mutableStateOf(false) }
-    var loadTabIndex by remember { mutableIntStateOf(0) }
+    var loadTabIndex by rememberSaveable { mutableIntStateOf(0) }
 
     // Nodal load dialog state
     var nlNodeId by remember { mutableStateOf("") }
@@ -1549,16 +1549,22 @@ internal fun LoadsTab(
     var mlPosition by remember { mutableStateOf("0") }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        // Tab for Nodal vs Member loads
+        // Direct loads and derived transverse secondary beam loads are different model objects.
         TabRow(
             selectedTabIndex = loadTabIndex,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
         ) {
             Tab(selected = loadTabIndex == 0, onClick = { loadTabIndex = 0 }, text = { AppText(stringResource(R.string.frame_nodal_loads_tab)) })
             Tab(selected = loadTabIndex == 1, onClick = { loadTabIndex = 1 }, text = { AppText(stringResource(R.string.frame_member_loads_tab)) })
+            Tab(
+                selected = loadTabIndex == 2, onClick = { loadTabIndex = 2 },
+                text = { AppText(stringResource(R.string.frame_secondary_tab), textAlign = TextAlign.Center) }
+            )
         }
 
-        if (loadTabIndex == 0) {
+        if (loadTabIndex == 2) {
+            SecondaryBeamList(nodes, members, viewModel)
+        } else if (loadTabIndex == 0) {
             // Nodal loads
             Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                 AppText(stringResource(R.string.frame_nodal_loads), fontWeight = FontWeight.Bold)
