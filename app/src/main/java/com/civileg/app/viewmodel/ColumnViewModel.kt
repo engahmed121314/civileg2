@@ -52,6 +52,12 @@ data class ColumnUiState(
     val bracing: String = "",
     val endCondition: String = "",
     /**
+     * Out-of-plane effective length, mm, as the user entered it. Blank is not missing: nothing declared in that
+     * direction means the member's own length, which is what it physically has with nothing bracing it there, and the
+     * engine says so on the row. Kept as text so a half-typed number does not become a zero.
+     */
+    val heOutOfPlane: String = "",
+    /**
      * ECP cover inputs: the exposure class of the tension surface (1 to 4, Table 4-11) and the durability row
      * (Tables 2-21 to 2-23). Blank means the page has not been told, and the engine keeps its constant 40 mm for
      * ECP, which is what the page did before the cover rule existed.
@@ -109,7 +115,7 @@ data class ColumnUiState(
      */
     val inputKey: List<Any?> get() = listOf(
         width, depth, height, fcu, fy, deadLoad, liveLoad, mxD, mxL, myD, myL,
-        isSeismic, bracing, endCondition, ecpExposureClass, ecpDurabilityRow,
+        isSeismic, bracing, endCondition, heOutOfPlane, ecpExposureClass, ecpDurabilityRow,
         inclinationDeg, leanAgainstH, horizontalKn, isCircular, connectedSlab, hasCap,
         designCode, loadCombination
     )
@@ -267,6 +273,12 @@ class ColumnViewModel @Inject constructor(
         calculate()
     }
 
+    /** Out-of-plane effective length as typed. Blank leaves the engine's own value, the member's length. */
+    fun updateHeOutOfPlane(text: String) {
+        _uiState.update { it.copy(heOutOfPlane = text) }
+        calculate()
+    }
+
     // The slenderness row is the ENGINE's verdict, not the page's: designColumn takes the bracing condition and the two
     // end ratios and sets slendernessAssessed, the missing keys and the band itself. The page no longer re-stamps a
     // result, so the row the engineer reads and the numbers behind it cannot disagree. See the designColumn calls below:
@@ -415,6 +427,7 @@ class ColumnViewModel @Inject constructor(
                     hasCap = state.hasCap, clearHeight = h * 1000.0, preferredDiameter = dia,
                     autoOptimize = true, manualNumBars = null, autoIncludeSelfWeight = true, isSeismic = state.isSeismic,
                     bracing = slendernessBracing, alpha1 = slendernessAlphas?.first, alpha2 = slendernessAlphas?.second,
+                    heOutOfPlaneMm = state.heOutOfPlane.trim().toDoubleOrNull()?.takeIf { it > 0.0 },
                     inclinationDeg = inclinationDegVal, leanAgainstH = state.leanAgainstH, horizontalKn = horizontalKnVal,
                     ecpCover = ecpCoverInputs
                 )
@@ -480,6 +493,7 @@ class ColumnViewModel @Inject constructor(
                     hasCap = state.hasCap, clearHeight = h * 1000.0, preferredDiameter = useDia,
                     autoOptimize = false, manualNumBars = useBars, autoIncludeSelfWeight = true, isSeismic = state.isSeismic,
                     bracing = slendernessBracing, alpha1 = slendernessAlphas?.first, alpha2 = slendernessAlphas?.second,
+                    heOutOfPlaneMm = state.heOutOfPlane.trim().toDoubleOrNull()?.takeIf { it > 0.0 },
                     inclinationDeg = inclinationDegVal, leanAgainstH = state.leanAgainstH, horizontalKn = horizontalKnVal,
                     ecpCover = ecpCoverInputs
                 )
@@ -762,10 +776,28 @@ class ColumnViewModel @Inject constructor(
                     // A refused slenderness prints no lambda: a zero here reads as a computed value, and "(checked as
                     // braced)" claims a basis the engine does not use. The row names the missing input instead, the same
                     // way the slenderness row on the page does.
-                    "Slenderness Ratio" to (res.slenderness?.let { String.format("%.1f", it) }
-                        ?: ("not computed: " + slendernessMissingWords(res).ifBlank {
-                            "the section and the clear height do not form a slenderness ratio"
-                        })),
+                    // The ratio with the axis it belongs to. One number alone cannot tell a reader whether the column is
+                    // slender in the direction it was drawn in or in the one it was not, and the two directions have
+                    // different effective lengths whenever anything braces the member in one of them.
+                    "Slenderness Ratio" to (res.slenderness?.let { lam ->
+                        val x = res.slendernessAboutX
+                        val y = res.slendernessAboutY
+                        if (x == null || y == null) String.format("%.1f", lam)
+                        else "lambda about X (in plane) = " + String.format("%.1f", x) +
+                            ", about Y (out of plane) = " + String.format("%.1f", y) +
+                            ". Governing: " + when (res.slendernessGoverningAxis) {
+                                "X" -> "X, the in-plane axis"
+                                "Y" -> "Y, the out-of-plane axis"
+                                "BOTH" -> "both axes (equal)"
+                                else -> "not named"
+                            } + "."
+                    } ?: ("not computed: " + slendernessMissingWords(res).ifBlank {
+                        "the section and the clear height do not form a slenderness ratio"
+                    })),
+                    "Out-of-plane effective length" to (res.slendernessOutOfPlaneHeMm?.let { he ->
+                        String.format("%.0f", he) + " mm - " + if (res.slendernessOutOfPlaneHeDeclared) "as entered"
+                        else "nothing braces the member in that direction, so the length it has there is its own length"
+                    } ?: "not computed"),
                     // Both rows are removed below when no ratio was formed. A class word or a Yes/No beside "not
                     // computed" is a verdict on a check that never ran, which is what this table used to print.
                     "Slenderness Class" to (bandWord ?: ""),
