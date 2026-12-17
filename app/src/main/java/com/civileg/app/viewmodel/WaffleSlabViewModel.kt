@@ -68,7 +68,14 @@ class WaffleSlabViewModel @Inject constructor(
         designCode: String = "ECP",
         supportCase: WaffleSlabDesign.SupportCase = WaffleSlabDesign.SupportCase.UNSPECIFIED,
         spanBasis: WaffleSlabDesign.SpanBasis = WaffleSlabDesign.SpanBasis.CENTRE_TO_CENTRE,
-        supportWidthMm: Double = 0.0
+        supportWidthMm: Double = 0.0,
+        // The SBC page has no panel analysis behind it, so the rib demand and the adopted section are entered.
+        // Null means the engineer left the field empty: the page then stays unassessed and names what it needs,
+        // rather than the engine inventing a moment or defaulting one to zero.
+        demandMomentKnMPerM: Double? = null,
+        demandEffectiveDepthMm: Double? = null,
+        demandSteelAreaMm2PerRib: Double? = null,
+        demandShearKnPerM: Double? = null
     ) {
         clearResult()
         viewModelScope.launch {
@@ -87,6 +94,12 @@ class WaffleSlabViewModel @Inject constructor(
                 InputGuard.nonNegative("deadLoad", deadLoad)
                 InputGuard.positive("clearCover", clearCover)
                 InputGuard.nonNegative("supportWidthMm", supportWidthMm)
+                // An entered demand is a value the engineer wrote, so it is held to the same rule as any other
+                // entered positive quantity; a blank field stays null and is never turned into a number here.
+                demandMomentKnMPerM?.let { InputGuard.positive("factored positive moment kN.m/m", it) }
+                demandEffectiveDepthMm?.let { InputGuard.positive("adopted effective depth d mm", it) }
+                demandSteelAreaMm2PerRib?.let { InputGuard.positive("adopted steel area As mm2 per rib", it) }
+                demandShearKnPerM?.let { InputGuard.positive("factored shear Vu kN per m", it) }
 
                 val code = runCatching { DesignCode.valueOf(designCode) }.getOrDefault(DesignCodeStore.current())
                 val input = WaffleSlabDesign.WaffleSlabInput(
@@ -106,7 +119,11 @@ class WaffleSlabViewModel @Inject constructor(
                     spanBasis = spanBasis,
                     supportWidthMm = supportWidthMm,
                     designCode = code,
-                    supportCase = supportCase
+                    supportCase = supportCase,
+                    analysisMomentKnMPerM = demandMomentKnMPerM,
+                    adoptedEffectiveDepthMm = demandEffectiveDepthMm,
+                    adoptedSteelAreaMm2PerRib = demandSteelAreaMm2PerRib,
+                    analysisShearKnPerM = demandShearKnPerM
                 )
                 lastInput = input
 
@@ -175,6 +192,11 @@ class WaffleSlabViewModel @Inject constructor(
                     // The rib span drives every moment and shear on the page, so the basis is printed with the inputs.
                     "Span basis" to if (input.spanBasis == WaffleSlabDesign.SpanBasis.CENTRE_TO_CENTRE) "centre-to-centre, as entered" else "clear, effective span per ECP 203-2025 6-2-1-1-1(a)",
                     "Support width each side" to "${input.supportWidthMm} mm"
+                ) + listOfNotNull(
+                    input.analysisMomentKnMPerM?.let { "Factored positive moment from analysis, entered not derived" to "$it kN.m/m" },
+                    input.adoptedEffectiveDepthMm?.let { "Adopted effective depth d" to "$it mm" },
+                    input.adoptedSteelAreaMm2PerRib?.let { "Adopted tensile steel As" to "$it mm2 per rib" },
+                    input.analysisShearKnPerM?.let { "Factored shear Vu at the same section, entered" to "$it kN/m of width" }
                 )
 
                 val resultsMap = mutableMapOf("Status" to res.verdict)

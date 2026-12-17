@@ -74,13 +74,19 @@ fun WaffleSlabScreen(
     var clearCover by remember { mutableStateOf("25") }
     var spanBasis by remember { mutableStateOf(WaffleSlabDesign.SpanBasis.CENTRE_TO_CENTRE) }
     var supportWidth by remember { mutableStateOf("") }
+    // SBC rib demand and adopted section. Empty means "not entered", which keeps the page unassessed; the fields
+    // are only shown for SBC because no other engine on this page reads them.
+    var demandMoment by remember { mutableStateOf("") }
+    var demandDepth by remember { mutableStateOf("") }
+    var demandSteel by remember { mutableStateOf("") }
+    var demandShear by remember { mutableStateOf("") }
 
     val result by viewModel.result.observeAsState()
     val isLoading by viewModel.isLoading.observeAsState(false)
     val isExporting by viewModel.isExporting.observeAsState(false)
     val errorMsg by viewModel.error.observeAsState()
 
-    LaunchedEffect(lx, ly, ribSpacing, ribWidth, ribHeight, toppingThickness, fcu, fy, liveLoad, deadLoad, clearCover, designCode, supportCase, spanBasis, supportWidth) {
+    LaunchedEffect(lx, ly, ribSpacing, ribWidth, ribHeight, toppingThickness, fcu, fy, liveLoad, deadLoad, clearCover, designCode, supportCase, spanBasis, supportWidth, demandMoment, demandDepth, demandSteel, demandShear) {
         viewModel.clearResult()
     }
 
@@ -262,11 +268,76 @@ fun WaffleSlabScreen(
                     )
                 }
 
+                // ── SBC rib demand and adopted section ────────────────
+                // Shown for SBC only: the ECP and ACI engines on this page take their demand from the area load and
+                // would ignore these fields, so a field no code path reads is not put in front of the user.
+                if (designCode == DesignCode.SBC.name) {
+                    item { PremiumSectionHeader(stringResource(R.string.wfs_rib_demand), icon = Icons.Default.Edit) }
+                    item {
+                        AppTextBlock(
+                            stringResource(R.string.wfs_rib_demand_note),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    item {
+                        PremiumInputField(
+                            demandMoment,
+                            stringResource(R.string.wfs_demand_mu),
+                            { demandMoment = it },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    item {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            PremiumInputField(
+                                demandDepth, stringResource(R.string.wfs_demand_d), { demandDepth = it },
+                                modifier = Modifier.weight(1f)
+                            )
+                            PremiumInputField(
+                                demandSteel, stringResource(R.string.wfs_demand_as), { demandSteel = it },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                    item {
+                        PremiumInputField(
+                            demandShear,
+                            stringResource(R.string.wfs_demand_vu),
+                            { demandShear = it },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+
                 // ── Calculate Button ──────────────────────────────────
                 item {
                     AppButton(
                         label = stringResource(R.string.waffle_slab_design_button),
                         onClick = {
+                            // Parsed before the calculation starts so a bad entry is named in the field's own words
+                            // and nothing runs on a half-read form. A blank field is null, not zero.
+                            val entered = runCatching {
+                                listOf(
+                                    demandMoment to "the factored positive moment kN.m/m",
+                                    demandDepth to "the adopted effective depth d mm",
+                                    demandSteel to "the adopted steel area As mm2 per rib",
+                                    demandShear to "the factored shear Vu kN per m of width"
+                                ).map { (text, name) -> if (text.isBlank()) null else text.num(name) }
+                            }
+                            val parsed = entered.getOrNull()
+                            if (parsed == null) {
+                                scope.launch {
+                                    snackbarHostState.showSnackbar(
+                                        entered.exceptionOrNull()?.message ?: "Invalid number",
+                                        duration = SnackbarDuration.Long
+                                    )
+                                }
+                                return@AppButton
+                            }
                             viewModel.clearResult()
                             viewModel.calculateWaffleSlab(
                                 lx = lx.toDoubleOrNull() ?: Double.NaN,
@@ -285,7 +356,11 @@ fun WaffleSlabScreen(
                                 designCode = designCode,
                                 supportCase = supportCase,
                                 spanBasis = spanBasis,
-                                supportWidthMm = supportWidth.toDoubleOrNull() ?: 0.0
+                                supportWidthMm = supportWidth.toDoubleOrNull() ?: 0.0,
+                                demandMomentKnMPerM = parsed[0],
+                                demandEffectiveDepthMm = parsed[1],
+                                demandSteelAreaMm2PerRib = parsed[2],
+                                demandShearKnPerM = parsed[3]
                             )
                         },
                         modifier = Modifier.fillMaxWidth().height(52.dp),
