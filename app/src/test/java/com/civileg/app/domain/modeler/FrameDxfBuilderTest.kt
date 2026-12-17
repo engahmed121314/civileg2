@@ -241,6 +241,31 @@ class FrameDxfBuilderTest {
         assertTrue(dxf.endsWith("0\nEOF\n"))
     }
 
+    /**
+     * A member is labelled by its type and id on the drawing, never by the name the engineer typed. A name typed
+     * in Arabic has no glyph on the sheet, and a machine transliteration of a name is a guess printed on a drawing;
+     * the typed name stays on the screen and in the report, where it is read whole.
+     */
+    @Test
+    fun aMemberIsLabelledByTypeAndIdAndNeverByTheTypedName() {
+        val typed = listOf(
+            FrameMember(1, 1, 2, name = "كمرة السطح"),
+            FrameMember(2, 2, 3, name = "B2"),
+            FrameMember(3, 3, 4, name = "")
+        )
+        val dxf = FrameDxfBuilder.build(squareNodes, typed, emptyList(), emptyList(), emptyList())
+
+        // Every member label is present, in the type-and-id form the report's "#" column agrees with.
+        assertTrue(dxf.contains("BEAM #1"))
+        assertTrue(dxf.contains("BEAM #2"))
+        assertTrue(dxf.contains("BEAM #3"))
+        // Neither the typed Arabic name nor the typed Latin name reaches the sheet.
+        assertFalse("the typed Arabic name must not be drawn", dxf.contains("كمرة"))
+        assertFalse("a typed name must not be drawn at all", dxf.contains("\nB2\n"))
+        // And no label on the sheet carries Arabic script.
+        assertFalse(dxf, Regex("[\u0600-\u06FF]").containsMatchIn(dxf))
+    }
+
     private fun tags(dxf: String): List<Pair<Int, String>> {
         val lines = dxf.trimEnd('\n').split('\n')
         assertEquals("DXF group codes must pair with a value", 0, lines.size % 2)
