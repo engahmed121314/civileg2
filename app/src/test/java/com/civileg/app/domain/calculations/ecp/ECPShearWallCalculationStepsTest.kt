@@ -3,6 +3,8 @@ package com.civileg.app.domain.calculations.ecp
 import com.civileg.app.domain.ShearWallInput
 import com.civileg.app.domain.ShearWallResult
 import com.civileg.app.domain.WallType
+import com.civileg.app.domain.calculations.aci.ACIShearWall
+import com.civileg.app.domain.calculations.sbc.SBCShearWall
 import com.civileg.app.domain.entities.CalculationStep
 import com.civileg.app.domain.entities.StepStatus
 import org.junit.Assert.assertEquals
@@ -191,5 +193,20 @@ class ECPShearWallCalculationStepsTest {
             hasStepTitled(res, "Step 5: Wall shear, critical zone"))
         assertFalse("no shear step under another title either",
             res.calculationSteps.any { it.title.contains("shear", ignoreCase = true) })
+    }
+
+    @Test
+    fun theCodesWhoseEngineBuildsNoStepsAreTheOnesThePageSaysSoOn() {
+        // The page offers three codes and CalculationFactory.getShearWallDesign (CalculationFactory.kt:214) hands
+        // each its own engine. Only the ECP engine builds a trace, so on the other two the card is not absent: the
+        // page prints its notice where the steps would be, because an absent card reads as "nothing to show".
+        // This test pins the state that notice stands for. Building either engine's steps turns it red, and the
+        // notice goes with it.
+        val aci = ACIShearWall().designWall(ductileWall())
+        val sbc = SBCShearWall().designWall(ductileWall())
+        assertTrue("ACI builds no steps yet: ${aci.calculationSteps.map { it.title }}",
+            aci.calculationSteps.isEmpty())
+        assertTrue("SBC builds no steps yet: ${sbc.calculationSteps.map { it.title }}",
+            sbc.calculationSteps.isEmpty())
     }
 }

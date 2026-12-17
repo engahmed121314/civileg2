@@ -923,6 +923,7 @@
     <string name="sw_limit">Limit</string>
     <string name="sw_quantities_story">Quantities (Per Story)</string>
     <string name="sw_calc_steps_title">Shear Wall Calculation Steps</string>
+    <string name="sw_calc_steps_not_built">Calculation steps are not built for this design code yet. Switch to ECP to see the trace.</string>
     <string name="sw_wall_drawing">Wall Drawing</string>
     <string name="sw_export_pdf">Export PDF</string>
 

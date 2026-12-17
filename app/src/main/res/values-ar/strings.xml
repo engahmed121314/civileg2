@@ -920,6 +920,7 @@
     <string name="sw_limit">الحد</string>
     <string name="sw_quantities_story">كميات الدور الواحد</string>
     <string name="sw_calc_steps_title">خطوات حساب حوائط القص</string>
+    <string name="sw_calc_steps_not_built">خطوات الحساب غير مبنية لكود التصميم هذا بعد. اختر ‎ECP‎ لعرض الخطوات.</string>
     <string name="sw_wall_drawing">رسم الحائط</string>
     <string name="sw_export_pdf">تصدير تقرير PDF</string>
 
