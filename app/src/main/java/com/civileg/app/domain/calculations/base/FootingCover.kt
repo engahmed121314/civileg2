@@ -26,16 +26,20 @@ object FootingCover {
 
     /**
      * Table 4-13 for ordinary elements (all elements other than walls and solid slabs), mm.
-     * Exposure class 1: 20 at fcu > 25 and 25 at fcu <= 25. Class 2: 25 and 30. Class 3: 30 and 35.
-     * The table is a function of exposure class alone, and the code does not assign a footing a class:
-     * the class is the user's judgment, which is why it is an input and not a default here.
+     * The table carries four exposure classes of the tension surface, numbered first to fourth:
+     * class 1 is 20 at fcu > 25 and 25 at fcu <= 25, class 2 is 25 and 30, class 3 is 30 and 35,
+     * and class 4 is 40 and 45. The table is a function of the class and fcu alone, and the code does
+     * not assign a footing a class: the class is the user's judgment, which is why it is an input and
+     * not a default here.
      */
     fun tableMm(exposureClass: Int, fcuMpa: Double): Double = when (exposureClass) {
         1 -> if (fcuMpa > 25.0) 20.0 else 25.0
         2 -> if (fcuMpa > 25.0) 25.0 else 30.0
         3 -> if (fcuMpa > 25.0) 30.0 else 35.0
+        4 -> if (fcuMpa > 25.0) 40.0 else 45.0
         else -> throw IllegalArgumentException(
-            "Exposure class must be 1, 2 or 3: the printed table has three classes and the app does not interpolate a fourth."
+            "Exposure class must be 1 to 4: Table 4-13 carries four classes of the tension surface, " +
+                "and the app does not interpolate a fifth."
         )
     }
 
