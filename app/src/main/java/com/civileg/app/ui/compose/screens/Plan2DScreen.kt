@@ -230,6 +230,8 @@ fun Plan2DScreen(
                     table?.footingSizes.orEmpty(),
                     table?.elements.orEmpty().filter { !it.designConfirmed }.map { it.mark }.toSet(),
                     risks = table?.let { riskMarksOf(state, it) }.orEmpty(),
+                    // The ratio the table prints, handed to the drawing so the two cannot disagree.
+                    utilizations = table?.elements?.associate { it.mark to it.utilization }.orEmpty(),
                     refusals = table?.elements.orEmpty().mapNotNull { r ->
                         r.refusal?.let { r.mark to it }
                     }.toMap()
@@ -856,6 +858,18 @@ private fun PlanCanvas(
                             text(e.pageLabel, centre.x - w / 2f, centre.y - h / 2f - 3f, dimPx, labelArgb, android.graphics.Paint.Align.LEFT)
                         } else {
                             text(e.pageLabel, centre.x - w / 2f + 3f, centre.y + h / 2f - 3f, dimPx, labelArgb, android.graphics.Paint.Align.LEFT)
+                        }
+                        // The ratio, under the mark: the number the table prints for this element, drawn where the
+                        // element is. In the flag colour when the element is flagged low-safety, so the mark and the
+                        // number that caused it read as one thing. An element with no ratio draws nothing - the
+                        // drawing never forms a ratio of its own.
+                        e.ratioText?.let { ratio ->
+                            val ratioArgb = if (e.risks.contains(PlanElementReport.Risk.LOW_SAFETY)) failedColor.toArgb() else labelArgb
+                            if (e.kind == PlanElementKind.COLUMN) {
+                                text(ratio, centre.x - w / 2f, centre.y + h / 2f + dimPx + 2f, dimPx, ratioArgb, android.graphics.Paint.Align.LEFT)
+                            } else {
+                                text(ratio, centre.x - w / 2f + 3f, centre.y + h / 2f - 3f - dimPx, dimPx, ratioArgb, android.graphics.Paint.Align.LEFT)
+                            }
                         }
                     }
                 }
