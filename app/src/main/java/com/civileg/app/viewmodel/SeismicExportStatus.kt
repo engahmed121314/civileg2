@@ -35,8 +35,8 @@ internal object SeismicExportStatus {
             )
         ) else emptyList()
 
-    /** SBC 301-CR-2018 Table 12-1, "Structural system limitations including structural height hn (m)" columns B..F. */
-    const val SBC_TABLE_12_1 = "SBC 301-CR-2018 Table 12-1 (height limits by SDC, printed; section 12.2.1)"
+    /** SBC 301-CR Table 12-1, "Structural system limitations including structural height hn (m)" columns B..F. */
+    const val SBC_TABLE_12_1 = "SBC 301-CR Table 12-1 (height limits by SDC, printed; section 12.2.1)"
 
     /** Required checks (interstorey drift, P-delta, member design) are absent: always pending. */
     @Suppress("UNUSED_PARAMETER")
