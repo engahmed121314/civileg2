@@ -66,7 +66,7 @@ fun WaffleSlabScreen(
     var ribSpacing by remember { mutableStateOf("600") }
     var ribWidth by remember { mutableStateOf("150") }
     var ribHeight by remember { mutableStateOf("300") }
-    var toppingThickness by remember { mutableStateOf("50") }
+    var toppingThickness by remember { mutableStateOf("") }
     var fcu by remember { mutableStateOf("30") }
     var fy by remember { mutableStateOf("400") }
     var liveLoad by remember { mutableStateOf("3") }

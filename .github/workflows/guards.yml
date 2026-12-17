@@ -80,3 +80,9 @@ jobs:
 
       - name: Run note-factor parity guard's own test
         run: python tools/guards/test_note_factor_parity_case.py
+
+      - name: Run topping-field guard (a topping field starts empty, never prefilled)
+        run: python tools/guards/no_prefilled_topping_default.py
+
+      - name: Run the topping-field guard's own test
+        run: python tools/guards/test_no_prefilled_topping_default_case.py

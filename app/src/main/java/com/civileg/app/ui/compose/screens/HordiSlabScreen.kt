@@ -64,7 +64,7 @@ fun HordiSlabScreen(
     var ribWidth by remember { mutableStateOf("150") }
     var ribSpacing by remember { mutableStateOf("500") }
     var totalThickness by remember { mutableStateOf("250") }
-    var toppingThickness by remember { mutableStateOf("50") }
+    var toppingThickness by remember { mutableStateOf("") }
     var span by remember { mutableStateOf("4000") }
     var designMoment by remember { mutableStateOf("10") }
     var designShear by remember { mutableStateOf("10") }
