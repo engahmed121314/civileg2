@@ -218,18 +218,9 @@ class ExportManager(private val context: Context) {
                         weightKg = entry.totalWeightKg
                     )
                 },
-                calculationSteps = calculationSteps.map { step ->
-                    ProfessionalEnglishPdfReporter.CalculationStep(
-                        stepNumber = step.stepNumber,
-                        description = step.title,
-                        equation = step.formulaWithValues.ifBlank { step.formula },
-                        reference = step.codeReference.ifBlank { null },
-                        // Many step results already end with their unit, and status words (OK) or bar notations (3Ø10) take no unit.
-                        result = listOf(step.result, step.unit.takeUnless { u -> u.isNotBlank() && (step.result.trimEnd().endsWith(u.trim()) || step.result.none { c -> c.isDigit() } || step.result.contains('Ø')) } ?: "")
-                            .filter { it.isNotBlank() }
-                            .joinToString(" ")
-                    )
-                }
+                // The engine's own steps pass through untouched: the report prints them, and a copy that only
+                // renames fields is how the substitution and the unit were lost before.
+                calculationSteps = calculationSteps,
             )
         } catch (e: Exception) {
             Log.e(TAG, "PDF export failed: ${e.message}", e)
