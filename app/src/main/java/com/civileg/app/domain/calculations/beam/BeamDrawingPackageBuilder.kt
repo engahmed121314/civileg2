@@ -45,7 +45,7 @@ object BeamDrawingPackageBuilder {
         val stirrupSpacingSup = if (result.stirrupSpacingSupport > 0) result.stirrupSpacingSupport else 100.0
         val stirrupSpacingMid = if (result.stirrupSpacingMidspan > 0) result.stirrupSpacingMidspan else 150.0
 
-        // ECP 203-2025 clause 6-3-1-9 item 5 (deeper than 600 mm: area not less than 8% of the tension steel
+        // ECP 203 clause 6-3-1-9 item 5 (deeper than 600 mm: area not less than 8% of the tension steel
         // area, spacing not more than 300 mm) and item 6 (deeper than 900 mm: the side bar diameter is not
         // less than sqrt(Sb x b / fy) with b the beam width capped at 500 mm). The bars are spread over the
         // side face between the top and bottom cover, in equal layers on the two faces.
@@ -149,7 +149,7 @@ object BeamDrawingPackageBuilder {
                     shapeParams = BbsShapeParams(a = spanMm),
                     startLocationMm = 0.0,
                     endLocationMm = spanMm,
-                    clause = "ECP 203-2025 clause 6-3-1-9 items 5 and 6 / ACI 318 §9.7.6"
+                    clause = "ECP 203 clause 6-3-1-9 items 5 and 6 / ACI 318 §9.7.6"
                 )
             )
         }

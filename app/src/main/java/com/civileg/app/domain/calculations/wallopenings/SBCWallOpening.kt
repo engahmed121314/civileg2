@@ -20,7 +20,7 @@ class SBCWallOpening : WallOpeningDesign {
     private companion object {
         private val CORE = AciSbcWallOpeningCore(
             AciSbcWallOpeningCore.Lane(
-                codeName = "SBC 304-CR-2018",
+                codeName = "SBC 304-CR",
                 sbcShear = true,
                 pPhi = "Table 21.2.1, SBC 304",
                 pTensionControlled = "Table 21.2.2, SBC 304",
