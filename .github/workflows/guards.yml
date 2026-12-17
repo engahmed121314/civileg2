@@ -112,3 +112,9 @@ jobs:
 
       - name: Run commit-identity guard's own test (it must pass on his identities and fail on anything else)
         run: python tools/guards/test_commit_identity_case.py
+
+      - name: Run drawing-frame guard (an issued DXF sheet is drawn inside the frame)
+        run: python tools/guards/drawing_frame_required.py
+
+      - name: Run the drawing-frame guard's own test
+        run: python tools/guards/test_drawing_frame_required_case.py

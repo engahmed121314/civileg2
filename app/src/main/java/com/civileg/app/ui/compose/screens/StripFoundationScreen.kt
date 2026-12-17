@@ -20,6 +20,7 @@ import com.civileg.app.domain.calculations.utils.StripFormParser
 import com.civileg.app.domain.calculations.utils.StripFootingEngine
 import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
 import com.civileg.app.ui.compose.components.drawings.DxfSheetView
+import com.civileg.app.ui.compose.components.drawings.InteractiveDrawingScreen
 import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
@@ -256,7 +257,15 @@ fun StripFoundationScreen(
                 item {
                     val sheet = remember(res) { viewModel.buildDxfDrawing() }
                     if (sheet != null) {
-                        Box(modifier = Modifier.fillMaxWidth().height(520.dp)) { DxfSheetView(sheet, Modifier.fillMaxSize()) }
+                        // Same frame as every other page's drawing, and the same reason the chips are off: this page
+                        // draws the exported sheet, which already carries every view they would switch between.
+                        InteractiveDrawingScreen(
+                            title = stringResource(R.string.strip_drawing_title),
+                            subtitle = stringResource(R.string.strip_drawing_sub),
+                            showViewModes = false,
+                            drawingHeightDp = 520,
+                            drawingContent = { DxfSheetView(sheet, Modifier.fillMaxSize()) }
+                        )
                     }
                 }
                 item {

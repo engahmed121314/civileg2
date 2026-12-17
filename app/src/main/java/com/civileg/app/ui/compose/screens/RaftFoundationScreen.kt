@@ -22,6 +22,7 @@ import com.civileg.app.domain.calculations.utils.RaftFormParser
 import com.civileg.app.domain.calculations.utils.RaftFoundationEngine
 import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
 import com.civileg.app.ui.compose.components.drawings.DxfSheetView
+import com.civileg.app.ui.compose.components.drawings.InteractiveDrawingScreen
 import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
@@ -292,7 +293,18 @@ fun RaftFoundationScreen(
                 item {
                     val sheet = remember(res) { viewModel.buildDxfDrawing() }
                     if (sheet != null) {
-                        Box(modifier = Modifier.fillMaxWidth().height(520.dp)) { DxfSheetView(sheet, Modifier.fillMaxSize()) }
+                        // The same chrome every other page's drawing has: the dark frame, the title bar and the info
+                        // toggle come from InteractiveDrawingScreen. The view chips are off on purpose - this page draws
+                        // the exported sheet, which already carries every view the chips would switch between, so a chip
+                        // here would change nothing on the screen (the component's own showViewModes doc says so). The
+                        // page keeps its own PDF and DXF buttons below, so none are passed to the toolbar.
+                        InteractiveDrawingScreen(
+                            title = stringResource(R.string.raft_drawing_title),
+                            subtitle = stringResource(R.string.raft_drawing_sub),
+                            showViewModes = false,
+                            drawingHeightDp = 520,
+                            drawingContent = { DxfSheetView(sheet, Modifier.fillMaxSize()) }
+                        )
                     }
                 }
                 item {
