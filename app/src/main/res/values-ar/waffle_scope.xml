@@ -59,4 +59,8 @@
     <string name="wfs_demand_d">العمق الفعال المعتمد d (مم)</string>
     <string name="wfs_demand_as">مساحة حديد الشد المعتمدة As (مم² لكل عصب)</string>
     <string name="wfs_demand_vu">قوة القص التصميمية عند المقطع نفسه (kN لكل متر عرض)</string>
+    <string name="wfs_support_not_read">حالة الارتكاز لا تُقرأ في هذا الكود: الفحوص تُجرى لبلاطة بسيطة الارتكاز أيًّا كانت الحالة المختارة، لذلك يظهر اختيار الحالة في ECP فقط.</string>
+    <string name="wfs_punching_card">القص الثاقب عند الرؤوس المصمتة</string>
+    <string name="wfs_punching_state">الحالة</string>
+    <string name="wfs_punching_not_checked">غير مفحوص في هذه الصفحة: حساب الرأس موجود في التطبيق، لكن لا مسار من هذه الصفحة ينفذه.</string>
 </resources>

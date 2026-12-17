@@ -143,7 +143,11 @@ fun WaffleSlabScreen(
                     )
                 }
 
-                item {
+                // The support case is read by the ECP engine and by nothing else on this page: on ACI and SBC the
+                // choice changes a warning and no number. A control that changes only wording tells the reader it
+                // decided something, so on those codes it is not shown, and the page says why instead of implying a
+                // check that never ran.
+                if (designCode == DesignCode.ECP.name) item {
                     Column {
                         AppText(stringResource(R.string.wfs_support))
                         WaffleSlabDesign.SupportCase.values().forEach { option ->
@@ -165,6 +169,12 @@ fun WaffleSlabScreen(
                             }
                         }
                     }
+                } else item {
+                    AppTextBlock(
+                        stringResource(R.string.wfs_support_not_read),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
 
                 // ── Geometry ──────────────────────────────────────────
@@ -404,6 +414,17 @@ fun WaffleSlabScreen(
                             else -> stringResource(R.string.wfs_incomplete)
                         }
                         ResultDataCard(stringResource(R.string.wfs_review), listOf(stringResource(R.string.wfs_status) to statusText), icon = Icons.Default.Info)
+                    }
+
+                    // A head calculation exists in the app and is pinned at unit level, and no path from this page
+                    // runs it. Saying so on the card is the difference between a page that does not check punching and
+                    // a reader who assumes it did.
+                    item {
+                        ResultDataCard(
+                            stringResource(R.string.wfs_punching_card),
+                            listOf(stringResource(R.string.wfs_punching_state) to stringResource(R.string.wfs_punching_not_checked)),
+                            icon = Icons.Default.Info
+                        )
                     }
 
                     // ── Drawing ───────────────────────────────────────────

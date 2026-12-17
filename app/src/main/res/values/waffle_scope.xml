@@ -59,4 +59,8 @@
     <string name="wfs_demand_d">Adopted effective depth d (mm)</string>
     <string name="wfs_demand_as">Adopted tensile steel As (mm² per rib)</string>
     <string name="wfs_demand_vu">Factored shear at the same section (kN per m of width)</string>
+    <string name="wfs_support_not_read">The support case is not read on this code: the checks run for a simply supported slab whichever case is chosen, so the selector is shown for ECP only.</string>
+    <string name="wfs_punching_card">Punching at solid heads</string>
+    <string name="wfs_punching_state">State</string>
+    <string name="wfs_punching_not_checked">Not checked on this page: the head calculation exists in the app, but no path from this page runs it.</string>
 </resources>
