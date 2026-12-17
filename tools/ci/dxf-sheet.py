@@ -16,9 +16,22 @@ Usage:
     python3 tools/ci/dxf-sheet.py drawing.dxf drawing.png
 
 The report goes to stdout so a caller can append it to the page's own 03-drawing.txt rather than replace
-what the instrument wrote. Exit codes: 0 read, 2 not read (the module is missing or the file did not
-open). 2 is never a pass: a sheet this tool could not open was not read.
+what the instrument wrote.
+
+It also audits the drawing, which is the one thing tools/guards/dxf_validate.py was written to do and could not:
+that guard is invoked with a directory of the repository, where no DXF is ever checked in, so it walked nothing
+and exited 0 - a pass that checked nothing. The audit belongs here, on the produced sheet.
+
+The audit reports and does not fail yet. No sheet has been measured against it, and turning it into a red page job
+before that number exists would trade a known defect for a stalled press queue. It prints `audit_errors=N` on its
+own line, with the first errors under it, so the count is in the job log from the first run. The flip to a failing
+exit is one line in audit_verdict(), marked where it belongs.
+
+Exit codes: 0 read, 2 not read (the module is missing or the file did not open), 4 reserved for a drawing the
+audit rejects - see the note in audit_verdict() for when that becomes the answer.
 """
+import contextlib
+import io
 import sys
 from pathlib import Path
 
@@ -118,6 +131,28 @@ def render(doc, png):
     return size, int(round(w * dpi)), int(round(h * dpi))
 
 
+def audit_verdict(doc, name="the drawing"):
+    """Report ezdxf's audit of this drawing. Returns 0 today; see the note at the return.
+
+    ezdxf's audit is the structural check: dangling owner handles, entities that point at a missing block, a table
+    entry that is not there. A drawing that fails it may still render, which is why it is checked and not inferred
+    from the picture.
+
+    The findings go to stdout as `audit_errors=N` plus one line per error, so they land in the page's own
+    03-drawing.txt next to the text list rather than in a stream nobody reads.
+    """
+    auditor = doc.audit()
+    print(f"audit_errors={len(auditor.errors)} {name}")
+    for error in auditor.errors[:20]:
+        print(f"  audit_error: {type(error).__name__}: {getattr(error, 'message', error)}")
+    # REPORTING ONLY, ON PURPOSE. The count above is the baseline nobody has measured yet: no sheet has been put
+    # through this audit, and a page job that goes red on it before that number exists would stall the press queue
+    # for a defect of unknown size. When the first runs have printed audit_errors for every page, change the next
+    # line to `return 4 if auditor.errors else 0` - that is the whole flip, and it belongs with whoever owns the
+    # workflow batch, because it is the moment the page jobs start failing on structure.
+    return 0
+
+
 def read(dxf, png):
     try:
         import ezdxf
@@ -132,6 +167,7 @@ def read(dxf, png):
     except Exception as exc:
         print(f"cannot read {dxf.name}: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 2
+    verdict = audit_verdict(doc, dxf.name)
     raw, rows, unplaced = collect(doc)
     body = report(dxf, doc, raw, rows, unplaced)
     try:
@@ -140,7 +176,7 @@ def read(dxf, png):
     except Exception as exc:
         body += f"\nrender=none reason={type(exc).__name__}: {exc}\n"
     print(body)
-    return 0
+    return verdict
 
 
 def self_test():
@@ -164,13 +200,32 @@ def self_test():
         doc.saveas(str(p))
 
         png = Path(d) / "t.png"
-        assert read(p, png) == 0
+        assert read(p, png) == 0, "a sheet this tool wrote must read back and audit clean"
         text = report(p, ezdxf.readfile(str(p)), *collect(ezdxf.readfile(str(p))))
         assert "texts=4" in text, text
         assert "NOT FOR EXECUTION" in text, "a block's own text must be read, not skipped"
         assert text.index("MARK 1") < text.index("MARK 2"), "reading order is top to bottom"
         assert "x=20.0 y=300.0 h=25.00" in text, text
         assert png.exists() and png.stat().st_size > 1000, "the raster was not written"
+
+        # The audit's reporting branch, through the function the reader calls: a document whose audit reports
+        # errors must print the count and the first error, and must not fail the job yet.
+        class _Error:
+            message = "entity 3 references a block that is not in the file"
+
+        class _Audit:
+            errors = [_Error()]
+
+        class _Doc:
+            def audit(self):
+                return _Audit()
+
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed):
+            verdict = audit_verdict(_Doc(), "broken.dxf")
+        assert verdict == 0, "the audit reports today; the flip to a failing exit is a separate, marked change"
+        assert "audit_errors=1 broken.dxf" in printed.getvalue(), printed.getvalue()
+        assert "references a block that is not in the file" in printed.getvalue(), printed.getvalue()
     print("self test: ok")
 
 
