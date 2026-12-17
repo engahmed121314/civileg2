@@ -97,14 +97,6 @@ class PageArtifactTest {
         k.hideKeyboard()
         k.tap(k.R_("stair_design_now"))
         k.waitVisible(k.R_("stair_drawing_title"))
-        // The result, not the movement: a refusal changes the page's text too, so a case that only checks for movement
-        // records a refused design as a design.
-        s.resultTag?.let { tag ->
-            if (!k.exists(hasTestTag(tag))) {
-                k.failures += "DESIGN RESULT: no node tagged '" + tag + "' after the design tap on " + id +
-                    " - the page changed its text but holds no result, which is what a refusal looks like from here"
-            }
-        }
         k.dump("01-page")
         k.shot("01-page")
 
@@ -2306,6 +2298,16 @@ class PageArtifactTest {
             if (!moved) {
                 k.failures += "DESIGN " + (s.design ?: s.designText) +
                     ": the page showed the same text after the design tap within 120s"
+            }
+            // The result, not the movement: a refusal changes the page's text too - an error line appears - so a case
+            // that only checks for movement records a refused design as a design. This is the assertion waffle needed
+            // for three runs: the export block is composed only inside result?.let, so its own node is what says a
+            // design ran, and its absence is named rather than left as a page that happened to change.
+            s.resultTag?.let { tag ->
+                if (!k.exists(hasTestTag(tag))) {
+                    k.failures += "DESIGN RESULT: no node tagged '" + tag + "' after the design tap on " + id +
+                        " - the page changed its text but holds no result, which is what a refusal looks like from here"
+                }
             }
         } else {
             k.failures += "DESIGN: no design control is declared for this page, so the case could not ask it to design"
