@@ -36,7 +36,7 @@ class WaffleHandNumbersTest {
     fun `Rib flexure - both rib rows carry the hand-derived utilization`() {
         val result = ecp.design(page)
 
-        // Load, ECP 203-2025 Eq 3-1. Self weight envelope 25 (ts + h) = 25 x 0.350 = 8.75 kN/m2.
+        // Load, ECP 203 Eq 3-1. Self weight envelope 25 (ts + h) = 25 x 0.350 = 8.75 kN/m2.
         // wu = 1.4 (3.0 + 8.75) + 1.6 x 3.0 = 16.45 + 4.80 = 21.25 kN/m2.
         // Two-way share, Table 6-2(a), r = 7500 / 6000 = 1.25. Linear between r 1.2 and r 1.3:
         //   alpha = 0.543 + 0.5 (0.606 - 0.543) = 0.5745 (ribs along the short span)
@@ -77,7 +77,7 @@ class WaffleHandNumbersTest {
     fun `Shear eligibility, topping and thickness rows at the page defaults`() {
         val result = ecp.design(page)
 
-        // ECP 203-2025 4-2-2-1-6(d)(2): concrete alone may carry the shear of a hollow-block rib only when the rib
+        // ECP 203 4-2-2-1-6(d)(2): concrete alone may carry the shear of a hollow-block rib only when the rib
         // depth does not exceed max(250 mm, 2.5 x flange thickness, half the stem width)
         // = max(250, 2.5 x 50 = 125, 150 / 2 = 75) = 250 mm. The rib is 300 mm, so the row fails at 300 against 250.
         val shear = row(result, "Rib shear: concrete-only design permitted")
@@ -95,7 +95,7 @@ class WaffleHandNumbersTest {
         assertEquals(50.0, topping.limit, 0.0)
         assertTrue(topping.passed)
 
-        // Thickness, ECP 203-2025 Eq 6-6a for a simply supported slab: t >= a / 35 = 6000 / 35 = 171.43 mm.
+        // Thickness, ECP 203 Eq 6-6a for a simply supported slab: t >= a / 35 = 6000 / 35 = 171.43 mm.
         // The slab is 300 + 50 = 350 mm. This is a minimum-thickness rule, not a computed deflection.
         val thickness = row(result, "Thickness a/35")
         assertEquals(350.0, thickness.calculated, 0.0)
@@ -133,7 +133,7 @@ class WaffleHandNumbersTest {
         // Vu = 2.7722 x 7.5 / 2 = 10.396 kN; Vc = 0.16 sqrt(30 / 1.5) x 150 x 219 / 1000 = 23.506 kN;
         // utilization = 10.396 / 23.506 = 0.4423.
         val open = ecp.design(page.copy(ribHeight = 250.0))
-        val shear = row(open, "Rib Y: shear (ECP 203-2025 Eq 4-29)")
+        val shear = row(open, "Rib Y: shear (ECP 203 Eq 4-29)")
         assertEquals(0.4423, shear.calculated, 1e-3)
         assertEquals(1.0, shear.limit, 0.0)
         assertTrue(shear.passed)
@@ -145,7 +145,7 @@ class WaffleHandNumbersTest {
     @Test
     fun `Rib geometry rows appear only when the printed limits fail`() {
         val defaults = ecp.design(page)
-        // ECP 203-2025 6-2-3 item 1 allows the spacing between rib axes up to 1500 mm, and item 3 asks for a web
+        // ECP 203 6-2-3 item 1 allows the spacing between rib axes up to 1500 mm, and item 3 asks for a web
         // of at least max(t / 4, 100 mm) = max(350 / 4 = 87.5, 100) = 100 mm. At the page defaults both hold
         // (600 <= 1500, 150 >= 100), and the engine adds a row only when the limit fails.
         assertNull(defaults.safetyChecks.firstOrNull { it.name.startsWith("Rib spacing") })
@@ -182,7 +182,7 @@ class WaffleHandNumbersTest {
         // Nothing for the rib card to print as a bar schedule.
         assertEquals("no bars", WaffleSlabDesign.ribBarText(rib))
         // The row that carries the refusal names the clause, and it carries the pair that decided it.
-        val limit = row(result, "Rib X: Mu <= Mumax, web alone, flange not counted (ECP 203-2025 Eq 4-4, Table 4-1)")
+        val limit = row(result, "Rib X: Mu <= Mumax, web alone, flange not counted (ECP 203 Eq 4-4, Table 4-1)")
         assertEquals(71.35, limit.calculated, 0.02)
         assertEquals(41.03, limit.limit, 0.02)
         assertFalse(limit.passed)
@@ -207,7 +207,7 @@ class WaffleHandNumbersTest {
         assertEquals(4, rib.flexureReinforcement.bars)
         assertEquals(16, rib.flexureReinforcement.diameter)
         assertEquals(246.5, rib.ribEffectiveDepthMm, 0.05)
-        val limit = row(result, "Rib Y: Mu <= Mumax, web alone, flange not counted (ECP 203-2025 Eq 4-4, Table 4-1)")
+        val limit = row(result, "Rib Y: Mu <= Mumax, web alone, flange not counted (ECP 203 Eq 4-4, Table 4-1)")
         assertEquals(45.99, limit.calculated, 0.02)
         assertEquals(34.45, limit.limit, 0.02)
         assertFalse(limit.passed)
@@ -220,7 +220,7 @@ class WaffleHandNumbersTest {
 
     @Test
     fun `Topping row applies the waffle clause, and names it`() {
-        // ECP 203-2025 6-2-3 item 2 asks for a topping of at least max(e / 12, 50 mm) on a waffle. At rib spacing
+        // ECP 203 6-2-3 item 2 asks for a topping of at least max(e / 12, 50 mm) on a waffle. At rib spacing
         // 1200 mm and web 150 mm the clear width is 1050 mm, so the requirement is 87.5 mm and a 100 mm topping
         // passes. The hollow-block divisor e / 10 would have demanded 105 mm and failed it.
         val result = ecp.design(page.copy(ribSpacing = 1200.0, toppingThickness = 100.0))

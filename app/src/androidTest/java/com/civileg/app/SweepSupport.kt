@@ -492,9 +492,9 @@ object CodeLabels {
         "flat_slab" to mapOf("ECP" to listOf("ECP 203"), "ACI" to listOf("ACI 318"), "SBC" to listOf("SBC 304")),
         "waffle_slab" to mapOf("ECP" to listOf("ECP 203"), "ACI" to listOf("ACI 318"), "SBC" to listOf("SBC 304")),
         "hordi_slab" to mapOf(
-            "ECP" to listOf("ECP 203-2025"),      // RcReferenceBasis.ECP_2025.edition
+            "ECP" to listOf("ECP 203"),      // RcReferenceBasis.ECP_2025.edition
             "ACI" to listOf("ACI 318M-14"),
-            "SBC" to listOf("SBC 304-CR-2018")
+            "SBC" to listOf("SBC 304-CR")
         ),
         "shear_wall" to mapOf("ECP" to listOf("ECP"), "ACI" to listOf("ACI"), "SBC" to listOf("SBC"))
     )
