@@ -2,6 +2,7 @@ package com.civileg.app.domain.plan2d
 
 import com.civileg.app.utils.DxfDrawable
 import com.civileg.app.utils.DxfExporter
+import com.civileg.app.utils.SheetTextMetrics
 
 /**
  * Writes the plan as DXF: grid lines with axis labels, span dimensions and overall
@@ -131,7 +132,14 @@ class PlanDxfBuilder(
         exporter.addText(xs.first(), ys.last() + ext + 250.0,
             "QUANTITIES AND SIZES FROM DESIGN RESULTS. NOT A STRUCTURAL SAFETY CONFIRMATION.", textH * 0.8, "TEXT")
 
-        val scheduleBottom = quantities?.let { quantitiesSchedule(exporter, it, xs.first(), ys.first() - ext - 600.0, textH) }
+        // The schedule starts below what the sheet has already drawn, asked of the sheet rather than assumed: it used
+        // to start at the y of the overall dimension chain, so a 10000 dimension's string was drawn through the
+        // schedule's FORMWORK header. The dimension queue is included at the height it will be flushed at, because a
+        // string is placed clear of its extension lines and can sit below the line it annotates.
+        val dimExtent = exporter.pendingDimensionExtent(textH * 0.85)
+        val drawnBottom = minOf(exporter.contentMinY(), dimExtent?.get(1) ?: exporter.contentMinY())
+        val scheduleTop = drawnBottom - textH * 2.0
+        val scheduleBottom = quantities?.let { quantitiesSchedule(exporter, it, xs.first(), scheduleTop, textH) }
 
         // Scope notes, stated on the sheet rather than silently assumed. When the schedule is drawn the notes go
         // BELOW its last row: a fixed offset lands them between the schedule's label rows once it has a few rows.
@@ -227,27 +235,35 @@ class PlanDxfBuilder(
         textH: Double
     ): Double {
         val h = textH * 0.9
-        val charW = 0.62 * h
-        val cols = listOf(10.0, 22.0, 15.0, 15.0, 13.0)  // width of each column in chars
-        val colX = cols.scan(0.0) { acc, c -> acc + c * charW }
+        // The five column widths the schedule has always had, in the writer's old character units, converted here so
+        // the schedule still occupies the same width on the paper. What changes is what goes inside them: every header
+        // and every cell is measured on the sheet's font, and set smaller when it does not fit its column, instead of
+        // being assumed to fit. `FORMWORK m2` in a 15-character column is 79 mm wider than the column at full size,
+        // which is how it came to be drawn through `STEEL kg`.
+        val cols = listOf(10.0, 22.0, 15.0, 15.0, 13.0)
+        val colW = cols.map { it * 0.62 * h }
+        val colX = colW.scan(0.0) { acc, c -> acc + c }
+        // 0.4 of the text height of padding inside each column's rule; a string wider than that is set smaller.
+        fun fitted(value: String, column: Int): Double =
+            SheetTextMetrics.fitHeight(value, colW[column] - 0.4 * h, h)
         val headerY = belowY - 2.5 * h
         ex.addText(left, headerY, "QUANTITIES SCHEDULE (FROM DESIGN RESULTS)", h * 1.2, "TEXT")
         var y = headerY - 2.0 * h
         val head = listOf("MARK", "TYPE", "CONCRETE m3", "FORMWORK m2", "STEEL kg")
-        head.forEachIndexed { c, t -> ex.addText(left + colX[c], y, t, h, "TEXT") }
+        head.forEachIndexed { c, t -> ex.addText(left + colX[c], y, t, fitted(t, c), "TEXT") }
         y -= 0.6 * h
         ex.addLine2D(left, y, left + colX.last(), y, "TABLE")
         for (r in table.elements) {
             y -= 1.6 * h
             val mark = if (r.designConfirmed) r.mark else r.mark + "*"
             val cells = listOf(mark, r.typeName, fmt1(r.concreteM3), fmt1(r.formworkM2), fmt1(r.bbsSteelKg))
-            cells.forEachIndexed { c, t -> ex.addText(left + colX[c], y, t, h, "TEXT") }
+            cells.forEachIndexed { c, t -> ex.addText(left + colX[c], y, t, fitted(t, c), "TEXT") }
         }
         y -= 0.6 * h
         ex.addLine2D(left, y, left + colX.last(), y, "TABLE")
         y -= 1.6 * h
         val tot = listOf("TOTAL", "", fmt1(table.totalConcreteM3), fmt1(table.totalFormworkM2), fmt1(table.totalBbsSteelKg))
-        tot.forEachIndexed { c, t -> ex.addText(left + colX[c], y, t, h, "TEXT") }
+        tot.forEachIndexed { c, t -> ex.addText(left + colX[c], y, t, fitted(t, c), "TEXT") }
         val unconfirmed = table.elements.filter { !it.designConfirmed }.map { it.mark }
         if (unconfirmed.isNotEmpty()) {
             y -= 2.2 * h

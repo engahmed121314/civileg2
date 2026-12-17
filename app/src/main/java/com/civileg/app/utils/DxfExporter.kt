@@ -192,8 +192,8 @@ class DxfExporter {
         var x1 = -Double.MAX_VALUE; var y1 = -Double.MAX_VALUE
         pendingDims.forEach { d ->
             // A string is centred on its dimension line, clear of the extension lines by its own height, and its width
-            // is the writer's 0.62 x height advance for the characters it carries.
-            val w = d.text.length.coerceAtLeast(1) * 0.62 * h + 2.0 * h
+            // is measured on the sheet's font, the same width the flush will draw.
+            val w = SheetTextMetrics.width(d.text, h) + 2.0 * h
             if (d.vertical) {
                 val cy = (d.y1 + d.y2) / 2.0
                 if (d.base - w / 2.0 < x0) x0 = d.base - w / 2.0
@@ -739,13 +739,15 @@ class DxfExporter {
         entities.append("1\n").append(value).append('\n')
         entities.append("50\n").append(fmt(rotation)).append('\n')
         entities.append("7\n").append(style).append('\n')
+        // The bounds a string reports are the bounds it draws: measured on the sheet's font, not on a per-character
+        // estimate, because a sheet fitted to an estimate that is narrower than the ink clips the string it holds.
         if (kotlin.math.abs(rotation - 90.0) < 1.0) {
             // Vertical text runs upward from (x, y) with its glyph height to the left of x.
             updateBounds(x - height, y)
-            updateBounds(x, y + value.length * height * 0.62)
+            updateBounds(x, y + SheetTextMetrics.width(value, height))
         } else {
             updateBounds(x, y)
-            updateBounds(x + value.length * height * 0.62, y + height)
+            updateBounds(x + SheetTextMetrics.width(value, height), y + height)
         }
     }
 
@@ -1127,10 +1129,13 @@ class DxfExporter {
         textHeight: Double,
         layer: String
     ): Double {
-        val glyphWidth = 0.62
+        // A column is as wide as its widest string, measured on the font the sheet is drawn with. The 0.62-per-
+        // character estimate this replaced was under the real advance, so a column it called wide enough still let
+        // its header run into the next one: the plan2d schedule printed `Symbol (mm)` through `A (mm)` that way.
         val natural = DoubleArray(headers.size) { c ->
-            val longest = (listOf(headers[c]) + rows.map { it.getOrElse(c) { "" } }).maxOf { it.length }
-            longest * glyphWidth * textHeight + textHeight * 1.4
+            val widest = (listOf(headers[c]) + rows.map { it.getOrElse(c) { "" } })
+                .maxOf { SheetTextMetrics.width(it, textHeight) }
+            widest + textHeight * 1.4
         }
         val sum = natural.sum().coerceAtLeast(1.0)
         val widths = DoubleArray(headers.size) { natural[it] * totalWidth / sum }
@@ -1147,8 +1152,10 @@ class DxfExporter {
         addLine2D(x + totalWidth, topY, x + totalWidth, bottom, layer)
         for (c in 1 until headers.size) addLine2D(colX[c], topY, colX[c], bottom, layer)
 
+        // A string that still does not fit its column at the sheet's text size is set smaller. The column keeps the
+        // width the sheet's own layout gives it: a sheet that grew to fit its longest header is a different sheet.
         fun fit(value: String, column: Int): Double =
-            minOf(textHeight, (widths[column] - textHeight * 0.6) / (value.length.coerceAtLeast(1) * glyphWidth))
+            SheetTextMetrics.fitHeight(value, widths[column] - textHeight * 0.6, textHeight)
 
         headers.forEachIndexed { c, header ->
             addText(colX[c] + textHeight * 0.3, topY - rowHeight * 0.7, header, fit(header, c), layer)
