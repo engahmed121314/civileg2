@@ -65,6 +65,15 @@ object FrameAnalysisPdfExporter {
         } catch (_: Exception) {
             PdfFontFactory.createFont("Helvetica")
         }
+        // A line carrying Arabic goes through the segmenter: the Arabic runs get the shaped Arabic font the caller
+        // passed and the Latin runs keep Helvetica. This body used to ignore that font and print every line in Helvetica
+        // after SheetGlyphs.printable, which is a WinAnsi map, so an Arabic member name reached the page as "????" while
+        // the Latin around it was intact. An Arabic-only sheet line is not a WinAnsi line.
+        if (com.civileg.app.utils.SheetGlyphs.carriesArabic(text)) {
+            return com.civileg.app.utils.PdfTextSegmenter.buildMixedParagraph(
+                text = text, arabicFont = font, latinFont = helFont, fontSize = fontSize
+            )
+        }
         return Paragraph().add(Text(com.civileg.app.utils.SheetGlyphs.printable(text)).setFont(helFont).setFontSize(fontSize))
     }
 
@@ -210,7 +219,7 @@ object FrameAnalysisPdfExporter {
             ch18Table.addHeaderCell(Cell().add(Paragraph("Limit").setFontSize(8f).setBold()))
             ch18Table.addHeaderCell(Cell().add(Paragraph("Result").setFontSize(8f).setBold()))
             for (row in ch18.rows) {
-                ch18Table.addCell(Cell().add(Paragraph(row.memberName).setFontSize(7f)))
+                ch18Table.addCell(Cell().add(styledEnglishParagraph(row.memberName, arabicFont, 7f)))
                 ch18Table.addCell(Cell().add(Paragraph(row.clause).setFontSize(7f)))
                 ch18Table.addCell(Cell().add(Paragraph(row.item).setFontSize(7f)))
                 ch18Table.addCell(Cell().add(Paragraph("${fmt(row.value)} ${row.unit}").setFontSize(7f)))
@@ -222,7 +231,7 @@ object FrameAnalysisPdfExporter {
                         if (row.passes) 46 else 198, if (row.passes) 125 else 40, if (row.passes) 50 else 40))))
             }
             for (nf in ch18.notFormed) {
-                ch18Table.addCell(Cell().add(Paragraph(nf.memberName).setFontSize(7f)))
+                ch18Table.addCell(Cell().add(styledEnglishParagraph(nf.memberName, arabicFont, 7f)))
                 ch18Table.addCell(Cell().add(Paragraph("-").setFontSize(7f)))
                 ch18Table.addCell(Cell().add(Paragraph(nf.item).setFontSize(7f)))
                 ch18Table.addCell(Cell().add(Paragraph("-").setFontSize(7f)))
