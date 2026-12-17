@@ -118,8 +118,48 @@ class ColumnSheetSpecTest {
         assertFalse("the drawing prints Arabic: $printed", printed.any { s -> s.any { it.code in 0x0600..0x06FF } })
         assertFalse(
             "the drawing prints an edition year: $printed",
-            printed.any { Regex("\\b(19|20)\\d\\d\\b").containsMatchIn(it) }
+            printed.any { printsEditionYear(it) }
         )
+    }
+
+    /**
+     * The two shapes no_printed_edition_year counts, both of them: a code family name with a four-digit year close
+     * behind it (ECP 203-2025, SBC 304-CR-2018, ACI 318-2019), and the code's own number with a two-digit edition
+     * suffix (ACI 318-14, ACI 318M-19, SBC 304-CR-18, AISC 360-16). The patterns are the guard's own, so the sheet
+     * is held to the rule the app's text is held to instead of to a second rule invented here.
+     *
+     * A bare year is not an edition year. This test failed on the sheet's own date line, "DATE: 2026-12-17", when
+     * it looked for any four digits: a drawing sheet is supposed to carry a date, and a test about editions must
+     * not read one as an edition. The two-digit shape keeps the guard's own boundary too, so a clause reference
+     * such as "ACI 318-22.4" is a section and not an edition, while "ACI 318-14 22.5" is an edition.
+     */
+    private fun printsEditionYear(text: String): Boolean =
+        Regex("""\b(?:ECP|SBC|ACI|AISC)\b[^\n]{0,24}?(?:19|20)\d{2}\b""", RegexOption.IGNORE_CASE)
+            .containsMatchIn(text) ||
+            Regex(
+                """\b(?:ECP|SBC|ACI|AISC)\s*\d{2,3}[A-Z]?\s*(?:-|/)\s*(?:CR\s*-\s*)?\d{2}(?![\d.])""",
+                RegexOption.IGNORE_CASE
+            ).containsMatchIn(text)
+
+    @Test
+    fun `the edition-year check catches an edition and not a sheet date`() {
+        // Four-digit editions.
+        assertTrue("ECP 203-2025 is an edition", printsEditionYear("ECP 203-2025"))
+        assertTrue("SBC 304-CR-2018 is an edition", printsEditionYear("SBC 304-CR-2018"))
+        assertTrue("ACI 318-2019 is an edition", printsEditionYear("ACI 318-2019"))
+        assertTrue("the code family may be followed by a word", printsEditionYear("ECP 203 (2025)"))
+        // Two-digit edition suffixes, which the guard was widened to see.
+        assertTrue("ACI 318-14 is an edition", printsEditionYear("ACI 318-14"))
+        assertTrue("ACI 318M-19 is an edition", printsEditionYear("ACI 318M-19"))
+        assertTrue("SBC 304-CR-18 is an edition", printsEditionYear("SBC 304-CR-18"))
+        assertTrue("AISC 360-16 is an edition", printsEditionYear("AISC 360-16"))
+        assertTrue("the suffix may be followed by a clause", printsEditionYear("ACI 318-14 22.5"))
+        // Not editions.
+        assertFalse("a sheet date is not an edition", printsEditionYear("DATE: 2026-12-17"))
+        assertFalse("a date with no code family is not an edition", printsEditionYear("2026-12-17"))
+        assertFalse("a bare value is not an edition", printsEditionYear("2000"))
+        assertFalse("a code with no year is not an edition", printsEditionYear("ECP 203"))
+        assertFalse("a clause reference is not an edition", printsEditionYear("ACI 318-22.4"))
     }
 
     @Test
