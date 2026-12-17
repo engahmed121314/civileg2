@@ -55,9 +55,6 @@ import com.civileg.app.viewmodel.secondaryBeamMessage
 internal fun SecondaryBeamList(nodes: List<FrameNode>, members: List<FrameMember>, viewModel: FrameAnalysisViewModel) {
     val beams by viewModel.secondaryBeams.observeAsState(emptyList())
     val settings by viewModel.settings.observeAsState(FrameAnalysisSettings())
-    val evaluations = remember(beams, nodes, members, settings.designCode) {
-        beams.associateWith { TransverseBeamLoadTransfer.resolve(it, nodes, members, settings.designCode) }
-    }
     var editing by remember { mutableStateOf<TransverseSecondaryBeam?>(null) }
     LazyColumn(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
@@ -75,7 +72,9 @@ internal fun SecondaryBeamList(nodes: List<FrameNode>, members: List<FrameMember
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(10.dp)) {
                     AppText(stringResource(R.string.frame_secondary_name, beam.id ?: 0), fontWeight = FontWeight.Bold)
-                    when (val result = evaluations.getValue(beam)) {
+                    // Lazy rows can compose after the list changes. Resolve the beam in this row, not a separate
+                    // remembered map that may still represent the list from before Save.
+                    when (val result = TransverseBeamLoadTransfer.resolve(beam, nodes, members, settings.designCode)) {
                         is TransverseBeamLoadTransfer.Result.Resolved -> {
                             AppText(stringResource(R.string.frame_secondary_summary, result.drawingLoad.memberId, result.drawingLoad.position, checkNotNull(beam.baySpacingM)))
                             SecondaryBeamReadout(result)
@@ -159,9 +158,13 @@ internal fun SecondaryBeamEditor(
                             enabled = choices.isNotEmpty(),
                             onClick = { memberMenu = true }
                         )
-                        DropdownMenu(expanded = memberMenu, onDismissRequest = { memberMenu = false }) {
+                        DropdownMenu(
+                            expanded = memberMenu, onDismissRequest = { memberMenu = false },
+                            modifier = Modifier.testTag("frame_secondary_receiver_menu")
+                        ) {
                             choices.forEach { candidate ->
                                 DropdownMenuItem(
+                                    modifier = Modifier.testTag("frame_secondary_receiver_${candidate.id}"),
                                     text = { AppText(memberOption(candidate, nodes)) },
                                     onClick = { memberMenu = false; memberId = candidate.id }
                                 )
@@ -179,6 +182,7 @@ internal fun SecondaryBeamEditor(
                         )
                         FilterChip(
                             selected = twoWay, enabled = designCode == DesignCode.ECP,
+                            modifier = Modifier.testTag("frame_secondary_mode_two_way"),
                             onClick = { distribution = SecondarySlabDistribution.TwoWayEcp },
                             label = { AppText(stringResource(R.string.frame_secondary_two_way)) }
                         )
@@ -191,6 +195,7 @@ internal fun SecondaryBeamEditor(
                     )))
                     WrappingChipRow {
                         FilterChip(
+                            modifier = Modifier.testTag("frame_secondary_side_edge"),
                             selected = sides == SecondarySlabSides.Edge, onClick = { sides = SecondarySlabSides.Edge },
                             label = { AppText(stringResource(R.string.frame_secondary_edge)) }
                         )
