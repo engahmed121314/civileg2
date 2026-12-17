@@ -972,6 +972,22 @@ class SweepKit(
         mark("calc_label", matcher.description)
         kit.waitTextChanged(before, 15_000)
         rule.waitForIdle()
+        // "The page changed" is not "a design ran". A form that fails validation can still move text - an error line
+        // appears, a field turns red - and the shard then photographs an uncomputed page and calls it evidence. The
+        // export controls are composed only once the page holds a result, so one of them existing after Design is the
+        // check that the design actually ran, and its absence is reported by name rather than as a quiet NO_CHANGE.
+        if (c.hasPdf || c.hasDxf) {
+            // The PDF control is the one every page here has a resource name for; the DXF labels are the case's own
+            // literals. PageLabels has no dxfRes map, and inventing one here would be a second place to keep in step.
+            val exportLabels = labelsFor(c.pageId, PageLabels.pdfRes, PageLabels.pdfLiteral, c.pdfLabels) + c.dxfLabels
+            val exportPresent = exportLabels.any { runCatching { kit.exists(matcherFor(it)) }.getOrDefault(false) }
+            mark("computed", if (exportPresent) "yes" else "no")
+            mark("computed_evidence", if (exportPresent) {
+                "an export control exists after Design, so the page holds a result"
+            } else {
+                "no export control after Design: the page may have failed validation rather than designed"
+            })
+        }
         return true
     }
 

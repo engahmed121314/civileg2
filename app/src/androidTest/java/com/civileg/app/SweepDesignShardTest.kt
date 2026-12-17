@@ -27,11 +27,12 @@ class SweepDesignShardTest {
 
         private fun codes3(id: String, route: String, card: String, hasDxf: Boolean = true,
                            openFrom: String = "design_hub", note: String = "",
-                           timeoutMs: Long = 240_000): List<SweepCase> =
+                           timeoutMs: Long = 240_000,
+                           fields: Map<String, String> = emptyMap()): List<SweepCase> =
             listOf("ECP", "SBC", "ACI").map { code ->
                 SweepCase(pageId = id, screen = id, route = route, code = code,
                     caseId = id + "-" + code.lowercase(), openFrom = openFrom, cards = listOf(card),
-                    hasDxf = hasDxf, timeoutMs = timeoutMs, note = note)
+                    hasDxf = hasDxf, timeoutMs = timeoutMs, note = note, fields = fields)
             }
 
         private fun single(id: String, route: String, card: String, code: String, caseId: String,
@@ -44,7 +45,10 @@ class SweepDesignShardTest {
         val BEAM = codes3("beam", "beam", "home_beam")
         val COLUMN = codes3("column", "column", "home_column")
         val SLAB = codes3("slab", "slab", "home_slab")
-        val FOOTING = codes3("footing", "footing", "home_footing")
+        // axialServiceLoad is a required positive field with no default, so on the page's own values the form never
+        // validates and the design never runs: every footing screenshot this shard has ever produced is the uncomputed
+        // page. A value is typed, and the case then has to show a result rather than a page that merely changed.
+        val FOOTING = codes3("footing", "footing", "home_footing", fields = mapOf("axialServiceLoad" to "500"))
         val STRAP = codes3("strap_footing", "strap_footing", "home_strap_footing")
         val STRIP = codes3("strip_foundation", "strip_foundation", "strip_title")
         val RAFT = codes3("raft_foundation", "raft_foundation", "raft_title")
