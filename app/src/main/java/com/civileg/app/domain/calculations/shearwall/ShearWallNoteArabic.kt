@@ -234,15 +234,30 @@ object ShearWallNoteArabic {
                 "البند 21.2.4.1 يحتاج القص عند مقاومة العزم الاسمية، وذلك يحتاج مقاومة عزم اسمية عند القوة المحورية المُدخلة وعزماً تصميماً لا يساوي صفراً: " +
                 why + "، لذا لا تغطي هذه النتيجة حالة 0.60 ولا يُعرض صف."
         },
-        rule("""^Wall shear, (SBC 304-CR-18 11\.5\.4|SBC 304-CR-18 18\.10\.4|ACI 318-14 via SBC 304): d = 0\.8 lw = (\S+) mm, Vn = (\S+) kN \(cap (\S+) kN\), phi\*Vn\(0\.75\) = (\S+) kN vs Vu = (\S+) kN\. Entered strength used as f'c, lambda = 1\.( .*)?$""") {
-            val groupCap = if (it.groupValues[7].isNotEmpty()) {
-                " ويُؤخذ الحائط كأحد مقاطع رأسية تشترك في قوة أفقية واحدة، فيحكم حد المجموعة 0.66 Acv (18.10.4.4). " +
-                    "والبند نفسه يحد كل مقطع رأسي واحد بـ 0.83 Acw؛ والحائط المُدخل كمقطع واحد له Acw = Acv، " +
-                    "فهذا الحد هو الأعلى من الاثنين ولا يحكم هنا."
-            } else ""
+        // Ordinary wall below 11.6.1's threshold: the note carries the table's row and the threshold arithmetic, so this
+        // shape comes before the plain one - it is the same prefix with a suffix the plain rule must not swallow.
+        rule("""^Wall shear, (SBC 304-CR-18 11\.5\.4|SBC 304-CR-18 18\.10\.4|ACI 318-14 via SBC 304): d = 0\.8 lw = (\S+) mm, Vn = (\S+) kN \(cap (\S+) kN\), phi\*Vn\((\S+)\) = (\S+) kN vs Vu = (\S+) kN\. Entered strength used as f'c, lambda = 1\.\ Horizontal\ steel\ minimum\ \(Table\ 11\.6\.1\):\ Vu\ =\ (\S+)\ kN\ does\ not\ exceed\ 0\.5\ phi\ Vc\ =\ 0\.5\ x\ (\S+)\ x\ (\S+)\ =\ (\S+)\ kN,\ so\ rho_t\ =\ (\S+)\ governs\ instead\ of\ the\ 0\.0025\ of\ 11\.6\.2\ b\ \(row:\ (.+)\)\.$""") {
+            "قص الحائط، ${it.groupValues[1]}: d = 0.8 lw = ${it.groupValues[2]} مم، Vn = ${it.groupValues[3]} ك.ن (الحد ${it.groupValues[4]} ك.ن)، phi*Vn(${it.groupValues[5]}) = ${it.groupValues[6]} ك.ن مقابل Vu = ${it.groupValues[7]} ك.ن. المقاومة المُدخلة مستخدمة كـ f'c، lambda = 1. الحد الأدنى للتسليح الأفقي (جدول 11.6.1): Vu = ${it.groupValues[8]} ك.ن لا يتجاوز 0.5 phi Vc = 0.5 × ${it.groupValues[9]} × ${it.groupValues[10]} = ${it.groupValues[11]} ك.ن، فيحكم rho_t = ${it.groupValues[12]} بدلاً من 0.0025 في البند 11.6.2 b (الصف: ${it.groupValues[13]})."
+        },
+        // Special or coupled wall at the table factor: the group cap sentence is part of the note and is worded here.
+        rule("""^Wall shear, (SBC 304-CR-18 11\.5\.4|SBC 304-CR-18 18\.10\.4|ACI 318-14 via SBC 304): d = 0\.8 lw = (\S+) mm, Vn = (\S+) kN \(cap (\S+) kN\), phi\*Vn\((\S+)\) = (\S+) kN vs Vu = (\S+) kN\. Entered strength used as f'c, lambda = 1\.\ The\ wall\ is\ taken\ as\ one\ of\ a\ group\ of\ vertical\ segments\ sharing\ a\ common\ lateral\ force,\ so\ the\ group\ cap\ 0\.66\ Acv\ governs\ \(18\.10\.4\.4\)\.\ The\ same\ clause\ caps\ any\ one\ vertical\ segment\ at\ 0\.83\ Acw;\ a\ wall\ entered\ as\ a\ single\ segment\ has\ Acw\ =\ Acv,\ so\ that\ cap\ is\ the\ higher\ of\ the\ two\ and\ does\ not\ govern\ here\.$""") {
             "قص الحائط، ${it.groupValues[1]}: d = 0.8 lw = ${it.groupValues[2]} مم، Vn = ${it.groupValues[3]} ك.ن " +
-                "(الحد ${it.groupValues[4]} ك.ن)، phi·Vn(0.75) = ${it.groupValues[5]} ك.ن مقابل Vu = ${it.groupValues[6]} ك.ن. " +
-                "المقاومة المُدخلة مستخدمة كـ f'c، و lambda = 1.$groupCap"
+                "(الحد ${it.groupValues[4]} ك.ن)، phi·Vn(${it.groupValues[5]}) = ${it.groupValues[6]} ك.ن مقابل Vu = ${it.groupValues[7]} ك.ن. " +
+                "المقاومة المُدخلة مستخدمة كـ f'c، و lambda = 1. " +
+                "ويُؤخذ الحائط كأحد مقاطع رأسية تشترك في قوة أفقية واحدة، فيحكم حد المجموعة 0.66 Acv (18.10.4.4). " +
+                "والبند نفسه يحد كل مقطع رأسي واحد بـ 0.83 Acw؛ والحائط المُدخل كمقطع واحد له Acw = Acv، " +
+                "فهذا الحد هو الأعلى من الاثنين ولا يحكم هنا."
+        },
+        // Ordinary wall at or above the threshold: the prefix with no suffix at all.
+        rule("""^Wall shear, (SBC 304-CR-18 11\.5\.4|SBC 304-CR-18 18\.10\.4|ACI 318-14 via SBC 304): d = 0\.8 lw = (\S+) mm, Vn = (\S+) kN \(cap (\S+) kN\), phi\*Vn\((\S+)\) = (\S+) kN vs Vu = (\S+) kN\. Entered strength used as f'c, lambda = 1\.$""") {
+            "قص الحائط، ${it.groupValues[1]}: d = 0.8 lw = ${it.groupValues[2]} مم، Vn = ${it.groupValues[3]} ك.ن " +
+                "(الحد ${it.groupValues[4]} ك.ن)، phi·Vn(${it.groupValues[5]}) = ${it.groupValues[6]} ك.ن مقابل Vu = ${it.groupValues[7]} ك.ن. " +
+                "المقاومة المُدخلة مستخدمة كـ f'c، و lambda = 1."
+        },
+        rule("""^Vertical steel minimum \(Table 11\.6\.1\): Vu = (\S+) kN does not exceed 0\.5 phi Vc = 0\.5 x (\S+) x (\S+) = (\S+) kN, so rho_l = (\S+) governs instead of the 0\.0025 of 11\.6\.2 a \(row: (.+)\)\.$""") {
+            "الحد الأدنى للتسليح الرأسي (جدول 11.6.1): Vu = ${it.groupValues[1]} ك.ن لا يتجاوز 0.5 phi Vc = " +
+                "0.5 × ${it.groupValues[2]} × ${it.groupValues[3]} = ${it.groupValues[4]} ك.ن، فيحكم rho_l = ${it.groupValues[5]} " +
+                "بدلاً من 0.0025 في البند 11.6.2 a (الصف: ${it.groupValues[6]})."
         },
         rule("""^Special/coupled wall shear \(SBC 304 18\.10\.4, phi per 21\.2\.4\.1\): phi = 0\.75 used\. 21\.2\.4\.1 sets phi = 0\.60 where the nominal shear strength is less than the shear at the nominal moment strength; that shear is not computed here, so the 0\.60 case is not covered by this result and no row is reported\.$""") {
             "قص حائط خاص/مزدوج (SBC 304 بند 18.10.4، و phi حسب 21.2.4.1): استُخدم phi = 0.75. " +
@@ -384,8 +399,8 @@ object ShearWallNoteArabic {
                 "الحمل المحوري أعلى من المدى المحلول (قرب الضغط الصافي، ولا يُطبق شرط e0 = 0.002 من البند \u200e4-2-1-1\u200e فقرة 7)"
             r == "special wall: placement of the concentrated end steel is not specified" ->
                 "حائط خاص: موضع تسليح الطرف المركّز غير محدد"
-            r == "no vertical layout satisfies rho_l >= 0.0025 with spacing >= 100 mm" ->
-                "لا يوجد توزيع رأسي يحقق rho_l ≥ 0.0025 بمسافة ≥ 100 مم"
+            r == "no vertical layout satisfies the minimum rho_l with spacing >= 100 mm" ->
+                "لا يوجد توزيع رأسي يحقق الحد الأدنى لـ rho_l بمسافة ≥ 100 مم"
             r == "phi Pn is not monotonic in c for this section" ->
                 "phi Pn غير مطّرد في c لهذا المقطع"
             else -> r
