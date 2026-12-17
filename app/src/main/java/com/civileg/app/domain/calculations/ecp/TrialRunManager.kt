@@ -31,6 +31,10 @@ object TrialRunManager {
 
         // 2. تجربة تصميم القواعد
         val footingEngine = ECPFooting()
+        // The demo run states the cover it designs on instead of inheriting one. It used to come silently from the
+        // footing engine's app rule for a member cast in ground; the number is the same, but it is now this run's own
+        // input, and the report it prints can be read against it.
+        footingEngine.coverMm = com.civileg.app.domain.calculations.base.FootingCover.ECP_DEFAULT_MM
         // The demo run enters a dead and a live load; the factored and service pair comes from the code's expression,
         // not from dividing one number by an averaged factor.
         val demoLoads = FootingLoadInput.resolve(
