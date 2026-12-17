@@ -12,7 +12,7 @@ import com.civileg.app.utils.DxfDrawable
 import com.civileg.app.utils.ExcelExporter
 import com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter.BbsRow
 import com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter.BoqRow
-import com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter.CalculationStep
+import com.civileg.app.domain.entities.CalculationStep
 import com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter.ReportConfig
 import com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter.ReportType
 import com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter.SafetyCheck
@@ -141,38 +141,48 @@ object PostTensionedExporter {
             )
         )
 
+    /**
+     * One step of this report. The symbols are the equation and the run's numbers are the substitution, so the page shows
+     * both: the old shape put the numbers in the result slot and left nothing behind them.
+     */
+    fun ptStep(n: Int, title: String, equation: String, reference: String, numbers: String) =
+        CalculationStep(
+            stepNumber = n, title = title, formula = equation, formulaWithValues = numbers,
+            result = "", unit = "", codeReference = reference
+        )
+
         val steps = listOf(
-            CalculationStep(
+            ptStep(
                 1, "Factored design moment and shear",
                 "Mu = wu·L²/coeff ; Vu = wu·L/coeff",
                 i.designCode.version,
                 "Mu = ${f(us.requiredMoment)} kN·m, Vu = ${f(us.requiredShear)} kN"
             ),
-            CalculationStep(
+            ptStep(
                 2, "Jacking stress (initial prestress)",
                 "fpj = min(0.80·fpk, 0.90·fp0.1k)",
                 i.designCode.version,
                 "fpj = ${f(pd.initialStress)} MPa"
             ),
-            CalculationStep(
+            ptStep(
                 3, "Time-dependent and friction losses",
                 "Δfp = Δf_friction + Δf_slip + Δf_elastic + Δf_creep + Δf_shrink + Δf_relax",
                 i.designCode.version,
                 "Δfp = ${f(losses.total)} MPa (${f(losses.totalPercent)}%)"
             ),
-            CalculationStep(
+            ptStep(
                 4, "Required effective prestress and eccentricity",
                 "Pe = Mu/0.9d - ... ; e = (M/P) + (Z/A)",
                 i.designCode.version,
                 "Pe = ${f(losses.effectiveForce)} kN, e = ${f(pd.providedEccentricity, 1)} mm"
             ),
-            CalculationStep(
+            ptStep(
                 5, "Ultimate flexural strength (bonded tendon)",
                 "fps = fpu·(1 - γp·ρp·fpu/fc') ; Mn = As·fps·(d - a/2)",
                 i.designCode.version,
                 "Mn = ${f(us.flexuralCapacity)} kN·m"
             ),
-            CalculationStep(
+            ptStep(
                 6, "Anchorage zone bursting reinforcement",
                 "Fburst = 0.25·P·(1 - a/h) ; As = Fburst/fs",
                 i.designCode.version,
