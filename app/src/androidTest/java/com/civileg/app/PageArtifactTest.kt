@@ -1563,12 +1563,17 @@ class PageArtifactTest {
      */
     private fun steelNoState(k: SampleKit) {
         k.open("home_steel")
+        // The shop drawing is a SUB-tab, inside the fifth top-level tab. The first run looked for it straight after
+        // opening the page and scrolled the warehouse tab to its last pixel without finding it - the frame it left
+        // shows the warehouse inputs, not a tab row. So the top-level tab is pressed first.
+        val structureTab = k.textIn(Locale.ENGLISH, "steel_structure_tab")
         val shopTab = k.textIn(Locale.ENGLISH, "steel_shop_drawing")
         val noDesign = k.textIn(Locale.ENGLISH, "steel_no_design_yet")
         val unsafeA = k.textIn(Locale.ENGLISH, "steel_safety_analysis_unsafe")
         val unsafeB = k.textIn(Locale.ENGLISH, "steel_unsafe_need_larger")
 
         k.step("no design has run") {
+            k.tap(k.L(structureTab))
             k.tap(k.L(shopTab))
             val page = k.dump("01-shop-no-design")
             k.shot("01-shop-no-design")
@@ -1580,6 +1585,7 @@ class PageArtifactTest {
         k.step("a design has run") {
             k.tap(k.R_("steel_design_warehouse"))
             rule.waitForIdle()
+            k.tap(k.L(structureTab))
             k.tap(k.L(shopTab))
             val page = k.dump("02-shop-designed")
             k.shot("02-shop-designed")
@@ -1595,6 +1601,7 @@ class PageArtifactTest {
             k.hideKeyboard()
             k.tap(k.R_("steel_design_warehouse"))
             rule.waitForIdle()
+            k.tap(k.L(structureTab))
             k.tap(k.L(shopTab))
             val page = k.dump("03-shop-failing")
             k.shot("03-shop-failing")
