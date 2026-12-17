@@ -52,8 +52,8 @@ class Plan2DViewModel @Inject constructor(
      * The designs the beam page saved, by member key. The plan reads them and never computes one: a key with no
      * entry is a beam nobody has designed, which is not the same as a beam that failed.
      */
-    private val _memberDesigns = MutableStateFlow<Map<String, MemberDesignStore.Entry>>(emptyMap())
-    val memberDesigns: StateFlow<Map<String, MemberDesignStore.Entry>> = _memberDesigns.asStateFlow()
+    private val _memberDesigns = MutableStateFlow<Map<String, MemberDesign.Stored>>(emptyMap())
+    val memberDesigns: StateFlow<Map<String, MemberDesign.Stored>> = _memberDesigns.asStateFlow()
 
     private val _selectedKind = MutableStateFlow(PlanElementKind.COLUMN)
     val selectedKind: StateFlow<PlanElementKind> = _selectedKind.asStateFlow()
@@ -179,7 +179,7 @@ class Plan2DViewModel @Inject constructor(
         }
     }
 
-    private fun designsFor(state: PlanState, loads: PlanLoads?): Map<String, MemberDesignStore.Entry> {
+    private fun designsFor(state: PlanState, loads: PlanLoads?): Map<String, MemberDesign.Stored> {
         val id = projectId ?: return emptyMap()
         val live = loads?.result?.beams?.map { memberKey(it) }?.toSet() ?: emptySet()
         if (live.isEmpty()) return emptyMap()

@@ -19,6 +19,7 @@ import com.civileg.app.R
 import com.civileg.app.domain.plan2d.MemberDesign
 import com.civileg.app.domain.plan2d.MemberDesignStore
 import com.civileg.app.domain.plan2d.PlanLoadPath
+import com.civileg.app.domain.plan2d.PlanMemberRows
 import com.civileg.app.ui.components.AppText
 import java.text.DateFormat
 import java.util.Date
@@ -34,11 +35,14 @@ import java.util.Locale
 @Composable
 fun PlanMemberCard(
     beams: List<PlanLoadPath.BeamRow>,
-    designs: Map<String, MemberDesignStore.Entry>,
+    designs: Map<String, MemberDesign.Stored>,
     keyOf: (PlanLoadPath.BeamRow) -> String,
     onOpenMember: (PlanLoadPath.BeamRow) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    // The rows are built in the domain, where the four states and the "no numbers without a design" rule are
+    // tested; this composable only formats what it is handed.
+    val rows = remember(beams, designs) { PlanMemberRows.build(beams, designs, keyOf) }
     Card(modifier = modifier.fillMaxWidth()) {
         Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             AppText(
@@ -51,32 +55,31 @@ fun PlanMemberCard(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            if (beams.isEmpty()) {
+            if (rows.isEmpty()) {
                 AppText(stringResource(R.string.plan_member_empty), style = MaterialTheme.typography.bodyMedium)
             }
-            beams.forEach { beam ->
-                val entry = designs[keyOf(beam)]
+            beams.zip(rows).forEach { (beam, row) ->
                 HorizontalDivider()
                 Row(modifier = Modifier.fillMaxWidth()) {
                     AppText(
-                        stringResource(R.string.plan_member_row, beam.mark, fmt1(beam.lengthMm / 1000.0)),
+                        stringResource(R.string.plan_member_row, row.mark, fmt1(row.spanM)),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.weight(1f)
                     )
                     AppText(
-                        stringResource(verdictLabel(entry?.result?.verdict)),
+                        stringResource(verdictLabel(row.verdict)),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 // Only a design that exists has numbers to print. A refusal prints its missing inputs, and a
                 // beam nobody designed prints nothing but the sentence above.
-                entry?.result?.let { r ->
+                if (row.hasNumbers) {
                     val numbers = listOfNotNull(
-                        r.utilization?.let { stringResource(R.string.plan_member_ratio, fmt2(it)) },
-                        r.steelKg?.let { stringResource(R.string.plan_member_steel, fmt1(it)) },
-                        r.concreteM3?.let { stringResource(R.string.plan_member_concrete, fmt2(it)) }
+                        row.utilization?.let { stringResource(R.string.plan_member_ratio, fmt2(it)) },
+                        row.steelKg?.let { stringResource(R.string.plan_member_steel, fmt1(it)) },
+                        row.concreteM3?.let { stringResource(R.string.plan_member_concrete, fmt2(it)) }
                     )
                     if (numbers.isNotEmpty()) {
                         AppText(
@@ -85,24 +88,24 @@ fun PlanMemberCard(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    r.reason?.takeIf { it.isNotBlank() }?.let {
-                        AppText(
-                            stringResource(R.string.plan_member_incomplete_reason, it),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                }
+                row.reason?.let { reason ->
+                    AppText(
+                        stringResource(R.string.plan_member_incomplete_reason, reason),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                val stamp = row.designedAtMs
+                if (stamp != null && stamp > 0L) {
+                    val when_ = remember(stamp) {
+                        DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(stamp))
                     }
-                    if (entry.designedAtMs > 0L) {
-                        val when_ = remember(entry.designedAtMs) {
-                            DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
-                                .format(Date(entry.designedAtMs))
-                        }
-                        AppText(
-                            stringResource(R.string.plan_member_saved, when_),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                    AppText(
+                        stringResource(R.string.plan_member_saved, when_),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
                 TextButton(onClick = { onOpenMember(beam) }) {
                     AppText(
@@ -115,8 +118,8 @@ fun PlanMemberCard(
     }
 }
 
-private fun verdictLabel(verdict: MemberDesign.Verdict?): Int = when (verdict) {
-    null, MemberDesign.Verdict.NOT_DESIGNED -> R.string.plan_member_not_designed
+private fun verdictLabel(verdict: MemberDesign.Verdict): Int = when (verdict) {
+    MemberDesign.Verdict.NOT_DESIGNED -> R.string.plan_member_not_designed
     MemberDesign.Verdict.DESIGNED_SAFE -> R.string.plan_member_designed_safe
     MemberDesign.Verdict.DESIGNED_UNSAFE -> R.string.plan_member_designed_unsafe
     MemberDesign.Verdict.DESIGNED_INCOMPLETE -> R.string.plan_member_designed_incomplete

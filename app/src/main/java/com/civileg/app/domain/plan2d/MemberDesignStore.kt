@@ -13,15 +13,12 @@ object MemberDesignStore {
 
     private const val PREFS = "plan2d_member_designs"
 
-    /** A design and the moment the page saved it. The stamp is written here, not by the page. */
-    data class Entry(val result: MemberDesign.BeamResult, val designedAtMs: Long)
-
     /**
      * The designs that still belong to a member of this plan. An entry whose key names a beam the plan no longer
      * has is dropped, not carried: the grid changed, so that geometry is not a member any more and showing its old
      * design on a neighbour would be a plausible-looking wrong answer.
      */
-    fun load(context: Context, projectId: Long, liveKeys: Set<String>): Map<String, Entry> {
+    fun load(context: Context, projectId: Long, liveKeys: Set<String>): Map<String, MemberDesign.Stored> {
         val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(key(projectId), null)
             ?: return emptyMap()
         val all = runCatching {
@@ -29,7 +26,7 @@ object MemberDesignStore {
             root.keys().asSequence().mapNotNull { k ->
                 val o = root.optJSONObject(k) ?: return@mapNotNull null
                 val result = runCatching { read(k, o) }.getOrNull() ?: return@mapNotNull null
-                k to Entry(result, o.optLong("designedAtMs", 0L))
+                k to MemberDesign.Stored(result, o.optLong("designedAtMs", 0L))
             }.toMap()
         }.getOrDefault(emptyMap())
         if (all.isEmpty()) return emptyMap()
@@ -43,7 +40,7 @@ object MemberDesignStore {
     fun save(context: Context, projectId: Long, key: String, result: MemberDesign.BeamResult, nowMs: Long = System.currentTimeMillis()) {
         if (!MemberDesign.isMemberKey(key)) return
         val current = loadAll(context, projectId)
-        write(context, projectId, current + (key to Entry(result, nowMs)))
+        write(context, projectId, current + (key to MemberDesign.Stored(result, nowMs)))
     }
 
     /** Forgets one member's design, for a member that was designed and then cleared. */
@@ -53,7 +50,7 @@ object MemberDesignStore {
         write(context, projectId, current - key)
     }
 
-    private fun loadAll(context: Context, projectId: Long): Map<String, Entry> {
+    private fun loadAll(context: Context, projectId: Long): Map<String, MemberDesign.Stored> {
         val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(key(projectId), null)
             ?: return emptyMap()
         return runCatching {
@@ -61,12 +58,12 @@ object MemberDesignStore {
             root.keys().asSequence().mapNotNull { k ->
                 val o = root.optJSONObject(k) ?: return@mapNotNull null
                 val result = runCatching { read(k, o) }.getOrNull() ?: return@mapNotNull null
-                k to Entry(result, o.optLong("designedAtMs", 0L))
+                k to MemberDesign.Stored(result, o.optLong("designedAtMs", 0L))
             }.toMap()
         }.getOrDefault(emptyMap())
     }
 
-    private fun write(context: Context, projectId: Long, entries: Map<String, Entry>) {
+    private fun write(context: Context, projectId: Long, entries: Map<String, MemberDesign.Stored>) {
         val root = JSONObject()
         entries.forEach { (k, e) ->
             root.put(k, JSONObject()
