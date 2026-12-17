@@ -7,10 +7,10 @@ import java.util.Locale
  * The cracking family: one builder for the three ways a page settles crack control, which differ by
  * code rather than by structure, so there is no per-condition row to look up.
  *
- * ECP 203-2025: 4-3-2-4 item a.1 is the exemption (fy <= 420, exposure class 1 or 2, live load <= 5 kN/m2,
+ * ECP 203: 4-3-2-4 item a.1 is the exemption (fy <= 420, exposure class 1 or 2, live load <= 5 kN/m2,
  * solid slab t <= 160 mm); outside it the limit state is satisfied by calculation under 4-3-2-2 with
  * Eq 4-83 to 4-85.
- * SBC 304-CR-2018: crack control is a bar-spacing limit (7.7.2.3 for one-way, 8.7.2.2 for a two-way panel)
+ * SBC 304-CR: crack control is a bar-spacing limit (7.7.2.3 for one-way, 8.7.2.2 for a two-way panel)
  * with the Table 24.3.2 spacing computed for fs = 2/3 fy (24.3.2.1); a computed width is compared with
  * its allowable where a page does that calculation.
  * ACI: no print is held for this family here, so this file writes no ACI number; a site passes its own
@@ -21,11 +21,11 @@ object CrackingNote {
     private fun mm(v: Double): String = String.format(Locale.US, "%.0f", v)
     private fun mm3(v: Double): String = String.format(Locale.US, "%.3f", v)
 
-    /** ECP 203-2025 4-3-2-4 item a.1 holds: no crack-width calculation is required. */
+    /** ECP 203 4-3-2-4 item a.1 holds: no crack-width calculation is required. */
     fun exemptEcp(sentence: String, site: String): ServiceabilityNote = ServiceabilityNote(
         text = sentence,
         state = NoteState.EXEMPT,
-        clauses = listOf("ECP 203-2025 4-3-2-4"),
+        clauses = listOf("ECP 203 4-3-2-4"),
         gap = NoteGap.NONE,
         passes = true,
         site = site
@@ -36,10 +36,10 @@ object CrackingNote {
      * failed, so the reader is sent to the rule that applies to his case.
      */
     fun ecpCalculationRequired(reasons: List<String>, site: String): ServiceabilityNote = ServiceabilityNote(
-        text = "crack-width check required per ECP 203-2025 4-3-2-2, Eq 4-83 to 4-85 (" + reasons.joinToString(", ") +
+        text = "crack-width check required per ECP 203 4-3-2-2, Eq 4-83 to 4-85 (" + reasons.joinToString(", ") +
             ") and not implemented",
         state = NoteState.NOT_CALCULATED,
-        clauses = listOf("ECP 203-2025 4-3-2-2", "ECP 203-2025 4-3-2-4"),
+        clauses = listOf("ECP 203 4-3-2-2", "ECP 203 4-3-2-4"),
         gap = NoteGap.METHOD_NOT_IMPLEMENTED,
         site = site
     )
@@ -54,13 +54,13 @@ object CrackingNote {
         extraClauses: List<String> = emptyList()
     ): ServiceabilityNote {
         val clause = when (code) {
-            DesignCode.SBC -> if (twoWay) "SBC 304-CR-2018 8.7.2.2" else "SBC 304-CR-2018 7.7.2.3"
-            DesignCode.ECP -> "ECP 203-2025 4-3-2-2"
+            DesignCode.SBC -> if (twoWay) "SBC 304-CR 8.7.2.2" else "SBC 304-CR 7.7.2.3"
+            DesignCode.ECP -> "ECP 203 4-3-2-2"
             DesignCode.ACI -> ""
         }
         val tableClause = when (code) {
-            DesignCode.SBC -> listOf("SBC 304-CR-2018 Table 24.3.2", "SBC 304-CR-2018 24.3.2.1")
-            DesignCode.ECP -> listOf("ECP 203-2025 4-3-2-2")
+            DesignCode.SBC -> listOf("SBC 304-CR Table 24.3.2", "SBC 304-CR 24.3.2.1")
+            DesignCode.ECP -> listOf("ECP 203 4-3-2-2")
             DesignCode.ACI -> emptyList()
         }
         return ServiceabilityNote(
@@ -110,11 +110,11 @@ object CrackingNote {
         extraClauses: List<String> = emptyList()
     ): ServiceabilityNote = ServiceabilityNote(
         text = "crack width ${mm3(widthMm)} mm against the allowable ${mm3(allowableMm)} mm" +
-            (if (code == DesignCode.ECP) " (ECP 203-2025 4-3-2-2, Eq 4-83 to 4-85)" else ""),
+            (if (code == DesignCode.ECP) " (ECP 203 4-3-2-2, Eq 4-83 to 4-85)" else ""),
         state = NoteState.CALCULATED,
         clauses = when (code) {
-            DesignCode.ECP -> listOf("ECP 203-2025 4-3-2-2")
-            DesignCode.SBC -> listOf("SBC 304-CR-2018 24.3.2")
+            DesignCode.ECP -> listOf("ECP 203 4-3-2-2")
+            DesignCode.SBC -> listOf("SBC 304-CR 24.3.2")
             DesignCode.ACI -> emptyList()
         } + extraClauses,
         value = widthMm,
