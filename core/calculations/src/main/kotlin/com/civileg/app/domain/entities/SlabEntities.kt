@@ -59,7 +59,10 @@ sealed class SlabType(val displayName: String, val codeReference: String) : Parc
         /** Optional positive strip moment kNm/m and adopted web section data. All three or none. */
         val analysisMomentKnMPerM: Double? = null,
         val adoptedEffectiveDepthMm: Double? = null,
-        val adoptedSteelAreaMm2PerRib: Double? = null
+        val adoptedSteelAreaMm2PerRib: Double? = null,
+        /** Optional factored shear kN per metre of width, at the same section as [analysisMomentKnMPerM]: the demand
+         *  row (a) of Table 22.5.5.1 needs both. Without it the rib shear check of 8.8.1.5 cannot run. */
+        val analysisShearKnPerM: Double? = null
     ) : SlabType("Waffle Slab", "ACI 318-8.4 / ECP 203-6.4")
     
     @Parcelize
