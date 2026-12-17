@@ -10,7 +10,7 @@ import org.junit.Test
 /**
  * The tie spacing s0 of a ductile ECP wall, and the 24 x tie diameter term in it.
  *
- * ECP 203-2025 6-8-3-3-3 (d) is a referral: the concentrated end bars are tied with ties meeting 6-8-2-3-2, and
+ * ECP 203 6-8-3-3-3 (d) is a referral: the concentrated end bars are tied with ties meeting 6-8-2-3-2, and
  * that clause's s0 is the least of the bar-diameter term, 24 x the tie diameter, half the smaller section
  * dimension and 150 mm. The page never collected a tie diameter, so the second term could not be applied and the
  * spacing it printed was only an upper bound on s0. The diameter is an input now, and the term is applied.

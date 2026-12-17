@@ -301,7 +301,7 @@ fun ShearWallScreen(
                 }
             }
 
-            // ── Coupling beam, ECP 203-2025 6-8-3-7 ──
+            // ── Coupling beam, ECP 203 6-8-3-7 ──
             // The clause is banded on the clear span over the overall depth, caps the beam's shear stress with
             // Eq 6-66 and takes the demand as the engineer's value, so those are the inputs it needs. The beam is not
             // sized here: the page reports the clause's checks and states that it does not design the beam.
