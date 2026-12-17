@@ -159,9 +159,14 @@ fi
 
 # The sheet questions, answered from the files: does the notes block overlap itself or the drawing,
 # and does the schedule total row overlap a bar row. Printed for every page; the verdict is part of
-# the job only for the pages whose sheet is a tracked claim (SHEET_VERDICT_PAGES), so a defect found
-# on another page is reported without turning that page's artifact run red.
-SHEET_VERDICT_PAGES=" footing "
+# the job for every page whose contract owes a sheet, so a defect found on a page that draws one turns
+# that page's artifact run red.
+#
+# The list is derived from tools/ci/page-artifact-contract.txt rather than typed here: a page added to
+# the contract is covered without anyone remembering this line, and a page that owes no drawing has no
+# sheet to check. The old list held one page by hand (footing), so an overlap reported on any other page
+# was printed and then ignored.
+SHEET_VERDICT_PAGES="$(awk '!/^[[:space:]]*#/ && NF >= 2 && /(^|[[:space:]])03-drawing\.dxf([[:space:]]|$)/ { printf " %s ", $1 }' tools/ci/page-artifact-contract.txt)"
 OVERLAP_EXIT="not-run"
 if [ -s "$OUT/02-report.pdf" ] && [ -s "$OUT/03-drawing.dxf" ] && [ -f tools/ci/check-sheet-overlaps.py ]; then
   python3 tools/ci/check-sheet-overlaps.py "$OUT/02-report.pdf" "$OUT/03-drawing.dxf" > "$OUT/04-overlaps.txt" 2>&1
