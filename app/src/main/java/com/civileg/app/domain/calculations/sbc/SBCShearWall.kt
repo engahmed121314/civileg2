@@ -189,6 +189,17 @@ class SBCShearWall : ShearWallDesign {
             horzRebar.bars, horzRebar.diameter, horzRebar.spacing,
             horzRebar.providedArea, horzRebar.requiredArea
         ))
+        // 11.7.3.1 makes lw/5 conditional, so the page has to say which branch the spacing was held to.
+        val capTransverse = minOf(3 * bw, 450.0)
+        if (sbcShear.horizontalSizedFromDemand) {
+            codeNotes.add(String.format(
+                "Transverse spacing (11.7.3.1): s = %d mm is within lw/5 = %.0f mm, which applies because in-plane shear reinforcement is required for strength here - the demand, not the minimum ratio, set it.",
+                horzRebar.spacing, Lw / 5.0))
+        } else {
+            codeNotes.add(String.format(
+                "Transverse spacing (11.7.3.1): s = %d mm is within the lesser of 3h and 450 mm = %.0f mm; lw/5 = %.0f mm does not apply because in-plane shear reinforcement is not required for strength here, the minimum ratio having set it.",
+                horzRebar.spacing, capTransverse, Lw / 5.0))
+        }
 
         // Check reinforcement ratios
         val rhoV = vertRebar.providedArea / (bw * 1000.0)
@@ -475,7 +486,14 @@ class SBCShearWall : ShearWallDesign {
         // the chosen diameter, and it has to become a per-candidate question if that list ever grows past 16 mm.
         val belowTable1161 = ordinary && SbcWallMinMesh.governsTable1161(vu, fc, h, d, PHI_SHEAR)
         val minRatio = if (belowTable1161) SbcWallMinMesh.row(input.fyv, 16.0).rhoT else RHO_H_MIN
-        val sMax = Math.floor(minOf(lw / 5.0, 3 * h, 450.0) / 5.0) * 5.0
+        // 11.7.3.1: the transverse cap is the lesser of 3h and 450 mm. lw/5 joins it only "if shear reinforcement is
+        // required for in-plane strength", which is the demand asking for more steel than the minimum - the same test
+        // that decides horizontalSizedFromDemand below. The cap is chosen once the factor is known, because a smaller
+        // factor asks for more steel and can turn a minimum-governed wall into a demand-governed one.
+        val capBase = minOf(3 * h, 450.0)
+        fun sMaxAt(demandGoverned: Boolean): Double =
+            Math.floor((if (demandGoverned) minOf(capBase, lw / 5.0) else capBase) / 5.0) * 5.0
+        var sMax = sMaxAt(false)
 
         /** The nominal shear strength the wall has with [prov] mm2/m of horizontal steel, both curtains. */
         fun vnOf(prov: Double): Double {
@@ -538,10 +556,13 @@ class SBCShearWall : ShearWallDesign {
         // rho_t at a fixed phi, and the larger steel can only raise Vn, which can only make the condition false and
         // phi x Vn larger still, so nothing about the second pass can make the wall less safe.
         val phiForSizing = if (phi == PHI_SHEAR_EARTHQUAKE) PHI_SHEAR_EARTHQUAKE else PHI_SHEAR
-        val (dia, s, prov) = layoutAt(phiForSizing)
-        // The floor is 0.0025 either way; the page has to be able to say which of the two set the bars, so the
-        // demand is kept apart from the floor instead of being folded into it by the max().
+        // The floor is the minimum ratio either way; the page has to be able to say which of the two set the bars, so
+        // the demand is kept apart from the floor instead of being folded into it by the max().
         val horizontalSizedFromDemand = ratioFromDemand(phiForSizing) > minRatio + 1e-12
+        // The demand is a function of the factor and the minimum alone, so this is exact on the first pass even though
+        // the spacing cap it selects feeds the layout below.
+        sMax = sMaxAt(horizontalSizedFromDemand)
+        val (dia, s, prov) = layoutAt(phiForSizing)
         // requiredArea is the steel the wall needs at the factor it was sized at, and ratio is provided over that. Both
         // were set to the provided area and to 1.0 while this function was rewritten for the 21.2.4.1 condition, which
         // made every wall read as exactly its own requirement and hid a wall carrying 2 per cent more steel than asked.
