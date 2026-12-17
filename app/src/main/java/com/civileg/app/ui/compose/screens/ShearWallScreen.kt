@@ -395,7 +395,7 @@ fun ShearWallScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(modifier = Modifier.padding(16.dp)) {
-                                Text("PRELIMINARY",
+                                Text("PRELIMINARY - الفحوص غير مكتملة",
                                     fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                                 result.unassessed.forEach { reason ->
                                     Text(ShearWallNoteArabic.reason(reason), style = MaterialTheme.typography.bodySmall)
