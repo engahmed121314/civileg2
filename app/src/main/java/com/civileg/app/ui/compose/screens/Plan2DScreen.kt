@@ -36,6 +36,8 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import kotlinx.coroutines.launch
 import com.civileg.app.R
+import com.civileg.app.domain.calculations.column.ColumnSlendernessInputs
+import com.civileg.app.domain.entities.ColumnBracing
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.MaterialPrices
 import com.civileg.app.domain.plan2d.*
@@ -560,6 +562,9 @@ private fun GridEditor(grid: GridSpec, onChange: (GridSpec) -> Unit) {
     }
 }
 
+/** A ratio as it is typed into the field: 1 and 10 rather than 1.0 and 10.0, so a preset reads as a number he could have typed. */
+private fun ratioText(v: Double): String = if (v % 1.0 == 0.0) v.toInt().toString() else v.toString()
+
 private fun parseSpans(s: String): List<Double>? {
     val parts = s.split(',').map { it.trim() }.filter { it.isNotEmpty() }
     if (parts.isEmpty()) return null
@@ -582,9 +587,16 @@ private fun TypeEditor(
     var fcu by remember { mutableStateOf("30") }
     var fy by remember { mutableStateOf("400") }
     var code by remember { mutableStateOf(DesignCode.ECP) }
+    // The bracing condition and the two end ratios, the inputs the ECP slenderness check cannot be made without.
+    // Nothing here picks a value: the chips FILL the two numbers and he can type over them, because Eq 6-35
+    // defines those ratios as column stiffness over beam stiffness and a preset is coarser than the clause.
+    var bracing by remember { mutableStateOf<ColumnBracing?>(null) }
+    var alpha1 by remember { mutableStateOf("") }
+    var alpha2 by remember { mutableStateOf("") }
     var err by remember { mutableStateOf<String?>(null) }
     val errColumn = stringResource(R.string.plan2d_err_column_fields)
     val errFooting = stringResource(R.string.plan2d_err_footing_fields)
+    val errSlenderness = stringResource(R.string.plan2d_err_column_slenderness)
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             num(b, stringResource(R.string.plan2d_f_b), Modifier.weight(1f)) { b = it }
@@ -608,11 +620,72 @@ private fun TypeEditor(
                 FilterChip(selected = code == c, onClick = { code = c }, label = { Text(c.name) })
             }
         }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.column_bracing), style = MaterialTheme.typography.labelSmall)
+            FilterChip(
+                selected = bracing == ColumnBracing.Braced,
+                onClick = { bracing = if (bracing == ColumnBracing.Braced) null else ColumnBracing.Braced },
+                label = { Text(stringResource(R.string.column_bracing_braced)) }
+            )
+            FilterChip(
+                selected = bracing == ColumnBracing.Unbraced,
+                onClick = { bracing = if (bracing == ColumnBracing.Unbraced) null else ColumnBracing.Unbraced },
+                label = { Text(stringResource(R.string.column_bracing_unbraced)) }
+            )
+        }
+        // Three presets that write the two numbers, not three values that replace them: the fields below stay
+        // editable and the line under them prints what the design will actually read.
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.column_end_condition), style = MaterialTheme.typography.labelSmall)
+            listOf(
+                ColumnSlendernessInputs.FIXED_FIXED to R.string.column_end_fixed_fixed,
+                ColumnSlendernessInputs.FIXED_PINNED to R.string.column_end_fixed_pinned,
+                ColumnSlendernessInputs.PINNED_PINNED to R.string.column_end_pinned_pinned
+            ).forEach { (key, labelRes) ->
+                FilterChip(
+                    selected = ColumnSlendernessInputs.alphas(key)?.let { a ->
+                        alpha1.toDoubleOrNull() == a.first && alpha2.toDoubleOrNull() == a.second
+                    } == true,
+                    onClick = {
+                        ColumnSlendernessInputs.alphas(key)?.let { a ->
+                            alpha1 = ratioText(a.first)
+                            alpha2 = ratioText(a.second)
+                        }
+                    },
+                    label = { Text(stringResource(labelRes)) }
+                )
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            num(alpha1, stringResource(R.string.plan2d_f_alpha1), Modifier.weight(1f)) { alpha1 = it }
+            num(alpha2, stringResource(R.string.plan2d_f_alpha2), Modifier.weight(1f)) { alpha2 = it }
+        }
+        // What the design will read, printed before the type is added: the two numbers as the engine takes them,
+        // not the name of a preset.
+        val a1 = alpha1.trim().toDoubleOrNull()
+        val a2 = alpha2.trim().toDoubleOrNull()
+        Text(
+            if (a1 != null && a2 != null) String.format(Locale.US, stringResource(R.string.plan2d_alpha_values), a1, a2)
+            else stringResource(R.string.plan2d_alpha_none),
+            style = MaterialTheme.typography.labelSmall
+        )
+        Text(stringResource(R.string.column_slenderness_alpha_note), style = MaterialTheme.typography.labelSmall)
+
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             OutlinedButton(onClick = {
                 val v = listOf(b, d, pu, fcu, fy).map { it.toDoubleOrNull() }
+                val ratiosOk = a1 != null && a2 != null && a1 in 1.0..10.0 && a2 in 1.0..10.0
                 if (v.any { it == null || it <= 0.0 }) err = errColumn
-                else { err = null; onAddColumn(ColumnTypeDef(nextColumnId, nextColumnId, v[0]!!, v[1]!!, v[2]!!, v[3]!!, v[4]!!, code)) }
+                else if (bracing == null || !ratiosOk) err = errSlenderness
+                else {
+                    err = null
+                    onAddColumn(
+                        ColumnTypeDef(
+                            nextColumnId, nextColumnId, v[0]!!, v[1]!!, v[2]!!, v[3]!!, v[4]!!, code,
+                            bracing = bracing, alpha1 = a1, alpha2 = a2
+                        )
+                    )
+                }
             }) { Text(stringResource(R.string.plan2d_add_column_type)) }
             OutlinedButton(onClick = {
                 val v = listOf(b, d, pu, ps, soil, fcu, fy).map { it.toDoubleOrNull() }

@@ -3242,6 +3242,11 @@
     <string name="plan2d_f_fy">fy</string>
     <string name="plan2d_footings_under_columns">Place a footing under every column</string>
     <string name="plan2d_footings_placed">%1$d footings placed</string>
+    <string name="plan2d_f_alpha1">α1 (1 fixed, 10 pinned)</string>
+    <string name="plan2d_f_alpha2">α2 (1 fixed, 10 pinned)</string>
+    <string name="plan2d_alpha_values">α1 = %1$.2f, α2 = %2$.2f</string>
+    <string name="plan2d_alpha_none">α1 and α2 not entered</string>
+    <string name="plan2d_err_column_slenderness">Choose the frame bracing and enter both end ratios between 1 and 10: the effective length this column is designed on cannot be defaulted.</string>
     <string name="plan2d_not_confirmed">(design check not confirmed)</string>
     <string name="plan2d_row_element">%1$s %2$s: concrete %3$.3f m3, formwork %4$.2f m2, steel %5$.1f kg%6$s</string>
     <string name="plan2d_row_dia">dia %1$d mm: %2$d bars, %3$.1f m, %4$.1f kg</string>
