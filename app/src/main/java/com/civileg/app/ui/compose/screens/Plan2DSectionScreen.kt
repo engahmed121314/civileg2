@@ -627,9 +627,15 @@ private fun failingCheckText(kind: Plan2DSection.Kind, check: Plan2DSection.Fail
         value != null -> numeric("${format(value, 2)} ${check.unit}".trim())
         else -> ""
     }
-    // A check that produced no number still has the engine's own reason, and a name alone would be the same blank
-    // verdict in a smaller font.
-    val note = if (LocaleHelper.isArabic()) check.noteAr ?: check.noteEn else check.noteEn ?: check.noteAr
+    // A check that produced no number still needs a reason: a name alone is the same blank verdict in a smaller font.
+    // The engine's own reason is used where it has one, and the acceptance flag comes back as a bare boolean, so that
+    // row carries the app's own sentence for the state.
+    val note = when {
+        check.noteEn != null || check.noteAr != null ->
+            if (LocaleHelper.isArabic()) check.noteAr ?: check.noteEn else check.noteEn ?: check.noteAr
+        check.name == "Code acceptance" -> stringResource(R.string.beam_result_not_acceptance)
+        else -> null
+    }
     return when {
         numbers.isNotEmpty() -> name + "  " + numbers
         note != null -> name + ": " + note
