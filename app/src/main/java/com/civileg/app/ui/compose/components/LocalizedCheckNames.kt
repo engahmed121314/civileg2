@@ -28,6 +28,19 @@ private val checkNameResources: Map<String, Int> = mapOf(
     "Punching Shear" to R.string.check_punching_shear,
     // The head of "Flexure - Top" / "Flexure - Bottom": the position word is localized, the head is this.
     "Flexure" to R.string.check_flexure,
+    // Names the design engines and screens emit that already had an English string with Arabic behind it
+    // elsewhere in the app. Nothing new is translated here: the map was missing the key, so an Arabic page
+    // printed the engine's English name over wording the app already owned.
+    "Axial Capacity" to R.string.column_axial_capacity,
+    "Beam Shear" to R.string.pile_beam_shear,
+    "Biaxial Moment" to R.string.column_check_biaxial,
+    "Deflection Check" to R.string.waffle_slab_deflection_check,
+    "Reinforcement Ratio" to R.string.column_reinforcement_ratio,
+    "Settlement" to R.string.stp_settle,
+    "Slenderness" to R.string.column_slenderness,
+    "Not assessed" to R.string.column_slenderness_not_assessed,
+    "Contact (q min >= 0)" to R.string.raft_contact,
+    "Thickness" to R.string.qt_thickness,
     "Flexure Steel" to R.string.check_flexure_steel,
     "Max Bar Spacing" to R.string.check_max_bar_spacing,
     "Strap Beam Shear" to R.string.check_strap_beam_shear,
