@@ -183,7 +183,14 @@ interface WaffleSlabDesign {
         val supportWidthMm: Double = 0.0,
         val designCode: DesignCode = DesignCode.ECP,
         /** How the slab is carried. Must be chosen by the user: only ON_BEAMS has scoped internal-rib checks. */
-        val supportCase: SupportCase = SupportCase.UNSPECIFIED
+        val supportCase: SupportCase = SupportCase.UNSPECIFIED,
+        /** Optional rib demand entered by the engineer: positive moment kNm per metre of width, with the adopted d mm,
+         *  As mm2 per rib and factored shear kN per metre of width at the same section. The page does not derive a rib
+         *  demand from the area load; when these are blank the rib checks stay not assessed and name what is missing. */
+        val analysisMomentKnMPerM: Double? = null,
+        val adoptedEffectiveDepthMm: Double? = null,
+        val adoptedSteelAreaMm2PerRib: Double? = null,
+        val analysisShearKnPerM: Double? = null
     )
 
     enum class SupportCase { UNSPECIFIED, ON_BEAMS, ON_COLUMNS }

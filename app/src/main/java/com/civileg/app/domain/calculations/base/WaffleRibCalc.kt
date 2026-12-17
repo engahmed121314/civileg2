@@ -76,13 +76,22 @@ object WaffleRibCalc {
         shear: Shear?,
         shearNotComputedNote: String,
         warnings: MutableList<String>,
-        codeNotes: MutableList<String>
+        codeNotes: MutableList<String>,
+        /** Demand at the section, per rib, when a page enters it instead of deriving it from an area load. A page that
+         *  takes an analysis moment and shear passes both; one that takes only an area load passes neither and the
+         *  simple-span wL2/8 and wL/2 are used. */
+        demandMuKnM: Double? = null,
+        demandVuKn: Double? = null
     ): WaffleSlabDesign.RibDesignResult {
         val spanM = clearSpan / 1000.0
         val wLine = wuKnM2 * ribSpacing / 1000.0              // kN/m on one rib
-        val mu = wLine * spanM * spanM / 8.0                   // kN.m
-        val vu = wLine * spanM / 2.0                           // kN
-        codeNotes.add("Rib: w = wu*s = ${f(wuKnM2)} x ${f(ribSpacing / 1000.0)} = ${f(wLine)} kN/m, L = ${f(spanM)} m, Mu = wL2/8 = ${f(mu)} kN.m, Vu = wL/2 = ${f(vu)} kN")
+        val mu = demandMuKnM ?: (wLine * spanM * spanM / 8.0)  // kN.m
+        val vu = demandVuKn ?: (wLine * spanM / 2.0)           // kN
+        if (demandMuKnM != null && demandVuKn != null) {
+            codeNotes.add("Rib demand entered, not derived: Mu = ${f(mu)} kN.m and Vu = ${f(vu)} kN per rib at the section. The area load (w = ${f(wLine)} kN/m over L = ${f(spanM)} m) is not used to form them.")
+        } else {
+            codeNotes.add("Rib: w = wu*s = ${f(wuKnM2)} x ${f(ribSpacing / 1000.0)} = ${f(wLine)} kN/m, L = ${f(spanM)} m, Mu = wL2/8 = ${f(mu)} kN.m, Vu = wL/2 = ${f(vu)} kN")
+        }
 
         fun reqAs(d: Double) = flex.reqAs(d, mu)
         fun cap(d: Double, a: Double) = flex.capKnM(d, a)

@@ -35,7 +35,7 @@ class WaffleScopeRegressionTest {
         assertFalse(r.assessed)
     }
 
-    @Test fun `SBC and ACI whole page remain unassessed`() {
+    @Test fun `SBC and ACI whole page remain unassessed until a rib demand is entered`() {
         listOf(SBCWaffleSlabDesign(), ACIWaffleSlabDesign()).forEach {
             val r = it.design(beam)
             assertFalse(r.assessed)

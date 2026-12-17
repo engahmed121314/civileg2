@@ -3,9 +3,21 @@ package com.civileg.app.domain.calculations.sbc
 import com.civileg.app.domain.RebarResult
 import com.civileg.app.domain.SafetyCheckItem
 import com.civileg.app.domain.calculations.base.*
+import com.civileg.app.domain.calculations.beam.BeamBarLayout
 import com.civileg.app.domain.entities.*
 
-/** SBC 304-CR-18. Full panel design remains unassessed. */
+/**
+ * SBC 304-CR-18 waffle page.
+ *
+ * The rib is computed from the demand the engineer enters - positive moment per metre, adopted d, adopted As per rib,
+ * and factored shear per metre at the same section - through the same [WaffleRibCalc] path the ECP waffle page uses,
+ * with an SBC flexure ([SBCRibFlex], 22.2 with 9.6.1.2 minimum steel) and the SBC shear of 8.8.1.5 ([SBCRibShear]).
+ *
+ * The demand is ENTERED, not derived: this page performs no panel analysis, so it does not turn an area load into a
+ * rib moment, and it does not fill a missing moment with a default. Blank inputs leave the rib checks not assessed and
+ * the result says which input is missing. 8.10.2 direct design is the row that would remove the need to ask for a
+ * moment at all.
+ */
 class SBCWaffleSlabDesign : WaffleSlabDesign {
     override fun design(input: WaffleSlabDesign.WaffleSlabInput): WaffleSlabDesign.WaffleSlabResult {
         // The same input guards the ECP path applies. The matrix run showed a clear cover deeper than the rib accepted here.
@@ -22,23 +34,86 @@ class SBCWaffleSlabDesign : WaffleSlabDesign {
         require(input.ribSpacing > input.ribWidth) { "Rib spacing must exceed rib width" }
         require(input.supportWidthMm < input.lx) { "Support width must be smaller than the span it supports" }
         val supports = SlabSupportConditions(EdgeCondition.SIMPLY_SUPPORTED, EdgeCondition.SIMPLY_SUPPORTED, EdgeCondition.SIMPLY_SUPPORTED, EdgeCondition.SIMPLY_SUPPORTED)
-        val slab = SlabType.Waffle(input.ribHeight + input.toppingThickness, input.ribWidth, input.ribHeight, input.ribSpacing, input.lx / 1000.0, input.ly / 1000.0, supports)
-        val r = SBCWaffleReview.evaluate(slab, input.fcu, input.fy, false)
+        val slab = SlabType.Waffle(input.ribHeight + input.toppingThickness, input.ribWidth, input.ribHeight, input.ribSpacing, input.lx / 1000.0, input.ly / 1000.0, supports,
+            analysisMomentKnMPerM = input.analysisMomentKnMPerM,
+            adoptedEffectiveDepthMm = input.adoptedEffectiveDepthMm,
+            adoptedSteelAreaMm2PerRib = input.adoptedSteelAreaMm2PerRib,
+            analysisShearKnPerM = input.analysisShearKnPerM)
+        val review = SBCWaffleReview.evaluate(slab, input.fcu, input.fy, false)
+        val geometryRows = review.geometryChecks.map {
+            SafetyCheckItem(it.name + " (" + it.source + ")", it.actual, it.limit, it.unit, it.passed)
+        }
+        val headAndColumns = "solid head " + input.solidHeadSize + " mm, column " + input.columnWidth + " mm"
+
+        // What the engineer has not entered, named one by one: a blank is not a zero and never becomes a default moment.
+        val missing = buildList {
+            if (input.analysisMomentKnMPerM == null) add("the factored positive moment per metre")
+            if (input.adoptedEffectiveDepthMm == null) add("the adopted effective depth d")
+            if (input.adoptedSteelAreaMm2PerRib == null) add("the adopted steel area per rib")
+            if (input.analysisShearKnPerM == null) add("the factored shear per metre at the same section")
+        }
+        if (missing.isNotEmpty()) {
+            val reason = if (missing.size == 4)
+                "The rib checks have not been assessed: no rib demand has been entered. This page does not derive a rib moment from the area load, and it does not assume one. Enter " + missing.joinToString(", ") + "."
+            else "The rib checks have not been assessed: not entered - " + missing.joinToString(", ") + "."
+            return WaffleSlabDesign.WaffleSlabResult(
+                isSafe = false, utilizationRatio = 0.0, assessed = false, utilizationIsFailureMarker = true,
+                safetyChecks = geometryRows,
+                warnings = listOf("Checks run: geometry limits and topping temperature steel. Support case " + input.supportCase.name + ": panel analysis, punching, serviceability and fabrication schedule are not produced on this path") +
+                    (if (review.geometryChecks.any { !it.passed })
+                        listOf("8.8.1.8: joist construction that does not satisfy 8.8.1.1 to 8.8.1.4 shall be designed as slabs and beams, and this page does not design that either")
+                    else emptyList()),
+                codeNotes = listOf(review.referenceLabel) + review.notes + listOf(
+                    "Topping temperature minimum only: ${review.toppingTemperatureMinimumMm2PerM} mm2/m; maximum spacing ${review.toppingTemperatureMaxSpacingMm} mm. No mesh selection or quantities."
+                ),
+                ribDesignNotComputedReason = reason,
+                solidHeadSizeMm = input.solidHeadSize, columnWidthMm = input.columnWidth
+            )
+        }
+
+        // Demand per rib: the entered values are per metre of width.
+        val perRib = input.ribSpacing / 1000.0
+        val muRib = input.analysisMomentKnMPerM!! * perRib
+        val vuRib = input.analysisShearKnPerM!! * perRib
+        val warnings = mutableListOf<String>()
+        val codeNotes = mutableListOf<String>()
+        val clearSpan = input.lx - input.supportWidthMm
+        val rib = WaffleRibCalc.design(
+            BeamBarLayout.Code.SBC_ACI, BeamBarLayout.DIAMETERS,
+            SBCRibFlex.flex(input.fcu, input.fy, input.ribWidth),
+            input.ribWidth, input.ribHeight, input.ribSpacing, clearSpan, 0.0,
+            input.clearCover, 0.0,
+            { d, asCalc -> SBCRibFlex.atLeastMinimum(asCalc, SBCRibFlex.minimumSteelMm2(input.fcu, input.fy, input.ribWidth, d)) },
+            SBCRibShear.ribShear(input.fcu, input.ribWidth),
+            "Rib shear is not computed: no sourced concrete-shear capacity was formed for this rib, so the rib cannot be accepted",
+            warnings, codeNotes,
+            demandMuKnM = muRib, demandVuKn = vuRib
+        )
+        // Provided against required area, not the RebarResult ratio: on this path the ratio is not provided/required.
+        val flexureOk = rib.flexureReinforcement.providedArea > 0.0 &&
+            rib.flexureReinforcement.providedArea >= rib.flexureReinforcement.requiredArea - 1e-9
+        val shearOk = rib.shearReinforcement.isSafe
+        val checks = buildList {
+            addAll(geometryRows)
+            add(SafetyCheckItem("Rib flexure, SBC 304 22.2 with 9.6.1.2", rib.flexureReinforcement.providedArea, rib.flexureReinforcement.requiredArea, "mm2", flexureOk))
+            add(SafetyCheckItem("Rib shear, SBC 304 8.8.1.5 with Table 22.5.5.1", rib.shearReinforcement.utilizationRatio, 1.0, "", shearOk))
+        }
+        // The verdict follows the checks that ran. Nothing here is a fixed value: flexure and shear both ran on the
+        // entered demand, so a pass is a pass on those two and a fail names which one.
         return WaffleSlabDesign.WaffleSlabResult(
-            isSafe = false, utilizationRatio = 0.0, assessed = false, utilizationIsFailureMarker = true,
-            safetyChecks = r.geometryChecks.map { SafetyCheckItem(it.name + " (" + it.source + ")", it.actual, it.limit, it.unit, it.passed) },
-            warnings = listOf("Checks run: geometry limits and topping temperature steel. Support case " + input.supportCase.name + ": panel analysis, punching, serviceability and fabrication schedule are not produced on this path") +
-                // 8.8.1.8: a system outside 8.8.1.1 to 8.8.1.4 is required to be designed as slabs and beams, which this page does not do either.
-                (if (r.geometryChecks.any { !it.passed })
-                    listOf("8.8.1.8: joist construction that does not satisfy 8.8.1.1 to 8.8.1.4 shall be designed as slabs and beams, and this page does not design that either")
-                else emptyList()),
-            codeNotes = listOf(r.referenceLabel) + r.notes + listOf(
-                "Rib steel is not designed here. Applied on this path: 8.8.1.7's temperature half, as the topping minimum below. Not applied on this path: 8.8.1.5 rib shear (it needs Vu at one section, which this input set does not carry), 9.6.1.2 minimum steel, 8.8.1.6 continuity bar, and 8.8.1.7's topping flexure under load concentrations. 22.2 flexure runs on the advanced path only, when the optional moment/d/As group is supplied, and it is a web-only rectangular section on the rib width: the 6.3.2.1 flange width of a T-beam is not in that arithmetic, so nothing on either path is a T-beam check.",
-                "Topping temperature minimum only: ${r.toppingTemperatureMinimumMm2PerM} mm2/m; maximum spacing ${r.toppingTemperatureMaxSpacingMm} mm. No mesh selection or quantities."
+            isSafe = flexureOk && shearOk,
+            utilizationRatio = maxOf(rib.utilizationRatio, if (flexureOk) 0.0 else 2.0),
+            assessed = true,
+            utilizationIsFailureMarker = false,
+            safetyChecks = checks,
+            // The list handed to the rib design is the one it appends to; adding rib.warnings again printed every
+            // rib warning twice on the page.
+            warnings = warnings.toList(),
+            codeNotes = listOf(review.referenceLabel) + review.notes + codeNotes + rib.codeNotes + listOf(
+                "Topping temperature minimum only: ${review.toppingTemperatureMinimumMm2PerM} mm2/m; maximum spacing ${review.toppingTemperatureMaxSpacingMm} mm.",
+                "The rib demand is the one entered ($headAndColumns): this page performs no panel analysis, so the moment is not derived from the area load. 8.10.2 direct design is not implemented here."
             ),
-            // No rib design is produced on this path. The page and the sheet read this field and say so, instead of
-            // dropping the rib rows and leaving a page that reads as if there were nothing to report.
-            ribDesignNotComputedReason = "no rib reinforcement is designed on this page: the rib demand needs a two-way panel analysis, 8.10 direct design within the limits of 8.10.2 or 8.11 equivalent frame, and this SBC 304 page performs neither",
+            ribDesign = rib,
             solidHeadSizeMm = input.solidHeadSize, columnWidthMm = input.columnWidth
         )
     }
@@ -52,10 +127,11 @@ class SBCWaffleSlabDesign : WaffleSlabDesign {
     override fun checkDeflection(span: Double, totalDepth: Double, ribWidth: Double, ribHeight: Double, fcu: Double, fy: Double, providedAs: Double, loadCombination: LoadCombination): FlatSlabDesign.DeflectionResult =
         FlatSlabDesign.DeflectionResult(
             immediate = 0.0, longTerm = 0.0, allowable = 0.0, isSafe = false, ratio = 0.0,
-            // What runs instead, said plainly: the design() path on this class produces geometry limits and
-            // the topping temperature steel and no serviceability check at all (SBCWaffleSlabDesign.kt:30).
+            // What runs instead, said plainly: the design() path on this class produces geometry limits, the topping
+            // temperature steel and, when the demand is entered, the rib flexure and shear checks - no serviceability check.
             note = "the stand-alone waffle-slab deflection check did not run, and this path produces no " +
-                "serviceability check either: it produces the geometry limits and the topping temperature steel only",
+                "serviceability check either: it produces the geometry limits, the topping temperature steel and, when " +
+                "a demand is entered, the rib flexure and shear checks",
             notAssessed = true
         )
 }
