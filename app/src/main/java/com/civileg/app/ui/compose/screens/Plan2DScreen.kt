@@ -207,12 +207,16 @@ fun Plan2DScreen(
                 // still reads "no footing" in the legend below. One press places one under each of them.
                 var placed by remember { mutableStateOf<Int?>(null) }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { placed = viewModel.placeFootingsUnderColumns() }) {
+                    OutlinedButton(
+                        onClick = { placed = viewModel.placeFootingsUnderColumns() },
+                        modifier = Modifier.testTag("plan2d_footings_under_columns")
+                    ) {
                         Text(stringResource(R.string.plan2d_footings_under_columns))
                     }
                     placed?.let {
                         Text(
                             stringResource(R.string.plan2d_footings_placed, it),
+                            modifier = Modifier.testTag("plan2d_footings_placed"),
                             style = MaterialTheme.typography.labelSmall
                         )
                     }
