@@ -1758,6 +1758,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
         if (form.slDeflectionOn) {
             item {
                 Spacer(Modifier.height(8.dp))
+                // Read before the calls below: those label lambdas are not @Composable scopes, so a stringResource
+                // inside one does not compile, and it is the same sentence in all three.
+                val notDeclared = stringResource(R.string.adv_not_declared)
                 NumField("Sustained live fraction (0 to 1)", form.slSustainedLive, Modifier.fillMaxWidth()) { form.slSustainedLive = it }
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1770,7 +1773,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
                 CodeChips(
                     options = listOf<EcpStripServiceability.Duration?>(null) + EcpStripServiceability.Duration.entries,
                     selected = form.slHorizon,
-                    label = { if (it == null) stringResource(R.string.adv_not_declared) else AdvancedLocale.loc(durationLabel(it)) },
+                    label = { if (it == null) notDeclared else AdvancedLocale.loc(durationLabel(it)) },
                     onSelected = { form.slHorizon = it }
                 )
                 Spacer(Modifier.height(8.dp))
@@ -1779,7 +1782,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
                 CodeChips(
                     options = listOf<EcpStripServiceability.AttachedElements?>(null) + EcpStripServiceability.AttachedElements.entries,
                     selected = form.slAttached,
-                    label = { if (it == null) stringResource(R.string.adv_not_declared) else AdvancedLocale.loc(attachedLabel(it)) },
+                    label = { if (it == null) notDeclared else AdvancedLocale.loc(attachedLabel(it)) },
                     onSelected = { form.slAttached = it }
                 )
                 val attached = form.slAttached
@@ -1790,7 +1793,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
                     CodeChips(
                         options = listOf<EcpStripServiceability.Duration?>(null) + EcpStripServiceability.Duration.entries,
                         selected = form.slFinishesAt,
-                        label = { if (it == null) stringResource(R.string.adv_not_declared) else AdvancedLocale.loc(durationLabel(it)) },
+                        label = { if (it == null) notDeclared else AdvancedLocale.loc(durationLabel(it)) },
                         onSelected = { form.slFinishesAt = it }
                     )
                 }
