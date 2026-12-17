@@ -33,7 +33,12 @@ class SBCWaffleRibShearTest {
         analysisShearKnPerM = vuPerM
     )
 
-    private fun design(s: SlabType.Waffle) = engine.designSlab(s, 30.0, 400.0, 5.0, 3.0)
+    // The engine has no default cover row: Table 20.6.1.3.1 gives cover by exposure condition and bar size, so the
+    // page hands it the printed row. Not exposed, slabs and joists, dia 36 and smaller is this panel's row.
+    private fun design(s: SlabType.Waffle) = engine.designSlab(
+        s, 30.0, 400.0, 5.0, 3.0,
+        coverRow = SBCAdvancedSlab.SbcCoverRow.NOT_EXPOSED_SLAB_DIA_36_AND_SMALLER
+    )
 
     @Test
     fun `a rib inside the table passes, with the 1_1 of 8_8_1_5 taken and stated`() {
