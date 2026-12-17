@@ -61,4 +61,16 @@ class SbcFlexurePhiTest {
 
         assertTrue("new ${s.asReq} vs old $oldAsReq", s.asReq >= oldAsReq - 1e-6)
     }
+
+    @Test
+    fun `Grade 420 takes the permitted ety of 0_002, other grades take fy over Es`() {
+        // 21.2.2.1: ety = fy / Es, and Grade 420 may be taken as 0.002.
+        val wall = SBCShearWall()
+        // epsT 0.0025 at Grade 420: 0.65 + 0.25 (0.0025 - 0.002) / (0.005 - 0.002) = 0.6917.
+        assertEquals(0.6917, wall.sbcPhi(0.0025, 420.0), 1e-4)
+        // Grade 500 carries no permission: ety = 0.0025, so at epsT 0.0035 the transition gives 0.75.
+        assertEquals(0.75, wall.sbcPhi(0.0035, 500.0), 1e-4)
+        assertEquals("the bands themselves are unchanged", 0.90, wall.sbcPhi(0.005, 420.0), 1e-9)
+        assertEquals(0.65, wall.sbcPhi(0.002, 420.0), 1e-9)
+    }
 }
