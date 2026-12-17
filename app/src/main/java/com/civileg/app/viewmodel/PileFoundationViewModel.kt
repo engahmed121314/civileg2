@@ -314,6 +314,9 @@ class PileFoundationViewModel @Inject constructor(
                     }.getOrDefault(emptyList()),
                     boqRows = com.civileg.app.domain.calculations.utils.BoqEstimator.pileRows(res, "PG1", excavationDepthM, workingSpaceM, blindingThicknessM),
                     drawingBitmap = drawingBitmap,
+                    // The same sheet the page's DXF button writes, from the same builder; null when the builder refuses
+                    // a member it will not draw, and ExportManager's log line then records that the DXF was not written.
+                    drawing = buildDxfDrawing(),
                     outputPath = file.absolutePath
                 ).pdfFile
 
