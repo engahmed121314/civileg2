@@ -359,10 +359,35 @@ class ECPTank : TankDesign {
         val asProvided = des.asProvided
         val barsPerMeter = ceil(1000.0 / spacing).toInt()
 
-        // Horizontal steel, each face: rho_min*b*t
-        val asHorizontal = max(des.rhoMin * b * wallThickness, 5.0 * PI * 10.0 * 10.0 / 4.0)  // >= 5Φ10/m secondary steel (the tank design notes)
-        val (hBarDia, hSpacing) = selectBarsSafeECP(asHorizontal)
+        // Horizontal steel, ECP 203 clause 6-5-2-2: the TOTAL of the two faces is not less than 0.25% of the gross
+        // section at fy >= 350 (0.30% at fy 240); the bar diameter is not less than 0.25 x the vertical bar diameter and
+        // not less than 8 mm (5 mm for welded mesh); the spacing is not more than 15 x the vertical bar diameter or 200 mm,
+        // whichever is smaller. The 4-3-2-7 band still applies to each face on its own.
+        val rhoHorizontalTotal = horizontalTotalMin(fy)
+        val asHorizontalFace = max(
+            max(rhoMinSection3(wallThickness) * b * wallThickness, rhoHorizontalTotal * b * wallThickness / 2.0),
+            5.0 * PI * 10.0 * 10.0 / 4.0   // >= 5Φ10/m secondary steel (the tank design notes)
+        )
+        val hDiaMin = max(8.0, 0.25 * barDiameter)
+        val hBarDia = max(selectBarsSafeECP(asHorizontalFace).first, hDiaMin)
+        val hBarArea = PI * hBarDia * hBarDia / 4.0
+        val hSpacingCap = min(15.0 * barDiameter, 200.0)
+        val hCount = max(5, ceil(asHorizontalFace / hBarArea).toInt())
+        val hSpacing = min((1000.0 / hCount).let { floor(it / 10.0) * 10.0 }, hSpacingCap)
         val hBarsPerMeter = ceil(1000.0 / hSpacing).toInt()
+        val asHorizontalProvided = (1000.0 / hSpacing) * hBarArea
+        val rhoHorizontalBothFaces = 2.0 * asHorizontalProvided / (b * wallThickness)
+        safetyChecks.add(TankSafetyCheck(
+            "Wall Horizontal Steel, Both Faces", rhoHorizontalBothFaces * 100.0, rhoHorizontalTotal * 100.0, "%",
+            rhoHorizontalBothFaces >= rhoHorizontalTotal - 1e-9,
+            "ECP 203 clause 6-5-2-2: total horizontal steel of the two faces not less than 0.25% (fy >= 350) or 0.30% (fy 240) of b·t",
+            direction = CheckDirection.MINIMUM
+        ))
+        safetyChecks.add(TankSafetyCheck(
+            "Wall Horizontal Spacing", hSpacing, hSpacingCap, "mm",
+            hSpacing <= hSpacingCap + 1e-9,
+            "ECP 203 clause 6-5-2-2: spacing not more than 15 x the vertical bar diameter or 200 mm, whichever is smaller; horizontal bar diameter not less than ${hDiaMin.toInt()} mm"
+        ))
 
         val qcu = 0.16 * sqrt(fcu / GAMMA_C)  // ECP 203-2025 Eq 4-29 (printed 4-19)
         val vuWall = maxShear * LOAD_FACTOR_RECT
@@ -400,6 +425,7 @@ class ECPTank : TankDesign {
         codeNotes.add("As = Mu/(βcr·fy/γs·z), βcr = ${"%.2f".format(des.beta)} (ECP 203 Tables 4-14/4-15); cover ${cover.toInt()} mm (Table 2-21 over Table 4-13)")
         codeNotes.addAll(TankSheetBarLine.notes("VERTICAL", barsPerMeter, barDiameter.toInt(), spacing.toInt()))
         codeNotes.addAll(TankSheetBarLine.notes("HORIZONTAL, EACH FACE (MIN STEEL)", hBarsPerMeter, hBarDia.toInt(), hSpacing.toInt()))
+        codeNotes.add("Horizontal minimum: both faces ${"%.3f".format(rhoHorizontalBothFaces * 100)}% of b·t, not less than ${"%.2f".format(rhoHorizontalTotal * 100)}% (ECP 203 clause 6-5-2-2, total of the two faces); bar diameter not less than ${hDiaMin.toInt()} mm, spacing not more than ${hSpacingCap.toInt()} mm")
 
         return ReinforcementResult(
             astRequired = asRequired,
@@ -408,7 +434,8 @@ class ECPTank : TankDesign {
             numberOfBars = barsPerMeter,
             tiesDiameter = hBarDia,
             tiesSpacing = hSpacing,
-            isSafe = shearCheck && crackSafe && rho >= des.rhoMin - 1e-9,
+            isSafe = shearCheck && crackSafe && rho >= des.rhoMin - 1e-9 &&
+                rhoHorizontalBothFaces >= rhoHorizontalTotal - 1e-9 && hSpacing <= hSpacingCap + 1e-9,
             utilizationRatio = asRequired / asProvided,
             spacing = spacing,
             warnings = warnList.map { it.display },
@@ -628,6 +655,12 @@ class ECPTank : TankDesign {
         t >= 600.0 -> 0.0030
         else -> 0.0015 + 0.0015 * (t - 200.0) / 400.0
     }
+
+    /**
+     * ECP 203 clause 6-5-2-2: the TOTAL horizontal steel of a wall is not less than 0.30% of the gross section at fy = 240
+     * and 0.25% at fy >= 350. A grade between 240 and 350 takes the mild column (onerous): an app decision.
+     */
+    internal fun horizontalTotalMin(fy: Double): Double = if (fy < 350.0) 0.0030 else 0.0025
 
     /**
      * ECP 203-2025 Tables 4-14 / 4-15, Section 3 and 4 bar-diameter columns.
