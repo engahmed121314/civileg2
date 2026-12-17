@@ -24,8 +24,9 @@ class EcpColumnInteractionTest {
         rx = 124.6, ry = 33.5, A = 5380.0, J = 397e3
     )
 
-    // HEA 300 in St 52: the flange is noncompact at that grade (lambda_f 10.4 against lambda_p 9.2),
-    // which is the case where the F3 reduction moves the column's moment capacity.
+    // HEA 300 in St 52: the flange is noncompact at that grade (lambda_f 10.4107 against lambda_pf
+    // 8.9071 and lambda_rf 17.2797, ECP 205 Table 2.12c), which is the case where the F3 reduction
+    // moves the column's moment capacity.
     private val hea300 = SteelDesignEngine.SectionProperties(
         name = "HEA 300", h = 290.0, b = 300.0, tw = 8.5, tf = 14.0,
         Ix = 1.826e8, Iy = 6.31e7, Zx = 1413e3, Zy = 640e3, Sx = 1260e3, Sy = 421e3,
@@ -86,8 +87,12 @@ class EcpColumnInteractionTest {
         )
 
         val combined = engine.checkColumnCombined(300.0, 200.0, 0.0, hea300, st52, 1.0, 3000.0, 3000.0)
-        // phi Mnx = 0.85 x 483.4 = 410.9 kN.m, so Mux/(phi Mnx) = 0.487; Pu/(phi Pn) = 0.106;
-        // H1-1a = 0.106 + 8/9 x 0.487 = 0.539. On Mp (498.8) the same column would read 0.52.
-        assertEquals("H1-1a on the chapter-F moment", 0.540, combined.flexuralCheck!!.utilizationRatio, 0.01)
+        // lambda_f = (300 - 8.5)/(2 x 14) = 10.4107, between lambda_pf = 16.9/sqrt(3.60) = 8.9071 and
+        // lambda_rf = 50 sqrt(0.43)/sqrt(3.60) = 17.2797 (ECP 205 Table 2.12c), so
+        // t = (10.4107 - 8.9071)/(17.2797 - 8.9071) = 0.17960 and
+        // Mn = 498.85 - (498.85 - 311.38) x 0.17960 = 465.2 kN.m.
+        // phi Mnx = 0.85 x 465.2 = 395.4 kN.m, so Mux/(phi Mnx) = 200/395.4 = 0.5058; Pu/(phi Pn) = 0.106;
+        // H1-1a = 0.106 + 8/9 x 0.5058 = 0.556, and the engine's exact Pu/(phi Pn) gives 0.5589.
+        assertEquals("H1-1a on the chapter-F moment", 0.559, combined.flexuralCheck!!.utilizationRatio, 0.01)
     }
 }

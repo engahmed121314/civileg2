@@ -37,7 +37,6 @@
   "app/src/test/java/com/civileg/app/domain/calculations/EngineeringDetailExpansionTest.kt": 2,
   "app/src/test/java/com/civileg/app/domain/calculations/RetainingWallFsTest.kt": 1,
   "app/src/test/java/com/civileg/app/domain/calculations/SBCSlabFixAuditCTest.kt": 2,
-  "app/src/test/java/com/civileg/app/domain/calculations/SteelBeamAssessmentTest.kt": 2,
   "app/src/test/java/com/civileg/app/domain/calculations/StrapFootingParityTest.kt": 1,
   "app/src/test/java/com/civileg/app/domain/calculations/StrapFootingStaticsHandCheckTest.kt": 1,
   "app/src/test/java/com/civileg/app/domain/calculations/WaffleSBCSourceTest.kt": 1,

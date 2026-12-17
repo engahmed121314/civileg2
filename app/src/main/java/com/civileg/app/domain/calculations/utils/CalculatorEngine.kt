@@ -1027,6 +1027,24 @@ class CalculatorEngine @Inject constructor(
         val warningsEn = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
+        // A slender section's flexural capacity needs an ECP 205 clause the engine does not implement
+        // yet, so the member is refused with the reason rather than reported with zero capacities. The
+        // result card prints the refusal where the ratio would be and omits the numbers, the same path
+        // the thickness refusal above takes. codeNotes carries the English side, the list the exports
+        // read; whether the steel sheet's note path renders it is not traced, so nothing here claims it.
+        if (engine.slenderFlexureClause(props, ecpGrade) != null) {
+            val ar = engine.slenderRefusalAr(props, ecpGrade)
+            val en = engine.slenderRefusalEn(props, ecpGrade)
+            return SteelMemberResult(
+                sectionType = section, memberType = memberType,
+                axialCapacity = 0.0, flexuralCapacity = 0.0, shearCapacity = 0.0, utilizationRatio = 0.0,
+                isSafe = false, connectionDesign = null, bucklingCheck = null,
+                weight = section.weight, cost = 0.0,
+                warnings = listOf(ar), warningsEn = listOf(en), codeNotes = listOf(en),
+                refusal = ar
+            )
+        }
+
         val mRef = max(Mu, 1.0)
         val vRef = max(Vu, 1.0)
         val beam = engine.designBeam(mRef, vRef, 0.0, Lmm, props, ecpGrade, Lbmm)
