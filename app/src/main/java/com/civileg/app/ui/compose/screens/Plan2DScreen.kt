@@ -100,6 +100,8 @@ fun Plan2DScreen(
     // Drawing a room: taps add corners to this list and the first corner closes the polygon.
     var roomMode by remember { mutableStateOf(false) }
     var corners by remember { mutableStateOf(emptyList<RoomNode>()) }
+    // The element whose card is open, whichever entry opened it: a table row or a tap on the drawing.
+    var openMark by remember(state) { mutableStateOf<String?>(null) }
     val gridNotice by viewModel.gridNotice.collectAsState()
     val context = LocalContext.current
     var exportError by remember { mutableStateOf<String?>(null) }
@@ -244,6 +246,11 @@ fun Plan2DScreen(
                 modifier = Modifier.bringIntoViewRequester(canvasIntoView),
                 noGridHint = stringResource(R.string.plan2d_no_grid),
                 pendingCornersMm = pendingMm,
+                onMember = { mark -> openMark = mark },
+                // With no type picked a tap is a question about a member; with one picked it places or
+                // removes, and a tap that opened a card instead would make placing impossible on a node
+                // that already holds something.
+                inspectable = !roomMode && selectedId == null,
                 onNode = { i, j ->
                     val type = selectedRoomType
                     val first = corners.firstOrNull()
@@ -288,7 +295,9 @@ fun Plan2DScreen(
                     currency = remember { runCatching { PriceManager.getCurrency(context).name }.getOrDefault("EGP") },
                     projectId = projectId,
                     loads = planLoads?.result,
-                    onOpenPage = onOpenPage
+                    onOpenPage = onOpenPage,
+                    openMark = openMark,
+                    onOpenMark = { openMark = it }
                 )
                 // A plan with nothing placed has no cost to show: the sentence in the table already says so, and a
                 // cost block of zeros under it would read as a priced empty building.
@@ -622,6 +631,10 @@ private fun PlanCanvas(
     noGridHint: String = "",
     /** The corners of a room being drawn, in mm, so the engineer sees the shape before closing it. */
     pendingCornersMm: List<Pair<Double, Double>> = emptyList(),
+    /** A tap on a member, by its mark: the same card the element's table row opens. */
+    onMember: (String) -> Unit = {},
+    /** True when a tap means "show me this member" rather than "place or remove one here". */
+    inspectable: Boolean = false,
     onNode: (Int, Int) -> Unit
 ) {
     val gridColor = MaterialTheme.colorScheme.outline
@@ -677,8 +690,19 @@ private fun PlanCanvas(
                     }
                 }
             }
-            .pointerInput(drawing, scale, pan) {
+            .pointerInput(drawing, scale, pan, inspectable) {
                 detectTapGestures { tap ->
+                    // Screen to drawing, before anything else: the hit rule is in millimetres, so it holds at
+                    // every zoom and pan, and the same rule the test drives is the one the finger uses.
+                    if (inspectable) {
+                        val xMm = midX + ((tap.x - size.width / 2f - pan.x) / scale)
+                        val yMm = midY - ((tap.y - size.height / 2f - pan.y) / scale)
+                        val hit = PlanHitTest.at(drawing, xMm, yMm)
+                        if (hit != null) {
+                            onMember(hit.mark)
+                            return@detectTapGestures
+                        }
+                    }
                     var best: Pair<Int, Int>? = null
                     var bestD = Float.MAX_VALUE
                     for (i in drawing.xLinesMm.indices) {

@@ -10,10 +10,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -42,11 +38,14 @@ fun PlanElementTable(
     projectId: Long,
     loads: PlanLoadPath.Result?,
     onOpenPage: (String) -> Unit,
+    /**
+     * The element open in the detail, hoisted to the page so the drawing's own tap and a table row open the
+     * same card. One surface: a tap on the plan does not build a second detail of its own.
+     */
+    openMark: String?,
+    onOpenMark: (String?) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    // The row that is open in the detail. The section's own tap will drive the same state when the drawing
-    // reports which element was pressed; the table is the entry that exists today.
-    var openMark by remember(table) { mutableStateOf<String?>(null) }
     val pricedTotal = table.elements.mapNotNull { it.cost }.takeIf { it.isNotEmpty() }?.sum()
     Card(modifier = modifier.fillMaxWidth()) {
         Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -78,7 +77,7 @@ fun PlanElementTable(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { openMark = row.mark }
+                        .clickable { onOpenMark(row.mark) }
                         .padding(vertical = 2.dp)
                 ) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -123,7 +122,7 @@ fun PlanElementTable(
                     currency = currency,
                     projectId = projectId,
                     onOpenPage = onOpenPage,
-                    onClose = { openMark = null }
+                    onClose = { onOpenMark(null) }
                 )
             }
             AppText(
