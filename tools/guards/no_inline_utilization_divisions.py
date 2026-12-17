@@ -31,11 +31,17 @@ disagreed:
   return expression or an argument). Those are a different sweep with a different
   number; folding them in here would make this count mean two things at once.
 
-The recorded count lives in utilization_division_baseline.json as a count per file.
-The guard fails when a file not in the baseline has a site, when a file's count
-rises above its baseline, and when a file's count falls below it - a fall is a
-repair that landed and has to be recorded, so the baseline tracks the work instead
-of drifting behind it. Run with --write-baseline after a repair.
+The recorded count lives in utilization_division_baseline.json as a count per file,
+and it is a CEILING, not an equality. The guard fails when a file not in the
+baseline has a site, and when a file's count rises above its baseline. A file whose
+count falls, or whose sites are all gone, PASSES and prints the burn-down.
+
+It used to fail a fall as well, on the reasoning that a repair should be recorded.
+That made the baseline a file every lane had to edit to remove one division, 38
+files of it, so two lanes repairing at once collided on it - and it told the lane
+that had just fixed a division to go and raise the number it was trying to empty. A
+ceiling cannot collide that way, and it cannot be raised by accident: growth still
+fails, and --write-baseline is the only way down.
 
 Current master, measured by this guard: 90 sites in 40 files. Of those, 33 carry
 an `else 2.0` fallback.
@@ -195,21 +201,21 @@ def main(argv):
             for number, name, text in found[path]:
                 problems.append(f"       {path}:{number}: {name} = {text[:110]}")
 
-    for path, allowed in sorted(baseline.items()):
-        count = counts.get(path, 0)
-        if count < allowed:
-            problems.append(
-                f"FELL {path}: {count} now, {allowed} in the baseline - a repair landed, record it with --write-baseline"
-            )
+    # A fall is not a failure. A repair that lands lowers the count and the guard
+    # says so; nothing has to be edited for it to land.
+    burned = sum(max(0, allowed - counts.get(path, 0)) for path, allowed in baseline.items())
 
     if problems:
         print("Inline utilization divisions (rule: a val/var named *util* whose initializer divides):")
         for problem in problems:
             print(f"  {problem}")
-        print(f"\n{total} site(s) in {len(counts)} file(s); the baseline can only shrink.")
+        print(f"\n{total} site(s) in {len(counts)} file(s), the ceiling allows {sum(baseline.values())} "
+              f"in {len(baseline)} file(s).")
         return 1
 
-    print(f"Inline utilization divisions: {total} site(s) in {len(counts)} file(s), none new.")
+    print(f"Inline utilization divisions: {total} site(s) in {len(counts)} file(s), none new; "
+          f"ceiling allows {sum(baseline.values())} in {len(baseline)} file(s)"
+          + (f"; {burned} burned down, ratchet the baseline when the batch lands." if burned else "."))
     return 0
 
 
