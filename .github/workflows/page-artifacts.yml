@@ -436,6 +436,20 @@ jobs:
             echo "::error::page ${{ matrix.page }} produced no output directory to read"
             exit 1
           fi
+          # The guard reads produced DXF and PDF files. A page whose contract line owes neither - plan2d_section owes
+          # no report and no sheet - hands it an empty set, and the guard calls an empty set UNREAD and exits 2. That
+          # turned a clean first run of plan2d_section red (run 50043366366) for a reason that was not the page's: a
+          # guard that fails when there is nothing to read teaches everyone to ignore the guard. So it is skipped
+          # exactly when the page's own contract line says it owes neither file, and it still runs for every page that
+          # owes one.
+          LINE=$(awk -v p="${{ matrix.page }}" '$1==p {print; exit}' tools/ci/page-artifact-contract.txt)
+          case " $LINE " in
+            *" 03-drawing.dxf "*|*" 02-report.pdf "*) : ;;
+            *)
+              echo "page ${{ matrix.page }} owes neither 03-drawing.dxf nor 02-report.pdf, so there is no produced export to read: guard skipped"
+              exit 0
+              ;;
+          esac
           python3 tools/guards/no_arabic_in_produced_exports.py "$OUT"
 
       - name: Upload the page artifact
