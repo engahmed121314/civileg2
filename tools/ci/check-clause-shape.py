@@ -22,6 +22,13 @@ asked for. What follows the token decides: a unit, a column boundary or the end 
 is a callout; a word is prose. The DXF is read one text entity at a time so a callout
 cannot be assembled across two entities.
 
+  4. A sheet that prints its bars as a schedule table is read as a table. The strap footing
+     writes MARK, DIA, CUT LEN, SPACING, COUNT, KG with one cell per column, so it has no
+     count-diameter-size token anywhere and the callout reading measures nothing on it. The
+     table is read on its own terms: every row must carry a diameter in its DIA cell and a
+     count in its COUNT cell. How many rows were read is printed, and a run that reads none
+     when it was asked for a schedule is a failure, not a pass.
+
 The count of callouts found is printed with the verdict, and a run that finds none is a
 failure rather than a pass: a check over an empty set measured nothing.
 
@@ -41,6 +48,12 @@ CALLOUT = re.compile(r"(\d{1,3})\s*(?:Ø|Φ|φ|⌀|%%[cC])\s*(\d{1,2})")
 UNITS_AFTER = {"mm", "MM", "Mm", "cm", "CM", "c/c", "mm2", "mm²", "m"}
 # A run of two or more spaces is a column boundary in pdftotext -layout, not a sentence.
 COLUMN_GAP = re.compile(r"\s{2,}")
+# A bar schedule: one cell per column, in this order. Read on its own terms because a table
+# carries no count-diameter-size token - the count and the diameter are in different columns.
+SCHEDULE_HEADER = ("MARK", "DIA", "CUT LEN", "SPACING", "COUNT", "KG")
+DIAMETER_CELL = re.compile(r"^(?:%%[cC]|[ØΦφ⌀])\s*\d{1,2}$")
+INTEGER_CELL = re.compile(r"^\d{1,4}$")
+NUMBER_OR_DASH_CELL = re.compile(r"^(?:\d+(?:\.\d+)?|-)$")
 
 
 def read(path):
@@ -89,10 +102,15 @@ def dxf_text_entities(text):
     A DXF is a stream of code/value line pairs, and code 1 carries a text value. Reading it
     this way is what makes "a callout is one text entity" checkable: a callout split across
     two entities is not a callout on the sheet, whatever the file's raw bytes look like.
+
+    The pairs are walked in step, not by looking for a line that says "1". Looking for one
+    mis-reads a sheet whose text value IS a group code: a bar schedule's MARK column is 1, 2,
+    3, so the value "1" was taken for a code and the next entity's code was read as its value,
+    which shifted every cell after it and made a well-formed schedule fail on its own MARK.
     """
     lines = text.splitlines()
     values = []
-    for index in range(len(lines) - 1):
+    for index in range(0, len(lines) - 1, 2):
         if lines[index].strip() == "1":
             values.append(lines[index + 1])
     return values
@@ -106,7 +124,90 @@ def dxf_callouts(text):
     return found
 
 
-def check(text, label, require_callouts):
+def is_dxf(text):
+    """A DXF is a stream of group code / value pairs, so a bare splitlines() interleaves the two."""
+    return "\nENTITIES\n" in text or "\nAC10" in text
+
+
+def schedule_rows(text):
+    """Every row of a bar schedule table, read as cells rather than as a sentence.
+
+    Two encodings, because the same sheet is read as a PDF and as a DXF. A layout PDF puts a
+    whole row on one line with runs of spaces between the columns; a DXF writes every cell as
+    its own text entity, so the heading is six consecutive one-word lines and the cells follow
+    in row order. Both are read here; a sheet that prints neither has no schedule.
+
+    Returns (rows, problems). A row whose DIA cell is not a diameter, or whose COUNT cell is not
+    a number, is a problem - that is the table's own form of the lost diameter the callout
+    reading catches in a sentence.
+    """
+    # Not stripped: the layout path reads columns by character offset, and stripping a row moves its cells.
+    lines = dxf_text_entities(text) if is_dxf(text) else text.splitlines()
+    problems = []
+
+    def read_cells(cells, where):
+        if len(cells) < len(SCHEDULE_HEADER):
+            problems.append("%s: a schedule row has %d cell(s) where the heading has %d: %r"
+                            % (where, len(cells), len(SCHEDULE_HEADER), cells))
+            return None
+        cells = cells[:len(SCHEDULE_HEADER)]
+        row = dict(zip(SCHEDULE_HEADER, cells))
+        if not DIAMETER_CELL.match(row["DIA"]):
+            problems.append("%s: mark %s has no bar diameter in its DIA cell: %r"
+                            % (where, row["MARK"], row["DIA"]))
+        if not INTEGER_CELL.match(row["COUNT"]):
+            problems.append("%s: mark %s has no count in its COUNT cell: %r"
+                            % (where, row["MARK"], row["COUNT"]))
+        if not NUMBER_OR_DASH_CELL.match(row["SPACING"]):
+            problems.append("%s: mark %s has no spacing in its SPACING cell: %r"
+                            % (where, row["MARK"], row["SPACING"]))
+        return row
+
+    # One line carrying all six headings: a layout PDF.
+    for index, line in enumerate(lines):
+        if all(heading in line for heading in SCHEDULE_HEADER):
+            # The heading may sit after a title on the same line; the table starts at the MARK column, and
+            # every row below it is read from that same character offset, which is what -layout preserves.
+            start = line.index("MARK")
+            columns = [c for c in COLUMN_GAP.split(line[start:]) if c]
+            if len(columns) != len(SCHEDULE_HEADER):
+                problems.append("a schedule heading line splits into %d column(s) where %d are expected: %r"
+                                % (len(columns), len(SCHEDULE_HEADER), line))
+                return [], problems
+            rows = []
+            for row_line in lines[index + 1:]:
+                if not row_line.strip():
+                    continue
+                if len(row_line) < start:
+                    break
+                cells = [c for c in COLUMN_GAP.split(row_line[start:]) if c]
+                if not cells or not INTEGER_CELL.match(cells[0]):
+                    break
+                row = read_cells(cells, "the schedule")
+                if row is not None:
+                    rows.append(row)
+            return rows, problems
+
+    # Six consecutive one-cell lines: a DXF.
+    for index in range(len(lines) - len(SCHEDULE_HEADER) + 1):
+        window = tuple(line.strip() for line in lines[index:index + len(SCHEDULE_HEADER)])
+        if window != SCHEDULE_HEADER:
+            continue
+        cells = [line.strip() for line in lines[index + len(SCHEDULE_HEADER):] if line.strip()]
+        rows = []
+        for start in range(0, len(cells) - len(SCHEDULE_HEADER) + 1, len(SCHEDULE_HEADER)):
+            chunk = cells[start:start + len(SCHEDULE_HEADER)]
+            if not INTEGER_CELL.match(chunk[0]):
+                break
+            row = read_cells(chunk, "the schedule")
+            if row is not None:
+                rows.append(row)
+        return rows, problems
+
+    return [], problems
+
+
+def check(text, label, require_callouts, require_schedule=0):
     problems = []
     callouts = []
     for line in text.splitlines():
@@ -115,10 +216,16 @@ def check(text, label, require_callouts):
         if ARABIC_ITEM.search(line) and len(re.findall(r"[A-Za-z]", line)) >= 10:
             problems.append("%s: an Arabic item letter is left in English text: %r" % (label, line.strip()[:110]))
         callouts.extend(callouts_in(line))
-    if len(callouts) < require_callouts:
-        problems.append("%s: %d callout(s) parsed as count, diameter, bar size; %d required - a check over an empty set is not a check"
+    rows, schedule_problems = schedule_rows(text)
+    problems += ["%s: %s" % (label, p) for p in schedule_problems]
+    if require_schedule:
+        if len(rows) < require_schedule:
+            problems.append("%s: %d schedule row(s) read, %d required - a schedule checker that finds no schedule is the same defect one level over"
+                            % (label, len(rows), require_schedule))
+    elif not rows and len(callouts) < require_callouts:
+        problems.append("%s: %d callout(s) parsed as count, diameter, bar size and no bar schedule was read; %d required - a check over an empty set is not a check"
                         % (label, len(callouts), require_callouts))
-    return problems, len(callouts)
+    return problems, len(callouts), len(rows)
 
 
 def cross_check(pdf_text, dxf_text):
@@ -149,10 +256,12 @@ def main():
     ap.add_argument("files", nargs="+", help="PDF, DXF or pdftotext output")
     ap.add_argument("--dxf", help="the drawing exported beside the PDF: every callout it prints as its own text must appear in the PDF")
     ap.add_argument("--require-callouts", type=int, default=1,
-                    help="how many callouts must parse before the run counts as a check (default 1)")
+                    help="how many callouts must parse before the run counts as a check (default 1); a sheet whose bars are a schedule table satisfies this by its table instead")
+    ap.add_argument("--require-schedule", type=int, default=0, metavar="ROWS",
+                    help="how many bar-schedule rows must be read; 0 (the default) means the sheet is not read as a table")
     args = ap.parse_args()
 
-    problems, seen, callouts = [], 0, 0
+    problems, seen, callouts, schedule = [], 0, 0, 0
     pdf_texts = []
     for path in args.files:
         text = read(path)
@@ -162,9 +271,10 @@ def main():
             print("nothing to read in %s" % path)
             return 2
         seen += 1
-        p, c = check(text, path, args.require_callouts)
+        p, c, r = check(text, path, args.require_callouts, args.require_schedule)
         problems += p
         callouts += c
+        schedule += r
         pdf_texts.append(text)
 
     cross_compared = None
@@ -178,7 +288,7 @@ def main():
             problems += p
             cross_compared = (printed, in_pdf)
 
-    print("files=%d callouts=%d problems=%d" % (seen, callouts, len(problems)))
+    print("files=%d callouts=%d schedule_rows=%d problems=%d" % (seen, callouts, schedule, len(problems)))
     if cross_compared is not None:
         printed, in_pdf = cross_compared
         print("dxf callouts=%d pdf callouts=%d" % (printed, in_pdf))

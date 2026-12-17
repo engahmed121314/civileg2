@@ -80,3 +80,6 @@ jobs:
 
       - name: Run note-factor parity guard's own test
         run: python tools/guards/test_note_factor_parity_case.py
+
+      - name: Run clause-shape checker's own test (a schedule is read, and a sheet with none fails)
+        run: python tools/ci/test_clause_shape_schedule_case.py

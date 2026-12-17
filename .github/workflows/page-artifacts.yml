@@ -312,6 +312,33 @@ jobs:
               echo "::error::page ${{ matrix.page }}: the cross-check exited $CROSS, which is not a verdict"
               exit 1 ;;
           esac
+          # A sheet whose bars are a schedule table has no count-diameter token for the callout reading to
+          # measure, so it is read as a table: the strap footing writes MARK, DIA, CUT LEN, SPACING, COUNT, KG
+          # with one cell per column. Only the pages listed here are gated on it, and a listed page fails when
+          # no row is read - a schedule checker that finds no schedule is the same defect as a callout checker
+          # that finds no callouts. Every page prints schedule_rows= either way, so the next page is added from
+          # its own output rather than from a guess. The DXF is read as a file rather than through --dxf: the
+          # cross-check has its own verdict and its own exit codes above, and folding the two together would let
+          # one of them answer for the other.
+          case "${{ matrix.page }}" in
+            strap_footing) SCHEDULE_ROWS=1 ;;
+            *) SCHEDULE_ROWS=0 ;;
+          esac
+          if [ "$SCHEDULE_ROWS" -gt 0 ]; then
+            if python3 tools/ci/check-clause-shape.py --require-callouts 0 --require-schedule "$SCHEDULE_ROWS" "$OUT/03-drawing.dxf" "$OUT/02-report.pdf" > "$OUT/04-clause-shape-schedule.txt" 2>&1; then
+              SCHEDULE=0
+            else
+              SCHEDULE=$?
+            fi
+            cat "$OUT/04-clause-shape-schedule.txt"
+            echo "schedule exit=$SCHEDULE (0 the bar schedule was read, 4 a row is malformed or no row was read, 2 a file could not be read)"
+            case "$SCHEDULE" in
+              0) echo "schedule: read" ;;
+              4) echo "::error::page ${{ matrix.page }}: the bar schedule was not read from the sheet: see 04-clause-shape-schedule.txt"; exit 1 ;;
+              2) echo "::error::page ${{ matrix.page }}: the schedule checker could not read one of the files (exit 2): a table nobody read is not a clean table"; exit 1 ;;
+              *) echo "::error::page ${{ matrix.page }}: the schedule checker exited $SCHEDULE, which is not a verdict"; exit 1 ;;
+            esac
+          fi
           python3 tools/ci/check-sheet-overlaps.py "$OUT/02-report.pdf" "$OUT/03-drawing.dxf" 2>&1 | tee "$OUT/04-overlaps.txt"
           CODE=${PIPESTATUS[0]}
           echo "checker exit=$CODE (0 clean, 1 text stacked on text, 2 a file could not be read)"
