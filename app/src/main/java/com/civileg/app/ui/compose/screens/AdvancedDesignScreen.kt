@@ -941,9 +941,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.beamContent(
         // Table 4-11's class of the tension surface, the one input the Table 4-12 crack-width allowable comes from.
         // Nothing is selected until the engineer picks a class; with none the crack width is reported as not assessed.
         AppText(
-            AdvancedLocale.loc(
-                "\u2066Exposure class of the tension surface (Table 4-11): none selected means the crack width cannot be assessed / \u2067فئة التعرض لسطح الشد: بلا اختيار لا يمكن تقييم عرض الشروخ\u2069\u2069"
-            )
+            stringResource(R.string.adv_exposure_class_note)
         )
         Spacer(Modifier.height(6.dp))
         CodeChips(
@@ -1095,7 +1093,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
         }
     }
     item {
-        AppText(AdvancedLocale.loc("\u2066Top end / \u2067طرف أعلى\u2069\u2069"), style = MaterialTheme.typography.bodySmall)
+        AppText(stringResource(R.string.adv_top_end), style = MaterialTheme.typography.bodySmall)
         CodeChips(
             options = EndCondition.entries.toList(),
             selected = form.colTop,
@@ -1103,7 +1101,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
             onSelected = { form.colTop = it }
         )
         Spacer(Modifier.height(4.dp))
-        AppText(AdvancedLocale.loc("\u2066Bottom end / \u2067طرف أسفل\u2069\u2069"), style = MaterialTheme.typography.bodySmall)
+        AppText(stringResource(R.string.adv_bottom_end), style = MaterialTheme.typography.bodySmall)
         CodeChips(
             options = EndCondition.entries.toList(),
             selected = form.colBottom,
@@ -1119,7 +1117,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
             onSelected = { form.colSlab = it }
         )
         Spacer(Modifier.height(4.dp))
-        AppText(AdvancedLocale.loc("Column position"), style = MaterialTheme.typography.bodySmall)
+        AppText(stringResource(R.string.adv_column_position), style = MaterialTheme.typography.bodySmall)
         CodeChips(
             options = ColumnPosition.entries.toList(),
             selected = form.colPosition,
@@ -1132,7 +1130,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
         }
         Spacer(Modifier.height(4.dp))
         Row(modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = form.colHasCap, role = Role.Switch, onValueChange = { form.colHasCap = it }), verticalAlignment = Alignment.CenterVertically) {
-            AppText(AdvancedLocale.loc("\u2066Column cap / \u2067تاج عمود\u2069\u2069"), modifier = Modifier.weight(1f))
+            AppText(stringResource(R.string.adv_column_cap), modifier = Modifier.weight(1f))
             Switch(checked = form.colHasCap, onCheckedChange = null)
         }
     }
@@ -1402,7 +1400,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.deepContent(
     }
     item {
         Row(modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = form.deepContinuous, role = Role.Switch, onValueChange = { form.deepContinuous = it }), verticalAlignment = Alignment.CenterVertically) {
-            AppText(AdvancedLocale.loc("\u2066Continuous beam / \u2067كمرة مستمرة\u2069\u2069"), modifier = Modifier.weight(1f))
+            AppText(stringResource(R.string.adv_continuous_beam), modifier = Modifier.weight(1f))
             Switch(checked = form.deepContinuous, onCheckedChange = null)
         }
     }
@@ -1752,7 +1750,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Switch(checked = form.slDeflectionOn, onCheckedChange = null)
-                AppText(AdvancedLocale.loc("Compute the deflection check"))
+                AppText(stringResource(R.string.adv_compute_the_deflection_check))
             }
         }
         // The declaration fields only exist while the optional check is on, so a page that leaves it off asks for
@@ -1767,32 +1765,32 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
                     NumField("Compression steel depth d' (mm)", form.slCompSteelDepth, Modifier.weight(1f)) { form.slCompSteelDepth = it }
                 }
                 Spacer(Modifier.height(8.dp))
-                AppText(AdvancedLocale.loc("Load duration for long-term deflection"))
+                AppText(stringResource(R.string.adv_load_duration_for_long_term_deflection))
                 Spacer(Modifier.height(4.dp))
                 CodeChips(
                     options = listOf<EcpStripServiceability.Duration?>(null) + EcpStripServiceability.Duration.entries,
                     selected = form.slHorizon,
-                    label = { if (it == null) AdvancedLocale.loc("Not declared") else AdvancedLocale.loc(durationLabel(it)) },
+                    label = { if (it == null) stringResource(R.string.adv_not_declared) else AdvancedLocale.loc(durationLabel(it)) },
                     onSelected = { form.slHorizon = it }
                 )
                 Spacer(Modifier.height(8.dp))
-                AppText(AdvancedLocale.loc("Attached elements"))
+                AppText(stringResource(R.string.adv_attached_elements))
                 Spacer(Modifier.height(4.dp))
                 CodeChips(
                     options = listOf<EcpStripServiceability.AttachedElements?>(null) + EcpStripServiceability.AttachedElements.entries,
                     selected = form.slAttached,
-                    label = { if (it == null) AdvancedLocale.loc("Not declared") else AdvancedLocale.loc(attachedLabel(it)) },
+                    label = { if (it == null) stringResource(R.string.adv_not_declared) else AdvancedLocale.loc(attachedLabel(it)) },
                     onSelected = { form.slAttached = it }
                 )
                 val attached = form.slAttached
                 if (attached != null && attached != EcpStripServiceability.AttachedElements.NONE) {
                     Spacer(Modifier.height(8.dp))
-                    AppText(AdvancedLocale.loc("Finishes installation time"))
+                    AppText(stringResource(R.string.adv_finishes_installation_time))
                     Spacer(Modifier.height(4.dp))
                     CodeChips(
                         options = listOf<EcpStripServiceability.Duration?>(null) + EcpStripServiceability.Duration.entries,
                         selected = form.slFinishesAt,
-                        label = { if (it == null) AdvancedLocale.loc("Not declared") else AdvancedLocale.loc(durationLabel(it)) },
+                        label = { if (it == null) stringResource(R.string.adv_not_declared) else AdvancedLocale.loc(durationLabel(it)) },
                         onSelected = { form.slFinishesAt = it }
                     )
                 }
@@ -1802,7 +1800,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
     if (form.slabCode == DesignCode.SBC && (form.slabKind == SlabKind.FLAT_PLATE || form.slabKind == SlabKind.HORDI)) {
         item {
             NumField("\u2066Hot-climate deflection multiplier / \u2067معامل الترخيم للمناخ الحار\u2069\u2069", form.slHotDeflection, Modifier.fillMaxWidth()) { form.slHotDeflection = it }
-            AppText(AdvancedLocale.loc("\u2066This is the engineer's choice for hot climate, not a code clause / \u2067هذا اختيار المهندس للمناخ الحار وليس اشتراطاً من الكود\u2069\u2069"))
+            AppText(stringResource(R.string.adv_hot_climate_is_engineers_choice_not_a_clause))
         }
     }
     item {
@@ -1870,11 +1868,11 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
         }
         SlabKind.TWO_WAY -> item {
             Row(modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = form.slDropPanel, role = Role.Switch, onValueChange = { form.slDropPanel = it }), verticalAlignment = Alignment.CenterVertically) {
-                AppText(AdvancedLocale.loc("\u2066Drop panel / \u2067إسقاط\u2069\u2069"), modifier = Modifier.weight(1f))
+                AppText(stringResource(R.string.adv_drop_panel), modifier = Modifier.weight(1f))
                 Switch(checked = form.slDropPanel, onCheckedChange = null)
             }
             Row(modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = form.slColCapital, role = Role.Switch, onValueChange = { form.slColCapital = it }), verticalAlignment = Alignment.CenterVertically) {
-                AppText(AdvancedLocale.loc("\u2066Column capital / \u2067تاج عمود\u2069\u2069"), modifier = Modifier.weight(1f))
+                AppText(stringResource(R.string.adv_column_capital), modifier = Modifier.weight(1f))
                 Switch(checked = form.slColCapital, onCheckedChange = null)
             }
         }
@@ -1931,7 +1929,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
         form.slabKind == SlabKind.POST_TENSIONED
     ) {
         item {
-            AppText(AdvancedLocale.loc("\u2066Edges (all four) / \u2067الأطراف\u2069\u2069"), style = MaterialTheme.typography.bodySmall)
+            AppText(stringResource(R.string.adv_edges_all_four), style = MaterialTheme.typography.bodySmall)
             CodeChips(
                 options = if (form.slabKind == SlabKind.HORDI) edgeOptionsForRibbedSpan() else EdgeCondition.entries.toList(),
                 selected = form.slEdge,
@@ -2159,7 +2157,7 @@ private fun NumField(
 @Composable
 private fun CalculateButton(onClick: () -> Unit) {
     AppButton(
-        label = AdvancedLocale.loc("\u2066Calculate / \u2067احسب\u2069\u2069"),
+        label = stringResource(R.string.adv_calculate),
         onClick = onClick,
         modifier = Modifier.fillMaxWidth().height(48.dp),
         fontWeight = FontWeight.Bold,
@@ -2190,11 +2188,11 @@ private fun StatusBanner(isSafe: Boolean, incomplete: Boolean = false) {
                 tint = color
             )
             AppText(
-                AdvancedLocale.loc(when {
-                    incomplete -> "\u2066INCOMPLETE / \u2067غير مكتمل\u2069\u2069"
-                    isSafe -> "\u2066PRELIMINARY: the checks run passed; assessment not complete / \u2067أولي: الفحوص المنفذة اجتازت والتقييم غير مكتمل\u2069\u2069"
-                    else -> "\u2066A check did not pass / \u2067أحد الفحوص لم يجتز\u2069\u2069"
-                }),
+                when {
+                    incomplete -> stringResource(R.string.adv_status_incomplete)
+                    isSafe -> stringResource(R.string.adv_status_preliminary)
+                    else -> stringResource(R.string.adv_status_check_failed)
+                },
                 color = color,
                 fontWeight = FontWeight.Bold
             )
@@ -2239,7 +2237,7 @@ private fun ChecksCard(checks: List<UiCheck>) {
     if (checks.isEmpty()) return
     Card(shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            AppText(AdvancedLocale.loc("\u2066Design checks / \u2067فحوصات التصميم\u2069\u2069"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            AppText(stringResource(R.string.adv_design_checks), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             HorizontalDivider()
             checks.forEach { check ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2265,12 +2263,12 @@ private fun NotesCard(warnings: List<String>, notes: List<String>) {
     Card(shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (warnings.isNotEmpty()) {
-                AppText(AdvancedLocale.loc("\u2066Warnings / \u2067تحذيرات\u2069\u2069"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = Color(0xFFC62828))
+                AppText(stringResource(R.string.adv_warnings), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = Color(0xFFC62828))
                 warnings.forEach { AppTextBlock("• $it", style = MaterialTheme.typography.bodySmall) }
                 HorizontalDivider()
             }
             if (notes.isNotEmpty()) {
-                AppText(AdvancedLocale.loc("\u2066Notes / \u2067ملاحظات\u2069\u2069"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                AppText(stringResource(R.string.adv_notes), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 notes.forEach { AppTextBlock("• $it", style = MaterialTheme.typography.bodySmall) }
             }
         }

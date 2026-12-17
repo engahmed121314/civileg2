@@ -4218,4 +4218,26 @@
     <string name="pt_label_width">Width (mm)</string>
     <string name="pt_label_depth">Depth (mm)</string>
     <string name="pt_label_cover">Cover (mm)</string>
+    <string name="adv_top_end">Top end</string>
+    <string name="adv_bottom_end">Bottom end</string>
+    <string name="adv_column_position">Column position</string>
+    <string name="adv_column_cap">Column cap</string>
+    <string name="adv_continuous_beam">Continuous beam</string>
+    <string name="adv_compute_the_deflection_check">Compute the deflection check</string>
+    <string name="adv_load_duration_for_long_term_deflection">Load duration for long-term deflection</string>
+    <string name="adv_not_declared">Not declared</string>
+    <string name="adv_attached_elements">Attached elements</string>
+    <string name="adv_finishes_installation_time">Finishes installation time</string>
+    <string name="adv_hot_climate_is_engineers_choice_not_a_clause">This is the engineer\'s choice for hot climate, not a code clause</string>
+    <string name="adv_drop_panel">Drop panel</string>
+    <string name="adv_column_capital">Column capital</string>
+    <string name="adv_edges_all_four">Edges (all four)</string>
+    <string name="adv_calculate">Calculate</string>
+    <string name="adv_design_checks">Design checks</string>
+    <string name="adv_warnings">Warnings</string>
+    <string name="adv_notes">Notes</string>
+    <string name="adv_exposure_class_note">Exposure class of the tension surface (Table 4-11): none selected means the crack width cannot be assessed</string>
+    <string name="adv_status_incomplete">INCOMPLETE</string>
+    <string name="adv_status_preliminary">PRELIMINARY: the checks run passed; assessment not complete</string>
+    <string name="adv_status_check_failed">A check did not pass</string>
 </resources>
