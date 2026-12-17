@@ -138,6 +138,12 @@ class PlanQuantities(private val engine: CalculatorEngine) {
                     var confirmed = true
                     var designFailed = false
                     var refusal: String? = null
+                    // The row prints one section and one bar set for the whole column, and the storeys can
+                    // disagree: a column with a different clear height per storey is designed once per height.
+                    // The result reported is the governing one - the storey with the highest utilization - so
+                    // the row shows the design a reviewer has to look at, rather than whichever storey happened
+                    // to be designed last.
+                    var governingStorey: CalculatorEngine.ColumnResult? = null
                     val missingDepth = ArrayList<String>()
                     for (st in state.storeys) {
                         // Volumes are geometry: his section over his storey height, with or without a design.
@@ -163,6 +169,9 @@ class PlanQuantities(private val engine: CalculatorEngine) {
                         if (refusal == null && !r.confirmedSafe && r.slendernessNotAssessedInputs.isNotBlank()) {
                             refusal = r.slendernessNotAssessedInputs
                         }
+                        val candidate = columnUtilization(r) ?: -1.0
+                        val current = governingStorey?.let { columnUtilization(it) } ?: -1.0
+                        if (governingStorey == null || candidate > current) governingStorey = r
                         // The bars run the physical height of the storey; the design used the clear height.
                         val entries = runCatching {
                             BbsGenerator.generateColumnBbs(mark, r, st.heightMm, fcuMpa = t.fcuMpa, fyMpa = t.fyMpa)
@@ -187,10 +196,10 @@ class PlanQuantities(private val engine: CalculatorEngine) {
                         designLoadKn = governing?.factoredKn ?: t.puKn,
                         governingMark = governing?.mark,
                         refusal = refusal,
-                        utilization = columnUtilization(r),
-                        widthMm = r.width,
-                        depthMm = r.depth,
-                        reinforcement = columnReinforcement(r),
+                        utilization = governingStorey?.let { columnUtilization(it) },
+                        widthMm = governingStorey?.width,
+                        depthMm = governingStorey?.depth,
+                        reinforcement = governingStorey?.let { columnReinforcement(it) }.orEmpty(),
                         cost = elementCost(state, concrete, steel, formwork)
                     )
                 }
