@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.domain.calculations.beam.RcDevelopmentLength
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.*
 import kotlin.math.*
@@ -431,7 +432,10 @@ class ECPStaircase : StaircaseDesign {
         //      steel is required even with the simply supported positive-moment model.
         //  (b) §6-2-1-2-3 item 9: slabs thicker than 160 mm need a top mesh
         //      in each direction ≥ 20% of the main steel and not less than 5Ø8/m.
-        // Extension/anchorage lengths are not computed — no clause for them was located.
+        // Extension and anchorage are computed below from ECP 203 4-2-5-1, Eq. 4-66, through the one
+        // implementation the beam, slab and tank lanes already call. This block used to say they were not
+        // computed because no clause had been located, and the drawing this result feeds had already been
+        // extending the top bars by max(L/4, that same Ld): the sentence was false, not cautious.
         val muNeg = horizontalLoad * span * span / 16.0 * 1e6
         val kNeg = muNeg / (input.fcu * b * d * d)
         val leverArmNeg = if (0.25 - kNeg / K_DIVISOR > 0) {
@@ -450,6 +454,24 @@ class ECPStaircase : StaircaseDesign {
             input.manualTopDia > 0 && input.manualTopSpacing > 0.0
         val topRebar = if (manualTop) "${Math.round(1000.0 / input.manualTopSpacing!!).toInt()} Ø${input.manualTopDia} @ ${input.manualTopSpacing!!.toInt()} mm" else selectBars(topRequired)
         val topRebarArea = if (manualTop) PI * input.manualTopDia!! * input.manualTopDia / 4.0 * 1000.0 / input.manualTopSpacing!! else parseBarArea(topRebar)
+
+        // Bond lengths: ECP 203 4-2-5-1, Eq. 4-66, and the lap of 4-2-5-4-1, from the same implementation
+        // the beam, slab and tank lanes call. eta = 1.30 needs more than 300 mm of concrete below the bar, which
+        // a stair waist does not have, so the factor is applied only where the waist is genuinely that deep.
+        val mainBarDiaMm = barDiameterOf(mainRebar)
+        val topBarDiaMm = if (topRebar.isBlank()) 0.0 else barDiameterOf(topRebar)
+        val deepBelowTopBar = waistThickness - cover > 300.0
+        val mainDevelopmentMm =
+            if (mainBarDiaMm > 0.0) RcDevelopmentLength.ecpTension(input.fcu, input.fy, mainBarDiaMm, deepBelowTopBar).length else 0.0
+        val topDevelopmentMm =
+            if (topBarDiaMm > 0.0) RcDevelopmentLength.ecpTension(input.fcu, input.fy, topBarDiaMm, deepBelowTopBar).length else 0.0
+        // A splice this design does not locate takes the 1.3 Ld case: the relief needs the provided/required
+        // ratio and the lapped fraction, and the page knows neither, so the longer case is the honest one.
+        val lapMm = if (mainDevelopmentMm > 0.0) RcDevelopmentLength.ecpTensionLap(mainDevelopmentMm, null, null) else 0.0
+        val bondBasis = if (mainDevelopmentMm > 0.0) {
+            "ECP 203 4-2-5-1 Eq. 4-66 (ribbed bar, straight end, eta = " +
+                (if (deepBelowTopBar) "1.30" else "1.00") + "); lap = 1.3 Ld per 4-2-5-4-1 for a splice at one section"
+        } else ""
         if (manualMain) {
             safetyChecks.add(StairSafetyCheck(
                 name = "Entered bottom steel vs required flexure steel",
@@ -465,9 +487,15 @@ class ECPStaircase : StaircaseDesign {
             isSafe = topRebarArea >= topRequired,
             description = "Negative support moment −w·L²/16 (Eq. 6-2, partial fixity at monolithic supports)" +
                 (if (topMeshFloor > 0.0) "; waist > 160 mm → mandatory top mesh ≥ max(20% of main, 5Ø8/m) (§6-2-1-2-3 item 9)" else "") +
-                ". Required ${"%.0f".format(topRequired)} mm²/m, provided ${"%.0f".format(topRebarArea)} mm²/m; anchorage/extension not computed (no clause located)", direction = CheckDirection.MINIMUM
+                ". Required ${"%.0f".format(topRequired)} mm²/m, provided ${"%.0f".format(topRebarArea)} mm²/m; " +
+                (if (topDevelopmentMm > 0.0)
+                    "anchorage Ld = ${"%.0f".format(topDevelopmentMm)} mm and extension into the span = max(L/4, Ld) per ECP 203 4-2-5-1 Eq. 4-66"
+                else "no top bar was selected, so no anchorage length applies"), direction = CheckDirection.MINIMUM
         ))
-        codeNotes.add("Top steel at supports: $topRebar (${"%.0f".format(topRebarArea)} mm²/m) per Eq. 6-2" + (if (topMeshFloor > 0.0) " and the t>160 mm top-mesh rule" else "") + "; extension into the span not computed (no clause located)")
+        codeNotes.add("Top steel at supports: $topRebar (${"%.0f".format(topRebarArea)} mm²/m) per Eq. 6-2" + (if (topMeshFloor > 0.0) " and the t>160 mm top-mesh rule" else "") + "; extension into the span = max(L/4, Ld) with Ld = ${"%.0f".format(topDevelopmentMm)} mm (ECP 203 4-2-5-1 Eq. 4-66)")
+        if (mainDevelopmentMm > 0.0) {
+            codeNotes.add("Bond: bottom main bar Ld = ${"%.0f".format(mainDevelopmentMm)} mm, lap = ${"%.0f".format(lapMm)} mm at a splice in one section — $bondBasis")
+        }
 
         // ========== 6. تصميم القص ==========
         val Vu = adjustedShear * 1000.0
@@ -660,7 +688,11 @@ class ECPStaircase : StaircaseDesign {
             adoptedRunMm = adoptedRunMm,
             flightBottomRebar = mainRebar,
             flightTopRebar = topRebar,
-            landingRebar = landingRebar
+            landingRebar = landingRebar,
+            mainDevelopmentMm = mainDevelopmentMm,
+            topDevelopmentMm = topDevelopmentMm,
+            lapMm = lapMm,
+            bondBasis = bondBasis
         )
     }
 

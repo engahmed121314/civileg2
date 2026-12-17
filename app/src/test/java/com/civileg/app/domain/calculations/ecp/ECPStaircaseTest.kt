@@ -248,6 +248,35 @@ class ECPStaircaseTest {
     }
 
     @Test
+    fun `the page states the development length and lap it used to say were not computed`() {
+        val r = stair.designStaircase(defaultInput(waistThickness = 200.0, fy = 360.0, fcu = 25.0))
+        fun dia(label: String) = Regex("Ø\\s*(\\d+(?:\\.\\d+)?)").find(label)!!.groupValues[1].toDouble()
+
+        val expectedMain = com.civileg.app.domain.calculations.beam.RcDevelopmentLength
+            .ecpTension(25.0, 360.0, dia(r.mainRebar)).length
+        assertEquals("the main-bar Ld is the clause's own number", expectedMain, r.mainDevelopmentMm, 1e-6)
+        assertEquals("a splice at one section takes 1.3 Ld", 1.3 * expectedMain, r.lapMm, 1e-6)
+        assertTrue("the result carries the clause it used", r.bondBasis.contains("4-2-5-1"))
+        assertTrue("a 200 mm waist has no 300 mm of concrete below the top bar, so eta stays 1.00",
+            r.bondBasis.contains("eta = 1.00"))
+
+        val top = r.safetyChecks.single { it.name.startsWith("Support top steel") }
+        assertFalse("the top-steel row no longer claims the anchorage was not computed",
+            top.description.contains("not computed"))
+        assertFalse("and no longer claims no clause was located", top.description.contains("no clause located"))
+        assertTrue("it states the Ld it used", top.description.contains("anchorage Ld"))
+        assertTrue("and the clause behind it", top.description.contains("4-2-5-1"))
+        assertEquals("the top bar's Ld is the clause's number for its own diameter",
+            com.civileg.app.domain.calculations.beam.RcDevelopmentLength
+                .ecpTension(25.0, 360.0, dia(r.flightTopRebar)).length, r.topDevelopmentMm, 1e-6)
+
+        assertTrue("no note still says the clause could not be located",
+            r.codeNotes.none { it.contains("no clause located") })
+        assertTrue("the notes carry the bond lengths",
+            r.codeNotes.any { it.contains("Ld = ") && it.contains("lap = ") })
+    }
+
+    @Test
     fun `ECP minimum main steel is assessed per 6-2-1-2-3 and the issued steel meets it`() {
         for (fy in listOf(240.0, 360.0, 400.0)) {
             val result = stair.designStaircase(defaultInput(fy = fy))

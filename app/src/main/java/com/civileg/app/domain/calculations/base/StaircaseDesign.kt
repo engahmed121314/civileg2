@@ -221,7 +221,17 @@ data class StaircaseResult(
     /** Bars per metre the main selection produced, the number its own label states; null when this path computed none. */
     val mainBarCount: Int? = null,
     /** Bars per metre the distribution selection produced; null when this path computed none. */
-    val distributionBarCount: Int? = null
+    val distributionBarCount: Int? = null,
+
+    // ── Bond lengths (ECP 203-2025 4-2-5-1 Eq. 4-66, lap per 4-2-5-4-1) ──
+    /** Development length of the bottom main bar, mm. 0.0 = this path computed none. */
+    val mainDevelopmentMm: Double = 0.0,
+    /** Development length of the support top bar, mm. 0.0 = no top bar, or this path computed none. */
+    val topDevelopmentMm: Double = 0.0,
+    /** Lap length for a main bar spliced at one section, mm. 0.0 = this path computed none. */
+    val lapMm: Double = 0.0,
+    /** The clause and factors behind the three lengths above; empty when they were not computed. */
+    val bondBasis: String = ""
 )
 
 /**
