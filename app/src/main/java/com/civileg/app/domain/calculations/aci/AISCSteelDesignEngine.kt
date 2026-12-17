@@ -4,6 +4,8 @@ import android.os.Parcelable
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.ecp.SteelBasePlateDesign
 import com.civileg.app.domain.calculations.ecp.SteelConnectionDesign
+import com.civileg.app.domain.calculations.Warn
+import com.civileg.app.domain.calculations.warn
 import com.civileg.app.domain.entities.*
 import kotlinx.parcelize.Parcelize
 import kotlinx.parcelize.RawValue
@@ -40,6 +42,8 @@ data class SteelTensionResult(
     val isSafe: Boolean,
     val governingCase: String,
     val warnings: List<String>,
+    /** The English side of the same list, index-parallel with it: the page shows this on an English device. */
+    val warningsEn: List<String> = emptyList(),
     val codeNotes: List<String>
 ) : Parcelable
 
@@ -53,6 +57,8 @@ data class SteelCompressionResult(
     val utilizationRatio: Double,
     val isSafe: Boolean,
     val warnings: List<String>,
+    /** The English side of the same list, index-parallel with it: the page shows this on an English device. */
+    val warningsEn: List<String> = emptyList(),
     val codeNotes: List<String>
 ) : Parcelable
 
@@ -67,6 +73,8 @@ data class SteelFlexuralResult(
     val isSafe: Boolean,
     val governingCheck: String,
     val warnings: List<String>,
+    /** The English side of the same list, index-parallel with it: the page shows this on an English device. */
+    val warningsEn: List<String> = emptyList(),
     val codeNotes: List<String>,
     val calculationTrace: @RawValue List<String> = emptyList()
 ) : Parcelable
@@ -80,6 +88,8 @@ data class CombinedLoadingResult(
     val equation: String,
     val isSafe: Boolean,
     val warnings: List<String>,
+    /** The English side of the same list, index-parallel with it: the page shows this on an English device. */
+    val warningsEn: List<String> = emptyList(),
     val codeNotes: List<String>
 ) : Parcelable
 
@@ -90,6 +100,8 @@ data class SteelBracingResult(
     val isSafe: Boolean,
     val connectionAdequate: Boolean,
     val warnings: List<String>,
+    /** The English side of the same list, index-parallel with it: the page shows this on an English device. */
+    val warningsEn: List<String> = emptyList(),
     val codeNotes: List<String>
 ) : Parcelable
 
@@ -101,6 +113,8 @@ data class CompositeBeamResult(
     val shearStudsAdequate: Boolean,
     val isSafe: Boolean,
     val warnings: List<String>,
+    /** The English side of the same list, index-parallel with it: the page shows this on an English device. */
+    val warningsEn: List<String> = emptyList(),
     val codeNotes: List<String>
 ) : Parcelable
 
@@ -440,7 +454,7 @@ class AISCSteelDesignEngine {
         InputGuard.notNull("section", section)
         InputGuard.notNull("grade", grade)
         val Fy = grade.fy
-        val warnings = mutableListOf<String>()
+        val warnings = mutableListOf<Warn>()
 
         when (section) {
             is SteelSectionType.ISection -> {
@@ -478,7 +492,7 @@ class AISCSteelDesignEngine {
                 }
 
                 if (overall == "Slender") {
-                    warnings.add("المقطع نحيف (Slender) — يجب تطبيق عوامل تخفيض Q")
+                    warn(warnings, "المقطع نحيف (Slender) — يجب تطبيق عوامل تخفيض Q", "Slender section: the Q reduction factors apply (AISC 360-16 E7)")
                 }
 
                 return SectionClassification(
@@ -725,7 +739,7 @@ class AISCSteelDesignEngine {
         InputGuard.positive("Pu", Pu)
         InputGuard.notNull("connectionType", connectionType)
 
-        val warnings = mutableListOf<String>()
+        val warnings = mutableListOf<Warn>()
         val codeNotes = mutableListOf<String>()
         val Ag = section.area  // mm²
         val Fy = grade.fy
@@ -775,10 +789,10 @@ class AISCSteelDesignEngine {
 
         // Warnings
         if (utilizationRatio > 1.0) {
-            warnings.add("المقطع غير كافٍ للشد — نسبة الإجهاد = ${"%.2f".format(utilizationRatio)} > 1.0")
+            warn(warnings, "المقطع غير كافٍ للشد — نسبة الإجهاد = ${"%.2f".format(utilizationRatio)} > 1.0", "The section is not adequate in tension: utilization = ${"%.2f".format(utilizationRatio)} > 1.0")
         }
         if (U < 0.85) {
-            warnings.add("معامل التأخير القصي U = ${"%.2f".format(U)} — يُنصح بزيادة طول الوصلة")
+            warn(warnings, "معامل التأخير القصي U = ${"%.2f".format(U)} — يُنصح بزيادة طول الوصلة", "Shear lag factor U = ${"%.2f".format(U)}: lengthen the connection")
         }
 
         // Slenderness check (AISC D1)
@@ -796,7 +810,8 @@ class AISCSteelDesignEngine {
             utilizationRatio = utilizationRatio,
             isSafe = utilizationRatio <= 1.0,
             governingCase = governingCase,
-            warnings = warnings,
+            warnings = warnings.map { it.display },
+            warningsEn = warnings.map { it.en },
             codeNotes = codeNotes
         )
     }
@@ -917,7 +932,7 @@ class AISCSteelDesignEngine {
         section: SteelSectionType,
         grade: SteelGrade,
         connectionType: ConnectionType,
-        warnings: MutableList<String>
+        warnings: MutableList<Warn>
     ): Double {
         val Fy = grade.fy
         val Fu = grade.fu
@@ -1003,7 +1018,7 @@ class AISCSteelDesignEngine {
         InputGuard.positive("Lx", Lx)
         InputGuard.positive("Ly", Ly)
 
-        val warnings = mutableListOf<String>()
+        val warnings = mutableListOf<Warn>()
         val codeNotes = mutableListOf<String>()
         val Ag = section.area  // mm²
         val Fy = grade.fy
@@ -1023,7 +1038,7 @@ class AISCSteelDesignEngine {
 
         // Slenderness check (AISC D1)
         if (lambdaMax > MAX_SLENDERNESS_COMPRESSION) {
-            warnings.add("نسبة النحافة تتجاوز الحد المسموح (λ=${"%.1f".format(lambdaMax)} > ${MAX_SLENDERNESS_COMPRESSION.toInt()})")
+            warn(warnings, "نسبة النحافة تتجاوز الحد المسموح (λ=${"%.1f".format(lambdaMax)} > ${MAX_SLENDERNESS_COMPRESSION.toInt()})", "Slenderness exceeds the permitted limit (λ=${"%.1f".format(lambdaMax)} > ${MAX_SLENDERNESS_COMPRESSION.toInt()})")
         }
 
         // E3: Flexural buckling
@@ -1071,13 +1086,13 @@ class AISCSteelDesignEngine {
         codeNotes.add("نسبة الإجهاد = ${"%.3f".format(utilizationRatio)}")
 
         if (utilizationRatio > 1.0) {
-            warnings.add("المقطع غير كافٍ للضغط — اختر مقطعاً أكبر")
+            warn(warnings, "المقطع غير كافٍ للضغط — اختر مقطعاً أكبر", "The section is not adequate in compression: choose a larger section")
         }
         if (FcrTorsional < 0.95 * FcrFlexural) {
-            warnings.add("الانبعاج الالتوائي حاكم — يُنصح باستخدام مقاطع مغلقة أو زيادة الدعم الجانبي")
+            warn(warnings, "الانبعاج الالتوائي حاكم — يُنصح باستخدام مقاطع مغلقة أو زيادة الدعم الجانبي", "Torsional buckling governs: use closed sections or add lateral support")
         }
         if (Qs < 0.99) {
-            warnings.add("عوامل تخفيض الانبعاج المحلي فعّالة (Qs=${"%.2f".format(Qs)})")
+            warn(warnings, "عوامل تخفيض الانبعاج المحلي فعّالة (Qs=${"%.2f".format(Qs)})", "Local buckling reduction factors apply (Qs=${"%.2f".format(Qs)})")
         }
 
         return SteelCompressionResult(
@@ -1088,7 +1103,8 @@ class AISCSteelDesignEngine {
             bucklingMode = bucklingMode,
             utilizationRatio = utilizationRatio,
             isSafe = utilizationRatio <= 1.0,
-            warnings = warnings,
+            warnings = warnings.map { it.display },
+            warningsEn = warnings.map { it.en },
             codeNotes = codeNotes
         )
     }
@@ -1255,7 +1271,7 @@ class AISCSteelDesignEngine {
         InputGuard.nonNegative("Lb", Lb)
         InputGuard.positive("Cb", Cb)
 
-        val warnings = mutableListOf<String>()
+        val warnings = mutableListOf<Warn>()
         val codeNotes = mutableListOf<String>()
         val trace = mutableListOf<String>()
         val Fy = grade.fy
@@ -1319,7 +1335,8 @@ class AISCSteelDesignEngine {
             deflectionRatio = deflectionRatio,
             isSafe = isSafe,
             governingCheck = governingCheck,
-            warnings = warnings,
+            warnings = warnings.map { it.display },
+            warningsEn = warnings.map { it.en },
             codeNotes = codeNotes,
             calculationTrace = trace
         )
@@ -1333,7 +1350,7 @@ class AISCSteelDesignEngine {
         Cb: Double,
         isLaterallyBraced: Boolean,
         classification: SectionClassification,
-        warnings: MutableList<String>,
+        warnings: MutableList<Warn>,
         codeNotes: MutableList<String>
     ): Double {
         val Fy = grade.fy
@@ -1598,7 +1615,7 @@ class AISCSteelDesignEngine {
         section: SteelSectionType,
         grade: SteelGrade,
         classification: SectionClassification,
-        warnings: MutableList<String>,
+        warnings: MutableList<Warn>,
         codeNotes: MutableList<String>
     ): Double {
         val Fy = grade.fy
@@ -1627,7 +1644,7 @@ class AISCSteelDesignEngine {
     private fun calculateShearCapacityX(
         section: SteelSectionType,
         grade: SteelGrade,
-        warnings: MutableList<String>,
+        warnings: MutableList<Warn>,
         codeNotes: MutableList<String>
     ): Double {
         val Fy = grade.fy
@@ -1722,7 +1739,7 @@ class AISCSteelDesignEngine {
     private fun calculateShearCapacityY(
         section: SteelSectionType,
         grade: SteelGrade,
-        warnings: MutableList<String>,
+        warnings: MutableList<Warn>,
         codeNotes: MutableList<String>
     ): Double {
         val Fy = grade.fy
@@ -1792,7 +1809,7 @@ class AISCSteelDesignEngine {
         InputGuard.positive("Ly", Ly)
         InputGuard.positive("Cb", Cb)
 
-        val warnings = mutableListOf<String>()
+        val warnings = mutableListOf<Warn>()
         val codeNotes = mutableListOf<String>()
 
         // --- Calculate individual capacities ---
@@ -1860,10 +1877,10 @@ class AISCSteelDesignEngine {
         codeNotes.add("نسبة التفاعل = ${"%.3f".format(interactionRatio)}")
 
         if (interactionRatio > 1.0) {
-            warnings.add("معادلة التفاعل تتجاوز 1.0 (η = ${"%.3f".format(interactionRatio)}) — زِد المقطع أو قلل الأحمال")
+            warn(warnings, "معادلة التفاعل تتجاوز 1.0 (η = ${"%.3f".format(interactionRatio)}) — زِد المقطع أو قلل الأحمال", "The interaction equation exceeds 1.0 (η = ${"%.3f".format(interactionRatio)}): increase the section or reduce the loads")
         }
         if (isSwayFrame) {
-            warnings.add("إطار جانبي — فحص الاستقرار الكلي مطلوب (AISC C2)")
+            warn(warnings, "إطار جانبي — فحص الاستقرار الكلي مطلوب (AISC C2)", "Side-sway frame: a global stability check is required (AISC 360-16 C2)")
         }
 
         return CombinedLoadingResult(
@@ -1873,7 +1890,8 @@ class AISCSteelDesignEngine {
             flexuralRatioY = mrY,
             equation = equation,
             isSafe = interactionRatio <= 1.0,
-            warnings = warnings,
+            warnings = warnings.map { it.display },
+            warningsEn = warnings.map { it.en },
             codeNotes = codeNotes
         )
     }
@@ -1899,7 +1917,7 @@ class AISCSteelDesignEngine {
         InputGuard.positive("unbracedLength", unbracedLength)
         InputGuard.notNull("connectionType", connectionType)
 
-        val warnings = mutableListOf<String>()
+        val warnings = mutableListOf<Warn>()
         val codeNotes = mutableListOf<String>()
 
         // Bracing members typically have K = 1.0 (pinned-pinned)
@@ -1947,7 +1965,7 @@ class AISCSteelDesignEngine {
 
         // Slenderness check
         if (lambdaMax > MAX_SLENDERNESS_BRACING) {
-            warnings.add("نسبة النحافة تتجاوز الحد (λ=${"%.1f".format(lambdaMax)} > ${MAX_SLENDERNESS_BRACING.toInt()})")
+            warn(warnings, "نسبة النحافة تتجاوز الحد (λ=${"%.1f".format(lambdaMax)} > ${MAX_SLENDERNESS_BRACING.toInt()})", "Slenderness exceeds the limit (λ=${"%.1f".format(lambdaMax)} > ${MAX_SLENDERNESS_BRACING.toInt()})")
         }
 
         codeNotes.add("AISC 360-16: تصميم الكوبري (Bracing)")
@@ -1963,7 +1981,8 @@ class AISCSteelDesignEngine {
             slendernessRatio = lambdaMax,
             isSafe = isSafe,
             connectionAdequate = connectionAdequate,
-            warnings = warnings,
+            warnings = warnings.map { it.display },
+            warningsEn = warnings.map { it.en },
             codeNotes = codeNotes
         )
     }
@@ -2008,7 +2027,7 @@ class AISCSteelDesignEngine {
         InputGuard.positive("Mu", Mu)
         InputGuard.positive("span", span)
 
-        val warnings = mutableListOf<String>()
+        val warnings = mutableListOf<Warn>()
         val codeNotes = mutableListOf<String>()
         val Fy = grade.fy
 
@@ -2073,7 +2092,7 @@ class AISCSteelDesignEngine {
         val shearStudsAdequate = studsProvided >= studsRequired
 
         if (!shearStudsAdequate) {
-            warnings.add("عدد الأوتاد غير كافٍ — المطلوب $studsRequired والمتوفر $studsProvided")
+            warn(warnings, "عدد الأوتاد غير كافٍ — المطلوب $studsRequired والمتوفر $studsProvided", "Not enough shear studs: $studsRequired required, $studsProvided provided")
         }
 
         // Determine composite section properties
@@ -2098,7 +2117,7 @@ class AISCSteelDesignEngine {
             // PNA in steel section — partial composite
             // Use steel moment capacity as lower bound (conservative)
             compositeMomentCapacity = Fy * Zx / 1e6  // kN.m
-            warnings.add("المحور المحايد البلاستيكي خارج البلاطة — استخدم كمرة مركبة جزئية")
+            warn(warnings, "المحور المحايد البلاستيكي خارج البلاطة — استخدم كمرة مركبة جزئية", "The plastic neutral axis falls outside the slab: use a partially composite beam")
             codeNotes.add("PNA خارج البلاطة — تصميم جزئي")
         }
 
@@ -2119,18 +2138,18 @@ class AISCSteelDesignEngine {
         codeNotes.add("Mu = ${"%.1f".format(Mu)} kN.m, نسبة الإجهاد = ${"%.3f".format(phiUtilization)}")
 
         if (phiUtilization > 1.0) {
-            warnings.add("الكمرة المركبة غير كافية — نسبة الإجهاد = ${"%.3f".format(phiUtilization)} > 1.0")
+            warn(warnings, "الكمرة المركبة غير كافية — نسبة الإجهاد = ${"%.3f".format(phiUtilization)} > 1.0", "The composite beam is not adequate: utilization = ${"%.3f".format(phiUtilization)} > 1.0")
         }
 
         // Check minimum slab thickness (AISC I3.1)
         if (slabThickness < 64.0) {
-            warnings.add("سمك البلاطة أقل من 64 mm — تأكد من تغطية الأوتاد بالكامل")
+            warn(warnings, "سمك البلاطة أقل من 64 mm — تأكد من تغطية الأوتاد بالكامل", "Slab thickness is under 64 mm: check the studs are fully embedded")
         }
 
         // Check maximum stud spacing (AISC I8.2d)
         val maxStudSpacing = minOf(8.0 * (slabThickness / 1.0), 915.0)  // mm
         if (studSpacing > maxStudSpacing) {
-            warnings.add("مسافة الأوتاد تتجاوز الحد الأقصى ${"%.0f".format(maxStudSpacing)} mm")
+            warn(warnings, "مسافة الأوتاد تتجاوز الحد الأقصى ${"%.0f".format(maxStudSpacing)} mm", "Stud spacing exceeds the maximum ${"%.0f".format(maxStudSpacing)} mm")
         }
 
         return CompositeBeamResult(
@@ -2139,7 +2158,8 @@ class AISCSteelDesignEngine {
             studsProvided = studsProvided,
             shearStudsAdequate = shearStudsAdequate,
             isSafe = phiUtilization <= 1.0,
-            warnings = warnings,
+            warnings = warnings.map { it.display },
+            warningsEn = warnings.map { it.en },
             codeNotes = codeNotes
         )
     }
