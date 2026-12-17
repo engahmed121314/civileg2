@@ -1620,6 +1620,39 @@ class PageArtifactTest {
             )
             if (!barThere) k.failures += "TAB: the bar is not on screen while the plan is open"
         }
+
+        k.step("the plan page owes no report") {
+            // The runner excuses a page its PDF only when the page proves there is no report control on it, and the
+            // first run of this case exited 5 for exactly that reason: the navigation was proved, the excuse was not.
+            // Same check the plan2d case makes, over the app's whole PDF vocabulary, in both languages.
+            for (locale in listOf(Locale.ENGLISH, Locale("ar"))) {
+                rule.onNodeWithText(k.textIn(locale, "pdf_report")).assertDoesNotExist()
+            }
+            val labels = PageLabels.pdfRes.values.flatten().toSet()
+            val literals = PageLabels.pdfLiteral.values.flatten().toSet()
+            val tags = PageLabels.pdfTag.values.toSet()
+            val found = ArrayList<String>()
+            for (name in labels) {
+                if (runCatching { k.exists(k.R_(name)) }.getOrDefault(false)) found += "label " + name
+            }
+            for (literal in literals) {
+                if (k.exists(k.L(literal))) found += "literal " + literal
+            }
+            for (tag in tags) {
+                if (k.exists(hasTestTag(tag))) found += "tag " + tag
+            }
+            if (k.exists(k.RD("drawing_export_pdf_desc"))) found += "content description drawing_export_pdf_desc"
+            if (found.isNotEmpty()) {
+                k.failures += "REPORT: this page carries a report control (" + found.joinToString(", ") +
+                    "), so it owes 02-report.pdf and its contract line must not omit it"
+                return@step
+            }
+            k.write("02-report-absent.txt",
+                "report_control=absent\n" +
+                    "searched=" + labels.size + " report labels, " + literals.size + " literals, " + tags.size +
+                    " tags, plus drawing_export_pdf_desc, in English and Arabic\n"
+            )
+        }
     }
 
     /** Every member on the canvas, by the tag the canvas gives each one. */
