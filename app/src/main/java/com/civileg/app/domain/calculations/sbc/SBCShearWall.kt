@@ -163,11 +163,6 @@ class SBCShearWall : ShearWallDesign {
         }
 
         // ── 4. Shear design ────────────────────────────────────────
-        // No kN shear capacity is reported from this helper. It applies the ch.22 member shear equation
-        // to a wall, whose in-plane rule is 11.5.4 with Table 11.5.4.6; the reported fields are therefore
-        // not assessed. The sourced in-plane path is sbcWallShear below, and its row is what the page shows.
-        val (VcNominal, _) = calculateShearStrength(input)
-
         // Horizontal reinforcement, from the shear design computed above.
         val horzRebar = sbcShear.rebar
         val unassessed = mutableListOf<String>()
@@ -520,7 +515,7 @@ class SBCShearWall : ShearWallDesign {
         // this threshold does not move with the 21.2.4.1 selection. The horizontal loop below only ever picks 10 to 16
         // mm bars, so the table's 16 mm-or-smaller rows always describe it: that is why 16 is passed here rather than
         // the chosen diameter, and it has to become a per-candidate question if that list ever grows past 16 mm.
-        // 18.10.2.1 (printed page 140): the ratios shall be at least 0.0025, except that if Vu does not exceed
+        // 18.10.2.1: the ratios shall be at least 0.0025, except that if Vu does not exceed
         // 0.083 Acv lambda sqrt(f'c) they may be reduced to the values in 11.6. Those values are conditional in turn -
         // Table 11.6.1 below 0.5 phi Vc, 11.6.2's 0.0025 above it - so the reduction changes the steel only where both
         // hold, and the page says which minimum it applied rather than leaving a special wall reading 0.0012 unexplained.
@@ -757,92 +752,6 @@ class SBCShearWall : ShearWallDesign {
         val Pn = (fcDesign * (Ag - AstCapped) + fsDesign * AstCapped) / 1000.0
 
         return Pair(Mn, Pn)
-    }
-
-    // ══════════════════════════════════════════════════════════════════
-    // 3. SHEAR STRENGTH — SBC 304 §22.5
-    // ══════════════════════════════════════════════════════════════════
-
-    /**
-     * Calculate nominal concrete and steel shear capacities per SBC 304.
-     * φ = 0.75 applied in designWall, not here.
-     *
-     * Concrete shear (nominal) — SBC 304 22.5.5.1/22.5.6.1:
-     *   Vc = 0.17 × (1 + Nu/(14×Ag)) × √f'c × bw × d,  f'c = 0.8 × fcu
-     *
-     * Steel shear (nominal; SBC has no material partial factors):
-     *   Vs = Asv × fyv × d / s
-     *
-     * @return Pair<VcNominal_kN, VsNominal_kN>
-     */
-    fun calculateShearStrength(input: ShearWallInput): Pair<Double, Double> {
-        // ── InputGuard (ADR-010) — SBC 304 ──
-        InputGuard.notNull("input", input)
-        InputGuard.positive("input.fcu", input.fcu)
-        InputGuard.positive("input.fyv", input.fyv)
-        InputGuard.positive("input.wallLength", input.wallLength)
-        InputGuard.positive("input.wallThickness", input.wallThickness)
-        InputGuard.nonNegative("input.axialLoad", input.axialLoad)
-
-        val Lw = input.wallLength
-        val bw = input.wallThickness
-        val fcu = input.fcu
-        val fyv = input.fyv
-        val Vu = input.shearForce
-        val Nu = input.axialLoad
-        val d = 0.8 * Lw
-        val NuN = Nu * 1000.0
-
-        // Nominal concrete shear — SBC 304 البندان 22.5.5.1 و22.5.6.1:
-        // Vc = 0.17×(1 + Nu/(14×Ag))×√f'c×bw×d للضغط المحوري، f'c = 0.8×fcu.
-        // الصيغة السابقة 0.24×√(fcu + 0.1Nu/bd) ليست من الكود وتبالغ ~58%؛ وVcMax المحذوف كان سطراً ميتاً.
-        val fc = 0.8 * fcu
-        val Ag = Lw * bw
-        val axialBoost = if (NuN > 0.0 && Ag > 0.0) 1.0 + NuN / (14.0 * Ag) else 1.0
-        val Vc = 0.17 * sqrt(fc) * axialBoost * bw * d / 1000.0  // kN (nominal)
-
-        // Steel shear required (against nominal, φ applied separately)
-        val VcFactored = PHI_SHEAR * Vc
-        val VsRequired = max(0.0, Vu - VcFactored)
-        // SBC 304 لا يستخدم معاملات تخفيض للمواد (γc/γs)؛ معامل المقاومة φ وحده (جدول 21.2.1)
-        // Shear steel yield strength capped at 420 MPa: SBC 304-CR-18 22.5.3.3 sends the fy
-        // and fyt used to calculate Vs to 20.2.2.4, and Table 20.2.2.4a permits 420 MPa for
-        // stirrups, ties and hoops in deformed bars.
-        val fyvDesign = minOf(fyv, 420.0)
-
-        // Select horizontal reinforcement
-        val minAsvPerS = RHO_H_MIN * bw
-        val designAsvPerS = max(VsRequired * 1000.0 / (PHI_SHEAR * fyvDesign * d).coerceAtLeast(1.0), minAsvPerS)
-
-        val maxSpacing = minOf(Lw / 5.0, 3 * bw, 450.0)
-        val minSpacing = 75.0  // buildability floor, not an achieved spacing
-
-        // A diameter provides designAsvPerS at asBar / designAsvPerS mm. When that is below the floor the
-        // bar cannot provide the ratio at a spacing anyone can build, so the loop moves to the next
-        // diameter. Coercing the required spacing up to the floor and then accepting the bar reported the
-        // floor as the spacing while under-providing the minimum this function had just computed.
-        var selDia = SMALL_BAR_DIAMETERS.last()
-        var selSpacing = minSpacing
-        var met = false
-        for (dia in SMALL_BAR_DIAMETERS) {
-            val required = PI * dia * dia / 4 / designAsvPerS
-            if (required < minSpacing) continue
-            selDia = dia
-            selSpacing = minOf(required, maxSpacing)
-            met = true
-            break
-        }
-        // No diameter meets the ratio at the floor: the largest bar at the floor is the most steel a
-        // buildable wall takes, and Vs below reports what that steel provides, not what the section needs.
-        if (!met) {
-            selDia = SMALL_BAR_DIAMETERS.last()
-            selSpacing = minSpacing
-        }
-
-        val asProvided = PI * selDia * selDia / 4 / selSpacing
-        val Vs = asProvided * fyvDesign * d / 1000.0  // kN (nominal)
-
-        return Pair(Vc, Vs)
     }
 
     // ══════════════════════════════════════════════════════════════════

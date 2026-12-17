@@ -6,7 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * SBC 304-CR-18 11.7.2.1 (printed page 85): "Spacing s of longitudinal bars in cast-in-place walls shall not exceed
+ * SBC 304-CR-18 11.7.2.1: "Spacing s of longitudinal bars in cast-in-place walls shall not exceed
  * the lesser of 3h and 450 mm. If shear reinforcement is required for in-plane strength, spacing of longitudinal
  * reinforcement shall not exceed lw/3."
  *

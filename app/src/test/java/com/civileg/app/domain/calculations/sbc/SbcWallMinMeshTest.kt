@@ -8,7 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * SBC 304-CR-18 11.6.1 and Table 11.6.1 (printed pages 84 and 88): the table governs a wall's distributed minima
+ * SBC 304-CR-18 11.6.1 and Table 11.6.1: the table governs a wall's distributed minima
  * only while the in-plane shear does not exceed 0.5 phi Vc, and above that 11.6.2 sets 0.0025 each way.
  *
  * The wall page used to apply 0.0025 unconditionally and cite 11.6.2 as though it were unconditional. Below the

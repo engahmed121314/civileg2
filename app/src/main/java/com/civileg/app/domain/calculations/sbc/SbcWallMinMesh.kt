@@ -3,7 +3,7 @@ package com.civileg.app.domain.calculations.sbc
 import kotlin.math.sqrt
 
 /**
- * SBC 304-CR-18 Table 11.6.1, printed page 88: minimum reinforcement for walls with in-plane Vu <= 0.5 phi Vc.
+ * SBC 304-CR-18 Table 11.6.1: minimum reinforcement for walls with in-plane Vu <= 0.5 phi Vc.
  *
  * Two engines reach this table from different sides - the wall page for its distributed steel and the wall opening
  * page for its mesh - so the selection lives here once instead of twice. Only cast-in-place deformed bars appear in

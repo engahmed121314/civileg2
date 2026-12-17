@@ -10,7 +10,7 @@ import org.junit.Test
 import kotlin.math.sqrt
 
 /**
- * SBC 304-CR-18 18.10.2.1 (printed page 140): the distributed ratios of a special or coupled wall shall be at least
+ * SBC 304-CR-18 18.10.2.1: the distributed ratios of a special or coupled wall shall be at least
  * 0.0025, except that if Vu does not exceed 0.083 Acv lambda sqrt(f'c) they may be reduced to the values in 11.6.
  *
  * The page applied the 0.0025 unconditionally, which is the strict side of a conditional the print gives in words.
