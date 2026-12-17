@@ -646,10 +646,13 @@ fun ProfessionalFootingDrawing(
             fun f0(v: Double) = v.roundToInt().toString()
             val noteLines = listOf(
                 if (cdS.dowelsDefined) "DOWELS ${cdS.barCount} dia ${f0(cdS.barDiaMm)}, HOOK 12 db, e=${f0(embedS)}" else "DOWELS: NOT DEFINED",
-                if (cdS.dowelsDefined) (if (lapS != null) "LAP ls=${f0(lapS)} (SBC 25.5.5.1a)" else "LAP: NOT DEFINED") else "LAP / EMBEDMENT: NOT DEFINED",
-                if (cdS.tiesDefined) "TIES dia ${f0(cdS.tieDiaMm)} @ ${f0(cdS.tieSpacingMm)} THROUGH FOOTING" else "TIES: NOT DEFINED",
-                if (cdS.heightDefined) "COLUMN HEIGHT Hc=${f0(cdS.columnHeightMm)}" else "COLUMN HEIGHT: NOT DEFINED"
+                if (cdS.dowelsDefined) (if (lapS != null) "LAP ls=${f0(lapS)} (SBC 25.5.5.1a)" else "LAP: NOT DEFINED") else "LAP / EMBEDMENT: NOT DEFINED"
             )
+            // The ties and the column height are no longer printed here. This engine designs the footing, not the column:
+            // it holds no tie diameter, tie spacing or column height of its own, so a row for them could only ever say
+            // NOT DEFINED, and a NOT DEFINED row in a drawing reads as something this app failed to compute rather than
+            // as another member's job. The column section itself is drawn, and where its cover is concerned the panel
+            // still says in words that the footing engine does not design the column.
             val nSize = cfg.annotationTextSmall
             val nX = min(sCenterX + colWpx / 2f + 14f, w - margin - 30f * nSize * 0.55f)
             noteLines.forEachIndexed { i, t ->
@@ -864,8 +867,8 @@ fun ProfessionalFootingDrawing(
                 drawTextAnnotated("COLUMN SECTION (TYP.)", pLeft, pBottom - noteSize * 4.6f, frame, cfg.sectionLabelTextSize, bold = true)
                 val barsLine = if (cd != null && cd.dowelsDefined) "MAIN BARS: ${cd.barCount} phi ${cd.barDiaMm.toInt()}" else "MAIN BARS: NOT DEFINED"
                 drawTextAnnotated(barsLine, pLeft, pBottom - noteSize * 3.2f, textColor, noteSize)
-                val tiesLine = if (cd != null && cd.tiesDefined) "TIES: phi ${cd.tieDiaMm.toInt()} @ ${cd.tieSpacingMm.toInt()} mm" else "TIES: NOT DEFINED"
-                drawTextAnnotated(tiesLine, pLeft, pBottom - noteSize * 2.2f, textColor, noteSize)
+                // No ties row: the footing engine does not design the column's ties, and a NOT DEFINED line for them
+                // claimed a quantity nobody computed. See the note beside the dowel panel above.
                 drawTextAnnotated("CLEAR COVER: NOT DEFINED - the footing engine does not design the column", pLeft, pBottom - noteSize * 1.1f, C.WarningOrange, noteSize)
             }
 
