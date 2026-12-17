@@ -91,6 +91,24 @@ class ShearWallPdfRowsTest {
         }
     }
 
+    @Test fun tieRowPrintsWhatTheScreenPrints() {
+        // The PDF row reads the result, so it says the same three things the result card says: the tie and the spacing
+        // the design computed, the bound when no diameter was entered, and the refusal when the field was emptied. The
+        // row must never print the bound where the engine refused s0: that is the sheet disagreeing with itself.
+        val st = ShearWallUiState(designCode = "ECP", shearDepth = "3200")
+        val withEndZone = ecpInput.copy(endBarCount = 8, endBarDiameter = 20.0, endZoneLength = 400.0)
+        val ecp = com.civileg.app.domain.calculations.ecp.ECPShearWall()
+        val entered = shearWallPdfResults(st, ecp.designWall(withEndZone.copy(tieDiameter = 5.0)))
+        assertEquals("Φ5 @ 120 mm", entered["End-zone ties (6-8-2-3-2)"])
+        val blank = shearWallPdfResults(st, ecp.designWall(withEndZone))
+        assertEquals("150 mm (bound: tie diameter not entered)", blank["End-zone ties (6-8-2-3-2)"])
+        val cleared = shearWallPdfResults(st, ecp.designWall(withEndZone.copy(tieDiameter = null, tieDiameterCleared = true)))
+        assertEquals("not computed: tie diameter field emptied", cleared["End-zone ties (6-8-2-3-2)"])
+        // No end zone, no tie row: an ordinary wall has nothing to tie.
+        val ordinaryRows = shearWallPdfResults(ShearWallUiState(designCode = "ECP"), ecp.designWall(ordinary))
+        assertFalse(ordinaryRows.containsKey("End-zone ties (6-8-2-3-2)"))
+    }
+
     @Test fun familyWithoutRowPrintsNoRow() {
         // ECP ordinary wall: the print gives no shear strength clause for a reinforced ordinary wall
         // (6-5-2 sets minimum steel only; the wall shear equation, 6-8-3-5, is the seismic rule), so no

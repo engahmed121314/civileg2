@@ -67,6 +67,11 @@ data class ShearWallUiState(
     /** ECP 6-8-3-3-3 (d): the tie diameter, whose 24 x d term enters s0. Blank = not entered, and the sheet says the term was left out. */
     val tieDiameter: String = "",
     val tieDiameterError: Boolean = false,
+    /**
+     * true once the tie diameter field was edited. A field the user emptied on purpose refuses the tie spacing, which a
+     * field he never entered does not: the two blanks are not the same input.
+     */
+    val tieDiameterTouched: Boolean = false,
     // Results
     val result: ShearWallResult? = null,
     /** The exact input the shown result was calculated from. Drawings and exports use this, never the live text fields. */
@@ -121,6 +126,18 @@ internal fun shearWallPdfResults(state: ShearWallUiState, res: ShearWallResult):
         }
         res.boundaryElementType == com.civileg.app.domain.BoundaryElementType.NONE &&
             state.wallType == WallType.ORDINARY -> resultsMap["Boundary Element"] = "n/a (ordinary wall)"
+    }
+    // The tie the end-zone bars are tied with and the s0 it produced, in the words the result card uses. The row reads
+    // the result, never the input: a PDF that printed the bound where the engine refused s0 would state a spacing the
+    // design did not compute, and the sheet would disagree with the screen beside it.
+    if (res.boundaryElementReinforcement != null) {
+        val tieDia = res.boundaryElementTieDiameterMm
+        val tieS = res.boundaryElementTieSpacingMm
+        resultsMap["End-zone ties (6-8-2-3-2)"] = when {
+            tieDia != null && tieS != null -> "Φ${"%.0f".format(tieDia)} @ ${"%.0f".format(tieS)} mm"
+            tieS == null -> "not computed: tie diameter field emptied"
+            else -> "${"%.0f".format(tieS)} mm (bound: tie diameter not entered)"
+        }
     }
     resultsMap["Concrete/Story"] = "${"%.3f".format(res.concreteVolumePerStory)} m³"
     // The weight follows the bars the engine selected, and those bars are designed where the wall is designed:
@@ -244,7 +261,7 @@ class ShearWallViewModel @Inject constructor(
     }
 
     fun updateTieDiameter(value: String) {
-        _uiState.update { it.copy(tieDiameter = value, tieDiameterError = false) }
+        _uiState.update { it.copy(tieDiameter = value, tieDiameterError = false, tieDiameterTouched = true) }
     }
 
     fun updateEndZone(count: String? = null, diameter: String? = null, length: String? = null) {
@@ -366,6 +383,8 @@ class ShearWallViewModel @Inject constructor(
             }
             tieDia = d
         }
+        // A field the user typed in and then emptied is a refusal, not a blank: the engine refuses s0 for it.
+        val tieCleared = tieT.isEmpty() && state.tieDiameterTouched
 
         InputGuard.positive("wallLength", wallLen)
         InputGuard.positive("wallThickness", wallThk)
@@ -411,7 +430,8 @@ class ShearWallViewModel @Inject constructor(
                     endZoneLength = endLen,
                     endBarCount = endCount,
                     endBarDiameter = endDia,
-                    tieDiameter = tieDia
+                    tieDiameter = tieDia,
+                    tieDiameterCleared = tieCleared
                 )
 
                 val domainCode = when (state.designCode) {
