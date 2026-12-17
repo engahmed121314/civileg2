@@ -35,9 +35,27 @@ the honest count of a blind guard, not a dirtier repo: nothing was burned down
 in the same commit, because a baseline burned against a blind guard is a
 number that means nothing.
 
-Known pre-existing citations live in page_citations_baseline.json and must
-burn down. The guard fails on (a) any citation NOT in the baseline and (b) any
-baseline entry that has been fixed - so the baseline can only shrink.
+Known pre-existing citations live in page_citations_baseline.json as a count
+per file, and that baseline is a CEILING, not an equality:
+
+  - a citation in a file with no baseline entry, or a file whose count rose,
+    FAILS, and is named;
+  - a file whose count fell, or whose citations are all gone, PASSES. Nothing
+    has to be edited for a burn-down to land.
+
+The old rule failed a fall as well, so every lane that removed one page number
+had to rewrite this same 73-file baseline, and two lanes doing it at once
+collided. Ratcheting is deliberate, never automatic: --write-baseline (also
+spelled --ratchet) rewrites the count as it stands now, and until it is run the
+guard keeps allowing the old ceiling - the safe direction, since growth still
+fails.
+
+Two boundaries are deliberate and pinned by the case test, because each was
+measured before it was drawn: a bare "page 42" is not read as a citation (the
+three lines that shape adds are a PDF layout comment, a page-layout note and a
+load description), and a bare Latin "p 42" is not either (356 lines, all
+variables and loads). The locator forms a note actually writes - "see page 42",
+"page 42 of" - are read.
 """
 import json
 import re
@@ -102,6 +120,33 @@ PATTERNS = [
     # ("one printed row of Table 4-1"), which the rule keeps. A guard that teaches
     # people to ignore it is worse than a narrow one.
     re.compile(r"printed\s+pages\s*[\d\u0660-\u0669]"),
+    # ── Dec 17: the shapes below were outside the guard, measured before widening ──
+    # A locator word in front of the page word - "see page 42", "on page 42",
+    # "page 42 of the code". Measured over 340,638 lines: zero new lines, because
+    # the repo writes this shape nowhere yet. That is why it was invisible, not
+    # why it was safe: a note that says "see page 42" prints a page number and
+    # this guard was green.
+    #
+    # A bare "page 42" stays out on purpose. Widening to it added three lines and
+    # all three are false: "=== Page 1: Frame Geometry + Drawing ===", "left page
+    # 2 mostly blank" and "beam page 15.0 dead and 10.0 live kN/m". The case test
+    # pins that boundary so a later pass does not quietly widen into it.
+    re.compile(r"\b(?:see|on|at|from|per|in)\s+(?:the\s+)?pages?\s+\d{1,3}\b"),
+    re.compile(r"\bpages?\s+\d{1,3}\s+of\b"),
+    # The plural before a chapter-page range: "pages 4-17 to 4-21". The pattern
+    # above reads "page <n>-<n>", and one letter made the plural invisible - the
+    # same one-letter gap the printed word had on Dec 16.
+    re.compile(r"\bpages\s+\d{1,3}[-\u2013]\d{1,3}\b"),
+    # "printed p 42" and "printed pp 42": the printed word, the abbreviation, no
+    # dot. The dotted forms above require the dot, and "printed 42" requires the
+    # number to follow the word directly, so the undotted abbreviation fell
+    # between the two.
+    re.compile(r"printed\s+pp?\s+\d{1,3}(?![\d._A-Za-z])"),
+    # The same abbreviation with Arabic-Indic digits and no dot: "p \u0664\u0662".
+    # A bare Latin "p <digits>" stays out: allowing the missing dot for Latin
+    # digits added 356 lines, every one a variable ("p1", "Offset(p1.x, p1.y)")
+    # or a load ("Case A: P 600, D 600"). The case test carries both.
+    re.compile("(?<![\\w.])pp?\\s*[\\u0660-\\u0669]"),
 ]
 
 # Case-insensitive, for every pattern above and any added later: a capital letter
@@ -148,7 +193,13 @@ def cites():
     return found
 
 
-def main():
+def main(argv):
+    if "--write-baseline" in argv or "--ratchet" in argv:
+        found = cites()
+        BASELINE.write_text(json.dumps(found, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        print("ratcheted %s: %d line(s) in %d file(s)" % (BASELINE.name, sum(found.values()), len(found)))
+        return 0
+
     found = cites()
     if BASELINE.exists():
         baseline = json.loads(BASELINE.read_text(encoding="utf-8"))
@@ -157,10 +208,15 @@ def main():
 
     new = {f: c for f, c in found.items() if f not in baseline}
     grown = {f: (baseline[f], c) for f, c in found.items() if f in baseline and c > baseline[f]}
-    shrunk = {f: (baseline[f], c) for f, c in found.items() if f in baseline and c < baseline[f]}
-    fixed = {f: c for f, c in baseline.items() if f not in found}
+    # A fall is not a failure. The baseline is a CEILING, not an equality: it fails
+    # on a citation that is not in it, and passes when the tree carries fewer
+    # citations than the baseline records, printing the burn-down instead. The old
+    # rule failed a fall too, which made the baseline a file every lane had to edit
+    # to remove one page number - 73 files, and every removal rewriting the same
+    # file. A ceiling cannot conflict that way, and growth still fails.
+    burned = sum(max(0, baseline[f] - found.get(f, 0)) for f in baseline)
 
-    if new or grown or shrunk or fixed:
+    if new or grown:
         if new:
             print("Page citations in files with no baseline entry (rule: no page numbers in the app or the code):")
             for f, c in sorted(new.items()):
@@ -169,20 +225,16 @@ def main():
             print("Page citations increased in baselined files:")
             for f, (old, cur) in sorted(grown.items()):
                 print("  %s: %d -> %d" % (f, old, cur))
-        if shrunk:
-            print("Page citations decreased in baselined files - lower the baseline to match:")
-            for f, (old, cur) in sorted(shrunk.items()):
-                print("  %s: %d -> %d" % (f, old, cur))
-        if fixed:
-            print("Baseline entries now clean - remove them from %s:" % BASELINE)
-            for f in sorted(fixed):
-                print("  %s" % f)
+        print()
+        print("%d line(s) in %d file(s), baseline allows %d in %d."
+              % (sum(found.values()), len(found), sum(baseline.values()), len(baseline)))
         return 1
 
-    print("Page citations: %d baselined file(s), %d line(s), none new."
-          % (len(baseline), sum(baseline.values())))
+    print("Page citations: %d baselined file(s), %d line(s), none new; ceiling allows %d in %d%s"
+          % (len(baseline), sum(baseline.values()), sum(baseline.values()), len(baseline),
+             "; %d burned down, ratchet the baseline when the batch lands" % burned if burned else "."))
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))
