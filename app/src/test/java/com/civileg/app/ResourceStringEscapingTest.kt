@@ -26,7 +26,11 @@ class ResourceStringEscapingTest {
     fun everyStringResourceIsEscapedForAapt() {
         val problems = mutableListOf<String>()
         for (rel in files) {
+            // Comments are stripped before the scan: the test pulls <string> bodies out of the raw file, so a
+            // commented-out <string> would read as live and a comment inside a body as part of that body. Measured
+            // on both files this reads: 3999 strings in each, before and after, so no element is removed.
             val text = file(rel).readText()
+                .replace(Regex("<!--.*?-->", RegexOption.DOT_MATCHES_ALL), "")
             val strings = Regex("<string name=\"([^\"]+)\"[^>]*>(.*?)</string>", RegexOption.DOT_MATCHES_ALL)
             for (m in strings.findAll(text)) {
                 val name = m.groupValues[1]
