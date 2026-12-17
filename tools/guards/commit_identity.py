@@ -1,37 +1,52 @@
 #!/usr/bin/env python3
-"""Fail when a pull request adds a commit that is not authored and committed by the user.
+"""Fail when a pull request adds a commit that is not authored and committed under one of the user's identities.
 
-Every commit that reaches this repository is supposed to carry one identity:
+Every commit that reaches this repository is supposed to be his: his own git, his editors, and every agent
+that works here all commit under the same person, because the history is read by people. A commit under an
+agent, a tool, or a machine account reads to anyone browsing it as somebody else's work in his repository,
+and the person who has to explain it is him.
 
-    Ahmed Magdy <62630110+engahmed121314@users.noreply.github.com>
+Which identities count, and why it is a list and not a rule:
 
-as both author and committer. A commit from an agent, a tool, or a machine account reads to anyone
-browsing the history as somebody else's work in his repository, and the person who has to explain it
-is him.
+  he has committed under seven name/email pairs on master. The count is there in `git log --format='%an <%ae>'`
+  on master, and it is the reason this guard cannot name one address: a guard that allowed only the noreply
+  one would fail his own history. It cannot name a name or a domain either - his name has been spelled
+  "engahmed121314", "Eng. Ahmed Magdy" and "Eng Ahmed", and one of his addresses is a gmail one, so a rule
+  about a name or a domain would admit pairs nobody has ever committed under. The list below is exact and
+  case-sensitive, so a new identity is added on purpose, in a diff somebody reads, and never by pattern.
 
 What this judges, and what it deliberately does not:
 
   it judges only the commits a pull request ADDS - the merge-base..head range;
-  it never walks master's history. Master already carries ten commits from two other identities, made
-  before this guard existed. A guard that fails on those is a guard everyone learns to ignore, and
-  rewriting history to satisfy a checker is worse than the history.
+  it never walks master's history. Master carries hundreds of commits from other identities (agents, tools,
+  dependabot, and people who are not him) made before this guard existed. A guard that fails on those is a
+  guard everyone learns to ignore, and rewriting history to satisfy a checker is worse than the history.
 
 Usage:
     python tools/guards/commit_identity.py                      # merge-base of origin/master and HEAD
-    python tools/guards/commit_identity.py --range A...B
     python tools/guards/commit_identity.py --range A..B
+    python tools/guards/commit_identity.py --range A...B     # same thing: resolved from the merge base
 
-Exit code: 0 when every commit in the range carries the identity, 1 when any does not, 2 when the
-range could not be read at all. 2 is a failure, not a pass: a guard that could not look has not
-checked anything.
+Exit code: 0 when every commit in the range carries one of the identities, 1 when any does not, 2 when the
+range could not be read at all. 2 is a failure, not a pass: a guard that could not look has not checked
+anything.
 """
 import argparse
 import os
 import subprocess
 import sys
 
-EXPECTED_NAME = "Ahmed Magdy"
-EXPECTED_EMAIL = "62630110+engahmed121314@users.noreply.github.com"
+# His recorded name/email pairs on master, most used first. Both the author and the committer of every
+# commit in the range must be one of these pairs. Add a pair only when a real commit by him needs it.
+ALLOWED_IDENTITIES = (
+    ("engahmed121314", "62630110+engahmed121314@users.noreply.github.com"),
+    ("Ahmed Magdy", "62630110+engahmed121314@users.noreply.github.com"),
+    ("Eng. Ahmed Magdy", "eng.ahmedmagdy121314@gmail.com"),
+    ("engahmed121314", "engahmed121314@users.noreply.github.com"),
+    ("Ahmed Magdy", "engahmed121314@gmail.com"),
+    ("engahmed121314", "eng.ahmedmagdy121314@gmail.com"),
+    ("Eng Ahmed", "eng.ahmedmagdy121314@gmail.com"),
+)
 SEP = "\x00"
 
 
@@ -60,34 +75,64 @@ def default_range():
     base = os.environ.get("GITHUB_BASE_REF") or "master"
     for candidate in ("origin/" + base, base):
         if git("rev-parse", "--verify", "--quiet", candidate + "^{commit}", check=False).returncode == 0:
-            return candidate + "...HEAD"
+            return merge_base_range(candidate, "HEAD")
     return "HEAD"
+
+
+def merge_base_range(left, right):
+    """`left..right`, counting only the commits the right side adds.
+
+    Three dots are NOT this: A...B is every commit reachable from either side but not both, so once the base
+    branch has moved ahead of the fork point, A...B also contains the base's own commits - other people's and
+    GitHub's merge commits included. A guard that judged those would fail pull requests for master's history,
+    which is exactly what it must not do. So the range is spelled out from the merge base.
+    """
+    out = git("merge-base", left, right, check=False)
+    if out.returncode != 0 or not out.stdout.strip():
+        raise RuntimeError(f"no merge base between {left} and {right}")
+    return out.stdout.split()[0] + ".." + right
+
+
+def recorded(name, email):
+    return (name, email) in ALLOWED_IDENTITIES
 
 
 def check(rng):
     rows = commits_in(rng)
     bad = []
     for sha, an, ae, cn, ce in rows:
-        author_ok = an == EXPECTED_NAME and ae == EXPECTED_EMAIL
-        committer_ok = cn == EXPECTED_NAME and ce == EXPECTED_EMAIL
-        if not (author_ok and committer_ok):
-            bad.append((sha, an, ae, cn, ce))
+        sides = []
+        if not recorded(an, ae):
+            sides.append("author")
+        if not recorded(cn, ce):
+            sides.append("committer")
+        if sides:
+            bad.append((sha, an, ae, cn, ce, sides))
     if not rows:
         print(f"commit identity: nothing to check - no commit in {rng}")
         return 0
-    for sha, an, ae, cn, ce in bad:
-        print(f"  {sha[:12]}  author={an} <{ae}>  committer={cn} <{ce}>")
-    if bad:
+    if not bad:
         print(
-            f"commit identity: FAILED - {len(bad)} of {len(rows)} commit(s) in {rng} are not "
-            f"{EXPECTED_NAME} <{EXPECTED_EMAIL}> as author and committer"
+            f"commit identity: OK - {len(rows)} commit(s) in {rng}, all authored and committed under one "
+            f"of his {len(ALLOWED_IDENTITIES)} recorded identities"
         )
-        print(
-            "  re-author them: git rebase --exec 'git commit --amend --no-edit --reset-author' <base>"
-        )
-        return 1
-    print(f"commit identity: OK - {len(rows)} commit(s) in {rng}, all {EXPECTED_NAME} <{EXPECTED_EMAIL}>")
-    return 0
+        return 0
+    for sha, an, ae, cn, ce, sides in bad:
+        print(f"  {sha[:12]}  author={an} <{ae}>  committer={cn} <{ce}>  [{', '.join(sides)} not recorded]")
+    print(
+        f"commit identity: FAILED - {len(bad)} of {len(rows)} commit(s) in {rng} are not authored and "
+        f"committed under one of his {len(ALLOWED_IDENTITIES)} recorded identities"
+    )
+    print("  the recorded identities are:")
+    for name, email in ALLOWED_IDENTITIES:
+        print(f"    {name} <{email}>")
+    print(
+        "  re-author them: git rebase --exec 'git commit --amend --no-edit --reset-author' <base>\n"
+        "  if the commit really is his under a pair missing from that list, add the pair to "
+        "ALLOWED_IDENTITIES in tools/guards/commit_identity.py - do not replace the list with a name "
+        "or a domain rule"
+    )
+    return 1
 
 
 def main(argv):
@@ -98,7 +143,15 @@ def main(argv):
         help="the commits to judge, as A...B or A..B (default: the commits this branch adds over master)",
     )
     args = ap.parse_args(argv)
-    rng = args.range or default_range()
+    try:
+        if args.range and "..." in args.range:
+            left, right = args.range.split("...", 1)
+            rng = merge_base_range(left or "HEAD", right or "HEAD")
+        else:
+            rng = args.range or default_range()
+    except Exception as e:
+        print(f"commit identity: cannot read the range '{args.range}': {e}")
+        return 2
     try:
         return check(rng)
     except Exception as e:  # a range that cannot be read is not a pass

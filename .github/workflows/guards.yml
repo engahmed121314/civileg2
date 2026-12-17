@@ -16,9 +16,10 @@ permissions:
   contents: read
 
 jobs:
-  # Every commit that reaches this repository is meant to carry one identity. This judges only the commits a
-  # pull request adds, never master's history: master already carries ten commits from two other identities,
-  # made before this guard existed, and a guard that fails on those is a guard people learn to ignore.
+  # Every commit that reaches this repository is meant to carry one of his identities. This judges only the
+  # commits a pull request adds, never master's history: master carries hundreds of commits from other
+  # identities (agents, tools, dependabot), made before this guard existed, and a guard that fails on those is
+  # a guard people learn to ignore.
   commit-identity:
     name: Commit identity
     if: github.event_name == 'pull_request'
@@ -29,7 +30,7 @@ jobs:
         with:
           # The merge base is what makes the range mean "the commits this PR adds", so the history has to be there.
           fetch-depth: 0
-      - name: Every commit this pull request adds is authored and committed by Ahmed Magdy
+      - name: Every commit this pull request adds is authored and committed under one of his recorded identities
         run: python3 tools/guards/commit_identity.py --range "origin/${{ github.base_ref }}...HEAD"
 
   guards:
@@ -100,5 +101,5 @@ jobs:
       - name: Run clause-shape checker's own test (a schedule is read, and a sheet with none fails)
         run: python tools/ci/test_clause_shape_schedule_case.py
 
-      - name: Run commit-identity guard's own test (it must fail on a wrong identity and pass on a right one)
+      - name: Run commit-identity guard's own test (it must pass on his identities and fail on anything else)
         run: python tools/guards/test_commit_identity_case.py

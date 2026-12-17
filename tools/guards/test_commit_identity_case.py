@@ -1,22 +1,41 @@
 #!/usr/bin/env python3
-"""The commit-identity guard's own test: it has to fail on a wrong identity and pass on a right one.
+"""The commit-identity guard's own test: it has to pass on his identities and fail on anything else.
 
-A guard that only ever runs green proves nothing, so this builds throwaway repositories with known
-commits and asserts both directions. It uses only git and the guard script, so it runs anywhere.
+A guard that only ever runs green proves nothing, so this builds throwaway repositories with known commits
+and asserts both directions. The identities are the ones the guard allows; this test reads them from the
+guard itself, so a pair added there is covered here without a second edit.
+
+Both directions means all of these:
+  every one of his seven recorded pairs passes, as author and as committer;
+  an eighth identity fails;
+  the two shapes a rule about a name or a domain would wrongly admit also fail - his address under another
+  name, and his name under an address he has never used - which is what makes the list exact rather than a
+  pattern;
+  the base commit's own identity is never judged, even when the base branch has moved ahead of the fork point
+  since the branch was cut, which is the case three dots get wrong;
+  an empty range is not a failure, and an unreadable range is.
 
 Run: python tools/guards/test_commit_identity_case.py
 """
+import importlib.util
 import os
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
-GUARD = Path(__file__).with_name("commit_identity.py")
-NAME = "Ahmed Magdy"
-EMAIL = "62630110+engahmed121314@users.noreply.github.com"
+HERE = Path(__file__).resolve().parent
+GUARD = HERE / "commit_identity.py"
+
+spec = importlib.util.spec_from_file_location("commit_identity", GUARD)
+guard_module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(guard_module)
+IDENTITIES = list(guard_module.ALLOWED_IDENTITIES)
+
+HIS_NOREPLY = "62630110+engahmed121314@users.noreply.github.com"
+HIS_NAME = "Ahmed Magdy"
 OTHER_NAME = "Instinct Agent"
-OTHER_EMAIL = "agent@civileg.local"
+OTHER_EMAIL = "agent@instinct.com"
 
 failures = []
 
@@ -42,14 +61,19 @@ def commit(repo, path, text, name, email, message):
     sh(repo, "git", "commit", "-q", "-m", message, env=env)
 
 
-def repo_with(commits):
-    """A repository whose first commit is the base and whose later ones are the range."""
+def empty_repo():
     repo = tempfile.mkdtemp(prefix="identity-case-")
     sh(repo, "git", "init", "-q", "-b", "master")
     sh(repo, "git", "config", "user.name", "Base")
     sh(repo, "git", "config", "user.email", "base@example.invalid")
     commit(repo, "base.txt", "base\n", "Base", "base@example.invalid", "base")
     sh(repo, "git", "checkout", "-q", "-b", "feature")
+    return repo
+
+
+def repo_with(commits):
+    """A repository whose first commit is the base and whose later ones are the range."""
+    repo = empty_repo()
     for i, (name, email) in enumerate(commits):
         commit(repo, f"f{i}.txt", f"{i}\n", name, email, f"change {i}")
     return repo
@@ -72,44 +96,81 @@ def expect(label, code, out, want_code, want_text):
 
 
 def main():
-    # Right identity: the guard passes and says how many commits it judged.
-    repo = repo_with([(NAME, EMAIL), (NAME, EMAIL)])
-    code, out = guard(repo, "master..HEAD")
-    expect("two correct commits", code, out, 0, "commit identity: OK - 2 commit(s)")
+    if len(IDENTITIES) < 2:
+        failures.append(f"the guard allows {len(IDENTITIES)} identities; this test needs several to be worth anything")
 
-    # Wrong author: the guard fails and names the commit and both identities.
-    repo = repo_with([(NAME, EMAIL), (OTHER_NAME, OTHER_EMAIL)])
+    # Direction one: every recorded pair passes, alone on its branch, as author and as committer.
+    for i, (name, email) in enumerate(IDENTITIES):
+        repo = repo_with([(name, email)])
+        code, out = guard(repo, "master..HEAD")
+        expect(f"recorded identity {i} {name} <{email}>", code, out, 0, "commit identity: OK - 1 commit(s)")
+    print(f"  checked {len(IDENTITIES)} recorded identities pass")
+
+    # And several of his own commits in a row, mixed across the recorded pairs, still pass.
+    repo = repo_with(IDENTITIES[:4] if len(IDENTITIES) >= 4 else IDENTITIES)
     code, out = guard(repo, "master..HEAD")
-    expect("one wrong author", code, out, 1, "commit identity: FAILED - 1 of 2 commit(s)")
-    expect("one wrong author names the identity", code, out, 1, f"author={OTHER_NAME} <{OTHER_EMAIL}>")
+    expect("a branch of his commits under different recorded pairs", code, out, 0,
+           f"commit identity: OK - {len(IDENTITIES[:4] if len(IDENTITIES) >= 4 else IDENTITIES)} commit(s)")
+
+    # Direction two: an eighth identity fails, and the guard names it and both sides.
+    repo = repo_with([(IDENTITIES[0]), (OTHER_NAME, OTHER_EMAIL)])
+    code, out = guard(repo, "master..HEAD")
+    expect("one commit under an eighth identity", code, out, 1, "commit identity: FAILED - 1 of 2 commit(s)")
+    expect("the eighth identity is named", code, out, 1, f"author={OTHER_NAME} <{OTHER_EMAIL}>")
+    expect("the failure says which side is wrong", code, out, 1, "[author, committer not recorded]")
+    expect("the failure lists the recorded identities", code, out, 1, f"{HIS_NAME} <{HIS_NOREPLY}>")
+
+    # The shapes a rule about a name or a domain would wrongly admit: these must fail.
+    repo = repo_with([(IDENTITIES[0]), ("enghamed121314", HIS_NOREPLY)])
+    code, out = guard(repo, "master..HEAD")
+    expect("his address under a misspelled name", code, out, 1, "commit identity: FAILED - 1 of 2 commit(s)")
+
+    repo = repo_with([(IDENTITIES[0]), (HIS_NAME, "ahmed@civileg.local")])
+    code, out = guard(repo, "master..HEAD")
+    expect("his name under an address he has never used", code, out, 1, "commit identity: FAILED - 1 of 2 commit(s)")
+
+    repo = repo_with([(IDENTITIES[0]), ("ahmed magdy", "engahmed121314@gmail.com")])
+    code, out = guard(repo, "master..HEAD")
+    expect("a lowercase spelling of a recorded pair", code, out, 1, "commit identity: FAILED - 1 of 2 commit(s)")
 
     # Wrong committer with a right author: the committer counts too, because the history shows both.
-    repo = tempfile.mkdtemp(prefix="identity-case-")
-    sh(repo, "git", "init", "-q", "-b", "master")
-    sh(repo, "git", "config", "user.name", "Base")
-    sh(repo, "git", "config", "user.email", "base@example.invalid")
-    commit(repo, "base.txt", "base\n", "Base", "base@example.invalid", "base")
-    sh(repo, "git", "checkout", "-q", "-b", "feature")
+    repo = empty_repo()
     (Path(repo) / "f.txt").write_text("x\n", encoding="utf-8")
     sh(repo, "git", "add", "-A")
+    name, email = IDENTITIES[0]
     sh(
         repo, "git", "commit", "-q", "-m", "wrong committer",
         env={
-            "GIT_AUTHOR_NAME": NAME, "GIT_AUTHOR_EMAIL": EMAIL,
+            "GIT_AUTHOR_NAME": name, "GIT_AUTHOR_EMAIL": email,
             "GIT_COMMITTER_NAME": OTHER_NAME, "GIT_COMMITTER_EMAIL": OTHER_EMAIL,
         },
     )
     code, out = guard(repo, "master..HEAD")
     expect("wrong committer", code, out, 1, f"committer={OTHER_NAME} <{OTHER_EMAIL}>")
+    expect("wrong committer is named as the wrong side", code, out, 1, "[committer not recorded]")
 
     # The base's own commits are never judged: a wrong identity before the range must not fail it.
-    repo = repo_with([(NAME, EMAIL)])
+    repo = repo_with([(IDENTITIES[0])])
+    commit(repo, "after.txt", "after\n", OTHER_NAME, OTHER_EMAIL, "not his")
     code, out = guard(repo, "HEAD~1..HEAD")
-    expect("range excludes the base", code, out, 0, "commit identity: OK - 1 commit(s)")
-
-    # An empty range is not a failure: a PR that adds nothing has nothing to answer for.
-    code, out = guard(repo, "HEAD..HEAD")
+    expect("range excludes the base", code, out, 1, "commit identity: FAILED - 1 of 1 commit(s)")
+    code, out = guard(repo, "HEAD~1..HEAD~1")
     expect("empty range", code, out, 0, "nothing to check")
+
+    # The base branch moving ahead of the fork point must not put its commits in the verdict.
+    # A...B is "reachable from either side but not both", so once master has a commit the branch does not,
+    # A...B contains master's commit too - and it would be judged. The range has to be the merge base..HEAD.
+    repo = empty_repo()
+    commit(repo, "his.txt", "his\n", *IDENTITIES[0], "his work")
+    sh(repo, "git", "checkout", "-q", "master")
+    commit(repo, "theirs.txt", "theirs\n", OTHER_NAME, OTHER_EMAIL, "master moves on")
+    sh(repo, "git", "checkout", "-q", "feature")
+    code, out = guard(repo, "master..HEAD")
+    expect("base moved ahead, two dots", code, out, 0, "commit identity: OK - 1 commit(s)")
+    code, out = guard(repo, "master...HEAD")
+    expect("base moved ahead, three dots", code, out, 0, "commit identity: OK - 1 commit(s)")
+    if "not recorded" in out:
+        failures.append(f"three dots judged the base branch's own commit:\n{out}")
 
     # A range that cannot be read is a failure, not a pass.
     code, out = guard(repo, "no-such-ref..HEAD")
@@ -120,7 +181,11 @@ def main():
         for f in failures:
             print("  " + f.replace("\n", "\n  "))
         return 1
-    print("commit identity guard: OK - passes on a correct identity, fails on a wrong author and on a wrong committer, ignores the base, and treats an unreadable range as a failure")
+    print(
+        "commit identity guard: OK - passes on all "
+        f"{len(IDENTITIES)} recorded identities, fails on an eighth, fails on his name or his address "
+        "alone, ignores the base even when it moved ahead, and treats an unreadable range as a failure"
+    )
     return 0
 
 
