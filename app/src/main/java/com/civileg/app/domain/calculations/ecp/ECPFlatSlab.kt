@@ -425,6 +425,9 @@ class ECPFlatSlab : FlatSlabDesign {
             longSpanMm = max(input.lx, input.ly), shortSpanMm = min(input.lx, input.ly),
             topBarDepthMm = topBarDepthMm
         )
+        // A reader with a drop panel has to see why the stirrup case did not open: the gate compares the slab
+        // thickness, not the slab plus the drop.
+        punchingResult.studsNotOpened?.let { codeNotes.add(it) }
         val studsDesigned = punchingResult.needsReinforcement && punchingResult.vsProvided > 0.0
         // With studs the governing capacity is the reinforced one (Eq 4-47-a: 0.12 ls sqrt(fcu/gc) + qsup, capped at qsup-max Eq 4-47-c); the concrete-only Vc (Eq 4-46) is information.
         val punchUtil = if (studsDesigned) punchingResult.vu / punchingResult.vsProvided else punchingResult.utilizationRatio
@@ -1132,12 +1135,27 @@ class ECPFlatSlab : FlatSlabDesign {
             return PunchingShearResult(vu, vc, bo, d, true, util, false, 0.0, 0.0, 0, 0.0,
                 utilizationIsFailureMarker = vcNotFormed, utilizationMarkerCheck = vcNotFormedCheck)
         }
-        // Reinforced section, Eq 4-47. Needs h >= 250 mm.
+        // Reinforced section, Eq 4-47. 4-26 item ب opens this case only where the slab reinforced with punching
+        // stirrups is at least 250 mm thick, so the gate reads slabThickness: the quantity the item bounds is the slab
+        // thickness, not a slab plus a drop. h above still sets d, bo and every capacity in this section, and the drop
+        // still deepens them: this is the 250 mm gate and nothing else.
         val qMax = 0.45 * rootF                                           // Eq 4-47-c
         val qConc = 0.12 * lambdaS * rootF
-        if (h < 250.0 || qu > qMax) {
+        if (slabThickness < 250.0) {
             return PunchingShearResult(vu, vc, bo, d, false, util, true, 0.0, 0.0, 0, 0.0,
-                utilizationIsFailureMarker = vcNotFormed, utilizationMarkerCheck = vcNotFormedCheck)
+                utilizationIsFailureMarker = vcNotFormed, utilizationMarkerCheck = vcNotFormedCheck,
+                studsNotOpened = String.format(
+                    fsT("ECP 203 \u200e4-26\u200e البند ب: لا يُفتح حساب القص الناقب المسلح بكانات لأن سمك البلاطة %.0f مم أقل من 250 مم التي يشترطها البند. والبند يقيد سمك البلاطة وحدها، فلا تُضاف سماكة لوحة السقوط (%.0f مم) إلى السماكة المقارَنة",
+                        "ECP 203 4-26 item b: the punching case reinforced with stirrups is not opened because the slab thickness is %.0f mm, below the 250 mm the item requires. The item bounds the slab thickness alone, so the drop thickness (%.0f mm) is not added to the thickness compared"),
+                    slabThickness, max(dropThickness, 0.0)))
+        }
+        if (qu > qMax) {
+            return PunchingShearResult(vu, vc, bo, d, false, util, true, 0.0, 0.0, 0, 0.0,
+                utilizationIsFailureMarker = vcNotFormed, utilizationMarkerCheck = vcNotFormedCheck,
+                studsNotOpened = String.format(
+                    fsT("ECP 203 Eq \u200e4-47-c\u200e: لا يُفتح حساب القص الناقب المسلح بكانات لأن الإجهاد المطلوب qu = %.2f N/mm2 يتجاوز الحد الأعلى qMax = %.2f N/mm2",
+                        "ECP 203 Eq 4-47-c: the punching case reinforced with stirrups is not opened because the demand qu = %.2f N/mm2 exceeds the cap qMax = %.2f N/mm2"),
+                    qu, qMax))
         }
         val s = floor(d / 2.0 / 5.0) * 5.0                                // s <= d/2 (Fig 4-14)
         val fyS = min(fy, STUD_FY_CAP)

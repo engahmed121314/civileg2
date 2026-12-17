@@ -106,7 +106,10 @@ interface FlatSlabDesign {
         /** With the marker: the real ratio when one could still be formed, else null. */
         override val utilizationMeasuredRatio: Double? = null,
         /** With the marker: the check that could not be formed, with its clause. */
-        override val utilizationMarkerCheck: String? = null
+        override val utilizationMarkerCheck: String? = null,
+        /** Set when the case where punching stirrups participate (Eq 4-47) was not opened because a condition of the
+         *  clause failed, naming the quantity compared and its clause. Bilingual, for the page. */
+        val studsNotOpened: String? = null
     ) : UtilizationBearing
 
     /**
