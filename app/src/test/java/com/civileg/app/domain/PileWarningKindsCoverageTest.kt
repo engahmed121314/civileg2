@@ -24,8 +24,12 @@ class PileWarningKindsCoverageTest {
         ?: error("no repository root above " + System.getProperty("user.dir"))
 
     private val engines = listOf(
-        "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPPileFoundation.kt" to 13,
-        "app/src/main/java/com/civileg/app/domain/calculations/sbc/SBCPileFoundation.kt" to 11
+        // 14 from the settlement assumption: the ECP engine now says what the settlement number is (one soil modulus
+        // over the whole shaft, no consolidation term, no layered profile), and that line carries its kind like every
+        // other. The census moved with the site rather than the site being folded into an existing one.
+        "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPPileFoundation.kt" to 14,
+        // 12 from the same settlement assumption on the SBC engine.
+        "app/src/main/java/com/civileg/app/domain/calculations/sbc/SBCPileFoundation.kt" to 12
     )
 
     @Test
