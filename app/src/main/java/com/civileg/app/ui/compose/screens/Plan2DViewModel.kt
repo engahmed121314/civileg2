@@ -156,6 +156,7 @@ class Plan2DViewModel @Inject constructor(
         return PlanDxfBuilder(
             _state.value, t.columnSizes, t.footingSizes,
             unconfirmedMarks = t.elements.filter { !it.designConfirmed }.map { it.mark }.toSet(),
+            refusals = t.elements.mapNotNull { r -> r.refusal?.let { r.mark to it } }.toMap(),
             quantities = t
         )
     }

@@ -99,6 +99,32 @@ object PlanDrawing {
         "ROOM ${index + 1} ${room.type.name} " +
             String.format(java.util.Locale.US, "%.2f", areaM2) + " m2"
 
+    /**
+     * What a mark with no size says: that it was never assessed, in the engine's own words, or that the design failed.
+     *
+     * The distinction is the whole point. "DESIGN FAILED" is a verdict about a design that ran and did not pass;
+     * "NOT ASSESSED" is a statement that no design could be made because inputs were missing, and it names them.
+     * Telling an engineer his section failed when the page is waiting for two numbers is an accusation, and it is
+     * the one this drawing used to make.
+     */
+    /**
+     * The legend's size cell for one type: its size, with the engine's refusal appended when the design behind that
+     * size was never assessed, and the not-assessed wording alone when there is no size at all.
+     */
+    fun legendSizeText(marks: List<String>, size: Pair<Double, Double>?, refusals: Map<String, String>): String {
+        val refusal = marks.firstNotNullOfOrNull { refusals[it]?.takeIf { r -> r.isNotBlank() } }
+        return when {
+            size != null && refusal != null -> "${fmt(size.first)}x${fmt(size.second)} NOT ASSESSED ($refusal)"
+            size != null -> "${fmt(size.first)}x${fmt(size.second)}"
+            else -> refusedOrFailed(marks.firstOrNull().orEmpty(), refusals)
+        }
+    }
+
+    fun refusedOrFailed(mark: String, refusals: Map<String, String>): String {
+        val refusal = refusals[mark]?.takeIf { it.isNotBlank() }
+        return if (refusal != null) "$mark NOT ASSESSED ($refusal)" else "$mark DESIGN FAILED"
+    }
+
     /** How far the grid lines run past the outermost line, in mm, as the sheet draws them. */
     const val GRID_OVERHANG_MM = 2500.0
 
@@ -108,7 +134,13 @@ object PlanDrawing {
         footingSizes: Map<String, Pair<Double, Double>>,
         unconfirmedMarks: Set<String> = emptySet(),
         /** Flags per element mark, from PlanElementReport. Empty when the page has no design rows yet. */
-        risks: Map<String, List<PlanElementReport.Risk>> = emptyMap()
+        risks: Map<String, List<PlanElementReport.Risk>> = emptyMap(),
+        /**
+         * The engine's own refusal per element mark, from PlanQuantities.ElementRow.refusal: present only where the
+         * design was NOT ASSESSED for inputs it did not get. A design that was assessed and failed a check carries
+         * none, and that element keeps the failure wording, because a failed verdict is not a missing input.
+         */
+        refusals: Map<String, String> = emptyMap()
     ): Drawing {
         val xs = state.grid.xLines
         val ys = state.grid.yLines
@@ -142,8 +174,15 @@ object PlanDrawing {
                 centreXMm = xs[e.gridI],
                 centreYMm = ys[e.gridJ],
                 sizeMm = size,
-                label = if (size == null) "$mark DESIGN FAILED"
-                else "$mark $name ${fmt(size.first)}x${fmt(size.second)}" + if (confirmed) "" else "*",
+                // A refusal wins over the size, because the size is real and the design behind it was never
+                // assessed: printing the section alone would read as a designed member. The refusal is the engine's
+                // own string, so the sheet says exactly what the design said.
+                label = when {
+                    refusals[mark]?.isNotBlank() == true && size != null ->
+                        "$mark $name ${fmt(size.first)}x${fmt(size.second)} NOT ASSESSED (${refusals[mark]})"
+                    size == null -> refusedOrFailed(mark, refusals)
+                    else -> "$mark $name ${fmt(size.first)}x${fmt(size.second)}" + if (confirmed) "" else "*"
+                },
                 confirmed = confirmed && size != null,
                 risks = risks[mark].orEmpty()
             )
@@ -173,7 +212,7 @@ object PlanDrawing {
             xOverallMm = (xs.lastOrNull() ?: 0.0) - (xs.firstOrNull() ?: 0.0),
             yOverallMm = (ys.lastOrNull() ?: 0.0) - (ys.firstOrNull() ?: 0.0),
             elements = elements,
-            legend = legend(state, columnSizes, footingSizes),
+            legend = legend(state, columnSizes, footingSizes, refusals),
             columnsWithoutFooting = state.columnsWithoutFooting().map { state.markOf(it) },
             unconfirmedMarks = elements.filter { !it.confirmed && it.sizeMm != null }.map { it.mark },
             minXMm = minX, maxXMm = maxX, minYMm = minY, maxYMm = maxY,
@@ -243,17 +282,19 @@ object PlanDrawing {
     private fun legend(
         state: PlanState,
         columnSizes: Map<String, Pair<Double, Double>>,
-        footingSizes: Map<String, Pair<Double, Double>>
+        footingSizes: Map<String, Pair<Double, Double>>,
+        refusals: Map<String, String> = emptyMap()
     ): List<LegendRow> {
         val rows = ArrayList<LegendRow>()
         for (t in state.footingTypes) {
             val placed = state.elements.filter { it.kind == PlanElementKind.FOOTING && it.typeId == t.id }
             if (placed.isEmpty()) continue
             val size = footingSizes[t.id]
+            val marks = placed.map { state.markOf(it) }
             rows += LegendRow(
                 PlanElementKind.FOOTING, t.name,
-                placed.map { state.markOf(it) },
-                if (size == null) "DESIGN FAILED" else "${fmt(size.first)}x${fmt(size.second)}",
+                marks,
+                legendSizeText(marks, size, refusals),
                 placed.size
             )
         }
@@ -261,10 +302,11 @@ object PlanDrawing {
             val placed = state.elements.filter { it.kind == PlanElementKind.COLUMN && it.typeId == t.id }
             if (placed.isEmpty()) continue
             val size = columnSizes[t.id]
+            val marks = placed.map { state.markOf(it) }
             rows += LegendRow(
                 PlanElementKind.COLUMN, t.name,
-                placed.map { state.markOf(it) },
-                if (size == null) "DESIGN FAILED" else "${fmt(size.first)}x${fmt(size.second)}",
+                marks,
+                legendSizeText(marks, size, refusals),
                 placed.size
             )
         }
