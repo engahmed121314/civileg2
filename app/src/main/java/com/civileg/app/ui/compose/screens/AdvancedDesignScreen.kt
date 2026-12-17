@@ -195,6 +195,7 @@ private class AdvancedFormState {
     var slWaffleMoment by mutableStateOf("")
     var slWaffleD by mutableStateOf("")
     var slWaffleAs by mutableStateOf("")
+    var slWaffleVu by mutableStateOf("")
     var slFcu by mutableStateOf("30")
     var slFy by mutableStateOf("400")
     var slDead by mutableStateOf("6")
@@ -356,7 +357,7 @@ private fun AdvancedFormState.slabSignature(): String {
         slSpan1, slSpan2, slWidth, slRibWidth, slRibSpacing, slRibDepth,
         slBlockWidth, slBlockHeight, slColumnSize, slDropThickness, slDropSize,
         slEdge, slDropPanel, slColCapital, slTendon, slPrestressForce,
-        slEccentricity, slTendonArea, slTendonStrength, slTopping, slPrestressType, slPrecastSpan, slWaffleMoment, slWaffleD, slWaffleAs
+        slEccentricity, slTendonArea, slTendonStrength, slTopping, slPrestressType, slPrecastSpan, slWaffleMoment, slWaffleD, slWaffleAs, slWaffleVu
     )
     // The six serviceability declarations are read by the ECP engine only, so they take part in the signature only
     // when the code selector is ECP. Otherwise an ACI or SBC result would be invalidated by a field nothing in that
@@ -603,7 +604,8 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
                     supportConditions = supports,
                     analysisMomentKnMPerM = if (form.slWaffleMoment.isBlank()) null else form.slWaffleMoment.num("factored positive analysis moment kNm/m"),
                     adoptedEffectiveDepthMm = if (form.slWaffleD.isBlank()) null else form.slWaffleD.num("adopted effective depth d mm"),
-                    adoptedSteelAreaMm2PerRib = if (form.slWaffleAs.isBlank()) null else form.slWaffleAs.num("adopted As mm2 per rib")
+                    adoptedSteelAreaMm2PerRib = if (form.slWaffleAs.isBlank()) null else form.slWaffleAs.num("adopted As mm2 per rib"),
+                    analysisShearKnPerM = if (form.slWaffleVu.isBlank()) null else form.slWaffleVu.num("factored shear Vu at the same section, kN per metre of width")
                 )
                 SlabKind.POST_TENSIONED -> SlabType.PostTensioned(
                     thickness = form.slThickness.num("thickness"),
@@ -1949,10 +1951,11 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
     if (form.slabKind == SlabKind.WAFFLE && form.slabCode != DesignCode.ECP) {
         item {
             ResultCard("Optional adopted section, positive moment only") {
-                AppTextBlock("Leave all blank for geometry checks only. Otherwise enter all three. Web-only capacity, no bar selection or fabrication approval. Negative moment, axial force and compression steel are out of scope.")
+                AppTextBlock("Leave all blank for geometry checks only. Otherwise enter all three, plus Vu to close the rib shear check of 8.8.1.5. Web-only capacity, no bar selection or fabrication approval. Negative moment, axial force and compression steel are out of scope.")
                 NumField("Factored positive design moment from analysis (kNm/m)", form.slWaffleMoment, Modifier.fillMaxWidth()) { form.slWaffleMoment = it }
                 NumField("Adopted effective depth d (mm)", form.slWaffleD, Modifier.fillMaxWidth()) { form.slWaffleD = it }
                 NumField("Adopted tensile steel As (mm² per rib)", form.slWaffleAs, Modifier.fillMaxWidth()) { form.slWaffleAs = it }
+                NumField("Factored shear Vu at the same section (kN/m of width)", form.slWaffleVu, Modifier.fillMaxWidth()) { form.slWaffleVu = it }
             }
         }
     }
@@ -1995,11 +1998,22 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
             }
         }
         item {
-            ResultCard("\u2066Shear per metre strip / \u2067القص لكل متر عرض\u2069\u2069") {
-                ResultRow("Applied", "%.1f kN/m".format(r.shearCheck.appliedShear))
-                ResultRow("Capacity", "%.1f kN/m".format(r.shearCheck.shearCapacity), bold = true)
-                ResultRow("Utilization", "%.2f".format(r.shearCheck.utilizationRatio))
-                ResultRow("Check passed?", if (r.shearCheck.isSafe) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
+            // A declined check is not a failure and its zeros are not measurements: ShearCheckResult says a consumer
+            // reads assessed first, so this card shows NOT ASSESSED and the reason rather than a verdict that reads as
+            // a fail. A waffle rib reports per rib, not per metre of width.
+            val shear = r.shearCheck
+            val perRib = r.waffleReview != null
+            val shearUnit = if (perRib) "kN per rib" else "kN/m"
+            ResultCard(if (perRib) "\u2066Shear per rib / \u2067القص لكل عصب\u2069\u2069" else "\u2066Shear per metre strip / \u2067القص لكل متر عرض\u2069\u2069") {
+                if (!shear.assessed) {
+                    AppTextBlock("NOT ASSESSED: " + (shear.notAssessedReason ?: "the check did not run"))
+                } else {
+                    ResultRow("Applied", "%.1f %s".format(shear.appliedShear, shearUnit))
+                    ResultRow("Capacity", "%.1f %s".format(shear.shearCapacity, shearUnit), bold = true)
+                    ResultRow("Utilization", "%.2f".format(shear.utilizationRatio))
+                    ResultRow("Check passed?", if (shear.isSafe) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
+                    shear.warnings.forEach { AppTextBlock(it) }
+                }
             }
         }
         r.postTensionCalculations?.takeIf { it.prestressForce > 0.0 }?.let { pt ->

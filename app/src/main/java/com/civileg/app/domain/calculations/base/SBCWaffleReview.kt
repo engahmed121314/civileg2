@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.base
 
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.domain.calculations.utils.UtilizationDisplay
 import com.civileg.app.domain.entities.*
 import kotlin.math.max
 import kotlin.math.min
@@ -69,20 +70,81 @@ object SBCWaffleReview {
         )
     }
 
+    /**
+     * 8.8.1.5 rib shear, on the inputs the page collects: Vu per metre of width at the same section as the analysis
+     * moment, with the adopted d and As per rib. Nothing here is assumed: a missing input leaves the check NOT
+     * ASSESSED and names what is missing, and the note says the 1.1 of 8.8.1.5 was taken and on what basis.
+     */
+    private fun ribShearCheck(slab: SlabType.Waffle, fcPrime: Double): Pair<ShearCheckResult, List<String>> {
+        val vuPerM = slab.analysisShearKnPerM
+        val muPerM = slab.analysisMomentKnMPerM
+        val d = slab.adoptedEffectiveDepthMm
+        val asMm2 = slab.adoptedSteelAreaMm2PerRib
+        val missing = buildList {
+            if (vuPerM == null) add("Vu")
+            if (muPerM == null) add("Mu")
+            if (d == null) add("d")
+            if (asMm2 == null) add("As per rib")
+        }
+        if (missing.isNotEmpty()) {
+            val tail = " Row (a) of Table 22.5.5.1 needs Vu and Mu together, and rho_w needs As and d."
+            val reason = if (missing.size == 4)
+                "The shear check needs Vu, Mu, d and As at one section from an analysis; none is supplied. 8.8.1.5 takes Vc as 1.1 times the 22.5 value." + tail
+            else "The shear check needs Vu, Mu, d and As at one section; not supplied: " + missing.joinToString(", ") + "." + tail
+            return ShearCheckResult(isSafe = false, assessed = false, notAssessedReason = reason) to emptyList()
+        }
+        val perRib = slab.ribSpacing / 1000.0
+        val vuRib = vuPerM!! * perRib
+        val muRib = muPerM!! * perRib
+        val dMm = d!!
+        val asPerRib = asMm2!!
+        val c = SBCRibShear.capacity(fcPrime, slab.ribWidth, dMm, asPerRib, vuRib, muRib)
+        val phiVc = SBCRibShear.SHEAR_PHI * c.vcKn
+        val limit = SBCRibShear.sectionLimitKn(fcPrime, slab.ribWidth, dMm, c.vcKn)
+        val util = UtilizationDisplay.demandOverCapacity(vuRib, phiVc)
+        if (util == null) {
+            val reason = "The shear check cannot be assessed without finite Vu and a positive finite phi Vc."
+            return ShearCheckResult(
+                appliedShear = vuRib, shearCapacity = phiVc, isSafe = false, assessed = false,
+                notAssessedReason = reason, utilizationIsFailureMarker = true, utilizationMarkerCheck = reason
+            ) to emptyList()
+        }
+        val capacityOk = vuRib <= phiVc + 1e-9
+        val sectionOk = vuRib <= limit + 1e-9
+        val warnings = buildList {
+            if (!capacityOk) add("Vu ${f(vuRib)} kN per rib exceeds phi Vc ${f(phiVc)} kN: shear reinforcement is required by 22.5.10 and is not designed on this page, so the rib is not accepted")
+            if (!sectionOk) add("Vu ${f(vuRib)} kN per rib exceeds the 22.5.1.2 section limit ${f(limit)} kN: the rib section must be enlarged, because no amount of shear reinforcement rescues a section past that limit")
+        }
+        val notes = listOf(
+            "Rib shear, 8.8.1.5: Vc = 1.1 x least of Table 22.5.5.1 = 1.1 x ${f(c.vc22_5Kn)} = ${f(c.vcKn)} kN per rib. The 1.1 is taken here: 8.8.1.5 permits it, it does not require it, and it is taken because this is a two-way joist system of 8.8.1.1 (ribs plus a top slab spanning in two directions).",
+            "Table 22.5.5.1 at the section: (a) ${f(c.aKn)} kN with Vu ${f(vuRib)} kN and Mu ${f(muRib)} kNm simultaneous, (b) ${f(c.bKn)} kN, (c) ${f(c.cKn)} kN; rho_w = As/(bw d) = ${f(asPerRib)}/(${f0(slab.ribWidth)} x ${f0(dMm)}) = ${"%.5f".format(c.rhoW)}. sqrt(f'c) = ${f(c.sqrtFcEntered)} MPa held to ${f(c.sqrtFcUsed)} MPa by 22.5.3.1; the 22.5.3.2 exception is not taken because it is conditioned on minimum web reinforcement to 9.6.3.3 or 9.6.4.2, and this page designs none.",
+            "Section limit 22.5.1.2: phi (Vc + 0.66 sqrt(f'c) bw d) = 0.75 x (${f(c.vcKn)} + ${f(0.66 * c.sqrtFcEntered * slab.ribWidth * dMm / 1000.0)}) = ${f(limit)} kN against Vu ${f(vuRib)} kN. The 0.66 term takes sqrt(f'c) as entered, because 22.5.3.1 caps the value used in Vc, Vci and Vcw and this limit is not one of those; the two readings differ only above f'c = 68.9 MPa.",
+            "phi = 0.75 for shear, Table 21.2.1 row (b). Demand and capacity are per rib: the entered Vu and Mu are per metre of width and multiplied by the ${f0(slab.ribSpacing)} mm rib spacing."
+        )
+        return ShearCheckResult(
+            appliedShear = vuRib, shearCapacity = phiVc, isSafe = capacityOk && sectionOk,
+            utilizationRatio = util, warnings = warnings, assessed = true
+        ) to notes
+    }
+
+    private fun f(v: Double): String = "%.1f".format(v)
+    private fun f0(v: Double): String = "%.0f".format(v)
+
     fun advanced(slab: SlabType.Waffle, fcPrime: Double, fy: Double, aci: Boolean = false): AdvancedSlabResult {
         val review = evaluate(slab, fcPrime, fy, aci)
+        val ribShear = ribShearCheck(slab, fcPrime)
         val emptyBars = BarLayout(0.0, 0.0, BarDirection.BOTH, 0.0, 0)
         return AdvancedSlabResult(
             slabType = slab,
             flexureResult = SlabDesignResult(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, false, 0.0,
                 warnings = listOf("Checks produced here: geometry limits, topping temperature steel and, when supplied, rib section flexure. Panel analysis, detailing, quantities and fabrication are not produced on this path"), codeNotes = review.notes, assessedFailure = review.hasFailure),
-            shearCheck = ShearCheckResult(isSafe = false, assessed = false, notAssessedReason = "The shear check needs Mu and Vu at one section from an analysis; none is supplied"),
+            shearCheck = ribShear.first,
             deflectionCheck = DeflectionCheckResult(isSafe = false, message = "The deflection check needs a serviceability analysis; none is supplied"),
             punchingShearCheck = null,
             reinforcementLayout = ReinforcementLayout(emptyBars, emptyBars, null, emptyList()),
             concreteVolume = 0.0, formworkArea = 0.0, inventoryAnalysis = null, postTensionCalculations = null,
             warnings = listOf("${review.assessment}: full panel design, detailing, quantities and fabrication are not issued"),
-            codeNotes = review.notes, waffleReview = review,
+            codeNotes = review.notes + ribShear.second, waffleReview = review,
             // The result says on itself that it is not a complete assessment: panel analysis, shear, punching,
             // deflection, quantities and detailing are not produced on this path, so no consumer has to read a zero
             // or a sentence inside the notes to find that out.

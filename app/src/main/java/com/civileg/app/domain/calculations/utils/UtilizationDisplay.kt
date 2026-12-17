@@ -11,6 +11,10 @@ import com.civileg.app.domain.entities.UtilizationBearing
  * this object reads only structured fields, never warning text.
  */
 object UtilizationDisplay {
+    /** Demand over a measured capacity. A non-positive or non-finite capacity cannot produce a ratio. */
+    fun demandOverCapacity(demand: Double, capacity: Double): Double? =
+        if (demand.isFinite() && capacity.isFinite() && capacity > 0.0) demand / capacity else null
+
     /** Real ratio from the result's own numbers: max(shear demand / Vc, As req / As prov). */
     fun measuredRatio(result: SlabDesignResult, designShearKn: Double): Double {
         val shear = if (result.shearCapacity > 0) designShearKn / result.shearCapacity else Double.POSITIVE_INFINITY

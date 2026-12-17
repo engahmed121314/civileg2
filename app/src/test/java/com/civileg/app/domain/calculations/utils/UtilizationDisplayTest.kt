@@ -90,6 +90,16 @@ class UtilizationDisplayTest {
         assertEquals("punching shear capacity not formed, ECP 203-2025 6-4-2-1", UtilizationDisplay.markerCheckName(shear))
     }
 
+    @Test fun `demand over a positive finite capacity keeps the measured ratio`() {
+        assertEquals(30.0 / 35.5, UtilizationDisplay.demandOverCapacity(30.0, 35.5)!!, 1e-9)
+        assertEquals(48.0 / 36.3, UtilizationDisplay.demandOverCapacity(48.0, 36.3)!!, 1e-9)
+    }
+
+    @Test fun `zero or negative capacity has no utilization ratio`() {
+        assertNull(UtilizationDisplay.demandOverCapacity(30.0, 0.0))
+        assertNull(UtilizationDisplay.demandOverCapacity(30.0, -1.0))
+    }
+
     @Test fun `a marked result keeps a genuine overload as its measured ratio`() {
         val shear = ShearCheckResult(
             appliedShear = 150.0, shearCapacity = 100.0, isSafe = false, utilizationRatio = 2.0,
