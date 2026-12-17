@@ -4225,7 +4225,7 @@
     <string name="adv_column_position">موضع العمود</string>
     <string name="adv_column_cap">تاج عمود</string>
     <string name="adv_continuous_beam">كمرة مستمرة</string>
-    <string name="adv_compute_the_deflection_check">Compute the deflection check</string>
+    <string name="adv_compute_the_deflection_check">حساب فحص الترخيم</string>
     <string name="adv_load_duration_for_long_term_deflection">مدة الحمل للترخيم طويل الأمد</string>
     <string name="adv_not_declared">غير محدد</string>
     <string name="adv_attached_elements">العناصر المثبتة بالبلاطة</string>

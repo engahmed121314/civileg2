@@ -60,10 +60,11 @@ class AdvancedPageLabelsTest {
 
     @Test
     fun onlyTheLabelThatWasUntranslatedIsStillUntranslated() {
-        // "Compute the deflection check" had no AR_LABELS entry before this change, so the page drew it in English in
-        // both languages. Moving it to a resource must not silently translate it: the wording is the parent's call.
+        // "Compute the deflection check" was the one label with no Arabic when it moved to a resource. It now carries
+        // حساب فحص الترخيم, built from the word the page already uses for deflection (حد الترخيم, مدة الحمل للترخيم
+        // طويل الأمد) so the page says deflection one way. No label may be left in English now.
         val same = keys(values).filter { value(values, it) == value(arabic, it) }.toSet()
-        assertEquals(setOf("adv_compute_the_deflection_check"), same)
+        assertTrue("these labels are still English in values-ar: $same", same.isEmpty())
     }
 
     @Test
