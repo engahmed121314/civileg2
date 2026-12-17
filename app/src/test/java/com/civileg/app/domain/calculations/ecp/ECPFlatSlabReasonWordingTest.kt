@@ -23,7 +23,7 @@ class ECPFlatSlabReasonWordingTest {
         val r = engine.design(FlatSlabInput(lx = 6000.0, ly = 9000.0, slabThickness = 450.0, columnWidth = 700.0, columnDepth = 700.0))
         val en = r.notAssessedReasonEn
         assertNotNull("a panel where the empirical method does not apply must say so", en)
-        assertTrue("the sentence names the check: $en", en!!.startsWith("The empirical method (ECP 203-2025 6-2-5-5-a) does not apply"))
+        assertTrue("the sentence names the check: $en", en!!.startsWith("The empirical method (ECP 203 6-2-5-5-a) does not apply"))
         assertTrue("the sentence says why: $en", en.contains("aspect ratio"))
         assertFalse("no status word in front of it: $en", en.startsWith("Not assessed"))
         assertFalse("no status word anywhere in it: $en", en.contains("not assessed"))

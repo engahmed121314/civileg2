@@ -190,7 +190,7 @@ interface FlatSlabDesign {
  */
 object FlatSlabSteelBasis {
     /** A schedule was issued: this is what its total is and what it leaves out. */
-    val SCHEDULE_NOTE: String = "bar and stud schedule total (ECP 203-2025 Figure 7-4-b lengths; bars over 12 m " +
+    val SCHEDULE_NOTE: String = "bar and stud schedule total (ECP 203 Figure 7-4-b lengths; bars over 12 m " +
         "stock spliced with lap = 1.3 lb; no hooks or edge anchorage; stud length and its exclusions in the " +
         "schedule note)"
     /** No schedule for this code or input: no quantity is printed. */
