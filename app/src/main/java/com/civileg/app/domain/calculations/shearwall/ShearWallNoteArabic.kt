@@ -265,6 +265,15 @@ object ShearWallNoteArabic {
             "الأساس: SBC 304، مقروءاً من الطبع. والمقاومة المُدخلة تُستخدم كـ f'c (أسطوانة)، و lambda = 1 للخرسانة " +
                 "العادية الوزن، و fyt المستخدم لتسليح القص محدود بـ 420 ميجاباسكال (\u200e22.5.3.3\u200e وجدول \u200e20.2.2.4a\u200e)."
         },
+        // 11.7.3.1's lw/5 is conditional, and the page says which branch held the spacing.
+        rule("""^Transverse spacing \(11\.7\.3\.1\): s = (\S+) mm is within lw/5 = (\S+) mm, which applies because in-plane shear reinforcement is required for strength here - the demand, not the minimum ratio, set it\.$""") {
+            "تباعد التسليح العرضي (11.7.3.1): s = ${it.groupValues[1]} مم داخل lw/5 = ${it.groupValues[2]} مم، وهو الحاكم لأن تسليح " +
+                "القص الأفقي مطلوب للمقاومة هنا، والطلب هو ما حدّد النسبة لا الحد الأدنى."
+        },
+        rule("""^Transverse spacing \(11\.7\.3\.1\): s = (\S+) mm is within the lesser of 3h and 450 mm = (\S+) mm; lw/5 = (\S+) mm does not apply because in-plane shear reinforcement is not required for strength here, the minimum ratio having set it\.$""") {
+            "تباعد التسليح العرضي (11.7.3.1): s = ${it.groupValues[1]} مم داخل الأصغر من 3h و450 مم = ${it.groupValues[2]} مم؛ " +
+                "ولا ينطبق lw/5 = ${it.groupValues[3]} مم لأن تسليح القص الأفقي غير مطلوب للمقاومة هنا، إذ حدّدت النسبة الحد الأدنى."
+        },
         rule("""^Vertical steel minimum \(Table 11\.6\.1\): Vu = (\S+) kN does not exceed 0\.5 phi Vc = 0\.5 x (\S+) x (\S+) = (\S+) kN, so rho_l = (\S+) governs instead of the 0\.0025 of 11\.6\.2 a \(row: (.+)\)\.$""") {
             "الحد الأدنى للتسليح الرأسي (جدول 11.6.1): Vu = ${it.groupValues[1]} ك.ن لا يتجاوز 0.5 phi Vc = " +
                 "0.5 × ${it.groupValues[2]} × ${it.groupValues[3]} = ${it.groupValues[4]} ك.ن، فيحكم rho_l = ${it.groupValues[5]} " +
