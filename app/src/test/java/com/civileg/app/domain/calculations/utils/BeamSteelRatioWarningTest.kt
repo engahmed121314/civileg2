@@ -42,4 +42,22 @@ class BeamSteelRatioWarningTest {
         assertTrue("3.5 percent is not high", warningsFor(0.035).none { it.contains("is high") })
         assertTrue("4.5 percent is high", warningsFor(0.045).any { it.contains("is high") })
     }
+
+    @Test
+    fun `the highly efficient line does not print above 90 per cent utilisation`() {
+        // Ported from BeamSteelRatioFindingTest on fix/beam-report-export (a777c56d3), its third test
+        // "the efficient design line has no basis and does not print", which asserted this at 0.97 only.
+        // That line was removed on master because it restated the utilisation the table already prints and
+        // cited nothing, but nothing on master failed if it came back. This is that assertion, widened to
+        // the band the removed line named: from 90 per cent up to and past the section's limit.
+        for (u in listOf(0.90, 0.95, 0.97, 1.00)) {
+            val report = CalculationValidator.validateBeam(
+                BeamResult(steelRatio = 0.0115, utilizationRatio = u, isSafe = true)
+            )
+            assertFalse(
+                "no efficiency line may print at $u utilisation: ${report.warningsEn}",
+                report.warningsEn.any { it.contains("highly efficient") }
+            )
+        }
+    }
 }
