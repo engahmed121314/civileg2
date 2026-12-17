@@ -10,8 +10,8 @@ import com.civileg.app.domain.entities.CheckDirection
  * تصميم السلالم حسب الكود السعودي SBC 304
  *
  * SBC 304 يعتمد على ACI 318 مع تعديلات سعودية محددة:
- * - معاملات تحميل: 1.4D + 1.7L (SBC 304-CR-2018 Table 5.3.1b)
- * - ρmin = 0.0020 (SBC 304-CR-2018 Table 7.6.1.1 for fy < 420); not a climate-based rule
+ * - معاملات تحميل: 1.4D + 1.7L (SBC 304-CR Table 5.3.1b)
+ * - ρmin = 0.0020 (SBC 304-CR Table 7.6.1.1 for fy < 420); not a climate-based rule
  * - غطاء خرساني أكبر: 40mm داخلي، 65mm خارجي (بيئة مالحة/تآكل)
  * - في المناطق الساحلية: زيادة الغطاء 10mm، مراعاة أسياك مطليمة بالإيبوكسي
  * - فحص زلزالي إضافي إن وجد
@@ -27,7 +27,7 @@ class SBCStaircase : StaircaseDesign {
     companion object {
         private const val PHI_FLEXURE = 0.9
         private const val PHI_SHEAR = 0.75
-        // Read from CodeProvisions rather than typed here: SBC 304-CR-2018 Table 5.3.1 Eq 5.3.1b is 1.4D + 1.7L, and
+        // Read from CodeProvisions rather than typed here: SBC 304-CR Table 5.3.1 Eq 5.3.1b is 1.4D + 1.7L, and
         // the reduced 1.2D + 1.6L of footnote [1] needs a special inspection professional the app cannot record.
         private val GAMMA_D = CodeProvisions.forCode(DesignCode.SBC).loadFactorDead
         private val GAMMA_L = CodeProvisions.forCode(DesignCode.SBC).loadFactorLive
@@ -42,7 +42,7 @@ class SBCStaircase : StaircaseDesign {
         private const val MIN_GOING = 250.0        // mm
         private const val COMFORT_2R_PLUS_G_MIN = 580.0  // mm
         private const val COMFORT_2R_PLUS_G_MAX = 640.0  // mm
-        private const val SBC_MIN_STEEL_RATIO = 0.002  // 0.0020 = SBC 304-CR-2018 Table 7.6.1.1 (fy < 420); not a climate rule
+        private const val SBC_MIN_STEEL_RATIO = 0.002  // 0.0020 = SBC 304-CR Table 7.6.1.1 (fy < 420); not a climate rule
         private const val E_S = 200000.0
     }
 
@@ -157,7 +157,7 @@ class SBCStaircase : StaircaseDesign {
         val factoredOnSlope = horizontalLoad * cosTheta
 
         codeNotes.add("Factored horizontal load = ${String.format("%.2f", horizontalLoad)} kN/m²")
-        codeNotes.add("Load factors: 1.4D + 1.7L per SBC 304-CR-2018 Table 5.3.1 Eq 5.3.1b; 1.2D + 1.6L only with an approved special inspection professional (note 1)")
+        codeNotes.add("Load factors: 1.4D + 1.7L per SBC 304-CR Table 5.3.1 Eq 5.3.1b; 1.2D + 1.6L only with an approved special inspection professional (note 1)")
 
         // ========== 4. التحليل الإنشائي ==========
         val span = input.span
@@ -254,7 +254,7 @@ class SBCStaircase : StaircaseDesign {
         if (astRequired < minSteelArea) {
             astRequired = minSteelArea
             codeNotes.add("SBC minimum steel applied: ${String.format("%.0f", minSteelArea)} mm²/m (${String.format("%.4f", minSteelRatio)} × b × h)")
-            codeNotes.add("Minimum steel per SBC 304-CR-2018 Table 7.6.1.1 (one-way slab analogy): ratio ${String.format("%.4f", minSteelRatio)} on the gross area b x h")
+            codeNotes.add("Minimum steel per SBC 304-CR Table 7.6.1.1 (one-way slab analogy): ratio ${String.format("%.4f", minSteelRatio)} on the gross area b x h")
         }
 
         safetyChecks.add(StairSafetyCheck(
@@ -280,7 +280,7 @@ class SBCStaircase : StaircaseDesign {
                 // fixed. Its two hand-check tests pin value = the Table 7.6.1.1 ratio; that fix is not this change.
                 value = minSteelRatio, limit = providedRatioAg, unit = "",
                 isSafe = providedRatioAg >= minSteelRatio - 1e-9,
-                description = "SBC 304-CR-2018 Table 7.6.1.1: As,min = ${"%.4f".format(minSteelRatio)} Ag for fy ${input.fy.toInt()} MPa. Provided ${"%.3f".format(providedRatioAg * 100)}% of b x h; required ${"%.3f".format(minSteelRatio * 100)}%"
+                description = "SBC 304-CR Table 7.6.1.1: As,min = ${"%.4f".format(minSteelRatio)} Ag for fy ${input.fy.toInt()} MPa. Provided ${"%.3f".format(providedRatioAg * 100)}% of b x h; required ${"%.3f".format(minSteelRatio * 100)}%"
             ))
         }
 
@@ -422,8 +422,8 @@ class SBCStaircase : StaircaseDesign {
 
         // ========== 9. SBC-specific: ملاحظات البيئة المالحة ==========
         codeNotes.add(CodeReference.SBC.SLAB_ONE_WAY)
-        codeNotes.add("Flexure: strain limit epsilon_t >= 0.005 on the tension steel (SBC 304-CR-2018 7.3.3.1, nonprestressed slabs), phi = 0.9")
-        codeNotes.add("Shear: Vu <= phi(Vc + Vs), Vc = 0.17 lambda sqrt(fc') b d, phi = 0.75 (SBC 304-CR-2018 22.5.1.1 and 22.5.5.1(a))")
+        codeNotes.add("Flexure: strain limit epsilon_t >= 0.005 on the tension steel (SBC 304-CR 7.3.3.1, nonprestressed slabs), phi = 0.9")
+        codeNotes.add("Shear: Vu <= phi(Vc + Vs), Vc = 0.17 lambda sqrt(fc') b d, phi = 0.75 (SBC 304-CR 22.5.1.1 and 22.5.5.1(a))")
         codeNotes.add("Minimum steel ratio 0.0020: see Table 7.6.1.1 note above; no climate-based rule is supplied in the reference")
 
         // ========== 10. فحص زلزالي أساسي ===
