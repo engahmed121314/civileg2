@@ -147,8 +147,17 @@ object ShearWallNoteArabic {
                 "الصفوف أعلاه."
         },
         rule("""^Flexure capacity: (.+)$""") { "سعة الانحناء: " + flexureReason(it.groupValues[1]) },
-        rule("""^Coupling beam: not designed on this page \(the wall itself is designed; the beam between the walls is not part of this page's output\)\.$""") {
-            "كمرة الربط: لا تُصمم في هذه الصفحة (الحائط نفسه مصمم؛ والكمرة بين الحائطين ليست من مخرجات هذه الصفحة)."
+        rule("""^Coupling beam: the wall is designed on this page; the beam between the walls is not sized here, but its 6-8-3-7 band, the Eq 6-66 stress and the entered demand against that capacity are checked\.$""") {
+            "كمرة الربط: الحائط هو المصمم في هذه الصفحة؛ والكمرة بين الحائطين لا تُصمّم أبعادها هنا، لكن يُفحص بند ‎6-8-3-7‎ لها وإجهاد المعادلة ‎6-66‎ والحمل المُدخل مقابل تلك السعة."
+        },
+        rule("""^Tie spacing s0: the 24 x tie diameter term of 6-8-2-3-2, referred by 6-8-3-3-3 \(d\), was not applied because the tie diameter was not entered, so the spacing shown is an upper bound\. Enter the tie diameter and the term is applied\.$""") {
+            "تباعد الكانات s0: لم يُطبَّق حد ٢٤ × قطر الكانة الوارد في البند ‎6-8-2-3-2‎ والمُحال إليه من البند ‎6-8-3-3-3 (d)‎ لأن قطر الكانة لم يُدخل، فالتباعد المعروض حد أعلى. أدخل قطر الكانة فيُطبَّق الحد."
+        },
+        rule("""^Coupling beam qu vs 0\.7 sqrt\(fcu/gamma_c\) \(Eq 6-66\)$""") {
+            "كمرة الربط: qu مقابل ٠.٧ √(fcu/γc) (المعادلة ‎6-66‎)"
+        },
+        rule("""^Coupling beam shear vs Eq 6-66 capacity$""") {
+            "قص كمرة الربط مقابل سعة المعادلة ‎6-66‎"
         },
         rule("""^End-zone vertical steel \(As,req <= As,prov\)$""") {
             "تسليح منطقة الطرف الرأسي (As,req ≤ As,prov)"
