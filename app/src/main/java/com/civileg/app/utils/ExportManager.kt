@@ -184,6 +184,7 @@ class ExportManager(private val context: Context) {
          *  steps prints no methodology section rather than a canned list that belongs to no run. */
         defaultCalculationSteps: Boolean = false
     ): ExportBundle {
+        var pdfFailure: String? = null
         val pdfFile = try {
             ProfessionalEnglishPdfReporter.generateReportLegacy(
                 titleAr = titleAr,
@@ -221,9 +222,13 @@ class ExportManager(private val context: Context) {
                 // The engine's own steps pass through untouched: the report prints them, and a copy that only
                 // renames fields is how the substitution and the unit were lost before.
                 calculationSteps = calculationSteps,
+                onFailure = { reason -> pdfFailure = reason },
             )
         } catch (e: Exception) {
             Log.e(TAG, "PDF export failed: ${e.message}", e)
+            // The reporter deletes its own half-written file; this covers the case where it threw before it could.
+            com.civileg.app.utils.exporters.PdfReportFailure.clean(outputPath)
+            pdfFailure = com.civileg.app.utils.exporters.PdfReportFailure.reason(e)
             null
         }
 
@@ -236,7 +241,7 @@ class ExportManager(private val context: Context) {
         }
         if (dxfFile != null) notifyDxfSaved(dxfFile)
 
-        return ExportBundle(pdfFile = pdfFile, dxfFile = dxfFile)
+        return ExportBundle(pdfFile = pdfFile, dxfFile = dxfFile, pdfFailure = pdfFailure)
     }
 
     private fun notifyDxfSaved(dxfFile: File) {
@@ -356,7 +361,13 @@ class ExportManager(private val context: Context) {
 data class ExportBundle(
     val pdfFile: File? = null,
     val dxfFile: File? = null,
-    val zipFile: File? = null
+    val zipFile: File? = null,
+    /**
+     * Why the PDF is missing, when it is missing because the report threw. Null when the report was written, and also
+     * null when no report was asked for. A page shows this where it would otherwise have shown nothing: a failed
+     * export that says nothing is indistinguishable from a tap that did not register.
+     */
+    val pdfFailure: String? = null
 ) {
     val isEmpty: Boolean get() = pdfFile == null && dxfFile == null && zipFile == null
 }

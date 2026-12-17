@@ -1112,10 +1112,24 @@ object ProfessionalEnglishPdfReporter {
         bbsRows: List<BbsRow> = emptyList(),
         boqRows: List<BoqRow> = emptyList(),
         config: ReportConfig = ReportConfig(),
-        outputPath: String
+        outputPath: String,
+        /** Called with the reason when this report throws, before the half-written file is deleted. The caller puts
+         *  it in front of the user; the alternative is a null that says nothing. */
+        onFailure: (String) -> Unit = {}
     ): File? {
+        // Held outside the try so a failure can still close the writer. Closing on the failure path is what lets the
+        // exception surface with its own stack instead of the file being left as a header with no trailer, and it is
+        // what a reader would need to open the pages that did get written.
+        var openPdf: com.itextpdf.kernel.pdf.PdfDocument? = null
+        var openDocument: com.itextpdf.layout.Document? = null
+        var failed = false
+        // The success path closes the document itself. This says so, because a second close throws and the finally
+        // block below would then log a close failure on every report that worked.
+        var documentClosed = false
         return try {
             val (pdfDoc, document, _) = createDocument(outputPath)
+            openPdf = pdfDoc
+            openDocument = document
 
             // Add page numbers
             addPageNumbers(pdfDoc)
@@ -1219,16 +1233,46 @@ object ProfessionalEnglishPdfReporter {
             addFooter(document, config)
 
             document.close()
+            documentClosed = true
             File(outputPath)
         } catch (e: Exception) {
             Log.e(TAG, "Report generation failed: ${e.message}", e)
             try {
                 Log.e(TAG, "Stack trace:", e)
             } catch (_: Exception) {}
+            failed = true
+            onFailure(PdfReportFailure.reason(e))
             null
         } catch (t: Throwable) {
             Log.e(TAG, "Report generation crashed: ${t.message}", t)
+            failed = true
+            onFailure(PdfReportFailure.reason(t))
             null
+        } finally {
+            // A close that throws here would replace the exception the caller needs to see, so it is logged and not
+            // rethrown: the report has already failed and the first failure is the one worth reading.
+            var closed = documentClosed
+            if (!closed) {
+                try {
+                    if (openDocument != null) {
+                        openDocument.close()
+                        closed = true
+                    }
+                } catch (closeFailure: Throwable) {
+                    Log.e(TAG, "Closing the failed report threw: ${closeFailure.message}", closeFailure)
+                }
+            }
+            // The layout Document closes the PdfDocument under it, so the raw one is only closed when that failed.
+            if (!closed && openPdf != null) {
+                try {
+                    openPdf.close()
+                } catch (closeFailure: Throwable) {
+                    Log.e(TAG, "Closing the failed report's PDF threw: ${closeFailure.message}", closeFailure)
+                }
+            }
+            // Deleted after the close, and only when the report failed: a file that no reader can open is worse than
+            // no file, because the page then reports a corrupt PDF where the truth is that the report threw.
+            if (failed) PdfReportFailure.clean(outputPath)
         }
     }
 
@@ -1267,7 +1311,9 @@ object ProfessionalEnglishPdfReporter {
         defaultCalculationSteps: Boolean = false,
         /** Steps the engine wrote as text lines, printed under the methodology heading as text. Distinct
          *  from [calculationSteps] on purpose: a text line has no formula/value split to fill a step row. */
-        calculationNotes: List<String> = emptyList()
+        calculationNotes: List<String> = emptyList(),
+        /** Called with the reason when the report throws, before the half-written file is deleted. */
+        onFailure: (String) -> Unit = {}
     ): File? {
         val convertedChecks = safetyChecks.map {
             SafetyCheck(it.name, it.calculated, it.limit, it.unit, it.passed, it.reference, it.notAssessed, it.informational, reason = it.reason, direction = it.direction)
@@ -1309,7 +1355,8 @@ object ProfessionalEnglishPdfReporter {
             bbsRows = bbsRows,
             boqRows = boqRows,
             config = ReportConfig(incompleteReview = incompleteReview, includeDiagnosticDrawing=includeDiagnosticDrawing, assessmentPending = assessmentPending, bbsNotes = bbsNotes, inputWarnings = inputWarnings, designNotes = designNotes, designWarnings = designWarnings, connectionNotes = connectionNotes),
-            outputPath = outputPath
+            outputPath = outputPath,
+            onFailure = onFailure
         )
     }
 
