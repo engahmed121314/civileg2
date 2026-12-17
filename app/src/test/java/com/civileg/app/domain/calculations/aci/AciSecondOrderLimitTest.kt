@@ -120,7 +120,15 @@ class AciSecondOrderLimitTest {
 
         val row = r.safetyChecks.firstOrNull { it.name == "Second-order moment (6.2.6)" }
         assertNotNull("the standalone page keeps its row", row)
-        assertEquals("its ratio does not move", 1.6792739072407434, row!!.value, 1e-9)
+        // The ratio is the magnifier at this section's own d', worked by hand. 400 x 400, fcu 24 (fc' 19.2), Pu 1000 plus
+        // the column's own 1.2 x 20 kN of self weight = 1024 kN, Lu 5000. The design picks 12 D14, so d' = 40 + 10 + 7 = 57,
+        // d = 343 and d - d' = 286:
+        //   Ec = 4700 sqrt19.2 = 20 594 MPa; Ig = 400 x 400^3 / 12 = 2.1333e9 mm4; 0.2 Ec Ig = 8.787e12
+        //   Ise = 1847.3 x 286^2 / 4 = 3.777e7; Es Ise = 7.555e12
+        //   EI = (8.787e12 + 7.555e12) / 2 = 8.171e12 N.mm2; Pc = pi^2 x 8.171e12 / 5000^2 = 3225.8 kN
+        //   0.75 Pc = 2419.3 kN; delta = 1 / (1 - 1024/2419.3) = 1.7339, still past the 1.4 limit.
+        // It read 1.6793 while d' was cover + tie with no half-bar term, 50 mm.
+        assertEquals("the ratio at the section's own d'", 1.7339, row!!.value, 1e-3)
         assertEquals("its limit does not move", 1.4, row.limit, 0.0)
         assertFalse("and it still refuses past the limit", row.isSafe)
     }

@@ -15,14 +15,17 @@ class ECPColumnAxialSteelTest {
     @Test fun `axial load of 1009 kN is governed by the Eq 3-16 P-M check, above the Eq 4-12-a 856 mm2`() {
         // Eq 4-12-a alone gives (1 009 450 - 787 500) / 259.25 = 856.1 mm2. The design moment Pu x e_min = 20.2 kN.m has
         // e = 20 mm, t = 300, e/t = 0.0667, brace 7/6 - 0.0222 = 1.1444, gamma_c 1.7167, gamma_s 1.3161 (ECP 203-2025 3-2-1-2,
-        // Eq 3-16-a/b). The P-M diagram at those factors needs 1035 mm2 (23 steps of 0.05 % Ag, hand port of the diagram), so it governs.
+        // Eq 3-16-a/b). The P-M diagram at those factors needs 1080 mm2: 720 mm2 of minimum steel plus 8 steps of
+        // 0.05 % Ag = 45 mm2, hand port of the diagram at d' = 62.5 (cover 40 + tie 10 + half a D25 bar, the largest bar
+        // the search can end on). It governs.
         val r = run(300.0, 300.0, 1009.45)
-        assertEquals(1035.0, r.astRequired, 0.5)
+        assertEquals(1080.0, r.astRequired, 0.5)
         assertTrue(r.isSafe)
     }
 
     @Test fun `axial load of 1209 kN needs 1890 mm2 by Eq 3-16 P-M, Eq 4-12-a alone gives 1628 mm2`() {
-        // Eq 4-12-a: (1 209 450 - 787 500) / 259.25 = 1627.6 mm2. Same e/t, gamma_c 1.7167, gamma_s 1.3161: P-M needs 1890 mm2.
+        // Eq 4-12-a: (1 209 450 - 787 500) / 259.25 = 1627.6 mm2. Same e/t, gamma_c 1.7167, gamma_s 1.3161: P-M needs
+        // 1890 mm2 (720 + 26 steps of 45), which is the same area at d' = 62.5 as it was at the old literal 50.
         val r = run(300.0, 300.0, 1209.45)
         assertEquals(1890.0, r.astRequired, 0.5)
         assertTrue(r.astProvided >= r.astRequired)
@@ -38,7 +41,7 @@ class ECPColumnAxialSteelTest {
         assertEquals(1627.6, EcpColumnRules.eq412aAxialSteelDemand(1209.45 * 1000.0, 25.0, 90000.0, 400.0), 0.1)
         assertTrue(
             "the axial rule asks less than the diagram on the first pair",
-            EcpColumnRules.eq412aAxialSteelDemand(1009.45 * 1000.0, 25.0, 90000.0, 400.0) < 1035.0
+            EcpColumnRules.eq412aAxialSteelDemand(1009.45 * 1000.0, 25.0, 90000.0, 400.0) < 1080.0
         )
         assertTrue(
             "the axial rule asks less than the diagram on the second pair",
@@ -64,16 +67,20 @@ class ECPColumnAxialSteelTest {
         // 1806 kN, so that row had no capacity to divide by, printed its 2.0 marker, and the axial 1.512 was reported.
         //
         // The ratio is the P-M one at the provided steel, design moment over capacity, against a limit of 1.0:
-        //   provided steel   10 x 25 mm bars = 4909 mm2
-        //   d'               50 mm, the engine's default distance to the reinforcement centroid (NOT the cover)
+        //   provided steel   10 x 25 mm bars = 4908.85 mm2
+        //   d'               62.5 mm = cover 40 + tie 10 + half a D25 bar. It used to be the literal 50 mm, which put the
+        //                    steel 12.5 mm nearer the face than it sits and gave this section a d of 200 mm where it has
+        //                    187.5 - a longer lever arm, so more capacity than the section has.
         //   e_min            max(0.05 x 250, 20) = 20 mm, so the design moment is Pu x e_min = 36.13125 kN.m
         //   Eq 3-16-a/b      e/t = 20/250 = 0.08, brace = 7/6 - 0.08/3 = 1.14,
         //                    gamma_c = 1.5 x 1.14 = 1.71, gamma_s = 1.15 x 1.14 = 1.311
-        //   curve            fc = 0.67 x 25 / 1.71 = 9.795 N/mm2, fs = 400 / 1.311 = 305.1 N/mm2, d = 250 - 50 = 200 mm
-        //   capacity at Pu  20.21 kN.m
-        //   36.13125 / 20.21 = 1.7876
-        // An earlier revision of this comment carried 1.633: that figure was worked with d' = 40 mm, the cover, which is
-        // not the centroid distance the engine uses. The engine is right and the hand value was wrong.
-        assertEquals(1.7876, r.utilizationRatio, 0.005)
+        //   curve            fc = 0.67 x 25 / 1.71 = 9.795 N/mm2, fs = 400 / 1.311 = 305.1 N/mm2, d = 250 - 62.5 = 187.5 mm
+        //   capacity at Pu  18.42 kN.m, from the 48-point walk the sizing loop uses. By hand at c = 287.5 mm the section
+        //                    gives 18.91 kN.m at Pu = 1800.2 kN and at c = 293.75 mm 16.32 kN.m at Pu = 1832.8 kN, and the
+        //                    Pu here is between them: 18.91 - 0.195 x 2.59 = 18.40. The walk is this section's curve.
+        //   36.13125 / 18.42 = 1.9616
+        // This comment has carried two earlier ratios, both on a centroid the section does not have: 1.633 (d' = 40, the
+        // cover) and 1.7876 (the engine's literal d' = 50). 1.9616 is the row for the bars this column actually holds.
+        assertEquals(1.9616, r.utilizationRatio, 0.005)
     }
 }

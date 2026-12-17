@@ -89,8 +89,8 @@ object FrameColumnBiaxial {
         val engine = ECPColumn()
         // Mx bends about x, so the depth resists it; My bends about y, so the width does. Each axis gets only the steel
         // that sits in its own extreme layers, never the section's whole area.
-        val capX = engine.uniaxialMomentCapacity(fcu, fy, widthMm, depthMm, aboutX.twoLayerTotalMm2, puKn)
-        val capY = engine.uniaxialMomentCapacity(fcu, fy, depthMm, widthMm, aboutY.twoLayerTotalMm2, puKn)
+        val capX = engine.uniaxialMomentCapacity(fcu, fy, widthMm, depthMm, aboutX.twoLayerTotalMm2, puKn, barDiaMm)
+        val capY = engine.uniaxialMomentCapacity(fcu, fy, depthMm, widthMm, aboutY.twoLayerTotalMm2, puKn, barDiaMm)
         val mx = abs(momentXKnM)
         val my = abs(momentYKnM)
         if (capX <= 0.0 || capY <= 0.0) {

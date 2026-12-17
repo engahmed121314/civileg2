@@ -71,7 +71,8 @@ object ColumnPmCurve {
                     .generateInteractionDiagram(
                         fcu = fcu, fy = fy,
                         columnType = ColumnType.Rectangular(widthMm, depthMm),
-                        totalAs = totalAs, isSpiral = false, cover = coverMm
+                        totalAs = totalAs, isSpiral = false, cover = coverMm,
+                        barDiameterMm = barDiaMm
                     )
                     .map { PmCurvePoint(momentKnM = it.phiMn, axialKn = it.phiPn) }
                 ColumnPmCurves(
@@ -84,7 +85,9 @@ object ColumnPmCurve {
                     .generateInteractionDiagram(
                         columnType = ColumnType.Rectangular(widthMm, depthMm),
                         fcu = fcu, fy = fy, reinforcementArea = totalAs,
-                        isSpiral = false, clearCover = coverMm
+                        isSpiral = false, clearCover = coverMm,
+                        // The ACI diagram is built from the bars the section carries, so d' comes from this bar.
+                        barDiameterMm = barDiaMm
                     )
                     // ACI returns (phiPn, phiMn): axial first. The type fixes the order for the chart.
                     .map { PmCurvePoint(momentKnM = it.second, axialKn = it.first) }
@@ -117,13 +120,15 @@ object ColumnPmCurve {
             )
         }
         val engine = ECPColumn()
-        // d' is left to the engine's own default rather than repeated here: the diagram the card draws is then the same
-        // diagram the engine's capacity check reads, and a change to the inset moves both or neither.
+        // The diagram builder takes d' as an argument now, so the card hands it the section's own geometry rather than
+        // relying on a default: the diagram it draws is then the diagram the engine's capacity check reads, from one
+        // expression (ColumnSectionGeometry.centroidInsetMm), and a change to the inset moves both or neither.
+        val dPrime = ColumnSectionGeometry.centroidInsetMm(coverMm, tieDiaMm, barDiaMm)
         val x = engine.generateInteractionDiagram(
-            fcu, fy, widthMm, depthMm, aboutX.twoLayerTotalMm2
+            fcu, fy, widthMm, depthMm, aboutX.twoLayerTotalMm2, dPrime
         ).map { PmCurvePoint(momentKnM = it.first, axialKn = it.second) }
         val y = engine.generateInteractionDiagram(
-            fcu, fy, depthMm, widthMm, aboutY.twoLayerTotalMm2
+            fcu, fy, depthMm, widthMm, aboutY.twoLayerTotalMm2, dPrime
         ).map { PmCurvePoint(momentKnM = it.first, axialKn = it.second) }
         return ColumnPmCurves(
             aboutX = x, aboutY = y,

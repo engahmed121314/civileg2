@@ -232,6 +232,16 @@ object EcpColumnRules {
     /** Ties: dia >= max(8 mm, 1/4 largest long. bar). */
     fun tieMinDia(largestBarDia: Double): Double = max(8.0, largestBarDia / 4.0)
 
+    /** The app's tie floor, 10 mm. Stricter than the code minimum above, and the diameter d' is measured through. */
+    const val COLUMN_TIE_FLOOR_MM = 10.0
+
+    /**
+     * The tie diameter this engine actually uses: the code minimum raised to the app's floor. The page reports this
+     * diameter and [com.civileg.app.domain.calculations.column.ColumnSectionGeometry] measures d' through it, so the tie
+     * on the drawing, the tie in the result and the tie the capacity is computed with are one value.
+     */
+    fun tieDiaFor(largestBarDia: Double): Double = max(COLUMN_TIE_FLOOR_MM, tieMinDia(largestBarDia))
+
     /**
      * Table 6-12-ج: alpha_c by Pu,applied/Pu: <=0.40: 1.20, 0.6: 1.25, 0.8: 1.30, 1.0: 1.40.
      *

@@ -34,8 +34,8 @@ class EcpColumnFyOneDefinitionTest {
 
     @Test
     fun `the rectangular interaction diagram is formed at the cap, not at the entered grade`() {
-        val atCap = ECPColumn().generateInteractionDiagram(fcu, 420.0, width, depth, ast)
-        val above = ECPColumn().generateInteractionDiagram(fcu, 500.0, width, depth, ast)
+        val atCap = ECPColumn().generateInteractionDiagram(fcu, 420.0, width, depth, ast, 60.0)  // d' = cover 40 + tie 10 + half a 20 mm bar
+        val above = ECPColumn().generateInteractionDiagram(fcu, 500.0, width, depth, ast, 60.0)
         assertEquals("the same sweep of neutral-axis depths", atCap.size, above.size)
         atCap.indices.forEach { i ->
             assertEquals("point $i moment", atCap[i].first, above[i].first, 1e-9)
@@ -45,8 +45,8 @@ class EcpColumnFyOneDefinitionTest {
 
     @Test
     fun `the moment capacity at an axial load does not rise with a grade above the cap`() {
-        val atCap = ECPColumn().uniaxialMomentCapacity(fcu, 420.0, width, depth, ast, 600.0)
-        val above = ECPColumn().uniaxialMomentCapacity(fcu, 500.0, width, depth, ast, 600.0)
+        val atCap = ECPColumn().uniaxialMomentCapacity(fcu, 420.0, width, depth, ast, 600.0, barDiameterMm = 20.0)
+        val above = ECPColumn().uniaxialMomentCapacity(fcu, 500.0, width, depth, ast, 600.0, barDiameterMm = 20.0)
         assertTrue("a capacity is formed at the cap, so this compares two numbers: $atCap", atCap > 0.0)
         assertEquals("500 N/mm2 buys no moment capacity the code does not allow", atCap, above, 1e-9)
     }

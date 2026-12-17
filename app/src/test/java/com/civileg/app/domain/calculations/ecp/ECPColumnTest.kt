@@ -90,11 +90,14 @@ class ECPColumnEq412DomainTest {
 
     @org.junit.Test
     fun `eccentric column is sized by the interaction and passes`() {
-        // Pu 500 kN, M 100 kN.m: capacity at 1935 mm2 is 100.4 kN.m (hand-checked point above scales the same way)
+        // Pu 500 kN, M 100 kN.m: e = 200 mm, e/t = 0.667, brace = 7/6 - 0.222 = 0.944 -> flat 1.5 / 1.15 factors, and the
+        // design moment is the applied 100 kN.m. The search runs at d' = 62.5 mm (cover 40 + tie 10 + half a D25 bar) and
+        // needs 2250 mm2 = 720 + 34 steps of 0.05 % Ag (45 mm2). It was 1935 mm2 while the diagram was built at the
+        // literal d' = 50, which gave the section 12.5 mm more lever arm than it has.
         val r = column.calculateReinforcement(25.0, 420.0, 300.0, 300.0, 500.0, 100.0, 0.0,
             com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE)
         org.junit.Assert.assertTrue(r.isSafe)
-        org.junit.Assert.assertEquals(1935.0, r.astRequired, 50.0)
+        org.junit.Assert.assertEquals(2250.0, r.astRequired, 50.0)
         org.junit.Assert.assertTrue(r.astProvided >= r.astRequired)
     }
 

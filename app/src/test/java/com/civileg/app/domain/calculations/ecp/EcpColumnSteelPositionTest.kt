@@ -86,10 +86,10 @@ class EcpColumnSteelPositionTest {
         val ast = 0.055 * 400.0 * 400.0
         val type = ColumnType.Rectangular(400.0, 400.0)
         val interior = engine.checkBiaxialAtActualSteel(
-            type, 3000.0, 60.0, 60.0, 30.0, 420.0, ast, EcpColumnRules.Position.MIDDLE
+            type, 3000.0, 60.0, 60.0, 30.0, 420.0, ast, 20.0, EcpColumnRules.Position.MIDDLE
         )
         val corner = engine.checkBiaxialAtActualSteel(
-            type, 3000.0, 60.0, 60.0, 30.0, 420.0, ast, EcpColumnRules.Position.CORNER
+            type, 3000.0, 60.0, 60.0, 30.0, 420.0, ast, 20.0, EcpColumnRules.Position.CORNER
         )
         assertTrue(
             "the two positions do not form the same capacity: ${interior.formula} against ${corner.formula}",

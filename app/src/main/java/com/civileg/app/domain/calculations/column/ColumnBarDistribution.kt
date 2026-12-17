@@ -76,7 +76,7 @@ object ColumnBarDistribution {
         if (!placement.placed || placement.points == null) {
             return Split(placed = false, reason = placement.reason ?: "the placement rule returned no positions")
         }
-        val inset = coverMm + tieDiaMm + barDiaMm / 2.0
+        val inset = ColumnSectionGeometry.centroidInsetMm(coverMm, tieDiaMm, barDiaMm)
         val x0 = inset
         val x1 = widthMm - inset
         val y0 = inset

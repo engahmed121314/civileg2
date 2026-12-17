@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.sbc
 
+import com.civileg.app.domain.calculations.column.ColumnSectionGeometry
 import com.civileg.app.domain.calculations.column.SecondOrderLimit
 import com.civileg.app.domain.calculations.base.ColumnDesign
 import com.civileg.app.domain.calculations.ColumnPlacement
@@ -159,13 +160,13 @@ class SBCAdvancedColumn : ColumnDesign {
                 axialLoad = axialLoad, moment = momentX,
                 widthMm = width, depthMm = depth,
                 effectiveLengthMm = effectiveLength, fcPrime = fcPrime,
-                reinforcementAreaMm2 = firstPass.astProvided
+                reinforcementAreaMm2 = firstPass.astProvided, barDiameterMm = firstPass.barDiameter
             )
             val axisY = calculateSlendernessEffect(
                 axialLoad = axialLoad, moment = momentY,
                 widthMm = depth, depthMm = width,
                 effectiveLengthMm = effectiveLength, fcPrime = fcPrime,
-                reinforcementAreaMm2 = firstPass.astProvided
+                reinforcementAreaMm2 = firstPass.astProvided, barDiameterMm = firstPass.barDiameter
             )
             if (!axisX.stable || !axisY.stable) {
                 secondOrderStable = false
@@ -273,7 +274,8 @@ class SBCAdvancedColumn : ColumnDesign {
         val biaxialCheck = if (abs(magnifiedMomentX) > 0.1 && abs(magnifiedMomentY) > 0.1) {
             checkBiaxialLoading(
                 columnType, axialLoad, magnifiedMomentX, magnifiedMomentY,
-                axialCapacity, fcu, fy, reinforcementResult.astProvided, isSpiral
+                axialCapacity, fcu, fy, reinforcementResult.astProvided,
+                isSpiral = isSpiral, barDiameterMm = reinforcementResult.barDiameter
             )
         } else {
             null
@@ -297,11 +299,13 @@ class SBCAdvancedColumn : ColumnDesign {
 
         // ===== 9. حساب قدرة العزم =====
         val momentCapacityX = calculateMomentCapacity(
-            columnType, fcPrime, fy, reinforcementResult.astProvided, isSpiral, phi, cover
+            columnType, fcPrime, fy, reinforcementResult.astProvided, isSpiral, phi, cover,
+            barDiameterMm = reinforcementResult.barDiameter
         )
         val momentCapacityY = if (columnType is ColumnType.Rectangular && abs(columnType.width - columnType.depth) > 10.0) {
             calculateMomentCapacity(
-                columnType, fcPrime, fy, reinforcementResult.astProvided, isSpiral, phi, cover, isYDirection = true
+                columnType, fcPrime, fy, reinforcementResult.astProvided, isSpiral, phi, cover, isYDirection = true,
+                barDiameterMm = reinforcementResult.barDiameter
             )
         } else {
             momentCapacityX
@@ -613,8 +617,9 @@ class SBCAdvancedColumn : ColumnDesign {
      * input, so it is 1.0, the value the columns page uses: it is the smallest (EI)eff and so the largest delta,
      * the conservative end of a quantity that is not an input.
      *
-     * d' = cover + 10 mm with the 50 mm SBC cover, the same allowance the columns page makes for SBC
-     * (CalculatorEngine.columnMomentMagnifier), so one section under one pair returns the same delta on both pages.
+     * d' = cover + tie + half the bar, from [ColumnSectionGeometry], with the 50 mm SBC cover and the bar the design
+     * provided: the same expression CalculatorEngine.columnMomentMagnifier uses, so one section under one pair returns
+     * the same delta on both pages.
      *
      * @return [SecondOrderAxis] — the factor, the design moment and whether a finite factor exists at all.
      */
@@ -625,7 +630,8 @@ class SBCAdvancedColumn : ColumnDesign {
         depthMm: Double,               // h, the section side in the plane of bending
         effectiveLengthMm: Double,     // k Lu, mm
         fcPrime: Double,               // MPa
-        reinforcementAreaMm2: Double   // mm², the steel that enters Ise
+        reinforcementAreaMm2: Double,  // mm², the steel that enters Ise
+        barDiameterMm: Double          // mm, the bar that steel is placed as: d' is measured from it
     ): SecondOrderAxis {
         val ig = widthMm * depthMm * depthMm * depthMm / 12.0 // عزم القصور الذاتي (mm⁴)
 
@@ -633,7 +639,7 @@ class SBCAdvancedColumn : ColumnDesign {
         val ec = 4700.0 * sqrt(fcPrime)
 
         // Es Ise: the provided steel about the section centroid, bars split equally between the two faces.
-        val dPrime = SBC_COVER_EXPOSED_WEATHER_DIA18_TO_50 + 10.0
+        val dPrime = ColumnSectionGeometry.centroidInsetMm(SBC_COVER_EXPOSED_WEATHER_DIA18_TO_50, 10.0, barDiameterMm)
         val d = depthMm - dPrime
         val steelInertia = reinforcementAreaMm2 / 2.0 * ((d - dPrime) / 2.0).pow(2) * 2.0
 
@@ -659,154 +665,6 @@ class SBCAdvancedColumn : ColumnDesign {
     // =========================================================================
     // 4. منحنى التفاعل (P-M Interaction Diagram)
     // =========================================================================
-
-    /**
-     * توليد منحنى التفاعل الكامل (P-M Interaction Diagram) حسب SBC 304 / ACI 318
-     *
-     * يُولد 20+ نقطة بتغيير عمق المحور المحايد c من:
-     * - الضغط الخالص (c = 3×h)
-     * - نقطة التوازن (c = cb)
-     * - الشد مع عزم صفري (c → صغير)
-     *
-     * يختلف عن ECP في استخدام fc' مباشرة (بدون γc) ومعامل φ للتصميم
-     *
-     * @param fcu مقاومة الخرسانة للمكعب (MPa)
-     * @param fy إجهاد خضوع الحديد (MPa)
-     * @param columnType نوع العمود
-     * @param totalAs مساحة التسليح الكلية (mm²)
-     * @param isSpiral هل التسليح حلزوني
-     * @param cover الغطاء الخرساني (mm)
-     * @return قائمة نقاط (P φ in kN, M φ in kN.m)
-     */
-    fun generateInteractionDiagram(
-        fcu: Double,
-        fy: Double,
-        columnType: ColumnType,
-        totalAs: Double,
-        isSpiral: Boolean = false,
-        cover: Double = SBC_COVER_NORMAL
-    ): List<InteractionDiagramPoint> {
-        val fcPrime = 0.8 * fcu
-        val phi = if (isSpiral) PHI_SPIRAL else PHI_TIED
-        val (b, h) = getColumnDimensions(columnType)
-
-        // حساب β1 (SBC/ACI 22.2.2.4.3)
-        val beta1 = if (fcPrime <= 28.0) {
-            BETA_1_DEFAULT
-        } else {
-            (0.85 - 0.05 * ((fcPrime - 28.0) / 7.0)).coerceAtLeast(0.65)
-        }
-
-        // دالة حساب نقطة واحدة على منحنى التفاعل
-        fun solvePoint(c: Double): InteractionDiagramPoint {
-            val a = beta1 * c // عمق كتلة الإجهاد المكافئ
-
-            // إجهاد الخرسانة المضغوطة: 0.85 × fc' (Whitney block)
-            val alpha = 0.85
-            val Cc = alpha * fcPrime * a * b // N
-
-            // توزيع الحديد (4 وجوه)
-            val nFaces = 4
-            val AsPerFace = totalAs / nFaces
-            val dTop = cover + 10.0 // عمق مركز الحديد العلوي من السطح
-            val dBot = h - dTop      // عمق مركز الحديد السفلي
-            val dSide = h / 2.0      // الحديد الجانبي في المنتصف
-
-            // حساب إجهاد كل طبقة من الحديد
-            // εs = εcu × (d_bar - c) / c
-            fun steelForce(dBar: Double, As: Double): Double {
-                val cSafe = c.coerceAtLeast(1.0)
-                val epsilonS = EPSILON_CU * (cSafe - dBar) / cSafe  // positive = compression
-                val fs = (ES * epsilonS).coerceIn(-fy, fy) // MPa (إجهاد موجب = ضغط)
-                return As * fs // N
-            }
-
-            // قوى الحديد
-            val FsBot = steelForce(dBot, AsPerFace)   // الحديد السفلي
-            val FsTop = steelForce(dTop, AsPerFace)   // الحديد العلوي
-            val FsSide = steelForce(dSide, 2.0 * AsPerFace) // الحديد الجانبي
-
-            // محصلة القوى المحورية (الضغط موجب)
-            val Pn = (Cc + FsTop + FsSide + FsBot) / 1000.0 // kN
-
-            // محصلة العزوم حول مركز المقطع
-            val Mn = (Cc * (h / 2.0 - a / 2.0)
-                    + FsTop * (h / 2.0 - dTop)
-                    + FsBot * (dBot - h / 2.0)
-                    + FsSide * (dSide - h / 2.0)) / 1e6 // kN.m
-
-            // تحديد φ حسب حالة التحكم (ACI 21.2.2)
-            val epsilonT = EPSILON_CU * (dBot - c) / c.coerceAtLeast(1.0)
-            val phiComp = phi  // 0.65 (tied) or 0.75 (spiral)
-            val phiPoint = when {
-                epsilonT >= 0.005 -> 0.90  // tension-controlled per ACI 21.2.2
-                epsilonT >= 0.002 -> phiComp + (0.90 - phiComp) * (epsilonT - 0.002) / 0.003
-                else -> phiComp
-            }.coerceIn(phiComp, 0.90)
-
-            return InteractionDiagramPoint(
-                pn = Pn,
-                mn = abs(Mn),
-                phiPn = phiPoint * Pn,
-                phiMn = phiPoint * abs(Mn),
-                neutralAxisDepth = c,
-                epsilonTension = epsilonT,
-                phi = phiPoint
-            )
-        }
-
-        val points = mutableListOf<InteractionDiagramPoint>()
-        val d = h - cover - 10.0
-
-        // نقطة 1: الضغط الخالص (c = 3h)
-        points.add(solvePoint(3.0 * h))
-
-        // نقطة 2: ضغط مع عزم صغير (c = 2h)
-        points.add(solvePoint(2.0 * h))
-
-        // نقطة 3: ضغط مع عزم متوسط (c = 1.5h)
-        points.add(solvePoint(1.5 * h))
-
-        // نقطة 4: ضغط مع عزم أكبر (c = 1.2h)
-        points.add(solvePoint(1.2 * h))
-
-        // نقطة 5: (c = 1.0h)
-        points.add(solvePoint(1.0 * h))
-
-        // نقطة 6: (c = 0.8h)
-        points.add(solvePoint(0.8 * h))
-
-        // نقطة 7: نقطة التوازن (c = cb)
-        val epsilonY = fy / ES
-        val cb = d * EPSILON_CU / (EPSILON_CU + epsilonY)
-        points.add(solvePoint(cb))
-
-        // نقاط بين التوازن والشد — منحنى أكثر كثافة
-        val cValues = listOf(
-            cb * 0.9,
-            cb * 0.8,
-            cb * 0.7,
-            cb * 0.6,
-            cb * 0.5,
-            cb * 0.4,
-            cb * 0.35,
-            cb * 0.3,
-            cb * 0.25,
-            cb * 0.2,
-            cb * 0.15,
-            cb * 0.1,
-            cb * 0.07
-        )
-
-        for (cVal in cValues) {
-            points.add(solvePoint(cVal))
-        }
-
-        // نقطة الشد الخالص التقريبية (c = 5mm)
-        points.add(solvePoint(5.0))
-
-        return points
-    }
 
     // =========================================================================
     // 5. الانحناء الثنائي المحور (Biaxial Bending)
@@ -841,7 +699,8 @@ class SBCAdvancedColumn : ColumnDesign {
         fcu: Double = 40.0,
         fy: Double = 420.0,
         As: Double = 0.0,
-        isSpiral: Boolean = false
+        isSpiral: Boolean = false,
+        barDiameterMm: Double
     ): BiaxialCheckResult {
         // ── InputGuard (ADR-010) — SBC 304 ──
         InputGuard.positive("Pu", Pu)
@@ -857,7 +716,9 @@ class SBCAdvancedColumn : ColumnDesign {
 
         val ast = if (As > 0.0) As else 0.01 * Ag
         val cover = SBC_COVER_NORMAL
-        val dPrime = cover + 10.0
+        // d' from the section's own geometry, not cover + 10: the bar the design provided sits half a bar further in, and
+        // this d' sets Mnx and Mny, which decide the Bresler factor and the verdict.
+        val dPrime = ColumnSectionGeometry.centroidInsetMm(cover, 10.0, barDiameterMm)
         val dEff = h - dPrime
 
         // حساب قدرة العزم لكل اتجاه
@@ -1210,16 +1071,18 @@ class SBCAdvancedColumn : ColumnDesign {
         isSpiral: Boolean,
         phi: Double,
         cover: Double,
-        isYDirection: Boolean = false
+        isYDirection: Boolean = false,
+        barDiameterMm: Double
     ): Double {
         val (b, h) = getColumnDimensions(columnType)
+        // d and d' come from the one inset, so the effective depth cannot disagree with the centroid it is measured from.
+        val dPrime = ColumnSectionGeometry.centroidInsetMm(cover, 10.0, barDiameterMm)
         val effectiveDepth = if (isYDirection && columnType is ColumnType.Rectangular) {
-            columnType.width - cover - 10.0
+            columnType.width - dPrime
         } else {
-            h - cover - 10.0
+            h - dPrime
         }
 
-        val dPrime = cover + 10.0
         val leverArm = (effectiveDepth - dPrime).coerceAtLeast(effectiveDepth * 0.5)
 
         // حساب عمق المحور المحايد عند التوازن
@@ -1461,6 +1324,170 @@ class SBCAdvancedColumn : ColumnDesign {
     override fun getMinSpacing(): Double = 40.0
     override fun getMaxSpacing(): Double = 300.0            // SBC 10.7.6: min(16db, 48dt, b, h, 300)
     override fun getMinCover(): Double = SBC_COVER_NORMAL
+
+    /**
+     * توليد منحنى التفاعل الكامل (P-M Interaction Diagram) حسب SBC 304 / ACI 318
+     *
+     * يُولد 20+ نقطة بتغيير عمق المحور المحايد c من:
+     * - الضغط الخالص (c = 3×h)
+     * - نقطة التوازن (c = cb)
+     * - الشد مع عزم صفري (c → صغير)
+     *
+     * يختلف عن ECP في استخدام fc' مباشرة (بدون γc) ومعامل φ للتصميم
+     *
+     * @param fcu مقاومة الخرسانة للمكعب (MPa)
+     * @param fy إجهاد خضوع الحديد (MPa)
+     * @param columnType نوع العمود
+     * @param totalAs مساحة التسليح الكلية (mm²)
+     * @param isSpiral هل التسليح حلزوني
+     * @param cover الغطاء الخرساني (mm)
+     * @return قائمة نقاط (P φ in kN, M φ in kN.m)
+     */
+    fun generateInteractionDiagram(
+        fcu: Double,
+        fy: Double,
+        columnType: ColumnType,
+        totalAs: Double,
+        isSpiral: Boolean = false,
+        cover: Double = SBC_COVER_NORMAL,
+        /** The longitudinal bar, so d' is the section's geometry rather than cover + a tie that was never sized. */
+        barDiameterMm: Double = 20.0
+    ): List<InteractionDiagramPoint> {
+        val fcPrime = 0.8 * fcu
+        val phi = if (isSpiral) PHI_SPIRAL else PHI_TIED
+        val (b, h) = getColumnDimensions(columnType)
+
+        // حساب β1 (SBC/ACI 22.2.2.4.3)
+        val beta1 = if (fcPrime <= 28.0) {
+            BETA_1_DEFAULT
+        } else {
+            (0.85 - 0.05 * ((fcPrime - 28.0) / 7.0)).coerceAtLeast(0.65)
+        }
+
+        // دالة حساب نقطة واحدة على منحنى التفاعل
+        fun solvePoint(c: Double): InteractionDiagramPoint {
+            val a = beta1 * c // عمق كتلة الإجهاد المكافئ
+
+            // إجهاد الخرسانة المضغوطة: 0.85 × fc' (Whitney block)
+            val alpha = 0.85
+            val Cc = alpha * fcPrime * a * b // N
+
+            // توزيع الحديد (4 وجوه)
+            val nFaces = 4
+            val AsPerFace = totalAs / nFaces
+            // d' from the section's geometry: cover + tie + half the bar, the same expression every other path uses.
+            val dTop = ColumnSectionGeometry.centroidInsetMm(cover, 10.0, barDiameterMm) // عمق مركز الحديد العلوي من السطح
+            val dBot = h - dTop      // عمق مركز الحديد السفلي
+            val dSide = h / 2.0      // الحديد الجانبي في المنتصف
+
+            // حساب إجهاد كل طبقة من الحديد
+            // εs = εcu × (d_bar - c) / c
+            fun steelForce(dBar: Double, As: Double): Double {
+                val cSafe = c.coerceAtLeast(1.0)
+                val epsilonS = EPSILON_CU * (cSafe - dBar) / cSafe  // positive = compression
+                val fs = (ES * epsilonS).coerceIn(-fy, fy) // MPa (إجهاد موجب = ضغط)
+                return As * fs // N
+            }
+
+            // قوى الحديد
+            val FsBot = steelForce(dBot, AsPerFace)   // الحديد السفلي
+            val FsTop = steelForce(dTop, AsPerFace)   // الحديد العلوي
+            val FsSide = steelForce(dSide, 2.0 * AsPerFace) // الحديد الجانبي
+
+            // محصلة القوى المحورية (الضغط موجب)
+            val Pn = (Cc + FsTop + FsSide + FsBot) / 1000.0 // kN
+
+            // محصلة العزوم حول مركز المقطع
+            val Mn = (Cc * (h / 2.0 - a / 2.0)
+                    + FsTop * (h / 2.0 - dTop)
+                    + FsBot * (dBot - h / 2.0)
+                    + FsSide * (dSide - h / 2.0)) / 1e6 // kN.m
+
+            // تحديد φ حسب حالة التحكم (ACI 21.2.2)
+            val epsilonT = EPSILON_CU * (dBot - c) / c.coerceAtLeast(1.0)
+            val phiComp = phi  // 0.65 (tied) or 0.75 (spiral)
+            val phiPoint = when {
+                epsilonT >= 0.005 -> 0.90  // tension-controlled per ACI 21.2.2
+                epsilonT >= 0.002 -> phiComp + (0.90 - phiComp) * (epsilonT - 0.002) / 0.003
+                else -> phiComp
+            }.coerceIn(phiComp, 0.90)
+
+            return InteractionDiagramPoint(
+                pn = Pn,
+                mn = abs(Mn),
+                phiPn = phiPoint * Pn,
+                phiMn = phiPoint * abs(Mn),
+                neutralAxisDepth = c,
+                epsilonTension = epsilonT,
+                phi = phiPoint
+            )
+        }
+
+        val points = mutableListOf<InteractionDiagramPoint>()
+        val d = h - ColumnSectionGeometry.centroidInsetMm(cover, 10.0, barDiameterMm)
+
+        // نقطة 1: الضغط الخالص (c = 3h)
+        points.add(solvePoint(3.0 * h))
+
+        // نقطة 2: ضغط مع عزم صغير (c = 2h)
+        points.add(solvePoint(2.0 * h))
+
+        // نقطة 3: ضغط مع عزم متوسط (c = 1.5h)
+        points.add(solvePoint(1.5 * h))
+
+        // نقطة 4: ضغط مع عزم أكبر (c = 1.2h)
+        points.add(solvePoint(1.2 * h))
+
+        // نقطة 5: (c = 1.0h)
+        points.add(solvePoint(1.0 * h))
+
+        // نقطة 6: (c = 0.8h)
+        points.add(solvePoint(0.8 * h))
+
+        // نقطة 7: نقطة التوازن (c = cb)
+        val epsilonY = fy / ES
+        val cb = d * EPSILON_CU / (EPSILON_CU + epsilonY)
+        points.add(solvePoint(cb))
+
+        // نقاط بين التوازن والشد — منحنى أكثر كثافة
+        val cValues = listOf(
+            cb * 0.9,
+            cb * 0.8,
+            cb * 0.7,
+            cb * 0.6,
+            cb * 0.5,
+            cb * 0.4,
+            cb * 0.35,
+            cb * 0.3,
+            cb * 0.25,
+            cb * 0.2,
+            cb * 0.15,
+            cb * 0.1,
+            cb * 0.07
+        )
+
+        for (cVal in cValues) {
+            points.add(solvePoint(cVal))
+        }
+
+        // نقطة الشد الخالص التقريبية (c = 5mm)
+        points.add(solvePoint(5.0))
+
+        return points
+    }
+
+/**
+ * نقطة على منحنى التفاعل (P-M Interaction Diagram)
+ */
+data class InteractionDiagramPoint(
+    val pn: Double,               // kN — القوة المحورية الإسمية
+    val mn: Double,               // kN.m — العزم الإسمي
+    val phiPn: Double,            // kN — القوة المحورية التصميمية
+    val phiMn: Double,            // kN.m — العزم التصميمي
+    val neutralAxisDepth: Double, // mm — عمق المحور المحايد
+    val epsilonTension: Double,   // انفعال الشد
+    val phi: Double               // معامل الاختزال عند هذه النقطة
+)
 }
 
 // =========================================================================
@@ -1487,19 +1514,6 @@ data class SeismicConfinementResult(
     val developmentLength: Double,        // mm — طول التطوير
     val warnings: List<String>,
     val codeNotes: List<String>
-)
-
-/**
- * نقطة على منحنى التفاعل (P-M Interaction Diagram)
- */
-data class InteractionDiagramPoint(
-    val pn: Double,               // kN — القوة المحورية الإسمية
-    val mn: Double,               // kN.m — العزم الإسمي
-    val phiPn: Double,            // kN — القوة المحورية التصميمية
-    val phiMn: Double,            // kN.m — العزم التصميمي
-    val neutralAxisDepth: Double, // mm — عمق المحور المحايد
-    val epsilonTension: Double,   // انفعال الشد
-    val phi: Double               // معامل الاختزال عند هذه النقطة
 )
 
 /**

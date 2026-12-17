@@ -14,6 +14,7 @@ import com.civileg.app.domain.calculations.fsT
 import com.civileg.app.domain.calculations.SlendernessClassifier
 import com.civileg.app.domain.calculations.column.ColumnPmCurve
 import com.civileg.app.domain.calculations.column.ColumnPmCurves
+import com.civileg.app.domain.calculations.column.ColumnSectionGeometry
 import com.civileg.app.domain.calculations.column.ColumnSlendernessInputs
 import com.civileg.app.domain.calculations.column.SecondOrderLimit
 import com.civileg.app.domain.calculations.ecp.EcpColumnRules
@@ -1758,13 +1759,21 @@ class CalculatorEngine @Inject constructor(
             designMy = max(designMy, puN * (15.0 + 0.03 * hy) / 1e6)
             res = designSteel(designMx, designMy)
             val steelArea = manualArea ?: res.astProvided
+            // The area and the bar have to be the same steel. When bars are entered, the area above is those bars' and the
+            // diameter must be theirs too: res.barDiameter is the automatic picker's bar, which is not in the section, and
+            // measuring the entered steel at the picker's bar put d' on a bar nobody placed. A 300 x 400 carrying 8 D16
+            // was measured at d' = 67 mm, the position of a D14, where its own bars sit at 50 + 10 + 8 = 68 mm: Ise came
+            // out 1.5 % high, Pc 11 kN high, and the magnified moment and the steel that follows it low.
+            val steelBarMm = if (manualBars != null) preferredDiameter.toDouble() else res.barDiameter
             val deltaX = columnMomentMagnifier(
                 code = domainCode, puKn = puDesign, clearHeightMm = memberLengthMm,
-                fcu = fcu, width = width, depth = depth, reinforcementArea = steelArea, isCircular = isCircular
+                fcu = fcu, width = width, depth = depth, reinforcementArea = steelArea, isCircular = isCircular,
+                barDiameterMm = steelBarMm
             )
             val deltaY = columnMomentMagnifier(
                 code = domainCode, puKn = puDesign, clearHeightMm = memberLengthMm,
-                fcu = fcu, width = depth, depth = width, reinforcementArea = steelArea, isCircular = isCircular
+                fcu = fcu, width = depth, depth = width, reinforcementArea = steelArea, isCircular = isCircular,
+                barDiameterMm = steelBarMm
             )
             // Each axis is magnified on its own. One unstable axis (infinite delta) must not switch off the magnification of
             // the other: the verdict is already a FAIL through UNSTABLE, but the reported moments, the steel and the 6.2.6 row
@@ -2217,7 +2226,8 @@ class CalculatorEngine @Inject constructor(
         width: Double,
         depth: Double,
         reinforcementArea: Double,
-        isCircular: Boolean
+        isCircular: Boolean,
+        barDiameterMm: Double
     ): Double {
         val b = if (isCircular) width * sqrt(PI / 4.0) else width
         val h = if (isCircular) width * sqrt(PI / 4.0) else depth
@@ -2227,7 +2237,10 @@ class CalculatorEngine @Inject constructor(
             DesignCode.ACI, DesignCode.SBC -> 4700.0 * sqrt(0.8 * fcu)
         }
         val cover = if (code == DesignCode.SBC) 50.0 else 40.0
-        val dPrime = cover + 10.0
+        // d' from the section's own geometry: cover + tie + half the bar. It was cover + 10 with no half-bar term, which
+        // made Ise, (EI)eff and Pc too large and delta too small. delta scales the design moments and an infinite one is
+        // the UNSTABLE verdict, so this is a verdict input, not a display detail.
+        val dPrime = ColumnSectionGeometry.centroidInsetMm(cover, 10.0, barDiameterMm)
         val d = h - dPrime
         val steelInertia = reinforcementArea / 2.0 * ((d - dPrime) / 2.0).pow(2) * 2.0
         val es = 200000.0

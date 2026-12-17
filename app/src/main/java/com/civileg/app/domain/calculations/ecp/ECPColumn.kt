@@ -5,6 +5,7 @@ import com.civileg.app.domain.calculations.Warn
 import com.civileg.app.domain.calculations.warn
 import com.civileg.app.domain.calculations.warnEn
 import com.civileg.app.domain.calculations.base.ColumnDesign
+import com.civileg.app.domain.calculations.column.ColumnSectionGeometry
 import com.civileg.app.domain.calculations.column.ColumnTieRules
 import com.civileg.app.domain.entities.CodeReference
 import com.civileg.app.domain.entities.ColumnShearDesignResult
@@ -146,8 +147,17 @@ class ECPColumn : ColumnDesign {
         val designMomentKnm = designMoment / 1e6
         // Bending with axial compression: material factors of ECP 203-2025 3-2-1-2, Eq 3-16-a/b (flat 1.5 / 1.15 only for Pu = 0)
         val materialFactors = EcpColumnRules.bendingWithAxialFactors(Pu, designMoment, bendDim)
-        fun pmCheck(ast: Double): Pair<Boolean, Double> {
-            val diagram = generateInteractionDiagram(fcu, fy, diagramWidth, diagramDepth, ast, numPoints = 48,
+        // اختيار قطر حديد مناسب (12, 16, 20, 22, 25 مم)
+        val availableBars = listOf(12.0, 16.0, 20.0, 22.0, 25.0)
+        // d' is the section's own geometry (ColumnSectionGeometry: cover + tie + half the bar), not a constant. It used
+        // to be the literal 50 mm for every column, which put the steel 12.5 mm nearer the face than a D25 bar sits and
+        // sized every section on a d of 200 mm where a 250 mm section with D25 bars has 187.5.
+        // The loop runs before a bar is chosen, so it searches at the largest bar the app can pick - 25 mm, so
+        // d' = 40 + 10 + 12.5 = 62.5 - which is the smallest d, and the least favourable geometry, the finished section
+        // can have. The verdict below is then taken again at the bars actually provided.
+        val searchDPrime = dPrimeFor(availableBars.last())
+        fun pmCheck(ast: Double, dPrime: Double): Pair<Boolean, Double> {
+            val diagram = generateInteractionDiagram(fcu, fy, diagramWidth, diagramDepth, ast, dPrime, numPoints = 48,
                 gammaC = materialFactors.gammaC, gammaS = materialFactors.gammaS)
             val mCap = momentCapacityAt(diagram, axialLoad)
             val ok = mCap >= designMomentKnm - 1e-9
@@ -157,7 +167,7 @@ class ECPColumn : ColumnDesign {
         var pmFound = false
         var trial = minSteel
         while (trial <= maxSteel + 1e-9) {
-            if (pmCheck(trial).first) { requiredSteelArea = trial; pmFound = true; break }
+            if (pmCheck(trial, searchDPrime).first) { requiredSteelArea = trial; pmFound = true; break }
             trial += 0.0005 * Ag
         }
         // ECP 203-2025 4-2-1-3 (ج): when the applied moment is not above Pu x e_min the member is designed for Pu x e_min and
@@ -171,7 +181,7 @@ class ECPColumn : ColumnDesign {
             // A guard, not a live rule. The comparison below is correct and would fire if an input ever made the axial rule
             // govern, but on every case constructed so far the P-M diagram at e_min already requires at least as much steel,
             // so this branch never binds. The two pairs that show it, both 300 x 300 at fcu 25 and fy 400: at Pu = 1009.45 kN
-            // Eq 4-12-a asks 856 mm2 and the diagram needs 1035; at Pu = 1209.45 kN it asks 1628 and the diagram needs 1890.
+            // Eq 4-12-a asks 856 mm2 and the diagram needs 1080; at Pu = 1209.45 kN it asks 1628 and the diagram needs 1890.
             // The only case that reaches the Eq 4-12-a figure is one where the P-M loop finds no steel that works at all.
             // ECPColumnAxialSteelTest pins both pairs, so this comment cannot go stale unnoticed.
             val axialSteel = EcpColumnRules.eq412aAxialSteelDemand(Pu, fcu, axialAreaMm2, fy)
@@ -193,8 +203,6 @@ class ECPColumn : ColumnDesign {
         }
         codeNotes.add("ECP 203-2025: steel from the P-M interaction at Pu=${"%.0f".format(axialLoad)} kN, design moment ${"%.1f".format(designMomentKnm)} kN.m (e=${designEccentricityText}): required As = ${"%.0f".format(requiredSteelArea)} mm2")
 
-        // اختيار قطر حديد مناسب (12, 16, 20, 22, 25 مم)
-        val availableBars = listOf(12.0, 16.0, 20.0, 22.0, 25.0)
         // Design rule: bars even in number, symmetric, at least 70 mm between
         // consecutive bars, on the outer perimeter only. Pick the smallest diameter whose even bar count fits on the perimeter.
         // ECP 203-2025 6-4-7 (و): not fewer than six longitudinal bars in a circular section;
@@ -207,7 +215,7 @@ class ECPColumn : ColumnDesign {
         fun maxFitOnPerimeter(dia: Double): Int {
             // The 70 mm perimeter rule is the rectangular-section rule; the circular section keeps the earlier 12-bar app limit.
             if (circular) return 12
-            val edge = getMinCover() + 10.0 + dia / 2.0 // cover + tie (10 mm floor) + half bar
+            val edge = dPrimeFor(dia) // cover + tie + half bar: the same inset the diagram is built at
             val pitch = 70.0 + dia
             val kx = kotlin.math.floor((width - 2 * edge) / pitch).toInt().coerceAtLeast(1)
             val ky = kotlin.math.floor((depth - 2 * edge) / pitch).toInt().coerceAtLeast(1)
@@ -225,7 +233,7 @@ class ECPColumn : ColumnDesign {
         val astProvided = numberOfBars * barArea
         
         // حساب الكانات
-        val tiesDiameter = max(10.0, EcpColumnRules.tieMinDia(barDiameter)) // app keeps 10 mm floor (stricter than code 8 mm)
+        val tiesDiameter = EcpColumnRules.tieDiaFor(barDiameter) // app keeps 10 mm floor (stricter than code 8 mm)
         val tiesSpacing = calculateTiesSpacing(barDiameter, tiesDiameter, width, depth)
 
         // Crossties: ECP 203-2025 6-4-7 (و) A circular section uses circular ties.
@@ -237,8 +245,8 @@ class ECPColumn : ColumnDesign {
             )
         }
         
-        // Final check with the bars actually provided
-        val (pmSafe, momentUtilization) = pmCheck(astProvided)
+        // Final check with the bars actually provided, at the d' those bars give the section
+        val (pmSafe, momentUtilization) = pmCheck(astProvided, dPrimeFor(barDiameter))
         // Axial limit: Eq 4-12-a is the upper bound of the axial load for any eccentricity
         val capacity = calculateAxialCapacity(fcu, fy, width, axialDepthMm, astProvided, loadCombination)
         val axialUtilization = if (capacity > 0) axialLoad / capacity else 2.0
@@ -393,7 +401,7 @@ class ECPColumn : ColumnDesign {
         width: Double,
         depth: Double,
         Ast: Double,
-        dPrime: Double = 50.0,
+        dPrime: Double,
         numPoints: Int = 20,
         gammaC: Double = GAMMA_C,
         gammaS: Double = GAMMA_S
@@ -470,6 +478,14 @@ class ECPColumn : ColumnDesign {
     override fun getMaxSpacing(): Double = 300.0
     override fun getMinCover(): Double = 40.0
 
+    /**
+     * d' for a column carrying these longitudinal bars: cover + tie + half the bar, from [ColumnSectionGeometry]. The
+     * cover is still this engine's constant 40 mm; carrying the exposure class into it is its own row, and until that
+     * lands this function makes the tie and the bar honest and nothing else.
+     */
+    private fun dPrimeFor(barDiameterMm: Double): Double =
+        ColumnSectionGeometry.centroidInsetMm(getMinCover(), EcpColumnRules.tieDiaFor(barDiameterMm), barDiameterMm)
+
 
     /**
      * Moment capacity (kN.m) of the diagram at axial load pu (kN): the largest moment among the
@@ -478,10 +494,20 @@ class ECPColumn : ColumnDesign {
     /**
      * Uniaxial design moment capacity (kN.m) of the section with the steel actually provided, at the axial load pu (kN),
      * taken from the P-M interaction diagram of [generateInteractionDiagram]. 0 when pu is above the axial capacity.
+     *
+     * @param barDiameterMm the longitudinal bar this area is placed as. The capacity of a section depends on where its
+     * steel sits, so d' comes from the section's own geometry ([dPrimeFor]) and not from a constant: a D12 bar and a
+     * D25 bar put the centroid 3.25 mm apart, which is a few per cent of capacity.
      */
     fun uniaxialMomentCapacity(fcu: Double, fy: Double, width: Double, depth: Double, ast: Double, pu: Double,
+                               barDiameterMm: Double,
                                gammaC: Double = GAMMA_C, gammaS: Double = GAMMA_S): Double =
-        momentCapacityAt(generateInteractionDiagram(fcu, fy, width, depth, ast, gammaC = gammaC, gammaS = gammaS), pu)
+        momentCapacityAt(
+            generateInteractionDiagram(
+                fcu, fy, width, depth, ast, dPrimeFor(barDiameterMm), gammaC = gammaC, gammaS = gammaS
+            ),
+            pu
+        )
 
     private fun momentCapacityAt(diagram: List<Pair<Double, Double>>, pu: Double): Double {
         if (diagram.isEmpty()) return 0.0
