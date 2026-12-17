@@ -3270,7 +3270,7 @@
     <string name="plan2d_section_gap_no_column">لا يوجد عمود على خط القطاع.</string>
     <string name="plan2d_section_gap_not_priced">غير مسعّر: اكتب %1$s في المخطط.</string>
     <string name="plan2d_section_bars">التسليح</string>
-    <string name="plan2d_section_bar_line">%1$s سيخ قطر %2$d مم، %3$s</string>
+    <string name="plan2d_section_bar_line">%1$s سيخ قطر %2$s مم، %3$s</string>
     <string name="plan2d_section_no_footing">لا قاعدة تحت %1$s على هذا الخط: ضع قاعدة على المخطط فتظهر هنا عند منسوب التأسيس.</string>
     <string name="plan2d_section_bar_spacing">تباعد %1$s مم</string>
     <string name="plan2d_section_no_bars">هذا العنصر بلا أسياخ في نتيجة تصميمه.</string>

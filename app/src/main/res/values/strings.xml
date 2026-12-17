@@ -3270,7 +3270,7 @@
     <string name="plan2d_section_gap_no_column">No column sits on the section line.</string>
     <string name="plan2d_section_gap_not_priced">Not priced: enter %1$s on the plan.</string>
     <string name="plan2d_section_bars">Reinforcement</string>
-    <string name="plan2d_section_bar_line">%1$s bars of %2$d mm, %3$s</string>
+    <string name="plan2d_section_bar_line">%1$s bars of %2$s mm, %3$s</string>
     <string name="plan2d_section_no_footing">No footing under %1$s on this line: place one on the plan and it appears here at the foundation level.</string>
     <string name="plan2d_section_bar_spacing">spacing %1$s mm</string>
     <string name="plan2d_section_no_bars">This member carries no bars in its design result.</string>
