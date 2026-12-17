@@ -4214,4 +4214,8 @@
     <string name="waffle_drawing_subtitle" formatted="false">Rib layout, a section through the ribs and the topping, and the head detail.</string>
     <string name="waffle_drawing_no_top_mesh" formatted="false">The engine designs the rib bottom steel; no top mesh is designed, so none is drawn.</string>
     <string name="beam_link_steel_type">Link steel type (ECP 4-2-2-1-6 item a: 0.15% plain, 0.10% high-strength deformed)</string>
+    <string name="pt_label_span">Span (m)</string>
+    <string name="pt_label_width">Width (mm)</string>
+    <string name="pt_label_depth">Depth (mm)</string>
+    <string name="pt_label_cover">Cover (mm)</string>
 </resources>

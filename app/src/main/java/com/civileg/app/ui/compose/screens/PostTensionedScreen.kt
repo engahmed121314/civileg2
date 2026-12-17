@@ -153,14 +153,14 @@ fun PostTensionedScreen(
             }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    NumberField("\u2066Span (m) / \u2067البحر\u2069\u2069", span, Modifier.weight(1f)) { span = it }
-                    NumberField("\u2066Width (mm) / \u2067العرض\u2069\u2069", width, Modifier.weight(1f)) { width = it }
+                    NumberField(stringResource(R.string.pt_label_span), span, Modifier.weight(1f)) { span = it }
+                    NumberField(stringResource(R.string.pt_label_width), width, Modifier.weight(1f)) { width = it }
                 }
             }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    NumberField("\u2066Depth (mm) / \u2067العمق\u2069\u2069", depth, Modifier.weight(1f)) { depth = it }
-                    NumberField("\u2066Cover (mm) / \u2067الغطاء\u2069\u2069", cover, Modifier.weight(1f)) { cover = it }
+                    NumberField(stringResource(R.string.pt_label_depth), depth, Modifier.weight(1f)) { depth = it }
+                    NumberField(stringResource(R.string.pt_label_cover), cover, Modifier.weight(1f)) { cover = it }
                 }
             }
             item {
