@@ -19,7 +19,7 @@ object RaftFormParser {
         val stock: String = ""
     )
 
-    enum class Problem { FIELDS, COLUMNS }
+    enum class Problem { FIELDS, COLUMNS, OUTSIDE_FOOTPRINT, OVERLAP }
 
     sealed class Parsed {
         data class Ok(val input: RaftFoundationEngine.Input) : Parsed()
@@ -47,6 +47,24 @@ object RaftFormParser {
             val w = positive(c.w); val d = positive(c.d); val pu = positive(c.pu); val ps = positive(c.ps)
             if (x == null || y == null || w == null || d == null || pu == null || ps == null) return Parsed.Rejected(Problem.COLUMNS)
             RaftFoundationEngine.Column(x, y, w, d, pu, ps)
+        }
+        // A column whose face falls outside the raft, or two columns whose faces overlap, is refused here rather than
+        // left to the engine: the engine already requires the first, and a require reaches the page as an exception
+        // instead of a sentence, and it does not look for the second at all. x and y are the column centre, the way
+        // the engine reads them.
+        for (c in cols) {
+            if (c.xMm - c.widthMm / 2.0 < 0.0 || c.xMm + c.widthMm / 2.0 > b ||
+                c.yMm - c.depthMm / 2.0 < 0.0 || c.yMm + c.depthMm / 2.0 > l
+            ) return Parsed.Rejected(Problem.OUTSIDE_FOOTPRINT)
+        }
+        for (i in cols.indices) {
+            for (j in i + 1 until cols.size) {
+                val a = cols[i]
+                val c = cols[j]
+                val overlapsX = kotlin.math.abs(a.xMm - c.xMm) < (a.widthMm + c.widthMm) / 2.0
+                val overlapsY = kotlin.math.abs(a.yMm - c.yMm) < (a.depthMm + c.depthMm) / 2.0
+                if (overlapsX && overlapsY) return Parsed.Rejected(Problem.OVERLAP)
+            }
         }
         return Parsed.Ok(RaftFoundationEngine.Input(b, l, t, cols, soil, fcu, fy, f.code, cover, esoil, subgrade, stock))
     }

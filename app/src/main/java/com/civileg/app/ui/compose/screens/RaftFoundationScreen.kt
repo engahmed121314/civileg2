@@ -53,6 +53,8 @@ fun RaftFoundationScreen(
     val failLabel = stringResource(R.string.raft_fail)
     val errFields = stringResource(R.string.raft_err_fields)
     val errColumns = stringResource(R.string.raft_err_columns)
+    val errOutside = stringResource(R.string.raft_err_outside)
+    val errOverlap = stringResource(R.string.raft_err_overlap)
     LaunchedEffect(error) { error?.let { snackbarHostState.showSnackbar(it, duration = SnackbarDuration.Long) } }
 
     var raftB by remember { mutableStateOf("6000") }
@@ -69,14 +71,11 @@ fun RaftFoundationScreen(
     var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
     // The strength entry is fcu (cube) for ECP and f'c (cylinder) for SBC/ACI; no conversion is applied, so switching between them clears it.
     var strengthNotice by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
-    val columns = remember {
-        mutableStateListOf(
-            RaftColumnRow("1500", "1500", "400", "400", "1500", "1000"),
-            RaftColumnRow("4500", "1500", "400", "400", "1500", "1000"),
-            RaftColumnRow("1500", "4500", "400", "400", "1500", "1000"),
-            RaftColumnRow("4500", "4500", "400", "400", "1500", "1000")
-        )
-    }
+    // One blank row. The page used to open on a four-column grid at 1500/4500 with 400 x 400 columns and loads of
+    // Pu 1500 / Ps 1000: a layout and four loads the user never entered, which the design then used and the page
+    // presented as his. A number he did not enter must not reach a check, so nothing is seeded - not the centres,
+    // not the sizes, not the loads - and the row above the list says what each column needs.
+    val columns = remember { mutableStateListOf(RaftColumnRow("", "", "", "", "", "")) }
     fun currentForm() = RaftFormParser.Form(
         raftB, raftL, thickness, soil, fcu, fy, cover, esoil, subgrade, selectedCode,
         columns.map { RaftFormParser.ColumnText(it.x, it.y, it.w, it.d, it.pu, it.ps) },
@@ -179,7 +178,8 @@ fun RaftFoundationScreen(
                 }
             }
             item {
-                AppButton(label = stringResource(R.string.raft_add_column), onClick = { columns.add(RaftColumnRow("", "", "400", "400", "", "")) }, style = AppButtonStyle.Outline)
+                AppText(stringResource(R.string.raft_columns_waiting), style = MaterialTheme.typography.bodySmall)
+                AppButton(label = stringResource(R.string.raft_add_column), onClick = { columns.add(RaftColumnRow("", "", "", "", "", "")) }, style = AppButtonStyle.Outline)
             }
             item {
                 AppButton(
@@ -189,7 +189,13 @@ fun RaftFoundationScreen(
                         when (val parsed = RaftFormParser.parse(currentForm())) {
                             is RaftFormParser.Parsed.Ok -> viewModel.calculate(parsed.input)
                             is RaftFormParser.Parsed.Rejected ->
-                                viewModel.reportInputError(if (parsed.problem == RaftFormParser.Problem.FIELDS) errFields else errColumns)
+                                viewModel.reportInputError(
+                                    when (parsed.problem) {
+                                        RaftFormParser.Problem.FIELDS -> errFields
+                                        RaftFormParser.Problem.COLUMNS -> errColumns
+                                        RaftFormParser.Problem.OUTSIDE_FOOTPRINT -> errOutside
+                                        RaftFormParser.Problem.OVERLAP -> errOverlap
+                                    })
                         }
                     }
                 )
