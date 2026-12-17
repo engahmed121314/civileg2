@@ -270,18 +270,21 @@ fun Plan2DScreen(
             // the design cannot disagree.
             PlanLoadsSection(state = state, loads = planLoads, projectId = projectId, onOpenPage = onOpenPage)
 
+            // The beams, and the design the beam page saved for each. The page owns the design and its save
+            // point; this card only reads the store back and hands the geometry over. It hangs off the take-down
+            // rather than the quantities table: a plan with beams and no column type still has beams to open,
+            // and hiding the card behind the table would make the row unreachable in exactly that case.
+            PlanMemberCard(
+                beams = planLoads?.result?.beams,
+                designs = memberDesigns,
+                keyOf = { viewModel.memberKey(it) },
+                onOpenMember = { beam ->
+                    if (viewModel.openMember(beam)) onOpenPage("project/$projectId/beam")
+                }
+            )
+
             table?.let { t ->
                 QuantitiesTable(t)
-                // The beams, and the design the beam page saved for each. The page owns the design and its
-                // save point; this card only reads the store back and hands the geometry over.
-                PlanMemberCard(
-                    beams = planLoads?.result?.beams.orEmpty(),
-                    designs = memberDesigns,
-                    keyOf = { viewModel.memberKey(it) },
-                    onOpenMember = { beam ->
-                        if (viewModel.openMember(beam)) onOpenPage("project/$projectId/beam")
-                    }
-                )
                 PlanElementTable(
                     state = state,
                     table = t,

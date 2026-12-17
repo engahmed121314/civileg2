@@ -34,7 +34,8 @@ import java.util.Locale
  */
 @Composable
 fun PlanMemberCard(
-    beams: List<PlanLoadPath.BeamRow>,
+    /** The beams the take-down derived, or null when it has not run - a different sentence from an empty plan. */
+    beams: List<PlanLoadPath.BeamRow>?,
     designs: Map<String, MemberDesign.Stored>,
     keyOf: (PlanLoadPath.BeamRow) -> String,
     onOpenMember: (PlanLoadPath.BeamRow) -> Unit,
@@ -42,7 +43,7 @@ fun PlanMemberCard(
 ) {
     // The rows are built in the domain, where the four states and the "no numbers without a design" rule are
     // tested; this composable only formats what it is handed.
-    val rows = remember(beams, designs) { PlanMemberRows.build(beams, designs, keyOf) }
+    val rows = remember(beams, designs) { PlanMemberRows.build(beams.orEmpty(), designs, keyOf) }
     Card(modifier = modifier.fillMaxWidth()) {
         Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             AppText(
@@ -55,10 +56,14 @@ fun PlanMemberCard(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            if (rows.isEmpty()) {
+            if (beams == null) {
+                // The take-down has not run, so there is no member to open: saying "no beams" would blame the
+                // plan for an input the page is still waiting for.
+                AppText(stringResource(R.string.plan_member_no_takedown), style = MaterialTheme.typography.bodyMedium)
+            } else if (rows.isEmpty()) {
                 AppText(stringResource(R.string.plan_member_empty), style = MaterialTheme.typography.bodyMedium)
             }
-            beams.zip(rows).forEach { (beam, row) ->
+            beams.orEmpty().zip(rows).forEach { (beam, row) ->
                 HorizontalDivider()
                 Row(modifier = Modifier.fillMaxWidth()) {
                     AppText(

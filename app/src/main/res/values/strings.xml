@@ -4292,6 +4292,7 @@
     <!-- Plan members: the design the beam page saved, read back on the plan -->
     <string name="plan_member_title">Beams on this plan</string>
     <string name="plan_member_note">A beam is designed on the beam page. This card prints the design that page saved; it never computes one.</string>
+    <string name="plan_member_no_takedown">The load take-down has not run yet, so no beam can be opened from here. It needs a column type and the stored floor loads.</string>
     <string name="plan_member_empty">No beams are placed yet.</string>
     <string name="plan_member_row">%1$s: %2$s m span</string>
     <string name="plan_member_not_designed">No design yet</string>
