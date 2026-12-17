@@ -168,9 +168,37 @@ resources() { # repo
   python3 "$(dirname "$0")/resource_xml_check.py" "$1"
 }
 
+# A subset run is a pre-check, never evidence, and the line that says so has to be on the
+# screen every time rather than in a rule someone has to remember. suite_size counts the
+# *Test.kt files the tree holds; subset_summary prints what ran, what the tree holds, and the
+# selector that produced the difference, as the last line of output.
+suite_size() { # repo -> number of *Test.kt files the tree holds, or "unknown"
+  local repo="${1:-}"
+  [ -n "$repo" ] && [ -d "$repo" ] || { echo "unknown"; return; }
+  find "$repo" -name '*Test.kt' -not -path '*/build/*' -not -path '*/.git/*' | wc -l | tr -d ' '
+}
+
+subset_summary() { # rc repo selector class...
+  local rc="$1" repo="$2" selector="$3"; shift 3
+  local ran=$# total names
+  total="$(suite_size "$repo")"
+  names="$(printf '%s\n' "$@" | sed 's/.*\.//' | paste -sd, -)"
+  if [ "$total" = "unknown" ]; then
+    printf 'harness: subset run - %d class(es): %s; tree size unknown (set HARNESS_REPO to the repo); selector: %s. Not evidence - evidence is a CI run on the exact head.\n' \
+      "$ran" "$names" "$selector"
+  else
+    printf 'harness: subset run - %d of %s test classes: %s; %s not run; selector: %s. Not evidence - evidence is a CI run on the exact head.\n' \
+      "$ran" "$total" "$names" "$((total - ran))" "$selector"
+  fi
+  return "$rc"
+}
+
 test() { # outdir class...
   local out="$1"; shift
-  "$JAVA_BIN" -cp "$out:$STDLIB:$JARS" org.junit.runner.JUnitCore "$@"
+  local rc=0
+  "$JAVA_BIN" -cp "$out:$STDLIB:$JARS" org.junit.runner.JUnitCore "$@" || rc=$?
+  subset_summary "$rc" "${HARNESS_REPO:-}" \
+    "${HARNESS_SELECTOR:-explicit class list on the command line}" "$@"
 }
 
 resources() { # repo
@@ -205,6 +233,8 @@ beam() { # repo [outdir]
   # Add app/src/test/java/com/civileg/app/domain/calculations/beam/BeamDesignCodePinsTest.kt
   # once that branch is on master; it is not there yet, and a missing seed file fails the compile.
   echo "--- running"
+  HARNESS_REPO="$repo"
+  HARNESS_SELECTOR="fixed class list in the beam target"
   test "$out" com.civileg.app.domain.calculations.aci.ACIBeamTest \
                com.civileg.app.domain.calculations.sbc.SBCBeamTest
 }
