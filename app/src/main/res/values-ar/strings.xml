@@ -2822,6 +2822,8 @@
     <string name="check_one_way_shear">القص باتجاه واحد</string>
     <string name="check_punching_shear">القص الثاقب</string>
     <string name="check_flexure_steel">حديد الانحناء</string>
+    <string name="check_position_top">علوي</string>
+    <string name="check_position_bottom">سفلي</string>
     <string name="check_max_bar_spacing">أقصى مسافة بين الأسياخ</string>
     <string name="check_strap_beam_shear">قص كمرة الشد</string>
     <string name="check_hoop_tension">إجهاد الشد الحلقي</string>
