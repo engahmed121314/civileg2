@@ -496,6 +496,9 @@ class SteelViewModel @Inject constructor(
                     safetyChecks = safetyChecks,
                     isSafe = res.isSafe,
                     drawingBitmap = drawingBitmap,
+                    // The same member sheet the DXF control now exports, from the same builder; null for a refused
+                    // member or a record with no stored inputs, and ExportManager's log line records that.
+                    drawing = buildDxfDrawing(),
                     outputPath = file.absolutePath,
                     // No methodology section rather than a canned one: the steel member and connection results carry no calculation steps.
                     defaultCalculationSteps = false,
@@ -583,6 +586,9 @@ class SteelViewModel @Inject constructor(
                     isSafe = withheldReason == null && ConnectionExportStatus.isSafe(utilizationRatio, designIsSafe),
                     assessmentPending = withheldReason == null && !ConnectionExportStatus.isAssessed(utilizationRatio, designIsSafe),
                     drawingBitmap = null,
+                    // The same member sheet the DXF control now exports, from the same builder; null for a refused
+                    // member or a record with no stored inputs, and ExportManager's log line records that.
+                    drawing = buildDxfDrawing(),
                     outputPath = file.absolutePath,
                     // No methodology section rather than a canned one: the steel member and connection results carry no calculation steps.
                     defaultCalculationSteps = false,
@@ -629,6 +635,9 @@ class SteelViewModel @Inject constructor(
                     isSafe = ConnectionExportStatus.isSafe(utilizationRatio, designIsSafe),
                     assessmentPending = !ConnectionExportStatus.isAssessed(utilizationRatio, designIsSafe),
                     drawingBitmap = null,
+                    // The same member sheet the DXF control now exports, from the same builder; null for a refused
+                    // member or a record with no stored inputs, and ExportManager's log line records that.
+                    drawing = buildDxfDrawing(),
                     outputPath = file.absolutePath,
                     // No methodology section rather than a canned one: the steel member and connection results carry no calculation steps.
                     defaultCalculationSteps = false,
@@ -702,6 +711,9 @@ class SteelViewModel @Inject constructor(
                     safetyChecks = safetyChecks,
                     isSafe = result.isSafe,
                     drawingBitmap = drawing,
+                    // The same member sheet the DXF control now exports, from the same builder; null for a refused
+                    // member or a record with no stored inputs, and ExportManager's log line records that.
+                    drawing = buildDxfDrawing(),
                     outputPath = file.absolutePath,
                     // No methodology section rather than a canned one: the steel member and connection results carry no calculation steps.
                     defaultCalculationSteps = false,
