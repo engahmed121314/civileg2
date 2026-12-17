@@ -74,3 +74,9 @@ jobs:
 
       - name: Run leading-operator guard (no Kotlin line may begin with an operator)
         run: python tools/guards/leading_operator_continuations.py
+
+      - name: Run note-factor parity guard
+        run: python tools/guards/note_factor_parity.py
+
+      - name: Run note-factor parity guard's own test
+        run: python tools/guards/test_note_factor_parity_case.py
