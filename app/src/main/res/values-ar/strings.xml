@@ -4244,7 +4244,7 @@
     <string name="frame_secondary_add">إضافة كمرة ثانوية</string>
     <string name="frame_secondary_none">لا توجد كمرات ثانوية خارج مستوى الإطار.</string>
     <string name="frame_secondary_assumption">أحمال الجاذبية فقط. أدخل أحمال الخدمة دون معاملات. يتلقى الإطار الحمل R = w × المسافة بين الإطارات. هذا لا يصمم الكمرة الثانوية أو يفحص وصلتها. لا تُدخل الحمل نفسه أيضاً كباكية أو حمل مركز.</string>
-    <string name="frame_secondary_two_way_note">الكود المصري 203، بند 6-3-1-3، شكل 6-19 وجدول 6-6. حمل متماثل يغطي كامل البحر وأقصاه في المنتصف، ولا ينطبق على الكوابيل. حال الجانبين تفترض باكيتين متماثلتين. للحمل المثلث على الضلع القصير، 2x = L.</string>
+    <string name="frame_secondary_two_way_note">الكود المصري 203، بند %1$s، شكل %2$s وجدول %3$s. حمل متماثل يغطي كامل البحر وأقصاه في المنتصف، ولا ينطبق على الكوابيل. حال الجانبين تفترض باكيتين متماثلتين. للحمل المثلث على الضلع القصير، 2x = L.</string>
     <string name="frame_secondary_member">الكمرة المستقبلة</string>
     <string name="frame_secondary_member_option">M%1$d: %2$s ← %3$s · %4$.2f م</string>
     <string name="frame_secondary_position">الموضع من العقدة I (م)</string>
@@ -4264,7 +4264,7 @@
     <string name="frame_secondary_summary">M%1$d · على بعد %2$.2f م من I · باكية %3$.2f م</string>
     <string name="frame_secondary_reaction">رد الفعل الهابط: ميت %1$.2f ك.ن · حي %2$.2f ك.ن</string>
     <string name="frame_secondary_bending">الحمل المكافئ للعزوم: ميت %1$.2f · حي %2$.2f ك.ن/م</string>
-    <string name="frame_secondary_coeff">جدول 6-6: ‏α %1$.3f · ‏β %2$.3f</string>
+    <string name="frame_secondary_coeff">جدول %1$s: ‏α %2$.3f · ‏β %3$.3f</string>
     <string name="frame_secondary_solve_refused">كمرة ثانوية %1$d: %2$s</string>
     <string name="frame_secondary_error_member">اختر كمرة أفقية موجودة تستقبل الحمل.</string>
     <string name="frame_secondary_error_position">أدخل موضعاً داخل طول الكمرة مقاساً من الطرف I.</string>
@@ -4275,8 +4275,8 @@
     <string name="frame_secondary_error_live">أدخل حملاً حياً غير سالب للبلاطة (يمكن إدخال صفر).</string>
     <string name="frame_secondary_error_distribution">اختر تحميل البلاطة في اتجاه واحد أو اتجاهين.</string>
     <string name="frame_secondary_error_sides">اختر كمرة ثانوية طرفية أو داخلية.</string>
-    <string name="frame_secondary_error_ecp">جدول 6-6 ينطبق عند اختيار الكود المصري فقط.</string>
-    <string name="frame_secondary_error_range">جدول 6-6 يشترط أن تكون L/(2x) بين 1.0 و2.0. لا يُحسب خارج هذا النطاق.</string>
+    <string name="frame_secondary_error_ecp">جدول %1$s ينطبق عند اختيار الكود المصري فقط.</string>
+    <string name="frame_secondary_error_range">جدول %1$s يشترط أن تكون L/(2x) بين 1.0 و2.0. لا يُحسب خارج هذا النطاق.</string>
     <string name="frame_secondary_error_magnitude">الأبعاد أو الأحمال تعطي رد فعل خارج نطاق القيم المدعومة.</string>
     <string name="frame_secondary_arrow">R(ميت+حي) = %1$.2f ك.ن</string>
 </resources>

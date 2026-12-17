@@ -76,7 +76,7 @@ import androidx.compose.ui.res.stringResource
 import com.civileg.app.R
 import com.civileg.app.domain.entities.TransverseSecondaryBeam
 import com.civileg.app.domain.modeler.TransverseBeamLoadTransfer
-import com.civileg.app.viewmodel.messageRes
+import com.civileg.app.viewmodel.secondaryBeamMessage
 import com.civileg.app.viewmodel.FrameDesignNotice
 import com.civileg.app.domain.entities.ConcreteSectionProps
 import com.civileg.app.domain.entities.DesignCode
@@ -276,7 +276,7 @@ fun FrameWorkspaceScreen(
         if (blocked >= 0) {
             val issue = (transferResults[blocked] as TransverseBeamLoadTransfer.Result.Rejected).issue
             Toast.makeText(context, context.getString(R.string.frame_secondary_solve_refused,
-                secondaryBeams[blocked].id ?: 0, context.getString(issue.messageRes)), Toast.LENGTH_LONG).show()
+                secondaryBeams[blocked].id ?: 0, issue.secondaryBeamMessage(context.resources)), Toast.LENGTH_LONG).show()
             return
         }
         scope.launch(Dispatchers.IO) {
