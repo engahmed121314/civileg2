@@ -227,8 +227,16 @@ class ExportManager(private val context: Context) {
             null
         }
 
+        // A DXF that throws must not take the PDF down with it. What is logged about a DXF that was never
+        // attempted - no drawing at the call site, or a drawing the exporter produced no file for - belongs to
+        // the one line that reports it for every report path, and lives there rather than here.
         val dxfFile = if (pdfFile != null && drawing != null) {
-            DxfExporter.writeSibling(pdfFile, drawing, bbsEntries)
+            try {
+                DxfExporter.writeSibling(pdfFile, drawing, bbsEntries)
+            } catch (e: Exception) {
+                Log.e(TAG, "DXF export failed for ${pdfFile.name}: ${e.message}", e)
+                null
+            }
         } else null
 
         if (openPdfOnComplete && pdfFile != null) {

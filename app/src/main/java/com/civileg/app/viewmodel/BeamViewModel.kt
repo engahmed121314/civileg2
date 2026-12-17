@@ -468,6 +468,11 @@ class BeamViewModel @Inject constructor(
                     }.getOrDefault(emptyList()),
                     boqRows = BoqEstimator.beamRows(res, "B1"),
                     drawingBitmap = drawingBitmap,
+                    // The report export writes the DXF itself, but only from a drawing: with this argument left out
+                    // the bundle's dxfFile is null by construction and the page produced a PDF and no CAD file at
+                    // all, silently. The DXF button already passes it; the report must pass the same drawing, so
+                    // paper and CAD cannot disagree about what the member looks like.
+                    drawing = buildDxfDrawing(),
                     outputPath = file.absolutePath
                 ).pdfFile
 
