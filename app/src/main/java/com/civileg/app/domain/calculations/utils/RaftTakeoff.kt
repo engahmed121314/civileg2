@@ -16,9 +16,14 @@ object RaftTakeoff {
      *  the development length needs both a provided area at least twice the required and no more than half the bars lapped at a
      *  section, and neither is known for a raft strip, so the 1.3 case is the one that applies. Null = the app holds no lap rule
      *  for the selected code, and the schedule is withheld rather than cut to a lap the app cannot state. */
-    private fun lapMm(input: RaftFoundationEngine.Input, diaMm: Double): Double? {
+    private fun lapMm(input: RaftFoundationEngine.Input, diaMm: Double, concreteBelowBarFaceMm: Double?): Double? {
         if (input.code != DesignCode.ECP) return null
-        val ld = RcDevelopmentLength.ecpTension(input.fcu, input.fy, diaMm).length
+        // eta is the print's test on the concrete cast below the bar, and an unstated position is not 1.00: the helper
+        // returns null and the schedule withholds the cut rather than pricing a lap 30 per cent short of the print.
+        val eta = RcDevelopmentLength.etaFromConcreteBelowMm(concreteBelowBarFaceMm) ?: return null
+        val ld = RcDevelopmentLength.ecpTension(
+            input.fcu, input.fy, diaMm, topBarWithMoreThan300mmBelow = eta > 1.0
+        ).length
         return RcDevelopmentLength.ecpTensionLap(ld, null, null)
     }
 
@@ -42,10 +47,10 @@ object RaftTakeoff {
     /** The cut of one bar that must cover [lenMm], from the stock length the user entered and the code lap rule.
      *  Null when the cut cannot be stated: no stock length, a bar that is not a length, or no lap rule for the selected code.
      *  Never a default stock length: a length nobody gave is not assumed. */
-    fun barCut(lenMm: Double, diaMm: Double, input: RaftFoundationEngine.Input): Cut? {
+    fun barCut(lenMm: Double, diaMm: Double, input: RaftFoundationEngine.Input, concreteBelowBarFaceMm: Double?): Cut? {
         val stock = input.stockLengthMm ?: return null
         if (lenMm <= 0.0 || stock <= 0.0) return null
-        val lap = lapMm(input, diaMm) ?: return null
+        val lap = lapMm(input, diaMm, concreteBelowBarFaceMm) ?: return null
         val pieces = ceil(lenMm / stock).toInt().coerceAtLeast(1)
         return Cut(
             pieces = pieces,
@@ -67,7 +72,11 @@ object RaftTakeoff {
             listOf("B" to s.bottom, "T" to s.top).forEach { (layer, r) ->
                 val n = RaftFoundationEngine.barCount(r, s.bandWidthMm)
                 if (n > 0) {
-                    val cut = barCut(len, r.barDiameter, input) ?: return emptyList()
+                    // The concrete below this bar's own face: the cover under the bottom mat, and the full depth less
+                    // that cover and the two bar diameters under the top mat. The drawing passes the same expression,
+                    // so the two paths cannot print different lengths for the same bar.
+                    val below = if (layer == "B") res.coverMm else input.thicknessMm - res.coverMm - 2.0 * r.barDiameter
+                    val cut = barCut(len, r.barDiameter, input, below) ?: return emptyList()
                     rows += BbsEntry(
                         memberMark = "RAFT", barMark = "$mark-$layer", diameter = r.barDiameter.toInt(), shapeCode = 0,
                         count = n * cut.pieces, lengthA = cut.segmentMm,

@@ -102,7 +102,12 @@ class RaftFoundationViewModel @Inject constructor() : ViewModel() {
             ) + res.notes,
             // The sheet draws its joints and prints its STOCK line from the same call the bar schedule prices, so a sheet can
             // never show a splice the schedule does not cut.
-            cutOf = { len, dia -> RaftTakeoff.barCut(len, dia, inp) }
+            cutOf = { len, dia, isTop ->
+                RaftTakeoff.barCut(
+                    len, dia, inp,
+                    if (isTop) inp.thicknessMm - res.coverMm - 2.0 * dia else res.coverMm
+                )
+            }
         )
     }
 

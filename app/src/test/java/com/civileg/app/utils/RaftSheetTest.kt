@@ -67,11 +67,18 @@ class RaftSheetTest {
         val input = raftInput(2000.0)
         val d = DxfExporter().renderToString(
             ElementDxfDrawings.raftSheet("RAFT", 6000.0, 3000.0, 600.0, 50.0, cols, bands(), listOf("note one"),
-                cutOf = { len, dia -> RaftTakeoff.barCut(len, dia, input) })
+                // The layer is stated, and the concrete below the bar face with it: the cover under the bottom mat,
+                // the full depth less that cover and two bar diameters under the top mat.
+                cutOf = { len, dia, isTop ->
+                    RaftTakeoff.barCut(
+                        len, dia, input,
+                        if (isTop) input.thicknessMm - (input.coverMm ?: 0.0) - 2.0 * dia else (input.coverMm ?: 0.0)
+                    )
+                })
         )
         // 5900 mm of T16 over a 2000 mm stock is 3 pieces with a lap at each of the 2 joints, cut 7893.7 = 5900 + 2 x 996.8.
         // The four numbers below are what RaftTakeoff.barCut returns for this raft, not hand arithmetic: the test pins them.
-        val cut = RaftTakeoff.barCut(5900.0, 16.0, input)!!
+        val cut = RaftTakeoff.barCut(5900.0, 16.0, input, input.coverMm ?: 0.0)!!
         assertEquals(3, cut.pieces)
         assertEquals(listOf(2000.0, 4000.0), cut.jointsMm)
         assertEquals(996.8, cut.lapMm, 0.05)

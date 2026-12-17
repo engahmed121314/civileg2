@@ -1752,7 +1752,7 @@ object ElementDxfDrawings {
          *  joint marks and prints the STOCK line from it, so the drawing cannot show a splice count the schedule does not
          *  price. Null = no stock length, or no lap rule for the selected code: no joint is drawn and no stock line printed,
          *  because there is no cut to state. */
-        cutOf: ((requiredMm: Double, diaMm: Double) -> RaftTakeoff.Cut?)? = null
+        cutOf: ((requiredMm: Double, diaMm: Double, isTop: Boolean) -> RaftTakeoff.Cut?)? = null
     ): DxfDrawable = DxfDrawable { ex ->
         require(widthMm > 0 && lengthMm > 0 && thicknessMm > 0)
         val th = (maxOf(widthMm, lengthMm) / 95.0).coerceIn(30.0, 150.0)
@@ -1765,8 +1765,8 @@ object ElementDxfDrawings {
         (xBands + yBands).forEach { b -> markOf[b.tag + "B"] = nextMark++; markOf[b.tag + "T"] = nextMark++ }
         // The cut of one bar of a band: the band's bars run across the raft, so the required length is the raft dimension in
         // their direction less the cover at both ends. Every joint the sheet marks and every STOCK line it prints comes from it.
-        fun cutOfBand(b: RaftBand, diaMm: Double): RaftTakeoff.Cut? =
-            cutOf?.invoke((if (b.alongX) widthMm else lengthMm) - 2.0 * coverMm, diaMm)
+        fun cutOfBand(b: RaftBand, diaMm: Double, isTop: Boolean): RaftTakeoff.Cut? =
+            cutOf?.invoke((if (b.alongX) widthMm else lengthMm) - 2.0 * coverMm, diaMm, isTop)
         // "pieces each", because the panel's COUNT column is the number of bars of the mark, which is what the KG column prices;
         // the take-off's own row counts the pieces. Both read this one line for the split, so neither states a second split.
         fun stockLine(c: RaftTakeoff.Cut?): List<String> = if (c == null || c.pieces < 2) emptyList() else listOf(
@@ -1795,10 +1795,10 @@ object ElementDxfDrawings {
             barMark(ex, coverMm + th * 1.2, yb + th * 1.1, markOf[xb.tag + "B"].toString(), th)
             barMark(ex, coverMm + th * 1.2, yt - th * 0.2, markOf[xb.tag + "T"].toString(), th)
             // Stock joints: a tick across each layer's bar where one stock piece ends, at the positions the schedule cut to.
-            listOf(xb.bottom.diaMm to yb, xb.top.diaMm to yt).forEach { (dia, y) ->
-                cutOfBand(xb, dia)?.jointsMm?.forEach { j -> ex.vLine(coverMm + j, y - th * 0.5, y + th * 0.5, "REBAR") }
+            listOf(Triple(xb.bottom.diaMm, yb, false), Triple(xb.top.diaMm, yt, true)).forEach { (dia, y, isTop) ->
+                cutOfBand(xb, dia, isTop)?.jointsMm?.forEach { j -> ex.vLine(coverMm + j, y - th * 0.5, y + th * 0.5, "REBAR") }
             }
-            cutOfBand(xb, xb.bottom.diaMm)?.let { c ->
+            cutOfBand(xb, xb.bottom.diaMm, false)?.let { c ->
                 if (c.jointsMm.isNotEmpty()) ex.addText(coverMm + c.jointsMm.first() + th * 0.6, yb + th * 1.3, "LAP " + fmt(c.lapMm), th * 0.7, "TEXT")
             }
             yBands.forEach { cb ->
@@ -1825,10 +1825,10 @@ object ElementDxfDrawings {
             ex.hLine(coverMm, tt, lengthMm - coverMm, "REBAR")
             barMark(ex, coverMm + th * 1.2, bb + th * 1.1, markOf[yb.tag + "B"].toString(), th)
             barMark(ex, coverMm + th * 1.2, tt - th * 0.2, markOf[yb.tag + "T"].toString(), th)
-            listOf(yb.bottom.diaMm to bb, yb.top.diaMm to tt).forEach { (dia, y) ->
-                cutOfBand(yb, dia)?.jointsMm?.forEach { j -> ex.vLine(coverMm + j, y - th * 0.5, y + th * 0.5, "REBAR") }
+            listOf(Triple(yb.bottom.diaMm, bb, false), Triple(yb.top.diaMm, tt, true)).forEach { (dia, y, isTop) ->
+                cutOfBand(yb, dia, isTop)?.jointsMm?.forEach { j -> ex.vLine(coverMm + j, y - th * 0.5, y + th * 0.5, "REBAR") }
             }
-            cutOfBand(yb, yb.bottom.diaMm)?.let { c ->
+            cutOfBand(yb, yb.bottom.diaMm, false)?.let { c ->
                 if (c.jointsMm.isNotEmpty()) ex.addText(coverMm + c.jointsMm.first() + th * 0.6, bb + th * 1.3, "LAP " + fmt(c.lapMm), th * 0.7, "TEXT")
             }
             xBands.forEach { cb ->
@@ -1861,7 +1861,7 @@ object ElementDxfDrawings {
             barMark(ex, coverMm + th * 1.2, b.startMm + coverMm + th * 1.1, markOf[b.tag + "B"].toString(), th)
             ex.addText(coverMm + th * 2.8, b.startMm + coverMm + th * 0.3, "${b.tag} BOTTOM ${barCallout(b.bottom)}", th * 0.8, "TEXT")
             // The same joint in plan: one line across the band at each stock end, so the plan shows the splice the schedule cuts.
-            cutOfBand(b, b.bottom.diaMm)?.jointsMm?.forEach { j ->
+            cutOfBand(b, b.bottom.diaMm, false)?.jointsMm?.forEach { j ->
                 ex.vLine(coverMm + j, b.startMm + coverMm, b.startMm + b.widthMm - coverMm, "REBAR")
             }
         }
@@ -1874,7 +1874,7 @@ object ElementDxfDrawings {
             }
             barMark(ex, b.startMm + b.widthMm - coverMm - th * 1.2, lengthMm - coverMm - th * 0.4, markOf[b.tag + "B"].toString(), th)
             ex.addText(b.startMm + coverMm + th * 0.3, lengthMm - coverMm - th * 1.6, "${b.tag} BOTTOM ${barCallout(b.bottom)}", th * 0.8, "TEXT")
-            cutOfBand(b, b.bottom.diaMm)?.jointsMm?.forEach { j ->
+            cutOfBand(b, b.bottom.diaMm, false)?.jointsMm?.forEach { j ->
                 ex.hLine(b.startMm + coverMm, coverMm + j, b.startMm + b.widthMm - coverMm, "REBAR")
             }
         }
@@ -1896,21 +1896,21 @@ object ElementDxfDrawings {
         val shapes = ArrayList<BarShape>()
         // Each shape carries the schedule's own cut length and, when the bar is cut into pieces, the STOCK line that names them.
         xBands.forEach { b ->
-            val cb = cutOfBand(b, b.bottom.diaMm)
-            val ct = cutOfBand(b, b.top.diaMm)
+            val cb = cutOfBand(b, b.bottom.diaMm, false)
+            val ct = cutOfBand(b, b.top.diaMm, true)
             shapes += BarShape(mark = markOf[b.tag + "B"].toString(), path = listOf(0.0 to 0.0, xLen to 0.0), diameterMm = b.bottom.diaMm, spacingMm = b.bottom.spacingMm, count = b.bottom.count, cutMm = cb?.cutLengthMm ?: 0.0, basis = stockLine(cb))
             shapes += BarShape(mark = markOf[b.tag + "T"].toString(), path = listOf(0.0 to 0.0, xLen to 0.0), diameterMm = b.top.diaMm, spacingMm = b.top.spacingMm, count = b.top.count, cutMm = ct?.cutLengthMm ?: 0.0, basis = stockLine(ct))
         }
         yBands.forEach { b ->
-            val cb = cutOfBand(b, b.bottom.diaMm)
-            val ct = cutOfBand(b, b.top.diaMm)
+            val cb = cutOfBand(b, b.bottom.diaMm, false)
+            val ct = cutOfBand(b, b.top.diaMm, true)
             shapes += BarShape(mark = markOf[b.tag + "B"].toString(), path = listOf(0.0 to 0.0, yLen to 0.0), diameterMm = b.bottom.diaMm, spacingMm = b.bottom.spacingMm, count = b.bottom.count, cutMm = cb?.cutLengthMm ?: 0.0, basis = stockLine(cb))
             shapes += BarShape(mark = markOf[b.tag + "T"].toString(), path = listOf(0.0 to 0.0, yLen to 0.0), diameterMm = b.top.diaMm, spacingMm = b.top.spacingMm, count = b.top.count, cutMm = ct?.cutLengthMm ?: 0.0, basis = stockLine(ct))
         }
         barShapesPanel(ex, panelLeft, sheetH, panelW, sheetH, shapes.filter { it.count > 0 && it.diameterMm > 0.0 }, "REINFORCEMENT DETAILING")
         // The plan outline dimension hangs below y = 0 with its arrow ticks; the notes start below that band.
         // One line naming the cut, when the raft has one: the fabricator reads the note, not the panel, for the joint rule.
-        val cutNote = bands.mapNotNull { b -> cutOfBand(b, b.bottom.diaMm) }.firstOrNull { it.pieces > 1 }?.let { c ->
+        val cutNote = bands.mapNotNull { b -> cutOfBand(b, b.bottom.diaMm, false) }.firstOrNull { it.pieces > 1 }?.let { c ->
             "Bars longer than the stock are cut into " + c.pieces + " pieces of " + fmt(c.segmentMm) + " mm with " + (c.pieces - 1) +
                 (if (c.pieces == 2) " lap of " else " laps of ") + fmt(c.lapMm) + " mm, cut length " + fmt(c.cutLengthMm) +
                 " mm including the laps; the joints are marked on the sections and the plan."
