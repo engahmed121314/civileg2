@@ -148,6 +148,21 @@ class Plan2DViewModel @Inject constructor(
      */
     fun setPrices(prices: MaterialPrices) = update { it.copy(prices = prices) }
 
+    /**
+     * Places a footing under every column that has none, with the selected footing type or the first one the plan
+     * carries. Returns how many it placed, so the page says the number instead of leaving him to count the legend.
+     */
+    fun placeFootingsUnderColumns(): Int {
+        val state = _state.value
+        val typeId = (if (_selectedKind.value == PlanElementKind.FOOTING) _selectedTypeId.value else null)
+            ?: state.footingTypes.firstOrNull()?.id ?: return 0
+        val before = state.elements.count { it.kind == PlanElementKind.FOOTING }
+        val after = state.withFootingsUnderColumns(typeId)
+        val placed = after.elements.count { it.kind == PlanElementKind.FOOTING } - before
+        if (placed > 0) update { after }
+        return placed
+    }
+
     /** Places the selected type on node (i, j), or removes the element of that kind already there. */
     fun tapNode(i: Int, j: Int) {
         val id = _selectedTypeId.value ?: return

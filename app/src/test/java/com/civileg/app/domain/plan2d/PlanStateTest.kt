@@ -21,6 +21,22 @@ class PlanStateTest {
         assertEquals(listOf("C1", "C2"), s.elements.map { s.markOf(it) })
     }
 
+    @Test fun `footings under every column places one per column, leaves a placed one alone, and is idempotent`() {
+        val f = FootingTypeDef("F1", "F1", 1200.0, 850.0, 150.0, 300.0, 600.0, 30.0, 400.0, DesignCode.ECP)
+        val s = base.copy(footingTypes = listOf(f))
+            .place(PlanElementKind.COLUMN, "CT1", 0, 0)
+            .place(PlanElementKind.COLUMN, "CT1", 1, 0)
+            .place(PlanElementKind.COLUMN, "CT1", 0, 1)
+            .place(PlanElementKind.FOOTING, "F1", 0, 0)
+        val after = s.withFootingsUnderColumns("F1")
+        assertEquals(3, after.elements.count { it.kind == PlanElementKind.COLUMN })
+        assertEquals(3, after.elements.count { it.kind == PlanElementKind.FOOTING })
+        // the press is repeatable: the second one finds nothing to place
+        assertEquals(after, after.withFootingsUnderColumns("F1"))
+        // an unknown type places nothing rather than inventing one
+        assertEquals(s, s.withFootingsUnderColumns("nope"))
+    }
+
     @Test fun `place ignores nodes outside the grid and unknown types`() {
         assertEquals(base, base.place(PlanElementKind.COLUMN, "CT1", 3, 0))
         assertEquals(base, base.place(PlanElementKind.COLUMN, "NOPE", 0, 0))
