@@ -153,6 +153,15 @@ object ShearWallNoteArabic {
         rule("""^Tie spacing s0: the 24 x tie diameter term of 6-8-2-3-2, referred by 6-8-3-3-3 \(d\), was not applied because the tie diameter was not entered, so the spacing shown is an upper bound\. Enter the tie diameter and the term is applied\.$""") {
             "تباعد الكانات s0: لم يُطبَّق حد ٢٤ × قطر الكانة الوارد في البند ‎6-8-2-3-2‎ والمُحال إليه من البند ‎6-8-3-3-3 (d)‎ لأن قطر الكانة لم يُدخل، فالتباعد المعروض حد أعلى. أدخل قطر الكانة فيُطبَّق الحد."
         },
+        // The two sentences the emptied tie-diameter field produces. One is the reason the row leaves unassessed, the
+        // other the code note beside it: the clause's own 24 x tie diameter term cannot be computed without a
+        // diameter, so the spacing is refused instead of printed as an upper bound.
+        rule("""^Tie spacing s0 \(6-8-3-3-3 د via 6-8-2-3-2 ي\): not computed, because the tie diameter field was emptied and the clause's 24 x tie diameter term needs it\. Enter a tie diameter, or leave the field blank\.$""") {
+            "تباعد الكانات s0 (البند ‎6-8-3-3-3‎ د عبر ‎6-8-2-3-2‎ ي): لم يُحسب، لأن حقل قطر الكانة مُسح، وحد ٢٤ × قطر الكانة في البند يحتاجه. أدخل قطر الكانة، أو اترك الحقل فارغاً."
+        },
+        rule("""^Tie spacing s0: refused, not bounded\. The tie diameter field was emptied, and the 24 x tie diameter term of 6-8-2-3-2, referred by 6-8-3-3-3 \(d\), cannot be computed without it\. No tie spacing is printed, drawn or scheduled\.$""") {
+            "تباعد الكانات s0: مرفوض، لا حد أعلى. حقل قطر الكانة مُسح، وحد ٢٤ × قطر الكانة في البند ‎6-8-2-3-2‎ المُحال إليه من البند ‎6-8-3-3-3 (d)‎ لا يمكن حسابه بدونه. لا يُطبع تباعد كانات ولا يُرسم ولا يُجدول."
+        },
         rule("""^Coupling beam qu vs 0\.7 sqrt\(fcu/gamma_c\) \(Eq 6-66\)$""") {
             "كمرة الربط: qu مقابل ٠.٧ √(fcu/γc) (المعادلة ‎6-66‎)"
         },
