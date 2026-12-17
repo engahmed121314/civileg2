@@ -187,7 +187,7 @@ class CalculatorEngine @Inject constructor(
         val spacing: Double = 200.0,
         val description: String = "5Φ8/m'",
         /**
-         * True when the code requires no shear reinforcement (ECP 203-2025 4-2-2-1-6(d), concrete alone): the row says
+         * True when the code requires no shear reinforcement (ECP 203 4-2-2-1-6(d), concrete alone): the row says
          * so instead of printing a stirrup, and no sheet or schedule is issued from a beam that has none to draw yet.
          */
         val noneRequired: Boolean = false,
@@ -2471,7 +2471,7 @@ class CalculatorEngine @Inject constructor(
         // NOT_ENTERED keeps the plain-steel floor and the sentence that says the type was not entered.
         linkSteelType: com.civileg.app.domain.calculations.beam.LinkSteelType =
             com.civileg.app.domain.calculations.beam.LinkSteelType.NOT_ENTERED,
-        // ECP 203-2025 4-2-2-1-6(d)(2) applies to a buried beam or a hollow slab, and nothing on the page can tell
+        // ECP 203 4-2-2-1-6(d)(2) applies to a buried beam or a hollow slab, and nothing on the page can tell
         // which a beam is, so the page asks. NOT_ENTERED is an unanswered input: the case is not taken.
         concreteOnlyCase: com.civileg.app.domain.calculations.beam.ConcreteOnlyShearCase =
             com.civileg.app.domain.calculations.beam.ConcreteOnlyShearCase.NOT_ENTERED
@@ -2605,7 +2605,7 @@ class CalculatorEngine @Inject constructor(
         )
 
         // ── Shear capacity: Vc + Vs, with the bent-up bars designed first and the stirrups for the balance ──
-        // ECP 203-2025 4-2-2-1-6(d): the page named a buried beam or a hollow slab inside the clause's depth limit, so
+        // ECP 203 4-2-2-1-6(d): the page named a buried beam or a hollow slab inside the clause's depth limit, so
         // the shear is carried by the concrete alone. Nothing below designs, relaxes or schedules a stirrup, and no
         // bent-up bar is placed for shear: the absence is the clause's requirement, not a value the app failed to fill.
         val concreteOnlyShear = shearRes.stirrupsNotRequired
@@ -2630,7 +2630,7 @@ class CalculatorEngine @Inject constructor(
         // the support the bends are measured from (hogging entered negative) and the shear at that support.
         val bentUpRaw = if (concreteOnlyShear)
             com.civileg.app.domain.calculations.beam.BeamBentUpBars.notApplicable(
-                "ECP 203-2025 4-2-2-1-6(d): the shear is carried by the concrete alone on this member, so no bar is bent up for shear."
+                "ECP 203 4-2-2-1-6(d): the shear is carried by the concrete alone on this member, so no bar is bent up for shear."
             )
         else if (customMoment == null && customShear == null) {
             val nBottom = bottomRes.numberOfBars
@@ -2720,7 +2720,7 @@ class CalculatorEngine @Inject constructor(
         // the review is the clause's own row instead, with the two numbers it compares (the depth against the limit).
         val shearReview = if (concreteOnlyShear)
             BeamShearCodeReview.Review(
-                basis = "ECP 203-2025 4-2-2-1-6(d): shear carried by the concrete alone",
+                basis = "ECP 203 4-2-2-1-6(d): shear carried by the concrete alone",
                 capacityKn = shearRes.concreteShearCapacity,
                 checks = listOf(
                     BeamShearCodeReview.Check(
@@ -2729,7 +2729,7 @@ class CalculatorEngine @Inject constructor(
                         limit = com.civileg.app.domain.calculations.ecp.ECP2020JoistRules.concreteOnlyDepthLimitMm(0.0, width),
                         unit = "mm",
                         passed = true,
-                        clause = "ECP 203-2025 4-2-2-1-6(d)(2)",
+                        clause = "ECP 203 4-2-2-1-6(d)(2)",
                         redesign = "If the depth grows past the limit the member leaves the concrete-only case and needs shear links."
                     )
                 ),
@@ -3084,7 +3084,7 @@ class CalculatorEngine @Inject constructor(
             stirrups = if (concreteOnlyShear) StirrupReinforcement(
                 diameter = 0, spacing = 0.0,
                 // The row says what the clause says. No number stands in for the stirrup the clause does not require.
-                description = "None required: shear carried by the concrete alone (ECP 203-2025 4-2-2-1-6(d)(2))",
+                description = "None required: shear carried by the concrete alone (ECP 203 4-2-2-1-6(d)(2))",
                 numLegs = 0, weightKg = 0.0,
                 spacingIsNominal = false,
                 noneRequired = true,
