@@ -4203,8 +4203,8 @@
     <string name="rebar_exposure_fourth">Fourth - damage to steel</string>
     <string name="frame_more_actions">More actions</string>
     <string name="frame_model_summary">Frame model</string>
-    <!-- Scope of the isolated footing's punching check. The engine states it on every isolated result; the page
-         prints this resource and the exported report prints the engine's English sentence. -->
+    <!-- Scope of the punching check on an isolated footing. The engine states it on every isolated result; the page
+         prints this resource and the exported report prints the English sentence from the engine. -->
     <string name="footing_punching_interior_only">The punching check covers an interior column; an edge or corner column is not checked here.</string>
     <string name="footing_row_note_top">The design holds no longitudinal top row: no top bars are drawn or priced.</string>
     <string name="footing_row_note_transverse">The design states no transverse bottom row: none is drawn or priced.</string>
