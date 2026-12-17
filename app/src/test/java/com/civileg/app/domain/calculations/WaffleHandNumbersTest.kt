@@ -77,7 +77,7 @@ class WaffleHandNumbersTest {
     fun `Shear eligibility, topping and thickness rows at the page defaults`() {
         val result = ecp.design(page)
 
-        // ECP 203-2025 4-2-2-1-6(d)(2): concrete alone may carry the shear of a hollow-block rib only when the rib
+        // ECP 203-2025 4-2-2-1-6(d)(2): concrete alone may carry the shear of a hollow slab only when the rib
         // depth does not exceed max(250 mm, 2.5 x flange thickness, half the stem width)
         // = max(250, 2.5 x 50 = 125, 150 / 2 = 75) = 250 mm. The rib is 300 mm, so the row fails at 300 against 250.
         val shear = row(result, "Rib shear: concrete-only design permitted")

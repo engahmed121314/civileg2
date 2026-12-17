@@ -272,9 +272,19 @@ class ECPBeam : BeamDesign {
         val fydWeb = minOf(fy, 420.0) / GAMMA_S
         
         var requiredStirrups = 0.0
-        if (Vu / 1000 > concreteShearCapacity) {
+        // ECP 203-2025 4-2-2-1-6(d)(2): the concrete-only basis of Eq 4-29 is allowed for a buried beam or a
+        // hollow slab, and only when the depth does not exceed max(250 mm, 2.5 x flange thickness, half the
+        // web width). The member type is not declared on this path, so the depth limit is the condition it can
+        // answer; a beam over it is designed on the cracked section instead of being excused by concrete alone.
+        val concreteOnlyLimitMm = ECP2020JoistRules.concreteOnlyDepthLimitMm(0.0, width)
+        val depthForConcreteOnly = if (totalDepthMm > 0.0) totalDepthMm else effectiveDepth
+        val concreteOnlyPermitted = depthForConcreteOnly <= concreteOnlyLimitMm
+        if (!concreteOnlyPermitted) {
+            warnings.add("ECP 203-2025 4-2-2-1-6(d)(2): concrete-only shear design is not permitted here - it is allowed for a buried beam or a hollow slab only when the depth does not exceed max(250 mm, 2.5 x flange thickness, half the web width) = ${String.format("%.0f", concreteOnlyLimitMm)} mm, and this beam is ${String.format("%.0f", depthForConcreteOnly)} mm deep. Links are designed on the cracked section, and the minimum web steel of item (a) still applies")
+        }
+        if (Vu / 1000 > concreteShearCapacity || !concreteOnlyPermitted) {
             // q_su = q_u - q_cu(cracked) — معادلة (٤-٣٣)، ص ٤-٢١؛ μ_st = q_su/(fy/γs) — معادلة (٤-٣٤)، ص ٤-٢٢
-            val excessShear = Vu - qcuCracked * width * effectiveDepth // N
+            val excessShear = (Vu - qcuCracked * width * effectiveDepth).coerceAtLeast(0.0) // N
             requiredStirrups = excessShear / (fydWeb * effectiveDepth) * 1000  // mm²/m
             requiredStirrups = max(requiredStirrups, minStirrups)
         } else {
