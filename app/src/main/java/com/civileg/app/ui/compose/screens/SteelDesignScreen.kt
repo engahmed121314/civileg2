@@ -2963,7 +2963,9 @@ fun SteelStructureAndBOMTab(
                 else -> {
                     // Shop Drawing
                     val lastInputs = viewModel.getLastWarehouseInputs
-                    val sectionName = finalResult?.mainFrame?.columnSection?.sectionName ?: "no section entered"
+                    // Null when no section was designed: the preview prints the fallback in the page's
+                    // own language, so the sheet is never half English on an Arabic page.
+                    val sectionName = finalResult?.mainFrame?.columnSection?.sectionName
                     SteelShopDrawingPreview(
                         sectionName = sectionName,
                         memberLengthMm = (lastInputs?.span ?: 20.0) * 1000.0, // span is stored in metres
@@ -3722,12 +3724,20 @@ fun SteelMomentFrameAnalyzer(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SteelShopDrawingPreview(
-    sectionName: String,
+    sectionName: String?,
     memberLengthMm: Double,
     utilizationRatio: Double?, // null = unavailable
     isSafe: Boolean,
     modifier: Modifier = Modifier
 ) {
+    // The page wraps this sheet in the app's language, so the sheet speaks it: Arabic on an Arabic
+    // page, English elsewhere. The section name is the design's own Latin text; only the fallback for
+    // a missing section is translated.
+    val titleLabel = LocaleHelper.text("رسم ورشة العمل", "SHOP DRAWING")
+    val shownSection = sectionName ?: LocaleHelper.text("لم يُدخل مقطع", "no section entered")
+    val utilLabel = LocaleHelper.text("نسبة الاستخدام", "Utilization")
+    val utilValue = utilizationRatio?.let { "${(it * 100).toInt()}%" }
+        ?: LocaleHelper.text("غير متاحة", "unavailable")
     Column(modifier = modifier.fillMaxWidth()) {
         AppText(stringResource(R.string.steel_shop_drawing), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Body, color = MaterialTheme.colorScheme.primary)
         Spacer(modifier = Modifier.height(8.dp))
@@ -3755,7 +3765,7 @@ fun SteelShopDrawingPreview(
 
                 // Dimensions
                 drawLine(Color.Gray, Offset(cx - 100f, cy - 110f), Offset(cx + 100f, cy - 110f), 1f)
-                drawText(text = sectionName, offset = Offset(cx - 40f, cy - 115f), fontSize = 12f, color = Color.Gray)
+                drawText(text = shownSection, offset = Offset(cx - 40f, cy - 115f), fontSize = 12f, color = Color.Gray)
 
                 drawLine(Color.Gray, Offset(cx - 100f, cy + 100f), Offset(cx + 100f, cy + 100f), 1f)
                 drawText(text = "${memberLengthMm.toInt()} mm", offset = Offset(cx - 40f, cy + 105f), fontSize = 12f, color = Color.Gray)
@@ -3768,8 +3778,26 @@ fun SteelShopDrawingPreview(
 
                 // Title block
                 drawRoundRect(Color(0xFF0F172A), Offset(16f, h - 40f), Size(w - 32f, 24f), cornerRadius = CornerRadius(4f))
-                drawText(text = "SHOP DRAWING - $sectionName", offset = Offset(24f, h - 26f), fontSize = 11f, color = Color.White)
-                drawText(text = if (utilizationRatio != null) "Utilization: ${(utilizationRatio * 100).toInt()}%" else "Utilization: unavailable", offset = Offset(w - 120f, h - 26f), fontSize = 11f, color = if (utilizationRatio == null) Color.Gray else if (isSafe) Color(0xFF2E7D32) else Color.Red)
+                // The right column is placed from its own measured width, not from a fixed offset: the old
+                // w - 120 px put the end of "Utilization: unavailable" past the card edge, and the last
+                // glyphs were clipped. Right-aligned, the column keeps its margin whatever the string.
+                val utilText = "$utilLabel: $utilValue"
+                val utilW = textWidth(utilText, 11f)
+                drawText(
+                    text = utilText,
+                    offset = Offset(w - 24f, h - 26f),
+                    fontSize = 11f,
+                    color = if (utilizationRatio == null) Color.Gray else if (isSafe) Color(0xFF2E7D32) else Color.Red,
+                    alignRight = true
+                )
+                // What is left of the bar belongs to the title, so it is cut to that room instead of
+                // being drawn under the right column.
+                drawText(
+                    text = ellipsize("$titleLabel - $shownSection", w - 48f - utilW - 16f, 11f),
+                    offset = Offset(24f, h - 26f),
+                    fontSize = 11f,
+                    color = Color.White
+                )
             }
         }
 
@@ -3797,12 +3825,28 @@ fun SteelShopDrawingPreview(
     }
 }
 
+/** The width the same Paint draws [text] at, so a caller can align or cut before it draws. */
+private fun DrawScope.textWidth(text: String, fontSize: Float): Float {
+    val paint = android.graphics.Paint().apply { textSize = fontSize * density }
+    return paint.measureText(text)
+}
+
+/** [text] cut to [maxWidth] with an ellipsis: a title with no room is shortened, never drawn under its neighbour. */
+private fun DrawScope.ellipsize(text: String, maxWidth: Float, fontSize: Float): String {
+    if (textWidth(text, fontSize) <= maxWidth) return text
+    var cut = text
+    while (cut.isNotEmpty() && textWidth("$cut...", fontSize) > maxWidth) cut = cut.dropLast(1)
+    return "$cut..."
+}
+
 private fun DrawScope.drawText(
     text: String,
     offset: Offset,
     fontSize: Float = 12f,
     color: Color = Color.White,
-    fontWeight: FontWeight = FontWeight.Normal
+    fontWeight: FontWeight = FontWeight.Normal,
+    /** [offset].x is the text's right edge, not its left: a right column keeps its margin at any length. */
+    alignRight: Boolean = false
 ) {
     val paint = android.graphics.Paint().apply {
         textSize = fontSize * density
@@ -3812,5 +3856,6 @@ private fun DrawScope.drawText(
             isFakeBoldText = true
         }
     }
-    drawContext.canvas.nativeCanvas.drawText(text, offset.x, offset.y, paint)
+    val x = if (alignRight) offset.x - paint.measureText(text) else offset.x
+    drawContext.canvas.nativeCanvas.drawText(text, x, offset.y, paint)
 }
