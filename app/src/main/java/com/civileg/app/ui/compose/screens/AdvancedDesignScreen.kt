@@ -1963,6 +1963,15 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
     result?.waffleReview?.let { review ->
         item { StatusBanner(isSafe = false, incomplete = !review.hasFailure) }
         item { NotesCard(listOf(review.referenceLabel), review.notes) }
+        item {
+            ResultCard("\u2066Rib reinforcement / \u2067تسليح الأعصاب\u2069\u2069") {
+                // The row the page used to be missing. Its absence read as "the ribs need no steel"; the sentence is
+                // the review's own, so the page and the notes cannot say different things.
+                ResultRow("Rib steel", if (com.civileg.app.utils.LocaleHelper.isArabic())
+                    com.civileg.app.domain.calculations.base.SBCWaffleReview.RIB_NOT_DESIGNED_AR
+                else com.civileg.app.domain.calculations.base.SBCWaffleReview.RIB_NOT_DESIGNED_EN)
+            }
+        }
         item { ResultCard("SBC two-way joist geometry, removable forms") {
             review.geometryChecks.forEach { check ->
                 ResultRow(check.name + " (" + check.source + ")", "${fmt(check.actual)} / ${fmt(check.limit)} ${check.unit}: ${if (check.passed) "PASS" else "FAIL"}")

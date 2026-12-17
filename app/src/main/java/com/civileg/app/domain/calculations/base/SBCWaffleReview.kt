@@ -11,6 +11,26 @@ object SBCWaffleReview {
     const val SBC_LABEL = "SBC 304-CR-18"
     const val ACI_LABEL = "ACI 318-14 evaluated from SBC 304-CR-18 text"
 
+    /**
+     * What the advanced page does not produce for a waffle: the rib reinforcement.
+     *
+     * The page runs the geometry review and, when the optional moment/d/As group is supplied, a web-only section
+     * check. It does not compute a rib demand, because a two-way rib demand needs a panel analysis - the direct
+     * design method with the limitations of 8.10.2, or the equivalent frame method of 8.11 - and this page performs
+     * neither. The clause numbers are the printed SBC 304-CR-18 text's own, and the same text the ACI branch of this
+     * page is evaluated from.
+     *
+     * Stated rather than left out: a page with no rib-steel row reads as a page whose ribs need no steel.
+     */
+    const val RIB_NOT_DESIGNED_EN =
+        "Rib reinforcement: not designed on this page. A rib demand needs a two-way panel analysis - the direct design " +
+            "method within the limitations of SBC 304-CR-18 8.10.2, or the equivalent frame method of 8.11 - and this " +
+            "page runs neither, so no rib bar is selected, drawn or scheduled here."
+    const val RIB_NOT_DESIGNED_AR =
+        "تسليح الأعصاب: غير مصمم في هذه الصفحة. تحديد عزم العصب يحتاج تحليلاً للبلاطة في الاتجاهين - طريقة التصميم " +
+            "المباشر بحدود البند 8.10.2 من SBC 304-CR-18 أو طريقة الإطار المكافئ بالبند 8.11 - وهذه الصفحة لا تنفذ " +
+            "أياً منهما، فلا يُختار عصب حديد ولا يُرسم ولا يُجدول هنا."
+
     fun evaluate(slab: SlabType.Waffle, fcPrime: Double, fy: Double, aci: Boolean = false): WaffleCodeReview {
         InputGuard.positive("f'c (cylinder MPa)", fcPrime)
         InputGuard.positive("fy", fy)
@@ -143,7 +163,9 @@ object SBCWaffleReview {
             punchingShearCheck = null,
             reinforcementLayout = ReinforcementLayout(emptyBars, emptyBars, null, emptyList()),
             concreteVolume = 0.0, formworkArea = 0.0, inventoryAnalysis = null, postTensionCalculations = null,
-            warnings = listOf("${review.assessment}: full panel design, detailing, quantities and fabrication are not issued"),
+            // The rib statement leads, because it is the member this page is about: the geometry checks below it say
+            // the section is acceptable, not that its steel was designed.
+            warnings = listOf(RIB_NOT_DESIGNED_EN, "${review.assessment}: full panel design, detailing, quantities and fabrication are not issued"),
             codeNotes = review.notes + ribShear.second, waffleReview = review,
             // The result says on itself that it is not a complete assessment: panel analysis, shear, punching,
             // deflection, quantities and detailing are not produced on this path, so no consumer has to read a zero

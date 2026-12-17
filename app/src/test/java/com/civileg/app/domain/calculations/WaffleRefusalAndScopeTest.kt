@@ -1,10 +1,14 @@
 package com.civileg.app.domain.calculations
 
 import com.civileg.app.domain.calculations.aci.ACIWaffleSlabDesign
+import com.civileg.app.domain.calculations.base.SBCWaffleReview
 import com.civileg.app.domain.calculations.base.WaffleSlabDesign.SupportCase
 import com.civileg.app.domain.calculations.base.WaffleSlabDesign.WaffleSlabInput
 import com.civileg.app.domain.calculations.ecp.ECPWaffleSlabDesign
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.domain.entities.EdgeCondition
+import com.civileg.app.domain.entities.SlabSupportConditions
+import com.civileg.app.domain.entities.SlabType
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -40,5 +44,33 @@ class WaffleRefusalAndScopeTest {
         assertFalse(r.warnings.any { it.contains("NOT ASSESSED", ignoreCase = true) })
         assertFalse(r.verdict.contains("NOT ASSESSED", ignoreCase = true))
         assertFalse(r.verdict.contains("pass", ignoreCase = true))
+    }
+
+    @Test
+    fun `the advanced waffle result states that no rib reinforcement is designed, and names the analysis it needs`() {
+        // The advanced page used to render geometry checks and an optional section card and nothing about rib steel:
+        // a page with no rib row reads as a page whose ribs need none. The statement is the result's, so the page,
+        // the notes and any later surface print the same sentence.
+        val slab = SlabType.Waffle(
+            totalThickness = 400.0, ribWidth = 120.0, ribDepth = 325.0, ribSpacing = 600.0,
+            shortSpan = 6.0, longSpan = 6.0,
+            supportConditions = SlabSupportConditions(
+                EdgeCondition.SIMPLY_SUPPORTED, EdgeCondition.SIMPLY_SUPPORTED,
+                EdgeCondition.SIMPLY_SUPPORTED, EdgeCondition.SIMPLY_SUPPORTED
+            )
+        )
+        listOf(false, true).forEach { aci ->
+            val r = SBCWaffleReview.advanced(slab, 25.0, 360.0, aci)
+            val statement = r.warnings.firstOrNull { it.startsWith("Rib reinforcement: not designed") }
+            assertTrue("the rib statement must lead the warnings, aci=$aci: ${r.warnings}", statement != null)
+            // It names the two analysis methods the rib demand needs, by the printed clause numbers.
+            assertTrue(statement!!, statement.contains("8.10.2"))
+            assertTrue(statement, statement.contains("8.11"))
+            // And it is a statement, not a hedge word the app forbids.
+            assertFalse(statement.contains("NOT ASSESSED", ignoreCase = true))
+        }
+        // The Arabic twin says the same thing and carries the same two clause numbers.
+        assertTrue(SBCWaffleReview.RIB_NOT_DESIGNED_AR.contains("8.10.2"))
+        assertTrue(SBCWaffleReview.RIB_NOT_DESIGNED_AR.contains("8.11"))
     }
 }
