@@ -131,16 +131,33 @@ def cross_check(pdf_text, dxf_text):
 
     A callout the DXF prints only inside a sentence is not compared: it is prose, and the PDF is
     not obliged to repeat another file's prose.
+
+    The comparison is on the bar size, not on the (count, size) pair. A drawing states the total
+    number of bars for the member and a report may state the same steel as a count per metre: the
+    stair sheet draws "MAIN 31%%c12, SPACING 125 mm" and reports "Main reinforcement: 8 \u00D812 @
+    125 mm", which is the same bar at the same spacing counted two ways. Requiring the same count
+    reported that difference of units as a lost diameter sign, which is a claim the two files do
+    not support.
+
+    A callout the PDF prints in a shape this reader cannot parse is reported as unparsed, in the
+    PDF's own words, and not as a callout missing from the other file.
     """
     problems = []
     printed = dxf_callouts(dxf_text)
     in_pdf = []
+    unparsed = []
     for line in pdf_text.splitlines():
-        in_pdf.extend(callouts_in(line))
-    in_pdf_set = set(in_pdf)
+        found = callouts_in(line)
+        in_pdf.extend(found)
+        if "@" in line and not found:
+            unparsed.append(line.strip()[:110])
+    pdf_sizes = set(size for _, size in in_pdf)
     for count, size in sorted(set(printed)):
-        if (count, size) not in in_pdf_set:
-            problems.append("the DXF prints %s bars of diameter %s and the PDF has no such callout - the diameter sign was lost between the two files" % (count, size))
+        if size in pdf_sizes:
+            continue
+        problems.append("the DXF prints %s bars of diameter %s and the PDF prints no callout of that bar size - the diameter sign was lost between the two files" % (count, size))
+    for line in unparsed:
+        problems.append("the PDF prints text with '@' that this reader cannot parse as a callout, so it is reported as unparsed and not compared with the drawing: %r" % line)
     return problems, len(set(printed)), len(set(in_pdf))
 
 

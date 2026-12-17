@@ -80,3 +80,6 @@ jobs:
 
       - name: Run note-factor parity guard's own test
         run: python tools/guards/test_note_factor_parity_case.py
+
+      - name: Run the sheet-text readers' own test (a labelled callout parses, an unreadable one is unparsed)
+        run: python tools/ci/test_sheet_glyph_parsing_case.py

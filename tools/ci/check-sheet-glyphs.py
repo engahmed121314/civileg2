@@ -6,7 +6,12 @@ Two failures on 12 Dec were invisible to "no non-ASCII text": a bar callout that
 The first is ASCII once the sign is gone; the second is a missing character, not a present one. So the question this
 script asks is not what characters are on the sheet but whether each string still parses as the thing it claims.
 
-  callout    every text containing "@" is count, diameter, spacing: 32\u00D814 @ 250 mm   (DXF: 32%%c14 @ 250)
+  callout    every text containing "@" carries a count, diameter, spacing token: 32\u00D814 @ 250 mm
+             (DXF: 32%%c14 @ 250). The token is looked for inside the text, not as the whole of it: the
+             sheets print callouts as labelled sentences ("Main reinforcement: 8 \u00D812 @ 125 mm
+             (905 mm2/m);"), and requiring the whole line to be the token read every one of those as a
+             callout that had lost its shape. A text with "@" and no such token is reported as unparsed,
+             in the sheet's own words - never as a callout missing from the other file.
   present    a sheet that prints a diameter sign anywhere prints at least one callout
   parens     no "()" anywhere: an empty pair is a label that lost its item letter
   marker     no replacement marker ("?") inside a callout or a clause label
@@ -19,8 +24,8 @@ import re
 import subprocess
 import sys
 
-CALL_OUT_PDF = re.compile(r"^(\d{1,3})[\u00D8\u03A6\u03C6\u2300](\d{1,2})\s*@\s*(\d{1,3})(\s*mm)?$")
-CALL_OUT_DXF = re.compile(r"^(\d{1,3})%%[cC](\d{1,2})\s*@\s*(\d{1,3})(\s*mm)?$")
+CALL_OUT_PDF = re.compile(r"(?<![\d.])(\d{1,3})\s*[\u00D8\u03A6\u03C6\u2300]\s*(\d{1,2})\s*@\s*(\d{1,3})(?![\d])")
+CALL_OUT_DXF = re.compile(r"(?<![\d.])(\d{1,3})\s*%%[cC]\s*(\d{1,2})\s*@\s*(\d{1,3})(?![\d])")
 BAR_DIAMETERS = {6, 8, 10, 12, 14, 16, 18, 20, 22, 25, 28, 32, 36, 40}
 CLAUSE = re.compile(r"^\d+(?:-\d+)+$")
 
@@ -67,18 +72,20 @@ def check(label, texts, callout, forbid_escapes):
         if "%%" in body or "\\U+" in body:
             signs += 1
         if "@" in body:
-            match = callout.match(body)
-            if not match:
-                problems.append("%s: a callout that does not parse as count, diameter, spacing: %r" % (label, body))
+            matches = list(callout.finditer(body))
+            if not matches:
+                problems.append("%s: a text with '@' that carries no count, diameter, spacing token, so it was "
+                                "read as unparsed and not as a callout: %r" % (label, body))
                 continue
-            count, diameter, spacing = int(match.group(1)), int(match.group(2)), int(match.group(3))
-            callouts += 1
-            if count < 1 or count > 200:
-                problems.append("%s: callout count %d is outside 1..200: %r" % (label, count, body))
-            if diameter not in BAR_DIAMETERS:
-                problems.append("%s: callout diameter %d is not a bar the app offers: %r" % (label, diameter, body))
-            if spacing < 25 or spacing > 600:
-                problems.append("%s: callout spacing %d is outside 25..600 mm: %r" % (label, spacing, body))
+            for match in matches:
+                count, diameter, spacing = int(match.group(1)), int(match.group(2)), int(match.group(3))
+                callouts += 1
+                if count < 1 or count > 200:
+                    problems.append("%s: callout count %d is outside 1..200: %r" % (label, count, body))
+                if diameter not in BAR_DIAMETERS:
+                    problems.append("%s: callout diameter %d is not a bar the app offers: %r" % (label, diameter, body))
+                if spacing < 25 or spacing > 600:
+                    problems.append("%s: callout spacing %d is outside 25..600 mm: %r" % (label, spacing, body))
         if "\u00D8" in body or "%%c" in body or "%%C" in body:
             signs += 1
         if "()" in body:
