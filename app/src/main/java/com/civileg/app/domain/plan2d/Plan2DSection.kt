@@ -81,7 +81,10 @@ class Plan2DSection(private val engine: CalculatorEngine) {
         val name: String,
         val value: Double? = null,
         val limit: Double? = null,
-        val unit: String = ""
+        val unit: String = "",
+        /** The engine's own reason when the check produced no number to compare, in both languages. */
+        val noteAr: String? = null,
+        val noteEn: String? = null
     )
 
     sealed interface Verdict {
@@ -511,8 +514,15 @@ class Plan2DSection(private val engine: CalculatorEngine) {
                                     // The serviceability and acceptance answers are not rows of safetyChecks, and a
                                     // verdict that failed on one of them has to name it.
                                     (beam.crackWidthCheck?.takeIf { !it.isSafe }?.let {
-                                        listOf(FailingCheck("Crack width", it.calculatedWidth, it.allowableWidth, "mm"))
-                                    } ?: emptyList()) +
+                                        FailingCheck(
+                                            "Crack width",
+                                            it.calculatedWidth,
+                                            it.allowableWidth,
+                                            "mm",
+                                            noteAr = it.notComputed?.labelAr,
+                                            noteEn = it.notComputed?.labelEn
+                                        )
+                                    }?.let { listOf(it) } ?: emptyList()) +
                                     (beam.deflectionCheck?.takeIf { !it.isSafe }?.let {
                                         listOf(FailingCheck("Deflection", it.ratioActual, it.ratioLimit, ""))
                                     } ?: emptyList()) +

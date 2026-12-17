@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
 import com.civileg.app.domain.calculations.beam.BeamNoteArabic
+import com.civileg.app.utils.LocaleHelper
 import com.civileg.app.domain.plan2d.Plan2DSection
 import com.civileg.app.domain.plan2d.SectionSettings
 import java.util.Locale
@@ -609,8 +610,16 @@ private fun numeric(value: String): String = "\u2066" + value + "\u2069"
  * its limit. The name is translated only where the app already translates it, and the numbers are isolated so a Latin
  * pair inside an Arabic sentence keeps the order it was written in.
  */
+@Composable
 private fun failingCheckText(kind: Plan2DSection.Kind, check: Plan2DSection.FailingCheck): String {
-    val name = if (kind == Plan2DSection.Kind.BEAM) BeamNoteArabic.checkName(check.name) else check.name
+    // The engine's own check names are translated where the app already translates them; the three names this page
+    // adds for the answers that are not rows of the result's check list are the page's own, so they are resources.
+    val name = when (check.name) {
+        "Crack width" -> stringResource(R.string.plan2d_section_check_crack_width)
+        "Deflection" -> stringResource(R.string.plan2d_section_check_deflection)
+        "Code acceptance" -> stringResource(R.string.plan2d_section_check_code_acceptance)
+        else -> if (kind == Plan2DSection.Kind.BEAM) BeamNoteArabic.checkName(check.name) else check.name
+    }
     val value = check.value
     val limit = check.limit
     val numbers = when {
@@ -618,7 +627,14 @@ private fun failingCheckText(kind: Plan2DSection.Kind, check: Plan2DSection.Fail
         value != null -> numeric("${format(value, 2)} ${check.unit}".trim())
         else -> ""
     }
-    return if (numbers.isEmpty()) name else name + "  " + numbers
+    // A check that produced no number still has the engine's own reason, and a name alone would be the same blank
+    // verdict in a smaller font.
+    val note = if (LocaleHelper.isArabic()) check.noteAr ?: check.noteEn else check.noteEn ?: check.noteAr
+    return when {
+        numbers.isNotEmpty() -> name + "  " + numbers
+        note != null -> name + ": " + note
+        else -> name
+    }
 }
 
 @Composable

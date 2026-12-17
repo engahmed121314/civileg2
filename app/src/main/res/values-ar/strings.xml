@@ -3263,6 +3263,9 @@
     <string name="plan2d_section_safety">الأمان</string>
     <string name="plan2d_section_safe">آمن: كل فحص في نتيجة التصميم نجح</string>
     <string name="plan2d_section_not_safe">غير آمن: نتيجة التصميم لم تجتز أحد الفحوص</string>
+    <string name="plan2d_section_check_crack_width">عرض الشروخ</string>
+    <string name="plan2d_section_check_deflection">الترخيم</string>
+    <string name="plan2d_section_check_code_acceptance">اعتماد الكود</string>
     <string name="plan2d_section_not_designed">لم يُصمم</string>
     <string name="plan2d_section_gap_no_storey_depth">هذا الدور بلا عمق إنشائي في المخطط، فلا يوجد ارتفاع صافٍ للتصميم عليه. اكتبه في المخطط.</string>
     <string name="plan2d_section_gap_no_materials">لا يوجد نوع عمود في المخطط بعد، فلا توجد مقاومة ولا حمل للتصميم بهما.</string>

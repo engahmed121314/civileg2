@@ -3263,6 +3263,9 @@
     <string name="plan2d_section_safety">Safety</string>
     <string name="plan2d_section_safe">Safe: every check in the design result passed</string>
     <string name="plan2d_section_not_safe">Not safe: the design result failed a check</string>
+    <string name="plan2d_section_check_crack_width">Crack width</string>
+    <string name="plan2d_section_check_deflection">Deflection</string>
+    <string name="plan2d_section_check_code_acceptance">Code acceptance</string>
     <string name="plan2d_section_not_designed">Not designed</string>
     <string name="plan2d_section_gap_no_storey_depth">This storey has no structural depth on the plan, so there is no clear height to design at. Enter it on the plan.</string>
     <string name="plan2d_section_gap_no_materials">The plan has no column type yet, so there is no strength and no load to design with.</string>
