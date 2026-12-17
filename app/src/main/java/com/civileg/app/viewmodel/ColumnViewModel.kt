@@ -856,6 +856,9 @@ class ColumnViewModel @Inject constructor(
                     bbsEntries = emptyList(),
                     boqRows = BoqEstimator.columnRows(res, h, "C1"),
                     drawingBitmap = drawingBitmap,
+                    // The same sheet the page's DXF button writes, from the same builder; null when the builder refuses
+                    // a member it will not draw, and ExportManager's log line then records that the DXF was not written.
+                    drawing = buildDxfDrawing(context),
                     outputPath = file.absolutePath
                 ).pdfFile
 
