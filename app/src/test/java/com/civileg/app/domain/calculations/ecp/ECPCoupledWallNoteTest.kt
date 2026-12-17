@@ -5,14 +5,18 @@ import com.civileg.app.domain.WallType
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** A coupled wall is designed as a wall, and the page says the coupling beam is not designed here. */
+/** A coupled wall is designed as a wall, and the page says what it does and does not do about the coupling beam. */
 class ECPCoupledWallNoteTest {
     private val engine = ECPShearWall()
 
     @Test
     fun thePageSaysTheCouplingBeamIsNotDesignedHere() {
         val r = engine.designWall(ShearWallInput(wallType = WallType.COUPLED))
-        assertTrue(r.codeNotes.any { it.startsWith("Coupling beam: not designed on this page") })
+        val note = r.codeNotes.firstOrNull { it.startsWith("Coupling beam:") }
+        assertTrue("a coupled wall must carry the coupling-beam note: ${r.codeNotes}", note != null)
+        assertTrue("the wall is designed here: $note", note!!.contains("the wall is designed on this page"))
+        assertTrue("and the beam is not sized here: $note", note.contains("not sized here"))
+        assertTrue("and what is checked is named: $note", note.contains("6-8-3-7") && note.contains("6-66"))
     }
 
     @Test
