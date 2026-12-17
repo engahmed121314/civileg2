@@ -60,10 +60,12 @@ object EcpTankBondLength {
         developmentLengthMm: Double,
         asProvided: Double,
         asRequired: Double,
-        splicedFraction: Double
+        splicedFraction: Double,
+        centreSpacingMm: Double? = null
     ): Double = RcDevelopmentLength.ecpTensionLap(
         ld = developmentLengthMm,
         asProvidedOverRequired = if (asRequired > 0.0) asProvided / asRequired else null,
-        fractionLapped = splicedFraction
+        fractionLapped = splicedFraction,
+        centreSpacingMm = centreSpacingMm
     )
 }

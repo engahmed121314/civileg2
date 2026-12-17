@@ -72,11 +72,18 @@ class EcpTankBondLengthTest {
     }
 
     @Test
-    fun aHalfSpliceOnDoubleSteelTakesPlainLd() {
-        // clause 4-2-5-4-1 (ب): 1200 >= 2 x 589 and 50 percent spliced, so the lap is Ld itself
-        assertEquals(612.49, EcpTankBondLength.lapLengthMm(612.49, 1200.0, 589.0, 0.5), 0.5)
-        // the same steel with 60 percent spliced falls back to 1.3 Ld
-        assertEquals(796.24, EcpTankBondLength.lapLengthMm(612.49, 1200.0, 589.0, 0.6), 0.5)
+    fun aHalfSpliceOnDoubleSteelTakesPlainLdOnlyWhenTheSpacingConditionIsShown() {
+        // clause 4-2-5-4-1 (ب): 1200 >= 2 x 589, 50 percent spliced, and the centre spacing at 1.3 Ld = 796.24 mm or
+        // more. All three together are item (b), and the lap is Ld itself.
+        assertEquals(612.49, EcpTankBondLength.lapLengthMm(612.49, 1200.0, 589.0, 0.5, centreSpacingMm = 800.0), 0.5)
+        // the same steel with the bars closer than 1.3 Ld is not item (b) however lightly stressed the section is:
+        // item (c)'s length, 1.3 Ld
+        assertEquals(796.24, EcpTankBondLength.lapLengthMm(612.49, 1200.0, 589.0, 0.5, centreSpacingMm = 700.0), 0.5)
+        // and with no spacing stated at all the condition is not established, which is not the same as met
+        assertEquals(796.24, EcpTankBondLength.lapLengthMm(612.49, 1200.0, 589.0, 0.5), 0.5)
+        // 60 percent spliced fails item (c)'s fraction, but item (b) carries only the spacing condition, so a splice
+        // that qualifies under (b) takes Ld whatever fraction of the section it is: 612.49, not 1.3 Ld
+        assertEquals(612.49, EcpTankBondLength.lapLengthMm(612.49, 1200.0, 589.0, 0.6, centreSpacingMm = 800.0), 0.5)
     }
 
     @Test
