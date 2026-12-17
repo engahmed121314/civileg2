@@ -1314,11 +1314,17 @@ object ElementDxfDrawings {
         val avail1 = (widthMm - colW) / 2.0 - coverMm
         val avail2 = (lengthMm - colD) / 2.0 - coverMm
         if (code == "ECP") {
-            // ECP 203-2025 Eq 4-9: mu_min = 0.225*sqrt(fcu)/fy, >= 1.1/fy, >= 0.15% (fcu <= 30).
-            val muMin = maxOf(0.225 * kotlin.math.sqrt(fcuMpa) / fyMpa, 1.1 / fyMpa, 0.0015)
-            val dEst = thicknessMm - coverMm - barDiaMm / 2.0
-            val reqM = muMin * 1000.0 * dEst
-            anchorNotes += "Bottom mesh minimum steel (ECP 203-2025 Eq 4-9): provided ${fmt(perM)} mm2/m against ${fmt(reqM)} mm2/m: " + if (perM >= reqM) "OK" else "BELOW MINIMUM"
+            // ECP 203-2025 Eq 4-9: mu_min = 0.225*sqrt(fcu)/fy, >= 1.1/fy, >= 0.15% (fcu <= 30). The strengths are the
+            // design's own: with none on the sheet the check does not run, because a required area computed on a
+            // strength nobody entered is a number the reader cannot tell from a designed one.
+            when (val minSteel = com.civileg.app.domain.calculations.base.FootingMeshMinSteel.ecp(
+                fcuMpa = fcuMpa, fyMpa = fyMpa, effectiveDepthMm = thicknessMm - coverMm - barDiaMm / 2.0
+            )) {
+                is com.civileg.app.domain.calculations.base.FootingMeshMinSteel.Result.Evaluated ->
+                    anchorNotes += "Bottom mesh minimum steel (ECP 203-2025 Eq 4-9): provided ${fmt(perM)} mm2/m against ${fmt(minSteel.requiredMm2PerM)} mm2/m: " + if (perM >= minSteel.requiredMm2PerM) "OK" else "BELOW MINIMUM"
+                is com.civileg.app.domain.calculations.base.FootingMeshMinSteel.Result.NotEvaluated ->
+                    anchorNotes += "Bottom mesh minimum steel (ECP 203-2025 Eq 4-9): NOT EVALUATED - this sheet has no ${minSteel.missing}, so no required area is printed"
+            }
             anchorNotes += "Mesh bar fit in one layer: clear spacing ${fmt(clear)} mm against the minimum 25 mm (ECP practice, the design reference): " + if (clear >= 25.0) "OK" else "DOES NOT FIT"
             if (haveMat && colW > 0.0) {
                 // ECP 203-2025 Table 4-9: development length in bar diameters, tension.
@@ -1334,8 +1340,14 @@ object ElementDxfDrawings {
                 anchorNotes += "Anchorage of mark 2 from the column face: required ld ${fmt(ldv)} mm = ${ldFactor.toInt()} db (ECP 203-2025 Table 4-9, deformed bars, no hook credit), available ${fmt(avail2)} mm: " + if (avail2 >= ldv) "OK" else "NOT SATISFIED"
             }
         } else {
-            val reqM = Detailing.minRatio(if (fyMpa > 0.0) fyMpa else 420.0) * 1000.0 * thicknessMm
-            anchorNotes += "Bottom mesh minimum steel (SBC 304-CR-2018 Table 8.6.1.1, applied to two-way isolated footings by 13.3.3.1): provided ${fmt(perM)} mm2/m against ${fmt(reqM)} mm2/m: " + if (perM >= reqM) "OK" else "BELOW MINIMUM"
+            when (val minSteel = com.civileg.app.domain.calculations.base.FootingMeshMinSteel.sbc(
+                fyMpa = fyMpa, thicknessMm = thicknessMm
+            )) {
+                is com.civileg.app.domain.calculations.base.FootingMeshMinSteel.Result.Evaluated ->
+                    anchorNotes += "Bottom mesh minimum steel (SBC 304-CR-2018 Table 8.6.1.1, applied to two-way isolated footings by 13.3.3.1): provided ${fmt(perM)} mm2/m against ${fmt(minSteel.requiredMm2PerM)} mm2/m: " + if (perM >= minSteel.requiredMm2PerM) "OK" else "BELOW MINIMUM"
+                is com.civileg.app.domain.calculations.base.FootingMeshMinSteel.Result.NotEvaluated ->
+                    anchorNotes += "Bottom mesh minimum steel (SBC 304-CR-2018 Table 8.6.1.1, applied to two-way isolated footings by 13.3.3.1): NOT EVALUATED - this sheet has no ${minSteel.missing}, so no required area is printed"
+            }
             val minClear = com.civileg.app.domain.calculations.beam.BeamBarLayout.clearSpacing(com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.SBC_ACI, barDiaMm.toInt())
             anchorNotes += "Mesh bar fit in one layer: clear spacing ${fmt(clear)} mm against the minimum max(25, db, 4/3 agg) = ${fmt(minClear)} mm (SBC 304-CR-2018 25.2.1 mm aggregate assumed): " + if (clear >= minClear) "OK" else "DOES NOT FIT"
             if (haveMat && colW > 0.0) {
