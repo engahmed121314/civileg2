@@ -1321,9 +1321,9 @@ object ElementDxfDrawings {
                 fcuMpa = fcuMpa, fyMpa = fyMpa, effectiveDepthMm = thicknessMm - coverMm - barDiaMm / 2.0
             )) {
                 is com.civileg.app.domain.calculations.base.FootingMeshMinSteel.Result.Evaluated ->
-                    anchorNotes += "Bottom mesh minimum steel (ECP 203-2025 Eq 4-9): provided ${fmt(perM)} mm2/m against ${fmt(minSteel.requiredMm2PerM)} mm2/m: " + if (perM >= minSteel.requiredMm2PerM) "OK" else "BELOW MINIMUM"
+                    anchorNotes += "Bottom mesh minimum steel (ECP Eq 4-9): provided ${fmt(perM)} mm2/m against ${fmt(minSteel.requiredMm2PerM)} mm2/m: " + if (perM >= minSteel.requiredMm2PerM) "OK" else "BELOW MINIMUM"
                 is com.civileg.app.domain.calculations.base.FootingMeshMinSteel.Result.NotEvaluated ->
-                    anchorNotes += "Bottom mesh minimum steel (ECP 203-2025 Eq 4-9): NOT EVALUATED - this sheet has no ${minSteel.missing}, so no required area is printed"
+                    anchorNotes += "Bottom mesh minimum steel (ECP Eq 4-9): NOT EVALUATED - this sheet has no ${minSteel.missing}, so no required area is printed"
             }
             anchorNotes += "Mesh bar fit in one layer: clear spacing ${fmt(clear)} mm against the minimum 25 mm (ECP practice, the design reference): " + if (clear >= 25.0) "OK" else "DOES NOT FIT"
             if (haveMat && colW > 0.0) {
@@ -1344,9 +1344,9 @@ object ElementDxfDrawings {
                 fyMpa = fyMpa, thicknessMm = thicknessMm
             )) {
                 is com.civileg.app.domain.calculations.base.FootingMeshMinSteel.Result.Evaluated ->
-                    anchorNotes += "Bottom mesh minimum steel (SBC 304-CR-2018 Table 8.6.1.1, applied to two-way isolated footings by 13.3.3.1): provided ${fmt(perM)} mm2/m against ${fmt(minSteel.requiredMm2PerM)} mm2/m: " + if (perM >= minSteel.requiredMm2PerM) "OK" else "BELOW MINIMUM"
+                    anchorNotes += "Bottom mesh minimum steel (SBC Table 8.6.1.1, applied to two-way isolated footings by 13.3.3.1): provided ${fmt(perM)} mm2/m against ${fmt(minSteel.requiredMm2PerM)} mm2/m: " + if (perM >= minSteel.requiredMm2PerM) "OK" else "BELOW MINIMUM"
                 is com.civileg.app.domain.calculations.base.FootingMeshMinSteel.Result.NotEvaluated ->
-                    anchorNotes += "Bottom mesh minimum steel (SBC 304-CR-2018 Table 8.6.1.1, applied to two-way isolated footings by 13.3.3.1): NOT EVALUATED - this sheet has no ${minSteel.missing}, so no required area is printed"
+                    anchorNotes += "Bottom mesh minimum steel (SBC Table 8.6.1.1, applied to two-way isolated footings by 13.3.3.1): NOT EVALUATED - this sheet has no ${minSteel.missing}, so no required area is printed"
             }
             val minClear = com.civileg.app.domain.calculations.beam.BeamBarLayout.clearSpacing(com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.SBC_ACI, barDiaMm.toInt())
             anchorNotes += "Mesh bar fit in one layer: clear spacing ${fmt(clear)} mm against the minimum max(25, db, 4/3 agg) = ${fmt(minClear)} mm (SBC 304-CR-2018 25.2.1 mm aggregate assumed): " + if (clear >= minClear) "OK" else "DOES NOT FIT"
