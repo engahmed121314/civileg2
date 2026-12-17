@@ -2133,6 +2133,9 @@ class PageArtifactTest {
             calloutsNoneWhy = "its result rows carry no bar string, and the rib bars reach the report only through " +
                 "the BBS table, whose diameter and count are separate cells",
             pickLabel = "Support condition (deflection check)", pickOption = "Simply supported",
+            // The page exports the DXF from an ordinary button beside its PDF one, and that button carries a tag rather
+            // than the shared drawing icon's content description.
+            dxfTag = "hordi_slab_export_dxf",
             changeFrom = "the page default support condition", changeTo = "Simply supported"
         )
         // The pile page: its numbers are PileInputFields labelled from string resources, its selectors are read-only

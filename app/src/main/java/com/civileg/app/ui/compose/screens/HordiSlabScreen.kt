@@ -616,6 +616,20 @@ fun HordiSlabScreen(
                                 fontSize = 13.sp,
                                 icon = Icons.Default.PictureAsPdf
                             )
+                            // The viewmodel has built this slab as a DXF since it was written (exportToDxf at :280) and
+                            // nothing on the page called it. The page draws no sheet of its own - the card above states the
+                            // drawing in rows - so the DXF is the only place those numbers leave the page as text.
+                            AppButton(
+                                label = stringResource(R.string.drawing_dxf_label),
+                                onClick = { viewModel.exportToDxf(context) { } },
+                                testTag = "hordi_slab_export_dxf",
+                                modifier = Modifier.weight(1f),
+                                enabled = !isExporting,
+                                style = AppButtonStyle.Outline,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp,
+                                icon = Icons.Default.Architecture
+                            )
                             AppButton(
                                 label = stringResource(R.string.hordi_btn_save),
                                 onClick = { /* save */ },

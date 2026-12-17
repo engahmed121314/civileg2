@@ -422,6 +422,9 @@ class HordiSlabViewModel @Inject constructor(
                         params.ribWidth, params.ribSpacing, mainBodiesWeightKg, partialPanelBottom?.schedule?.totalWeightKg
                     ),
                     drawingBitmap = drawingBitmap,
+                    // The same sheet the DXF control exports, from the same builder; null when there is no design,
+                    // and ExportManager's log line records that no DXF was written.
+                    drawing = buildDxfDrawing(),
                     outputPath = file.absolutePath,
                     // No methodology section rather than a canned one: SlabDesignResult carries no calculation steps.
                     defaultCalculationSteps = false,
