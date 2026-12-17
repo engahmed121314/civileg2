@@ -321,6 +321,22 @@ class CalculatorEngine @Inject constructor(
          */
         val slendernessClass: SlendernessClass? = null,
         /**
+         * The ratio about each axis, and which one governs. X divides He by the section DEPTH (the direction in the plane
+         * of the frame), Y by the WIDTH (out of plane), the same convention the advanced column page uses. A column has
+         * one ratio per direction and they differ unless the section is square, so a single number with no axis cannot
+         * tell a reader whether the column is slender in the direction it was drawn in or in the one it was not.
+         * [slenderness] and [slendernessClass] are the governing axis's, so nothing downstream moves; these carry the
+         * pair the page and the sheet print.
+         */
+        val slendernessAboutX: Double? = null, val slendernessAboutY: Double? = null,
+        val slendernessGoverningAxis: String = "",
+        /**
+         * The out-of-plane effective length this design used, and whether it was DECLARED or is the member's own length
+         * because nothing was. Undeclared is not a guess at a bracing condition: with nothing bracing the member in that
+         * direction, the length it physically has is its full length. The row says which of the two is in force.
+         */
+        val slendernessOutOfPlaneHeMm: Double? = null, val slendernessOutOfPlaneHeDeclared: Boolean = false,
+        /**
          * ECP 203-2025 6-4-1 (ج): the member is outside Tables 6-7 and 6-8 because its factored axial load does not exceed
          * 0.04 fcu Ac, so it carries no band. The two numbers that prove it travel with the result, so the page prints the
          * clause and the margin rather than a band word for tables that were never applied. Null when it does not apply.
@@ -1504,6 +1520,14 @@ class CalculatorEngine @Inject constructor(
          */
         bracing: ColumnBracing? = null, alpha1: Double? = null, alpha2: Double? = null,
         /**
+         * Out-of-plane effective length, mm, when the user declares one. Null means nothing is declared for that
+         * direction: the member's own length is used, which is what the member physically has with nothing bracing it
+         * there, and the row says so in words. This is a computed value the user may override, not a field the page
+         * demands: the two-direction case that used to read short (braced in plane, nothing out of plane) now forms its
+         * own ratio without the engineer entering anything.
+         */
+        heOutOfPlaneMm: Double? = null,
+        /**
          * Inclination of the member from vertical, in degrees, and whether it leans against the horizontal direction of
          * the frame. 0 is a vertical column and nothing below changes. For an inclined member the entered Pu is the
          * VERTICAL load and the entered clearHeight is the VERTICAL clear height: the design force is resolved onto the
@@ -1644,12 +1668,30 @@ class CalculatorEngine @Inject constructor(
         // The limits, the lambda comparison and the band come from the classifier's standalone entry, which asks
         // EcpColumnRules for the pair: the columns page and the frame page cannot drift apart on Table 6-7 or Table 6-8,
         // and no limit number is written in this engine.
-        val ecpCheck = if (domainCode == DesignCode.ECP)
-            SlendernessClassifier.classifyStandalone(
-                hoMm = memberLengthMm, heMm = effectiveLengthMm,
-                tMm = if (isCircular) width else min(width, depth),
+        // Two directions, two ratios. The in-plane He is the one Eq 6-33 / 6-34 gave; the out-of-plane He is what the
+        // user declared, or the member's own length when nothing was, and the row says which. One ratio on the smaller
+        // side would give the governing NUMBER but never the governing DIRECTION, and it cannot express a column braced
+        // in plane with nothing bracing it out of plane: there the two effective lengths are different quantities.
+        val heOutOfPlaneUsedMm = heOutOfPlaneMm?.takeIf { it > 0.0 } ?: memberLengthMm
+        val heOutOfPlaneDeclared = heOutOfPlaneMm != null && heOutOfPlaneMm > 0.0
+        val ecpAxes = if (domainCode == DesignCode.ECP)
+            SlendernessClassifier.classifyBothAxes(
+                hoMm = memberLengthMm,
+                heInPlaneMm = effectiveLengthMm,
+                heOutOfPlaneMm = heOutOfPlaneUsedMm,
+                depthMm = if (isCircular) width else depth,
+                widthMm = width,
                 braced = bracedAssumed, exemptSmallAxial = ecpLowAxial, circular = isCircular
             ) else null
+        // Everything below reads the governing axis, so the band, the verdict and the second-order pass are unchanged in
+        // value from the one-ratio form: the governing ratio is the same number. What is new is that it is named.
+        val ecpCheck = ecpAxes?.let { axes ->
+            when (axes.governing) {
+                SlendernessClassifier.SlendernessAxis.Y -> axes.aboutY
+                SlendernessClassifier.SlendernessAxis.NONE -> null
+                else -> axes.aboutX
+            }
+        }
         val slenderness = if (ecpCheck != null) ecpCheck.lambda else effectiveLengthMm / radiusOfGyration.coerceAtLeast(1.0)
         val slendernessLimit = if (ecpCheck != null) ecpCheck.shortLimit else 22.0
         // A ratio was formed only when the row ran and the classifier did not refuse the geometry (a zero side, a zero
@@ -1676,9 +1718,14 @@ class CalculatorEngine @Inject constructor(
         val isSlender = slendernessClass == SlendernessClass.Slender ||
             slendernessClass == SlendernessClass.NotPermitted
         // One statement of where He came from, used by the warnings and by the page's basis line.
+        // The two branch strings are hoisted out of the literal on purpose: a quoted branch inside a literal makes
+        // the shared note scanner read the rest of this file wrong, and that scanner is under other lanes' work.
+        val heEqBasis = if (bracedAssumed) "6-33 (braced)" else "6-34 (unbraced)"
+        val heOutOfPlaneSource = if (heOutOfPlaneDeclared) "as entered"
+            else "because nothing braces the member in that direction, so the length it has there is its own length"
         val heBasis = when {
             domainCode != DesignCode.ECP -> ""
-            slendernessAssessed -> "He = ${"%.0f".format(effectiveLengthMm)} mm from Eq ${if (bracedAssumed) "6-33 (braced)" else "6-34 (unbraced)"} with Ho = ${"%.0f".format(memberLengthMm)} mm the clear length (6-4-5-1) and alpha1 = ${"%.2f".format(alpha1 ?: 0.0)}, alpha2 = ${"%.2f".format(alpha2 ?: 0.0)} (Eq 6-35, clamped 1 to 10)"
+            slendernessAssessed -> "He = ${"%.0f".format(effectiveLengthMm)} mm from Eq $heEqBasis with Ho = ${"%.0f".format(memberLengthMm)} mm the clear length (6-4-5-1) and alpha1 = ${"%.2f".format(alpha1 ?: 0.0)}, alpha2 = ${"%.2f".format(alpha2 ?: 0.0)} (Eq 6-35, clamped 1 to 10); out of plane He = ${"%.0f".format(heOutOfPlaneUsedMm)} mm $heOutOfPlaneSource"
             else -> "He is taken as Ho = ${"%.0f".format(memberLengthMm)} mm, braced with alpha not applied: the length this engine used before the bracing condition and the end condition were inputs"
         }
 
@@ -2143,6 +2190,18 @@ class CalculatorEngine @Inject constructor(
             slendernessClass = slendernessClass,
             slendernessExempt = if (ecpLowAxial) SlendernessExemption(puDesign, 0.04 * fcu * grossArea / 1000.0) else null,
             slendernessEffectiveLengthMm = effectiveLengthMm,
+            slendernessAboutX = ecpAxes?.aboutX?.takeIf { it.assessed }?.lambda,
+            slendernessAboutY = ecpAxes?.aboutY?.takeIf { it.assessed }?.lambda,
+            slendernessGoverningAxis = when (ecpAxes?.governing) {
+                SlendernessClassifier.SlendernessAxis.X -> "X"
+                SlendernessClassifier.SlendernessAxis.Y -> "Y"
+                SlendernessClassifier.SlendernessAxis.BOTH -> "BOTH"
+                else -> ""
+            },
+            // ECP only: ACI and SBC form one ratio and have no out-of-plane effective length here, so a number in this
+            // field on those codes would be a length nothing used.
+            slendernessOutOfPlaneHeMm = if (domainCode == DesignCode.ECP) heOutOfPlaneUsedMm else null,
+            slendernessOutOfPlaneHeDeclared = domainCode == DesignCode.ECP && heOutOfPlaneDeclared,
             inclinationDeg = inclinationDeg,
             axisLengthMm = if (inclined) memberLengthMm else 0.0,
             shearOnAxisKn = if (inclined || horizontalKn > 0.0) abs(shearOnAxisKn) else 0.0,

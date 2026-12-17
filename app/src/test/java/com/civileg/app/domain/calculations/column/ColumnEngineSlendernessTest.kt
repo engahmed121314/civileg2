@@ -75,12 +75,26 @@ class ColumnEngineSlendernessTest {
         assertTrue(ceilingRow(r)!!.isSafe)
     }
 
-    /** The rectangular section takes 15 and 30, not the circular pair: 400x600 at He = 6400 gives lambda_t = 16. */
+    /**
+     * The rectangular section takes 15 and 30, not the circular pair.
+     *
+     * Two ratios are formed. In plane, Eq 6-33 gives He = 0.8 Ho = 6400 mm on the 600 mm depth: 10.67. Out of plane
+     * nothing is declared, so He there is the member's own 8000 mm on the 400 mm width: 20.0. The larger governs, and
+     * this row reports the governing one, so the number is 20.0 and not the in-plane 10.67.
+     */
     @Test
     fun rectangularBracedTakesTheRectangularPair() {
         val r = design(width = 400.0, depth = 600.0, clearHeight = 8000.0, isCircular = false)
         assertEquals(6400.0, r.slendernessEffectiveLengthMm, 1e-6)
-        assertEquals(16.0, r.slenderness!!, 1e-9)
+        // Ruled 17 Dec: an undeclared out-of-plane direction uses the full member length, and a longer effective length
+        // errs conservative. 8000/400 = 20.0 out of plane therefore governs over 6400/600 = 10.67 in plane. This
+        // assertion used to read 16.0, which was the single ratio on the smaller side before the two-axis pair.
+        assertEquals(
+            "out of plane governs: He 8000 mm on the 400 mm width gives 20.0, against the in-plane He 6400 mm on the " +
+                "600 mm depth giving 10.67. An undeclared out-of-plane effective length is the full member length " +
+                "(17 Dec ruling), which is conservative.",
+            20.0, r.slenderness!!, 1e-9
+        )
         assertEquals(SlendernessClass.Slender, r.slendernessClass)
         assertEquals(15.0, slendernessRow(r)!!.limit, 0.0)
         assertEquals(30.0, ceilingRow(r)!!.limit, 0.0)
