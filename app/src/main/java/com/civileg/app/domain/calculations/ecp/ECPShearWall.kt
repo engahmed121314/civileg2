@@ -89,7 +89,7 @@ class ECPShearWall : ShearWallDesign {
         // A coupled wall is designed here as a wall. The beam that couples it is not designed on this page, and saying so
         // is the difference between a page that did less and a page that pretends it did not.
         if (input.wallType == WallType.COUPLED) {
-            codeNotes.add("Coupling beam: not designed on this page (the wall itself is designed; the beam between the walls is not part of this page's output).")
+            codeNotes.add("Coupling beam: the wall is designed on this page; the beam between the walls is not sized here, but its 6-8-3-7 band, the Eq 6-66 stress and the entered demand against that capacity are checked.")
         }
         codeNotes.add("γc = $GAMMA_C, γs = $GAMMA_S")
 
