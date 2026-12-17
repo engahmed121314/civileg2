@@ -236,8 +236,9 @@ object ShearWallNoteArabic {
         },
         rule("""^Wall shear, (SBC 304-CR-18 11\.5\.4|SBC 304-CR-18 18\.10\.4|ACI 318-14 via SBC 304): d = 0\.8 lw = (\S+) mm, Vn = (\S+) kN \(cap (\S+) kN\), phi\*Vn\(0\.75\) = (\S+) kN vs Vu = (\S+) kN\. Entered strength used as f'c, lambda = 1\.( .*)?$""") {
             val groupCap = if (it.groupValues[7].isNotEmpty()) {
-                " ويُؤخذ الحائط كأحد مقاطع رأسية تشترك في قوة أفقية واحدة، فيحكم حد المجموعة 0.66 Acv (18.10.4.4)؛ " +
-                    "ولا يُطبق حد المقطع الواحد 0.83 Acw من البند نفسه."
+                " ويُؤخذ الحائط كأحد مقاطع رأسية تشترك في قوة أفقية واحدة، فيحكم حد المجموعة 0.66 Acv (18.10.4.4). " +
+                    "والبند نفسه يحد كل مقطع رأسي واحد بـ 0.83 Acw؛ والحائط المُدخل كمقطع واحد له Acw = Acv، " +
+                    "فهذا الحد هو الأعلى من الاثنين ولا يحكم هنا."
             } else ""
             "قص الحائط، ${it.groupValues[1]}: d = 0.8 lw = ${it.groupValues[2]} مم، Vn = ${it.groupValues[3]} ك.ن " +
                 "(الحد ${it.groupValues[4]} ك.ن)، phi·Vn(0.75) = ${it.groupValues[5]} ك.ن مقابل Vu = ${it.groupValues[6]} ك.ن. " +

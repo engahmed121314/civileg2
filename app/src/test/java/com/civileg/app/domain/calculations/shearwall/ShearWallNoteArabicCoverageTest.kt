@@ -38,7 +38,9 @@ class ShearWallNoteArabicCoverageTest {
         "Wall shear, SBC 304-CR-18 18.10.4: d = 0.8 lw = 2400 mm, Vn = 500.0 kN (cap 700.0 kN), " +
             "phi*Vn(0.75) = 375.0 kN vs Vu = 300.0 kN. Entered strength used as f'c, lambda = 1. " +
             "The wall is taken as one of a group of vertical segments sharing a common lateral force, so the " +
-            "group cap 0.66 Acv governs (18.10.4.4); the per-segment cap 0.83 Acw of the same clause is not applied.",
+            "group cap 0.66 Acv governs (18.10.4.4). The same clause caps any one vertical segment at 0.83 Acw; " +
+            "a wall entered as a single segment has Acw = Acv, so that cap is the higher of the two and does not " +
+            "govern here.",
         // 21.2.4.1 selects the factor, so the note carries a branch this list did not cover: the 0.60 case and the
         // evaluated 0.75 case, each ending in the sentence that the formation is this app's reading.
         "Wall shear, SBC 304-CR-18 18.10.4: d = 0.8 lw = 3200 mm, Vn = 2000.0 kN (cap 5000.0 kN), " +
