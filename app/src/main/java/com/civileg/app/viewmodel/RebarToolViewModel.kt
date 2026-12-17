@@ -45,6 +45,17 @@ class RebarToolViewModel : ViewModel() {
 
     fun selectTab(index: Int) { _selectedTab.value = index }
 
+    /**
+     * A tap that cannot calculate names the field that is not a number.
+     *
+     * It goes through the same error channel the page already shows in a snackbar, so the reader sees the reason where
+     * every other error from this page appears. Before, the handlers parsed inside the button's call arguments and
+     * returned, which left the tap with no message and nothing changed.
+     */
+    fun reportUnreadableField(label: String) {
+        _errorMessage.value = LocaleHelper.errorText("أدخل رقمًا صحيحًا في: ", "Enter a valid number in: ", label)
+    }
+
     // ═══════════════════════════════════════════════════════════════
     //  WEIGHT CALCULATOR
     // ══════════════════════════════════════════════════════════════
