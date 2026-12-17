@@ -12,7 +12,7 @@ import org.junit.Test
  *
  * Hand values for a rib 150 mm wide at 600 mm centres (clear 450 mm):
  *  ECP 203 6-2-2-1: max(50, 450/10 = 45) = 50 mm
- *  SBC 304 9.8.2.1.1:    max(50, 450/12 = 37.5) = 50 mm
+ *  SBC 304-CR-18 8.8.3.1: max(50, 450/12 = 37.5) = 50 mm
  * and for 100 mm wide at 900 mm centres (clear 800 mm):
  *  ECP: max(50, 80) = 80 mm; SBC: max(50, 66.7) = 66.7 mm
  */
@@ -59,7 +59,7 @@ class HordiToppingTest {
     @Test
     fun `the row names the clause on ECP and SBC`() {
         assertTrue(HordiTopping.rowName(DesignCode.ECP).contains("6-2-2-1"))
-        assertTrue(HordiTopping.rowName(DesignCode.SBC).contains("9.8.2.1.1"))
+        assertTrue(HordiTopping.rowName(DesignCode.SBC).contains("8.8.3.1"))
     }
 
     @Test(expected = IllegalArgumentException::class)

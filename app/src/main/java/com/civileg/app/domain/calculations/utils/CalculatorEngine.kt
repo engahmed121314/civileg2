@@ -3191,7 +3191,7 @@ class CalculatorEngine @Inject constructor(
                                     .filterNot { it.passed }
                                     .forEach { add("${it.clause} NOT MET with the entered ${"%.0f".format(topping)} mm topping: ${it.requirement}") }
                             }
-                        } else if (clearRibSpacing / 12.0 > topping) add("The entered topping ${"%.0f".format(topping)} mm is below clear rib spacing/12 = ${"%.1f".format(clearRibSpacing / 12.0)} mm (SBC 304 9.8.2.1.1, applies only if permanent fillers are used; filler type not declared).")
+                        } else if (clearRibSpacing / 12.0 > topping) add("The entered topping ${"%.0f".format(topping)} mm is below clear rib spacing/12 = ${"%.1f".format(clearRibSpacing / 12.0)} mm (SBC 304-CR-18 8.8.3.1, printed: at least one-twelfth the clear distance between ribs and 50 mm where removable forms or fillers not meeting 8.8.2.1 are used; the filler type is not declared on this page, so the 50 mm floor applies).")
                     },
                     codeNotes = res.codeNotes,
                     bondClassAssessed = res.bondClassAssessed,

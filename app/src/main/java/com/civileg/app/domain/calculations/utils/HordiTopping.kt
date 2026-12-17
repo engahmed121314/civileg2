@@ -10,7 +10,11 @@ import kotlin.math.max
  * design the same way an entered one does, so the topping is entered now and this is the limit it is checked against.
  *
  * ECP 203 6-2-2-1: max(50 mm, clear block width / 10), the rule ECP2020JoistRules.geometry applies.
- * SBC 304 9.8.2.1.1: max(50 mm, clear / 12), the rule the hordi branch already used in its warning. The ACI path is
+ * SBC 304-CR-18 8.8.3.1, printed: "If fillers not complying with 8.8.2.1 or removable forms are used, slab thickness
+ * shall be at least the greater of one-twelfth the clear distance between ribs and 50 mm." The hordi branch's warning
+ * used to cite 9.8.2.1.1, which is not the clause this print carries. The filler type is not declared on the page, so
+ * the 50 mm floor of 8.8.3.1 applies; permanent fillers meeting 8.8.2.1 would allow the 40 mm floor of 8.8.2.1.1, and
+ * nothing on the page declares them. The ACI path is
  * evaluated from the SBC text, so it takes the same limit and says so rather than borrowing an ACI clause number that
  * is not held.
  */
@@ -43,7 +47,7 @@ object HordiTopping {
 
     fun rowName(code: DesignCode): String = when (code) {
         DesignCode.ECP -> "Topping >= max(50 mm, clear/10) (ECP 203 6-2-2-1)"
-        DesignCode.SBC -> "Topping >= max(50 mm, clear/12) (SBC 304 9.8.2.1.1)"
+        DesignCode.SBC -> "Topping >= max(50 mm, clear/12) (SBC 304-CR-18 8.8.3.1, fillers not declared)"
         DesignCode.ACI -> "Topping >= max(50 mm, clear/12) (limit from the SBC text this path is evaluated from; no ACI clause held)"
     }
 }
