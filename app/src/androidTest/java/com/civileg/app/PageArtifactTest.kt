@@ -2181,7 +2181,7 @@ class PageArtifactTest {
     /** One page, one artifact set, in the shape the stairs and footing cases established. */
     private fun pageCase(k: SampleKit, id: String, s: PageSpec) {
         k.open(s.open)
-        for (t in s.taps) k.tap(hasText(t, substring = true) and hasClickAction())
+        for (t in s.taps) k.tap(k.L(t, substring = true) and hasClickAction())
         for ((tag, value) in s.tagged) setTaggedField(tag, value)
         for ((label, value) in s.labels) k.setField(label, value)
         for (text in s.preDesignTexts) {
@@ -2328,7 +2328,7 @@ class PageArtifactTest {
     private fun designMatcher(k: SampleKit, s: PageSpec): SemanticsMatcher? {
         if (s.design != null) return k.R_(s.design)
         val text = s.designText ?: return null
-        return hasText(text, substring = true) and hasClickAction()
+        return k.L(text, substring = true) and hasClickAction()
     }
 
     /** The field whose label merely contains [label], for a label that carries more than the English text. */
@@ -2380,7 +2380,7 @@ class PageArtifactTest {
         }
         rule.onAllNodes(field)[0].performClick()
         rule.waitForIdle()
-        val item = hasText(option, substring = true) and hasClickAction()
+        val item = k.L(option, substring = true) and hasClickAction()
         rule.waitUntil(10000) { rule.onAllNodes(item).fetchSemanticsNodes().isNotEmpty() }
         rule.onAllNodes(item).onLast()
             .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
