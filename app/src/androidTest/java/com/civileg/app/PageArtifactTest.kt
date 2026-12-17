@@ -2168,17 +2168,15 @@ class PageArtifactTest {
         )
         // Left for the first run's dump: the steel page is seventeen fields with labels split between
         // stringResource and a literal parameter. A read against a real 01-page dump beats a guess.
+        // A `when` takes the first branch that matches, so a page listed twice is a page whose second line never
+        // runs. steel, wind_load and concrete_mix were each listed twice: the first line is what the case used, and
+        // the calloutsNoneWhy on the second line was dead text that read as if it applied. One line each now, and the
+        // tools pages carry the hub they are actually in.
         "steel" -> PageSpec(open = "home_steel", design = "steel_design_warehouse")
-        "steel" -> PageSpec(open = "home_steel", design = "steel_design_warehouse",
-            calloutsNoneWhy = "a steel section check has no bars: its report carries capacities, not reinforcement")
         // The two rows that closed on the ViewModel's own flag: their reports assert no verdict, and the question that
         // remained was whether the rendered screen still paints a green one somewhere else. The capture is the check.
-        "wind_load" -> PageSpec(open = "home_wind_load", design = "wind_calc_button")
-        "wind_load" -> PageSpec(open = "home_wind_load", via = "tools", design = "wind_calc_button",
-            calloutsNoneWhy = "the wind load page reports pressures and coefficients and designs no reinforcement")
-        "concrete_mix" -> PageSpec(open = "home_concrete_mix", design = "mix_calc_button")
-        "concrete_mix" -> PageSpec(open = "home_concrete_mix", via = "tools", design = "mix_calc_button",
-            calloutsNoneWhy = "a concrete mix design carries no reinforcement, so its report has no bar to call out")
+        "wind_load" -> PageSpec(open = "home_wind_load", via = "tools", design = "wind_calc_button")
+        "concrete_mix" -> PageSpec(open = "home_concrete_mix", via = "tools", design = "mix_calc_button")
         else -> throw AssertionError(
             "no artifact case is wired for page '" + id + "': add it to specFor() in PageArtifactTest " +
                 "and to the matrix in .github/workflows/page-artifacts.yml"
