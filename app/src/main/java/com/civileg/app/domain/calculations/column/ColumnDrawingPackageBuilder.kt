@@ -169,7 +169,6 @@ object ColumnDrawingPackageBuilder {
                 id = "1-1",
                 stationMm = 0.0,
                 titleEn = "SECTION 1-1 (Column Base & Dowels)",
-                titleAr = "مقطع 1-1 (قاعدة العمود والأشاير)",
                 widthMm = b,
                 depthMm = t,
                 groupMarks = groupMarksBase,
@@ -181,7 +180,6 @@ object ColumnDrawingPackageBuilder {
                 id = "2-2",
                 stationMm = h / 2.0,
                 titleEn = "SECTION 2-2 (Column Mid-Height)",
-                titleAr = "مقطع 2-2 (منتصف ارتفاع العمود)",
                 widthMm = b,
                 depthMm = t,
                 groupMarks = groupMarksMid,
@@ -193,7 +191,6 @@ object ColumnDrawingPackageBuilder {
                 id = "3-3",
                 stationMm = h,
                 titleEn = "SECTION 3-3 (Column Top & Beam Joint)",
-                titleAr = "مقطع 3-3 (أعلى العمود والاتصال بالكمرة)",
                 widthMm = b,
                 depthMm = t,
                 groupMarks = groupMarksMid,
@@ -204,8 +201,8 @@ object ColumnDrawingPackageBuilder {
         )
 
         val details = mutableListOf(
-            DetailSpec("D1", "Rectangular Tie & Cross-Tie Arrangement", "تفصيلة توزيع الكانات والكانة الحابسة", "ALWAYS", listOf("03", "04")),
-            DetailSpec("D2", "Base Dowel Lap Splice Detail", "تفصيلة أصلة الأشاير عند القاعدة", "ALWAYS", listOf("01", "02"))
+            DetailSpec("D1", "Rectangular Tie & Cross-Tie Arrangement", "ALWAYS", listOf("03", "04")),
+            DetailSpec("D2", "Base Dowel Lap Splice Detail", "ALWAYS", listOf("01", "02"))
         )
 
         val concreteVol = if (result.concreteVolume > 0) result.concreteVolume else b * t * h / 1e9

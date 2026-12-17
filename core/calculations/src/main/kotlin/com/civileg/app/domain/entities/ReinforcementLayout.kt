@@ -5,22 +5,22 @@ import kotlin.math.abs
 /**
  * Bar Role in structural elements.
  */
-enum class BarRole(val titleEn: String, val titleAr: String) {
-    MAIN_BOTTOM("Main Bottom", "سفلي رئيسي"),
-    MAIN_TOP("Main Top", "علوي رئيسي"),
-    EXTRA_TOP("Extra Top (Support)", "علوي إضافي"),
-    EXTRA_BOTTOM("Extra Bottom", "سفلي إضافي"),
-    BENT_UP("Bent-up / Cranked", "مكسح"),
-    STIRRUP("Stirrup / Link", "كانة رئيسية"),
-    TIE("Column Tie", "كانة عمود"),
-    CROSS_TIE("Cross Tie", "كانة حابسة"),
-    SPIRAL("Spiral Hoop", "كانة حلزونية"),
-    DISTRIBUTION("Distribution / Temperature", "فرش / غطاء / توزيع"),
-    SKIN("Skin / Side Bar", "حديد انكماش جانبي"),
-    HANGER("Stirrup Hanger", "تعليق كانات"),
-    DOWEL("Dowel / Starter Bar", "أشاير"),
-    PUNCHING("Punching Stud / Shear Bar", "حديد قص ثاقب"),
-    MESH("Fabric Mesh", "شبكة تسليح")
+enum class BarRole(val titleEn: String) {
+    MAIN_BOTTOM("Main Bottom"),
+    MAIN_TOP("Main Top"),
+    EXTRA_TOP("Extra Top (Support)"),
+    EXTRA_BOTTOM("Extra Bottom"),
+    BENT_UP("Bent-up / Cranked"),
+    STIRRUP("Stirrup / Link"),
+    TIE("Column Tie"),
+    CROSS_TIE("Cross Tie"),
+    SPIRAL("Spiral Hoop"),
+    DISTRIBUTION("Distribution / Temperature"),
+    SKIN("Skin / Side Bar"),
+    HANGER("Stirrup Hanger"),
+    DOWEL("Dowel / Starter Bar"),
+    PUNCHING("Punching Stud / Shear Bar"),
+    MESH("Fabric Mesh")
 }
 
 /**
@@ -63,7 +63,6 @@ data class SectionCut(
     val id: String, // "1-1", "2-2", "3-3"
     val stationMm: Double,
     val titleEn: String,
-    val titleAr: String,
     val widthMm: Double,
     val depthMm: Double,
     val groupMarks: List<String>,
@@ -81,7 +80,6 @@ data class SectionCut(
 data class DetailSpec(
     val id: String,
     val titleEn: String,
-    val titleAr: String,
     val triggerCondition: String,
     val groupMarks: List<String>
 )

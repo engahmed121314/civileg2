@@ -169,7 +169,6 @@ object BeamDrawingPackageBuilder {
                 id = "1-1",
                 stationMm = 0.0,
                 titleEn = "SECTION 1-1 (Left Support)",
-                titleAr = "مطع 1-1 (الركيزة اليسرى)",
                 widthMm = b,
                 depthMm = h,
                 groupMarks = groupMarksSection1,
@@ -181,7 +180,6 @@ object BeamDrawingPackageBuilder {
                 id = "2-2",
                 stationMm = spanMm / 2.0,
                 titleEn = "SECTION 2-2 (Mid Span)",
-                titleAr = "مطع 2-2 (منتصف البحر)",
                 widthMm = b,
                 depthMm = h,
                 groupMarks = groupMarksSection2,
@@ -193,7 +191,6 @@ object BeamDrawingPackageBuilder {
                 id = "3-3",
                 stationMm = spanMm,
                 titleEn = "SECTION 3-3 (Right Support)",
-                titleAr = "مطع 3-3 (الركيزة اليمنى)",
                 widthMm = b,
                 depthMm = h,
                 groupMarks = groupMarksSection3,
@@ -204,11 +201,11 @@ object BeamDrawingPackageBuilder {
         )
 
         val details = mutableListOf(
-            DetailSpec("D1", "Stirrup 135° Hook Detail", "تفصيلة خطاف الكانة 135°", "ALWAYS", listOf("04")),
-            DetailSpec("D2", "Main Bar Anchorage & Hook", "تفصيلة جندبة السيخ الرئيسي", "ALWAYS", listOf("01", "02"))
+            DetailSpec("D1", "Stirrup 135° Hook Detail", "ALWAYS", listOf("04")),
+            DetailSpec("D2", "Main Bar Anchorage & Hook", "ALWAYS", listOf("01", "02"))
         )
         if (hasSkinBars) {
-            details.add(DetailSpec("D3", "Side Skin Bar Placement", "تفصيلة حديد الانكماش الجانبي", "DEPTH_GE_600", listOf("05")))
+            details.add(DetailSpec("D3", "Side Skin Bar Placement", "DEPTH_GE_600", listOf("05")))
         }
 
         val concreteVol = b * h * spanMm / 1e9
