@@ -312,12 +312,27 @@ class ECPFlatSlab : FlatSlabDesign {
         })
 
         val overReinf = mutableListOf<String>()
+        // ECP 203 6-2-5-5-ج: taking the column strip as the drop width widens the middle strip, and the moments Table
+        // 6-4 gives the middle strip must then be increased in proportion to the increase in its width. Otherwise the
+        // same share of M0 is spread over a wider band and the moment per metre the middle strip is designed for drops
+        // exactly when a drop is present. The reference is the width the middle strip would have without the drop,
+        // L2 - Lmin/2, so the factor is the ratio of the widened width to that one and is 1.0 with no valid drop. The
+        // column strip's own share is left where Table 6-4 puts it: the clause permits a reduction, it does not
+        // require one, and reducing it on a reading of "may" would take steel off the strip that carries the column.
+        val midWidthFactorX = if (dropOk) midStripWidthX / (input.ly - lMin / 2.0) else 1.0
+        val midWidthFactorY = if (dropOk) midStripWidthY / (input.lx - lMin / 2.0) else 1.0
+        if (dropOk) {
+            codeNotes.add(String.format(
+                fsT("ECP 203 6-2-5-5-ج: شريحة العمود = عرض السقوط، فيزداد عرض الشريط الأوسط، وتُزاد عزومه من جدول \u200e6-4\u200e بالتناسب مع الزيادة في عرضه: X = %.3f، Y = %.3f (المرجع عرضه لولا لوحة السقوط). ولا تُخفَّض عزوم شريحة العمود: البند يجيز التخفيض ولا يشترطه",
+                    "ECP 203 6-2-5-5-c: the column strip is the drop width, so the middle strip widens, and its moments from Table 6-4 are increased in proportion to the increase in its width: X = %.3f, Y = %.3f (the reference is the width it would have without the drop). The column strip's moments are not reduced: the clause permits a reduction, it does not require one"),
+                midWidthFactorX, midWidthFactorY))
+        }
         fun strips(m0: Double, dp: Double, dn: Double, colW: Double, midW: Double,
-                   floorCol: Double, floorMid: Double, tag: String): DirResult {
+                   floorCol: Double, floorMid: Double, tag: String, midFactor: Double): DirResult {
             val cNE = m0 * t65.colNegExt; val cP = m0 * t65.colPos
             val cNI = max(m0 * t65.colNegInt, floorCol)
-            val mNE = m0 * t65.midNegExt; val mP = m0 * t65.midPos
-            val mNI = max(m0 * t65.midNegInt, floorMid)
+            val mNE = m0 * t65.midNegExt * midFactor; val mP = m0 * t65.midPos * midFactor
+            val mNI = max(m0 * t65.midNegInt * midFactor, floorMid)
             codeNotes.add(String.format(fsT("%s شريط العمود: سالب خارجي=%.1f، موجب=%.1f، سالب داخلي=%.1f؛ الشريط الأوسط: سالب خارجي=%.1f، موجب=%.1f، سالب داخلي=%.1f kN.m", "%s Col strip: -ext=%.1f, +=%.1f, -int=%.1f; Mid strip: -ext=%.1f, +=%.1f, -int=%.1f kN.m"), tag, cNE, cP, cNI, mNE, mP, mNI))
             val h = input.slabThickness
             return DirResult(
@@ -329,8 +344,8 @@ class ECPFlatSlab : FlatSlabDesign {
             )
         }
         // X bars lie in the outer layer; Y bars sit one bar diameter deeper.
-        val dirX = strips(m0X, dPos, dNeg, colStripWidthX, midStripWidthX, floorColX, floorMidX, "X")
-        val dirY = strips(m0Y, dPos - ASSUMED_BAR_DIA, dNeg - ASSUMED_BAR_DIA, colStripWidthY, midStripWidthY, floorColY, floorMidY, "Y")
+        val dirX = strips(m0X, dPos, dNeg, colStripWidthX, midStripWidthX, floorColX, floorMidX, "X", midWidthFactorX)
+        val dirY = strips(m0Y, dPos - ASSUMED_BAR_DIA, dNeg - ASSUMED_BAR_DIA, colStripWidthY, midStripWidthY, floorColY, floorMidY, "Y", midWidthFactorY)
         // Y mid-strip top uses slab depth minus one bar layer (no drop in the middle strip)
         val colPosX = dirX.cP; val colNegExtX = dirX.cNE; val colNegIntX = dirX.cNI
 
