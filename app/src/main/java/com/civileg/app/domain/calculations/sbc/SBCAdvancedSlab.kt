@@ -750,8 +750,11 @@ class SBCAdvancedSlab {
         }
 
         val toppingThickness = totalThickness - blockHeight
+        // The 50 mm floor is 8.8.3.1 - fillers not complying with 8.8.2.1, or removable forms - not 9.8.2.1.1.
+        // This page declares no filler type, so the 40 mm allowance of 8.8.2.1.1, which a declared permanent
+        // burned clay or concrete tile filler would buy, is not the rule here. The number is unchanged.
         if (toppingThickness < TOPPING_MIN_THICKNESS) {
-            warnings.add("SBC 304-CR-18 9.8.2.1.1: Topping thickness %.0f mm < minimum %.0f mm"
+            warnings.add("SBC 304-CR-18 8.8.3.1: Topping thickness %.0f mm < minimum %.0f mm"
                 .format(toppingThickness, TOPPING_MIN_THICKNESS))
         }
 
