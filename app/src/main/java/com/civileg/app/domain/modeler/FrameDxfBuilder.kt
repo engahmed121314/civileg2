@@ -446,6 +446,12 @@ private const val MM = 1000.0
         nodeById: Map<Int, FrameNode>,
         loadLayers: Map<String, Layer>
     ) {
+        val maxArrowOffset = 700.0
+        val distributedLabelGap = 220.0
+        val loadLabelHeight = 155.0
+        // Secondary reactions are downward on horizontal beams. Put the label above the entire band reserved for
+        // positive distributed loads on that level, even when a neighboring member uses a longer arrow.
+        val secondaryLabelRise = maxArrowOffset + distributedLabelGap + loadLabelHeight + 100.0
         loads.forEach { load ->
             val member = members.find { it.id == load.memberId } ?: return@forEach
             val ni = nodeById[member.nodeI] ?: return@forEach
@@ -462,7 +468,7 @@ private const val MM = 1000.0
             val side = if (load.value >= 0.0) 1.0 else -1.0
             val nx = -ty * side
             val ny = tx * side
-            val offset = min(700.0, length * MM * 0.22)
+            val offset = min(maxArrowOffset, length * MM * 0.22)
             val layer = layerFor(load.loadCase, loadLayers)
             val x1 = x1m * MM
             val y1 = y1m * MM
@@ -491,8 +497,8 @@ private const val MM = 1000.0
                     writer.text(
                         TEXT,
                         (bx1 + bx2) / 2.0,
-                        (by1 + by2) / 2.0 + ny * 220.0,
-                        155.0,
+                        (by1 + by2) / 2.0 + ny * distributedLabelGap,
+                        loadLabelHeight,
                         "w=${fmt(load.value)} kN/m"
                     )
                 }
@@ -501,13 +507,13 @@ private const val MM = 1000.0
                     val px = x1 + (x2 - x1) * t
                     val py = y1 + (y2 - y1) * t
                     writer.arrow(layer, px + nx * offset, py + ny * offset, px, py, 180.0)
+                    val secondary = load.loadCase == TransverseBeamLoadTransfer.DRAWING_LOAD_CASE
                     writer.text(
                         TEXT,
                         px + nx * offset,
-                        py + ny * offset + ny * 180.0,
-                        155.0,
-                        if (load.loadCase == TransverseBeamLoadTransfer.DRAWING_LOAD_CASE) "R(DL+LL)=${fmt(kotlin.math.abs(load.value))} kN"
-                        else "P=${fmt(load.value)} kN"
+                        if (secondary) py + secondaryLabelRise else py + ny * offset + ny * 180.0,
+                        loadLabelHeight,
+                        if (secondary) "R(DL+LL)=${fmt(kotlin.math.abs(load.value))} kN" else "P=${fmt(load.value)} kN"
                     )
                 }
                 MemberLoadType.Moment -> {
@@ -543,8 +549,8 @@ private const val MM = 1000.0
                     writer.text(
                         TEXT,
                         (r1x + r2x) / 2.0,
-                        (r1y + r2y) / 2.0 + ny * 220.0,
-                        155.0,
+                        (r1y + r2y) / 2.0 + ny * distributedLabelGap,
+                        loadLabelHeight,
                         "w=${fmt(load.value)} a=${fmt(load.position)} (trap)"
                     )
                 }
