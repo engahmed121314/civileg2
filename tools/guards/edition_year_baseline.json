@@ -37,7 +37,6 @@
   "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPHordiSlabDesign.kt": 10,
   "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPPileFoundation.kt": 13,
   "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPRetainingWall.kt": 1,
-  "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPShearWall.kt": 3,
   "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPSlab.kt": 9,
   "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPStrapFooting.kt": 1,
   "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPWaffleSlabDesign.kt": 2,

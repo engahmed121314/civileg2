@@ -110,13 +110,13 @@ class SBCShearWall : ShearWallDesign {
         if (Lw < 5 * bw) warnings.add("SBC: Wall length < 5× thickness — may behave as a column")
         if (bw < 150.0) warnings.add("SBC: Wall thickness < 150mm — minimum recommended")
 
-        // Sourced in-plane shear (SBC 304-CR-18 11.5.4 / 18.10.4). It is computed first because 11.7.2.1 and 11.7.3.1
+        // Sourced in-plane shear (SBC 304 11.5.4 / 18.10.4). It is computed first because 11.7.2.1 and 11.7.3.1
         // both make lw/3 and lw/5 conditional on shear reinforcement being required for in-plane strength, and the
         // vertical layout below has to know that before it can choose a spacing. Nothing in it reads the layouts.
         val sbcShear = sbcWallShear(input)
         val shearSteelFromDemand = sbcShear.horizontalSizedFromDemand
 
-        // ── 1-2. Flexure and axial: SBC 304-CR-18 22.2 / 22.4 / 21.2 (see sbcFlexure) ──
+        // ── 1-2. Flexure and axial: SBC 304 22.2 / 22.4 / 21.2 (see sbcFlexure) ──
         val sbcFlex = sbcFlexure(input, shearSteelFromDemand)
         val flexRes = sbcFlex.result
         val c = flexRes?.c ?: Double.NaN
@@ -128,7 +128,7 @@ class SBCShearWall : ShearWallDesign {
             safetyChecks.add(ShearWallSafetyCheck("Flexure Mu <= phi Mn (SBC 22.4)", input.bendingMoment, it.phiMn, "kN.m", it.mnOk))
             safetyChecks.add(ShearWallSafetyCheck("Axial Pu <= phi Pn,max (SBC 22.4.2.1)", input.axialLoad, it.phiPnMax, "kN", it.axialOk))
             codeNotes.add(String.format(
-                "Flexure (SBC 304-CR-18 22.2/22.4, 21.2.2): c = %.1f mm, a = beta1 c = %.1f mm, phi = %.3f, phi Mn = %.1f kN.m (Mu = %.1f), phi Pn,max = 0.65 x 0.80 Po = %.0f kN. Entered strength used as f'c.",
+                "Flexure (SBC 304 22.2/22.4, 21.2.2): c = %.1f mm, a = beta1 c = %.1f mm, phi = %.3f, phi Mn = %.1f kN.m (Mu = %.1f), phi Pn,max = 0.65 x 0.80 Po = %.0f kN. Entered strength used as f'c.",
                 it.c, it.a, it.phi, it.phiMn, input.bendingMoment, it.phiPnMax))
         }
 
@@ -169,7 +169,7 @@ class SBCShearWall : ShearWallDesign {
         sbcFlex.reason?.let { unassessed.add("Flexure and axial: $it") }
         unassessed.add("Slenderness: no SBC 304 slenderness limit is applied on this page")
         if (input.wallType == WallType.COUPLED) unassessed.add("Coupling beam (SBC 304 18.10.7): the beam demand is not computed from the wall analysis")
-        // Boundary elements, SBC 304-CR-18 18.10.6: the requirement, the zone and the confinement amount are reported
+        // Boundary elements, SBC 304 18.10.6: the requirement, the zone and the confinement amount are reported
         // from the clause; the two things the print does not give are stated as gaps rather than filled.
         val be: BoundaryElementDesign? = if (input.wallType != WallType.ORDINARY && input.flangeThickness <= 0.0) {
             designBoundaryElements(input)
@@ -225,7 +225,7 @@ class SBCShearWall : ShearWallDesign {
             warnings.add("Horizontal ρ = ${"%.4f".format(rhoH)} < min ${"%.4f".format(rhoHMin)}")
         }
 
-        // ── Minimum web reinforcement, SBC 304-CR-18 18.10.2 ──────
+        // ── Minimum web reinforcement, SBC 304 18.10.2 ──────
         // The layout already enforces these - rho at least 0.0025 each way, spacing at most min(3h, 450, lw/3) -
         // so the rows report the layout that was chosen, not a requirement nobody can check. A requirement the
         // engine meets silently is the one a reader has no way to verify. Special and coupled walls only:
@@ -322,7 +322,7 @@ class SBCShearWall : ShearWallDesign {
         val verticalSizedFromDemand: Boolean)
     internal class SbcFlex(val result: SbcFlexResult?, val reason: String?)
 
-    /** beta1, SBC 304-CR-18 Table 22.2.2.4.3: 0.85 up to 28 MPa, 0.85 - 0.05 (f'c - 28)/7 to 55, then 0.65. */
+    /** beta1, SBC 304 Table 22.2.2.4.3: 0.85 up to 28 MPa, 0.85 - 0.05 (f'c - 28)/7 to 55, then 0.65. */
     internal fun sbcBeta1(fc: Double): Double = when {
         fc <= 28.0 -> 0.85
         fc < 55.0 -> 0.85 - 0.05 * (fc - 28.0) / 7.0
@@ -376,7 +376,7 @@ class SBCShearWall : ShearWallDesign {
     }
 
     /**
-     * Wall flexure and axial, SBC 304-CR-18 (entered strength used as f'c): 22.2.2.1 (eps_cu 0.003), 22.2.2.4 (0.85 f'c over
+     * Wall flexure and axial, SBC 304 (entered strength used as f'c): 22.2.2.1 (eps_cu 0.003), 22.2.2.4 (0.85 f'c over
      * a = beta1 c), 20.2.2.2 (Es 200000 MPa), 22.4.2 (Pn,max = 0.80 Po, Po = 0.85 f'c (Ag - Ast) + fy Ast, ties), 21.2.2 (phi).
      * Rectangular ORDINARY walls only: for special walls the end-steel placement is not specified, flanged walls are not modelled.
      * Vertical steel is chosen here: rho_l from Table 11.6.1 while Vu <= 0.5 phi Vc and 0.0025 above it (11.6.2 a),
@@ -476,7 +476,7 @@ class SBCShearWall : ShearWallDesign {
     )
 
     /**
-     * In-plane wall shear, SBC 304-CR-18. The entered strength is used as f'c (SBC 304 is cylinder based and gives
+     * In-plane wall shear, SBC 304. The entered strength is used as f'c (SBC 304 is cylinder based and gives
      * no cube conversion); normal weight concrete, lambda = 1; fyt = fyv capped at 420 MPa (22.5.3.3 with Table 20.2.2.4a), no gamma_s in SBC 304; d = 0.8 lw (11.5.4.2);
      * phi = 0.75 (Table 21.2.1 b); h = wall thickness; Av = both curtains per spacing.
      *  ORDINARY: 11.5.4: Vn = Vc + Vs (11.5.4.4), Vc = 0.17 lambda sqrt(f'c) h d, compression (11.5.4.5, Table 11.5.4.6 a),
@@ -513,7 +513,7 @@ class SBCShearWall : ShearWallDesign {
         val alphaC = when { r <= 1.5 -> 0.25; r >= 2.0 -> 0.17; else -> 0.25 + (0.17 - 0.25) * (r - 1.5) / 0.5 }
         val vc = 0.17 * rootFc * h * d / 1000.0
         val capVn = if (ordinary) 0.83 * rootFc * h * d / 1000.0 else 0.66 * rootFc * acv / 1000.0
-        // Capped at 420 MPa: SBC 304-CR-18 22.5.3.3 sends the fy and fyt used to calculate Vs to
+        // Capped at 420 MPa: SBC 304 22.5.3.3 sends the fy and fyt used to calculate Vs to
         // 20.2.2.4, and Table 20.2.2.4a permits 420 MPa for stirrups, ties and hoops in deformed
         // bars. The flexural steel of the wall keeps the entered fy.
         val fyt = minOf(input.fyv, 420.0)
@@ -618,7 +618,7 @@ class SBCShearWall : ShearWallDesign {
         val vn = vnOf(prov)
         val phiUsed = phi ?: PHI_SHEAR
         val phiVn = phiUsed * vn
-        val ref = if (ordinary) "SBC 304-CR-18 11.5.4" else "SBC 304-CR-18 18.10.4"
+        val ref = if (ordinary) "SBC 304 11.5.4" else "SBC 304 18.10.4"
         val note = String.format(
             "Wall shear, %s: d = 0.8 lw = %.0f mm, Vn = %.1f kN (cap %.1f kN), phi*Vn(%.2f) = %.1f kN vs Vu = %.1f kN. Entered strength used as f'c, lambda = 1.",
             ref, d, vn, capVn, phiUsed, phiVn, vu) +
@@ -633,13 +633,13 @@ class SBCShearWall : ShearWallDesign {
                 " Horizontal steel minimum (18.10.2.1 reduced): Vu = %.1f kN does not exceed 0.083 Acv lambda sqrt(f'c) = %.1f kN, so the 11.6 minimums apply; Vu exceeds 0.5 phi Vc = %.1f kN, so the 11.6 value is the 0.0025 of 11.6.2 and the ratio is unchanged at %.4f.",
                 vu, 0.083 * acv * rootFc / 1000.0, 0.5 * PHI_SHEAR * vc, minRatio)) +
             (if (ordinary) "" else if (phi == PHI_SHEAR_EARTHQUAKE) String.format(
-                " SBC 304-CR-18 21.2.4.1: Vn = %.1f kN is below the shear at the nominal moment strength, so phi = 0.60, " +
+                " SBC 304 21.2.4.1: Vn = %.1f kN is below the shear at the nominal moment strength, so phi = 0.60, " +
                     "and the steel was sized at 0.60 because the condition held at the 0.75 design. The clause states " +
                     "the condition in words and gives no formation for it; the shear at the nominal moment strength is " +
                     "taken here as Mn x Vu / Mu = %.1f x %.1f / %.1f = %.1f kN, this app's reading of it.",
                 vn, mnAtPu!!, vu, input.bendingMoment, vAtMn!!)
             else if (phi != null) String.format(
-                " SBC 304-CR-18 21.2.4.1 evaluated: the clause states the condition in words and gives no formation " +
+                " SBC 304 21.2.4.1 evaluated: the clause states the condition in words and gives no formation " +
                     "for it; the shear at the nominal moment strength is taken here as Mn x Vu / Mu = %.1f x %.1f / " +
                     "%.1f = %.1f kN, this app's reading of it, and Vn = %.1f kN is not below that, so phi = 0.75.",
                 mnAtPu!!, vu, input.bendingMoment, vAtMn!!, vn)
@@ -704,7 +704,7 @@ class SBCShearWall : ShearWallDesign {
         val MuNmm = input.bendingMoment * 1e6
         val PuN = input.axialLoad * 1000.0
 
-        // SBC 304 = ACI 318-14 format: no gamma_c/gamma_s. Concrete uses the Whitney block
+        // SBC 304 = ACI 318 format: no gamma_c/gamma_s. Concrete uses the Whitney block
         // stress 0.85.f'c on cylinder f'c = 0.8.fcu (22.2.2.4); steel works at fy under phi
         // (Table 21.2.1).
         val fcDesign = 0.85 * 0.8 * fcu
@@ -807,7 +807,7 @@ class SBCShearWall : ShearWallDesign {
     // ══════════════════════════════════════════════════════════════════
 
     /**
-     * Special boundary element for SBC 304-CR-18 18.10.6, read from the print.
+     * Special boundary element for SBC 304 18.10.6, read from the print.
      *
      * 18.10.6.3: structural walls not designed in accordance with 18.10.6.2 shall have special boundary elements where
      * the maximum extreme fibre compressive stress, for the factored load combinations including earthquake effects,
