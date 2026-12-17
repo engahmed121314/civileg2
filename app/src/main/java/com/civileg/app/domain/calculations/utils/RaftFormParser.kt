@@ -26,6 +26,39 @@ object RaftFormParser {
         data class Rejected(val problem: Problem) : Parsed()
     }
 
+    /**
+     * A starting layout for the column list: a grid at a target spacing inside the raft, with the edge distance equal
+     * to the gap between the inner columns so the grid is centred in the raft it belongs to.
+     *
+     * One spacing serves both directions, because the count in each direction follows from that direction's own
+     * dimension: a 6000 x 3000 raft at 2000 mm gives three columns across and two up, with no second input. The
+     * spacing is a target - the grid is spread evenly inside the raft, so the actual pitch is the dimension divided
+     * by one more than the count. Size and loads stay blank on every row it returns: this is geometry, and a load is
+     * the user's to state.
+     *
+     * Returns null when the raft size or the spacing is not a positive number, so the caller says which field it is
+     * waiting for instead of generating from a guess.
+     */
+    fun startingGrid(raftB: String, raftL: String, spacingMm: String): List<ColumnText>? {
+        val b = positive(raftB) ?: return null
+        val l = positive(raftL) ?: return null
+        val s = positive(spacingMm) ?: return null
+        fun count(dim: Double) = kotlin.math.round(dim / s).toInt().coerceAtLeast(1)
+        val acrossX = count(b)
+        val acrossY = count(l)
+        val out = mutableListOf<ColumnText>()
+        for (i in 1..acrossX) {
+            for (j in 1..acrossY) {
+                out += ColumnText(
+                    x = "%.0f".format(b / (acrossX + 1) * i),
+                    y = "%.0f".format(l / (acrossY + 1) * j),
+                    w = "", d = "", pu = "", ps = ""
+                )
+            }
+        }
+        return out
+    }
+
     private fun positive(v: String): Double? = v.trim().toDoubleOrNull()?.takeIf { it.isFinite() && it > 0.0 }
 
     fun parse(f: Form): Parsed {

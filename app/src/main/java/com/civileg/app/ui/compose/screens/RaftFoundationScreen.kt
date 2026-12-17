@@ -69,6 +69,9 @@ fun RaftFoundationScreen(
     // The stock length the bars are cut from. Blank = not entered: the bar schedule, the lap count and the tonnage are withheld.
     var stock by remember { mutableStateOf("") }
     var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
+    // A target column spacing for the starting layout. It generates centres only - size and loads stay blank - so the
+    // grid is a place to start typing rather than a design the page decided.
+    var columnSpacing by remember { mutableStateOf("") }
     // The strength entry is fcu (cube) for ECP and f'c (cylinder) for SBC/ACI; no conversion is applied, so switching between them clears it.
     var strengthNotice by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
     // One blank row. The page used to open on a four-column grid at 1500/4500 with 400 x 400 columns and loads of
@@ -179,6 +182,28 @@ fun RaftFoundationScreen(
             }
             item {
                 AppText(stringResource(R.string.raft_columns_waiting), style = MaterialTheme.typography.bodySmall)
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = columnSpacing,
+                        onValueChange = { columnSpacing = it },
+                        label = { AppText(stringResource(R.string.raft_col_spacing)) },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    AppButton(
+                        label = stringResource(R.string.raft_generate_grid),
+                        onClick = {
+                            val grid = RaftFormParser.startingGrid(raftB, raftL, columnSpacing)
+                            if (grid == null) {
+                                viewModel.reportInputError(errFields)
+                            } else {
+                                columns.clear()
+                                grid.forEach { columns.add(RaftColumnRow(it.x, it.y, it.w, it.d, it.pu, it.ps)) }
+                            }
+                        },
+                        style = AppButtonStyle.Outline
+                    )
+                }
                 AppButton(label = stringResource(R.string.raft_add_column), onClick = { columns.add(RaftColumnRow("", "", "", "", "", "")) }, style = AppButtonStyle.Outline)
             }
             item {

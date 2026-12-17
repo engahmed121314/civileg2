@@ -3818,6 +3818,8 @@
     <string name="wind_preset_warehouse">مخازن / صناعي</string>
     <string name="wind_preset_coastal">برج ساحلي</string>
     <string name="raft_title">لبشة</string>
+    <string name="raft_col_spacing">تباعد الأعمدة (مم)</string>
+    <string name="raft_generate_grid">أنشئ الشبكة من التباعد</string>
     <string name="raft_columns_waiting">كل عمود يحتاج مركزه x و y، ومقاسه، وحمليه الميت والحي. لا يُدخل التطبيق شيئاً بدلاً منك: لا يُعرض رقم استخدمه التصميم ولم تدخله كأنه رقمك.</string>
     <string name="raft_err_outside">وجه عمود يقع خارج اللبشة: راجع مركز كل عمود ومقاسه مقابل أبعاد اللبشة.</string>
     <string name="raft_err_overlap">عمودان متداخلان: راجع مركزيهما ومقاسيهما.</string>

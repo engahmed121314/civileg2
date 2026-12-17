@@ -3818,6 +3818,8 @@
     <string name="wind_preset_warehouse">Warehouse / Industrial</string>
     <string name="wind_preset_coastal">Coastal Tower</string>
     <string name="raft_title">Raft Foundation</string>
+    <string name="raft_col_spacing">Column spacing (mm)</string>
+    <string name="raft_generate_grid">Build grid from spacing</string>
     <string name="raft_columns_waiting">Each column needs its centre x and y, its size, and its dead and live loads. Nothing is entered for you: a number the design used that you did not enter is never shown as yours.</string>
     <string name="raft_err_outside">A column face falls outside the raft: check each column centre and size against the raft dimensions.</string>
     <string name="raft_err_overlap">Two columns overlap: check their centres and sizes.</string>
