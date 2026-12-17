@@ -5,6 +5,7 @@ import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.StirrupZone
 import com.civileg.app.domain.calculations.base.SlabSupportCondition
 import com.civileg.app.domain.calculations.detailing.SlabBarDetailing
+import com.civileg.app.domain.calculations.stair.StairAnchorageRule
 import com.civileg.app.domain.calculations.utils.CalculatorEngine.*
 import org.junit.Assert.*
 import org.junit.Test
@@ -579,13 +580,21 @@ class BbsGeneratorTest {
             flightTopRebar = "Ø10 @ 200 mm c/c",
             landingRebar = "Ø12 @ 200 mm c/c",
             landingLengthMm = 1500.0, landingThicknessMm = 150.0,
+            // The anchorage the schedule cuts the top bar to, from the one rule that computes it: the engine records
+            // this on a designed result, and a hand-built fixture has to carry it the same way.
+            anchorage = StairAnchorageRule.ecp(
+                mainDiaMm = 12.0, topDiaMm = 10.0, fcu = 25.0, fy = 400.0,
+                inclineMm = kotlin.math.hypot(3000.0, 1925.0)
+            ),
             analysisStatus = com.civileg.app.domain.calculations.base.StairAnalysisStatus.CONSERVATIVE_FALLBACK_RESTRAINT_UNVERIFIED
         )
         val entries = BbsGenerator.generateStairBbs("ST1", result, stairWidthMm = 1200.0)
         assertEquals(listOf("01", "02", "03", "05"), entries.map { it.barMark })
         // Hand calc. The flight has 10 treads and 11 risers (StairFlightGeometry), so run 3000, rise 11 x 175 = 1925,
         // incline = hypot(3000, 1925) = 3564.50, hook = 150 - 2x25 = 100.
-        // Top bar: 100 + 3564.50/4 = 991.12, less one 90 degree bend (db 10, bend dia 60): 2x(30+10) - pi/2 x 35 = 25.02 -> 966.10.
+        // Top bar: 100 + 3564.50/4 = 991.12 (L/4 of the flight is longer than the 532 mm development length, so the
+        // extension is L/4, as StairAnchorageRule records it), less one 90 degree bend (db 10, bend dia 60):
+        // 2x(30+10) - pi/2 x 35 = 25.02 -> 966.10.
         // Count: 2 x (floor((1200 - 50) / 200) + 1) = 12.
         val top = entries.first { it.barMark == "02" }
         assertEquals(966.10, top.totalLengthPerBar, 0.05)
@@ -594,6 +603,31 @@ class BbsGeneratorTest {
         val landing = entries.first { it.barMark == "05" }
         assertEquals(1614.95, landing.totalLengthPerBar, 0.05)
         assertEquals(6, landing.count)
+    }
+
+    @Test
+    fun `stair bbs refuses a result that carries no anchorage length instead of cutting the bar short`() {
+        // A stored row from before the engine carried the field: the design is there, the anchorage is not. The
+        // schedule refuses the member by name rather than cutting the top bar to a hook and calling it a cut length.
+        val result = StairResult(
+            type = StairType.DOUBLE_FLIGHT,
+            thickness = 150.0,
+            reinforcement = ReinforcementBar(diameter = 12, spacing = 150.0, numBars = 0),
+            distributionReinforcement = ReinforcementBar(diameter = 10, spacing = 200.0, numBars = 0),
+            isSafe = true, concreteVolume = 0.5, steelWeight = 25.0, cost = 0.0, code = DesignCode.ECP,
+            span = 3.0, tread = 300.0, riser = 175.0,
+            flightTopRebar = "Ø10 @ 200 mm c/c",
+            analysisStatus = com.civileg.app.domain.calculations.base.StairAnalysisStatus.CONSERVATIVE_FALLBACK_RESTRAINT_UNVERIFIED
+        )
+        val refused = runCatching { BbsGenerator.generateStairBbs("ST1", result, stairWidthMm = 1200.0) }
+        assertTrue(
+            "the schedule refuses the member instead of scheduling a bar that stops short",
+            refused.exceptionOrNull() is BbsGenerator.StairBbsInputMissing
+        )
+        assertEquals(
+            "anchorage",
+            (refused.exceptionOrNull() as BbsGenerator.StairBbsInputMissing).field
+        )
     }
 
     @Test

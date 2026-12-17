@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.base
 
+import com.civileg.app.domain.calculations.stair.StairAnchorage
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.CheckDirection
 
@@ -221,7 +222,13 @@ data class StaircaseResult(
     /** Bars per metre the main selection produced, the number its own label states; null when this path computed none. */
     val mainBarCount: Int? = null,
     /** Bars per metre the distribution selection produced; null when this path computed none. */
-    val distributionBarCount: Int? = null
+    val distributionBarCount: Int? = null,
+    /**
+     * The anchorage lengths of the bars this lane selected, computed by the lane once ([StairAnchorageRule]); the sheet,
+     * the report and the bar schedule all read this object, so none of them computes a length of its own. Default = the
+     * lane recorded none, and no surface may print or count one.
+     */
+    val anchorage: StairAnchorage = StairAnchorage()
 )
 
 /**

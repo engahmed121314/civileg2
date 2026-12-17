@@ -29,15 +29,6 @@ data class BbsEntry(
     val totalWeightKg: Double
 ) : Parcelable
 
-/** Top-bar extension of a stair flight: the larger of L/4 of the flight length and the ECP 4-2-5-1 development length. */
-object StairTopBar {
-    fun extensionMm(inclineMm: Double, diaMm: Double, fcu: Double, fy: Double): Double {
-        val quarter = (inclineMm / 4.0).coerceAtMost(inclineMm / 2.0)
-        val ld = com.civileg.app.domain.calculations.beam.RcDevelopmentLength.ecpTension(fcu, fy, diaMm).length
-        return maxOf(quarter, ld)
-    }
-}
-
 object BbsGenerator {
 
     /** Builds rows only from explicitly adopted physical groups. No extra
@@ -605,12 +596,23 @@ object BbsGenerator {
     )
 
     /**
+     * A stair result that cannot carry a schedule because a length it needs was never recorded: a row saved before the
+     * engine carried its anchorage, or a lane that recorded none. [field] is the name of the missing field, so the page
+     * refuses the member by name instead of scheduling a bar that stops short.
+     */
+    class StairBbsInputMissing(val field: String) : IllegalArgumentException(field)
+
+    /**
      * Generates the staircase schedule. Every row's cut geometry is the shape the stair sheet draws in its
      * bar shapes panel ([com.civileg.app.utils.ElementDxfDrawings.stairSection]): the main bar runs along the
      * inclined flight with a vertical hook at each end, the distribution bar is straight across the flight
      * width, the top and landing bars are hooked, the step bar follows the riser and the tread, and the cage
      * is a closed stirrup. Hooks and bends are cut by [com.civileg.app.utils.ElementDxfDrawings.Detailing]
      * (SBC 304-CR-2018 Tables 25.3.1 and 25.3.2), the same rules the sheet prints under each shape.
+     *
+     * The two lengths that are not the shape's own are the engine's ([StairResult.anchorage]): the anchorage of a
+     * cantilever step's bar into the wall or spine, and the support top bar's extension into the span. Neither is
+     * computed here, and a result that carries neither is refused by [StairBbsInputMissing].
      */
     fun generateStairBbs(
         mark: String,
@@ -647,8 +649,10 @@ object BbsGenerator {
             val mainDia = result.reinforcement.diameter
             val mainSpacing = result.reinforcement.spacing.coerceAtLeast(1.0)
             val mainCount = (((cantGeometry.runMm - 2 * coverMm) / mainSpacing).toInt() + 1).coerceAtLeast(1)
-            val anchorageMm = com.civileg.app.domain.calculations.beam.RcDevelopmentLength
-                .ecpTension(result.fcu, result.fy, mainDia.toDouble(), true).length
+            // The anchorage into the wall or spine, from the engine's one record of it (ECP 203-2025 4-2-5-1). A result
+            // that carries none is refused by name rather than scheduled with the bar stopping at the wall face.
+            val anchorageMm = result.anchorage.mainDevelopmentMm.takeIf { it > 0.0 }
+                ?: throw StairBbsInputMissing("anchorage")
             val cantileverLen = stairWidthMm - coverMm
             val cantCut = cantileverLen + anchorageMm
             val cantRows = mutableListOf(
@@ -712,9 +716,11 @@ object BbsGenerator {
         val hook = hookMm
 
         // Mark 02: top bars at both supports, hooked down at the support (same shape as the drawing, mark 2).
-        // Extension = max(L/4 of the flight length, development length per ECP 4-2-5-1).
+        // Extension into the span: the one the engine recorded (max of L/4 and the development length, capped at L/2),
+        // never a second computation here - the sheet draws this same number.
         barOf(result.flightTopRebar)?.let { (dia, sp) ->
-            val ext = StairTopBar.extensionMm(inclineMm, dia.toDouble(), result.fcu, result.fy).coerceAtMost(inclineMm / 2.0)
+            val ext = result.anchorage.topExtensionMm.takeIf { it > 0.0 }
+                ?: throw StairBbsInputMissing("anchorage")
             val cut = com.civileg.app.utils.ElementDxfDrawings.Detailing.cutLength(
                 listOf(0.0 to -hook, 0.0 to 0.0, ext to 0.0), dia.toDouble())
             val n = 2 * across(sp)

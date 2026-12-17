@@ -678,7 +678,17 @@ class CalculatorEngine @Inject constructor(
          * design body runs (bars entered by hand on a lane that does not apply them). A third producer
          * needs a gate on every export path, so add one only together with that gate.
          */
-        val calculationFailed: Boolean = false
+        val calculationFailed: Boolean = false,
+        /**
+         * The anchorage lengths of the bars this design selected, computed by the lane engine
+         * ([com.civileg.app.domain.calculations.stair.StairAnchorageRule]) and carried here so the sheet, the report and
+         * the bar schedule read one object. Default = the lane recorded none (a row saved before the field existed),
+         * and no surface may print or count a length of its own in that case.
+         *
+         * Last in the list, so no existing positional construction of this class shifts.
+         */
+        val anchorage: com.civileg.app.domain.calculations.stair.StairAnchorage =
+            com.civileg.app.domain.calculations.stair.StairAnchorage()
     ) : Parcelable
 
     @Parcelize
@@ -4340,6 +4350,7 @@ class CalculatorEngine @Inject constructor(
                 adoptedRunMm = result.adoptedRunMm,
                 flightTopRebar = result.flightTopRebar,
                 landingRebar = result.landingRebar,
+                anchorage = result.anchorage,
                 codeAcceptanceComplete = acceptanceComplete,
                 quantityReview = quantityReview,
                 documentaryBasisLabel = ref,
@@ -4348,7 +4359,7 @@ class CalculatorEngine @Inject constructor(
                 ) else quantityReview.qualifications) +
                     result.codeNotes.filterNot { Regex("(?:ECP|ACI|SBC)[^;]*20(?:19|21|24|25)").containsMatchIn(it) } +
                     "Legacy edition-specific citations omitted, not verified against supplied reference" +
-                    "Anchorage, laps and the wall or spine are not designed on this page" +
+                    "Anchorage: the tension development length of the selected bars is computed (ECP 203 4-2-5-1 / SBC-ACI 25.4.2) and carried on this result; lap splices and the wall or spine are not designed on this page" +
                     (if (manualMainDia != null && code != DesignCode.ECP) listOf("Entered bars were NOT applied: manual steel is implemented for ECP only, auto bars shown") else emptyList()) +
                     ("Waist thickness ${"%.0f".format(defaultThickness)} mm is a calculated design choice by the app, not a user input: " +
                         "smallest 10 mm multiple meeting the deemed-to-satisfy span/thickness table (${if (code == DesignCode.ECP) "ECP 203-2020 Table 4-10, solid slab, " + (if (stepCantilever) "cantilever" else "simply supported") else "ACI 318M-14 / SBC 304-CR-18 Table 7.3.1.1, simply supported"}; slab analogy, preliminary), " +

@@ -116,6 +116,13 @@ fun ProfessionalStairDrawing(
     documentaryBasisLabel: String? = null,
     viewMode: Int = 0,
     designCode: DesignCode = DesignCode.ECP,
+    /**
+     * The engine's anchorage line ([com.civileg.app.domain.calculations.stair.StairAnchorage.reportLine]): the same
+     * sentence the sheet and the report print. Blank = the engine recorded no length, and the drawing prints none.
+     */
+    anchorageText: String = "",
+    /** The top bar's extension into the span, from the engine's one record; 0 = not recorded, shown as "-". */
+    topExtensionMm: Double = 0.0,
     resultSummary: DrawingResultSummary? = null,
     modifier: Modifier = Modifier
 ) {
@@ -282,6 +289,8 @@ fun ProfessionalStairDrawing(
             line(dwgMainFmt.format(quantityReview.main.count, lri + quantityReview.main.diameterMm + pdi, quantityReview.main.netFlightLengthMm.toInt()))
             line(dwgDistFmt.format(quantityReview.distribution.count, lri + quantityReview.distribution.diameterMm + pdi, quantityReview.distribution.netFlightLengthMm.toInt()))
             if (hooksVerified) line(dwgNotBars.format(quantityReview.main.diameterMm * 10, quantityReview.distribution.diameterMm * 10))
+            // The anchorage the schedule prices, printed on the drawing: one line, from the engine's own record.
+            if (anchorageText.isNotBlank()) line(anchorageText)
         } else drawReinforcementScheduleTable(
             cw = cw, ch = ch, tableTop = tableTop,
             nRisers = nRisers, nTreads = nTreads,
@@ -294,7 +303,7 @@ fun ProfessionalStairDrawing(
             distributionDia = distributionDia, distributionSpacing = distributionSpacing,
             cover = cover, hasLanding = hasLanding,
             landingLength = landingLength, actualLandingThickness = actualLandingThickness,
-            hooksVerified = hooksVerified
+            hooksVerified = hooksVerified, topExtensionMm = topExtensionMm
         )
         } // end reinforcement table
 
@@ -414,7 +423,7 @@ private fun DrawScope.drawStairFlightSection(
         val offPx = max(t - (cover + topRebarDia / 2.0).toFloat() * scale, 4f)
         val p1 = along(offPx, 1.0f)
         drawLine(TopRebarBlue, p1, Offset(ex - 4f, ey - 12f), strokeWidth = 1.4f)
-        drawTextWithBackground("Ø${topRebarDia.toInt()} @ ${topRebarSpacing.toInt()} c/c  Extra bars (length not designed)", ex - 250f, ey - 22f, TopRebarBlue, Color(0xCC1A1A2E), 15f)
+        drawTextWithBackground("Ø${topRebarDia.toInt()} @ ${topRebarSpacing.toInt()} c/c  Extra bars (extension per schedule)", ex - 250f, ey - 22f, TopRebarBlue, Color(0xCC1A1A2E), 15f)
     }
     drawTextAnnotated("Cover = ${cover.toInt()} mm", ox + 6f, zoneTop + 18f, DimensionWhite, 15f)
 
@@ -1280,7 +1289,9 @@ private fun DrawScope.drawReinforcementScheduleTable(
     distributionDia: Double, distributionSpacing: Double,
     cover: Double, hasLanding: Boolean,
     landingLength: Double, actualLandingThickness: Double,
-    hooksVerified: Boolean
+    hooksVerified: Boolean,
+    /** The top bar's extension into the span from the engine's record; 0 = not recorded. */
+    topExtensionMm: Double = 0.0
 ) {
     val tableLeft = 16f
     val tableW = cw - 32f
@@ -1339,7 +1350,8 @@ private fun DrawScope.drawReinforcementScheduleTable(
         size = Size(tableW, rowH)
     )
     val mainBarCount = (stairWidth / mainRebarSpacing).toInt().coerceAtLeast(1)
-    // Net flight length only: anchorage/hook lengths are not computed by the engine, so none is invented here.
+    // Net flight length only: the hook and anchorage the schedule cuts for this bar are not drawn as a length here,
+    // so this cell states the net flight run and says so rather than printing a cut length it did not compute.
     val mainBarLength = slopeLength
     val mainBarWeight = mainBarCount * mainBarLength * (mainRebarDia * mainRebarDia * 0.006165 / 1000.0)
 
@@ -1379,9 +1391,10 @@ private fun DrawScope.drawReinforcementScheduleTable(
             topLeft = Offset(tableLeft, currentY),
             size = Size(tableW, rowH)
         )
-        // Extension length of top bars is not computed by the engine (clause 4-2-5 is not implemented): shown as "-", no invented L/4.
+        // Extension into the span: the engine's recorded length (ECP 4-2-5-1 through StairAnchorageRule), the same
+        // number the bar schedule cuts the bar to. "-" when the engine recorded none: no L/4 is invented here.
         val topBarCount = (stairWidth / topRebarSpacing).toInt().coerceAtLeast(1)
-        val topBarLength = 0.0
+        val topBarLength = topExtensionMm
         val topBarWeight = topBarCount * topBarLength * (topRebarDia * topRebarDia * 0.006165 / 1000.0)
 
         val row2Data = arrayOf(
@@ -1389,9 +1402,9 @@ private fun DrawScope.drawReinforcementScheduleTable(
             "Ø${topRebarDia.toInt()}",
             "@ ${topRebarSpacing.toInt()}",
             "90° hk ${(10 * topRebarDia).toInt()}",
-            "-",
+            if (topBarLength > 0.0) "${topBarLength.toInt()} mm" else "-",
             "$topBarCount",
-            "-"
+            if (topBarWeight > 0.0) "${"%.1f".format(topBarWeight)} kg" else "-"
         )
         cx = tableLeft
         for (i in row2Data.indices) {
