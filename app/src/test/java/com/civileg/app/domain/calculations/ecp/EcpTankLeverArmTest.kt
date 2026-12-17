@@ -8,7 +8,7 @@ import java.io.File
 import kotlin.math.sqrt
 
 /**
- * ECP 203-2025 Eq 4-1/4-2 (printed 4-5): Mu = (As fy/gs)(d - a/2) with a = (As fy/gs)/((0.67 fcu/gc) b), which gives
+ * ECP 203-2025 Eq 4-1/4-2: Mu = (As fy/gs)(d - a/2) with a = (As fy/gs)/((0.67 fcu/gc) b), which gives
  * z = d(0.5 + sqrt(0.25 - K/0.893)) for K = Mu/(fcu b d^2), and the print caps the lever arm at z <= 0.95 d.
  *
  * The tank computed its own lever arm at three sites and used z = 0.7 d whenever 0.25 - K/0.893 went negative. No
