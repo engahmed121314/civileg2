@@ -288,9 +288,11 @@ class ECPFlatSlabTest {
     @Test
     fun `getMomentCoefficients_colPlusMidEqualsOne`() {
         val c = flatSlab.getMomentCoefficients(PanelType.INTERIOR)
-        // Column + middle strip should sum to 1.0 for each moment type
-        assertEquals(1.0, c.colPositive + c.midPositive, 0.01)
-        assertEquals(1.0, c.colNegInterior + c.midNegInterior, 0.01)
+        // The two strips partition the moment by construction: the engine forms each middle share as 1.0 - column
+        // share, so the identity is exact and the tolerance is floating-point noise. The old 0.01 admitted a one per
+        // cent redistribution under a test that claims to pin the partition.
+        assertEquals(1.0, c.colPositive + c.midPositive, 1e-12)
+        assertEquals(1.0, c.colNegInterior + c.midNegInterior, 1e-12)
     }
 
     // ═══════════════════════════════════════════════════════════════

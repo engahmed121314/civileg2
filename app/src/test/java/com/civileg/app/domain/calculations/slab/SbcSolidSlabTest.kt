@@ -64,7 +64,12 @@ class SbcSolidSlabTest {
         // phi 0.82507 gives eps_t 0.004131: 0.65 + 0.25 x (0.004131 - 0.0021)/0.0029 = 0.65 + 0.25 x 0.70034 = 0.82509, consistent. Check: Rn = 76e6/(0.8251*1000*124^2) = 5.9908, rho = 0.85*24/420*(1 - sqrt(1 - 2*5.9908/20.4)) = 0.017371, As = 2153.9; c = 2153.8*420/20400/0.85 = 52.17; eps = 0.003*(124 - 52.17)/52.17 = 0.004131
         val f = SbcSolidSlab.flexure(76.0, 24.0, 420.0, 150.0, 20.0, 12.0)
         assertEquals(0.82507, f.phi, 1e-4)
-        assertEquals(0.00413, f.epsT, 1e-4)
+        // The old delta of 1e-4 around 0.00413 spanned 0.00403 to 0.00423 and straddled the tension-controlled line of
+        // 7.3.3.1 at eps_t = 0.004, so a section on the wrong side of that line passed this assertion. The value is
+        // pinned to the engine's own precision, and the side of the line is asserted on its own, because that is the
+        // half of this case the tolerance used to hide.
+        assertEquals(0.004131, f.epsT, 1e-5)
+        assertTrue("eps_t must be at or above the 0.004 line of 7.3.3.1: ${f.epsT}", f.epsT >= 0.004)
         assertEquals(2153.8, f.asReq, 1.0)
         assertTrue(f.ok)
     }
@@ -73,6 +78,9 @@ class SbcSolidSlabTest {
         // Mu 77: phi falls to 0.65, strain 0.00205 < 0.004 -> not allowed (7.3.3.1)
         val f = SbcSolidSlab.flexure(77.0, 24.0, 420.0, 150.0, 20.0, 12.0)
         assertFalse(f.ok)
+        // The other side of the same line, pinned explicitly: a boundary is only tested if both sides are.
+        assertEquals(0.00205, f.epsT, 1e-5)
+        assertTrue("eps_t must be below the 0.004 line of 7.3.3.1: ${f.epsT}", f.epsT < 0.004)
         // Mu 120 exceeds the section (disc <= 0)
         val g = SbcSolidSlab.flexure(200.0, 24.0, 420.0, 150.0, 20.0, 12.0)
         assertFalse(g.ok)
