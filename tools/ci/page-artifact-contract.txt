@@ -82,3 +82,4 @@ plan2d           01-page.png 03-drawing.dxf 01-page.txt 04-before-input-change.t
 # page whose tap opens nothing has to fail here rather than look finished. The input-change pair moves the foundation
 # depth in the advanced settings and reads the level the page prints.
 plan2d_section   01-page.png 02-card.png 03-card-detail.png 03-footing-card.png 01-page.txt 02-card.txt 03-card-detail.txt 03-footing-page.txt 03-footing-check.txt 04-before-input-change.txt 05-after-input-change.txt
+nav2dtab         01-bar.png 02-opened.png 03-plan.png 01-bar.txt 02-opened.txt 02-what-opened.txt 03-plan.txt 03-plan-bar.txt

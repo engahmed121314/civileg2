@@ -69,6 +69,7 @@ class PageArtifactTest {
                 "frame" -> frame(k)
                 "plan2d" -> plan2d(k)
                 "plan2d_section" -> plan2dSection(k)
+                "nav2dtab" -> nav2dTab(k)
                 else -> pageCase(k, page, specFor(page))
             }
         }
@@ -1549,6 +1550,75 @@ class PageArtifactTest {
                     "searched=" + labels.size + " report labels, " + literals.size + " literals, " + tags.size +
                     " tags, plus drawing_export_pdf_desc, in English and Arabic\n"
             )
+        }
+    }
+
+    /**
+     * The 2D plan tab: the tab beside the toolbox must open the plan he drew, and the bar must keep that tab
+     * selected while he is on it.
+     *
+     * The case records what the tab actually opened instead of assuming it. On a build where the tab still goes to
+     * the building designer the record says so and the frames show it, which is what makes a before and an after
+     * comparable; on a build where it goes to the plan, the case carries on and proves the plan is reachable and
+     * the bar is still there with the tab on it.
+     */
+    private fun nav2dTab(k: SampleKit) {
+        k.step("the bar as the app opens") {
+            k.dump("01-bar")
+            k.shot("01-bar")
+        }
+
+        k.step("what the 2D plan tab opens") {
+            // The label sits on the bar and, on the home screen, on a quick tool as well: the bar's copy is the one
+            // lowest on the screen, so that is the node to press.
+            val nodes = rule.onAllNodes(k.R_("building_plan_title")).fetchSemanticsNodes()
+            if (nodes.isEmpty()) {
+                k.failures += "TAB: no node carries the 2D plan label, so there is no tab to press"
+                return@step
+            }
+            val barNode = nodes.maxByOrNull { it.boundsInRoot.top }!!
+            val barY = barNode.boundsInRoot.center.y
+            rule.onRoot().performTouchInput {
+                click(Offset(barNode.boundsInRoot.center.x, barY))
+            }
+            rule.waitForIdle()
+            val picker = runCatching { k.waitVisible(k.R_("plan2d_pick_title")) }.isSuccess
+            val designer = runCatching { k.waitVisible(k.R_("bd_title")) }.isSuccess
+            val opened = k.dump("02-opened")
+            k.shot("02-opened")
+            val openedText = when {
+                picker -> "the 2D plan project picker"
+                designer -> "the building designer"
+                else -> "neither the plan picker nor the building designer"
+            }
+            k.write(
+                "02-what-opened.txt",
+                "tab_label=" + k.textIn(Locale.ENGLISH, "building_plan_title") + "\n" +
+                    "pressed_at=" + String.format(Locale.US, "%.0f,%.0f", barNode.boundsInRoot.center.x, barY) + "\n" +
+                    "opened=" + openedText + "\n" +
+                    "picker_on_screen=" + picker + "\n" +
+                    "designer_on_screen=" + designer + "\n" +
+                    "opened_dump_lines=" + opened.lines().count { it.isNotBlank() } + "\n"
+            )
+            if (!picker) return@step
+
+            // Land on the plan itself, and prove the bar is still on screen with the tab on it.
+            k.setField(k.textIn(Locale.ENGLISH, "plan2d_pick_new_name"), "nav-" + k.sha.take(7))
+            k.hideKeyboard()
+            k.tap(k.R_("plan2d_pick_create"))
+            k.waitVisible(hasTestTag("plan2d_canvas"))
+            k.dump("03-plan")
+            k.shot("03-plan")
+            val onPlan = k.dump("03-plan-bar")
+            val barThere = k.exists(k.R_("building_plan_title"))
+            k.write(
+                "03-plan.txt",
+                "landed_on=the plan canvas\n" +
+                    "bar_on_screen=" + barThere + "\n" +
+                    "bar_label_on_screen=" + onPlan.contains(k.textIn(Locale.ENGLISH, "building_plan_title")) + "\n" +
+                    "tab_still_pressed=the frame 03-plan.png shows which tab the bar holds\n"
+            )
+            if (!barThere) k.failures += "TAB: the bar is not on screen while the plan is open"
         }
     }
 
