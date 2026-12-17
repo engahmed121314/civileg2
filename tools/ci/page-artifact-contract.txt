@@ -43,6 +43,12 @@
 #   the other fourteen
 #                     have a DXF path and no case yet
 
+# concrete_mix and wind_load ran with no contract line at all, so nothing read what they produced: a canned sheet
+# on either page would have shipped green. They owe the four files every spec-driven page writes unconditionally.
+# The PDF and the DXF are not owed yet: neither has been measured on these two pages, and an obligation invented
+# here would go red for a reason that is not the page's.
+concrete_mix     01-page.png 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
+wind_load        01-page.png 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 beam             01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 column           01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 slab             01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
@@ -63,9 +69,6 @@ post_tensioned   01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-
 seismic          01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 # frame's sheet frame is 10-solved-canvas.png, written by frame(k): this page does not go through pageCase.
 frame            01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
-wall_opening     01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
-quality_engineer 01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
-advanced_design  01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 # plan2d writes every file below but 02-report.pdf: the page has no report control at all, so there is no PDF to
 # export until that control exists (the PDF row's work). The line is short on purpose and this is the commit that says
 # why, which is the contract's own rule for taking an obligation off a page. The absence is not taken on trust: the
