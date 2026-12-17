@@ -1,13 +1,16 @@
 package com.civileg.app.domain.calculations.beam
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.sqrt
 
 /**
- * Expected values are hand-evaluated from the printed formulas (see RcDevelopmentLength KDoc). They were not run
- * by the author. ECP Table 4-9 is a rounded design table: the formula is only required to land near it.
+ * Expected values are hand-evaluated from the printed formulas (see RcDevelopmentLength KDoc). This class compiles and
+ * runs against the real engine in the slice harness: the real InputGuard is compiled with only the locale helper
+ * stubbed, so a refusal asserted here is the engine's own refusal and not a stub's. ECP Table 4-9 is a rounded design
+ * table, so the formula is only required to land near its cells.
  */
 class RcDevelopmentLengthTest {
 
@@ -115,5 +118,18 @@ class RcDevelopmentLengthTest {
         assertEquals(294.4, RcDevelopmentLength.sbcHookTension(30.0, 420.0, 16.0), 1.0)
         // small stress: 8 db or 150 governs
         assertEquals(150.0, RcDevelopmentLength.sbcHookTension(60.0, 100.0, 10.0), 1e-9)
+    }
+
+    /**
+     * eta is a test on the concrete cast below the bar, not on the member: more than 300 mm gives 1.30, anything less
+     * gives 1.00, and a position nobody stated gives nothing at all. The third case is the point - the app used to
+     * reach for 1.00 there, which is a development length 30 per cent shorter than the print allows.
+     */
+    @Test
+    fun etaFollowsTheConcreteBelowTheBarAndRefusesWhenItIsNotKnown() {
+        assertEquals(1.30, RcDevelopmentLength.etaFromConcreteBelowMm(305.0)!!, 1e-9)
+        assertEquals(1.00, RcDevelopmentLength.etaFromConcreteBelowMm(300.0)!!, 1e-9)
+        assertEquals(1.00, RcDevelopmentLength.etaFromConcreteBelowMm(75.0)!!, 1e-9)
+        assertNull(RcDevelopmentLength.etaFromConcreteBelowMm(null))
     }
 }

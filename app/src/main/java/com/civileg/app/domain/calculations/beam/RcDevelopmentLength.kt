@@ -43,6 +43,19 @@ object RcDevelopmentLength {
     )
 
     /**
+     * The print's eta, from the one fact it is a test on: the concrete cast below the bar. Item ه gives 1.30 for a
+     * horizontal bar in tension with more than 300 mm of concrete below it and 1.00 otherwise, and Table 4-9 is
+     * tabulated at eta 1.0 with that qualification.
+     *
+     * [concreteBelowBarFaceMm] is the distance from the bar's own surface to the concrete face below it - not the
+     * member depth: a 400 mm raft with 75 mm of cover and a 20 mm bar has 305 mm below the bottom mat and far less
+     * below the top one. Null means the position is not known, and an unknown position returns null rather than 1.00:
+     * a default of 1.00 is a development length 30 per cent shorter than the print allows, printed with confidence.
+     */
+    fun etaFromConcreteBelowMm(concreteBelowBarFaceMm: Double?): Double? =
+        concreteBelowBarFaceMm?.let { if (it > 300.0) 1.30 else 1.00 }
+
+    /**
      * ECP 203-2020 Eq. [4-66], section 4-2-5-1: Ld = alpha*beta*eta*(fy/gammaS) / (4*fbu) * phi, with the companion equation
      * fbu = 0.30*sqrt(fcu/gammaC).
      *  alpha: Table 4-7, 1.0 for a straight end (0.75 for the hook/bend shapes, tension).
