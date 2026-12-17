@@ -309,6 +309,9 @@ class TankViewModel @Inject constructor(
                         } else 0.0
                     ),
                     drawingBitmap = drawingBitmap,
+                    // The same sheet the page's DXF button writes, from the same builder; null when the builder refuses
+                    // a member it will not draw, and ExportManager's log line then records that the DXF was not written.
+                    drawing = buildDxfDrawing(),
                     // No `drawing` here: the PDF used to also write a sibling DXF next to the PDF,
                     // duplicating the DXF from the Tank Drawing card (exportToDxf). One DXF per
                     // export - the card's export action is the single DXF writer.
