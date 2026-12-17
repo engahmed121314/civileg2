@@ -31,6 +31,26 @@ class MemberDesignTest {
     }
 
     @Test
+    fun aDesignCarriesTheMarkAndThePagesOwnNumbers() {
+        // Named arguments on purpose: a field renamed back to the engine's word for it (`code`, `width`, `span`)
+        // stops this test compiling, which is the point.
+        val r = MemberDesign.BeamResult(
+            mark = "B12",
+            widthMm = 250.0,
+            depthMm = 600.0,
+            spanM = 4.5,
+            verdict = MemberDesign.Verdict.DESIGNED_SAFE,
+            reason = null,
+            utilization = 0.82,
+            steelKg = 96.4,
+            concreteM3 = 0.675
+        )
+        assertEquals("B12", r.mark)
+        assertEquals(4.5, r.spanM, 0.0)
+        assertNull(r.reason)
+    }
+
+    @Test
     fun theVerdictsKeepARefusalAndAFailureApart() {
         // Four states, and the two that a boolean would collapse are distinct values.
         assertEquals(4, MemberDesign.Verdict.entries.size)
