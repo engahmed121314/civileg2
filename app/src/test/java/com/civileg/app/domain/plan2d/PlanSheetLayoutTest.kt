@@ -3,6 +3,7 @@ package com.civileg.app.domain.plan2d
 import com.civileg.app.domain.calculations.utils.BbsEntry
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.utils.DxfExporter
+import com.civileg.app.utils.SheetTextMetrics
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -40,9 +41,15 @@ class PlanSheetLayoutTest {
         return DxfExporter().renderToString(b, entries)
     }
 
-    /** One text entity: where its box sits, from its own insertion point, height and text. */
+    /**
+     * One text entity: where its box sits, from its own insertion point, height and text.
+     *
+     * The width is measured on the sheet's font, the same width the checker measures. It used to be 0.62 of the text
+     * height per character, which is narrower than the ink: this test passed on a sheet whose schedule headers were
+     * drawn through each other, because the boxes it compared were narrower than the strings it was comparing.
+     */
     private data class T(val text: String, val x: Double, val y: Double, val h: Double) {
-        val box get() = doubleArrayOf(x, y, x + text.length * 0.62 * h, y + h)
+        val box get() = doubleArrayOf(x, y, x + SheetTextMetrics.width(text, h), y + h)
     }
 
     /** Every TEXT the sheet prints, with the box the gate's checker would give it. */
@@ -64,11 +71,22 @@ class PlanSheetLayoutTest {
         return if (smaller <= 0) 0.0 else 100.0 * inter / smaller
     }
 
+    /**
+     * The checker's two ways of calling two strings stacked: 15 per cent of the smaller box, or a quarter of the
+     * smaller text's height across. The second is what catches two headers on one baseline, which is 6.7 per cent of
+     * the box and a third of a character - the case this sheet shipped.
+     */
     private fun collisions(dxf: String): List<Pair<String, String>> {
         val ts = texts(dxf)
         val out = ArrayList<Pair<String, String>>()
         for (i in ts.indices) for (j in i + 1 until ts.size) {
-            if (overlapPct(ts[i].box, ts[j].box) >= 15.0) out += ts[i].text to ts[j].text
+            val a = ts[i].box
+            val b = ts[j].box
+            val iy = minOf(a[3], b[3]) - maxOf(a[1], b[1])
+            val ix = minOf(a[2], b[2]) - maxOf(a[0], b[0])
+            if (ix <= 0 || iy <= 0) continue
+            val smallerH = minOf(a[3] - a[1], b[3] - b[1])
+            if (overlapPct(a, b) >= 15.0 || (smallerH > 0 && ix / smallerH >= 0.25)) out += ts[i].text to ts[j].text
         }
         return out
     }
