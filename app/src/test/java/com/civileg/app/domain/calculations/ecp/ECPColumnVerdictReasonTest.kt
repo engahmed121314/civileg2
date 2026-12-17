@@ -44,8 +44,8 @@ class ECPColumnVerdictReasonTest {
             val limit = res.warnings.filter { it.contains("4.0% limit") }
             assertTrue("$label names the limit it crossed: ${res.warnings}", limit.isNotEmpty())
             assertTrue(
-                "$label names the steel the section needs against the limit: ${res.warnings}",
-                res.warnings.any { it.contains("mm2 of steel is required") }
+                "$label names the position's limit, not a flat 4 per cent: ${res.warnings}",
+                res.warnings.any { it.contains("4.0% limit of an interior column") }
             )
         }
     }

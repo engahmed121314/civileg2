@@ -1677,7 +1677,10 @@ class CalculatorEngine @Inject constructor(
                 engine.calculateReinforcement(
                     fcu = fcu, fy = fy, width = width, depth = depth,
                     axialLoad = puDesign, momentX = mxKnM, momentY = myKnM,
-                    loadCombination = LoadCombination.DEAD_LIVE, circular = isCircular
+                    loadCombination = LoadCombination.DEAD_LIVE, circular = isCircular,
+                    // Above Table 6-7 the ECP minimum steel is (0.25 + 0.052 lambda_b) per cent, not 0.80, so the
+                    // slender state this row already carries is handed to the steel it decides.
+                    slender = isSlender, lambdaB = slenderness
                 )
             else engine.calculateReinforcement(
                 fcu = fcu, fy = fy, width = width, depth = depth,

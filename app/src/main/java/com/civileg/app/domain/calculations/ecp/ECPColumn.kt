@@ -92,7 +92,15 @@ class ECPColumn : ColumnDesign {
          * caller that has not asked the engineer for a position on the interior rule, and the verdict below names the
          * position it used, so a limit is never applied without being printed.
          */
-        position: EcpColumnRules.Position = EcpColumnRules.Position.MIDDLE
+        position: EcpColumnRules.Position = EcpColumnRules.Position.MIDDLE,
+        /**
+         * Whether the member is slender, and its slenderness ratio in the bending direction. Above Table 6-7 the
+         * minimum steel is not the within-table 0.80 per cent but (0.25 + 0.052 lambda_b) per cent (Eq 6-49), so a
+         * column sized without this state is sized against the wrong floor. The caller that holds the slenderness
+         * passes it; the default is the short column, which is the figure this engine used for every column before.
+         */
+        slender: Boolean = false,
+        lambdaB: Double = 0.0
     ): ReinforcementResult {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -143,7 +151,23 @@ class ECPColumn : ColumnDesign {
         // The 6-4-7 percentages are of the concrete section area. For a rectangle that is width x depth; for a circle
         // it is pi D^2 / 4, not D x D, so a circular column was being given 27 per cent more steel than the rule allows
         // at every position (4 per cent of 160000 mm2 on a D400 column instead of 4 per cent of 125664).
-        val minSteel = getMinReinforcementRatio() * axialAreaMm2
+        // The minimum is the print's rule, not a flat 0.8 per cent: within Table 6-7 it is 0.80 per cent of the required
+        // area with a 0.60 per cent floor on the actual area, and above Table 6-7 a slender rectangular member takes
+        // (0.25 + 0.052 lambda_b) per cent (Eq 6-49). EcpColumnRules.minSteelArea carries all of that with its basis.
+        // The app has no hand-calculated required area, so the required area passed is the section's, which makes the
+        // 0.60 per cent floor inert here and is stated in the rules file as an assumption rather than hidden.
+        // A slender CIRCULAR column keeps the within-table figure: the print's above-Table-6-7 minimum read so far is
+        // Eq 6-49 for a rectangular section, and no print has been read for the circular one, so the app does not
+        // invent it. The note below says so on the page rather than leaving a silent 0.8 per cent.
+        val minSteel = EcpColumnRules.minSteelArea(
+            requiredConcreteArea = axialAreaMm2,
+            actualArea = axialAreaMm2,
+            slender = slender && !circular,
+            lambdaB = lambdaB
+        )
+        if (slender && circular) {
+            codeNotes.add("Slender circular column: the minimum steel is the 6-4-7 within-Table-6-7 figure, 0.80% of the concrete area. The above-Table-6-7 minimum (Eq 6-49) has been read for a rectangular section only, so it is not applied to a circle and this note says so instead of applying it silently.")
+        }
         // The ceiling is the position's, not the interior column's for every column: a corner column may hold 6% of Ag,
         // and sizing it against 4% reported a legal section as one to enlarge.
         val maxSteel = EcpColumnRules.maxSteelRatio(position) * axialAreaMm2
