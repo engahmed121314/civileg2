@@ -22,6 +22,10 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
+        with:
+          # The commit-identity guard needs the merge base, and a depth-1 clone has no history to
+          # find it in. It judges merge-base..head only, never master's own commits.
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v7
@@ -42,6 +46,22 @@ jobs:
 
       - name: Run DXF validator
         run: python tools/guards/dxf_validate.py tools/
+
+      # Both sides of every commit a PR adds: author and committer must be the owner. The range is
+      # merge-base..head, never master's history, which already carries ten commits by other
+      # identities - a guard that fails on those is a guard everyone learns to ignore. On a pull
+      # request the base and head are the event's own SHAs, because the checked-out merge commit's
+      # author is GitHub, not the person who wrote the branch.
+      - name: Run commit-identity guard
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            python tools/guards/commit_identity.py "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}"
+          else
+            python tools/guards/commit_identity.py
+          fi
+
+      - name: Run the commit-identity guard's own test
+        run: python tools/guards/test_commit_identity_case.py
 
       - name: Run duplicate-engine guard (Phase 2 single source of truth)
         run: python tools/guards/no_duplicate_engines.py
