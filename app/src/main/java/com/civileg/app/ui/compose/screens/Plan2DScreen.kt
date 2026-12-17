@@ -184,14 +184,19 @@ fun Plan2DScreen(
                 nextFootingId = "FT${state.footingTypes.size + 1}"
             )
 
-            // Type picker: tap a chip, then tap a grid node to place (tap again to remove).
+            // Type picker: tap a chip, then tap a grid node to place (tap again to remove). A second tap on the
+            // same chip drops it, which is the only way back to asking about a member rather than placing one.
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                 state.columnTypes.forEach { t ->
                     FilterChip(
                         selected = kind == PlanElementKind.COLUMN && selectedId == t.id,
                         onClick = {
-                            viewModel.selectType(PlanElementKind.COLUMN, t.id)
-                            scope.launch { canvasIntoView.bringIntoView() }
+                            if (kind == PlanElementKind.COLUMN && selectedId == t.id) {
+                                viewModel.clearType()
+                            } else {
+                                viewModel.selectType(PlanElementKind.COLUMN, t.id)
+                                scope.launch { canvasIntoView.bringIntoView() }
+                            }
                         },
                         label = { Text("\u2066" + stringResource(R.string.plan2d_chip_column, t.id, t.widthMm.toInt().toString(), t.depthMm.toInt().toString()) + "\u2069") }
                     )
@@ -200,12 +205,26 @@ fun Plan2DScreen(
                     FilterChip(
                         selected = kind == PlanElementKind.FOOTING && selectedId == t.id,
                         onClick = {
-                            viewModel.selectType(PlanElementKind.FOOTING, t.id)
-                            scope.launch { canvasIntoView.bringIntoView() }
+                            if (kind == PlanElementKind.FOOTING && selectedId == t.id) {
+                                viewModel.clearType()
+                            } else {
+                                viewModel.selectType(PlanElementKind.FOOTING, t.id)
+                                scope.launch { canvasIntoView.bringIntoView() }
+                            }
                         },
                         label = { Text("\u2066" + stringResource(R.string.plan2d_chip_footing, t.id, t.pKn.toInt().toString()) + "\u2069") }
                     )
                 }
+            }
+
+            // A picked chip is a mode, and the page says so in its own words. A tap that places where he expected
+            // a card is recoverable; a tap that does nothing reads as a feature that is not there.
+            if (selectedId != null) {
+                Text(
+                    stringResource(R.string.plan2d_place_hint, selectedId.orEmpty()),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
             }
 
             RoomEditor(

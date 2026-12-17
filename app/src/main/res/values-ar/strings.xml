@@ -3233,6 +3233,7 @@
     <string name="plan2d_unconfirmed_note">* تصميم غير مؤكد: %1$s</string>
     <string name="plan2d_chip_column">%1$s %2$sx%3$s</string>
     <string name="plan2d_chip_footing">%1$s P=%2$s</string>
+    <string name="plan2d_place_hint">وضع %1$s: لمس المخطط يضعه على أقرب عقدة. المس الشريحة مرة أخرى للتوقف عن الوضع، وبعدها لمس عنصر يفتح بطاقته.</string>
     <string name="plan2d_f_b">b مم</string>
     <string name="plan2d_f_h">h مم</string>
     <string name="plan2d_f_pu">Pu كيلونيوتن</string>

@@ -109,6 +109,15 @@ class Plan2DViewModel @Inject constructor(
         _selectedTypeId.value = typeId
     }
 
+    /**
+     * Drops the picked type: a tap on the drawing then asks about a member instead of placing one.
+     *
+     * The chip is the mode and the chip is the way out of it, so leaving placement needs no second control.
+     */
+    fun clearType() {
+        _selectedTypeId.value = null
+    }
+
     /** Set when a grid change removed placed elements, so the page can say which ones. */
     private val _gridNotice = MutableStateFlow<List<String>>(emptyList())
     val gridNotice: StateFlow<List<String>> = _gridNotice.asStateFlow()

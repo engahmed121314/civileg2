@@ -3233,6 +3233,7 @@
     <string name="plan2d_unconfirmed_note">* design not a confirmed pass: %1$s</string>
     <string name="plan2d_chip_column">%1$s %2$sx%3$s</string>
     <string name="plan2d_chip_footing">%1$s P=%2$s</string>
+    <string name="plan2d_place_hint">Placing %1$s: a tap on the drawing puts it on the nearest node. Tap the chip again to stop placing, and then a tap on a member opens its card.</string>
     <string name="plan2d_f_b">b mm</string>
     <string name="plan2d_f_h">h mm</string>
     <string name="plan2d_f_pu">Pu kN</string>
