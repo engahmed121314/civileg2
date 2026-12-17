@@ -70,7 +70,7 @@
   "app/src/main/java/com/civileg/app/ui/compose/screens/AdvancedDesignScreen.kt": 1,
   "app/src/main/java/com/civileg/app/ui/compose/screens/PostTensionedScreen.kt": 1,
   "app/src/main/java/com/civileg/app/ui/compose/screens/SeismicScreen.kt": 1,
-  "app/src/main/java/com/civileg/app/utils/ElementDxfDrawings.kt": 19,
+  "app/src/main/java/com/civileg/app/utils/ElementDxfDrawings.kt": 17,
   "app/src/main/java/com/civileg/app/utils/QualityControlEngine.kt": 1,
   "app/src/main/java/com/civileg/app/utils/QuickToolsEngine.kt": 1,
   "app/src/main/java/com/civileg/app/viewmodel/BeamViewModel.kt": 2,
