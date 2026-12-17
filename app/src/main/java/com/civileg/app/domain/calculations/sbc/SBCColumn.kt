@@ -160,11 +160,15 @@ class SBCColumn : ColumnDesign {
         } else 0.0
 
         // Max spacing per SBC 304 (adopts ACI 318-19 §25.7.2.2): min(b/4, 6×db, 150mm)
+        //
+        // This spacing is the one the design issues, and 18.7.5.3 is deliberately not applied to it here. That clause is
+        // a special moment frame requirement and nothing on this path can say the frame is special - the frames page
+        // cannot say it, so no caller can tell this function - and a design held to a clause nobody established applies
+        // is tie steel the reader pays for on a requirement the app invented. The confined-length limit and the seismic
+        // flag belong in the same change, when a caller can say the clause governs. Until then this function prints no
+        // 18.7.5.3 note either: a note naming a governing clause the design did not use reads as if the detailing
+        // followed it. The shared limit itself lives in the companion and the advanced path uses it.
         val maxSpacing = minOf(min(width, depth) / 4.0, 6.0 * longitudinalBarDia, 150.0)
-        // 18.7.5.3 confined-length spacing, one shared function (also used by the advanced column path)
-        val seismicMinDim = min(width, depth)
-        val seismicMaxSpacing = hoopSpacingLimit(seismicMinDim, longitudinalBarDia, hxMm)
-
         // Min Asv per ACI 22.5.10.1 (adopted by SBC)
         val minAsvPerS = max(0.062 * sqrt(fc) * b / fyt, 0.35 * b / fyt)
 
@@ -207,11 +211,6 @@ class SBCColumn : ColumnDesign {
             codeNotes.add("Vu (${String.format("%.1f", Vu)} kN) > φVc → Stirrups required")
             codeNotes.add("Asv/s = ${String.format("%.3f", designAsvPerS)} mm²/mm")
             codeNotes.add("${selectedDia.toInt()}mm ties @ ${selectedSpacing.toInt()}mm c/c")
-            codeNotes.add(String.format(
-                "SBC 304-CR-18 18.7.5.3, confined length: s = least of %.0f (minimum dimension / 4), %.0f (6 x smallest longitudinal bar, %.0f mm), %.0f (so, %s) = %.0f mm",
-                seismicMinDim / 4.0, 6.0 * longitudinalBarDia, longitudinalBarDia, hoopSo(hxMm),
-                if (hxMm == null) "hx not entered, so taken at its 100 mm floor" else String.format("hx = %.0f mm", hxMm),
-                seismicMaxSpacing))
         } else {
             codeNotes.add("Vu (${String.format("%.1f", Vu)} kN) ≤ φVc → Concrete alone sufficient")
         }

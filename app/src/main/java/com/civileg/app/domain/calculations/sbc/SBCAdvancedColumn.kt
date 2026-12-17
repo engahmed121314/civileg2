@@ -482,10 +482,12 @@ class SBCAdvancedColumn : ColumnDesign {
         // hx (the spacing of longitudinal bars supported by a crosstie or hoop leg) is not an input on this page, so
         // so is taken at its floor of 100 mm, which the clause allows ("need not be taken less than 100 mm") and which
         // is never above the so a known hx would give. All bars are of one diameter here, so the smallest bar is db.
+        // One home for the rule: the limit comes from SBCColumn.hoopSpacingLimit, the same function the simple column
+        // path holds, so the two pages cannot drift and the 100 mm floor is written once instead of twice.
         val s1 = minDim / 4.0
         val s2 = 6.0 * db
-        val s3 = 100.0
-        val hoopSpacingHingeZone = minOf(s1, s2, s3)
+        val s3 = SBCColumn.hoopSo(null)
+        val hoopSpacingHingeZone = SBCColumn.hoopSpacingLimit(minDim, db, null)
         codeNotes.add("SBC 304-CR-18 18.7.5.3: s = least of (a) minimum dimension / 4, (b) 6 x smallest longitudinal bar, (c) so; hx is not entered, so so is taken at its 100 mm floor")
         codeNotes.add("SBC 304-CR-18 18.7.5.3: s = least of ${String.format("%.0f", s1)}, ${String.format("%.0f", s2)}, ${String.format("%.0f", s3)} = ${String.format("%.0f", hoopSpacingHingeZone)} mm")
 
@@ -1132,7 +1134,7 @@ class SBCAdvancedColumn : ColumnDesign {
         // 18.7.5.3: least of a quarter of the minimum dimension, 6 x the smallest longitudinal bar and so; so is taken
         // at its 100 mm floor because hx is not an input here
         val seismicSpacing = if (isSeismicZone) {
-            minOf(min(columnWidth, columnDepth) / 4.0, 6.0 * mainBarDiameter, 100.0)
+            SBCColumn.hoopSpacingLimit(min(columnWidth, columnDepth), mainBarDiameter, null)
         } else {
             normalSpacing
         }
