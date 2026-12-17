@@ -5,6 +5,7 @@ import com.civileg.app.domain.calculations.utils.BeamSteelTakeoff
 import com.civileg.app.domain.entities.*
 import javax.inject.Inject
 import kotlin.math.PI
+import com.civileg.app.domain.calculations.base.SteelWaste
 
 /**
  * حساب كميات العناصر الإنشائية من نتائج التصميم
@@ -47,7 +48,7 @@ class CalculateElementBoq @Inject constructor() {
 
         // 2. حديد التسليح الرئيسي: W = As × L × 7850 / 1e12  (tons)
         // [PRECISION]: Include standard 7% lap & waste factor for professional site estimates
-        val wasteFactor = 1.07
+        val wasteFactor = SteelWaste.COLUMN.factor
         val steelWeight = reinforcementResult.astProvided * height * 7850.0 / 1e12 * wasteFactor
         if (reinforcementResult.numberOfBars > 0) {
             items += steelItem("COL_REINF_001", "Column rebar ${reinforcementResult.numberOfBars}Ø${reinforcementResult.barDiameter.toInt()}mm (Incl. 7% lap/waste)", steelWeight, prices.steelPerTon)
@@ -122,7 +123,7 @@ class CalculateElementBoq @Inject constructor() {
             supportSpacingMm = sSup, midSpacingMm = sMid, supportZoneMm = zone,
             code = code, fyMpa = fyMpa, fcuMpa = fcuMpa
         )
-        val wasteFactor = 1.10 // Beams typically have higher lap waste (10%)
+        val wasteFactor = SteelWaste.BEAM.factor
         val uplift = ((wasteFactor - 1.0) * 100.0).toInt()
 
         val mainBarsKg = takeoff.kg("1") + takeoff.kg("2")
@@ -191,17 +192,17 @@ class CalculateElementBoq @Inject constructor() {
         }
 
         // 2. حديد التسليح الرئيسي (اتجاه Lx — البحر القصير)
-        val wasteFactor = 1.05 // Slabs typically have lower waste (5%)
+        val wasteFactor = SteelWaste.SLAB.factor
         val mainBarsCount = (lyMm / mainSpacing).toInt() + 1
         val mainBarArea = PI * mainDia * mainDia / 4.0
         val mainWeight = mainBarsCount * mainBarArea * lxMm * 7850.0 / 1e12 * wasteFactor
-        items += steelItem("SLAB_MAIN_001", "Slab main Ø${mainDia.toInt()}mm @ ${mainSpacing.toInt()}mm (Incl. 5% waste)", mainWeight, prices.steelPerTon)
+        items += steelItem("SLAB_MAIN_001", "Slab main Ø${mainDia.toInt()}mm @ ${mainSpacing.toInt()}mm (${SteelWaste.SLAB.label})", mainWeight, prices.steelPerTon)
 
         // 3. حديد التوزيع (اتجاه Ly — البحر الطويل)
         val distBarsCount = (lxMm / distSpacing).toInt() + 1
         val distBarArea = PI * distDia * distDia / 4.0
         val distWeight = distBarsCount * distBarArea * lyMm * 7850.0 / 1e12 * wasteFactor
-        items += steelItem("SLAB_DIST_001", "Slab dist Ø${distDia.toInt()}mm @ ${distSpacing.toInt()}mm", distWeight, prices.steelPerTon)
+        items += steelItem("SLAB_DIST_001", "Slab dist Ø${distDia.toInt()}mm @ ${distSpacing.toInt()}mm (${SteelWaste.SLAB.label})", distWeight, prices.steelPerTon)
 
         // 4. الشدة الخشبية (سفل فقط للبلاطة)
         val formworkArea = lxMm * lyMm / 1e6
@@ -258,16 +259,16 @@ class CalculateElementBoq @Inject constructor() {
         items += concreteItem("FTG_CONC_001", "Footing R.C. concrete", concVolume, prices.concretePerM3, "V = L × B × t")
 
         // 3. حديد سفلي اتجاه X (البحر الطولي)
-        val wasteFactor = 1.08 // Footings have ~8% waste due to hooks and chair bars
+        val wasteFactor = SteelWaste.FOOTING.factor
         val bottomBarsX = (width / rebarSpacingX).toInt() + 1
         val barArea = PI * rebarDia * rebarDia / 4.0
         val bottomWeightX = bottomBarsX * barArea * length * 7850.0 / 1e12 * wasteFactor
-        items += steelItem("FTG_REINF_X_001", "Footing bars Ø${rebarDia.toInt()}mm @ ${rebarSpacingX.toInt()}mm (X-dir, Incl. 8% waste)", bottomWeightX, prices.steelPerTon)
+        items += steelItem("FTG_REINF_X_001", "Footing bars Ø${rebarDia.toInt()}mm @ ${rebarSpacingX.toInt()}mm (X-dir, ${SteelWaste.FOOTING.label})", bottomWeightX, prices.steelPerTon)
 
         // 4. حديد سفلي اتجاه Y (البحر العرضي)
         val bottomBarsY = (length / rebarSpacingY).toInt() + 1
         val bottomWeightY = bottomBarsY * barArea * width * 7850.0 / 1e12 * wasteFactor
-        items += steelItem("FTG_REINF_Y_001", "Footing bars Ø${rebarDia.toInt()}mm @ ${rebarSpacingY.toInt()}mm (Y-dir)", bottomWeightY, prices.steelPerTon)
+        items += steelItem("FTG_REINF_Y_001", "Footing bars Ø${rebarDia.toInt()}mm @ ${rebarSpacingY.toInt()}mm (Y-dir, ${SteelWaste.FOOTING.label})", bottomWeightY, prices.steelPerTon)
 
         // 5. الشدة الخشبية (الجوانب + السفل = 5 وجوه للقاعدة المكشوفة)
         val formArea = (2 * (length + width) * thickness + length * width) / 1e6
@@ -534,16 +535,16 @@ class CalculateElementBoq @Inject constructor() {
         items += concreteItem("CFTG_CONC_001", "Combined footing R.C. concrete", concVolume, prices.concretePerM3, "V = L × B × t")
 
         // 4. حديد سفلي اتجاه X (البحر الطولي)
-        val wasteFactor = 1.08 // ~8% waste due to hooks and chair bars
+        val wasteFactor = SteelWaste.FOOTING.factor
         val bottomBarsX = (width / rebarSpacingX).toInt() + 1
         val barArea = PI * rebarDia * rebarDia / 4.0
         val bottomWeightX = bottomBarsX * barArea * length * 7850.0 / 1e12 * wasteFactor
-        items += steelItem("CFTG_REINF_X_001", "Combined footing bars Ø${rebarDia.toInt()}mm @ ${rebarSpacingX.toInt()}mm (X-dir, Incl. 8% waste)", bottomWeightX, prices.steelPerTon)
+        items += steelItem("CFTG_REINF_X_001", "Combined footing bars Ø${rebarDia.toInt()}mm @ ${rebarSpacingX.toInt()}mm (X-dir, ${SteelWaste.FOOTING.label})", bottomWeightX, prices.steelPerTon)
 
         // 5. حديد سفلي اتجاه Y (البحر العرضي)
         val bottomBarsY = (length / rebarSpacingY).toInt() + 1
         val bottomWeightY = bottomBarsY * barArea * width * 7850.0 / 1e12 * wasteFactor
-        items += steelItem("CFTG_REINF_Y_001", "Combined footing bars Ø${rebarDia.toInt()}mm @ ${rebarSpacingY.toInt()}mm (Y-dir)", bottomWeightY, prices.steelPerTon)
+        items += steelItem("CFTG_REINF_Y_001", "Combined footing bars Ø${rebarDia.toInt()}mm @ ${rebarSpacingY.toInt()}mm (Y-dir, ${SteelWaste.FOOTING.label})", bottomWeightY, prices.steelPerTon)
 
         // 6. الشدة الخشبية (الجوانب + السفل = 5 وجوه)
         val formArea = (2 * (length + width) * thickness + length * width) / 1e6
@@ -598,16 +599,16 @@ class CalculateElementBoq @Inject constructor() {
         items += concreteItem("PCAP_CONC_001", "Pile cap R.C. concrete", concVolume, prices.concretePerM3, "V = L × B × t")
 
         // 4. حديد سفلي اتجاه X
-        val wasteFactor = 1.08
+        val wasteFactor = SteelWaste.FOOTING.factor
         val bottomBarsX = (width / rebarSpacingX).toInt() + 1
         val barArea = PI * rebarDia * rebarDia / 4.0
         val bottomWeightX = bottomBarsX * barArea * length * 7850.0 / 1e12 * wasteFactor
-        items += steelItem("PCAP_REINF_X_001", "Pile cap bars Ø${rebarDia.toInt()}mm @ ${rebarSpacingX.toInt()}mm (X-dir, Incl. 8% waste)", bottomWeightX, prices.steelPerTon)
+        items += steelItem("PCAP_REINF_X_001", "Pile cap bars Ø${rebarDia.toInt()}mm @ ${rebarSpacingX.toInt()}mm (X-dir, ${SteelWaste.FOOTING.label})", bottomWeightX, prices.steelPerTon)
 
         // 5. حديد سفلي اتجاه Y
         val bottomBarsY = (length / rebarSpacingY).toInt() + 1
         val bottomWeightY = bottomBarsY * barArea * width * 7850.0 / 1e12 * wasteFactor
-        items += steelItem("PCAP_REINF_Y_001", "Pile cap bars Ø${rebarDia.toInt()}mm @ ${rebarSpacingY.toInt()}mm (Y-dir)", bottomWeightY, prices.steelPerTon)
+        items += steelItem("PCAP_REINF_Y_001", "Pile cap bars Ø${rebarDia.toInt()}mm @ ${rebarSpacingY.toInt()}mm (Y-dir, ${SteelWaste.FOOTING.label})", bottomWeightY, prices.steelPerTon)
 
         // 6. الشدة الخشبية (الجوانب + السفل = 5 وجوه)
         val formArea = (2 * (length + width) * thickness + length * width) / 1e6
