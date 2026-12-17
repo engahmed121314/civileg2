@@ -148,9 +148,12 @@ object ColumnDrawingPackageBuilder {
                     shapeParams = BbsShapeParams(a = tieA),
                     startLocationMm = 0.0,
                     endLocationMm = h,
+                    // The clause number locates the item; its Arabic item letter is not drawn. A Latin
+                    // transliteration of و would invent a letter the print does not use, and the letter stays on the
+                    // screen and in the report where the app shows Arabic.
                     clause = if (result.designCode == DesignCode.SBC)
                         "SBC 304-CR-18 25.7.2.3"
-                    else "ECP 203-2025 6-4-7 (و)"
+                    else "ECP 203 6-4-7"
                 )
             )
         }
