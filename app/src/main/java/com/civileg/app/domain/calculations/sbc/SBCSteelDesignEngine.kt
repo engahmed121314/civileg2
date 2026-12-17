@@ -2,6 +2,8 @@ package com.civileg.app.domain.calculations.sbc
 
 import com.civileg.app.domain.calculations.InputGuard
 import android.os.Parcelable
+import com.civileg.app.domain.calculations.Warn
+import com.civileg.app.domain.calculations.warn
 import com.civileg.app.domain.entities.*
 import kotlinx.parcelize.Parcelize
 import kotlin.math.*
@@ -137,6 +139,8 @@ class SBCSteelDesignEngine {
         val sectionClassification: SectionClassification,
         val isSafe: Boolean,
         val warnings: List<String>,
+    /** The English side of the same list, index-parallel with it: the page shows this on an English device. */
+    val warningsEn: List<String> = emptyList(),
         val codeNotes: List<String>
     ) : Parcelable
 
@@ -169,6 +173,8 @@ class SBCSteelDesignEngine {
         val sectionClassification: SectionClassification,
         val isSafe: Boolean,
         val warnings: List<String>,
+    /** The English side of the same list, index-parallel with it: the page shows this on an English device. */
+    val warningsEn: List<String> = emptyList(),
         val codeNotes: List<String>
     ) : Parcelable
 
@@ -187,6 +193,8 @@ class SBCSteelDesignEngine {
         val phiMny: Double,              // kN.m - قدرة الانحناء حول Y
         val isSafe: Boolean,
         val warnings: List<String>,
+    /** The English side of the same list, index-parallel with it: the page shows this on an English device. */
+    val warningsEn: List<String> = emptyList(),
         val codeNotes: List<String>
     ) : Parcelable
 
@@ -202,6 +210,8 @@ class SBCSteelDesignEngine {
         val connectionCapacity: Double,  // kN - قدرة الوصلة
         val isSafe: Boolean,
         val warnings: List<String>,
+    /** The English side of the same list, index-parallel with it: the page shows this on an English device. */
+    val warningsEn: List<String> = emptyList(),
         val codeNotes: List<String>
     ) : Parcelable
 
@@ -232,6 +242,8 @@ class SBCSteelDesignEngine {
         val anchorLength: Double,        // mm - طول التثبيت
         val isSafe: Boolean,
         val warnings: List<String>,
+    /** The English side of the same list, index-parallel with it: the page shows this on an English device. */
+    val warningsEn: List<String> = emptyList(),
         val codeNotes: List<String>
     ) : Parcelable
 
@@ -296,7 +308,7 @@ class SBCSteelDesignEngine {
         InputGuard.nonNegative("Vu", Vu)
         InputGuard.positive("span", span)
 
-        val warnings = mutableListOf<String>()
+        val warnings = mutableListOf<Warn>()
         val codeNotes = mutableListOf<String>()
 
         codeNotes.add(CodeReference.SBC.STEEL_BEAM_FLEXURE)
@@ -341,7 +353,7 @@ class SBCSteelDesignEngine {
         if (isCoastal) {
             coastalFactor = 1.0 / SBC_COASTAL_CORROSION_ALLOWANCE
             Mn_design *= coastalFactor
-            warnings.add("تم تطبيق معامل التآكل الساحلي SBC 306: تخفيض ${"%.0f".format((SBC_COASTAL_CORROSION_ALLOWANCE - 1) * 100)}% في القدرة")
+            warn(warnings, "تم تطبيق معامل التآكل الساحلي SBC 306: تخفيض ${"%.0f".format((SBC_COASTAL_CORROSION_ALLOWANCE - 1) * 100)}% في القدرة", "Coastal corrosion factor applied per SBC 306: ${"%.0f".format((SBC_COASTAL_CORROSION_ALLOWANCE - 1) * 100)}% reduction in capacity")
             codeNotes.add("معامل التآكل الساحلي (SBC 306): ${SBC_COASTAL_CORROSION_ALLOWANCE}")
         }
 
@@ -370,7 +382,7 @@ class SBCSteelDesignEngine {
             val bfOver2tf = if (tf > 0) bf / (2 * tf) else Double.MAX_VALUE
             val seismicLimit = 52.0 * sqrt(E_STEEL / grade.fy)
             if (bfOver2tf > seismicLimit) {
-                warnings.add("نسبة الشفة تجاوزت الحد الزلزالي (SBC 301): bf/2tf=${String.format("%.1f", bfOver2tf)} > ${String.format("%.1f", seismicLimit)}")
+                warn(warnings, "نسبة الشفة تجاوزت الحد الزلزالي (SBC 301): bf/2tf=${String.format("%.1f", bfOver2tf)} > ${String.format("%.1f", seismicLimit)}", "Flange width-to-thickness ratio exceeds the seismic limit (SBC 301): bf/2tf=${String.format("%.1f", bfOver2tf)} > ${String.format("%.1f", seismicLimit)}")
             } else {
                 codeNotes.add("فحص الزلازل (SBC 301): bf/2tf=${String.format("%.1f", bfOver2tf)} ≤ ${String.format("%.1f", seismicLimit)} ✓")
             }
@@ -378,22 +390,22 @@ class SBCSteelDesignEngine {
             val hOverTw = if (tw > 0) (d - 2 * tf) / tw else Double.MAX_VALUE
             val seismicWebLimit = if (grade.fy <= 345) 1.49 * sqrt(E_STEEL / grade.fy) else 1.12 * sqrt(E_STEEL / grade.fy)
             if (hOverTw > seismicWebLimit) {
-                warnings.add("نسبة الجذع تجاوزت الحد الزلزالي (SBC 301): h/tw=${String.format("%.1f", hOverTw)} > ${String.format("%.1f", seismicWebLimit)}")
+                warn(warnings, "نسبة الجذع تجاوزت الحد الزلزالي (SBC 301): h/tw=${String.format("%.1f", hOverTw)} > ${String.format("%.1f", seismicWebLimit)}", "Web slenderness exceeds the seismic limit (SBC 301): h/tw=${String.format("%.1f", hOverTw)} > ${String.format("%.1f", seismicWebLimit)}")
             }
 
             // فحص أقل سماكة في البيئة الساحلية (SBC 306)
             if (isCoastal) {
                 val minThk = min(tw, tf)
                 if (minThk < SBC_MIN_THICKNESS_CORROSIVE) {
-                    warnings.add("أقل سماكة (${String.format("%.1f", minThk)} mm) أقل من الحد الأدنى في البيئة المؤكسدة (${String.format("%.0f", SBC_MIN_THICKNESS_CORROSIVE)} mm) حسب SBC 306")
+                    warn(warnings, "أقل سماكة (${String.format("%.1f", minThk)} mm) أقل من الحد الأدنى في البيئة المؤكسدة (${String.format("%.0f", SBC_MIN_THICKNESS_CORROSIVE)} mm) حسب SBC 306", "The thinnest element (${String.format("%.1f", minThk)} mm) is below the minimum for a corrosive environment (${String.format("%.0f", SBC_MIN_THICKNESS_CORROSIVE)} mm) per SBC 306")
                 }
             }
         }
 
         // التحذيرات
-        if (momentRatio > 1.0) warnings.add("العزم يتجاوز القدرة - اختر مقطع أكبر (Mu/φMn=${String.format("%.2f", momentRatio)})")
-        if (shearRatio > 1.0) warnings.add("القص يتجاوز القدرة - زِد سماكة الجذع (Vu/φVn=${String.format("%.2f", shearRatio)})")
-        if (deflectionRatio > 1.0) warnings.add("الانحراف يتجاوز الحد المسموح (δ/δ_allow=${String.format("%.2f", deflectionRatio)})")
+        if (momentRatio > 1.0) warn(warnings, "العزم يتجاوز القدرة - اختر مقطع أكبر (Mu/φMn=${String.format("%.2f", momentRatio)})", "Moment exceeds the capacity - choose a larger section (Mu/φMn=${String.format("%.2f", momentRatio)})")
+        if (shearRatio > 1.0) warn(warnings, "القص يتجاوز القدرة - زِد سماكة الجذع (Vu/φVn=${String.format("%.2f", shearRatio)})", "Shear exceeds the capacity - thicken the web (Vu/φVn=${String.format("%.2f", shearRatio)})")
+        if (deflectionRatio > 1.0) warn(warnings, "الانحراف يتجاوز الحد المسموح (δ/δ_allow=${String.format("%.2f", deflectionRatio)})", "Deflection exceeds the permitted limit (δ/δ_allow=${String.format("%.2f", deflectionRatio)})")
 
         codeNotes.add("φMn=${String.format("%.1f", phiMn)} kN.m, φVn=${String.format("%.1f", phiVn)} kN")
         codeNotes.add("δ=${String.format("%.2f", deflection)} mm, δ_allow=${String.format("%.2f", deflectionAllowable)} mm")
@@ -416,7 +428,8 @@ class SBCSteelDesignEngine {
             ltbCheck = ltbResult,
             sectionClassification = classification,
             isSafe = isSafe,
-            warnings = warnings,
+            warnings = warnings.map { it.display },
+            warningsEn = warnings.map { it.en },
             codeNotes = codeNotes
         )
     }
@@ -460,7 +473,7 @@ class SBCSteelDesignEngine {
         InputGuard.positive("Lx", Lx)
         InputGuard.positive("Ly", Ly)
 
-        val warnings = mutableListOf<String>()
+        val warnings = mutableListOf<Warn>()
         val codeNotes = mutableListOf<String>()
 
         codeNotes.add(CodeReference.SBC.STEEL_COLUMN_COMPRESSION)
@@ -510,7 +523,7 @@ class SBCSteelDesignEngine {
 
         val isSlender = slendernessRatio > 200.0  // SBC 306 / AISC E2: حد النحافة الأقصى
         codeNotes.add("نسبة النحافة الحاكمة: λ=${String.format("%.1f", slendernessRatio)} (محور $governingAxis)")
-        if (isSlender) warnings.add("عمود نحيف جداً (λ=${String.format("%.0f", slendernessRatio)} > 200) - غير مسموح حسب SBC 306 E2")
+        if (isSlender) warn(warnings, "عمود نحيف جداً (λ=${String.format("%.0f", slendernessRatio)} > 200) - غير مسموح حسب SBC 306 E2", "Column is too slender (λ=${String.format("%.0f", slendernessRatio)} > 200) - not permitted by SBC 306 E2")
 
         // حساب إجهاد الانبعاج الحرج Fcr (AISC E3)
         val Fe = if (slendernessRatio > 0) PI * PI * E_STEEL / (slendernessRatio * slendernessRatio) else Double.MAX_VALUE
@@ -539,7 +552,7 @@ class SBCSteelDesignEngine {
             phiPn *= coastalFactor
             phiMn_x *= coastalFactor
             phiMn_y *= coastalFactor
-            warnings.add("تم تطبيق معامل التآكل الساحلي SBC 306: تخفيض 10% في القدرات")
+            warn(warnings, "تم تطبيق معامل التآكل الساحلي SBC 306: تخفيض 10% في القدرات", "Coastal corrosion factor applied per SBC 306: 10% reduction in capacities")
             codeNotes.add("معامل التآكل الساحلي (SBC 306): ${SBC_COASTAL_CORROSION_ALLOWANCE}")
         }
 
@@ -549,14 +562,14 @@ class SBCSteelDesignEngine {
             // SBC 301 / AISC 341: حد النحافة للعناصر الزلزالية
             val seismicSlendernessLimit = 4.71 * sqrt(E_STEEL / grade.fy)
             if (klR > seismicSlendernessLimit) {
-                warnings.add("نسبة النحافة الزلزالية (SBC 301): λ=${String.format("%.0f", klR)} تجاوزت الحد")
+                warn(warnings, "نسبة النحافة الزلزالية (SBC 301): λ=${String.format("%.0f", klR)} تجاوزت الحد", "Seismic slenderness (SBC 301): λ=${String.format("%.0f", klR)} exceeds the limit")
             }
         }
 
         val axialRatio = Pu / phiPn.coerceAtLeast(0.001)
         val isSafe = axialRatio <= 1.0
 
-        if (!isSafe) warnings.add("الضغط يتجاوز القدرة - اختر مقطع أكبر (Pu/φPn=${String.format("%.2f", axialRatio)})")
+        if (!isSafe) warn(warnings, "الضغط يتجاوز القدرة - اختر مقطع أكبر (Pu/φPn=${String.format("%.2f", axialRatio)})", "Compression exceeds the capacity - choose a larger section (Pu/φPn=${String.format("%.2f", axialRatio)})")
 
         codeNotes.add("Fcr=${String.format("%.1f", Fcr)} MPa, φPn=${String.format("%.1f", phiPn)} kN")
         codeNotes.add("φMnx=${String.format("%.1f", phiMn_x)} kN.m, φMny=${String.format("%.1f", phiMn_y)} kN.m")
@@ -572,7 +585,8 @@ class SBCSteelDesignEngine {
             phiMn_y = phiMn_y,
             sectionClassification = classification,
             isSafe = isSafe,
-            warnings = warnings,
+            warnings = warnings.map { it.display },
+            warningsEn = warnings.map { it.en },
             codeNotes = codeNotes
         )
     }
@@ -615,7 +629,7 @@ class SBCSteelDesignEngine {
         InputGuard.positive("Lx", Lx)
         InputGuard.positive("Ly", Ly)
 
-        val warnings = mutableListOf<String>()
+        val warnings = mutableListOf<Warn>()
         val codeNotes = mutableListOf<String>()
 
         codeNotes.add("SBC 306 / AISC 360-16 H1: فحص التحميل المركب (محور + انحناء)")
@@ -648,7 +662,7 @@ class SBCSteelDesignEngine {
         codeNotes.add("نسبة التفاعل = ${String.format("%.3f", interactionRatio)}")
 
         if (!isSafe) {
-            warnings.add("معادلة التفاعل تتجاوز 1.0 (${equation}): ${String.format("%.3f", interactionRatio)} > 1.0 - زِد المقطع")
+            warn(warnings, "معادلة التفاعل تتجاوز 1.0 (${equation}): ${String.format("%.3f", interactionRatio)} > 1.0 - زِد المقطع", "The interaction equation exceeds 1.0 (${equation}): ${String.format("%.3f", interactionRatio)} > 1.0 - increase the section")
         }
         if (isCoastal) {
             codeNotes.add("SBC 306: معامل التآكل الساحلي مُطبّق على القدرات")
@@ -664,7 +678,8 @@ class SBCSteelDesignEngine {
             phiMnx = phiMnx,
             phiMny = phiMny,
             isSafe = isSafe,
-            warnings = warnings,
+            warnings = warnings.map { it.display },
+            warningsEn = warnings.map { it.en },
             codeNotes = codeNotes
         )
     }
@@ -699,7 +714,7 @@ class SBCSteelDesignEngine {
         InputGuard.notNull("grade", grade)
         InputGuard.positive("plateThickness", plateThickness)
 
-        val warnings = mutableListOf<String>()
+        val warnings = mutableListOf<Warn>()
         val codeNotes = mutableListOf<String>()
         val calculations = StringBuilder()
         // Checks this result does not include, each with the reason it could not run. A capacity alone is not
@@ -743,7 +758,7 @@ class SBCSteelDesignEngine {
                 capacity = connectionType.pressForce
                 isSafe = connectionType.pressForce >= appliedForce
                 calculations.append("وصلة ضغط: القدرة = ${String.format("%.1f", connectionType.pressForce)} kN\n")
-                if (!isSafe) warnings.add("قدرة الوصلة أقل من القوة المطبقة")
+                if (!isSafe) warn(warnings, "قدرة الوصلة أقل من القوة المطبقة", "Connection capacity is below the applied force")
                 codeNotes.add("SBC 306 / AISC J7: وصلات الضغط")
             }
             is ConnectionType.Hybrid -> {
@@ -777,7 +792,8 @@ class SBCSteelDesignEngine {
             utilizationRatio = utilizationRatio,
             isSafe = isSafe,
             detailedCalculations = calculations.toString(),
-            warnings = warnings,
+            warnings = warnings.map { it.display },
+            warningsEn = warnings.map { it.en },
             codeNotes = codeNotes,
             endPlateThickness = plateThickness,
             uncheckedChecks = unchecked,
@@ -794,8 +810,8 @@ class SBCSteelDesignEngine {
         plateThickness: Double,
         grade: SteelGrade,
         isSeismic: Boolean
-    ): Quadruple<Double, Boolean, String, List<String>, List<String>> {
-        val warnings = mutableListOf<String>()
+    ): Quadruple<Double, Boolean, String, List<Warn>, List<String>> {
+        val warnings = mutableListOf<Warn>()
         val codeNotes = mutableListOf<String>()
         val calc = StringBuilder()
 
@@ -862,14 +878,14 @@ class SBCSteelDesignEngine {
             val overstrengthFactor = 1.1  // SBC 301 / AISC 341
             val requiredSeismicCapacity = appliedForce * overstrengthFactor
             if (capacity < requiredSeismicCapacity) {
-                warnings.add("SBC 301: الوصلة الزلزالية تحتاج سعة إضافية (${String.format("%.1f", requiredSeismicCapacity)} kN معامل التعزيز)")
+                warn(warnings, "SBC 301: الوصلة الزلزالية تحتاج سعة إضافية (${String.format("%.1f", requiredSeismicCapacity)} kN معامل التعزيز)", "SBC 301: the seismic connection needs additional capacity (${String.format("%.1f", requiredSeismicCapacity)} kN reinforcement factor)")
                 codeNotes.add("SBC 301: فحص التعزيز الزلزالي (Overstrength) مطلوب")
             } else {
                 codeNotes.add("SBC 301: الوصلة تحقق متطلبات التعزيز الزلزالي ✓")
             }
         }
 
-        if (!isSafe) warnings.add("الوصلة المساميرية غير آمنة - زِد عدد المسامير أو القطر")
+        if (!isSafe) warn(warnings, "الوصلة المساميرية غير آمنة - زِد عدد المسامير أو القطر", "The bolted connection is not safe - add bolts or increase the diameter")
 
         return Quadruple(capacity, isSafe, calc.toString(), warnings, codeNotes)
     }
@@ -883,8 +899,8 @@ class SBCSteelDesignEngine {
         plateThickness: Double,
         grade: SteelGrade,
         isSeismic: Boolean
-    ): Quadruple<Double, Boolean, String, List<String>, List<String>> {
-        val warnings = mutableListOf<String>()
+    ): Quadruple<Double, Boolean, String, List<Warn>, List<String>> {
+        val warnings = mutableListOf<Warn>()
         val codeNotes = mutableListOf<String>()
         val calc = StringBuilder()
 
@@ -932,25 +948,25 @@ class SBCSteelDesignEngine {
                 else -> 8.0
             }
             if (weldSize < minWeldSize) {
-                warnings.add("حجم اللحام (${String.format("%.1f", weldSize)} mm) أقل من الحد الأدنى (${String.format("%.0f", minWeldSize)} mm) حسب AISC J2.4 / SBC 306")
+                warn(warnings, "حجم اللحام (${String.format("%.1f", weldSize)} mm) أقل من الحد الأدنى (${String.format("%.0f", minWeldSize)} mm) حسب AISC J2.4 / SBC 306", "Weld size (${String.format("%.1f", weldSize)} mm) is below the minimum (${String.format("%.0f", minWeldSize)} mm) per AISC J2.4 / SBC 306")
             }
 
             // فحص أقصى حجم اللحام - AISC J2.2
             val maxWeldSize = plateThickness - 2.0
             if (weldSize > maxWeldSize) {
-                warnings.add("حجم اللحام (${String.format("%.1f", weldSize)} mm) يتجاوز الحد الأقصى (${String.format("%.1f", maxWeldSize)} mm) حسب AISC J2.2 / SBC 306")
+                warn(warnings, "حجم اللحام (${String.format("%.1f", weldSize)} mm) يتجاوز الحد الأقصى (${String.format("%.1f", maxWeldSize)} mm) حسب AISC J2.2 / SBC 306", "Weld size (${String.format("%.1f", weldSize)} mm) exceeds the maximum (${String.format("%.1f", maxWeldSize)} mm) per AISC J2.2 / SBC 306")
             }
 
             if (isSeismic) {
                 // SBC 301: متطلبات اللحام الزلزالي
                 val minSeismicWeldSize = max(minWeldSize, 6.0)
                 if (weldSize < minSeismicWeldSize) {
-                    warnings.add("SBC 301: اللحام الزلزالي يحتاج حجم أدنى ${String.format("%.0f", minSeismicWeldSize)} mm")
+                    warn(warnings, "SBC 301: اللحام الزلزالي يحتاج حجم أدنى ${String.format("%.0f", minSeismicWeldSize)} mm", "SBC 301: the seismic weld needs a minimum size of ${String.format("%.0f", minSeismicWeldSize)} mm")
                 }
                 codeNotes.add("SBC 301: متطلبات اللحام الزلزالي مُطبّقة")
             }
 
-            if (!isSafe) warnings.add("الوصلة الملحومة غير آمنة - زِد حجم أو طول اللحام")
+            if (!isSafe) warn(warnings, "الوصلة الملحومة غير آمنة - زِد حجم أو طول اللحام", "The welded connection is not safe - increase the weld size or length")
 
             return Quadruple(capacity, isSafe, calc.toString(), warnings, codeNotes)
         } else {
@@ -1001,7 +1017,7 @@ class SBCSteelDesignEngine {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("Pu", Pu)
 
-        val warnings = mutableListOf<String>()
+        val warnings = mutableListOf<Warn>()
         val codeNotes = mutableListOf<String>()
 
         codeNotes.add(CodeReference.SBC.STEEL_BASE_PLATE)
@@ -1049,7 +1065,7 @@ class SBCSteelDesignEngine {
         codeNotes.add("قدرة تحمل الخرسانة: φPp=${String.format("%.1f", phiPp)} kN")
 
         if (phiPp < Pu) {
-            warnings.add("قدرة تحمل الخرسانة (${String.format("%.1f", phiPp)} kN) أقل من الحمل (${String.format("%.1f", Pu)} kN) - زِد أبعاد القاعدة")
+            warn(warnings, "قدرة تحمل الخرسانة (${String.format("%.1f", phiPp)} kN) أقل من الحمل (${String.format("%.1f", Pu)} kN) - زِد أبعاد القاعدة", "Concrete bearing capacity (${String.format("%.1f", phiPp)} kN) is below the load (${String.format("%.1f", Pu)} kN) - enlarge the base plate")
             // محاولة تعديل الأبعاد
             N = ceil(N * sqrt(Pu / phiPp) * 1.1 / 10.0) * 10.0
             B = ceil(B * sqrt(Pu / phiPp) * 1.1 / 10.0) * 10.0
@@ -1090,7 +1106,7 @@ class SBCSteelDesignEngine {
         val isSafe = phiPp >= Pu && tp >= tp_required
 
         if (tp < SBC_MIN_THICKNESS_CORROSIVE) {
-            warnings.add("سماكة اللوح أقل من الحد الأدنى في البيئات المؤكسدة (${String.format("%.0f", SBC_MIN_THICKNESS_CORROSIVE)} mm) حسب SBC 306")
+            warn(warnings, "سماكة اللوح أقل من الحد الأدنى في البيئات المؤكسدة (${String.format("%.0f", SBC_MIN_THICKNESS_CORROSIVE)} mm) حسب SBC 306", "Plate thickness is below the minimum for corrosive environments (${String.format("%.0f", SBC_MIN_THICKNESS_CORROSIVE)} mm) per SBC 306")
         }
 
         if (isGrouted) {
@@ -1105,7 +1121,8 @@ class SBCSteelDesignEngine {
             anchorDiameter = anchorDiameter,
             anchorLength = anchorLength,
             isSafe = isSafe,
-            warnings = warnings,
+            warnings = warnings.map { it.display },
+            warningsEn = warnings.map { it.en },
             codeNotes = codeNotes
         )
     }
@@ -1141,7 +1158,7 @@ class SBCSteelDesignEngine {
         InputGuard.notNull("connectionType", connectionType)
         InputGuard.positive("unbracedLength", unbracedLength)
 
-        val warnings = mutableListOf<String>()
+        val warnings = mutableListOf<Warn>()
         val codeNotes = mutableListOf<String>()
 
         codeNotes.add(CodeReference.SBC.STEEL_COMBINED_STRESS)
@@ -1201,7 +1218,7 @@ class SBCSteelDesignEngine {
 
             // حد النحافة الأقصى للكوابرج - SBC 306 / AISC E2
             if (slendernessRatio > 200.0) {
-                warnings.add("نسبة النحافة (${String.format("%.0f", slendernessRatio)}) تجاوزت الحد المسموح (200) حسب SBC 306 E2")
+                warn(warnings, "نسبة النحافة (${String.format("%.0f", slendernessRatio)}) تجاوزت الحد المسموح (200) حسب SBC 306 E2", "Slenderness (${String.format("%.0f", slendernessRatio)}) exceeds the permitted limit (200) per SBC 306 E2")
             }
 
             // إجهاد الانبعاج الحرج
@@ -1232,8 +1249,8 @@ class SBCSteelDesignEngine {
 
         val isSafe = phiPn >= absLoad && connectionCapacity >= absLoad
 
-        if (phiPn < absLoad) warnings.add("قدرة العنصر (${String.format("%.1f", phiPn)} kN) أقل من الحمل (${String.format("%.1f", absLoad)} kN)")
-        if (connectionCapacity < absLoad) warnings.add("قدرة الوصلة (${String.format("%.1f", connectionCapacity)} kN) أقل من الحمل (${String.format("%.1f", absLoad)} kN)")
+        if (phiPn < absLoad) warn(warnings, "قدرة العنصر (${String.format("%.1f", phiPn)} kN) أقل من الحمل (${String.format("%.1f", absLoad)} kN)", "Member capacity (${String.format("%.1f", phiPn)} kN) is below the load (${String.format("%.1f", absLoad)} kN)")
+        if (connectionCapacity < absLoad) warn(warnings, "قدرة الوصلة (${String.format("%.1f", connectionCapacity)} kN) أقل من الحمل (${String.format("%.1f", absLoad)} kN)", "Connection capacity (${String.format("%.1f", connectionCapacity)} kN) is below the load (${String.format("%.1f", absLoad)} kN)")
 
         return SteelBracingResult(
             phiPn = phiPn,
@@ -1242,7 +1259,8 @@ class SBCSteelDesignEngine {
             isTension = isTension,
             connectionCapacity = connectionCapacity,
             isSafe = isSafe,
-            warnings = warnings,
+            warnings = warnings.map { it.display },
+            warningsEn = warnings.map { it.en },
             codeNotes = codeNotes
         )
     }
