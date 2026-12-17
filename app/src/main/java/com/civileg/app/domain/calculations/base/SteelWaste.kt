@@ -35,4 +35,14 @@ object SteelWaste {
 
     /** Every rule, for a guard or a screen that lists what the BOQ applies. */
     val all: List<Rule> = listOf(SLAB, COLUMN, FOOTING, BEAM)
+
+    /**
+     * The words an item carries for [rule], given the quantity they were applied to.
+     *
+     * A zero or absent quantity gets no percentage at all: "Incl. 8% waste" over a line of 0.000 t is a claim about a
+     * figure that does not exist, which is the same false-claim shape as a utilization ratio printed over no capacity.
+     * The suffix is empty in that case, so the item says what it is and nothing more.
+     */
+    fun suffix(quantity: Double, rule: Rule): String =
+        if (quantity > 0.0) ", ${rule.label}" else ""
 }

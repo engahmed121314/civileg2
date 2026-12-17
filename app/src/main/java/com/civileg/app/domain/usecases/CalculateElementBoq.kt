@@ -196,13 +196,13 @@ class CalculateElementBoq @Inject constructor() {
         val mainBarsCount = (lyMm / mainSpacing).toInt() + 1
         val mainBarArea = PI * mainDia * mainDia / 4.0
         val mainWeight = mainBarsCount * mainBarArea * lxMm * 7850.0 / 1e12 * wasteFactor
-        items += steelItem("SLAB_MAIN_001", "Slab main Ø${mainDia.toInt()}mm @ ${mainSpacing.toInt()}mm (${SteelWaste.SLAB.label})", mainWeight, prices.steelPerTon)
+        items += steelItem("SLAB_MAIN_001", "Slab main Ø${mainDia.toInt()}mm @ ${mainSpacing.toInt()}mm${SteelWaste.suffix(mainWeight, SteelWaste.SLAB)}", mainWeight, prices.steelPerTon)
 
         // 3. حديد التوزيع (اتجاه Ly — البحر الطويل)
         val distBarsCount = (lxMm / distSpacing).toInt() + 1
         val distBarArea = PI * distDia * distDia / 4.0
         val distWeight = distBarsCount * distBarArea * lyMm * 7850.0 / 1e12 * wasteFactor
-        items += steelItem("SLAB_DIST_001", "Slab dist Ø${distDia.toInt()}mm @ ${distSpacing.toInt()}mm (${SteelWaste.SLAB.label})", distWeight, prices.steelPerTon)
+        items += steelItem("SLAB_DIST_001", "Slab dist Ø${distDia.toInt()}mm @ ${distSpacing.toInt()}mm${SteelWaste.suffix(distWeight, SteelWaste.SLAB)}", distWeight, prices.steelPerTon)
 
         // 4. الشدة الخشبية (سفل فقط للبلاطة)
         val formworkArea = lxMm * lyMm / 1e6
@@ -263,12 +263,12 @@ class CalculateElementBoq @Inject constructor() {
         val bottomBarsX = (width / rebarSpacingX).toInt() + 1
         val barArea = PI * rebarDia * rebarDia / 4.0
         val bottomWeightX = bottomBarsX * barArea * length * 7850.0 / 1e12 * wasteFactor
-        items += steelItem("FTG_REINF_X_001", "Footing bars Ø${rebarDia.toInt()}mm @ ${rebarSpacingX.toInt()}mm (X-dir, ${SteelWaste.FOOTING.label})", bottomWeightX, prices.steelPerTon)
+        items += steelItem("FTG_REINF_X_001", "Footing bars Ø${rebarDia.toInt()}mm @ ${rebarSpacingX.toInt()}mm (X-dir)${SteelWaste.suffix(bottomWeightX, SteelWaste.FOOTING)}", bottomWeightX, prices.steelPerTon)
 
         // 4. حديد سفلي اتجاه Y (البحر العرضي)
         val bottomBarsY = (length / rebarSpacingY).toInt() + 1
         val bottomWeightY = bottomBarsY * barArea * width * 7850.0 / 1e12 * wasteFactor
-        items += steelItem("FTG_REINF_Y_001", "Footing bars Ø${rebarDia.toInt()}mm @ ${rebarSpacingY.toInt()}mm (Y-dir, ${SteelWaste.FOOTING.label})", bottomWeightY, prices.steelPerTon)
+        items += steelItem("FTG_REINF_Y_001", "Footing bars Ø${rebarDia.toInt()}mm @ ${rebarSpacingY.toInt()}mm (Y-dir)${SteelWaste.suffix(bottomWeightY, SteelWaste.FOOTING)}", bottomWeightY, prices.steelPerTon)
 
         // 5. الشدة الخشبية (الجوانب + السفل = 5 وجوه للقاعدة المكشوفة)
         val formArea = (2 * (length + width) * thickness + length * width) / 1e6
@@ -539,12 +539,12 @@ class CalculateElementBoq @Inject constructor() {
         val bottomBarsX = (width / rebarSpacingX).toInt() + 1
         val barArea = PI * rebarDia * rebarDia / 4.0
         val bottomWeightX = bottomBarsX * barArea * length * 7850.0 / 1e12 * wasteFactor
-        items += steelItem("CFTG_REINF_X_001", "Combined footing bars Ø${rebarDia.toInt()}mm @ ${rebarSpacingX.toInt()}mm (X-dir, ${SteelWaste.FOOTING.label})", bottomWeightX, prices.steelPerTon)
+        items += steelItem("CFTG_REINF_X_001", "Combined footing bars Ø${rebarDia.toInt()}mm @ ${rebarSpacingX.toInt()}mm (X-dir)${SteelWaste.suffix(bottomWeightX, SteelWaste.FOOTING)}", bottomWeightX, prices.steelPerTon)
 
         // 5. حديد سفلي اتجاه Y (البحر العرضي)
         val bottomBarsY = (length / rebarSpacingY).toInt() + 1
         val bottomWeightY = bottomBarsY * barArea * width * 7850.0 / 1e12 * wasteFactor
-        items += steelItem("CFTG_REINF_Y_001", "Combined footing bars Ø${rebarDia.toInt()}mm @ ${rebarSpacingY.toInt()}mm (Y-dir, ${SteelWaste.FOOTING.label})", bottomWeightY, prices.steelPerTon)
+        items += steelItem("CFTG_REINF_Y_001", "Combined footing bars Ø${rebarDia.toInt()}mm @ ${rebarSpacingY.toInt()}mm (Y-dir)${SteelWaste.suffix(bottomWeightY, SteelWaste.FOOTING)}", bottomWeightY, prices.steelPerTon)
 
         // 6. الشدة الخشبية (الجوانب + السفل = 5 وجوه)
         val formArea = (2 * (length + width) * thickness + length * width) / 1e6
@@ -603,12 +603,12 @@ class CalculateElementBoq @Inject constructor() {
         val bottomBarsX = (width / rebarSpacingX).toInt() + 1
         val barArea = PI * rebarDia * rebarDia / 4.0
         val bottomWeightX = bottomBarsX * barArea * length * 7850.0 / 1e12 * wasteFactor
-        items += steelItem("PCAP_REINF_X_001", "Pile cap bars Ø${rebarDia.toInt()}mm @ ${rebarSpacingX.toInt()}mm (X-dir, ${SteelWaste.FOOTING.label})", bottomWeightX, prices.steelPerTon)
+        items += steelItem("PCAP_REINF_X_001", "Pile cap bars Ø${rebarDia.toInt()}mm @ ${rebarSpacingX.toInt()}mm (X-dir)${SteelWaste.suffix(bottomWeightX, SteelWaste.FOOTING)}", bottomWeightX, prices.steelPerTon)
 
         // 5. حديد سفلي اتجاه Y
         val bottomBarsY = (length / rebarSpacingY).toInt() + 1
         val bottomWeightY = bottomBarsY * barArea * width * 7850.0 / 1e12 * wasteFactor
-        items += steelItem("PCAP_REINF_Y_001", "Pile cap bars Ø${rebarDia.toInt()}mm @ ${rebarSpacingY.toInt()}mm (Y-dir, ${SteelWaste.FOOTING.label})", bottomWeightY, prices.steelPerTon)
+        items += steelItem("PCAP_REINF_Y_001", "Pile cap bars Ø${rebarDia.toInt()}mm @ ${rebarSpacingY.toInt()}mm (Y-dir)${SteelWaste.suffix(bottomWeightY, SteelWaste.FOOTING)}", bottomWeightY, prices.steelPerTon)
 
         // 6. الشدة الخشبية (الجوانب + السفل = 5 وجوه)
         val formArea = (2 * (length + width) * thickness + length * width) / 1e6

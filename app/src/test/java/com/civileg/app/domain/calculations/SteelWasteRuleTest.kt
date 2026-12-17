@@ -50,6 +50,13 @@ class SteelWasteRuleTest {
     }
 
     @Test
+    fun aZeroQuantityCarriesNoPercentage() {
+        assertEquals("", SteelWaste.suffix(0.0, SteelWaste.FOOTING))
+        assertEquals("", SteelWaste.suffix(-1.0, SteelWaste.BEAM))
+        assertEquals(", Incl. 8% waste, hooks and chair bars", SteelWaste.suffix(0.001, SteelWaste.FOOTING))
+    }
+
+    @Test
     fun everyLabelCarriesItsOwnPercentage() {
         SteelWaste.all.forEach { rule ->
             assertTrue(
