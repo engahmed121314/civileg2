@@ -48,7 +48,13 @@ class PileVerdictGateTest {
             // allowable settlement both entered, a settlement result that did not compute is the case the absence is
             // meant to exclude, and an engine that emitted no warnings at all would satisfy the absence for free.
             assertTrue("the settlement check must have run for the absence to mean anything", r.settlementResult.computed)
-            assertTrue(r.warnings.none { it.contains("soil modulus") || it.contains("allowable settlement") })
+            // The settlement assumption is a statement about what the number covers, not a prompt asking for an
+            // input: it names the soil modulus in the sentence that says a layered profile is not modelled, so the
+            // prompt check excludes it by identity rather than by wording.
+            assertTrue(r.warnings.none {
+                it != com.civileg.app.domain.PILE_SETTLEMENT_ASSUMPTION &&
+                    (it.contains("soil modulus") || it.contains("allowable settlement"))
+            })
             assertTrue(r.isSafe)
         }
     }
