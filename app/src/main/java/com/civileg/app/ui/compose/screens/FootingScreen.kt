@@ -313,7 +313,7 @@ fun FootingScreen(
                                 FilterChip(
                                     selected = durabilityRow == row.name,
                                     onClick = { durabilityRow = if (durabilityRow == row.name) "" else row.name },
-                                    label = { Text("${row.labelEn} - ${row.coverMm.toInt()} mm / ${row.labelAr}", fontSize = 11.sp) }
+                                    label = { Text("${row.labelEn} - ${row.coverMm.toInt()} mm / ${row.labelAr}", style = MaterialTheme.typography.labelSmall) }
                                 )
                             }
                         }
