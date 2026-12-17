@@ -42,7 +42,13 @@ fun ProfessionalPileDrawing(
     longitBars: Int,
     longitDia: Int,                // mm
     tiesDia: Int,                  // mm
-    tiesSpacing: Int,              // mm
+    tiesSpacing: Int,
+    /**
+     * The clear cover the pile shaft was designed on, mm, read from the design result (PileCapResult.shaftCoverMm).
+     * Required rather than defaulted: this drawing used to draw 75 mm whatever the design used, which on an SBC design
+     * with a 50 mm cover drew a cover the design never had.
+     */
+    shaftCoverMm: Double,              // mm
     capRebarDia: Int,              // mm
     capRebarCount: Int,
     soilType: String,
@@ -59,7 +65,7 @@ fun ProfessionalPileDrawing(
     InputGuard.positive("pileSpacing", pileSpacing)
     InputGuard.positive("capWidth", capWidth)
     InputGuard.positive("capThickness", capThickness)
-    InputGuard.positive("cover", 75.0) // default cover for piles
+    InputGuard.positive("shaftCoverMm", shaftCoverMm)
 
     // ── Code-reference annotation ──────────────────────────────────────────
     // ECP 203: pile capacity per ECP 202, shaft resistance fs
@@ -329,7 +335,7 @@ fun ProfessionalPileDrawing(
 
             // Longitudinal reinforcement bars
             val barDrawR = (longitDia / 2.0 * secScale).toFloat().coerceIn(2f, 6f)
-            val coverPx = (75.0 * secScale).toFloat()
+            val coverPx = (shaftCoverMm * secScale).toFloat()
             val barCircleR = pileDrawR - coverPx
             for (i in 0 until longitBars) {
                 val angle = 2.0 * PI * i / longitBars

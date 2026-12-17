@@ -109,7 +109,14 @@ data class PileCapResult(
     /** Top shrinkage/temperature mat along x: ECP 203-2025 6-7-2-2-6 requires it and points to 6-7-4 for the amount (0.15% of the actual concrete section for high-strength steel, 0.25% for ordinary steel, five 10 mm bars per metre each way); null on engines that do not issue one. */
     val topReinforcementAlongX: RebarDetail? = null,
     /** Top shrinkage/temperature mat along y. */
-    val topReinforcementAlongY: RebarDetail? = null
+    val topReinforcementAlongY: RebarDetail? = null,
+    /** The clear cover the cap was designed on, mm. 0.0 on a record saved before it was stamped. */
+    val capCoverMm: Double = 0.0,
+    /**
+     * The clear cover the pile shaft was designed on, mm. A lane whose shaft cover is not the cover entered for the cap
+     * states it here, so a sheet or a drawing reads the number the design used instead of drawing its own.
+     */
+    val shaftCoverMm: Double = 0.0
 )
 
 data class RebarDetail(

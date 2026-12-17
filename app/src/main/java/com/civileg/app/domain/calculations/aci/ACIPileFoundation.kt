@@ -195,7 +195,12 @@ class ACIPileFoundation : PileFoundationDesign {
             cover = input.capConcreteCover,
             pileGroupPattern = input.pileGroupPattern
         )
-        val capResult = designPileCap(capInput)
+        // The shaft and the cap are designed on the same entered cover on this lane; both are stamped so a sheet
+        // reads the number the design used rather than a constant of its own.
+        val capResult = designPileCap(capInput).copy(
+            capCoverMm = input.capConcreteCover,
+            shaftCoverMm = input.capConcreteCover
+        )
         codeNotes.add(String.format(
             "Pile cap (ACI 13.2/22.6): %.0f × %.0f × %.0f mm, concrete = %.2f m³, steel = %.0f kg",
             capResult.capWidth, capResult.capLength, capResult.capThickness,

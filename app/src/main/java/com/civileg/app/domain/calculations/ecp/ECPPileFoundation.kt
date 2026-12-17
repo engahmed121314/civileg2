@@ -50,7 +50,13 @@ class ECPPileFoundation : PileFoundationDesign {
         // Settlement parameters
         private const val MAX_UNIT_SHAFT = 100.0  // kN/m2, the design reference
 
-        // Pile-shaft cover: app value 75 mm (matches SBC 304-CR-18 Table 20.6.1.3.1, cast against ground); ECP 203-2025 clause not located. Old cite "Table 4-3" removed (unverified)
+        // Pile-shaft cover, mm: an APP VALUE for a shaft cast against ground. No ECP clause locates a pile cover, and
+        // this lane holds no verified print of SBC 304 Table 20.6.1.3.1 either - the only transcription of that table
+        // in the app is the beam cover in CodeReference, where the cast-against-ground row reads 75 mm. The value is
+        // therefore labelled as an app value rather than presented as a clause match, and it is NOT changed here: with
+        // no verified print there is no correct value to change it to, and changing it would move the steel in every
+        // ECP pile already issued. What the design used is stamped on the result (shaftCoverMm) beside the cap cover,
+        // so a sheet reads both instead of drawing its own.
         private const val PILE_COVER = 75.0   // mm
 
         // Minimum pile diameter per type (mm)
@@ -136,7 +142,12 @@ class ECPPileFoundation : PileFoundationDesign {
             eccentricityX = input.eccentricityX,
             eccentricityY = input.eccentricityY
         )
-        val capResult = designPileCap(capInput)
+        // The shaft is designed on this lane's pile-shaft cover, the cap on the cover entered for it, and the two can
+        // differ. Both are stamped on the result so no surface has to re-derive either.
+        val capResult = designPileCap(capInput).copy(
+            capCoverMm = input.capConcreteCover,
+            shaftCoverMm = PILE_COVER
+        )
 
         // 5. Lateral capacity (FHWA GEC-9 6.5)
         val lateralResult = calculateLateralCapacity(input) as com.civileg.app.domain.calculations.base.LateralLoadResult

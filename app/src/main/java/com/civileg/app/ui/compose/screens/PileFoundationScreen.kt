@@ -1010,6 +1010,8 @@ fun PileFoundationScreen(
                                 longitDia = reinf.longitudinalDiameter,
                                 tiesDia = reinf.tiesDiameter,
                                 tiesSpacing = reinf.tiesSpacing,
+                        // The cover the shaft was designed on, from the result: the sheet drew 75 whatever the design used.
+                        shaftCoverMm = cap.shaftCoverMm,
                                 capRebarDia = cap.flexuralReinforcement.diameter,
                                 capRebarCount = cap.flexuralReinforcement.bars,
                                 soilType = res.soilType,
@@ -1054,6 +1056,8 @@ fun PileFoundationScreen(
                         longitDia = reinf.longitudinalDiameter,
                         tiesDia = reinf.tiesDiameter,
                         tiesSpacing = reinf.tiesSpacing,
+                        // The cover the shaft was designed on, from the result: the sheet drew 75 whatever the design used.
+                        shaftCoverMm = cap.shaftCoverMm,
                         capRebarDia = cap.flexuralReinforcement.diameter,
                         capRebarCount = cap.flexuralReinforcement.bars,
                         soilType = res.soilType,

@@ -184,7 +184,7 @@ class DrawingCoerceGuardTest {
                     capLength = 3000.0, capThickness = 1000.0, columnWidth = 500.0,
                     columnLength = 500.0, longitBars = 12, longitDia = 18,
                     tiesDia = 10, tiesSpacing = 200, capRebarDia = 16,
-                    capRebarCount = 10, soilType = "Dense Sand"
+                    capRebarCount = 10, soilType = "Dense Sand", shaftCoverMm = 75.0
                 )
             }
             Box(Modifier.size(24.dp)) {

@@ -3370,6 +3370,9 @@ private fun DisciplineDrawingCard(
                         longitBars = 8,
                         longitDia = 20,
                         tiesDia = 10,
+                        // This QC preview draws a pile from the form's own values and has no design result behind it, so
+                        // the cover it draws is the cover the form states, read here and not invented by the drawing.
+                        shaftCoverMm = values.num("capConcreteCover", 75.0),
                         tiesSpacing = 200,
                         capRebarDia = 16,
                         capRebarCount = 12,
