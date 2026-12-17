@@ -215,6 +215,9 @@ class SeismicViewModel @Inject constructor(
                     isSafe = SeismicExportStatus.isSafe(res),
                     assessmentPending = SeismicExportStatus.assessmentPending(res),
                     drawingBitmap = drawingBitmap,
+                    // The same sheet the page's DXF button writes, from the same builder; null when the builder refuses
+                    // a member it will not draw, and ExportManager's log line then records that the DXF was not written.
+                    drawing = buildDxfDrawing(),
                     outputPath = file.absolutePath,
                     // No methodology section rather than a canned one: SeismicResult carries no calculation steps.
                     defaultCalculationSteps = false,
