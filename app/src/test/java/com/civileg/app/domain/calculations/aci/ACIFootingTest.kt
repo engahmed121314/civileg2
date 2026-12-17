@@ -336,6 +336,46 @@ class ACIFootingTest {
     }
 
     /**
+     * The width comes from the bearing area and nothing else may set it (the note at the width step says why). With a
+     * wide column and a high allowable bearing pressure that width is 1100 mm while the d/2 section needs
+     * 800 + 615 = 1415 mm, so the section runs off both side edges and neither punching row is the section this footing
+     * has. Hand figures: P_work = 1400/1.4 = 1000 kN each, A_req = 2000/500 = 4.0 m2, xR = 1500 mm, s1 = s2 = 350 mm,
+     * L = 3700 mm, B = ceil(4.0e6/3700/50) x 50 = 1100 mm, d = 700 - 75 - 10 = 615 mm, widest column + d = 1415 mm.
+     */
+    @Test
+    fun designCombinedFooting_widthBelowColumnPlusD_declinesPunching() {
+        val result = footing.designCombinedFooting(
+            30.0, 400.0, 1400.0, 1400.0, 3000.0, 500.0, 700.0,
+            LoadCombination.DEAD_LIVE, 800.0, 400.0, 800.0, 400.0
+        )
+        assertEquals("width from the bearing area, mm", 1100.0, result.requiredWidth, 1e-6)
+        val punching = result.punchingShearCheck
+        assertFalse("a section that runs off both side edges is not a check this engine can answer", punching.assessed)
+        assertFalse("a declined check never reads as a pass", punching.isSafe)
+        val reason = punching.notAssessedReason.orEmpty()
+        assertTrue("names the width it has: $reason", reason.contains("1100 mm"))
+        assertTrue("names the width it needs: $reason", reason.contains("1415 mm"))
+        assertTrue("says the check did not run: $reason", reason.contains("Punching was not checked"))
+        assertEquals("both columns are declined", 2, result.assessmentIncomplete.orEmpty().size)
+        assertTrue(result.assessmentIncomplete!![0].startsWith("Column 1: "))
+        assertTrue(result.assessmentIncomplete!![1].startsWith("Column 2: "))
+        assertFalse("an unchecked footing is not reported safe", result.isSafe)
+    }
+
+    /** The same engine still answers the check when the width holds the section: 2750 mm against 400 + 615 = 1015 mm. */
+    @Test
+    fun designCombinedFooting_widthThatHoldsTheSection_stillAnswersPunching() {
+        val result = footing.designCombinedFooting(
+            30.0, 400.0, 1400.0, 1400.0, 3000.0, 200.0, 700.0,
+            LoadCombination.DEAD_LIVE, 400.0, 400.0, 400.0, 400.0
+        )
+        assertEquals(2750.0, result.requiredWidth, 1.0)
+        assertTrue("2750 mm holds 400 + 615 = 1015 mm", result.punchingShearCheck.assessed)
+        assertTrue(result.punchingShearCheck.shearCapacity > 0.0)
+        assertTrue(result.assessmentIncomplete.orEmpty().isEmpty())
+    }
+
+    /**
      * Golden vector A (symmetric): hand-computed per CLAUSE_LOG A-05/CF batch.
      * P1 = P2 = 1400 kN factored, S = 3 m, qa = 200 kPa, h = 700 mm (d = 615),
      * 400×400 columns, DEAD_LIVE (factor 1.4) → P_work = 1000 kN each,

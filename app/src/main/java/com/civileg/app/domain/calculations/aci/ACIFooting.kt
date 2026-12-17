@@ -437,9 +437,16 @@ class ACIFooting : FootingDesign {
         // column + d is not a code value in ACI 318, ECP 203 or SBC 304, and a footing silently resized past the
         // bearing check is a different footing from the one the hand checks describe. The result says what it is.
         val sectionWidth = maxOf(columnWidth, col2Width) + effectiveDepth
-        if (footingWidth < sectionWidth - 1e-6) warnings.add(String.format(
-            "ACI: the plan width %.0f mm comes from the bearing area and is less than the column plus the effective depth %.0f mm, so the punching section at d/2 = %.0f mm from the column face lies outside the footing on both sides; the punching row below is not the section this footing has",
-            footingWidth, sectionWidth, effectiveDepth / 2.0))
+        val punchingFitsWidth = footingWidth >= sectionWidth - 1e-6
+        val punchingWidthReason = String.format(
+            "the plan width %.0f mm comes from the bearing area and is less than the widest column plus the effective " +
+                "depth %.0f mm, so the punching critical section at d/2 = %.0f mm from the column face runs off both " +
+                "side edges. ACI 318M-14 22.6.4.1 gives the interior perimeter only, and the width is not widened to " +
+                "hide this: column + d is not a code value and a footing resized past the bearing check is a different " +
+                "footing from the one the hand checks describe. Punching was not checked.",
+            footingWidth, sectionWidth, effectiveDepth / 2.0
+        )
+        if (!punchingFitsWidth) warnings.add("ACI: $punchingWidthReason")
 
         val actualArea = footingLength * footingWidth / 1e6  // m²
         // Centroid sits at the resultant by construction → uniform pressure (CF-03:
@@ -533,8 +540,18 @@ class ACIFooting : FootingDesign {
         }
 
         // ── Step 8: punching shear at both columns (Table 22.6.5.2, αs = 40) ──
-        val punching1 = checkPunchingShear(fcu, columnWidth, columnDepth, effectiveDepth, axialLoad1, loadCombination)
-        val punching2 = checkPunchingShear(fcu, col2Width, col2Depth, effectiveDepth, axialLoad2, loadCombination)
+        // One section, one answer: when the width cannot hold the d/2 section, neither column's row is the section this
+        // footing has, so both are declined with the same reason rather than answered off the interior perimeter.
+        val punchingDeclined = ShearCheckResult(
+            appliedShear = 0.0, shearCapacity = 0.0, isSafe = false, utilizationRatio = 0.0, criticalPerimeter = 0.0,
+            warnings = listOf(punchingWidthReason), assessed = false, notAssessedReason = punchingWidthReason
+        )
+        val punching1 =
+            if (punchingFitsWidth) checkPunchingShear(fcu, columnWidth, columnDepth, effectiveDepth, axialLoad1, loadCombination)
+            else punchingDeclined
+        val punching2 =
+            if (punchingFitsWidth) checkPunchingShear(fcu, col2Width, col2Depth, effectiveDepth, axialLoad2, loadCombination)
+            else punchingDeclined
 
         val isSafe = maxSoilPressure <= soilBearingCapacity * 1.05 &&  // allow 5% over for rounding
                      punching1.isSafe && punching2.isSafe &&
@@ -558,7 +575,11 @@ class ACIFooting : FootingDesign {
             warnings = warnings,
             codeNotes = codeNotes,
             topReinforcement = topReinf,
-            transverseReinforcement = transverse
+            transverseReinforcement = transverse,
+            assessmentIncomplete = listOfNotNull(
+                punching1.notAssessedReason?.let { "Column 1: $it" },
+                punching2.notAssessedReason?.let { "Column 2: $it" }
+            )
         )
     }
 
