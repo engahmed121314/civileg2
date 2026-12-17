@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.domain.calculations.base.TankOutline
 import androidx.compose.ui.unit.dp
 import kotlin.math.max
 import kotlin.math.min
@@ -118,12 +119,18 @@ fun ProfessionalTankDrawing(
         val foundationDepthM = if (foundationDepth > 50) foundationDepth / 1000.0 else foundationDepth
 
         val effectiveHeight = heightM + baseThickM + foundationDepthM
-        val effectiveLength = lengthM
+        // The calculation's length is the inner clear; the concrete sits outside it. Scaling the outline on the inner
+        // clear and painting the walls inside that outline draws a tank one wall thickness short on each side, which
+        // is how a 50 m3 design was drawn as 41.5 m3. The outline comes from TankOutline so the drawing and the
+        // calculation cannot disagree about which dimension they are describing.
+        val effectiveLength = TankOutline.overallMm(lengthM * 1000.0, wallThickM * 1000.0) / 1000.0
         val scaleX = (mainRight - mainLeft) / effectiveLength.toFloat()
         val scaleY = (mainBottom - mainTop) / effectiveHeight.toFloat()
         val scale = min(scaleX, scaleY) * 0.85f
 
-        val drawL = lengthM.toFloat() * scale
+        // The outline is the overall size across the walls; the walls are painted inside it, so the inner clear it
+        // draws is the dimension the design used.
+        val drawL = effectiveLength.toFloat() * scale
         val drawH = heightM.toFloat() * scale
         val drawWT = wallThickM.toFloat() * scale
         val drawBT = baseThickM.toFloat() * scale
@@ -497,7 +504,13 @@ private fun DrawScope.drawTankDimensions(
     drawDimLine(left - dimOffset, top, left - dimOffset, bottom, heightLabel, true)
     // Length dimension (top)
     val label = if (isCircular) "Ø${(length * 1000).toInt()}mm" else "L = ${(length * 1000).toInt()}mm"
-    drawDimLine(left, top - dimOffset, right, top - dimOffset, label, false)
+    // The inner clear is the dimension the design used and the quantity take-off multiplies, so its dimension line
+    // spans the inner faces; the overall size across the walls sits above it, from the same TankOutline value.
+    drawDimLine(left + wt, top - dimOffset, right - wt, top - dimOffset, label, false)
+    drawDimLine(
+        left, top - dimOffset - 26f, right, top - dimOffset - 26f,
+        "overall = ${TankOutline.overallMm(length * 1000.0, wallThkMm).toInt()}mm", false
+    )
     // Wall thickness: leader below the base so it does not cross the height dimension line or its label
     val tY = baseBottom + 22f
     drawLine(color = ExtensionGray, start = Offset(left, tY), end = Offset(left + wt, tY), strokeWidth = 1f)
