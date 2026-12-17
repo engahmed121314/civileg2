@@ -362,6 +362,12 @@ object ShearWallNoteArabic {
         },
         rule("""^Web reinforcement spacing <= 450 mm \(SBC 18\.10\.2\.1\)$""") {
             "تباعد تسليح الشبكة ≤ 450 مم (SBC بند 18.10.2.1)"
+        },
+        rule("""^Web reinforcement rho_l >= the Table 11\.6\.1 row \(SBC 18\.10\.2\.1 reduced\)$""") {
+            "تسليح الشبكة الرأسي: rho_l ≥ قيمة جدول 11.6.1 (SBC بند 18.10.2.1 بعد التخفيض)"
+        },
+        rule("""^Web reinforcement rho_t >= the Table 11\.6\.1 row \(SBC 18\.10\.2\.1 reduced\)$""") {
+            "تسليح الشبكة الأفقي: rho_t ≥ قيمة جدول 11.6.1 (SBC بند 18.10.2.1 بعد التخفيض)"
         }
     )
 
