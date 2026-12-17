@@ -80,3 +80,9 @@ jobs:
 
       - name: Run note-factor parity guard's own test
         run: python tools/guards/test_note_factor_parity_case.py
+
+      - name: Run duplicate-page-spec guard
+        run: python tools/guards/no_duplicate_page_specs.py
+
+      - name: Run duplicate-page-spec guard's own test
+        run: python tools/guards/test_no_duplicate_page_specs_case.py
