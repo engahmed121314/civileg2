@@ -2333,8 +2333,10 @@ class PageArtifactTest {
 
     /** The field whose label merely contains [label], for a label that carries more than the English text. */
     private fun setFieldSub(k: SampleKit, label: String, value: String) {
-        val m = (hasText(label, substring = true) and hasSetTextAction()) or
-            (hasSetTextAction() and hasAnyDescendant(hasText(label, substring = true)))
+        // k.L, not hasText: the app draws one language, and a label given in English has to match the page's own
+        // rendering of it. Matching the English text alone is what made this helper invisible on an Arabic page.
+        val m = (k.L(label, substring = true) and hasSetTextAction()) or
+            (hasSetTextAction() and hasAnyDescendant(k.L(label, substring = true)))
         var tries = 0
         while (rule.onAllNodes(m).fetchSemanticsNodes().isEmpty() && tries++ < 40) {
             k.smallUp()
