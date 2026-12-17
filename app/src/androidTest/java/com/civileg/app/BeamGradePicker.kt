@@ -2,6 +2,7 @@ package com.civileg.app
 
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
@@ -31,5 +32,10 @@ object BeamGradePicker {
         }
         rule.onAllNodes(matcher, useUnmergedTree = true)[0].performClick()
         rule.waitForIdle()
+        // The click is not the choice: a chip that did not take it would leave the beam designing with no grade, and
+        // the case would report on whatever the page defaulted to.
+        check(rule.onAllNodes(matcher and isSelected(), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()) {
+            "Beam steel-grade picker: chip '$tag' is not selected after the click, so the design would run with no grade chosen"
+        }
     }
 }

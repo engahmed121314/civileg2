@@ -1885,6 +1885,15 @@ class PageArtifactTest {
          * nearest clickable ancestor, because the label text itself is not the clickable node.
          */
         val preDesignTexts: List<String> = emptyList(),
+    /**
+     * A control chosen before the design tap by its own test tag, and read back afterwards.
+     *
+     * [preDesignTexts] taps a label's clickable sibling and asserts nothing about what that did, which is how
+     * waffle_slab was asked for a support case, refused on every run, and had the refusal recorded as a design. A page
+     * that tags its control is selected by the tag and the selection is read back, so a case that fails to select says
+     * so instead of reporting on the page's default.
+     */
+    val preDesignTag: String? = null,
         val changeTag: String? = null,
         val changeLabel: String? = null,
         val changeSub: Boolean = false,
@@ -2084,7 +2093,9 @@ class PageArtifactTest {
             // The page refuses to design until the support case is chosen, and says so in its own report. Without
             // this the design tap returns nothing, the drawing never renders, and the DXF the contract asks for
             // cannot exist - which is exactly what the first run of this page found.
-            preDesignTexts = listOf("Simply supported on beams"),
+            // Selected by the radio's own tag and read back, not by the label's sibling: the label tap is what left
+            // the page on UNSPECIFIED for three runs.
+            preDesignTag = "waffle_support_on_beams",
             changeLabel = "Lx (mm)", changeFrom = "5000", changeTo = "5500",
             calloutsNoneWhy = "its result rows carry no bar string, and the rib bars reach the report only through " +
                 "the BBS table, whose diameter and count are separate cells"
@@ -2211,7 +2222,22 @@ class PageArtifactTest {
     /** One page, one artifact set, in the shape the stairs and footing cases established. */
     private fun pageCase(k: SampleKit, id: String, s: PageSpec) {
         k.open(s.open)
-        for (t in s.taps) k.tap(hasText(t, substring = true) and hasClickAction())
+        for (t in s.taps) {
+            k.tap(hasText(t, substring = true) and hasClickAction())
+            // The tap is not the selection: read the control back. A chip that exposes no selected state fails here by
+            // name rather than leaving the page on a default the case never chose.
+            if (!k.exists(hasText(t, substring = true) and isSelected())) {
+                k.failures += "SELECTION: '" + t + "' is not selected after the tap on " + id +
+                    " - either the control exposes no selected state or the tap did not take, and the page is on its default"
+            }
+        }
+        s.preDesignTag?.let { tag ->
+            k.tap(hasTestTag(tag))
+            if (!k.exists(hasTestTag(tag) and isSelected())) {
+                k.failures += "PRE-DESIGN: the control tagged '" + tag + "' is not selected after the tap on " + id +
+                    ", so the page would design with whatever it defaulted to"
+            }
+        }
         for ((tag, value) in s.tagged) setTaggedField(tag, value)
         for ((label, value) in s.labels) k.setField(label, value)
         for (text in s.preDesignTexts) {
@@ -2235,7 +2261,13 @@ class PageArtifactTest {
         }
         for ((label, value) in s.labelsSub) setFieldSub(k, label, value)
         for ((label, index, value) in s.rows) setFieldAt(k, label, index, value)
-        for ((showing, option) in s.initialPicks) k.pick(showing, option)
+        for ((showing, option) in s.initialPicks) {
+            k.pick(showing, option)
+            if (!k.exists(hasText(option, substring = true))) {
+                k.failures += "SELECTION: '" + option + "' is not on the page after picking it in " + id +
+                    ", so the field kept the value the case did not intend"
+            }
+        }
         k.hideKeyboard()
         // A page whose steel grade is a picker needs one chosen before Design, or the page refuses to design.
         s.grade?.let { BeamGradePicker.select(rule, it) }
@@ -2334,6 +2366,9 @@ class PageArtifactTest {
                 if (s.changeSub) setFieldSub(k, label, s.changeTo) else k.setField(label, s.changeTo)
             } else if (pick != null) {
                 k.pick(pick, s.pickOption ?: "")
+                if (!k.exists(hasText(s.pickOption ?: "", substring = true))) {
+                    k.failures += "SELECTION: '" + s.pickOption + "' is not on the page after picking it in " + id
+                }
             }
             k.hideKeyboard()
             k.tap(design)
