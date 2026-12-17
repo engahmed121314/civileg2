@@ -1054,6 +1054,37 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         }
     }
 
+    /**
+     * Opens a page that lives in the Utilities hub rather than in the Design hub.
+     *
+     * [open] taps the Design hub first, and a tools page is not in it: the walk scrolls the whole design list and
+     * never finds the label. That is what wind_load did - 8581 px of scrolling in a 1717 px viewport, no label, and
+     * the case never reached the page it was written for. It is a selector problem and not an unreachable page:
+     * wind_load is on the home screen's quick tools and in this hub, both by the same title.
+     */
+    fun openFromToolsHub(homeStringName: String) {
+        declineDonation()
+        tap(R_("toolbox_title"))
+        rule.waitForIdle()
+        var recovered = false
+        try {
+            tap(R_(homeStringName))
+        } catch (t: Throwable) {
+            recovered = true
+            runCatching { shot("open-missed-" + homeStringName); dump("open-missed-" + homeStringName) }
+            tap(L(localized(Locale.ENGLISH).getString(res(homeStringName)), substring = true))
+        }
+        rule.waitForIdle()
+        if (recovered) {
+            val recoveredFile = File(out, "recovered.txt")
+            if (!recoveredFile.exists()) recoveredFile.appendText(header("recovered.txt"))
+            recoveredFile.appendText(
+                "open " + homeStringName + ": opened from the Utilities hub, the exact-match tap missed and the " +
+                    "substring tap opened the page\n"
+            )
+        }
+    }
+
     companion object {
         /**
          * Instrumentation argument carrying GITHUB_SHA, so every artifact names the tree that produced it.
