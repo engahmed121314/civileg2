@@ -115,17 +115,73 @@ object RcDevelopmentLength {
         )
     }
 
+    /** A tension lap: the length, which item of 4-2-5-4-4-1 it came from, and the inputs it was formed from. */
+    data class LapResult(val lengthMm: Double, val item: String, val basis: String)
+
     /**
-     * ECP 203-2020 tension lap: Ld when the bars are staggered and the provided area is at
-     * least twice the required area and not more than 50 percent of the bars are lapped at the section,
-     * otherwise 1.3 Ld. [asProvidedOverRequired] is null when the required area at the splice is not known,
-     * which takes the 1.3 Ld case.
+     * ECP 203 section 4-2-5-4-4-1, the lap of tension bars in a bending element. Two items, each with its own
+     * condition, and the condition decides the length:
+     *
+     *  - item (b): the lap equals Ld, provided the distance between the centres of the lapped bars is not less than
+     *    1.3 times the lap length. The condition is on the lap the item produces, so it is tested against 1.3 Ld:
+     *    a splice at 1.3 Ld or more of centre spacing takes Ld, and one closer than that does not.
+     *  - item (c): the lap is 1.3 Ld, with the light-stress condition printed beside it - the steel area at the
+     *    section at least twice the area required, and not more than 50 per cent of the bars lapped there.
+     *
+     * The version this replaces returned Ld whenever the light-stress condition held, which is not what the print
+     * permits: Ld is item (b)'s length and item (b) carries the spacing condition, so a lightly stressed splice with
+     * the bars closer than 1.3 Ld came out shorter than the code allows. That is the dangerous direction.
+     *
+     * [centreSpacingMm] is the distance between the centres of the lapped bars. Null means the spacing was not shown,
+     * and an unshown condition is not a satisfied one: the lap is 1.3 Ld. [asProvidedOverRequired] and
+     * [fractionLapped] qualify item (c) and are recorded in the basis; they never shorten the lap below 1.3 Ld.
      */
-    fun ecpTensionLap(ld: Double, asProvidedOverRequired: Double?, fractionLapped: Double?): Double {
-        val relaxed = asProvidedOverRequired != null && fractionLapped != null &&
+    fun ecpTensionLapResult(
+        ld: Double,
+        centreSpacingMm: Double?,
+        asProvidedOverRequired: Double?,
+        fractionLapped: Double?
+    ): LapResult {
+        require(ld > 0.0) { "Ld must be positive to form a lap" }
+        val spacingHolds = centreSpacingMm != null && centreSpacingMm >= 1.3 * ld
+        val lightStress = asProvidedOverRequired != null && fractionLapped != null &&
             asProvidedOverRequired >= 2.0 && fractionLapped <= 0.50
-        return if (relaxed) ld else 1.3 * ld
+        return if (spacingHolds) {
+            LapResult(
+                lengthMm = ld,
+                item = "4-2-5-4-4-1 (b)",
+                basis = "centre spacing %.0f mm is not less than 1.3 Ld = %.0f mm, so the lap is Ld = %.0f mm".format(
+                    centreSpacingMm, 1.3 * ld, ld
+                )
+            )
+        } else {
+            LapResult(
+                lengthMm = 1.3 * ld,
+                item = "4-2-5-4-4-1 (c)",
+                basis = (
+                    if (centreSpacingMm == null)
+                        "the centre spacing of the lapped bars is not shown, so item (b) is not established; "
+                    else
+                        "centre spacing %.0f mm is below 1.3 Ld = %.0f mm, so item (b) does not apply; ".format(
+                            centreSpacingMm, 1.3 * ld
+                        )
+                    ) + "the lap is 1.3 Ld = %.0f mm".format(1.3 * ld) +
+                    (if (lightStress)
+                        ", with the light-stress condition of item (c) met (provided %.2f x required, %.0f%% lapped)".format(
+                            asProvidedOverRequired, fractionLapped!! * 100.0
+                        )
+                    else ", and the light-stress condition of item (c) is not shown to be met")
+            )
+        }
     }
+
+    /** The lap length alone, for the callers that print a number and not a basis. */
+    fun ecpTensionLap(
+        ld: Double,
+        asProvidedOverRequired: Double?,
+        fractionLapped: Double?,
+        centreSpacingMm: Double? = null
+    ): Double = ecpTensionLapResult(ld, centreSpacingMm, asProvidedOverRequired, fractionLapped).lengthMm
 
     /**
      * SBC 304-CR-2018 25.4.2 / ACI 318M-14 25.4.2 deformed bars in tension, normalweight concrete (lambda = 1),

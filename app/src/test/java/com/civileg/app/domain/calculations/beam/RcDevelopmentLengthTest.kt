@@ -45,12 +45,35 @@ class RcDevelopmentLengthTest {
         assertTrue(RcDevelopmentLength.ecpTension(60.0, 240.0, 6.0).length >= 300.0)
     }
 
+    /**
+     * ECP 203 4-2-5-4-4-1: Ld is item (b)'s length and item (b) carries the spacing condition (centre distance not
+     * less than 1.3 times the lap). The light-stress condition belongs to item (c), whose length is 1.3 Ld, so it
+     * cannot shorten the lap: the old version returned Ld for it and produced a lap shorter than the print allows.
+     */
     @Test
-    fun ecpLapIs1p0LdOnlyWhenAreaRatioAndFractionAreKnownAndSatisfied() {
-        assertEquals(1000.0, RcDevelopmentLength.ecpTensionLap(1000.0, 2.0, 0.5), 1e-9)
-        assertEquals(1300.0, RcDevelopmentLength.ecpTensionLap(1000.0, 1.9, 0.5), 1e-9)
-        assertEquals(1300.0, RcDevelopmentLength.ecpTensionLap(1000.0, 2.5, 0.6), 1e-9)
+    fun ecpLapIsLdOnlyWhenTheSpacingConditionOfItemBIsMet() {
+        // (b): centre spacing at 1.3 Ld exactly -> Ld
+        assertEquals(1000.0, RcDevelopmentLength.ecpTensionLap(1000.0, 2.0, 0.5, centreSpacingMm = 1300.0), 1e-9)
+        // one millimetre short of the condition, however lightly stressed the section is -> 1.3 Ld
+        assertEquals(1300.0, RcDevelopmentLength.ecpTensionLap(1000.0, 2.0, 0.5, centreSpacingMm = 1299.0), 1e-9)
+        // spacing not shown at all is not a satisfied condition -> 1.3 Ld
+        assertEquals(1300.0, RcDevelopmentLength.ecpTensionLap(1000.0, 2.0, 0.5), 1e-9)
         assertEquals(1300.0, RcDevelopmentLength.ecpTensionLap(1000.0, null, null), 1e-9)
+        // and the basis says which item produced the number
+        assertEquals("4-2-5-4-4-1 (b)", RcDevelopmentLength.ecpTensionLapResult(1000.0, 1400.0, null, null).item)
+        assertEquals("4-2-5-4-4-1 (c)", RcDevelopmentLength.ecpTensionLapResult(1000.0, 1200.0, null, null).item)
+    }
+
+    /**
+     * Eq 4-66 against the print's own tabulation (Table 4-9, eta 1.0, fcu 25): a deformed bar in tension gives
+     * 0.75 x (fy/1.15) / (4 x 0.30 x sqrt(25/1.5)) x phi, which is 55.92 phi at fy 420 against a printed 55, and
+     * 66.56 phi at fy 500 against a printed 67. The table is the equation evaluated, so these two cells pin the
+     * coefficients this file uses.
+     */
+    @Test
+    fun ecpEquation466MatchesThePrintedTableCells() {
+        assertEquals(55.92, RcDevelopmentLength.ecpTension(25.0, 420.0, 1.0).formulaLength, 0.01)
+        assertEquals(66.56, RcDevelopmentLength.ecpTension(25.0, 500.0, 1.0).formulaLength, 0.01)
     }
 
     @Test
