@@ -29,7 +29,8 @@ class ECPWallOpeningEffectiveDepthTest {
         fy = 360.0,
         loadAboveOpeningKNm = 50.0,
         loadBasisConfirmed = true,
-        exposure = Exposure(SurfaceExposure.INTERIOR)
+        exposure = Exposure(SurfaceExposure.INTERIOR),
+        ecpDurabilityRow = com.civileg.app.domain.calculations.exposure.EcpDurabilityRow.CARBONATION_DRY
     )
 
     @Test

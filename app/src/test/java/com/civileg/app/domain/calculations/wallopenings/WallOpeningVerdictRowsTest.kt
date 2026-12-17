@@ -47,7 +47,8 @@ class WallOpeningVerdictRowsTest {
                                             stressState = state,
                                             exposure = com.civileg.app.domain.calculations.exposure.Exposure(
                                                 com.civileg.app.domain.calculations.exposure.SurfaceExposure.INTERIOR
-                                            )
+                                            ),
+                                            ecpDurabilityRow = com.civileg.app.domain.calculations.exposure.EcpDurabilityRow.CARBONATION_DRY
                                         )
                                     )
     }

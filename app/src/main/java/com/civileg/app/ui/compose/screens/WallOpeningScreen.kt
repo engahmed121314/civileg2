@@ -116,6 +116,11 @@ fun WallOpeningScreen(
     // refuses with that reason until the engineer says which surface this wall is, and the mildest row is never
     // assumed on their behalf.
     var surfaceExposure by rememberSaveable { mutableStateOf<SurfaceExposure?>(null) }
+    // ECP keys a wall's cover on the class of the tension surface and on an environment row of the durability
+    // tables, not on the surface axis above. No default is preselected: a class nobody chose is a fabricated input,
+    // and on a cover it stays silent because 25 mm looks plausible.
+    var ecpExposureClass by rememberSaveable { mutableStateOf<com.civileg.app.domain.calculations.exposure.EcpExposureClass?>(null) }
+    var ecpDurabilityRow by rememberSaveable { mutableStateOf<com.civileg.app.domain.calculations.exposure.EcpDurabilityRow?>(null) }
 
     // Stale-result invalidation: the shown result is only valid for the exact
     // inputs it was calculated from. Any later edit clears it (same rule as BeamScreen.touch).
@@ -128,7 +133,9 @@ fun WallOpeningScreen(
         openingOffsetLeftMm = openingOffsetLeftMm, coverMm = coverMm,
         codeName = selectedCode.name, loadBasisConfirmed = loadBasisConfirmed,
         stressState = wallStressState,
-        surfaceExposure = surfaceExposure
+        surfaceExposure = surfaceExposure,
+        ecpExposureClass = ecpExposureClass,
+        ecpDurabilityRow = ecpDurabilityRow
     )
     LaunchedEffect(currentInputs) {
         if (shouldInvalidateWallOpeningResult(viewModel.result.value != null, calculatedInputs, currentInputs)) {
@@ -222,6 +229,43 @@ fun WallOpeningScreen(
                         surfaceExposure = SurfaceExposure.values().firstOrNull { it.name == name }
                     }
                 )
+            }
+
+            // ECP reads the cover from Table 4-13 in the walls and solid slabs group, keyed on the class of the
+            // tension surface (Table 4-11) and on fcu, floored by Tables 2-21 to 2-23 through clause 2-4-3-2-7.
+            // The surface axis above is ACI and SBC's; the ECP lane needs these two, and each chip carries the
+            // condition the table states because that is what the engineer is choosing between.
+            if (selectedCode == DesignCode.ECP) {
+                item {
+                    AppText(stringResource(R.string.wo_cover_ecp_title),
+                        style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(4.dp))
+                    AppText(stringResource(R.string.wo_cover_ecp_class), style = MaterialTheme.typography.labelMedium)
+                    CodeSelectorChips(
+                        selectedCode = ecpExposureClass?.number?.toString() ?: "NONE",
+                        codes = listOf("NONE" to stringResource(R.string.wo_exposure_not_entered)) +
+                            com.civileg.app.domain.calculations.exposure.EcpExposureClass.entries.map {
+                                it.number.toString() to "${it.number} - ${it.labelEn} / ${it.labelAr}"
+                            },
+                        onCodeSelected = { key ->
+                            ecpExposureClass = com.civileg.app.domain.calculations.exposure.EcpExposureClass.entries
+                                .firstOrNull { it.number.toString() == key }
+                        }
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    AppText(stringResource(R.string.wo_cover_ecp_environment), style = MaterialTheme.typography.labelMedium)
+                    CodeSelectorChips(
+                        selectedCode = ecpDurabilityRow?.name ?: "NONE",
+                        codes = listOf("NONE" to stringResource(R.string.wo_exposure_not_entered)) +
+                            com.civileg.app.domain.calculations.exposure.EcpDurabilityRow.entries.map {
+                                it.name to "${it.table.number}: ${it.labelEn} - ${it.coverMm.toInt()} mm / ${it.labelAr}"
+                            },
+                        onCodeSelected = { key ->
+                            ecpDurabilityRow = com.civileg.app.domain.calculations.exposure.EcpDurabilityRow.entries
+                                .firstOrNull { it.name == key }
+                        }
+                    )
+                }
             }
 
             // حالة إجهاد الحائط تختار صف جدول 6-14. الافتراضي "حاكم": يُؤخذ الصف الحاكم ويُسمّى على اللوحة.
@@ -426,7 +470,9 @@ fun WallOpeningScreen(
                                 coverMm = values.getValue(Field.COVER),
                                 loadBasisConfirmed = loadBasisConfirmed,
                                 stressState = wallStressState,
-                                exposure = surfaceExposure?.let { com.civileg.app.domain.calculations.exposure.Exposure(it) }
+                                exposure = surfaceExposure?.let { com.civileg.app.domain.calculations.exposure.Exposure(it) },
+                                ecpExposureClass = ecpExposureClass,
+                                ecpDurabilityRow = ecpDurabilityRow
                             )
                             calculatedInputs = currentInputs
                         },
@@ -725,7 +771,11 @@ internal data class WallOpeningInputSnapshot(
     /** Row of the wall stress-state table the design ran for: it sets the vertical mesh ratio. */
     val stressState: WallOpeningDesign.WallStressState,
     /** The surface exposure the cover minimum was read for. null = not entered. */
-    val surfaceExposure: SurfaceExposure? = null
+    val surfaceExposure: SurfaceExposure? = null,
+    /** ECP: the exposure class of the tension surface the cover minimum was read for. null = not entered. */
+    val ecpExposureClass: com.civileg.app.domain.calculations.exposure.EcpExposureClass? = null,
+    /** ECP: the environment row the cover floor was read from. null = not entered. */
+    val ecpDurabilityRow: com.civileg.app.domain.calculations.exposure.EcpDurabilityRow? = null
 )
 
 /**

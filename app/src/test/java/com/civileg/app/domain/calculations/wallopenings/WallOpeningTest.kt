@@ -26,7 +26,8 @@ class WallOpeningTest {
         loadBasisConfirmed = true,
         exposure = com.civileg.app.domain.calculations.exposure.Exposure(
             com.civileg.app.domain.calculations.exposure.SurfaceExposure.INTERIOR
-        )
+        ),
+        ecpDurabilityRow = com.civileg.app.domain.calculations.exposure.EcpDurabilityRow.CARBONATION_DRY
     )
 
     // Hand calculation, ECP 203: h = 3000-900-1200 = 900, b = 200, w = 50 kN/m.

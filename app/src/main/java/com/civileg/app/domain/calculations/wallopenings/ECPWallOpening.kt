@@ -5,6 +5,10 @@ import com.civileg.app.domain.calculations.Warn
 import com.civileg.app.domain.calculations.warn
 import com.civileg.app.domain.calculations.base.WallOpeningDesign
 import com.civileg.app.domain.calculations.ecp.EcpMinSteel
+import com.civileg.app.domain.calculations.exposure.CoverOutcome
+import com.civileg.app.domain.calculations.exposure.EcpColumnCover
+import com.civileg.app.domain.calculations.exposure.EcpCoverGroup
+import com.civileg.app.domain.calculations.exposure.EcpExposureClass
 import kotlin.math.PI
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -284,6 +288,73 @@ class ECPWallOpening : WallOpeningDesign {
             }
         }
 
+        // ───────── الغطاء الخرساني: الحد الأدنى الذي يطبعه الجدول للحوائط ─────────
+        // The page takes the cover as an input. This is the check that the input is a cover the code allows, and it
+        // reads the minimum from the print: Table 4-13 in its walls-and-solid-slabs group, keyed on the exposure
+        // class of the tension surface and on fcu, raised by the footnote to the largest bar, and compared with the
+        // floor of clause 2-4-3-2-7 (Tables 2-21 to 2-23) - both are minimums, so the larger governs. A cover below
+        // it is a FAIL and not a warning: a warning on a sheet reads as advice, and the detail as drawn does not meet
+        // the code. A class or row the engineer has not entered refuses the check with that reason, because reading
+        // the mildest row is how a fabricated input becomes a plausible-looking 25 mm.
+        val largestBarMm = maxOf(vDia, hDia, tr.bars.barDiameterMm)
+        // The surface exposure the page already asks for is an answer to the same question where Table 4-11 names
+        // it, so the class is not asked for twice: INTERIOR is the class the print calls protected interior
+        // elements, EXPOSED_TO_WEATHER is its unprotected open air. The two ground rows name neither condition the
+        // print separates - permanently buried and dry is class 1, damp that cannot be isolated is class 2 - so they
+        // carry no class, and the refusal says which two rows the reader has to choose between.
+        val surface = inputs.exposure?.surface
+        val exposureClass = inputs.ecpExposureClass ?: surface?.let { EcpExposureClass.fromSurface(it) }
+        val coverRead: CoverOutcome = when {
+            exposureClass == null && surface != null -> CoverOutcome.Refused(
+                reasonEn = "The surface exposure you entered (${surface.labelEn}) has no class in Table 4-11 that " +
+                    "this page can read: the print puts an element permanently buried and dry in class 1 and one in " +
+                    "damp that cannot be isolated in class 2, and that surface does not say which. Select the " +
+                    "exposure class of the tension surface (ECP 203 Table 4-11) for this wall.",
+                reasonAr = "التعرض المُدخل (${surface.labelAr}) لا قسم له في جدول \u200e4-11\u200e يمكن قراءته من هذه الصفحة: الجدول يضع العنصر المدفون دائماً والجاف في القسم الأول، والعنصر في رطوبة لا يمكن عزلها في القسم الثاني، وهذا التعرض لا يحدد أيهما. اختر قسم تعرض سطح الشد (جدول \u200e4-11\u200e) لهذا الحائط."
+            )
+            exposureClass == null -> CoverOutcome.Refused(
+                reasonEn = "The exposure class of the tension surface was not entered, so no minimum cover can be " +
+                    "read for this wall. Select the class (ECP 203 Table 4-11).",
+                reasonAr = "لم يُحدد قسم تعرض سطح الشد، فلا يمكن قراءة الحد الأدنى للغطاء لهذا الحائط. اختر القسم (جدول \u200e4-11\u200e)."
+            )
+            inputs.ecpDurabilityRow == null -> CoverOutcome.Refused(
+                reasonEn = "The environment row of Tables 2-21 to 2-23 was not entered, so the cover floor the " +
+                    "code gives this wall cannot be read. Select the row that describes the wall's environment.",
+                reasonAr = "لم يُحدد صف البيئة من الجداول \u200e2-21\u200e إلى \u200e2-23\u200e، فلا يمكن قراءة الحد الأدنى للغطاء الذي يعطيه الكود لهذا الحائط. اختر الصف الذي يصف بيئة الحائط."
+            )
+            else -> EcpColumnCover.cover(
+                exposureClass!!,
+                fcu,
+                largestBarMm,
+                inputs.ecpDurabilityRow,
+                EcpCoverGroup.WALLS_AND_SOLID_SLABS
+            )
+        }
+        val finalStatus: WallOpeningDesign.Status = when {
+            status == WallOpeningDesign.Status.FAIL -> status
+            coverRead is CoverOutcome.Refused -> {
+                warn(warnList, coverRead.reasonAr, coverRead.reasonEn)
+                WallOpeningDesign.Status.NOT_ASSESSED
+            }
+            coverRead is CoverOutcome.Cover && cover + 1e-9 < coverRead.mm -> {
+                // The field is named and the minimum stated, the way this page refuses every other bad input. The
+                // table and the row it read are printed on the PDF, in the step below, not on this line.
+                warn(warnList,
+                    "الغطاء المدخل ${fmt(cover)} مم أقل من الحد الأدنى ${fmt(coverRead.mm)} مم الذي يتطلبه تعرض هذا الحائط. أدخل غطاءً لا يقل عن ${fmt(coverRead.mm)} مم.",
+                    "Cover: the entered ${fmt(cover)} mm is below the ${fmt(coverRead.mm)} mm minimum this wall's exposure requires. Enter a cover of at least ${fmt(coverRead.mm)} mm.")
+                WallOpeningDesign.Status.FAIL
+            }
+            coverRead is CoverOutcome.Cover -> {
+                // The citation goes to the English step list, which is what the report prints: the page's own notes
+                // carry the minimum it checked, and the reader of the filed sheet gets the table and the row.
+                stepsEn.add("Cover ${fmt(cover)} mm is not less than the ${fmt(coverRead.mm)} mm minimum " +
+                    "(${coverRead.governingTable}, ${coverRead.governingRow})")
+                steps.add("الغطاء ${fmt(cover)} مم لا يقل عن الحد الأدنى ${fmt(coverRead.mm)} مم.")
+                status
+            }
+            else -> status
+        }
+
         if (mode == "DEEP" || mode == "BEAM") {
             steps.add("البحر الفعال (بند \u200e6-3-1-2\u200e): Le = min(مراكز الدعامات = ${fmt1(cToC)}، الصافي + d = ${fmt1(clear + d)}، 1.05×الصافي = ${fmt1(1.05 * clear)}) = ${fmt1(le)} مم")
             stepsEn.add("Effective span (clause 6-3-1-2): Le = min(centre-to-centre = ${fmt1(cToC)}, clear + d = ${fmt1(clear + d)}, 1.05 x clear = ${fmt1(1.05 * clear)}) = ${fmt1(le)} mm")
@@ -357,7 +428,7 @@ class ECPWallOpening : WallOpeningDesign {
             sillReinforcement = EMPTY,
             verticalReinforcementEachSide = vRes,
             maxStressMpa = 0.0,
-            status = status,
+            status = finalStatus,
             warnings = warnList.map { it.display },
             warningsEn = warnList.map { it.en },
             codeNotes = codeNotes,

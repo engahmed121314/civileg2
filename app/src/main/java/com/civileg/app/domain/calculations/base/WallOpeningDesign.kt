@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.base
 
+import com.civileg.app.domain.calculations.exposure.EcpDurabilityRow
+import com.civileg.app.domain.calculations.exposure.EcpExposureClass
 import com.civileg.app.domain.calculations.exposure.Exposure
 
 /**
@@ -39,8 +41,27 @@ interface WallOpeningDesign {
         /**
          * The exposure of the wall's surface. The printed cover table keys its minimum on it, so a null here is
          * not a mild exposure: the cover check refuses with that reason rather than reading the mildest row.
+         *
+         * ACI and SBC read this axis alone. ECP's cover table is keyed on the class of the tension surface instead,
+         * which is [ecpExposureClass], and this field carries no class: it is not read on the ECP lane.
          */
-        val exposure: Exposure? = null
+        val exposure: Exposure? = null,
+        /**
+         * ECP only: the exposure class of the tension surface, Table 4-11 (1 to 4). It is the axis Table 4-13 keys
+         * a wall's cover on.
+         *
+         * It is not a second question beside [exposure]: where Table 4-11 names the surface the engineer already
+         * chose, the class is read from it (see EcpExposureClass.fromSurface), and this field is only needed where
+         * that mapping has no honest answer - the two ground rows, which the print splits into class 1 and class 2.
+         * null = not entered and not readable from the surface, and the cover check refuses with that reason.
+         */
+        val ecpExposureClass: EcpExposureClass? = null,
+        /**
+         * ECP only: the environment row from Tables 2-21 to 2-23 that clause 2-4-3-2-7 sends cover to. Both that
+         * floor and Table 4-13 are minimums, so the larger governs. null = not entered, and the cover check refuses
+         * rather than reading Table 4-13 alone on an element the durability tables exist to protect.
+         */
+        val ecpDurabilityRow: EcpDurabilityRow? = null
     )
 
     data class ReinforcementResult(
