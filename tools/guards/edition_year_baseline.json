@@ -86,7 +86,6 @@
   "app/src/main/java/com/civileg/app/ui/compose/screens/SlabScreen.kt": 1,
   "app/src/main/java/com/civileg/app/ui/compose/screens/WaffleSlabScreen.kt": 2,
   "app/src/main/java/com/civileg/app/utils/ComplianceMatrix.kt": 2,
-  "app/src/main/java/com/civileg/app/utils/ElementDxfDrawings.kt": 17,
   "app/src/main/java/com/civileg/app/utils/QualityControlEngine.kt": 1,
   "app/src/main/java/com/civileg/app/utils/QualityControlEngineNew.kt": 1,
   "app/src/main/java/com/civileg/app/utils/QuickToolsEngine.kt": 2,
