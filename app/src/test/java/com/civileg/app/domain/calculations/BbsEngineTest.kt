@@ -88,13 +88,13 @@ class BbsEngineTest {
         val groupStirrup = BarGroup("03", BarRole.STIRRUP, 8, 25, shapeCode = BbsShapeCode.STIRRUP_RECT, shapeParams = BbsShapeParams(a = 220.0, b = 520.0))
 
         val cuts = listOf(
-            SectionCut("1-1", 0.0, "Left Support", "الركيزة اليسرى", 300.0, 600.0, listOf("02", "03"), providedAsMm2 = 600.0, requiredAsMm2 = 500.0),
-            SectionCut("2-2", 2500.0, "Mid Span", "منتصف البحر", 300.0, 600.0, listOf("01", "03"), providedAsMm2 = 804.0, requiredAsMm2 = 700.0),
-            SectionCut("3-3", 5000.0, "Right Support", "الركيزة اليمنى", 300.0, 600.0, listOf("02", "03"), providedAsMm2 = 600.0, requiredAsMm2 = 500.0)
+            SectionCut("1-1", 0.0, "Left Support", 300.0, 600.0, listOf("02", "03"), providedAsMm2 = 600.0, requiredAsMm2 = 500.0),
+            SectionCut("2-2", 2500.0, "Mid Span", 300.0, 600.0, listOf("01", "03"), providedAsMm2 = 804.0, requiredAsMm2 = 700.0),
+            SectionCut("3-3", 5000.0, "Right Support", 300.0, 600.0, listOf("02", "03"), providedAsMm2 = 600.0, requiredAsMm2 = 500.0)
         )
 
         val details = listOf(
-            DetailSpec("D1", "Stirrup Hook Detail", "تفصيلة خطاف الكانة", "ALWAYS", listOf("03"))
+            DetailSpec("D1", "Stirrup Hook Detail", "ALWAYS", listOf("03"))
         )
 
         val layout = BbsEngine.buildLayout(
