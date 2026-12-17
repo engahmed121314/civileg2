@@ -116,6 +116,8 @@ fun SlabScreen(
 
     var ribWidth by remember { mutableStateOf("100") }
     var ribSpacing by remember { mutableStateOf("500") }
+    // Hollow block topping: entered by the engineer. The page used to fix it at 50 mm and say so in a warning.
+    var hordiTopping by remember { mutableStateOf("") }
     var ribSpacingY by remember { mutableStateOf("500") }
 
     val form = rememberFormValidationState()
@@ -222,7 +224,7 @@ fun SlabScreen(
                         ExposedDropdownMenu(expanded = expandedType, onDismissRequest = { expandedType = false }) {
                             // Only the types this engine designs: a type that falls through to the
                             // solid path would come back as a solid-slab design under its own name.
-                            CalculatorEngine.SlabType.values().filter { it.designedBySlabEngine }.forEach { type ->
+                            CalculatorEngine.SlabType.values().filter { it.offeredOnSlabPage }.forEach { type ->
                                 DropdownMenuItem(
                                     text = { AppText(type.displayName) },
                                     onClick = {
@@ -342,6 +344,15 @@ fun SlabScreen(
                 }
             }
 
+            // Where waffle went, said on the page rather than left as a type that vanished from the list.
+            item {
+                AppText(
+                    stringResource(R.string.slab_waffle_has_own_page),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
             if (selectedType == CalculatorEngine.SlabType.SOLID) {
                 reg()
                 item {
@@ -408,12 +419,15 @@ fun SlabScreen(
                 item {
                     SectionHeader(stringResource(R.string.slab_ribbed_dims), R.drawable.ic_slab)
                 }
-                reg("ribWidth", "ribSpacing")
+                reg("ribWidth", "ribSpacing", "hordiTopping")
                 item {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         ValidatedNumberField(form, "ribWidth", ribWidth, stringResource(R.string.slab_rib_width_mm), { ribWidth = it; touch("ribWidth") }, Modifier.weight(1f))
                         ValidatedNumberField(form, "ribSpacing", ribSpacing, stringResource(R.string.slab_rib_spacing_mm), { ribSpacing = it; touch("ribSpacing") }, Modifier.weight(1f))
                     }
+                }
+                item {
+                    ValidatedNumberField(form, "hordiTopping", hordiTopping, stringResource(R.string.slab_hordi_topping_mm), { hordiTopping = it; touch("hordiTopping") }, Modifier.fillMaxWidth())
                 }
             }
 
@@ -509,6 +523,7 @@ fun SlabScreen(
                             openingLength = checked.valueOrNull("openingLength") ?: 0.0,
                             ribWidth = checked.valueOrNull("ribWidth") ?: 0.0,
                             ribSpacing = checked.valueOrNull("ribSpacing") ?: 0.0,
+                            hordiToppingMm = if (selectedType == CalculatorEngine.SlabType.HOLLOW_BLOCK) checked.value("hordiTopping") else null,
                             exposureClass = exposureClass,
                             deflectionConditionsConfirmed = deflectionConditionsConfirmed,
                             unitPriceConcrete = checked.valueOrNull("priceConcrete"),

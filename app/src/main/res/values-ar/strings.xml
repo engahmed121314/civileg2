@@ -4216,4 +4216,6 @@
     <string name="waffle_drawing_subtitle" formatted="false">توزيع الأعصاب، وقطاع في الأعصاب مع طبقة الخرسانة العليا، وتفصيلة الرأس.</string>
     <string name="waffle_drawing_no_top_mesh" formatted="false">المحرك يصمم حديد أسفل الأعصاب فقط، ولا يصمم شبكة علوية، لذلك لا تُرسم.</string>
     <string name="beam_link_steel_type">نوع حديد الكانات (ECP ‎4-2-2-1-6‎ بند أ: ٠٫١٥٪ عادي أملس، ٠٫١٠٪ عالي المقاومة مششر)</string>
+    <string name="slab_hordi_topping_mm">سمك الطبقة العلوية (مم)</string>
+    <string name="slab_waffle_has_own_page">بلاطات الوافل لها صفحتها الخاصة، حيث يُصمَّم العصب من الحمل الذي تدخله.</string>
 </resources>

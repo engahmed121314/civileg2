@@ -105,6 +105,9 @@ class SlabViewModel @Inject constructor(
         openingLength: Double,
         ribWidth: Double,
         ribSpacing: Double,
+        // Hollow block only: the topping is entered, never assumed. Null means the caller did not supply one and the
+        // engine refuses, naming the input.
+        hordiToppingMm: Double? = null,
         exposureClass: Int = 1,
         deflectionConditionsConfirmed: Boolean = false,
         unitPriceConcrete: Double? = null,
@@ -140,7 +143,7 @@ class SlabViewModel @Inject constructor(
                     code = code, type = type, prestressForce = prestressForce,
                     dropPanelThickness = dropPanelThickness, columnSize = columnSize,
                     openingWidth = openingWidth, openingLength = openingLength,
-                    ribWidth = ribWidth, ribSpacing = ribSpacing, exposureClass = exposureClass,
+                    ribWidth = ribWidth, ribSpacing = ribSpacing, hordiToppingMm = hordiToppingMm, exposureClass = exposureClass,
                     deflectionConditionsConfirmed = deflectionConditionsConfirmed,
                     unitPriceConcrete = unitPriceConcrete, unitPriceSteel = unitPriceSteel,
                     supportCondition = supportCondition

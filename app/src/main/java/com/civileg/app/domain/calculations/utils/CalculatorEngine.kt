@@ -108,6 +108,17 @@ class CalculatorEngine @Inject constructor(
                 SOLID, HOLLOW_BLOCK, WAFFLE -> true
                 FLAT, POST_TENSION -> false
             }
+
+        /**
+         * Types the slabs page offers in its selector. Waffle is designed by an engine but is not offered here: this
+         * page hard-codes the waffle support case to columns, which the ECP engine refuses, and it carries no field for
+         * the rib demand the SBC engine needs, so the cell could never design under any code. Waffle has its own page.
+         */
+        val offeredOnSlabPage: Boolean
+            get() = when (this) {
+                SOLID, HOLLOW_BLOCK -> true
+                WAFFLE, FLAT, POST_TENSION -> false
+            }
     }
 
     enum class StairType(val displayNameAr: String, val displayNameEn: String) {
@@ -3086,7 +3097,7 @@ class CalculatorEngine @Inject constructor(
         )
     }
 
-    fun designSlab(lxM: Double, lyM: Double, deadLoad: Double, liveLoad: Double, fcu: Double, fy: Double, ts: Double, preferredDiameter: Int, code: DesignCode, type: SlabType = SlabType.SOLID, prestressForce: Double = 0.0, dropPanelThickness: Double = 0.0, columnSize: Double = 400.0, openingWidth: Double = 0.0, openingLength: Double = 0.0, ribWidth: Double = 100.0, ribSpacing: Double = 500.0, exposureClass: Int = 1, deflectionConditionsConfirmed: Boolean = false, unitPriceConcrete: Double? = null, unitPriceSteel: Double? = null, supportCondition: com.civileg.app.domain.calculations.base.SlabSupportCondition = com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED): SlabResult {
+    fun designSlab(lxM: Double, lyM: Double, deadLoad: Double, liveLoad: Double, fcu: Double, fy: Double, ts: Double, preferredDiameter: Int, code: DesignCode, type: SlabType = SlabType.SOLID, prestressForce: Double = 0.0, dropPanelThickness: Double = 0.0, columnSize: Double = 400.0, openingWidth: Double = 0.0, openingLength: Double = 0.0, ribWidth: Double = 100.0, ribSpacing: Double = 500.0, hordiToppingMm: Double? = null, exposureClass: Int = 1, deflectionConditionsConfirmed: Boolean = false, unitPriceConcrete: Double? = null, unitPriceSteel: Double? = null, supportCondition: com.civileg.app.domain.calculations.base.SlabSupportCondition = com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED): SlabResult {
         InputGuard.positive("lx", lxM)
         InputGuard.positive("ly", lyM)
         InputGuard.positive("fcu", fcu)
@@ -3110,6 +3121,14 @@ class CalculatorEngine @Inject constructor(
             val domainCode = code
             
             if (type == SlabType.HOLLOW_BLOCK) {
+                // The topping is an input now. It used to be 50 mm chosen by this page and admitted in a warning;
+                // a number the page chose reaches the design exactly as an entered one does. No default: a caller
+                // that does not supply it gets a refusal that names the input, not a slab designed on a guess.
+                val topping = requireNotNull(hordiToppingMm) {
+                    "Hollow block slab: the topping thickness is not entered. Enter it: this page does not assume one."
+                }
+                InputGuard.positive("hordi topping", topping)
+                require(topping < ts) { "Topping must be less than the total slab thickness" }
                 val hordiDesign = CalculationFactory.getHordiSlabDesign(domainCode)
                 // P4-4 (§9.38): معاملات التحميل من CodeProvisions حسب الكود المختار
                 // (كانت 1.4D+1.6L ثابتة لكل الأكواد — ECP فقط)
@@ -3123,19 +3142,22 @@ class CalculatorEngine @Inject constructor(
                 
                 val res = hordiDesign.designHordiSlab(
                     fcu = fcu, fy = fy, ribWidth = ribWidth, ribSpacing = ribSpacing,
-                    totalThickness = ts, toppingThickness = 50.0, span = span * 1000.0,
+                    totalThickness = ts, toppingThickness = topping, span = span * 1000.0,
                     designMoment = muRib, designShear = vuRib, loadCombination = LoadCombination.DEAD_LIVE
                 )
                 
                 // Structured, topping-independent ECP geometry failures (clear width, rib width): real, not assumed.
-                val hordiGeometryFailed = domainCode == DesignCode.ECP && ribWidth > 0 && ribSpacing > 0 && ts > 50.0 &&
-                    com.civileg.app.domain.calculations.ecp.ECP2020JoistRules.geometry(ribWidth, ribSpacing, ts, 50.0)
+                val hordiGeometryFailed = domainCode == DesignCode.ECP && ribWidth > 0 && ribSpacing > 0 && ts > topping &&
+                    com.civileg.app.domain.calculations.ecp.ECP2020JoistRules.geometry(ribWidth, ribSpacing, ts, topping)
                         .take(2).any { !it.passed }
+                // The topping limit is a row, on every code, because it decides whether the entered topping is
+                // acceptable and a warning is not where a limit belongs.
+                val toppingCheck = HordiTopping.check(domainCode, topping, ribWidth, ribSpacing)
                 // A hollow-block panel is topping plus ribs with voids between them. lx x ly x ts counted the
                 // voids as concrete, overstating both the volume and the cost on a page whose quantities are
                 // meant to be exact. The net section is the one HordiReviewTakeoff.concreteM3 uses for a
                 // 1 m strip; 50.0 is the topping thickness this branch passes to the engine above.
-                val concreteVol = HollowBlockSteel.concreteVolumeM3(lxM, lyM, ts, 50.0, ribWidth, ribSpacing)
+                val concreteVol = HollowBlockSteel.concreteVolumeM3(lxM, lyM, ts, topping, ribWidth, ribSpacing)
                     ?: (lxM * lyM * ts / 1000.0) // the engine above refuses a degenerate rib geometry, so this
                     // is unreachable for a designed panel; it keeps the gross figure rather than a false zero.
                 // res.providedReinforcement is the steel of ONE rib: muRib above is wu per rib, so the engine's
@@ -3156,23 +3178,27 @@ class CalculatorEngine @Inject constructor(
                     reinforcementMain = ReinforcementBar(spacing = res.barSpacing, diameter = res.barDiameter.toInt()),
                     momentX = muRib, utilizationRatio = res.utilizationRatio,
                     concreteVolume = concreteVol, steelWeight = steelW, cost = costVal,
-                    safetyChecks = listOf(DesignSafetyCheck("Engine aggregate verdict (flexure + shear + adoption + material)", res.requiredReinforcement, res.providedReinforcement, "mm²", res.isSafe)),
+                    safetyChecks = listOf(
+                        DesignSafetyCheck("Engine aggregate verdict (flexure + shear + adoption + material)", res.requiredReinforcement, res.providedReinforcement, "mm²", res.isSafe),
+                        DesignSafetyCheck(HordiTopping.rowName(domainCode), toppingCheck.enteredMm, toppingCheck.minimumMm, "mm", toppingCheck.passed, direction = CheckDirection.MINIMUM)
+                    ),
                     warnings = res.warnings + buildList {
-                        add("ASSUMED INPUT: topping thickness is fixed at 50 mm on this screen (not entered by the user). The result is not an engineering acceptance. Use the Hordi slab screen with the real topping.")
                         val clearRibSpacing = ribSpacing - ribWidth
                         if (domainCode == DesignCode.ECP) {
                             // ECP 203-2025 6-2-2-1: the same rules the dedicated Hordi screen enforces.
-                            if (ribWidth > 0 && ribSpacing > 0 && ts > 50.0) {
-                                com.civileg.app.domain.calculations.ecp.ECP2020JoistRules.geometry(ribWidth, ribSpacing, ts, 50.0)
+                            if (ribWidth > 0 && ribSpacing > 0 && ts > topping) {
+                                com.civileg.app.domain.calculations.ecp.ECP2020JoistRules.geometry(ribWidth, ribSpacing, ts, topping)
                                     .filterNot { it.passed }
-                                    .forEach { add("${it.clause} NOT MET with the assumed 50 mm topping: ${it.requirement}") }
+                                    .forEach { add("${it.clause} NOT MET with the entered ${"%.0f".format(topping)} mm topping: ${it.requirement}") }
                             }
-                        } else if (clearRibSpacing / 12.0 > 50.0) add("The assumed 50 mm topping is below clear rib spacing/12 = ${"%.1f".format(clearRibSpacing / 12.0)} mm (SBC 304 9.8.2.1.1, applies only if permanent fillers are used; filler type not declared).")
+                        } else if (clearRibSpacing / 12.0 > topping) add("The entered topping ${"%.0f".format(topping)} mm is below clear rib spacing/12 = ${"%.1f".format(clearRibSpacing / 12.0)} mm (SBC 304 9.8.2.1.1, applies only if permanent fillers are used; filler type not declared).")
                     },
                     codeNotes = res.codeNotes,
                     bondClassAssessed = res.bondClassAssessed,
                     barBondClass = res.barBondClass,
-                    // Topping is assumed, so no qualification can be complete on this path.
+                    // Serviceability stays unassessed on this path. It used to say "topping is assumed"; the topping is
+                    // entered now, so the reason is the one that actually holds: the hordi engine on this path reports no
+                    // serviceability assessment of its own, and this branch adds none.
                     serviceabilityAssessed = false,
                     assessedFailure = if (hordiGeometryFailed) true else res.assessedFailure
                 )
@@ -3483,7 +3509,9 @@ class CalculatorEngine @Inject constructor(
                     DesignSafetyCheck("Flexure (main)", mainProvided, mainRequired, "mm²/m", flexureSafe),
                     DesignSafetyCheck("Flexure (secondary)", secondaryProvided, secondaryRequired, "mm²/m", secondarySafe),
                     DesignSafetyCheck("Shear", vu, mainRes.shearCapacity, "kN/m", shearSafe),
-                ) + (if (sbcAci) emptyList() else listOf(DesignSafetyCheck("Min Thickness", ts, declaredMinT, "mm", thicknessSafe, direction = CheckDirection.MINIMUM))) +
+                ) + // The minimum thickness decides isSafe on every code, so it prints on every code: a bare FAIL with no
+                // limit beside it is the same defect as a red row with no words on it.
+                listOf(DesignSafetyCheck("Min Thickness", ts, declaredMinT, "mm", thicknessSafe, direction = CheckDirection.MINIMUM)) +
                 (if (sbcAci && !isTwoWay) listOf(DesignSafetyCheck("Bar spacing (SBC 7.7.2.3, Table 24.3.2)", mainSpacing, maxSpacing, "mm", mainSpacing <= maxSpacing + 1e-9)) else emptyList()) + (if (topMeshReq > 0.0) listOf(DesignSafetyCheck("Top mesh (t > 160 mm)", topMeshProv, topMeshReq, "mm²/m", topMeshSafe, direction = CheckDirection.MINIMUM)) else emptyList()) + serviceChecks,
                 suggestions = (if (domainCode == DesignCode.ACI) listOf("ACI 318-14 evaluated from SBC 304-CR-18 text") else emptyList()) + mainRes.codeNotes + serviceNotes,
                 // The engine's findings about the result it produced go in the warnings list, not in the suggestions:
