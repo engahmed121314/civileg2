@@ -631,7 +631,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
     /**
      * Scrolls the page top to bottom and writes every distinct text seen to <name>.txt; also returned in lastDump.
      *
-     * The walk stops on repeated text, not on reaching the end, so a long table whose cells repeat
+     * The walk stops on repeated text or on the container reporting its end, so a long table whose cells repeat
      * ("FS1", "O16", "16", ...) used to end the walk inside the table: three quiet swipes and the
      * sections below it - the safety-check rows in particular - never entered the dump, and an
      * assertion reading the dump then reported "text not found" for a screen that showed the value.
@@ -670,11 +670,15 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
             // card - the utilization card is about one card tall - past the sample points between two
             // reads, and its text then never enters the walk even though it is on the page.
             var quiet = 0
-            for (pass in 0 until 220) {
+            for (pass in 0 until WALK_SWIPES) {
                 val before = seen.size
                 sample()
                 quiet = if (seen.size == before) quiet + 1 else 0
                 if (quiet >= 8) break
+                // The container says there is nothing below this viewport: the page is finished, whatever the text
+                // set did on the way here. Without this the walk only ever ends on repeated text, and a page whose
+                // tail repeats earlier text spends the rest of its budget swiping at the end.
+                if (atScrollEnd()) break
                 smallUp()
                 rule.waitForIdle()
             }
@@ -839,6 +843,18 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         return rows
     }
 
+    /**
+     * Whether the page's scroll container says it is at its maximum offset.
+     *
+     * The container's range is the one reading of "the end of the page" that survives a page growing taller: the
+     * composed text set does not, because at the end of a LazyColumn a swipe disposes an item at the top edge without
+     * moving the offset, and the set then differs on a page that never moved.
+     */
+    private fun atScrollEnd(): Boolean {
+        val (value, maxValue) = scrollRange()
+        return maxValue > 0f && value >= maxValue - SCROLL_END_SLACK
+    }
+
     /** Where the page is scrolled to, and how far it can go, in the scroll container's own units. */
     private fun scrollRange(): Pair<Float, Float> = runCatching {
         val range = rule.onAllNodes(hasScrollAction())[pageScrollerIndex()].fetchSemanticsNode()
@@ -851,17 +867,30 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
      *
      * A dump that stops short is not a page with less on it, and a note that says a card is absent when the
      * walk never reached it is worse than no artifact at all: it is a claim about the harness wearing the
-     * words of a claim about the app. The page is at its end when a further swipe leaves the composed text
-     * unchanged; if it still moves, or the keyboard is up over it, the capture is truncated and the case
-     * says so in those words.
+     * words of a claim about the app. So the check has to be right in both directions: a page it wrongly calls
+     * truncated is a case that fails for nothing, and a page it wrongly calls complete is a dump that can be read
+     * as an absence it never proved.
+     *
+     * The end of the page is read from the scroll container's own range, not from the composed text. The two are
+     * not the same thing: at the end of a LazyColumn one more swipe disposes an item at the top edge without moving
+     * the offset, so the text set differs on a page that never moved. The flat slab result page on #1688 hit
+     * exactly that and reported "a swipe at the end still moved the page (offset 21339 of 21339)" - a page that was
+     * at its end, called truncated because its text set changed. The offset is the reading that survives a page
+     * growing taller, so it decides: the capture is truncated when the container still reports page below the
+     * current offset and the swipe did something, or when the keyboard is up over the page.
      */
     private fun assertCaptureComplete(name: String) {
         val ime = imeVisible()
+        val (offsetBefore, _) = scrollRange()
         val before = screenTexts()
         smallUp(); rule.waitForIdle()
         val moved = screenTexts() != before
         val (value, maxValue) = scrollRange()
-        if (ime || moved) {
+        val advanced = value > offsetBefore + SCROLL_END_SLACK
+        // No readable range means the page has no scroll container to be short of: it is a short page, and the
+        // keyboard check is what can still make its capture truncated.
+        val stillBelow = maxValue > 0f && value < maxValue - SCROLL_END_SLACK
+        if (ime || (stillBelow && (moved || advanced))) {
             val why = if (ime) "the soft keyboard was still up over the page"
                       else "a swipe at the end still moved the page (offset " + value.toInt() + " of " + maxValue.toInt() + ")"
             failures += "CAPTURE $name: truncated, the walk did not reach the end of the page: " + why +
@@ -1060,6 +1089,26 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
          * PageArtifactTest reads the same constant; there is one spelling of it in the suite.
          */
         const val SHA_ARG = "pageArtifactSha"
+
+        /**
+         * How many swipes the capture walk may make before it stops regardless, as a backstop and not a plan.
+         *
+         * The walk normally ends on the page itself: eight passes with no new text, or the scroll container
+         * reporting its maximum offset. The cap was 220 and the flat slab result page outgrew it when the analysis
+         * span notes were added, which left the walk to be finished by the single jump to the last item and the
+         * capture then failed its completeness check. A backstop that a taller page can reach is not a backstop, so
+         * it is raised well past any page in the suite; nothing costs anything when the page ends sooner, because
+         * the walk still breaks there.
+         */
+        const val WALK_SWIPES = 400
+
+        /**
+         * How close to the container's maximum offset counts as being at the end, in the container's own units.
+         *
+         * A settle after a swipe lands within a pixel or two of the maximum rather than exactly on it, and the
+         * difference between 21337 and 21339 is not a page with more below it.
+         */
+        const val SCROLL_END_SLACK = 2f
 
         /**
          * The one window an export is given, in milliseconds, for the PDF helper here and the DXF helper in
