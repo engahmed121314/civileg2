@@ -164,13 +164,35 @@ class Plan2DSectionTest {
     }
 
     @Test
+    fun `a column the plan places no footing under is named, and no footing is drawn for it`() {
+        // The plan's own footing is under C1; nothing was placed under C2. A footing drawn under C2 would be a member
+        // nobody designed, so the drawing carries none there and the page is told which column to name.
+        val d = section.build(plan(oneStorey()), SectionSettings())
+
+        assertEquals(listOf("C2"), d.missingFootingMarks)
+        assertEquals(1, d.members.count { it.kind == Plan2DSection.Kind.FOOTING })
+    }
+
+    @Test
+    fun `a footing under every column on the line leaves nothing to name`() {
+        val state = plan(oneStorey()).place(PlanElementKind.FOOTING, "FT1", 1, 0)
+
+        val d = section.build(state, SectionSettings())
+
+        assertTrue(d.missingFootingMarks.isEmpty())
+        assertEquals(2, d.members.count { it.kind == Plan2DSection.Kind.FOOTING })
+    }
+
+    @Test
     fun `a plan with no storey uses the standard height and the drawing says so`() {
         val d = section.build(plan(emptyList()), SectionSettings())
 
         assertTrue(d.storeyHeightFromSettings)
         assertEquals(3000.0, d.totalHeightMm, 0.001)
-        // One floor level plus the foundation level the drawing always prints.
-        assertEquals(2, d.levels.size)
+        // One floor level, the ground line the building stands on, and the foundation level the drawing always
+        // prints. Ground was drawn as a line with no label and no row in the levels list before.
+        assertEquals(3, d.levels.size)
+        assertTrue(d.levels.any { it.yMm == 0.0 })
     }
 
     @Test
@@ -182,9 +204,10 @@ class Plan2DSectionTest {
 
         assertFalse(d.storeyHeightFromSettings)
         assertEquals(6300.0, d.totalHeightMm, 0.001)
-        assertEquals(3, d.levels.size)
+        assertEquals(4, d.levels.size)
         assertTrue(d.levels.any { it.yMm == 3000.0 })
         assertTrue(d.levels.any { it.yMm == 6300.0 })
+        assertTrue(d.levels.any { it.yMm == 0.0 })
     }
 
     @Test
@@ -209,6 +232,10 @@ class Plan2DSectionTest {
         // this test by being blank.
         assertNotNull(column.facts.widthMm)
         assertTrue(column.facts.bars.isNotEmpty())
+        // And the verdict names the check that failed: a card that says only "not safe" leaves him nothing to act on.
+        val failing = (column.facts.verdict as Plan2DSection.Verdict.NotSafe).failing
+        assertTrue(failing.isNotEmpty())
+        assertTrue(failing.all { it.name.isNotBlank() })
     }
 
     @Test

@@ -71,9 +71,29 @@ class Plan2DSection(private val engine: CalculatorEngine) {
         NOT_PRICED
     }
 
+    /**
+     * One check the engine returned that did not pass, with the numbers it compared.
+     *
+     * [name] is the engine's own label for the check, never one invented here: the card's job is to say which check
+     * failed, and a name this file made up would point the engineer at a check nobody ran.
+     */
+    data class FailingCheck(
+        val name: String,
+        val value: Double? = null,
+        val limit: Double? = null,
+        val unit: String = "",
+        /** The engine's own reason when the check produced no number to compare, in both languages. */
+        val noteAr: String? = null,
+        val noteEn: String? = null
+    )
+
     sealed interface Verdict {
         data object Safe : Verdict
-        data object NotSafe : Verdict
+        /**
+         * A design result exists and a check in it did not pass. [failing] names those checks; it is empty only when
+         * the engine itself named none, and the card then says the result failed without inventing a check.
+         */
+        data class NotSafe(val failing: List<FailingCheck> = emptyList()) : Verdict
         /** No verdict, and why. Never rendered as a pass. */
         data class NotDesigned(val gap: Gap, val engineMessage: String? = null) : Verdict
     }
@@ -112,6 +132,10 @@ class Plan2DSection(private val engine: CalculatorEngine) {
     }
 
     enum class RateKind { CONCRETE, STEEL, FORMWORK }
+
+    /** The checks of one result that did not pass, as the engine returned them. */
+    private fun failingChecks(checks: List<CalculatorEngine.DesignSafetyCheck>): List<FailingCheck> =
+        checks.filter { !it.isSafe }.map { FailingCheck(it.name, it.value, it.limit, it.unit) }
 
     /**
      * Everything a card prints about one member. Every field is either a number the engine returned or null; a
@@ -164,6 +188,14 @@ class Plan2DSection(private val engine: CalculatorEngine) {
         val storeyHeightFromSettings: Boolean = false,
         /** Page-level reasons, for a section that could not be cut at all. */
         val gaps: List<Gap> = emptyList(),
+        /**
+         * The columns on the section line the plan places no footing under.
+         *
+         * The drawing has nothing at the foundation level under those columns, because the plan has no footing there
+         * and a footing this page invented would be a member nobody designed. The page names the column instead, so a
+         * reader sees the reason rather than an empty space at the bottom of the drawing.
+         */
+        val missingFootingMarks: List<String> = emptyList(),
         /** The settings this drawing was built with, so the page can show the numbers it used. */
         val settings: SectionSettings = SectionSettings()
     )
@@ -277,7 +309,7 @@ class Plan2DSection(private val engine: CalculatorEngine) {
             val verdict = when {
                 !designed -> Verdict.NotDesigned(gap ?: Gap.NO_MATERIALS, message)
                 safe -> Verdict.Safe
-                else -> Verdict.NotSafe
+                else -> Verdict.NotSafe(failingChecks(lastResult?.safetyChecks.orEmpty()))
             }
             val bars = columnBars(x - halfW, x + halfW, -settings.foundationDepthMm, topOfBuilding, lastResult)
             members += Member(
@@ -349,7 +381,7 @@ class Plan2DSection(private val engine: CalculatorEngine) {
                     widthMm = r.width,
                     thicknessMm = r.thickness,
                     bars = footingBars(rect, r.barDiameter, r.barsX),
-                    verdict = if (r.isSafe) Verdict.Safe else Verdict.NotSafe,
+                    verdict = if (r.isSafe) Verdict.Safe else Verdict.NotSafe(failingChecks(r.safetyChecks)),
                     cost = Cost.of(
                         state.prices,
                         rows.firstOrNull { it.unit == "m3" }?.quantity ?: 0.0,
@@ -359,6 +391,16 @@ class Plan2DSection(private val engine: CalculatorEngine) {
                 )
             )
         }
+
+        // A column on this line with no footing placed under it. Nothing is drawn under it at the foundation level,
+        // and the page names it rather than leaving a gap the reader has to notice.
+        val missingFootingMarks = onLine
+            .filter { c ->
+                state.elements.none {
+                    it.kind == PlanElementKind.FOOTING && it.gridI == c.gridI && it.gridJ == c.gridJ
+                }
+            }
+            .map { state.markOf(it) }
 
         // Beams and slabs: one of each per bay between two drawn columns, on every storey.
         var beamIndex = 0
@@ -412,7 +454,15 @@ class Plan2DSection(private val engine: CalculatorEngine) {
                             deadLoad = settings.slabDeadLoadKnm2,
                             liveLoad = settings.slabLiveLoadKnm2,
                             bars = slabBars(slabRect, slab),
-                            verdict = if (slab.isSafe) Verdict.Safe else Verdict.NotSafe,
+                            verdict = if (slab.isSafe) Verdict.Safe else Verdict.NotSafe(
+                                failingChecks(slab.safetyChecks) +
+                                    // Punching is its own flag on the slab result and is not always one of the rows.
+                                    if (!slab.punchingSafe && slab.safetyChecks.none { it.name.contains("Punch") }) {
+                                        listOf(FailingCheck("Punching Shear"))
+                                    } else {
+                                        emptyList()
+                                    }
+                            ),
                             cost = Cost.of(
                                 state.prices,
                                 slab.concreteVolume,
@@ -459,7 +509,25 @@ class Plan2DSection(private val engine: CalculatorEngine) {
                             liveLoad = settings.beamLiveLoadKnm,
                             loadIsPerMetre = true,
                             bars = beamBars(beamRect, beam),
-                            verdict = if (beam.isSafe) Verdict.Safe else Verdict.NotSafe,
+                            verdict = if (beam.isSafe) Verdict.Safe else Verdict.NotSafe(
+                                failingChecks(beam.safetyChecks) +
+                                    // The serviceability and acceptance answers are not rows of safetyChecks, and a
+                                    // verdict that failed on one of them has to name it.
+                                    (beam.crackWidthCheck?.takeIf { !it.isSafe }?.let {
+                                        FailingCheck(
+                                            "Crack width",
+                                            it.calculatedWidth,
+                                            it.allowableWidth,
+                                            "mm",
+                                            noteAr = it.notComputed?.labelAr,
+                                            noteEn = it.notComputed?.labelEn
+                                        )
+                                    }?.let { listOf(it) } ?: emptyList()) +
+                                    (beam.deflectionCheck?.takeIf { !it.isSafe }?.let {
+                                        listOf(FailingCheck("Deflection", it.ratioActual, it.ratioLimit, ""))
+                                    } ?: emptyList()) +
+                                    (if (!beam.codeAcceptanceComplete) listOf(FailingCheck("Code acceptance")) else emptyList())
+                            ),
                             cost = Cost.of(
                                 state.prices,
                                 beam.concreteVolume,
@@ -480,6 +548,9 @@ class Plan2DSection(private val engine: CalculatorEngine) {
                 isStandardHeight = storeyHeightFromSettings
             )
         }
+        // Ground is a level like the others: the line the building stands on was drawn with no label and no row in
+        // the levels list, so a reader could not tell what it was.
+        levels += Level("\u00b10.00", 0.0)
         levels += Level(String.format(java.util.Locale.US, "-%.2f", settings.foundationDepthMm / 1000.0), -settings.foundationDepthMm)
 
         val minY = members.minOfOrNull { it.rect.y0Mm } ?: -settings.foundationDepthMm
@@ -489,6 +560,7 @@ class Plan2DSection(private val engine: CalculatorEngine) {
         return Drawing(
             members = members,
             levels = levels,
+            missingFootingMarks = missingFootingMarks,
             foundationDepthMm = settings.foundationDepthMm,
             totalHeightMm = topOfBuilding,
             minXMm = minX,
