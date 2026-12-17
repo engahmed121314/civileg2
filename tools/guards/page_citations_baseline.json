@@ -26,7 +26,6 @@
   "app/src/main/java/com/civileg/app/domain/calculations/ecp/EcpColumnRules.kt": 2,
   "app/src/main/java/com/civileg/app/domain/calculations/utils/CalculatorEngine.kt": 1,
   "app/src/main/java/com/civileg/app/domain/calculations/wallopenings/ECPWallOpening.kt": 3,
-  "app/src/main/java/com/civileg/app/domain/entities/FrameEntities.kt": 2,
   "app/src/main/java/com/civileg/app/ui/compose/screens/AdvancedLocale.kt": 3,
   "app/src/main/java/com/civileg/app/utils/ElementDxfDrawings.kt": 1,
   "app/src/main/java/com/civileg/app/utils/RebarCalculator.kt": 1,
@@ -70,6 +69,5 @@
   "app/src/test/java/com/civileg/app/domain/entities/FrameComboEcpTest.kt": 1,
   "app/src/test/java/com/civileg/app/domain/entities/FrameComboSbcAciTest.kt": 1,
   "core/calculations/src/main/kotlin/com/civileg/app/domain/entities/CodeReference.kt": 3,
-  "core/calculations/src/main/kotlin/com/civileg/app/domain/entities/LoadCombination.kt": 7,
   "core/calculations/src/main/kotlin/com/civileg/core/engineering/UnifiedRetainingWallDesign.kt": 1
 }
