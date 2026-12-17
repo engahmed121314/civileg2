@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.civileg.app.db.Plan2DRepository
@@ -7,6 +8,7 @@ import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.entities.MaterialPrices
 import com.civileg.app.domain.plan2d.*
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -25,7 +27,8 @@ import javax.inject.Inject
 @HiltViewModel
 class Plan2DViewModel @Inject constructor(
     engine: CalculatorEngine,
-    private val repository: Plan2DRepository
+    private val repository: Plan2DRepository,
+    @ApplicationContext private val context: Context
 ) : ViewModel() {
 
     private val quantities = PlanQuantities(engine)
@@ -35,6 +38,15 @@ class Plan2DViewModel @Inject constructor(
 
     private val _table = MutableStateFlow<PlanQuantities.PlanQuantityTable?>(null)
     val table: StateFlow<PlanQuantities.PlanQuantityTable?> = _table.asStateFlow()
+
+    /**
+     * The take-down the page prints and the quantities are designed on. One object, computed once per edit,
+     * so the table and the design cannot disagree about what a column carries.
+     */
+    data class PlanLoads(val inputs: PlanLoadPath.Inputs, val result: PlanLoadPath.Result)
+
+    private val _planLoads = MutableStateFlow<PlanLoads?>(null)
+    val planLoads: StateFlow<PlanLoads?> = _planLoads.asStateFlow()
 
     private val _selectedKind = MutableStateFlow(PlanElementKind.COLUMN)
     val selectedKind: StateFlow<PlanElementKind> = _selectedKind.asStateFlow()
@@ -149,7 +161,36 @@ class Plan2DViewModel @Inject constructor(
     }
 
     private fun recompute(state: PlanState) {
-        viewModelScope.launch(Dispatchers.Default) { _table.value = quantities.compute(state) }
+        viewModelScope.launch(Dispatchers.Default) {
+            val loads = loadsFor(state)
+            _planLoads.value = loads
+            _table.value = quantities.compute(state, loads?.result)
+        }
+    }
+
+    /**
+     * The gravity take-down of [state], on the floor loads stored for this project (the same numbers the
+     * section page designs with). Null when the plan has no type to take a code from or the stored loads
+     * cannot form a take-down, and then the typed number on the type stands as it always did.
+     */
+    private fun loadsFor(state: PlanState): PlanLoads? {
+        val id = projectId ?: return null
+        val code = state.columnTypes.firstOrNull()?.code ?: state.footingTypes.firstOrNull()?.code ?: return null
+        val settings = Plan2DSectionSettingsStore.load(context, id)
+        val inputs = runCatching {
+            PlanLoadPath.Inputs(
+                slabThicknessMm = settings.slabTrialThicknessMm,
+                slabSuperimposedDeadKnm2 = settings.slabDeadLoadKnm2 ?: 0.0,
+                slabLiveKnm2 = settings.slabLiveLoadKnm2 ?: 0.0,
+                beamWidthMm = settings.beamWidthMm,
+                beamDepthMm = settings.beamDepthMm,
+                beamExtraDeadKnm = settings.beamDeadLoadKnm ?: 0.0,
+                beamExtraLiveKnm = settings.beamLiveLoadKnm ?: 0.0,
+                code = code
+            )
+        }.getOrNull() ?: return null
+        val result = runCatching { PlanLoadPath.compute(state, inputs) }.getOrNull() ?: return null
+        return PlanLoads(inputs, result)
     }
 
     private fun update(change: (PlanState) -> PlanState) {

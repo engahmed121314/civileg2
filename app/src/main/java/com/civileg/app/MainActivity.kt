@@ -495,7 +495,8 @@ fun AppNavigation(
                     Plan2DScreen(
                         projectId = projectId,
                         onNavigateBack = { navController.popBackStack() },
-                        onOpenSection = { navController.navigate("plan_2d_section/$projectId") }
+                        onOpenSection = { navController.navigate("plan_2d_section/$projectId") },
+                        onOpenPage = { route -> navController.navigate(route) }
                     )
                 }
                 composable(AppScreen.Plan2DSection.route) { backStackEntry ->
@@ -548,6 +549,17 @@ fun AppNavigation(
                         projectName = project?.name ?: "",
                         projectId = projectId,
                         designs = projectDesigns,
+                        onOpen = { route -> navController.navigate(route) },
+                        onNavigateBack = { navController.popBackStack() }
+                    )
+                }
+
+                composable(AppScreen.ProjectGuide.route) { backStackEntry ->
+                    val projectId = backStackEntry.arguments?.getString("projectId")?.toLongOrNull() ?: 0L
+                    val project = allProjects.find { it.id == projectId }
+                    ProjectGuideScreen(
+                        projectId = projectId,
+                        projectName = project?.name ?: "",
                         onOpen = { route -> navController.navigate(route) },
                         onNavigateBack = { navController.popBackStack() }
                     )

@@ -48,6 +48,7 @@ sealed class AppScreen(val route: String, val titleResId: Int, val iconRes: Int)
     object ProjectSummary : AppScreen("project_summary/{projectId}", R.string.results_summary, R.drawable.ic_calculator)
     object ExecutionLog : AppScreen("execution_log/{projectId}", R.string.nav_inventory, R.drawable.ic_costing)
     object MasterBbs : AppScreen("master_bbs/{projectId}", R.string.nav_inventory, R.drawable.ic_steel)
+    object ProjectGuide : AppScreen("project/{projectId}/guide", R.string.guide_title, R.drawable.ic_folder)
     
     // New Design Modules
     object PileFoundation : AppScreen("pile_foundation", R.string.home_pile, R.drawable.ic_pile)

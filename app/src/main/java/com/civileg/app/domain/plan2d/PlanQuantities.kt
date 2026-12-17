@@ -32,7 +32,24 @@ class PlanQuantities(private val engine: CalculatorEngine) {
          * Why part of the row could not be computed, naming the storey that is short of a number; null when the
          * row is whole. A row that says which storey has no structural depth tells the engineer what to type.
          */
-        val reason: String? = null
+        val reason: String? = null,
+        /** True when the design load came from the plan's take-down, not the number typed on the type. */
+        val loadFromPlan: Boolean = false,
+        /** The factored load the design ran on, kN. */
+        val designLoadKn: Double = 0.0,
+        /** The service load the design ran on, kN; footings only. */
+        val designServiceKn: Double? = null,
+        /** The element that governed its type's design, when the take-down gave the load. */
+        val governingMark: String? = null,
+        /** The highest check the design reported as a share of its capacity; null when no ratio was formed. */
+        val utilization: Double? = null,
+        /** The designed section, mm: width x depth for a column, length x width for a footing. */
+        val widthMm: Double? = null,
+        val depthMm: Double? = null,
+        /** The reinforcement the design reported, in the engine's own notation. Empty when it reported none. */
+        val reinforcement: String = "",
+        /** The element's cost from the rates the engineer typed; null when a rate it needs has not been entered. */
+        val cost: Double? = null
     )
 
     data class DiameterRow(val diameterMm: Int, val barCount: Int, val lengthM: Double, val weightKg: Double)
@@ -84,7 +101,11 @@ class PlanQuantities(private val engine: CalculatorEngine) {
             get() = elements.isEmpty() && failures.isEmpty() && blockedReason == null
     }
 
-    fun compute(state: PlanState): PlanQuantityTable {
+    fun compute(state: PlanState, takeDown: PlanLoadPath.Result? = null): PlanQuantityTable {
+        // A type is one section for every element that uses it, so its design runs on the heaviest element of
+        // that type. With no take-down the typed number on the type stands, exactly as before.
+        val columnGoverning = takeDown?.let { PlanLoadPath.governingColumnLoads(state, it) }.orEmpty()
+        val footingGoverning = takeDown?.let { PlanLoadPath.governingFootingLoads(state, it) }.orEmpty()
         val rows = ArrayList<ElementRow>()
         val bbs = ArrayList<BbsEntry>()
         val failures = ArrayList<TypeFailure>()
@@ -98,6 +119,7 @@ class PlanQuantities(private val engine: CalculatorEngine) {
             when (e.kind) {
                 PlanElementKind.COLUMN -> {
                     val t = state.columnType(e.typeId) ?: continue
+                    val governing = columnGoverning[t.id]
                     if (state.storeys.isEmpty()) {
                         // A column's height is the storeys it runs through. With no storey there is no height,
                         // and a height nobody entered is exactly what this table must not carry.
@@ -123,7 +145,7 @@ class PlanQuantities(private val engine: CalculatorEngine) {
                             missingDepth += "storey ${st.id}"
                             continue
                         }
-                        val res = colCache.getOrPut(t.id to clear) { runCatching { designColumn(t, clear) } }
+                        val res = colCache.getOrPut(t.id to clear) { runCatching { designColumn(t, clear, governing?.factoredKn ?: t.puKn) } }
                         res.onFailure { addFailure(failures, t.name, it) }
                         val r = res.getOrNull()
                         // A type that cannot be designed at all gets a failure line and no row, as before: a row of
@@ -148,12 +170,23 @@ class PlanQuantities(private val engine: CalculatorEngine) {
                         storeyCount = state.storeys.size,
                         heightMm = state.totalHeightMm,
                         reason = if (missingDepth.isEmpty()) null else
-                            "no structural depth on ${missingDepth.joinToString(", ")}: slenderness and steel were not computed there"
+                            "no structural depth on ${missingDepth.joinToString(", ")}: slenderness and steel were not computed there",
+                        loadFromPlan = governing != null,
+                        designLoadKn = governing?.factoredKn ?: t.puKn,
+                        governingMark = governing?.mark,
+                        utilization = columnUtilization(r),
+                        widthMm = r.width,
+                        depthMm = r.depth,
+                        reinforcement = columnReinforcement(r),
+                        cost = elementCost(state, concrete, steel, formwork)
                     )
                 }
                 PlanElementKind.FOOTING -> {
                     val t = state.footingType(e.typeId) ?: continue
-                    val res = ftgCache.getOrPut(t.id) { runCatching { designFooting(t) } }
+                    val governing = footingGoverning[t.id]
+                    val pu = governing?.factoredKn ?: t.pKn
+                    val ps = governing?.serviceKn ?: t.serviceKn
+                    val res = ftgCache.getOrPut(t.id) { runCatching { designFooting(t, pu, ps) } }
                     res.onFailure { addFailure(failures, t.name, it) }
                     val r = res.getOrNull() ?: continue
                     val entries = runCatching { BbsGenerator.generateFootingBbs(mark, r) }
@@ -165,7 +198,21 @@ class PlanQuantities(private val engine: CalculatorEngine) {
                         concreteM3 = boq.firstOrNull { it.unit == "m3" }?.quantity ?: r.concreteVolume,
                         formworkM2 = boq.firstOrNull { it.unit == "m2" }?.quantity ?: 0.0,
                         bbsSteelKg = entries.sumOf { it.totalWeightKg },
-                        designConfirmed = r.isSafe
+                        designConfirmed = r.isSafe,
+                        loadFromPlan = governing != null,
+                        designLoadKn = pu,
+                        designServiceKn = ps,
+                        governingMark = governing?.mark,
+                        utilization = r.utilizationRatio.takeIf { it > 0.0 },
+                        widthMm = r.length,
+                        depthMm = r.width,
+                        reinforcement = footingReinforcement(r),
+                        cost = elementCost(
+                            state,
+                            boq.firstOrNull { it.unit == "m3" }?.quantity ?: r.concreteVolume,
+                            entries.sumOf { it.totalWeightKg },
+                            boq.firstOrNull { it.unit == "m2" }?.quantity ?: 0.0
+                        )
                     )
                 }
             }
@@ -205,14 +252,73 @@ class PlanQuantities(private val engine: CalculatorEngine) {
         )
     }
 
-    private fun designColumn(t: ColumnTypeDef, clearHeightMm: Double) = engine.designColumn(
-        width = t.widthMm, depth = t.depthMm, pu = t.puKn,
-        fcu = t.fcuMpa, fy = t.fyMpa, code = t.code, clearHeight = clearHeightMm
+    /**
+     * The highest of the ratios the column design reported: axial against axial capacity, and each moment
+     * against its capacity. Null when none of them could be formed - a ratio that was never formed is not zero.
+     */
+    private fun columnUtilization(r: CalculatorEngine.ColumnResult): Double? {
+        val ratios = ArrayList<Double>(3)
+        if (r.axialCapacity > 0.0) ratios += r.appliedAxial / r.axialCapacity
+        if (r.mxCapacity > 0.0) ratios += r.mx / r.mxCapacity
+        if (r.myCapacity > 0.0) ratios += r.my / r.myCapacity
+        return ratios.maxOrNull()
+    }
+
+    private fun columnReinforcement(r: CalculatorEngine.ColumnResult): String {
+        val main = r.reinforcement
+        val stirrup = r.stirrups
+        val mainText = if (main.numBars > 0) "${main.numBars}\u00D8${main.diameter}" else ""
+        val stirrupText = if (stirrup.diameter > 0) "\u00D8${stirrup.diameter}@${stirrup.spacing.toInt()}" else ""
+        return listOf(mainText, stirrupText).filter { it.isNotEmpty() }.joinToString(" + ")
+    }
+
+    private fun footingReinforcement(r: CalculatorEngine.FootingResult): String {
+        val bottom = r.reinforcementBottom
+        val main = if (bottom.numBars > 0) "${bottom.numBars}\u00D8${bottom.diameter}" else ""
+        val mesh = if (r.barsX > 0 && r.barDiameter > 0) "${r.barsX}\u00D8${r.barDiameter} x ${r.barsY}\u00D8${r.barDiameter}" else ""
+        return listOf(main, mesh).filter { it.isNotEmpty() }.distinct().joinToString(" + ")
+    }
+
+    /**
+     * An element's cost from the three rates the plan carries, by the same rule PlanBoq prices with: a rate
+     * that has not been entered leaves the cost null rather than summing the rates that were.
+     */
+    private fun elementCost(state: PlanState, concreteM3: Double, steelKg: Double, formworkM2: Double): Double? {
+        val prices = state.prices
+        val concreteRate = prices.concretePerM3?.takeIf { it > 0.0 }
+        val steelRate = prices.steelPerTon?.takeIf { it > 0.0 }
+        val formworkRate = prices.formworkPerM2?.takeIf { it > 0.0 }
+        var cost = 0.0
+        if (concreteM3 > 0.0) {
+            if (concreteRate == null) return null
+            cost += concreteM3 * concreteRate
+        }
+        if (steelKg > 0.0) {
+            if (steelRate == null) return null
+            cost += steelKg / 1000.0 * steelRate
+        }
+        if (formworkM2 > 0.0) {
+            if (formworkRate == null) return null
+            cost += formworkM2 * formworkRate
+        }
+        return cost
+    }
+
+    /**
+     * The column design, with the bracing condition and the end ratios passed through exactly as the type
+     * carries them. All three are null until the engineer enters them, and null stays null: an unstated
+     * condition is reported as no verdict, never filled in with a default that would put a slenderness into a
+     * design nobody chose.
+     */
+    private fun designColumn(t: ColumnTypeDef, clearHeightMm: Double, puKn: Double) = engine.designColumn(
+        width = t.widthMm, depth = t.depthMm, pu = puKn,
+        fcu = t.fcuMpa, fy = t.fyMpa, code = t.code, clearHeight = clearHeightMm,
+        bracing = t.bracing, alpha1 = t.alpha1, alpha2 = t.alpha2
     )
 
-    private fun designFooting(t: FootingTypeDef) = engine.calculateFooting(
+    private fun designFooting(t: FootingTypeDef, puKn: Double, serviceKn: Double) = engine.calculateFooting(
         type = CalculatorEngine.FootingType.ISOLATED,
-        p = t.pKn, ps = t.serviceKn, fcu = t.fcuMpa, fy = t.fyMpa, soil = t.soilKpa,
+        p = puKn, ps = serviceKn, fcu = t.fcuMpa, fy = t.fyMpa, soil = t.soilKpa,
         colB = t.colBMm, colT = t.colTMm, code = t.code
     )
 
