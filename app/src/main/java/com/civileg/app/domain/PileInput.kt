@@ -42,6 +42,11 @@ data class PileInput(
     val allowableSettlementMm: Double = 0.0, // mm
     // Pile cap inputs
     val capConcreteCover: Double = 75.0,    // mm
+    // The cover to the SHAFT reinforcement, a different quantity from the cap's cover: a cap is cast against blinding
+    // and a shaft against soil, so the two differ in the field. The pile page collects it, the shaft design reads it,
+    // and no engine holds a copy of the number of its own. 75 mm is the app default the engines carried before this
+    // field existed, kept so that no design changes when it is not entered.
+    val cover: Double = 75.0,               // mm
     val columnWidth: Double = 400.0,        // mm
     val columnLength: Double = 400.0,       // mm
     // PILE-FOS-1: load case that sets the factor of safety on the static capacity (the design reference)
