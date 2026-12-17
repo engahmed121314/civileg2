@@ -171,7 +171,7 @@ object EcpColumnRules {
     fun shortLimitLambdaI(braced: Boolean): Double = if (braced) 50.0 else 35.0
 
     /**
-     * ECP 203-2025 6-8-1-3, the item on the critical region length (المنطقة الحرجة), printed page 6-80: at each end of a
+     * ECP 203-2025 6-8-1-3, the item on the critical region length (المنطقة الحرجة): at each end of a
      * column, measured from the face where the column meets the beam, the length is the greatest of one-sixth of the
      * column's clear height, the larger dimension of the column section, and 500 mm.
      *

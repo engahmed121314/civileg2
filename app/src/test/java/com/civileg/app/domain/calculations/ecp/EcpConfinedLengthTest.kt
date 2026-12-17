@@ -8,7 +8,7 @@ import org.junit.Test
 /**
  * ECP 203-2025 6-8-1-3's critical region length for a column, read from the print.
  *
- * Printed page 6-80, the item beginning "نتيجة التشكلات غير المرنة الناتجة عن عزوم الانحناء": at each end of a column,
+ * The item beginning "نتيجة التشكلات غير المرنة الناتجة عن عزوم الانحناء": at each end of a column,
  * measured from the face where the column meets the beam, the length is the greatest of one-sixth of the clear height,
  * the larger dimension of the column section, and 500 mm.
  *
