@@ -282,7 +282,7 @@ fun FootingScreen(
                     style = MaterialTheme.typography.labelSmall
                 )
                 val cls = exposureClass.trim().toIntOrNull()
-                if (cls != null && cls in 1..3) {
+                if (cls != null && cls in 1..4) {
                     val tableMm = FootingCover.tableCoverMm(cls, fcu.toDoubleOrNull() ?: 0.0, ENGINE_BAR_FALLBACK_DIAMETER.toDouble())
                     Text(
                         stringResource(R.string.footing_cover_table_hint, tableMm.let { if (it == it.toInt().toDouble()) it.toInt().toString() else it.toString() }),
@@ -424,7 +424,9 @@ fun FootingScreen(
                                 FieldSpec("fcu", fcu, FieldKind.POSITIVE),
                                 FieldSpec("fy", fy, FieldKind.POSITIVE),
                                 FieldSpec("coverMm", coverMm, FieldKind.POSITIVE, group = "cover"),
-                                FieldSpec("exposureClass", exposureClass, FieldKind.POSITIVE_INT, group = "exp"),
+                                // Table 4-13 carries four classes of the tension surface, so a class outside 1 to 4 is a field
+                                // error here rather than an exception inside the click handler.
+                                FieldSpec("exposureClass", exposureClass, FieldKind.POSITIVE_INT, group = "exp", min = 1.0, max = 4.0),
                                 FieldSpec("axialLoad", axialLoad, FieldKind.POSITIVE),
                                 FieldSpec("soilCapacity", soilCapacity, FieldKind.POSITIVE),
                                 FieldSpec("axialServiceLoad", axialServiceLoad, FieldKind.POSITIVE, group = "single"),
