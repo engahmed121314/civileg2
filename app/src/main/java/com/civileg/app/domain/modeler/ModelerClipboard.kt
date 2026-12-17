@@ -5,6 +5,7 @@ import com.civileg.app.domain.entities.FrameNode
 import com.civileg.app.domain.entities.MemberLoad
 import com.civileg.app.domain.entities.NodalLoad
 import com.civileg.app.domain.entities.SlabPanel
+import com.civileg.app.domain.entities.TransverseSecondaryBeam
 
 /**
  * Pure copy/paste engine for the frame modeler.
@@ -28,7 +29,8 @@ object ModelerClipboard {
         val members: List<FrameMember> = emptyList(),
         val nodalLoads: List<NodalLoad> = emptyList(),
         val memberLoads: List<MemberLoad> = emptyList(),
-        val slabs: List<SlabPanel> = emptyList()
+        val slabs: List<SlabPanel> = emptyList(),
+        val secondaryBeams: List<TransverseSecondaryBeam> = emptyList()
     ) {
         val isEmpty: Boolean
             get() = nodes.isEmpty() && members.isEmpty() && slabs.isEmpty()
@@ -39,7 +41,8 @@ object ModelerClipboard {
         val members: List<FrameMember> = emptyList(),
         val nodalLoads: List<NodalLoad> = emptyList(),
         val memberLoads: List<MemberLoad> = emptyList(),
-        val slabs: List<SlabPanel> = emptyList()
+        val slabs: List<SlabPanel> = emptyList(),
+        val secondaryBeams: List<TransverseSecondaryBeam> = emptyList()
     ) {
         val isEmpty: Boolean
             get() = nodes.isEmpty() && members.isEmpty() && slabs.isEmpty()
@@ -52,7 +55,8 @@ object ModelerClipboard {
         memberLoads: List<MemberLoad>,
         slabs: List<SlabPanel>,
         selectedNodeIds: Set<Int>,
-        selectedMemberIds: Set<Int>
+        selectedMemberIds: Set<Int>,
+        secondaryBeams: List<TransverseSecondaryBeam> = emptyList()
     ): Content {
         val selectedMembers = members.filter { it.id in selectedMemberIds }
         val capturedNodeIds = selectedNodeIds +
@@ -69,7 +73,8 @@ object ModelerClipboard {
             members = capturedMembers,
             nodalLoads = nodalLoads.filter { it.nodeId in capturedNodeIds },
             memberLoads = memberLoads.filter { it.memberId in capturedMemberIds },
-            slabs = slabs.filter { panel -> panel.nodeIds.all { it in capturedNodeIds } }
+            slabs = slabs.filter { panel -> panel.nodeIds.all { it in capturedNodeIds } },
+            secondaryBeams = secondaryBeams.filter { it.memberId in capturedMemberIds }
         )
     }
 
@@ -83,7 +88,8 @@ object ModelerClipboard {
         existingNodes: List<FrameNode>,
         existingMembers: List<FrameMember>,
         existingSlabs: List<SlabPanel>,
-        offsetMeters: Double
+        offsetMeters: Double,
+        existingSecondaryBeams: List<TransverseSecondaryBeam> = emptyList()
     ): PasteResult {
         if (content.isEmpty) return PasteResult()
 
@@ -120,12 +126,20 @@ object ModelerClipboard {
             panel.copy(id = nextSlabId++, nodeIds = mapped.filterNotNull())
         }
 
+        val reservedBeamIds = existingSecondaryBeams.mapNotNull { it.id }.toHashSet()
+        var nextBeamId = 1
+        val newSecondaryBeams = content.secondaryBeams.mapNotNull { beam ->
+            val memberId = memberIdMap[beam.memberId] ?: return@mapNotNull null
+            while (nextBeamId in reservedBeamIds) nextBeamId++
+            beam.copy(id = nextBeamId++, memberId = memberId)
+        }
         return PasteResult(
             nodes = newNodes,
             members = newMembers,
             nodalLoads = newNodalLoads,
             memberLoads = newMemberLoads,
-            slabs = newSlabs
+            slabs = newSlabs,
+            secondaryBeams = newSecondaryBeams
         )
     }
 }

@@ -10,6 +10,7 @@ import androidx.lifecycle.MediatorLiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.Observer
 import androidx.lifecycle.viewModelScope
+import com.civileg.app.R
 import com.civileg.app.db.DesignRepository
 import com.civileg.app.db.DesignType
 import com.civileg.app.db.FrameSettingsCodec
@@ -23,6 +24,8 @@ import com.civileg.app.domain.modeler.ModelerClipboard
 import com.civileg.app.domain.modeler.FrameValidationIssue
 import com.civileg.app.domain.modeler.ModelerLayerVisibility
 import com.civileg.app.domain.modeler.SlabLoadDistributor
+import com.civileg.app.domain.modeler.TransverseBeamLoadTransfer
+import com.google.gson.JsonParser
 import com.google.gson.Gson
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
@@ -44,6 +47,7 @@ class FrameAnalysisViewModel @Inject constructor(
     private val _members = MutableLiveData<List<FrameMember>>(emptyList())
     private val _nodalLoads = MutableLiveData<List<NodalLoad>>(emptyList())
     private val _memberLoads = MutableLiveData<List<MemberLoad>>(emptyList())
+    private val _secondaryBeams = MutableLiveData<List<TransverseSecondaryBeam>>(emptyList())
     private val _slabs = MutableLiveData<List<SlabPanel>>(emptyList())
     private val _dimensions = MutableLiveData<List<Dimension>>(emptyList())
     private val _settings = MutableLiveData(FrameAnalysisSettings())
@@ -81,6 +85,7 @@ class FrameAnalysisViewModel @Inject constructor(
     val members: LiveData<List<FrameMember>> get() = _members
     val nodalLoads: LiveData<List<NodalLoad>> get() = _nodalLoads
     val memberLoads: LiveData<List<MemberLoad>> get() = _memberLoads
+    val secondaryBeams: LiveData<List<TransverseSecondaryBeam>> get() = _secondaryBeams
     val slabs: LiveData<List<SlabPanel>> get() = _slabs
     val dimensions: LiveData<List<Dimension>> get() = _dimensions
     val settings: LiveData<FrameAnalysisSettings> get() = _settings
@@ -95,6 +100,7 @@ class FrameAnalysisViewModel @Inject constructor(
         val nodalLoads: List<NodalLoad>,
         val memberLoads: List<MemberLoad>,
         val slabs: List<SlabPanel>,
+        val secondaryBeams: List<TransverseSecondaryBeam>,
         val dimensions: List<Dimension>,
         val selectedNodeIds: Set<Int>,
         val selectedMemberIds: Set<Int>
@@ -118,6 +124,7 @@ class FrameAnalysisViewModel @Inject constructor(
         _nodalLoads.value ?: emptyList(),
         _memberLoads.value ?: emptyList(),
         _slabs.value ?: emptyList(),
+        _secondaryBeams.value.orEmpty(),
         _dimensions.value ?: emptyList(),
         _selectedNodeIds.value ?: emptySet(),
         _selectedMemberIds.value ?: emptySet()
@@ -160,6 +167,7 @@ class FrameAnalysisViewModel @Inject constructor(
         _nodalLoads.value = s.nodalLoads
         _memberLoads.value = s.memberLoads
         _slabs.value = s.slabs
+        _secondaryBeams.value = s.secondaryBeams
         _dimensions.value = s.dimensions
         _selectedNodeIds.value = s.selectedNodeIds
         _selectedMemberIds.value = s.selectedMemberIds
@@ -376,7 +384,8 @@ class FrameAnalysisViewModel @Inject constructor(
             memberLoads = _memberLoads.value.orEmpty(),
             slabs = _slabs.value.orEmpty(),
             selectedNodeIds = _selectedNodeIds.value.orEmpty(),
-            selectedMemberIds = _selectedMemberIds.value.orEmpty()
+            selectedMemberIds = _selectedMemberIds.value.orEmpty(),
+            secondaryBeams = _secondaryBeams.value.orEmpty()
         )
         // A copy with nothing selected must not silently wipe a previous clipboard.
         if (!content.isEmpty) {
@@ -392,7 +401,8 @@ class FrameAnalysisViewModel @Inject constructor(
             existingNodes = _nodes.value.orEmpty(),
             existingMembers = _members.value.orEmpty(),
             existingSlabs = _slabs.value.orEmpty(),
-            offsetMeters = PASTE_OFFSET_METERS * (pasteCount + 1)
+            offsetMeters = PASTE_OFFSET_METERS * (pasteCount + 1),
+            existingSecondaryBeams = _secondaryBeams.value.orEmpty()
         )
         if (result.isEmpty) return false
 
@@ -402,6 +412,7 @@ class FrameAnalysisViewModel @Inject constructor(
         _nodalLoads.value = _nodalLoads.value.orEmpty() + result.nodalLoads
         _memberLoads.value = _memberLoads.value.orEmpty() + result.memberLoads
         _slabs.value = _slabs.value.orEmpty() + result.slabs
+        _secondaryBeams.value = _secondaryBeams.value.orEmpty() + result.secondaryBeams
         _selectedNodeIds.value = result.nodes.map { it.id }.toSet()
         _selectedMemberIds.value = result.members.map { it.id }.toSet()
         pasteCount++
@@ -511,7 +522,10 @@ class FrameAnalysisViewModel @Inject constructor(
         autosaveHandler.postDelayed(autosaveRunnable, 600)
     }
 
+    private var keepUnreadableDraft = false
+
     private fun persistDraft() {
+        if (keepUnreadableDraft) return
         try {
             val draft = FrameDraft(
                 nodes = _nodes.value.orEmpty(),
@@ -520,7 +534,8 @@ class FrameAnalysisViewModel @Inject constructor(
                 memberLoads = _memberLoads.value.orEmpty(),
                 slabs = _slabs.value.orEmpty(),
                 settings = _settings.value ?: FrameAnalysisSettings(),
-                steelFy = _steelFy.value ?: 355.0
+                steelFy = _steelFy.value ?: 355.0,
+                secondaryBeams = _secondaryBeams.value.orEmpty()
             )
             draftPrefs.edit().putString(DRAFT_KEY, draftGson.toJson(draft)).apply()
         } catch (_: Exception) {
@@ -533,6 +548,7 @@ class FrameAnalysisViewModel @Inject constructor(
         if (read is DraftRead.Failed) {
             // A draft that cannot be read is said out loud: it used to vanish into a catch that returned false and
             // told nobody, which is a user's model gone with no explanation.
+            keepUnreadableDraft = true
             _designNotice.value = FrameDesignNotice.DRAFT_NOT_RESTORED
             return false
         }
@@ -543,6 +559,7 @@ class FrameAnalysisViewModel @Inject constructor(
         _nodalLoads.value = draft.nodalLoads
         _memberLoads.value = draft.memberLoads
         _slabs.value = draft.slabs
+        _secondaryBeams.value = draft.secondaryBeams
         _settings.value = draft.settings
         _steelFy.value = draft.steelFy
         _historyState.value = (_historyState.value ?: 0) + 1
@@ -553,6 +570,7 @@ class FrameAnalysisViewModel @Inject constructor(
     private val membersAutosaveObserver = Observer<List<FrameMember>> { scheduleAutosave() }
     private val nodalLoadsAutosaveObserver = Observer<List<NodalLoad>> { scheduleAutosave() }
     private val memberLoadsAutosaveObserver = Observer<List<MemberLoad>> { scheduleAutosave() }
+    private val secondaryBeamsAutosaveObserver = Observer<List<TransverseSecondaryBeam>> { scheduleAutosave() }
     private val slabsAutosaveObserver = Observer<List<SlabPanel>> { scheduleAutosave() }
     private val settingsAutosaveObserver = Observer<FrameAnalysisSettings> { scheduleAutosave() }
 
@@ -564,6 +582,7 @@ class FrameAnalysisViewModel @Inject constructor(
         _nodalLoads.observeForever(nodalLoadsAutosaveObserver)
         _memberLoads.observeForever(memberLoadsAutosaveObserver)
         _slabs.observeForever(slabsAutosaveObserver)
+        _secondaryBeams.observeForever(secondaryBeamsAutosaveObserver)
         _settings.observeForever(settingsAutosaveObserver)
         scheduleAutosave()
     }
@@ -576,6 +595,7 @@ class FrameAnalysisViewModel @Inject constructor(
         _nodalLoads.removeObserver(nodalLoadsAutosaveObserver)
         _memberLoads.removeObserver(memberLoadsAutosaveObserver)
         _slabs.removeObserver(slabsAutosaveObserver)
+        _secondaryBeams.removeObserver(secondaryBeamsAutosaveObserver)
         _settings.removeObserver(settingsAutosaveObserver)
         super.onCleared()
     }
@@ -650,6 +670,7 @@ class FrameAnalysisViewModel @Inject constructor(
         // Remove connected members, their loads, the node load and any slab using the node.
         _members.value = _members.value?.filter { it.nodeI != nodeId && it.nodeJ != nodeId }
         _memberLoads.value = _memberLoads.value?.filter { it.memberId !in removedMemberIds }
+        _secondaryBeams.value = _secondaryBeams.value.orEmpty().filter { it.memberId !in removedMemberIds }
         _nodalLoads.value = _nodalLoads.value?.filter { it.nodeId != nodeId }
         _slabs.value = _slabs.value?.filter { !it.nodeIds.contains(nodeId) }
         _selectedNodeIds.value = _selectedNodeIds.value.orEmpty() - nodeId
@@ -750,6 +771,7 @@ class FrameAnalysisViewModel @Inject constructor(
         recordUndo()
         _members.value = _members.value?.filter { it.id != memberId }
         _memberLoads.value = _memberLoads.value?.filter { it.memberId != memberId }
+        _secondaryBeams.value = _secondaryBeams.value.orEmpty().filter { it.memberId != memberId }
         _selectedMemberIds.value = _selectedMemberIds.value.orEmpty() - memberId
         regenerateDimensions()
     }
@@ -878,6 +900,33 @@ class FrameAnalysisViewModel @Inject constructor(
         _slabs.value = current
     }
 
+    /** Save only a complete, solvable entry. Geometry or code edits can still invalidate it before a later solve. */
+    fun upsertSecondaryBeam(beam: TransverseSecondaryBeam): TransverseBeamLoadTransfer.Issue? {
+        val resolved = TransverseBeamLoadTransfer.resolve(
+            beam, _nodes.value.orEmpty(), _members.value.orEmpty(), _settings.value?.designCode ?: DesignCode.ECP
+        )
+        if (resolved is TransverseBeamLoadTransfer.Result.Rejected) return resolved.issue
+        val current = _secondaryBeams.value.orEmpty()
+        val index = current.indexOfFirst { beam.id != null && it.id == beam.id }
+        if (index >= 0 && current[index] == beam) return null
+        val rows = current.toMutableList()
+        if (index >= 0) rows[index] = beam else {
+            val reserved = current.mapNotNull { it.id }.toHashSet()
+            val id = generateSequence(1) { it + 1 }.first { it !in reserved }
+            rows.add(beam.copy(id = id))
+        }
+        recordUndo()
+        _secondaryBeams.value = rows
+        return null
+    }
+
+    fun removeSecondaryBeam(id: Int?) {
+        val current = _secondaryBeams.value.orEmpty()
+        if (id == null || current.none { it.id == id }) return
+        recordUndo()
+        _secondaryBeams.value = current.filterNot { it.id == id }
+    }
+
     fun slabMemberLoads(nodes: List<FrameNode>, members: List<FrameMember>): List<MemberLoad> {
         return _slabs.value.orEmpty().flatMap { panel ->
             SlabLoadDistributor.distribute(panel, nodes, members).memberLoads
@@ -949,6 +998,8 @@ class FrameAnalysisViewModel @Inject constructor(
 
     fun updateDesignCode(code: DesignCode) {
         val current = _settings.value
+        if (current?.designCode == code) return
+        if (_secondaryBeams.value.orEmpty().isNotEmpty()) invalidateResults()
         val newDefaults = FrameAnalysisSettings.defaultLoadCombinations(code)
         _settings.value = when {
             current == null -> FrameAnalysisSettings(designCode = code, loadCombinations = newDefaults)
@@ -976,40 +1027,61 @@ class FrameAnalysisViewModel @Inject constructor(
     // ========================================================================
 
     fun solveFrame() {
+        if (_isLoading.value == true) return
+        val nodes = _nodes.value.orEmpty()
+        val members = _members.value.orEmpty()
+        val nodalLoads = _nodalLoads.value.orEmpty()
+        val memberLoads = _memberLoads.value.orEmpty()
+        val slabs = _slabs.value.orEmpty()
+        val secondaryBeams = _secondaryBeams.value.orEmpty()
+        val settings = _settings.value ?: FrameAnalysisSettings()
         val issues = FrameModelValidator.validate(
-            nodes = _nodes.value.orEmpty(),
-            members = _members.value.orEmpty(),
-            nodalLoads = _nodalLoads.value.orEmpty(),
-            memberLoads = _memberLoads.value.orEmpty(),
-            slabs = _slabs.value.orEmpty()
+            nodes = nodes,
+            members = members,
+            nodalLoads = nodalLoads,
+            memberLoads = memberLoads,
+            slabs = slabs
         )
         if (issues.isNotEmpty()) {
             _validationIssues.value = issues
             return
         }
         _validationIssues.value = emptyList()
+        val transfers = secondaryBeams.map { beam ->
+            when (val transfer = TransverseBeamLoadTransfer.resolve(beam, nodes, members, settings.designCode)) {
+                is TransverseBeamLoadTransfer.Result.Resolved -> transfer
+                is TransverseBeamLoadTransfer.Result.Rejected -> {
+                    invalidateResults()
+                    _errorMessage.value = getApplication<Application>().getString(
+                        R.string.frame_secondary_solve_refused,
+                        beam.id ?: 0,
+                        getApplication<Application>().getString(transfer.issue.messageRes)
+                    )
+                    return
+                }
+            }
+        }
         _isLoading.value = true
         _errorMessage.value = null
 
         viewModelScope.launch(Dispatchers.Default) {
             try {
-                val nodes = _nodes.value ?: emptyList()
-                val members = _members.value ?: emptyList()
-                val nodalLoads = _nodalLoads.value ?: emptyList()
-                val memberLoads = _memberLoads.value ?: emptyList()
-                val slabs = _slabs.value ?: emptyList()
-                val settings = _settings.value ?: FrameAnalysisSettings()
-
                 val slabLoads = slabs.flatMap { panel ->
                     SlabLoadDistributor.distribute(panel, nodes, members).memberLoads
                 }
 
                 // Run analysis
                 val analysisResult = FrameAnalysisEngine.solveFrame(
-                    nodes, members, nodalLoads, memberLoads + slabLoads, settings
+                    nodes, members, nodalLoads, memberLoads + slabLoads + transfers.flatMap { it.memberLoads }, settings
                 )
 
                 withContext(Dispatchers.Main) {
+                    if ((secondaryBeams.isNotEmpty() || _secondaryBeams.value.orEmpty().isNotEmpty()) &&
+                        (secondaryBeams != _secondaryBeams.value.orEmpty() || nodes != _nodes.value.orEmpty() ||
+                            members != _members.value.orEmpty() || nodalLoads != _nodalLoads.value.orEmpty() ||
+                            memberLoads != _memberLoads.value.orEmpty() || slabs != _slabs.value.orEmpty() ||
+                            settings != _settings.value)
+                    ) return@withContext // An edit landed while the previous model was solving.
                     if (!analysisResult.isSolved) {
                         _errorMessage.value = analysisResult.errorMessage
                         _result.value = analysisResult
@@ -1095,12 +1167,14 @@ class FrameAnalysisViewModel @Inject constructor(
     }
 
     fun clearAll() {
+        keepUnreadableDraft = false
         recordUndo()
         _nodes.value = emptyList()
         _members.value = emptyList()
         _nodalLoads.value = emptyList()
         _memberLoads.value = emptyList()
         _slabs.value = emptyList()
+        _secondaryBeams.value = emptyList()
         _dimensions.value = emptyList()
         _result.value = null
         _concreteResults.value = emptyList()
@@ -1122,6 +1196,7 @@ class FrameAnalysisViewModel @Inject constructor(
         val nl = _nodalLoads.value ?: emptyList()
         val ml = _memberLoads.value ?: emptyList()
         val slabs = _slabs.value ?: emptyList()
+        val beams = _secondaryBeams.value.orEmpty()
         val dims = _dimensions.value ?: emptyList()
         val st = _settings.value ?: FrameAnalysisSettings()
 
@@ -1135,6 +1210,7 @@ class FrameAnalysisViewModel @Inject constructor(
                     nodalLoads = nl,
                     memberLoads = ml,
                     slabs = slabs,
+                    secondaryBeams = beams,
                     dimensions = dims,
                     // The retained per-combination solves are memory-only: the saved record is never read back with a
                     // result (loadFrameDesign re-solves), so writing them would multiply the row for nothing.
@@ -1182,6 +1258,8 @@ class FrameAnalysisViewModel @Inject constructor(
                 val loadedNodalLoads = readList("nodalLoads", Array<NodalLoad>::class.java)
                 val loadedMemberLoads = readList("memberLoads", Array<MemberLoad>::class.java)
                 val loadedSlabs = readList("slabs", Array<SlabPanel>::class.java)
+                val rawSecondaryBeams = data.opt(TransverseBeamJson.KEY)?.toString()?.let(JsonParser::parseString)
+                val loadedSecondaryBeams = TransverseBeamJson.decode(rawSecondaryBeams, gson)
                 val loadedDimensions = readList("dimensions", Array<Dimension>::class.java)
                 if (loadedNodes.isEmpty()) {
                     throw IllegalStateException("Saved model has no joints")
@@ -1208,6 +1286,7 @@ class FrameAnalysisViewModel @Inject constructor(
                     _nodalLoads.value = loadedNodalLoads
                     _memberLoads.value = loadedMemberLoads
                     _slabs.value = loadedSlabs
+                    _secondaryBeams.value = loadedSecondaryBeams
                     _dimensions.value = loadedDimensions
                     _settings.value = restored
                     // Which settings the record does not state, so the page can ask for a review instead of letting
@@ -1254,7 +1333,8 @@ class FrameAnalysisViewModel @Inject constructor(
         val dimensions: List<Dimension>,
         val settings: FrameAnalysisSettings,
         val result: FrameAnalysisResult?,
-        val sceneView: FrameSceneView?
+        val sceneView: FrameSceneView?,
+        val secondaryBeams: List<TransverseSecondaryBeam>
     )
 
     fun getStoredInputs(): FrameStoredInputs {
@@ -1267,7 +1347,8 @@ class FrameAnalysisViewModel @Inject constructor(
             dimensions = _dimensions.value ?: emptyList(),
             settings = _settings.value ?: FrameAnalysisSettings(),
             result = _result.value,
-            sceneView = modelerSceneView
+            sceneView = modelerSceneView,
+            secondaryBeams = _secondaryBeams.value.orEmpty()
         )
     }
 
@@ -1302,3 +1383,18 @@ enum class DiagramType(
 
     fun localizedDisplayName(): String = localizedLabel
 }
+internal val TransverseBeamLoadTransfer.Issue.messageRes: Int
+    get() = when (this) {
+        TransverseBeamLoadTransfer.Issue.Member -> R.string.frame_secondary_error_member
+        TransverseBeamLoadTransfer.Issue.Position -> R.string.frame_secondary_error_position
+        TransverseBeamLoadTransfer.Issue.Spacing -> R.string.frame_secondary_error_spacing
+        TransverseBeamLoadTransfer.Issue.SlabWidth -> R.string.frame_secondary_error_slab_width
+        TransverseBeamLoadTransfer.Issue.Section -> R.string.frame_secondary_error_section
+        TransverseBeamLoadTransfer.Issue.DeadSlab -> R.string.frame_secondary_error_dead
+        TransverseBeamLoadTransfer.Issue.LiveSlab -> R.string.frame_secondary_error_live
+        TransverseBeamLoadTransfer.Issue.Distribution -> R.string.frame_secondary_error_distribution
+        TransverseBeamLoadTransfer.Issue.SlabSides -> R.string.frame_secondary_error_sides
+        TransverseBeamLoadTransfer.Issue.EcpOnly -> R.string.frame_secondary_error_ecp
+        TransverseBeamLoadTransfer.Issue.TableRange -> R.string.frame_secondary_error_range
+        TransverseBeamLoadTransfer.Issue.LoadMagnitude -> R.string.frame_secondary_error_magnitude
+    }

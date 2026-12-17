@@ -50,6 +50,7 @@ import com.civileg.app.domain.entities.FrameNode
 import com.civileg.app.domain.entities.MemberDiagram
 import com.civileg.app.domain.entities.MemberLoad
 import com.civileg.app.domain.entities.MemberLoadType
+import com.civileg.app.domain.modeler.TransverseBeamLoadTransfer
 import com.civileg.app.domain.entities.NodalLoad
 import com.civileg.app.domain.entities.SupportType
 import kotlin.math.abs
@@ -810,9 +811,11 @@ private fun DrawScope.drawMemberLoads(
                 val t = if (member.getLength(nodes) > 0) (load.position / member.getLength(nodes)).toFloat() else 0.5f
                 val p = a + dir * (len * t.coerceIn(0f, 1f))
                 val tip = p
-                val tail = p + normal * 30f
-                drawLine(color = LoadColor, start = tail, end = tip, strokeWidth = 2.6f)
-                drawArrowHead(tip = tip, direction = (tip - tail) / ((tip - tail).getDistance().coerceAtLeast(0.01f)), color = LoadColor)
+                val secondary = load.loadCase == TransverseBeamLoadTransfer.DRAWING_LOAD_CASE
+                val color = if (secondary) Color(0xFFAB47BC) else LoadColor
+                val tail = p + normal * if (secondary && load.value >= 0.0) -30f else 30f
+                drawLine(color = color, start = tail, end = tip, strokeWidth = 2.6f)
+                drawArrowHead(tip = tip, direction = (tip - tail) / ((tip - tail).getDistance().coerceAtLeast(0.01f)), color = color)
             }
             MemberLoadType.Moment -> {
                 val t = if (member.getLength(nodes) > 0) (load.position / member.getLength(nodes)).toFloat() else 0.5f

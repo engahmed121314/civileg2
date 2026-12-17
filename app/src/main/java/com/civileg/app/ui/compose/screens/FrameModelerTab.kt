@@ -1790,6 +1790,7 @@ internal fun MemberLoadDialog(
     memberId: Int,
     initial: MemberLoad? = null,
     onDismiss: () -> Unit,
+    onAddSecondary: (() -> Unit)? = null,
     onConfirm: (MemberLoadType, Double, Double, String) -> Unit
 ) {
     var loadType by remember(initial) { mutableStateOf(initial?.loadType ?: MemberLoadType.UDL) }
@@ -1852,6 +1853,12 @@ internal fun MemberLoadDialog(
                 }
                 Spacer(Modifier.height(6.dp))
                 LoadCaseChips(loadCase, { loadCase = it })
+                if (onAddSecondary != null) {
+                    AppButton(
+                        label = stringResource(R.string.frame_secondary_add), onClick = onAddSecondary,
+                        style = AppButtonStyle.Text, fillMaxWidth = false
+                    )
+                }
             }
         },
         confirmButton = {

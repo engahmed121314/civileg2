@@ -74,6 +74,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import com.civileg.app.R
+import com.civileg.app.domain.entities.TransverseSecondaryBeam
+import com.civileg.app.domain.modeler.TransverseBeamLoadTransfer
+import com.civileg.app.viewmodel.messageRes
+import com.civileg.app.viewmodel.FrameDesignNotice
 import com.civileg.app.domain.entities.ConcreteSectionProps
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.FrameAnalysisResult
@@ -135,6 +139,13 @@ fun FrameWorkspaceScreen(
     val slabs by viewModel.slabs.observeAsState(emptyList())
     val dimensions by viewModel.dimensions.observeAsState(emptyList())
     val settingsVal by viewModel.settings.observeAsState(FrameAnalysisSettings())
+    val secondaryBeams by viewModel.secondaryBeams.observeAsState(emptyList())
+    val transferResults = remember(secondaryBeams, members, nodes, settingsVal.designCode) {
+        secondaryBeams.map { TransverseBeamLoadTransfer.resolve(it, nodes, members, settingsVal.designCode) }
+    }
+    val drawingMemberLoads = remember(memberLoads, transferResults) {
+        memberLoads + transferResults.mapNotNull { (it as? TransverseBeamLoadTransfer.Result.Resolved)?.drawingLoad }
+    }
     val result by viewModel.displayResult.observeAsState()
     val isLoading by viewModel.isLoading.observeAsState(false)
     val errorMsg by viewModel.errorMessage.observeAsState()
@@ -175,6 +186,7 @@ fun FrameWorkspaceScreen(
     var supportChoice by remember { mutableStateOf(SupportType.Pin) }
     var loadTargetNode by remember { mutableStateOf<Int?>(null) }
     var loadTargetMember by remember { mutableStateOf<Int?>(null) }
+    var secondaryTargetMember by remember { mutableStateOf<Int?>(null) }
     var hingeTarget by remember { mutableStateOf<FrameMember?>(null) }
     var sectionTarget by remember { mutableStateOf<FrameMember?>(null) }
     var showSaveDialog by remember { mutableStateOf(false) }
@@ -189,6 +201,14 @@ fun FrameWorkspaceScreen(
 
     // A refused edit is said out loud in the page's own language and cleared, so the next refusal of the same kind is
     // shown again. The sentence names what to do, because the engineer's next move is the point of it.
+    val designNotice by viewModel.designNotice.observeAsState()
+    val draftNotRestored = stringResource(R.string.frame_draft_not_restored)
+    LaunchedEffect(designNotice) {
+        if (designNotice == FrameDesignNotice.DRAFT_NOT_RESTORED) {
+            Toast.makeText(context, draftNotRestored, Toast.LENGTH_LONG).show()
+            viewModel.clearDesignNotice()
+        }
+    }
     val modelNotice by viewModel.modelNotice.observeAsState()
     val duplicateJointFmt = stringResource(R.string.frame_notice_duplicate_joint)
     val zeroLengthMemberMsg = stringResource(R.string.frame_notice_zero_length_member)
@@ -222,7 +242,7 @@ fun FrameWorkspaceScreen(
                 val file = FrameAnalysisPdfExporter.generateFrameAnalysisPdf(
                     context, inputs.nodes, inputs.members, inputs.nodalLoads,
                     inputs.memberLoads, inputs.settings, inputs.result,
-                    inputs.slabs, inputs.sceneView, concreteResults
+                    inputs.slabs, inputs.sceneView, concreteResults, inputs.secondaryBeams
                 )
                 withContext(Dispatchers.Main) { shareFile(context, file, "application/pdf") }
             } catch (e: Exception) {
@@ -252,6 +272,13 @@ fun FrameWorkspaceScreen(
     }
 
     fun exportDxf() {
+        val blocked = transferResults.indexOfFirst { it is TransverseBeamLoadTransfer.Result.Rejected }
+        if (blocked >= 0) {
+            val issue = (transferResults[blocked] as TransverseBeamLoadTransfer.Result.Rejected).issue
+            Toast.makeText(context, context.getString(R.string.frame_secondary_solve_refused,
+                secondaryBeams[blocked].id ?: 0, context.getString(issue.messageRes)), Toast.LENGTH_LONG).show()
+            return
+        }
         scope.launch(Dispatchers.IO) {
             try {
                 val file = com.civileg.app.utils.FrameDxfExporter.generateFrameDxf(
@@ -259,7 +286,7 @@ fun FrameWorkspaceScreen(
                     nodes = nodes,
                     members = members,
                     nodalLoads = nodalLoads,
-                    memberLoads = memberLoads,
+                    memberLoads = drawingMemberLoads,
                     slabs = slabs,
                     dimensions = dimensions,
                     layers = com.civileg.app.domain.modeler.ModelerLayerVisibility
@@ -517,7 +544,7 @@ fun FrameWorkspaceScreen(
                             nodes = nodes,
                             members = members,
                             nodalLoads = nodalLoads,
-                            memberLoads = memberLoads,
+                            memberLoads = drawingMemberLoads,
                             result = result,
                             diagramMode = diagramMode,
                             selectedMemberId = selectedMemberId,
@@ -534,7 +561,7 @@ fun FrameWorkspaceScreen(
                         FrameDrawingCanvas(
                             nodes = nodes,
                             members = members,
-                            memberLoads = memberLoads,
+                            memberLoads = drawingMemberLoads,
                             nodalLoads = nodalLoads,
                             result = result,
                             diagramType = when (diagramMode) {
@@ -766,10 +793,19 @@ fun FrameWorkspaceScreen(
             MemberLoadDialog(
                 memberId = memberId,
                 onDismiss = { loadTargetMember = null },
+                onAddSecondary = if (members.any { it.id == memberId && it.memberType == FrameMemberType.Beam }) {
+                    { loadTargetMember = null; secondaryTargetMember = memberId }
+                } else null,
                 onConfirm = { type, value, position, loadCase ->
                     viewModel.addMemberLoad(memberId, type, value, position, loadCase)
                     loadTargetMember = null
                 }
+            )
+        }
+        secondaryTargetMember?.let { memberId ->
+            SecondaryBeamEditor(
+                TransverseSecondaryBeam(memberId = memberId), nodes, members, settingsVal.designCode, viewModel,
+                onDismiss = { secondaryTargetMember = null }
             )
         }
         hingeTarget?.let { member ->

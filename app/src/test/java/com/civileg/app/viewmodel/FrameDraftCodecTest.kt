@@ -2,6 +2,10 @@ package com.civileg.app.viewmodel
 
 import com.civileg.app.domain.entities.ColumnBracing
 import com.civileg.app.domain.entities.FrameAnalysisSettings
+import com.civileg.app.domain.entities.SecondarySlabDistribution
+import com.civileg.app.domain.entities.SecondarySlabSides
+import com.civileg.app.domain.entities.TransverseSecondaryBeam
+import com.google.gson.Gson
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -54,6 +58,7 @@ class FrameDraftCodecTest {
         assertEquals("the member names come back", "عمود أيمن", model.members[0].name)
         assertEquals("the nodal loads come back", 2, model.nodalLoads.size)
         assertEquals("the member load comes back", 1, model.memberLoads.size)
+        assertTrue("an old draft has no new objects", model.secondaryBeams.isEmpty())
         assertEquals(15.0, model.memberLoads[0].value, 0.0)
     }
 
@@ -83,5 +88,29 @@ class FrameDraftCodecTest {
         assertTrue(read is DraftRead.Failed)
         assertNotNull((read as DraftRead.Failed).reason)
         assertFalse(read.reason.isBlank())
+    }
+    @Test
+    fun anIncompleteBeamRemainsIncompleteEvenWhenZeroIsValidForSomeFields() {
+        val raw = draftWithoutSettings.replace("\"steelFy\"", "\"secondaryBeams\": [{\"memberId\": 3, \"deadSlabKNm2\": 0}], \"steelFy\"")
+        val beam = (FrameDraftCodec.decode(raw) as DraftRead.Restored).draft.secondaryBeams.single()
+        assertEquals(1, beam.id)
+        assertEquals(3, beam.memberId)
+        assertEquals(0.0, beam.deadSlabKNm2!!, 0.0)
+        assertEquals(null, beam.liveSlabKNm2)
+        assertEquals(null, beam.positionM)
+        assertEquals(null, beam.slabWidthM)
+    }
+
+    @Test
+    fun aNewDraftRoundTripsInputsButNeverStoresGeneratedPointLoads() {
+        val old = (FrameDraftCodec.decode(draftWithoutSettings) as DraftRead.Restored).draft
+        val beam = TransverseSecondaryBeam(1, 3, 0.0, 6.0, 4.0, 250.0, 400.0, 5.0, 2.5,
+            SecondarySlabDistribution.TwoWayEcp, SecondarySlabSides.Edge)
+        val raw = Gson().toJson(old.copy(secondaryBeams = listOf(beam)))
+        val stored = (FrameDraftCodec.decode(raw) as DraftRead.Restored).draft
+        assertEquals(beam, stored.secondaryBeams.single())
+        assertEquals(old.memberLoads, stored.memberLoads)
+        assertTrue(stored.settings.jointTransverseBeams.isEmpty())
+        assertTrue(FrameDraftCodec.decode(raw.replace("\"secondaryBeams\":[{", "\"secondaryBeams\":[null,{")) is DraftRead.Failed)
     }
 }

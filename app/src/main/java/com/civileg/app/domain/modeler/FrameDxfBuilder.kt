@@ -506,7 +506,8 @@ private const val MM = 1000.0
                         px + nx * offset,
                         py + ny * offset + ny * 180.0,
                         155.0,
-                        "P=${fmt(load.value)} kN"
+                        if (load.loadCase == TransverseBeamLoadTransfer.DRAWING_LOAD_CASE) "R(DL+LL)=${fmt(kotlin.math.abs(load.value))} kN"
+                        else "P=${fmt(load.value)} kN"
                     )
                 }
                 MemberLoadType.Moment -> {

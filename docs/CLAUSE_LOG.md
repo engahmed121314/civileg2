@@ -541,3 +541,8 @@ checkColumnCombined therefore return a refusal that names the missing clause in 
 the classification still reports the class beside it, and localBucklingMn throws if a caller reaches
 it anyway. The codes lane's Rpg row (6.2) and flange local-buckling row (5.1.3.3) lift the two
 refusals.
+
+## Transverse frame secondary beam load transfer (2026-12-17)
+
+- ECP 203/2025 §6-3-1-3, "Distribution of loads on beams", printed p. 6-35, Fig. 6-19, and Table 6-6 on p. 6-36. Verified against the owner's chapter scan (full-PDF pages 227–228). The symmetric angle-bisector load covers the span and peaks at midspan; the uniform-equivalent method does not apply to cantilevers. Multiply the peak per-side slab line load `w*x` by alpha for bending or beta for shear and support reactions, where `2*x` is the per-side slab-width input and `L` is the loaded span. Use the table's printed range `1.0 <= L/(2*x) <= 2.0`; straight-line interpolation between tabulated rows is an implementation choice, not a stated code rule. The two-sided entry assumes identical adjacent panels. Only beta feeds the frame reaction.
+- The owner's transverse-frame reference (10 December) uses the effective bay-spacing model `R = w * bay spacing`, with the load acting at the secondary beam's actual connection to the receiving frame member. This is the requested transfer model, not a secondary-beam continuity or cantilever analysis. For one-way slabs the tributary width is `ls/2` per side. Beam self-weight uses the frame's existing normal-weight concrete basis, 25 kN/m3, applied to the entered net rectangular section; do not include slab overlap twice. Store unfactored dead and live separately: the ECP Eq. 3-1 combination already gives `1.4*DL + 1.6*LL`.

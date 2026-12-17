@@ -83,6 +83,7 @@ Wrong numbers can end up in real buildings. Correctness and traceability outrank
 | Seismic · Soil-structure | ✔ | ✔ | ✔ | |
 | Steel member | `SteelDesignEngine` | `AISCSteelDesignEngine` | `SBCSteelDesignEngine` | |
 | Steel connections / base plate | `SteelConnectionDesign`, `SteelBasePlateDesign` (ecp only) | AISC adapter | — | connection untested |
+| Transverse frame secondary beams | One-way + two-way Table 6-6 | One-way | One-way | The ECP two-way uniform-equivalent method is refused under ACI and SBC; no claim of an equivalent clause. |
 | Wind | generic util only | `SteelWindEngine` | (in SBC steel) | see 2.2 |
 | Deep beam · Composite beam · Fire · Settlement | single, not obviously code-aware | | | **verify** |
 
