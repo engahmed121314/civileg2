@@ -171,7 +171,7 @@ fun AppNavigation(
     val useNavigationRail = windowSize.widthClass != WindowWidthClass.COMPACT
 
     // Map bottom nav tabs to routes
-    val bottomTabRoutes = listOf("home", "design_hub", "tools_hub", "building_designer", "more_hub")
+    val bottomTabRoutes = listOf("home", "design_hub", "tools_hub", "plan_2d", "more_hub")
 
     // Keep the selected tab in step with the destination actually shown. Writing it from inside
     // the Home composable body let Home reset it to 0 while the Design tab was opening.
