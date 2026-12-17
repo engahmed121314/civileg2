@@ -265,7 +265,9 @@ class SBCShearWall : ShearWallDesign {
             couplingBeamResult = couplingResult,
             concreteVolumePerStory = concreteVolPerStory, steelWeightPerStory = totalWeight,
             warnings = warnings, codeNotes = codeNotes, safetyChecks = safetyChecks,
-            unassessed = unassessed
+            unassessed = unassessed,
+            // The basis of every number above: which edition was read, and how the entered strength was read.
+            basisNotes = listOf("Basis: SBC 304, read from the print. The entered strength is used as f'c (cylinder), lambda = 1 for normal-weight concrete, and the fyt used for the shear steel is capped at 420 MPa (22.5.3.3 and Table 20.2.2.4a).")
         )
     }
 

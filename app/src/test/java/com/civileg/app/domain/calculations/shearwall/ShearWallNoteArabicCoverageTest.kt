@@ -211,8 +211,12 @@ class ShearWallNoteArabicCoverageTest {
     }
 
     private fun emissionArgs(src: String): List<Arg> =
-        Regex("""(?:warnings|codeNotes|unassessed)\.add\(""").findAll(src)
-            .map { argument(src, it.range.last + 1) }.toList()
+        (Regex("""(?:warnings|codeNotes|unassessed)\.add\(""").findAll(src)
+            .map { argument(src, it.range.last + 1) } +
+            // The basis lines reach the page through the same Arabic list as the notes, so they are scanned here too:
+            // an unworded basis would print in English beside a verdict the user is meant to check.
+            Regex("""basisNotes = listOf\(""").findAll(src)
+                .map { argument(src, it.range.last + 1) }).toList()
 
     private fun checkNameArgs(src: String): List<Arg> =
         Regex("""ShearWallSafetyCheck\(""").findAll(src)
