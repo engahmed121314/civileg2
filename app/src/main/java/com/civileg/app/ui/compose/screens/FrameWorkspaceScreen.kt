@@ -1580,6 +1580,7 @@ private fun FrameDataPanel(
                     tint = FrameCanvasColors.onDark,
                     modifier = Modifier
                         .size(20.dp)
+                        .testTag("frame_data_panel_close")
                         .clickable { onDismiss() }
                 )
                 Spacer(Modifier.width(10.dp))
