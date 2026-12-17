@@ -37,7 +37,6 @@ class ACIShearWall : ShearWallDesign {
         // Strength reduction factors — ACI 318 Table 21.2.1
         private const val PHI_FLEXURE = 0.9
         private const val PHI_COMPRESSION = 0.65
-        private const val PHI_SHEAR = 0.75
         private const val PHI_AXIAL = 0.65
 
         // Stress block
@@ -48,12 +47,10 @@ class ACIShearWall : ShearWallDesign {
 
         // Reinforcement limits — ACI 318
         private const val RHO_V_MIN = 0.0025
-        private const val RHO_H_MIN = 0.0025
         private const val RHO_V_MAX = 0.06
 
         // Available bars
         private val BAR_DIAMETERS = listOf(10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0, 28.0, 32.0)
-        private val SMALL_BAR_DIAMETERS = listOf(8.0, 10.0, 12.0, 14.0, 16.0)
 
         // Cube to cylinder conversion
         private const val CUBE_TO_CYLINDER = 0.8
@@ -80,7 +77,6 @@ class ACIShearWall : ShearWallDesign {
         codeNotes.add(CodeReference.ACI.SW_SHEAR)
         codeNotes.add("ACI 318: Shear Wall Design")
         codeNotes.add("Wall Type: ${input.wallType.displayName}")
-        codeNotes.add("φ_flex = $PHI_FLEXURE, φ_comp = $PHI_COMPRESSION, φ_shear = $PHI_SHEAR")
 
         // Convert fcu (cube) to f'c (cylinder)
         val fc = input.fcu * CUBE_TO_CYLINDER
@@ -153,9 +149,10 @@ class ACIShearWall : ShearWallDesign {
 
         // ── 4. Shear design ─────────────────────────────────────────
         // No ACI 318 text is held, so no kN shear capacity is reported: the three capacity fields are
-        // not assessed. The helper below is kept for the fallback horizontal-steel sizing only, and the
-        // page's shear row comes from the SBC 304-CR-18 in-plane provisions further down.
-        val (Vc, _) = calculateShearStrength(input)
+        // not assessed. There is no ACI shear helper on this page: the one that stood here computed Vc and Vs
+        // with a flat phi 0.75 that no row read, and it was deleted rather than left as the thing the next
+        // reader would take for the page's basis. The row and the steel come from the SBC 304-CR-18 in-plane
+        // provisions below, which select 0.60 or 0.75 per 21.2.4.1.
 
         // Horizontal reinforcement
         // ACI 318-14 evaluated from the SBC 304-CR-18 text (11.5.4 / 18.10.4); the entered strength is f'c.
@@ -200,7 +197,7 @@ class ACIShearWall : ShearWallDesign {
         // evaluation the page stands on, and any row added after this point is one that renders.
         safetyChecks.clear()
         codeNotes.removeAll { it.startsWith("φMn =") || it.startsWith("φPn =") || it.startsWith("Neutral axis") ||
-            it.startsWith("Boundary element") || it.startsWith("  BE:") || it.startsWith("Coupling beam:") || it.startsWith("φ_flex") }
+            it.startsWith("Boundary element") || it.startsWith("  BE:") || it.startsWith("Coupling beam:") }
         codeNotes.add("ACI 318-14 evaluated from SBC 304-CR-18 text")
 
         fr?.let {
@@ -378,101 +375,7 @@ class ACIShearWall : ShearWallDesign {
     }
 
     // ══════════════════════════════════════════════════════════════════
-    // 3. SHEAR STRENGTH — ACI 318 §18.10.4 / §22.5
-    // ══════════════════════════════════════════════════════════════════
-
-    /**
-     * Calculate concrete (Vc) and steel (Vs) shear capacities.
-     *
-     * ACI 18.10.4.1: For special structural walls:
-     *   Vn = Acv × (αc × λ × √f'c + ρt × fy)
-     *   where Acv = bw × d, αc = 0.17 for special walls
-     *
-     * For ordinary walls (ACI 11.5.4):
-     *   Vc = 0.17 × λ × √f'c × bw × d  (simplified)
-     *
-     * Axial compression increases Vc.
-     *
-     * @return Pair<Vc_kN, Vs_kN>
-     */
-    override fun calculateShearStrength(input: ShearWallInput): Pair<Double, Double> {
-        val fc = input.fcu * CUBE_TO_CYLINDER
-        // The yield used to calculate Vs is capped at 420 MPa. SBC 304-CR-18 22.5.3.3 sends the fy and
-        // fyt used to calculate Vs to the limits in 20.2.2.4, which sends nonprestressed deformed reinforcement to
-        // Table 20.2.2.4a. The only Shear row for a deformed bar in that table is the stirrups, ties,
-        // hoops row at 420 MPa; the 550 printed in the same usage belongs to welded wire reinforcement, with deformed
-        // bars not permitted in that row. The table has no row naming bent or diagonal bars. Uncapped before, which
-        // credited 19 per cent more Vs than the table allows at fyv 500.
-        val fyv = minOf(input.fyv, 420.0)
-        val Lw = input.wallLength
-        val bw = input.wallThickness
-        val d = 0.8 * Lw
-        val Nu = input.axialLoad
-        val Vu = input.shearForce
-        val NuN = Nu * 1000.0
-        val Acv = bw * d
-        val lambda = 1.0  // normal weight concrete
-
-        // ── Concrete shear capacity ────────────────────────────────
-        // ACI 18.10.4.1 for special walls:
-        // Vc = αc × λ × √f'c × Acv × (1 + Nu / (4 × Acv))
-        val alphaC = when (input.wallType) {
-            WallType.SPECIAL -> 0.17
-            WallType.COUPLED -> 0.17
-            WallType.ORDINARY -> 0.17  // ACI 11.5.4
-        }
-
-        val axialFactor = if (NuN > 0) 1.0 + NuN / (4.0 * Acv) else 1.0
-        val Vc = alphaC * lambda * sqrt(fc) * Acv * axialFactor / 1000.0  // kN
-
-        // ── Maximum Vc ─────────────────────────────────────────────
-        // ACI 18.10.4.1: Vn_max = 0.66 × √f'c × Acv
-        val VcMax = 0.66 * sqrt(fc) * Acv / 1000.0
-
-        // ── Steel shear needed ─────────────────────────────────────
-        val VnRequired = Vu / PHI_SHEAR
-        val VsRequired = max(0.0, VnRequired - Vc)
-
-        // Minimum shear reinforcement: ρt ≥ 0.0025
-        val minRhoT = RHO_H_MIN
-        val minAsvPerS = minRhoT * bw
-        val designAsvPerS = max(VsRequired * 1000.0 / (fyv * d).coerceAtLeast(1.0), minAsvPerS)
-
-        // ── Select horizontal bars ─────────────────────────────────
-        val maxSpacing = minOf(Lw / 5.0, 3 * bw, 450.0)
-        val minSpacing = 75.0  // buildability floor, not an achieved spacing
-
-        // A diameter provides designAsvPerS at asBar / designAsvPerS mm. When that is below the floor the
-        // bar cannot provide the ratio at a spacing anyone can build, so the loop moves to the next
-        // diameter. Coercing the required spacing up to the floor and then accepting the bar reported the
-        // floor as the spacing while under-providing the minimum this function had just computed.
-        var selDia = SMALL_BAR_DIAMETERS.last()
-        var selSpacing = minSpacing
-        var met = false
-        for (dia in SMALL_BAR_DIAMETERS) {
-            val required = PI * dia * dia / 4 / designAsvPerS
-            if (required < minSpacing) continue
-            selDia = dia
-            selSpacing = minOf(required, maxSpacing)
-            met = true
-            break
-        }
-        // No diameter meets the ratio at the floor: the largest bar at the floor is the most steel a
-        // buildable wall takes, and Vs below reports what that steel provides, not what the section needs.
-        if (!met) {
-            selDia = SMALL_BAR_DIAMETERS.last()
-            selSpacing = minSpacing
-        }
-
-        // ── Provided Vs ────────────────────────────────────────────
-        val asProvided = PI * selDia * selDia / 4 / selSpacing
-        val Vs = asProvided * fyv * d / 1000.0
-
-        return Pair(Vc, Vs)
-    }
-
-    // ══════════════════════════════════════════════════════════════════
-    // 4. BOUNDARY ELEMENTS — ACI 18.10.6
+    // 3. BOUNDARY ELEMENTS — ACI 18.10.6
     // ══════════════════════════════════════════════════════════════════
 
     /**
@@ -603,7 +506,7 @@ class ACIShearWall : ShearWallDesign {
     }
 
     // ══════════════════════════════════════════════════════════════════
-    // 5. COUPLING BEAM — not designed by this engine
+    // 4. COUPLING BEAM — not designed by this engine
     // ══════════════════════════════════════════════════════════════════
     //
     // The interface default returns null, so a coupled wall gets the page's refusal and no row. The method that
@@ -612,7 +515,7 @@ class ACIShearWall : ShearWallDesign {
     // nobody calculated. 18.10.7 with a real demand is its own row, not this one.
 
     // ══════════════════════════════════════════════════════════════════
-    // 6. SLENDERNESS CHECK
+    // 5. SLENDERNESS CHECK
     // ══════════════════════════════════════════════════════════════════
 
     override fun checkSlenderness(input: ShearWallInput): Pair<Boolean, Double> {

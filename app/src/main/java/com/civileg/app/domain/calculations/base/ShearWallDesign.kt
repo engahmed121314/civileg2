@@ -32,12 +32,10 @@ interface ShearWallDesign {
      */
     fun calculateFlexuralStrength(input: ShearWallInput): Pair<Double, Double>
 
-    /**
-     * Calculate shear strength: Vc + Vs components.
-     *
-     * @return Pair<Vc_kN, Vs_kN>
-     */
-    fun calculateShearStrength(input: ShearWallInput): Pair<Double, Double>
+    // No calculateShearStrength here. It was an interface member no page called: each engine that has a use for a
+    // shear helper keeps one of its own (SBC's feeds its wall shear row), and the ACI page's implementation computed
+    // a Vc/Vs at a flat phi 0.75 that reached no row at all. An interface member with no caller only invites another
+    // one, so the requirement went rather than the three implementations staying to satisfy it.
 
     /**
      * Design boundary elements when compression zone is large.
