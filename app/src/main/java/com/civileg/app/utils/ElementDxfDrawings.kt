@@ -2870,7 +2870,9 @@ object ElementDxfDrawings {
                 TankJointDetail.lapText(bondLengths)?.let {
                     "WALL-BASE JOINT: $it DRAWN ON THE WALL BARS. EVERY OTHER BAR IS STRAIGHT, WITH BENDS BY THE DETAILER."
                 } ?: TankJointDetail.NO_LAP_NOTE
-            ) + codeRefs + warningLines(warnings),
+            ) + (if (baseBars != null && baseBars.countPerM > 0) listOf(
+                "BASE STEEL IS TWO-WAY. THIS SECTION CUTS ONE DIRECTION ONLY; THE SECOND DIRECTION IS IN THE BAR SCHEDULE (SHAPE 2), SAME BAR AND SPACING, AT THE SAME COVER."
+            ) else emptyList()) + codeRefs + warningLines(warnings),
             topGap = dim * 5.0
         )
     }
