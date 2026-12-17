@@ -58,11 +58,23 @@ class BoqCatalogueTest {
     }
 
     @Test
-    fun theTwoSourceDefectsAreFlaggedAndNothingElseIs() {
-        val flagged = BoqCatalogue.items.filter { it.dataIssue != null }
-        assertEquals(2, flagged.size)
+    fun everySourceIssueIsFlaggedOnTheRowItBelongsTo() {
+        // The two unit conflicts are named, and the rows carrying a repeated item number are expected
+        // because they print one - not because a number in this file says so. Naming those two rows as
+        // literals would fail the day the repeat is fixed and the flags come off, which is the same pin
+        // one level down; the count that used to stand here failed for the same reason when a third
+        // issue kind arrived. Any other flagged row fails, and the message prints every one of them.
         assertEquals(DataIssue.COMPONENT_UNIT_CONFLICT, BoqCatalogue.byId.getValue("b031").dataIssue)
         assertEquals(DataIssue.UNIT_CONFLICT, BoqCatalogue.byId.getValue("b034").dataIssue)
+        val expected = setOf("b031", "b034") +
+            BoqCatalogue.items.filter { it.sourceNo in BoqCatalogue.repeatedSourceNumbers }.map { it.id }
+        val flagged = BoqCatalogue.items.filter { it.dataIssue != null }
+        assertEquals(
+            "flagged rows (id/sourceNo/issue): " +
+                flagged.map { "${it.id}/${it.sourceNo}/${it.dataIssue}" },
+            expected,
+            flagged.map { it.id }.toSet()
+        )
     }
 
     @Test

@@ -4102,6 +4102,7 @@
     <string name="boqws_export">تصدير إلى Excel</string>
     <string name="boqws_search">بحث في البنود</string>
     <string name="boqws_data_issue">خطأ في المصدر لم يُصحَّح</string>
+    <string name="boqws_data_issue_repeated_number">بند آخر يحمل نفس رقم البند، فالسطر المرقم به يطابق بوحدته لا برقمه</string>
     <string name="boqws_recipe_month_mismatch">ملف البنود يخص شهرًا مختلفًا عن الأسعار، لذلك لا يُطبَّق</string>
     <string name="boqws_row_no">صف %1$d</string>
     <string name="boqws_clear">مسح</string>

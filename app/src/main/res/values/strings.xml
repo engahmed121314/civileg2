@@ -4098,6 +4098,7 @@
     <string name="boqws_export">Export to Excel</string>
     <string name="boqws_search">Search items</string>
     <string name="boqws_data_issue">Source defect, not corrected</string>
+    <string name="boqws_data_issue_repeated_number">Another item prints this same item number, so a line numbered with it is matched by its unit, not by the number</string>
     <string name="boqws_recipe_month_mismatch">The imported items belong to another month than the prices, so they are not applied</string>
     <string name="boqws_row_no">Row %1$d</string>
     <string name="boqws_clear">Clear</string>
