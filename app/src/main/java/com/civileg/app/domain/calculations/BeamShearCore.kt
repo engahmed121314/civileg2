@@ -1,4 +1,4 @@
-// NOTE: not referenced by any production code in app/src/main (only tests use it); the live beam path is CalculatorEngine.designBeam -> ECPBeam/ACIBeam/SBCBeam. Not deleted pending a compile check.
+// NOTE: not referenced by any production code in app/src/main (only tests use it); the live beam path is CalculatorEngine.designBeam -> ECPBeam/ACIBeam/SBCBeam. The compile check this note used to wait on has been done, and the dead engine it sat beside (BeamDesignEngine, BeamDesignEngine_Part2) is deleted; this object is still unreferenced, and deleting it is its own row.
 package com.civileg.app.domain.calculations
 
 import com.civileg.app.domain.entities.DesignCode
