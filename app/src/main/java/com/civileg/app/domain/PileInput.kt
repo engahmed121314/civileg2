@@ -344,6 +344,16 @@ const val PILE_CAP_APP_RULE_NOTE =
     "This page does not implement strut-and-tie, so at pile-centre spacing of 3 pile diameters or less it applies an app rule of its own, with no code cite: the cap shear and flexure results are not used for the verdict"
 
 /**
+ * What the settlement number is, and what it is not. The three engines compute settlement from one soil modulus over the
+ * whole shaft, with the consolidation term left at zero and no soil profile: the page collects one Es, one gamma and one
+ * cu, and nothing in the app holds layers. The page prints this beside the settlement row so an engineer can see that
+ * the number does not account for a layered profile before relying on it. Removing this line means building the layer
+ * model, not editing the sentence.
+ */
+const val PILE_SETTLEMENT_ASSUMPTION =
+    "Settlement is computed for one soil modulus over the whole shaft, as entered on the page: the consolidation term is not computed, and a layered soil profile is not modelled. One number per pile is the whole method here"
+
+/**
  * PILE-LAT-1: the conditions the FHWA GEC-9 section 6.5 lateral equations are written for, and the one
  * place this page goes past them. Every engine prints it in the warnings when a lateral row is computed,
  * so it reaches the page and the sheet's notes; a rock socket has no lateral row and does not print it.

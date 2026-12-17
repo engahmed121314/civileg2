@@ -33,6 +33,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
 import com.civileg.app.domain.*
 import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
+import com.civileg.app.ui.compose.components.localizedEngineNote
 import com.civileg.app.ui.compose.components.common.BbsTableCard
 import com.civileg.app.ui.compose.components.common.SteelBasisNote
 import com.civileg.app.domain.calculations.base.PileSteelBasis
@@ -779,7 +780,7 @@ fun PileFoundationScreen(
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         AppText("⚠", color = Color(0xFFFF9800), fontSize = 13.sp)
                                         Spacer(Modifier.width(4.dp))
-                                        AppTextBlock(w, fontSize = 12.sp, color = Color(0xFFFF9800))
+                                        AppTextBlock(localizedEngineNote(w), fontSize = 12.sp, color = Color(0xFFFF9800))
                                     }
                                     Spacer(Modifier.height(2.dp))
                                 }

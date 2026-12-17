@@ -41,6 +41,9 @@ internal val noteRules: List<NoteRule> = listOf(
     NoteRule(Regex("""^(\d+)mm ties @ (\d+)mm c/c$"""), R.string.note_col_ties),
     NoteRule(Regex("""^Vu \(([\d.]+) kN\) ≤ (?:φ)?Vc → Concrete alone sufficient$"""), R.string.note_col_concrete_alone),
     NoteRule(Regex("""^Minimum reinforcement applied$"""), R.string.note_min_reinf_applied),
+    // The pile settlement assumption (PILE_SETTLEMENT_ASSUMPTION in PileInput.kt). One sentence, one subject: it says what
+    // the settlement number is and what it is not, and it is the page's whole statement about layers until a layer model exists.
+    NoteRule(Regex("""^Settlement is computed for one soil modulus.*$""", RegexOption.DOT_MATCHES_ALL), R.string.note_pile_settlement_assumption),
     NoteRule(Regex("""^Provided steel ([\d.]+) mm2 exceeds the ([\d.]+)% limit(?: of [^:]+)?: increase the section$"""), R.string.note_reinf_exceeds_max),
     NoteRule(Regex("""^ECP 203 4-2-1-3 \(c\), Eq 4-12-a \(valid for e <= max\(0\.05t, 20 mm\)\)$"""), R.string.note_col_axial_ref),
     NoteRule(Regex("""^ECP 203 Sec\. 6-4-7 \(a\): .*$"""), R.string.note_col_rho_min_ref),

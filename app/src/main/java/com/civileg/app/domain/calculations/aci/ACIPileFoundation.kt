@@ -99,6 +99,7 @@ class ACIPileFoundation : PileFoundationDesign {
 
         // ── 2. Settlement ─────────────────────────────────────────
         val settlement = calculateSettlement(input)
+        if (settlement.computed) warnings.add(com.civileg.app.domain.PILE_SETTLEMENT_ASSUMPTION)
         if (settlement.computed) {
             codeNotes.add(String.format(
                 "Settlement: single pile = %.1f mm, group = %.1f mm (allowable = %.0f mm) → %s",

@@ -119,6 +119,7 @@ class ECPPileFoundation : PileFoundationDesign {
 
         // 3. Settlement
         val settlementResult = calculateSettlement(input)
+        if (settlementResult.computed) warningKinds.add(com.civileg.app.domain.PILE_SETTLEMENT_ASSUMPTION, com.civileg.app.domain.PileWarningKind.EXPLANATION)
 
         // 4. Pile cap design
         val capInput = PileCapInput(

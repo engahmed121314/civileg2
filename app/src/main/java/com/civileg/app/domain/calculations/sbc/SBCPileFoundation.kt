@@ -101,6 +101,7 @@ class SBCPileFoundation : PileFoundationDesign {
 
         // ── 2. Settlement ─────────────────────────────────────────
         val settlement = calculateSettlement(input)
+        if (settlement.computed) warningKinds.add(com.civileg.app.domain.PILE_SETTLEMENT_ASSUMPTION, com.civileg.app.domain.PileWarningKind.EXPLANATION)
         if (settlement.computed) {
             codeNotes.add(String.format(
                 "Settlement: single pile = %.1f mm, group = %.1f mm (allowable = %.0f mm) → %s",

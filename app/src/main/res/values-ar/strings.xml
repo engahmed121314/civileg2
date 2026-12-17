@@ -729,6 +729,7 @@
     <string name="pile_col_length">طول العمود (مم)</string>
     <string name="pile_conc_cover">الغطاء الخرساني (مم)</string>
     <string name="pile_shaft_cover">غطاء حديد التسليح (مم)</string>
+    <string name="note_pile_settlement_assumption">الهبوط محسوب بمعامل ارتداد واحد للتربة على طول الخازوق بالكامل، كما هو مُدخل في الصفحة: حد الهبوط بالانضغاط (التراكمي) غير محسوب، والقطاع الطبقي للتربة غير ممثل. رقم واحد لكل خازوق هو كل ما تمثله هذه الطريقة.</string>
     <string name="pile_advanced_section">بارامترات متقدمة</string>
     <string name="pile_eccentricities">اللامركزية</string>
     <string name="pile_ex">ex (م)</string>

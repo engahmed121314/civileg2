@@ -732,6 +732,7 @@
     <string name="pile_col_length">Col Length (mm)</string>
     <string name="pile_conc_cover">Cover (mm)</string>
     <string name="pile_shaft_cover">Shaft cover (mm)</string>
+    <string name="note_pile_settlement_assumption">Settlement is computed for one soil modulus over the whole shaft, as entered on the page: the consolidation term is not computed, and a layered soil profile is not modelled. One number per pile is the whole method here.</string>
     <string name="pile_advanced_section">Advanced Parameters</string>
     <string name="pile_eccentricities">Eccentricities</string>
     <string name="pile_ex">ex (m)</string>
