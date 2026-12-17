@@ -81,11 +81,9 @@ class PlanDxfBuilder(
             val cy = pts.sumOf { it.second } / pts.size
             exporter.addText(cx, cy, PlanDrawing.roomLabel(i, room, area), textH * 0.8, "TEXT")
         }
+        // Counted here, drawn at the end of the block stack: see below. The note used to be drawn at a fixed y just
+        // under the grid, which on the extra-row case put it straight through the quantities schedule's last row.
         val offGridRooms = state.roomsOffGrid.size
-        if (offGridRooms > 0) {
-            exporter.addText(xs.first(), ys.first() - ext - 1500.0,
-                "$offGridRooms ROOM(S) NOT DRAWN: A CORNER IS NO LONGER ON THE GRID.", textH * 0.8, "TEXT")
-        }
 
         // Footings first so column outlines draw over them
         for (e in state.elements.filter { it.kind == PlanElementKind.FOOTING }) {
@@ -147,6 +145,18 @@ class PlanDxfBuilder(
         // instead of at a y of its own. Before this, the schedule began at -2500 and printed its title through the
         // quantities schedule and its rows through these notes.
         exporter.noteSheetBottom(note1Y - 250.0 - textH * 0.8)
+
+        // The off-grid note is a block like the rest: it goes below whatever has been drawn and reports its own
+        // bottom, so the bar schedule that follows starts below it. Drawn at a fixed y under the grid, it printed
+        // on top of the quantities schedule's last row as soon as that schedule had one more row in it - the note
+        // and the row were two blocks that did not know about each other, which is the same defect the cursor was
+        // added for. A sheet that cannot hold the stack still refuses by name in drawDeferredFrame.
+        if (offGridRooms > 0) {
+            val offGridY = exporter.nextBlockTop(350.0) ?: (ys.first() - ext - 1500.0)
+            exporter.addText(xs.first(), offGridY,
+                "$offGridRooms ROOM(S) NOT DRAWN: A CORNER IS NO LONGER ON THE GRID.", textH * 0.8, "TEXT")
+            exporter.noteSheetBottom(offGridY - textH * 0.8)
+        }
 
         // Frame last, and last of everything: the border and title block clamp to what has been drawn, and the bar
         // schedule is drawn by the exporter after this builder returns. A frame drawn here could not grow to hold
