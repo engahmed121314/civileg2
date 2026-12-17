@@ -159,6 +159,45 @@ object ShearWallNoteArabic {
         rule("""^Coupling beam shear vs Eq 6-66 capacity$""") {
             "قص كمرة الربط مقابل سعة المعادلة ‎6-66‎"
         },
+        // ── the rows an Arabic item letter used to hide ──────────────────────────────────
+        // The coverage test skipped any candidate containing an Arabic letter, so every note that named
+        // its clause item - the flexure row, the coupling-beam band, its demand, its detailing - was
+        // outside it and could print English on the Arabic page. The skip is gone; these are the
+        // wordings it was hiding. Each keeps the note's own numbers.
+        rule("""^Flexural strength \(6-8-3-4 ج\): the cracking resistance governs, Mcr = (\S+) kN\.m \(fctr = (\S+) N/mm2, Eq 4-71-b/c; Ig = bw Lw\^3/12, yt = Lw/2\), against the entered moment (\S+) kN\.m\. Mn = (\S+) kN\.m\.$""") {
+            "مقاومة الانحناء (6-8-3-4 ج): مقاومة التشريح هي الحاكمة، Mcr = ${it.groupValues[1]} ك.ن.م (fctr = ${it.groupValues[2]} N/mm2، المعادلة 4-71-b/c؛ Ig = bw Lw^3/12، yt = Lw/2)، مقابل العزم المُدخل ${it.groupValues[3]} ك.ن.م. Mn = ${it.groupValues[4]} ك.ن.م."
+        },
+        rule("""^Flexural strength \(6-8-3-4 ج\): the moment entered by the engineer governs, (\S+) kN\.m, above the cracking resistance Mcr = (\S+) kN\.m \(fctr = (\S+) N/mm2, Eq 4-71-b/c\)\. That moment is the demand supplied on the page, not one this app derived\. Mn = (\S+) kN\.m\.$""") {
+            "مقاومة الانحناء (6-8-3-4 ج): العزم المُدخل من المهندس هو الحاكم، ${it.groupValues[1]} ك.ن.م، وهو أعلى من مقاومة التشريح Mcr = ${it.groupValues[2]} ك.ن.م (fctr = ${it.groupValues[3]} N/mm2، المعادلة 4-71-b/c). هذا العزم هو الحمل المُدخل في الصفحة وليس قيمة اشتقها التطبيق. Mn = ${it.groupValues[4]} ك.ن.م."
+        },
+        rule("""^Flexural strength vs max\(Mcr, Mu\) \(6-8-3-4 ج\)$""") {
+            "مقاومة الانحناء مقابل الأكبر من Mcr و Mu (6-8-3-4 ج)"
+        },
+        rule("""^Coupling beam \(6-8-3-7 أ\): Ln/h = (\S+), at or above 4, so the beam follows the frame-beam conditions of 6-8-2-3-1\.$""") {
+            "كمرة الربط (6-8-3-7 أ): Ln/h = ${it.groupValues[1]}، أي 4 أو أكثر، فتتبع الكمرة اشتراطات كمرات الإطار في البند 6-8-2-3-1."
+        },
+        rule("""^Coupling beam \(6-8-3-7 ب\): Ln/h = (\S+), at or below 2, so it is reinforced with two intersecting groups of diagonal bars symmetric about midspan \(Fig 6-44\)\.$""") {
+            "كمرة الربط (6-8-3-7 ب): Ln/h = ${it.groupValues[1]}، أي 2 أو أقل، فتُسلَّح بمجموعتين متقاطعتين من الأسياخ القطرية متماثلتين حول منتصف البحر (شكل 6-44)."
+        },
+        rule("""^Coupling beam \(6-8-3-7 ج\): Ln/h = (\S+), between 2 and 4, so either the 6-8-2-3-1 conditions or the two diagonal groups of Fig 6-44 apply\.$""") {
+            "كمرة الربط (6-8-3-7 ج): Ln/h = ${it.groupValues[1]}، بين 2 و4، فيجوز اتباع اشتراطات البند 6-8-2-3-1 أو المجموعتين القطريتين في شكل 6-44."
+        },
+        rule("""^Coupling beam shear demand \(6-8-3-7 هـ\): the shear on the beam was not entered, so the capacity of Eq 6-66 has nothing to be compared with\. The demand comes from the frame analysis, which this page does not perform\.$""") {
+            "حمل القص على كمرة الربط (6-8-3-7 هـ): لم يُدخل القص على الكمرة، فليس لسعة المعادلة 6-66 ما تُقارن به. والحمل يأتي من تحليل الإطار، وهو ما لا تجريه هذه الصفحة."
+        },
+        rule("""^Coupling beam shear \(6-8-3-7 هـ\): the demand (\S+) kN is the value entered by the engineer, not one this app derived; Eq 6-66 capacity = (\S+) kN\.$""") {
+            "قص كمرة الربط (6-8-3-7 هـ): الحمل ${it.groupValues[1]} ك.ن هو قيمة أدخلها المهندس وليست قيمة اشتقها التطبيق؛ وسعة المعادلة 6-66 = ${it.groupValues[2]} ك.ن."
+        },
+        rule("""^Coupling beam \(6-8-3-7 هـ\): the beam width, its effective depth, the diagonal bar count and diameter or the diagonal angle is not entered, so Eq 6-66 is not assessed\.$""") {
+            "كمرة الربط (6-8-3-7 هـ): لم يُدخل عرض الكمرة أو عمقها الفعال أو عدد الأسياخ القطرية وقطرها أو زاوية الميل، فلا تُقيَّم المعادلة 6-66."
+        },
+        rule("""^Coupling beam detailing \(6-8-3-7 د\): the diagonal groups are tied to 6-8-2-3-2 and anchored in the wall by at least the development length Ld; this page does not compute or schedule either\.$""") {
+            "تفصيل كمرة الربط (6-8-3-7 د): تُربط المجموعات القطرية وفق البند 6-8-2-3-2 وتُثبَّت في الحائط بطول تثبيت لا يقل عن Ld؛ وهذه الصفحة لا تحسب أياً منهما ولا تجدوله."
+        },
+        rule("""^Diagonal bars per group \(6-8-3-7 د\)$""") {
+            "عدد الأسياخ القطرية في المجموعة (6-8-3-7 د)"
+        },
+
         rule("""^End-zone vertical steel \(As,req <= As,prov\)$""") {
             "تسليح منطقة الطرف الرأسي (As,req ≤ As,prov)"
         },
