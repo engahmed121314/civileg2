@@ -597,7 +597,64 @@ class DxfExporter {
         reset()
         drawing.exportToDxf(this)
         appendBbsTableToBuffer(bbsEntries)
+        drawDeferredFrame()
         return buildDocument()
+    }
+
+    // ───────────────────────────────────────────────────────────────────────────
+    // SHEET LAYOUT
+    // ───────────────────────────────────────────────────────────────────────────
+
+    /**
+     * The lowest y a block has reached on this sheet.
+     *
+     * A sheet is a stack of blocks, not a set of fixed positions: the drawing, then the legend, the title, the
+     * schedule, the notes, the bar schedule. A block that grows has to push what follows down, or the block after
+     * it prints on top of it - which is what a fixed y does, and what plan2d's sheet did on 23 pairs of text.
+     */
+    private var sheetBottom: Double? = null
+
+    /** Records that a block now reaches [y]; whatever is drawn next starts below it. */
+    fun noteSheetBottom(y: Double) {
+        sheetBottom = sheetBottom?.let { minOf(it, y) } ?: y
+    }
+
+    /** Where a block that follows the drawn ones starts, or null when the sheet reports no blocks yet. */
+    fun nextBlockTop(gap: Double): Double? = sheetBottom?.minus(gap)
+
+    /** The name of the block that reached the bottom of the sheet, for a refusal that names what overflowed. */
+    private var lowestBlock: String = ""
+
+    /** The tallest sheet this exporter will write, in millimetres. Beyond it the sheet refuses rather than prints. */
+    var maxSheetHeightMm: Double = 30000.0
+
+    private var deferredFrame: (() -> Unit)? = null
+
+    /**
+     * Draws the frame after the last block instead of before it.
+     *
+     * A border computed before the bar schedule is drawn cannot grow to hold it, so the schedule lands outside the
+     * frame and the title block prints over it. The frame is the last thing on a sheet because it encloses
+     * everything else, and this is how it gets to be last when the schedule is appended by the caller.
+     */
+    fun deferSheetFrame(blockName: String, frame: () -> Unit) {
+        lowestBlock = blockName
+        deferredFrame = frame
+    }
+
+    /** Draws the frame that was deferred, if any. Called once, after the last block has been drawn. */
+    fun drawDeferredFrame() {
+        val f = deferredFrame ?: return
+        deferredFrame = null
+        val before = minY
+        f()
+        // The frame's own bottom follows the content it encloses, so the height is what the blocks needed.
+        val height = maxY - minOf(before, minY)
+        require(height <= maxSheetHeightMm) {
+            "the sheet cannot hold its blocks: the $lowestBlock block overflows it by " +
+                String.format(Locale.US, "%.0f", height - maxSheetHeightMm) +
+                " mm, so the sheet is refused rather than printed with its text on top of other text"
+        }
     }
 
 
@@ -996,7 +1053,10 @@ class DxfExporter {
         val rowHeight = 300.0
         val textHeight = 130.0
         val totalWidth = 13600.0
-        var y = -2500.0
+        // Below the blocks the sheet has already drawn, never at a fixed y: this schedule used to start at
+        // -2500.0 on every sheet, which on plan2d put its title through the quantities schedule and its rows
+        // through the scope notes, because those blocks sit there.
+        var y = nextBlockTop(rowHeight * 0.8) ?: -2500.0
 
         // ── The schedule ──────────────────────────────────────────────────────────────────────────
         val members = entries.map { it.memberMark }.distinct().filter { it.isNotBlank() }
@@ -1044,6 +1104,7 @@ class DxfExporter {
         y = drawTextTable(OfficeBbs.subtotalColumns, subtotalRows, x, y, totalWidth, rowHeight, textHeight, "0_BBS_TABLE")
 
         addText(x, y - rowHeight * 0.8, "TOTAL STEEL WEIGHT = ${String.format(Locale.US, "%.2f", grandTotal)} kg", 180.0, "0_BBS_TABLE")
+        noteSheetBottom(y - rowHeight * 0.8 - 180.0)
     }
 
     /** A shape dimension: the value when the shape uses that leg, empty when it does not. */

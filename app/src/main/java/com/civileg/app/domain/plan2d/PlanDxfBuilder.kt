@@ -143,11 +143,20 @@ class PlanDxfBuilder(
         exporter.addText(xs.first(), note1Y - 250.0,
             "TIE BEAMS NOT SHOWN: NOT DESIGNED IN THIS VERSION.", textH * 0.8, "TEXT")
 
-        // Frame last: the border and title block clamp to everything drawn above, including the schedule.
-        // Flush the queued dimension texts first so their bounds reach the frame; otherwise buildDocument flushes
-        // them after the frame is computed and the leftmost chain text lands outside the border.
-        exporter.flushDimensionText(textH * 0.85)
-        exporter.addSheetFrame(xs.last(), ys.last(), title, subtitle = "2D PLAN")
+        // The lowest block on this sheet is the second note, so the bar schedule that follows starts below it
+        // instead of at a y of its own. Before this, the schedule began at -2500 and printed its title through the
+        // quantities schedule and its rows through these notes.
+        exporter.noteSheetBottom(note1Y - 250.0 - textH * 0.8)
+
+        // Frame last, and last of everything: the border and title block clamp to what has been drawn, and the bar
+        // schedule is drawn by the exporter after this builder returns. A frame drawn here could not grow to hold
+        // it, so the schedule landed outside the border and the title block printed across it.
+        exporter.deferSheetFrame("bar bending schedule") {
+            // Flush the queued dimension texts first so their bounds reach the frame; otherwise buildDocument
+            // flushes them after the frame is computed and the leftmost chain text lands outside the border.
+            exporter.flushDimensionText(textH * 0.85)
+            exporter.addSheetFrame(xs.last(), ys.last(), title, subtitle = "2D PLAN")
+        }
     }
 
     /** Cross marker for an element whose design call failed: never a guessed rectangle. */
