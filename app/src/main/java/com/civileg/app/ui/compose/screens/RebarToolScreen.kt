@@ -210,13 +210,20 @@ private fun WeightCalculatorTab(viewModel: RebarToolViewModel) {
                 InputField(stringResource(R.string.rebar_bar_len_label), length, { length = it })
                 InputField(stringResource(R.string.rebar_qty_label), quantity, { quantity = it }, KeyboardType.Number)
 
+                // The tap answers: the field that is not a number is named in the snackbar this page already shows
+                // its calculation errors in, instead of the handler returning and leaving the button looking broken.
+                val weightFields = listOf(
+                    RebarInput(stringResource(R.string.rebar_dia_label), diameter),
+                    RebarInput(stringResource(R.string.rebar_bar_len_label), length),
+                    RebarInput(stringResource(R.string.rebar_qty_label), quantity, wholeNumber = true)
+                )
                 AppButton(
                     label = stringResource(R.string.rebar_calc_button),
                     onClick = {
-                        val d = diameter.toDoubleOrNull() ?: return@AppButton
-                        val l = length.toDoubleOrNull() ?: return@AppButton
-                        val q = quantity.toIntOrNull() ?: return@AppButton
-                        viewModel.calculateWeight(d, l, q)
+                        val bad = firstUnreadableField(weightFields)
+                        if (bad != null) { viewModel.reportUnreadableField(bad.label); return@AppButton }
+                        viewModel.calculateWeight(
+                            diameter.trim().toDouble(), length.trim().toDouble(), quantity.trim().toInt())
                     },
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -336,13 +343,21 @@ private fun DevelopmentLengthTab(viewModel: RebarToolViewModel) {
                     AppText(stringResource(R.string.rebar_top_bar))
                 }
 
+                val devFields = listOf(
+                    RebarInput(stringResource(R.string.rebar_dia_label), diameter),
+                    RebarInput(stringResource(R.string.rebar_fy_label), fy),
+                    RebarInput(stringResource(R.string.rebar_fcu_label), fcu),
+                    RebarInput(stringResource(R.string.rebar_excess_ratio), excessRatio)
+                )
                 AppButton(
                     label = stringResource(R.string.rebar_calc_button),
                     onClick = {
-                        val d = diameter.toDoubleOrNull() ?: return@AppButton
-                        val f1 = fy.toDoubleOrNull() ?: return@AppButton
-                        val f2 = fcu.toDoubleOrNull() ?: return@AppButton
-                        val er = excessRatio.toDoubleOrNull() ?: return@AppButton
+                        val bad = firstUnreadableField(devFields)
+                        if (bad != null) { viewModel.reportUnreadableField(bad.label); return@AppButton }
+                        val d = diameter.trim().toDouble()
+                        val f1 = fy.trim().toDouble()
+                        val f2 = fcu.trim().toDouble()
+                        val er = excessRatio.trim().toDouble()
                         val c = when (code) {
                             "ECP 203" -> DesignCode.ECP_203
                             "SBC 304" -> DesignCode.SBC_304
@@ -466,12 +481,19 @@ private fun LapSpliceTab(viewModel: RebarToolViewModel) {
                     AppText(stringResource(R.string.rebar_top_bar))
                 }
 
+                val lapFields = listOf(
+                    RebarInput(stringResource(R.string.rebar_dia_label), diameter),
+                    RebarInput(stringResource(R.string.rebar_fy_label), fy),
+                    RebarInput(stringResource(R.string.rebar_fcu_label), fcu)
+                )
                 AppButton(
                     label = stringResource(R.string.rebar_calc_button),
                     onClick = {
-                        val d = diameter.toDoubleOrNull() ?: return@AppButton
-                        val f1 = fy.toDoubleOrNull() ?: return@AppButton
-                        val f2 = fcu.toDoubleOrNull() ?: return@AppButton
+                        val bad = firstUnreadableField(lapFields)
+                        if (bad != null) { viewModel.reportUnreadableField(bad.label); return@AppButton }
+                        val d = diameter.trim().toDouble()
+                        val f1 = fy.trim().toDouble()
+                        val f2 = fcu.trim().toDouble()
                         val lt = if (lapType == "Tension") LapType.TENSION else LapType.COMPRESSION
                         val c = when (code) {
                             "ECP 203" -> DesignCode.ECP_203
@@ -599,21 +621,36 @@ private fun RebarScheduleTab(viewModel: RebarToolViewModel) {
                         }
                         InputField(stringResource(R.string.cover_label), cover, { cover = it })
 
+                        val beamScheduleFields = listOf(
+                            RebarInput(stringResource(R.string.beam_width_hint), beamW),
+                            RebarInput(stringResource(R.string.beam_height_hint), beamD),
+                            RebarInput(stringResource(R.string.beam_length_hint), beamL),
+                            RebarInput("No. of Spans", spans, wholeNumber = true),
+                            RebarInput("Top Ø (mm)", topDia, wholeNumber = true),
+                            RebarInput("Top Count", topCnt, wholeNumber = true),
+                            RebarInput("Bot Ø (mm)", beamBotDia, wholeNumber = true),
+                            RebarInput("Bot Count", beamBotCnt, wholeNumber = true),
+                            RebarInput("Stirrup Ø (mm)", stirDia, wholeNumber = true),
+                            RebarInput("Stirrup Sp. (mm)", stirSp),
+                            RebarInput(stringResource(R.string.cover_label), cover)
+                        )
                         AppButton(
                             label = stringResource(R.string.rebar_gen_schedule),
                             onClick = {
+                                val bad = firstUnreadableField(beamScheduleFields)
+                                if (bad != null) { viewModel.reportUnreadableField(bad.label); return@AppButton }
                                 viewModel.generateBeamSchedule(
-                                    beamW.toDoubleOrNull() ?: return@AppButton,
-                                    beamD.toDoubleOrNull() ?: return@AppButton,
-                                    beamL.toDoubleOrNull() ?: return@AppButton,
-                                    spans.toIntOrNull() ?: return@AppButton,
-                                    topDia.toIntOrNull() ?: return@AppButton,
-                                    topCnt.toIntOrNull() ?: return@AppButton,
-                                    beamBotDia.toIntOrNull() ?: return@AppButton,
-                                    beamBotCnt.toIntOrNull() ?: return@AppButton,
-                                    stirDia.toIntOrNull() ?: return@AppButton,
-                                    stirSp.toDoubleOrNull() ?: return@AppButton,
-                                    cover.toDoubleOrNull() ?: return@AppButton
+                                    beamW.trim().toDouble(),
+                                    beamD.trim().toDouble(),
+                                    beamL.trim().toDouble(),
+                                    spans.trim().toInt(),
+                                    topDia.trim().toInt(),
+                                    topCnt.trim().toInt(),
+                                    beamBotDia.trim().toInt(),
+                                    beamBotCnt.trim().toInt(),
+                                    stirDia.trim().toInt(),
+                                    stirSp.trim().toDouble(),
+                                    cover.trim().toDouble()
                                 )
                             },
                             modifier = Modifier.fillMaxWidth()
@@ -639,20 +676,34 @@ private fun RebarScheduleTab(viewModel: RebarToolViewModel) {
                         }
                         InputField(stringResource(R.string.cover_label), cover, { cover = it })
 
+                        val slabScheduleFields = listOf(
+                            RebarInput(stringResource(R.string.span_x_label), slabL),
+                            RebarInput(stringResource(R.string.width_label), slabW),
+                            RebarInput(stringResource(R.string.thickness_label), slabT),
+                            RebarInput("Bot Short Ø", bsDia, wholeNumber = true),
+                            RebarInput("Bot Short Sp.", bsSp),
+                            RebarInput("Bot Long Ø", blDia, wholeNumber = true),
+                            RebarInput("Bot Long Sp.", blSp),
+                            RebarInput("Top Short Ø", tsDia, wholeNumber = true),
+                            RebarInput("Top Short Sp.", tsSp),
+                            RebarInput(stringResource(R.string.cover_label), cover)
+                        )
                         AppButton(
                             label = stringResource(R.string.rebar_gen_schedule),
                             onClick = {
+                                val bad = firstUnreadableField(slabScheduleFields)
+                                if (bad != null) { viewModel.reportUnreadableField(bad.label); return@AppButton }
                                 viewModel.generateSlabSchedule(
-                                    slabL.toDoubleOrNull() ?: return@AppButton,
-                                    slabW.toDoubleOrNull() ?: return@AppButton,
-                                    slabT.toDoubleOrNull() ?: return@AppButton,
-                                    bsDia.toIntOrNull() ?: return@AppButton,
-                                    bsSp.toDoubleOrNull() ?: return@AppButton,
-                                    blDia.toIntOrNull() ?: return@AppButton,
-                                    blSp.toDoubleOrNull() ?: return@AppButton,
-                                    tsDia.toIntOrNull() ?: return@AppButton,
-                                    tsSp.toDoubleOrNull() ?: return@AppButton,
-                                    cover.toDoubleOrNull() ?: return@AppButton
+                                    slabL.trim().toDouble(),
+                                    slabW.trim().toDouble(),
+                                    slabT.trim().toDouble(),
+                                    bsDia.trim().toInt(),
+                                    bsSp.trim().toDouble(),
+                                    blDia.trim().toInt(),
+                                    blSp.trim().toDouble(),
+                                    tsDia.trim().toInt(),
+                                    tsSp.trim().toDouble(),
+                                    cover.trim().toDouble()
                                 )
                             },
                             modifier = Modifier.fillMaxWidth()
@@ -674,18 +725,30 @@ private fun RebarScheduleTab(viewModel: RebarToolViewModel) {
                         }
                         InputField(stringResource(R.string.cover_label), cover, { cover = it })
 
+                        val columnScheduleFields = listOf(
+                            RebarInput(stringResource(R.string.column_width_hint), colW),
+                            RebarInput(stringResource(R.string.column_height_hint), colD),
+                            RebarInput(stringResource(R.string.height_m), colH),
+                            RebarInput("Main Ø (mm)", mainDia, wholeNumber = true),
+                            RebarInput("Main Count", mainCnt, wholeNumber = true),
+                            RebarInput("Tie Ø (mm)", tieDia, wholeNumber = true),
+                            RebarInput("Tie Sp. (mm)", tieSp),
+                            RebarInput(stringResource(R.string.cover_label), cover)
+                        )
                         AppButton(
                             label = stringResource(R.string.rebar_gen_schedule),
                             onClick = {
+                                val bad = firstUnreadableField(columnScheduleFields)
+                                if (bad != null) { viewModel.reportUnreadableField(bad.label); return@AppButton }
                                 viewModel.generateColumnSchedule(
-                                    colW.toDoubleOrNull() ?: return@AppButton,
-                                    colD.toDoubleOrNull() ?: return@AppButton,
-                                    colH.toDoubleOrNull() ?: return@AppButton,
-                                    mainDia.toIntOrNull() ?: return@AppButton,
-                                    mainCnt.toIntOrNull() ?: return@AppButton,
-                                    tieDia.toIntOrNull() ?: return@AppButton,
-                                    tieSp.toDoubleOrNull() ?: return@AppButton,
-                                    cover.toDoubleOrNull() ?: return@AppButton
+                                    colW.trim().toDouble(),
+                                    colD.trim().toDouble(),
+                                    colH.trim().toDouble(),
+                                    mainDia.trim().toInt(),
+                                    mainCnt.trim().toInt(),
+                                    tieDia.trim().toInt(),
+                                    tieSp.trim().toDouble(),
+                                    cover.trim().toDouble()
                                 )
                             },
                             modifier = Modifier.fillMaxWidth()
