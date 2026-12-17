@@ -179,19 +179,41 @@ class ACIAdvancedColumn : ColumnDesign {
         }
 
         // ── Step 5: Biaxial bending check ──
+        // One verdict, from the method that chose the steel. The ratio is demand over capacity in the demand
+        // direction, evaluated on the same strain-compatibility section that Step 3 accepts or rejects a bar count
+        // with, so a section the sizing accepts cannot read unsafe here and one it rejects cannot read safe.
+        //
+        // The two methods that used to stand here are deleted rather than kept behind a flag: Bresler's reciprocal
+        // load method and a load contour with a fitted exponent (alpha = 1.15 + 0.84 r, Hsu 1973). Both rebuilt the
+        // interaction surface from uniaxial capacities, and this section computes that surface directly, so judging a
+        // section sized by the contour with an approximation of the contour could return the opposite verdict.
+        //
+        // Basis for the surviving method, stated rather than cited: equilibrium at the section; 0.85 fc' over the
+        // compression zone bounded by the section edges and a line parallel to the neutral axis; c measured
+        // perpendicular to that axis; the neutral-axis orientation solved so the capacity moment direction matches the
+        // demand direction; and, where several orientations match, the lowest capacity governing. The ACI 318 body
+        // carries no biaxial method, so this is a stated method and not a clause - no clause number is claimed here.
         val biaxialCheck = if (abs(momentX) > 0.01 && abs(momentY) > 0.01) {
-            val breslerResult = checkBiaxialBresler(
-                fcPrime, fy, b, h, Ag, As, Pu, MxDesign, MyDesign, isSpiral, clearCover
+            val utilization = baseDesign.biaxialUtilization(
+                fcu, fy, b, h, As, reinforcementResult.numberOfBars, reinforcementResult.barDiameter,
+                Pu, MxDesign, MyDesign
             )
-            if (breslerResult.isSafe) {
-                breslerResult
-            } else {
-                // Verify with load contour method
-                checkBiaxialLoadContour(
-                    fcPrime, fy, b, h, Ag, As, Pu, MxDesign, MyDesign,
-                    momentCapacityX, momentCapacityY, isSpiral, clearCover
-                )
-            }
+            BiaxialCheckResult(
+                mxRatio = abs(MxDesign) / momentCapacityX.coerceAtLeast(1e-9),
+                myRatio = abs(MyDesign) / momentCapacityY.coerceAtLeast(1e-9),
+                interactionFactor = utilization ?: Double.POSITIVE_INFINITY,
+                isSafe = utilization != null && utilization <= 1.0,
+                formula = if (utilization == null) {
+                    "Strain-compatibility section equilibrium in the demand direction: no capacity at this axial " +
+                        "load in the demand direction (stated method; the ACI 318 body carries no biaxial method)"
+                } else {
+                    String.format(
+                        "Strain-compatibility section equilibrium in the demand direction: |Mu| / capacity = %.3f " +
+                            "(stated method; the ACI 318 body carries no biaxial method)",
+                        utilization
+                    )
+                }
+            )
         } else null
 
         if (biaxialCheck != null && !biaxialCheck.isSafe) {
@@ -699,149 +721,8 @@ class ACIAdvancedColumn : ColumnDesign {
         }
     }
 
-    // ═══════════════════════════════════════════════════════════════════
-    // BIAXIAL BENDING  (ACI 318-22.10)
-    // ═══════════════════════════════════════════════════════════════════
 
-    /**
-     * Bresler reciprocal load method per ACI 22.10.3.2 (Eq. 22.10.3.2):
-     *   1/Pn = 1/Pnx + 1/Pny - 1/Po
-     *
-     * Pnx: nominal axial strength at given Mux (bending about X only)
-     * Pny: nominal axial strength at given Muy (bending about Y only)
-     * Po:  pure axial nominal strength
-     */
-    fun checkBiaxialBresler(
-        fcPrime: Double, fy: Double,
-        b: Double, h: Double,
-        Ag: Double, As: Double,
-        Pu: Double, Mx: Double, My: Double,
-        isSpiral: Boolean = false,
-        clearCover: Double = CLEAR_COVER
-    ): BiaxialCheckResult {
-        val phiComp = if (isSpiral) PHI_SPIRAL else PHI_TIED
 
-        // Pure axial capacity Po (ACI 22.10.2.2)
-        val Po = 0.85 * fcPrime * (Ag - As) + As * fy
-
-        // Generate interaction diagrams for each axis
-        val diagramX = generateInteractionDiagram(
-            ColumnType.Rectangular(b, h), fcPrime / 0.8, fy, As, isSpiral, clearCover
-        )
-        val diagramY = generateInteractionDiagram(
-            ColumnType.Rectangular(h, b), fcPrime / 0.8, fy, As, isSpiral, clearCover
-        )
-
-        // Find Pnx at Mx: interpolate on the X-axis interaction diagram
-        val Pnx = interpolatePnFromDiagram(diagramX, Mx)
-
-        // Find Pny at My: interpolate on the Y-axis interaction diagram
-        val Pny = interpolatePnFromDiagram(diagramY, My)
-
-        // Bresler equation: 1/Pn = 1/Pnx + 1/Pny - 1/Po
-        val invPnx = if (abs(Pnx) > 0.01) 1.0 / Pnx else 0.0
-        val invPny = if (abs(Pny) > 0.01) 1.0 / Pny else 0.0
-        val invPo = 1.0 / Po
-
-        var invPn = invPnx + invPny - invPo
-        val PnBresler = if (abs(invPn) > 1e-10) 1.0 / invPn else Double.MAX_VALUE
-
-        // For tension: PnBresler is negative, check with absolute values
-        val isSafe = if (Pu >= 0) {
-            // Compression case: φPn ≥ Pu
-            phiComp * PnBresler / 1000.0 >= Pu // must meet required capacity exactly
-        } else {
-            // Tension case
-            PHI_FLEXURE * abs(PnBresler) / 1000.0 >= abs(Pu) // no tolerance — must meet required capacity
-        }
-
-        val mxRatio = if (abs(Pnx) > 0.01) abs(Pu * 1000.0) / abs(Pnx) else 0.0
-        val myRatio = if (abs(Pny) > 0.01) abs(Pu * 1000.0) / abs(Pny) else 0.0
-        val interactionFactor = if (isSafe) mxRatio.coerceAtMost(myRatio) else max(mxRatio, myRatio)
-
-        return BiaxialCheckResult(
-            mxRatio = mxRatio,
-            myRatio = myRatio,
-            interactionFactor = if (PnBresler > 0) Pu * 1000.0 / PnBresler else abs(Pu * 1000.0 / PnBresler),
-            isSafe = isSafe,
-            formula = String.format("ACI 22.10.3.2: 1/Pn = 1/Pnx + 1/Pny - 1/Po, Pn=%.0fkN", PnBresler / 1000.0)
-        )
-    }
-
-    /**
-     * Load contour method (approximate interaction surface) per ACI 22.10.3.
-     * Uses the Hsu equation: (Mux/Mnx)^α + (Muy/Mny)^α ≤ 1.0
-     * where α ≈ 1.15 to 2.0 depending on Pn/Po ratio.
-     */
-    fun checkBiaxialLoadContour(
-        fcPrime: Double, fy: Double,
-        b: Double, h: Double,
-        Ag: Double, As: Double,
-        Pu: Double, Mx: Double, My: Double,
-        Mnx: Double, Mny: Double,
-        isSpiral: Boolean = false,
-        clearCover: Double = CLEAR_COVER
-    ): BiaxialCheckResult {
-        val phiComp = if (isSpiral) PHI_SPIRAL else PHI_TIED
-
-        // Pure axial capacity
-        val Po = 0.85 * fcPrime * (Ag - As) + As * fy
-
-        // Load level ratio
-        val r = (Pu * 1000.0 / (phiComp * Po)).coerceIn(0.1, 0.95)
-
-        // Exponent α per Hsu (1973): α = 1.15 + 0.84 × r
-        // Higher α when axial load is high (more circular interaction surface)
-        val alpha = 1.15 + 0.84 * r
-
-        // Ratios
-        val mxRatio = if (Mnx > 0.01) abs(Mx) / Mnx else 0.0
-        val myRatio = if (Mny > 0.01) abs(My) / Mny else 0.0
-
-        // Interaction factor: (Mux/Mnx)^α + (Muy/Mny)^α
-        val interactionFactor = mxRatio.pow(alpha) + myRatio.pow(alpha)
-
-        val isSafe = interactionFactor <= 1.0
-
-        return BiaxialCheckResult(
-            mxRatio = mxRatio,
-            myRatio = myRatio,
-            interactionFactor = interactionFactor,
-            isSafe = isSafe,
-            formula = String.format("ACI 22.10.3 (Hsu): (Mx/Mnx)^%.2f + (My/Mny)^%.2f = %.3f ≤ 1.0", alpha, alpha, interactionFactor)
-        )
-    }
-
-    /**
-     * Interpolate Pn from the interaction diagram at a given moment value.
-     * The diagram points are (φPn in kN, φMn in kN·m).
-     * For a given M, finds the maximum Pn that can be sustained.
-     */
-    private fun interpolatePnFromDiagram(diagram: List<Pair<Double, Double>>, M: Double): Double {
-        if (diagram.isEmpty()) return 0.0
-        if (diagram.size == 1) return diagram[0].first * 1000.0
-
-        val absM = abs(M)
-
-        // The interaction diagram goes from high P, low M to low P, high M (compression side)
-        // Find two points that bracket the target moment
-        for (i in 0 until diagram.size - 1) {
-            val (p1, m1) = diagram[i]
-            val (p2, m2) = diagram[i + 1]
-
-            if ((m1 <= absM && m2 >= absM) || (m1 >= absM && m2 <= absM)) {
-                // Interpolate
-                val dm = m2 - m1
-                val dp = p2 - p1
-                if (abs(dm) < 1e-6) return (p1 + p2) / 2.0 * 1000.0
-                val t = (absM - m1) / dm
-                return (p1 + t * dp) * 1000.0 // Convert kN to N
-            }
-        }
-
-        // If moment is beyond the diagram range, use the last point
-        return diagram.last().first * 1000.0
-    }
 
     // ═══════════════════════════════════════════════════════════════════
     // SPIRAL COLUMN DESIGN  (ACI 318.7.6)
