@@ -258,13 +258,20 @@ class ECPShearWall : ShearWallDesign {
             // grade band below, so it printed only for a grade that borrows the 240 column and said nothing on the
             // fy 400 wall most pages hold. The band's own note stays where it belongs, inside the band.
             // The engineer sees no shear row on this wall and nothing that says why. The reason belongs on the page, not
-            // only in this file: it states the scope the print was read as having, and it does not say "not assessed",
-            // because nothing is being declined - there is no wall shear clause outside 6-8-3 to assess against.
+            // only in this file, and the sentence has to be exact about what the print gives: 6-5 states no in-plane
+            // shear strength for a reinforced wall, the only wall shear strength clause is Eq 6-65 under 6-8-3-5, and
+            // 6-5-3-6's waiver covers a wall the code treats as unreinforced, which this one is not. It does not say
+            // "not assessed" - nothing is being declined - and it does not settle 6-5-1-4 against 6-8-3-1: that
+            // conflict is a code question recorded in the register, not something to explain on a design page.
             codeNotes.add(
-                "Wall shear: no shear row is given for an ordinary wall. ECP 203 puts its wall shear provision in " +
-                    "6-8-3, and the scope clause of that section (6-8-3-1) limits it to ductile shear walls " +
-                    "forming part of the seismic-force-resisting system; the print gives no wall shear clause outside that " +
-                    "section. 6-5-2 sets this wall's minimum steel, and that is what the rows above report.")
+                "Wall shear: no shear row is given for an ordinary wall. 6-5 states no in-plane shear strength for " +
+                    "a reinforced wall: the print's only wall shear strength clause is Eq 6-65, under 6-8-3-5, and " +
+                    "6-8-3-1 scopes that section to ductile shear walls forming part of the seismic-force-resisting " +
+                    "system. 6-5-3-6 waives the shear calculation for a wall it treats as unreinforced where the design " +
+                    "horizontal shear is under 0.25 of the design vertical axial force, or the mean service shear " +
+                    "stress is under 0.40 N/mm2; this wall is reinforced to the 6-5-2 minimums, so that waiver is not " +
+                    "its case. No shear check is computed here and none is withheld. 6-5-2 sets this wall's minimum " +
+                    "steel, and that is what the rows above report.")
             codeNotes.add("6-5-2-2-1 also sets a floor of 0.50 % of the concrete area required by design (Ac,req); this page does not compute Ac,req, so that floor is not applied here.")
             if (input.fy != 240.0 && input.fy < 350.0) {
                 codeNotes.add("Vertical steel minimum (Table 6-14): fy = %.0f MPa takes the 240 column, %.2f %% tension-side steel in bending".format(input.fy, tensionSideRatio(input) * 100.0))
