@@ -32,19 +32,34 @@ class Plan2DColumnEditorTest {
     }
 
     @Test fun `no bracing condition leaves the column unconfirmed`() {
-        assertFalse(design(bare).assessmentComplete)
-        assertFalse(design(bare.copy(alpha1 = 1.0, alpha2 = 1.0)).assessmentComplete)
+        // What moves is isSafe, not assessmentComplete: the engine reports the assessment as complete and the
+        // slenderness row as NOT assessed, and an unassessed check is not a pass, so confirmedSafe - the flag the
+        // plan prints as not confirmed - is false. Measured, not assumed: assessmentComplete is true in this case.
+        val missing = design(bare)
+        assertTrue(missing.assessmentComplete)
+        assertFalse(missing.isSafe)
+        assertFalse(missing.confirmedSafe)
+        assertFalse(missing.slendernessAssessed)
+        assertTrue(missing.slendernessNotAssessedInputs.contains("BRACING"))
+
+        // The two ratios without the bracing condition are still a missing input, and the bracing condition
+        // without them is too: both are required before the row is assessed.
+        assertFalse(design(bare.copy(alpha1 = 1.0, alpha2 = 1.0)).confirmedSafe)
+        assertFalse(design(bare.copy(bracing = ColumnBracing.Braced)).confirmedSafe)
     }
 
     @Test fun `a pair no preset produces is assessed on its own numbers`() {
-        // 3 and 7 are ratios from stiffness, not from a chip: the engine reads the two numbers and completes.
-        assertTrue(design(bare.copy(bracing = ColumnBracing.Braced, alpha1 = 3.0, alpha2 = 7.0)).assessmentComplete)
+        // 3 and 7 are ratios from stiffness, not from a chip: the engine reads the two numbers, assesses the row
+        // and reaches a confirmed result.
+        val typed = design(bare.copy(bracing = ColumnBracing.Braced, alpha1 = 3.0, alpha2 = 7.0))
+        assertTrue(typed.slendernessAssessed)
+        assertTrue(typed.confirmedSafe)
     }
 
     @Test fun `an unbraced column is assessed and its effective length is at least the braced one`() {
         val braced = bare.copy(bracing = ColumnBracing.Braced, alpha1 = 1.0, alpha2 = 1.0)
         val unbraced = bare.copy(bracing = ColumnBracing.Unbraced, alpha1 = 1.0, alpha2 = 1.0)
-        assertTrue(design(unbraced).assessmentComplete)
+        assertTrue(design(unbraced).slendernessAssessed)
         assertTrue(
             design(unbraced).slendernessEffectiveLengthMm >= design(braced).slendernessEffectiveLengthMm
         )
