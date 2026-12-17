@@ -710,6 +710,92 @@ class PageArtifactTest {
             }
         }
 
+        fun openSecondaryTab() {
+            k.tapHere(frameControl(k, k.RD("frame_more_actions")))
+            val inputs = hasText("Inputs and tables") or hasText("المدخلات والجداول")
+            k.tapHere(frameControl(k, inputs))
+            val loads = hasText("Loads") or hasText("الحمولات")
+            k.tapHere(frameControl(k, loads))
+            k.tapHere(frameControl(k, k.RN("frame_secondary_tab")))
+        }
+        val caseResources = rule.activity.resources
+        val heading = hasText(caseResources.getString(R.string.frame_secondary_name, 1))
+        val location = hasText(caseResources.getString(R.string.frame_secondary_summary, 3, 2.0, 6.0))
+        // L/(2x)=6/4=1.5, beta=.667. R_DL=(2.5+.667*5*2)*6=55.02 kN; R_LL=.667*2.5*2*6=20.01 kN.
+        val reaction = hasText(caseResources.getString(R.string.frame_secondary_reaction, 55.02, 20.01))
+        fun assertSavedSecondaryRow() {
+            rule.waitUntil(20_000) { k.exists(heading) && k.exists(location) && k.exists(reaction) }
+            rule.onNode(heading).assertIsDisplayed()
+            rule.onNode(location).assertIsDisplayed()
+            rule.onNode(reaction).assertIsDisplayed()
+        }
+        val add = hasTestTag("frame_secondary_add")
+        val save = hasTestTag("frame_secondary_save")
+        val closePanel = hasTestTag("frame_data_panel_close")
+        var entered = false
+        k.step("secondary beam arrives between frame joints") {
+            openSecondaryTab()
+            k.tapHere(add)
+            rule.waitUntil(20_000) { k.existsUnmerged(save) }
+
+            fun field(name: String, value: String) {
+                val label = k.res("frame_secondary_$name")
+                val field = hasTestTag("frame_secondary_field_$label") and hasSetTextAction()
+                val node = rule.onNode(field, useUnmergedTree = true)
+                node.performScrollTo().assertIsDisplayed().performTextReplacement(value)
+                rule.waitForIdle()
+                k.hideKeyboard()
+                val readback = node.fetchSemanticsNode().config.getOrNull(SemanticsProperties.EditableText)?.text
+                check(readback == value) { "$name: entered $value but the field shows $readback" }
+            }
+            fun selectTag(tag: String) {
+                rule.onNodeWithTag(tag, useUnmergedTree = true).performScrollTo().assertIsDisplayed().performClick()
+                rule.waitForIdle()
+            }
+
+            val memberControl = frameControl(k, k.RN("frame_secondary_member"))
+            rule.onAllNodes(memberControl).onLast().performScrollTo().assertIsDisplayed().performClick()
+            // This tagged clickable is the actual selectable menu item. Matching the localized label and the click
+            // on the same merged node left the Arabic popup open on the previous run.
+            val menu = hasTestTag("frame_secondary_receiver_menu")
+            val receiver = hasTestTag("frame_secondary_receiver_3")
+            rule.waitUntil(20_000) { k.existsUnmerged(receiver) }
+            rule.onNode(receiver, useUnmergedTree = true).assertIsDisplayed().performClick()
+            rule.waitUntil(20_000) { !k.existsUnmerged(menu) && !k.exists(k.RN("frame_secondary_member")) }
+            field("position", "2")
+            field("spacing", "6")
+            selectTag("frame_secondary_mode_two_way")
+            selectTag("frame_secondary_side_edge")
+            field("width_two", "4")
+            field("section_width", "250")
+            field("section_depth", "400")
+            field("dead", "5")
+            field("live", "2.5")
+            k.shot("15-secondary-beam-editor")
+            k.tapHere(save)
+            rule.waitUntil(20_000) { !k.existsUnmerged(save) }
+            // Pin the regression where saving the first beam throws from the lazy list. This must pass on the same
+            // list, before navigating away or relying on a solve to refresh it.
+            assertSavedSecondaryRow()
+            k.shot("16-secondary-beam-after-save")
+            k.write("16-secondary-beam-case.txt", "receiver=M3, portal roof beam, I=joint 4 at left, J=joint 3 at right, span=6 m\n" +
+                "position_from_I=2 m\n" +
+                "out_of_plane_bay_spacing=6 m\n" +
+                "slab_width_2x=4 m\n" +
+                "distribution=two-way ECP; edge, one panel\n" +
+                "net_rectangular_section=250 x 400 mm\n" +
+                "slab_DL=5 kN/m2; slab_LL=2.5 kN/m2\n" +
+                "beam_DL_reaction=55.02 kN; beam_LL_reaction=20.01 kN; drawing_reaction=75.03 kN downward\n" +
+                "existing_portal_UDL=unchanged; purple point load is the separate secondary beam reaction\n")
+            k.tapHere(closePanel)
+            rule.waitUntil(20_000) {
+                !k.existsUnmerged(closePanel) && !k.existsUnmerged(save) && k.existsUnmerged(hasTestTag("frame_canvas"))
+            }
+            k.shot("17-secondary-beam-point-load")
+            entered = true
+        }
+        if (!entered) return // A different model's exports are not evidence for the secondary beam.
+
         k.step("solve") {
             stamp(k, "04-before-solve")
             // Solve is the app-bar button. Its label and its press are separate nodes on this page, so the control is
@@ -741,6 +827,19 @@ class PageArtifactTest {
                 k.failures += "SOLVE: the result-tables control is not on the page after Solve"
             }
         }
+
+        if (!k.existsUnmerged(hasTestTag("frame_results_ready"))) return
+        var checkedSecondary = false
+        k.step("verify solved secondary beam and capture its row") {
+            openSecondaryTab()
+            assertSavedSecondaryRow()
+            k.shot("16-secondary-beam-object")
+            k.dump("16-secondary-beam-object")
+            k.tapHere(closePanel)
+            rule.waitUntil(20_000) { !k.existsUnmerged(closePanel) && k.existsUnmerged(hasTestTag("frame_results_ready")) }
+            checkedSecondary = true
+        }
+        if (!checkedSecondary) return
 
         k.step("member card closes with its X") {
             // The expanded card opens by tapping a member on the canvas and closes by its own X. Before the fix the X
@@ -826,6 +925,13 @@ class PageArtifactTest {
             bringIntoView(pdf)
             pdfStep(k, "02-report", label = "frame_export_pdf", control = pdf)
             stamp(k, "07-after-pdf")
+        }
+
+        k.step("secondary beam appears in the exported drawing") {
+            val drawing = File(k.out, "03-drawing.dxf")
+            check(drawing.isFile && "R(DL+LL)=75.03 kN" in dxfTexts(drawing)) {
+                "DXF missing the same-case 75.03 kN secondary beam reaction"
+            }
         }
 
         k.step("result tables") {
