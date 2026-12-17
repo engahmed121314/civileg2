@@ -112,9 +112,11 @@ class ACIShearWall : ShearWallDesign {
             Lw, bw, Hw, input.numberOfStories))
 
         // ── 1. Flexural design ──────────────────────────────────────
-        val (Mn, Pn) = calculateFlexuralStrength(input)
-        val phiMn = PHI_FLEXURE * Mn
-        val phiPn = PHI_AXIAL * Pn
+        // φ is the section's own, from Table 21.2.2 at the strain it reaches, not the tension-controlled 0.90 by
+        // assumption: a wall past the limit is designed and reported as the section it is.
+        val flex = aciFlexState(input)
+        val phiMn = flex.phiMn
+        val phiPn = PHI_AXIAL * flex.pn
         val flexOk = input.bendingMoment <= phiMn && input.axialLoad <= phiPn
         val flexUtilRatio = max(
             if (phiMn > 0) input.bendingMoment / phiMn else 2.0,
@@ -134,9 +136,10 @@ class ACIShearWall : ShearWallDesign {
         codeNotes.add(String.format("φPn = %.1f kN (Pu = %.1f kN)", phiPn, input.axialLoad))
 
         // ── 2. Compression zone depth ──────────────────────────────
-        val beta1 = calculateBeta1(fc)
-        val c = calculateNeutralAxisDepth(input)
-        val a = beta1 * c
+        // The section the flexural state reports, so the page prints one c and one a rather than a second pair from
+        // a solve that assumed the tension-controlled φ.
+        val c = flex.c
+        val a = flex.a
         codeNotes.add(String.format("Neutral axis c = %.1f mm, a = β1×c = %.1f mm", c, a))
 
         // ── 3. Vertical reinforcement ───────────────────────────────
@@ -164,7 +167,7 @@ class ACIShearWall : ShearWallDesign {
         // shearCapacity = NaN and hands the demand to the shared SBC 304 function, which owns the row, the note and
         // the 21.2.4.1 phi condition. The nominal moment strength that condition needs is this engine's own, at the
         // entered axial load, so it is passed in rather than recomputed there.
-        val aciShear = SBCShearWall().sbcWallShear(input, "ACI 318-14 via SBC 304", mnAtPu = Mn)
+        val aciShear = SBCShearWall().sbcWallShear(input, "ACI 318-14 via SBC 304", mnAtPu = flex.mn)
         // The shared function always states a result, so the horizontal steel is its answer: there is no second path.
         val horzRebar = aciShear.rebar
         codeNotes.add(String.format("Horizontal: %dΦ%d @ %d mm (As = %.0f, req = %.0f mm²)",
@@ -306,7 +309,48 @@ class ACIShearWall : ShearWallDesign {
      *
      * @return Pair<Mn_kN_m, Pn_kN>
      */
+    /**
+     * The flexural state of a wall at its design moment: the steel asked for, the steel provided, the section the
+     * provided steel makes, the strain there, and the φ Table 21.2.2 assigns to it.
+     */
+    internal class AciFlexState(
+        val asReq: Double,
+        val asProv: Double,
+        val c: Double,
+        val a: Double,
+        val epsT: Double,
+        val phi: Double,
+        val mn: Double,
+        val phiMn: Double,
+        val pn: Double,
+        private val epsTy: Double
+    ) {
+        /** 21.2.2's three bands, by the net tensile strain at the section. */
+        val classification: String
+            get() = when {
+                epsT >= EPSILON_T_LIMIT -> "tension-controlled"
+                epsT <= epsTy -> "compression-controlled"
+                else -> "transition"
+            }
+    }
+
     override fun calculateFlexuralStrength(input: ShearWallInput): Pair<Double, Double> {
+        val s = aciFlexState(input)
+        return Pair(s.mn, s.pn)
+    }
+
+    /**
+     * The flexural state of the wall at its design moment, with φ taken from Table 21.2.2 at the strain the section
+     * actually reaches.
+     *
+     * The section is not clamped into the tension-controlled band. Table 21.2.2 sets φ by the net
+     * tensile strain: 0.65 at or below εty, 0.90 at or above 0.005, and 0.65 + 0.25 (εt - εty) / (0.005 - εty) between.
+     * 21.2.2.1 takes εty = fy / Es and permits 0.002 for Grade 420 reinforcement. The section used to be rewritten to
+     * c <= 0.375 d inside the iteration, which sized the steel from a lever arm the section does not have and kept
+     * every wall inside the 0.90 band by construction, so a wall past the limit was designed and reported as if it
+     * were not.
+     */
+    internal fun aciFlexState(input: ShearWallInput): AciFlexState {
         val fc = input.fcu * CUBE_TO_CYLINDER
         val fy = input.fy
         val Lw = input.wallLength
@@ -317,30 +361,40 @@ class ACIShearWall : ShearWallDesign {
         val MuNmm = Mu * 1e6
         val PuN = Pu * 1000.0
         val beta1 = calculateBeta1(fc)
+        val epsTy = if (abs(fy - 420.0) <= 1.0) 0.002 else fy / ES
 
-        // ── Iterative solution for compression block depth a ────────
-        var a = 50.0
-        for (i in 1..60) {
-            val leverArm = d - a / 2.0
-            if (leverArm <= 0) break
-
-            // As from moment equilibrium: φMn = As × fy × (d - a/2) + Pu × (d - Lw/2)
-            val AsTension = max(0.0, (MuNmm / PHI_FLEXURE - PuN * (d - Lw / 2.0)) / (fy * leverArm))
-
-            // Update a: C = T + Pu → 0.85 × fc × bw × a = As × fy + Pu
-            a = if (bw > 0 && fc > 0) {
-                (AsTension * fy + PuN) / (0.85 * fc * bw)
-            } else a
-
-            // Tension-controlled limit: c/d ≤ 0.375 (εt ≥ 0.005)
-            val cNew = a / beta1.coerceAtLeast(0.01)
-            a = (cNew.coerceAtMost(0.375 * d)) * beta1
+        fun phiAt(epsT: Double): Double = when {
+            epsT <= epsTy -> PHI_COMPRESSION
+            epsT >= EPSILON_T_LIMIT -> PHI_FLEXURE
+            else -> PHI_COMPRESSION + (PHI_FLEXURE - PHI_COMPRESSION) * (epsT - epsTy) / (EPSILON_T_LIMIT - epsTy)
         }
 
-        // ── Final As calculation ───────────────────────────────────
+        /** The compression block depth the given steel and the factored axial load equilibrate: C = As fy + Pu. */
+        fun aFor(asArea: Double): Double = if (bw > 0 && fc > 0) (asArea * fy + PuN) / (0.85 * fc * bw) else 0.0
+
+        /** The steel the design moment asks for at a trial φ and lever arm. */
+        fun asFor(phi: Double, a: Double): Double {
+            val lever = d - a / 2.0
+            if (lever <= 0.0) return Double.NaN
+            return max(0.0, (MuNmm / phi - PuN * (d - Lw / 2.0)) / (fy * lever))
+        }
+
+        // φ and the section are solved together: the strain sets φ, φ sets the steel, the steel sets the strain. The
+        // step is damped because a deeper section asks for less steel, which in turn makes it shallower.
+        var a = 50.0
+        var phi = PHI_FLEXURE
+        repeat(200) {
+            val asTrial = asFor(phi, a)
+            if (!asTrial.isNaN()) {
+                val aNew = aFor(asTrial)
+                a = 0.5 * (a + aNew)
+                val cTrial = a / beta1.coerceAtLeast(0.01)
+                phi = phiAt(EPSILON_CU * (d - cTrial) / cTrial)
+            }
+        }
         val leverArm = d - a / 2.0
         val AsReq = if (leverArm > 0) {
-            max(0.0, (MuNmm / PHI_FLEXURE - PuN * (d - Lw / 2.0)) / (fy * leverArm))
+            max(0.0, (MuNmm / phi - PuN * (d - Lw / 2.0)) / (fy * leverArm))
         } else 0.0
 
         // Distributed minimum reinforcement
@@ -366,8 +420,13 @@ class ACIShearWall : ShearWallDesign {
         val compCount = max(2, tenCount / 3)
         val AsCompProv = compCount * PI * compDia * compDia / 4
 
-        // ── Nominal moment capacity Mn ─────────────────────────────
-        val Mn = (AsProv * fy * leverArm + PuN * (d - Lw / 2.0)) / 1e6
+        // ── Nominal moment capacity Mn, at the section the provided steel makes ──
+        // Not at the trial lever arm: the bars chosen above change a and c, and the strain, φ and Mn follow from them.
+        val aProv = aFor(AsProv)
+        val cProv = aProv / beta1.coerceAtLeast(0.01)
+        val epsT = EPSILON_CU * (d - cProv) / cProv
+        val phiUsed = phiAt(epsT)
+        val Mn = (AsProv * fy * (d - aProv / 2.0) + PuN * (d - Lw / 2.0)) / 1e6
 
         // ── Nominal axial capacity Pn ──────────────────────────────
         // ACI 22.4.2: Pn = 0.85 × f'c × (Ag - Ast) + fy × Ast
@@ -375,7 +434,7 @@ class ACIShearWall : ShearWallDesign {
         val AstCapped = totalAs.coerceAtMost(0.06 * Lw * bw)
         val Pn = 0.85 * (0.85 * fc * (Lw * bw - AstCapped) + fy * AstCapped) / 1000.0
 
-        return Pair(Mn, Pn)
+        return AciFlexState(AsReq, AsProv, cProv, aProv, epsT, phiUsed, Mn, phiUsed * Mn, Pn, epsTy)
     }
 
     // ══════════════════════════════════════════════════════════════════
