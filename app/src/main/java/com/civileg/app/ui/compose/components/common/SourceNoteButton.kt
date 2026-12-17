@@ -27,7 +27,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.civileg.app.R
 import com.civileg.app.ui.components.AppText
 
@@ -95,7 +94,7 @@ fun SourceNoteButton(
             .clickable { open = true },
         contentAlignment = Alignment.Center
     ) {
-        AppText(text = "!", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = accent)
+        AppText(text = "!", fontSize = MaterialTheme.typography.titleSmall.fontSize, fontWeight = FontWeight.Bold, color = accent)
     }
 
     if (!open) return
@@ -117,14 +116,14 @@ fun SourceNoteButton(
                         if (source.label.isNotBlank()) {
                             AppText(
                                 source.label,
-                                fontSize = 12.sp,
+                                fontSize = MaterialTheme.typography.labelMedium.fontSize,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.primary
                             )
                         }
                         AppText(
                             source.text,
-                            fontSize = 12.sp,
+                            fontSize = MaterialTheme.typography.bodySmall.fontSize,
                             color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.padding(bottom = 2.dp)
                         )

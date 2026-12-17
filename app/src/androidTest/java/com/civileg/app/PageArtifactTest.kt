@@ -14,6 +14,7 @@ import com.civileg.app.domain.calculations.ecp.ECPSeismic
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.calculations.utils.FootingRowNotes
 import com.civileg.app.ui.compose.components.common.SOURCE_PANEL_CLOSE_TAG
+import com.civileg.app.ui.compose.components.common.SOURCE_PANEL_TAG
 import com.civileg.app.ui.compose.screens.FOOTING_CHECKS_SOURCE_TAG
 import com.civileg.app.ui.compose.screens.FOOTING_STEPS_SOURCE_TAG
 import com.civileg.app.domain.plan2d.GridSpec
