@@ -165,10 +165,10 @@ object ShearWallNoteArabic {
         // outside it and could print English on the Arabic page. The skip is gone; these are the
         // wordings it was hiding. Each keeps the note's own numbers.
         rule("""^Flexural strength \(6-8-3-4 ج\): the cracking resistance governs, Mcr = (\S+) kN\.m \(fctr = (\S+) N/mm2, Eq 4-71-b/c; Ig = bw Lw\^3/12, yt = Lw/2\), against the entered moment (\S+) kN\.m\. Mn = (\S+) kN\.m\.$""") {
-            "مقاومة الانحناء (6-8-3-4 ج): مقاومة التشريح هي الحاكمة، Mcr = ${it.groupValues[1]} ك.ن.م (fctr = ${it.groupValues[2]} N/mm2، المعادلة 4-71-b/c؛ Ig = bw Lw^3/12، yt = Lw/2)، مقابل العزم المُدخل ${it.groupValues[3]} ك.ن.م. Mn = ${it.groupValues[4]} ك.ن.م."
+            "مقاومة الانحناء (6-8-3-4 ج): عزم التشقق هو الحاكم، Mcr = ${it.groupValues[1]} ك.ن.م (fctr = ${it.groupValues[2]} N/mm2، المعادلة 4-71-b/c؛ Ig = bw Lw^3/12، yt = Lw/2)، مقابل العزم المُدخل ${it.groupValues[3]} ك.ن.م. Mn = ${it.groupValues[4]} ك.ن.م."
         },
         rule("""^Flexural strength \(6-8-3-4 ج\): the moment entered by the engineer governs, (\S+) kN\.m, above the cracking resistance Mcr = (\S+) kN\.m \(fctr = (\S+) N/mm2, Eq 4-71-b/c\)\. That moment is the demand supplied on the page, not one this app derived\. Mn = (\S+) kN\.m\.$""") {
-            "مقاومة الانحناء (6-8-3-4 ج): العزم المُدخل من المهندس هو الحاكم، ${it.groupValues[1]} ك.ن.م، وهو أعلى من مقاومة التشريح Mcr = ${it.groupValues[2]} ك.ن.م (fctr = ${it.groupValues[3]} N/mm2، المعادلة 4-71-b/c). هذا العزم هو الحمل المُدخل في الصفحة وليس قيمة اشتقها التطبيق. Mn = ${it.groupValues[4]} ك.ن.م."
+            "مقاومة الانحناء (6-8-3-4 ج): العزم المُدخل من المهندس هو الحاكم، ${it.groupValues[1]} ك.ن.م، وهو أعلى من عزم التشقق Mcr = ${it.groupValues[2]} ك.ن.م (fctr = ${it.groupValues[3]} N/mm2، المعادلة 4-71-b/c). هذا العزم هو الحمل المُدخل في الصفحة وليس قيمة اشتقها التطبيق. Mn = ${it.groupValues[4]} ك.ن.م."
         },
         rule("""^Flexural strength vs max\(Mcr, Mu\) \(6-8-3-4 ج\)$""") {
             "مقاومة الانحناء مقابل الأكبر من Mcr و Mu (6-8-3-4 ج)"
