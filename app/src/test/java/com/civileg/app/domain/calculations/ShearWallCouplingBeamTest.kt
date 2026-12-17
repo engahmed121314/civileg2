@@ -14,7 +14,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * ECP 203-2025 6-8-3-7, the coupling beams between shear walls. Printed page 6-93 (items أ and ب) and 6-94 (ج to هـ).
+ * ECP 203 6-8-3-7, the coupling beams between shear walls.
  *
  * The clause is banded on the clear span over the overall depth: at or above 4 the beam follows 6-8-2-3-1, at or
  * below 2 it takes two intersecting diagonal groups symmetric about midspan, and between the two either applies.

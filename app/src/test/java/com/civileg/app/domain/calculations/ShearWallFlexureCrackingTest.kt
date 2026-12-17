@@ -12,10 +12,10 @@ import org.junit.Test
 import kotlin.math.sqrt
 
 /**
- * ECP 203-2025 6-8-3-4 (ج), printed page 6-92: the ultimate flexural capacity of a shear wall section must not be
+ * ECP 203 6-8-3-4 (ج): the ultimate flexural capacity of a shear wall section must not be
  * less than the larger of the section's cracking resistance or the ultimate moments applied to it.
  *
- * Mcr is Eq 4-71-a with fctr from Eq 4-71-b/c, printed page 4-61: 0.6 sqrt(fcu) for fy up to 500 N/mm2 and
+ * Mcr is Eq 4-71-a with fctr from Eq 4-71-b/c: 0.6 sqrt(fcu) for fy up to 500 N/mm2 and
  * 0.37 sqrt(fcu) above. Both branches are checked here against arithmetic done from the print, not from the
  * constant the tree already carried.
  */

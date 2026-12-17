@@ -371,11 +371,11 @@ class ECPShearWall : ShearWallDesign {
         }
 
         // ── 7b. Flexural strength against the larger of cracking and the applied moment ────────────────────
-        // ECP 203-2025 6-8-3-4 (ج), printed page 6-92 (scan PDF 285): "يجب التأكد من أن المقاومة القصوى للانحناء
+        // ECP 203 6-8-3-4 (ج): "يجب التأكد من أن المقاومة القصوى للانحناء
         // لقطاع حائط القص لا تقل عن القيمة الأكبر من مقاومة التشريخ للقطاع أو العزوم القصوى المعرض لها القطاع."
         // Mn is the capacity this engine computes with the distributed and the concentrated vertical steel both
         // counted, which is what 6-8-3-4 (ب) on the same page requires. Mcr is Eq 4-71-a, fctr Ig / yt, with fctr
-        // from Eq 4-71-b/c printed on page 4-61 (scan PDF 141): 0.6 sqrt(fcu) for fy up to 500 N/mm2 and
+        // from Eq 4-71-b/c: 0.6 sqrt(fcu) for fy up to 500 N/mm2 and
         // 0.37 sqrt(fcu) above. The section is taken rectangular because that is the section the flexure solves; an
         // L/T wall does not reach here, its flexure refuses it.
         if (thicknessRuleApplies(input) && flex != null) {
@@ -394,19 +394,19 @@ class ECPShearWall : ShearWallDesign {
             if (crackingGoverns) {
                 codeNotes.add(
                     "Flexural strength (6-8-3-4 ج): the cracking resistance governs, Mcr = %.0f kN.m (fctr = %.2f " +
-                        "N/mm2, Eq 4-71-b/c, page 4-61; Ig = bw Lw^3/12, yt = Lw/2), against the entered moment " +
+                        "N/mm2, Eq 4-71-b/c; Ig = bw Lw^3/12, yt = Lw/2), against the entered moment " +
                         "%.0f kN.m. Mn = %.0f kN.m.".format(mcrKnm, fctr, muKnm, Mn))
             } else {
                 codeNotes.add(
                     "Flexural strength (6-8-3-4 ج): the moment entered by the engineer governs, %.0f kN.m, above the " +
-                        "cracking resistance Mcr = %.0f kN.m (fctr = %.2f N/mm2, Eq 4-71-b/c, page 4-61). That " +
+                        "cracking resistance Mcr = %.0f kN.m (fctr = %.2f N/mm2, Eq 4-71-b/c). That " +
                         "moment is the demand supplied on the page, not one this app derived. Mn = %.0f kN.m."
                             .format(muKnm, mcrKnm, fctr, Mn))
             }
         }
 
         // ── 7c. Coupling beams between shear walls, 6-8-3-7 ─────────────────────────────────────────────────
-        // Printed 6-93 (scan PDF 286) items (أ) and (ب), printed 6-94 (scan PDF 287) items (ج) to (هـ). The clause
+        // 6-8-3-7 items (أ) and (ب) and items (ج) to (هـ). The clause
         // is banded on the clear span over the overall depth: at or above 4 the beam follows 6-8-2-3-1, at or below
         // 2 it is reinforced with two intersecting diagonal groups symmetric about midspan, and between the two
         // either is allowed. Its shear is capped by Eq 6-66, qu = 2 Asd fy sin(alpha) / (b d gamma_s) not above
