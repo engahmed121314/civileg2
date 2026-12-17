@@ -97,7 +97,15 @@ private val checkNameResources: Map<String, Int> = mapOf(
     "Rib width >= 100 mm (8.8.1.2)" to R.string.wfc_sbc_width,
     "Overall rib depth <= 3.5 bw (8.8.1.3)" to R.string.wfc_sbc_depth,
     "Clear rib spacing <= 750 mm (8.8.1.4)" to R.string.wfc_sbc_clear,
-    "Topping over removable forms >= max(clear/12, 50 mm) (8.8.3.1)" to R.string.wfc_sbc_topping
+    "Topping over removable forms >= max(clear/12, 50 mm) (8.8.3.1)" to R.string.wfc_sbc_topping,
+    // Hollow block rows on the slabs page: the two numeric checks the engine gives both sides of, and the topping row
+    // against the code minimum. Without these the Arabic screen shows English names, which is how a new row quietly
+    // stops being translated.
+    "Rib flexure: steel provided / required" to R.string.chk_hordi_rib_flexure,
+    "Rib shear: design shear / concrete capacity" to R.string.chk_hordi_rib_shear,
+    "Topping >= max(50 mm, clear/10) (ECP 203 6-2-2-1)" to R.string.chk_hordi_topping_ecp,
+    "Topping >= max(50 mm, clear/12) (SBC 304-CR-18 8.8.3.1, fillers not declared)" to R.string.chk_hordi_topping_sbc,
+    "Topping >= max(50 mm, clear/12) (limit from the SBC text this path is evaluated from; no ACI clause held)" to R.string.chk_hordi_topping_aci
 )
 
 @Composable

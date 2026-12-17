@@ -3179,7 +3179,15 @@ class CalculatorEngine @Inject constructor(
                     momentX = muRib, utilizationRatio = res.utilizationRatio,
                     concreteVolume = concreteVol, steelWeight = steelW, cost = costVal,
                     safetyChecks = listOf(
-                        DesignSafetyCheck("Engine aggregate verdict (flexure + shear + adoption + material)", res.requiredReinforcement, res.providedReinforcement, "mm²", res.isSafe),
+                        DesignSafetyCheck("Engine aggregate verdict (flexure + shear + adoption + material)", res.requiredReinforcement, res.providedReinforcement, "mm²", res.isSafe)
+                    ) + HordiRows.numeric(
+                        requiredMm2 = res.requiredReinforcement,
+                        providedMm2 = res.providedReinforcement,
+                        designShearKn = vuRib,
+                        capacityKn = res.shearCapacity
+                    ).map {
+                        DesignSafetyCheck(it.name, it.calculated, it.limit, it.unit, it.passed)
+                    } + listOf(
                         DesignSafetyCheck(HordiTopping.rowName(domainCode), toppingCheck.enteredMm, toppingCheck.minimumMm, "mm", toppingCheck.passed, direction = CheckDirection.MINIMUM)
                     ),
                     warnings = res.warnings + buildList {

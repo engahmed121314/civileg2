@@ -4218,4 +4218,9 @@
     <string name="beam_link_steel_type">نوع حديد الكانات (ECP ‎4-2-2-1-6‎ بند أ: ٠٫١٥٪ عادي أملس، ٠٫١٠٪ عالي المقاومة مششر)</string>
     <string name="slab_hordi_topping_mm">سمك الطبقة العلوية (مم)</string>
     <string name="slab_waffle_has_own_page">بلاطات الوافل لها صفحتها الخاصة، حيث يُصمَّم العصب من الحمل الذي تدخله.</string>
+    <string name="chk_hordi_rib_flexure">انحناء العصب: الحديد المتاح / المطلوب</string>
+    <string name="chk_hordi_rib_shear">قص العصب: قوة القص التصميمية / مقاومة الخرسانة</string>
+    <string name="chk_hordi_topping_ecp">الطبقة العلوية ≥ max(50 مم، الفتحة الصافية/10) (ECP ‎203‎ ‎6-2-2-1‎)</string>
+    <string name="chk_hordi_topping_sbc">الطبقة العلوية ≥ max(50 مم، الفتحة الصافية/12) (SBC ‎304-CR-18‎ ‎8.8.3.1‎، نوع الحشو غير محدد)</string>
+    <string name="chk_hordi_topping_aci">الطبقة العلوية ≥ max(50 مم، الفتحة الصافية/12) (الحد مأخوذ من نص SBC الذي يُقيَّم عليه هذا المسار، ولا يوجد بند ACI متاح)</string>
 </resources>

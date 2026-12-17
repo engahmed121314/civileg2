@@ -4216,4 +4216,9 @@
     <string name="beam_link_steel_type">Link steel type (ECP 4-2-2-1-6 item a: 0.15% plain, 0.10% high-strength deformed)</string>
     <string name="slab_hordi_topping_mm">Topping Thickness (mm)</string>
     <string name="slab_waffle_has_own_page">Waffle slabs have their own page, where the rib is designed from the demand you enter.</string>
+    <string name="chk_hordi_rib_flexure">Rib flexure: steel provided / required</string>
+    <string name="chk_hordi_rib_shear">Rib shear: design shear / concrete capacity</string>
+    <string name="chk_hordi_topping_ecp">Topping &gt;= max(50 mm, clear/10) (ECP 203 6-2-2-1)</string>
+    <string name="chk_hordi_topping_sbc">Topping &gt;= max(50 mm, clear/12) (SBC 304-CR-18 8.8.3.1, fillers not declared)</string>
+    <string name="chk_hordi_topping_aci">Topping &gt;= max(50 mm, clear/12) (limit from the SBC text this path is evaluated from; no ACI clause held)</string>
 </resources>
