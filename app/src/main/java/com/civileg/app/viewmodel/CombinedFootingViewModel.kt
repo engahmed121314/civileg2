@@ -183,6 +183,47 @@ class CombinedFootingViewModel @Inject constructor(
         }
     }
 
+    /**
+     * The combined-footing sheet, as a DXF: the same geometry, bars and notes the screen draws.
+     *
+     * The field-by-field mapping, and every field that is deliberately absent, is in the commit that added this.
+     * Null when there is no design, or when an input the sheet needs to place the columns is not a number; the report
+     * path then writes the PDF and no DXF, and ExportManager's log line says which of the two happened.
+     */
+    fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
+        val state = _uiState.value
+        val res = state.result ?: return null
+        if (res.footingLength <= 0.0 || res.footingWidth <= 0.0 || res.footingThickness <= 0.0) return null
+        val col1WidthMm = state.col1Width.toDoubleOrNull() ?: return null
+        val col1DepthMm = state.col1Depth.toDoubleOrNull() ?: return null
+        val distanceM = (state.distanceBetweenColumns.toDoubleOrNull() ?: return null) / 1000.0
+        // The same placement helper the screen uses, so the sheet puts the columns where the screen does.
+        val (c1, c2) = com.civileg.app.ui.compose.screens.combinedColumnPositions(col1WidthMm, distanceM)
+        val refusalNotes = buildList {
+            if (res.longBottomBarCount <= 0) add("MARKS 1 AND 2 ARE NOT DRAWN: the design holds no longitudinal bottom bars for this footing.")
+            if (res.transBottomBarCount <= 0) add("THE TRANSVERSE ROW IS NOT DRAWN: the design holds no transverse bottom bars for this footing.")
+            if (res.longTopBarCount <= 0) add("MARK 3 IS NOT DRAWN: the design holds no top (hogging) bar row for this footing.")
+        }
+        return com.civileg.app.utils.ElementDxfDrawings.combinedFootingSection(
+            title = "FOOTING COMBINED",
+            lengthMm = res.footingLength * 1000.0,
+            thicknessMm = res.footingThickness,
+            coverMm = com.civileg.app.domain.calculations.ecp.ECPCombinedFooting.MIN_COVER,
+            barDiaMm = res.longBottomBarDia.toDouble(),
+            barSpacingMm = res.longBottomBarSpacing,
+            columnWidthMm = col1WidthMm,
+            columnPositionsMm = listOf(c1, c2),
+            widthMm = res.footingWidth * 1000.0,
+            longBottomCount = res.longBottomBarCount,
+            transCount = res.transBottomBarCount,
+            transDiaMm = res.transBottomBarDia.toDouble(),
+            topCount = res.longTopBarCount,
+            topDiaMm = res.longTopBarDia.toDouble(),
+            columnDepthMm = col1DepthMm,
+            refusalNotes = refusalNotes
+        )
+    }
+
     fun exportToPdf(context: Context, onComplete: (File?) -> Unit) {
         val state = _uiState.value
         val ecpRes = state.result
@@ -374,6 +415,9 @@ class CombinedFootingViewModel @Inject constructor(
                         com.civileg.app.domain.calculations.utils.BoqEstimator.combinedFootingRows(r, "CF1", excavationDepthM, workingSpaceM, blindingThicknessM)
                     } ?: emptyList(),
                     drawingBitmap = drawingBitmap,
+                    // The same sheet this page draws, from the builder above; null when there is no design or an input the
+                    // sheet needs is not a number, and ExportManager's log line then records that no DXF was written.
+                    drawing = buildDxfDrawing(),
                     outputPath = file.absolutePath,
                     // No methodology section rather than a canned one: CombinedFootingResult carries no calculation steps.
                     defaultCalculationSteps = false,
