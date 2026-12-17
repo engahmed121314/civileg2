@@ -20,6 +20,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -36,10 +37,24 @@ import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
 import com.civileg.app.utils.QuickToolsEngine
+import kotlinx.coroutines.launch
+
+/**
+ * How a quick tool says that a field is not a number.
+ *
+ * These tools had no gate and no message: every Calculate button parsed its fields inside the call and returned, so a
+ * blank or mistyped box made the tap do nothing while the form looked filled in. The screen holds one snackbar and
+ * provides this to its tabs, so every tool answers in the same place - the same shape and the same words the rebar
+ * tools use, rather than each tab inventing its own.
+ */
+private val LocalQuickToolRefusal = staticCompositionLocalOf<(String) -> Unit> { {} }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun QuickToolsScreen(onNavigateBack: () -> Unit = {}) {
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     val tabTitles = listOf(
         stringResource(R.string.qt_tab_0),
         stringResource(R.string.qt_tab_1),
@@ -56,6 +71,7 @@ fun QuickToolsScreen(onNavigateBack: () -> Unit = {}) {
     var selectedTab by remember { mutableStateOf(0) }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { AppText(stringResource(R.string.home_quick_tools), fontWeight = FontWeight.Bold) },
@@ -67,6 +83,14 @@ fun QuickToolsScreen(onNavigateBack: () -> Unit = {}) {
             )
         }
     ) { padding ->
+        CompositionLocalProvider(LocalQuickToolRefusal provides { label ->
+            scope.launch {
+                snackbarHostState.showSnackbar(
+                    context.getString(R.string.qt_enter_number, label),
+                    duration = SnackbarDuration.Long
+                )
+            }
+        }) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -108,6 +132,7 @@ fun QuickToolsScreen(onNavigateBack: () -> Unit = {}) {
                 9 -> EarthworkVolumeTab()
                 10 -> PlasterPaintTab()
             }
+        }
         }
     }
 }
@@ -153,11 +178,16 @@ private fun RebarWeightTab() {
             QInput(stringResource(R.string.qt_diameter_mm), d, { d = it })
             QInput(stringResource(R.string.qt_length_per_bar_m), len, { len = it })
             QInput(stringResource(R.string.qt_number_of_bars), cnt, { cnt = it }, KeyboardType.Number)
+            val weightFields = listOf(
+                ToolField(stringResource(R.string.qt_diameter_mm), d),
+                ToolField(stringResource(R.string.qt_length_per_bar_m), len),
+                ToolField(stringResource(R.string.qt_number_of_bars), cnt, wholeNumber = true)
+            )
+            val refuse = LocalQuickToolRefusal.current
             AppButton(label = stringResource(R.string.qt_calculate), onClick = {
-                val dd = d.toDoubleOrNull() ?: return@AppButton
-                val ll = len.toDoubleOrNull() ?: return@AppButton
-                val cc = cnt.toIntOrNull() ?: return@AppButton
-                res = QuickToolsEngine.calculateRebarWeight(dd, ll, cc)
+                val bad = firstUnreadableField(weightFields)
+                if (bad != null) { refuse(bad.label); return@AppButton }
+                res = QuickToolsEngine.calculateRebarWeight(d.trim().toDouble(), len.trim().toDouble(), cnt.trim().toInt())
             }, modifier = Modifier.fillMaxWidth())
         }
         res?.let { r ->
@@ -189,11 +219,16 @@ internal fun RebarSubstitutionTab() {
             QInput(stringResource(R.string.qt_original_count), cnt, { cnt = it }, KeyboardType.Number)
             QInput(stringResource(R.string.qt_original_diameter_mm), d1, { d1 = it })
             QInput(stringResource(R.string.qt_new_diameter_mm), d2, { d2 = it })
+            val substitutionFields = listOf(
+                ToolField(stringResource(R.string.qt_original_count), cnt, wholeNumber = true),
+                ToolField(stringResource(R.string.qt_original_diameter_mm), d1),
+                ToolField(stringResource(R.string.qt_new_diameter_mm), d2)
+            )
+            val refuse = LocalQuickToolRefusal.current
             AppButton(label = stringResource(R.string.qt_calculate), onClick = {
-                val c = cnt.toIntOrNull() ?: return@AppButton
-                val a = d1.toDoubleOrNull() ?: return@AppButton
-                val b = d2.toDoubleOrNull() ?: return@AppButton
-                res = QuickToolsEngine.calculateRebarSubstitution(c, a, b)
+                val bad = firstUnreadableField(substitutionFields)
+                if (bad != null) { refuse(bad.label); return@AppButton }
+                res = QuickToolsEngine.calculateRebarSubstitution(cnt.trim().toInt(), d1.trim().toDouble(), d2.trim().toDouble())
             }, modifier = Modifier.fillMaxWidth())
         }
         res?.let { r ->
@@ -237,10 +272,18 @@ private fun DevelopmentLengthTab() {
                 Checkbox(checked = top, onCheckedChange = null)
                 AppText(stringResource(R.string.qt_top_bar))
             }
+            val devFields = listOf(
+                ToolField(stringResource(R.string.qt_diameter_mm), d),
+                ToolField(stringResource(R.string.qt_fc_fcu_mpa), fc),
+                ToolField(stringResource(R.string.qt_fy_mpa), fy)
+            )
+            val refuse = LocalQuickToolRefusal.current
             AppButton(label = stringResource(R.string.qt_calculate), onClick = {
-                val dd = d.toDoubleOrNull() ?: return@AppButton
-                val fcc = fc.toDoubleOrNull() ?: return@AppButton
-                val fyy = fy.toDoubleOrNull() ?: return@AppButton
+                val bad = firstUnreadableField(devFields)
+                if (bad != null) { refuse(bad.label); return@AppButton }
+                val dd = d.trim().toDouble()
+                val fcc = fc.trim().toDouble()
+                val fyy = fy.trim().toDouble()
                 val c = when (code) { "ACI_318" -> QuickToolsEngine.CodeStandard.ACI_318; "SBC_304" -> QuickToolsEngine.CodeStandard.SBC_304; else -> QuickToolsEngine.CodeStandard.ECP_203 }
                 val pos = if (top) QuickToolsEngine.BarPosition.TOP else QuickToolsEngine.BarPosition.BOTTOM
                 res = QuickToolsEngine.calculateDevelopmentAndSplice(c, dd, fcc, fyy, QuickToolsEngine.StressType.TENSION, pos)
@@ -274,10 +317,15 @@ internal fun ConcreteBatchTab() {
             AppText(stringResource(R.string.qt_concrete_volume_batch), fontWeight = FontWeight.Bold)
             QInput(stringResource(R.string.qt_volume_m), vol, { vol = it })
             QInput(stringResource(R.string.qt_cement_bags_per_m), bags, { bags = it })
+            val batchFields = listOf(
+                ToolField(stringResource(R.string.qt_volume_m), vol),
+                ToolField(stringResource(R.string.qt_cement_bags_per_m), bags)
+            )
+            val refuse = LocalQuickToolRefusal.current
             AppButton(label = stringResource(R.string.qt_calculate), onClick = {
-                val v = vol.toDoubleOrNull() ?: return@AppButton
-                val b = bags.toDoubleOrNull() ?: return@AppButton
-                res = QuickToolsEngine.calculateConcreteBatch(v, b)
+                val bad = firstUnreadableField(batchFields)
+                if (bad != null) { refuse(bad.label); return@AppButton }
+                res = QuickToolsEngine.calculateConcreteBatch(vol.trim().toDouble(), bags.trim().toDouble())
             }, modifier = Modifier.fillMaxWidth())
         }
         res?.let { r ->
@@ -308,10 +356,13 @@ internal fun PreDimensioningTab() {
             AppText(stringResource(R.string.qt_structural_pre_dimensioning), fontWeight = FontWeight.Bold)
             QSelect(label = stringResource(R.string.qt_member_type), options = types, selected = type, onSelect = { type = it })
             QInput(stringResource(R.string.qt_span_m), span, { span = it })
+            val preDimFields = listOf(ToolField(stringResource(R.string.qt_span_m), span))
+            val refuse = LocalQuickToolRefusal.current
             AppButton(label = stringResource(R.string.qt_calculate), onClick = {
-                val s = span.toDoubleOrNull() ?: return@AppButton
+                val bad = firstUnreadableField(preDimFields)
+                if (bad != null) { refuse(bad.label); return@AppButton }
                 val t = QuickToolsEngine.StructuralMemberType.valueOf(type)
-                res = QuickToolsEngine.calculatePreDimensioning(t, s)
+                res = QuickToolsEngine.calculatePreDimensioning(t, span.trim().toDouble())
             }, modifier = Modifier.fillMaxWidth())
         }
         res?.let { r ->
@@ -342,11 +393,16 @@ internal fun SlopeTab() {
             QInput(stringResource(R.string.qt_level_1_m), l1, { l1 = it })
             QInput(stringResource(R.string.qt_level_2_m), l2, { l2 = it })
             QInput(stringResource(R.string.qt_horizontal_distance_m), dist, { dist = it })
+            val slopeFields = listOf(
+                ToolField(stringResource(R.string.qt_level_1_m), l1),
+                ToolField(stringResource(R.string.qt_level_2_m), l2),
+                ToolField(stringResource(R.string.qt_horizontal_distance_m), dist)
+            )
+            val refuse = LocalQuickToolRefusal.current
             AppButton(label = stringResource(R.string.qt_calculate), onClick = {
-                val a = l1.toDoubleOrNull() ?: return@AppButton
-                val b = l2.toDoubleOrNull() ?: return@AppButton
-                val d = dist.toDoubleOrNull() ?: return@AppButton
-                res = QuickToolsEngine.calculateSlope(a, b, d)
+                val bad = firstUnreadableField(slopeFields)
+                if (bad != null) { refuse(bad.label); return@AppButton }
+                res = QuickToolsEngine.calculateSlope(l1.trim().toDouble(), l2.trim().toDouble(), dist.trim().toDouble())
             }, modifier = Modifier.fillMaxWidth())
         }
         res?.let { r ->
@@ -376,11 +432,14 @@ internal fun MasonryTab() {
             QInput(stringResource(R.string.qt_wall_area_m), area, { area = it })
             QSelect(label = stringResource(R.string.qt_brick_type), options = QuickToolsEngine.BrickType.values().map { it.name }, selected = brick, onSelect = { brick = it })
             QSelect(label = stringResource(R.string.qt_thickness), options = QuickToolsEngine.WallThickness.values().map { it.name }, selected = thick, onSelect = { thick = it })
+            val masonryFields = listOf(ToolField(stringResource(R.string.qt_wall_area_m), area))
+            val refuse = LocalQuickToolRefusal.current
             AppButton(label = stringResource(R.string.qt_calculate), onClick = {
-                val a = area.toDoubleOrNull() ?: return@AppButton
+                val bad = firstUnreadableField(masonryFields)
+                if (bad != null) { refuse(bad.label); return@AppButton }
                 val b = QuickToolsEngine.BrickType.valueOf(brick)
                 val t = QuickToolsEngine.WallThickness.valueOf(thick)
-                res = QuickToolsEngine.calculateMasonry(a, b, t)
+                res = QuickToolsEngine.calculateMasonry(area.trim().toDouble(), b, t)
             }, modifier = Modifier.fillMaxWidth())
         }
         res?.let { r ->
@@ -407,10 +466,13 @@ internal fun FormworkTab() {
             AppText(stringResource(R.string.qt_formwork_stripping_time), fontWeight = FontWeight.Bold)
             QSelect(label = stringResource(R.string.qt_element_type), options = QuickToolsEngine.FormworkElementType.values().map { it.name }, selected = type, onSelect = { type = it })
             QInput(stringResource(R.string.qt_span_m), span, { span = it })
+            val formworkFields = listOf(ToolField(stringResource(R.string.qt_span_m), span))
+            val refuse = LocalQuickToolRefusal.current
             AppButton(label = stringResource(R.string.qt_calculate), onClick = {
-                val s = span.toDoubleOrNull() ?: return@AppButton
+                val bad = firstUnreadableField(formworkFields)
+                if (bad != null) { refuse(bad.label); return@AppButton }
                 val t = QuickToolsEngine.FormworkElementType.valueOf(type)
-                res = QuickToolsEngine.calculateFormworkStrippingTime(t, s)
+                res = QuickToolsEngine.calculateFormworkStrippingTime(t, span.trim().toDouble())
             }, modifier = Modifier.fillMaxWidth())
         }
         res?.let { r ->
@@ -536,10 +598,14 @@ private fun UnitConverterTab() {
                 OutlinedTextField(value = toUnit, onValueChange = {}, readOnly = true, label = { AppText(stringResource(R.string.qt_to)) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
                 DropdownSelector(options = unitsForType, selected = toUnit, onSelect = { toUnit = it })
             }
+            val converterFields = listOf(ToolField(stringResource(R.string.qt_value), value))
+            val refuseConverter = LocalQuickToolRefusal.current
             AppButton(
                 label = stringResource(R.string.qt_convert),
                 onClick = {
-                    val v = value.toDoubleOrNull() ?: return@AppButton
+                    val bad = firstUnreadableField(converterFields)
+                    if (bad != null) { refuseConverter(bad.label); return@AppButton }
+                    val v = value.trim().toDouble()
                     val type = QuickToolsEngine.QuantityType.values().firstOrNull { it.label == qtyType } ?: return@AppButton
                     result = try { QuickToolsEngine.convertUnit(type, v, fromUnit, toUnit) } catch (_: Exception) { null }
                 },
@@ -581,12 +647,17 @@ internal fun EarthworkVolumeTab() {
             QInput(stringResource(R.string.qt_end_area_2_m), a2, { a2 = it })
             QInput(stringResource(R.string.qt_distance_between_sections_m), dist, { dist = it })
             QInput(stringResource(R.string.qt_mid_section_area_m_optional), am, { am = it })
+            val earthworkFields = listOf(
+                ToolField(stringResource(R.string.qt_end_area_1_m), a1),
+                ToolField(stringResource(R.string.qt_end_area_2_m), a2),
+                ToolField(stringResource(R.string.qt_distance_between_sections_m), dist)
+            )
+            val refuse = LocalQuickToolRefusal.current
             AppButton(label = stringResource(R.string.qt_calculate), onClick = {
-                val x1 = a1.toDoubleOrNull() ?: return@AppButton
-                val x2 = a2.toDoubleOrNull() ?: return@AppButton
-                val d = dist.toDoubleOrNull() ?: return@AppButton
-                val mid = am.toDoubleOrNull() ?: -1.0
-                res = QuickToolsEngine.calculateEarthworkVolume(x1, x2, d, mid)
+                val bad = firstUnreadableField(earthworkFields)
+                if (bad != null) { refuse(bad.label); return@AppButton }
+                val mid = am.trim().toDoubleOrNull() ?: -1.0
+                res = QuickToolsEngine.calculateEarthworkVolume(a1.trim().toDouble(), a2.trim().toDouble(), dist.trim().toDouble(), mid)
             }, modifier = Modifier.fillMaxWidth())
         }
         res?.let { r ->
@@ -620,13 +691,19 @@ internal fun PlasterPaintTab() {
             QInput(stringResource(R.string.qt_plaster_thickness_cm), thick, { thick = it })
             QInput(stringResource(R.string.qt_paint_coats), coats, { coats = it }, KeyboardType.Number)
             QInput(stringResource(R.string.qt_paint_coverage_m_l_per_coat), coverage, { coverage = it })
+            val plasterFields = listOf(
+                ToolField(stringResource(R.string.qt_gross_wall_area_m), gross),
+                ToolField(stringResource(R.string.qt_plaster_thickness_cm), thick),
+                ToolField(stringResource(R.string.qt_paint_coats), coats, wholeNumber = true),
+                ToolField(stringResource(R.string.qt_paint_coverage_m_l_per_coat), coverage)
+            )
+            val refuse = LocalQuickToolRefusal.current
             AppButton(label = stringResource(R.string.qt_calculate), onClick = {
-                val g = gross.toDoubleOrNull() ?: return@AppButton
-                val o = openings.toDoubleOrNull() ?: 0.0
-                val t = thick.toDoubleOrNull() ?: return@AppButton
-                val c = coats.toIntOrNull() ?: return@AppButton
-                val cov = coverage.toDoubleOrNull() ?: return@AppButton
-                res = QuickToolsEngine.calculatePlasterAndPaint(g, o, t, c, cov)
+                val bad = firstUnreadableField(plasterFields)
+                if (bad != null) { refuse(bad.label); return@AppButton }
+                val o = openings.trim().toDoubleOrNull() ?: 0.0
+                res = QuickToolsEngine.calculatePlasterAndPaint(
+                    gross.trim().toDouble(), o, thick.trim().toDouble(), coats.trim().toInt(), coverage.trim().toDouble())
             }, modifier = Modifier.fillMaxWidth())
         }
         res?.let { r ->

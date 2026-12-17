@@ -3361,6 +3361,7 @@
     <string name="qt_diameter_mm">القطر (مم)</string>
     <string name="qt_length_per_bar_m">طول السيخ (م)</string>
     <string name="qt_number_of_bars">عدد الأسياخ</string>
+    <string name="qt_enter_number">أدخل رقمًا صحيحًا في: %1$s</string>
     <string name="qt_calculate">احسب</string>
     <string name="qt_results">النتائج</string>
     <string name="qt_weight_kg_m">الوزن (كجم/م)</string>

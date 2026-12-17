@@ -213,9 +213,9 @@ private fun WeightCalculatorTab(viewModel: RebarToolViewModel) {
                 // The tap answers: the field that is not a number is named in the snackbar this page already shows
                 // its calculation errors in, instead of the handler returning and leaving the button looking broken.
                 val weightFields = listOf(
-                    RebarInput(stringResource(R.string.rebar_dia_label), diameter),
-                    RebarInput(stringResource(R.string.rebar_bar_len_label), length),
-                    RebarInput(stringResource(R.string.rebar_qty_label), quantity, wholeNumber = true)
+                    ToolField(stringResource(R.string.rebar_dia_label), diameter),
+                    ToolField(stringResource(R.string.rebar_bar_len_label), length),
+                    ToolField(stringResource(R.string.rebar_qty_label), quantity, wholeNumber = true)
                 )
                 AppButton(
                     label = stringResource(R.string.rebar_calc_button),
@@ -344,10 +344,10 @@ private fun DevelopmentLengthTab(viewModel: RebarToolViewModel) {
                 }
 
                 val devFields = listOf(
-                    RebarInput(stringResource(R.string.rebar_dia_label), diameter),
-                    RebarInput(stringResource(R.string.rebar_fy_label), fy),
-                    RebarInput(stringResource(R.string.rebar_fcu_label), fcu),
-                    RebarInput(stringResource(R.string.rebar_excess_ratio), excessRatio)
+                    ToolField(stringResource(R.string.rebar_dia_label), diameter),
+                    ToolField(stringResource(R.string.rebar_fy_label), fy),
+                    ToolField(stringResource(R.string.rebar_fcu_label), fcu),
+                    ToolField(stringResource(R.string.rebar_excess_ratio), excessRatio)
                 )
                 AppButton(
                     label = stringResource(R.string.rebar_calc_button),
@@ -482,9 +482,9 @@ private fun LapSpliceTab(viewModel: RebarToolViewModel) {
                 }
 
                 val lapFields = listOf(
-                    RebarInput(stringResource(R.string.rebar_dia_label), diameter),
-                    RebarInput(stringResource(R.string.rebar_fy_label), fy),
-                    RebarInput(stringResource(R.string.rebar_fcu_label), fcu)
+                    ToolField(stringResource(R.string.rebar_dia_label), diameter),
+                    ToolField(stringResource(R.string.rebar_fy_label), fy),
+                    ToolField(stringResource(R.string.rebar_fcu_label), fcu)
                 )
                 AppButton(
                     label = stringResource(R.string.rebar_calc_button),
@@ -622,17 +622,17 @@ private fun RebarScheduleTab(viewModel: RebarToolViewModel) {
                         InputField(stringResource(R.string.cover_label), cover, { cover = it })
 
                         val beamScheduleFields = listOf(
-                            RebarInput(stringResource(R.string.beam_width_hint), beamW),
-                            RebarInput(stringResource(R.string.beam_height_hint), beamD),
-                            RebarInput(stringResource(R.string.beam_length_hint), beamL),
-                            RebarInput("No. of Spans", spans, wholeNumber = true),
-                            RebarInput("Top Ø (mm)", topDia, wholeNumber = true),
-                            RebarInput("Top Count", topCnt, wholeNumber = true),
-                            RebarInput("Bot Ø (mm)", beamBotDia, wholeNumber = true),
-                            RebarInput("Bot Count", beamBotCnt, wholeNumber = true),
-                            RebarInput("Stirrup Ø (mm)", stirDia, wholeNumber = true),
-                            RebarInput("Stirrup Sp. (mm)", stirSp),
-                            RebarInput(stringResource(R.string.cover_label), cover)
+                            ToolField(stringResource(R.string.beam_width_hint), beamW),
+                            ToolField(stringResource(R.string.beam_height_hint), beamD),
+                            ToolField(stringResource(R.string.beam_length_hint), beamL),
+                            ToolField("No. of Spans", spans, wholeNumber = true),
+                            ToolField("Top Ø (mm)", topDia, wholeNumber = true),
+                            ToolField("Top Count", topCnt, wholeNumber = true),
+                            ToolField("Bot Ø (mm)", beamBotDia, wholeNumber = true),
+                            ToolField("Bot Count", beamBotCnt, wholeNumber = true),
+                            ToolField("Stirrup Ø (mm)", stirDia, wholeNumber = true),
+                            ToolField("Stirrup Sp. (mm)", stirSp),
+                            ToolField(stringResource(R.string.cover_label), cover)
                         )
                         AppButton(
                             label = stringResource(R.string.rebar_gen_schedule),
@@ -677,16 +677,16 @@ private fun RebarScheduleTab(viewModel: RebarToolViewModel) {
                         InputField(stringResource(R.string.cover_label), cover, { cover = it })
 
                         val slabScheduleFields = listOf(
-                            RebarInput(stringResource(R.string.span_x_label), slabL),
-                            RebarInput(stringResource(R.string.width_label), slabW),
-                            RebarInput(stringResource(R.string.thickness_label), slabT),
-                            RebarInput("Bot Short Ø", bsDia, wholeNumber = true),
-                            RebarInput("Bot Short Sp.", bsSp),
-                            RebarInput("Bot Long Ø", blDia, wholeNumber = true),
-                            RebarInput("Bot Long Sp.", blSp),
-                            RebarInput("Top Short Ø", tsDia, wholeNumber = true),
-                            RebarInput("Top Short Sp.", tsSp),
-                            RebarInput(stringResource(R.string.cover_label), cover)
+                            ToolField(stringResource(R.string.span_x_label), slabL),
+                            ToolField(stringResource(R.string.width_label), slabW),
+                            ToolField(stringResource(R.string.thickness_label), slabT),
+                            ToolField("Bot Short Ø", bsDia, wholeNumber = true),
+                            ToolField("Bot Short Sp.", bsSp),
+                            ToolField("Bot Long Ø", blDia, wholeNumber = true),
+                            ToolField("Bot Long Sp.", blSp),
+                            ToolField("Top Short Ø", tsDia, wholeNumber = true),
+                            ToolField("Top Short Sp.", tsSp),
+                            ToolField(stringResource(R.string.cover_label), cover)
                         )
                         AppButton(
                             label = stringResource(R.string.rebar_gen_schedule),
@@ -726,14 +726,14 @@ private fun RebarScheduleTab(viewModel: RebarToolViewModel) {
                         InputField(stringResource(R.string.cover_label), cover, { cover = it })
 
                         val columnScheduleFields = listOf(
-                            RebarInput(stringResource(R.string.column_width_hint), colW),
-                            RebarInput(stringResource(R.string.column_height_hint), colD),
-                            RebarInput(stringResource(R.string.height_m), colH),
-                            RebarInput("Main Ø (mm)", mainDia, wholeNumber = true),
-                            RebarInput("Main Count", mainCnt, wholeNumber = true),
-                            RebarInput("Tie Ø (mm)", tieDia, wholeNumber = true),
-                            RebarInput("Tie Sp. (mm)", tieSp),
-                            RebarInput(stringResource(R.string.cover_label), cover)
+                            ToolField(stringResource(R.string.column_width_hint), colW),
+                            ToolField(stringResource(R.string.column_height_hint), colD),
+                            ToolField(stringResource(R.string.height_m), colH),
+                            ToolField("Main Ø (mm)", mainDia, wholeNumber = true),
+                            ToolField("Main Count", mainCnt, wholeNumber = true),
+                            ToolField("Tie Ø (mm)", tieDia, wholeNumber = true),
+                            ToolField("Tie Sp. (mm)", tieSp),
+                            ToolField(stringResource(R.string.cover_label), cover)
                         )
                         AppButton(
                             label = stringResource(R.string.rebar_gen_schedule),
