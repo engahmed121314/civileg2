@@ -222,6 +222,33 @@ jobs:
       # for the PDF: the step that ran the checker mapped only 1 to a red page, so 2 read as clean. For a
       # page whose sheet is not the tracked claim an overlap is reported without reddening the run, but
       # "could not read" is never tolerated on any page.
+      # A page's own declaration of what it owes, compared with its contract line. The case reads its obligations
+      # from its spec and writes them to owes.txt; the contract line is the same list in the file a person edits. Two
+      # copies of one list is how a page gets excused a file it never owed, or asked for one it cannot produce: the
+      # disagreement fails here, loudly, instead of being settled by whichever copy a step happened to read.
+      - name: Check the page declares what its contract line owes
+        if: always()
+        run: |
+          set -uo pipefail
+          OUT="app/build/page-artifacts/${{ matrix.page }}"
+          LINE=$(awk -v p="${{ matrix.page }}" '$1==p {print; exit}' tools/ci/page-artifact-contract.txt)
+          if [ -z "$LINE" ]; then
+            echo "::error::page ${{ matrix.page }} has no line in tools/ci/page-artifact-contract.txt"
+            exit 1
+          fi
+          DECL=$(sed -n 's/^owes=//p' "$OUT/owes.txt" 2>/dev/null | head -1)
+          if [ -z "$DECL" ]; then
+            echo "::error::page ${{ matrix.page }} wrote no owes.txt: its case did not declare what the page owes"
+            exit 1
+          fi
+          CONTRACT=$(echo "$LINE" | cut -d' ' -f2- | tr -s ' ' | sed 's/^ *//; s/ *$//')
+          DECL=$(echo "$DECL" | tr -s ' ' | sed 's/^ *//; s/ *$//')
+          if [ "$DECL" != "$CONTRACT" ]; then
+            echo "::error::page ${{ matrix.page }} declares '$DECL' but its contract line owes '$CONTRACT': one of the two is wrong"
+            exit 1
+          fi
+          echo "page ${{ matrix.page }} declares exactly what its contract line owes: $DECL"
+
       - name: Check the sheet answers
         if: always()
         run: |

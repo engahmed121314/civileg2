@@ -1863,6 +1863,18 @@ class PageArtifactTest {
      * column rows on the strip and raft pages, addressed by label and index. [changeTag] or
      * [changeLabel] names the single input this case changes for the before/after pair.
      */
+    companion object {
+        /**
+         * Every artifact a finished page owes, which is the default because most pages are drawings. A page that
+         * owes less says so in its own spec; nothing here is a list of pages.
+         */
+        private val ALL_ARTIFACTS = listOf(
+            "01-page.png", "01-page.txt", "02-report.pdf", "02-report.txt",
+            "03-drawing.dxf", "03-drawing.txt",
+            "04-before-input-change.txt", "05-after-input-change.txt"
+        )
+    }
+
     private class PageSpec(
         val open: String,
         val design: String? = null,
@@ -1911,6 +1923,17 @@ class PageArtifactTest {
          * content description nor a label the case can name.
          */
         val dxfTag: String? = null,
+        /**
+         * The artifact files this page's contract line owes, named exactly as tools/ci/page-artifact-contract.txt
+         * names them.
+         *
+         * The case reads its obligations from the page's own declaration instead of from a list of exceptions. A
+         * page that draws nothing owes no DXF and says so once, here; the case then does not ask it for one and
+         * does not record a failure about a file the page never owed. The declaration is written to owes.txt so the
+         * workflow can compare it with the contract line: a page whose spec and whose line disagree fails loudly
+         * rather than being excused by whichever of the two was read.
+         */
+        val owes: List<String> = ALL_ARTIFACTS,
         /**
          * What the drawing frame is captured around, by string resource NAME. Null anchors it on the DXF
          * control, which sits on the drawing card of the interactive pages.
@@ -2166,12 +2189,22 @@ class PageArtifactTest {
             calloutsNoneWhy = "a steel section check has no bars: its report carries capacities, not reinforcement")
         // The two rows that closed on the ViewModel's own flag: their reports assert no verdict, and the question that
         // remained was whether the rendered screen still paints a green one somewhere else. The capture is the check.
-        "wind_load" -> PageSpec(open = "home_wind_load", design = "wind_calc_button")
-        "wind_load" -> PageSpec(open = "home_wind_load", design = "wind_calc_button",
-            calloutsNoneWhy = "the wind load page reports pressures and coefficients and designs no reinforcement")
-        "concrete_mix" -> PageSpec(open = "home_concrete_mix", design = "mix_calc_button")
-        "concrete_mix" -> PageSpec(open = "home_concrete_mix", design = "mix_calc_button",
-            calloutsNoneWhy = "a concrete mix design carries no reinforcement, so its report has no bar to call out")
+        // One line per page: a second `when` branch for the same id is dead code that reads as live, and it is how
+        // the hub fix for these two pages sat in a branch nothing ran. The declaration below is the live one.
+        "wind_load" -> PageSpec(
+            open = "home_wind_load", design = "wind_calc_button",
+            // This page reports pressures and coefficients and draws no sheet, so its line owes no DXF and no report.
+            owes = listOf("01-page.png", "01-page.txt", "04-before-input-change.txt", "05-after-input-change.txt"),
+            changeLabel = "Basic Speed", changeFrom = "45", changeTo = "55",
+            calloutsNoneWhy = "the wind load page reports pressures and coefficients and designs no reinforcement"
+        )
+        "concrete_mix" -> PageSpec(
+            open = "home_concrete_mix", design = "mix_calc_button",
+            // A mix design carries no geometry, so it owes no drawing; it owes the page and the before/after pair.
+            owes = listOf("01-page.png", "01-page.txt", "04-before-input-change.txt", "05-after-input-change.txt"),
+            changeLabel = "Fine Modulus", changeFrom = "2.70", changeTo = "3.00",
+            calloutsNoneWhy = "a concrete mix design carries no reinforcement, so its report has no bar to call out"
+        )
         else -> throw AssertionError(
             "no artifact case is wired for page '" + id + "': add it to specFor() in PageArtifactTest " +
                 "and to the matrix in .github/workflows/page-artifacts.yml"
@@ -2222,6 +2255,8 @@ class PageArtifactTest {
         } else {
             k.failures += "DESIGN: no design control is declared for this page, so the case could not ask it to design"
         }
+        // The page's own declaration of what it owes, for the workflow to compare with its contract line.
+        k.write("owes.txt", "owes=" + s.owes.joinToString(" ") + "\n")
         k.dump("01-page")
         k.shot("01-page")
         requireStrings(k, id, s.requiredStrings, s.requiredReportStrings)
@@ -2252,6 +2287,13 @@ class PageArtifactTest {
         // pages label the button with a literal instead of a resource. Reading the table here is what keeps this
         // case and the sweep from disagreeing about where a page's report button is.
         k.step("pdf") {
+            if (!s.owesFile("02-report")) {
+                k.write("02-report-not-owed.txt",
+                    "# " + id + " owes no 02-report.pdf by its own declaration, so this case did not ask it for one.\n" +
+                        "owes=" + s.owes.joinToString(" ") + "\n"
+                )
+                return@step
+            }
             // Steel's eight report buttons live on four tabs and the page opens on the Warehouse tab, so the control
             // the case means is not composed until the case opens the tab that holds it. Asking for it without this is
             // how steel's report step has been failing with "no node on the page matches this control".
@@ -2268,6 +2310,15 @@ class PageArtifactTest {
         }
 
         k.step("dxf") {
+            // A page that draws nothing owes no DXF, and saying so in its spec is the whole declaration: without this
+            // the case asked every page for a drawing and failed the ones that have none for a file they never owed.
+            if (!s.owesFile("03-drawing")) {
+                k.write("03-drawing-not-owed.txt",
+                    "# " + id + " owes no 03-drawing.dxf by its own declaration: it draws no sheet.\n" +
+                        "owes=" + s.owes.joinToString(" ") + "\n"
+                )
+                return@step
+            }
             if (dxfButtonMissing(k, "03-drawing", dxfButton)) return@step
             val dxf = exportDxf(k, "03-drawing", dxfButton)
             if (dxf == null) {
@@ -2290,6 +2341,13 @@ class PageArtifactTest {
             val tag = s.changeTag
             val label = s.changeLabel
             val pick = s.pickLabel
+            if (!s.owesFile("04-before-input-change")) {
+                k.write("04-input-change-not-owed.txt",
+                    "# " + id + " owes no before/after pair by its own declaration.\n" +
+                        "owes=" + s.owes.joinToString(" ") + "\n"
+                )
+                return@step
+            }
             if (design == null || (tag == null && label == null && pick == null)) {
                 k.failures += "INPUT CHANGE: no driven input is declared for this page yet, so the " +
                     "before/after pair was not run. The page's own 01-page dump is what that recipe is " +
@@ -2323,6 +2381,9 @@ class PageArtifactTest {
             }
         }
     }
+
+    /** Whether this page's own declaration owes the artifact whose name starts with [prefix]. */
+    private fun PageSpec.owesFile(prefix: String): Boolean = owes.any { it.startsWith(prefix) }
 
     /** The page's design control, whether it is a string resource or a literal label. */
     private fun designMatcher(k: SampleKit, s: PageSpec): SemanticsMatcher? {
