@@ -57,4 +57,13 @@ class ECPPileShaftCoverTest {
             atTwoEighty.requiredLongitudinalArea > atSeventyFive.requiredLongitudinalArea
         )
     }
+
+    @Test
+    fun `the design reports the shaft cover it used`() {
+        val result = ECPPileFoundation().designPile(input(50.0))
+        assertTrue(
+            "a checker has to be able to see which cover produced the lever arm; the notes are ${result.codeNotes}",
+            result.codeNotes.any { it.contains("50 mm") && it.contains("shaft cover") }
+        )
+    }
 }

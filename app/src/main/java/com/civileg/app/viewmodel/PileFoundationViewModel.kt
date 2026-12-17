@@ -86,6 +86,7 @@ class PileFoundationViewModel @Inject constructor(
         eccentricityY: Double,
         scourDepth: Double,
         capConcreteCover: Double,
+        shaftCover: Double,   // mm, the cover to the shaft reinforcement: a different quantity from the cap's cover
         columnWidth: Double,
         columnLength: Double,
         code: DesignCode = DesignCode.ECP,
@@ -139,6 +140,7 @@ class PileFoundationViewModel @Inject constructor(
                     eccentricityY = eccentricityY,
                     scourDepth = scourDepth,
                     capConcreteCover = capConcreteCover,
+                    cover = shaftCover,
                     columnWidth = columnWidth,
                     columnLength = columnLength,
                     loadCase = loadCase,

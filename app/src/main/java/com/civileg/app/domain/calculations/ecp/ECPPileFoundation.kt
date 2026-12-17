@@ -190,6 +190,12 @@ class ECPPileFoundation : PileFoundationDesign {
                 pileLayout.piles[govPile].x / 1000.0, pileLayout.piles[govPile].y / 1000.0, govPileLoad, loadPerPile
             )
         )
+        // The cover the shaft design used is printed with the result: the page collects it, and a checker has to be able
+        // to see which cover produced the lever arm. No ECP 203-2025 pile-shaft cover clause has been located, so the
+        // entered value governs and the note says so.
+        codeNotes.add(
+            "Pile-shaft cover %.0f mm as entered on the pile page: the effective depth and the cover to the bar centre both use it, and no ECP 203-2025 pile-shaft cover clause has been located, so the entered value governs".format(input.cover)
+        )
         // The 0.5% floor is an app value (no ECP 203-2025 clause; the design-reference value is not
         // in the scan): when it governs, the page says so instead of reading like a code minimum.
         if (pileReinforcement.minRatioApplied) codeNotes.add(

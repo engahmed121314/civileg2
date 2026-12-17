@@ -140,6 +140,9 @@ fun PileFoundationScreen(
 
     // ── Pile cap / column ──
     var capCover by remember { mutableStateOf("75") }
+    // The shaft cover is its own quantity: a cap is cast against blinding and a shaft against soil, so the two covers
+    // differ in the field and one field cannot stand for both. It feeds PileInput.cover, which the shaft design reads.
+    var shaftCover by remember { mutableStateOf("75") }
     var columnWidth by remember { mutableStateOf("400") }
     var columnLength by remember { mutableStateOf("400") }
 
@@ -529,6 +532,7 @@ fun PileFoundationScreen(
                             }
                             Spacer(Modifier.height(8.dp))
                             PileInputField(capCover, stringResource(R.string.pile_conc_cover), { capCover = it }, Modifier.fillMaxWidth())
+                            PileInputField(shaftCover, stringResource(R.string.pile_shaft_cover), { shaftCover = it }, Modifier.fillMaxWidth())
                         }
                     }
                 }
@@ -658,6 +662,7 @@ fun PileFoundationScreen(
                             eccentricityY = eccentricityY.toDoubleOrNull() ?: 0.0,
                             scourDepth = scourDepth.toDoubleOrNull() ?: 0.0,
                             capConcreteCover = capCover.toDoubleOrNull() ?: 75.0,
+                            shaftCover = shaftCover.toDoubleOrNull() ?: 75.0,
                             columnWidth = columnWidth.toDoubleOrNull() ?: 400.0,
                             columnLength = columnLength.toDoubleOrNull() ?: 400.0,
                             code = selectedCode,

@@ -798,7 +798,7 @@ class ACIPileFoundation : PileFoundationDesign {
         moment: Double
     ): PileReinforcementResult {
         val D = input.pileDiameter
-        val cover = input.capConcreteCover
+        val cover = input.cover  // mm: the shaft cover the pile page enters, not the cap's cover
         val tieDia = 10.0
         val Ag = PI * (D / 2.0).pow(2)
 

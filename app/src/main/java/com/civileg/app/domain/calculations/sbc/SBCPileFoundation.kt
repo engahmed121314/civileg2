@@ -825,7 +825,7 @@ class SBCPileFoundation : PileFoundationDesign {
         InputGuard.nonNegative("moment", moment)
 
         val D = input.pileDiameter       // mm
-        val cover = input.capConcreteCover  // mm (rebar cover in pile)
+        val cover = input.cover  // mm: the shaft cover the pile page enters, not the cap's cover
         val tieDia = 10.0                // mm
         val d = D - cover - tieDia       // effective depth mm
         val Ag = PI * (D / 2.0).pow(2)   // gross area mm²
