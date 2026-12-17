@@ -87,6 +87,7 @@ import com.civileg.app.domain.entities.AdvancedBeamResult
 import com.civileg.app.domain.entities.BeamSectionType
 import com.civileg.app.domain.entities.BeamType
 import com.civileg.app.domain.entities.AdvancedColumnResult
+import com.civileg.app.domain.entities.ColumnBracing
 import com.civileg.app.domain.entities.ColumnEndConditions
 import com.civileg.app.domain.entities.ColumnType
 import com.civileg.app.domain.calculations.ColumnPlacement
@@ -186,6 +187,10 @@ private class AdvancedFormState {
     var colMx by mutableStateOf("50")
     var colMy by mutableStateOf("0")
     var colLength by mutableStateOf("3.0")
+    // ECP 203-2025 6-4-6-3: a slender column in an unbraced building takes its second-order moment from the storey,
+    // which this page cannot form. The choice is asked rather than assumed, and an unbraced answer gets a refusal
+    // that names the missing quantity instead of the braced method's number.
+    var colBraced by mutableStateOf(true)
 
     // Advanced slab (ECP/SBC/ACI)
     // Seeded from the user's Default Design Code, like the beam and column pickers above.
@@ -348,7 +353,7 @@ private fun AdvancedFormState.beamSignature() = inputSignature(
 
 private fun AdvancedFormState.columnSignature() = inputSignature(
     colCode, colCombo, colTop, colBottom, colSlab, colHasCap, colPosition, colEdgeOffset,
-    colWidth, colDepth, colFcu, colFy, colAxial, colMx, colMy, colLength
+    colWidth, colDepth, colFcu, colFy, colAxial, colMx, colMy, colLength, colBraced
 )
 
 private fun AdvancedFormState.slabSignature(): String {
@@ -541,7 +546,8 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
             when (form.colCode) {
                 DesignCode.ECP -> ECPAdvancedColumn().designAdvancedColumn(
                     section, fcu, fy, axial, mx, my, length, ends,
-                    form.colSlab, form.colHasCap, null, form.colCombo, placement
+                    form.colSlab, form.colHasCap, null, form.colCombo, placement,
+                    bracing = if (form.colBraced) ColumnBracing.Braced else ColumnBracing.Unbraced
                 )
                 DesignCode.SBC -> SBCAdvancedColumn().designAdvancedColumn(
                     section, fcu, fy, axial, mx, my, length, ends,
@@ -1101,6 +1107,14 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
             selected = form.colTop,
             label = { it.displayName },
             onSelected = { form.colTop = it }
+        )
+        Spacer(Modifier.height(4.dp))
+        AppText(AdvancedLocale.loc("\u2066Bracing / \u2067التقييد الجانبي\u2069\u2069"), style = MaterialTheme.typography.bodySmall)
+        CodeChips(
+            options = listOf(true, false),
+            selected = form.colBraced,
+            label = { if (it) AdvancedLocale.loc("Braced") else AdvancedLocale.loc("Unbraced") },
+            onSelected = { form.colBraced = it }
         )
         Spacer(Modifier.height(4.dp))
         AppText(AdvancedLocale.loc("\u2066Bottom end / \u2067طرف أسفل\u2069\u2069"), style = MaterialTheme.typography.bodySmall)

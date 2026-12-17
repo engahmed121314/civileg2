@@ -171,6 +171,25 @@ object EcpColumnRules {
     fun shortLimitLambdaI(braced: Boolean): Double = if (braced) 50.0 else 35.0
 
     /**
+     * The refusal a slender ECP column gets in an unbraced building, in both languages the page is printed in.
+     *
+     * ECP 203-2025 6-4-6-3 takes the second-order moment of a sway column from the storey: Madd = P x delta_av
+     * (Eq [6-40]) with delta_av = the sum of the storey columns' delta over the number of columns (Eq [6-41]). That is
+     * a storey quantity, and a page that designs one column cannot form it. The braced method of 6-4-5-2 is a
+     * different rule and running it here would print a design moment the code does not ask for.
+     *
+     * A refusal that explains itself is the point: it names the clause, the quantity that is missing and where the
+     * reader can supply it, so the page reads as "this cannot be computed here" rather than "no".
+     */
+    fun swaySecondOrderRefusal(): String =
+        "ECP 203-2025 6-4-6-3: a slender column in an unbraced building takes its second-order moment from the sway " +
+            "method, Madd = P x delta_av (Eq [6-40]) with delta_av = the sum of the storey columns' delta over the " +
+            "number of columns (Eq [6-41]) - a storey quantity, not a member one. This page designs one column and " +
+            "cannot form the storey sway, so no second-order moment is reported and the design moment used here is " +
+            "first order only. Design the column on the frames page, which holds the storey. " +
+            "\u0627\u0644\u0628\u0646\u062f 6-4-6-3: \u0627\u0644\u0639\u0645\u0648\u062f \u0627\u0644\u0646\u062d\u064a\u0641 \u0641\u064a \u0645\u0628\u0646\u0649 \u063a\u064a\u0631 \u0645\u0642\u064a\u062f \u062c\u0627\u0646\u0628\u064a\u0627\u064b \u064a\u0623\u062e\u0630 \u0639\u0632\u0645\u0647 \u0645\u0646 \u0627\u0644\u0631\u062a\u0628\u0629 \u0627\u0644\u062b\u0627\u0646\u064a\u0629 \u0628\u0637\u0631\u064a\u0642\u0629 \u0627\u0644\u0627\u0646\u062d\u0631\u0627\u0641\u060c \u062d\u064a\u062b Madd = P \u00d7 \u03b4av (\u0627\u0644\u0645\u0639\u0627\u062f\u0644\u0629 6-40) \u0648\u03b4av = \u0645\u062c\u0645\u0648\u0639 \u0627\u0646\u062d\u0631\u0627\u0641\u0627\u062a \u0623\u0639\u0645\u062f\u0629 \u0627\u0644\u062f\u0648\u0631 \u0645\u0642\u0633\u0648\u0645\u0627\u064b \u0639\u0644\u0649 \u0639\u062f\u062f\u0647\u0627 (\u0627\u0644\u0645\u0639\u0627\u062f\u0644\u0629 6-41)\u060c \u0648\u0647\u064a \u0643\u0645\u064a\u0629 \u062a\u062e\u0635 \u0627\u0644\u062f\u0648\u0631 \u0648\u0644\u064a\u0633 \u0627\u0644\u0639\u0646\u0635\u0631. \u0647\u0630\u0647 \u0627\u0644\u0635\u0641\u062d\u0629 \u062a\u0635\u0645\u0645 \u0639\u0645\u0648\u062f\u0627\u064b \u0648\u0627\u062d\u062f\u0627\u064b \u0648\u0644\u0627 \u062a\u0633\u062a\u0637\u064a\u0639 \u062a\u0643\u0648\u064a\u0646 \u0627\u0646\u062d\u0631\u0627\u0641 \u0627\u0644\u062f\u0648\u0631\u060c \u0644\u0630\u0644\u0643 \u0644\u0627 \u064a\u064f\u0639\u0631\u0636 \u0639\u0632\u0645 \u0645\u0646 \u0627\u0644\u0631\u062a\u0628\u0629 \u0627\u0644\u062b\u0627\u0646\u064a\u0629 \u0648\u0639\u0632\u0645 \u0627\u0644\u062a\u0635\u0645\u064a\u0645 \u0627\u0644\u0645\u0633\u062a\u062e\u062f\u0645 \u0647\u0646\u0627 \u0645\u0646 \u0627\u0644\u0631\u062a\u0628\u0629 \u0627\u0644\u0623\u0648\u0644\u0649 \u0641\u0642\u0637. \u0635\u0645\u0645 \u0627\u0644\u0639\u0645\u0648\u062f \u0645\u0646 \u0635\u0641\u062d\u0629 \u0627\u0644\u0625\u0637\u0627\u0631\u0627\u062a \u0627\u0644\u062a\u064a \u062a\u062d\u062a\u0648\u064a \u0627\u0644\u062f\u0648\u0631."
+
+    /**
      * The same position rule in the vocabulary the punching check already uses, so a page that collected the column's
      * position for punching does not collect it again for the steel ceiling. One fact, one name:
      * [ColumnPosition.INTERIOR] is the middle column of the table, [ColumnPosition.EDGE] the edge column and

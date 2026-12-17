@@ -71,7 +71,13 @@ class ECPAdvancedColumn : ColumnDesign {
         hasCap: Boolean,
         inventory: RebarInventory?,
         loadCombination: LoadCombination,
-        columnPlacement: ColumnPlacement
+        columnPlacement: ColumnPlacement,
+        /**
+         * Braced or unbraced, from the page. Default Braced keeps every existing caller on the method it already runs;
+         * a caller that says Unbraced, or says nothing at all once the page offers the choice, gets the refusal below
+         * rather than a braced-method number labelled as a sway one.
+         */
+        bracing: ColumnBracing? = ColumnBracing.Braced
     ): AdvancedColumnResult {
         // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.positive("fcu", fcu)
@@ -149,7 +155,14 @@ class ECPAdvancedColumn : ColumnDesign {
             is ColumnType.Circular -> columnType.diameter
             else -> sqrt(Ag)
         }
-        val (designMomentX, designMomentY) = if (isSlender) {
+        // ECP 203-2025 6-4-6-3: a slender column in an UNBRACED building takes its second-order moment from the sway
+        // method, Madd = P delta_av of Eq [6-40] with delta_av = sum(delta)/n of Eq [6-41] - a storey average over the
+        // storey's columns. This page designs one column and has no storey, so it cannot form that number, and the
+        // member magnification below (6-37/6-36/6-38) is the braced method of 6-4-5-2. Running it on a sway column
+        // would print a design moment the code does not ask for, in either direction, and call it safe. So the sway
+        // case is refused with the missing quantity named, and the design moment stays first order.
+        val swayRefused = isSlender && bracing != ColumnBracing.Braced
+        val (designMomentX, designMomentY) = if (isSlender && !swayRefused) {
             val axisX = additionalMomentMethod(axialLoad, momentX, momentX, sectionDepth, effectiveLength)
             val axisY = additionalMomentMethod(axialLoad, momentY, momentY, sectionWidth, effectiveLength)
             codeNotes.add(String.format(
@@ -184,6 +197,11 @@ class ECPAdvancedColumn : ColumnDesign {
             )
             axisX.designMoment to axisY.designMoment
         } else {
+            if (swayRefused) {
+                val refusal = EcpColumnRules.swaySecondOrderRefusal()
+                warnings.add(refusal)
+                codeNotes.add(refusal)
+            }
             momentX to momentY
         }
         
