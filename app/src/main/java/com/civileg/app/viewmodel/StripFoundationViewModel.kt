@@ -154,6 +154,9 @@ class StripFoundationViewModel @Inject constructor() : ViewModel() {
                     subtitle = "Code: $codeName", designType = "Strip Footing",
                     inputs = inputs, results = results, safetyChecks = checks, isSafe = res.isSafe,
                     drawingBitmap = drawingBitmap,
+                    // The same sheet the page's DXF button writes, from the same builder; null when the builder refuses
+                    // a member it will not draw, and ExportManager's log line then records that the DXF was not written.
+                    drawing = buildDxfDrawing(),
                     bbsEntries = StripTakeoff.bbs(inp, res),
                     boqRows = StripTakeoff.boq(inp, res),
                     outputPath = file.absolutePath,
