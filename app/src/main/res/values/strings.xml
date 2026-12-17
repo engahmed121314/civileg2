@@ -1721,6 +1721,7 @@
     
     <!-- Stage 4: Shop Drawings -->
     <string name="steel_shop_drawing">Shop Drawing Preview</string>
+    <string name="steel_no_design_yet">No design has run yet: the drawing shows the entered geometry and claims nothing about strength.</string>
     <string name="steel_export_dxf">Export DXF</string>
     <string name="steel_export_cnc">Export CNC</string>
     

@@ -2941,7 +2941,7 @@ fun SteelStructureAndBOMTab(
                         inputs = lastInputs,
                         result = finalResult,
                         memberUtilization = null, // no per-member utilization is produced by the warehouse analysis; do not fabricate one from weight
-                        isSafe = finalResult?.safetyStatus ?: true,
+                        isSafe = finalResult?.safetyStatus,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -2968,7 +2968,7 @@ fun SteelStructureAndBOMTab(
                         sectionName = sectionName,
                         memberLengthMm = (lastInputs?.span ?: 20.0) * 1000.0, // span is stored in metres
                         utilizationRatio = null, // unavailable: warehouse analysis has no per-member ratio
-                        isSafe = finalResult?.safetyStatus ?: true,
+                        isSafe = finalResult?.safetyStatus,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -3188,7 +3188,10 @@ fun SteelFrameVisualizer(
     inputs: SteelWarehouseInputs?,
     result: SteelWarehouseAnalysisResult?,
     memberUtilization: Double? = null, // null = unavailable (never shown as 0%)
-    isSafe: Boolean = true,
+    /** true = a design ran and passed, false = a design ran and failed, null = no design has run. Required: a
+     *  component that defaults to safe is safe whenever a caller forgets, and a frame drawn green over nothing is the
+     *  same false claim as a ratio over no capacity. */
+    isSafe: Boolean?,
     modifier: Modifier = Modifier
 ) {
     var viewMode by remember { mutableIntStateOf(0) }
@@ -3201,6 +3204,14 @@ fun SteelFrameVisualizer(
 
     Column(modifier = modifier.fillMaxWidth()) {
         AppText(stringResource(R.string.steel_structural_visualization), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Body, color = MaterialTheme.colorScheme.primary)
+        if (isSafe == null) {
+            Spacer(modifier = Modifier.height(4.dp))
+            AppText(
+                stringResource(R.string.steel_no_design_yet),
+                fontSize = AppFontSize.Tiny,
+                color = Color.Gray
+            )
+        }
         Spacer(modifier = Modifier.height(8.dp))
 
         ScrollableTabRow(selectedTabIndex = viewMode, edgePadding = 16.dp) {
@@ -3235,7 +3246,11 @@ fun SteelFrameVisualizer(
                 val heightPx = ((inputs.eaveHeight * 25.0).toFloat()).coerceIn(80f, h - 100f)
                 val ridgePx = heightPx + (spanPx / 2f * inputs.slope.toFloat() * 25f).coerceAtLeast(0f)
 
-                val urColor = if (isSafe) Color(0xFFEF6C00) else Color.Red
+                val urColor = when (isSafe) {
+                    true -> Color(0xFFEF6C00)
+                    false -> Color.Red
+                    null -> Color.Gray   // no design has run: the frame is drawn, and it claims nothing
+                }
 
                 when (viewMode) {
                     0 -> { // Front Elevation
@@ -3725,11 +3740,20 @@ fun SteelShopDrawingPreview(
     sectionName: String,
     memberLengthMm: Double,
     utilizationRatio: Double?, // null = unavailable
-    isSafe: Boolean,
+    /** true / false / null as in SteelFrameVisualizer: null means no design has run and the sheet claims nothing. */
+    isSafe: Boolean?,
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
         AppText(stringResource(R.string.steel_shop_drawing), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Body, color = MaterialTheme.colorScheme.primary)
+        if (isSafe == null) {
+            Spacer(modifier = Modifier.height(4.dp))
+            AppText(
+                stringResource(R.string.steel_no_design_yet),
+                fontSize = AppFontSize.Tiny,
+                color = Color.Gray
+            )
+        }
         Spacer(modifier = Modifier.height(8.dp))
 
         Card(
@@ -3744,7 +3768,11 @@ fun SteelShopDrawingPreview(
                 val cy = h / 2f
 
                 // Member profile (I-section schematic)
-                val urColor = if (isSafe) Color(0xFFEF6C00) else Color.Red
+                val urColor = when (isSafe) {
+                    true -> Color(0xFFEF6C00)
+                    false -> Color.Red
+                    null -> Color.Gray   // no design has run
+                }
 
                 // Top flange
                 drawRect(urColor, Offset(cx - 90f, cy - 100f), Size(180f, 12f))
@@ -3769,7 +3797,7 @@ fun SteelShopDrawingPreview(
                 // Title block
                 drawRoundRect(Color(0xFF0F172A), Offset(16f, h - 40f), Size(w - 32f, 24f), cornerRadius = CornerRadius(4f))
                 drawText(text = "SHOP DRAWING - $sectionName", offset = Offset(24f, h - 26f), fontSize = 11f, color = Color.White)
-                drawText(text = if (utilizationRatio != null) "Utilization: ${(utilizationRatio * 100).toInt()}%" else "Utilization: unavailable", offset = Offset(w - 120f, h - 26f), fontSize = 11f, color = if (utilizationRatio == null) Color.Gray else if (isSafe) Color(0xFF2E7D32) else Color.Red)
+                drawText(text = if (utilizationRatio != null) "Utilization: ${(utilizationRatio * 100).toInt()}%" else "Utilization: unavailable", offset = Offset(w - 120f, h - 26f), fontSize = 11f, color = if (utilizationRatio == null || isSafe == null) Color.Gray else if (isSafe == true) Color(0xFF2E7D32) else Color.Red)
             }
         }
 
