@@ -113,6 +113,7 @@ object FrameSettingsCodec {
                     addProperty("nodeId", b.nodeId)
                     addProperty("count", b.count)
                     addProperty("widthMm", b.widthMm)
+                    addProperty("depthMm", b.depthMm)
                 })
             }
         })
@@ -217,7 +218,9 @@ object FrameSettingsCodec {
                 JointTransverseBeams(
                     nodeId = b.get("nodeId").asInt,
                     count = b.get("count").asInt,
-                    widthMm = b.get("widthMm").asDouble
+                    widthMm = b.get("widthMm").asDouble,
+                    // Absent in projects saved before the area reading; those joints keep the width judgement.
+                    depthMm = b.get("depthMm")?.takeIf { it.isJsonPrimitive }?.asDouble ?: 0.0
                 )
             }
         }.getOrNull()

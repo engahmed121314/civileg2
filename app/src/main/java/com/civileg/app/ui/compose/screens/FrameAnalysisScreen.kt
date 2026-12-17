@@ -923,6 +923,7 @@ internal fun NodesTab(
     var editSupport by remember { mutableStateOf(SupportType.Free) }
     var editTransCount by remember { mutableIntStateOf(0) }
     var editTransWidth by remember { mutableStateOf("") }
+    var editTransDepth by remember { mutableStateOf("") }
     val jointSettings by viewModel.settings.observeAsState(FrameAnalysisSettings())
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -943,6 +944,7 @@ internal fun NodesTab(
                     editSupport = SupportType.Free
                     editTransCount = 0
                     editTransWidth = ""
+                    editTransDepth = ""
                     editingNode = null
                     showAddDialog = true
                 },
@@ -1001,6 +1003,7 @@ internal fun NodesTab(
                         val tb = jointSettings.jointTransverseBeams.firstOrNull { it.nodeId == node.id }
                         editTransCount = tb?.count ?: 0
                         editTransWidth = tb?.widthMm?.let { if (it > 0) it.toString() else "" } ?: ""
+                        editTransDepth = tb?.depthMm?.let { if (it > 0) it.toString() else "" } ?: ""
                         showAddDialog = true
                     }) {
                         Icon(Icons.Default.Edit, stringResource(R.string.frame_edit), modifier = Modifier.size(18.dp), tint = Color(0xFF1565C0))
@@ -1069,6 +1072,15 @@ internal fun NodesTab(
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                 modifier = Modifier.fillMaxWidth()
                             )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            // The depth is what lets the area rule run on a transverse beam. Left blank, the joint
+                            // is judged on width and the result row says so.
+                            OutlinedTextField(
+                                value = editTransDepth, onValueChange = { editTransDepth = it },
+                                label = { AppText(stringResource(R.string.frame_joint_transverse_depth)) },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                modifier = Modifier.fillMaxWidth()
+                            )
                         }
                         AppText(stringResource(R.string.frame_joint_face_note), fontSize = 11.sp, color = Color.Gray)
                     }
@@ -1085,7 +1097,8 @@ internal fun NodesTab(
                         if (editingNode != null) {
                             viewModel.updateNode(editingNode!!.id, x, y, editSupport)
                             viewModel.setJointTransverseBeams(
-                                editingNode!!.id, editTransCount, editTransWidth.toDoubleOrNull() ?: 0.0
+                                editingNode!!.id, editTransCount, editTransWidth.toDoubleOrNull() ?: 0.0,
+                                editTransDepth.toDoubleOrNull() ?: 0.0
                             )
                             showAddDialog = false
                         } else {
@@ -2340,6 +2353,24 @@ private fun JointsCard(
                     fontWeight = FontWeight.Bold, fontSize = 12.sp
                 )
                 AppText(stringResource(R.string.frame_joint_kj_fmt, j.kj), fontSize = 12.sp)
+                // Which reading produced kj, and where the two readings disagree. The numbers come from the
+                // classification; the words live in both language files.
+                val faceAreaTxt = String.format(Locale.US, "%.0f", j.columnFaceAreaMm2)
+                val minAreaTxt = String.format(Locale.US, "%.0f", j.minConfiningBeamAreaMm2)
+                val gainedSides = (j.areaConfinedSides - j.widthConfinedSides).coerceAtLeast(0)
+                val lostSides = (j.widthConfinedSides - j.areaConfinedSides).coerceAtLeast(0)
+                val basisHead = stringResource(R.string.frame_joint_conf_basis_head_fmt, faceAreaTxt, minAreaTxt)
+                val basisTail = when {
+                    gainedSides > 0 -> stringResource(R.string.frame_joint_conf_basis_gained_fmt, gainedSides)
+                    lostSides > 0 -> stringResource(R.string.frame_joint_conf_basis_lost_fmt, lostSides)
+                    else -> stringResource(R.string.frame_joint_conf_basis_agree)
+                }
+                val basisNote = if (j.transverseJudgedOnWidth)
+                    " " + stringResource(R.string.frame_joint_conf_basis_transverse_width) else ""
+                // The row is a note, so it takes the Body role: theme typography and the theme text colour, and it
+                // wraps instead of ellipsizing (Caption would cut the sentence at one line). No size literal and no
+                // raw colour in a screen.
+                AppText(basisHead + " " + basisTail + basisNote, role = AppTextRole.Body)
                 val sc = JointClassifier.shearCheck(j, nodes, members, concreteResults, result.loadEnvelopes, settings.designCode)
                 if (!sc.assessed) {
                     val why = stringResource(

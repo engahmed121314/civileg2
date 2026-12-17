@@ -66,8 +66,12 @@ class JointClassifierTest {
 
     @Test
     fun inPlaneBeamTooNarrow_doesNotConfine() {
-        // Beams b = 200 < 0.75 x 300 = 225: no in-plane beam confines. Without transverse beams, sides = 0 -> other.
-        val thin = ConcreteSectionProps(200.0, 600.0, 25.0, 400.0, 50.0)
+        // Item 7 is an area rule here. Column 300 x 500 -> face area 150,000; 0.75 x 150,000 = 112,500.
+        // Beam 200 x 400 = 80,000 < 112,500 and width 200 < 0.75 x 300 = 225, so it fails both readings.
+        // (This test used to use a 200 x 600 beam. That beam is 120,000, which passes the area rule: the test
+        // pinned the width reading. The area reading is the one the page takes, so the beam was re-cut, not the
+        // rule. The 200 x 600 case now lives in narrowDeepBeam_confinesOnArea_notOnWidth.)
+        val thin = ConcreteSectionProps(200.0, 400.0, 25.0, 400.0, 50.0)
         val ms = members.map { if (it.memberType == FrameMemberType.Beam) it.copy(concreteSection = thin) else it }
         val r = JointClassifier.classify(5, nodes, ms, JointLoadingType.TypeI, null)!!
         assertEquals(0, r.inPlaneConfiningBeams)
@@ -84,6 +88,94 @@ class JointClassifierTest {
         assertEquals(2, r.confinedSides)
         assertEquals(0.9, r.kj, 1e-9)
         assertEquals(0.6, JointClassifier.classify(7, nodes, members, JointLoadingType.TypeII, t)!!.kj, 1e-9)
+    }
+
+    @Test
+    fun narrowDeepBeam_confinesOnArea_notOnWidth() {
+        // Column 300 x 500: face area 150,000, bar 112,500. Beams 200 x 600 = 120,000 pass on area, fail on
+        // width (200 < 225). Two in-plane sides -> two confined sides, which the width rule would not have given.
+        val deep = ConcreteSectionProps(200.0, 600.0, 25.0, 400.0, 50.0)
+        val ms = members.map { if (it.memberType == FrameMemberType.Beam) it.copy(concreteSection = deep) else it }
+        val r = JointClassifier.classify(5, nodes, ms, JointLoadingType.TypeI, null)!!
+        assertEquals(150000.0, r.columnFaceAreaMm2, 1e-6)
+        assertEquals(112500.0, r.minConfiningBeamAreaMm2, 1e-6)
+        assertEquals(2, r.inPlaneConfiningBeams)
+        assertEquals(2, r.areaConfinedSides)
+        assertEquals(0, r.widthConfinedSides)
+        assertEquals(2, r.confinedSides)
+        assertFalse(r.transverseJudgedOnWidth)
+    }
+
+    @Test
+    fun wideShallowBeam_countedOnWidth_notConfinedOnArea() {
+        // Beam 250 x 300 = 75,000 < 112,500 fails the area rule; width 250 >= 225 passes the width rule.
+        // The page takes the area rule, so these sides do not confine, and the row says kj is the lower value.
+        val shallow = ConcreteSectionProps(250.0, 300.0, 25.0, 400.0, 50.0)
+        val ms = members.map { if (it.memberType == FrameMemberType.Beam) it.copy(concreteSection = shallow) else it }
+        val r = JointClassifier.classify(5, nodes, ms, JointLoadingType.TypeI, null)!!
+        assertEquals(0, r.areaConfinedSides)
+        assertEquals(2, r.widthConfinedSides)
+        assertEquals(JointConfinement.Other, r.confinement)
+        assertEquals(1.2, r.kj, 1e-9)
+        assertFalse(r.transverseJudgedOnWidth)
+    }
+
+    @Test
+    fun fourHundredColumn_areaReadingRaisesKjFromTwelveToTwenty() {
+        // The case that separates the two readings, on its own small frame: column 400 x 400 (face area
+        // 160,000, bar 120,000), beams 250 x 600 = 150,000. On width, 250 < 300, so nothing confines and kj is
+        // 1.2. On area every side confines, four sides, and kj is 2.0: the joint shear capacity Qujmax is 67%
+        // higher for the same section, which is why the row has to say which reading produced it.
+        val c400 = ConcreteSectionProps(400.0, 400.0, 25.0, 400.0, 50.0)
+        val b = ConcreteSectionProps(250.0, 600.0, 25.0, 400.0, 50.0)
+        val n = listOf(
+            FrameNode(1, 0.0, 0.0), FrameNode(2, 5.0, 0.0), FrameNode(3, 10.0, 0.0),
+            FrameNode(4, 0.0, 3.5), FrameNode(5, 5.0, 3.5), FrameNode(6, 10.0, 3.5),
+            FrameNode(7, 0.0, 7.0), FrameNode(8, 5.0, 7.0), FrameNode(9, 10.0, 7.0)
+        )
+        // Node 5: a beam on each side, a column above and below.
+        val ms = listOf(
+            m(1, 2, 5, FrameMemberType.Column, c400), m(2, 5, 8, FrameMemberType.Column, c400),
+            m(3, 4, 5, FrameMemberType.Beam, b), m(4, 5, 6, FrameMemberType.Beam, b)
+        )
+        // Width reading only: transverse beams carry no depth, so they are judged on width and fail (250 < 300).
+        val widthOnly = JointClassifier.classify(5, n, ms, JointLoadingType.TypeI, JointTransverseBeams(5, 2, 250.0))!!
+        assertEquals(0, widthOnly.transverseConfiningBeams)
+        assertEquals(2, widthOnly.areaConfinedSides)
+        assertEquals(0, widthOnly.widthConfinedSides)
+        assertEquals(JointConfinement.Other, widthOnly.confinement)
+        assertEquals(1.2, widthOnly.kj, 1e-9)
+        assertTrue(widthOnly.transverseJudgedOnWidth)
+        // Same beams with their depth supplied: four sides, kj 2.0.
+        val withDepth = JointClassifier.classify(5, n, ms, JointLoadingType.TypeI, JointTransverseBeams(5, 2, 250.0, 600.0))!!
+        assertEquals(2, withDepth.transverseConfiningBeams)
+        assertEquals(4, withDepth.confinedSides)
+        assertEquals(JointConfinement.FourSides, withDepth.confinement)
+        assertEquals(2.0, withDepth.kj, 1e-9)
+        assertEquals(120000.0, withDepth.minConfiningBeamAreaMm2, 1e-6)
+    }
+
+    @Test
+    fun controlCase_unconfinedUnderBothReadings() {
+        // 250 x 400 beams into a 600 x 600 column: 100,000 against 0.75 x 360,000 = 270,000. Unconfined on area,
+        // and on width too (250 < 450). A change that confines this joint would be wrong whichever reading ran.
+        val c600 = ConcreteSectionProps(600.0, 600.0, 25.0, 400.0, 50.0)
+        val b = ConcreteSectionProps(250.0, 400.0, 25.0, 400.0, 50.0)
+        val n = listOf(
+            FrameNode(1, 0.0, 0.0), FrameNode(2, 5.0, 0.0), FrameNode(3, 10.0, 0.0),
+            FrameNode(4, 0.0, 3.5), FrameNode(5, 5.0, 3.5), FrameNode(6, 10.0, 3.5),
+            FrameNode(7, 0.0, 7.0), FrameNode(8, 5.0, 7.0), FrameNode(9, 10.0, 7.0)
+        )
+        val ms = listOf(
+            m(1, 2, 5, FrameMemberType.Column, c600), m(2, 5, 8, FrameMemberType.Column, c600),
+            m(3, 4, 5, FrameMemberType.Beam, b), m(4, 5, 6, FrameMemberType.Beam, b)
+        )
+        val r = JointClassifier.classify(5, n, ms, JointLoadingType.TypeI, JointTransverseBeams(5, 2, 250.0, 400.0))!!
+        assertEquals(0, r.areaConfinedSides)
+        assertEquals(0, r.widthConfinedSides)
+        assertEquals(JointConfinement.Other, r.confinement)
+        assertEquals(1.2, r.kj, 1e-9)
+        assertFalse(r.transverseJudgedOnWidth)
     }
 
     @Test
