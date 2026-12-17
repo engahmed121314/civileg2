@@ -19,12 +19,22 @@ What this guard looks at, and what it deliberately does not:
 The shapes it counts:
 
     "ECP 203-2025 ..."          "SBC 304-CR-2018 ..."       "ACI 318-2019 ..."
-    "الكود المصري ٢٠٢٥"          "... 2025 ..." beside a code family name
+    "ACI 318-14 ..."            "ACI 318M-19 ..."           "SBC 304-CR-18 ..."
+    "AISC 360-16 ..."           "الكود المصري ٢٠٢٥"          "... 2025 ..." beside a code family name
 
-A bare clause number such as 24.2, a table number such as 7.3.1.1, a two-digit
-edition suffix such as ACI 318-19, and a copyright year with no code family in
-front of it are outside this guard. Widening it later is fine; the baseline is
-what keeps a widening from being mistaken for a regression.
+A bare clause number such as 24.2, a table number such as 7.3.1.1, and a copyright
+year with no code family in front of it are outside this guard.
+
+The two-digit edition suffix was outside this guard until it was widened, and that
+was a mistake worth recording: a shear wall sheet printed "ACI 318-14 evaluated from
+SBC 304-CR-18 text" - the only edition years on any surface - and this guard was
+green, because it only knew the four-digit shape. A green guards job was therefore
+no evidence at all for that row, and the string went red on a unit test instead.
+The shape is now read as: the code's own number, then a two-digit suffix, with or
+without M and CR - and NOT followed by a dot or another digit, so a clause
+reference such as "ACI 318-22.4" (section 22.4 of ACI 318) is still not a year.
+Widening it moved the recorded count from 385 to 666 strings, which is the measure
+of how much of the class the old shape could not see.
 
 Known pre-existing strings live in edition_year_baseline.json as a count per
 file, and that baseline is a CEILING, not an equality:
@@ -78,6 +88,13 @@ ARABIC = re.compile(
     r"(?:\u0627\u0644\u0643\u0648\u062f\s+\u0627\u0644\u0645\u0635\u0631\u064a|\u0643\u0648\u062f)"
     r"[^\n]{0,24}?(?:" + YEAR + r"|" + ARABIC_YEAR + r")",
 )
+# The code's own number, then a two-digit edition suffix: ACI 318-14, ACI 318M-19, SBC 304-CR-18, AISC 360-16.
+# The suffix must not be followed by a dot or a digit, which is what keeps "ACI 318-22.4" - section 22.4 of ACI
+# 318 - out of the count while "ACI 318-14 22.5" stays in it.
+EDITION_SUFFIX = re.compile(
+    r"\b(?:ECP|SBC|ACI|AISC)\s*\d{2,3}[A-Z]?\s*(?:-|/)\s*(?:CR\s*-\s*)?\d{2}(?![\d.])",
+    re.IGNORECASE,
+)
 
 KT_STRING = re.compile(r'"((?:[^"\\]|\\.)*)"')
 XML_TEXT = re.compile(r">([^<]+)<")
@@ -85,7 +102,7 @@ XML_TEXT = re.compile(r">([^<]+)<")
 
 def matches(text: str) -> bool:
     """True when this string content prints an edition year."""
-    return bool(LATIN.search(text) or ARABIC.search(text))
+    return bool(LATIN.search(text) or ARABIC.search(text) or EDITION_SUFFIX.search(text))
 
 
 def _kt_strings_with_lines(lines):
