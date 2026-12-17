@@ -267,6 +267,16 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
                 "Thickness below minimum for deflection control")
         }
         
+        // Which span the analysis is on, in the words the page's own field uses. The entered span is labelled
+        // centre-to-centre, and it is used as given; ECP 203 §6-2-1-1-1 forms the effective span from the CLEAR
+        // span, so for the same member that span is shorter. Designing on the longer one is conservative, and the
+        // note says so rather than implying the design is wrong.
+        codeNotes.add(
+            "Analysis span: the span entered on this page is centre-to-centre and is used as given for the moments " +
+                "and for the span/depth check. ECP 203 §6-2-1-1-1 forms the effective span from the clear span " +
+                "(clear plus the depth, or 1.05 times the clear span, whichever is greater), which is shorter than " +
+                "centre-to-centre for the same member; designing on the longer span is the conservative direction."
+        )
         codeNotes.add(CodeReference.ECP.SLAB_ONE_WAY)
         codeNotes.add(String.format("K = %.3f, z = %.0f mm", K, leverArm))
         codeNotes.add(String.format("As_req = %.0f mm²/m, As_prov = %.0f mm²/m", astRequired, astProvided))

@@ -135,6 +135,12 @@ class ECPAdvancedSlab {
             if (!p.isSafe && p.appliedShear > 0.0) addBoth("⚠️ Punching shear failure! Increase thickness or use shear reinforcement")
         }
         
+        // Same statement as the solid slab page: the field is axis to axis (see spanMm above) and is used as given.
+        codeNotes.add(
+            "Analysis span: the span entered on this page is axis to axis and is used as given. ECP 203 §6-2-1-1-1 " +
+                "forms the effective span from the clear span, which is shorter for the same member; designing on " +
+                "the axis-to-axis span is the conservative direction."
+        )
         codeNotes.add(getCodeReference(slabType))
         
         return AdvancedSlabResult(
