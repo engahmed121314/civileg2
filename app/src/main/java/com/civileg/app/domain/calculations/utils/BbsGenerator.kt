@@ -1,6 +1,5 @@
 package com.civileg.app.domain.calculations.utils
 
-import com.civileg.app.domain.calculations.fsT
 import android.os.Parcelable
 import com.civileg.app.domain.FlatSlabResult
 import com.civileg.app.domain.PileDesignResult
@@ -568,40 +567,22 @@ object BbsGenerator {
 
     /** What the solid slab schedule does not cover. Shown under the table; not a withheld quantity. */
     fun slabBbsWithheld(lapsApplied: Boolean, crank: SlabCrank? = null, oversizeEcpBarMm: Int? = null): List<String> = listOfNotNull(
-        fsT(
-            "تثبيت نهاية القضبان عند الركيزة غير مُدرج: طول القضيب هو بعد البلاطة ناقص الغطاء من الطرفين، وعرض الركيزة ليس مُدخلاً",
-            "End anchorage at the support is not scheduled: the bar length is the panel dimension less the cover at both ends, and the support width is not an input"
-        ),
+        "End anchorage at the support is not scheduled: the bar length is the panel dimension less the cover at both ends, and the support width is not an input",
         if (lapsApplied)
-            fsT(
-                "الوصلات بالتراكب محسوبة: القضيب الأطول من 12 م يُقص إلى أطوال المخزون ويُوصل بوصلة 1.3 lb حسب ECP 203-2025 بند 4-2-5-4-1؛ أماكن الوصلات متروكة للمفصِّل",
-                "Laps are in the schedule: a bar longer than 12 m stock is cut and spliced with lap = 1.3 lb (ECP 203-2025 4-2-5-4-1); splice positions are left to the detailer"
-            )
+            "Laps are in the schedule: a bar longer than 12 m stock is cut and spliced with lap = 1.3 lb (ECP 203-2025 4-2-5-4-1); splice positions are left to the detailer"
         else
-            fsT(
-                "لا وصلات في الأوزان: حد طول السيخ 12 م وأطوال الوصلات غير مطبقين",
-                "No laps in the weights: the 12 m stock limit and the splice lengths are not applied"
-            ),
+            "No laps in the weights: the 12 m stock limit and the splice lengths are not applied",
         if (oversizeEcpBarMm != null)
-            fsT(
-                "لا يُسمح بوصلة تراكب في الأسياخ التي يزيد قطرها على 32 مم (هذه البلاطة: قطر $oversizeEcpBarMm مم) طبقاً للبند ECP 203-2025 4-2-5-4-1؛ تُوصل باللحام أو بوصلة ميكانيكية، ولا يحد طول السيخ 12 م هذا القضيب",
-                "A bar over 32 mm may not be lapped (this slab: $oversizeEcpBarMm mm) per ECP 203-2025 4-2-5-4-1; it is welded or mechanically coupled, and the 12 m stock length no longer bounds it"
-            )
+            "A bar over 32 mm may not be lapped (this slab: $oversizeEcpBarMm mm) per ECP 203-2025 4-2-5-4-1; it is welded or mechanically coupled, and the 12 m stock length no longer bounds it"
         else null,
         if (crank != null)
             run {
                 val n1 = SlabBarDetailing.crankPointFromFaceMm(crank.clearSpanMm, crank.end1)
                 val n2 = SlabBarDetailing.crankPointFromFaceMm(crank.clearSpanMm, crank.end2)
-                fsT(
-                    "الترخيم: نصف قضبان الفرش في كل اتجاه مكسوحة عند الركيزتين بزاوية 45 درجة، وارتفاع الكسحة ${"%.0f".format(java.util.Locale.US, crank.riseMm)} مم (سمك البلاطة ناقص غطاءين ناقص قطر السيخ)، ونقطة الكسح على L_clear/7 من وجه الركيزة عند الطرف وL_clear/5 عند الركيزة الوسطية (هذه البلاطة: L_clear = ${"%.0f".format(java.util.Locale.US, crank.clearSpanMm)} مم، أي ${"%.0f".format(java.util.Locale.US, n1)} مم من الوجه عند الطرف الأول و${"%.0f".format(java.util.Locale.US, n2)} مم عند الطرف الثاني)؛ الجزء المكسوح هو تسليح الغطاء فوق الركيزة، وشبكة الغطاء المصممة تبقى مستقيمة",
-                    "Cranks: half the bottom bars of each direction crank at both supports at 45 deg, rise ${"%.0f".format(java.util.Locale.US, crank.riseMm)} mm (slab thickness less two covers less the bar diameter); the crank point is L_clear/7 from the support face at an edge support and L_clear/5 at an interior support (this panel: L_clear = ${"%.0f".format(java.util.Locale.US, crank.clearSpanMm)} mm, so ${"%.0f".format(java.util.Locale.US, n1)} mm from the face at the first end and ${"%.0f".format(java.util.Locale.US, n2)} mm at the second); the up-leg is the top steel over the support, and the designed top mesh stays straight"
-                )
+                "Cranks: half the bottom bars of each direction crank at both supports at 45 deg, rise ${"%.0f".format(java.util.Locale.US, crank.riseMm)} mm (slab thickness less two covers less the bar diameter); the crank point is L_clear/7 from the support face at an edge support and L_clear/5 at an interior support (this panel: L_clear = ${"%.0f".format(java.util.Locale.US, crank.clearSpanMm)} mm, so ${"%.0f".format(java.util.Locale.US, n1)} mm from the face at the first end and ${"%.0f".format(java.util.Locale.US, n2)} mm at the second); the up-leg is the top steel over the support, and the designed top mesh stays straight"
             }
         else
-            fsT(
-                "لا ترخيم في هذا الجدول: قضبان الفرش مستقيمة (خيار الترخيم غير مُختار)",
-                "No field cranks in this schedule: the bottom bars are straight (the crank option is off)"
-            )
+            "No field cranks in this schedule: the bottom bars are straight (the crank option is off)"
     )
 
     /**
@@ -1049,18 +1030,18 @@ object BbsGenerator {
         /** The stud-length note when the schedule carries stud steel, in the language the page is showing. */
         studNote: String? = null
     ): List<String> {
-        if (!sourceSupported) return listOf(fsT("جميع القضبان: أطوال الشكل 7-4 من ECP 203-2025 فقط؛ قواعد قطع القضبان والتثبيت في SBC 304-CR-18 (8.7.4, 25.4) غير مُنفَّذة", "All bars: the lengths are ECP 203-2025 Figure 7-4 only; the SBC 304-CR-18 bar cut-off and anchorage rules (8.7.4, 25.4) are not implemented"))
+        if (!sourceSupported) return listOf("All bars: the lengths are ECP 203-2025 Figure 7-4 only; the SBC 304-CR-18 bar cut-off and anchorage rules (8.7.4, 25.4) are not implemented")
         val out = mutableListOf(
-            fsT("خيار القضبان المكسّحة في الشكل 7-4-ب من ECP 203-2025 غير مُصدَر: كل القضبان السفلية مستقيمة (حديد أكثر، أمان أعلى)", "Bent-up bar option of ECP 203-2025 Figure 7-4-b not issued: all bottom bars straight (more steel, conservative)"),
-            fsT("تثبيت الحافة الخارجية (خطاطيف) غير مُدرج", "Exterior-edge anchorage (hooks) not included"),
-            fsT("لا ترخيم في الفلات سلاب: كل القضبان مستقيمة بلا كسحات؛ قاعدة الترخيم للفرش والغطاء في البلاطات المصمتة والهوردي", "No field cranks in a flat slab: all bars are straight; cranking is the farmat/ghata rule of the solid and hordi/waffle families"),
+            "Bent-up bar option of ECP 203-2025 Figure 7-4-b not issued: all bottom bars straight (more steel, conservative)",
+            "Exterior-edge anchorage (hooks) not included",
+            "No field cranks in a flat slab: all bars are straight; cranking is the farmat/ghata rule of the solid and hordi/waffle families",
             if (lapsApplied)
-                fsT("الوصلات بالتراكب محسوبة: قصيرة القضبان تُقصّر إلى طول المخزون 12 م وتُوصل بوصلة 1.3 lb حسب ECP 203-2025 بند 4-2-5-4-1؛ أماكن الوصلات وتوزيعها على مراحل متروكة للمفصِّل", "Laps are in the schedule: a bar longer than 12 m stock is cut and spliced with lap = 1.3 lb (ECP 203-2025 4-2-5-4-1); splice positions and staggering are left to the detailer")
+                "Laps are in the schedule: a bar longer than 12 m stock is cut and spliced with lap = 1.3 lb (ECP 203-2025 4-2-5-4-1); splice positions and staggering are left to the detailer"
             else
-                fsT("لا وصلات في الأوزان: حد طول السيخ 12 م وأطوال الوصلات غير مطبقين (مقاومة الخرسانة والحديد غير معروفة)", "No laps in the weights: the 12 m stock limit and the splice lengths are not applied (concrete and steel grades were not supplied)")
+                "No laps in the weights: the 12 m stock limit and the splice lengths are not applied (concrete and steel grades were not supplied)"
         )
         if (!studNote.isNullOrBlank()) out.add(studNote)
-        if (!columnKnown) out.add(fsT("القضبان العلوية فوق العمود: أبعاد العمود غير معلومة", "Top bars over the column: column size unknown"))
+        if (!columnKnown) out.add("Top bars over the column: column size unknown")
         return out
     }
 
