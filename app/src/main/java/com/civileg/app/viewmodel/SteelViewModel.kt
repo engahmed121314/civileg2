@@ -26,12 +26,13 @@ import javax.inject.Inject
 
 /**
  * Overall status label for a steel member result, shared by the PDF export. A failed check outranks
- * everything; a pass keeps the PRELIMINARY word this label has always printed for steel.
+ * everything; a pass is the verdict DesignVerdict builds for steel, which names the edition the checks
+ * rest on instead of printing the hedge alone.
  */
 internal fun steelMemberPdfStatus(res: SteelMemberResult): String = when {
     res.refusal != null -> "NOT DESIGNED: " + (res.warningsEn.firstOrNull() ?: "the code does not cover this member")
     !res.isSafe -> "CHECK FAILS"
-    else -> "CHECK PASSES (PRELIMINARY)"
+    else -> com.civileg.app.domain.calculations.DesignVerdict.STEEL_PASS
 }
 
 /**
@@ -263,7 +264,7 @@ class SteelViewModel @Inject constructor(
                 "Pu = ${String.format("%.1f", stored.inputs.axialLoad)} kN / ${String.format("%.1f", res.axialCapacity)} kN",
                 "Mu = ${String.format("%.1f", stored.inputs.moment)} kN.m / ${String.format("%.1f", res.flexuralCapacity)} kN.m",
                 "Vu = ${String.format("%.1f", stored.inputs.shear)} kN / ${String.format("%.1f", res.shearCapacity)} kN",
-                "Utilization = ${(res.utilizationRatio * 100).toInt()}% - ${if (res.isSafe) "CHECK PASSES (PRELIMINARY)" else "CHECK FAILS"}"
+                "Utilization = ${(res.utilizationRatio * 100).toInt()}% - ${if (res.isSafe) com.civileg.app.domain.calculations.DesignVerdict.STEEL_PASS else "CHECK FAILS"}"
             ),
             // Warnings change how a reader uses the sheet; the code notes stay in the report.
             warnings = com.civileg.app.domain.calculations.exportWarnings(res.warnings, res.warningsEn)
@@ -687,7 +688,7 @@ class SteelViewModel @Inject constructor(
                     "Anchor Bolt Dia" to "${result.anchorBolts.boltDiameter} mm",
                     "Anchor Hole Dia" to "Ø${result.anchorBolts.holeDiameter} mm",
                     "Number of Bolts" to "${result.anchorBolts.numberOfBolts}",
-                    "Status" to if (result.isSafe) "CHECK PASSES (PRELIMINARY)" else "CHECK FAILS"
+                    "Status" to if (result.isSafe) com.civileg.app.domain.calculations.DesignVerdict.STEEL_PASS else "CHECK FAILS"
                 )
                 val safetyChecks = listOf(
                     GenericSafetyCheck("Base plate bearing pressure", result.maxBearingPressure, result.concreteCapacity, "MPa", result.maxBearingPressure <= result.concreteCapacity)

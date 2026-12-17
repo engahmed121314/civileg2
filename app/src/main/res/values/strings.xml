@@ -1362,6 +1362,8 @@
     <string name="view_perspective">3D Perspective</string>
     <string name="column_name_hint">Column Name</string>
     <string name="column_section_safe">Section is Safe</string>
+    <!-- A card that prints a warning icon and then no status word reads as a pass. This says what was and was not checked. -->
+    <string name="column_status_preliminary">PRELIMINARY - the checks that ran passed; a check this design needs was not assessed, and the rows below name it</string>
     <string name="column_section_unsafe_label">Unsafe Status</string>
     <string name="column_provided_reinforcement">Provided Reinforcement</string>
     <string name="column_reinforcement_ratio">Reinforcement Ratio</string>

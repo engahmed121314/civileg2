@@ -28,6 +28,22 @@ enum class ColumnStatus(val label: String) {
     SAFE("SAFE");
 
     companion object {
+        /**
+         * The status as the report prints it. A preliminary status names what was not assessed, because the sheet
+         * carries no second page to explain the word: two words in a results table are the same defect as an empty
+         * cell, and the page that sent the reader there already says the whole sentence.
+         */
+        fun reportText(r: ColumnResult): String {
+            val status = of(r)
+            if (status != PRELIMINARY) return status.label
+            val missing = ArrayList<String>()
+            if (!r.axialAssessed) missing += "axial capacity"
+            r.safetyChecks.filter { it.notAssessed }.forEach { missing += it.name }
+            return if (missing.isEmpty())
+                "PRELIMINARY - the checks that ran passed; the assessment is not complete"
+            else "PRELIMINARY - the checks that ran passed; not assessed: " + missing.joinToString(", ")
+        }
+
         fun of(r: ColumnResult): ColumnStatus {
             // The slenderness row is informational (a slender column is magnified, not failed).
             val failed = r.safetyChecks.any { !it.isSafe && !it.notAssessed && it.name != "Slenderness" }

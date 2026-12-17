@@ -769,7 +769,8 @@ class ColumnViewModel @Inject constructor(
                 val slenderWord: String? =
                     if (res.slenderness == null || exempt != null) null else if (res.isSlender) "Yes" else "No"
                 val resultsMap = mutableMapOf(
-                    "Status" to out.status.label,
+                    // The cell says what was and was not checked: the report is read on its own, away from the page.
+                    "Status" to com.civileg.app.domain.calculations.column.ColumnStatus.reportText(res),
                     "Axial Capacity" to out.axialCapacityText,
                     "Reinforcement" to res.reinforcement.barString,
                     "Stirrups" to if (res.shearOnAxisKn > 0.0) "${res.stirrups.description} (from the column rules, not from the shear above)" else res.stirrups.description,

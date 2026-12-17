@@ -7,6 +7,7 @@ import com.civileg.app.domain.calculations.utils.CalculatorEngine.StirrupReinfor
 import com.civileg.app.domain.entities.DesignCode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -35,6 +36,18 @@ class ColumnOutputModelTest {
         val failing = listOf(DesignSafetyCheck("Biaxial Moment", 120.0, 100.0, "%", false))
         assertEquals(ColumnStatus.FAIL, ColumnStatus.of(result(failing, isSafe = false, complete = false)))
         assertEquals(ColumnStatus.FAIL, ColumnStatus.of(result(failing, isSafe = false, axialAssessed = false)))
+    }
+
+    @Test fun aPreliminaryReportStatusNamesWhatWasNotAssessed() {
+        // The sheet is read away from the page, so the two-word label is not enough: it says what is missing.
+        val axial = ColumnStatus.reportText(result(axialAssessed = false))
+        assertNotEquals(ColumnStatus.PRELIMINARY.label, axial)
+        assertTrue(axial, axial.startsWith("PRELIMINARY - the checks that ran passed"))
+        assertTrue(axial, axial.contains("axial capacity"))
+        val incomplete = ColumnStatus.reportText(result(complete = false))
+        assertTrue(incomplete, incomplete.contains("the assessment is not complete"))
+        // A status that is not preliminary is the label, unchanged.
+        assertEquals("SAFE", ColumnStatus.reportText(result()))
     }
 
     @Test fun passedButIncompleteReadsPreliminaryNeverSafe() {

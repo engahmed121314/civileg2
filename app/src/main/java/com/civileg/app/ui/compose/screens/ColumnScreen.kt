@@ -914,7 +914,7 @@ private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
                 Spacer(modifier = Modifier.width(8.dp))
                 AppText(
                     when (com.civileg.app.domain.calculations.column.ColumnStatus.of(result)) {
-                        com.civileg.app.domain.calculations.column.ColumnStatus.PRELIMINARY -> ""
+                        com.civileg.app.domain.calculations.column.ColumnStatus.PRELIMINARY -> stringResource(R.string.column_status_preliminary)
                         com.civileg.app.domain.calculations.column.ColumnStatus.SAFE -> stringResource(R.string.column_section_safe)
                         com.civileg.app.domain.calculations.column.ColumnStatus.FAIL -> stringResource(R.string.column_section_unsafe_label)
                     },

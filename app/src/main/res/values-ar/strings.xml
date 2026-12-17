@@ -1357,6 +1357,7 @@
     <string name="view_perspective">منظور ثلاثي الأبعاد</string>
     <string name="column_name_hint">اسم العمود</string>
     <string name="column_section_safe">القطاع آمن</string>
+    <string name="column_status_preliminary">أولي - الفحوص التي نُفذت اجتازت؛ هناك فحص يحتاجه التصميم لم يُقيَّم، والصفوف التالية تسميه</string>
     <string name="column_section_unsafe_label">حالة غير آمنة</string>
     <string name="column_provided_reinforcement">التسليح الموفر</string>
     <string name="column_reinforcement_ratio">نسبة التسليح</string>

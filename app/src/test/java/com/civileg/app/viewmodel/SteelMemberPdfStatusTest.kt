@@ -8,8 +8,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * The steel member's PDF status label. A failed check outranks everything, and a pass keeps the
- * PRELIMINARY word the label has always printed for steel.
+ * The steel member's PDF status label. A failed check outranks everything, and a pass carries the verdict
+ * DesignVerdict builds for steel, which names the edition the checks rest on.
  */
 class SteelMemberPdfStatusTest {
 
@@ -39,6 +39,9 @@ class SteelMemberPdfStatusTest {
 
     @Test
     fun passingMemberReadsPreliminary() {
-        assertEquals("CHECK PASSES (PRELIMINARY)", steelMemberPdfStatus(member(isSafe = true)))
+        assertEquals(
+            com.civileg.app.domain.calculations.DesignVerdict.STEEL_PASS,
+            steelMemberPdfStatus(member(isSafe = true))
+        )
     }
 }

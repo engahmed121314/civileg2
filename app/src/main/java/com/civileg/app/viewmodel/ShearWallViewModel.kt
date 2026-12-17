@@ -112,11 +112,24 @@ internal fun shearWallPdfInputs(state: ShearWallUiState): Map<String, String> {
     return inputsMap
 }
 
+/**
+ * The wall's verdict in the words the export and the sheet print. An incomplete wall names what was not
+ * assessed instead of printing the bare word: the screen already lists those reasons, and a report that
+ * says less than the screen it came from is the same defect as a verdict with nothing behind it.
+ */
+internal fun shearWallVerdictText(res: ShearWallResult): String {
+    if (res.verdict != ShearWallVerdict.INCOMPLETE) return res.verdict.name
+    val missing = res.unassessed.filter { it.isNotBlank() }.joinToString("; ")
+    return if (missing.isBlank())
+        "PRELIMINARY - the checks that ran passed; a check the wall needs was not assessed"
+    else "PRELIMINARY - the checks that ran passed; not assessed: $missing"
+}
+
 /** Rows of the PDF results table for the calculated snapshot [state]. Rows that exist for one code only are shown for that code only. */
 internal fun shearWallPdfResults(state: ShearWallUiState, res: ShearWallResult): Map<String, String> {
     val resultsMap = mutableMapOf<String, String>()
-    // A design short of complete says so: the row prints PRELIMINARY, never an empty cell that reads as a pass.
-    resultsMap["Overall verdict"] = if (res.verdict == ShearWallVerdict.INCOMPLETE) "PRELIMINARY" else res.verdict.name
+    // A design short of complete says so, and says what was not assessed: never an empty cell that reads as a pass.
+    resultsMap["Overall verdict"] = shearWallVerdictText(res)
     resultsMap["Code basis"] = if (state.designCode == "ACI") "ACI 318 evaluated from SBC 304 text" else state.designCode
     resultsMap["Vertical Rebar"] = "${res.verticalReinforcement.bars}Φ${res.verticalReinforcement.diameter} @ ${res.verticalReinforcement.spacing}mm"
     resultsMap["Horizontal Rebar"] = "${res.horizontalReinforcement.bars}Φ${res.horizontalReinforcement.diameter} @ ${res.horizontalReinforcement.spacing}mm"
@@ -458,7 +471,7 @@ class ShearWallViewModel @Inject constructor(
         val inp = state.resultInput ?: return null
         val lines = mutableListOf("ONE STORY ELEVATION. BOUNDARY ELEMENT AND COUPLING BEAM STEEL NOT DRAWN.")
         lines.add("CODE: ${snap.designCode}" + (if (snap.designCode == "ACI") " (ACI 318-14 EVALUATED FROM SBC 304-CR-18 TEXT)" else ""))
-        lines.add("VERDICT: " + if (res.verdict == com.civileg.app.domain.ShearWallVerdict.INCOMPLETE) "PRELIMINARY" else res.verdict.name)
+        lines.add("VERDICT: " + shearWallVerdictText(res))
         res.safetyChecks.forEach { lines.add("${it.name}: ${"%.3f".format(it.value)} / ${"%.3f".format(it.limit)} ${it.unit} ${if (it.isSafe) "PASS" else "FAIL"}") }
         return com.civileg.app.utils.ElementDxfDrawings.wallElevation(
             title = "SHEAR WALL ${snap.wallType.displayName}",
