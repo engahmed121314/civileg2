@@ -53,7 +53,13 @@ class RCStructuralEnginesTest {
         val expectedAs = expectedMu * (30.0 / 400.0) * 300.0 * 550.0
         assertEquals(expectedAs, result.asRequiredMm2, expectedAs * tolerance)
 
-        assertTrue("Beam must be safe", result.isSafe)
+        // The engine's promise is "no exception fired": refusal is by exception, and the expected-exception
+        // tests below cover those paths. isSafe is a constant true on every returning path, so the line that
+        // stood here tested nothing. This asserts what the engine actually returns instead.
+        assertTrue(
+            "A valid input returns a populated design: bars chosen and a lever arm formed",
+            result.numberOfBars > 0 && result.leverArmMm > 0.0 && result.barDiameterMm > 0.0
+        )
         assertTrue("As provided must cover As required", result.asProvidedMm2 >= result.asRequiredMm2)
         assertTrue("Clear spacing must be >= 25mm", result.clearSpacingMm >= 25.0)
     }
@@ -106,7 +112,11 @@ class RCStructuralEnginesTest {
         assertEquals(expectedQcuCracked, result.qcuCrackedMpa, 0.005)
         assertEquals(expectedQu - expectedQcuCracked, result.qsuMpa, 0.005) // 0.4233 MPa
         assertFalse("0.96 MPa exceeds the printed 0.7155 MPa concrete-alone resistance", result.isConcreteSafeAlone)
-        assertTrue("Shear must be safe", result.isSafe)
+        // Same contract as the flexure case: isSafe is constant, the returned demand is not.
+        assertTrue(
+            "A valid input returns the demand and the capacities it compared",
+            result.quMpa > 0.0 && result.qcuMpa > 0.0 && result.qcuCrackedMpa > 0.0 && result.quMaxMpa > 0.0
+        )
     }
 
     @Test(expected = SectionUnsafeShearException::class)
@@ -157,7 +167,8 @@ class RCStructuralEnginesTest {
         assertEquals(4.20, result.quMpa, 0.001)
         assertEquals(4.4, result.quMaxMpa, 0.001)
         assertEquals(3.4411, result.qsuMpa, 0.001)
-        assertTrue("4.20 MPa is below the printed 4.4 MPa ceiling", result.isSafe)
+        // The ceiling is a returned field and the line above pins it; isSafe is constant, so it is not asserted.
+        assertTrue("A valid input returns a ceiling it compared against", result.quMaxMpa > 0.0)
     }
 
     @Test
@@ -243,7 +254,11 @@ class RCStructuralEnginesTest {
         )
 
         val result = ACI318Engine.designBeamFlexure(input)
-        assertTrue("Beam must be safe", result.isSafe)
+        // The fifth of the same kind: isSafe is constant on every returning path; the design is the promise.
+        assertTrue(
+            "A valid input returns a populated design: bars chosen and a lever arm formed",
+            result.numberOfBars > 0 && result.leverArmMm > 0.0 && result.barDiameterMm > 0.0
+        )
         assertTrue("Design moment φMn >= Mu", result.designMomentPhiMnKnM >= 150.0)
         assertTrue("Must be tension controlled (εt >= 0.005)", result.isTensionControlled)
         assertEquals(0.90, result.phiFactor, 0.01)
@@ -266,7 +281,12 @@ class RCStructuralEnginesTest {
         // Vc = 0.17 * 1.0 * lambdaS * sqrt(28) * 300 * 750 / 1000
         val expectedVcKn = (0.17 * 1.0 * expectedLambdaS * Math.sqrt(28.0) * 300.0 * 750.0) / 1000.0
         assertEquals(expectedVcKn, result.concreteShearVcKn, expectedVcKn * tolerance)
-        assertTrue(result.isSafe)
+        // isSafe is constant true on every returning path; the returned factors and capacity are the promise.
+        assertTrue(
+            "A valid input returns the factors and the concrete capacity it computed",
+            result.sizeEffectFactorLambdaS > 0.0 && result.concreteShearVcKn > 0.0 &&
+                result.maxNominalShearVnMaxKn > 0.0 && result.phiFactor > 0.0
+        )
     }
 
     // =========================================================================

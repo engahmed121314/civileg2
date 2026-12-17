@@ -14,6 +14,15 @@ import kotlin.math.sqrt
  * محرك الحسابات الخرسانية للكود المصري لتصميم وتنفيذ المنشآت الخرسانية ECP 203.
  * Pure Kotlin — Zero Android / Zero UI dependencies.
  *
+ *
+ * Reference implementation, and nothing on the app's live path calls it. The beam design the pages run is
+ * [com.civileg.app.domain.calculations.ecp.ECPBeam] for ECP and the app's ACI beam for ACI; this file is a
+ * second implementation of the same code, kept as a pure-Kotlin reference with no Android or UI dependency.
+ * Its [ECPBeamFlexureResult.isSafe] is a constant `true` on every path that returns, because refusal here is
+ * by exception: a result that comes back means no guard fired, not that a check passed. Read the fields it
+ * computes, not that flag.
+ *
+ *
  * المراجع المعتمدة:
  * - ECP 203-2020 الباب الرابع (تصميم القطاعات الخرسانية بطريقة حالات الحدود Ultimate Limit State)
  * - ECP 203-2020 الباب السادس (الأعمدة النحيفة Slender Columns والترخيم)

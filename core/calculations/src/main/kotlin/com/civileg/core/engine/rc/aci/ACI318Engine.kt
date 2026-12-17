@@ -14,6 +14,14 @@ import kotlin.math.sqrt
  * محرك الحسابات الخرسانية للكود الأمريكي ACI 318M-19.
  * Pure Kotlin — Zero Android / Zero UI dependencies.
  *
+ *
+ * Reference implementation, and nothing on the app's live path calls it directly: the app's beam design runs
+ * through its own beam engines, not this file. Its only caller is SBC304Engine, which has no live caller either.
+ * [ACIBeamShearResult.isSafe] is a constant `true` on every path that returns, because refusal here is by
+ * exception: a result that comes back means no guard fired, not that a check passed. Read the fields it
+ * computes, not that flag.
+ *
+ *
  * المراجع المعتمدة:
  * - ACI 318M-19 Chapter 22 (Sectional Strength: Flexure & Shear)
  * - ACI 318M-19 Chapter 21 (Strength Reduction Factors φ)
