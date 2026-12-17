@@ -2243,10 +2243,12 @@ class PageArtifactTest {
     private fun pageCase(k: SampleKit, id: String, s: PageSpec) {
         k.open(s.open)
         for (t in s.taps) {
-            k.tap(hasText(t, substring = true) and hasClickAction())
+            // Matched through the locale map, so a case names a label in English and the tap finds it in whichever
+            // language the page is drawing in - Arabic is the default on a fresh install.
+            k.tap(k.L(t, substring = true) and hasClickAction())
             // The tap is not the selection: read the control back. A chip that exposes no selected state fails here by
             // name rather than leaving the page on a default the case never chose.
-            if (!k.exists(hasText(t, substring = true) and isSelected())) {
+            if (!k.exists(k.L(t, substring = true) and isSelected())) {
                 k.failures += "SELECTION: '" + t + "' is not selected after the tap on " + id +
                     " - either the control exposes no selected state or the tap did not take, and the page is on its default"
             }
@@ -2413,7 +2415,7 @@ class PageArtifactTest {
     private fun designMatcher(k: SampleKit, s: PageSpec): SemanticsMatcher? {
         if (s.design != null) return k.R_(s.design)
         val text = s.designText ?: return null
-        return hasText(text, substring = true) and hasClickAction()
+        return k.L(text, substring = true) and hasClickAction()
     }
 
     /** The field whose label merely contains [label], for a label that carries more than the English text. */
@@ -2465,7 +2467,7 @@ class PageArtifactTest {
         }
         rule.onAllNodes(field)[0].performClick()
         rule.waitForIdle()
-        val item = hasText(option, substring = true) and hasClickAction()
+        val item = k.L(option, substring = true) and hasClickAction()
         rule.waitUntil(10000) { rule.onAllNodes(item).fetchSemanticsNodes().isNotEmpty() }
         rule.onAllNodes(item).onLast()
             .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
