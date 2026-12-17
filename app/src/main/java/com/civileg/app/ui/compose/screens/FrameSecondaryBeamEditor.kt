@@ -26,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -46,8 +47,9 @@ import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.compose.components.WrappingChipRow
 import com.civileg.app.domain.validation.FormValidator
+import com.civileg.app.utils.ArabicClauseRefs
 import com.civileg.app.viewmodel.FrameAnalysisViewModel
-import com.civileg.app.viewmodel.messageRes
+import com.civileg.app.viewmodel.secondaryBeamMessage
 
 @Composable
 internal fun SecondaryBeamList(nodes: List<FrameNode>, members: List<FrameMember>, viewModel: FrameAnalysisViewModel) {
@@ -79,7 +81,7 @@ internal fun SecondaryBeamList(nodes: List<FrameNode>, members: List<FrameMember
                             SecondaryBeamReadout(result)
                         }
                         is TransverseBeamLoadTransfer.Result.Rejected ->
-                            AppText(stringResource(result.issue.messageRes), color = MaterialTheme.colorScheme.error)
+                            AppText(result.issue.secondaryBeamMessage(LocalContext.current.resources), color = MaterialTheme.colorScheme.error)
                     }
                     WrappingChipRow {
                         AppButton(
@@ -143,7 +145,7 @@ internal fun SecondaryBeamEditor(
         text = {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 // Remains visible when the incomplete field is above or below the current scroll position.
-                issue?.let { AppText(stringResource(it.messageRes), color = MaterialTheme.colorScheme.error) }
+                issue?.let { AppText(it.secondaryBeamMessage(LocalContext.current.resources), color = MaterialTheme.colorScheme.error) }
                 Column(
                     Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -181,7 +183,12 @@ internal fun SecondaryBeamEditor(
                             label = { AppText(stringResource(R.string.frame_secondary_two_way)) }
                         )
                     }
-                    if (twoWay) AppText(stringResource(R.string.frame_secondary_two_way_note))
+                    if (twoWay) AppText(ArabicClauseRefs.isolate(stringResource(
+                        R.string.frame_secondary_two_way_note,
+                        TransverseBeamLoadTransfer.ECP_CLAUSE,
+                        TransverseBeamLoadTransfer.ECP_FIGURE,
+                        TransverseBeamLoadTransfer.ECP_TABLE
+                    )))
                     WrappingChipRow {
                         FilterChip(
                             selected = sides == SecondarySlabSides.Edge, onClick = { sides = SecondarySlabSides.Edge },
@@ -236,7 +243,9 @@ private fun SecondaryNumber(value: String, onChange: (String) -> Unit, label: In
 private fun SecondaryBeamReadout(result: TransverseBeamLoadTransfer.Result.Resolved) {
     AppText(stringResource(R.string.frame_secondary_reaction, result.deadReactionKN, result.liveReactionKN))
     result.coefficients?.let {
-        AppText(stringResource(R.string.frame_secondary_coeff, it.alpha, it.beta))
+        AppText(ArabicClauseRefs.isolate(stringResource(
+            R.string.frame_secondary_coeff, TransverseBeamLoadTransfer.ECP_TABLE, it.alpha, it.beta
+        )))
         AppText(stringResource(R.string.frame_secondary_bending, result.deadBendingKNm, result.liveBendingKNm))
     }
 }

@@ -2,6 +2,7 @@ package com.civileg.app.viewmodel
 
 import android.app.Application
 import android.content.Context
+import android.content.res.Resources
 import android.os.Handler
 import android.os.Looper
 import androidx.lifecycle.AndroidViewModel
@@ -25,6 +26,7 @@ import com.civileg.app.domain.modeler.FrameValidationIssue
 import com.civileg.app.domain.modeler.ModelerLayerVisibility
 import com.civileg.app.domain.modeler.SlabLoadDistributor
 import com.civileg.app.domain.modeler.TransverseBeamLoadTransfer
+import com.civileg.app.utils.ArabicClauseRefs
 import com.google.gson.JsonParser
 import com.google.gson.Gson
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -1055,7 +1057,7 @@ class FrameAnalysisViewModel @Inject constructor(
                     _errorMessage.value = getApplication<Application>().getString(
                         R.string.frame_secondary_solve_refused,
                         beam.id ?: 0,
-                        getApplication<Application>().getString(transfer.issue.messageRes)
+                        transfer.issue.secondaryBeamMessage(getApplication<Application>().resources)
                     )
                     return
                 }
@@ -1383,7 +1385,7 @@ enum class DiagramType(
 
     fun localizedDisplayName(): String = localizedLabel
 }
-internal val TransverseBeamLoadTransfer.Issue.messageRes: Int
+private val TransverseBeamLoadTransfer.Issue.messageRes: Int
     get() = when (this) {
         TransverseBeamLoadTransfer.Issue.Member -> R.string.frame_secondary_error_member
         TransverseBeamLoadTransfer.Issue.Position -> R.string.frame_secondary_error_position
@@ -1398,3 +1400,12 @@ internal val TransverseBeamLoadTransfer.Issue.messageRes: Int
         TransverseBeamLoadTransfer.Issue.TableRange -> R.string.frame_secondary_error_range
         TransverseBeamLoadTransfer.Issue.LoadMagnitude -> R.string.frame_secondary_error_magnitude
     }
+
+internal fun TransverseBeamLoadTransfer.Issue.secondaryBeamMessage(resources: Resources): String {
+    val message = when (this) {
+        TransverseBeamLoadTransfer.Issue.EcpOnly,
+        TransverseBeamLoadTransfer.Issue.TableRange -> resources.getString(messageRes, TransverseBeamLoadTransfer.ECP_TABLE)
+        else -> resources.getString(messageRes)
+    }
+    return ArabicClauseRefs.isolate(message)
+}

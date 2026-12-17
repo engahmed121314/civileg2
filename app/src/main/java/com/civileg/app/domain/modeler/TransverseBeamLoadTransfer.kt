@@ -13,7 +13,10 @@ import kotlin.math.abs
 /** Gravity-load transfer only. Concrete/steel member stiffness and the joint-confinement check are unchanged. */
 object TransverseBeamLoadTransfer {
     const val DRAWING_LOAD_CASE = "SECONDARY_DL_PLUS_LL"
-    const val ECP_SOURCE = "ECP 203 §6-3-1-3, Fig. 6-19, Table 6-6"
+    const val ECP_CLAUSE = "6-3-1-3"
+    const val ECP_FIGURE = "6-19"
+    const val ECP_TABLE = "6-6"
+    const val ECP_SOURCE = "ECP 203 §$ECP_CLAUSE, Fig. $ECP_FIGURE, Table $ECP_TABLE"
 
     data class Coefficients(val alpha: Double, val beta: Double)
 

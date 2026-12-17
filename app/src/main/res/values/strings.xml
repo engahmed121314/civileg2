@@ -4242,7 +4242,7 @@
     <string name="frame_secondary_add">Add secondary beam</string>
     <string name="frame_secondary_none">No transverse secondary beams.</string>
     <string name="frame_secondary_assumption">Gravity only. Enter unfactored loads. The frame receives R = w × bay spacing. This does not design the secondary beam or check its connection. Do not also enter the same load as a slab panel or a point load.</string>
-    <string name="frame_secondary_two_way_note">ECP 203 §6-3-1-3, Fig. 6-19 and Table 6-6. Full-span symmetric load, maximum at midspan, no cantilevers. Two-sided means two identical panels. For a triangular load on the short edge, 2x = L.</string>
+    <string name="frame_secondary_two_way_note">ECP 203 §%1$s, Fig. %2$s and Table %3$s. Full-span symmetric load, maximum at midspan, no cantilevers. Two-sided means two identical panels. For a triangular load on the short edge, 2x = L.</string>
     <string name="frame_secondary_member">Receiving beam</string>
     <string name="frame_secondary_member_option">M%1$d: %2$s → %3$s · %4$.2f m</string>
     <string name="frame_secondary_position">Position from end I (m)</string>
@@ -4262,7 +4262,7 @@
     <string name="frame_secondary_summary">M%1$d · %2$.2f m from I · bay %3$.2f m</string>
     <string name="frame_secondary_reaction">Downward R: DL %1$.2f kN · LL %2$.2f kN</string>
     <string name="frame_secondary_bending">Bending equivalent: DL %1$.2f · LL %2$.2f kN/m</string>
-    <string name="frame_secondary_coeff">Table 6-6: α %1$.3f · β %2$.3f</string>
+    <string name="frame_secondary_coeff">Table %1$s: α %2$.3f · β %3$.3f</string>
     <string name="frame_secondary_solve_refused">Secondary beam %1$d: %2$s</string>
     <string name="frame_secondary_error_member">Choose an existing horizontal receiving beam.</string>
     <string name="frame_secondary_error_position">Enter a position within the beam, measured from end I.</string>
@@ -4273,8 +4273,8 @@
     <string name="frame_secondary_error_live">Enter a nonnegative slab live load (zero is allowed).</string>
     <string name="frame_secondary_error_distribution">Choose one-way or two-way slab loading.</string>
     <string name="frame_secondary_error_sides">Choose an edge or interior secondary beam.</string>
-    <string name="frame_secondary_error_ecp">Table 6-6 applies only with the ECP code selected.</string>
-    <string name="frame_secondary_error_range">Table 6-6 requires L/(2x) from 1.0 to 2.0. No extrapolation.</string>
+    <string name="frame_secondary_error_ecp">Table %1$s applies only with the ECP code selected.</string>
+    <string name="frame_secondary_error_range">Table %1$s requires L/(2x) from 1.0 to 2.0. No extrapolation.</string>
     <string name="frame_secondary_error_magnitude">The dimensions or loads give a reaction outside the supported numeric range.</string>
     <string name="frame_secondary_arrow">R(DL+LL) = %1$.2f kN</string>
 </resources>
