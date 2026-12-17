@@ -604,7 +604,20 @@ class PageArtifactTest {
      * navigation graph. So the case checks the page is still there, and if it is not it re-opens it once and says so in
      * 12-recreated.txt. That is not a silent retry: a case that quietly recovers reports green over a defect.
      */
+    /**
+     * What the frames page owes, named exactly as its line in tools/ci/page-artifact-contract.txt names it.
+     *
+     * This case does not go through pageCase, so without this line the gate finds no owes.txt and fails the page -
+     * and a missing declaration must never read as "owes nothing". Its sheet frame is 10-solved-canvas.png, which
+     * is the case's own capture and not the 08-drawing.png the other pages write, so that file is not owed here.
+     */
+    private val frameOwes = listOf(
+        "01-page.png", "02-report.pdf", "03-drawing.dxf",
+        "01-page.txt", "04-before-input-change.txt", "05-after-input-change.txt"
+    )
+
     private fun frame(k: SampleKit) {
+        k.write("owes.txt", "owes=" + frameOwes.joinToString(" ") + "\n")
         k.open("home_frame")
         k.hideKeyboard()
         stamp(k, "01-open")
@@ -1378,7 +1391,22 @@ class PageArtifactTest {
      * The page owes no 02-report.pdf and no 03-drawing.dxf: it has no report control and no export of its own, and its
      * contract line says so. The absence of the report control is proved below rather than taken on trust.
      */
+    /**
+     * What the facade section owes, named exactly as its line in tools/ci/page-artifact-contract.txt names it.
+     *
+     * Declared before anything is captured, so the file exists even when a later step fails: a page that dies
+     * mid-run still says what it owed, and the gate compares a declaration rather than reading a missing file as
+     * agreement. It is a separate list rather than a copy of the contract line, so a change to either side is a
+     * disagreement the gate reports instead of a drift nobody sees.
+     */
+    private val plan2dSectionOwes = listOf(
+        "01-page.png", "02-card.png", "03-card-detail.png", "03-footing-card.png",
+        "01-page.txt", "02-card.txt", "03-card-detail.txt", "03-footing-page.txt", "03-footing-check.txt",
+        "04-before-input-change.txt", "05-after-input-change.txt"
+    )
+
     private fun plan2dSection(k: SampleKit) {
+        k.write("owes.txt", "owes=" + plan2dSectionOwes.joinToString(" ") + "\n")
         k.tap(k.R_("toolbox_title"))
         k.tap(k.R_("plan2d_title"))
         val projectName = "sec-" + k.sha.take(7)
@@ -2218,7 +2246,10 @@ class PageArtifactTest {
             ),
             initialPicks = listOf("2x2" to "1x1"),
             changeLabel = "Spacing (x Dia)", changeFrom = "3", changeTo = "4.5",
-            drawingAnchorRes = "pile_detail_drawing"
+            drawingAnchorRes = "pile_detail_drawing",
+            // The drawing frame is captured on this page, so it is owed here: 08-drawing.png is the only evidence
+            // that the sheet the screen draws and the file the page exports are one object.
+            owes = ALL_ARTIFACTS + "08-drawing.png"
         )
         // Left for the first run's dump: the steel page is seventeen fields with labels split between
         // stringResource and a literal parameter. A read against a real 01-page dump beats a guess.
@@ -2604,9 +2635,23 @@ class PageArtifactTest {
          * Every artifact a finished page owes, which is the default because most pages are drawings. A page that
          * owes less says so in its own spec; nothing here is a list of pages.
          */
+        /**
+         * What a page owes, by one rule: a page owes what it can fail to deliver.
+         *
+         * Every file here is produced by the page or by the instrument acting on the page, and its absence is a
+         * statement: 01-page.png and 01-page.txt that the page never rendered what it prints, 02-report.pdf and
+         * 03-drawing.dxf that the export control produced nothing, 04-before/05-after that the page did not respond
+         * to a changed input.
+         *
+         * 02-report.txt and 03-drawing.txt used to be here and are not: they are written by the workflow's own
+         * read-back steps, which run with `if: always()`, so they exist whether or not the page produced a PDF or a
+         * DXF. Requiring them protects nothing that requiring the PDF and the DXF does not already protect, and it
+         * makes "what this page owes" mean "what this harness writes" - which is not what a reader of
+         * tools/ci/page-artifact-contract.txt would take that line to mean.
+         */
         private val ALL_ARTIFACTS = listOf(
-            "01-page.png", "01-page.txt", "02-report.pdf", "02-report.txt",
-            "03-drawing.dxf", "03-drawing.txt",
+            "01-page.png", "01-page.txt", "02-report.pdf",
+            "03-drawing.dxf",
             "04-before-input-change.txt", "05-after-input-change.txt"
         )
     }

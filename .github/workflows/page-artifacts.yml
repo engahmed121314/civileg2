@@ -243,6 +243,11 @@ jobs:
           fi
           CONTRACT=$(echo "$LINE" | cut -d' ' -f2- | tr -s ' ' | sed 's/^ *//; s/ *$//')
           DECL=$(echo "$DECL" | tr -s ' ' | sed 's/^ *//; s/ *$//')
+          # Compared as sets, not as strings: the two lists are written by different people for different reasons, and
+          # a raw string compare made the contract file's word order a verdict, so re-ordering a line turned a page red
+          # for nothing. What the comparison is for is a page that owes less than its line says.
+          DECL=$(echo "$DECL" | tr ' ' '\n' | sort | tr '\n' ' ')
+          CONTRACT=$(echo "$CONTRACT" | tr ' ' '\n' | sort | tr '\n' ' ')
           if [ "$DECL" != "$CONTRACT" ]; then
             echo "::error::page ${{ matrix.page }} declares '$DECL' but its contract line owes '$CONTRACT': one of the two is wrong"
             exit 1
