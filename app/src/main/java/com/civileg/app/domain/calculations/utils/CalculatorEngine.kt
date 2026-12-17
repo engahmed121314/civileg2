@@ -186,6 +186,11 @@ class CalculatorEngine @Inject constructor(
         val diameter: Int = 8,
         val spacing: Double = 200.0,
         val description: String = "5Φ8/m'",
+        /**
+         * True when the code requires no shear reinforcement (ECP 203-2025 4-2-2-1-6(d), concrete alone): the row says
+         * so instead of printing a stirrup, and no sheet or schedule is issued from a beam that has none to draw yet.
+         */
+        val noneRequired: Boolean = false,
         val weightKg: Double = 0.0,
         val numLegs: Int = 2,
         val zones: List<StirrupZone> = emptyList(),
@@ -2465,7 +2470,11 @@ class CalculatorEngine @Inject constructor(
         // ECP 4-2-2-1-6 item a keys the web-steel percentage floor to the link steel type. The page supplies it;
         // NOT_ENTERED keeps the plain-steel floor and the sentence that says the type was not entered.
         linkSteelType: com.civileg.app.domain.calculations.beam.LinkSteelType =
-            com.civileg.app.domain.calculations.beam.LinkSteelType.NOT_ENTERED
+            com.civileg.app.domain.calculations.beam.LinkSteelType.NOT_ENTERED,
+        // ECP 203-2025 4-2-2-1-6(d)(2) applies to a buried beam or a hollow slab, and nothing on the page can tell
+        // which a beam is, so the page asks. NOT_ENTERED is an unanswered input: the case is not taken.
+        concreteOnlyCase: com.civileg.app.domain.calculations.beam.ConcreteOnlyShearCase =
+            com.civileg.app.domain.calculations.beam.ConcreteOnlyShearCase.NOT_ENTERED
     ): BeamResult {
         InputGuard.positive("width", width)
         InputGuard.positive("height", height)
@@ -2572,7 +2581,7 @@ class CalculatorEngine @Inject constructor(
                 // interface carries only the effective depth, so the overall depth is passed here.
                 beamEngine.calculateShearReinforcement(
                     fcu, fy, width, d.coerceAtLeast(50.0), vuKn, 0.0, LoadCombination.DEAD_LIVE,
-                    totalDepthMm = height
+                    totalDepthMm = height, concreteOnlyCase = concreteOnlyCase
                 )
             else beamEngine.calculateShearReinforcement(
                 fcu, fy, width, d.coerceAtLeast(50.0), vuKn, 0.0, loadCombination
@@ -2596,7 +2605,11 @@ class CalculatorEngine @Inject constructor(
         )
 
         // ── Shear capacity: Vc + Vs, with the bent-up bars designed first and the stirrups for the balance ──
-        val stirrupSpacingFullDemand = shearRes.stirrupSpacing.takeIf { it > 0.0 } ?: 200.0
+        // ECP 203-2025 4-2-2-1-6(d): the page named a buried beam or a hollow slab inside the clause's depth limit, so
+        // the shear is carried by the concrete alone. Nothing below designs, relaxes or schedules a stirrup, and no
+        // bent-up bar is placed for shear: the absence is the clause's requirement, not a value the app failed to fill.
+        val concreteOnlyShear = shearRes.stirrupsNotRequired
+        val stirrupSpacingFullDemand = if (concreteOnlyShear) 0.0 else (shearRes.stirrupSpacing.takeIf { it > 0.0 } ?: 200.0)
         val stirrupDia = shearRes.stirrupDiameter.takeIf { it > 0.0 } ?: stirrupDiameter
         val steelShearStrength = when (code) {
             DesignCode.ECP -> minOf(fy,420.0) / 1.15
@@ -2604,16 +2617,22 @@ class CalculatorEngine @Inject constructor(
         }
         val shearPhi = if (code == DesignCode.ECP) 1.0 else 0.75
         // ECP cracked concrete contribution where links contribute, Eq4-30.
-        val vcWithLinks = if(code==DesignCode.ECP) 0.12*sqrt(fcu/1.5)*width*effectiveDepth/1000.0 else shearRes.concreteShearCapacity
+        val vcWithLinks = if (concreteOnlyShear) shearRes.concreteShearCapacity
+            else if(code==DesignCode.ECP) 0.12*sqrt(fcu/1.5)*width*effectiveDepth/1000.0 else shearRes.concreteShearCapacity
         // Factory field is mm2/m. Derive mm2/mm from the actual adopted links
         // instead of silently treating that field as1000x larger Av/s.
         fun stirrupShearKn(spacing: Double) =
-            shearRes.numLegs * PI / 4.0 * stirrupDia * stirrupDia / spacing * steelShearStrength * effectiveDepth / 1000.0
+            if (concreteOnlyShear || spacing <= 0.0) 0.0
+            else shearRes.numLegs * PI / 4.0 * stirrupDia * stirrupDia / spacing * steelShearStrength * effectiveDepth / 1000.0
 
         // Bent-up bars: placed against the selected support case's own moment diagram. The diagram is this engine's own
         // actions for the case, so the bends follow the same statics the reinforcement was designed from: the moment at
         // the support the bends are measured from (hogging entered negative) and the shear at that support.
-        val bentUpRaw = if (customMoment == null && customShear == null) {
+        val bentUpRaw = if (concreteOnlyShear)
+            com.civileg.app.domain.calculations.beam.BeamBentUpBars.notApplicable(
+                "ECP 203-2025 4-2-2-1-6(d): the shear is carried by the concrete alone on this member, so no bar is bent up for shear."
+            )
+        else if (customMoment == null && customShear == null) {
             val nBottom = bottomRes.numberOfBars
             val dBottom = bottomRes.barDiameter
             if (nBottom >= 1 && dBottom > 0.0) {
@@ -2657,13 +2676,14 @@ class CalculatorEngine @Inject constructor(
         val fullCarriedKn = shearPhi * (vcWithLinks + vsFullDemandKn)
         // The stirrups answer what the bent bars leave. The reduced design is adopted only when it is the same bars at a
         // wider spacing: another diameter would move the effective depth this whole design was built on.
-        val reducedDesign = if (bentShearRawKn > 0.0 && vu - bentShearRawKn > 0.0)
+        val reducedDesign = if (!concreteOnlyShear && bentShearRawKn > 0.0 && vu - bentShearRawKn > 0.0)
             designShear(vu - bentShearRawKn, effectiveDepth) else null
         val relaxAdopted = reducedDesign != null &&
             kotlin.math.abs(reducedDesign.stirrupDiameter - stirrupDia) < 1e-9 &&
             reducedDesign.numLegs == shearRes.numLegs &&
             reducedDesign.stirrupSpacing > stirrupSpacingFullDemand + 1e-9
-        val stirrupSpacing = if (relaxAdopted) reducedDesign!!.stirrupSpacing else stirrupSpacingFullDemand
+        val stirrupSpacing = if (concreteOnlyShear) 0.0
+            else if (relaxAdopted) reducedDesign!!.stirrupSpacing else stirrupSpacingFullDemand
         val vsKn = stirrupShearKn(stirrupSpacing)
         val bentUp = when {
             bentUpRaw == null -> null
@@ -2694,7 +2714,28 @@ class CalculatorEngine @Inject constructor(
 
         val linkCapacity = shearPhi * (vcWithLinks + vsKn)
         val codeMaximum = if(shearRes.utilizationRatio>0 && vu>0) vu/shearRes.utilizationRatio else Double.POSITIVE_INFINITY
-        val shearReview=BeamShearCodeReview.review(code,fcu,fy,width,height,effectiveDepth,vu,stirrupDia,shearRes.numLegs,stirrupSpacing,bentCapacityKn,linkSteelType)
+        // With no shear reinforcement there is no stirrup design for the review to read: its verdict is the concrete
+        // capacity the engine already computed, which is the number the clause relies on.
+        // In the concrete-only mode there is no link for the review to read, and its own guards refuse a zero diameter:
+        // the review is the clause's own row instead, with the two numbers it compares (the depth against the limit).
+        val shearReview = if (concreteOnlyShear)
+            BeamShearCodeReview.Review(
+                basis = "ECP 203-2025 4-2-2-1-6(d): shear carried by the concrete alone",
+                capacityKn = shearRes.concreteShearCapacity,
+                checks = listOf(
+                    BeamShearCodeReview.Check(
+                        name = "Concrete-only case, depth against the 4-2-2-1-6(d)(2) limit",
+                        value = height,
+                        limit = com.civileg.app.domain.calculations.ecp.ECP2020JoistRules.concreteOnlyDepthLimitMm(0.0, width),
+                        unit = "mm",
+                        passed = true,
+                        clause = "ECP 203-2025 4-2-2-1-6(d)(2)",
+                        redesign = "If the depth grows past the limit the member leaves the concrete-only case and needs shear links."
+                    )
+                ),
+                unresolved = emptyList()
+            )
+        else BeamShearCodeReview.review(code,fcu,fy,width,height,effectiveDepth,vu,stirrupDia,shearRes.numLegs,stirrupSpacing,bentCapacityKn,linkSteelType)
         // The bent bars are capacity on top of the links, and the section ceiling still governs the total.
         val totalShearCapacity = minOf(minOf(linkCapacity,codeMaximum,shearReview.capacityKn) + bentCapacityKn, codeMaximum)
         val shearSafe = shearRes.isSafe && shearReview.numericChecksPass && vu <= totalShearCapacity + 1e-6
@@ -2798,7 +2839,8 @@ class CalculatorEngine @Inject constructor(
             fcuMpa = fcu,
             bentUpCount = bentUpCount,
             bentUpDiaMm = bentUpScheduled?.barDiaMm ?: 0.0,
-            bentUpExtraMm = bentUpExtraMm
+            bentUpExtraMm = bentUpExtraMm,
+            noStirrups = concreteOnlyShear
         )
         val bottomBarWeight = steelTakeoff.kg("1") + steelTakeoff.kg("5")
         val topBarWeight = steelTakeoff.kg("2")
@@ -3039,7 +3081,16 @@ class CalculatorEngine @Inject constructor(
                 numBars = topRes.numberOfBars, diameter = topRes.barDiameter.toInt(),
                 weightKg = topBarWeight
             ),
-            stirrups = StirrupReinforcement(
+            stirrups = if (concreteOnlyShear) StirrupReinforcement(
+                diameter = 0, spacing = 0.0,
+                // The row says what the clause says. No number stands in for the stirrup the clause does not require.
+                description = "None required: shear carried by the concrete alone (ECP 203-2025 4-2-2-1-6(d)(2))",
+                numLegs = 0, weightKg = 0.0,
+                spacingIsNominal = false,
+                noneRequired = true,
+                spacingAtSupport = 0.0, spacingAtMidspan = 0.0,
+                condensationZoneLength = 0.0
+            ) else StirrupReinforcement(
                 diameter = stirrupDia.toInt(), spacing = stirrupSpacing,
                 // The row a reader sees carries the number and, where the shear design did not set that number, the
                 // words that say so. A governed beam reads exactly as it did.

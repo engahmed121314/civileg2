@@ -95,7 +95,13 @@ object BeamSteelTakeoff {
         bentUpCount: Int = 0,
         bentUpDiaMm: Double = 0.0,
         /** Extra cut length of one bent bar over a straight bar of the same span, mm: the inclines at its ends. */
-        bentUpExtraMm: Double = 0.0
+        bentUpExtraMm: Double = 0.0,
+        /**
+         * True when the code requires no shear reinforcement at all (ECP 203-2025 4-2-2-1-6(d), concrete alone). There
+         * is then no stirrup mark and no internal-leg mark to weigh, and the stirrup inputs are not read: a zero
+         * diameter here is the design's answer, not a missing input.
+         */
+        noStirrups: Boolean = false
     ): Takeoff {
         // A takeoff weighs what is drawn, so it refuses an input it cannot weigh instead of inventing one.
         // The zone fallback below is the one default kept here: L/4 is derived from the geometry and printed on
@@ -109,10 +115,12 @@ object BeamSteelTakeoff {
         if (bentUpCount > 0 && !(bentUpDiaMm.isFinite() && bentUpDiaMm > 0.0)) throw TakeoffInputException(Reason.BAR)
         if (bentUpCount > 0 && !(bentUpExtraMm.isFinite() && bentUpExtraMm >= 0.0)) throw TakeoffInputException(Reason.GEOMETRY)
         if (topCount > 0 && !(topDiaMm.isFinite() && topDiaMm > 0.0)) throw TakeoffInputException(Reason.BAR)
-        if (!stirrupDiaMm.isFinite() || stirrupDiaMm <= 0.0) throw TakeoffInputException(Reason.BAR)
-        if (!supportSpacingMm.isFinite() || supportSpacingMm <= 0.0) throw TakeoffInputException(Reason.STIRRUP_SPACING)
-        val midResolved = midSpacingMm ?: supportSpacingMm
-        if (!midResolved.isFinite() || midResolved <= 0.0) throw TakeoffInputException(Reason.STIRRUP_SPACING)
+        if (!noStirrups) {
+            if (!stirrupDiaMm.isFinite() || stirrupDiaMm <= 0.0) throw TakeoffInputException(Reason.BAR)
+            if (!supportSpacingMm.isFinite() || supportSpacingMm <= 0.0) throw TakeoffInputException(Reason.STIRRUP_SPACING)
+        }
+        val midResolved = if (noStirrups) 0.0 else (midSpacingMm ?: supportSpacingMm)
+        if (!noStirrups && (!midResolved.isFinite() || midResolved <= 0.0)) throw TakeoffInputException(Reason.STIRRUP_SPACING)
 
         val barLen = spanMm - 2.0 * coverMm
         // Every code goes through the same entry as the sheet's shapes: ECP and SBC split to the 12 m stock with
@@ -126,8 +134,8 @@ object BeamSteelTakeoff {
         val sSup = supportSpacingMm
         val sMid = midResolved
         val zone = if (supportZoneMm > 0.0) supportZoneMm.coerceAtMost(spanMm / 2.0) else spanMm / 4.0
-        val nSup = 2 * ceil(zone / sSup).toInt()
-        val nMid = ceil((spanMm - 2.0 * zone) / sMid).toInt()
+        val nSup = if (noStirrups) 0 else 2 * ceil(zone / sSup).toInt()
+        val nMid = if (noStirrups) 0 else ceil((spanMm - 2.0 * zone) / sMid).toInt()
         val stirrupCount = nSup + nMid
 
         val lines = ArrayList<Line>()
@@ -135,11 +143,13 @@ object BeamSteelTakeoff {
         if (topCount > 0 && topDiaMm > 0.0) {
             lines += Line("2", topDiaMm, split2?.totalCutMm ?: barLen, topCount, stock = split2)
         }
-        lines += Line(
-            "3", stirrupDiaMm,
-            Detailing.stirrupCut(widthMm - 2.0 * coverMm, depthMm - 2.0 * coverMm, stirrupDiaMm),
-            stirrupCount, sSup
-        )
+        if (!noStirrups) {
+            lines += Line(
+                "3", stirrupDiaMm,
+                Detailing.stirrupCut(widthMm - 2.0 * coverMm, depthMm - 2.0 * coverMm, stirrupDiaMm),
+                stirrupCount, sSup
+            )
+        }
         // Internal legs of a multi-leg stirrup are their own mark 4: (legs - 2) straight legs of clear
         // height h - 2 cover per stirrup, no hook or bend added (the detailer adds them).
         val internalLegCount = (stirrupLegs - 2).coerceAtLeast(0) * stirrupCount
