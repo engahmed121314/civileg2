@@ -525,11 +525,16 @@ class SBCShearWall : ShearWallDesign {
             ref, d, vn, capVn, phiUsed, phiVn, vu) +
             (if (ordinary) "" else " The wall is taken as one of a group of vertical segments sharing a common lateral force, so the group cap 0.66 Acv governs (18.10.4.4); the per-segment cap 0.83 Acw of the same clause is not applied.") +
             (if (ordinary) "" else if (phi == PHI_SHEAR_EARTHQUAKE) String.format(
-                " SBC 304-CR-18 21.2.4.1: Vn = %.1f kN is below the shear at the nominal moment strength, Mn x Vu / Mu = %.1f x %.1f / %.1f = %.1f kN, so phi = 0.60, and the steel was sized at 0.60 because the condition held at the 0.75 design.",
+                " SBC 304-CR-18 21.2.4.1: Vn = %.1f kN is below the shear at the nominal moment strength, so phi = 0.60, " +
+                    "and the steel was sized at 0.60 because the condition held at the 0.75 design. The clause states " +
+                    "the condition in words and gives no formation for it; the shear at the nominal moment strength is " +
+                    "taken here as Mn x Vu / Mu = %.1f x %.1f / %.1f = %.1f kN, this app's reading of it.",
                 vn, mnAtPu!!, vu, input.bendingMoment, vAtMn!!)
             else if (phi != null) String.format(
-                " SBC 304-CR-18 21.2.4.1 evaluated: Vn = %.1f kN is not below the shear at the nominal moment strength, Mn x Vu / Mu = %.1f x %.1f / %.1f = %.1f kN, so phi = 0.75.",
-                vn, mnAtPu!!, vu, input.bendingMoment, vAtMn!!)
+                " SBC 304-CR-18 21.2.4.1 evaluated: the clause states the condition in words and gives no formation " +
+                    "for it; the shear at the nominal moment strength is taken here as Mn x Vu / Mu = %.1f x %.1f / " +
+                    "%.1f = %.1f kN, this app's reading of it, and Vn = %.1f kN is not below that, so phi = 0.75.",
+                mnAtPu!!, vu, input.bendingMoment, vAtMn!!, vn)
             else "")
         val fails = vu > phiVn + 1e-9
         return if (ordinary) {
