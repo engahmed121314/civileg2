@@ -352,9 +352,36 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
         Pu: Double, Mux: Double, Muy: Double,
         steps: Int = 360
     ): Boolean {
+        val capacity = biaxialCapacityAtDemand(fcu, fy, width, depth, bars, Pu, Mux, Muy, steps) ?: return false
+        return hypot(Mux, Muy) <= capacity
+    }
+
+    /**
+     * The one biaxial method this engine has: the capacity magnitude (N.mm) of the section in the demand direction,
+     * evaluated by section equilibrium. This is the method the column is sized by ([calculateReinforcement] grows the
+     * bar count until this capacity covers the demand) and the method its verdict is reported from
+     * ([biaxialUtilization]), so the two cannot disagree.
+     *
+     * Basis, stated rather than cited: equilibrium at the section; 0.85 f'c over the compression zone bounded by the
+     * section edges and a line parallel to the neutral axis at a = beta1 c; c measured perpendicular to that axis.
+     * The neutral-axis orientation is solved so the capacity moment direction matches the demand direction (a
+     * [steps]-direction scan at 1 degree, each bracketing interval bisected), and where several orientations match the
+     * LOWEST capacity governs. The ACI 318 body carries no biaxial method - it requires interaction between load
+     * effects to be considered and leaves the method to the commentary - so this is a stated method, not a clause, and
+     * no clause number is claimed for it here.
+     *
+     * @param bars bars in CENTROID coordinates: (x mm, y mm, area mm²)
+     * @param Pu factored axial load, N (compression positive)
+     * @return the capacity magnitude in the demand direction, or null when no orientation can carry Pu
+     */
+    fun biaxialCapacityAtDemand(
+        fcu: Double, fy: Double, width: Double, depth: Double,
+        bars: List<Triple<Double, Double, Double>>,
+        Pu: Double, Mux: Double, Muy: Double,
+        steps: Int = 360
+    ): Double? {
         require(Mux > 0.0 || Muy > 0.0) { "checkBiaxial needs a nonzero moment demand" }
         val alpha = atan2(Muy, Mux)
-        val demandMag = hypot(Mux, Muy)
         fun solveC(theta: Double): Double? {
             var lo = 1e-3
             var hi = 1e12
@@ -375,28 +402,60 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
         }
         var minCap = Double.POSITIVE_INFINITY
         var prevTheta = 0.0
-        var prev = delta(0.0) ?: return false
+        var prev = delta(0.0) ?: return null
         for (k in 1..steps) {
             val theta = 2 * PI * k / steps
-            val cur = delta(theta) ?: return false
+            val cur = delta(theta) ?: return null
             if (prev * cur < 0.0) {
                 var lo = prevTheta
                 var hi = theta
                 repeat(60) {
                     val mid = (lo + hi) / 2.0
-                    val d = delta(mid) ?: return false
+                    val d = delta(mid) ?: return null
                     if (prev * d < 0.0) hi = mid else lo = mid
                 }
                 val th = (lo + hi) / 2.0
-                val c = solveC(th) ?: return false
+                val c = solveC(th) ?: return null
                 val p = contourPointAt(fcu, fy, width, depth, bars, th, c)
                 minCap = min(minCap, hypot(p.second, p.third))
             }
             prev = cur
             prevTheta = theta
         }
-        if (minCap == Double.POSITIVE_INFINITY) return false
-        return demandMag <= minCap
+        return if (minCap == Double.POSITIVE_INFINITY) null else minCap
+    }
+
+    /**
+     * Demand over capacity in the demand direction for a section that has already been sized: |Mu| divided by
+     * [biaxialCapacityAtDemand], on the bar layout [calculateReinforcement] accepted for the same section. This is the
+     * number the advanced column reports, and it comes from the same section evaluation the steel was chosen with, so
+     * the reported verdict and the sizing cannot disagree in either direction.
+     *
+     * @param Pu factored axial load, kN (compression positive) - the unit the column pages hold it in
+     * @param Mux,Muy factored moment demands, kN.m
+     * @return the ratio, or null when no orientation carries Pu, or POSITIVE_INFINITY when the demand is zero-moment
+     *         in both axes (no biaxial verdict to report)
+     */
+    fun biaxialUtilization(
+        fcu: Double, fy: Double, width: Double, depth: Double,
+        astProvided: Double, numberOfBars: Int, barDiameter: Double,
+        Pu: Double, Mux: Double, Muy: Double,
+        steps: Int = 360
+    ): Double? {
+        if (Mux <= 0.0 && Muy <= 0.0) return null
+        if (numberOfBars <= 0 || barDiameter <= 0.0) return null
+        val tiesD = if (barDiameter <= 32.0) 10.0 else 12.0
+        val dPrime = coverMm + tiesD + barDiameter / 2.0
+        val barArea = astProvided / numberOfBars
+        val bars = layoutPerimeterBars(numberOfBars, width, depth, dPrime)
+            .map { Triple(it.first - width / 2.0, it.second - depth / 2.0, barArea) }
+        // One conversion, at the one boundary where page units meet the contour's units: the pages hold Pu in kN and
+        // the moments in kN.m, and everything inside the contour works in N and N.mm.
+        val muxNmm = Mux * 1.0e6
+        val muyNmm = Muy * 1.0e6
+        val capacity = biaxialCapacityAtDemand(fcu, fy, width, depth, bars, Pu * 1000.0, muxNmm, muyNmm, steps)
+            ?: return null
+        return hypot(muxNmm, muyNmm) / capacity
     }
 
     override fun calculateReinforcement(
