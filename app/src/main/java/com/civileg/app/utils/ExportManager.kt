@@ -231,6 +231,18 @@ class ExportManager(private val context: Context) {
             DxfExporter.writeSibling(pdfFile, drawing, bbsEntries)
         } else null
 
+        // A report path handed no drawing writes the PDF, no DXF, and said nothing: beam shipped that way, its own
+        // DXF button working while its report returned a bundle with a null dxfFile, and the loss was found only by
+        // looking for a file that was never written. Which of the two reasons applies is a fact about the call site,
+        // so it is logged rather than left to be inferred.
+        if (dxfFile == null && pdfFile != null) {
+            Log.w(TAG, "DXF not written beside ${pdfFile.name}: " + if (drawing == null) {
+                "this call site supplied no drawing (the drawing argument defaults to null)"
+            } else {
+                "the drawing was supplied but DxfExporter returned no file"
+            })
+        }
+
         if (openPdfOnComplete && pdfFile != null) {
             ExportUtils.openPdf(context, pdfFile)
         }
