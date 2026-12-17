@@ -33,7 +33,7 @@ class SBCWaffleSlabDesign : WaffleSlabDesign {
                     listOf("8.8.1.8: joist construction that does not satisfy 8.8.1.1 to 8.8.1.4 shall be designed as slabs and beams, and this page does not design that either")
                 else emptyList()),
             codeNotes = listOf(r.referenceLabel) + r.notes + listOf(
-                "Rib steel is not designed here. The clauses that govern a joist rib once a demand exists: 22.2 flexure with the T-beam flange width of 6.3.2.1, 8.8.1.5 shear as 1.1 times the 22.5 value, 9.6.1.2 minimum steel, 8.8.1.6 continuity bar, 8.8.1.7 steel perpendicular to the ribs. None of them is applied on this page.",
+                "Rib steel is not designed here. Applied on this path: 8.8.1.7's temperature half, as the topping minimum below. Not applied on this path: 8.8.1.5 rib shear (it needs Vu at one section, which this input set does not carry), 9.6.1.2 minimum steel, 8.8.1.6 continuity bar, and 8.8.1.7's topping flexure under load concentrations. 22.2 flexure runs on the advanced path only, when the optional moment/d/As group is supplied, and it is a web-only rectangular section on the rib width: the 6.3.2.1 flange width of a T-beam is not in that arithmetic, so nothing on either path is a T-beam check.",
                 "Topping temperature minimum only: ${r.toppingTemperatureMinimumMm2PerM} mm2/m; maximum spacing ${r.toppingTemperatureMaxSpacingMm} mm. No mesh selection or quantities."
             ),
             // No rib design is produced on this path. The page and the sheet read this field and say so, instead of
