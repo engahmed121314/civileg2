@@ -189,13 +189,19 @@ object EcpColumnRules {
         Position.CORNER -> "a corner column"
     }
 
-    /** Max longitudinal steel: 4% middle, 5% edge, 6% corner columns; 8% only at laps. */
-    fun maxSteelRatio(position: Position, atLap: Boolean = false): Double =
-        if (atLap) 0.08 else when (position) {
-            Position.MIDDLE -> 0.04
-            Position.EDGE -> 0.05
-            Position.CORNER -> 0.06
-        }
+    /**
+     * Max longitudinal steel: 4% for an interior column, 5% at an edge, 6% at a corner (ECP 203-2025 6-4-7 item B).
+     *
+     * The print also allows 8% in the lap-splice region. That allowance is not implemented and has no parameter here:
+     * the app designs one steel area for the whole member and does not model a lap region, so nothing in the app can
+     * say whether a section is at a splice, and a parameter no caller can answer is a rule that cannot be reached.
+     * Until the app models laps, the three position figures are the cap.
+     */
+    fun maxSteelRatio(position: Position): Double = when (position) {
+        Position.MIDDLE -> 0.04
+        Position.EDGE -> 0.05
+        Position.CORNER -> 0.06
+    }
 
     /**
      * Min steel, tied columns. requiredConcreteArea is the hand-calculated required area;

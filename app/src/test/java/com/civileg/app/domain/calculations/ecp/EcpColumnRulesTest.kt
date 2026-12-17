@@ -27,7 +27,9 @@ class EcpColumnRulesTest {
         assertEquals(6400.0, 160000.0 * EcpColumnRules.maxSteelRatio(EcpColumnRules.Position.MIDDLE), 1e-6)
         assertEquals(8000.0, 160000.0 * EcpColumnRules.maxSteelRatio(EcpColumnRules.Position.EDGE), 1e-6)
         assertEquals(9600.0, 160000.0 * EcpColumnRules.maxSteelRatio(EcpColumnRules.Position.CORNER), 1e-6)
-        assertEquals(12800.0, 160000.0 * EcpColumnRules.maxSteelRatio(EcpColumnRules.Position.CORNER, atLap = true), 1e-6)
+        // The 8% lap-splice allowance of the same item is not implemented: the app designs one steel area for the whole
+        // member and cannot say whether a section sits at a splice, so the rule carries no parameter for it rather than
+        // a parameter nothing can answer.
     }
 
     @Test fun minSteel_short_slender_general() { //

@@ -3,6 +3,7 @@ package com.civileg.app.domain.calculations.ecp
 import com.civileg.app.domain.entities.LoadCombination
 import org.junit.Assert.*
 import org.junit.Test
+import kotlin.math.PI
 
 /**
  * A verdict that fails must print its cause.
@@ -23,21 +24,29 @@ class ECPColumnVerdictReasonTest {
         )
 
     @Test
-    fun `the two silent circular designs fail on the axial ratio and name it`() {
+    fun `the two silent circular designs fail on the steel limit of the concrete area and name it`() {
+        // These two cases used to fail on the axial ratio, because the axial capacity clamped the steel it was given at
+        // 4 per cent of width x depth. On a circle that area is 27 per cent larger than the concrete area, so the clamp
+        // held 4 per cent of 160000 mm2 instead of 4 per cent of 125664, and the section read as an axial failure when
+        // what it actually does is need more steel than 6-4-7 allows. The clamp is gone and the percentage is taken on
+        // the concrete area, so the same cases fail on the limit that really binds.
         val cases = listOf(Triple(400.0, 25.0, 2500.0), Triple(400.0, 35.0, 3000.0))
         for ((d, fcu, pu) in cases) {
             val res = circular(d, fcu, pu)
             val label = "D=%.0f fcu=%.0f Pu=%.0f".format(d, fcu, pu)
-            assertFalse("$label must still fail: the axial demand is over the axial capacity", res.isSafe)
+            assertFalse("$label must still fail: the steel it needs is over the limit", res.isSafe)
             assertTrue("$label fails with an empty warning list", res.warnings.isNotEmpty())
             assertEquals("one English string per warning", res.warnings.size, res.warningsEn.orEmpty().size)
-            // The check that produced the fail is the axial ratio, not the steel or the bar arrangement.
-            assertTrue("$label reports a utilisation above 1.0", res.utilizationRatio > 1.0)
-            assertTrue("$label keeps its steel inside the 4% limit", res.astProvided < 0.04 * d * d)
-            val axial = res.warnings.filter { it.contains("Axial demand") }
-            assertEquals("$label must name the axial check once, not just warn: ${res.warnings}", 1, axial.size)
-            assertTrue("the reason carries the demand: ${axial.single()}", axial.single().contains("Pu=%.0f".format(pu)))
-            assertTrue("the reason carries the ratio: ${axial.single()}", axial.single().contains("utilisation 1.0"))
+            assertTrue(
+                "$label provides more steel than 4 per cent of the concrete area",
+                res.astProvided > 0.04 * PI * d * d / 4.0
+            )
+            val limit = res.warnings.filter { it.contains("4.0% limit") }
+            assertTrue("$label names the limit it crossed: ${res.warnings}", limit.isNotEmpty())
+            assertTrue(
+                "$label names the steel the section needs against the limit: ${res.warnings}",
+                res.warnings.any { it.contains("mm2 of steel is required") }
+            )
         }
     }
 

@@ -37,8 +37,12 @@ class ECPColumn : ColumnDesign {
         InputGuard.positive("depth", depth)
 
         val Ag = width * depth                          // مساحة المقطع الكلية (mm²)
-        // ECP 203-2025: max 4% middle / 5% edge / 6% corner / 8% only at laps. No position input yet: MIDDLE (4%) used. UNTESTED.
-        val Ast = reinforcementArea.coerceAtMost(Ag * EcpColumnRules.maxSteelRatio(EcpColumnRules.Position.MIDDLE))
+        // No maximum-steel clamp here. The cap is 4% at an interior column, 5% at an edge and 6% at a corner
+        // (ECP 203-2025 6-4-7 item B), so a clamp on this path had to pick one of the three: it picked the interior
+        // figure for every column, which understated the capacity of an edge or corner column carrying steel the code
+        // allows it to carry. This function now uses the steel it is given, and the maximum is enforced where the
+        // position is known, in the verdict of calculateReinforcement, which names the limit and the position it used.
+        val Ast = reinforcementArea
         
         // ECP 203-2025 Eq 4-12-a, tied columns with e <= max(0.05t, 20 mm) (Eq 4-11, same page):
         // Pu = 0.35 fcu (Ac - Asc) + 0.67 fy Asc >= Pu(applied).
@@ -136,10 +140,13 @@ class ECPColumn : ColumnDesign {
         // Steel is sized from the P-M interaction diagram of the actual section (ECP 203-2025 4-1,
         // Table 4-1 stress block 0.67 fcu/gc over a = 0.8 c, eps_cu 0.003, steel stress fy/gs), at the
         // design moment Pu x max(e, e_min). The previous moment factor 1 + Mu/(Pu 0.1 h) had no source.
-        val minSteel = getMinReinforcementRatio() * Ag
+        // The 6-4-7 percentages are of the concrete section area. For a rectangle that is width x depth; for a circle
+        // it is pi D^2 / 4, not D x D, so a circular column was being given 27 per cent more steel than the rule allows
+        // at every position (4 per cent of 160000 mm2 on a D400 column instead of 4 per cent of 125664).
+        val minSteel = getMinReinforcementRatio() * axialAreaMm2
         // The ceiling is the position's, not the interior column's for every column: a corner column may hold 6% of Ag,
         // and sizing it against 4% reported a legal section as one to enlarge.
-        val maxSteel = EcpColumnRules.maxSteelRatio(position) * Ag
+        val maxSteel = EcpColumnRules.maxSteelRatio(position) * axialAreaMm2
         // bending dimension t is the depth of the diagram, the other side is the width
         val diagramDepth = bendDim
         val diagramWidth = if (bendDim == depth) width else depth
@@ -465,7 +472,9 @@ class ECPColumn : ColumnDesign {
     }
 
     override fun getMinReinforcementRatio(): Double = 0.008  // 0.8%
-    override fun getMaxReinforcementRatio(): Double = EcpColumnRules.maxSteelRatio(EcpColumnRules.Position.MIDDLE) // 4% middle; edge 5%, corner 6%, 8% at laps
+    // The interface has no position to give, so this is the interior figure and nothing more: every design site in this
+    // file and in ECPAdvancedColumn takes the position's own cap from EcpColumnRules.maxSteelRatio(position) instead.
+    override fun getMaxReinforcementRatio(): Double = EcpColumnRules.maxSteelRatio(EcpColumnRules.Position.MIDDLE) // the interior figure only: the lap allowance is not implemented
     override fun getMinSpacing(): Double = 100.0
     override fun getMaxSpacing(): Double = 300.0
     override fun getMinCover(): Double = 40.0
