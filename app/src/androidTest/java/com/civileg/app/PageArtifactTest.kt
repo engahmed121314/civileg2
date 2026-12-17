@@ -1222,38 +1222,6 @@ class PageArtifactTest {
             }
         }
 
-        k.step("dxf with one more bar row") {
-            // His own work adds rows - a footing under a column is the ordinary case, not an edge - so the sheet he is
-            // shown has to be the one with a row added. The row count is read from the two files rather than assumed:
-            // the extra-row sheet must carry more BBS rows than the sheet above, or this step proves nothing.
-            k.scrollTo(hasTestTag("plan2d_canvas"))
-            k.tap(k.R_("plan2d_add_footing_type"))
-            k.tap(k.L("FT1", substring = true) and hasClickAction())
-            k.tap(hasTestTag("plan2d_canvas"))
-            k.waitVisible(hasTestTag("plan2d_quantities_total"))
-            k.hideKeyboard()
-            val button = k.R_("export_autocad_dxf")
-            if (dxfButtonMissing(k, "03-drawing-extra-row", button)) return@step
-            val extra = exportDxf(k, "03-drawing-extra-row", button)
-            if (extra == null) {
-                k.failures += "DXF EXTRA ROW: no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s"
-                return@step
-            }
-            val plain = File(k.out, "03-drawing.dxf")
-            fun rows(f: File): Int = Regex("\n0\nTEXT\n").findAll(f.readText()).count()
-            val extraRows = rows(extra)
-            val plainRows = if (plain.isFile) rows(plain) else 0
-            k.write("03-drawing-extra-row.txt",
-                "file=" + extra.name + "\nbytes=" + extra.length() +
-                    "\ntext_entities=" + extraRows + "\ntext_entities_without_the_extra_row=" + plainRows +
-                    "\nmore_rows=" + (extraRows > plainRows) + "\n"
-            )
-            if (plainRows > 0 && extraRows <= plainRows) {
-                k.failures += "DXF EXTRA ROW: the sheet with a footing added carries $extraRows text entities against " +
-                    "$plainRows without it, so it is not the sheet with one more row"
-            }
-        }
-
         k.step("a stranded room is named") {
             // The bathroom drawn above sits on the first bay, so every grid keeps its corners: index 0 and index 1 exist
             // as soon as there is one span. A room has to sit on a line the new grid will not have for the change to
@@ -1345,6 +1313,41 @@ class PageArtifactTest {
                     "searched=" + labels.size + " report labels, " + literals.size + " literals, " + tags.size +
                     " tags, plus drawing_export_pdf_desc, in English and Arabic\n"
             )
+        }
+
+        k.step("dxf with one more bar row") {
+            // His own work adds rows - a footing under a column is the ordinary case, not an edge - so the sheet he is
+            // shown has to be the one with a row added. This runs LAST, after every other assertion in the case, so
+            // placing a footing cannot change the state the earlier steps read.
+            k.scrollTo(hasTestTag("plan2d_canvas"))
+            k.tap(k.R_("plan2d_add_footing_type"))
+            k.tap(k.L("FT1", substring = true) and hasClickAction())
+            k.tap(hasTestTag("plan2d_canvas"))
+            k.waitVisible(hasTestTag("plan2d_quantities_total"))
+            k.hideKeyboard()
+            // The chip is a mode: dropping it puts the page back to opening a member's card on a tap, which is the
+            // state the page was in before this step.
+            k.tap(k.L("FT1", substring = true) and hasClickAction())
+            val button = k.R_("export_autocad_dxf")
+            if (dxfButtonMissing(k, "03-drawing-extra-row", button)) return@step
+            val extra = exportDxfAgain(k, "03-drawing-extra-row", button)
+            if (extra == null) {
+                k.failures += "DXF EXTRA ROW: no new .dxf was written in the app documents folder within ${lastDxfWaitMs / 1000}s"
+                return@step
+            }
+            val plain = File(k.out, "03-drawing.dxf")
+            fun rows(f: File): Int = Regex("\\n0\\nTEXT\\n").findAll(f.readText()).count()
+            val extraRows = rows(extra)
+            val plainRows = if (plain.isFile) rows(plain) else 0
+            k.write("03-drawing-extra-row.txt",
+                "file=" + extra.name + "\nbytes=" + extra.length() +
+                    "\ntext_entities=" + extraRows + "\ntext_entities_without_the_extra_row=" + plainRows +
+                    "\nmore_rows=" + (extraRows > plainRows) + "\n"
+            )
+            if (plainRows > 0 && extraRows <= plainRows) {
+                k.failures += "DXF EXTRA ROW: the sheet with a footing added carries $extraRows text entities against " +
+                    "$plainRows without it, so it is not the sheet with one more row"
+            }
         }
     }
 
@@ -2522,6 +2525,43 @@ class PageArtifactTest {
                     val written = newest() ?: return null
                     val copy = File(k.out, name + ".dxf")
                     written.copyTo(copy, overwrite = true)
+                    k.settleForeground()
+                    return copy
+                }
+                android.os.SystemClock.sleep(1000)
+            }
+            lastDxfWaitMs = System.currentTimeMillis() - startedAt
+            return null
+        } finally {
+            instrumentation.removeMonitor(chooser)
+            instrumentation.removeMonitor(send)
+        }
+    }
+
+    /**
+     * The page's export pressed a second time.
+     *
+     * [exportDxf] finds the file it produced by looking for a path it did not have before, and the app writes the same
+     * file name on every export, so a second export is invisible to it and waits out its window. This one looks for a
+     * modification time newer than the newest file it saw first.
+     */
+    private fun exportDxfAgain(k: SampleKit, name: String, button: SemanticsMatcher, waitMs: Long = SampleKit.EXPORT_WINDOW_MS): File? {
+        val before = dxfFiles().values.maxOfOrNull { it.lastModified() } ?: 0L
+        val startedAt = System.currentTimeMillis()
+        val chooser = instrumentation.addMonitor(IntentFilter(Intent.ACTION_CHOOSER), null, true)
+        val send = instrumentation.addMonitor(IntentFilter(Intent.ACTION_SEND), null, true)
+        try {
+            k.tapClickable(button)
+            val deadline = System.currentTimeMillis() + waitMs
+            while (System.currentTimeMillis() < deadline) {
+                val newest = dxfFiles().values
+                    .filter { it.length() > 100 && it.lastModified() > before }
+                    .maxByOrNull { it.lastModified() }
+                if (newest != null) {
+                    android.os.SystemClock.sleep(1500)
+                    lastDxfWaitMs = System.currentTimeMillis() - startedAt
+                    val copy = File(k.out, name + ".dxf")
+                    newest.copyTo(copy, overwrite = true)
                     k.settleForeground()
                     return copy
                 }
