@@ -2727,7 +2727,7 @@
     <string name="seismic_sbc_site_class">فئة الموقع (SBC 301 فصل 20)</string>
     <string name="seismic_sbc_risk">فئة المخاطر (جدول ‎1-3‎)</string>
     <string name="seismic_sbc_system">نظام مقاومة القوى الزلزالية (جدول ‎12-1‎)</string>
-    <string name="seismic_sbc_inputs_note">قيم Ss وS1 وTL تؤخذ من الأشكال ‎22-1‎ و‎22-2‎ و‎22-4‎ في SBC 301-CR-2018 لموقع المشروع. تُستخدم فئة الموقع D عند عدم توفر بيانات التربة (11.4.2.2). تُفترض أوزان الأدوار متساوية.</string>
+    <string name="seismic_sbc_inputs_note">قيم Ss وS1 وTL تؤخذ من الأشكال ‎22-1‎ و‎22-2‎ و‎22-4‎ في SBC 301-CR لموقع المشروع. تُستخدم فئة الموقع D عند عدم توفر بيانات التربة (11.4.2.2). تُفترض أوزان الأدوار متساوية.</string>
     <string name="column_seismic_confinement_title">التقييد الزلزالي للكانات</string>
     <string name="column_seismic_confinement_sub">تفعيل تفاصيل تسليح خاصة لمناطق الزلازل</string>
     <string name="column_slenderness_title">الانبعاج (ECP ‎203-2025‎ ‎6-4-5‎)</string>
@@ -2885,7 +2885,7 @@
     <string name="note_col_pm_limitation">‏تنبيه: قدرة العزم فحص تقريبي بالتوافق في الانفعالات يضع نصف الحديد على كل وجه. لا يستخدم مواضع الأسياخ الفعلية، فقد يبالغ في القدرة عند وجود أسياخ وسطية كثيرة. اعتبر علامة آمن/غير آمن نتيجة أولية وليست فحص تفاعل نهائي.</string>
     <string name="note_col_pm_limitation_placed">‏تنبيه: قدرة العزم فحص تقريبي بالتوافق في الانفعالات على مواضع الأسياخ الفعلية، وليس فحص مخطط تفاعل كامل. اعتبر علامة آمن/غير آمن نتيجة أولية.</string>
     <string name="note_col_short">‏عمود قصير (λ=%1$s ≤ %2$s): لا حاجة لتكبير العزم</string>
-    <string name="note_col_long">‏عمود طويل (λ=%1$s > %2$s): يلزم تكبير العزم حسب ‎ECP 203-2025‎ جدول ‎6-7‎</string>
+    <string name="note_col_long">‏عمود طويل (λ=%1$s > %2$s): يلزم تكبير العزم حسب ‎ECP 203‎ جدول ‎6-7‎</string>
     <string name="note_col_shear_title">%1$s: تصميم القص في العمود</string>
     <string name="note_col_vc">%1$s: ‏‎Vc = 0.17√f\'c·b·d = %2$s kN‎</string>
     <string name="note_col_stirrups_required">‏‎Vu (%1$s kN)‎ أكبر من φVc: الكانات مطلوبة</string>
@@ -3133,12 +3133,12 @@
     <string name="st_dwg_footer" formatted="false">سلم | %1$s | بدون مقياس</string>
     <string name="st_dwg_checks" formatted="false">الفحوصات: %1$s</string>
     <string name="col_eq_1" formatted="false">‏1. ‎Pu = 0.35 fcu (Ac - Asc) + 0.67 fy Asc ≥ Pu‎ المطبقة</string>
-    <string name="col_eq_1n" formatted="false">حيث fy لا تزيد عن 420 N/mm2 ‎(ECP 203-2025, Eq 4-12-a)‎</string>
+    <string name="col_eq_1n" formatted="false">حيث fy لا تزيد عن 420 N/mm2 ‎(ECP 203, Eq 4-12-a)‎</string>
     <string name="col_eq_1_na" formatted="false">1. معادلة الحمل المحوري لا تنطبق: اللامركزية أكبر من ‎max(0.05 t, 20 mm)‎</string>
     <string name="col_eq_2" formatted="false">‏2. ‎e min = Mu / Pu‎، ولا تقل عن ‎max(0.05 t, 20 mm)‎</string>
-    <string name="col_eq_2n" formatted="false">أقل لامركزية ‎(ECP 203-2025, Eq 4-11)‎</string>
-    <string name="col_eq_3" formatted="false">3. حديد التسليح الطولي: لا يقل عن 0.8% من المساحة المطلوبة ولا عن 0.6% من Ag، ولا يزيد عن 4% في الأعمدة الوسطية و5% الطرفية و6% الركنية، و8% عند الوصلات فقط ‎(ECP 203-2025)‎</string>
-    <string name="col_eq_4" formatted="false">4. الكانات: التباعد لا يزيد عن الأصغر من 15 x أصغر قطر سيخ و200 مم، وقطر الكانة لا يقل عن الأكبر من 8 مم و1/4 أكبر قطر سيخ ‎(ECP 203-2025)‎</string>
+    <string name="col_eq_2n" formatted="false">أقل لامركزية ‎(ECP 203, Eq 4-11)‎</string>
+    <string name="col_eq_3" formatted="false">3. حديد التسليح الطولي: لا يقل عن 0.8% من المساحة المطلوبة ولا عن 0.6% من Ag، ولا يزيد عن 4% في الأعمدة الوسطية و5% الطرفية و6% الركنية، و8% عند الوصلات فقط ‎(ECP 203)‎</string>
+    <string name="col_eq_4" formatted="false">4. الكانات: التباعد لا يزيد عن الأصغر من 15 x أصغر قطر سيخ و200 مم، وقطر الكانة لا يقل عن الأكبر من 8 مم و1/4 أكبر قطر سيخ ‎(ECP 203)‎</string>
 
     <!-- Plan2D (slice0) -->
     <string name="plan2d_title">مخطط 2D</string>
@@ -3599,7 +3599,7 @@
     <string name="hordi_val_not_resolved">غير محسوم</string>
     <string name="hordi_row_reason">السبب</string>
     <string name="hordi_row_limitations">القيود</string>
-    <string name="hordi_review_card_title">مراجعة الحالة الجزئية وفق ‎ECP 203-2025‎</string>
+    <string name="hordi_review_card_title">مراجعة الحالة الجزئية وفق ‎ECP 203‎</string>
     <string name="slab_fc_cylinder_label">f\'c (أسطوانة) (MPa)</string>
     <string name="slab_asmin_governs">يتحكم الحد الأدنى للتسليح</string>
     <string name="slab_deflection_condition_note_sbc">يمكن إهمال حساب الترخيم للبلاطة في اتجاه واحد فقط إذا كانت البلاطة لا تحمل ولا ترتبط بحوائط فاصلة أو أعمال أخرى قد تتضرر من الترخيم الكبير (SBC 304-CR-18 البند 7.3.1.1). البلاطة في اتجاهين تحتاج دائما إلى حساب الترخيم.</string>
@@ -3966,7 +3966,7 @@
     <string name="frame_pill_save">حفظ</string>
     <string name="frame_pill_open">فتح</string>
     <string name="frame_pill_templates">قوالب</string>
-    <!-- Joints (ECP 203-2025 Table 6-15, Eq 6-57, 6-58) -->
+    <!-- Joints (ECP 203 Table 6-15, Eq 6-57, 6-58) -->
     <string name="frame_joints_title">العقد (جدول ‎6-15‎، معادلة ‎6-57‎ و‎6-58‎)</string>
     <string name="frame_joint_node_fmt">العقدة %1$d</string>
     <string name="frame_joint_floor">عقدة دور</string>
@@ -4000,7 +4000,7 @@
     <string name="frame_joint_reason_not_designed">حديد الكمرة غير متاح (لم تُصمَّم الكمرة)</string>
     <string name="frame_joint_reason_beam_wider">الكمرة أعرض من العمود، والحالة خارج ما تحسبه الصفحة</string>
     <string name="frame_joint_type_input_note">نوع العقدة (الأول أو الثاني) مُدخل: الكود يحدده بنوع التحميل وليس بالهندسة، فلا يستطيع التطبيق تحديده.</string>
-    <!-- Member type (ECP 203-2025 6-4-1, 6-5-1, 6-3-2) -->
+    <!-- Member type (ECP 203 6-4-1, 6-5-1, 6-3-2) -->
     <string name="frame_mtype_title">نوع العنصر (كود ‎6-4-1‎، ‎6-5-1‎، ‎6-3-2‎)</string>
     <string name="frame_mtype_member_fmt">العنصر %1$d</string>
     <string name="frame_mtype_column_fmt">عمود: الضلع الأكبر %1$.2f مرة الضلع الأصغر (لا يزيد على 5، البند ‎6-4-1‎ (أ))</string>
@@ -4023,7 +4023,7 @@
     <string name="frame_mtype_reason_geometry">البحر أو عمق المقطع غير متاح</string>
     <string name="frame_mtype_note">البحر هو الطول بين العقدتين، وd = h - الغطاء - 10 مم، وتُصنَّف المقاطع المستطيلة فقط.</string>
     <string name="frame_mtype_span_d_fmt">البحر المستخدم: L = %1$.0f مم (بين العقدتين، وليس البحر الفعال) وd = %2$.0f مم (h - الغطاء - 10 مم، قطر سيخ مفترض). اختلاف البحر الفعال أو d قد يغير نتيجة حد 4.0.</string>
-    <!-- Column slenderness (ECP 203-2025 6-4-2, 6-4-4, 6-4-5) -->
+    <!-- Column slenderness (ECP 203 6-4-2, 6-4-4, 6-4-5) -->
     <string name="frame_slender_title">نحافة الأعمدة (كود ‎6-4-2‎، ‎6-4-4‎، ‎6-4-5‎)</string>
     <string name="frame_slender_bracing_label">مقيد جانبيًا أم غير مقيد (للإطار كله)</string>
     <string name="frame_slender_braced">مقيد جانبيًا</string>
