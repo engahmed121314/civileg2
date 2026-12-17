@@ -40,19 +40,21 @@ class LimitDirectionCensusTest {
         "domain/calculations/base/WaffleBeamDesign.kt" to 3,
         "domain/calculations/ecp/ECPFlatSlab.kt" to 2,
         "domain/calculations/ecp/ECPRetainingWall.kt" to 3,
-        // ECPShearWall.kt marks six floors, each a provided >= required comparison: wall thickness 120 mm (6-5-1-1),
+        // ECPShearWall.kt marks eight floors, each a provided >= required comparison: wall thickness 120 mm (6-5-1-1),
         // vertical steel total of both faces >= 0.40 % (Table 6-14), the bending row's tension-side ratio (Table 6-14),
         // the end-zone As,prov >= As,req, the horizontal steel ratio against the 0.25 % or 0.30 % minimum the fyv
-        // column sets (Table 6-14), and the ductile wall's vertical minimum (0.25 %, 6-8-3-3-1). The last two joined
-        // the file with the rows that report what the layout already enforced; the horizontal spacing ceiling beside
-        // them is a maximum, so it does not count here.
-        "domain/calculations/ecp/ECPShearWall.kt" to 6,
+        // column sets (Table 6-14), and the ductile wall's vertical minimum (0.25 %, 6-8-3-3-1). Two more joined with
+        // the ECP wall rows: the flexural strength against the larger of Mcr and the applied moment (6-8-3-4 c), where
+        // the provided side is Mn and the limit is that larger moment, and the diagonal bars per group against the
+        // four 6-8-3-7 (d) requires. The horizontal spacing ceiling beside them is a maximum, so it does not count.
+        "domain/calculations/ecp/ECPShearWall.kt" to 8,
         "domain/calculations/ecp/ECPStaircase.kt" to 6,
         "domain/calculations/ecp/ECPTank.kt" to 1,
-        // SBCShearWall.kt marks one floor: the web reinforcement row, rho_l and rho_t >= 0.0025 (SBC 18.10.2.1),
-        // whose value is the smaller of the two provided ratios and whose limit is the 0.25 % the code sets. It
-        // arrived with the minimum-steel rows, and the spacing row beside it is a ceiling, so the count is one.
-        "domain/calculations/sbc/SBCShearWall.kt" to 1,
+        // SBCShearWall.kt marks three floors: the web reinforcement row, rho_l and rho_t >= 0.0025 (SBC 18.10.2.1),
+        // whose value is the smaller of the two provided ratios and whose limit is the 0.25 % the code sets, and the
+        // two rows the Table 11.6.1 change added - the vertical and the horizontal minimum that govern a wall below
+        // 0.5 phi Vc, each a provided ratio against the table's own row. The spacing rows beside them are ceilings.
+        "domain/calculations/sbc/SBCShearWall.kt" to 3,
         "domain/calculations/sbc/SBCRetainingWall.kt" to 2,
         "domain/calculations/sbc/SBCStaircase.kt" to 2,
         "domain/calculations/sbc/SBCTank.kt" to 3,
