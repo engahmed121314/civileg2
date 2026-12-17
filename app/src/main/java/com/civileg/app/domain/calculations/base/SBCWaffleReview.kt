@@ -12,24 +12,30 @@ object SBCWaffleReview {
     const val ACI_LABEL = "ACI 318-14 evaluated from SBC 304-CR-18 text"
 
     /**
-     * What the advanced page does not produce for a waffle: the rib reinforcement.
+     * What the advanced page does and does not produce for a waffle's rib reinforcement.
      *
-     * The page runs the geometry review and, when the optional moment/d/As group is supplied, a web-only section
-     * check. It does not compute a rib demand, because a two-way rib demand needs a panel analysis - the direct
-     * design method with the limitations of 8.10.2, or the equivalent frame method of 8.11 - and this page performs
-     * neither. The clause numbers are the printed SBC 304-CR-18 text's own, and the same text the ACI branch of this
-     * page is evaluated from.
+     * The page runs the geometry review, a rib shear check when Vu, Mu, d and As at one section are supplied, a
+     * web-only section check when a moment, d and As are, and the topping temperature steel. It produces no rib bar
+     * selection, detailing or schedule, because a rib demand of the page's own needs a two-way panel analysis - the
+     * direct design method with the limitations of 8.10.2, or the equivalent frame method of 8.11 - and this page
+     * performs neither. The clause numbers are the printed SBC 304-CR-18 text's own, and the same text the ACI
+     * branch of this page is evaluated from.
      *
-     * Stated rather than left out: a page with no rib-steel row reads as a page whose ribs need no steel.
+     * Both halves are named in one sentence, because the page can show a rib shear result beside this line: a
+     * statement that named only the absence would leave a reader to reconcile the two. Stated rather than left out,
+     * because a page with no rib-steel row reads as a page whose ribs need no steel.
      */
     const val RIB_NOT_DESIGNED_EN =
-        "Rib reinforcement: not designed on this page. A rib demand needs a two-way panel analysis - the direct design " +
-            "method within the limitations of SBC 304-CR-18 8.10.2, or the equivalent frame method of 8.11 - and this " +
-            "page runs neither, so no rib bar is selected, drawn or scheduled here."
+        "Rib reinforcement: the rib shear check runs on this page when Vu, Mu, d and As at one section are supplied, " +
+            "and a web-only section check when a moment, d and As are, but no rib bar is selected, detailed or " +
+            "scheduled here, because the rib moment needs a two-way panel analysis - the direct design method " +
+            "within the limitations of SBC 304-CR-18 8.10.2, or the equivalent frame method of 8.11 - and this page " +
+            "runs neither."
     const val RIB_NOT_DESIGNED_AR =
-        "تسليح الأعصاب: غير مصمم في هذه الصفحة. تحديد عزم العصب يحتاج تحليلاً للبلاطة في الاتجاهين - طريقة التصميم " +
-            "المباشر بحدود البند 8.10.2 من SBC 304-CR-18 أو طريقة الإطار المكافئ بالبند 8.11 - وهذه الصفحة لا تنفذ " +
-            "أياً منهما، فلا يُختار عصب حديد ولا يُرسم ولا يُجدول هنا."
+        "تسليح الأعصاب: يُنفَّذ في هذه الصفحة فحص قص العصب عند إدخال Vu وMu وd وAs عند مقطع واحد، ويُنفَّذ فحص مقطع " +
+            "الساق وحده عند إدخال العزم وd وAs، لكن لا يُختار عصب حديد ولا يُفصَّل ولا يُجدول هنا، لأن حساب عزم العصب " +
+            "يحتاج تحليلاً للبلاطة في الاتجاهين - طريقة التصميم المباشر بحدود البند 8.10.2 من SBC 304-CR-18 أو طريقة " +
+            "الإطار المكافئ بالبند 8.11 - وهذه الصفحة لا تنفذ أياً منهما."
 
     fun evaluate(slab: SlabType.Waffle, fcPrime: Double, fy: Double, aci: Boolean = false): WaffleCodeReview {
         InputGuard.positive("f'c (cylinder MPa)", fcPrime)
@@ -170,8 +176,10 @@ object SBCWaffleReview {
             // The result says on itself that it is not a complete assessment: panel analysis, shear, punching,
             // deflection, quantities and detailing are not produced on this path, so no consumer has to read a zero
             // or a sentence inside the notes to find that out.
-            notAssessedReason = "تصميم اللوحة الكامل والقص والثقب والترخيم والكميات والتفصيل غير صادرة من هذا المسار",
-            notAssessedReasonEn = "full panel design, shear, punching, deflection, quantities and detailing are not issued from this path"
+            // "Shear" left this list when the rib shear check landed: the check runs, the shear reinforcement design
+            // does not, and the sentence has to say which of the two it means.
+            notAssessedReason = "تصميم اللوحة الكامل وتصميم تسليح القص والثقب والترخيم والكميات والتفصيل غير صادرة من هذا المسار",
+            notAssessedReasonEn = "full panel design, shear reinforcement design, punching, deflection, quantities and detailing are not issued from this path"
         )
     }
 }

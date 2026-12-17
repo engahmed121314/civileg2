@@ -61,10 +61,14 @@ class WaffleRefusalAndScopeTest {
         )
         listOf(false, true).forEach { aci ->
             val r = SBCWaffleReview.advanced(slab, 25.0, 360.0, aci)
-            val statement = r.warnings.firstOrNull { it.startsWith("Rib reinforcement: not designed") }
+            val statement = r.warnings.firstOrNull { it.startsWith("Rib reinforcement: ") }
             assertTrue("the rib statement must lead the warnings, aci=$aci: ${r.warnings}", statement != null)
-            // It names the two analysis methods the rib demand needs, by the printed clause numbers.
-            assertTrue(statement!!, statement.contains("8.10.2"))
+            // It names both halves: the check the page does run, and the analysis it does not, by the printed clause
+            // numbers. The shear check can be on the same page, so a statement naming only the absence would leave a
+            // reader reconciling the two.
+            assertTrue(statement!!, statement.contains("rib shear check runs"))
+            assertTrue(statement, statement.contains("no rib bar is selected"))
+            assertTrue(statement, statement.contains("8.10.2"))
             assertTrue(statement, statement.contains("8.11"))
             // And it is a statement, not a hedge word the app forbids.
             assertFalse(statement.contains("NOT ASSESSED", ignoreCase = true))
