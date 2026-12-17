@@ -283,6 +283,34 @@ class FrameDxfBuilderTest {
         assertTrue(shaft.getValue(20).toDouble() > shaft.getValue(21).toDouble())
     }
 
+    @Test
+    fun secondaryReactionLabelDoesNotIntersectTheUdlLabelOnItsReceivingBeam() {
+        // Device case: 6 m roof beam at y=4 m, 20 kN/m UDL and 75.03 kN point reaction 2 m from I.
+        // The two X extents intentionally intersect, so this test fails if the reaction drops back into the UDL band.
+        val nodes = listOf(FrameNode(4, 0.0, 4.0), FrameNode(3, 6.0, 4.0))
+        val members = listOf(FrameMember(3, 4, 3))
+        val loads = listOf(
+            MemberLoad(3, MemberLoadType.UDL, 20.0),
+            MemberLoad(3, MemberLoadType.PointLoad, 75.03, 2.0, TransverseBeamLoadTransfer.DRAWING_LOAD_CASE)
+        )
+        val groups = tags(FrameDxfBuilder.build(nodes, members, emptyList(), loads, emptyList()))
+        val texts = groups.indices.filter { groups[it] == (0 to "TEXT") }.map { i ->
+            groups.drop(i + 1).takeWhile { it.first != 0 }.toMap()
+        }
+        fun extent(label: String): DoubleArray {
+            val tags = texts.single { it[1] == label }
+            val x = tags.getValue(10).toDouble()
+            val y = tags.getValue(20).toDouble()
+            val height = tags.getValue(40).toDouble()
+            // Same text advance as the sheet overlap checker, from the emitted TEXT entity.
+            return doubleArrayOf(x, y, x + 0.62 * height * label.length, y + height)
+        }
+        val udl = extent("w=20.00 kN/m")
+        val reaction = extent("R(DL+LL)=75.03 kN")
+        assertTrue("test setup requires horizontally overlapping labels", maxOf(udl[0], reaction[0]) < minOf(udl[2], reaction[2]))
+        assertTrue("reaction text must clear the top of the distributed load text", reaction[1] > udl[3])
+    }
+
     private fun tags(dxf: String): List<Pair<Int, String>> {
         val lines = dxf.trimEnd('\n').split('\n')
         assertEquals("DXF group codes must pair with a value", 0, lines.size % 2)
