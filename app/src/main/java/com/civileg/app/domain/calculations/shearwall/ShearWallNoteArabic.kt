@@ -130,13 +130,21 @@ object ShearWallNoteArabic {
         rule("""^Wall thickness bw >= hu/10 \(ECP 203(-\d{4})? 6-8-3-2\): clear storey height hu not entered$""") {
             "سمك الحائط bw ≥ hu/10 (ECP 203 بند \u200e6-8-3-2\u200e): ارتفاع الدور الصافي hu غير مُدخل"
         },
-        // An ordinary wall has no shear row. The sentence says which clause put the provision out of scope, that the
-        // print gives none outside it, and what the rows above do report. The edition year is not in it, the way it is
-        // not in the English: a typed year reads as though somebody checked that edition.
-        rule("""^Wall shear: no shear row is given for an ordinary wall\. ECP 203 puts its wall shear provision in 6-8-3, and the scope clause of that section \(6-8-3-1\) limits it to ductile shear walls forming part of the seismic-force-resisting system; the print gives no wall shear clause outside that section\. 6-5-2 sets this wall's minimum steel, and that is what the rows above report\.$""") {
-            "لا يُعطى صف قص لحائط عادي. الكود المصري 203 يضع بند قص الحوائط في \u200e6-8-3\u200e، وبند النطاق لهذا القسم (\u200e6-8-3-1\u200e) " +
-                "يقصره على حوائط القص المطيلية التي تشكل جزءاً من نظام مقاومة القوى الزلزالية؛ ولا يعطي الكود بند قص للحوائط " +
-                "خارج هذا القسم. والبند \u200e6-5-2\u200e يحدد الحد الأدنى لتسليح هذا الحائط، وهو ما تعرضه الصفوف أعلاه."
+        // An ordinary wall has no shear row. The sentence names what the print actually gives: 6-5 states no in-plane
+        // shear strength for a reinforced wall, the only wall shear strength clause is Eq 6-65 under 6-8-3-5, and the
+        // 6-5-3-6 waiver covers a wall the code treats as unreinforced, which this one is not. It does not read as an
+        // excuse for a check the app forgot, and it does not settle 6-5-1-4 against 6-8-3-1 - that conflict is in the
+        // register. The edition year is not in it, the way it is not in the English: a typed year reads as though
+        // somebody checked that edition.
+        rule("""^Wall shear: no shear row is given for an ordinary wall\. 6-5 states no in-plane shear strength for a reinforced wall: the print's only wall shear strength clause is Eq 6-65, under 6-8-3-5, and 6-8-3-1 scopes that section to ductile shear walls forming part of the seismic-force-resisting system\. 6-5-3-6 waives the shear calculation for a wall it treats as unreinforced where the design horizontal shear is under 0\.25 of the design vertical axial force, or the mean service shear stress is under 0\.40 N/mm2; this wall is reinforced to the 6-5-2 minimums, so that waiver is not its case\. No shear check is computed here and none is withheld\. 6-5-2 sets this wall's minimum steel, and that is what the rows above report\.$""") {
+                "لا يُعطى صف قص لحائط عادي. البند \u200e6-5\u200e لا يذكر مقاومة قص في مستوى الحائط لحائط مسلح: وبند " +
+                "مقاومة القص الوحيد في الكود هو المعادلة \u200e6-65\u200e ضمن البند \u200e6-8-3-5\u200e، وبند \u200e6-8-3-1\u200e يقصر هذا " +
+                "القسم على حوائط القص المطيلية التي تشكل جزءاً من نظام مقاومة القوى الزلزالية. والبند \u200e6-5-3-6\u200e " +
+                "يتجاوز عن حساب مقاومة القص لحائط يُعتبر في حكم غير المسلح إذا كانت قوة القص الأفقية التصميمية " +
+                "أقل من 0.25 من القوة المركزية الرأسية التصميمية، أو كان إجهاد قص التشغيل المتوسط أقل من 0.40 " +
+                "نيوتن/مم²؛ وهذا الحائط مسلح بالحدود الدنيا للبند \u200e6-5-2\u200e، فلا ينطبق عليه هذا التجاوز. ولا يُحسب " +
+                "هنا أي فحص قص ولا يُحجب أي فحص. والبند \u200e6-5-2\u200e يحدد الحد الأدنى لتسليح هذا الحائط، وهو ما تعرضه " +
+                "الصفوف أعلاه."
         },
         rule("""^Flexure capacity: (.+)$""") { "سعة الانحناء: " + flexureReason(it.groupValues[1]) },
         rule("""^Coupling beam: not designed on this page \(the wall itself is designed; the beam between the walls is not part of this page's output\)\.$""") {
