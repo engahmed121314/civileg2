@@ -1198,6 +1198,49 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
                 }
             }
         }
+        item {
+            val drawingContext = androidx.compose.ui.platform.LocalContext.current
+            val drawingScope = androidx.compose.runtime.rememberCoroutineScope()
+            // The cover the engine designs with: the advanced result carries none, and a default here would be a cover
+            // the design did not use.
+            val coverMm = com.civileg.app.domain.calculations.column.ColumnCover.mm(form.colCode)
+            val sheet = com.civileg.app.domain.calculations.column.ColumnSheetSpec.ofAdvanced(
+                result = r,
+                coverMm = coverMm,
+                title = "COLUMN",
+                warnings = r.warnings
+            )
+            if (sheet == null) {
+                ResultCard("\u2066Drawing / \u2067\u0627\u0644\u0631\u0633\u0645\u2069\u2069") {
+                    ResultRow("Not drawn", "this sheet has no section for ${r.columnType.displayName}")
+                }
+            } else {
+                // The same widget and the same drawing code the plain column page uses (ColumnScreen:720): the sheet
+                // is the design's own bars and ties, and the DXF control exports that same sheet rather than a second
+                // drawing of it. showViewModes is false because the sheet already carries every view the chips would
+                // switch to.
+                com.civileg.app.ui.compose.components.drawings.InteractiveDrawingScreen(
+                    title = "Column section",
+                    subtitle = "Bars and ties as designed",
+                    showViewModes = false,
+                    designCode = form.colCode,
+                    onExportDxf = {
+                        com.civileg.app.utils.DxfQuickExport.export(
+                            context = drawingContext,
+                            drawing = sheet.build(),
+                            baseName = "AdvancedColumn",
+                            scope = drawingScope
+                        )
+                    },
+                    drawingContent = {
+                        com.civileg.app.ui.compose.components.drawings.DxfSheetView(
+                            sheet.build(),
+                            androidx.compose.ui.Modifier.fillMaxSize()
+                        )
+                    }
+                )
+            }
+        }
         r.punchingCheck?.let { p ->
             item {
                 ResultCard("\u2066Punching shear / \u2067القص الاختراقي\u2069\u2069") {
