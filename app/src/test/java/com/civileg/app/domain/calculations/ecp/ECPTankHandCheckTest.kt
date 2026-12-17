@@ -115,6 +115,28 @@ class ECPTankHandCheckTest {
         assertTrue(line, line.contains("BOTH LAYERS 0.449%"))
     }
 
+    /** Ac,req as this app reads it: b x d_req at Table 4-1's kMax, so the 0.50% floor is 0.005 x that area. */
+    @Test fun verticalFloorFollowsAcReqFromTable41KMax() {
+        val e = ECPTank()
+        // Mu 100 kN.m/m, fcu 35, fy 400: kMax = 0.189 / 1.5 = 0.126, d_req = sqrt(100e6 / (0.126 x 35 x 1000)) = 150.6 mm
+        assertEquals(753.0, e.verticalFloorAcReq(1000.0, 100e6, 35.0, 400.0), 0.5)
+        assertEquals(14000.0, e.verticalCapGross(1000.0, 350.0), 1e-9)   // 4% of b.t at t = 350
+    }
+
+    /** The four limits 6-5-2-2-1 puts on the vertical steel are rows on the page, and the hand case passes all four. */
+    @Test fun theFourVerticalClauseLimitsAreRowsAndPassOnTheHandCase() {
+        val c = ECPTank().calculateTank(6000.0, 6000.0, 4000.0, 3500.0, 35.0, 400.0, TankType.CIRCULAR_ELEVATED)
+        val floor = c.safetyChecks.first { it.name == "Wall Vertical Steel, Both Faces vs 0.50% of Ac,req" }
+        assertEquals(471.8, floor.limit, 1.0)      // 0.005 x 1000 x d_req, d_req = sqrt(39.26e6 / (0.126 x 35 x 1000))
+        assertEquals(1570.8, floor.value, 1.0)     // 2 x 785.4 provided, ten 10 mm bars a metre on each face
+        assertTrue(floor.isSafe)
+        assertTrue(c.safetyChecks.first { it.name == "Wall Vertical Steel, Both Faces vs 4% of b.t" }.isSafe)
+        assertTrue(c.safetyChecks.first { it.name == "Wall Vertical Bar Diameter" }.isSafe)
+        assertTrue(c.safetyChecks.first { it.name == "Wall Vertical Spacing" }.isSafe)
+        // The floor does not govern on this case: the 0.40% two-face rule and the 4-3-2-7 band are both above it.
+        assertTrue(floor.value > floor.limit)
+    }
+
     @Test fun wallShear() {
         val shear = check(r, "Wall Shear Capacity")
         assertEquals(50.06, shear.value, 0.05)
@@ -144,12 +166,14 @@ class ECPTankHandCheckTest {
     @Test fun theElevatedRowsAreGoneWithTheElevatedCase() {
         val res = tank()
         // An absence proved by iterating a list is true of an empty list as well, so an engine that emitted no
-        // check rows at all would satisfy this test perfectly. The ground case emits eight checks
+        // check rows at all would satisfy this test perfectly. The ground case emits seven checks
         // (ECPTank.calculateTank on RECTANGULAR_GROUND: cantilever scope, crack-control grade, base model, wall
-        // shear, service steel stress, wall reinforcement ratio, and the two wall horizontal rows that clause 6-5-2-2
-        // added - the steel total of the two faces against its 0.25% or 0.30% floor, and the spacing ceiling of that
-        // clause), so the absence below is asserted against eight.
-        assertEquals("the ground tank emits its eight safety checks", 8, res.safetyChecks.size)
+        // shear, service steel stress, wall reinforcement ratio, and the wall horizontal steel row that clause 6-5-2-2
+        // added - the total of the two faces against its 0.25% or 0.30% floor - and the four that clause 6-5-2-2-1's
+        // vertical limits added: the total vertical steel against 0.50% of Ac,req, against 4% of b.t, the vertical bar
+        // diameter against 10 mm, and the vertical spacing against 250 mm), plus the horizontal spacing ceiling beside
+        // the horizontal steel row, so the absence below is asserted against twelve.
+        assertEquals("the ground tank emits its twelve safety checks", 12, res.safetyChecks.size)
         assertTrue(
             "no floor-model or floor-support row may remain: " + res.safetyChecks.map { it.name },
             res.safetyChecks.none { it.name.startsWith("Floor Model") || it.name == "Floor Support Confirmation" }

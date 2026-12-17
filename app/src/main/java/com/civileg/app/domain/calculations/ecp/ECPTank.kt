@@ -349,7 +349,10 @@ class ECPTank : TankDesign {
         val maxMoment = GAMMA_W * hW * hW * hW / 6.0      // kN.m/m working
         val maxShear = GAMMA_W * hW * hW / 2.0            // kN/m working
         val Mu = maxMoment * LOAD_FACTOR_RECT
-        val rhoFaceMin = rhoMinWallVerticalFace(wallThickness, fy, fcu)
+        // ECP 203 clause 6-5-2-2-1 floors the TOTAL vertical steel at 0.50% of Ac,req beside the table's ratios; the floor
+        // is carried into the per-face ratio this path designs to, so the design and the row cannot disagree.
+        val asVertFloorAcReq = verticalFloorAcReq(b, Mu * 1e6, fcu, fy)
+        val rhoFaceMin = max(rhoMinWallVerticalFace(wallThickness, fy, fcu), asVertFloorAcReq / (2.0 * b * wallThickness))
         val des = designWaterFlexure(Mu * 1e6, fcu, fy, wallThickness, cover, rhoFaceMin)
         val d = des.d
         val K_bal = ECP2025FlexureLimits.kMax(fy)   // ECP 203-2025 Table 4-1
@@ -392,6 +395,9 @@ class ECPTank : TankDesign {
             hSpacing <= hSpacingCap + 1e-9,
             "ECP 203 clause 6-5-2-2: spacing not more than 15 x the vertical bar diameter or 200 mm, whichever is smaller; horizontal bar diameter not less than ${hDiaMin.toInt()} mm"
         ))
+
+        // ECP 203 clause 6-5-2-2-1's four limits on the vertical steel, beside the table's ratios.
+        addVerticalClauseRows(safetyChecks, b, wallThickness, barDiameter, spacing, 2.0 * asProvided, asVertFloorAcReq)
 
         val qcu = 0.16 * sqrt(fcu / GAMMA_C)  // ECP 203-2025 Eq 4-29 (printed 4-19)
         val vuWall = maxShear * LOAD_FACTOR_RECT
@@ -499,9 +505,11 @@ class ECPTank : TankDesign {
         // The old 0.4% tension-member rule is gone from the wall. Hoop total = both faces; vertical = the one modelled layer.
         // Vertical bars are the bending direction (base fixity): the Table 6-14 bending row applies per face, and the sum
         // of the two faces is not less than 0.40%. Hoop bars are the horizontal direction and keep the 4-3-2-7 basis.
+        // ECP 203 clause 6-5-2-2-1 floors the TOTAL vertical steel at 0.50% of Ac,req as well as the table's ratios.
+        val asVertFloorAcReq = verticalFloorAcReq(b, Mu_Nmm, fcu, fy)
         val rhoVertFace = rhoMinWallVerticalFace(wallThickness, fy, fcu)
         asHoopRequired = max(asHoopRequired, 2.0 * rhoMinSection3(wallThickness) * b * wallThickness)
-        asVerticalRequired = max(asVerticalRequired, rhoVertFace * b * wallThickness)
+        asVerticalRequired = max(asVerticalRequired, max(rhoVertFace * b * wallThickness, asVertFloorAcReq / 2.0))
 
         // اختيار الأسياخ العمودية
         val (vertBarDia, vertSpacing) = selectBarsSafeECP(asVerticalRequired)
@@ -568,6 +576,9 @@ class ECPTank : TankDesign {
         val asVertProvided = (1000.0 / vertSpacing) * vertBarArea
         codeNotes.add("Vertical minimum for one face: ${"%.3f".format(rhoVertFace * 100)}% of b·t = ${"%.0f".format(rhoVertFace * b * wallThickness)} mm²/m (ECP 203 Table 6-14 bending row); provided on the face ${"%.3f".format(asVertProvided / (b * wallThickness) * 100)}%")
         codeNotes.add("Vertical, both faces: ${"%.3f".format(2.0 * asVertProvided / (b * wallThickness) * 100)}% of b·t, not less than 0.40% (ECP 203 Table 6-14 bending row footnote)")
+
+        // ECP 203 clause 6-5-2-2-1's four limits on the vertical steel, beside the table's ratios.
+        addVerticalClauseRows(safetyChecks, b, wallThickness, vertBarDia, vertSpacing, 2.0 * asVertProvided, asVertFloorAcReq)
 
         if (!isCrackSafe) {
             warnList += Warn("التسليح الحلقي الموجود أقل من المطلوب - راجع الاختيار", "Provided hoop reinforcement is less than required - review the selection")
@@ -720,6 +731,60 @@ class ECPTank : TankDesign {
 
     /** ECP 203 Table 6-14, bending row footnote: the total of the two faces is not less than 0.40%. */
     internal fun table614BothFacesTotal(): Double = 0.0040
+
+    /**
+     * Ac,req of ECP 203 clause 6-5-2-2-1: the concrete section the design required. The clause names Ac,req and does not
+     * define it, so this app reads it as b x d_req, where d_req is the effective depth the governing moment requires at
+     * Table 4-1's kMax (the same kMax the beam, slab and flat-slab engines use). That is an app reading and the notes
+     * say so; if the print is read as defining Ac,req another way, this is the one place to change.
+     */
+    internal fun acReqArea(b: Double, muNmm: Double, fcu: Double, fy: Double): Double {
+        val kMax = ECP2025FlexureLimits.kMax(fy)
+        val dReq = sqrt(muNmm / (kMax * fcu * b))
+        return b * dReq
+    }
+
+    /** ECP 203 clause 6-5-2-2-1: the TOTAL vertical steel, both faces, not less than 0.50% of Ac,req. */
+    internal fun verticalFloorAcReq(b: Double, muNmm: Double, fcu: Double, fy: Double): Double =
+        0.0050 * acReqArea(b, muNmm, fcu, fy)
+
+    /** ECP 203 clause 6-5-2-2-1: the TOTAL vertical steel, both faces, not more than 4% of the actual section b.t. */
+    internal fun verticalCapGross(b: Double, t: Double): Double = 0.040 * b * t
+
+    /**
+     * ECP 203 clause 6-5-2-2-1's four limits on the vertical steel: the total not less than 0.50% of Ac,req and not more
+     * than 4% of the actual section, the bar diameter not less than 10 mm, and the spacing not more than 250 mm. The
+     * clause also gives 5 mm for welded mesh; this app has no mesh path, so that one is stated in the row text.
+     */
+    private fun addVerticalClauseRows(
+        safetyChecks: MutableList<TankSafetyCheck>, b: Double, t: Double,
+        barDia: Double, spacing: Double, asTotal: Double, floorAcReq: Double
+    ) {
+        safetyChecks.add(TankSafetyCheck(
+            "Wall Vertical Steel, Both Faces vs 0.50% of Ac,req", asTotal, floorAcReq, "mm2/m",
+            asTotal >= floorAcReq - 1e-9,
+            "ECP 203 clause 6-5-2-2-1: total vertical steel not less than 0.50% of Ac,req, the section the design " +
+                "required. Ac,req is taken here as b x d_req at Table 4-1's kMax - an app reading, because the print " +
+                "names Ac,req and does not define it",
+            direction = CheckDirection.MINIMUM
+        ))
+        val cap = verticalCapGross(b, t)
+        safetyChecks.add(TankSafetyCheck(
+            "Wall Vertical Steel, Both Faces vs 4% of b.t", asTotal, cap, "mm2/m",
+            asTotal <= cap + 1e-9,
+            "ECP 203 clause 6-5-2-2-1: total vertical steel not more than 4% of the actual section b.t"
+        ))
+        safetyChecks.add(TankSafetyCheck(
+            "Wall Vertical Bar Diameter", barDia, 10.0, "mm", barDia >= 10.0 - 1e-9,
+            "ECP 203 clause 6-5-2-2-1: vertical bar diameter not less than 10 mm (5 mm for welded wire fabric, " +
+                "which this engine does not model)",
+            direction = CheckDirection.MINIMUM
+        ))
+        safetyChecks.add(TankSafetyCheck(
+            "Wall Vertical Spacing", spacing, 250.0, "mm", spacing <= 250.0 + 1e-9,
+            "ECP 203 clause 6-5-2-2-1: spacing between vertical bars not more than 250 mm"
+        ))
+    }
 
     /**
      * The minimum for the vertical bars of one wall face: the 4-3-2-7 band, the Table 6-14 tension-face value, and half
