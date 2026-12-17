@@ -88,8 +88,11 @@ def main():
     code, out = run("Vu (%1$s kN) &gt; \u03c6Vc \u2192 Stirrups required",
                     "\u200f\u200eVu (%1$s kN)\u200e \u0623\u0643\u0628\u0631 \u0645\u0646 \u03c6Vc: \u0627\u0644\u0643\u0627\u0646\u0627\u062a \u0645\u0637\u0644\u0648\u0628\u0629",
                     baselined)
-    if code != 1 or "no longer differs" not in out:
-        failures.append("a stale baseline entry must fail: %s" % out.strip()[:300])
+    # A baselined difference that stopped differing is a repair, not a failure: the
+    # guard prints the burn-down and passes, so the lane that fixed the note is not
+    # sent to edit the baseline it is trying to empty.
+    if code != 0 or "burned down" not in out:
+        failures.append("a stale baseline entry must pass and print the burn-down: %s" % out.strip()[:300])
 
     if failures:
         print("note_factor_parity case test: FAILED")

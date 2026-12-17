@@ -183,6 +183,10 @@ def main():
         if b is not None and v > b:
             print(f"  RATCHET {m}: {v} > baseline {b}")
             bad = True
+        elif b is not None and v < b:
+            # A metric below its ceiling is an improvement, not a failure: say so
+            # instead of passing in silence, so a real fall is visible in the log.
+            print(f"  BURN-DOWN {m}: {v} < baseline {b} (ratchet with --write-baseline)")
     return 1 if bad else 0
 
 if __name__ == "__main__":

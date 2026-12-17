@@ -182,9 +182,11 @@ def main(argv):
                     % (res, language, ", ".join(missing), matched[0].strip()[:120])
                 )
 
-    for key in sorted(baseline):
-        if key not in seen:
-            problems.append("%s is in the baseline but no longer differs - remove the entry" % key)
+    # A baselined difference that no longer differs is a repair, not a failure: the
+    # resource now carries what the engine sentence carries. It is printed as the
+    # burn-down and the guard passes, so the lane that fixed it is not sent to edit
+    # the baseline it is trying to empty.
+    burned = [key for key in sorted(baseline) if key not in seen]
 
     if problems:
         print("Note factor parity: FAILED")
@@ -197,8 +199,9 @@ def main(argv):
         return 1
 
     print(
-        "Note factor parity: OK - %d rule(s), engine sentence against values and values-ar, %d baselined difference(s)."
-        % (len(read_rules()), len(baseline))
+        "Note factor parity: OK - %d rule(s), engine sentence against values and values-ar, %d baselined difference(s)%s."
+        % (len(read_rules()), len(baseline),
+           "; %d burned down, ratchet the baseline when the batch lands" % len(burned) if burned else "")
     )
     return 0
 

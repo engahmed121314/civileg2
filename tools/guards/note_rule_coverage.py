@@ -18,7 +18,10 @@ What this proves, and what it does not:
             needs a test at the call site if the note is load-bearing.
 
 A rule that matches nothing is allowed only when it is listed in the baseline, with the reason it is
-known dead. A baselined rule that starts matching again fails too, so the baseline cannot rot.
+known dead. A baselined rule that starts matching again is a burn-down: the note it targets now reaches
+the page, so it is printed and the guard passes. It used to fail, which sent the lane that repaired the
+rule into editing the baseline it was trying to empty. The baseline still cannot rot, because a rule
+that goes dead and is not in it still fails.
 """
 import json
 import os
@@ -344,10 +347,11 @@ def main():
     for r in new_dead:
         print("  DEAD  %s matches nothing an engine writes" % r)
     for r in stale:
-        print("  STALE %s is baselined dead but now matches: remove it from the baseline" % r)
+        # Baselined dead, now matching: the repair landed. Printed as the burn-down.
+        print("  BURNED DOWN %s is baselined dead but now matches - ratchet the baseline when the batch lands" % r)
     for r, e in bad:
         print("  BAD   %s has an invalid pattern: %s" % (r, e))
-    if new_dead or stale or bad or broken:
+    if new_dead or bad or broken:
         return 1
     return 0
 
