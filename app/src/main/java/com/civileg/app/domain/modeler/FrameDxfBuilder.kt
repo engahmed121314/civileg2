@@ -322,8 +322,12 @@ private const val MM = 1000.0
             val ni = nodeById[member.nodeI] ?: return@forEach
             val nj = nodeById[member.nodeJ] ?: return@forEach
             writer.line(MEMBERS, ni.x * MM, ni.y * MM, nj.x * MM, nj.y * MM)
-            val rawName = member.name.ifBlank { "M${member.id}" }
-            val label = if (rawName.all { it.code in 32..126 }) rawName else "M${member.id}"
+            // The drawing labels a member by its type and id - "COLUMN #1", "BEAM #3" - never by the name the
+            // engineer typed. A name typed in Arabic cannot be drawn: no font on the sheet carries it, and a
+            // machine transliteration of a name is a guess printed on a sheet. The typed name stays on the screen
+            // and in the report, where it is read whole; the id is the same number the report's member table shows
+            // in its "#" column, so the sheet and the report name the same member.
+            val label = member.memberType.displayNameEn.uppercase() + " #" + member.id
             writer.text(
                 layer = TEXT,
                 x = (ni.x + nj.x) / 2.0 * MM + 120.0,
