@@ -89,6 +89,12 @@ data class ShearReinforcementResult(
     val stirrupSpacing: Double = 0.0,
     val numLegs: Int = 2,
     val zones: List<StirrupZone> = emptyList(),
+    /**
+     * True when the code requires the shear to be carried by the concrete alone, so no stirrup is required at all
+     * (ECP 203-2025 4-2-2-1-6(d)). The diameter, spacing, legs and provided area are then zero, and a page, sheet or
+     * schedule that reads them has nothing to print: the absence is the clause's requirement, not a missing value.
+     */
+    val stirrupsNotRequired: Boolean = false,
     val isSafe: Boolean = true,
     val utilizationRatio: Double = 0.0,
     val warnings: List<String> = emptyList(),

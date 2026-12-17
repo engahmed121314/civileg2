@@ -113,7 +113,11 @@ class BeamViewModel @Inject constructor(
         // declared; an untouched control is NOT_ENTERED, which keeps the plain-steel floor and the sentence saying
         // the type was not entered.
         linkSteelType: com.civileg.app.domain.calculations.beam.LinkSteelType =
-            com.civileg.app.domain.calculations.beam.LinkSteelType.NOT_ENTERED
+            com.civileg.app.domain.calculations.beam.LinkSteelType.NOT_ENTERED,
+        // ECP 203-2025 4-2-2-1-6(d)(2): the page asks whether the member is a buried beam or a hollow slab, because
+        // nothing in the geometry can tell. NOT_ENTERED leaves the case untaken.
+        concreteOnlyCase: com.civileg.app.domain.calculations.beam.ConcreteOnlyShearCase =
+            com.civileg.app.domain.calculations.beam.ConcreteOnlyShearCase.NOT_ENTERED
     ) {
         InputGuard.positive("width", width)
         InputGuard.positive("height", height)
@@ -152,6 +156,7 @@ class BeamViewModel @Inject constructor(
                     supportType = supportType,
                     exposureClass = exposureClass,
                     linkSteelType = linkSteelType,
+                    concreteOnlyCase = concreteOnlyCase,
                     autoIncludeSelfWeight = true
                 ) }
                 
@@ -219,6 +224,10 @@ class BeamViewModel @Inject constructor(
         // The design's own cover. A record saved before it existed draws no sheet: the results card names coverMm,
         // and a sheet drawn at a cover the design did not use would print cut lengths 10 mm short at each end.
         val designCoverMm = res.coverMm ?: return null
+        // A beam the clause carries on concrete alone has no stirrup, and this sheet draws one at every spacing it is
+        // given (it floors the spacing at 50 mm), so it cannot draw this beam: the card says no shear reinforcement is
+        // required and the sheet is not issued rather than drawing links the clause does not ask for.
+        if (res.stirrups.noneRequired) return null
         val supportSpacing = if (res.stirrups.spacingAtSupport > 0.0) res.stirrups.spacingAtSupport else res.stirrups.spacing
         val section = com.civileg.app.utils.ElementDxfDrawings.beamSheet(
             title = "BEAM ${lastSupportType.displayNameEn}",
@@ -287,6 +296,12 @@ class BeamViewModel @Inject constructor(
     /** Export just the CAD drawing (no PDF) for the current design. */
     fun exportToDxf(context: android.content.Context, onComplete: (java.io.File?) -> Unit = {}) {
         if (_result.value?.isSafe != true) {
+            onComplete(null)
+            return
+        }
+        // A beam the clause carries on concrete alone has no stirrup, and this version's sheet draws one at every
+        // spacing, so there is no sheet to issue: the card says why rather than exporting one with invented links.
+        if (_result.value?.stirrups?.noneRequired == true) {
             onComplete(null)
             return
         }

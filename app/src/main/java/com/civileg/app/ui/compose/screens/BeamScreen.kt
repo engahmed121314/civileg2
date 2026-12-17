@@ -146,6 +146,11 @@ fun BeamScreen(
     var selectedSupport by remember { mutableStateOf(CalculatorEngine.SupportType.HINGED_HINGED) }
     var expandedSupport by remember { mutableStateOf(false) }
     var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
+    // ECP 203-2025 4-2-2-1-6(d)(2) turns on which member this is, and no geometry says: the page asks. Null is an
+    // unanswered input, so the concrete-only case is not taken and the links are the clause minimum.
+    var concreteOnlyCase by remember {
+        mutableStateOf<com.civileg.app.domain.calculations.beam.ConcreteOnlyShearCase?>(null)
+    }
     var calculatedDiagramInputs by remember { mutableStateOf<BeamDiagramInputSnapshot?>(null) }
 
     val form = rememberFormValidationState()
@@ -343,6 +348,43 @@ fun BeamScreen(
                 }
             }
 
+            if (selectedCode == DesignCode.ECP) {
+                item {
+                    AppText(
+                        "ECP 203-2025 4-2-2-1-6(d)(2): is this member a buried beam or a hollow slab?",
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        listOf(
+                            com.civileg.app.domain.calculations.beam.ConcreteOnlyShearCase.BURIED_BEAM,
+                            com.civileg.app.domain.calculations.beam.ConcreteOnlyShearCase.HOLLOW_SLAB
+                        ).forEach { memberCase ->
+                            FilterChip(
+                                selected = memberCase == concreteOnlyCase,
+                                onClick = {
+                                    concreteOnlyCase = if (concreteOnlyCase == memberCase) null else memberCase
+                                    viewModel.clearResult()
+                                },
+                                label = {
+                                    AppText(
+                                        if (com.civileg.app.utils.LocaleHelper.isArabic()) memberCase.labelAr else memberCase.labelEn,
+                                        fontSize = AppFontSize.Medium,
+                                        fontWeight = if (memberCase == concreteOnlyCase) FontWeight.Bold else FontWeight.Normal
+                                    )
+                                },
+                                shape = RoundedCornerShape(10.dp),
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
+                                    selectedLabelColor = MaterialTheme.colorScheme.primary
+                                ),
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                }
+            }
+
             item {
                 AppText(stringResource(R.string.beam_rebar_selection), fontWeight = FontWeight.Bold)
                 ValidatedNumberField(form, "barDiameter", barDiameter, stringResource(R.string.column_bar_diameter_label), { barDiameter = it; touch("barDiameter") }, Modifier.fillMaxWidth())
@@ -396,7 +438,9 @@ fun BeamScreen(
                             selectedSupport,
                             exposureClass,
                             linkSteelType
-                                ?: com.civileg.app.domain.calculations.beam.LinkSteelType.NOT_ENTERED
+                                ?: com.civileg.app.domain.calculations.beam.LinkSteelType.NOT_ENTERED,
+                            concreteOnlyCase
+                                ?: com.civileg.app.domain.calculations.beam.ConcreteOnlyShearCase.NOT_ENTERED
                         )
                     },
                     modifier = Modifier.fillMaxWidth(),
@@ -565,7 +609,12 @@ fun BeamScreen(
                         onViewModeChanged = { selectedViewMode = it },
                         drawingHeightDp = drawingHeightDp,
                         drawingContent = {
-                            run {
+                            if (res.stirrups.noneRequired) Column(Modifier.fillMaxSize().padding(24.dp)) {
+                                AppText(
+                                    "No beam sheet is drawn for this member: ECP 203-2025 4-2-2-1-6(d)(2) requires the shear to be carried by the concrete alone, so there is no stirrup to draw, and this version draws a stirrup on every sheet it issues.",
+                                    color = androidx.compose.ui.graphics.Color(0xFFFFFFFF)
+                                )
+                            } else run {
                 val sheet = viewSheet
                 if (sheet != null) Column(Modifier.fillMaxSize()) {
                     if (showCutChips) {
@@ -675,7 +724,12 @@ fun BeamScreen(
                 Box(modifier = Modifier.background(Color(0xFF1A1A2E))) {
                     run {
                 val sheet = androidx.compose.runtime.remember(res) { viewModel.buildDxfDrawing(true) }
-                if (sheet != null) com.civileg.app.ui.compose.components.drawings.DxfSheetView(sheet, Modifier.fillMaxSize())
+                if (res.stirrups.noneRequired) Box(Modifier.fillMaxSize().padding(24.dp)) {
+                    AppText(
+                        "No beam sheet is drawn for this member: ECP 203-2025 4-2-2-1-6(d)(2) requires the shear to be carried by the concrete alone, so there is no stirrup to draw, and this version draws a stirrup on every sheet it issues.",
+                        color = Color(0xFFFFFFFF)
+                    )
+                } else if (sheet != null) com.civileg.app.ui.compose.components.drawings.DxfSheetView(sheet, Modifier.fillMaxSize())
                 else ProfessionalBeamDrawing(
                         designCode = res.code,
                         beamWidth = res.width.toDouble(),
