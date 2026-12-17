@@ -103,7 +103,6 @@ class ShearWallNoteArabicCoverageTest {
                 }
                 for (raw in candidates) {
                     if (raw.isBlank()) continue
-                    if (raw.any { it.code in 0x0600..0x06FF }) continue
                     for (sample in fragments(raw)) {
                         if (ShearWallNoteArabic.note(sample) == sample) unworded += "$path -> $sample"
                     }
@@ -148,16 +147,22 @@ class ShearWallNoteArabicCoverageTest {
      * An English note may name a clause item by its Arabic letter: the ductile cross-tie clause is 6-8-3-3-2 ج.
      * The wording pass used to return every line containing an Arabic letter untouched, so that note - and the row
      * that carried the same clause - printed in English on the Arabic page.
+     *
+     * What is asserted is that the note is worded, not that the letter survived. An assertion on the letter can be
+     * satisfied by typing the letter into the English string, which is the defect and not the fix; so the line has
+     * to come back Arabic, keep the clause number, and keep none of the English sentence.
      */
     @Test
-    fun `a note that names an Arabic item letter is still worded`() {
+    fun `a note that names an Arabic item letter is worded in both languages`() {
         val english = "Cross ties (6-8-3-3-2 ج): 0.26 % of the section is distributed vertical steel, not above " +
             "the 1.00 % beyond which the clause requires closed cross ties; no cross ties are required for this " +
             "wall, and this page does not schedule them"
         val ar = ShearWallNoteArabic.note(english)
-        assertNotNull(ar)
+        assertNotNull("a note naming an item letter came back unworded", ar)
         assertNotEquals(english, ar)
-        assertTrue(ar!!, ar.contains("ج"))
+        assertTrue("the Arabic line lost the clause number: $ar", ar!!.contains("6-8-3-3-2"))
+        assertTrue("the Arabic line kept the English sentence: $ar", !ar.contains("no cross ties are required"))
+        assertTrue("the Arabic line is not Arabic: $ar", ar.any { it.code in 0x0600..0x06FF })
     }
 
     @Test
