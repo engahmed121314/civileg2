@@ -11,38 +11,38 @@ import org.junit.Test
  * while the form looked filled in. The message names the field by the label above it, which is what the reader is
  * looking at.
  */
-class RebarToolInputsTest {
+class ToolFieldInputsTest {
 
     @Test
     fun aFilledFormHasNoUnreadableField() {
         assertNull(firstUnreadableField(listOf(
-            RebarInput("Diameter", "16"),
-            RebarInput("Length", "12"),
-            RebarInput("Quantity", "20", wholeNumber = true)
+            ToolField("Diameter", "16"),
+            ToolField("Length", "12"),
+            ToolField("Quantity", "20", wholeNumber = true)
         )))
     }
 
     @Test
     fun theFirstUnreadableFieldIsNamed() {
         val bad = firstUnreadableField(listOf(
-            RebarInput("Diameter", "16"),
-            RebarInput("Length", ""),
-            RebarInput("Quantity", "twenty", wholeNumber = true)
+            ToolField("Diameter", "16"),
+            ToolField("Length", ""),
+            ToolField("Quantity", "twenty", wholeNumber = true)
         ))
         assertEquals("Length", bad?.label)
     }
 
     @Test
     fun aWholeNumberFieldRejectsADecimal() {
-        val bad = firstUnreadableField(listOf(RebarInput("Quantity", "2.5", wholeNumber = true)))
+        val bad = firstUnreadableField(listOf(ToolField("Quantity", "2.5", wholeNumber = true)))
         assertEquals("Quantity", bad?.label)
     }
 
     @Test
     fun aStraySpaceIsNotAnUnreadableField() {
         assertNull(firstUnreadableField(listOf(
-            RebarInput("Diameter", " 16 "),
-            RebarInput("Quantity", " 20 ", wholeNumber = true)
+            ToolField("Diameter", " 16 "),
+            ToolField("Quantity", " 20 ", wholeNumber = true)
         )))
     }
 }
