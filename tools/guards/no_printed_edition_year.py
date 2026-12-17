@@ -27,10 +27,27 @@ front of it are outside this guard. Widening it later is fine; the baseline is
 what keeps a widening from being mistaken for a regression.
 
 Known pre-existing strings live in edition_year_baseline.json as a count per
-file, and the baseline can only shrink: the guard fails on (a) a file not in the
-baseline that prints a year, (b) a file whose count rose above its baseline, and
-(c) a file whose count fell below its baseline, because that is a burn-down that
-was not recorded. Run with --write-baseline to regenerate the count after a fix.
+file, and that baseline is a CEILING, not an equality:
+
+  - a file not in the baseline that prints a year FAILS, and the string is named;
+  - a file whose count rose above its baseline FAILS, and the new strings are named;
+  - a file whose count fell, or a file whose strings are all gone, PASSES. Nothing
+    has to be edited for a burn-down to land.
+
+The old rule failed a fall too, and that made the baseline a file every branch had
+to touch: four open branches rewriting it at once meant only one patch could be
+taken as written and the rest had to be rebased and regenerated, every time anyone
+removed a year. A ceiling cannot conflict that way, and the burn-down is printed on
+every run instead of being enforced:
+
+    Printed edition year guard: OK - 459 strings in 92 files, baseline allows 464;
+    5 burned down. Ratchet the baseline when the batch lands.
+
+Ratcheting is deliberate, never automatic: --write-baseline (also spelled
+--ratchet) rewrites the file with the count as it stands now, so the recorded
+number stays meaningful and can be pulled down when a batch lands. Until it is
+run, the guard keeps allowing the old ceiling, which is the safe direction: it can
+never stop noticing growth.
 """
 import json
 import re
@@ -174,13 +191,17 @@ def main(argv):
     found = collect()
     counts = {path: len(hits) for path, hits in found.items()}
     total = sum(counts.values())
+    baseline = load_baseline()
+    allowed_total = sum(baseline.values())
 
-    if "--write-baseline" in argv:
+    if "--write-baseline" in argv or "--ratchet" in argv:
         BASELINE.write_text(json.dumps(dict(sorted(counts.items())), indent=2) + "\n", encoding="utf-8")
-        print(f"wrote {BASELINE.name}: {len(counts)} files, {total} strings")
+        print(
+            f"ratcheted {BASELINE.name}: {total} strings in {len(counts)} files "
+            f"(was {allowed_total} in {len(baseline)} files)"
+        )
         return 0
 
-    baseline = load_baseline()
     problems = []
 
     for path, count in sorted(counts.items()):
@@ -194,25 +215,22 @@ def main(argv):
             for number, text in found[path]:
                 problems.append(f"       {path}:{number}: {text}")
 
-    for path, allowed in sorted(baseline.items()):
-        count = counts.get(path, 0)
-        if count < allowed:
-            problems.append(
-                f"FELL {path}: {count} now, {allowed} in the baseline - record the burn-down with --write-baseline"
-            )
+    burned = allowed_total - total
+    burn_down = (
+        f"; {burned} burned down, ratchet the baseline when the batch lands"
+        if burned > 0
+        else ""
+    )
 
     if problems:
         print("Printed edition year guard: FAILED")
         print("\n".join(problems))
-        print(
-            f"\n{total} strings in {len(counts)} files print an edition year; the baseline allows "
-            f"{sum(baseline.values())} in {len(baseline)} files. The baseline may only shrink."
-        )
+        print(f"\n{total} strings in {len(counts)} files, baseline allows {allowed_total} in {len(baseline)} files{burn_down}.")
         return 1
 
     print(
-        f"Printed edition year guard: OK - {total} strings in {len(counts)} files, all inside the baseline "
-        f"({sum(baseline.values())} in {len(baseline)} files). The baseline may only shrink."
+        f"Printed edition year guard: OK - {total} strings in {len(counts)} files, "
+        f"baseline allows {allowed_total} in {len(baseline)} files{burn_down}."
     )
     return 0
 

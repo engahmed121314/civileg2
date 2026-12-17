@@ -3,10 +3,12 @@
 in a Kotlin string or an Android string resource, and must not fire on a clause
 number, on a two-digit edition suffix, or on a quoted phrase inside a comment.
 
-It also runs the guard's real entry point against a temporary tree, so the three
-baseline rules that CI depends on are proven, not assumed: a violating file that
-is not in the baseline fails, a file whose count grew fails, and a file whose
-count fell without the baseline being updated fails.
+It also runs the guard's real entry point against a temporary tree, so the
+baseline rules that CI depends on are proven, not assumed. Both directions:
+a violating file that is not in the baseline fails and is named, a file whose
+count grew fails and is named - and a file whose count fell, or whose strings are
+all gone, passes WITHOUT the baseline being edited, and the run says how many
+burned down. The ratchet mode is proven too: it rewrites the file, on purpose.
 
 Run: python3 tools/guards/test_no_printed_edition_year_case.py
 """
@@ -113,7 +115,7 @@ def _tree(root: Path, literals):
     return "app/src/main/java/Sample.kt"
 
 
-def _run(root: Path, baseline: dict):
+def _run(root: Path, baseline: dict, argv=None):
     """Run the guard's real entry point with ROOT and BASELINE pointed at a temp tree."""
     old_root, old_baseline = g.ROOT, g.BASELINE
     path = root / "baseline.json"
@@ -122,7 +124,7 @@ def _run(root: Path, baseline: dict):
     try:
         g.ROOT, g.BASELINE = root, path
         with contextlib.redirect_stdout(out):
-            code = g.main([])
+            code = g.main(list(argv or []))
     finally:
         g.ROOT, g.BASELINE = old_root, old_baseline
     return code, out.getvalue()
@@ -148,14 +150,37 @@ def check_baseline_rules():
         if code != 1 or "GREW" not in out:
             failures.append(f"a file above its baseline should fail with GREW; exit {code}: {out.strip()[:200]}")
 
+        # A burn-down lands without touching the baseline: the file's count is below its ceiling, and that passes.
+        _tree(root, ["ECP 203-2025 4-2-2-1"])
         code, out = _run(root, {rel: 3})
-        if code != 1 or "FELL" not in out:
-            failures.append(f"a file below its baseline should fail with FELL; exit {code}: {out.strip()[:200]}")
+        if code != 0:
+            failures.append(f"a file below its baseline should pass; exit {code}: {out.strip()[:200]}")
+        if "burned down" not in out or "baseline allows 3" not in out:
+            failures.append(f"a burn-down should be printed, not just tolerated: {out.strip()[:200]}")
 
+        # Every string gone from the file is the extreme burn-down and must pass the same way.
         _tree(root, ["ECP 203 minimum thickness"])
+        code, out = _run(root, {rel: 1})
+        if code != 0:
+            failures.append(f"a file that no longer prints a year should pass; exit {code}: {out.strip()[:200]}")
+
         code, out = _run(root, {})
         if code != 0:
             failures.append(f"a tree with no edition year should pass; exit {code}: {out.strip()[:200]}")
+
+        # Growth is still caught after a burn-down: the ceiling is per file, not a global average.
+        _tree(root, ["ECP 203-2025 4-2-2-1"])
+        code, out = _run(root, {rel: 0})
+        if code != 1 or "GREW" not in out:
+            failures.append(f"a file above a ratcheted-down baseline should fail with GREW; exit {code}: {out.strip()[:200]}")
+
+        # The ratchet is deliberate: it rewrites the file with the count as it stands, and then the run is clean.
+        _tree(root, ["ECP 203-2025 4-2-2-1"])
+        code, out = _run(root, {rel: 3}, ["--write-baseline"])
+        if code != 0 or "ratcheted" not in out:
+            failures.append(f"the ratchet should rewrite the baseline; exit {code}: {out.strip()[:200]}")
+        if json.loads((root / "baseline.json").read_text(encoding="utf-8")) != {rel: 1}:
+            failures.append("the ratchet should record the count as it stands, one per file")
     return failures
 
 
