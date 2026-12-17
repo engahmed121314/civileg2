@@ -410,21 +410,32 @@ Vu = 469.9 ≤ 719.4 kN, punching φVn = 2086.3 kN).
 
 ## Slab detailing citations (ECP 203-2025 scan, read 2026-12-03)
 
-Source of record for every row: the ECP 203-2025 Arabic scan (445 pages, image-only), printed page = PDF page - 40,
-read from the page image. Equation numbers on the development-length pages are contested in this edition: the rows log
-what the page shows and do not reconcile it.
+Source of record for every row: the ECP 203-2025 Arabic scan (445 pages, image-only). Every page number in this table
+was read from the footer of the page it names, digit by digit, at native magnification, and never derived from the PDF
+index: the offsets differ by part (part 4 is PDF - 80, part 6 is PDF - 191, part 7 is PDF - 305), so a formula that fits
+one part gives a wrong page in another. The table was re-read row by row for that reason: the earlier preamble stated
+one such formula (PDF - 40) and two rows had been filled from it instead of from a footer. Equation numbers on the
+development-length pages are contested in this edition: the rows log what the page shows and do not reconcile it.
 
 | ID | Clause / value | Printed page | Status |
 |---|---|---|---|
-| SL-01 | Table 4-10, solid slab row, clear span / total depth: simply supported 25, continuous one end 28, continuous both ends 31, cantilever 10; notes: spans <= 6 m (cantilever <= 2 m), no deflection-sensitive elements, no heavy or irregular loads | 4-60 | Verified (primary) |
-| SL-02 | Eq. [4-81]: for fy other than 420 (fy <= 500) the Table 4-10 values are divided by (0.40 + fy/700); above fy 500 the table does not apply (note b) | 4-60 | Verified (primary) |
-| SL-03 | 6-2-1-2-1: one-way solid slab t,min = L/30, L/35, L/40 (simple, one end, both ends), floor 80 mm static loads; L = effective span | 6-4 | Verified (primary) |
-| SL-04 | 1-2-6-1-1-1: effective span = max(clear + t, 1.05 clear), not above the distance between support axes | 6-3 | Verified (primary) |
-| SL-05 | 4-2-5-4-4-1: clause a splices within 150 mm or 20% of lap (4-57); clause b staggered lb; clause c lap = 1.3 lb when > 50% spliced or As,prov < 2 As,req (4-58); 4-2-5-4-1 item (ح): bars over 32 mm are not lap spliced, joined by welding or mechanical splices (4-59) | 4-57, 4-58, 4-59 | Verified (primary) for a-c; the over-32 mm item read on printed p.4-59 by two independent readers |
-| SL-06 | Eq. [4-66] Ld = alpha beta eta (fy/gamma_s) phi / (4 fbu); Eq. [4-67] fbu = 0.30 sqrt(fcu/gamma_c); eta 1.30 top bars; min max(40 phi, 300) | 4-50, 4-51 | Verified (primary); numbering contested in this edition, logged as printed |
-| SL-07 | Table 4-9 lb in multiples of phi: 50 phi at fcu 30 deformed fy 400 tension; 55 phi at fcu 25 | 4-53 | Verified (primary) |
-| SL-08 | Figure 7-4-b-1 / 7-4-b-2 flat slab straight-bar lengths from the column face | 7-4 | Used from the drawing as printed; figure page not re-read in this pass |
+| SL-01 | Table 4-10, solid slab row, clear span / total depth: simply supported 25, continuous one end 28, continuous both ends 31, cantilever 10; notes: spans <= 6 m (cantilever <= 2 m), no deflection-sensitive elements, no heavy or irregular loads | 4-65 | Verified (primary); re-read 2026-12-17 on PDF 145, footer folio 4-65, where the table is printed |
+| SL-02 | Eq. [4-81]: for fy other than 420 (fy <= 500) the Table 4-10 values are divided by (0.40 + fy/700); above fy 500 the table does not apply (note b) | 4-65 | Verified (primary); re-read 2026-12-17 on PDF 145, Eq [4-81] printed directly under the table's note ب |
+| SL-03 | 6-2-1-2-1: one-way solid slab t,min = L/30, L/35, L/40 (simple, one end, both ends), floor 80 mm static loads; L = effective span | 6-4 | Verified (primary); re-read 2026-12-17 on PDF 195, footer folio 6-4, heading 6-2-1-2-1 السُمك الأدنى with the three L/ ratios and the 80 mm / 120 mm floors |
+| SL-04 | 6-2-1-1-1: effective span = max(clear + t, 1.05 clear), not above the distance between support axes. The clause number in this row was wrong: it read 1-2-6-1-1-1, and the page heads the clause 6-2-1-1-1 | 6-3 | Verified (primary); re-read 2026-12-17 on PDF 194, footer folio 6-3, heading 6-2-1-1-1 البحور |
+| SL-05 | 4-2-5-4-4-1: clause a splices within 150 mm or 20% of lap (4-57); clause b staggered lb; clause c lap = 1.3 lb when > 50% spliced or As,prov < 2 As,req (4-58); 4-2-5-4-1 item (ح): bars over 32 mm are not lap spliced, joined by welding or mechanical splices (4-59) | 4-57, 4-58, 4-59 | Verified (primary) for a-c; the over-32 mm item read on printed p.4-59 by two independent readers; re-read 2026-12-17 on the footers: 4-57 (PDF 137), 4-58 (PDF 138), 4-59 (PDF 139) |
+| SL-06 | Eq. [4-66] Ld = alpha beta eta (fy/gamma_s) phi / (4 fbu); Eq. [4-67] fbu = 0.30 sqrt(fcu/gamma_c); eta 1.30 top bars; min max(40 phi, 300) | 4-50, 4-51 | Verified (primary); numbering contested in this edition, logged as printed; re-read 2026-12-17 on PDF 130 (footer folio 4-50, Eq [4-66] on the page) and PDF 131 (footer folio 4-51) |
+| SL-07 | Table 4-9 lb in multiples of phi: 50 phi at fcu 30 deformed fy 400 tension; 55 phi at fcu 25 | 4-53 | Verified (primary); re-read 2026-12-17 on PDF 133, footer folio 4-53 |
+| SL-08 | Figure 7-4-b-1 / 7-4-b-2 flat slab straight-bar lengths from the column face | n/a | NOT READ: printed 7-4 (PDF 309, footer folio 7-4) was read on 2026-12-17 and carries clause 7-3 with Table 7-4 (bar ends and hooks), 7-3-2 (bar ends, anchorage length, splices) and 7-3-3 (lap splices); it carries neither Figure 7-4-b-1 nor 7-4-b-2. The figure's page is unidentified and needs a content search, not arithmetic |
 | SL-09 | Crank point L_clear/7 (edge), L_clear/5 (interior), 45 deg, half the bars alternating | n/a | Detailing convention confirmed by the owner, NOT a clause value |
+
+Correction, 2026-12-17: SL-01 and SL-02 were logged at 4-60 and are corrected to 4-65. Page 4-65 (PDF 145) carries
+Table 4-10, its notes ب to هـ, Eq. [4-81] as note ب's divisor, and Figure (4-32); page 4-60 (PDF 140) is clause
+3-4-1 / 4-3-1 on serviceability with Eq. [4-70] and carries neither the table nor the equation. The 4-60 in both
+rows was PDF 100 minus the 40 of the old preamble formula, which is why neither row had a footer read behind it.
+The rest of the table was re-read the same day and holds, with two exceptions now recorded in the rows themselves:
+SL-04's clause number was written wrongly (1-2-6-1-1-1, corrected to 6-2-1-1-1) and SL-08's figure page was never
+read, so it is marked NOT READ rather than carried as if verified.
 
 ## Slanted (inclined) column batch — ECP 203/2025 scan
 
