@@ -11,6 +11,13 @@ with the real aapt2; this one is here so a slice run catches the typo without it
 Flagged: an unescaped apostrophe, a \\u escape that is not four hex digits, and a bare
 backslash that is not one of the escapes Android accepts.
 
+XML comments are blanked before anything is read, and their line breaks are kept so a line number still
+points at the line. A comment is not resource content: an apostrophe in one cannot break the merge, and a
+<string> name written inside one is not the element the next line belongs to. Both of those were wrong
+here - the comment above footing_punching_interior_only carries "footing's" and "engine's", and the check
+reported it against frame_model_summary, the last name it had seen, failing the slice run before it
+compiled anything.
+
   ./resource_xml_check.py <repo>
 """
 
@@ -24,13 +31,20 @@ import sys
 OK_ESCAPES = set("nt'\"\\@?u")
 TAG = re.compile(r"<[^>]*>")
 NAME = re.compile(r"<(?:string|item)[^>]*name=\"([^\"]+)\"")
+COMMENT = re.compile(r"<!--.*?-->", re.S)
+
+
+def blank_comments(text: str) -> str:
+    """Replace every XML comment with spaces, keeping the newlines so line numbers still line up."""
+    return COMMENT.sub(lambda m: "".join("\n" if ch == "\n" else " " for ch in m.group(0)), text)
 
 
 def check_file(path: str) -> list[str]:
     problems: list[str] = []
     name = ""
     with open(path, encoding="utf-8") as fh:
-        for lineno, line in enumerate(fh, 1):
+        text = blank_comments(fh.read())
+        for lineno, line in enumerate(text.splitlines(), 1):
             found = NAME.search(line)
             if found:
                 name = found.group(1)
