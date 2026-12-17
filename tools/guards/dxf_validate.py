@@ -6,11 +6,17 @@ DXFs that matter are produced by a page run and written to an artifact, never ch
 finds nothing, prints nothing and exits 0. A guard that walks nothing reads as a pass and is not one.
 
 Its intent is real: load a produced drawing, run ezdxf's audit, count layers and entities, and refuse a
-file that will not open. That intent now lives in the page-artifacts step, where tools/ci/dxf-sheet.py
-opens the produced 03-drawing.dxf and exits 2 - never a pass - when it cannot read it.
+file that will not open. That intent now lives in the page-artifacts step: tools/ci/dxf-sheet.py opens the
+produced 03-drawing.dxf, exits 2 - never a pass - when it cannot read it, and now runs the same audit.
+The audit moved there on 17 December. It reports rather than fails for now: it prints `audit_errors=N` per
+sheet, and no sheet has been measured against it yet, so the count is not known here - it arrives in the
+page-artifacts log from the first run. Flipping it to a failing exit is one marked line in dxf-sheet.py.
 
-Kept rather than deleted, deliberately: the audit itself is not yet in that step, so deleting this would
-lose the intent rather than move it. Delete it in the same change that adds the audit to dxf-sheet.py.
+What is left here is the walk over tools/, which finds nothing. It is kept only because guards.yml still
+invokes it, and removing that step is a workflow change this lane cannot make. Delete this file in the same
+change that removes the step - not before, or the guards job fails on a missing file. Nothing else should
+call it: a validator pointed at a directory with no drawings in it is a pass that checked nothing, which is
+why the audit went where the drawings are.
 """
 import sys
 import pathlib
