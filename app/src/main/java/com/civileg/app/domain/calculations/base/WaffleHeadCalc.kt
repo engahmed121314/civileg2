@@ -9,7 +9,7 @@ import kotlin.math.sqrt
  *
  * Effective depth: d = total depth - 20 mm cover - 1.5 x 16 mm bar (average of two layers, SBC 304-CR-18 22.6.2.1);
  * the 16 mm bar is the app's assumption because the head steel is not designed here.
- * Critical section d/2 from the column face: bo = 4 c + 4 d (ECP 203-2025; SBC 22.6.4.1). The section must lie inside
+ * Critical section d/2 from the column face: bo = 4 c + 4 d (ECP 203; SBC 22.6.4.1). The section must lie inside
  * the solid head: head size >= c + d, otherwise the outer section in the ribbed zone would govern and is not computed (unsafe).
  * ECP: qcup = ECP2025ConcreteShear.punchingQcup (Eq 4-46), no phi.
  * SBC/ACI: vc = least of 0.33 sqrt(fc'), 0.17 (1 + 2/beta) sqrt(fc'), 0.083 (2 + as d/bo) sqrt(fc') (Table 22.6.5.2),
@@ -55,7 +55,7 @@ object WaffleHeadCalc {
         return WaffleSlabDesign.PunchingShearCheck(vuKn, vc, ok, util, utilizationIsFailureMarker = !inside || !util.isFinite())
     }
 
-    /** ECP 203-2025 Table 6-2 (first table, ribs both ways with full flange); same values as the design reference Marcus table. r = 1.0 ... 2.0 step 0.1. */
+    /** ECP 203 Table 6-2 (first table, ribs both ways with full flange); same values as the design reference Marcus table. r = 1.0 ... 2.0 step 0.1. */
     private val R_ALPHA = doubleArrayOf(0.396, 0.473, 0.543, 0.606, 0.660, 0.706, 0.746, 0.778, 0.806, 0.830, 0.849)
     private val R_BETA = doubleArrayOf(0.396, 0.333, 0.262, 0.212, 0.172, 0.140, 0.113, 0.093, 0.077, 0.063, 0.053)
 
@@ -68,12 +68,12 @@ object WaffleHeadCalc {
     /** Verified low-live-load branch only; ECP printed Table 6-2(a). */
     fun loadShare(rLongOverShort: Double, liveKnM2: Double): Triple<Double, Double, String> {
         require(rLongOverShort in 1.0..2.0 && liveKnM2 in 0.0..5.0)
-        return Triple(interp(R_ALPHA, rLongOverShort), interp(R_BETA, rLongOverShort), "ECP 203-2025 Table 6-2(a); the design reference")
+        return Triple(interp(R_ALPHA, rLongOverShort), interp(R_BETA, rLongOverShort), "ECP 203 Table 6-2(a); the design reference")
     }
 
     data class HeadFlexure(val notes: List<String>, val asReqMm2: Double, val mNegColumnStripKnM: Double)
 
-    /** ECP 203-2025 Table 6-3, interior panel without drop panel: Ln/35 (fy 350), 33 (420), 31 (500), 26 (600), 22 (700); next higher grade used. */
+    /** ECP 203 Table 6-3, interior panel without drop panel: Ln/35 (fy 350), 33 (420), 31 (500), 26 (600), 22 (700); next higher grade used. */
     fun ecpMinThicknessDivisor(fy: Double): Double = when {
         fy <= 350.0 -> 35.0
         fy <= 420.0 -> 33.0
@@ -83,7 +83,7 @@ object WaffleHeadCalc {
     }
 
     /**
-     * Head flexure by the ECP flat-slab empirical method, PRELIMINARY (ECP 203-2025 Eq 6-18, Table 6-5 interior panel,
+     * Head flexure by the ECP flat-slab empirical method, PRELIMINARY (ECP 203 Eq 6-18, Table 6-5 interior panel,
      * column strip negative = 45 % of M; column strip width = half the shorter span). It is the flat-slab method applied to a
      * waffle with solid heads; the conditions that the entered data fail are printed. D = column size (largest circle in the
      * column). Section: strip width x total depth, d = effectiveDepth, single reinforcement, Eq 4-1/4-2, Rmax Table 4-1.
@@ -99,7 +99,7 @@ object WaffleHeadCalc {
         val m0 = wuKnM2 * l2 / 8.0 * (l1 - 2.0 * dc / 3.0) * (l1 - 2.0 * dc / 3.0)
         val mCol = 0.45 * m0
         val bStrip = l2 / 2.0 * 1000.0
-        notes.add("Head flexure PRELIMINARY: ECP 203-2025 flat-slab empirical method (Eq 6-18 and Table 6-5) applied to a waffle slab with solid heads; M0 = (wu L2/8)(L1 - 2D/3)^2 = ${"%.1f".format(m0)} kNm (L1 = ${"%.2f".format(l1)} m, L2 = ${"%.2f".format(l2)} m, D = column ${"%.0f".format(columnMm)} mm); interior column-strip negative = 0.45 M0 = ${"%.1f".format(mCol)} kNm over ${"%.0f".format(bStrip)} mm")
+        notes.add("Head flexure PRELIMINARY: ECP 203 flat-slab empirical method (Eq 6-18 and Table 6-5) applied to a waffle slab with solid heads; M0 = (wu L2/8)(L1 - 2D/3)^2 = ${"%.1f".format(m0)} kNm (L1 = ${"%.2f".format(l1)} m, L2 = ${"%.2f".format(l2)} m, D = column ${"%.0f".format(columnMm)} mm); interior column-strip negative = 0.45 M0 = ${"%.1f".format(mCol)} kNm over ${"%.0f".format(bStrip)} mm")
         val failed = mutableListOf<String>()
         failed.add("at least 3 rows of panels each way (cond. 1): one panel entered, not met")
         if (l1 / l2 > 1.3) failed.add("panel length/width <= 1.3 (cond. 1): ${"%.2f".format(l1 / l2)}, not met")
@@ -125,8 +125,8 @@ object WaffleHeadCalc {
         val ln = l1 * 1000.0 - columnMm
         val div = ecpMinThicknessDivisor(fy)
         val hMin = ln / div
-        notes.add("Thickness (ECP 203-2025 Table 6-3, interior panel, no drop, fy row >= ${"%.0f".format(fy)}): h = ${"%.0f".format(totalDepthMm)} mm ${if (totalDepthMm >= hMin) ">=" else "<"} Ln/${"%.0f".format(div)} = ${"%.0f".format(hMin)} mm (Ln = ${"%.0f".format(ln)} mm)" + if (totalDepthMm >= hMin) "" else ", not met")
-        notes.add("Deflection is not computed: ECP 203-2025 and give only thickness limits for slabs, no waffle deflection procedure; the design reference files not available")
+        notes.add("Thickness (ECP 203 Table 6-3, interior panel, no drop, fy row >= ${"%.0f".format(fy)}): h = ${"%.0f".format(totalDepthMm)} mm ${if (totalDepthMm >= hMin) ">=" else "<"} Ln/${"%.0f".format(div)} = ${"%.0f".format(hMin)} mm (Ln = ${"%.0f".format(ln)} mm)" + if (totalDepthMm >= hMin) "" else ", not met")
+        notes.add("Deflection is not computed: ECP 203 and give only thickness limits for slabs, no waffle deflection procedure; the design reference files not available")
         return HeadFlexure(notes, asReq, mCol)
     }
 }

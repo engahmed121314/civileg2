@@ -87,8 +87,8 @@ class WaffleRowNamesTest {
             // This test has always checked the visible text, so it compares with the marks removed, and the
             // marks themselves are pinned on the next four lines rather than ignored.
             val visible = a.replace("\u200e", "")
-            assertTrue(visible.contains("ECP 203-2025 Eq 4-4, Table 4-1"))
-            assertTrue(a.contains("\u200e203-2025\u200e"))
+            assertTrue(visible.contains("ECP 203 Eq 4-4, Table 4-1"))
+            assertTrue(a.contains("\u200e203\u200e"))
             assertTrue(a.contains("\u200e4-4\u200e"))
             assertTrue(a.contains("\u200e4-1\u200e"))
         }

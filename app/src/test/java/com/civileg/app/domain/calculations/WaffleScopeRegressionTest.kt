@@ -126,7 +126,7 @@ class WaffleScopeRegressionTest {
     }
 
     @Test fun `the span basis is asked and the clear span becomes the effective span`() {
-        // ECP 203-2025 6-2-1-1-1(a): min(clear + h, 1.05 clear, centre-to-centre). Clear 6000 on 250 mm supports, h 350:
+        // ECP 203 6-2-1-1-1(a): min(clear + h, 1.05 clear, centre-to-centre). Clear 6000 on 250 mm supports, h 350:
         // min(6350, 6300, 6250) = 6250 mm, so the X rib needs more steel than the 6000 mm centre-to-centre default.
         val c2c = engine.design(beam)
         val noWidth = engine.design(beam.copy(spanBasis = WaffleSlabDesign.SpanBasis.CLEAR))
@@ -140,7 +140,7 @@ class WaffleScopeRegressionTest {
     }
 
     @Test fun `900 mm rib spacing is inside the ECP 6-2-3 limit but its topping is not`() {
-        // ECP 203-2025 6-2-3 item 1 allows the rib spacing up to 1500 mm, so 900 mm is legal and gets no row.
+        // ECP 203 6-2-3 item 1 allows the rib spacing up to 1500 mm, so 900 mm is legal and gets no row.
         // Item 2 needs the topping to reach max(e/12, 50) with e = 900 - 150 = 750, so the topping row asks for
         // 62.5 mm and the 50 mm topping fails it.
         val r = engine.design(beam.copy(ribSpacing = 900.0))
@@ -208,7 +208,7 @@ class WaffleScopeRegressionTest {
     }
 
     @Test fun `concrete-only shear is withheld when the rib is deeper than the clause allows`() {
-        // ECP 203-2025 4-2-2-1-6(د)(2): limit = max(250, 2.5 ts, stem/2) = max(250, 125, 75) = 250 mm, so the 300 mm default is already outside it.
+        // ECP 203 4-2-2-1-6(د)(2): limit = max(250, 2.5 ts, stem/2) = max(250, 125, 75) = 250 mm, so the 300 mm default is already outside it.
         val inside = engine.design(beam.copy(ribHeight = 250.0))
         assertTrue(inside.ribDesign!!.shearReinforcement.concreteShearCapacity.isFinite())
         assertTrue(inside.ribDesign!!.shearReinforcement.isSafe)
