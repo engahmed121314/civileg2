@@ -3980,8 +3980,14 @@
     <string name="frame_joint_transverse_one">One</string>
     <string name="frame_joint_transverse_both">Both</string>
     <string name="frame_joint_transverse_width">Transverse beam width (mm)</string>
-    <string name="frame_joint_face_note">In a plane frame, the column face a beam meets is the column out-of-plane dimension b.</string>
+    <string name="frame_joint_face_note">In a plane frame a beam meets the face of the column out-of-plane dimension b; the confinement rule compares the beam\'s section area with the column\'s section area b x h.</string>
     <string name="frame_joint_kj_fmt">kj = %1$.2f</string>
+    <string name="frame_joint_transverse_depth">Transverse beam depth (mm)</string>
+    <string name="frame_joint_conf_basis_head_fmt">Confinement is read by section area: a beam confines the column face it meets when the beam\'s section area is at least 0.75 of the column\'s section area (here 0.75 x %1$s = %2$s mm²).</string>
+    <string name="frame_joint_conf_basis_gained_fmt">%1$d confined side(s) pass on area and fail on width, so the width rule alone would have reported fewer confined sides and a lower kj.</string>
+    <string name="frame_joint_conf_basis_lost_fmt">%1$d side(s) that the width rule would count are not confined on area, so they are not counted here and kj is the lower value.</string>
+    <string name="frame_joint_conf_basis_agree">The width rule gives the same number of confined sides here, so the reading does not change kj.</string>
+    <string name="frame_joint_conf_basis_transverse_width">Transverse beams were judged on width because their depth was not supplied; enter their depth to have them judged on area.</string>
     <string name="frame_joint_demand_fmt">Demand Qujh (Eq. 6-57a: %1$.1f, 6-57b: %2$.1f) = %3$.1f kN</string>
     <string name="frame_joint_capacity_fmt">Capacity Qujmax (Eq. 6-58) = %1$.1f kN, bj = %2$.0f mm, Aj = %3$.0f mm2</string>
     <string name="frame_joint_util_fmt">Utilization %1$.2f</string>

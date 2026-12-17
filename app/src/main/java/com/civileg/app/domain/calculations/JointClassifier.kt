@@ -7,9 +7,11 @@ import com.civileg.app.domain.entities.*
  *
  * Sources (clause numbers from the scan; page numbers are deliberately not recorded):
  *  - Joint classes: 6-6. Type I / Type II by loading.
- *  - Confinement: item 7. A joint counts as confined by a beam only if that beam's width is at
- *    least 0.75 of the width of the column face it meets. The cases are four sides, three sides, all other cases.
+ *  - Confinement: item 7. A joint counts as confined by a beam only if that beam's section area is at least
+ *    0.75 of the section area of the column it meets. The cases are four sides, three sides, all other cases.
  *    They are defined in the text and are not drawn on these pages, so no confinement figure is cited.
+ *    The width reading (beam width against the width of the face it meets) is also counted, only so the row can
+ *    say when the two readings disagree; kj itself always follows the area reading. See the note below.
  *  - kj: Table 6-15. Values per main's read, 200 dpi with a crop (independent second read matched).
  *      Continuous column:   four sides I 2.0 / II 1.6;  three sides I 1.6 / II 1.2;  all other cases I 1.2 / II 0.9
  *      Discontinuous column (roof level): four sides I 1.6 / II 1.2;  three sides I 1.2 / II 0.9;  other I 0.9 / II 0.6
@@ -19,8 +21,10 @@ import com.civileg.app.domain.entities.*
  *    (ConcreteSectionProps.width). The face a transverse (out-of-plane) beam meets is the column's in-plane
  *    dimension h (ConcreteSectionProps.depth). The drawing must not be read the other way round.
  *  - Transverse beams are an input (JointTransverseBeams); a plane model cannot know them.
- *  - If the columns above and below a joint have different widths, the larger dimension is used for the 0.75 test
- *    (the stricter reading).
+ *  - If the columns above and below a joint differ, the larger dimension in each direction is used for the 0.75
+ *    test (the stricter reading: it gives the largest face area, hence the highest bar for a beam).
+ *  - A transverse beam carries a depth only if the caller supplies one. With depth 0 the area rule cannot be
+ *    applied to it and it is judged on width; the row says so, so the reader knows the reading changed there.
  *  - A column "continues above" when a column member leaves the node upward; otherwise it is a roof joint.
  *  - Only concrete members of type Column and Beam count. Brace members are ignored.
  *
@@ -77,18 +81,33 @@ object JointClassifier {
         val continuesAbove = columns.any { c -> (other(c)?.y ?: node.y) > node.y + EPS }
         val faceB = columns.maxOf { it.concreteSection!!.width }   // out-of-plane: faced by in-plane beams
         val faceH = columns.maxOf { it.concreteSection!!.depth }   // in-plane: faced by transverse beams
+        val faceArea = faceB * faceH
+        val minBeamArea = CONFINEMENT_RULE * faceArea
 
-        // In-plane beams: at most one per side (left, right). The widest beam on a side counts for that side.
+        // In-plane beams: at most one per side (left, right). The largest beam on a side counts for that side.
         val left = beams.filter { (other(it)?.x ?: node.x) < node.x - EPS }
         val right = beams.filter { (other(it)?.x ?: node.x) > node.x + EPS }
-        fun sideConfined(side: List<FrameMember>) =
-            side.any { it.concreteSection!!.width + EPS >= WIDTH_RULE * faceB }
+        fun areaOf(m: FrameMember) = m.concreteSection!!.width * m.concreteSection!!.depth
+        fun sideConfined(side: List<FrameMember>) = side.any { areaOf(it) + EPS >= minBeamArea }
+        fun sideConfinedOnWidth(side: List<FrameMember>) =
+            side.any { it.concreteSection!!.width + EPS >= CONFINEMENT_RULE * faceB }
         val inPlaneConfining = listOf(left, right).count { it.isNotEmpty() && sideConfined(it) }
+        val inPlaneOnWidth = listOf(left, right).count { it.isNotEmpty() && sideConfinedOnWidth(it) }
 
         val tCount = (transverse?.count ?: 0).coerceIn(0, 2)
-        val tConfining = if (tCount > 0 && (transverse?.widthMm ?: 0.0) + EPS >= WIDTH_RULE * faceH) tCount else 0
+        val tWidth = transverse?.widthMm ?: 0.0
+        val tDepth = transverse?.depthMm ?: 0.0
+        val tHasDepth = tDepth > EPS
+        val tConfining = when {
+            tCount == 0 -> 0
+            tHasDepth -> if (tWidth * tDepth + EPS >= minBeamArea) tCount else 0
+            else -> if (tWidth + EPS >= CONFINEMENT_RULE * faceH) tCount else 0   // no depth: width against face h
+        }
+        val tOnWidth = if (tCount > 0 && tWidth + EPS >= CONFINEMENT_RULE * faceH) tCount else 0
 
         val sides = inPlaneConfining + tConfining
+        val widthSides = inPlaneOnWidth + tOnWidth
+        val transverseOnWidth = tCount > 0 && !tHasDepth
         val confinement = when {
             sides >= 4 -> JointConfinement.FourSides
             sides == 3 -> JointConfinement.ThreeSides
@@ -105,9 +124,24 @@ object JointClassifier {
             loadingType = loading,
             kj = kj(continuesAbove, confinement, loading),
             columnFaceInPlaneMm = faceB,
-            columnFaceTransverseMm = faceH
+            columnFaceTransverseMm = faceH,
+            columnFaceAreaMm2 = faceArea,
+            minConfiningBeamAreaMm2 = minBeamArea,
+            areaConfinedSides = sides,
+            widthConfinedSides = widthSides,
+            transverseJudgedOnWidth = transverseOnWidth
         )
     }
+
+    /*
+     * The row prints the confinement basis itself: the screen composes it from the numbers above and the two
+     * language files (frame_joint_conf_basis_*), so the sentence has one source and this object stays a
+     * calculation. The two readings disagree in both directions, and the screen says which one produced kj:
+     *  - a narrow deep beam (250 x 600 into a 400 x 400 column: 150000 against 0.75 x 160000 = 120000) is
+     *    confined on area and refused on width. Counting it RAISES kj, from 1.2 to 2.0 on four sides.
+     *  - a wide shallow beam (350 x 250 into the same column: 87500) is refused on area and would be counted on
+     *    width. Refusing it LOWERS kj, the safe direction, and the row says so as well.
+     */
 
     /**
      * Joint shear check, ECP 203-2025 6-6-2 (Eq 6-57/6-58, Fig 6-30).
@@ -206,6 +240,6 @@ object JointClassifier {
         )
     }
 
-    private const val WIDTH_RULE = 0.75   // beam width / column face width, item 7
+    private const val CONFINEMENT_RULE = 0.75   // beam section area / column section area, item 7
     private const val EPS = 1e-6
 }

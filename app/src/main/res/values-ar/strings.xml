@@ -3984,8 +3984,14 @@
     <string name="frame_joint_transverse_one">واحدة</string>
     <string name="frame_joint_transverse_both">اثنتان</string>
     <string name="frame_joint_transverse_width">عرض الكمرة العرضية (مم)</string>
-    <string name="frame_joint_face_note">في الإطار المستوي، وجه العمود الذي تلاقيه الكمرة هو بُعد العمود خارج المستوى b.</string>
+    <string name="frame_joint_face_note">في الإطار المستوي تلاقي الكمرة وجه العمود ذا البُعد خارج المستوى b، ويقارن شرط الحصر مساحة مقطع الكمرة بمساحة مقطع العمود b × h.</string>
     <string name="frame_joint_kj_fmt">kj = %1$.2f</string>
+    <string name="frame_joint_transverse_depth">عمق الكمرة المستعرضة (مم)</string>
+    <string name="frame_joint_conf_basis_head_fmt">الحصر محسوب بمساحة المقطع: الكمرة تحصر وجه العمود الذي تقابله إذا لم تقل مساحة مقطعها عن 0.75 من مساحة مقطع العمود (هنا 0.75 × %1$s = %2$s مم²).</string>
+    <string name="frame_joint_conf_basis_gained_fmt">عدد %1$d من الجوانب المحصورة يقبلها شرط المساحة ويرفضها شرط العرض، فلو حُسب الحصر بالعرض وحده لقلّ عدد الجوانب المحصورة ولقلّ معامل kj.</string>
+    <string name="frame_joint_conf_basis_lost_fmt">عدد %1$d من الجوانب كان شرط العرض سيعدّها محصورة وهي غير محصورة بمساحة المقطع، فلا تُعدّ محصورة هنا ويكون معامل kj أقل.</string>
+    <string name="frame_joint_conf_basis_agree">وشرط العرض يعطي نفس عدد الجوانب المحصورة هنا، فلا يغيّر هذا الاختيار معامل kj.</string>
+    <string name="frame_joint_conf_basis_transverse_width">الكمرات المستعرضة حُكم عليها بالعرض لأن عمقها لم يُدخل؛ أدخل عمقها ليُحكم عليها بمساحة المقطع.</string>
     <string name="frame_joint_demand_fmt">القوة المؤثرة Qujh (معادلة ‎6-57‎a: %1$.1f، ‎6-57‎b: %2$.1f) = %3$.1f ك.ن</string>
     <string name="frame_joint_capacity_fmt">المقاومة Qujmax (معادلة ‎6-58‎) = %1$.1f ك.ن، bj = %2$.0f مم، Aj = %3$.0f مم²</string>
     <string name="frame_joint_util_fmt">نسبة الاستخدام %1$.2f</string>
