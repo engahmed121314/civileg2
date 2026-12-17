@@ -41,6 +41,12 @@ class PlanQuantities(private val engine: CalculatorEngine) {
         val designServiceKn: Double? = null,
         /** The element that governed its type's design, when the take-down gave the load. */
         val governingMark: String? = null,
+        /**
+         * The engine's own refusal for this element, naming the inputs it did not get; null when the design
+         * passed. It is the engine's string, not this file's wording, so a renderer that prints it says exactly
+         * what the design said and cannot form a second opinion about the same element.
+         */
+        val refusal: String? = null,
         /** The highest check the design reported as a share of its capacity; null when no ratio was formed. */
         val utilization: Double? = null,
         /** The designed section, mm: width x depth for a column, length x width for a footing. */
@@ -131,6 +137,7 @@ class PlanQuantities(private val engine: CalculatorEngine) {
                     var steel = 0.0
                     var confirmed = true
                     var designFailed = false
+                    var refusal: String? = null
                     val missingDepth = ArrayList<String>()
                     for (st in state.storeys) {
                         // Volumes are geometry: his section over his storey height, with or without a design.
@@ -151,6 +158,11 @@ class PlanQuantities(private val engine: CalculatorEngine) {
                         // A type that cannot be designed at all gets a failure line and no row, as before: a row of
                         // volumes for a section the engine refused would be a number nobody stands behind.
                         if (r == null) { confirmed = false; designFailed = true; continue }
+                        // The engine's own words for a design it could not assess, kept for the renderer. A design
+                        // that was assessed and failed a check has no refusal: it has a verdict, and a different one.
+                        if (refusal == null && !r.confirmedSafe && r.slendernessNotAssessedInputs.isNotBlank()) {
+                            refusal = r.slendernessNotAssessedInputs
+                        }
                         // The bars run the physical height of the storey; the design used the clear height.
                         val entries = runCatching {
                             BbsGenerator.generateColumnBbs(mark, r, st.heightMm, fcuMpa = t.fcuMpa, fyMpa = t.fyMpa)
@@ -174,6 +186,7 @@ class PlanQuantities(private val engine: CalculatorEngine) {
                         loadFromPlan = governing != null,
                         designLoadKn = governing?.factoredKn ?: t.puKn,
                         governingMark = governing?.mark,
+                        refusal = refusal,
                         utilization = columnUtilization(r),
                         widthMm = r.width,
                         depthMm = r.depth,
