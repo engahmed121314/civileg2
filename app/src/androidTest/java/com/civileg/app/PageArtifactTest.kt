@@ -1863,18 +1863,6 @@ class PageArtifactTest {
      * column rows on the strip and raft pages, addressed by label and index. [changeTag] or
      * [changeLabel] names the single input this case changes for the before/after pair.
      */
-    companion object {
-        /**
-         * Every artifact a finished page owes, which is the default because most pages are drawings. A page that
-         * owes less says so in its own spec; nothing here is a list of pages.
-         */
-        private val ALL_ARTIFACTS = listOf(
-            "01-page.png", "01-page.txt", "02-report.pdf", "02-report.txt",
-            "03-drawing.dxf", "03-drawing.txt",
-            "04-before-input-change.txt", "05-after-input-change.txt"
-        )
-    }
-
     private class PageSpec(
         val open: String,
         val design: String? = null,
@@ -2524,6 +2512,16 @@ class PageArtifactTest {
     companion object {
         const val PAGE_ARG = "pageArtifact"
         const val SHA_ARG = SampleKit.SHA_ARG
+
+        /**
+         * Every artifact a finished page owes, which is the default because most pages are drawings. A page that
+         * owes less says so in its own spec; nothing here is a list of pages.
+         */
+        private val ALL_ARTIFACTS = listOf(
+            "01-page.png", "01-page.txt", "02-report.pdf", "02-report.txt",
+            "03-drawing.dxf", "03-drawing.txt",
+            "04-before-input-change.txt", "05-after-input-change.txt"
+        )
     }
 
     /**
