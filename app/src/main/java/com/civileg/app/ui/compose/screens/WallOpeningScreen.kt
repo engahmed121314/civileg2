@@ -487,7 +487,7 @@ fun WallOpeningScreen(
                             ) {
                                 Column(modifier = Modifier.padding(12.dp)) {
                                     AppText(
-                                        text = "PRELIMINARY",
+                                        text = "PRELIMINARY - no verdict reached",
                                         color = MaterialTheme.colorScheme.onSecondaryContainer,
                                         fontWeight = FontWeight.Bold
                                     )

@@ -20,6 +20,13 @@ object DesignVerdict {
         else -> "CHECKS PASS (PRELIMINARY) - $basis"
     }
 
+    /**
+     * Printed where the checks that ran passed but nothing says what the pass rests on. A bare
+     * PRELIMINARY is a claim with nothing behind it; this names the gap and stays short enough for a
+     * status field on a sheet.
+     */
+    const val PRELIMINARY_UNAUDITED = "PRELIMINARY - basis not audited"
+
     /** Printed when the steel route could not check the member at all. */
     const val STEEL_NOT_ASSESSED = "NOT ASSESSED"
 

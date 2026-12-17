@@ -1,5 +1,6 @@
 package com.civileg.app.shared.reporting
 
+import com.civileg.app.domain.calculations.DesignVerdict
 import com.civileg.app.utils.ArabicFontProvider
 import com.civileg.app.utils.LocaleHelper
 import android.content.Context
@@ -3053,7 +3054,7 @@ object PdfDrawingGenerator {
         val statusColor = if (isSafe) Color.parseColor("#EF6C00") else SECONDARY_RED
         // The fallback drawing only knows the flexure/shear pass flag. It does not know that bar
         // layout, anchorage, deflection and cracking are unchecked, so it must not claim SAFE.
-        val statusText = if (isSafe) "PRELIMINARY" else "CHECK FAILED"
+        val statusText = if (isSafe) DesignVerdict.PRELIMINARY_UNAUDITED else "CHECK FAILED"
         canvas.drawText(statusText, W - 160f, 480f, textPaint(statusColor, 20f, true))
         canvas.drawText("Not for construction", W - 160f, 500f, textPaint(DIM_TEXT, 14f))
 
@@ -3499,7 +3500,7 @@ object PdfDrawingGenerator {
         // ===== STATUS BADGE =====
         val statusColor = if (isSafe) Color.parseColor("#F39C12") else SECONDARY_RED
         // The drawing only knows the drift flag. It must not claim the building is SAFE.
-        val statusText = if (isSafe) "PRELIMINARY" else "REVIEW"
+        val statusText = if (isSafe) DesignVerdict.PRELIMINARY_UNAUDITED else "REVIEW"
         canvas.drawText(statusText, W - 190f, 50f, textPaint(statusColor, 28f, true))
 
         // ===== TITLE BLOCK =====
