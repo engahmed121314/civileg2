@@ -1,5 +1,6 @@
 package com.civileg.app.domain.plan2d
 
+import com.civileg.app.domain.entities.ColumnBracing
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.MaterialPrices
 
@@ -22,7 +23,12 @@ data class ColumnTypeDef(
     val puKn: Double,
     val fcuMpa: Double,
     val fyMpa: Double,
-    val code: DesignCode
+    val code: DesignCode,
+    /** ECP 6-4-2 sidesway condition. Null until the engineer chooses one; the design then reports no verdict. */
+    val bracing: ColumnBracing? = null,
+    /** End ratios of Eq 6-35, 1 at a fixed end and 10 at a hinged one. Null until both are entered. */
+    val alpha1: Double? = null,
+    val alpha2: Double? = null
 )
 
 /**

@@ -155,6 +155,15 @@ fun FootingScreen(
     
     // Combined Footing and Boundary Parameters
     var axialLoad2 by remember { mutableStateOf("1000") }
+
+    // A load handed over from the plan's take-down: the factored and service loads the plan's table showed
+    // for the column standing on this footing. Taken once, and only for this project.
+    LaunchedEffect(projectId) {
+        com.civileg.app.domain.plan2d.PlanPrefill.takeFooting(projectId)?.let { p ->
+            axialLoad = String.format(java.util.Locale.US, "%.1f", p.factoredKn)
+            axialServiceLoad = String.format(java.util.Locale.US, "%.1f", p.serviceKn)
+        }
+    }
     // Combined only. 600 mm is the depth the combined design has always used; it is now an input so a failing shear check can be answered by
     // thickening instead of by the app silently changing a dimension the engineer signs.
     var combinedThickness by remember { mutableStateOf("600") }

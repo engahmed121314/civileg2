@@ -80,6 +80,8 @@ private const val CANVAS_TAG = "plan2d_canvas"
 fun Plan2DScreen(
     projectId: Long,
     onNavigateBack: () -> Unit = {},
+    /** Opens a design page of this project, used by the loads table to hand a load over. */
+    onOpenPage: (String) -> Unit = {},
     /** Opens the facade section of this project: the cross-section page over the same plan. */
     onOpenSection: () -> Unit = {},
     viewModel: Plan2DViewModel = hiltViewModel()
@@ -90,6 +92,7 @@ fun Plan2DScreen(
     val loadError by viewModel.loadError.collectAsState()
     val saveError by viewModel.saveError.collectAsState()
     val table by viewModel.table.collectAsState()
+    val planLoads by viewModel.planLoads.collectAsState()
     val kind by viewModel.selectedKind.collectAsState()
     val selectedId by viewModel.selectedTypeId.collectAsState()
     val selectedRoomType by viewModel.selectedRoomType.collectAsState()
@@ -224,7 +227,8 @@ fun Plan2DScreen(
                     state,
                     table?.columnSizes.orEmpty(),
                     table?.footingSizes.orEmpty(),
-                    table?.elements.orEmpty().filter { !it.designConfirmed }.map { it.mark }.toSet()
+                    table?.elements.orEmpty().filter { !it.designConfirmed }.map { it.mark }.toSet(),
+                    risks = table?.let { riskMarksOf(state, it) }.orEmpty()
                 )
             }
             // A corner tapped before a grid change may name a line that no longer exists; only the ones still on the
@@ -257,8 +261,21 @@ fun Plan2DScreen(
             )
             PlanLegend(drawing)
 
+            // The gravity take-down: what each column carries, which beams delivered it, and which element each
+            // type's design runs on. The view model hands the same take-down to the quantities, so the table and
+            // the design cannot disagree.
+            PlanLoadsSection(state = state, loads = planLoads, projectId = projectId, onOpenPage = onOpenPage)
+
             table?.let { t ->
                 QuantitiesTable(t)
+                PlanElementTable(
+                    state = state,
+                    table = t,
+                    currency = remember { runCatching { PriceManager.getCurrency(context).name }.getOrDefault("EGP") },
+                    projectId = projectId,
+                    loads = planLoads?.result,
+                    onOpenPage = onOpenPage
+                )
                 // A plan with nothing placed has no cost to show: the sentence in the table already says so, and a
                 // cost block of zeros under it would read as a priced empty building.
                 if (t.elements.isNotEmpty()) {
@@ -801,6 +818,19 @@ private fun PlanCanvas(
                     val h = (size.second * scale).toFloat()
                     val colour = if (e.kind == PlanElementKind.COLUMN) colColor else ftgColor
                     drawRect(colour, Offset(centre.x - w / 2f, centre.y - h / 2f), Size(w, h), style = Stroke(2f))
+                    if (e.risks.isNotEmpty()) {
+                        // The same flag the table marks, drawn as the element's own box outlined in the error
+                        // colour a couple of pixels outside it. An outline is the element's size, so it scales
+                        // with it and reads at any zoom; a dot does not - on a large plot two dots a few pixels
+                        // apart read as one mark, and a fixed radius marked a 12 px column with an 8 px dot.
+                        // Two outlined boxes cannot merge the way two dots can: each one is its element.
+                        drawRect(
+                            failedColor,
+                            Offset(centre.x - w / 2f - 2f, centre.y - h / 2f - 2f),
+                            Size(w + 4f, h + 4f),
+                            style = Stroke(2f)
+                        )
+                    }
                     if (drawLabels) {
                         // A column's mark sits on its own outline; a footing's mark sits inside its box, so no
                         // mark can reach the axis letters or a neighbour's bay dimension however tight the grid.
@@ -833,6 +863,13 @@ private fun PlanLegend(d: PlanDrawing.Drawing) {
         d.legend.forEach { row ->
             Text(
                 String.format(legendFmt, row.typeName, row.marks.joinToString(", "), row.sizeText, row.count),
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+        if (d.riskMarks.isNotEmpty()) {
+            Text(
+                String.format(stringResource(R.string.plan2d_risk_note), d.riskMarks.joinToString(", ")),
+                color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodySmall
             )
         }

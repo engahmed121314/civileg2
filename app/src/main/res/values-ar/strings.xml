@@ -4216,4 +4216,103 @@
     <string name="waffle_drawing_subtitle" formatted="false">توزيع الأعصاب، وقطاع في الأعصاب مع طبقة الخرسانة العليا، وتفصيلة الرأس.</string>
     <string name="waffle_drawing_no_top_mesh" formatted="false">المحرك يصمم حديد أسفل الأعصاب فقط، ولا يصمم شبكة علوية، لذلك لا تُرسم.</string>
     <string name="beam_link_steel_type">نوع حديد الكانات (ECP ‎4-2-2-1-6‎ بند أ: ٠٫١٥٪ عادي أملس، ٠٫١٠٪ عالي المقاومة مششر)</string>
+
+    <!-- أحمال المخطط: نقل الحمل من البلاطة للكمرة للعمود للقاعدة -->
+    <string name="plan_loads_title">أحمال الأعمدة من المخطط</string>
+    <string name="plan_loads_basis">الأساس: بلاطة %1$s مم، حمل ميت %2$s كيلو/م² (منه %3$s وزنها)، حمل حي %4$s، كمرة %5$s × %6$s مم، حمل إضافي على الكمرة %7$s ميت و%8$s حي، %9$s أدوار.</string>
+    <string name="plan_loads_note">الحمل بيتنقل: البلاطة ثم الكمرة ثم العمود ثم القاعدة. الأرقام دي هي اللي تكتبها في صفحة العمود وصفحة القاعدة، والتصميم نفسه في الصفحتين.</string>
+    <string name="plan_loads_col_mark">العمود</string>
+    <string name="plan_loads_col_area">المساحة م²</string>
+    <string name="plan_loads_col_dead">ميت كيلو</string>
+    <string name="plan_loads_col_live">حي كيلو</string>
+    <string name="plan_loads_col_factored">مضروب كيلو</string>
+    <string name="plan_loads_sources_title">من فين جاء الرقم</string>
+    <string name="plan_loads_storey_row">دور %1$s: ميت %2$s، حي %3$s</string>
+    <string name="plan_loads_source_row">%1$s، %2$s م: ميت %3$s وحي %4$s، نصفهم لهذا العمود</string>
+    <string name="plan_loads_service_row">حمل الخدمة %1$s كيلو نيوتن</string>
+    <string name="plan_loads_footing_title">أحمال القواعد</string>
+    <string name="plan_loads_footing_row">%1$s تحت %2$s: خدمة %3$s، مضروب %4$s كيلو نيوتن</string>
+    <string name="plan_loads_empty">مفيش أعمدة موضوعة لسه.</string>
+    <string name="plan_loads_no_grid">اكتب الشبكة الأول.</string>
+    <string name="plan_loads_no_storey">ضيف دور.</string>
+    <string name="plan_loads_no_column">ضع عمود على الشبكة.</string>
+    <string name="plan_loads_no_column_type">مفيش نوع عمود معرّف.</string>
+    <string name="plan_loads_note_bay">بعض البحور مش على عمود في كل أركانها، فحملها مش محسوب.</string>
+    <string name="plan_loads_note_footing">قواعد من غير عمود على نفس العقدة مالهاش حمل.</string>
+
+    <!-- دليل المشروع: ست خطوات من المثال لبيت كامل -->
+    <string name="guide_title">دليل المشروع من القواعد للتشطيبات</string>
+    <string name="guide_intro">ست خطوات بالترتيب. كل خطوة بتقول تفتح أنهي صفحة وتدخل إيه، والصفحة بتطلع إيه.</string>
+    <string name="guide_step1_title">١. ابدأ بمشروع أو بالمثال</string>
+    <string name="guide_step1_page">الصفحة: المشاريع، وبعدها مخطط 2D</string>
+    <string name="guide_step1_body">اعمل المشروع من صفحة المشاريع، وافتح مخططه واكتب الشبكة والأدوار. المثال الجاهز بيعمل نفس الخطوات بضغطة: 3 أدوار، بحور 4.5 × 5.0، أعمدة 30 × 60.</string>
+    <string name="guide_step2_title">٢. الشبكة والأعمدة والمناسيب</string>
+    <string name="guide_step2_page">الصفحة: مخطط 2D</string>
+    <string name="guide_step2_body">فتحات X ‏4500,4500,4500 وفتحات Y ‏5000,5000 بيدوا 12 عمود على 4 × 3 محاور. ضيف 3 أدوار بارتفاع 3000 مم وعمق إنشائي 600 مم، وبعدها اقرأ جدول أحمال الأعمدة: كل عمود بمساحته وحمله الميت والحي والمضروب.</string>
+    <string name="guide_step3_title">٣. القواعد والأعمدة والكمرات والبلاطات والسلم</string>
+    <string name="guide_step3_page">الصفحة: مساحة المشروع، صفحة لكل عنصر</string>
+    <string name="guide_step3_body">انزل بالترتيب ده. كل صفحة بتاخد أبعادها وأحمالها، وبتطلع رسمة وPDF وكميات العنصر.</string>
+    <string name="guide_step4_title">٤. الحمل من العنصر اللي فوق</string>
+    <string name="guide_step4_page">الصفحة: الأعمدة، وبعدها القواعد</string>
+    <string name="guide_step4_body">البلاطة بتدي الكمرة، والكمرة بتدي العمود، والعمود بيدي القاعدة. في المثال العمود الداخلي شايل 22.5 م²: 527 كيلو ميت و135 حي على 3 أدوار، يعني 954 كيلو مضروب و662 خدمة. خد الأرقام دي من جدول الأحمال واكتبها في صفحة العمود، وبعدها ودّي حمل الخدمة لصفحة القاعدة.</string>
+    <string name="guide_step5_title">٥. مقايسة واحدة</string>
+    <string name="guide_step5_page">الصفحة: الكميات، وبعدها BOQ</string>
+    <string name="guide_step5_body">كل تصميم محفوظ في المشروع بيتجمع في مقايسة واحدة. التسعير من الأسعار اللي بتكتبها، مش من سعر مدمج في التطبيق.</string>
+    <string name="guide_step6_title">٦. تقرير المشروع كامل</string>
+    <string name="guide_step6_page">الصفحة: ملخص المشروع</string>
+    <string name="guide_step6_body">ضغطة واحدة بتطلع إجماليات المشروع: خرسانة وحديد وتكلفة كل عنصر، ومعاها PDF.</string>
+    <string name="guide_open">افتح الصفحة</string>
+    <string name="guide_note">الخطوة الرابعة نقل بإيدك دلوقتي: جدول الأحمال بيديك الأرقام، وانت تكتبها في صفحة العمود وصفحة القاعدة. الربط التلقائي بين الصفحات هو الشغل اللي بعده.</string>
+
+    <string name="plan_loads_typed_column_row">المكتوب على نوع العمود: %1$s كيلو نيوتن مضروب</string>
+    <string name="plan_loads_typed_footing_row">المكتوب على نوع القاعدة: %1$s مضروب و%2$s خدمة كيلو نيوتن</string>
+    <string name="plan_loads_basis_used">التصميم على المخطط لسه بيستخدم الرقم المكتوب على النوع، مش رقم الجدول. الفرق بين الرقمين هو اللي الخطوة الجاية بتقفله.</string>
+
+    <string name="plan_loads_unavailable">الجدول محتاج نوع عمود (عشان كود التصميم) وأحمال الأرضيات المحفوظة للمشروع. ضيف نوع عمود على الصفحة.</string>
+    <string name="plan_loads_design_title">كل نوع بيتصمم على إيه</string>
+    <string name="plan_loads_governing_column">نوع العمود %1$s: التصميم على %2$s بحمل %3$s كيلو نيوتن مضروب، وهو أثقل عمود من النوع ده.</string>
+    <string name="plan_loads_governing_footing">نوع القاعدة %1$s: التصميم على %2$s بحمل %3$s مضروب و%4$s خدمة، وهي أثقل قاعدة من النوع ده.</string>
+    <string name="plan_loads_column_verdict_note">تصميم العمود على المخطط لسه بيتم من غير شرط تقييد ولا نسب أطراف، فحكم التصميم يفضل غير مؤكد وجدول الكميات بيقول كده. الاختيارين دول بيضافوا لنوع العمود.</string>
+
+    <string name="plan_loads_column_slenderness">التقييد %1$s، ونسب الطرفين %2$s و%3$s.</string>
+    <string name="plan_loads_braced">مقيد جانبيًا</string>
+    <string name="plan_loads_unbraced">غير مقيد</string>
+    <string name="plan_loads_not_set">غير محدد</string>
+
+    <string name="plan_loads_open_column">افتح صفحة العمود بالأحمال دي</string>
+    <string name="plan_loads_open_footing">افتح صفحة القاعدة بالأحمال دي</string>
+
+    <string name="plan_table_title">كل عنصر: المقاس والتسليح ونسبة الأمان والتكلفة</string>
+    <string name="plan_table_thresholds">يُعلَّم لما يكون الفحص عند %1$s%% أو أكتر، أو الحديد %2$s كجم/م³ أو أكتر، أو الحمل المضروب %3$s%% من fcu على المقطع أو أكتر. مفيش علامة هبوط: الصفحة فيها إجهاد تربة مسموح، مش موديل تربة.</string>
+    <string name="plan_table_col_element">العنصر</string>
+    <string name="plan_table_col_size">المقاس مم</string>
+    <string name="plan_table_col_bars">التسليح</string>
+    <string name="plan_table_col_ratio">النسبة</string>
+    <string name="plan_table_col_cost">التكلفة</string>
+    <string name="plan_table_unpriced">بدون تسعير</string>
+    <string name="plan_table_total">الإجمالي %1$s %2$s</string>
+    <string name="plan_table_total_unpriced">الإجمالي بدون تسعير: في سعر ناقص لعنصر.</string>
+    <string name="plan_risk_low_safety">فحص قريب من حده</string>
+    <string name="plan_risk_high_steel">حديد تقيل</string>
+    <string name="plan_risk_high_load">حمل تقيل</string>
+
+    <string name="plan_detail_title">%1$s %2$s</string>
+    <string name="plan_detail_size">المقطع</string>
+    <string name="plan_detail_bars">التسليح</string>
+    <string name="plan_detail_ratio">نسبة الأمان</string>
+    <string name="plan_detail_cost">التكلفة</string>
+    <string name="plan_detail_concrete">الخرسانة</string>
+    <string name="plan_detail_formwork">الشدات</string>
+    <string name="plan_detail_steel">الحديد</string>
+    <string name="plan_detail_flags">العلامات</string>
+    <string name="plan_detail_load">مصمم على</string>
+    <string name="plan_detail_governing">أثقل عنصر من نوعه</string>
+    <string name="plan_detail_service">حمل الخدمة</string>
+    <string name="plan_detail_code">الكود</string>
+    <string name="plan_detail_slenderness">مدخلات الانبعاج</string>
+    <string name="plan_detail_soil">تحمل التربة المسموح</string>
+    <string name="plan_detail_storeys">الأدوار</string>
+    <string name="plan_detail_no_design">العنصر ده لسه ملهوش تصميم: افتح صفحته وصممه، والتفاصيل تكمّل.</string>
+    <string name="plan_detail_close">إغلاق</string>
+    <string name="plan2d_risk_note">الإطار بيعلّم عنصر الصفحة علّمته: %1$s</string>
 </resources>

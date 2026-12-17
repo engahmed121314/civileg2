@@ -90,6 +90,7 @@ fun ProjectWorkspaceScreen(
     onNavigateBack: () -> Unit
 ) {
     val pages = listOf(
+        ProjectWorkspaceEntry(R.string.guide_title, "project/$projectId/guide"),
         ProjectWorkspaceEntry(R.string.site_title, "project/$projectId/site"),
         ProjectWorkspaceEntry(R.string.results_summary, "project_summary/$projectId"),
         ProjectWorkspaceEntry(R.string.execution_logs_title, "execution_log/$projectId"),

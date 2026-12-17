@@ -31,7 +31,9 @@ object PlanDrawing {
         val sizeMm: Pair<Double, Double>?,
         /** Label for the exported sheet: mark, type and size, or mark and DESIGN FAILED. */
         val label: String,
-        val confirmed: Boolean
+        val confirmed: Boolean,
+        /** The flags the design's own numbers produced for this element; empty when none. */
+        val risks: List<PlanElementReport.Risk> = emptyList()
     ) {
         /**
          * The only text the page puts on an element: its mark.
@@ -78,6 +80,8 @@ object PlanDrawing {
         /** The rooms of the storey being drawn, under the structure. Empty when none is drawn. */
         val rooms: List<RoomShape> = emptyList()
     ) {
+        /** Marks carrying a flag, so the page and the sheet can name them under the drawing. */
+        val riskMarks: List<String> get() = elements.filter { it.risks.isNotEmpty() }.map { it.mark }
         val widthMm: Double get() = (maxXMm - minXMm).coerceAtLeast(1.0)
         val heightMm: Double get() = (maxYMm - minYMm).coerceAtLeast(1.0)
     }
@@ -102,7 +106,9 @@ object PlanDrawing {
         state: PlanState,
         columnSizes: Map<String, Pair<Double, Double>>,
         footingSizes: Map<String, Pair<Double, Double>>,
-        unconfirmedMarks: Set<String> = emptySet()
+        unconfirmedMarks: Set<String> = emptySet(),
+        /** Flags per element mark, from PlanElementReport. Empty when the page has no design rows yet. */
+        risks: Map<String, List<PlanElementReport.Risk>> = emptyMap()
     ): Drawing {
         val xs = state.grid.xLines
         val ys = state.grid.yLines
@@ -138,7 +144,8 @@ object PlanDrawing {
                 sizeMm = size,
                 label = if (size == null) "$mark DESIGN FAILED"
                 else "$mark $name ${fmt(size.first)}x${fmt(size.second)}" + if (confirmed) "" else "*",
-                confirmed = confirmed && size != null
+                confirmed = confirmed && size != null,
+                risks = risks[mark].orEmpty()
             )
         }
 
