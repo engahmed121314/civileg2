@@ -118,7 +118,9 @@ internal fun shearWallPdfResults(state: ShearWallUiState, res: ShearWallResult):
     val resultsMap = mutableMapOf<String, String>()
     // A design short of complete says so: the row prints PRELIMINARY, never an empty cell that reads as a pass.
     resultsMap["Overall verdict"] = if (res.verdict == ShearWallVerdict.INCOMPLETE) DesignVerdict.PRELIMINARY_UNAUDITED else res.verdict.name
-    resultsMap["Code basis"] = if (state.designCode == "ACI") "ACI 318-14 evaluated from SBC 304-CR-18 text" else state.designCode
+    // No edition year on this row. It names the code, not the edition the copy was printed in: the app reads one
+    // text and cannot speak for another, and a sheet that prints "-14" tells an engineer which edition was checked.
+    resultsMap["Code basis"] = if (state.designCode == "ACI") "ACI 318 evaluated from SBC 304 text" else state.designCode
     resultsMap["Vertical Rebar"] = "${res.verticalReinforcement.bars}Φ${res.verticalReinforcement.diameter} @ ${res.verticalReinforcement.spacing}mm"
     resultsMap["Horizontal Rebar"] = "${res.horizontalReinforcement.bars}Φ${res.horizontalReinforcement.diameter} @ ${res.horizontalReinforcement.spacing}mm"
     when {
