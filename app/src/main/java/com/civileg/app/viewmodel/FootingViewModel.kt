@@ -367,10 +367,11 @@ class FootingViewModel @Inject constructor(
                     safetyChecks = res.safetyChecks.map {
                         GenericSafetyCheck(
                             it.name, it.value, it.limit, it.unit, it.isSafe,
-                            // The ceiling row carries the clause and the term that set it: the report prints the
-                            // reference under the check name, and the report is English whatever the app's language is.
+                            // The ceiling row carries the clause it is read from, and only that: the report prints a
+                            // reference a reader can look up, not the sentence explaining which term set the ceiling.
+                            // The sentence is what the page's source button opens, in the app's own language.
                             reference = if (it.name == FootingBarSpacingCeiling.ROW_NAME)
-                                FootingBarSpacingCeiling.basisTextEn(res.code, res.thickness) else null,
+                                FootingBarSpacingCeiling.of(res.code, res.thickness).clause else null,
                             // A statement, not a verdict: the engine clamps the spacing into the ceiling, so the row
                             // can never fail. It prints, and the report's tally and banner leave it out.
                             informational = FootingBarSpacingCeiling.isCeilingRow(it.name),

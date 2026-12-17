@@ -3726,27 +3726,32 @@ class CalculatorEngine @Inject constructor(
         // have governed: the sheet states a fact about the design, not a null.
         val minSteel = res.minimumSteel
         val pService: Double = ps
+        // One source per step, in both forms the two readers need: the sentence behind the screen's button and the
+        // clause numbers the report prints.
+        val stepSources = (1..5).associateWith {
+            footingStepSource(domainCode, it, minSteel, res.reinforcement.astRequired)
+        }
         val steps = listOf(
             CalculationStep(
                 stepNumber = 1, title = "Service Load and Plan Area",
                 formula = "Plan area A = B x L sized from the entered service load Ps (net of overburden) and q_allow",
                 formulaWithValues = "Ps = ${"%.0f".format(pService)} kN (entered); Pu = ${"%.0f".format(p)} kN (entered); plan area provided = ${"%.2f".format(res.requiredWidth * res.requiredLength / 1e6)} m²",
                 result = "Ps = ${"%.0f".format(pService)} kN, Pu = ${"%.0f".format(p)} kN", unit = "kN",
-                codeReference = footingStepRef(domainCode, 1, minSteel, res.reinforcement.astRequired)
+                codeReference = stepSources.getValue(1).full, codeClause = stepSources.getValue(1).clause
             ),
             CalculationStep(
                 stepNumber = 2, title = "Footing Dimensions",
                 formula = "B × L ≥ A (proportioned to column)",
                 formulaWithValues = "B × L = ${"%.2f".format(res.requiredWidth / 1000.0)} × ${"%.2f".format(res.requiredLength / 1000.0)} m",
                 result = "${"%.0f".format(res.requiredWidth)} × ${"%.0f".format(res.requiredLength)} mm", unit = "mm",
-                codeReference = footingStepRef(domainCode, 2, minSteel, res.reinforcement.astRequired)
+                codeReference = stepSources.getValue(2).full, codeClause = stepSources.getValue(2).clause
             ),
             CalculationStep(
                 stepNumber = 3, title = "Soil Bearing Check",
                 formula = "q = P_service / A ≤ q_allow",
                 formulaWithValues = "q = ${"%.0f".format(pService)} / ${"%.2f".format(res.requiredWidth * res.requiredLength / 1e6)} = ${"%.1f".format(res.soilPressure)} kPa vs ${"%.1f".format(soil)} kPa",
                 result = if (res.soilPressure <= soil) "OK" else "Exceeds allowable", unit = "kPa",
-                codeReference = footingStepRef(domainCode, 3, minSteel, res.reinforcement.astRequired), isPass = res.soilPressure <= soil,
+                codeReference = stepSources.getValue(3).full, codeClause = stepSources.getValue(3).clause, isPass = res.soilPressure <= soil,
                 status = if (res.soilPressure <= soil) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
             ),
             CalculationStep(
@@ -3754,7 +3759,7 @@ class CalculatorEngine @Inject constructor(
                 formula = "Vp ≤ Vc (u1 at d/2)",
                 formulaWithValues = "Vp = ${"%.2f".format(res.punchingShearCheck.appliedShear)} ${if (code == DesignCode.ACI) "kN" else "MPa"} vs Vc = ${"%.2f".format(res.punchingShearCheck.shearCapacity)} ${if (code == DesignCode.ACI) "kN" else "MPa"}",
                 result = if (res.punchingShearCheck.isSafe) "OK" else "Increase thickness", unit = if (code == DesignCode.ACI) "kN" else "MPa",
-                codeReference = footingStepRef(domainCode, 4, minSteel, res.reinforcement.astRequired), isPass = res.punchingShearCheck.isSafe,
+                codeReference = stepSources.getValue(4).full, codeClause = stepSources.getValue(4).clause, isPass = res.punchingShearCheck.isSafe,
                 status = if (res.punchingShearCheck.isSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
             ),
             CalculationStep(
@@ -3762,7 +3767,7 @@ class CalculatorEngine @Inject constructor(
                 formula = "As = M / (0.87fy·j·d)",
                 formulaWithValues = "As,req = ${"%.0f".format(res.reinforcement.astRequired)} mm² → As,prov = ${"%.0f".format(res.reinforcement.astProvided)} mm²",
                 result = "${numBarsX}Ø${barDia} @ ${"%.0f".format(spacing)} mm", unit = "mm²",
-                codeReference = footingStepRef(domainCode, 5, minSteel, res.reinforcement.astRequired), isPass = res.reinforcement.isSafe,
+                codeReference = stepSources.getValue(5).full, codeClause = stepSources.getValue(5).clause, isPass = res.reinforcement.isSafe,
                 status = if (res.reinforcement.isSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
             )
         )
@@ -4071,42 +4076,58 @@ class CalculatorEngine @Inject constructor(
     /** One admission for every lane that cannot say which requirement governed: the engine exposes no minimum. */
     private val footingAppMinSteelNotExposedRef = "App rule: the engine that sized this footing exposes no minimum steel, so which requirement governed is not stated here"
 
-    private fun footingStepRef(code: DesignCode, step: Int, minSteel: MinimumSteel, requiredMm2: Double): String {
+    /**
+     * The source of one footing step in the two forms its two readers need: [full] is the sentence the card's source
+     * button opens on the screen, [clause] is the clause, equation and table numbers the report prints. One function
+     * returns both so they cannot drift: a step that changes which requirement governs changes both forms together.
+     */
+    private data class StepSource(val clause: String, val full: String)
+
+    /** No clause fixes the step, and the short form says that rather than naming a clause the step does not use. */
+    private val footingNoClause = "App rule (no clause)"
+
+    private fun footingStepSource(code: DesignCode, step: Int, minSteel: MinimumSteel, requiredMm2: Double): StepSource {
         // The minimum governs when it is the larger of the two, because the result reports max(flexure, minimum).
         val minGoverns = minSteel is MinimumSteel.Known && minSteel.mm2PerMetre >= requiredMm2 - 1e-9
         return when (code) {
             DesignCode.ECP -> when (step) {
-                1, 2 -> footingAppPlanRef
-                3 -> footingAppBearingEcpRef
-                4 -> "ECP 203-2025 Eq 4-46 (punching; net force per Eq 4-44)"
+                1, 2 -> StepSource(footingNoClause, footingAppPlanRef)
+                3 -> StepSource(footingNoClause, footingAppBearingEcpRef)
+                4 -> StepSource(
+                    "ECP 203-2025 Eq 4-46, Eq 4-44",
+                    "ECP 203-2025 Eq 4-46 (punching; net force per Eq 4-44)"
+                )
                 5 -> when {
-                    minSteel is MinimumSteel.NotExposed -> footingAppMinSteelNotExposedRef
-                    minGoverns -> footingAppMinSteelRef
-                    else -> "ECP 203-2025 Eq 4-4, Table 4-1 (single-reinforcement limit)"
+                    minSteel is MinimumSteel.NotExposed -> StepSource(footingNoClause, footingAppMinSteelNotExposedRef)
+                    minGoverns -> StepSource(footingNoClause, footingAppMinSteelRef)
+                    else -> StepSource(
+                        "ECP 203-2025 Eq 4-4, Table 4-1",
+                        "ECP 203-2025 Eq 4-4, Table 4-1 (single-reinforcement limit)"
+                    )
                 }
-                else -> ""
+                else -> StepSource("", "")
             }
             DesignCode.ACI -> when (step) {
-                1, 2 -> footingAppPlanRef
-                3 -> "ACI 318 13.3.1"
-                4 -> "ACI 318 22.6.5.2"
+                1, 2 -> StepSource(footingNoClause, footingAppPlanRef)
+                3 -> StepSource("ACI 318 13.3.1", "ACI 318 13.3.1")
+                4 -> StepSource("ACI 318 22.6.5.2", "ACI 318 22.6.5.2")
                 5 -> when {
-                    minSteel is MinimumSteel.NotExposed -> footingAppMinSteelNotExposedRef
-                    minGoverns -> "ACI 318 Table 7.6.1.1"
-                    else -> "ACI 318 22.2"
+                    minSteel is MinimumSteel.NotExposed -> StepSource(footingNoClause, footingAppMinSteelNotExposedRef)
+                    minGoverns -> StepSource("ACI 318 Table 7.6.1.1", "ACI 318 Table 7.6.1.1")
+                    else -> StepSource("ACI 318 22.2", "ACI 318 22.2")
                 }
-                else -> ""
+                else -> StepSource("", "")
             }
             DesignCode.SBC -> when (step) {
-                1, 2 -> footingAppPlanRef
-                3 -> footingAppBearingSbcRef
-                4 -> "SBC 304 22.6.4.1, 22.6.5.3"
+                1, 2 -> StepSource(footingNoClause, footingAppPlanRef)
+                3 -> StepSource(footingNoClause, footingAppBearingSbcRef)
+                4 -> StepSource("SBC 304 22.6.4.1, 22.6.5.3", "SBC 304 22.6.4.1, 22.6.5.3")
                 5 -> when {
-                    minSteel is MinimumSteel.NotExposed -> footingAppMinSteelNotExposedRef
-                    minGoverns -> "SBC 304 Table 7.6.1.1 via 13.3.3.1"
-                    else -> "SBC 304 22.2"
+                    minSteel is MinimumSteel.NotExposed -> StepSource(footingNoClause, footingAppMinSteelNotExposedRef)
+                    minGoverns -> StepSource("SBC 304 Table 7.6.1.1 via 13.3.3.1", "SBC 304 Table 7.6.1.1 via 13.3.3.1")
+                    else -> StepSource("SBC 304 22.2", "SBC 304 22.2")
                 }
-                else -> ""
+                else -> StepSource("", "")
             }
         }
     }

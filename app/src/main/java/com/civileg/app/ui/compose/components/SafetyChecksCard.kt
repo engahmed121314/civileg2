@@ -21,6 +21,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.civileg.app.R
 import com.civileg.app.ui.components.AppText
+import com.civileg.app.ui.compose.components.common.SourceNoteButton
+import com.civileg.app.ui.compose.components.common.cardSources
 
 private val PASS_COLOR = Color(0xFF2E7D32)
 private val FAIL_COLOR = Color(0xFFC62828)
@@ -43,22 +45,39 @@ fun SafetyChecksCard(
     title: String,
     rows: List<CheckCardRow>,
     modifier: Modifier = Modifier,
-    notes: List<String> = emptyList()
+    notes: List<String> = emptyList(),
+    /**
+     * A page that has moved its citations behind the card's source button passes true and a tag: the row's basis -
+     * the clause and the term behind a ceiling the reader cannot see from the numbers - then leaves the row and is
+     * read in the panel the exclamation opens. The reason a check did not run is not a citation and stays on the row
+     * whatever this is set to; so do [notes].
+     */
+    sourceBehindButton: Boolean = false,
+    sourceButtonTag: String? = null
 ) {
     val didNotRunLabel = stringResource(R.string.check_did_not_run)
     val noReason = stringResource(R.string.check_no_reason)
+    val sources = if (sourceBehindButton) {
+        cardSources(rows.map { localizedCheckName(it.name) to it.basis.orEmpty() })
+    } else {
+        emptyList()
+    }
     Card(
         modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)),
         shape = RoundedCornerShape(16.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            AppText(
-                title,
-                fontWeight = FontWeight.Bold,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                AppText(
+                    title,
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.weight(1f))
+                SourceNoteButton(sources = sources, testTag = sourceButtonTag)
+            }
             Spacer(modifier = Modifier.height(8.dp))
             rows.forEach { row ->
                 val accent = when (row.state) {
@@ -103,8 +122,9 @@ fun SafetyChecksCard(
                             )
                         }
                         // The clause behind the number, on the rows that have one: a ceiling printed without the
-                        // clause it comes from is the app's number wearing the code's clothes.
-                        row.basis?.let { basis ->
+                        // clause it comes from is the app's number wearing the code's clothes. A page that has moved
+                        // its sources behind the button prints it in the panel instead, on the same row's name.
+                        row.basis?.takeIf { !sourceBehindButton }?.let { basis ->
                             AppText(
                                 basis,
                                 fontSize = 11.sp,

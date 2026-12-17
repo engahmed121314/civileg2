@@ -197,9 +197,30 @@ data class CalculationStep(
     val result: String,         // e.g. "wu = 37.0 kN/m"
     val unit: String = "",
     val codeReference: String = "", // e.g. "ECP 203 §4-2-2"
+    /**
+     * The same source as [codeReference], reduced to what a reader needs to find it: the code, and the clause,
+     * equation, table or figure numbers, with none of the sentence around them - "ECP 203-2025 Eq 4-46, Eq 4-44".
+     *
+     * The report prints this; the screen prints [codeReference] in full behind the card's source button. Two fields
+     * rather than one string cut at print time, because the prose carries numbers that are not clause numbers
+     * ("valid for e <= max(0.05t, 20 mm)") and a cut would sometimes keep the wrong one. A step whose rule is the
+     * app's own has no clause to name and says so here. A step not yet given a short form leaves this blank and the
+     * report falls back to [codeReference], so a page that has not been migrated prints exactly what it printed
+     * before.
+     */
+    val codeClause: String = "",
     val isPass: Boolean = true, // for checks
     val status: StepStatus = StepStatus.CALCULATION
-) : Parcelable
+) : Parcelable {
+    /**
+     * The source as the report prints it: [codeClause] when the step has one, [codeReference] when it does not.
+     *
+     * The fallback is not a convenience. Twenty pages have not been given a short form yet, and a report that printed
+     * an empty reference for every one of them would lose the citation those pages print today - so an unmigrated
+     * step keeps the long form until its page is migrated, and the migration is what shortens it.
+     */
+    val reportReference: String get() = codeClause.ifBlank { codeReference }
+}
 
 @Parcelize
 enum class StepStatus : Parcelable {

@@ -1271,6 +1271,10 @@
     <string name="code_bound_step_down">Step down</string>
     <string name="code_bound_close">Close</string>
     <string name="code_bound_no_source">No bound is sourced for this code, so this stays a free entry</string>
+    <!-- The card's source button: the citation a card used to print in the middle of its rows, opened instead. -->
+    <string name="source_button_desc">Show the code source</string>
+    <string name="source_panel_title">Code source</string>
+    <string name="source_panel_close">Close</string>
     <string name="code_bounds_legend_bounded">Inputs the code bounds: a choice, and an entry with its limit printed</string>
     <string name="code_bounds_legend_free">Inputs the code does not bound: free, your value</string>
     <string name="beam_rebar_selection">Rebar Selection</string>

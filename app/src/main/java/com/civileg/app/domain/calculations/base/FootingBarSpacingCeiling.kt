@@ -81,7 +81,14 @@ object FootingBarSpacingCeiling {
     fun basisText(code: DesignCode, thicknessMm: Double): String =
         build(code, thicknessMm, LocaleHelper.isArabic())
 
-    /** The same sentence in English, for the report, which is English whatever the app's language is. */
+    /**
+     * The same sentence in English, without reading the app's language: the words [basisText] builds when the app is
+     * in English, for a caller that is not a screen.
+     *
+     * The report no longer prints this. It prints [BarSpacingCeiling.clause] - the clause number alone - because a
+     * filed sheet owes the citation a reader can look up, and the sentence explaining which term set the ceiling is
+     * what the page's source button opens.
+     */
     fun basisTextEn(code: DesignCode, thicknessMm: Double): String = build(code, thicknessMm, arabic = false)
 
     private fun build(code: DesignCode, thicknessMm: Double, arabic: Boolean): String {

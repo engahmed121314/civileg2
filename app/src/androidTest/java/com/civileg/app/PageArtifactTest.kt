@@ -13,6 +13,9 @@ import com.civileg.app.domain.calculations.base.SoilType
 import com.civileg.app.domain.calculations.ecp.ECPSeismic
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.calculations.utils.FootingRowNotes
+import com.civileg.app.ui.compose.components.common.SOURCE_PANEL_CLOSE_TAG
+import com.civileg.app.ui.compose.screens.FOOTING_CHECKS_SOURCE_TAG
+import com.civileg.app.ui.compose.screens.FOOTING_STEPS_SOURCE_TAG
 import com.civileg.app.domain.plan2d.GridSpec
 import com.civileg.app.domain.plan2d.PlanDrawing
 import com.civileg.app.domain.plan2d.PlanState
@@ -214,6 +217,39 @@ class PageArtifactTest {
             onPage = listOf(context.getString(com.civileg.app.R.string.footing_punching_interior_only)),
             inReport = listOf(com.civileg.app.domain.calculations.ecp.ECPFooting.PUNCHING_INTERIOR_ONLY)
         )
+
+        // The card no longer prints its clauses: it states the number and carries an exclamation that opens the
+        // source. So the page dump above is a page that is deliberately quiet about its citations, and a clause
+        // missing from it proves nothing - a citation that stopped being printed and a card that was never asked to
+        // print one look identical to a check. The source is read where the reader meets it: open the panel, dump
+        // what it says, and require the clause number and one whole sentence from that dump.
+        k.step("source panels") {
+            k.tap(hasTestTag(FOOTING_STEPS_SOURCE_TAG))
+            k.panelDump("01-source")
+            k.shot("01-source")
+            requireStrings(
+                k, "footing",
+                onPage = listOf(FOOTING_PUNCHING_STEP_SOURCE, FOOTING_PLAN_STEP_SOURCE),
+                inReport = listOf(FOOTING_PUNCHING_REPORT_CLAUSE)
+            )
+            k.tap(hasTestTag(SOURCE_PANEL_CLOSE_TAG))
+
+            // The ceiling row's clause is the checks card's only source, and the report prints it under the row's
+            // name: the page proves the sentence the reader can open, the report list proves the clause alone.
+            k.tap(hasTestTag(FOOTING_CHECKS_SOURCE_TAG))
+            k.panelDump("01-source-checks")
+            k.shot("01-source-checks")
+            k.expect("footing checks source", FOOTING_SPACING_CLAUSE)
+            requireStrings(k, "footing", onPage = listOf(FOOTING_SPACING_CLAUSE), inReport = listOf(FOOTING_SPACING_CLAUSE))
+            k.tap(hasTestTag(SOURCE_PANEL_CLOSE_TAG))
+            // The dialog covers the page, so the case continues on the page only if it actually closed. Without this
+            // the next step would read the panel and call it the page, and a dialog that never closed would look like
+            // a page whose fields had gone quiet.
+            if (k.exists(hasTestTag(SOURCE_PANEL_TAG))) {
+                k.failures += "SOURCE: the panel was still open after its close control was pressed, so every step " +
+                    "after this one reads the panel and not the page"
+            }
+        }
 
         k.step("drawing frame") {
             // 01-page is the top of the form. The drawing is a card further down and the two marks are
@@ -1963,18 +1999,30 @@ class PageArtifactTest {
         inReport: List<String> = emptyList()
     ) {
         if (onPage.isEmpty() && inReport.isEmpty()) return
+        // A page now owes its strings in more than one state: the card it opens on, and the source panel behind the
+        // card's exclamation. Each state is dumped and asserted as it is reached, so the lists accumulate - a second
+        // call adds its strings instead of replacing the first call's, which would leave the workflow checking only
+        // whichever state was declared last and silent about the other.
         if (onPage.isNotEmpty()) {
             k.expect(page + " required strings", *onPage.toTypedArray())
+            val all = declaredPageStrings.getOrPut(page) { ArrayList() }.apply { addAll(onPage) }
             k.write("07-required-strings.txt",
                 "# strings " + page + " must print on the page, in the language the page is showing, one per line\n" +
-                    onPage.joinToString("\n") + "\n")
+                    all.joinToString("\n") + "\n")
         }
         if (inReport.isNotEmpty()) {
+            val all = declaredReportStrings.getOrPut(page) { ArrayList() }.apply { addAll(inReport) }
             k.write("07-required-report-strings.txt",
                 "# strings " + page + " must print in the exported report, one per line\n" +
-                    inReport.joinToString("\n") + "\n")
+                    all.joinToString("\n") + "\n")
         }
     }
+
+    /** The page strings this run has declared, per page, so a second declaration adds to the first instead of replacing it. */
+    private val declaredPageStrings = HashMap<String, MutableList<String>>()
+
+    /** The report strings this run has declared, per page, for the same reason. */
+    private val declaredReportStrings = HashMap<String, MutableList<String>>()
 
     /** The page ids of this batch, each with the recipe its case runs. */
     private fun specFor(id: String): PageSpec = when (id) {
@@ -2463,6 +2511,20 @@ class PageArtifactTest {
     companion object {
         const val PAGE_ARG = "pageArtifact"
         const val SHA_ARG = SampleKit.SHA_ARG
+
+        /**
+         * What the footing page owes about its sources, in the two forms the two readers get.
+         *
+         * The panel prints the sentence the engine wrote - the clause, the equation and what the step does with it -
+         * and the report prints the clause and equation numbers alone. Both are asserted by name because a source
+         * that quietly stops being printed is exactly what moving it behind a button makes possible.
+         */
+        const val FOOTING_PUNCHING_STEP_SOURCE = "ECP 203-2025 Eq 4-46 (punching; net force per Eq 4-44)"
+        const val FOOTING_PLAN_STEP_SOURCE = "App rule: plan area and proportions are the app's own; no clause fixes them"
+        const val FOOTING_PUNCHING_REPORT_CLAUSE = "ECP 203-2025 Eq 4-46, Eq 4-44"
+
+        /** The bar-spacing ceiling's clause: the checks card's source, and the report's line under that row. */
+        const val FOOTING_SPACING_CLAUSE = "ECP 203 6-3-1-2-6-4"
     }
 
     /**

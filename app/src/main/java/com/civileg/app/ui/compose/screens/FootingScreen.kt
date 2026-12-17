@@ -84,6 +84,15 @@ import com.civileg.app.ui.theme.onColorFor
 private const val ENGINE_BAR_FALLBACK_DIAMETER = 16
 private const val ENGINE_BAR_FALLBACK_SPACING = 150.0
 
+/**
+ * The tags this page's cases open its two source panels by: the step card's exclamation and the checks card's.
+ *
+ * Named here rather than typed into the case, so renaming one breaks the build instead of the run: a case that taps
+ * a tag nothing carries finds no button, and the artifact would report a page that prints no source at all.
+ */
+const val FOOTING_STEPS_SOURCE_TAG = "footing_source_steps"
+const val FOOTING_CHECKS_SOURCE_TAG = "footing_source_checks"
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FootingScreen(
@@ -626,7 +635,16 @@ fun FootingScreen(
                 }
 
                 if (res.calculationSteps.isNotEmpty()) {
-                    item { CalculationStepsCard(res.calculationSteps, title = stringResource(R.string.footing_calc_steps)) }
+                    // The step's clause is read behind the card's source button on this page: the card states the
+                    // number, the exclamation holds the clause, the equation and where it was read.
+                    item {
+                        CalculationStepsCard(
+                            res.calculationSteps,
+                            title = stringResource(R.string.footing_calc_steps),
+                            sourceBehindButton = true,
+                            sourceButtonTag = FOOTING_STEPS_SOURCE_TAG
+                        )
+                    }
                 }
 
                 // BBS/BOQ are heavy pure functions: remember them so recomposition
@@ -667,6 +685,8 @@ fun FootingScreen(
                     item {
                         SafetyChecksCard(
                             title = stringResource(R.string.safety_checks),
+                            sourceBehindButton = true,
+                            sourceButtonTag = FOOTING_CHECKS_SOURCE_TAG,
                             // Every check the engine produced, in its order. A check that did not run keeps its row and states
                             // its reason; the filter that dropped those rows made the page read as if everything had been checked.
                             rows = res.safetyChecks.map { check ->

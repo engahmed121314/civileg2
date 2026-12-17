@@ -902,6 +902,33 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         "UNSAFE (FAIL)" to "غير آمن (فشل)")
     private fun norm(t: String) = t.replace(Regex("\\s+"), "")
     /** True when the dump holds the text, its Arabic resource translation, a known verdict alias, or the same text ignoring whitespace (T10@195 vs T10 @ 195 mm is a prefix match here). */
+    /**
+     * Every distinct text composed right now, without walking the page: for a dialog, which covers the page it was
+     * opened from and whose own text is the only thing the case can read.
+     *
+     * [dump] walks the page to collect text that is off screen, and that walk cannot be run over a dialog: it swipes
+     * a scroller the dialog is sitting on top of, and it asserts that the walk covered the page. Reading the composed
+     * tree as it stands is what the case actually needs - the panel is one screenful, and its job is to prove that a
+     * sentence the card no longer prints is printed somewhere the reader can reach. Written to <name>.txt and left in
+     * lastDump, so the case's required strings are read against the opened state and not against the quiet card.
+     */
+    fun panelDump(name: String): String {
+        val lines = LinkedHashSet<String>()
+        for (n in rule.onAllNodes(SemanticsMatcher("any") { true }).fetchSemanticsNodes()) {
+            val texts = (n.config.getOrNull(SemanticsProperties.Text)?.map { it.text } ?: emptyList()) +
+                (n.config.getOrNull(SemanticsProperties.EditableText)?.let { listOf(it.text) } ?: emptyList())
+            for (t in texts) if (t.isNotBlank()) lines.add(t)
+        }
+        lastDump = lines.joinToString("\n")
+        write(
+            "$name.txt",
+            "# every distinct text composed while the panel was open, in tree order. Read without the page walk:\n" +
+                "# the panel covers the page, and a walk over it would swipe a scroller it is sitting on top of.\n" +
+                lastDump
+        )
+        return lastDump
+    }
+
     fun dumpHas(p: String): Boolean {
         val cands = listOf(p) + (enToAr[p] ?: emptySet()) +
             aliases.filter { p.startsWith(it.first) }.map { p.replace(it.first, it.second) }

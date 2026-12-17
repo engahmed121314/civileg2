@@ -423,20 +423,27 @@ jobs:
           set -uo pipefail
           OUT="app/build/page-artifacts/${{ matrix.page }}"
           MISSING=$(mktemp)
+          # A page can owe a string in more than one state, so this reads a list of files and passes when any of
+          # them prints the string. The footing page's citation is the case in point: the card carries an
+          # exclamation and prints no clause, so the clause is in 01-source.txt, the panel the case opened and
+          # dumped - not in 01-page.txt, which is the card before the button was pressed. Reading only the page
+          # would fail a citation that exists, and reading only the panel would miss a sentence the card owes.
           check_list() {
-            list="$1"; file="$2"
+            list="$1"; shift
             [ -s "$list" ] || return 0
             while IFS= read -r s; do
               [ -n "$s" ] || continue
               case "$s" in \#*) continue ;; esac
-              if [ ! -s "$OUT/$file" ]; then
-                printf '%s is missing or empty, so this string could not be read: %s\n' "$file" "$s" >> "$MISSING"
-              elif ! grep -qF -- "$s" "$OUT/$file"; then
-                printf '%s does not print: %s\n' "$file" "$s" >> "$MISSING"
+              found=0
+              for file in "$@"; do
+                if [ -s "$OUT/$file" ] && grep -qF -- "$s" "$OUT/$file"; then found=1; break; fi
+              done
+              if [ "$found" -eq 0 ]; then
+                printf 'none of %s prints: %s\n' "$*" "$s" >> "$MISSING"
               fi
             done < "$list"
           }
-          check_list "$OUT/07-required-strings.txt" 01-page.txt
+          check_list "$OUT/07-required-strings.txt" 01-page.txt 01-source.txt 01-source-checks.txt
           check_list "$OUT/07-required-report-strings.txt" 02-report.txt
           if [ -s "$MISSING" ]; then
             echo "::error::page ${{ matrix.page }} does not print a string its case requires:"

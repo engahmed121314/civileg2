@@ -1267,6 +1267,9 @@
     <string name="code_bound_step_down">أقل</string>
     <string name="code_bound_close">إغلاق</string>
     <string name="code_bound_no_source">لا يوجد حد مأخوذ من كود لهذا الاختيار، فتبقى الخانة حرة</string>
+    <string name="source_button_desc">إظهار مرجع الكود</string>
+    <string name="source_panel_title">مرجع الكود</string>
+    <string name="source_panel_close">إغلاق</string>
     <string name="code_bounds_legend_bounded">مدخلات لها حد في الكود: اختيار، وخانة مطبوع عليها حدها</string>
     <string name="code_bounds_legend_free">مدخلات بلا حد كودي: حرة، قيمتك أنت</string>
     <string name="beam_rebar_selection">اختيار حديد التسليح</string>

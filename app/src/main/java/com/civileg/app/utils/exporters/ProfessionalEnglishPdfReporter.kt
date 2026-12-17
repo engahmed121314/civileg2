@@ -331,7 +331,12 @@ object ProfessionalEnglishPdfReporter {
 
         // One reference for the whole section prints once. Repeating it under every step is noise a reader skips,
         // and the sentence is a property of the report, not of the step.
-        val sharedReference = steps.map { it.codeReference }.filter { it.isNotBlank() }.distinct().singleOrNull().orEmpty()
+        // The short form: the code with its clause, equation and table numbers, and none of the sentence around
+        // them. The report is a sheet a reviewer files, so it owes the citation a reader can look up and not the
+        // argument for it - the longest of those sentences runs to 685 characters, and a report that reprints it
+        // under every step buries the numbers it is there to cite. CalculationStep.reportReference falls back to the
+        // full reference for a step whose page has not been given a short form yet.
+        val sharedReference = steps.map { it.reportReference }.filter { it.isNotBlank() }.distinct().singleOrNull().orEmpty()
         if (sharedReference.isNotEmpty()) {
             document.add(Paragraph().add(text(sharedReference, createPdfFont(), 9f, SECONDARY)))
             document.add(emptyLine())
@@ -390,10 +395,11 @@ object ProfessionalEnglishPdfReporter {
 
         // The reference belongs to the report, not to each step. It prints once, above the steps, when every step
         // carries the same one; a step whose reference differs prints its own.
-        if (step.codeReference.isNotBlank() && step.codeReference != sharedReference) {
+        val reference = step.reportReference
+        if (reference.isNotBlank() && reference != sharedReference) {
             val refPara = Paragraph()
                 .add(text("  Ref: ", boldFont, 8f, DeviceRgb(150, 150, 150)))
-                .add(text(step.codeReference, font, 8f, DeviceRgb(150, 150, 150)))
+                .add(text(reference, font, 8f, DeviceRgb(150, 150, 150)))
             stepTable.addCell(Cell().setPadding(4f).add(refPara))
         }
 

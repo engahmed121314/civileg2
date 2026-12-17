@@ -43,18 +43,36 @@ import com.civileg.app.domain.entities.StepStatus
  * Shared, element-agnostic calculation trace. Each row shows the step formula with its
  * substituted values, the computed result and the code clause, so any element's numbers can be
  * audited without leaving the screen.
+ *
+ * A page that has moved its citations behind the card's source button passes [sourceBehindButton] and a
+ * [sourceButtonTag]: the step's clause then leaves the row and is read in the panel the exclamation opens, one entry
+ * per step. A page that has not been migrated leaves both at their defaults and prints exactly what it printed
+ * before, which is what keeps this a rollout page by page rather than one change over eight screens.
  */
 @Composable
 fun CalculationStepsCard(
     steps: List<CalculationStep>,
     modifier: Modifier = Modifier,
-    title: String = "Calculation Steps"
+    title: String = "Calculation Steps",
+    sourceBehindButton: Boolean = false,
+    sourceButtonTag: String? = null
 ) {
     if (steps.isEmpty()) return
     // Every step is listed, including one that reports a check the engine did not make: the report prints that row,
     // so the screen shows it too. Nothing is decided by what a row's text happens to say.
     val sorted = CalculationStepList.shown(steps)
     if (sorted.isEmpty()) return
+    val loc = rememberStepLocalizer()
+    // The step's own title labels its source in the panel, so five clause sentences do not arrive as an unattributed
+    // list. A step that names no source contributes nothing and the button is not composed when every step is silent.
+    val sources = if (sourceBehindButton) {
+        // Through the same localizer the row used, so the panel says what the row said: the engine writes its sources
+        // in English and a few of them are known to the page in Arabic, and a panel that printed them raw would put
+        // English on an Arabic card.
+        cardSources(sorted.map { "Step ${it.stepNumber}: ${loc(it.title)}" to loc(it.codeReference) })
+    } else {
+        emptyList()
+    }
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
@@ -72,10 +90,12 @@ fun CalculationStepsCard(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 AppText(
-                    text = rememberStepLocalizer()(title),
+                    text = loc(title),
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary
                 )
+                Spacer(modifier = Modifier.weight(1f))
+                SourceNoteButton(sources = sources, testTag = sourceButtonTag)
             }
             Spacer(modifier = Modifier.height(8.dp))
             sorted.forEachIndexed { index, step ->
@@ -85,7 +105,7 @@ fun CalculationStepsCard(
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
                     )
                 }
-                StepRow(step)
+                StepRow(step, showReference = !sourceBehindButton)
             }
         }
     }
@@ -180,7 +200,7 @@ private fun rememberStepLocalizer(): (String) -> String {
 }
 
 @Composable
-private fun StepRow(step: CalculationStep) {
+private fun StepRow(step: CalculationStep, showReference: Boolean = true) {
     val loc = rememberStepLocalizer()
     val statusColor = when (step.status) {
         StepStatus.CHECK_PASS -> Color(0xFF2E7D32)
@@ -257,7 +277,7 @@ private fun StepRow(step: CalculationStep) {
                 fontWeight = FontWeight.Medium,
                 color = statusColor
             )
-            if (step.codeReference.isNotBlank()) {
+            if (showReference && step.codeReference.isNotBlank()) {
                 AppTextBlock(
                     text = loc(step.codeReference),
                     fontSize = 10.sp,
