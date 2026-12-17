@@ -250,6 +250,8 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
         // ── wall mesh rows ────────────────────────────────────────────────
         val twoLayers = b > 250.0                       // 11.7.2.3
         val layers = if (twoLayers) 2 else 1
+        val vDia = 10.0                                  // detailing choice
+        val hDia = 8.0                                   // detailing choice
         val rhoV: Double
         val rhoH: Double
         val meshCap: Double
@@ -259,12 +261,14 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
             meshCap = min(d / 5.0, 300.0)               // 9.9.4.3
             meshRef = "${lane.pDeepReinf} / ${lane.pDeepSpacing}"
         } else {
-            if (fy >= 420.0) { rhoV = 0.0012; rhoH = 0.0020 } else { rhoV = 0.0015; rhoH = 0.0025 } // Table 11.6.1
+            // Table 11.6.1, the 16 mm-or-smaller rows: this page draws T10 vertical and T8 horizontal, so the bar
+            // size is fixed by construction and fy alone picks the row. The selection itself lives in
+            // SbcWallMinMesh, shared with the wall page, so the two cannot drift apart.
+            val minRow = com.civileg.app.domain.calculations.sbc.SbcWallMinMesh.row(fy, maxOf(vDia, hDia))
+            rhoV = minRow.rhoL; rhoH = minRow.rhoT
             meshCap = min(3.0 * b, 450.0)               // 11.7.2.1 / 11.7.3.1
             meshRef = lane.pWallMin
         }
-        val vDia = 10.0                                  // detailing choice
-        val hDia = 8.0                                   // detailing choice
         val asVFace = rhoV * b * 1000.0 / layers
         val asHFace = rhoH * b * 1000.0 / layers
         val vSpacing = min(meshCap, floorTo5(area(vDia) * 1000.0 / asVFace))
