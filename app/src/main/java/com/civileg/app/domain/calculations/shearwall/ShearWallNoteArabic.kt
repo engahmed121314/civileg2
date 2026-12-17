@@ -254,6 +254,17 @@ object ShearWallNoteArabic {
                 "(الحد ${it.groupValues[4]} ك.ن)، phi·Vn(${it.groupValues[5]}) = ${it.groupValues[6]} ك.ن مقابل Vu = ${it.groupValues[7]} ك.ن. " +
                 "المقاومة المُدخلة مستخدمة كـ f'c، و lambda = 1."
         },
+        // The basis statement: how the entered strength was read. It is provenance, not a disclaimer, so it names the
+        // code and the reading rather than saying a code was followed. No edition year: a note that reaches a sheet
+        // carries the code, the clause and the strength reading, and the edition is stated once in the code label.
+        rule("""^Basis: ECP 203 6-8-3, read from the print\. The entered strength is fcu \(cube\) and is used directly, with gamma_c = 1\.5 and gamma_s = 1\.15 and no cube-to-cylinder conversion\.$""") {
+            "الأساس: البند \u200e6-8-3\u200e من الكود المصري 203، مقروءاً من الطبع. والمقاومة المُدخلة هي fcu (مكعب) وتُستخدم مباشرة، " +
+                "بمعاملات gamma_c = 1.5 و gamma_s = 1.15 ودون تحويل من المكعب إلى الأسطوانة."
+        },
+        rule("""^Basis: SBC 304, read from the print\. The entered strength is used as f'c \(cylinder\), lambda = 1 for normal-weight concrete, and the fyt used for the shear steel is capped at 420 MPa \(22\.5\.3\.3 and Table 20\.2\.2\.4a\)\.$""") {
+            "الأساس: SBC 304، مقروءاً من الطبع. والمقاومة المُدخلة تُستخدم كـ f'c (أسطوانة)، و lambda = 1 للخرسانة " +
+                "العادية الوزن، و fyt المستخدم لتسليح القص محدود بـ 420 ميجاباسكال (\u200e22.5.3.3\u200e وجدول \u200e20.2.2.4a\u200e)."
+        },
         rule("""^Vertical steel minimum \(Table 11\.6\.1\): Vu = (\S+) kN does not exceed 0\.5 phi Vc = 0\.5 x (\S+) x (\S+) = (\S+) kN, so rho_l = (\S+) governs instead of the 0\.0025 of 11\.6\.2 a \(row: (.+)\)\.$""") {
             "الحد الأدنى للتسليح الرأسي (جدول 11.6.1): Vu = ${it.groupValues[1]} ك.ن لا يتجاوز 0.5 phi Vc = " +
                 "0.5 × ${it.groupValues[2]} × ${it.groupValues[3]} = ${it.groupValues[4]} ك.ن، فيحكم rho_l = ${it.groupValues[5]} " +

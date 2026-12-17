@@ -91,8 +91,12 @@ fun ShearWallScreen(
         // Hoisted out of the LazyColumn's item scope on purpose: `remember` is @Composable and the item
         // blocks are LazyListScope, which is not a composable context. The value and the guard below are
         // unchanged; only the place it is computed moved.
-        val codeNotesAr = remember(uiState.result?.codeNotes) {
-            ShearWallNoteArabic.notes(uiState.result?.codeNotes.orEmpty())
+        // The basis lines ride with the notes: a verdict the user cannot trace back to an edition and a strength
+        // reading is a verdict he has to trust rather than check, and the basis is true whether the wall passes or not.
+        val codeNotesAr = remember(uiState.result?.codeNotes, uiState.result?.basisNotes) {
+            ShearWallNoteArabic.notes(
+                uiState.result?.basisNotes.orEmpty() + uiState.result?.codeNotes.orEmpty()
+            )
         }
         LazyColumn(
             modifier = Modifier

@@ -420,6 +420,9 @@ class ECPShearWall : ShearWallDesign {
             codeNotes = codeNotes,
             safetyChecks = safetyChecks,
             unassessed = unassessed,
+            // The basis of every number above: which edition was read, and how the entered strength was read. A pass
+            // that does not say this cannot be checked by the person reading it.
+            basisNotes = listOf("Basis: ECP 203 6-8-3, read from the print. The entered strength is fcu (cube) and is used directly, with gamma_c = 1.5 and gamma_s = 1.15 and no cube-to-cylinder conversion."),
 
         )
     }
