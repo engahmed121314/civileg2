@@ -45,7 +45,10 @@ internal val noteRules: List<NoteRule> = listOf(
     NoteRule(Regex("""^ECP 203 4-2-1-3 \(c\), Eq 4-12-a \(valid for e <= max\(0\.05t, 20 mm\)\)$"""), R.string.note_col_axial_ref),
     NoteRule(Regex("""^ECP 203 Sec\. 6-4-7 \(a\): .*$"""), R.string.note_col_rho_min_ref),
     NoteRule(Regex("""^ECP 203 Sec\. 6-4-7 \(b\): .*$"""), R.string.note_col_rho_max_ref),
-    NoteRule(Regex("""^ECP 203 Sec\. 6-4-7 \(g, h\): .*$"""), R.string.note_col_ties_ref),
+    // SBC 304 and ACI 318 name the tie rule the same way, so one rule carries the code name through as a capture.
+    // Before this, the only ties rule was anchored on the ECP sentence, so an SBC or ACI column printed
+    // "SBC 304: Section 25.7.2.1 and 25.7.2.2 (tie spacing and size)" in English inside an Arabic page.
+    NoteRule(Regex("""^(.+): Section 25\.7\.2\.1 and 25\.7\.2\.2 \(tie spacing and size\)$"""), R.string.note_col_ties_ref_code),
 )
 
 /**

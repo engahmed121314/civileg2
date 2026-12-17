@@ -25,6 +25,17 @@ class LocalizedEngineNoteRulesTest {
         assertRuleMatches(R.string.note_col_axial_ref, CodeReference.ECP.COLUMN_AXIAL)
         assertRuleMatches(R.string.note_col_rho_min_ref, CodeReference.ECP.COLUMN_REINFORCEMENT_MIN)
         assertRuleMatches(R.string.note_col_rho_max_ref, CodeReference.ECP.COLUMN_REINFORCEMENT_MAX)
-        assertRuleMatches(R.string.note_col_ties_ref, CodeReference.ECP.COLUMN_TIES)
+    }
+
+    /**
+     * SBC and ACI name the tie rule identically, and that was the note reaching an Arabic page in English: the only
+     * ties rule was anchored on the ECP sentence, which no engine emits. The ECP constant it matched is deleted with
+     * it - a rule whose text nothing writes is dead, and a test asserting that dead pair matched was what kept it
+     * looking alive.
+     */
+    @Test
+    fun `SBC and ACI column ties notes reach their Arabic string`() {
+        assertRuleMatches(R.string.note_col_ties_ref_code, CodeReference.SBC.COLUMN_TIES)
+        assertRuleMatches(R.string.note_col_ties_ref_code, CodeReference.ACI.COLUMN_TIES)
     }
 }
