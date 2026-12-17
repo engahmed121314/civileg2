@@ -239,6 +239,74 @@ object BbsGenerator {
      *   a constant, because a lap length is a function of these two strengths and nothing else.
      * @param fyMpa steel yield strength the column was designed with, MPa.
      */
+    /**
+     * The column schedule from the numbers the design produced, for any page that holds a column design.
+     *
+     * The plain column page and the advanced column page hold different result classes, and this generator was
+     * typed on the plain one, so the advanced page could not make a schedule at all. The numbers a column schedule
+     * needs are the same either way - the section, the main bars, the ties and their zones, the code, the storey
+     * height and the strengths the lap comes from - so they are taken here rather than through a result type, and
+     * [generateColumnBbs] below passes its result through this one. A page that cannot supply one of them refuses;
+     * nothing is filled in on its behalf.
+     */
+    fun generateColumnBbs(
+        mark: String,
+        widthMm: Double,
+        depthMm: Double,
+        mainBarDiaMm: Int,
+        mainBarCount: Int,
+        tieDiaMm: Int,
+        tieZones: List<StirrupZone>,
+        code: DesignCode,
+        storyHeightMm: Double,
+        fcuMpa: Double? = null,
+        fyMpa: Double? = null
+    ): List<BbsEntry> {
+        InputGuard.notBlank("memberMark", mark)
+        InputGuard.positive("width", widthMm)
+        InputGuard.positive("depth", depthMm)
+        InputGuard.positive("reinforcement.diameter", mainBarDiaMm.toDouble())
+        InputGuard.positive("reinforcement.numBars", mainBarCount.toDouble())
+        InputGuard.positive("stirrups.diameter", tieDiaMm.toDouble())
+        // The height is the caller's own number: a column schedule with an estimated storey height would print cut
+        // lengths for a height nobody entered.
+        InputGuard.inRange("columnHeight", storyHeightMm, 500.0, 30000.0)
+
+        val entries = mutableListOf<BbsEntry>()
+        val lapMm = columnLapMm(code, mainBarDiaMm, fcuMpa, fyMpa)
+        val mainLen = storyHeightMm + lapMm
+        entries.add(BbsEntry(
+            memberMark = mark, barMark = "01",
+            diameter = mainBarDiaMm,
+            shapeCode = 0, count = mainBarCount,
+            lengthA = mainLen, totalLengthPerBar = mainLen,
+            totalWeightKg = mainBarCount * mainLen / 1000.0 * (mainBarDiaMm.toDouble().pow(2)/162.0)
+        ))
+
+        val a = widthMm - 80.0
+        val b = depthMm - 80.0
+        InputGuard.require(a > 0.0, "Tie clear width must be positive (width=${widthMm} > 80mm)")
+        InputGuard.require(b > 0.0, "Tie clear depth must be positive (depth=${depthMm} > 80mm)")
+        val tieHookMm = 2 * CombinedTopBar.HOOK_TAIL_FACTOR * tieDiaMm
+        val tieLen = 2 * (a + b) + tieHookMm
+        var tieCount = 0
+        tieZones.forEach { zone ->
+            val zoneLen = zone.endLocation - zone.startLocation
+            if (zoneLen > 0 && zone.spacing > 0) {
+                tieCount += (zoneLen / zone.spacing).toInt() + 1
+            }
+        }
+        if (tieCount == 0) tieCount = 1
+        entries.add(BbsEntry(
+            memberMark = mark, barMark = "02",
+            diameter = tieDiaMm,
+            shapeCode = 51, count = tieCount,
+            lengthA = a, lengthB = b, totalLengthPerBar = tieLen,
+            totalWeightKg = tieCount * tieLen / 1000.0 * (tieDiaMm.toDouble().pow(2)/162.0)
+        ))
+        return entries
+    }
+
     fun generateColumnBbs(
         mark: String,
         result: ColumnResult,
@@ -254,52 +322,27 @@ object BbsGenerator {
         InputGuard.positive("reinforcement.numBars", result.reinforcement.numBars)
         InputGuard.positive("stirrups.diameter", result.stirrups.diameter)
 
-        val entries = mutableListOf<BbsEntry>()
-
-        // Height derivation: storyHeight or estimate from concreteVolume
+        // Height derivation: storyHeight or estimate from concreteVolume. A page that knows its storey height passes
+        // it and never reaches the estimate.
         val h = if (storyHeight_mm > 0.0) storyHeight_mm else {
             val crossAreaMm2 = result.width * result.depth
             if (crossAreaMm2 > 0.0 && result.concreteVolume > 0.0) result.concreteVolume * 1e9 / crossAreaMm2 else 3000.0
         }
-        InputGuard.inRange("columnHeight", h, 500.0, 30000.0)  // mm
-
-        // Longitudinal Bars — one story height plus one lap per bar, when the strengths that give the lap are known.
-        val lapMm = columnLapMm(result, fcuMpa, fyMpa)
-        val mainLen = h + lapMm
-        entries.add(BbsEntry(
-            memberMark = mark, barMark = "01",
-            diameter = result.reinforcement.diameter,
-            shapeCode = 0, count = result.reinforcement.numBars,
-            lengthA = mainLen, totalLengthPerBar = mainLen,
-            totalWeightKg = result.reinforcement.numBars * mainLen / 1000.0 * (result.reinforcement.diameter.toDouble().pow(2)/162.0)
-        ))
-
-        // Ties: perimeter between the 40 mm cover lines plus two hooks. The hook tail is the app's sourced rule
-        // (CombinedTopBar.HOOK_TAIL_FACTOR, 12 phi, ECP 203-2025 Table 4-7) applied to both ends of the closed tie.
-        // The flat 200 mm this replaced was the same shape of unsourced constant the beam schedule was withheld for.
-        val a = result.width - 80.0
-        val b = result.depth - 80.0
-        InputGuard.require(a > 0.0, "Tie clear width must be positive (width=${result.width} > 80mm)")
-        InputGuard.require(b > 0.0, "Tie clear depth must be positive (depth=${result.depth} > 80mm)")
-        val tieHookMm = 2 * CombinedTopBar.HOOK_TAIL_FACTOR * result.stirrups.diameter
-        val tieLen = 2 * (a + b) + tieHookMm
-        var tieCount = 0
-        result.stirrups.zones.forEach { zone ->
-            val zoneLen = zone.endLocation - zone.startLocation
-            if (zoneLen > 0 && zone.spacing > 0) {
-                tieCount += (zoneLen / zone.spacing).toInt() + 1
-            }
-        }
-        if (tieCount == 0) tieCount = 1  // Minimum 1 tie
-        entries.add(BbsEntry(
-            memberMark = mark, barMark = "02",
-            diameter = result.stirrups.diameter,
-            shapeCode = 51, count = tieCount,
-            lengthA = a, lengthB = b, totalLengthPerBar = tieLen,
-            totalWeightKg = tieCount * tieLen / 1000.0 * (result.stirrups.diameter.toDouble().pow(2)/162.0)
-        ))
-        return entries
+        return generateColumnBbs(
+            mark = mark,
+            widthMm = result.width,
+            depthMm = result.depth,
+            mainBarDiaMm = result.reinforcement.diameter,
+            mainBarCount = result.reinforcement.numBars,
+            tieDiaMm = result.stirrups.diameter,
+            tieZones = result.stirrups.zones,
+            code = result.code,
+            storyHeightMm = h,
+            fcuMpa = fcuMpa,
+            fyMpa = fyMpa
+        )
     }
+
 
     /**
      * One lap length for a column main bar, mm, from the app's lap-length function: 1.3 lb under ECP and Class B under
@@ -309,10 +352,13 @@ object BbsGenerator {
      * A column bar is vertical, so the top-bar factor does not apply: it needs more than 300 mm of fresh concrete below
      * the bar, which a column bar never has. Role.BOTTOM is how that is said here.
      */
-    private fun columnLapMm(result: ColumnResult, fcuMpa: Double?, fyMpa: Double?): Double {
+    private fun columnLapMm(result: ColumnResult, fcuMpa: Double?, fyMpa: Double?): Double =
+        columnLapMm(result.code, result.reinforcement.diameter, fcuMpa, fyMpa)
+
+    private fun columnLapMm(code: DesignCode, barDiaMm: Int, fcuMpa: Double?, fyMpa: Double?): Double {
         if (!columnLapIssued(fcuMpa, fyMpa)) return 0.0
         val ctx = SlabBarDetailing.CodeContext(
-            code = when (result.code) {
+            code = when (code) {
                 DesignCode.ECP -> SlabBarDetailing.Code.ECP
                 DesignCode.SBC -> SlabBarDetailing.Code.SBC
                 DesignCode.ACI -> SlabBarDetailing.Code.ACI
@@ -320,7 +366,7 @@ object BbsGenerator {
             fcuMpa = fcuMpa!!,
             fyMpa = fyMpa!!
         )
-        return SlabBarDetailing.lapLengthMm(ctx, result.reinforcement.diameter.toInt(), SlabBarDetailing.Role.BOTTOM)
+        return SlabBarDetailing.lapLengthMm(ctx, barDiaMm, SlabBarDetailing.Role.BOTTOM)
     }
 
     /**

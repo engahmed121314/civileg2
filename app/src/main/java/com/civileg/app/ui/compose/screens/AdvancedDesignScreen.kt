@@ -1241,6 +1241,62 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
                 )
             }
         }
+        item {
+            // The design's own numbers, through the two entries the plain column page also reads: the concrete and
+            // steel are the result's per-metre values times the height the engineer entered, and the bars and ties are
+            // the reinforcement the design selected. Nothing here is recomputed and nothing is defaulted - a number the
+            // page cannot supply leaves the row out with the reason, because a quantity nobody computed is worse than a
+            // missing row.
+            val heightM = form.colLength.toDoubleOrNull() ?: 0.0
+            val widthMm = when (val t = r.columnType) {
+                is com.civileg.app.domain.entities.ColumnType.Rectangular -> t.width
+                is com.civileg.app.domain.entities.ColumnType.Circular -> t.diameter
+                else -> 0.0
+            }
+            val depthMm = when (val t = r.columnType) {
+                is com.civileg.app.domain.entities.ColumnType.Rectangular -> t.depth
+                is com.civileg.app.domain.entities.ColumnType.Circular -> t.diameter
+                else -> 0.0
+            }
+            val boq = runCatching {
+                com.civileg.app.domain.calculations.utils.BoqEstimator.columnRows(
+                    widthMm = widthMm,
+                    depthMm = depthMm,
+                    heightM = heightM,
+                    concreteVolumeM3 = r.concreteVolumePerMeter * heightM,
+                    steelWeightKg = r.steelWeightPerMeter * heightM,
+                    mark = "C1"
+                )
+            }
+            val bbs = runCatching {
+                com.civileg.app.domain.calculations.utils.BbsGenerator.generateColumnBbs(
+                    mark = "C1",
+                    widthMm = widthMm,
+                    depthMm = depthMm,
+                    mainBarDiaMm = r.reinforcementResult.barDiameter.toInt(),
+                    mainBarCount = r.reinforcementResult.numberOfBars,
+                    tieDiaMm = r.reinforcementResult.tiesDiameter.toInt(),
+                    tieZones = r.reinforcementResult.zones,
+                    code = form.colCode,
+                    storyHeightMm = heightM * 1000.0,
+                    fcuMpa = form.colFcu.toDoubleOrNull(),
+                    fyMpa = form.colFy.toDoubleOrNull()
+                )
+            }
+            ResultCard("\u2066Quantities / \u2067\u0627\u0644\u0643\u0645\u064a\u0627\u062a\u2069\u2069") {
+                boq.onSuccess { rows ->
+                    rows.forEach { row -> ResultRow(row.description, "%.2f %s".format(row.quantity, row.unit)) }
+                }.onFailure { ResultRow("Not produced", it.message ?: "the design holds no quantities") }
+                bbs.onSuccess { rows ->
+                    rows.forEach { e ->
+                        ResultRow(
+                            "Bar ${e.barMark}",
+                            "%d Ø%d × %.0f mm".format(e.count, e.diameter, e.totalLengthPerBar)
+                        )
+                    }
+                }.onFailure { ResultRow("Schedule not produced", it.message ?: "the design holds no bars") }
+            }
+        }
         r.punchingCheck?.let { p ->
             item {
                 ResultCard("\u2066Punching shear / \u2067القص الاختراقي\u2069\u2069") {

@@ -31,13 +31,36 @@ object BoqEstimator {
         )
     }
 
-    fun columnRows(result: ColumnResult, heightM: Double, mark: String = "Column"): List<BoqRow> {
-        return listOf(
-            item(1, "Concrete - $mark", "m3", result.concreteVolume),
-            item(2, "Reinforcement steel - $mark (${com.civileg.app.domain.calculations.base.ColumnSteelBasis.NOTE})", "kg", result.steelWeight),
-            item(3, "Formwork - $mark (four faces)", "m2", columnFormworkM2(result.width, result.depth, heightM))
-        )
-    }
+    /**
+     * A column's quantities from the numbers the design produced, for any page that holds a column design.
+     *
+     * The plain column page and the advanced column page hold different result classes, and this was typed on the
+     * plain one, so the advanced page had no BOQ. The quantities a column row needs are the same either way: the
+     * section, the storey height, and the concrete and steel the design itself reports. A caller that cannot supply
+     * them refuses rather than being given a row built from a default - a quantity nobody computed is worse than a
+     * missing row.
+     */
+    fun columnRows(
+        widthMm: Double,
+        depthMm: Double,
+        heightM: Double,
+        concreteVolumeM3: Double,
+        steelWeightKg: Double,
+        mark: String = "Column"
+    ): List<BoqRow> = listOf(
+        item(1, "Concrete - $mark", "m3", concreteVolumeM3),
+        item(2, "Reinforcement steel - $mark (${com.civileg.app.domain.calculations.base.ColumnSteelBasis.NOTE})", "kg", steelWeightKg),
+        item(3, "Formwork - $mark (four faces)", "m2", columnFormworkM2(widthMm, depthMm, heightM))
+    )
+
+    fun columnRows(result: ColumnResult, heightM: Double, mark: String = "Column"): List<BoqRow> = columnRows(
+        widthMm = result.width,
+        depthMm = result.depth,
+        heightM = heightM,
+        concreteVolumeM3 = result.concreteVolume,
+        steelWeightKg = result.steelWeight,
+        mark = mark
+    )
 
     /**
      * Concrete and formwork for a column section over [heightM], from the section alone.
