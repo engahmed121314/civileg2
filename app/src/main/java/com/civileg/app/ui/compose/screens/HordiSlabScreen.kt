@@ -605,6 +605,9 @@ fun HordiSlabScreen(
 
                     // Export & Save
                     item {
+                        // One size for the three export buttons in this row, declared once: three separate literals is how a row
+                        // drifts, and the contrast guard counts fontSize literals for exactly that reason.
+                        val exportRowLabelSize = 13.sp
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             AppButton(
                                 label = stringResource(R.string.hordi_btn_export_pdf),
@@ -613,7 +616,7 @@ fun HordiSlabScreen(
                                 enabled = !isExporting,
                                 loading = isExporting,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp,
+                                fontSize = exportRowLabelSize,
                                 icon = Icons.Default.PictureAsPdf
                             )
                             // The viewmodel has built this slab as a DXF since it was written (exportToDxf at :280) and
@@ -627,7 +630,7 @@ fun HordiSlabScreen(
                                 enabled = !isExporting,
                                 style = AppButtonStyle.Outline,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp,
+                                fontSize = exportRowLabelSize,
                                 icon = Icons.Default.Architecture
                             )
                             AppButton(
@@ -637,7 +640,7 @@ fun HordiSlabScreen(
                                 enabled = false,
                                 style = AppButtonStyle.Outline,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp,
+                                fontSize = exportRowLabelSize,
                                 icon = Icons.Default.Save
                             )
                         }
