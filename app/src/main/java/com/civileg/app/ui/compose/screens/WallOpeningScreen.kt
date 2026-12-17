@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -38,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -67,6 +69,7 @@ import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
 import com.civileg.app.viewmodel.WallOpeningViewModel
+import kotlinx.coroutines.launch
 
 /**
  * Wall opening (lintel / sill / jamb) design screen.
@@ -86,6 +89,8 @@ fun WallOpeningScreen(
     val isLoading by viewModel.isLoading.observeAsState(false)
     val error by viewModel.error.observeAsState()
     val context = LocalContext.current
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
 
     // Required inputs start blank: a prefilled field is a number the user did not enter, and the design
     // would run on it. The old prefilled set (3000/250/1000/2000/800/5000/25/360/20/25) designed an opening
@@ -170,6 +175,7 @@ fun WallOpeningScreen(
         }
     ) { padding ->
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
@@ -394,19 +400,30 @@ fun WallOpeningScreen(
                     AppButton(
                         label = stringResource(R.string.wo_calculate),
                         onClick = {
+                            // The numbers come from the validation that produced the messages, so a field the page
+                            // called valid can never be one the button fails to read. Before, the two parses were
+                            // separate: a field with a stray space passed the check and the tap then did nothing.
+                            val values = validation.values
+                            if (!validation.isValid) {
+                                // A tap on an incomplete form is answered rather than ignored: the page's own error
+                                // card and field messages say why, and this takes the reader back to the fields so
+                                // they are on screen. A disabled button said nothing at all.
+                                scope.launch { listState.animateScrollToItem(0) }
+                                return@AppButton
+                            }
                             viewModel.calculate(
-                                wallHeightMm = wallHeightMm.toDoubleOrNull() ?: return@AppButton,
-                                wallThicknessMm = wallThicknessMm.toDoubleOrNull() ?: return@AppButton,
-                                openingWidthMm = openingWidthMm.toDoubleOrNull() ?: return@AppButton,
-                                openingHeightMm = openingHeightMm.toDoubleOrNull() ?: return@AppButton,
-                                openingFromBaseMm = openingFromBaseMm.toDoubleOrNull() ?: return@AppButton,
-                                wallLengthMm = wallLengthMm.toDoubleOrNull() ?: return@AppButton,
-                                fcu = fcu.toDoubleOrNull() ?: return@AppButton,
-                                fy = fy.toDoubleOrNull() ?: return@AppButton,
-                                loadAboveOpeningKNm = loadAboveOpeningKNm.toDoubleOrNull() ?: return@AppButton,
+                                wallHeightMm = values.getValue(Field.WALL_HEIGHT),
+                                wallThicknessMm = values.getValue(Field.WALL_THICKNESS),
+                                openingWidthMm = values.getValue(Field.OPENING_WIDTH),
+                                openingHeightMm = values.getValue(Field.OPENING_HEIGHT),
+                                openingFromBaseMm = values.getValue(Field.OPENING_FROM_BASE),
+                                wallLengthMm = values.getValue(Field.WALL_LENGTH),
+                                fcu = values.getValue(Field.FCU),
+                                fy = values.getValue(Field.FY),
+                                loadAboveOpeningKNm = values.getValue(Field.LOAD_ABOVE),
                                 code = selectedCode,
-                                openingOffsetFromLeftMm = openingOffsetLeftMm.trim().toDoubleOrNull(),
-                                coverMm = coverMm.toDoubleOrNull() ?: return@AppButton,
+                                openingOffsetFromLeftMm = values[Field.OFFSET_LEFT],
+                                coverMm = values.getValue(Field.COVER),
                                 loadBasisConfirmed = loadBasisConfirmed,
                                 stressState = wallStressState,
                                 exposure = surfaceExposure?.let { com.civileg.app.domain.calculations.exposure.Exposure(it) }
@@ -414,7 +431,7 @@ fun WallOpeningScreen(
                             calculatedInputs = currentInputs
                         },
                         modifier = Modifier.weight(1f),
-                        enabled = validation.isValid && !isLoading,
+                        enabled = !isLoading,
                         loading = isLoading
                     )
                     AppButton(
@@ -667,101 +684,6 @@ fun WallOpeningScreen(
 }
 
 // ═══════════════════════════════════════════════════════════════════════
-// Input validation
-// ═══════════════════════════════════════════════════════════════════════
-
-internal enum class Field {
-    WALL_HEIGHT, WALL_THICKNESS, WALL_LENGTH,
-    OPENING_WIDTH, OPENING_HEIGHT, OPENING_FROM_BASE,
-    FCU, FY, LOAD_ABOVE, OFFSET_LEFT, COVER
-}
-
-internal data class WallOpeningValidation(
-    val errors: Map<Field, String>,
-    val isValid: Boolean
-)
-
-internal fun validateWallOpeningInputs(
-    wallHeightMm: String,
-    wallThicknessMm: String,
-    openingWidthMm: String,
-    openingHeightMm: String,
-    openingFromBaseMm: String,
-    wallLengthMm: String,
-    fcu: String,
-    fy: String,
-    loadAboveOpeningKNm: String,
-    openingOffsetLeftMm: String,
-    coverMm: String,
-    numberMessage: String,
-    positiveMessage: String,
-    openingWidthMessage: String,
-    openingHeightMessage: String
-): WallOpeningValidation {
-    val errors = LinkedHashMap<Field, String>()
-
-    fun requirePositive(field: Field, raw: String): Double? {
-        val value = raw.trim().toDoubleOrNull()
-        if (value == null) {
-            errors[field] = numberMessage
-            return null
-        }
-        if (value <= 0.0) {
-            errors[field] = positiveMessage
-            return null
-        }
-        return value
-    }
-
-    val wallHeight = requirePositive(Field.WALL_HEIGHT, wallHeightMm)
-    requirePositive(Field.WALL_THICKNESS, wallThicknessMm)
-    val wallLength = requirePositive(Field.WALL_LENGTH, wallLengthMm)
-    val openingWidth = requirePositive(Field.OPENING_WIDTH, openingWidthMm)
-    val openingHeight = requirePositive(Field.OPENING_HEIGHT, openingHeightMm)
-    requirePositive(Field.FCU, fcu)
-    requirePositive(Field.FY, fy)
-
-    // Offset from base may legitimately be zero (opening sitting on the wall base).
-    val openingFromBase = openingFromBaseMm.trim().toDoubleOrNull()
-    if (openingFromBase == null) {
-        errors[Field.OPENING_FROM_BASE] = numberMessage
-    } else if (openingFromBase < 0.0) {
-        errors[Field.OPENING_FROM_BASE] = positiveMessage
-    }
-
-    val loadAbove = loadAboveOpeningKNm.trim().toDoubleOrNull()
-    if (loadAbove == null) {
-        errors[Field.LOAD_ABOVE] = numberMessage
-    } else if (loadAbove < 0.0) {
-        errors[Field.LOAD_ABOVE] = positiveMessage
-    }
-
-    // Offset from the left wall end: optional (blank = centered), must keep the opening inside the wall.
-    val offsetRaw = openingOffsetLeftMm.trim()
-    if (offsetRaw.isNotEmpty()) {
-        val offsetLeft = offsetRaw.toDoubleOrNull()
-        if (offsetLeft == null) {
-            errors[Field.OFFSET_LEFT] = numberMessage
-        } else if (offsetLeft < 0.0) {
-            errors[Field.OFFSET_LEFT] = positiveMessage
-        } else if (openingWidth != null && wallLength != null && offsetLeft + openingWidth > wallLength) {
-            errors[Field.OFFSET_LEFT] = openingWidthMessage
-        }
-    }
-    requirePositive(Field.COVER, coverMm)
-
-    if (openingWidth != null && wallLength != null && openingWidth >= wallLength) {
-        errors[Field.OPENING_WIDTH] = openingWidthMessage
-    }
-    if (openingHeight != null && wallHeight != null && openingFromBase != null &&
-        openingHeight + openingFromBase > wallHeight
-    ) {
-        errors[Field.OPENING_HEIGHT] = openingHeightMessage
-    }
-
-    return WallOpeningValidation(errors = errors, isValid = errors.isEmpty())
-}
-
 /**
  * Steel utilization of the governing reinforcement set (required / provided).
  * The design result exposes no single utilization ratio, so the worst of the
