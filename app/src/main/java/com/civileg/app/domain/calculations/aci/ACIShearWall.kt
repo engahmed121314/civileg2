@@ -158,16 +158,16 @@ class ACIShearWall : ShearWallDesign {
         // No ACI 318 text is held, so no kN shear capacity is reported: the three capacity fields are
         // not assessed. There is no ACI shear helper on this page: the one that stood here computed Vc and Vs
         // with a flat phi 0.75 that no row read, and it was deleted rather than left as the thing the next
-        // reader would take for the page's basis. The row and the steel come from the SBC 304-CR-18 in-plane
+        // reader would take for the page's basis. The row and the steel come from the SBC 304 in-plane
         // provisions below, which select 0.60 or 0.75 per 21.2.4.1.
 
         // Horizontal reinforcement
-        // ACI 318-14 evaluated from the SBC 304-CR-18 text (11.5.4 / 18.10.4); the entered strength is f'c.
+        // ACI 318 evaluated from the SBC 304 text (11.5.4 / 18.10.4); the entered strength is f'c.
         // The wall shear row for this page is built in SBCShearWall.sbcWallShear, not here: this engine sets
         // shearCapacity = NaN and hands the demand to the shared SBC 304 function, which owns the row, the note and
         // the 21.2.4.1 phi condition. The nominal moment strength that condition needs is this engine's own, at the
         // entered axial load, so it is passed in rather than recomputed there.
-        val aciShear = SBCShearWall().sbcWallShear(input, "ACI 318-14 via SBC 304", mnAtPu = flex.mn)
+        val aciShear = SBCShearWall().sbcWallShear(input, "ACI 318 via SBC 304", mnAtPu = flex.mn)
         // The shared function always states a result, so the horizontal steel is its answer: there is no second path.
         val horzRebar = aciShear.rebar
         codeNotes.add(String.format("Horizontal: %dΦ%d @ %d mm (As = %.0f, req = %.0f mm²)",
@@ -200,25 +200,25 @@ class ACIShearWall : ShearWallDesign {
         val horzWeight = horzBars * Lw / 1000.0 * PI * (horzRebar.diameter / 2.0).pow(2) / 1e6 * 7850.0
 
         // ── 9. Overall ──────────────────────────────────────────────
-        // Rows built above from sources we do not hold are cleared here; what follows is the SBC 304-CR-18
+        // Rows built above from sources we do not hold are cleared here; what follows is the SBC 304
         // evaluation the page stands on, and any row added after this point is one that renders.
         safetyChecks.clear()
         codeNotes.removeAll { it.startsWith("φMn =") || it.startsWith("φPn =") || it.startsWith("Neutral axis") ||
             it.startsWith("Boundary element") || it.startsWith("  BE:") || it.startsWith("Coupling beam:") }
-        codeNotes.add("ACI 318-14 evaluated from SBC 304-CR-18 text")
+        codeNotes.add("ACI 318 evaluated from SBC 304 text")
 
         fr?.let {
-            safetyChecks.add(ShearWallSafetyCheck("Flexure Mu <= phi Mn (ACI 318-14 via SBC 304 22.4)", input.bendingMoment, it.phiMn, "kN.m", it.mnOk))
-            safetyChecks.add(ShearWallSafetyCheck("Axial Pu <= phi Pn,max (ACI 318-14 via SBC 304 22.4.2.1)", input.axialLoad, it.phiPnMax, "kN", it.axialOk))
+            safetyChecks.add(ShearWallSafetyCheck("Flexure Mu <= phi Mn (ACI 318 via SBC 304 22.4)", input.bendingMoment, it.phiMn, "kN.m", it.mnOk))
+            safetyChecks.add(ShearWallSafetyCheck("Axial Pu <= phi Pn,max (ACI 318 via SBC 304 22.4.2.1)", input.axialLoad, it.phiPnMax, "kN", it.axialOk))
             codeNotes.add(String.format(
-                "Flexure (SBC 304-CR-18 22.2/22.4, 21.2.2): c = %.1f mm, a = beta1 c = %.1f mm, phi = %.3f, phi Mn = %.1f kN.m (Mu = %.1f), phi Pn,max = 0.65 x 0.80 Po = %.0f kN.",
+                "Flexure (SBC 304 22.2/22.4, 21.2.2): c = %.1f mm, a = beta1 c = %.1f mm, phi = %.3f, phi Mn = %.1f kN.m (Mu = %.1f), phi Pn,max = 0.65 x 0.80 Po = %.0f kN.",
                 it.c, it.a, it.phi, it.phiMn, input.bendingMoment, it.phiPnMax))
         }
         val unassessed = mutableListOf(
             "Slenderness: no slenderness limit is applied on this page",
-            "Coupling beam (ACI 318-14 18.10.7): the beam demand is not computed from the wall analysis, so 18.10.7.1 to 18.10.7.3 are not checked")
+            "Coupling beam (ACI 318 18.10.7): the beam demand is not computed from the wall analysis, so 18.10.7.1 to 18.10.7.3 are not checked")
         val basisNotes = mutableListOf(
-            "ACI 318-14 evaluated from SBC 304-CR-18 text: the strength entered is used as f'c (no cube conversion in the text)")
+            "ACI 318 evaluated from SBC 304 text: the strength entered is used as f'c (no cube conversion in the text)")
         sbcF.reason?.let { unassessed.add("Flexure and axial: $it") }
         if (beType != BoundaryElementType.NONE && beRebar == null) {
             unassessed.add(String.format(
