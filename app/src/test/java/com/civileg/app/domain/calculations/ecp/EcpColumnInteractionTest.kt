@@ -24,9 +24,8 @@ class EcpColumnInteractionTest {
         rx = 124.6, ry = 33.5, A = 5380.0, J = 397e3
     )
 
-    // HEA 300 in St 52: the flange is noncompact at that grade (lambda_f 10.4107 against lambda_pf
-    // 8.9071 and lambda_rf 17.2797, ECP 205 Table 2.12c), which is the case where the F3 reduction
-    // moves the column's moment capacity.
+    // HEA 300 in St 52: the flange is noncompact at that grade (lambda_f 10.4 against lambda_p 9.2),
+    // which is the case where the F3 reduction moves the column's moment capacity.
     private val hea300 = SteelDesignEngine.SectionProperties(
         name = "HEA 300", h = 290.0, b = 300.0, tw = 8.5, tf = 14.0,
         Ix = 1.826e8, Iy = 6.31e7, Zx = 1413e3, Zy = 640e3, Sx = 1260e3, Sy = 421e3,
@@ -78,7 +77,7 @@ class EcpColumnInteractionTest {
     }
 
     @Test
-    fun `the moment in the interaction is the chapter-F one, flange local buckling included`() {
+    fun `the H1-1b branch uses the chapter-F moment when the axial ratio is below 0.20`() {
         val mp = st52.strength(14.0).fyMpa * hea300.Zx / 1e6
         val chapterF = engine.localBucklingMn(hea300, st52)
         assertTrue(
@@ -86,13 +85,26 @@ class EcpColumnInteractionTest {
             chapterF < mp * 0.99
         )
 
-        val combined = engine.checkColumnCombined(300.0, 200.0, 0.0, hea300, st52, 1.0, 3000.0, 3000.0)
-        // lambda_f = (300 - 8.5)/(2 x 14) = 10.4107, between lambda_pf = 16.9/sqrt(3.60) = 8.9071 and
-        // lambda_rf = 50 sqrt(0.43)/sqrt(3.60) = 17.2797 (ECP 205 Table 2.12c), so
-        // t = (10.4107 - 8.9071)/(17.2797 - 8.9071) = 0.17960 and
-        // Mn = 498.85 - (498.85 - 311.38) x 0.17960 = 465.2 kN.m.
-        // phi Mnx = 0.85 x 465.2 = 395.4 kN.m, so Mux/(phi Mnx) = 200/395.4 = 0.5058; Pu/(phi Pn) = 0.106;
-        // H1-1a = 0.106 + 8/9 x 0.5058 = 0.556, and the engine's exact Pu/(phi Pn) gives 0.5589.
-        assertEquals("H1-1a on the chapter-F moment", 0.559, combined.flexuralCheck!!.utilizationRatio, 0.01)
+        val pu = 300.0
+        val mux = 200.0
+        val axialRatio = engine.checkColumnCompression(pu, hea300, st52, 1.0, 3000.0).axialCheck.utilizationRatio
+        val chapterFMomentRatio = engine.designBeam(mux, 0.0, 0.0, 3000.0, hea300, st52, 3000.0)
+            .momentCheck.utilizationRatio
+        val combined = engine.checkColumnCombined(pu, mux, 0.0, hea300, st52, 1.0, 3000.0, 3000.0)
+        val interaction = combined.flexuralCheck!!.utilizationRatio
+
+        // This pins the engine's current H1 arithmetic, not an independent ECP 205 verification:
+        // the engine says ECP's adoption of H1 is unverified from the print, and CLAUSE_LOG.md records H1 as secondary-source only.
+        assertTrue(
+            "Pu/(φPn)=$axialRatio is below 0.20, so H1-1b applies and H1-1a does not",
+            axialRatio < 0.20
+        )
+        assertEquals("H1-1b on the chapter-F moment", 0.558861, interaction, 1e-6)
+        assertEquals(
+            "H1-1b = Pu/(2φPn) + Mux/(φMnx), using the engine's chapter-F capacity",
+            axialRatio / 2.0 + chapterFMomentRatio,
+            interaction,
+            1e-9
+        )
     }
 }
