@@ -8,7 +8,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.civileg.app.db.DesignRepository
 import com.civileg.app.domain.calculations.utils.StairFlightGeometry
-import com.civileg.app.domain.calculations.utils.BbsGenerator
 import com.civileg.app.domain.calculations.utils.CalculationValidator
 import com.civileg.app.domain.calculations.utils.BoqEstimator
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
@@ -165,10 +164,24 @@ class StairViewModel @Inject constructor(
             if (result.calculationFailed) _error.value = CALCULATION_FAILED_REFUSAL
             return
         }
+        // The saved steel is the schedule the sheet prints for these same bars, not the engine's own
+        // schedule, which cannot see the step bars or the cage. Without this the project BOQ weighed the
+        // stair less than its sheet whenever those bars were entered.
+        val billed = com.civileg.app.domain.calculations.utils.StairSchedule.withBilledSteel(result, extraBars())
         viewModelScope.launch {
-            repository.saveStairDesign(projectId, name, result)
+            repository.saveStairDesign(projectId, name, billed)
         }
     }
+
+    /** The step bars and the cage as the page holds them: blank is zero, which lists no row. */
+    private fun extraBars() = com.civileg.app.domain.calculations.utils.StairExtraBars(
+        stepBarDiaMm = stepBarDiaMm ?: 0.0,
+        stepBarSpacingMm = stepBarSpacingMm ?: 0.0,
+        cageDiaMm = cageDiaMm ?: 0.0,
+        cageSpacingMm = cageSpacingMm ?: 0.0,
+        cageHeightMm = cageHeightMm ?: 0.0,
+        cageLengthMm = cageLengthMm ?: 0.0
+    )
 
     /** Parses "Ø12 @ 150 mm c/c" into (diameter, spacing); (0, 0) when the text has no bar. */
     private fun barOf(text: String): Pair<Double, Double> {
@@ -385,9 +398,8 @@ class StairViewModel @Inject constructor(
                     )
                     // One schedule, one number: the rows the report prints are summed once here, and both
                     // the results row and the BOQ row read that sum.
-                    val stairBbs = BbsGenerator.generateStairBbs("ST1", currentResult, currentResult.stairWidthMm,
-                        stepBarDiaMm = stepBarDiaMm ?: 0.0, stepBarSpacingMm = stepBarSpacingMm ?: 0.0, cageDiaMm = cageDiaMm ?: 0.0,
-                        cageSpacingMm = cageSpacingMm ?: 0.0, cageHeightMm = cageHeightMm ?: 0.0, cageLengthMm = cageLengthMm ?: 0.0)
+                    val stairBbs = com.civileg.app.domain.calculations.utils.StairSchedule.rows(
+                        currentResult, extraBars(), "ST1")
                     val stairScheduledKg = stairBbs.sumOf { it.totalWeightKg }
                     val resultsMap = mapOf(
                         "Analysis status" to when (currentResult.analysisStatus) {

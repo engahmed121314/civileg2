@@ -4362,7 +4362,7 @@ class CalculatorEngine @Inject constructor(
                 // that is withheld returns no rows, and then the net figure above is what is left, which
                 // is exactly what the withheld qualification says.
                 val scheduledKg = runCatching {
-                    BbsGenerator.generateStairBbs("ST1", built, stairWidthMm).sumOf { it.totalWeightKg }
+                    StairSchedule.rows(built, StairExtraBars.NONE, "ST1").sumOf { it.totalWeightKg }
                 }.getOrNull()?.takeIf { it > 0.0 }
                 if (scheduledKg != null) built.copy(steelWeight = scheduledKg) else built
             }

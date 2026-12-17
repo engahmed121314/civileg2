@@ -213,8 +213,11 @@ class DesignRepository @Inject constructor(
             // Lets a summary tell "a listed check failed" from "all listed checks pass but acceptance is incomplete".
             put("listedChecksFailed", result.safetyChecks.any { !it.isSafe && !it.notAssessed })
             put("qualificationNotes", org.json.JSONArray(result.qualificationNotes))
-            put("quantityScope", "NET_FLIGHT_ONLY_NOT_FINAL")
-            put("finalSteelKg", JSONObject.NULL)
+            // The scope word describes the steel figure stored beside it. It used to be written as the
+            // fixed string NET_FLIGHT_ONLY_NOT_FINAL while that figure had become the schedule's total,
+            // which was a stored sentence contradicting the number next to it.
+            put("quantityScope", com.civileg.app.domain.calculations.utils.StairSchedule.quantityScope(result))
+            put("finalSteelKg", result.quantityReview?.finalSteelKg ?: JSONObject.NULL)
             put("fabricationScheduleAvailable", result.quantityReview?.fabricationScheduleAvailable ?: false)
         }.toString()
         val designId = saveGeneralDesign(projectId, DesignType.STAIRCASE, name, result.isSafe && result.codeAcceptanceComplete, result.utilizationRatio, result.concreteVolume, result.steelWeight, result.cost, result, result.code.displayName, inputData, id = id)
