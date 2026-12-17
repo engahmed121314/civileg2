@@ -37,6 +37,48 @@ jobs:
           gradle-home-cache-excludes: |
             caches/*/transforms
             caches/transforms-*
+      # Robolectric downloads its Android runtime jar from Maven Central at test runtime, and when that fetch
+      # fails every Robolectric class in the run fails with the same "Failed to fetch maven artifact" - 133
+      # failures on a branch whose own tests all passed, which reads as a red branch and is not one. The jar is
+      # fetched here, with retries, into the local Maven repository Robolectric reads first, and that directory
+      # is cached between runs: the job then depends on a live fetch only on a cold cache.
+      - name: Cache the Robolectric runtime jar
+        uses: actions/cache@v5
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-runtime-${{ runner.os }}-${{ hashFiles('.github/workflows/diag-unit-tests.yml') }}
+      - name: Fetch the Robolectric runtime jar
+        run: |
+          set -uo pipefail
+          GROUP=org/robolectric
+          ART=android-all-instrumented
+          VER=14-robolectric-10818077-i7
+          DIR="$HOME/.m2/repository/$GROUP/$ART/$VER"
+          mkdir -p "$DIR"
+          base="https://repo1.maven.org/maven2/$GROUP/$ART/$VER/$ART-$VER"
+          for f in "$ART-$VER.jar" "$ART-$VER.pom"; do
+            if [ -s "$DIR/$f" ]; then
+              echo "cached: $f"
+              continue
+            fi
+            ok=0
+            for attempt in 1 2 3; do
+              if curl -fsSL --retry 3 --max-time 300 "$base.${f##*.}" -o "$DIR/$f"; then ok=1; break; fi
+              echo "attempt $attempt failed for $f; waiting"
+              sleep $((attempt * 10))
+            done
+            if [ "$ok" != "1" ]; then
+              echo "::error::could not fetch $f from Maven Central after three attempts: the unit-test job cannot run Robolectric without it, and a run without it reports failures that are not the branch's"
+              exit 1
+            fi
+            echo "fetched: $f ($(wc -c < "$DIR/$f") bytes)"
+          done
+          # A proxy that answers with an HTML page and a 200 would otherwise be cached as a jar, and Robolectric
+          # would fail on it in a way that reads like a code error again.
+          if ! unzip -l "$DIR/$ART-$VER.jar" >/dev/null 2>&1; then
+            echo "::error::$ART-$VER.jar is not a zip archive: what came back is not the Robolectric runtime"
+            exit 1
+          fi
       - name: Unit tests (free debug)
         run: ./gradlew testFreeDebugUnitTest --no-daemon
       - uses: actions/upload-artifact@v7
