@@ -48,7 +48,12 @@ class WallOpeningViewModel @Inject constructor(
         loadBasisConfirmed: Boolean = false,
         stressState: WallOpeningDesign.WallStressState = WallOpeningDesign.WallStressState.UNSTATED,
         /** The wall's surface exposure, for the cover minimum. null = not entered, and the cover check says so. */
-        exposure: com.civileg.app.domain.calculations.exposure.Exposure? = null
+        exposure: com.civileg.app.domain.calculations.exposure.Exposure? = null,
+        /** ECP only: the exposure class of the tension surface (Table 4-11), which is the axis ECP Table 4-13 keys
+         *  a wall's cover on. null = not entered, and the cover check refuses rather than reading a class nobody chose. */
+        ecpExposureClass: com.civileg.app.domain.calculations.exposure.EcpExposureClass? = null,
+        /** ECP only: the environment row of Tables 2-21 to 2-23 that clause 2-4-3-2-7 sends cover to. */
+        ecpDurabilityRow: com.civileg.app.domain.calculations.exposure.EcpDurabilityRow? = null
     ) {
         lastCode = code
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.Default) {
@@ -69,7 +74,9 @@ class WallOpeningViewModel @Inject constructor(
                     coverMm = coverMm,
                     loadBasisConfirmed = loadBasisConfirmed,
                     stressState = stressState,
-                    exposure = exposure
+                    exposure = exposure,
+                    ecpExposureClass = ecpExposureClass,
+                    ecpDurabilityRow = ecpDurabilityRow
                 )
                 val res = design.design(inputs)
                 _result.postValue(res)

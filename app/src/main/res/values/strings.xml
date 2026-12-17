@@ -844,6 +844,9 @@
     <string name="wo_stress_tension">Tension</string>
     <string name="wo_stress_compression">Compression</string>
     <string name="wo_stress_bending">Bending</string>
+    <string name="wo_cover_ecp_title">Cover under ECP: exposure class and environment row</string>
+    <string name="wo_cover_ecp_class">Exposure class of the tension surface (Table 4-11)</string>
+    <string name="wo_cover_ecp_environment">Environment row of Tables 2-21 to 2-23</string>
     <string name="wo_exposure_not_entered">Exposure: not entered</string>
     <string name="wo_exposure_interior">Interior</string>
     <string name="wo_exposure_weather">Exposed to weather</string>
