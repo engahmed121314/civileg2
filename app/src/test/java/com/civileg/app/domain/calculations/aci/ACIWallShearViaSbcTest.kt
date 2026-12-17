@@ -14,10 +14,10 @@ class ACIWallShearViaSbcTest {
     fun rowCarriesLabelAndPasses() {
         val r = ACIShearWall().designWall(base)
         val row = r.safetyChecks.first { it.name.startsWith("Wall shear") }
-        assertTrue(row.name.contains("ACI 318-14 via SBC 304"))
+        assertTrue(row.name.contains("ACI 318 via SBC 304"))
         assertEquals(1130.16, row.limit, 0.05)
         assertTrue(row.isSafe)
-        assertTrue(r.codeNotes.contains("ACI 318-14 evaluated from SBC 304-CR-18 text"))
+        assertTrue(r.codeNotes.contains("ACI 318 evaluated from SBC 304 text"))
         assertNotEquals(ShearWallVerdict.PASS, r.verdict)
     }
 
@@ -29,7 +29,7 @@ class ACIWallShearViaSbcTest {
         val r = ACIShearWall().designWall(base)
         val rows = r.safetyChecks.filter { it.name.startsWith("Wall shear") }
         assertEquals("one shear row, and it is the shared function's", 1, rows.size)
-        assertTrue(rows[0].name.contains("ACI 318-14 via SBC 304"))
+        assertTrue(rows[0].name.contains("ACI 318 via SBC 304"))
         assertEquals("phi Vn, kN", 1130.16, rows[0].limit, 0.05)
         assertEquals("bar diameter, mm", 10, r.horizontalReinforcement.diameter)
         assertEquals("bar spacing, mm", 205, r.horizontalReinforcement.spacing)
