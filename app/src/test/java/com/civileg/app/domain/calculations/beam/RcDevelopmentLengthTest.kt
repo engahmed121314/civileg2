@@ -66,8 +66,8 @@ class RcDevelopmentLengthTest {
 
     /**
      * Eq 4-66 against the print's own tabulation (Table 4-9, eta 1.0, fcu 25): a deformed bar in tension gives
-     * 0.75 x (fy/1.15) / (4 x 0.30 x sqrt(25/1.5)) x phi, which is 55.92 phi at fy 420 against a printed 55, and
-     * 66.56 phi at fy 500 against a printed 67. The table is the equation evaluated, so these two cells pin the
+     * 0.75 x (fy/1.15) / (4 x 0.30 x sqrt(25/1.5)) x phi, which is 55.92 phi at fy 420 against the table's 55, and
+     * 66.56 phi at fy 500 against the table's 67. The table is the equation evaluated, so these two cells pin the
      * coefficients this file uses.
      */
     @Test
