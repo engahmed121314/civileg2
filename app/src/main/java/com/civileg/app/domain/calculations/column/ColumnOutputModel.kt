@@ -59,6 +59,15 @@ data class ColumnOutputModel(
     val coverTable: String? = null,
     /** The row of that table, as the print states it. */
     val coverRow: String? = null,
+    /**
+     * SBC 304-CR-18 18.7.5.1: the confined length lo, or null when the code in hand has no such rule.
+     *
+     * The engine has computed this into [com.civileg.app.domain.calculations.utils.CalculatorEngine.ColumnResult.confinementLength]
+     * since it was added, and until now the only reader in the tree was a test asserting 1100.0. A clause that tells a
+     * detailer where the hinge-zone ties start and stop was held in a field no surface printed, which reads to the next
+     * person as a check the app does not do.
+     */
+    val confinedLengthText: String? = null,
     val concreteVolumeText: String,
     val steelWeightText: String,
     val bbsStatusText: String
@@ -75,10 +84,23 @@ data class ColumnOutputModel(
             coverMm = ColumnCover.of(r),
             coverTable = r.coverTable,
             coverRow = r.coverRow,
+            confinedLengthText = confinedLengthText(r.confinementLength),
             concreteVolumeText = f("%.3f", r.concreteVolume) + " m3",
             steelWeightText = f("%.1f", r.steelWeight) + " kg",
             bbsStatusText = bbsStatus(r)
         )
+
+        /**
+         * SBC 304-CR-18 18.7.5.1 as a sentence, or null when the code in hand has no confined-length rule.
+         *
+         * Pure and separate from [from] so the mapping is testable without building a whole ColumnResult: the two cases
+         * that matter are an SBC column, where lo is a number a detailer needs, and an ACI or ECP column, where the
+         * engine leaves 0.0 because it holds no rule for them.
+         */
+        fun confinedLengthText(confinementLengthMm: Double): String? =
+            if (confinementLengthMm > 0.0) f("%.0f", confinementLengthMm) +
+                " mm (SBC 304-CR-18 18.7.5.1: the greatest of the column depth, one-sixth of the clear span and 450 mm)"
+            else null
 
         /** The card quantity is net steel; the drawing schedule adds the foot hook, lap and tie hooks. */
         fun bbsStatus(r: ColumnResult): String =

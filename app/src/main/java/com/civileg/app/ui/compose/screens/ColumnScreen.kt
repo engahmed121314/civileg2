@@ -919,6 +919,11 @@ private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
                 if (result.axialAssessed) result.axialCapacityLabel
                 else stringResource(R.string.common_not_assessed)
             )
+            // SBC 304-CR-18 18.7.5.1: where the hinge-zone ties start and stop. The engine computed this and no surface
+            // printed it; a code with no such rule prints nothing rather than a zero.
+            com.civileg.app.domain.calculations.column.ColumnOutputModel.from(result).confinedLengthText?.let {
+                ResultDataRow(stringResource(R.string.column_confined_length), it)
+            }
             if (!result.slendernessAssessed) {
                 // Not assessed is a state of its own: printing a lambda and a "short" tag from a result that was never
                 // checked is the failure this row exists to prevent. The sentence is built from string resources, so it
