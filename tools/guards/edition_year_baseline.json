@@ -63,7 +63,6 @@
   "app/src/main/java/com/civileg/app/domain/calculations/utils/RaftFoundationEngine.kt": 3,
   "app/src/main/java/com/civileg/app/domain/calculations/utils/RcReferenceBasis.kt": 3,
   "app/src/main/java/com/civileg/app/domain/calculations/utils/StripFootingEngine.kt": 5,
-  "app/src/main/java/com/civileg/app/domain/calculations/wallopenings/ECPWallOpening.kt": 1,
   "app/src/main/java/com/civileg/app/domain/calculations/wallopenings/SBCWallOpening.kt": 1,
   "app/src/main/java/com/civileg/app/domain/entities/FrameEntities.kt": 6,
   "app/src/main/java/com/civileg/app/shared/reporting/PdfDrawingGenerator.kt": 1,

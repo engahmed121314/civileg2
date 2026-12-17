@@ -11,7 +11,7 @@ import org.junit.Test
 /**
  * The cover check on the wall opening page, on the ACI and SBC lanes.
  *
- * The page takes the cover as an input. The minimum it is checked against is the printed row of SBC 304-CR-18 /
+ * The page takes the cover as an input. The minimum it is checked against is the printed row of SBC 304 /
  * ACI 318 Table 20.6.1.3.1 for the surface the engineer entered, and for a wall that is the row the table prints
  * as "Slabs, joists, and walls" - 20 mm for Dia 36 and smaller, not the beam and column row's 40 mm. A cover below
  * it is a FAIL, not a warning: a warning on a sheet reads as advice, and a 15 mm cover on a wall is a detail that
