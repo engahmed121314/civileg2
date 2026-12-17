@@ -416,8 +416,8 @@ what the page shows and do not reconcile it.
 
 | ID | Clause / value | Printed page | Status |
 |---|---|---|---|
-| SL-01 | Table 4-10, solid slab row, clear span / total depth: simply supported 25, continuous one end 28, continuous both ends 31, cantilever 10; notes: spans <= 6 m (cantilever <= 2 m), no deflection-sensitive elements, no heavy or irregular loads | 4-60 | Verified (primary) |
-| SL-02 | Eq. [4-81]: for fy other than 420 (fy <= 500) the Table 4-10 values are divided by (0.40 + fy/700); above fy 500 the table does not apply (note b) | 4-60 | Verified (primary) |
+| SL-01 | Table 4-10, solid slab row, clear span / total depth: simply supported 25, continuous one end 28, continuous both ends 31, cantilever 10; notes: spans <= 6 m (cantilever <= 2 m), no deflection-sensitive elements, no heavy or irregular loads | 4-65 | Verified (primary) |
+| SL-02 | Eq. [4-81]: for fy other than 420 (fy <= 500) the Table 4-10 values are divided by (0.40 + fy/700); above fy 500 the table does not apply (note b) | 4-65 | Verified (primary) |
 | SL-03 | 6-2-1-2-1: one-way solid slab t,min = L/30, L/35, L/40 (simple, one end, both ends), floor 80 mm static loads; L = effective span | 6-4 | Verified (primary) |
 | SL-04 | 1-2-6-1-1-1: effective span = max(clear + t, 1.05 clear), not above the distance between support axes | 6-3 | Verified (primary) |
 | SL-05 | 4-2-5-4-4-1: clause a splices within 150 mm or 20% of lap (4-57); clause b staggered lb; clause c lap = 1.3 lb when > 50% spliced or As,prov < 2 As,req (4-58); 4-2-5-4-1 item (ح): bars over 32 mm are not lap spliced, joined by welding or mechanical splices (4-59) | 4-57, 4-58, 4-59 | Verified (primary) for a-c; the over-32 mm item read on printed p.4-59 by two independent readers |
@@ -425,6 +425,10 @@ what the page shows and do not reconcile it.
 | SL-07 | Table 4-9 lb in multiples of phi: 50 phi at fcu 30 deformed fy 400 tension; 55 phi at fcu 25 | 4-53 | Verified (primary) |
 | SL-08 | Figure 7-4-b-1 / 7-4-b-2 flat slab straight-bar lengths from the column face | 7-4 | Used from the drawing as printed; figure page not re-read in this pass |
 | SL-09 | Crank point L_clear/7 (edge), L_clear/5 (interior), 45 deg, half the bars alternating | n/a | Detailing convention confirmed by the owner, NOT a clause value |
+
+Correction, 2026-12-17: SL-01 and SL-02 were logged at 4-60 and are corrected to 4-65. Page 4-65
+(PDF 145) carries Table 4-10, its notes ب to هـ, Eq. [4-81] as note ب's divisor, and Figure (4-32); page 4-60
+(PDF 140) is clause 3-4-1 / 4-3-1 serviceability with Eq. [4-70] and carries neither the table nor the equation.
 
 ## Slanted (inclined) column batch — ECP 203/2025 scan
 
