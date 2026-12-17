@@ -1981,6 +1981,8 @@ class CalculatorEngine @Inject constructor(
         val lapDevelopment = when (domainCode) {
             DesignCode.ECP -> if (lapBranch == com.civileg.app.domain.calculations.column.ColumnLap.Branch.COMPRESSION)
                 com.civileg.app.domain.calculations.beam.RcDevelopmentLength.ecpCompression(fcu, fy, lapBarMm)
+            // No position flag: the print's eta 1.30 is a test on a horizontal bar with more than 300 mm of concrete
+            // cast below it, and a column's bars are vertical, so eta is 1.00 here by the test and not by default.
             else com.civileg.app.domain.calculations.beam.RcDevelopmentLength.ecpTension(fcu, fy, lapBarMm)
             DesignCode.SBC -> com.civileg.app.domain.calculations.beam.RcDevelopmentLength.aciSbcTension(
                 fcPrimeMpa = 0.8 * fcu, fyMpa = fy, dbMm = lapBarMm, smallBarLimitMm = 20.0
@@ -1994,7 +1996,7 @@ class CalculatorEngine @Inject constructor(
         val lapTensionDevelopmentMm =
             if (domainCode == DesignCode.ECP &&
                 lapBranch == com.civileg.app.domain.calculations.column.ColumnLap.Branch.COMPRESSION
-            ) com.civileg.app.domain.calculations.beam.RcDevelopmentLength.ecpTension(fcu, fy, lapBarMm).length
+            ) com.civileg.app.domain.calculations.beam.RcDevelopmentLength.ecpTension(fcu, fy, lapBarMm).length  // vertical bars: eta does not apply
             else 0.0
         val columnLap = com.civileg.app.domain.calculations.column.ColumnLap.design(
             code = domainCode, branch = lapBranch, barDiameterMm = lapBarMm, fyMpa = fy, fcuMpa = fcu,

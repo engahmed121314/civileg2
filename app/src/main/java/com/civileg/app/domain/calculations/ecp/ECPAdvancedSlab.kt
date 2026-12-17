@@ -652,7 +652,12 @@ class ECPAdvancedSlab {
         // Bond length from the shared object, which implements ECP 203 Eq 4-66 with Eq 4-67's fbu = 0.30 sqrt(fcu/gc)
         // and the item (ج) minimum. The inline form that stood here, max(12 phi, fs phi / 3.5 sqrt(fcu)), was a second
         // copy with no equation behind it, and it came out 2.7 times shorter than the clause at fcu 30.
-        val ldResult = RcDevelopmentLength.ecpTension(fcuMpa = fcu, fyMpa = fy, dbMm = barDiameter)
+        // The position is stated, not defaulted: this member's main steel is the bottom layer and the concrete cast
+        // below it is the cover, well under the print's 300 mm, so eta is 1.00 by the test rather than by omission.
+        // If this member ever carries a top layer through the same single Ld, that Ld has to take the top layer's eta.
+        val ldResult = RcDevelopmentLength.ecpTension(
+            fcuMpa = fcu, fyMpa = fy, dbMm = barDiameter, topBarWithMoreThan300mmBelow = false
+        )
         val Ld = ldResult.length
         val availableLength = span_m * 1000.0 * 0.8  // 80% من البحر
 
