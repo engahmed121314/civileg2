@@ -38,7 +38,20 @@ class ShearWallNoteArabicCoverageTest {
         "Wall shear, SBC 304-CR-18 18.10.4: d = 0.8 lw = 2400 mm, Vn = 500.0 kN (cap 700.0 kN), " +
             "phi*Vn(0.75) = 375.0 kN vs Vu = 300.0 kN. Entered strength used as f'c, lambda = 1. " +
             "The wall is taken as one of a group of vertical segments sharing a common lateral force, so the " +
-            "group cap 0.66 Acv governs (18.10.4.4); the per-segment cap 0.83 Acw of the same clause is not applied."
+            "group cap 0.66 Acv governs (18.10.4.4); the per-segment cap 0.83 Acw of the same clause is not applied.",
+        // 21.2.4.1 selects the factor, so the note carries a branch this list did not cover: the 0.60 case and the
+        // evaluated 0.75 case, each ending in the sentence that the formation is this app's reading.
+        "Wall shear, SBC 304-CR-18 18.10.4: d = 0.8 lw = 3200 mm, Vn = 2000.0 kN (cap 5000.0 kN), " +
+            "phi*Vn(0.60) = 1200.0 kN vs Vu = 800.0 kN. Entered strength used as f'c, lambda = 1." +
+            " SBC 304-CR-18 21.2.4.1: Vn = 2000.0 kN is below the shear at the nominal moment strength, so phi = 0.60, " +
+            "and the steel was sized at 0.60 because the condition held at the 0.75 design. The clause states " +
+            "the condition in words and gives no formation for it; the shear at the nominal moment strength is " +
+            "taken here as Mn x Vu / Mu = 20000.0 x 800.0 / 3000.0 = 5333.3 kN, this app's reading of it.",
+        "Wall shear, ACI 318-14 via SBC 304: d = 0.8 lw = 3200 mm, Vn = 2000.0 kN (cap 5000.0 kN), " +
+            "phi*Vn(0.75) = 1500.0 kN vs Vu = 800.0 kN. Entered strength used as f'c, lambda = 1." +
+            " SBC 304-CR-18 21.2.4.1 evaluated: the clause states the condition in words and gives no formation " +
+            "for it; the shear at the nominal moment strength is taken here as Mn x Vu / Mu = 2000.0 x 800.0 / " +
+            "3000.0 = 533.3 kN, this app's reading of it, and Vn = 2000.0 kN is not below that, so phi = 0.75."
     )
 
     /** Emissions whose argument is a variable, with the text each variable can carry. */
