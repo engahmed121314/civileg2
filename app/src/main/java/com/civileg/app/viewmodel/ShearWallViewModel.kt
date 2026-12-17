@@ -127,6 +127,18 @@ internal fun shearWallPdfResults(state: ShearWallUiState, res: ShearWallResult):
         res.boundaryElementType == com.civileg.app.domain.BoundaryElementType.NONE &&
             state.wallType == WallType.ORDINARY -> resultsMap["Boundary Element"] = "n/a (ordinary wall)"
     }
+    // The tie the end-zone bars are tied with and the s0 it produced, in the words the result card uses. The row reads
+    // the result, never the input: a PDF that printed the bound where the engine refused s0 would state a spacing the
+    // design did not compute, and the sheet would disagree with the screen beside it.
+    if (res.boundaryElementReinforcement != null) {
+        val tieDia = res.boundaryElementTieDiameterMm
+        val tieS = res.boundaryElementTieSpacingMm
+        resultsMap["End-zone ties (6-8-2-3-2)"] = when {
+            tieDia != null && tieS != null -> "Φ${"%.0f".format(tieDia)} @ ${"%.0f".format(tieS)} mm"
+            tieS == null -> "not computed: tie diameter field emptied"
+            else -> "${"%.0f".format(tieS)} mm (bound: tie diameter not entered)"
+        }
+    }
     resultsMap["Concrete/Story"] = "${"%.3f".format(res.concreteVolumePerStory)} m³"
     // The weight follows the bars the engine selected, and those bars are designed where the wall is designed:
     // the tension-side vertical row above is a design against Mu, and the callout on the sheet is its outcome.
