@@ -34,6 +34,17 @@ MUST_CATCH = {
     "Arabic code name, Arabic-Indic digits": "الكود المصري ٢٠٢٥",
     "bare Arabic code word with a year": "كود 2025",
     "lower case family": "ecp 203-2025",
+    # The two-digit edition suffix. This is the shape the guard could not see while a shear wall sheet printed
+    # "ACI 318-14 evaluated from SBC 304-CR-18 text" and the guards job stayed green.
+    "the shear-wall line": "ACI 318-14 evaluated from SBC 304-CR-18 text",
+    "ACI two-digit suffix": "ACI 318-14 22.5",
+    "ACI two-digit suffix, older edition": "ACI 318-11 clause 11.2",
+    "ACI with the M": "ACI 318M-19 19.2.2",
+    "SBC with CR": "SBC 304-CR-18 7.3.2",
+    "AISC steel edition": "AISC 360-16 - Chapter H",
+    "lower case two-digit": "aci 318-14",
+    # This one used to sit in the table below, as the shape the guard deliberately ignored.
+    "two-digit edition suffix": "ACI 318-19 clause 18.3",
 }
 
 MUST_NOT_CATCH = {
@@ -41,9 +52,14 @@ MUST_NOT_CATCH = {
     "clause number": "clause 24.2 of the code",
     "table number": "Table 7.3.1.1 l/250",
     "equation number": "Eq 4-9",
-    "two-digit edition suffix": "ACI 318-19 clause 18.3",
     "copyright with no code family": "© 2025 Civil EG. All rights reserved.",
     "a year in a load value": "live load 2025 N/m2",
+    # The refinement that keeps the new shape honest: a section number that follows the code number is not an
+    # edition, and neither is a table number or a clause id.
+    "a section number after the code number": "ACI 318-22.4: slenderness ratio",
+    "a table number": "ECP 203 Table 4-12",
+    "a clause id with dashes": "clause 6-4-5",
+    "a one-digit suffix": "ACI 318-1",
     "empty": "",
 }
 
