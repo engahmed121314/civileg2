@@ -44,7 +44,10 @@ import re
 import sys
 from pathlib import Path
 
-ROOTS = ["app/src/main", "app/src/test", "core/calculations/src/main"]
+# Every directory in the tree that holds app code or app tests. core/calculations/src/test was
+# missing until Dec 17: the guard reported green over the one source directory where the next
+# page number would be written, and two were already sitting there.
+ROOTS = ["app/src/main", "app/src/test", "core/calculations/src/main", "core/calculations/src/test"]
 EXTS = {".kt", ".xml", ".java"}
 BASELINE = Path("tools/guards/page_citations_baseline.json")
 
