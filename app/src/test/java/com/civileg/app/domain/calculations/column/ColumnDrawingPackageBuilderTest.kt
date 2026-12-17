@@ -86,6 +86,15 @@ class ColumnDrawingPackageBuilderTest {
 
         // Ensure 8 bars have Cross-ties (Group 04)
         assertTrue(layout.groups.any { it.mark == "04" })
+
+        // The schedule's clause column is drawn text, so it carries no Arabic script: the clause number locates the
+        // item, and the item letter (و) is a sub-paragraph that a drawing does not print.
+        layout.groups.forEach { group ->
+            assertFalse(
+                "group ${group.mark} clause must be drawn text with no Arabic: ${group.clause}",
+                Regex("[\u0600-\u06FF]").containsMatchIn(group.clause)
+            )
+        }
     }
 
     @Test
