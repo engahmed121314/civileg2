@@ -329,9 +329,16 @@ class SBCShearWall : ShearWallDesign {
         else -> 0.65
     }
 
-    /** Strength reduction factor, Table 21.2.2 columns "Other" (b), (d), (f). */
+    /**
+     * Strength reduction factor, Table 21.2.2 columns "Other" (b), (d), (f).
+     *
+     * 21.2.2.1: ety shall be fy / Es, and for Grade 420 deformed reinforcement it shall be permitted
+     * to take ety equal to 0.002. The app takes that permission, so a Grade 420 wall is not held to the 0.0021 the
+     * division gives - a slightly lower phi across the transition band than the permission allows, which costs steel
+     * the code does not ask for.
+     */
     internal fun sbcPhi(epsT: Double, fy: Double): Double {
-        val ety = fy / ES
+        val ety = if (abs(fy - 420.0) <= 1.0) 0.002 else fy / ES
         return when {
             epsT <= ety -> 0.65
             epsT >= 0.005 -> 0.90
