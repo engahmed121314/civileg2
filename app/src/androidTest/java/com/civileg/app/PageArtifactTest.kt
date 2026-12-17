@@ -72,6 +72,9 @@ class PageArtifactTest {
                 else -> pageCase(k, page, specFor(page))
             }
         }
+        requiredStringsNoneWhy(page)?.let { why ->
+            k.write("07-required-strings-none.txt", why + "\n")
+        }
         k.step("manifest") { manifest(k) }
         k.finish()
     }
@@ -1948,6 +1951,33 @@ class PageArtifactTest {
          */
         val calloutsNoneWhy: String? = null
     )
+
+    /** These artifact cases do not yet pin particular text. This does not waive anything the app must print. */
+    private fun requiredStringsNoneWhy(page: String): String? = when (page) {
+        "stairs" -> "This stairs artifact case does not specify a required sentence."
+        "seismic" -> "This seismic artifact case does not specify a required sentence."
+        "beam" -> "This beam artifact case does not specify a required sentence."
+        "column" -> "This column artifact case does not specify a required sentence."
+        "slab" -> "This slab artifact case does not specify a required sentence."
+        "strip" -> "This strip artifact case does not specify a required sentence."
+        "raft" -> "This raft artifact case does not specify a required sentence."
+        "strap_footing" -> "This strap footing artifact case does not specify a required sentence."
+        "pile" -> "This pile artifact case does not specify a required sentence."
+        "retaining_wall" -> "This retaining wall artifact case does not specify a required sentence."
+        "shear_wall" -> "This shear wall artifact case does not specify a required sentence."
+        "tank" -> "This tank artifact case does not specify a required sentence."
+        "steel" -> "This steel artifact case does not specify a required sentence."
+        "hordi_slab" -> "This hordi slab artifact case does not specify a required sentence."
+        "flat_slab" -> "This flat slab artifact case does not specify a required sentence."
+        "waffle_slab" -> "This waffle slab artifact case does not specify a required sentence."
+        "post_tensioned" -> "This post tensioned artifact case does not specify a required sentence."
+        "frame" -> "This frame artifact case does not specify a required sentence."
+        "wind_load" -> "This wind load artifact case does not specify a required sentence."
+        "concrete_mix" -> "This concrete mix artifact case does not specify a required sentence."
+        "plan2d" -> "This plan2d artifact case does not specify a required sentence."
+        "plan2d_section" -> "This plan2d section artifact case does not specify a required sentence."
+        else -> null
+    }
 
     /**
      * The strings a page must print, asserted on the page and declared for the report.
