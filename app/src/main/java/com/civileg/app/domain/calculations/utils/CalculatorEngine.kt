@@ -2489,7 +2489,16 @@ class CalculatorEngine @Inject constructor(
         val gravity = CodeProvisions.forCode(code)
         val wu = gravity.loadFactorDead * wDl + gravity.loadFactorLive * wLl
 
-        val lM = span
+        // The analysis span is the code effective span, not the entered one. The page collects the CLEAR span
+        // between supports, so ECP's §6-2-1-1-1 gives the effective span as the clear span plus the depth, or 1.05
+        // times the clear span, whichever is greater, capped at centre-to-centre (not applied here: the bearing
+        // width is not entered, and the note below says so). SBC 304-CR-18 has no effective span at all - its
+        // coefficients are written on ln, the clear span - so the SBC column keeps the entered span.
+        val lM = if (code == DesignCode.ECP && supportType != SupportType.CANTILEVER) {
+            com.civileg.app.domain.calculations.ecp.ECPEffectiveSpan.of(span, height)
+        } else {
+            span
+        }
 
         // ── Support-dependent actions ──
         // A fixed-ended beam carries a hogging moment wL²/12 at the supports and a
@@ -2829,6 +2838,14 @@ class CalculatorEngine @Inject constructor(
         // takes the hogging number for a support that cannot restrain rotation is designing a different beam from the
         // one the page drew: the midspan moment he needs is the simply supported one, and it is larger.
         val supportNotes = buildList {
+            if (lM != span) {
+                // Which limb of 6-2-1-1-1 formed the analysis span, so a reader comparing the moment against
+                // wu·L²/8 with the entered span can see why the numbers differ.
+                val byDepth = span + height / 1000.0
+                val byFactor = 1.05 * span
+                val limb = if (byDepth >= byFactor) "the clear span plus the depth (${"%.3f".format(byDepth)} m)" else "1.05 times the clear span (${"%.3f".format(byFactor)} m)"
+                add("Analysis span: ECP 203 §6-2-1-1-1 takes the effective span as the clear span plus the depth, or 1.05 times the clear span, whichever is GREATER, and not more than centre-to-centre. The entered span is the CLEAR span (${"%.3f".format(span)} m), $limb governed, and the analysis uses ${"%.3f".format(lM)} m. The centre-to-centre cap was not applied because the bearing width is not entered.")
+            }
             add("Analysis: linear elastic, no moment redistribution. The support and midspan moments are the elastic coefficients for the declared support condition, and the design uses the larger of the two.")
             when (supportType) {
                 SupportType.FIXED_FIXED -> add("A fixed end is a support that restrains rotation and can develop the hogging moment at the support. If it cannot, the beam is simply supported: the midspan moment is wu·L²/8, three times the wu·L²/24 designed here, and the hogging number this page prints, wu·L²/12, is two thirds of the wu·L²/8 the span would actually carry.")
