@@ -21,6 +21,11 @@ class PlanDxfBuilder(
     private val footingSizes: Map<String, Pair<Double, Double>>,
     /** Marks of placed elements whose design result is not a confirmed pass (see [PlanQuantities.ElementRow.designConfirmed]). */
     private val unconfirmedMarks: Set<String> = emptySet(),
+    /**
+     * The engine's own refusal per mark, from PlanQuantities.ElementRow.refusal: present only where the design was
+     * not assessed. A design that ran and failed keeps the failure wording.
+     */
+    private val refusals: Map<String, String> = emptyMap(),
     private val title: String = "PLAN - COLUMNS AND FOOTINGS",
     /** When present, a quantities schedule is drawn below the plan so the sheet equals the table. */
     private val quantities: PlanQuantities.PlanQuantityTable? = null
@@ -92,7 +97,7 @@ class PlanDxfBuilder(
             val cx = xs[e.gridI]; val cy = ys[e.gridJ]
             val mark = state.markOf(e)
             val size = footingSizes[e.typeId]
-            if (size == null) { failedMark(exporter, cx, cy, mark, textH); continue }
+            if (size == null) { failedMark(exporter, cx, cy, mark, textH, refusals[mark]); continue }
             val (len, wid) = size
             val confirmed = mark !in unconfirmedMarks
             exporter.addPolyline(rect(cx, cy, len, wid), if (confirmed) "FOOTINGS" else "UNCONFIRMED", closed = true)
@@ -112,7 +117,7 @@ class PlanDxfBuilder(
             val cx = xs[e.gridI]; val cy = ys[e.gridJ]
             val mark = state.markOf(e)
             val size = columnSizes[e.typeId]
-            if (size == null) { failedMark(exporter, cx, cy, mark, textH); continue }
+            if (size == null) { failedMark(exporter, cx, cy, mark, textH, refusals[mark]); continue }
             val (w, d) = size
             val confirmed = mark !in unconfirmedMarks
             exporter.addPolyline(rect(cx, cy, w, d), if (confirmed) "COLUMNS" else "UNCONFIRMED", closed = true)
@@ -151,12 +156,13 @@ class PlanDxfBuilder(
     }
 
     /** Cross marker for an element whose design call failed: never a guessed rectangle. */
-    private fun failedMark(exporter: DxfExporter, cx: Double, cy: Double, mark: String, textH: Double) {
+    private fun failedMark(exporter: DxfExporter, cx: Double, cy: Double, mark: String, textH: Double, refusal: String? = null) {
         val a = 400.0
         exporter.addLine2D(cx - a, cy - a, cx + a, cy + a, "FAILED")
         exporter.addLine2D(cx - a, cy + a, cx + a, cy - a, "FAILED")
         // Leader gap so the label does not touch the cross.
-        exporter.addText(cx + a + 350.0, cy - textH / 2, "$mark DESIGN FAILED", textH, "TEXT")
+        val words = if (refusal.isNullOrBlank()) "$mark DESIGN FAILED" else "$mark NOT ASSESSED ($refusal)"
+        exporter.addText(cx + a + 350.0, cy - textH / 2, words, textH, "TEXT")
     }
 
     /**
@@ -172,7 +178,13 @@ class PlanDxfBuilder(
             if (placed.isEmpty()) continue
             val marks = placed.joinToString(", ") { state.markOf(it) }
             val size = footingSizes[t.id]
-            val sizeTxt = if (size != null) "${fmt(size.first)}x${fmt(size.second)}" else "DESIGN FAILED"
+            val firstMark = placed.firstOrNull()?.let { state.markOf(it) }.orEmpty()
+            val sizeTxt = if (size != null) {
+                val refusal = refusals[firstMark]?.takeIf { it.isNotBlank() }
+                if (refusal != null) "${fmt(size.first)}x${fmt(size.second)} NOT ASSESSED ($refusal)"
+                else "${fmt(size.first)}x${fmt(size.second)}"
+            } else if (!refusals[firstMark].isNullOrBlank()) "NOT ASSESSED (${refusals[firstMark]})"
+            else "DESIGN FAILED"
             rows += "${t.name} ($marks): $sizeTxt, ${placed.size} OFF"
         }
         for (t in state.columnTypes) {
@@ -180,7 +192,13 @@ class PlanDxfBuilder(
             if (placed.isEmpty()) continue
             val marks = placed.joinToString(", ") { state.markOf(it) }
             val size = columnSizes[t.id]
-            val sizeTxt = if (size != null) "${fmt(size.first)}x${fmt(size.second)}" else "DESIGN FAILED"
+            val firstMark = placed.firstOrNull()?.let { state.markOf(it) }.orEmpty()
+            val sizeTxt = if (size != null) {
+                val refusal = refusals[firstMark]?.takeIf { it.isNotBlank() }
+                if (refusal != null) "${fmt(size.first)}x${fmt(size.second)} NOT ASSESSED ($refusal)"
+                else "${fmt(size.first)}x${fmt(size.second)}"
+            } else if (!refusals[firstMark].isNullOrBlank()) "NOT ASSESSED (${refusals[firstMark]})"
+            else "DESIGN FAILED"
             rows += "${t.name} ($marks): $sizeTxt, ${placed.size} OFF"
         }
         if (rows.isEmpty()) return

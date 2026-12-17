@@ -228,7 +228,10 @@ fun Plan2DScreen(
                     table?.columnSizes.orEmpty(),
                     table?.footingSizes.orEmpty(),
                     table?.elements.orEmpty().filter { !it.designConfirmed }.map { it.mark }.toSet(),
-                    risks = table?.let { riskMarksOf(state, it) }.orEmpty()
+                    risks = table?.let { riskMarksOf(state, it) }.orEmpty(),
+                    refusals = table?.elements.orEmpty().mapNotNull { r ->
+                        r.refusal?.let { r.mark to it }
+                    }.toMap()
                 )
             }
             // A corner tapped before a grid change may name a line that no longer exists; only the ones still on the
