@@ -339,7 +339,32 @@ jobs:
               echo "::error::page ${{ matrix.page }}: the cross-check exited $CROSS, which is not a verdict"
               exit 1 ;;
           esac
-          python3 tools/ci/check-sheet-overlaps.py "$OUT/02-report.pdf" "$OUT/03-drawing.dxf" 2>&1 | tee "$OUT/04-overlaps.txt"
+
+      # Text stacked on text is a sheet nobody can read, and this step is where that verdict is given for
+      # every page that produces a sheet - not only for the pages that also produce a PDF. It used to live
+      # inside the PDF step, which returns early for a page that owes no report, so plan2d's drawing was
+      # never checked at all and its run recorded overlaps_exit=not-run. A page that owes a sheet and
+      # produces neither file fails here rather than passing quietly.
+      - name: Check text stacked on text
+        if: always()
+        run: |
+          set -uo pipefail
+          OUT="app/build/page-artifacts/${{ matrix.page }}"
+          TRACKED=" footing "
+          LINE=$(awk -v p="${{ matrix.page }}" '$1==p {print; exit}' tools/ci/page-artifact-contract.txt)
+          if ! echo " $LINE " | grep -qE ' (02-report\.pdf|03-drawing\.dxf) '; then
+            echo "page ${{ matrix.page }} owes neither a sheet nor a report, so there is no sheet to check" | tee "$OUT/04-overlaps.txt"
+            exit 0
+          fi
+          FILES=""
+          [ -s "$OUT/03-drawing.dxf" ] && FILES="$FILES $OUT/03-drawing.dxf"
+          [ -s "$OUT/02-report.pdf" ] && FILES="$FILES $OUT/02-report.pdf"
+          if [ -z "$FILES" ]; then
+            echo "page ${{ matrix.page }} owes a sheet but produced neither 03-drawing.dxf nor 02-report.pdf" | tee "$OUT/04-overlaps.txt"
+            echo "::error::page ${{ matrix.page }} has no sheet for the overlap check to read, so it has no overlap verdict"
+            exit 1
+          fi
+          python3 tools/ci/check-sheet-overlaps.py $FILES 2>&1 | tee "$OUT/04-overlaps.txt"
           CODE=${PIPESTATUS[0]}
           echo "checker exit=$CODE (0 clean, 1 text stacked on text, 2 a file could not be read)"
           case "$CODE" in
