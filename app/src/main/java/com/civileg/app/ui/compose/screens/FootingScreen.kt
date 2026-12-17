@@ -111,6 +111,21 @@ fun FootingScreen(
             dowelDiaMm = si.column?.barDiaMm ?: 0.0
         )
     }
+    // The lap of the column bars onto the dowels, ECP 4-2-5-4-4-1, carried as a length and the item that produced it.
+    // The centre spacing of the lapped bars is not entered on this page, so item (b)'s spacing condition is not
+    // established and the lap is item (c)'s 1.3 Ld. The lapped bars are vertical, so eta does not enter: the print's
+    // 1.30 is for a horizontal bar with more than 300 mm of concrete cast below it.
+    val lapDev: Pair<Double, String>? = solvedInputs?.let { si ->
+        val dia = si.column?.barDiaMm ?: 0.0
+        if (si.code != DesignCode.ECP || dia <= 0.0 || si.fcu <= 0.0 || si.fy <= 0.0) null
+        else {
+            val ld = com.civileg.app.domain.calculations.beam.RcDevelopmentLength
+                .ecpTension(si.fcu, si.fy, dia).length
+            val lap = com.civileg.app.domain.calculations.beam.RcDevelopmentLength
+                .ecpTensionLapResult(ld, null, null, null)
+            lap.lengthMm to "ECP 203 ${lap.item}"
+        }
+    }
     val isLoading by viewModel.isLoading.observeAsState(false)
     val isExporting by viewModel.isExporting.observeAsState(false)
     val projects by projectViewModel.allProjects.observeAsState(emptyList())
@@ -826,6 +841,8 @@ fun FootingScreen(
                                     blindingThicknessM = solvedInputs?.blindingThicknessM ?: 0.0,
                                     dowelLengthMm = dowelDev?.lengthMm,
                                     dowelClause = dowelDev?.clause,
+                                    lapLengthMm = lapDev?.first,
+                                    lapClause = lapDev?.second,
                                     viewMode = selectedViewMode,
                                     resultSummary = footingDrawingSummary(res),
                                     modifier = Modifier.fillMaxWidth()
@@ -913,6 +930,8 @@ fun FootingScreen(
                             blindingThicknessM = solvedInputs?.blindingThicknessM ?: 0.0,
                             dowelLengthMm = dowelDev?.lengthMm,
                             dowelClause = dowelDev?.clause,
+                            lapLengthMm = lapDev?.first,
+                            lapClause = lapDev?.second,
                             viewMode = 0,
                             resultSummary = footingDrawingSummary(res),
                             modifier = Modifier.fillMaxWidth()

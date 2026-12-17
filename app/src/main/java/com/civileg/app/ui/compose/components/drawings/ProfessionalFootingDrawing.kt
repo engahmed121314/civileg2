@@ -56,6 +56,10 @@ fun ProfessionalFootingDrawing(
      *  (the code has no compression equation, or the dowel is undefined), and the panel says so. */
     dowelLengthMm: Double? = null,
     dowelClause: String? = null,
+    /** Tension lap of the column bars onto the dowels, mm, and the clause item that produced it. Always passed as a
+     *  pair: a lap length on a sheet without the clause it came from is the same defect as NOT DEFINED was. */
+    lapLengthMm: Double? = null,
+    lapClause: String? = null,
     viewMode: Int = 0,
     designCode: DesignCode = DesignCode.ECP,
     resultSummary: DrawingResultSummary? = null,
@@ -609,19 +613,14 @@ fun ProfessionalFootingDrawing(
         run {
             val cdS = column ?: com.civileg.app.utils.ColumnStarterData()
             val vs = thickPx / thickMm.toFloat()
-            val tieD = if (cdS.tiesDefined) cdS.tieDiaMm else 0.0
             val footYmm = cover + 2.0 * rebarXDia + cdS.barDiaMm / 2.0  // dowel foot rests on the top mesh layer
             val colLeftS = sCenterX - colWpx / 2f
-            if (cdS.tiesDefined) {
-                var tyMm = footYmm
-                var nT = 0
-                while (tyMm <= thickMm && nT < 80) {
-                    val ty = sBottom - (tyMm * vs).toFloat()
-                    drawLine(C.StirrupPurple, Offset(colLeftS + (cover * secScale).toFloat(), ty), Offset(colLeftS + colWpx - (cover * secScale).toFloat(), ty), strokeWidth = cfg.strokeDefault)
-                    tyMm += cdS.tieSpacingMm
-                    nT++
-                }
-            }
+            // No tie bars are drawn, so the dowel sits at the cover plus its own half diameter: tieD is the tie
+            // allowance the inset used to carry, and it is zero now.
+            val tieD = 0.0
+            // The column's ties are not drawn: this engine does not design the column, so a tie bar here would be a
+            // bar with no label and no row accounting for it. The CLEAR COVER line in the column view says in words
+            // whose job the column is.
             var embedS = 0.0
             if (cdS.dowelsDefined) {
                 val insetS = ((cover + tieD + cdS.barDiaMm / 2.0) * secScale).toFloat()
@@ -644,10 +643,21 @@ fun ProfessionalFootingDrawing(
             val lapS: Double? = if (cdS.dowelsDefined && designCode != DesignCode.ECP && fyMpa > 0.0)
                 com.civileg.app.utils.ElementDxfDrawings.Detailing.lsc(cdS.barDiaMm, fyMpa) else null
             fun f0(v: Double) = v.roundToInt().toString()
-            val noteLines = listOf(
-                if (cdS.dowelsDefined) "DOWELS ${cdS.barCount} dia ${f0(cdS.barDiaMm)}, HOOK 12 db, e=${f0(embedS)}" else "DOWELS: NOT DEFINED",
-                if (cdS.dowelsDefined) (if (lapS != null) "LAP ls=${f0(lapS)} (SBC 25.5.5.1a)" else "LAP: NOT DEFINED") else "LAP / EMBEDMENT: NOT DEFINED"
-            )
+            val noteLines = buildList {
+                add(if (cdS.dowelsDefined) "DOWELS ${cdS.barCount} dia ${f0(cdS.barDiaMm)}, HOOK 12 db, e=${f0(embedS)}" else "DOWELS: NOT DEFINED")
+                add(
+                    when {
+                        !cdS.dowelsDefined -> "LAP / EMBEDMENT: NOT DEFINED"
+                        lapLengthMm != null -> "LAP ls=${f0(lapLengthMm)} (${lapClause ?: "clause not stated"})"
+                        lapS != null -> "LAP ls=${f0(lapS)} (SBC 25.5.5.1a)"
+                        else -> "LAP: NOT DEFINED"
+                    }
+                )
+                // The bond length the dowel needs against the depth this footing gives it. A footing too shallow for its
+                // own dowels is a refusal, not a number the sheet leaves the reader to compare.
+                if (dowelLengthMm != null && cdS.dowelsDefined && embedS < dowelLengthMm)
+                    add("EMBEDMENT SHORT: the dowel bond length is ${f0(dowelLengthMm)} mm and this footing gives ${f0(embedS)} mm")
+            }
             // The ties and the column height are no longer printed here. This engine designs the footing, not the column:
             // it holds no tie diameter, tie spacing or column height of its own, so a row for them could only ever say
             // NOT DEFINED, and a NOT DEFINED row in a drawing reads as something this app failed to compute rather than
