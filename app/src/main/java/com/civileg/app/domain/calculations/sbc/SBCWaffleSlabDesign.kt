@@ -109,9 +109,17 @@ class SBCWaffleSlabDesign : WaffleSlabDesign {
             // The list handed to the rib design is the one it appends to; adding rib.warnings again printed every
             // rib warning twice on the page.
             warnings = warnings.toList(),
-            codeNotes = listOf(review.referenceLabel) + review.notes + codeNotes + rib.codeNotes + listOf(
+            // rib.codeNotes IS the list handed to the rib design, which appends to it. Concatenating the local list as
+            // well printed every rib note twice on the page - the same mistake the warnings list made, found the same
+            // way, by reading a printed result rather than the code.
+            codeNotes = listOf(review.referenceLabel) + review.notes + rib.codeNotes + listOf(
                 "Topping temperature minimum only: ${review.toppingTemperatureMinimumMm2PerM} mm2/m; maximum spacing ${review.toppingTemperatureMaxSpacingMm} mm.",
-                "The rib demand is the one entered ($headAndColumns): this page performs no panel analysis, so the moment is not derived from the area load. 8.10.2 direct design is not implemented here."
+                "The rib demand is the one entered ($headAndColumns): this page performs no panel analysis, so the moment is not derived from the area load. 8.10.2 direct design is not implemented here.",
+                // Two clauses a reader of a designed rib would assume are covered, said plainly so the page does not
+                // read as a fully detailed joist. Neither is a topping-temperature quantity: 8.8.1.7 is the steel
+                // perpendicular to the ribs, which is a different area in a different direction from the topping
+                // minimum printed above, and the two are easy to confuse.
+                "Not applied on this page, and named rather than left to be assumed: 8.8.1.6 (at least one bottom bar in each joist continuous and anchored to develop fy at the face of supports) and 8.8.1.7 (reinforcement perpendicular to the ribs at least the shrinkage and temperature area of 24.4, considering load concentrations). The topping temperature minimum printed above is not 8.8.1.7: that clause governs steel crossing the ribs, and this page designs none."
             ),
             ribDesign = rib,
             solidHeadSizeMm = input.solidHeadSize, columnWidthMm = input.columnWidth

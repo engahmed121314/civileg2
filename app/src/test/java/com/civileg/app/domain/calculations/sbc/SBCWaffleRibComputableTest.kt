@@ -79,4 +79,24 @@ class SBCWaffleRibComputableTest {
         assertTrue("the missing shear has to be named: $reason", reason.contains("shear"))
         assertFalse("and the ones that are present must not be: $reason", reason.contains("adopted effective depth"))
     }
+
+    @Test
+    fun `a designed rib says 8_8_1_6 and 8_8_1_7 are not applied, and that the topping minimum is not 8_8_1_7`() {
+        val r = engine.design(input())
+        assertTrue("the design has to exist for this note to matter", r.assessed)
+        val notes = r.codeNotes.joinToString(" | ")
+        assertTrue("8.8.1.6 has to be named: $notes", notes.contains("8.8.1.6"))
+        assertTrue("8.8.1.7 has to be named: $notes", notes.contains("8.8.1.7"))
+        assertTrue(
+            "and the note has to say the topping minimum is a different quantity: $notes",
+            notes.contains("The topping temperature minimum printed above is not 8.8.1.7")
+        )
+    }
+
+    @Test
+    fun `no code note is printed twice`() {
+        val notes = engine.design(input()).codeNotes
+        val repeated = notes.groupingBy { it }.eachCount().filterValues { it > 1 }
+        assertTrue("these notes appear more than once: ${repeated.keys}", repeated.isEmpty())
+    }
 }
