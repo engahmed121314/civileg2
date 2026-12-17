@@ -29,7 +29,7 @@ class WallOpeningTest {
         )
     )
 
-    // Hand calculation, ECP 203-2025: h = 3000-900-1200 = 900, b = 200, w = 50 kN/m.
+    // Hand calculation, ECP 203: h = 3000-900-1200 = 900, b = 200, w = 50 kN/m.
     // Supports are the wall piers (1500/1500 mm), c/c = 1000+750+750 = 2500 mm (6-3-1-2).
     // d = 900-25-8-12/2 = 861 (first trial: stirrup 8, bar 12).
     // Le = min(2500, 1000+861, 1.05*1000) = 1050 mm; Le/d = 1.22 <= 1.25 -> deep beam.
@@ -187,7 +187,7 @@ class WallOpeningTest {
         assertFalse(res.isSafe)
     }
 
-    // The ACI/SBC lanes are now sourced implementations (ACI 318M-14 / SBC 304-CR-18,
+    // The ACI/SBC lanes are now sourced implementations (ACI 318M / SBC 304,
     // every row cited to a printed page). The default test geometry is a deep beam for
     // them (clear span 1000 mm <= 4h), so the verdict is NOT_ASSESSED via the
     // strut-and-tie mode - and the gating placeholder warning is gone.
