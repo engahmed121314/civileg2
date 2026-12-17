@@ -70,7 +70,7 @@ object MemberDesignStore {
         val root = JSONObject()
         entries.forEach { (k, e) ->
             root.put(k, JSONObject()
-                .put("code", e.result.code)
+                .put("mark", e.result.mark)
                 .put("widthMm", e.result.widthMm)
                 .put("depthMm", e.result.depthMm)
                 .put("spanM", e.result.spanM)
@@ -90,7 +90,7 @@ object MemberDesignStore {
         val verdict = MemberDesign.Verdict.entries.firstOrNull { it.name == o.getString("verdict") }
             ?: MemberDesign.Verdict.NOT_DESIGNED
         return MemberDesign.BeamResult(
-            code = o.optString("code", ""),
+            mark = o.optString("mark", ""),
             widthMm = o.getDouble("widthMm"),
             depthMm = o.getDouble("depthMm"),
             spanM = o.getDouble("spanM"),

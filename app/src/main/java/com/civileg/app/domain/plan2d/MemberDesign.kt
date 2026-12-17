@@ -16,9 +16,19 @@ object MemberDesign {
     /**
      * One beam's design as the beam page left it. Numbers are the page's own; this object formats nothing and
      * rounds nothing, and the store stamps the time it was written.
+     *
+     * Every field name is deliberately not the engine's own name for the same quantity - `widthMm` not `width`,
+     * `spanM` not `span`, `steelKg` not `steelWeight`, `concreteM3` not `concreteVolume`, `utilization` not
+     * `utilizationRatio`, `mark` not `code`. A member design is a different thing from a beam result: it is what
+     * the plan reads back, in the plan's units, and a field that shared a name with the engine's would be wired
+     * to the wrong value by anyone reading quickly.
      */
     data class BeamResult(
-        val code: String,
+        /**
+         * The member's mark as the plan names it ("B12"). Not a design code: the beam page's own result carries a
+         * DesignCode under the name `code`, and a field called `code` here would be wired to it once and debugged twice.
+         */
+        val mark: String,
         val widthMm: Double,
         val depthMm: Double,
         val spanM: Double,
