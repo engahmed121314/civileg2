@@ -157,8 +157,19 @@ class Plan2DSection(private val engine: CalculatorEngine) {
         /** Bar lines by group: what the drawing shows, one entry per group with the design's own count and diameter. */
         val bars: List<SectionBar> = emptyList(),
         val verdict: Verdict = Verdict.NotDesigned(Gap.NO_MATERIALS),
+        /**
+         * The safety ratio the member's own design reported, or null when it reported none. Read from the result and
+         * never formed here: the plan prints the same ratio from the same design, and two pages forming their own
+         * would print two numbers for one column.
+         */
+        val utilization: Double? = null,
+        /** What the plan flags on this member, from the thresholds it marks there. */
+        val risks: List<PlanElementReport.Risk> = emptyList(),
         val cost: Cost = Cost()
-    )
+    ) {
+        /** The ratio as the drawing prints it, in the plan's one number format, or null when there is none. */
+        val ratioText: String? get() = utilization?.let { PlanDrawing.ratioFmt(it) }
+    }
 
     data class Member(
         val id: String,
@@ -312,6 +323,10 @@ class Plan2DSection(private val engine: CalculatorEngine) {
                 else -> Verdict.NotSafe(failingChecks(lastResult?.safetyChecks.orEmpty()))
             }
             val bars = columnBars(x - halfW, x + halfW, -settings.foundationDepthMm, topOfBuilding, lastResult)
+            // The column's ratio is the max of its axial and both biaxial terms, formed by the one function the plan
+            // also calls. A member with no design carries no ratio rather than a zero.
+            val utilization = if (designed) lastResult?.let { PlanElementReport.columnUtilization(it) } else null
+            val risks = risksOf(utilization, steel, concrete, type.puKn, width, depth, type.fcuMpa)
             members += Member(
                 id = "column:${c.id}",
                 kind = Kind.COLUMN,
@@ -324,6 +339,8 @@ class Plan2DSection(private val engine: CalculatorEngine) {
                     heightMm = topOfBuilding + settings.foundationDepthMm,
                     bars = bars,
                     verdict = verdict,
+                    utilization = utilization,
+                    risks = risks,
                     cost = Cost.of(state.prices, concrete, steel, formwork)
                 )
             )
@@ -364,6 +381,11 @@ class Plan2DSection(private val engine: CalculatorEngine) {
                 continue
             }
             val rows = BoqEstimator.footingRows(r, mark)
+            val footingConcrete = rows.firstOrNull { it.unit == "m3" }?.quantity ?: 0.0
+            val footingSteel = rows.firstOrNull { it.unit == "kg" }?.quantity ?: 0.0
+            val footingFormwork = rows.firstOrNull { it.unit == "m2" }?.quantity ?: 0.0
+            val utilization = r.utilizationRatio
+            val risks = risksOf(utilization, footingSteel, footingConcrete, type.pKn, r.length, r.width, type.fcuMpa)
             val rect = SectionRect(
                 x - r.length / 2.0,
                 -settings.foundationDepthMm - r.thickness,
@@ -382,12 +404,9 @@ class Plan2DSection(private val engine: CalculatorEngine) {
                     thicknessMm = r.thickness,
                     bars = footingBars(rect, r.barDiameter, r.barsX),
                     verdict = if (r.isSafe) Verdict.Safe else Verdict.NotSafe(failingChecks(r.safetyChecks)),
-                    cost = Cost.of(
-                        state.prices,
-                        rows.firstOrNull { it.unit == "m3" }?.quantity ?: 0.0,
-                        rows.firstOrNull { it.unit == "kg" }?.quantity ?: 0.0,
-                        rows.firstOrNull { it.unit == "m2" }?.quantity ?: 0.0
-                    )
+                    utilization = utilization,
+                    risks = risks,
+                    cost = Cost.of(state.prices, footingConcrete, footingSteel, footingFormwork)
                 )
             )
         }
@@ -454,6 +473,10 @@ class Plan2DSection(private val engine: CalculatorEngine) {
                             deadLoad = settings.slabDeadLoadKnm2,
                             liveLoad = settings.slabLiveLoadKnm2,
                             bars = slabBars(slabRect, slab),
+                            utilization = slab.utilizationRatio,
+                            // A slab carries no axial load on this page, so its load share is not formed: a share
+                            // taken from a load nobody entered would flag a number that does not exist.
+                            risks = risksOf(slab.utilizationRatio, slab.steelWeight, slab.concreteVolume, null, null, null, null),
                             verdict = if (slab.isSafe) Verdict.Safe else Verdict.NotSafe(
                                 failingChecks(slab.safetyChecks) +
                                     // Punching is its own flag on the slab result and is not always one of the rows.
@@ -509,6 +532,8 @@ class Plan2DSection(private val engine: CalculatorEngine) {
                             liveLoad = settings.beamLiveLoadKnm,
                             loadIsPerMetre = true,
                             bars = beamBars(beamRect, beam),
+                            utilization = beam.utilizationRatio,
+                            risks = risksOf(beam.utilizationRatio, beam.steelWeight, beam.concreteVolume, null, null, null, null),
                             verdict = if (beam.isSafe) Verdict.Safe else Verdict.NotSafe(
                                 failingChecks(beam.safetyChecks) +
                                     // The serviceability and acceptance answers are not rows of safetyChecks, and a
@@ -571,6 +596,53 @@ class Plan2DSection(private val engine: CalculatorEngine) {
             gaps = emptyList(),
             settings = settings
         )
+    }
+
+    /**
+     * The flags on one member, from the thresholds the plan marks with: the ratio its design reported, the steel it
+     * carries per cubic metre of its own concrete, and the factored load as a share of fcu over the gross section.
+     *
+     * fcu belongs to the member's own type and is not on [Facts], so the share is formed here, where the type is in
+     * scope, rather than widening the card's data with a number it does not print.
+     */
+    private fun risksOf(
+        utilization: Double?,
+        steelKg: Double,
+        concreteM3: Double,
+        puKn: Double?,
+        widthMm: Double?,
+        depthMm: Double?,
+        fcuMpa: Double?
+    ): List<PlanElementReport.Risk> = PlanElementReport.risks(
+        utilization = utilization,
+        steelKgPerM3 = PlanElementReport.steelPerM3(steelKg, concreteM3),
+        loadShareOfFcu = if (puKn != null && widthMm != null && depthMm != null && fcuMpa != null) {
+            PlanElementReport.loadShareOfFcu(puKn, widthMm, depthMm, fcuMpa)
+        } else {
+            null
+        }
+    )
+
+    companion object {
+        /** The room left between a mark and the ratio beside it, in pixels. */
+        private const val LABEL_GAP_PX = 4f
+
+        /**
+         * Whether a member's drawn box holds its mark and its ratio at the zoom it is drawn at.
+         *
+         * Both labels are measured by the caller, so the rule is the same at every density. A label that does not fit
+         * is not drawn: two lines overlapping inside one member read as one word, and a line that runs past its member
+         * reads as its neighbour's. Nothing is withheld from the reader - the card prints the ratio either way, and
+         * the drawing only drops a label the box cannot hold.
+         */
+        fun labelsFit(
+            boxWidthPx: Float,
+            boxHeightPx: Float,
+            markHeightPx: Float,
+            ratioWidthPx: Float,
+            ratioHeightPx: Float
+        ): Boolean = boxWidthPx >= ratioWidthPx + LABEL_GAP_PX &&
+            boxHeightPx >= markHeightPx + ratioHeightPx + LABEL_GAP_PX
     }
 
     /** The storeys the section is cut through: the plan's own, or one standard storey when the plan has none. */

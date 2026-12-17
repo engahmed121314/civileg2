@@ -1,5 +1,7 @@
 package com.civileg.app.domain.plan2d
 
+import com.civileg.app.domain.calculations.utils.CalculatorEngine
+
 /**
  * The flags the plan puts on an element: a check that is close to its limit, steel that is heavy for the
  * concrete it sits in, or a load that is large for the section carrying it.
@@ -21,6 +23,22 @@ object PlanElementReport {
 
     /** A factored load above this share of fcu on the gross section is marked: the section is working hard. */
     const val LOAD_ALERT_SHARE_OF_FCU: Double = 0.30
+
+    /**
+     * The highest of the ratios a column design reported: axial against axial capacity, and each moment against its
+     * capacity. Null when none of them could be formed - a ratio that was never formed is not zero.
+     *
+     * A column result carries no ratio of its own, so every page that draws a column would have to form one. It lives
+     * here so they form the same one: a page with its own copy prints the axial term alone on one sheet and the max of
+     * three on the other, and the same column then shows two numbers.
+     */
+    fun columnUtilization(r: CalculatorEngine.ColumnResult): Double? {
+        val ratios = ArrayList<Double>(3)
+        if (r.axialCapacity > 0.0) ratios += r.appliedAxial / r.axialCapacity
+        if (r.mxCapacity > 0.0) ratios += r.mx / r.mxCapacity
+        if (r.myCapacity > 0.0) ratios += r.my / r.myCapacity
+        return ratios.maxOrNull()
+    }
 
     /** Steel per cubic metre, or null when there is no concrete to divide by. */
     fun steelPerM3(steelKg: Double, concreteM3: Double): Double? =

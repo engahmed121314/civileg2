@@ -45,6 +45,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
@@ -53,6 +54,7 @@ import com.civileg.app.R
 import com.civileg.app.domain.calculations.beam.BeamNoteArabic
 import com.civileg.app.utils.LocaleHelper
 import com.civileg.app.domain.plan2d.Plan2DSection
+import com.civileg.app.domain.plan2d.PlanElementReport
 import com.civileg.app.domain.plan2d.SectionSettings
 import java.util.Locale
 import kotlin.math.max
@@ -230,6 +232,8 @@ private fun SectionCanvas(
     // the muted label colour it vanished into the fill, and a card that says which member is selected while hiding
     // its name is worse than no highlight.
     val selectedMarkColor = MaterialTheme.colorScheme.onPrimaryContainer
+    // The colour the plan flags with, so a flagged member reads the same on both pages.
+    val riskColor = MaterialTheme.colorScheme.error
 
     // The box takes the section's own proportions: a facade one storey tall is wide and low, and drawn inside a tall
     // fixed box it sits as a small band in the middle of empty space. The floor keeps a drawing of a tall building
@@ -328,6 +332,17 @@ private fun SectionCanvas(
                     size = size,
                     style = Stroke(width = if (isSelected) 2.5f else 1.2f)
                 )
+                if (member.facts.risks.isNotEmpty()) {
+                    // The plan's flag, drawn the way the plan draws it: the member's own box outlined, two pixels
+                    // outside it, in the error colour. An outline is the member's size and scales with it; a dot does
+                    // not, and two dots a few pixels apart read as one mark.
+                    drawRect(
+                        color = riskColor,
+                        topLeft = Offset(topLeft.x - 2f, topLeft.y - 2f),
+                        size = androidx.compose.ui.geometry.Size(size.width + 4f, size.height + 4f),
+                        style = Stroke(width = 2f)
+                    )
+                }
             }
 
             for (member in drawing.members) {
@@ -359,6 +374,39 @@ private fun SectionCanvas(
                     topLeft = Offset(at.x + 2f, at.y + dy),
                     style = if (member.id == selectedMemberId) labelStyle.copy(color = selectedMarkColor) else labelStyle
                 )
+                // The ratio the card prints for this member, beside its mark: above it for a column, a beam and a
+                // slab, and below it inside the footing's top edge. Both labels are measured rather than nudged by a
+                // constant, and the ratio is drawn only when the member's own box holds the two of them.
+                member.facts.ratioText?.let { ratio ->
+                    val markHeight = measurer.measure(AnnotatedString(member.mark), labelStyle).size.height.toFloat()
+                    val ratioSize = measurer.measure(AnnotatedString(ratio), labelStyle).size
+                    val fits = Plan2DSection.labelsFit(
+                        boxWidthPx = (member.rect.widthMm * scale).toFloat(),
+                        boxHeightPx = (member.rect.heightMm * scale).toFloat(),
+                        markHeightPx = markHeight,
+                        ratioWidthPx = ratioSize.width.toFloat(),
+                        ratioHeightPx = ratioSize.height.toFloat()
+                    )
+                    if (fits) {
+                        val top = if (member.kind == Plan2DSection.Kind.FOOTING) {
+                            at.y + dy + markHeight
+                        } else {
+                            at.y + dy - ratioSize.height
+                        }
+                        drawText(
+                            textMeasurer = measurer,
+                            text = ratio,
+                            topLeft = Offset(at.x + 2f, top),
+                            style = labelStyle.copy(
+                                color = if (member.facts.risks.contains(PlanElementReport.Risk.LOW_SAFETY)) {
+                                    riskColor
+                                } else {
+                                    labelColor
+                                }
+                            )
+                        )
+                    }
+                }
             }
         }
         }
@@ -384,6 +432,13 @@ private fun distanceToSegment(
 }
 
 private fun hypot(a: Double, b: Double): Double = kotlin.math.sqrt(a * a + b * b)
+
+/** A flag's name in the reader's language, the same words the plan's table prints. */
+private fun riskLabel(risk: PlanElementReport.Risk): Int = when (risk) {
+    PlanElementReport.Risk.LOW_SAFETY -> R.string.plan_risk_low_safety
+    PlanElementReport.Risk.HIGH_STEEL -> R.string.plan_risk_high_steel
+    PlanElementReport.Risk.HIGH_LOAD -> R.string.plan_risk_high_load
+}
 
 /** One member's card: what it is, how big, what bars it carries, whether its design passed, and what it costs. */
 @Composable
@@ -454,6 +509,21 @@ private fun MemberCard(member: Plan2DSection.Member) {
 
             HorizontalDivider()
             Text(stringResource(R.string.plan2d_section_safety), style = MaterialTheme.typography.titleSmall)
+            // The number behind the verdict, in the format the plan prints it in. A member with no ratio has none to
+            // print, and says nothing rather than printing a zero the design never reported.
+            facts.ratioText?.let {
+                Text(stringResource(R.string.plan_member_ratio, it), style = MaterialTheme.typography.bodyMedium)
+            }
+            if (facts.risks.isNotEmpty()) {
+                // The sentence the plan uses for its outline, so a flagged member here says what the frame around it
+                // means instead of leaving the reader to guess at a colour.
+                val riskNames = facts.risks.map { stringResource(riskLabel(it)) }
+                Text(
+                    stringResource(R.string.plan2d_risk_note, riskNames.joinToString(" \u00B7 ")),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
             when (val verdict = facts.verdict) {
                 is Plan2DSection.Verdict.Safe ->
                     Text(stringResource(R.string.plan2d_section_safe), style = MaterialTheme.typography.bodyMedium)

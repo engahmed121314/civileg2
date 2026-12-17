@@ -169,8 +169,8 @@ class PlanQuantities(private val engine: CalculatorEngine) {
                         if (refusal == null && !r.confirmedSafe && r.slendernessNotAssessedInputs.isNotBlank()) {
                             refusal = r.slendernessNotAssessedInputs
                         }
-                        val candidate = columnUtilization(r) ?: -1.0
-                        val current = governingStorey?.let { columnUtilization(it) } ?: -1.0
+                        val candidate = PlanElementReport.columnUtilization(r) ?: -1.0
+                        val current = governingStorey?.let { PlanElementReport.columnUtilization(it) } ?: -1.0
                         if (governingStorey == null || candidate > current) governingStorey = r
                         // The bars run the physical height of the storey; the design used the clear height.
                         val entries = runCatching {
@@ -196,7 +196,7 @@ class PlanQuantities(private val engine: CalculatorEngine) {
                         designLoadKn = governing?.factoredKn ?: t.puKn,
                         governingMark = governing?.mark,
                         refusal = refusal,
-                        utilization = governingStorey?.let { columnUtilization(it) },
+                        utilization = governingStorey?.let { PlanElementReport.columnUtilization(it) },
                         widthMm = governingStorey?.width,
                         depthMm = governingStorey?.depth,
                         reinforcement = governingStorey?.let { columnReinforcement(it) }.orEmpty(),
@@ -272,18 +272,6 @@ class PlanQuantities(private val engine: CalculatorEngine) {
                 .toMap(),
             footingSizes = ftgCache.mapNotNull { (k, v) -> v.getOrNull()?.let { k to (it.length to it.width) } }.toMap()
         )
-    }
-
-    /**
-     * The highest of the ratios the column design reported: axial against axial capacity, and each moment
-     * against its capacity. Null when none of them could be formed - a ratio that was never formed is not zero.
-     */
-    private fun columnUtilization(r: CalculatorEngine.ColumnResult): Double? {
-        val ratios = ArrayList<Double>(3)
-        if (r.axialCapacity > 0.0) ratios += r.appliedAxial / r.axialCapacity
-        if (r.mxCapacity > 0.0) ratios += r.mx / r.mxCapacity
-        if (r.myCapacity > 0.0) ratios += r.my / r.myCapacity
-        return ratios.maxOrNull()
     }
 
     private fun columnReinforcement(r: CalculatorEngine.ColumnResult): String {
