@@ -77,7 +77,7 @@ class EcpColumnInteractionTest {
     }
 
     @Test
-    fun `the H1-1b branch uses the chapter-F moment when the axial ratio is below 0.20`() {
+    fun `the H1-1b branch uses the chapter-F moment when the axial ratio is below one fifth`() {
         val mp = st52.strength(14.0).fyMpa * hea300.Zx / 1e6
         val chapterF = engine.localBucklingMn(hea300, st52)
         assertTrue(
