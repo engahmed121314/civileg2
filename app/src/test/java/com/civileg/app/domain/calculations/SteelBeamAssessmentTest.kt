@@ -7,10 +7,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Local-buckling assessment of steel beams. The flexural capacity carries the flange and web
- * reductions (F3-1/F3-2 interpolation for a noncompact flange, F5 with Rpg for a slender web;
- * adopted basis AISC 360-16, printed pp.16.1-49 and 16.1-55), so a noncompact or slender
- * section is fully assessed and no warning is raised for it.
+ * Local-buckling assessment of steel beams. The classification limits are ECP 205 Table 2.12a and
+ * Table 2.12c; the flexural capacity carries the flange and web reductions (F3-1/F3-2
+ * interpolation for a noncompact flange, F5 with Rpg for a slender web, still the engine's adopted
+ * AISC forms), so a noncompact or slender section is fully assessed and no warning is raised for it.
  */
 class SteelBeamAssessmentTest {
 
@@ -22,22 +22,38 @@ class SteelBeamAssessmentTest {
 
     @Test
     fun noncompactFlangeBeamIsFullyAssessed() {
-        // b=400, tf=8 → λf ≈ 24.6, between λpf = 10.97 and λrf = 28.87
-        // (Table B4.1b case 10, printed 16.1-18): NONCOMPACT, designed by the
-        // F3-1 interpolation implemented in C-65..C-68 — no NOT ASSESSED flag.
+        // b=200, tf=8 → λf = (200 - 7) / 16 = 12.0625, between λpf = 10.9089 and λrf = 21.1640
+        // (ECP 205 Table 2.12c, rolled, compression and bending with the tip in compression):
+        // NONCOMPACT, designed by the F3-1 interpolation implemented in C-65..C-68, no NOT ASSESSED flag.
+        // The print's λrf is 21.1640 where the AISC limit this test used before was 29.5804, so the old
+        // b = 400 section (λf = 24.5625) is slender under the print; the case is re-formed with b = 200.
+        val r = SteelDesignEngine().designBeam(
+            Mu = 10.0, Vu = 10.0, w_LL = 1.0, span = 4000.0,
+            section = section(b = 200.0, tf = 8.0)
+        )
+        // The classification is what proves the assessment ran: "no NOT ASSESSED warning" is true of an engine that
+        // returned no warnings at all. lambda_f = (200 - 7) / (2 x 8) = 12.0625. St 37 at a governing thickness of
+        // 8 mm is in the t <= 40 mm band of ECP 205 Table 1.1, 2.40 t/cm2, so lambda_pf = 16.9 / sqrt(2.40) = 10.9089
+        // and lambda_rf = 50 sqrt(0.43) / sqrt(2.40) = 21.1640: 12.0625 sits between them.
+        // The web, (300 - 16) / 7 = 40.57, is below lambda_pw = 81.9782, so the section is Noncompact and the
+        // reported utilization is lambda_f / lambda_pf = 1.1058.
+        assertEquals("Noncompact (غير مدمج)", r.localBucklingCheck!!.classification)
+        assertEquals(1.1058, r.localBucklingCheck!!.utilizationRatio, 1e-4)
+        assertTrue(r.warnings.none { it.startsWith("NOT ASSESSED") })
+    }
+
+    @Test
+    fun slenderFlangeIsNamedSlenderAndRefused() {
+        // b=400, tf=8 → lambda_f = 24.5625 > lambda_rf = 21.1640, slender under ECP 205 Table 2.12c.
+        // The AISC limit of 29.5804 called the same section noncompact, which is the difference the table makes.
+        // The class is reported and the capacity is not: 5.1.3.3 is not implemented.
         val r = SteelDesignEngine().designBeam(
             Mu = 10.0, Vu = 10.0, w_LL = 1.0, span = 4000.0,
             section = section(b = 400.0, tf = 8.0)
         )
-        // The classification is what proves the assessment ran: "no NOT ASSESSED warning" is true of an engine that
-        // returned no warnings at all. lambda_f = (400 - 7) / (2 x 8) = 24.5625. St 37 at a governing thickness of
-        // 8 mm is in the t <= 40 mm band of ECP 205 Table 1.1, 2.40 t/cm2 x 98.0665 = 235.36 MPa, so
-        // lambda_pf = 0.38 x sqrt(205939 / 235.36) = 11.2405 and lambda_rf = 29.5804: 24.5625 sits between them.
-        // The web, (300 - 16) / 7 = 40.57, is below lambda_pw = 111.22, so the section is Noncompact and the
-        // reported utilization is lambda_f / lambda_pf = 2.1852.
-        assertEquals("Noncompact (غير مدمج)", r.localBucklingCheck!!.classification)
-        assertEquals(2.1852, r.localBucklingCheck!!.utilizationRatio, 1e-4)
-        assertTrue(r.warnings.none { it.startsWith("NOT ASSESSED") })
+        assertEquals("Slender (نحيف)", r.localBucklingCheck!!.classification)
+        assertEquals("Not assessed (لم يُفحص)", r.momentCheck.classification)
+        assertTrue(r.warningsEn.any { it.contains("5.1.3.3") })
     }
 
     @Test
@@ -46,10 +62,10 @@ class SteelBeamAssessmentTest {
             Mu = 10.0, Vu = 10.0, w_LL = 1.0, span = 4000.0,
             section = section(b = 150.0, tf = 12.0)
         )
-        // lambda_f = (150 - 7) / (2 x 12) = 5.9583, below lambda_pf = 11.2405, and the same compact web, so the
-        // section is Compact and the utilization is the flange ratio 5.9583 / 11.2405 = 0.5301.
+        // lambda_f = (150 - 7) / (2 x 12) = 5.9583, below lambda_pf = 10.9089, and the same compact web, so the
+        // section is Compact and the utilization is the flange ratio 5.9583 / 10.9089 = 0.5462.
         assertEquals("Compact (مدمج)", r.localBucklingCheck!!.classification)
-        assertEquals(0.5301, r.localBucklingCheck!!.utilizationRatio, 1e-4)
+        assertEquals(0.5462, r.localBucklingCheck!!.utilizationRatio, 1e-4)
         assertTrue(r.warnings.none { it.startsWith("Not covered by this calculation") })
     }
 }
