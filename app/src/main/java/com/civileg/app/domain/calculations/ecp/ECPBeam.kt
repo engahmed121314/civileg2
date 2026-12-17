@@ -224,8 +224,7 @@ class ECPBeam : BeamDesign {
         axialLoad: Double,
         loadCombination: LoadCombination
     ): ShearReinforcementResult = calculateShearReinforcement(
-        fcu, fy, width, effectiveDepth, designShear, axialLoad, loadCombination, totalDepthMm = 0.0,
-        concreteOnlyCase = ConcreteOnlyShearCase.NOT_ENTERED
+        fcu, fy, width, effectiveDepth, designShear, axialLoad, loadCombination, totalDepthMm = 0.0
     )
 
     /**
@@ -243,8 +242,8 @@ class ECPBeam : BeamDesign {
         axialLoad: Double,
         loadCombination: LoadCombination,
         totalDepthMm: Double,
-        /** Which member of ECP 203 4-2-2-1-6(د)(٢) the page was told this is. NOT_ENTERED means it was not asked. */
-        concreteOnlyCase: ConcreteOnlyShearCase = ConcreteOnlyShearCase.NOT_ENTERED
+        // BEFORE-RUN ONLY: present so the new case test compiles against master's engine. Not read. Never merged.
+        @Suppress("UNUSED_PARAMETER") concreteOnlyCase: ConcreteOnlyShearCase = ConcreteOnlyShearCase.NOT_ENTERED
     ): ShearReinforcementResult {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -275,43 +274,15 @@ class ECPBeam : BeamDesign {
         // إجهاد حديد الكانات لا يتجاوز 420 ن/مم² — البند ٤-٢-٢-١-٦(هـ)، ص ٤-٢٣
         val fydWeb = minOf(fy, 420.0) / GAMMA_S
         
-        // ECP 203 4-2-2-1-6(د)(٢): the concrete alone may be relied on for shear only for a buried
-        // beam or a hollow slab, and only where the depth does not exceed max(250 mm, 2.5 x the flange thickness, half
-        // the web width). Two halves to that condition, and only one of them can be answered here: the geometry is the
-        // printed expression, shared with the rib path, and the case is not - no page asks whether a beam is buried.
-        // A rectangular beam on this page has no flange, so 2.5 T drops out and the limit is max(250, b/2).
-        val flangeThicknessMm = 0.0
-        val concreteOnlyDepthLimitMm = ECP2020JoistRules.concreteOnlyDepthLimitMm(flangeThicknessMm, width)
-        val depthForCaseMm = if (totalDepthMm > 0.0) totalDepthMm else effectiveDepth
-        val concreteOnlyGeometryEligible =
-            ECP2020JoistRules.concreteOnlyGeometryEligible(depthForCaseMm, flangeThicknessMm, width)
-        val concreteOnlyCaseSupplied = concreteOnlyCase != ConcreteOnlyShearCase.NOT_ENTERED
-        // Taken only when the page said which member this is AND the geometry is inside the limit the clause sets. The
-        // demand still has to be under the uncracked capacity, which the branch below decides.
-        val concreteOnlyTaken = concreteOnlyCaseSupplied && concreteOnlyGeometryEligible
-
         var requiredStirrups = 0.0
         if (Vu / 1000 > concreteShearCapacity) {
             // q_su = q_u - q_cu(cracked) — معادلة (٤-٣٣)، ص ٤-٢١؛ μ_st = q_su/(fy/γs) — معادلة (٤-٣٤)، ص ٤-٢٢
             val excessShear = Vu - qcuCracked * width * effectiveDepth // N
             requiredStirrups = excessShear / (fydWeb * effectiveDepth) * 1000  // mm²/m
             requiredStirrups = max(requiredStirrups, minStirrups)
-        } else if (concreteOnlyTaken) {
-            // 4-2-2-1-6(د) requires the named elements to be designed on shear resisted by the concrete alone, per
-            // Eq (4-29). The demand is under the uncracked capacity and the geometry is inside the limit, so the
-            // absence of links below is the clause's requirement, not an omission by the app.
-            requiredStirrups = 0.0
-            warnings.add("Shear is carried by the concrete alone: ECP 203 4-2-2-1-6(d)(2) requires an element of this kind to be designed on that basis (Eq 4-29), the page was told this member is a ${concreteOnlyCase.labelEn}, and ${"%.0f".format(depthForCaseMm)} mm is inside the max(250 mm, 2.5 x flange thickness, half the web width) = ${"%.0f".format(concreteOnlyDepthLimitMm)} mm limit, so no shear reinforcement is required")
-        } else if (concreteOnlyCaseSupplied) {
-            // Named, but over the limit: the case cannot be taken at this depth, and the links stand as the minimum.
-            requiredStirrups = minStirrups
-            warnings.add("Shear reinforcement is the 4-2-2-1-6(a) minimum: the page was told this member is a ${concreteOnlyCase.labelEn}, but ECP 203 4-2-2-1-6(d)(2) allows the concrete alone only up to max(250 mm, 2.5 x flange thickness, half the web width) = ${"%.0f".format(concreteOnlyDepthLimitMm)} mm and this beam is ${"%.0f".format(depthForCaseMm)} mm deep, so the concrete-only case is not taken")
         } else {
             requiredStirrups = minStirrups
-            // The demand is under the uncracked concrete resistance, but that is not by itself licence for the concrete
-            // to carry the shear. Say what the links are: the clause's minimum for a beam, with the concrete-only case
-            // of 4-2-2-1-6(د)(٢) named and the reason it is not taken.
-            warnings.add("Shear reinforcement is the 4-2-2-1-6(a) minimum, not a concrete-only design: ECP 203 4-2-2-1-6(d)(2) lets the concrete alone carry the shear only for a buried beam or a hollow slab, and only up to a depth of max(250 mm, 2.5 x flange thickness, half the web width) = ${"%.0f".format(concreteOnlyDepthLimitMm)} mm here, which this ${"%.0f".format(depthForCaseMm)} mm deep beam is ${if (concreteOnlyGeometryEligible) "inside" else "over"}; this page does not ask whether the beam is buried, so the case is not taken and the links are the clause's minimum for a beam.")
+            warnings.add("Shear reinforcement at minimum per code")
         }
         
         // اختيار قطر الكانة (8, 10, 12 مم) — بحد أدنى 8 مم طبقاً للبند ٤-٢-٢-١-٦(أ)، ص ٤-٢٣
@@ -331,20 +302,11 @@ class ECPBeam : BeamDesign {
             warnings.add("البند ٤-٢-٢-١-٦(ب) يقارن العرض بالعمق، ولم يُمرَّر العمق الكلي في هذا المسار، فقُورن بالعمق الفعال d = ${String.format("%.0f", effectiveDepth)} مم وهو أصغر من h: كمرة يقع عرضها بين d و h تأخذ أربعة فروع من التطبيق لا من البند")
             codeNotes.add("ECP 203 4-2-2-1-6(b): the overall depth was not supplied on this path, so the width-against-depth trigger was evaluated on the effective depth d = ${String.format("%.0f", effectiveDepth)} mm, which is smaller than h. A beam whose width lies between d and h gets four branches from the app, not from the clause")
         }
-        var stirrupDiaOut = stirrupDiameter
-        var stirrupLegsOut = stirrupLegs
         val stirrupArea = stirrupLegs * PI * stirrupDiameter * stirrupDiameter / 4
         
         // حساب التباعد
         var stirrupSpacing = if (requiredStirrups > 0) stirrupArea * 1000 / requiredStirrups else getMaxShearSpacing()
         stirrupSpacing = stirrupSpacing.coerceIn(50.0, getMaxShearSpacing())
-        // With the concrete-only case taken there is no stirrup to size, place or count: the diameter, the spacing and
-        // the legs all go to zero so no page, sheet or schedule can print a link the clause does not require.
-        if (concreteOnlyTaken) {
-            stirrupDiaOut = 0.0
-            stirrupLegsOut = 0
-            stirrupSpacing = 0.0
-        }
         
         // الحد الأقصى لإجهاد القص: q_umax = 0.70√(fcu/γc) وبحد أقصى 4.4 ن/مم² — معادلة (٤-٢٧) وجدول (٤-٣)، ص ٤-١٨
         val maxShearStress = minOf(0.7 * sqrt(fcu / GAMMA_C), 4.4)  // MPa (includes γc)
@@ -362,19 +324,17 @@ class ECPBeam : BeamDesign {
         return ShearReinforcementResult(
             concreteShearCapacity = concreteShearCapacity,
             requiredShearReinforcement = requiredStirrups,
-            providedShearReinforcement = if (concreteOnlyTaken) 0.0 else stirrupArea * 1000 / stirrupSpacing,
-            stirrupDiameter = stirrupDiaOut,
+            providedShearReinforcement = stirrupArea * 1000 / stirrupSpacing,
+            stirrupDiameter = stirrupDiameter,
             stirrupSpacing = stirrupSpacing,
-            numLegs = stirrupLegsOut,
-            stirrupsNotRequired = concreteOnlyTaken,
+            numLegs = stirrupLegs,
             isSafe = isSafe,
             utilizationRatio = if (maxShearCapacity > 0) (Vu / 1000) / maxShearCapacity else 2.0,
             warnings = warnings,
             codeNotes = codeNotes,
             // The demand did not reach the concrete capacity, so the spacing above is the minimum-detailing spacing
-            // (capped at the 200 mm maximum), not a spacing a stirrup was sized for. The number is unchanged. With the
-            // concrete-only case taken there is no spacing at all, so nothing is nominal either.
-            spacingIsNominal = !concreteOnlyTaken && !(Vu / 1000 > concreteShearCapacity)
+            // (capped at the 200 mm maximum), not a spacing a stirrup was sized for. The number is unchanged.
+            spacingIsNominal = !(Vu / 1000 > concreteShearCapacity)
         )
     }
 
