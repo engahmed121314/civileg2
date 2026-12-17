@@ -3235,11 +3235,13 @@
     <string name="plan2d_chip_footing">%1$s P=%2$s</string>
     <string name="plan2d_f_b">b مم</string>
     <string name="plan2d_f_h">h مم</string>
-    <string name="plan2d_f_pu">Pu كيلونيوتن</string>
-    <string name="plan2d_f_service">حمل الخدمة كيلونيوتن</string>
-    <string name="plan2d_f_soil">تحمل التربة كيلو باسكال</string>
+    <string name="plan2d_f_pu">Pu kN</string>
+    <string name="plan2d_f_service">حمل الخدمة kN</string>
+    <string name="plan2d_f_soil">تحمل التربة kPa</string>
     <string name="plan2d_f_fcu">fcu</string>
     <string name="plan2d_f_fy">fy</string>
+    <string name="plan2d_footings_under_columns">ضع قاعدة تحت كل عمود</string>
+    <string name="plan2d_footings_placed">وُضعت %1$d قاعدة</string>
     <string name="plan2d_not_confirmed">(لم يتم تأكيد فحص التصميم)</string>
     <string name="plan2d_row_element">%1$s %2$s: خرسانة %3$.3f م3، شدات %4$.2f م2، حديد %5$.1f كجم%6$s</string>
     <string name="plan2d_row_dia">قطر %1$d مم: %2$d سيخ، %3$.1f م، %4$.1f كجم</string>

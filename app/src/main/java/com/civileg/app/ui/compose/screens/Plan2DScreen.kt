@@ -202,6 +202,23 @@ fun Plan2DScreen(
                 }
             }
 
+            if (state.footingTypes.isNotEmpty()) {
+                // The columns are on the plan and a footing type is in the list; until this press every column
+                // still reads "no footing" in the legend below. One press places one under each of them.
+                var placed by remember { mutableStateOf<Int?>(null) }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { placed = viewModel.placeFootingsUnderColumns() }) {
+                        Text(stringResource(R.string.plan2d_footings_under_columns))
+                    }
+                    placed?.let {
+                        Text(
+                            stringResource(R.string.plan2d_footings_placed, it),
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                    }
+                }
+            }
+
             RoomEditor(
                 rooms = state.rooms,
                 roomType = selectedRoomType,
@@ -539,9 +556,15 @@ private fun TypeEditor(
             num(d, stringResource(R.string.plan2d_f_h), Modifier.weight(1f)) { d = it }
             num(pu, stringResource(R.string.plan2d_f_pu), Modifier.weight(1f)) { pu = it }
         }
+        // Two to a row, not four. Four fields in one row left each label a quarter of the width, and the two
+        // long ones - the service load and the soil - were clipped inside their own outlined fields, so a field
+        // read as a number with no name and the two labels ran into each other. The units are the Latin symbols
+        // the page already prints (kN, kPa), which also keeps each label inside its field on the Arabic device.
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             num(ps, stringResource(R.string.plan2d_f_service), Modifier.weight(1f)) { ps = it }
             num(soil, stringResource(R.string.plan2d_f_soil), Modifier.weight(1f)) { soil = it }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             num(fcu, stringResource(R.string.plan2d_f_fcu), Modifier.weight(1f)) { fcu = it }
             num(fy, stringResource(R.string.plan2d_f_fy), Modifier.weight(1f)) { fy = it }
         }

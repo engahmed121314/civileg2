@@ -194,6 +194,25 @@ data class PlanState(
         return "$prefix$n"
     }
 
+    /**
+     * Places one footing of [typeId] under every column that has none.
+     *
+     * A footing type in the list did nothing until every node was tapped again, so the legend went on saying the
+     * columns had no footing while a footing sat on the page. One press puts one under each column that lacks one;
+     * the caller counts the difference and says how many it placed.
+     */
+    fun withFootingsUnderColumns(typeId: String): PlanState {
+        if (footingType(typeId) == null) return this
+        var s = this
+        for (c in elements.filter { it.kind == PlanElementKind.COLUMN }) {
+            val has = s.elements.any {
+                it.kind == PlanElementKind.FOOTING && it.gridI == c.gridI && it.gridJ == c.gridJ
+            }
+            if (!has) s = s.place(PlanElementKind.FOOTING, typeId, c.gridI, c.gridJ)
+        }
+        return s
+    }
+
     /** Places an element on a grid node; one element per kind per node. Returns this when the node is invalid or taken. */
     fun place(kind: PlanElementKind, typeId: String, i: Int, j: Int): PlanState {
         if (!grid.contains(i, j)) return this
