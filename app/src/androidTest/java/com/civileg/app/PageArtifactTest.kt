@@ -69,6 +69,7 @@ class PageArtifactTest {
                 "frame" -> frame(k)
                 "plan2d" -> plan2d(k)
                 "plan2d_section" -> plan2dSection(k)
+                "steelnostate" -> steelNoState(k)
                 else -> pageCase(k, page, specFor(page))
             }
         }
@@ -1549,6 +1550,60 @@ class PageArtifactTest {
                     "searched=" + labels.size + " report labels, " + literals.size + " literals, " + tags.size +
                     " tags, plus drawing_export_pdf_desc, in English and Arabic\n"
             )
+        }
+    }
+
+    /**
+     * The steel shop drawing in its three states, because a screenshot of one state proves nothing about the other
+     * two and this page used to draw a design that did not exist in its passing colour.
+     *
+     * The states are: no design has run (neutral grey, with the sentence saying the drawing claims nothing about
+     * strength), a design that has run, and a design that fails. Each one is captured and each one is asserted from
+     * the page's own strings, so a frame cannot be sent as proof of a state the page was not actually in.
+     */
+    private fun steelNoState(k: SampleKit) {
+        k.open("home_steel")
+        val shopTab = k.textIn(Locale.ENGLISH, "steel_shop_drawing")
+        val noDesign = k.textIn(Locale.ENGLISH, "steel_no_design_yet")
+        val unsafeA = k.textIn(Locale.ENGLISH, "steel_safety_analysis_unsafe")
+        val unsafeB = k.textIn(Locale.ENGLISH, "steel_unsafe_need_larger")
+
+        k.step("no design has run") {
+            k.tap(k.L(shopTab))
+            val page = k.dump("01-shop-no-design")
+            k.shot("01-shop-no-design")
+            if (!page.contains(noDesign)) {
+                k.failures += "SHOP: before any design the drawing does not say that no design has run"
+            }
+        }
+
+        k.step("a design has run") {
+            k.tap(k.R_("steel_design_warehouse"))
+            rule.waitForIdle()
+            k.tap(k.L(shopTab))
+            val page = k.dump("02-shop-designed")
+            k.shot("02-shop-designed")
+            if (page.contains(noDesign)) {
+                k.failures += "SHOP: the page still says no design has run after the design tap"
+            }
+        }
+
+        k.step("a design that fails") {
+            // A 60 m span on the page's own default section: the check cannot pass, which is the state this case
+            // exists for. The assertion is on the page's failure wording, not on a colour the dump cannot carry.
+            k.setField(k.textIn(Locale.ENGLISH, "steel_span_m"), "60")
+            k.hideKeyboard()
+            k.tap(k.R_("steel_design_warehouse"))
+            rule.waitForIdle()
+            k.tap(k.L(shopTab))
+            val page = k.dump("03-shop-failing")
+            k.shot("03-shop-failing")
+            if (!page.contains(unsafeA) && !page.contains(unsafeB)) {
+                k.failures += "SHOP: a design that fails does not read as a failure on the drawing"
+            }
+            if (page.contains(noDesign)) {
+                k.failures += "SHOP: a failing design reads as no design at all"
+            }
         }
     }
 

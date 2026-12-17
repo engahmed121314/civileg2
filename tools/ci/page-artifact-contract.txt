@@ -72,6 +72,9 @@ advanced_design  01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-
 # page's case searches the page for every report control the app uses and fails if it finds one, so a control that
 # exists cannot be excused by this line. When the control lands, the line grows.
 # It also does not owe 08-drawing.png: its drawing is a Compose canvas, not the sheet it exports.
+# steelnostate is the steel shop drawing in its three states - no design, designed, failing - so it owes the three
+# frames and their dumps and no sheet: the page draws a preview, it does not export one.
+steelnostate     01-shop-no-design.png 02-shop-designed.png 03-shop-failing.png 01-shop-no-design.txt 02-shop-designed.txt 03-shop-failing.txt
 plan2d           01-page.png 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 # plan2d_section is the facade section cut through the plan. It owes neither 02-report.pdf nor 03-drawing.dxf: it has no
 # report control and no export of its own, and its case proves the report absence (02-report-absent.txt) before the
