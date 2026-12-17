@@ -523,7 +523,7 @@ class SBCShearWall : ShearWallDesign {
         val note = String.format(
             "Wall shear, %s: d = 0.8 lw = %.0f mm, Vn = %.1f kN (cap %.1f kN), phi*Vn(%.2f) = %.1f kN vs Vu = %.1f kN. Entered strength used as f'c, lambda = 1.",
             ref, d, vn, capVn, phiUsed, phiVn, vu) +
-            (if (ordinary) "" else " The wall is taken as one of a group of vertical segments sharing a common lateral force, so the group cap 0.66 Acv governs (18.10.4.4); the per-segment cap 0.83 Acw of the same clause is not applied.") +
+            (if (ordinary) "" else " The wall is taken as one of a group of vertical segments sharing a common lateral force, so the group cap 0.66 Acv governs (18.10.4.4). The same clause caps any one vertical segment at 0.83 Acw; a wall entered as a single segment has Acw = Acv, so that cap is the higher of the two and does not govern here.") +
             (if (ordinary) "" else if (phi == PHI_SHEAR_EARTHQUAKE) String.format(
                 " SBC 304-CR-18 21.2.4.1: Vn = %.1f kN is below the shear at the nominal moment strength, so phi = 0.60, " +
                     "and the steel was sized at 0.60 because the condition held at the 0.75 design. The clause states " +
