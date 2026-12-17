@@ -51,9 +51,10 @@ class AciAdvancedColumnSizingTest {
 
     @Test
     fun `a biaxial demand reaches the sizing`() {
-        // My 200 kN.m with Mx 60: the lever arm chose 1810 mm2, the interaction needs 7854. The engine's own 22.10.3
-        // contour still reports this section at 1.127 and is left as it is, because which of the two biaxial verdict
-        // methods governs is a separate question from how the steel is sized.
+        // My 200 kN.m with Mx 60: the lever arm chose 1810 mm2, the interaction needs 7854. The two biaxial verdict
+        // methods that used to disagree about this section are gone; the sizing contour reports it at 0.910 and is the
+        // only verdict, so this test now only pins that the steel is the interaction's. See
+        // AciColumnOneBiaxialVerdictTest for the verdict itself.
         val advancedResult = advanced(60.0, 200.0)
         val basicResult = basic(60.0, 200.0)
         assertEquals(
