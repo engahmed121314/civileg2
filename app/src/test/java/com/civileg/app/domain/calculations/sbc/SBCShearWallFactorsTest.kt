@@ -11,13 +11,15 @@ import org.junit.Test
  * and steel at fy under phi (Table 21.2.1).
  *
  * Hand calculation (Lw=3000, bw=300, fcu=25, fy=400, axial=2000 kN, moment=0, cover=40), engine layout from
- * sbcFlexure (rho_l >= 0.0025 per 11.6.2 a, two curtains, smallest layout):
- *   f'c = 25 (entered strength), block stress 0.85 f'c = 21.25 MPa; layout T12 @ 300 mm, 11 rows x 2 bars
- *   Ast = 11 x 2 x 113.1 = 2488.1 mm2; Ag = 900000 mm2
- *   Po = (0.85 x 25 x (900000 - 2488.1) + 400 x 2488.1)/1000 = 20067.4 kN  (steel at fy, no gamma factors)
- *   phi Pn,max = 0.65 x 0.80 x Po = 10435.0 kN (22.4.2.1, tied)
- *   Pu = 2000: c = 524.3 mm (strain compatibility, bars inside the block displace 0.85 f'c), eps_t > 0.005 -> phi = 0.90
- *   phi Mn = 3690.6 kN.m (the axial load itself adds to the moment capacity)
+ * sbcFlexure. Vu = 100 kN does not exceed 0.5 phi Vc = 0.5 x 0.75 x 612 = 229.5 kN, so Table 11.6.1's row governs
+ * the distributed minimums instead of the 0.0025 of 11.6.2 a: rho_l = 0.0015 for bars 16 mm or smaller at
+ * fy < 420, i.e. 1350 mm2 on this wall.
+ *   f'c = 25 (entered strength), block stress 0.85 f'c = 21.25 MPa; layout 20 bars of 10 mm at 345 mm
+ *   Ast = 20 x 78.54 = 1570.8 mm2; Ag = 900000 mm2
+ *   Po = (0.85 x 25 x (900000 - 1570.8) + 400 x 1570.8)/1000 = 19719.9 kN  (steel at fy, no gamma factors)
+ *   phi Pn,max = 0.65 x 0.80 x Po = 10254.4 kN (22.4.2.1, tied)
+ *   Pu = 2000: the section solve puts c = 484.0 mm, a = beta1 c = 411.4 mm, eps_t > 0.005 -> phi = 0.90
+ *   phi Mn = 3317.0 kN.m (the axial load itself adds to the moment capacity)
  * Pre-fix (0.67fcu/1.5, fy/1.15, extra 0.85 on both terms) gave a lower phi Pn and used steel at fy/1.15.
  */
 class SBCShearWallFactorsTest {
@@ -40,12 +42,12 @@ class SBCShearWallFactorsTest {
     @Test
     fun axialCapacityUsesWhitneyBlockOnCylinderStrength() {
         val res = SBCShearWall().designWall(input())
-        assertEquals(10435.0, res.axialCapacity, 10435.0 * 0.01)
+        assertEquals(10254.4, res.axialCapacity, 10254.4 * 0.01)
     }
 
     @Test
     fun momentCapacityUsesSteelAtFyNotFyOverGammaS() {
         val res = SBCShearWall().designWall(input())
-        assertEquals(3690.6, res.momentCapacity, 3690.6 * 0.01)
+        assertEquals(3317.0, res.momentCapacity, 3317.0 * 0.01)
     }
 }
