@@ -39,15 +39,17 @@ fun PlanMemberCard(
     designs: Map<String, MemberDesign.Stored>,
     keyOf: (PlanLoadPath.BeamRow) -> String,
     /** The inputs the plan derives for a beam now, so a design made on other inputs can be called out. */
-    fingerprintOf: (PlanLoadPath.BeamRow) -> MemberDesign.Fingerprint? = { null },
+    fingerprintOf: (PlanLoadPath.BeamRow) -> MemberDesign.Fingerprint?,
     onOpenMember: (PlanLoadPath.BeamRow) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    // The rows are built in the domain, where the four states and the "no numbers without a design" rule are
-    // tested; this composable only formats what it is handed.
-    val rows = remember(beams, designs) {
-        PlanMemberRows.build(beams.orEmpty(), designs, keyOf, fingerprintOf)
-    }
+    // The rows are built in the domain, where the four states, the "no numbers without a design" rule and the
+    // stale comparison are tested; this composable only formats what it is handed.
+    //
+    // Rebuilt every recomposition rather than remembered: the inputs can change without the beam list changing -
+    // a code change moves no load and no section - and a remembered row would then keep saying the design is
+    // current. Fifty-one rows of arithmetic is cheaper than a stale verdict.
+    val rows = PlanMemberRows.build(beams.orEmpty(), designs, keyOf, fingerprintOf)
     Card(modifier = modifier.fillMaxWidth()) {
         Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             AppText(
