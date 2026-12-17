@@ -26,6 +26,10 @@ overhang, not text placed entirely off the sheet.
 What this does not see: HATCH. A hatch keeps its boundary in a path-type flag rather than in a block, neither
 app parser draws it, and this checker does not read it - so hatching is uncovered by design, not by accident.
 
+A failing overlap is any two pieces of text printed on top of each other, whatever they say: a note, a
+schedule total row, or two labels. Until this rule existed only the first two failed, so a sheet whose labels
+were laid over one another printed "1 overlapping pairs" and exited 0.
+
 Exit code: 0 when every file is clean, 1 when any overlap is reported, 2 when a file cannot be read.
 2 is a failure, not a pass: a file this checker could not open was never checked, and a caller that
 treats it as clean is reporting a verdict it does not have.
@@ -39,6 +43,11 @@ from pathlib import Path
 
 ADVANCE = 0.62          # SheetText.ADVANCE_PER_HEIGHT: width of a character per unit of text height
 MIN_OVERLAP_PCT = 15.0  # shared area over the smaller box; below this two boxes are touching, not stacked
+# Two text boxes printed on top of each other are a defect whoever the text belongs to. This used to fail only
+# for a note or a schedule total row, so two labels laid over each other were counted, printed, and reported
+# clean - the sheet carried "11 text lines, 1 overlapping pairs" and exited 0. The number is deliberately the
+# same as MIN_OVERLAP_PCT: below it the boxes are touching, above it one is printed over the other.
+STACKED_TEXT_PCT = MIN_OVERLAP_PCT
 PAGE_EDGE_TOL = 1.0     # points a PDF box may hang past its page edge before it is reported
 SCHEDULE_LAYER = re.compile(r"(?i)bbs|schedule|table")
 TOTAL_ROW = re.compile(r"(?i)\btotal\b|grand\s*total|الإجمالي|اجمالي")
@@ -353,6 +362,15 @@ def findings(items):
     return out
 
 
+def stacked_pairs(pairs, notes, totals):
+    """The pairs that are neither a note nor a schedule total: two labels printed on top of each other.
+
+    A label nobody can read is the same defect as a note nobody can read, and until now only the second one
+    failed the check.
+    """
+    return [p for p in pairs if p not in notes and p not in totals]
+
+
 def print_groups(notes, totals, items):
     """Print the two sheet questions, and say so when a question had nothing to answer."""
     for label, group in (("notes", notes), ("schedule total row", totals)):
@@ -379,8 +397,13 @@ def report(path):
         totals = [p for p in pairs if p[1].is_total or p[2].is_total]
         print(f"== {path.name}: {len(items)} text lines, {len(pairs)} overlapping pairs")
         print_groups(notes, totals, items)
-        if len(notes) + len(totals) < len(pairs):
-            print(f"other overlapping text pairs: {len(pairs) - len(notes) - len(totals)}")
+        stacked = stacked_pairs(pairs, notes, totals)
+        for pct, a, b in stacked[:20]:
+            print(f"text stacked on text: {pct:.0f}%  {a.text[:60]!r} on {b.text[:60]!r}")
+            print(f"    {a.where}")
+            print(f"    {b.where}")
+        if len(stacked) > 20:
+            print(f"text stacked on text: {len(stacked) - 20} more pairs")
         # A note laid over the drawing is the other half of the question, and only the DXF can answer
         # it: a PDF carries no geometry a text extractor can see.
         drawn = dxf_drawing_boxes(path)
@@ -406,7 +429,7 @@ def report(path):
                 print(f"notes over the drawing: {pct:.0f}% of the note  {note.text[:70]!r}")
                 print(f"    {note.where}")
                 print(f"    {where}")
-        return notes + [(o[0], o[1], Item("drawn geometry", o[2], o[3])) for o in over], totals
+        return (notes + stacked + [(o[0], o[1], Item("drawn geometry", o[2], o[3])) for o in over], totals)
 
     if suffix == ".pdf":
         items = pdf_lines(path)
@@ -425,13 +448,18 @@ def report(path):
         for e in edges[:20]:
             print(f"crosses the page edge: {e.text[:50]!r}")
             print(f"    {e.where}")
-        if len(notes) + len(totals) < len(pairs):
-            print(f"other overlapping line pairs: {len(pairs) - len(notes) - len(totals)}")
+        stacked = stacked_pairs(pairs, notes, totals)
+        for pct, a, b in stacked[:20]:
+            print(f"text stacked on text: {pct:.0f}%  {a.text[:60]!r} on {b.text[:60]!r}")
+            print(f"    {a.where}")
+            print(f"    {b.where}")
+        if len(stacked) > 20:
+            print(f"text stacked on text: {len(stacked) - 20} more pairs")
         # A word drawn over another word is the same defect as a line drawn over a line, and in a PDF
         # the two runs often land on one baseline, where line boxes alone cannot see it.
         if words and not (notes or totals):
             print("notes: none at line level, but word boxes are stacked: see the pairs above")
-        return notes or words or edges, totals
+        return notes + stacked or words or edges, totals
 
     print(f"{path}: not a .pdf or .dxf")
     return None
@@ -496,6 +524,12 @@ def _self_test():
             ("0_BBS_TABLE", "0_BBS_TABLE", 100, 300, 3.5, "B1 4T16 2.10 m 3.30 kg"),
             ("0_BBS_TABLE", "0_BBS_TABLE", 100, 290, 3.5, "TOTAL 12 bars 24.6 kg"),
         ])
+        # Two short labels on one line: neither is a note and neither is a total row, which is the case that was
+        # counted, printed and reported clean.
+        dxf(td / "labels.dxf", [
+            ("TEXT", "TEXT", 100, 400, 3.5, "B1"),
+            ("TEXT", "TEXT", 100, 400, 3.5, "B2"),
+        ])
         dxf(td / "over.dxf", [
             ("TEXT", "TEXT", 100, 500, 3.5, note),
             ("LINE", "DRAWING", 90, 501, 400, 501),
@@ -527,17 +561,20 @@ def _self_test():
                 over = [n for n in items if n.is_note for b, _ in drawn
                         if min(n.box[2], b[2] + 0.5) - max(n.box[0], b[0] - 0.5) > 0
                         and min(n.box[3], b[3] + 0.5) - max(n.box[1], b[1] - 0.5) > 0]
-                return bool(notes), bool(totals), bool(over)
+                stacked = stacked_pairs(pairs, notes, totals)
+                return bool(notes or stacked), bool(totals), bool(over)
             items = pdf_lines(path)
             pairs = findings(items)
             notes = [p for p in pairs if p[1].is_note or p[2].is_note]
             totals = [p for p in pairs if p[1].is_total or p[2].is_total]
             edges = pdf_page_edges(path)
-            return bool(notes or pdf_word_conflicts(path) or edges), bool(totals), False
+            stacked = stacked_pairs(pairs, notes, totals)
+            return bool(notes or stacked or pdf_word_conflicts(path) or edges), bool(totals), False
 
         cases = {
             "dirty.dxf": (True, True, False),
             "clean.dxf": (False, False, False),
+            "labels.dxf": (True, False, False),
             "over.dxf": (False, False, True),
             "dirty.pdf": (True, False, False),
             "clean.pdf": (False, False, False),
