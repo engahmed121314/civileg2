@@ -351,7 +351,7 @@ class ECPColumn : ColumnDesign {
             recommendation = if (isShort) {
                 "Short column (λ=${"%.1f".format(slendernessRatio)} ≤ ${"%.0f".format(threshold)}) — no moment magnification needed"
             } else {
-                "Long column (λ=${"%.1f".format(slendernessRatio)} > ${"%.0f".format(threshold)}) — moment magnification required per ECP 203-2025 Table 6-7"
+                "Long column (λ=${"%.1f".format(slendernessRatio)} > ${"%.0f".format(threshold)}) — moment magnification required per ECP 203 Table 6-7"
             }
         )
     }
