@@ -168,7 +168,7 @@ class ECPTank : TankDesign {
             ))
         }
         val wallDesignResult = if (isCircular) {
-            designCircularWall(L, B, H, hW, fcu, fy, wallThickness, warnList, codeNotes)
+            designCircularWall(L, B, H, hW, fcu, fy, wallThickness, warnList, codeNotes, safetyChecks)
         } else {
             designRectangularWall(L, B, H, hW, fcu, fy, wallThickness, warnList, codeNotes, safetyChecks)
         }
@@ -237,6 +237,9 @@ class ECPTank : TankDesign {
             sheetRefs += "5 BARS OF 12 mm PER METRE MINIMUM FLOOR: THE TANK DESIGN NOTES, NOT A CODE CLAUSE."
         } else {
             sheetRefs += "HOOP MIN STEEL: ECP 203 CLAUSE 4-3-2-7 ITEM 1, EACH FACE, EACH DIRECTION; THE EQUAL SPLIT BETWEEN THE TWO FACES IS AN APP DECISION."
+            // The percentage is not derivable from the rows without arithmetic, so the line states it and the limits the
+            // bars were chosen under.
+            sheetRefs += "WALL HOOP BARS, TWO LAYERS EACH (INSIDE AND OUTSIDE FACE): ${wallDesignResult.numberOfBars} BARS OF ${wallDesignResult.barDiameter.toInt()} mm AT ${wallDesignResult.spacing.toInt()} mm = ${"%.3f".format(wallDesignResult.astProvided / 2.0 / (1000.0 * wallThickness) * 100)}% PER LAYER, BOTH LAYERS ${"%.3f".format(wallDesignResult.astProvided / (1000.0 * wallThickness) * 100)}% OF b.t (ECP 203 CLAUSE 6-5-2-2: TOTAL NOT LESS THAN ${"%.2f".format(horizontalTotalMin(fy) * 100)}%, DIAMETER NOT LESS THAN ${max(8.0, 0.25 * wallDesignResult.tiesDiameter).toInt()} mm, SPACING NOT MORE THAN ${min(15.0 * wallDesignResult.tiesDiameter, 200.0).toInt()} mm)"
             sheetRefs += "HOOP AND BASE SHEAR: ECP 203 EQ 4-29."
             sheetRefs += if (betaCrTabulated(fy))
                 "HOOP CRACK CONTROL: ECP 203 TABLE 4-15 SERVICE STEEL STRESS LIMIT."
@@ -451,7 +454,8 @@ class ECPTank : TankDesign {
     private fun designCircularWall(
         L: Double, B: Double, H: Double, hW: Double,
         fcu: Double, fy: Double, wallThickness: Double,
-        warnList: MutableList<Warn>, codeNotes: MutableList<String>
+        warnList: MutableList<Warn>, codeNotes: MutableList<String>,
+        safetyChecks: MutableList<TankSafetyCheck>
     ): ReinforcementResult {
         val radius = min(L, B) / 2.0
         val d = wallThickness - tankCover(fcu) - 8.0
@@ -488,18 +492,44 @@ class ECPTank : TankDesign {
         asHoopRequired = max(asHoopRequired, 2.0 * asMinFace)
         asVerticalRequired = max(asVerticalRequired, asMinFace)
 
-        // Two layers (inside and outside face). No clause read states how hoop tension steel is distributed between the
-        // faces, so the required total is split equally: an app decision with no clause behind it. Each layer is chosen alone.
-        val (hoopBarDia, hoopSpacing) = selectBarsSafeECP(asHoopRequired / 2.0)
-        val hoopBarArea = PI * hoopBarDia * hoopBarDia / 4
-        val hoopBarsPerMeter = ceil(1000.0 / hoopSpacing).toInt()
-        val asHoopLayer = (1000.0 / hoopSpacing) * hoopBarArea
-        val asHoopProvided = 2.0 * asHoopLayer
-
         // اختيار الأسياخ العمودية
         val (vertBarDia, vertSpacing) = selectBarsSafeECP(asVerticalRequired)
         val vertBarArea = PI * vertBarDia * vertBarDia / 4
         val vertBarsPerMeter = ceil(1000.0 / vertSpacing).toInt()
+
+        // Two layers (inside and outside face). No clause read states how hoop tension steel is distributed between the
+        // faces, so the required total is split equally: an app decision with no clause behind it. Each layer is chosen alone.
+        // ECP 203 clause 6-5-2-2 governs these bars as the horizontal direction: the diameter is not less than 0.25 x the
+        // vertical bar diameter and not less than 8 mm, and the spacing is not more than 15 x the vertical bar diameter or
+        // 200 mm, whichever is smaller. Both are applied to the chosen bars, and the two layers are checked against the
+        // clause's percentage.
+        val (hoopSelDia, hoopSelSpacing) = selectBarsSafeECP(asHoopRequired / 2.0)
+        val hoopDiaMin = max(8.0, 0.25 * vertBarDia)
+        val hoopBarDia = max(hoopSelDia, hoopDiaMin)
+        val hoopSpacingCap = min(15.0 * vertBarDia, 200.0)
+        val hoopSpacing = min(hoopSelSpacing, hoopSpacingCap)
+        val hoopBarArea = PI * hoopBarDia * hoopBarDia / 4
+        val hoopBarsPerMeter = ceil(1000.0 / hoopSpacing).toInt()
+        val asHoopLayer = (1000.0 / hoopSpacing) * hoopBarArea
+        val asHoopProvided = 2.0 * asHoopLayer
+        val rhoHoopTotal = 2.0 * asHoopLayer / (b * wallThickness)
+        safetyChecks.add(TankSafetyCheck(
+            "Wall Hoop Steel, Two Layers", rhoHoopTotal * 100.0, horizontalTotalMin(fy) * 100.0, "%",
+            rhoHoopTotal >= horizontalTotalMin(fy) - 1e-9,
+            "ECP 203 clause 6-5-2-2: total horizontal steel of the wall not less than 0.25% (fy >= 350) or 0.30% (fy 240) of b·t",
+            direction = CheckDirection.MINIMUM
+        ))
+        safetyChecks.add(TankSafetyCheck(
+            "Wall Hoop Bar Diameter", hoopBarDia, hoopDiaMin, "mm",
+            hoopBarDia >= hoopDiaMin - 1e-9,
+            "ECP 203 clause 6-5-2-2: horizontal bar diameter not less than 0.25 x the vertical bar diameter and not less than 8 mm",
+            direction = CheckDirection.MINIMUM
+        ))
+        safetyChecks.add(TankSafetyCheck(
+            "Wall Hoop Spacing", hoopSpacing, hoopSpacingCap, "mm",
+            hoopSpacing <= hoopSpacingCap + 1e-9,
+            "ECP 203 clause 6-5-2-2: spacing not more than 15 x the vertical bar diameter or 200 mm, whichever is smaller"
+        ))
 
         // إجهاد تشغيل الحديد الحلقي (شد خدمة غير مضروب في معاملات) - التحكم في التشرخ Table 4-15
         val steelStress = maxHoopTension * 1000.0 / asHoopProvided // (kN/m -> N/m) / (mm²/m) = MPa

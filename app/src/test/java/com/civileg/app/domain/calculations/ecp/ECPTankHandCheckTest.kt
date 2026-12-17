@@ -61,6 +61,34 @@ class ECPTankHandCheckTest {
         assertTrue(sp.isSafe)
     }
 
+    @Test fun circularHoopCarriesClause6522() {
+        val c = ECPTank().calculateTank(6000.0, 6000.0, 4000.0, 3500.0, 35.0, 400.0, TankType.CIRCULAR_ELEVATED)
+        val hoop = c.safetyChecks.first { it.name == "Wall Hoop Steel, Two Layers" }
+        assertEquals(0.25, hoop.limit, 1e-9)                 // fy 400 is the fy >= 350 column of clause 6-5-2-2
+        assertEquals(0.4488, hoop.value, 1e-3)               // 2 x 785.4 / (1000 x 350)
+        assertTrue(hoop.isSafe)
+        val dia = c.safetyChecks.first { it.name == "Wall Hoop Bar Diameter" }
+        assertEquals(8.0, dia.limit, 1e-9)                   // 0.25 x the 10 mm vertical bar sits below the 8 mm floor
+        assertEquals(10.0, dia.value, 1e-9)
+        assertTrue(dia.isSafe)
+        val sp = c.safetyChecks.first { it.name == "Wall Hoop Spacing" }
+        assertEquals(150.0, sp.limit, 1e-9)                  // 15 x the 10 mm vertical bar, below the 200 mm ceiling
+        assertEquals(100.0, sp.value, 1e-9)
+        assertTrue(sp.isSafe)
+    }
+
+    /**
+     * The hoop line reaches the list the sheet's notes block and the report's design notes print. It used to be written
+     * to the wall result's codeNotes, which TankResult has no field for, so nothing printed it.
+     */
+    @Test fun circularHoopLineIsOnTheClauseLinesTheSheetPrints() {
+        val c = ECPTank().calculateTank(6000.0, 6000.0, 4000.0, 3500.0, 35.0, 400.0, TankType.CIRCULAR_ELEVATED)
+        val line = c.codeRefs.firstOrNull { it.contains("WALL HOOP BARS") }
+            ?: throw AssertionError("no hoop bar line on the sheet: ${c.codeRefs}")
+        assertTrue(line, line.contains("ECP 203 CLAUSE 6-5-2-2"))
+        assertTrue(line, line.contains("BOTH LAYERS 0.449%"))
+    }
+
     @Test fun wallShear() {
         val shear = check(r, "Wall Shear Capacity")
         assertEquals(50.06, shear.value, 0.05)
