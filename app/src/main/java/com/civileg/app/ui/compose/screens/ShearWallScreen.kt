@@ -36,6 +36,7 @@ import com.civileg.app.ui.compose.components.DesignInputField
 import com.civileg.app.ui.compose.components.DesignResultRow
 import com.civileg.app.ui.compose.components.DesignSectionHeader
 import com.civileg.app.ui.compose.components.DesignStatusBanner
+import com.civileg.app.ui.compose.components.common.CalculationStepsCard
 import com.civileg.app.ui.compose.components.UtilizationGauge
 import com.civileg.app.ui.components.drawings.ProfessionalShearWallDrawing
 import com.civileg.app.ui.components.AppButton
@@ -487,6 +488,10 @@ fun ShearWallScreen(
                         }
                     }
                 }
+
+                // The engine's own trace, the same list the PDF prints (ShearWallViewModel passes
+                // res.calculationSteps to the report), so the screen and the paper cannot differ.
+                item { CalculationStepsCard(result.calculationSteps, title = stringResource(R.string.sw_calc_steps_title)) }
 
                 // Quantities
                 item { DesignSectionHeader(stringResource(R.string.sw_quantities_story), Icons.Default.Inventory2) }
