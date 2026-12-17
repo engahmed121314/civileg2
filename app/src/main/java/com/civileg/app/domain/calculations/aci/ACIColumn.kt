@@ -582,8 +582,8 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
             // code body contains one.
             codeNotes.add(
                 if (sbc)
-                    "Axial-moment interaction checked by strain compatibility. The biaxial contour used to choose these bars is not a method in SBC 304-CR-2018: 10.5.1.1 requires interaction between load effects to be considered and 10.5.2.1 sends Pn and Mn to 22.4, which has no provision for two axes. No biaxial verdict is reported from this section." +
-                        " / تم فحص التفاعل بين القوة المحورية والعزم بالتوافق مع الانفعال. الكنتور ثنائي الاتجاه المستخدم لاختيار هذا التسليح ليس طريقة في الكود السعودي 304-2018: البند 10.5.1.1 يشترط اعتبار التفاعل بين تأثيرات الأحمال، والبند 10.5.2.1 يحيل Pn و Mn إلى 22.4 الذي لا يتضمن حكماً لمحورين. لا يُصدر هذا القسم حكماً للعزم ثنائي الاتجاه."
+                    "Axial-moment interaction checked by strain compatibility. The biaxial contour used to choose these bars is not a method in SBC 304-CR: 10.5.1.1 requires interaction between load effects to be considered and 10.5.2.1 sends Pn and Mn to 22.4, which has no provision for two axes. No biaxial verdict is reported from this section." +
+                        " / تم فحص التفاعل بين القوة المحورية والعزم بالتوافق مع الانفعال. الكنتور ثنائي الاتجاه المستخدم لاختيار هذا التسليح ليس طريقة في الكود السعودي 304: البند 10.5.1.1 يشترط اعتبار التفاعل بين تأثيرات الأحمال، والبند 10.5.2.1 يحيل Pn و Mn إلى 22.4 الذي لا يتضمن حكماً لمحورين. لا يُصدر هذا القسم حكماً للعزم ثنائي الاتجاه."
                 else
                     "Axial-moment interaction checked by strain compatibility. The biaxial contour used to choose these bars is not a method in the ACI 318 body: it requires interaction between load effects to be considered and leaves the method to the commentary, which this app does not hold. No biaxial verdict is reported from this section." +
                         " / تم فحص التفاعل بين القوة المحورية والعزم بالتوافق مع الانفعال. الكنتور ثنائي الاتجاه المستخدم لاختيار هذا التسليح ليس طريقة في متن ACI 318: المتن يشترط اعتبار التفاعل بين تأثيرات الأحمال ويترك الطريقة للشرح الذي لا يتوفر لدينا. لا يُصدر هذا القسم حكماً للعزم ثنائي الاتجاه."
@@ -680,7 +680,7 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
 
         // The yield strength used for shear reinforcement is capped at 420 MPa. The limit is printed in both code
         // sources this app carries: SBC 304-CR-18 Table 20.2.2.4a (stirrups, ties and hoops in deformed bars) and
-        // ECP 203-2025 clause 4-2-2-1-6-1 item (هـ). No ACI print is held, so no ACI clause number is cited here;
+        // ECP 203 clause 4-2-2-1-6-1 item (هـ). No ACI print is held, so no ACI clause number is cited here;
         // the cap can only reduce the capacity credited, never increase it.
         val fyt = minOf(fy, 420.0)
         if (fy > 420.0) {

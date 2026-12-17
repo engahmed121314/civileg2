@@ -77,10 +77,10 @@ class SBCStrapFooting : StrapFootingDesign {
             // As,min on gross area, SBC 304-CR-18 Table 8.6.1.1: 0.0020 for fy<420, max(0.0018*420/fy, 0.0014) for fy>=420 (same rule as SBCFooting)
             footingMinSteelRatio = if (inputs.fy < 420.0) 0.0020 else max(0.0018 * 420.0 / inputs.fy, 0.0014),
             beamRnMax = rnBal,  // phi*Mn/(b d^2) of the balanced section (as the field doc says); was built from fcu
-            // SBC 304-CR 2018 25.2.1: clear spacing in a row at least the greatest of 25 mm, the bar diameter and 4/3 of
+            // SBC 304-CR 25.2.1: clear spacing in a row at least the greatest of 25 mm, the bar diameter and 4/3 of
             // the maximum aggregate (BeamBarLayout holds the same rule for this code with the app's 20 mm aggregate).
             clearSpacingMm = { dia -> BeamBarLayout.clearSpacing(BeamBarLayout.Code.SBC_ACI, dia.toInt()) },
-            clearSpacingBasis = "SBC 304-CR 2018 25.2.1, 20 mm nominal maximum aggregate assumed"
+            clearSpacingBasis = "SBC 304-CR 25.2.1, 20 mm nominal maximum aggregate assumed"
         )
 
         val result = StrapFootingDesignEngine.design(codeInputs)
