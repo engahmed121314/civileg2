@@ -2,6 +2,8 @@ package com.civileg.app.utils
 
 import com.civileg.app.domain.calculations.base.TankSheetBarCount
 import com.civileg.app.domain.calculations.base.TankSheetBarNotes
+import com.civileg.app.domain.calculations.base.TankBondLengths
+import com.civileg.app.domain.calculations.base.TankJointDetail
 import com.civileg.app.domain.calculations.column.ColumnBarPlacement
 import com.civileg.app.domain.drawing.SheetPaper
 import com.civileg.app.domain.calculations.utils.BeamSteelTakeoff
@@ -2742,7 +2744,9 @@ object ElementDxfDrawings {
         /** Code lines for the notes block (clause or table the value comes from). */
         codeRefs: List<String> = emptyList(),
         /** English warnings that change how the sheet is read (caller passes exportWarnings). */
-        warnings: List<String> = emptyList()
+        warnings: List<String> = emptyList(),
+        /** Anchorage and lap lengths the engine computed; all zero = not recorded, and the joint draws no lap. */
+        bondLengths: TankBondLengths = TankBondLengths()
     ): DxfDrawable = DxfDrawable { ex ->
         val showBars = view == SheetView.ALL || view == SheetView.REINFORCEMENT
         val showDims = view == SheetView.ALL || view == SheetView.SECTION || view == SheetView.PRESSURE
@@ -2770,7 +2774,13 @@ object ElementDxfDrawings {
             ex.addLine2D(xr, c, xr, totalH - c, "REBAR")
         }
         val nWall = TankSheetBarCount.perMetre(wallCountPerM, barSpacingMm, wallPlaceable)
-        if (wallPlaceable && nWall > 0) shapes += BarShape("1", listOf(0.0 to 0.0, 0.0 to lenW), barDiaMm, barSpacingMm, nWall, cutMm = lenW, basis = listOf("per 1 m run of wall, each wall"))
+        // The cut length carries the lap the engine recorded: a straight-bar cut is a quantity short by one lap per
+        // spliced bar. With no recorded length the cut stays straight and the basis line says the lap is missing.
+        val wallCut = TankJointDetail.cutLengthMm(lenW, bondLengths)
+        if (wallPlaceable && nWall > 0) shapes += BarShape(
+            "1", listOf(0.0 to 0.0, 0.0 to lenW), barDiaMm, barSpacingMm, nWall, cutMm = wallCut,
+            basis = listOf("per 1 m run of wall, each wall", TankJointDetail.cutBasis(bondLengths))
+        )
         if (showBars && wallPlaceable) callout(ex, "1", xl + (xr - xl) * 0.5, totalH * 0.6, xl, totalH * 0.6, r)
         // Horizontal wall bars (run along the wall, so the section cuts them): dots on both faces, wall bottom to top between covers.
         val hDraw = wallHDiaMm != null && wallHSpacingMm != null && wallHDiaMm > 0.0 && wallHSpacingMm > 0.0
@@ -2821,6 +2831,17 @@ object ElementDxfDrawings {
             ex.addLine2D(x0 - r * 0.8, tb, x0 + t + r * 0.8, tb, "DIMENSIONS")
             ex.addLine2D(x1 - t - r * 0.8, tb, x1 + r * 0.8, tb, "DIMENSIONS")
             ex.addText(x0 + t + r * 1.5, tb - r * 1.6, "WATER-STOP AT WALL-BASE JOINT", r * 0.8, "TEXT")
+            // The lap the engine computed, drawn up from the joint on both wall bars. This drawing never derives a lap
+            // of its own: when the result records no length it draws none and the notes say why.
+            val lapLabel = TankJointDetail.lapText(bondLengths)
+            val lapTop = TankJointDetail.lapTopMm(tb, bondLengths)
+            if (showBars && wallPlaceable && lapLabel != null && lapTop != null) {
+                val yLap = minOf(lapTop, totalH - c)
+                val dx = barDiaMm * 0.9
+                ex.addLine2D(xl + dx, tb + c, xl + dx, yLap, "REBAR")
+                ex.addLine2D(xr - dx, tb + c, xr - dx, yLap, "REBAR")
+                ex.addDimensionV(tb, yLap, x0 - dim * 3.6, lapLabel, offset = dim)
+            }
         }
 
         val panelW = maxOf(1800.0, (x1 - x0) * 0.6)
@@ -2832,7 +2853,9 @@ object ElementDxfDrawings {
             "WALL ${fmt(t)} BASE ${fmt(tb)} mm",
             "",
             TankSheetBarNotes.lines(nWall, barDiaMm, barSpacingMm, wallHDiaMm, wallHSpacingMm, c, wallPlaceable) + listOf(
-                "BARS ARE DRAWN STRAIGHT. ANCHORAGE, LAPS AND BENDS BY THE DETAILER. PRELIMINARY."
+                TankJointDetail.lapText(bondLengths)?.let {
+                    "WALL-BASE JOINT: $it DRAWN ON THE WALL BARS. EVERY OTHER BAR IS STRAIGHT, WITH BENDS BY THE DETAILER."
+                } ?: TankJointDetail.NO_LAP_NOTE
             ) + codeRefs + warningLines(warnings),
             topGap = dim * 5.0
         )

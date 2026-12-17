@@ -6,6 +6,7 @@ import com.civileg.app.domain.calculations.warnEn
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.TankDesign
 import com.civileg.app.domain.calculations.base.TankSheetBarLine
+import com.civileg.app.domain.calculations.base.TankBondLengths
 import com.civileg.app.domain.calculations.base.TankSteelBasis
 import com.civileg.app.domain.calculations.base.TankResult
 import com.civileg.app.domain.calculations.base.TankSafetyCheck
@@ -243,6 +244,48 @@ class ECPTank : TankDesign {
                 "HOOP CRACK CONTROL: NO ROW AT fy ${fy.toInt()} IN TABLES 4-14/4-15 - THE HOOP VERDICT RESTS ON THE AREA CHECK."
         }
 
+        // The lengths a bar is cut to (ECP 203-2025 clause 4-2-5-1 Eq 4-66 with Eq 4-67, and clause 4-2-5-4-1 for the
+        // lap). alpha is Table (4-7)'s straight end, 1.00: the engine designs no hook geometry, and the straight end is
+        // the longest row of that table, so the number errs long rather than short. eta is clause 4-2-5-1 (ب): 1.30 for
+        // a horizontal bar in tension with more than 300 mm of concrete cast below it, 1.00 otherwise. A wall's
+        // horizontal or hoop bars stand under the whole height of the lift, and a base bar under the base slab, so the
+        // concrete below them is the wall height and the base thickness; a base of 300 mm or less takes 1.00, which is
+        // the clause read rather than a fixed 1.30.
+        // Both groups are taken as spliced at one section, the conservative reading of a construction joint. At a
+        // splicedFraction of 1.0 the clause 4-2-5-4-1 area test cannot allow a plain lap, so the areas passed for a
+        // group the engine keeps no separate pair for cannot change that group's answer.
+        // Circular: barDiameter is the hoop bar (circumferential, horizontal) and tiesDiameter the vertical bar.
+        // Rectangular: barDiameter is the wall vertical bar and tiesDiameter the horizontal bar.
+        val baseEta = if (baseThickness > 300.0) EcpTankBondLength.ETA_HORIZONTAL else EcpTankBondLength.ETA_OTHER
+        val verticalLd = EcpTankBondLength.developmentLengthMm(
+            if (isCircular) wallDesignResult.tiesDiameter else wallDesignResult.barDiameter,
+            fcu, fy, eta = EcpTankBondLength.ETA_OTHER
+        )
+        val horizontalLd = EcpTankBondLength.developmentLengthMm(
+            if (isCircular) wallDesignResult.barDiameter else wallDesignResult.tiesDiameter,
+            fcu, fy, eta = EcpTankBondLength.ETA_HORIZONTAL
+        )
+        val baseLd = EcpTankBondLength.developmentLengthMm(
+            baseDesignResult.barDiameter, fcu, fy, eta = baseEta
+        )
+        val bondLengths = TankBondLengths(
+            wallVerticalDevelopmentMm = verticalLd,
+            wallVerticalLapMm = EcpTankBondLength.lapLengthMm(
+                verticalLd, wallDesignResult.astProvided, wallDesignResult.astRequired, 1.0
+            ),
+            wallHorizontalDevelopmentMm = horizontalLd,
+            wallHorizontalLapMm = EcpTankBondLength.lapLengthMm(
+                horizontalLd, wallDesignResult.astProvided, wallDesignResult.astRequired, 1.0
+            ),
+            baseDevelopmentMm = baseLd,
+            baseLapMm = EcpTankBondLength.lapLengthMm(
+                baseLd, baseDesignResult.astProvided, baseDesignResult.astRequired, 1.0
+            )
+        )
+        if (bondLengths.isRecorded) {
+            val across = if (isCircular) "HOOP" else "HORIZONTAL"
+            sheetRefs += "DEVELOPMENT AND LAP: ECP 203 EQ 4-66 WITH EQ 4-67 AND THE 40-PHI FLOOR OF CLAUSE 4-2-5-1; LAP 1.3 Ld BY CLAUSE 4-2-5-4-1. VERTICAL Ld ${bondLengths.wallVerticalDevelopmentMm.roundToInt()} mm, LAP ${bondLengths.wallVerticalLapMm.roundToInt()} mm; $across Ld ${bondLengths.wallHorizontalDevelopmentMm.roundToInt()} mm, LAP ${bondLengths.wallHorizontalLapMm.roundToInt()} mm; BASE Ld ${bondLengths.baseDevelopmentMm.roundToInt()} mm, LAP ${bondLengths.baseLapMm.roundToInt()} mm."
+        }
         return TankResult(
             wallThickness = wallThickness,
             baseThickness = baseThickness,
@@ -279,6 +322,7 @@ class ECPTank : TankDesign {
             warnings = warnList.map { it.display }, warningsEn = warnList.map { it.en },
             coverMm = tankCover(fcu),
             waterDepthMm = hW * 1000.0,
+            bondLengths = bondLengths,
             codeRefs = sheetRefs
         )
     }

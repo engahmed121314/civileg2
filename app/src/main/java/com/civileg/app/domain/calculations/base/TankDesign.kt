@@ -24,6 +24,29 @@ enum class TankType {
     RECTANGULAR, CIRCULAR
 }
 
+/**
+ * The anchorage and lap lengths a tank design needs to be buildable, in mm.
+ *
+ * A tank whose drawing carries no development length and no lap gives a contractor nothing to cut a bar to, and the
+ * engine computed neither before this type existed. Each length is stored on the result rather than derived again on
+ * the sheet, the PDF and the screen: three surfaces deriving one number is how they drift.
+ *
+ * All zero means the engine recorded nothing (a row saved before this field, or a code path that does not compute it
+ * yet); it is not a length of zero.
+ */
+@Parcelize
+data class TankBondLengths(
+    val wallVerticalDevelopmentMm: Double = 0.0,
+    val wallVerticalLapMm: Double = 0.0,
+    val wallHorizontalDevelopmentMm: Double = 0.0,
+    val wallHorizontalLapMm: Double = 0.0,
+    val baseDevelopmentMm: Double = 0.0,
+    val baseLapMm: Double = 0.0
+) : Parcelable {
+    /** True when the engine computed the lengths for this design. */
+    val isRecorded: Boolean get() = wallVerticalDevelopmentMm > 0.0 || baseDevelopmentMm > 0.0
+}
+
 @Parcelize
 data class TankResult(
     val wallThickness: Double,
@@ -57,6 +80,13 @@ data class TankResult(
      * tall every surface drew a level the design did not use.
      */
     val waterDepthMm: Double = 0.0,
+    /**
+     * The anchorage and lap lengths this design needs (mm); all zero = not recorded.
+     *
+     * The sheet prints them only when [TankBondLengths.isRecorded] is true, and says nothing rather than printing a
+     * zero a contractor could cut to.
+     */
+    val bondLengths: TankBondLengths = TankBondLengths(),
     /**
      * The clause and table lines the engine actually applied, in the engine's own wording, one line each.
      *
