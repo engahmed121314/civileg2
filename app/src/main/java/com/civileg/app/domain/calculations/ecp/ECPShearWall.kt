@@ -563,7 +563,7 @@ class ECPShearWall : ShearWallDesign {
      *
      * @return Pair<Vc_kN, Vs_kN>
      */
-    override fun calculateShearStrength(input: ShearWallInput): Pair<Double, Double> {
+    fun calculateShearStrength(input: ShearWallInput): Pair<Double, Double> {
         // ── InputGuard (ADR-010) — ECP 203-2025 ──
         InputGuard.notNull("input", input)
         InputGuard.positive("fcu", input.fcu)

@@ -156,9 +156,6 @@ object ShearWallNoteArabic {
 
         // ── ACI ─────────────────────────────────────────────────────────────────────────
         rule("""^ACI 318: Shear Wall Design$""") { "ACI 318: تصميم حوائط القص" },
-        rule("""^φ_flex = (\S+), φ_comp = (\S+), φ_shear = (\S+)$""") {
-            "φ_flex = ${it.groupValues[1]}، φ_comp = ${it.groupValues[2]}، φ_shear = ${it.groupValues[3]}"
-        },
         rule("""^Flange width = (\S+) mm$""") { "عرض الشفة = ${it.groupValues[1]} مم" },
         rule("""^ACI 18\.10\.1: Wall length < 5× thickness — design as column$""") {
             "ACI 18.10.1: طول الحائط أقل من 5 أمثال السمك — يُصمم كعمود"

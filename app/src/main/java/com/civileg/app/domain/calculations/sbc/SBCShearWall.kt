@@ -661,7 +661,7 @@ class SBCShearWall : ShearWallDesign {
      *
      * @return Pair<VcNominal_kN, VsNominal_kN>
      */
-    override fun calculateShearStrength(input: ShearWallInput): Pair<Double, Double> {
+    fun calculateShearStrength(input: ShearWallInput): Pair<Double, Double> {
         // ── InputGuard (ADR-010) — SBC 304 ──
         InputGuard.notNull("input", input)
         InputGuard.positive("input.fcu", input.fcu)
