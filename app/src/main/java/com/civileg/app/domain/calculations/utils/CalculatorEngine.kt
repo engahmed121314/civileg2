@@ -835,14 +835,23 @@ class CalculatorEngine @Inject constructor(
     // --- Steel Dictionary & Design ---
 
     fun getSteelSectionLibrary(): Map<String, List<SteelSectionType>> {
-        fun iSections(rows: List<SteelTables.SectionProperties>) = rows.map { s ->
-            SteelSectionType.ISection(h = s.depth, bf = s.width, tf = s.tf, tw = s.tw, grade = SteelGrade.ST37, customName = s.name)
+        // A section picked from the printed table designs on the table's Zx, so the number designed on and the
+        // number the tables screen prints are the same number. A row that prints no Zx keeps the geometry
+        // formula, because there is no table value to prefer.
+        // The W-shape rows are the exception, and it is a data defect rather than a decision: their Zx column
+        // does not hold cm3 (W21x57 prints 50.1 where its own geometry gives 1214), so carrying it into a design
+        // would take 96 per cent off the capacity. They keep the formula until that column is corrected.
+        fun iSections(rows: List<SteelTables.SectionProperties>, useTableZx: Boolean) = rows.map { s ->
+            SteelSectionType.ISection(
+                h = s.depth, bf = s.width, tf = s.tf, tw = s.tw, grade = SteelGrade.ST37, customName = s.name,
+                catalogueZx = if (useTableZx && s.Zx > 0.0) s.Zx * 1000.0 else null
+            )
         }
 
-        val ipe = iSections(SteelTables.ipeSections)
-        val hea = iSections(SteelTables.heaSections)
-        val heb = iSections(SteelTables.hebSections)
-        val wShapes = iSections(SteelTables.wShapeSections)
+        val ipe = iSections(SteelTables.ipeSections, useTableZx = true)
+        val hea = iSections(SteelTables.heaSections, useTableZx = true)
+        val heb = iSections(SteelTables.hebSections, useTableZx = true)
+        val wShapes = iSections(SteelTables.wShapeSections, useTableZx = false)
 
         val upn = SteelTables.upnSections.map { s ->
             SteelSectionType.CSection(h = s.depth, bf = s.width, tf = s.tf, tw = s.tw, grade = SteelGrade.ST37, customName = s.name)
@@ -1312,8 +1321,11 @@ class CalculatorEngine @Inject constructor(
         // shear checks of the same member model used below, so the default case is not a built-in FAIL. When none of
         // the listed IPE passes, the largest is used and the result fails honestly. A user override is never replaced.
         val rafSection = inputs.overrideRafterSection ?: run {
+            // The default rafter is picked from the same printed rows the user's picker shows, so it carries
+            // the same catalogue Zx: a default that designed on a different number would be a second source.
             fun ipe(sp: com.civileg.app.utils.SteelTables.SectionProperties) = SteelSectionType.ISection(
-                h = sp.depth, bf = sp.width, tf = sp.tf, tw = sp.tw, grade = SteelGrade.ST37, customName = sp.name)
+                h = sp.depth, bf = sp.width, tf = sp.tf, tw = sp.tw, grade = SteelGrade.ST37, customName = sp.name,
+                catalogueZx = if (sp.Zx > 0.0) sp.Zx * 1000.0 else null)
             val allowSel = inputs.span * 1000.0 / 250.0
             val all = com.civileg.app.utils.SteelTables.ipeSections.map { ipe(it) }
             all.firstOrNull { sec ->

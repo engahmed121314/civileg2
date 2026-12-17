@@ -745,6 +745,15 @@ fun SectionResultCard(title: String, section: SteelSectionType) {
             AppText(title, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
             AppText(stringResource(R.string.steel_section_format, section.sectionName), fontSize = AppFontSize.Medium)
             AppText(stringResource(R.string.steel_weight_format, section.weight), fontSize = AppFontSize.Small, color = Color.Gray)
+            // Which number the design used, so a section picked from a table and one typed in are not confused.
+            AppText(
+                stringResource(
+                    if (section.zxSource == ZxSource.Table) R.string.steel_zx_from_table
+                    else R.string.steel_zx_from_geometry,
+                    section.zx / 1000.0
+                ),
+                fontSize = AppFontSize.Small, color = Color.Gray
+            )
         }
     }
 }
@@ -773,7 +782,10 @@ private fun warehouseSection(name: String, table: List<com.civileg.app.utils.Ste
     return when (kind) {
         1 -> SteelSectionType.CSection(h = sp.depth, bf = sp.width, tf = sp.tf, tw = sp.tw, grade = SteelGrade.ST37, customName = sp.name)
         2 -> SteelSectionType.LSection(legA = sp.depth, legB = sp.width, thickness = sp.tw, grade = SteelGrade.ST37, customName = sp.name)
-        else -> SteelSectionType.ISection(h = sp.depth, bf = sp.width, tf = sp.tf, tw = sp.tw, grade = SteelGrade.ST37, customName = sp.name)
+        else -> SteelSectionType.ISection(
+            h = sp.depth, bf = sp.width, tf = sp.tf, tw = sp.tw, grade = SteelGrade.ST37, customName = sp.name,
+            catalogueZx = if (sp.Zx > 0.0) sp.Zx * 1000.0 else null
+        )
     }
 }
 

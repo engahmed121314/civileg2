@@ -24,7 +24,12 @@ sealed class SteelSectionType(
         val tf: Double,           // mm - flange thickness
         val tw: Double,           // mm - web thickness
         val grade: SteelGrade,
-        val customName: String? = null
+        val customName: String? = null,
+        /**
+         * The printed table row's plastic modulus about the strong axis, in mm3, when this section came from
+         * such a row. Null means there is no table entry, and [zx] then falls back to the geometry formula.
+         */
+        val catalogueZx: Double? = null
     ) : SteelSectionType("I/H Section", customName ?: "I ${h.toInt()}x${bf.toInt()}", "AISC 360-B4 / ECP 205-3")
     
     /**
@@ -289,8 +294,11 @@ val SteelSectionType.zx: Double
         //   I (doubly symmetric): Zx = bf*tf*(h-tf) + tw*(h-2tf)^2/4
         //   CHS / Pipe:           Z  = (D^3 - (D-2t)^3) / 6
         //   RHS:                  Zx = (w*h^2 - (w-2t)*(h-2t)^2) / 4
+        // A section picked from the printed table designs on the table's Zx; the formula below has no root
+        // fillets and reads 602.1 cm3 for IPE 300 where the table prints 628.0. The formula stays for a
+        // section with no table entry, because there is nothing else to use.
         is SteelSectionType.ISection ->
-            bf * tf * (h - tf) + tw * (h - 2 * tf).pow(2) / 4.0
+            catalogueZx ?: (bf * tf * (h - tf) + tw * (h - 2 * tf).pow(2) / 4.0)
         is SteelSectionType.RHS ->
             (width * height.pow(2) - (width - 2 * thickness) * (height - 2 * thickness).pow(2)) / 4.0
         is SteelSectionType.CHS ->
@@ -304,6 +312,16 @@ val SteelSectionType.zx: Double
         is SteelSectionType.TSection -> sx * 1.05
         is SteelSectionType.PlateGirder -> sx * 1.12
         is SteelSectionType.BuiltUp -> 110.0
+    }
+
+/** Where the design's Zx came from: the printed table row, or the geometry formula when there is no row. */
+enum class ZxSource { Table, Geometry }
+
+/** The table row's value when the section was picked from one; the geometry formula when there is none. */
+val SteelSectionType.zxSource: ZxSource
+    get() = when (this) {
+        is SteelSectionType.ISection -> if (catalogueZx != null) ZxSource.Table else ZxSource.Geometry
+        else -> ZxSource.Geometry
     }
 
 /** معامل المقطع اللدن حول Y - mm³ */
