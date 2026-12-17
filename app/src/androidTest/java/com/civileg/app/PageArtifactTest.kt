@@ -1036,32 +1036,6 @@ class PageArtifactTest {
             }
         }
 
-        k.step("a footing under every column, one press") {
-            // His complaint: the page went on saying the columns had no footing while a footing type sat in the list
-            // doing nothing, because the type only acted when each node was tapped again. This is the one press, and
-            // the count it prints is read back off the page rather than assumed from the code that placed it. Both
-            // strings come from the page's own resources with their arguments, so the assertions hold in the language
-            // the page draws in rather than in an English literal.
-            val res = rule.activity.resources
-            k.tap(k.R_("plan2d_add_footing_type"))
-            k.tap(hasTestTag("plan2d_footings_under_columns"))
-            val page = k.dump("09b-footings")
-            k.shot("09b-footings")
-            val expected = res.getString(R.string.plan2d_footings_placed, 1)
-            val notePrefix = res.getString(R.string.plan2d_missing_footing_note, "").trim()
-            val missing = ArrayList<String>()
-            if (!page.contains(expected)) missing += "the page does not say \"$expected\" after the press"
-            if (page.contains(notePrefix)) missing += "the page still lists columns with no footing after the press"
-            val missingText = if (missing.isEmpty()) "none" else missing.joinToString(" | ")
-            k.write(
-                "09b-footings.txt",
-                "expected_count=" + expected + "\n" +
-                    "legend_note_absent=" + !page.contains(notePrefix) + "\n" +
-                    "missing=" + missingText + "\n"
-            )
-            missing.forEach { k.failures += "FOOTINGS: " + it }
-        }
-
         k.step("reopened") {
             // The grid and the storey are the project's, not the screen's memory. Leaving the page and opening the same
             // project again is the only way to tell a saved plan from a page that still remembers what was typed at it:
@@ -1339,6 +1313,35 @@ class PageArtifactTest {
                     "searched=" + labels.size + " report labels, " + literals.size + " literals, " + tags.size +
                     " tags, plus drawing_export_pdf_desc, in English and Arabic\n"
             )
+        }
+
+        k.step("a footing under every column, one press") {
+            // His complaint: the page went on saying the columns had no footing while a footing type sat in the list
+            // doing nothing, because the type only acted when each node was tapped again. This is the one press, and
+            // the count it prints is read back off the page rather than assumed from the code that placed it.
+            //
+            // Last in the case on purpose: the cost step above counts the priced amounts of one placed element, so a
+            // footing placed before it would change a number that step is entitled to expect.
+            val res = rule.activity.resources
+            k.tap(k.R_("plan2d_add_footing_type"))
+            k.tap(hasTestTag("plan2d_footings_under_columns"))
+            val page = k.dump("09b-footings")
+            k.shot("09b-footings")
+            // The count is formatted with the table's own call, Locale.US, because the page prints Latin digits inside
+            // Arabic text: asking the resource for the formatted string gives Arabic-Indic digits on this device.
+            val expected = String.format(Locale.US, res.getString(R.string.plan2d_footings_placed), 1)
+            val notePrefix = res.getString(R.string.plan2d_missing_footing_note, "").trim()
+            val missing = ArrayList<String>()
+            if (!page.contains(expected)) missing += "the page does not say \"$expected\" after the press"
+            if (page.contains(notePrefix)) missing += "the page still lists columns with no footing after the press"
+            val missingText = if (missing.isEmpty()) "none" else missing.joinToString(" | ")
+            k.write(
+                "09b-footings.txt",
+                "expected_count=" + expected + "\n" +
+                    "legend_note_absent=" + !page.contains(notePrefix) + "\n" +
+                    "missing=" + missingText + "\n"
+            )
+            missing.forEach { k.failures += "FOOTINGS: " + it }
         }
     }
 

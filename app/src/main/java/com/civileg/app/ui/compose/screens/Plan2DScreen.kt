@@ -206,6 +206,7 @@ fun Plan2DScreen(
                 // The columns are on the plan and a footing type is in the list; until this press every column
                 // still reads "no footing" in the legend below. One press places one under each of them.
                 var placed by remember { mutableStateOf<Int?>(null) }
+                val ctx = LocalContext.current
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
                         onClick = { placed = viewModel.placeFootingsUnderColumns() },
@@ -213,9 +214,11 @@ fun Plan2DScreen(
                     ) {
                         Text(stringResource(R.string.plan2d_footings_under_columns))
                     }
-                    placed?.let {
+                    placed?.let { n ->
+                        // Latin digits inside Arabic text, which is the page's settled rule for every number it prints:
+                        // the resource's own formatting would give Arabic-Indic digits on this device.
                         Text(
-                            stringResource(R.string.plan2d_footings_placed, it),
+                            String.format(Locale.US, ctx.resources.getString(R.string.plan2d_footings_placed), n),
                             modifier = Modifier.testTag("plan2d_footings_placed"),
                             style = MaterialTheme.typography.labelSmall
                         )
