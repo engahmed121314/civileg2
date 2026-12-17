@@ -1222,6 +1222,38 @@ class PageArtifactTest {
             }
         }
 
+        k.step("dxf with one more bar row") {
+            // His own work adds rows - a footing under a column is the ordinary case, not an edge - so the sheet he is
+            // shown has to be the one with a row added. The row count is read from the two files rather than assumed:
+            // the extra-row sheet must carry more BBS rows than the sheet above, or this step proves nothing.
+            k.scrollTo(hasTestTag("plan2d_canvas"))
+            k.tap(k.R_("plan2d_add_footing_type"))
+            k.tap(k.L("FT1", substring = true) and hasClickAction())
+            k.tap(hasTestTag("plan2d_canvas"))
+            k.waitVisible(hasTestTag("plan2d_quantities_total"))
+            k.hideKeyboard()
+            val button = k.R_("export_autocad_dxf")
+            if (dxfButtonMissing(k, "03-drawing-extra-row", button)) return@step
+            val extra = exportDxf(k, "03-drawing-extra-row", button)
+            if (extra == null) {
+                k.failures += "DXF EXTRA ROW: no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s"
+                return@step
+            }
+            val plain = File(k.out, "03-drawing.dxf")
+            fun rows(f: File): Int = Regex("\n0\nTEXT\n").findAll(f.readText()).count()
+            val extraRows = rows(extra)
+            val plainRows = if (plain.isFile) rows(plain) else 0
+            k.write("03-drawing-extra-row.txt",
+                "file=" + extra.name + "\nbytes=" + extra.length() +
+                    "\ntext_entities=" + extraRows + "\ntext_entities_without_the_extra_row=" + plainRows +
+                    "\nmore_rows=" + (extraRows > plainRows) + "\n"
+            )
+            if (plainRows > 0 && extraRows <= plainRows) {
+                k.failures += "DXF EXTRA ROW: the sheet with a footing added carries $extraRows text entities against " +
+                    "$plainRows without it, so it is not the sheet with one more row"
+            }
+        }
+
         k.step("a stranded room is named") {
             // The bathroom drawn above sits on the first bay, so every grid keeps its corners: index 0 and index 1 exist
             // as soon as there is one span. A room has to sit on a line the new grid will not have for the change to

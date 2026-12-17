@@ -358,6 +358,7 @@ jobs:
           fi
           FILES=""
           [ -s "$OUT/03-drawing.dxf" ] && FILES="$FILES $OUT/03-drawing.dxf"
+          [ -s "$OUT/03-drawing-extra-row.dxf" ] && FILES="$FILES $OUT/03-drawing-extra-row.dxf"
           [ -s "$OUT/02-report.pdf" ] && FILES="$FILES $OUT/02-report.pdf"
           if [ -z "$FILES" ]; then
             echo "page ${{ matrix.page }} owes a sheet but produced neither 03-drawing.dxf nor 02-report.pdf" | tee "$OUT/04-overlaps.txt"
@@ -403,6 +404,15 @@ jobs:
             echo "# --- read back from 03-drawing.dxf by tools/ci/dxf-sheet.py ---"
             python3 tools/ci/dxf-sheet.py "$OUT/03-drawing.dxf" "$OUT/03-drawing.png"
           } | tee -a "$OUT/03-drawing.txt"
+          # A page whose case exports the same sheet with one more row writes that file too. It is read back the same
+          # way, because the sheet a reader is shown has to be the one with a row added, not only the tidy one.
+          if [ -s "$OUT/03-drawing-extra-row.dxf" ]; then
+            {
+              echo ""
+              echo "# --- read back from 03-drawing-extra-row.dxf by tools/ci/dxf-sheet.py ---"
+              python3 tools/ci/dxf-sheet.py "$OUT/03-drawing-extra-row.dxf" "$OUT/03-drawing-extra-row.png"
+            } | tee -a "$OUT/03-drawing-extra-row.txt"
+          fi
 
       # The report is the artifact the reader prints, and the page's own 02-report.txt held a byte count and a
       # page count: no report row could be closed from it. The text is appended to that file and one image per
