@@ -50,8 +50,10 @@ class ECPPileFoundation : PileFoundationDesign {
         // Settlement parameters
         private const val MAX_UNIT_SHAFT = 100.0  // kN/m2, the design reference
 
-        // Pile-shaft cover: app value 75 mm (matches SBC 304-CR-18 Table 20.6.1.3.1, cast against ground); ECP 203-2025 clause not located. Old cite "Table 4-3" removed (unverified)
-        private const val PILE_COVER = 75.0   // mm
+        // Pile-shaft cover comes from the pile input (PileInput.cover, default 75 mm), not from a constant here: a private
+        // 75 in this file was an SBC number (Table 20.6.1.3.1, cast against ground) wearing a pile's name on an ECP path,
+        // and it could disagree with the cover the model carries. No ECP 203-2025 pile-shaft cover clause has been located,
+        // so the number is the app value the model holds, applied as entered. The old cite "Table 4-3" was removed as unverified.
 
         // Minimum pile diameter per type (mm)
         private const val MIN_DIAMETER_MICROPILE = 150.0
@@ -328,7 +330,7 @@ class ECPPileFoundation : PileFoundationDesign {
         codeNotes.add("Allowable capacity: ${"%.1f".format(capacityResult.allowableCapacity)} kN")
         codeNotes.add("Group efficiency: ${"%.2f".format(groupResult.efficiencyFactor)}")
         codeNotes.add("Pile reinforcement: ${pileReinforcement.barString}")
-        codeNotes.add("Geotechnical rows and their sources (PILE-02): single-pile capacity in clay and sand from the design reference; group efficiency and block failure FHWA GEC-12 (NHI-16-009) section 7.2.2; lateral capacity FHWA GEC-9 (HIF-18-031) section 6.5 (short pile, free head, uniform soil); rock socket FHWA GEC-10 (NHI-18-024) section 10.3.5.3; settlement from the open foundation-engineering text (Eq 6.92 with the Fig 6.66 influence factor, group factor Eq 6.96). Pile-shaft cover 75 mm and 0.5% minimum longitudinal steel: app values (SBC 304-CR-18 Table 20.6.1.3.1; no ECP 203-2025 pile clause located)")
+        codeNotes.add("Geotechnical rows and their sources (PILE-02): single-pile capacity in clay and sand from the design reference; group efficiency and block failure FHWA GEC-12 (NHI-16-009) section 7.2.2; lateral capacity FHWA GEC-9 (HIF-18-031) section 6.5 (short pile, free head, uniform soil); rock socket FHWA GEC-10 (NHI-18-024) section 10.3.5.3; settlement from the open foundation-engineering text (Eq 6.92 with the Fig 6.66 influence factor, group factor Eq 6.96). Pile-shaft cover is the cover on the pile input (default 75 mm), applied as entered, and the 0.5% minimum longitudinal steel is an app value: no ECP 203-2025 pile-shaft cover or minimum-steel clause has been located")
         if (negFriction > 0) {
             codeNotes.add("Negative skin friction: ${"%.1f".format(negFriction)} kN")
             // PILE-NSF-3: the page printed the dragload as a bare number, so a reader could not reproduce it.
@@ -1057,7 +1059,7 @@ class ECPPileFoundation : PileFoundationDesign {
         InputGuard.nonNegative("axialLoad", axialLoad)
         InputGuard.nonNegative("moment", moment)
         val D = input.pileDiameter  // mm
-        val d = D - PILE_COVER - 20.0  // effective depth (mm), assuming 20mm bar + cover
+        val d = D - input.cover - 20.0  // effective depth (mm), assuming 20mm bar + the cover the input carries
         val Ag = PI * D * D / 4.0    // gross area mm²
         val fcu = input.fcu
         val fy = input.fyp
@@ -1091,7 +1093,7 @@ class ECPPileFoundation : PileFoundationDesign {
         // For combined axial + bending (simplified column approach)
         // As = (Nu * e - 0.45 * fcu * Ag * (D/2 - d')) / (fy/gamma_s * (d - d'))
         // where d' = cover + bar/2
-        val dPrime = PILE_COVER + 10.0  // mm
+        val dPrime = input.cover + 10.0  // mm, cover to bar centre: the same cover the section above used
 
         // Concrete contribution
         val concreteCapacity = 0.45 * fcu * Ag / gammaC  // N
@@ -1119,7 +1121,7 @@ class ECPPileFoundation : PileFoundationDesign {
         val asFinal = maxOf(asRequired, asMin)
 
         // Select longitudinal bars (minimum 6 for piles per ECP 203)
-        val barDia = selectPileBarDiameter(asFinal, D)
+        val barDia = selectPileBarDiameter(asFinal, D, input.cover)
         val barArea = PI * barDia * barDia / 4.0
         val nBars = kotlin.math.max(6, ceil(asFinal / barArea).toInt())
         val asProvided = nBars * barArea
@@ -1171,9 +1173,9 @@ class ECPPileFoundation : PileFoundationDesign {
     /**
      * Select bar diameter for pile longitudinal reinforcement.
      */
-    private fun selectPileBarDiameter(asRequired: Double, pileDia: Double): Double {
+    private fun selectPileBarDiameter(asRequired: Double, pileDia: Double, coverMm: Double): Double {
         val availableBars = listOf(16.0, 18.0, 20.0, 22.0, 25.0, 28.0, 32.0)
-        val maxBars = (pileDia - 2 * PILE_COVER) / (3.0 * availableBars.first())  // min 3x bar spacing
+        val maxBars = (pileDia - 2 * coverMm) / (3.0 * availableBars.first())  // min 3x bar spacing
         return availableBars.firstOrNull { dia ->
             val area = PI * dia * dia / 4
             val barsNeeded = ceil(asRequired / area).toInt().coerceAtLeast(6)
