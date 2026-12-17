@@ -349,12 +349,13 @@ class ECPTank : TankDesign {
         val maxMoment = GAMMA_W * hW * hW * hW / 6.0      // kN.m/m working
         val maxShear = GAMMA_W * hW * hW / 2.0            // kN/m working
         val Mu = maxMoment * LOAD_FACTOR_RECT
-        val des = designWaterFlexure(Mu * 1e6, fcu, fy, wallThickness, cover)
+        val rhoFaceMin = rhoMinWallVerticalFace(wallThickness, fy, fcu)
+        val des = designWaterFlexure(Mu * 1e6, fcu, fy, wallThickness, cover, rhoFaceMin)
         val d = des.d
         val K_bal = ECP2025FlexureLimits.kMax(fy)   // ECP 203-2025 Table 4-1
         if (des.K > K_bal) warnList += Warn("المقطع مفرط التسليح - يُنصح بزيادة سمك الجدار", "Section is over-reinforced - increase wall thickness")
         if (!betaCrTabulated(fy)) warnList += Warn("fy = ${fy.toInt()} ليس في جداول βcr (240/350/420): التسليح استرشادي (بدون ضبط الشروخ) ولا يُعتمد", "fy = ${fy.toInt()} is not in the beta_cr tables (240/350/420): reinforcement is indicative (no crack control) and not for approval")
-        if (des.minGoverned) codeNotes.add("حكم التسليح الأدنى: max(ρmin = ${"%.3f".format(des.rhoMin * 100)}%·b·t (ECP 203), 5Φ12/m (the tank design notes))")
+        if (des.minGoverned) codeNotes.add("حكم التسليح الأدنى: max(ρmin = ${"%.3f".format(des.rhoMin * 100)}%·b·t (ECP 203 البند 4-3-2-7 وجدول 6-14), 5Φ12/m (the tank design notes))")
 
         val barDiameter = des.dia
         val spacing = des.spacing
@@ -418,15 +419,24 @@ class ECPTank : TankDesign {
         }
 
         val rho = asProvided / (b * wallThickness)
+        // Table 6-14 puts its 0.40% floor on the sum of the two faces, and that floor is already one of the terms the face
+        // limit takes below (half of it, because the wall carries the same bars on both faces). A separate two-face row
+        // could therefore never fail while the face row passed: it would be a restatement of the face row, not a second
+        // check, so the sum is reported in this row's own text and in the notes instead of as a row of its own.
+        val rhoBothFaces = 2.0 * rho
         safetyChecks.add(TankSafetyCheck(
-            "Wall Reinforcement Ratio", rho * 100.0, des.rhoMin * 100.0, "%",
-            rho >= des.rhoMin - 1e-9, "ECP 203: ρmin = 0.15% (t<200) to 0.30% (t≥600) of b·t per face", direction = CheckDirection.MINIMUM
+            "Wall Reinforcement Ratio", rho * 100.0, rhoFaceMin * 100.0, "%",
+            rho >= rhoFaceMin - 1e-9,
+            "ECP 203: each face not less than max(4-3-2-7 band 0.15% (t<200) to 0.30% (t≥600), Table 6-14 tension-face value, half of the Table 6-14 0.40% two-face total); " +
+                "over both faces ${"%.3f".format(rhoBothFaces * 100)}% against that 0.40% total",
+            direction = CheckDirection.MINIMUM
         ))
-
         codeNotes.add(CodeReference.ECP.TANK_HYDROSTATIC)
         codeNotes.add("Wall: cantilever, M = γw·h³/6, Mu = 1.4·M (the tank design notes; factor ECP 203 Eq 3-3)")
         codeNotes.add("As = Mu/(βcr·fy/γs·z), βcr = ${"%.2f".format(des.beta)} (ECP 203 Tables 4-14/4-15); cover ${cover.toInt()} mm (Table 2-21 over Table 4-13)")
         codeNotes.addAll(TankSheetBarLine.notes("VERTICAL", barsPerMeter, barDiameter.toInt(), spacing.toInt()))
+        codeNotes.add("Vertical minimum for one face: ${"%.3f".format(rhoFaceMin * 100)}% of b·t = ${"%.0f".format(rhoFaceMin * b * wallThickness)} mm²/m, the greater of the clause 4-3-2-7 band, the Table 6-14 tension-face value and half the Table 6-14 0.40% two-face total; provided on the face ${"%.3f".format(rho * 100)}%")
+        codeNotes.add("Vertical, both faces: ${"%.3f".format(rhoBothFaces * 100)}% of b·t, not less than 0.40% (ECP 203 Table 6-14 bending row footnote)")
         codeNotes.addAll(TankSheetBarLine.notes("HORIZONTAL, EACH FACE (MIN STEEL)", hBarsPerMeter, hBarDia.toInt(), hSpacing.toInt()))
         codeNotes.add("Horizontal minimum: both faces ${"%.3f".format(rhoHorizontalBothFaces * 100)}% of b·t, not less than ${"%.2f".format(rhoHorizontalTotal * 100)}% (ECP 203 clause 6-5-2-2, total of the two faces); bar diameter not less than ${hDiaMin.toInt()} mm, spacing not more than ${hSpacingCap.toInt()} mm")
 
@@ -437,7 +447,7 @@ class ECPTank : TankDesign {
             numberOfBars = barsPerMeter,
             tiesDiameter = hBarDia,
             tiesSpacing = hSpacing,
-            isSafe = shearCheck && crackSafe && rho >= des.rhoMin - 1e-9 &&
+            isSafe = shearCheck && crackSafe && rho >= rhoFaceMin - 1e-9 &&
                 rhoHorizontalBothFaces >= rhoHorizontalTotal - 1e-9 && hSpacing <= hSpacingCap + 1e-9,
             utilizationRatio = asRequired / asProvided,
             spacing = spacing,
@@ -487,10 +497,11 @@ class ECPTank : TankDesign {
 
         // Clause 4-3-2-7 item 1 (walls of Sections 3 and 4): rhoMinSection3(t) of b.t on each face, each direction.
         // The old 0.4% tension-member rule is gone from the wall. Hoop total = both faces; vertical = the one modelled layer.
-        val rhoWall = rhoMinSection3(wallThickness)
-        val asMinFace = rhoWall * b * wallThickness
-        asHoopRequired = max(asHoopRequired, 2.0 * asMinFace)
-        asVerticalRequired = max(asVerticalRequired, asMinFace)
+        // Vertical bars are the bending direction (base fixity): the Table 6-14 bending row applies per face, and the sum
+        // of the two faces is not less than 0.40%. Hoop bars are the horizontal direction and keep the 4-3-2-7 basis.
+        val rhoVertFace = rhoMinWallVerticalFace(wallThickness, fy, fcu)
+        asHoopRequired = max(asHoopRequired, 2.0 * rhoMinSection3(wallThickness) * b * wallThickness)
+        asVerticalRequired = max(asVerticalRequired, rhoVertFace * b * wallThickness)
 
         // اختيار الأسياخ العمودية
         val (vertBarDia, vertSpacing) = selectBarsSafeECP(asVerticalRequired)
@@ -554,6 +565,9 @@ class ECPTank : TankDesign {
             hoopBarsPerMeter, hoopBarDia.toInt(), hoopSpacing.toInt()))
         codeNotes.add("المساحة الحلقية المطلوبة مقسومة بالتساوي بين الوجهين. هذا قرار من التطبيق: لم يُقرأ بند ينص على توزيع حديد شد الحلقات بين الوجهين")
         codeNotes.addAll(TankSheetBarLine.notes("VERTICAL", vertBarsPerMeter, vertBarDia.toInt(), vertSpacing.toInt()))
+        val asVertProvided = (1000.0 / vertSpacing) * vertBarArea
+        codeNotes.add("Vertical minimum for one face: ${"%.3f".format(rhoVertFace * 100)}% of b·t = ${"%.0f".format(rhoVertFace * b * wallThickness)} mm²/m (ECP 203 Table 6-14 bending row); provided on the face ${"%.3f".format(asVertProvided / (b * wallThickness) * 100)}%")
+        codeNotes.add("Vertical, both faces: ${"%.3f".format(2.0 * asVertProvided / (b * wallThickness) * 100)}% of b·t, not less than 0.40% (ECP 203 Table 6-14 bending row footnote)")
 
         if (!isCrackSafe) {
             warnList += Warn("التسليح الحلقي الموجود أقل من المطلوب - راجع الاختيار", "Provided hoop reinforcement is less than required - review the selection")
@@ -691,6 +705,28 @@ class ECPTank : TankDesign {
      * and 0.25% at fy >= 350. A grade between 240 and 350 takes the mild column (onerous): an app decision.
      */
     internal fun horizontalTotalMin(fy: Double): Double = if (fy < 350.0) 0.0030 else 0.0025
+
+    /**
+     * ECP 203 Table 6-14, minimum percentage of vertical wall reinforcement, bending row.
+     * The print's three columns are fy = 240, fy >= 350 with fcu >= 40 and fy >= 350 with fcu <= 30, and the row gives
+     * the tension-face value: 0.25%, 0.15% and 0.18%. A grade between 240 and 350 takes the mild column (onerous): an
+     * app decision, the print has no column for it.
+     */
+    internal fun table614TensionFace(fy: Double, fcu: Double): Double = when {
+        fy < 350.0 -> 0.0025
+        fcu >= 40.0 -> 0.0015
+        else -> 0.0018
+    }
+
+    /** ECP 203 Table 6-14, bending row footnote: the total of the two faces is not less than 0.40%. */
+    internal fun table614BothFacesTotal(): Double = 0.0040
+
+    /**
+     * The minimum for the vertical bars of one wall face: the 4-3-2-7 band, the Table 6-14 tension-face value, and half
+     * of the Table 6-14 two-face total, because the wall carries one set of vertical bars on each face.
+     */
+    internal fun rhoMinWallVerticalFace(t: Double, fy: Double, fcu: Double): Double =
+        max(rhoMinSection3(t), max(table614TensionFace(fy, fcu), table614BothFacesTotal() / 2.0))
 
     /**
      * ECP 203-2025 Tables 4-14 / 4-15, Section 3 and 4 bar-diameter columns.
