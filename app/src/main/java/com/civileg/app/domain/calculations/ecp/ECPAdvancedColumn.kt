@@ -131,7 +131,7 @@ class ECPAdvancedColumn : ColumnDesign {
         val steelPosition = EcpColumnRules.steelPosition(columnPlacement.position)
 
         // حساب القدرة المحورية القصوى
-        val axialCapacity = calculateAxialCapacity(fcu, fy, columnType, Ag, position = steelPosition)
+        val axialCapacity = calculateAxialCapacity(fcu, fy, columnType, Ag, position = steelPosition, notes = codeNotes)
         
         // ── ECP 203-2025 6-4-5-2: العزمة الإضافية من الانبعاج للأعمدة النحيفة ──
         // The additional-moment method of 6-4-5-2, one bending direction at a time. The page takes one moment per
@@ -215,7 +215,7 @@ class ECPAdvancedColumn : ColumnDesign {
         if (isSlender) {
             val circular = columnType is ColumnType.Circular
             val astProvided = reinforcementResult.astProvided
-            val capacityOnDesignSteel = calculateAxialCapacity(fcu, fy, columnType, Ag, astProvided, steelPosition)
+            val capacityOnDesignSteel = calculateAxialCapacity(fcu, fy, columnType, Ag, astProvided, steelPosition, notes = codeNotes)
             val loadRatio = if (capacityOnDesignSteel > 0.0) axialLoad / capacityOnDesignSteel else Double.POSITIVE_INFINITY
             // e of 6-4-5-ب is the eccentricity of the first-order moment on that axis: e = M/Pu, t the depth there.
             val eX = if (axialLoad > 0.0) momentX * 1000.0 / axialLoad else Double.POSITIVE_INFINITY
@@ -444,7 +444,8 @@ class ECPAdvancedColumn : ColumnDesign {
     // حساب القدرة المحورية الإسمية حسب ECP 203
     // Pu = φ × α × [0.67×fcu/γc × (Ag-Ast) + fy/γs × Ast]
     private fun calculateAxialCapacity(fcu: Double, fy: Double, columnType: ColumnType, Ag: Double, Ast: Double = 0.0,
-                                       position: EcpColumnRules.Position = EcpColumnRules.Position.MIDDLE): Double {
+                                       position: EcpColumnRules.Position = EcpColumnRules.Position.MIDDLE,
+                                       notes: MutableList<String>? = null): Double {
         val GAMMA_C = 1.5
         val GAMMA_S = 1.15
         val ALPHA = 0.8
@@ -452,7 +453,13 @@ class ECPAdvancedColumn : ColumnDesign {
         // The ceiling is the position's (4% middle, 5% edge, 6% corner, EcpColumnRules.maxSteelRatio). It was the
         // interior 4% for every column, so a corner column holding 6% of Ag had its capacity formed at 4%: the steel it
         // has was not the steel the number was computed with.
-        val ast = if (Ast > 0) Ast.coerceAtMost(Ag * EcpColumnRules.maxSteelRatio(position)) else 0.008 * Ag
+        val limitAst = Ag * EcpColumnRules.maxSteelRatio(position)
+        if (Ast > limitAst + 1e-9) {
+            // A cap nobody is told about is a design the reader cannot check. The note names the steel wanted and the
+            // steel held, so the fix is visible: change the position or the section.
+            notes?.add(EcpColumnRules.steelCapNote(Ast, limitAst, Ag, position))
+        }
+        val ast = if (Ast > 0) Ast.coerceAtMost(limitAst) else 0.008 * Ag
         val concreteStress = 0.67 * fcu / GAMMA_C
         val steelStress = EcpColumnRules.columnFy(fy) / GAMMA_S
         val designCapacity = ALPHA * (concreteStress * (Ag - ast) + steelStress * ast)
