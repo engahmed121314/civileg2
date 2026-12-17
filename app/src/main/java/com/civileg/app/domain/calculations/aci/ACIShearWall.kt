@@ -140,7 +140,11 @@ class ACIShearWall : ShearWallDesign {
         codeNotes.add(String.format("Neutral axis c = %.1f mm, a = β1×c = %.1f mm", c, a))
 
         // ── 3. Vertical reinforcement ───────────────────────────────
-        val sbcF = SBCShearWall().sbcFlexure(input)
+        // 11.7.2.1's lw/3 is conditional on the shear steel being required for in-plane strength. This engine reuses
+        // the SBC layout before its own shear design has run, so it cannot answer that question here and passes true,
+        // which is the spacing it has always used. The ACI path's own conditional is a row of its own, not a silent
+        // default in the shared layout.
+        val sbcF = SBCShearWall().sbcFlexure(input, shearSteelFromDemand = true)
         val fr = sbcF.result
         val vertRebar = fr?.rebar ?: designVerticalReinforcement(input, a, d, c)
         codeNotes.add(String.format("Vertical: %dΦ%d @ %d mm (As = %.0f, req = %.0f mm²)",

@@ -110,8 +110,14 @@ class SBCShearWall : ShearWallDesign {
         if (Lw < 5 * bw) warnings.add("SBC: Wall length < 5× thickness — may behave as a column")
         if (bw < 150.0) warnings.add("SBC: Wall thickness < 150mm — minimum recommended")
 
+        // Sourced in-plane shear (SBC 304-CR-18 11.5.4 / 18.10.4). It is computed first because 11.7.2.1 and 11.7.3.1
+        // both make lw/3 and lw/5 conditional on shear reinforcement being required for in-plane strength, and the
+        // vertical layout below has to know that before it can choose a spacing. Nothing in it reads the layouts.
+        val sbcShear = sbcWallShear(input)
+        val shearSteelFromDemand = sbcShear.horizontalSizedFromDemand
+
         // ── 1-2. Flexure and axial: SBC 304-CR-18 22.2 / 22.4 / 21.2 (see sbcFlexure) ──
-        val sbcFlex = sbcFlexure(input)
+        val sbcFlex = sbcFlexure(input, shearSteelFromDemand)
         val flexRes = sbcFlex.result
         val c = flexRes?.c ?: Double.NaN
         val a = flexRes?.a ?: Double.NaN
@@ -127,12 +133,23 @@ class SBCShearWall : ShearWallDesign {
         }
 
         // ── 3. Vertical reinforcement selection ────────────────────
-        val vertRebar = flexRes?.rebar ?: designVerticalReinforcement(input, 0.0, d, 0.0)
+        val vertRebar = flexRes?.rebar ?: designVerticalReinforcement(input, 0.0, d, 0.0, shearSteelFromDemand)
         codeNotes.add(String.format(
             "Vertical: %dΦ%d @ %d mm c/c (As = %.0f mm², req = %.0f mm²)",
             vertRebar.bars, vertRebar.diameter, vertRebar.spacing,
             vertRebar.providedArea, vertRebar.requiredArea
         ))
+        // 11.7.2.1 makes lw/3 conditional on the shear steel being required for in-plane strength, so the page names
+        // the branch the longitudinal spacing was held to rather than leaving a reader to guess which cap it met.
+        if (shearSteelFromDemand) {
+            codeNotes.add(String.format(
+                "Longitudinal spacing (11.7.2.1): s = %d mm is within lw/3 = %.0f mm, which applies because in-plane shear reinforcement is required for strength here - the demand, not the minimum ratio, set it.",
+                vertRebar.spacing, Lw / 3.0))
+        } else {
+            codeNotes.add(String.format(
+                "Longitudinal spacing (11.7.2.1): s = %d mm is within the lesser of 3h and 450 mm = %.0f mm; lw/3 = %.0f mm does not apply because in-plane shear reinforcement is not required for strength here, the minimum ratio having set it.",
+                vertRebar.spacing, minOf(3 * bw, 450.0), Lw / 3.0))
+        }
         // 11.6.1's table governs an ordinary wall's distributed minima while Vu <= 0.5 phi Vc. The page names the row
         // it took: a reader who sees 0.12 % where the page used to print 0.25 % is owed the reason.
         val table1161 = input.wallType == WallType.ORDINARY &&
@@ -151,9 +168,7 @@ class SBCShearWall : ShearWallDesign {
         // not assessed. The sourced in-plane path is sbcWallShear below, and its row is what the page shows.
         val (VcNominal, _) = calculateShearStrength(input)
 
-        // Horizontal reinforcement
-        // Sourced in-plane shear (SBC 304-CR-18 11.5.4 / 18.10.4). Replaces the former Shear row.
-        val sbcShear = sbcWallShear(input)
+        // Horizontal reinforcement, from the shear design computed above.
         val horzRebar = sbcShear.rebar
         val unassessed = mutableListOf<String>()
         sbcFlex.reason?.let { unassessed.add("Flexure and axial: $it") }
@@ -367,14 +382,17 @@ class SBCShearWall : ShearWallDesign {
      * the app's layout range) that satisfies Mu <= phi Mn. The table's row depends on the bar diameter, so the ratio
      * is asked per candidate inside the loop and not once for the wall.
      */
-    internal fun sbcFlexure(input: ShearWallInput): SbcFlex {
+    internal fun sbcFlexure(input: ShearWallInput, shearSteelFromDemand: Boolean): SbcFlex {
         if (input.flangeThickness > 0.0) return SbcFlex(null, "L/T flanged wall section is not modelled")
         if (input.wallType != WallType.ORDINARY) {
             return SbcFlex(null, "special wall: placement of the concentrated end steel is not specified")
         }
         val lw = input.wallLength; val h = input.wallThickness; val fc = input.fcu; val fy = input.fy
         val pu = input.axialLoad; val mu = input.bendingMoment; val cover = input.clearCover
-        val sMax = Math.floor(minOf(3 * h, 450.0, lw / 3.0) / 5.0) * 5.0
+        // 11.7.2.1: the lesser of 3h and 450 mm always; lw/3 only "if shear reinforcement is required for in-plane
+        // strength", which the caller passes in because it decides the shear design before this layout.
+        val sMax = Math.floor(
+            (if (shearSteelFromDemand) minOf(3 * h, 450.0, lw / 3.0) else minOf(3 * h, 450.0)) / 5.0) * 5.0
         val span = lw - 2 * cover
         class Cand(val dia: Double, val s: Double, val layers: List<Pair<Double, Double>>, val ast: Double,
                    /** The longitudinal minimum that applied to this diameter: Table 11.6.1's row, or 0.0025 above it. */
@@ -713,6 +731,9 @@ class SBCShearWall : ShearWallDesign {
             val barArea = PI * dia * dia / 4
             val count = ceil(AsRequired / barArea).toInt().coerceAtLeast(4)
             val spacing = if (count > 1) (Lw - 2 * input.clearCover) / (count - 1) else Lw
+            // 11.7.2.1: this is a capacity calculation's own bar search, not the page's layout, and it has no access to
+            // the shear branch (the interface override takes the input alone). It keeps lw/3; the layout the page
+            // reports is chosen in sbcFlexure and designVerticalReinforcement, which do take the branch.
             val maxSp = minOf(Lw / 3.0, 3 * bw, 450.0)
             if (spacing >= 100.0 && spacing <= maxSp) {
                 tenDia = dia; tenCount = count; tenSpacing = spacing; break
@@ -1061,7 +1082,7 @@ class SBCShearWall : ShearWallDesign {
      * Minimum ρv = 0.0025. Max spacing: min(L/3, 3t, 450mm).
      */
     private fun designVerticalReinforcement(
-        input: ShearWallInput, a: Double, d: Double, c: Double
+        input: ShearWallInput, a: Double, d: Double, c: Double, shearSteelFromDemand: Boolean
     ): RebarResult {
         val Lw = input.wallLength
         val bw = input.wallThickness
@@ -1089,7 +1110,8 @@ class SBCShearWall : ShearWallDesign {
         }
         val minDistributedAs = RHO_V_MIN * bw * 1000.0
         val totalAsNeeded = max(AsRequired, minDistributedAs * Lw / 1000.0)
-        val maxSpacing = minOf(Lw / 3.0, 3 * bw, 450.0)
+        // 11.7.2.1's conditional, the same branch the flexure layout takes.
+        val maxSpacing = if (shearSteelFromDemand) minOf(Lw / 3.0, 3 * bw, 450.0) else minOf(3 * bw, 450.0)
         val netLength = Lw - 2 * cover
 
         // Two curtains, one on each face, and the requirement is split between them: exactly as the flexure search
