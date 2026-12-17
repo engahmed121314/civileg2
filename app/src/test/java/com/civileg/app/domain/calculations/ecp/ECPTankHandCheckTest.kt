@@ -38,7 +38,9 @@ class ECPTankHandCheckTest {
     }
 
     @Test fun wallVerticalSteel() {
-        // The flexural area is 589.0 and the face minimum is 0.20% of b.t = 600, but clause 4-2-1-2-ح item 1's Eq [4-9]
+        // The flexural area is 604.1 with ECP 203-2025 Eq 4-1/4-2's 0.95 d cap (589.0 was the same expression without
+        // the cap: K = 0.02239, uncapped z = 0.97427 d = 252.34 mm, capped 246.05 mm) and the face minimum is 0.20% of
+        // b.t = 600, but clause 4-2-1-2-ح item 1's Eq [4-9]
         // is the third minimum and it is larger here: 0.29346% of b.d x 1000 x 259 = 760.0, so it governs the selection.
         assertEquals(760.0, r.wallReinforcement.astRequired, 0.5)
         assertEquals(12.0, r.wallReinforcement.barDiameter, 1e-9)

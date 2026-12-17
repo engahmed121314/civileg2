@@ -514,11 +514,10 @@ class ECPTank : TankDesign {
         val Mu_Nmm = maxMoment * GAMMA_Q_WATER * 1e6
         // K-method حسب ECP 203
         val K = Mu_Nmm / (fcu * b * d * d)
-        val leverArm = if (0.25 - K / 0.893 > 0) {
-            d * (0.5 + sqrt(0.25 - K / 0.893))
-        } else {
-            d * 0.7
-        }
+        // ECP 203-2025 Eq 4-1/4-2 (printed 4-5): z = d(0.5 + sqrt(0.25 - K/0.893)), capped at 0.95 d, through the one
+        // implementation in ECP2025Flexure. The 0.7 d this replaces was a value no clause gives: where the root goes
+        // imaginary the printed expression ends, and clamping it at zero is the conservative end of the same curve.
+        val leverArm = ECP2025Flexure.leverArm(K, d)
         var asVerticalRequired = Mu_Nmm / (fs * leverArm)
 
         // Clause 4-3-2-7 item 1 (walls of Sections 3 and 4): rhoMinSection3(t) of b.t on each face, each direction.
@@ -663,11 +662,10 @@ class ECPTank : TankDesign {
 
         // K-method حسب ECP 203 البند 4-2-2-1
         val K = Mu_Nmm / (fcu * b * d * d)
-        val leverArm = if (0.25 - K / 0.893 > 0) {
-            d * (0.5 + sqrt(0.25 - K / 0.893))
-        } else {
-            d * 0.7
-        }
+        // ECP 203-2025 Eq 4-1/4-2 (printed 4-5): z = d(0.5 + sqrt(0.25 - K/0.893)), capped at 0.95 d, through the one
+        // implementation in ECP2025Flexure. The 0.7 d this replaces was a value no clause gives: where the root goes
+        // imaginary the printed expression ends, and clamping it at zero is the conservative end of the same curve.
+        val leverArm = ECP2025Flexure.leverArm(K, d)
 
         var asRequired = Mu_Nmm / (fs * leverArm)
         // Clause 4-3-2-7 item 1: the tension face of the cantilever base (the top face) takes rho_min of b.t per face,
@@ -889,7 +887,8 @@ class ECPTank : TankDesign {
                 else -> "the face minimum on b·t"
             }
             val K = muNmm / (fcu * b * d * d)
-            val z = if (0.25 - K / 0.893 > 0) d * (0.5 + sqrt(0.25 - K / 0.893)) else d * 0.7
+            // ECP 203-2025 Eq 4-1/4-2 (printed 4-5): z = d(0.5 + sqrt(0.25 - K/0.893)), capped at 0.95 d.
+            val z = ECP2025Flexure.leverArm(K, d)
             val beta = betaCr(dia, fy)
             val asFlex = muNmm / (beta * fs * z)
             val asReq = max(asFlex, asMin)
