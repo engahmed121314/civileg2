@@ -45,6 +45,8 @@ import java.util.Locale
  */
 class PageArtifactTest {
 
+    private lateinit var k: SampleKit
+
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
 
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
@@ -60,7 +62,9 @@ class PageArtifactTest {
     }
 
     @Test fun page() {
-        val k = SampleKit(rule, "page/$page")
+        // Held on the class so the private helpers below can match a label through the locale map: SampleKit.L is
+        // what turns an English label into a matcher that also accepts its Arabic, and it needs the instance.
+        k = SampleKit(rule, "page/$page")
         k.step("page $page") {
             when (page) {
                 "stairs" -> stairs(k)
