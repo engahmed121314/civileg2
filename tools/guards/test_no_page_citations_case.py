@@ -62,6 +62,9 @@ MUST_CATCH = {
     "printed pp, no dot": "// SBC 304-CR-18 (printed pp 42): As,min",
     "printed p, no dot": "// (printed p 42)",
     "p with Arabic-Indic digits, no dot": "// (p \u0664\u0662)",
+    # Dec 17: the other half of the bar-size fix. A bare page number after the printed
+    # word is still a citation; only a bar size is not.
+    "Arabic printed, bare page number": "// \u0645\u0637\u0628\u0648\u0639 47",
 }
 MUST_NOT = {
     "bare clause number": "ECP 6-8-1-3 (W)",
@@ -88,6 +91,12 @@ MUST_NOT = {
     "bare page number, page-layout note": "// forced break left page 2 mostly blank.",
     "bare page number, load description": "// beam page 15.0 dead and 10.0 live kN/m",
     "bare p, a point variable": "// val p1 = Offset(centerX - dx/2, centerY + dy/2)",
+    # Dec 17: a bar size after the printed word is not a page number. These are the lines
+    # that made an Arabic note reword itself to satisfy the guard: the note says "the
+    # printed limit 5\u00d88 mm/m" and the pattern read the 5 as a page.
+    "the printed limit, a bar size": "\u0627\u0644\u062d\u062f \u0627\u0644\u0645\u0637\u0628\u0648\u0639 5\u00d88 \u0645\u0645/\u0645",
+    "the printed limit, a D bar": "\u0627\u0644\u062d\u062f \u0627\u0644\u0645\u0637\u0628\u0648\u0639 5D8 \u0645\u0645/\u0645",
+    "the printed limit, a spaced bar": "\u0627\u0644\u062d\u062f \u0627\u0644\u0645\u0637\u0628\u0648\u0639 5 \u00d88 \u0645\u0645/\u0645",
     # Dec 10: the new pattern must leave the app's own page alone.
     "Arabic, this page": "// \u0648\u0647\u0630\u0647 \u0627\u0644\u0635\u0641\u062d\u0629 \u0644\u0627 \u062a\u062a\u062d\u0642\u0642 \u0645\u0646 \u0647\u0630\u0627 \u0627\u0644\u062a\u0641\u0635\u064a\u0644",
     "Arabic, the same row in the table": "// \u0645\u0623\u062e\u0648\u0630\u0629 \u0645\u0646 \u0627\u0644\u0635\u0641 \u0646\u0641\u0633\u0647 \u0641\u064a \u0627\u0644\u062c\u062f\u0648\u0644.",

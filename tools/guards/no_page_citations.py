@@ -85,7 +85,18 @@ PATTERNS = [
     # The Arabic word for "printed". The number has to follow the word (with
     # ص / صفحة / رقم الصفحة allowed in between), so the prose «كما هو مطبوع
     # يذكر 22.6.4.2» and «الحد المطبوع» stay out.
-    re.compile("\u0645\u0637\u0628\u0648\u0639\\s*(?:\u0635\\.?|\u0635\u0641\u062d\u0629|\u0631\u0642\u0645\\s+\u0627\u0644\u0635\u0641\u062d\u0629)?\\s*\\d"),
+    # ── Dec 17: a bar size is not a page number ──────────────────────────────
+    # «الحد المطبوع 5Ø8 مم/م» - "the printed limit 5Ø8 mm/m" - puts a number after
+    # the printed word, and this pattern read it as a page citation. The English side
+    # already refuses that shape ("printed 5Ø8" is excluded by the letter after the
+    # digits); the Arabic side had no such guard, so every Arabic note that states "the
+    # printed limit <bars>" would have to be reworded to satisfy the guard. The note is
+    # right and the pattern was wrong, so the pattern is what changed.
+    #
+    # The printed word counts as a citation only when a page shape follows it: the word
+    # for page and a number (always a citation), or a bare number that is not a bar size -
+    # not a count-then-diameter token such as 5Ø8, 5D8 or 3Φ16.
+    re.compile("\u0645\u0637\u0628\u0648\u0639\\s*(?:(?:\u0635\\.?|\u0635\u0641\u062d\u0629|\u0631\u0642\u0645\\s+\u0627\u0644\u0635\u0641\u062d\u0629)\\s*\\d|\\d(?!\\s*[D\u00d8\u00f8\u03a6\u03c6\u2300]\\s*\\d))"),
     # The Arabic abbreviation for a page, «ص.» or «ص» with or without the dot.
     # The lookbehind keeps it out of the middle of a word.
     re.compile("(?<![\\w.])\u0635\\.?\\s*\\d"),
