@@ -186,6 +186,12 @@ private class AdvancedFormState {
     var colMx by mutableStateOf("50")
     var colMy by mutableStateOf("0")
     var colLength by mutableStateOf("3.0")
+    // SBC 304-CR-18 18.7: whether this frame is a special moment frame, and hx - the spacing of longitudinal bars
+    // supported by a crosstie or hoop leg. Both belong to the member's detailing, so they sit with the cap switch and
+    // not among the section dimensions. hx is blank by default: the clause takes so at its 100 mm floor when the
+    // spacing of supported bars is not known, and the engine says so in the note rather than assuming a layout.
+    var colSeismic by mutableStateOf(false)
+    var colHx by mutableStateOf("")
 
     // Advanced slab (ECP/SBC/ACI)
     // Seeded from the user's Default Design Code, like the beam and column pickers above.
@@ -348,7 +354,7 @@ private fun AdvancedFormState.beamSignature() = inputSignature(
 
 private fun AdvancedFormState.columnSignature() = inputSignature(
     colCode, colCombo, colTop, colBottom, colSlab, colHasCap, colPosition, colEdgeOffset,
-    colWidth, colDepth, colFcu, colFy, colAxial, colMx, colMy, colLength
+    colWidth, colDepth, colFcu, colFy, colAxial, colMx, colMy, colLength, colSeismic, colHx
 )
 
 private fun AdvancedFormState.slabSignature(): String {
@@ -545,7 +551,8 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
                 )
                 DesignCode.SBC -> SBCAdvancedColumn().designAdvancedColumn(
                     section, fcu, fy, axial, mx, my, length, ends,
-                    form.colSlab, form.colHasCap, null, form.colCombo, placement
+                    form.colSlab, form.colHasCap, null, form.colCombo, placement,
+                    isSeismicZone = form.colSeismic, hxMm = form.colHx.numOrNull()
                 )
                 DesignCode.ACI -> ACIAdvancedColumn().designAdvancedColumn(
                     section, fcu, fy, axial, mx, my, length, ends,
@@ -1134,6 +1141,17 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
         Row(modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = form.colHasCap, role = Role.Switch, onValueChange = { form.colHasCap = it }), verticalAlignment = Alignment.CenterVertically) {
             AppText(AdvancedLocale.loc("\u2066Column cap / \u2067تاج عمود\u2069\u2069"), modifier = Modifier.weight(1f))
             Switch(checked = form.colHasCap, onCheckedChange = null)
+        }
+        Spacer(Modifier.height(4.dp))
+        Row(modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = form.colSeismic, role = Role.Switch, onValueChange = { form.colSeismic = it }), verticalAlignment = Alignment.CenterVertically) {
+            AppText(AdvancedLocale.loc("\u2066Seismic frame (special moment frame) / \u2067إطار مقاوم للزلازل\u2069\u2069"), modifier = Modifier.weight(1f))
+            Switch(checked = form.colSeismic, onCheckedChange = null)
+        }
+        if (form.colSeismic) {
+            Spacer(Modifier.height(4.dp))
+            // Blank is a real answer here, not a missing one: 18.7.5.3 lets so sit at its 100 mm floor when hx is not
+            // known, and the note says which of the two the design used.
+            NumField("hx, supported bar spacing (mm, blank = 100 mm floor)", form.colHx, Modifier.fillMaxWidth()) { form.colHx = it }
         }
     }
     item {

@@ -30,6 +30,8 @@ internal object AdvancedLocale {
     "Edge" to "طرف",
     "Corner" to "ركن",
     "Free edge (mm)" to "المسافة للحافة الحرة (mm)",
+    "\u2066Seismic frame (special moment frame) / \u2067إطار مقاوم للزلازل\u2069\u2069" to "إطار مقاوم للزلازل",
+    "hx, supported bar spacing (mm, blank = 100 mm floor)" to "hx، تباعد الأسياخ المسنودة (mm، فارغ = الحد الأدنى 100 مم)",
     "Axial (kN)" to "الحمل المحوري (kN)",
     "Mx (kN.m)" to "Mx (kN.m)",
     "My (kN.m)" to "My (kN.m)",
