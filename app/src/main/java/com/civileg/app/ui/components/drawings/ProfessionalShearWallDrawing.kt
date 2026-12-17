@@ -124,7 +124,7 @@ fun ProfessionalShearWallDrawing(
             verticalRebar = verticalRebar, horizontalRebar = horizontalRebar,
             boundaryElementType = boundaryElementType, boundaryRebar = boundaryRebar,
             boundaryElementLengthMm = boundaryElementLengthMm,
-            tieDiameterMm = tieDiameterMm, tieSpacingMm = tieSpacingMm,
+            tieDiameterMm = tieDiameterMm,
             wallShape = wallShape
         )
 
