@@ -64,10 +64,18 @@ data class ShearWallInput(
     val endBarDiameter: Double? = null,
     /**
      * ECP 203 6-8-3-3-3 (d) sends the concentrated end bars to the column tie rule, whose s0 takes 24 x the
-     * tie diameter. That term needs a diameter this page never collected, so it was never applied and the spacing
-     * the sheet printed was only an upper bound. null = not entered, and the sheet says the term was left out.
+     * tie diameter. That term needs a diameter, and this page collects it: when one is entered the term is applied and
+     * the spacing printed is the clause's four-term minimum. Blank (never entered) leaves the term out and the sheet
+     * says the spacing is an upper bound on s0. null = not entered.
      */
-    val tieDiameter: Double? = null
+    val tieDiameter: Double? = null,
+    /**
+     * true when the tie diameter field was emptied on purpose. The clause's 24 x tie diameter term cannot be computed
+     * without a diameter, and a spacing that silently drops one of the clause's four terms is a number nobody's rule
+     * produced, so the spacing is refused rather than printed as an upper bound. Refused, not bounded, because the
+     * spacing is drawn and scheduled from here.
+     */
+    val tieDiameterCleared: Boolean = false
 )
 
 // ══════════════════════════════════════════════════════════════
@@ -104,7 +112,14 @@ data class BoundaryElementDesign(
     val lengthMm: Double = Double.NaN,
     val refusal: String? = null,
     /** Statements the design makes about itself, with the clause each comes from, for the page to print. */
-    val notes: List<String> = emptyList()
+    val notes: List<String> = emptyList(),
+    /**
+     * The tie the concentrated end bars are tied with, and the s0 that tie produces. A null spacing means s0 was
+     * refused (the tie diameter field was emptied) rather than computed: the page says why and the drawing draws no
+     * ties, because a drawing may not invent the number the design declined to state.
+     */
+    val tieDiameterMm: Double? = null,
+    val tieSpacingMm: Double? = null
 )
 
 data class ShearWallResult(
@@ -157,6 +172,12 @@ data class ShearWallResult(
      * cannot clear, so it is not a gap and does not sit in [unassessed] holding the verdict down.
      */
     val basisNotes: List<String> = emptyList(),
+    /**
+     * The tie the concentrated end bars are tied with, and the s0 spacing it produces. A null spacing means the spacing
+     * was refused (the tie diameter field was emptied) rather than computed: the page says why and draws no ties.
+     */
+    val boundaryElementTieDiameterMm: Double? = null,
+    val boundaryElementTieSpacingMm: Double? = null,
     val verdict: ShearWallVerdict =
         if (safetyChecks.any { !it.isSafe }) ShearWallVerdict.FAIL
         else if (!isSafe || unassessed.isNotEmpty()) ShearWallVerdict.INCOMPLETE

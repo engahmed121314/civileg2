@@ -252,7 +252,7 @@ fun ShearWallScreen(
                     DesignInputField(uiState.tieDiameter, "Tie diameter (mm) - optional",
                         { viewModel.updateTieDiameter(it) }, Modifier.fillMaxWidth(),
                         isError = uiState.tieDiameterError,
-                        supportingText = "6-8-3-3-3 (d): s0 takes 24 x the tie diameter. Blank = that term is not applied and the sheet says so")
+                        supportingText = "6-8-3-3-3 (d): s0 takes 24 x the tie diameter. Blank leaves the term out and the sheet says so; a field you empty refuses the spacing")
                 }
                 item {
                     DesignInputField(uiState.endZoneLength, "End zone length (mm) - optional",
@@ -458,7 +458,16 @@ fun ShearWallScreen(
                     item {
                         ResultCard(isSafe = be.ratio >= 1.0) {
                             DesignResultRow("End bars (each end)", "${be.bars}Φ${be.diameter}")
-                            DesignResultRow("Ties spacing s0 (upper bound - tie dia not clause-defined)", "${be.spacing} mm")
+                            // s0 is a computed spacing when a tie diameter is in hand, and a refused one when the
+                            // field was emptied: the row says which, rather than printing a bound as if it were a value.
+                            val tieDia = result.boundaryElementTieDiameterMm
+                            val tieS = result.boundaryElementTieSpacingMm
+                            DesignResultRow(
+                                "Ties s0 (6-8-2-3-2)",
+                                if (tieDia != null && tieS != null) "\u03a6${"%.0f".format(tieDia)} @ ${"%.0f".format(tieS)} mm"
+                                else if (tieS == null) "not computed: tie diameter field emptied"
+                                else "${"%.0f".format(tieS)} mm (bound: tie diameter not entered)"
+                            )
                             DesignResultRow("As Provided", "${"%.0f".format(be.providedArea)} mm²")
                             DesignResultRow("As min (0.2% Ac)", "${"%.0f".format(be.requiredArea)} mm²")
                         }
@@ -724,6 +733,8 @@ private fun ShearWallSheet(uiState: ShearWallUiState, result: ShearWallResult) {
             boundaryElementType = result.boundaryElementType,
             boundaryRebar = result.boundaryElementReinforcement,
             boundaryElementLengthMm = result.boundaryElementLength,
+            tieDiameterMm = result.boundaryElementTieDiameterMm,
+            tieSpacingMm = result.boundaryElementTieSpacingMm,
             couplingBeamResult = result.couplingBeamResult,
             wallType = inp.wallType,
             wallShape = snap.wallShape,

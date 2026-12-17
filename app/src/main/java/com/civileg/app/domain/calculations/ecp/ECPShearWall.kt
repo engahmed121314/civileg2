@@ -211,6 +211,12 @@ class ECPShearWall : ShearWallDesign {
         val (slenderOk, slendernessRatio) = checkSlenderness(input)
         val unassessed = mutableListOf<String>()
         if (flex == null) unassessed.add("Flexure capacity: " + flexReason)
+        if (be.tieSpacingMm == null && input.wallType != WallType.ORDINARY) {
+            unassessed.add(
+                "Tie spacing s0 (6-8-3-3-3 د via 6-8-2-3-2 ي): not computed, because the tie diameter field was " +
+                    "emptied and the clause's 24 x tie diameter term needs it. Enter a tie diameter, or leave the " +
+                    "field blank.")
+        }
         // A Pu above the force at a = Lw leaves the block model with no equilibrium depth. That is not the section being
         // wholly in compression: it is a case this model does not carry, so the check fails with the comparison it can
         // make, instead of a stress state being read into it. The row is the model's own bound, named as a bound.
@@ -249,8 +255,15 @@ class ECPShearWall : ShearWallDesign {
         // missing computation that would move a flexure result, and it stays reported.
         // 6-8-3-3-3 (d) refers the end-zone bars to the column tie rule, whose s0 takes 24 x the tie diameter. With
         // no diameter entered that term cannot be applied and the spacing on the sheet is only an upper bound; the
-        // sheet says so rather than leaving the reader to assume the whole rule was read.
-        if (input.wallType != WallType.ORDINARY && beType != BoundaryElementType.NONE &&
+        // sheet says so rather than leaving the reader to assume the whole rule was read. A field the user emptied is
+        // a different input from a field he never filled: there the spacing is refused, and the note says that instead.
+        if (input.wallType != WallType.ORDINARY && beType != BoundaryElementType.NONE && input.tieDiameterCleared) {
+            codeNotes.add(
+                "Tie spacing s0: refused, not bounded. The tie diameter field was emptied, and the 24 x tie diameter " +
+                    "term of 6-8-2-3-2, referred by 6-8-3-3-3 (d), cannot be computed without it. No tie spacing is " +
+                    "printed, drawn or scheduled."
+            )
+        } else if (input.wallType != WallType.ORDINARY && beType != BoundaryElementType.NONE &&
             (input.tieDiameter == null || input.tieDiameter <= 0.0)
         ) {
             codeNotes.add(
@@ -522,6 +535,10 @@ class ECPShearWall : ShearWallDesign {
             // ECP 203 6-8-3-3-3: the concentrated end zone is c/2 from Fig 6-42, read off the flexural neutral
             // axis this page already reports, so the drawing draws the zone the design took rather than a fraction.
             boundaryElementLength = if (beRebar != null && c.isFinite()) c / 2.0 else Double.NaN,
+            // The tie the end bars are tied with and the s0 it produced: the page prints them and the drawing draws
+            // them, and neither may invent one.
+            boundaryElementTieDiameterMm = be.tieDiameterMm,
+            boundaryElementTieSpacingMm = be.tieSpacingMm,
             shearCapacity = Vn,
             concreteShearCapacity = Vc,
             steelShearCapacity = Vs,
@@ -833,27 +850,32 @@ class ECPShearWall : ShearWallDesign {
         // than the clause demands is always permitted. The 6 branch is the smaller, tighter spacing.
         // The tie-diameter rule below is the app's: UNVERIFIED, listed in the patch notes.
         // The 24 x tie-diameter term of the clause is applied when the tie diameter is entered (see below); with no
-        // diameter entered the spacing printed is an upper bound on s0, and the sheet says so.
+        // diameter entered the spacing printed is an upper bound on s0, and the sheet says so. When the field was
+        // emptied on purpose the spacing is refused: a spacing that drops one of the clause's four terms is a number
+        // nobody's rule produced, and this spacing is drawn and scheduled from here.
         // The half-section term is half the smaller dimension of the end zone. When the zone length was not
         // entered, the wall thickness is the only dimension known, so it is used and said: the spacing is then read
         // on a larger dimension than the zone would give, which is the unconservative side, and a note on the sheet
         // is the least this engine can do about it.
         val smallerDim = if (input.endZoneLength > 0) min(input.endZoneLength, bw) else bw
         val barDiaTerm = if (input.fy > 420.0) 6.0 * beBarDia else 8.0 * beBarDia
-        // The 24 x tie diameter term of the referred rule, applied from the diameter the engineer enters. Until the
-        // page collected one, this term could not be applied and the spacing printed was an upper bound on s0.
-        val tieDiaTerm = input.tieDiameter?.takeIf { it > 0.0 }?.let { 24.0 * it }
-        val tieSpacing = minOf(barDiaTerm, tieDiaTerm ?: Double.MAX_VALUE, smallerDim / 2.0, 150.0)
+        // The 24 x tie diameter term of the referred rule, applied from the diameter the engineer enters.
+        val tieDia = if (input.tieDiameterCleared) null else input.tieDiameter?.takeIf { it > 0.0 }
+        // s0 = min(bar-dia term, 24 x tie dia, half the smaller section dimension, 150 mm). Null when the tie diameter
+        // was cleared: the clause's own term cannot be computed, so there is no s0 to print, draw or schedule.
+        val tieSpacing: Double? = if (input.tieDiameterCleared) null
+            else minOf(barDiaTerm, tieDia?.let { 24.0 * it } ?: Double.MAX_VALUE, smallerDim / 2.0, 150.0)
 
         val rebarResult = RebarResult(
             bars = beBarCount,
             diameter = beBarDia.toInt(),
-            spacing = tieSpacing.toInt(),
+            spacing = tieSpacing?.toInt() ?: 0,
             providedArea = provAsBe,
             requiredArea = reqAsBe,
             ratio = provAsBe / reqAsBe
         )
-        return BoundaryElementDesign(BoundaryElementType.SPECIAL, rebarResult)
+        return BoundaryElementDesign(BoundaryElementType.SPECIAL, rebarResult,
+            tieDiameterMm = tieDia, tieSpacingMm = tieSpacing)
     }
 
     // ══════════════════════════════════════════════════════════════════
