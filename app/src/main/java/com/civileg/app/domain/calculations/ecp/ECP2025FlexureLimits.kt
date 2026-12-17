@@ -44,6 +44,9 @@ object ECP2025FlexureLimits {
     /** Printed Rmax of Table 4-1. */
     fun rMax(fy: Double): Double = rowFor(fy).rMax
 
+    /** The tabulated grade that governs [fy]: the next higher row, or 700 above the last row. */
+    fun rowGrade(fy: Double): Double = rowFor(fy).fy
+
     /** K,max = Rmax / gamma_c with K = Mu / (fcu b d^2), Eq 4-4. */
     fun kMax(fy: Double): Double = rMax(fy) / GAMMA_C
 

@@ -11,6 +11,7 @@ import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
+import com.civileg.app.domain.calculations.ecp.ECP2025FlexureLimits
 
 /**
  * تصميم الكمرة العلوية (العتب) فوق فتحة في حائط خرساني مسلح حسب ECP 203-2025.
@@ -114,15 +115,7 @@ class ECPWallOpening : WallOpeningDesign {
          * يأخذ آخر صف (0.155)، وهو الأقل أيضاً. والجدول لا ينص على أي استيفاء بين الرتب — حاشيته الوحيدة
          * تتعلق بجداول إجهاد الخضوع — فلا يُستوفى بينها.
          */
-        internal fun rMax(fy: Double): Double = when {
-            fy <= 240.0 -> 0.214
-            fy <= 350.0 -> 0.196
-            fy <= 400.0 -> 0.189
-            fy <= 420.0 -> 0.186
-            fy <= 500.0 -> 0.176
-            fy <= 600.0 -> 0.165
-            else -> 0.155
-        }
+        internal fun rMax(fy: Double): Double = ECP2025FlexureLimits.rMax(fy)
 
         private val EMPTY = WallOpeningDesign.ReinforcementResult(0.0, 0, 0.0, 0.0, 0.0, true)
     }
