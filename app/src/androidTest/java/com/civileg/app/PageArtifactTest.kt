@@ -93,6 +93,14 @@ class PageArtifactTest {
         k.hideKeyboard()
         k.tap(k.R_("stair_design_now"))
         k.waitVisible(k.R_("stair_drawing_title"))
+        // The result, not the movement: a refusal changes the page's text too, so a case that only checks for movement
+        // records a refused design as a design.
+        s.resultTag?.let { tag ->
+            if (!k.exists(hasTestTag(tag))) {
+                k.failures += "DESIGN RESULT: no node tagged '" + tag + "' after the design tap on " + id +
+                    " - the page changed its text but holds no result, which is what a refusal looks like from here"
+            }
+        }
         k.dump("01-page")
         k.shot("01-page")
 
@@ -1870,6 +1878,15 @@ class PageArtifactTest {
         val open: String,
         val design: String? = null,
         val designText: String? = null,
+    /**
+     * A node that exists only once the page holds a design result, by test tag.
+     *
+     * The design step asserted only that the page's text changed, and a refusal prints text of its own, so a page
+     * that refused every run recorded a design. waffle_slab refused on three runs because its support case was never
+     * selected, and each run blamed the drawing that then could not exist. A tag named here is read back after the
+     * design tap, so a refusal is reported on the page that refused instead of passing as a design.
+     */
+    val resultTag: String? = null,
         val tagged: List<Pair<String, String>> = emptyList(),
         val labels: List<Pair<String, String>> = emptyList(),
         val labelsSub: List<Pair<String, String>> = emptyList(),
@@ -2096,6 +2113,9 @@ class PageArtifactTest {
             // Selected by the radio's own tag and read back, not by the label's sibling: the label tap is what left
             // the page on UNSPECIFIED for three runs.
             preDesignTag = "waffle_support_on_beams",
+            // The export block is the results block: it is composed only inside result?.let, so its own button is the
+            // node that says a design ran. Its absence is what three runs reported as a missing drawing.
+            resultTag = "waffle_slab_export_pdf",
             changeLabel = "Lx (mm)", changeFrom = "5000", changeTo = "5500",
             calloutsNoneWhy = "its result rows carry no bar string, and the rib bars reach the report only through " +
                 "the BBS table, whose diameter and count are separate cells"
