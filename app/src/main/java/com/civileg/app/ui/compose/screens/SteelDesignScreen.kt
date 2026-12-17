@@ -20,6 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -229,6 +230,7 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
     val context = LocalContext.current
     val pdfCaptureLayer = ComposeDrawingCaptureUtil.rememberDrawingCaptureLayer()
     val scope = rememberCoroutineScope()
+    val warehouseListState = rememberLazyListState()
     val density = LocalDensity.current
     val config = LocalConfiguration.current
     val screenWidthPx = (config.screenWidthDp * density.density).toInt().coerceAtLeast(800)
@@ -256,7 +258,11 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
     var numberOfStories by rememberSaveable { mutableIntStateOf(1) }
     var selectedCode by rememberSaveable { mutableStateOf(defaultDesignCode()) }
 
-    LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    LazyColumn(
+        state = warehouseListState,
+        modifier = Modifier.fillMaxSize().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
         item { SteelModuleSectionHeader(stringResource(R.string.steel_warehouse_inputs), R.drawable.ic_frame) }
 
         item {
@@ -343,14 +349,17 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
         }
 
         item {
-            val warehouseInputsValid = listOf(span, spacing, eaveHeight, totalLength, roofSlope, deadLoad, claddingWeight, liveLoad)
-                .all { it.trim().toDoubleOrNull() != null } &&
-                (windSpeed.isBlank() || windSpeed.trim().toDoubleOrNull() != null) &&
-                (soilBearing.isBlank() || (soilBearing.trim().toDoubleOrNull() ?: 0.0) > 0.0) &&
-                listOf(span, spacing, eaveHeight, totalLength).all { (it.trim().toDoubleOrNull() ?: 0.0) > 0.0 }
+            // One parse feeds the message above the button and the button itself. The two used to be separate: this
+            // line trimmed each field and the handler did not, so a field with a stray space satisfied the check,
+            // enabled the button, and then made the tap return with nothing said.
+            val warehouseFields = parseWarehouseFields(
+                span = span, spacing = spacing, eaveHeight = eaveHeight, totalLength = totalLength,
+                roofSlope = roofSlope, deadLoad = deadLoad, claddingWeight = claddingWeight,
+                liveLoad = liveLoad, windSpeed = windSpeed, soilBearing = soilBearing
+            )
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (!warehouseInputsValid) {
+                if (warehouseFields == null) {
                     AppText(
                         text = stringResource(R.string.input_invalid_numbers),
                         color = MaterialTheme.colorScheme.error,
@@ -360,24 +369,28 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
                 AppButton(
                     label = stringResource(R.string.steel_design_warehouse),
                     onClick = {
-                        val s = span.toDoubleOrNull() ?: return@AppButton
-                        val l = totalLength.toDoubleOrNull() ?: return@AppButton
-                        val h = eaveHeight.toDoubleOrNull() ?: return@AppButton
-                        val sl = roofSlope.toDoubleOrNull() ?: return@AppButton
-                        val ridgeH = h + (s / 2.0 * tan(Math.toRadians(sl)))
+                        val f = warehouseFields
+                        if (f == null) {
+                            // A tap that cannot calculate is answered rather than ignored: the message above says
+                            // what is wrong and this brings the fields back on screen. The button used to be
+                            // disabled, which said nothing at all.
+                            scope.launch { warehouseListState.animateScrollToItem(0) }
+                            return@AppButton
+                        }
+                        val ridgeH = f.eaveHeight + (f.span / 2.0 * tan(Math.toRadians(f.roofSlopeDeg)))
 
                         val inputs = SteelWarehouseInputs(
-                            span = s,
-                            length = l,
-                            eaveHeight = h,
+                            span = f.span,
+                            length = f.totalLength,
+                            eaveHeight = f.eaveHeight,
                             ridgeHeight = ridgeH,
-                            baySpacing = spacing.toDoubleOrNull() ?: return@AppButton,
-                            slope = tan(Math.toRadians(sl)),
+                            baySpacing = f.baySpacing,
+                            slope = tan(Math.toRadians(f.roofSlopeDeg)),
                             code = selectedCode,
-                            deadLoad = deadLoad.toDoubleOrNull() ?: return@AppButton,
-                            claddingWeight = claddingWeight.toDoubleOrNull() ?: return@AppButton,
-                            liveLoad = liveLoad.toDoubleOrNull() ?: return@AppButton,
-                            windSpeedKmh = windSpeed.toDoubleOrNull(), // entered only; wind is not designed
+                            deadLoad = f.deadLoad,
+                            claddingWeight = f.claddingWeight,
+                            liveLoad = f.liveLoad,
+                            windSpeedKmh = windSpeed.trim().toDoubleOrNull(), // entered only; wind is not designed
                             overrideColumnSection = warehouseSection(columnPick, listOf(com.civileg.app.utils.SteelTables.heaSections, com.civileg.app.utils.SteelTables.hebSections).flatten(), 0),
                             overridePurlinSection = warehouseSection(purlinPick, com.civileg.app.utils.SteelTables.upnSections, 1),
                             overrideBraceSection = warehouseSection(bracePick, com.civileg.app.utils.SteelTables.angleSections, 2),
@@ -393,7 +406,7 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
                         viewModel.calculateWarehouse(inputs)
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    enabled = !isLoading && warehouseInputsValid,
+                    enabled = !isLoading,
                     loading = isLoading
                 )
             }
