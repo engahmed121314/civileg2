@@ -11,10 +11,16 @@ import com.civileg.app.domain.entities.DesignCode
  * engine uses that value instead.
  *
  * None of the three values below is a printed code value for a footing:
- *  - ECP 203 gives no separate cover for concrete cast against ground. Its only cover rule is
- *    Table 4-13 by exposure class, floored at the largest bar diameter, and the code
- *    does not assign an exposure class to a footing. 50 mm is an app rule for a member cast in
- *    ground, not a clause value.
+ *  - ECP 203 gives no separate cover for concrete cast against ground, and it does not assign a
+ *    footing an exposure class, so the class is the user's judgment and never a default here. The
+ *    code's cover rules still reach a footing, and they are not a constant: Table 4-13 by the
+ *    exposure class of the tension surface and fcu, floored at the largest bar diameter, and clause
+ *    2-4-3-2-7, which makes cover not less than the values in Tables 2-21 to 2-23. Table 2-21's row
+ *    for conditions that are continuously humid and rarely dry names foundations among the elements
+ *    in contact with water and gives 35 mm for reinforced concrete, where the water carries no high
+ *    chloride or sulphate concentration; where chlorides or sulphates are high, the rows of Tables
+ *    2-22 and 2-23 govern instead. 50 mm is an app rule for a member cast in ground. It is read from
+ *    no table, so a design that reports it reports an app rule and says so.
  *  - SBC 304-CR-18 Table 20.6.1.3.1 gives 75 mm for concrete cast against ground.
  *  - ACI 318 gives 75 mm for concrete cast against ground.
  */
