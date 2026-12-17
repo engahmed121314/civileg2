@@ -1,5 +1,8 @@
 package com.civileg.app.domain.calculations.ecp
 
+import kotlin.math.abs
+import kotlin.math.pow
+
 import com.civileg.app.domain.calculations.ColumnPosition
 import com.civileg.app.domain.entities.DesignCode
 import kotlin.math.max
@@ -246,6 +249,20 @@ object EcpColumnRules {
      * number the code does not contain. It would also be the unconservative direction, lifting alpha_c above the lower
      * tabulated value and so admitting a larger moment pair than the print allows.
      */
+    /**
+     * ECP 203-2025 Eq 6-47 with Table 6-12-c: (Mux/Mux0)^a + (Muy/Muy0)^a, where Mux0 and Muy0 are the uniaxial moment
+     * capacities of the section with the steel provided at the actual Pu and a = alpha_n(Pu/Po) from [alphaN].
+     *
+     * One definition, because both ECP column pages report this number: the simple page checks it after sizing and the
+     * advanced page reports it as its verdict. A factor of 2.0 is returned when an axis has no capacity at this Pu, which
+     * is the case Pu above the section's capacity, and it fails the check rather than passing it.
+     */
+    fun biaxialFactorEq647(mx0: Double, my0: Double, mux: Double, muy: Double, pu: Double, po: Double): Double =
+        if (mx0 > 0.0 && my0 > 0.0) {
+            val a = alphaN(if (po > 0.0) pu / po else 1.0)
+            (abs(mux) / mx0).pow(a) + (abs(muy) / my0).pow(a)
+        } else 2.0
+
     fun alphaN(puOverPo: Double): Double {
         val r = puOverPo.coerceIn(0.0, 1.0)
         return when {

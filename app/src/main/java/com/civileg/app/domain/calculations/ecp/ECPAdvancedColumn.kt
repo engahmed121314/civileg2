@@ -482,9 +482,8 @@ class ECPAdvancedColumn : ColumnDesign {
         val my0 = baseDesign.uniaxialMomentCapacity(fcu, fy, h, b, astProvided, Pu, fy2.gammaC, fy2.gammaS)
         val po = calculateAxialCapacity(fcu, fy, type, b * h, astProvided, position)
         val alpha = EcpColumnRules.alphaN(if (po > 0) Pu / po else 1.0)
-        val factor = if (mx0 > 0 && my0 > 0) {
-            (abs(Mx) / mx0).pow(alpha) + (abs(My) / my0).pow(alpha)
-        } else 2.0   // Pu above the capacity of the section: the check fails
+        // The rule itself, from EcpColumnRules, so the simple page and this one cannot compute two different factors.
+        val factor = EcpColumnRules.biaxialFactorEq647(mx0, my0, Mx, My, Pu, po)
         return BiaxialCheckResult(
             abs(Mx), abs(My), factor,
             factor <= 1.0,

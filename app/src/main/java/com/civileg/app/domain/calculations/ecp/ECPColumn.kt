@@ -301,6 +301,29 @@ class ECPColumn : ColumnDesign {
         if (astProvided > maxSteel + 1e-9) {
             failReasons += "Provided steel ${"%.0f".format(astProvided)} mm2 exceeds the ${"%.1f".format(EcpColumnRules.maxSteelRatio(position) * 100)}% limit of ${EcpColumnRules.positionLabel(position)}: increase the section"
         }
+        // Biaxial bending, ECP 203-2025 Eq 6-47 (Table 6-12-c). The steel above is sized on the resultant moment about
+        // one axis, which is a single-axis check wearing a biaxial name: it cannot see that the two components act on two
+        // different axes, and it switches axis at the crossover. The section's two-axis capacity is Eq 6-47, and it runs
+        // whenever both components are non-zero - no threshold, because a threshold would be a number deciding whether a
+        // moment exists, and the code states none.
+        val biaxial = if (abs(momentX) > 0.0 && abs(momentY) > 0.0) {
+            val fx = EcpColumnRules.bendingWithAxialFactors(Pu, abs(momentX) * 1e6, depth)
+            val fyAxis = EcpColumnRules.bendingWithAxialFactors(Pu, abs(momentY) * 1e6, width)
+            val mx0 = uniaxialMomentCapacity(fcu, fy, width, depth, astProvided, axialLoad, fx.gammaC, fx.gammaS)
+            val my0 = uniaxialMomentCapacity(fcu, fy, depth, width, astProvided, axialLoad, fyAxis.gammaC, fyAxis.gammaS)
+            val po = calculateAxialCapacity(fcu, fy, width, axialDepthMm, astProvided, loadCombination)
+            Triple(EcpColumnRules.biaxialFactorEq647(mx0, my0, momentX, momentY, axialLoad, po), mx0, my0)
+        } else null
+        if (biaxial != null) {
+            codeNotes.add(
+                "ECP 203 Eq 6-47, Table 6-12-c: (Mux/Mux0)^a + (Muy/Muy0)^a = ${"%.3f".format(biaxial.first)} at Pu=${"%.0f".format(axialLoad)} kN, " +
+                    "Mux0=${"%.1f".format(biaxial.second)} kN.m, Muy0=${"%.1f".format(biaxial.third)} kN.m, steel provided ${"%.0f".format(astProvided)} mm2"
+            )
+            if (biaxial.first > 1.0 + 1e-9) {
+                failReasons += "Biaxial moment: ECP 203 Eq 6-47 gives ${"%.3f".format(biaxial.first)} against 1.0 at Pu=${"%.0f".format(axialLoad)} kN " +
+                    "(Mux=${"%.1f".format(momentX)} kN.m against Mux0=${"%.1f".format(biaxial.second)}, Muy=${"%.1f".format(momentY)} against Muy0=${"%.1f".format(biaxial.third)}): increase the steel or the section"
+            }
+        }
         failReasons.forEach { warnEn(warn, it) }
 
         val isSafe = failReasons.isEmpty()
