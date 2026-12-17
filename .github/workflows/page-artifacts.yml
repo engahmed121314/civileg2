@@ -216,18 +216,13 @@ jobs:
           grep -h '^# *press ' "$OUT"/*.txt 2>/dev/null < /dev/null || echo "(no press lines: no export was attempted)"
           echo "::endgroup::"
 
-      # The checker's exit code is a contract: 0 clean, 1 text stacked on text, 2 a file could not be
-      # read. Every non-zero code fails this step, because a checker that could not open the file has no
-      # verdict to give. Run 48024869052 went green with 04-overlaps.txt reading "cannot read: 'pdftotext'"
-      # for the PDF: the step that ran the checker mapped only 1 to a red page, so 2 read as clean. For a
-      # page whose sheet is not the tracked claim an overlap is reported without reddening the run, but
-      # "could not read" is never tolerated on any page.
+      # The sheet-shape checks, on the files the page's contract line owes. The overlap check is its
+      # own always-on step below, so a page that owes no report still has its DXF judged there.
       - name: Check the sheet answers
         if: always()
         run: |
           set -uo pipefail
           OUT="app/build/page-artifacts/${{ matrix.page }}"
-          TRACKED=" footing "
           # Which files this page owes comes from its contract line, not from this step. A page whose line does not ask
           # for 02-report.pdf has no PDF to check, and demanding one here would fail the page on a file it was never
           # supposed to write; plan2d is that page until it has a report control. Every other line asks for both files,
@@ -241,7 +236,8 @@ jobs:
             exit 1
           fi
           # The checks below read the exported PDF. A page that owes none gets this step's verdict from its line and
-          # nothing else, said out loud so the artifact does not read as a page that passed a sheet check it never ran.
+          # nothing else, said out loud so the artifact does not read as a page that passed the shape checks it never ran.
+          # The sheet gate is its own step and still judges that page's DXF.
           if [ ! -s "$OUT/02-report.pdf" ]; then
             # The excuse is the page's to prove, not the contract file's: its case writes report_control=absent only
             # after asserting that no report control is on the screen. A page that grows a control, or whose case
@@ -312,23 +308,30 @@ jobs:
               echo "::error::page ${{ matrix.page }}: the cross-check exited $CROSS, which is not a verdict"
               exit 1 ;;
           esac
-          python3 tools/ci/check-sheet-overlaps.py "$OUT/02-report.pdf" "$OUT/03-drawing.dxf" 2>&1 | tee "$OUT/04-overlaps.txt"
+
+      # The sheet gate, its own always-on step. It used to be the last block of the PDF step above, so
+      # a page whose contract line owes no 02-report.pdf was never judged: its DXF was never read. The
+      # gate reads the page's contract line and every non-empty DXF and PDF the page produced, passes
+      # all of them to check-sheet-overlaps.py in one call, and fails a page that owes a sheet and
+      # produced neither. Its exit codes are the checker's contract plus the no-verdict cases:
+      # 0 clean (or no sheet owed and none produced, or an overlap off the tracked list, reported),
+      # 1 text stacked on text on a tracked page, 2 a file could not be read or no verdict,
+      # 5 nothing could be judged (the checker is missing, or a sheet is owed and neither file was
+      # produced), 6 the page's contract line is undeclared.
+      - name: Check the sheet
+        if: always()
+        run: |
+          set -uo pipefail
+          OUT="app/build/page-artifacts/${{ matrix.page }}"
+          python3 tools/ci/sheet-gate.py --page "${{ matrix.page }}" --dir "$OUT" --tracked "footing" 2>&1 | tee "$OUT/04-overlaps.txt"
           CODE=${PIPESTATUS[0]}
-          echo "checker exit=$CODE (0 clean, 1 text stacked on text, 2 a file could not be read)"
           case "$CODE" in
-            0) echo "sheet: clean" ;;
-            1)
-              if [ "${TRACKED#* ${{ matrix.page }} }" != "$TRACKED" ]; then
-                echo "::error::text stacked on text on ${{ matrix.page }}: see 04-overlaps.txt"
-                exit 1
-              fi
-              echo "::warning::text stacked on text; reported, not part of this page's verdict" ;;
-            2)
-              echo "::error::the checker could not read one of the files (exit 2): a sheet nobody read is not a clean sheet"
-              exit 1 ;;
-            *)
-              echo "::error::the checker exited $CODE, which is not a verdict"
-              exit 1 ;;
+            0) echo "sheet: clean, or nothing was owed and nothing was produced" ;;
+            1) echo "::error::text stacked on text on ${{ matrix.page }}: see 04-overlaps.txt"; exit 1 ;;
+            2) echo "::error::the sheet checker could not read a file or gave no verdict: a sheet nobody read is not a clean sheet"; exit 1 ;;
+            5) echo "::error::page ${{ matrix.page }}'s sheet questions went unanswered (the checker is missing, or a sheet is owed and neither a PDF nor a DXF was produced): see 04-overlaps.txt"; exit 1 ;;
+            6) echo "::error::what page ${{ matrix.page }} owes was never declared in tools/ci/page-artifact-contract.txt"; exit 1 ;;
+            *) echo "::error::the sheet gate exited $CODE, which is not a verdict"; exit 1 ;;
           esac
 
       # The sheet is counted from what it prints, not from the code that drew it, so the exported DXF is

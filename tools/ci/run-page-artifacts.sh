@@ -12,9 +12,10 @@
 #      questions were answered (04-overlaps.txt)
 #   2  the test ran and wrote files, but the page is not complete: read result.txt and the dumps
 #   3  nothing usable came back: the emulator, the build or the install failed before the test wrote
-#   4  the files are there and the sheet has text stacked on text (a page in SHEET_VERDICT_PAGES)
-#   5  the files are there and the sheet questions were not answered: the checker is missing, it could
-#      not read one of the files (its own exit 2), or it returned a code that is not a verdict
+#   4  the sheet has text stacked on text (a page in SHEET_VERDICT_PAGES)
+#   5  the sheet questions were not answered: the checker is missing, it could not read one of the
+#      files (its own exit 2), it returned a code that is not a verdict, or the page owes a sheet and
+#      produced neither a PDF nor a DXF
 #   6  what this page owes was never declared: tools/ci/page-artifact-contract.txt is missing, has no
 #      line for this page, or declares that the page owes nothing
 #   7  the sheet's own text does not parse: a bar callout is not count, diameter, spacing, a label lost its
@@ -157,15 +158,16 @@ if [ -s "$OUT/12-recreated.txt" ]; then
   echo "::warning::$PAGE was re-opened mid-run: ${RECREATED:0:1200}"
 fi
 
-# The sheet questions, answered from the files: does the notes block overlap itself or the drawing,
-# and does the schedule total row overlap a bar row. Printed for every page; the verdict is part of
-# the job only for the pages whose sheet is a tracked claim (SHEET_VERDICT_PAGES), so a defect found
-# on another page is reported without turning that page's artifact run red.
+# The sheet gate, always on: every DXF and PDF this page produced is judged, whether or not the page
+# owes a report. It used to run only when both 02-report.pdf and 03-drawing.dxf existed, so a page that
+# owes no report was never judged - and a page that owes a sheet and produced neither was excused by a
+# report_control line about a file the check never read. tools/ci/sheet-gate.py owns the decision (it
+# reads the contract line and every produced file), and its output stays 04-overlaps.txt.
 SHEET_VERDICT_PAGES=" footing "
-OVERLAP_EXIT="not-run"
-if [ -s "$OUT/02-report.pdf" ] && [ -s "$OUT/03-drawing.dxf" ] && [ -f tools/ci/check-sheet-overlaps.py ]; then
-  python3 tools/ci/check-sheet-overlaps.py "$OUT/02-report.pdf" "$OUT/03-drawing.dxf" > "$OUT/04-overlaps.txt" 2>&1
-  OVERLAP_EXIT=$?
+SHEET_GATE_EXIT="not-run"
+if [ -f tools/ci/sheet-gate.py ]; then
+  python3 tools/ci/sheet-gate.py --page "$PAGE" --dir "$OUT" --tracked "$SHEET_VERDICT_PAGES" > "$OUT/04-overlaps.txt" 2>&1
+  SHEET_GATE_EXIT=$?
   cat "$OUT/04-overlaps.txt"
 fi
 
@@ -191,24 +193,17 @@ elif [ "$RAN" -eq 0 ]; then
 else
   EXIT_CODE=2
 fi
-# 4: the page produced its files, and its sheet has text stacked on text where that page's sheet is
-# the claim being checked. The files stay in the artifact; the run is red.
+# 4: the sheet has text stacked on text where that page's sheet is the claim being checked
+# (SHEET_VERDICT_PAGES; the gate returns 1 only for those pages and reports an overlap elsewhere).
 #
-# 5: the sheet questions were not answered. The checker's own exit code is a contract: 0 clean, 1 text
-# stacked on text, 2 a file could not be read. Only 1 used to turn a page red, so a checker that could
-# not open the PDF (exit 2, which is what a missing pdftotext looks like) left the run green: a green
-# verdict over a file nobody read. Every code that is not a clean answer fails here.
+# 5: the sheet questions were not answered. The gate's exit code is a contract: 0 clean, 1 text stacked
+# on text on a tracked page, 2 a file could not be read, 5 nothing could be judged (the checker is
+# missing, or the page owes a sheet and produced neither file), 6 the page's line is undeclared. Only a
+# clean 0 passes: a green verdict over a sheet nobody read is the defect this exists to catch.
 if [ "$EXIT_CODE" -eq 0 ]; then
-  case "$OVERLAP_EXIT" in
+  case "$SHEET_GATE_EXIT" in
     0) : ;;
-    1) if [ "${SHEET_VERDICT_PAGES#* $PAGE }" != "$SHEET_VERDICT_PAGES" ]; then EXIT_CODE=4; fi ;;
-    not-run)
-      # The checker never ran because this page owes no 02-report.pdf, so there is no second file to compare and no
-      # sheet question to answer. That is not the "nobody read it" case this code exists for: the page's own case has
-      # to have proved the excuse, which is the same pair the workflow's sheet step demands before it excuses a page.
-      # Without this, a page with no report control could never reach 0: plan2d produced every file it owes, passed
-      # its case with no failures, and was still marked 5 (run 49713415560).
-      if [ "$REPORT_EXCUSED" -eq 1 ] && [ "$REPORT_CONTROL" = "absent" ]; then : ; else EXIT_CODE=5; fi ;;
+    1) EXIT_CODE=4 ;;
     *) EXIT_CODE=5 ;;
   esac
 fi
@@ -230,7 +225,7 @@ fi
   echo "missing=${MISSING:-none}"
   echo "failed_steps=${FAILED_STEPS:-none}"
   echo "failed_files=${FAILED_FILES:-0}"
-  echo "overlaps_exit=$OVERLAP_EXIT"
+  echo "overlaps_exit=$SHEET_GATE_EXIT"
   echo "report_control=${REPORT_CONTROL:-not-stated}"
   echo "glyphs_exit=$GLYPH_EXIT"
   echo "package=${PACKAGE:-unknown}"
