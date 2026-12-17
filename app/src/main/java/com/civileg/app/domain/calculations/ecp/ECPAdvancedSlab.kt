@@ -855,15 +855,35 @@ class ECPAdvancedSlab {
         val stressAtTransfer =
             (Pj * 1000.0 / A) + (Pj * 1000.0 * slab.eccentricity / (A * slab.thickness / 6.0))  // MPa
 
+        // The transfer stress is a plain P/A + M/Z on the jacking force the page enters, so it stands. Everything
+        // after it follows from the effective force, which follows from the losses, so those fields carry no number
+        // and are named one by one with what each of them waits for. A zero here would read as a computed result.
+        val waitsForLosses = "the effective force is the jacking force the page enters less the losses, and the " +
+            "losses are not computed here."
         return PostTensionCalculations(
-            prestressForce = 0.0,
+            prestressForce = null,
             losses = PrestressLosses(notComputedReason = notComputed),
-            equivalentLoad = 0.0,
-            camber = 0.0,
+            equivalentLoad = null,
+            camber = null,
             stressAtTransfer = stressAtTransfer,
-            stressAtService = 0.0,
+            stressAtService = null,
             isSafe = false,
-            notComputedReason = notComputed
+            notComputedReason = notComputed,
+            notComputed = listOf(
+                PTNotComputed(PTField.PRESTRESS_FORCE, "not computed: $waitsForLosses"),
+                PTNotComputed(
+                    PTField.BALANCED_LOAD,
+                    "not computed: the balanced load 8 Pe e / l² needs the effective force, and $waitsForLosses"
+                ),
+                PTNotComputed(
+                    PTField.CAMBER,
+                    "not computed: the camber follows from the effective force, and $waitsForLosses"
+                ),
+                PTNotComputed(
+                    PTField.STRESS_AT_SERVICE,
+                    "not computed: the service stress is the effective force over the section, and $waitsForLosses"
+                )
+            )
         )
     }
 }

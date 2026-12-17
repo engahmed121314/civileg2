@@ -213,19 +213,69 @@ data class PunchingShearCheckResult(
 ) : Parcelable
 
 /**
- * حسابات ما بعد الشد (Post Tension)
+ * The post-tensioning numbers a slab page reports, and the reason for each one it cannot.
+ *
+ * A field is null exactly when the member's inputs cannot produce it, and then the same field is named in
+ * [notComputed] with the input it waits for. Null is the absence: a number that was never computed is not written as
+ * 0.0, which reads as a result, and a field cannot go missing without saying why.
  */
 @Parcelize
 data class PostTensionCalculations(
-    val prestressForce: Double = 0.0,
+    /** kN/m, the effective prestress force after all losses. */
+    val prestressForce: Double? = null,
     val losses: PrestressLosses = PrestressLosses(),
-    val equivalentLoad: Double = 0.0,
-    val camber: Double = 0.0,
-    val stressAtTransfer: Double = 0.0,
-    val stressAtService: Double = 0.0,
+    /** kN/m², the balanced load 8 Pe e / l². */
+    val equivalentLoad: Double? = null,
+    /** mm, elastic camber on the uncracked section. */
+    val camber: Double? = null,
+    /** MPa, concrete stress at transfer. */
+    val stressAtTransfer: Double? = null,
+    /** MPa, concrete stress at midspan at service. */
+    val stressAtService: Double? = null,
     val isSafe: Boolean = true,
-    /** Set when a number here could not be computed. While it is set, the fields above carry no result. */
-    val notComputedReason: String? = null
+    /** The one-line summary of what is missing here; [notComputed] names each field it applies to. */
+    val notComputedReason: String? = null,
+    /** One entry per field above that this member cannot produce, each with the input it waits for. */
+    val notComputed: List<PTNotComputed> = emptyList()
+) : Parcelable {
+
+    private fun valuesByField(): List<Pair<PTField, Double?>> = listOf(
+        PTField.PRESTRESS_FORCE to prestressForce,
+        PTField.BALANCED_LOAD to equivalentLoad,
+        PTField.CAMBER to camber,
+        PTField.STRESS_AT_TRANSFER to stressAtTransfer,
+        PTField.STRESS_AT_SERVICE to stressAtService
+    )
+
+    init {
+        // A field with no number has to be named, and a field with a number must not be named: otherwise a page can
+        // print a zero that was never computed, or drop a number without telling the reader it did.
+        val named = notComputed.map { it.field }
+        require(named.size == named.toSet().size) { "notComputed names the same field twice" }
+        require(notComputed.all { it.reason.isNotBlank() }) { "every field in notComputed carries its reason" }
+        val withoutNumber = valuesByField().filter { it.second == null }.map { it.first }.toSet()
+        require(withoutNumber == named.toSet()) {
+            "each field is either a computed number or named in notComputed: unnamed=${withoutNumber - named.toSet()}, " +
+                "named but carrying a number=${named.toSet() - withoutNumber}"
+        }
+    }
+}
+
+/** One post-tensioning number, named where it is reported. */
+@Parcelize
+enum class PTField : Parcelable {
+    PRESTRESS_FORCE,
+    BALANCED_LOAD,
+    CAMBER,
+    STRESS_AT_TRANSFER,
+    STRESS_AT_SERVICE
+}
+
+/** A post-tensioning number the member's inputs cannot produce, with the input it waits for. */
+@Parcelize
+data class PTNotComputed(
+    val field: PTField,
+    val reason: String
 ) : Parcelable
 
 @Parcelize

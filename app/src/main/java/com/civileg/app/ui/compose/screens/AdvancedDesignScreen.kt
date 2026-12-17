@@ -2016,14 +2016,19 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
                 }
             }
         }
-        r.postTensionCalculations?.takeIf { it.prestressForce > 0.0 }?.let { pt ->
-            item {
-                ResultCard("\u2066Post-tensioning, information only / \u2067الشد المسبق، معلومات فقط\u2069\u2069") {
-                    ResultRow("Effective prestress Pe", "%.0f kN/m".format(pt.prestressForce))
-                    ResultRow("Balanced load 8 Pe e / l²", "%.2f kN/m²".format(pt.equivalentLoad))
-                    ResultRow("Elastic camber, uncracked section", "%.2f mm".format(pt.camber))
-                    ResultRow("Concrete stress at midspan", "%.2f MPa".format(pt.stressAtService))
-                    AppTextBlock("Information only: the balanced load and the camber are not code checks, and the deflection check stays NOT ASSESSED until 24.2 is implemented.")
+        r.postTensionCalculations?.let { pt ->
+            val card = PostTensionCardContent.of(pt)
+            // The card used to be hidden whenever the effective force was zero, which on a post-tensioned ECP slab
+            // meant no card and no word about why. It now prints the numbers the member has and names each one it
+            // does not have, with the input that one waits for; a number that was never computed is never a zero.
+            if (!card.isEmpty) {
+                item {
+                    ResultCard("\u2066Post-tensioning, information only / \u2067الشد المسبق، معلومات فقط\u2069\u2069") {
+                        card.rows.forEach { row -> ResultRow(row.label, row.value) }
+                        card.missing.forEach { miss -> AppTextBlock("${miss.label}: ${miss.reason}") }
+                        card.summary?.let { summary -> AppTextBlock(summary) }
+                        AppTextBlock("Information only: the balanced load and the camber are not code checks, and the deflection check stays NOT ASSESSED until 24.2 is implemented.")
+                    }
                 }
             }
         }

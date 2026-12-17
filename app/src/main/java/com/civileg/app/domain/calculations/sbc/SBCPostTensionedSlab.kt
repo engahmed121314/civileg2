@@ -217,9 +217,18 @@ internal object SBCPostTensionedSlab {
                 prestressForce = pe,
                 equivalentLoad = wBal,
                 camber = camber,
-                stressAtTransfer = 0.0,
+                // This path computes no transfer stress; it used to carry 0.0 here, which a card printing every
+                // field would have shown as a result. The field is absent and says so.
+                stressAtTransfer = null,
                 stressAtService = ftBottom,
-                isSafe = failures.isEmpty()
+                isSafe = failures.isEmpty(),
+                notComputed = listOf(
+                    PTNotComputed(
+                        PTField.STRESS_AT_TRANSFER,
+                        "not computed: this path reports the effective force, the balanced load, the camber and the " +
+                            "service stress, and computes no transfer stress."
+                    )
+                )
             ),
             warnings = flexure.warnings,
             warningsEn = flexure.warningsEn,

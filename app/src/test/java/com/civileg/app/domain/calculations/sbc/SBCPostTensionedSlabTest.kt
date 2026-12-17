@@ -4,6 +4,7 @@ import com.civileg.app.domain.entities.*
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -54,7 +55,12 @@ class SBCPostTensionedSlabTest {
             .substringAfter(" vs Mu = ").substringBefore(" kN.m/m").toDouble()
         assertEquals(60.7, printedMu, 0.0)
         assertNotNull(r.postTensionCalculations)
-        assertTrue(r.postTensionCalculations!!.equivalentLoad > 0.0)
+        assertTrue(r.postTensionCalculations!!.equivalentLoad!! > 0.0)
+        // This path computes no transfer stress, so the field is absent and named rather than carried as a zero.
+        assertNull(r.postTensionCalculations!!.stressAtTransfer)
+        assertTrue(
+            r.postTensionCalculations!!.notComputed.any { it.field == PTField.STRESS_AT_TRANSFER }
+        )
         assertEquals(6.0 * 8.0, r.formworkArea, 1e-9)
     }
 
@@ -63,7 +69,7 @@ class SBCPostTensionedSlabTest {
         val short = design(slab(lx = 6.0))
         val long = design(slab(lx = 8.0))
         assertTrue(long.shearCheck.appliedShear > short.shearCheck.appliedShear)
-        assertTrue(long.postTensionCalculations!!.camber > short.postTensionCalculations!!.camber)
+        assertTrue(long.postTensionCalculations!!.camber!! > short.postTensionCalculations!!.camber!!)
     }
 
     @Test
@@ -73,7 +79,7 @@ class SBCPostTensionedSlabTest {
         assertTrue(low.flexureResult.failedCheckReasons.orEmpty().any { it.contains("bottom fibre tension") })
         assertFalse(high.flexureResult.failedCheckReasons.orEmpty().any { it.contains("bottom fibre tension") })
         assertFalse(low.flexureResult.isSafe)
-        assertTrue(low.postTensionCalculations!!.equivalentLoad < high.postTensionCalculations!!.equivalentLoad)
+        assertTrue(low.postTensionCalculations!!.equivalentLoad!! < high.postTensionCalculations!!.equivalentLoad!!)
     }
 
     @Test
