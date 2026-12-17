@@ -1865,6 +1865,13 @@ class PageArtifactTest {
      */
     private class PageSpec(
         val open: String,
+        /**
+         * Which hub the page lives in: "design" for the design pages, "tools" for the calculators and utilities.
+         * The two hubs are different screens and a page in one is not in the other, so the opener has to know
+         * which list to walk. wind_load and concrete_mix are tools pages and were being opened through the design
+         * hub, which scrolled its whole list and never found them.
+         */
+        val via: String = "design",
         val design: String? = null,
         val designText: String? = null,
         val tagged: List<Pair<String, String>> = emptyList(),
@@ -2167,10 +2174,10 @@ class PageArtifactTest {
         // The two rows that closed on the ViewModel's own flag: their reports assert no verdict, and the question that
         // remained was whether the rendered screen still paints a green one somewhere else. The capture is the check.
         "wind_load" -> PageSpec(open = "home_wind_load", design = "wind_calc_button")
-        "wind_load" -> PageSpec(open = "home_wind_load", design = "wind_calc_button",
+        "wind_load" -> PageSpec(open = "home_wind_load", via = "tools", design = "wind_calc_button",
             calloutsNoneWhy = "the wind load page reports pressures and coefficients and designs no reinforcement")
         "concrete_mix" -> PageSpec(open = "home_concrete_mix", design = "mix_calc_button")
-        "concrete_mix" -> PageSpec(open = "home_concrete_mix", design = "mix_calc_button",
+        "concrete_mix" -> PageSpec(open = "home_concrete_mix", via = "tools", design = "mix_calc_button",
             calloutsNoneWhy = "a concrete mix design carries no reinforcement, so its report has no bar to call out")
         else -> throw AssertionError(
             "no artifact case is wired for page '" + id + "': add it to specFor() in PageArtifactTest " +
@@ -2180,7 +2187,7 @@ class PageArtifactTest {
 
     /** One page, one artifact set, in the shape the stairs and footing cases established. */
     private fun pageCase(k: SampleKit, id: String, s: PageSpec) {
-        k.open(s.open)
+        if (s.via == "tools") k.openFromToolsHub(s.open) else k.open(s.open)
         for (t in s.taps) k.tap(hasText(t, substring = true) and hasClickAction())
         for ((tag, value) in s.tagged) setTaggedField(tag, value)
         for ((label, value) in s.labels) k.setField(label, value)
