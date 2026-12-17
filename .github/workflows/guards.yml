@@ -31,6 +31,11 @@ jobs:
       - name: Install ezdxf
         run: pip install ezdxf
 
+      # The sheet-glyph checker reads a real PDF through pdftotext, so the runner needs poppler. Without it the
+      # checker exits 2 ("cannot read the PDF") and its test fails on every case with the wrong reason.
+      - name: Install poppler-utils (pdftotext, for the sheet-glyph checker's test)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
+
       - name: Run Arabic PDF export guard
         run: python tools/guards/no_arabic_in_exports.py
 
@@ -83,3 +88,6 @@ jobs:
 
       - name: Run clause-shape checker's own test (a schedule is read, and a sheet with none fails)
         run: python tools/ci/test_clause_shape_schedule_case.py
+
+      - name: Run sheet-glyph checker's own test (a callout is found in a row, and the DXF entity stands alone)
+        run: python tools/ci/test_sheet_glyphs_case.py
