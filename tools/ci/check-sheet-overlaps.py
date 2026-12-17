@@ -353,6 +353,11 @@ def findings(items):
     return out
 
 
+def box_str(b):
+    """A box as the reader can find it on the sheet: its corner, then its size."""
+    return f"x={b[0]:.1f} y={b[1]:.1f} w={b[2] - b[0]:.1f} h={b[3] - b[1]:.1f}"
+
+
 def print_groups(notes, totals, items):
     """Print the two sheet questions, and say so when a question had nothing to answer."""
     for label, group in (("notes", notes), ("schedule total row", totals)):
@@ -366,8 +371,8 @@ def print_groups(notes, totals, items):
             continue
         for pct, a, b in group[:20]:
             print(f"{label}: {pct:.0f}%  A={a.text[:70]!r}  B={b.text[:70]!r}")
-            print(f"    {a.where}")
-            print(f"    {b.where}")
+            print(f"    A box={box_str(a.box)}  {a.where}")
+            print(f"    B box={box_str(b.box)}  {b.where}")
 
 
 def report(path):
@@ -379,8 +384,13 @@ def report(path):
         totals = [p for p in pairs if p[1].is_total or p[2].is_total]
         print(f"== {path.name}: {len(items)} text lines, {len(pairs)} overlapping pairs")
         print_groups(notes, totals, items)
-        if len(notes) + len(totals) < len(pairs):
-            print(f"other overlapping text pairs: {len(pairs) - len(notes) - len(totals)}")
+        rest = [p for p in pairs if p not in notes and p not in totals]
+        if rest:
+            print(f"other overlapping text pairs: {len(rest)}")
+            for pct, a, b in rest[:20]:
+                print(f"overlapping: {pct:.0f}%  A={a.text[:70]!r}  B={b.text[:70]!r}")
+                print(f"    A box={box_str(a.box)}  {a.where}")
+                print(f"    B box={box_str(b.box)}  {b.where}")
         # A note laid over the drawing is the other half of the question, and only the DXF can answer
         # it: a PDF carries no geometry a text extractor can see.
         drawn = dxf_drawing_boxes(path)
