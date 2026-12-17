@@ -1,8 +1,4 @@
 {
-  "note_col_concrete_alone:values": "the engine prints 'Vu (...) <= phi*Vc' and the resource said 'Vc': the strength reduction factor is missing from the note in both languages. Fixed in fix/ar-column-shear-phi; delete this entry with that fix, the guard fails on a stale entry.",
-  "note_col_concrete_alone:values-ar": "same as note_col_concrete_alone:values - the Arabic note drops the factor too. Fixed in fix/ar-column-shear-phi.",
-  "note_col_stirrups_required:values": "the engine prints 'Vu (...) > phi*Vc' and the resource said 'Vc': the strength reduction factor is missing from the note in both languages. Fixed in fix/ar-column-shear-phi; delete this entry with that fix.",
-  "note_col_stirrups_required:values-ar": "same as note_col_stirrups_required:values - the Arabic note drops the factor too. Fixed in fix/ar-column-shear-phi.",
   "note_col_use_emin:values": "the engine prints the edition year (ECP 203-2025) and the resource prints the code without it, which is the no-year rule of 7 December 2026, not a lost value.",
   "note_col_use_emin:values-ar": "same as note_col_use_emin:values - the year is left out on purpose."
 }
