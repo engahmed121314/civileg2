@@ -922,6 +922,16 @@ class PageArtifactTest {
     }
 
     /**
+     * What the 2D plan owes, named exactly as its line in tools/ci/page-artifact-contract.txt names it: the page and
+     * its text dump, the DXF this case exports, and the before/after pair it records around the grid change. No report:
+     * the page has no report control yet. The workflow compares this declaration against the contract line, so the two
+     * lists disagreeing fails the page rather than passing it.
+     */
+    private val plan2dOwes = listOf(
+        "01-page.png", "03-drawing.dxf", "01-page.txt", "04-before-input-change.txt", "05-after-input-change.txt"
+    )
+
+    /**
      * The 2D plan. It does not go through pageCase: there is no Design control, because the drawing and its quantities
      * are live, its inputs are a grid typed as two comma lists, and its one action is a tap on the drawing.
      *
@@ -933,6 +943,11 @@ class PageArtifactTest {
      * contract line for this page says so instead of leaving the file silently missing.
      */
     private fun plan2d(k: SampleKit) {
+        // The page's own declaration of what it owes, in the same shape pageCase writes it. This case does not go
+        // through pageCase, so without this line the workflow's declaration step finds no owes.txt and fails the page
+        // for a missing file rather than comparing a declaration with the contract line. Written first, so it exists
+        // even when a later step fails and the comparison still has something real to check.
+        k.write("owes.txt", "owes=" + plan2dOwes.joinToString(" ") + "\n")
         // The plan lives inside a project, so the page opens on the picker and the case creates the project it reads:
         // a project is also the only way the drawing has a stored grid.
         k.tap(k.R_("toolbox_title"))
