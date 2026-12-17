@@ -8,6 +8,7 @@ import com.civileg.app.domain.calculations.column.ColumnBarPlacement
 import com.civileg.app.domain.drawing.SheetPaper
 import com.civileg.app.domain.calculations.utils.BeamSteelTakeoff
 import com.civileg.app.domain.calculations.utils.RaftTakeoff
+import com.civileg.app.domain.calculations.utils.barsPerMetre
 
 /**
  * ElementDxfDrawings — data-driven [DxfDrawable] factories for structural elements.
@@ -2292,7 +2293,7 @@ object ElementDxfDrawings {
         val xm = xb - c - barDiaMm / 2.0
         val lenM = totalH - 2.0 * c
         if (showBars) ex.addLine2D(xm, c, xm, totalH - c, "REBAR")
-        val nMain = if (barSpacingMm > 0.0) Math.round(1000.0 / barSpacingMm).toInt() else 0
+        val nMain = barsPerMetre(barSpacingMm)
         shapes += BarShape("1", listOf(0.0 to 0.0, 0.0 to lenM), barDiaMm, barSpacingMm, nMain, cutMm = lenM, basis = listOf("per 1 m run of wall"))
         if (showBars) callout(ex, "1", xb + r * 2.5, totalH * 0.62, xm, totalH * 0.62, r)
         // 2: bottom base bars (toe design bars).

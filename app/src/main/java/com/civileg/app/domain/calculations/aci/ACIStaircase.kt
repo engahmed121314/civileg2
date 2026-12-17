@@ -5,6 +5,7 @@ import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.*
 import kotlin.math.*
 import com.civileg.app.domain.entities.CheckDirection
+import com.civileg.app.domain.calculations.utils.barsPerMetre
 
  /**
  * تصميم السلالم حسب الكود الأمريكي ACI 318
@@ -541,7 +542,7 @@ class ACIStaircase : StaircaseDesign {
         for (d in listOf(10.0, 12.0, 16.0)) {
             val area = PI * d * d / 4
             val spacing = min(floor(area * 1000.0 / requiredAreaPerM / 10.0) * 10.0, floor(maxSpacing / 10.0) * 10.0)
-            if (spacing >= 100.0) return BarPick("${Math.round(1000.0 / spacing).toInt()} Ø${d.toInt()} @ ${spacing.toInt()} mm", Math.round(1000.0 / spacing).toInt())
+            if (spacing >= 100.0) return BarPick("${barsPerMetre(spacing)} Ø${d.toInt()} @ ${spacing.toInt()} mm", barsPerMetre(spacing))
         }
         return BarPick("10 Ø16 @ 100 mm", 10)
     }

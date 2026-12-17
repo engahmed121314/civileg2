@@ -5,6 +5,7 @@ import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.*
 import kotlin.math.*
 import com.civileg.app.domain.entities.CheckDirection
+import com.civileg.app.domain.calculations.utils.barsPerMetre
 
 /**
  * تصميم السلالم: بلاطة مائلة في اتجاه واحد
@@ -369,8 +370,8 @@ class ECPStaircase : StaircaseDesign {
         if (manualMain) {
             val md = input.manualMainDia!!
             val ms = input.manualMainSpacing!!
-            mainRebar = "${Math.round(1000.0 / ms).toInt()} Ø$md @ ${ms.toInt()} mm"
-            mainBarCount = Math.round(1000.0 / ms).toInt()
+            mainRebar = "${barsPerMetre(ms)} Ø$md @ ${ms.toInt()} mm"
+            mainBarCount = barsPerMetre(ms)
             mainRebarArea = PI * md * md / 4.0 * 1000.0 / ms
             codeNotes.add("Manual bottom steel entered by the user: $mainRebar (${"%.0f".format(mainRebarArea)} mm²/m); the checks below run on the entered bars. Effective depth is kept from the auto pass.")
         }
@@ -448,7 +449,7 @@ class ECPStaircase : StaircaseDesign {
         val topRequired = max(topFlexureArea, topMeshFloor)
         val manualTop = input.manualTopDia != null && input.manualTopSpacing != null &&
             input.manualTopDia > 0 && input.manualTopSpacing > 0.0
-        val topRebar = if (manualTop) "${Math.round(1000.0 / input.manualTopSpacing!!).toInt()} Ø${input.manualTopDia} @ ${input.manualTopSpacing!!.toInt()} mm" else selectBars(topRequired)
+        val topRebar = if (manualTop) "${barsPerMetre(input.manualTopSpacing!!)} Ø${input.manualTopDia} @ ${input.manualTopSpacing!!.toInt()} mm" else selectBars(topRequired)
         val topRebarArea = if (manualTop) PI * input.manualTopDia!! * input.manualTopDia / 4.0 * 1000.0 / input.manualTopSpacing!! else parseBarArea(topRebar)
         if (manualMain) {
             safetyChecks.add(StairSafetyCheck(
@@ -793,7 +794,7 @@ class ECPStaircase : StaircaseDesign {
             val area = PI * d * d / 4
             val spacingRaw = floor(area * 1000.0 / requiredAreaPerM / 10.0) * 10.0
             val spacing = spacingRaw.coerceAtMost(250.0)  // ≥ 4 bars per metre
-            if (spacing >= 100.0) return BarPick("${Math.round(1000.0 / spacing).toInt()} Ø${d.toInt()} @ ${spacing.toInt()} mm", Math.round(1000.0 / spacing).toInt())
+            if (spacing >= 100.0) return BarPick("${barsPerMetre(spacing)} Ø${d.toInt()} @ ${spacing.toInt()} mm", barsPerMetre(spacing))
         }
         return BarPick("10 Ø12 @ 100 mm", 10)
     }
