@@ -62,6 +62,26 @@ class ProbeModel {
 }
 """ % ARABIC
 
+DRAWING_COMPONENT = """package com.civileg.app.ui.compose.components.drawings
+
+import androidx.compose.runtime.Composable
+
+@Composable
+fun ProbeDrawing() {
+    val note = "%s"   // planted violation: a label this drawing puts on the sheet
+}
+""" % ARABIC
+
+DRAWING_COMPONENT_CLEAN = """package com.civileg.app.ui.compose.components.drawings
+
+import androidx.compose.runtime.Composable
+
+@Composable
+fun ProbeDrawing() {
+    val note = "BEAM #1 - COLUMN"
+}
+"""
+
 TEST_SOURCE = """package com.civileg.app.utils
 
 import org.junit.Test
@@ -134,7 +154,19 @@ def main():
     check("a non-writer exits zero", result.returncode == 0, "exit %d" % result.returncode)
     check("a non-writer is not discovered", "Checked 0 export writer(s)" in result.stdout, result.stdout[-200:])
 
-    # 6. Test sources are allowed to name Arabic.
+    # 6. A drawing component is a writer too: the label it composes is drawn onto the sheet even though no
+    #    DXF or PDF API appears in the file. Two bilingual labels reached a column drawing while this guard
+    #    reported every writer clean, which is the hole this case closes.
+    drawing = "app/src/main/java/com/civileg/app/ui/compose/components/drawings/ProbeDrawing.kt"
+    expected_line = line_of(DRAWING_COMPONENT, ARABIC)
+    result = run_guard({drawing: DRAWING_COMPONENT})
+    check("arabic in a drawing component exits non-zero", result.returncode != 0, "exit %d" % result.returncode)
+    check("the drawing-component failure names the line", "Line %d" % expected_line in result.stdout, result.stdout[-200:])
+    result = run_guard({drawing: DRAWING_COMPONENT_CLEAN})
+    check("a clean drawing component exits zero", result.returncode == 0, "exit %d" % result.returncode)
+    check("a drawing component is discovered", "Checked 1 export writer(s)" in result.stdout, result.stdout[-200:])
+
+    # 7. Test sources are allowed to name Arabic.
     result = run_guard({"app/src/test/java/com/civileg/app/utils/ProbePdfExporterTest.kt": TEST_SOURCE})
     check("a test source exits zero", result.returncode == 0, "exit %d" % result.returncode)
 

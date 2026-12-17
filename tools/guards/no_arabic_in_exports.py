@@ -35,12 +35,25 @@ OUTPUT_API_HINTS = (
 # Callers and interface code, not writers.
 CALLER_PATH_HINTS = ("/viewmodel/", "/ui/")
 
+# The exception to the /ui/ exclusion: a composable under this path draws the text a sheet carries, so its
+# literals are drawn output even though no DXF or PDF API appears in the file. A label composed here reached a
+# column drawing with an Arabic half on it while this guard reported every export writer clean, which is why
+# the path is discovered rather than left to the API hints.
+DRAWING_COMPONENT_PATH = "/ui/compose/components/drawings/"
+
 # The DXF character table maps Arabic glyphs to Latin ones; those lines are the mechanism, not output.
-ALLOWED_LINES = {"FrameDxfBuilder.kt": lambda line: "to" in line and "'" in line}
+# ProfessionalSlabDrawing matches Arabic in the engineer's own input to pick a slab kind; the literal is a
+# comparison against data, and nothing from it is drawn.
+ALLOWED_LINES = {
+    "FrameDxfBuilder.kt": lambda line: "to" in line and "'" in line,
+    "ProfessionalSlabDrawing.kt": lambda line: ".contains(" in line,
+}
 
 
 def is_export_writer(path, text):
     lowered = str(path).lower()
+    if DRAWING_COMPONENT_PATH in lowered:
+        return True
     if any(hint in lowered for hint in CALLER_PATH_HINTS):
         return False
     named_as_output = any(hint in lowered for hint in PATH_HINTS)
