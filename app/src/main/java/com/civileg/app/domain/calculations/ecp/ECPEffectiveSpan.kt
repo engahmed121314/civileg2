@@ -6,7 +6,7 @@ package com.civileg.app.domain.calculations.ecp
 object ECPEffectiveSpan {
 
 /**
- * ECP 203/2025 §6-2-1-1-1, printed 6-2, read from the scan on 2026-12-17:
+ * ECP 203/2025 §6-2-1-1-1, read from the scan on 2026-12-17:
  * «يؤخذ البحر الفعال ... مساوياً للبحر الخالص بين الركائز، مضافاً إليه سمك البلاطة أو 1,05 البحر الخالص
  * أيهما أكبر على ألا يزيد عن المسافة بين محاور الركائز.»
  * So the effective span is the clear span plus the depth, or 1.05 times the clear span, WHICHEVER IS GREATER,
