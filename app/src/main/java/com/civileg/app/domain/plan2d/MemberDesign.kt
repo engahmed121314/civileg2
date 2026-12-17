@@ -1,0 +1,62 @@
+package com.civileg.app.domain.plan2d
+
+/**
+ * A design that lives with the member it belongs to, keyed to the plan's own element, so the plan can show
+ * the design page's answer without computing one of its own.
+ *
+ * The key is the geometry, not the mark: marks are renumbered when the grid changes, and a beam whose geometry
+ * changed is a different member with no design yet. Carrying a design across a geometry change to be helpful
+ * would put a card on a beam that no longer exists.
+ */
+object MemberDesign {
+
+    /** What the design page concluded. A refusal and a failure are different verdicts and stay different. */
+    enum class Verdict { NOT_DESIGNED, DESIGNED_SAFE, DESIGNED_UNSAFE, DESIGNED_INCOMPLETE }
+
+    /**
+     * One beam's design as the beam page left it. Numbers are the page's own; this object formats nothing and
+     * rounds nothing, and the store stamps the time it was written.
+     */
+    data class BeamResult(
+        val code: String,
+        val widthMm: Double,
+        val depthMm: Double,
+        val spanM: Double,
+        val verdict: Verdict,
+        /** Why the verdict is DESIGNED_INCOMPLETE; null for the other three. */
+        val reason: String? = null,
+        val utilization: Double? = null,
+        val steelKg: Double? = null,
+        val concreteM3: Double? = null
+    )
+
+    /** A beam's key: its storey and the two nodes it runs between, e.g. "s1:0,0-1,0". */
+    fun beamKey(storeyId: Int, fromI: Int, fromJ: Int, toI: Int, toJ: Int): String =
+        "s$storeyId:$fromI,$fromJ-$toI,$toJ"
+
+    /** True when [key] is a well-formed member key. A malformed key is never read as a member. */
+    fun isMemberKey(key: String): Boolean {
+        val parts = key.split(":")
+        if (parts.size != 2) return false
+        if (!parts[0].startsWith("s")) return false
+        if (parts[0].removePrefix("s").toIntOrNull() == null) return false
+        val ends = parts[1].split("-")
+        if (ends.size != 2) return false
+        return ends.all { end ->
+            val pair = end.split(",")
+            pair.size == 2 && pair.all { it.toIntOrNull() != null }
+        }
+    }
+
+    /** The nodes a beam key names, or null when the key is malformed. */
+    fun beamNodes(key: String): List<Pair<Int, Int>>? {
+        if (!isMemberKey(key)) return null
+        val ends = key.split(":")[1].split("-")
+        return ends.mapNotNull { end ->
+            val pair = end.split(",")
+            val i = pair.getOrNull(0)?.toIntOrNull() ?: return null
+            val j = pair.getOrNull(1)?.toIntOrNull() ?: return null
+            i to j
+        }.takeIf { it.size == 2 }
+    }
+}
