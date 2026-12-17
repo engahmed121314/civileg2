@@ -3,7 +3,7 @@
 # without Gradle, without an Android SDK, on the Java that is already on the box (11 here).
 #
 #   ./beam-harness.sh setup                       download kotlinc + the three jars into $KC (default /tmp/kc)
-#   ./beam-harness.sh beam   <repo>               compile the beam slice and run its three test classes
+#   ./beam-harness.sh beam   <repo>               compile the beam slice and run its two test classes
 #   ./beam-harness.sh closure <repo> <outdir> <seed.kt...>   grow a source list until kotlinc stops reporting unresolved names
 #   ./beam-harness.sh compile <repo> <outdir> <file...>      compile the given files (+ stubs) into outdir
 #   ./beam-harness.sh test    <outdir> <class...>            run JUnit 4 classes from outdir
@@ -11,19 +11,18 @@
 #
 # Paths given to closure/compile are relative to <repo> (e.g. app/src/main/java/.../ACIBeam.kt).
 #
-# Two things this harness cannot prove, and now says so instead of passing:
+# Three things this harness cannot prove, and says so instead of passing:
 #   - @Parcelize. The Parcelize plugin does not run here (see stubs), so a class whose fields
 #     the plugin rejects compiles green here and fails at compileDebugKotlin. parcelize_check.py
 #     refuses that case by class and property name.
 #   - Resource XML. Nothing here compiles resources; `resources` parses them for the three
-#     mistakes that break mergeFreeDebugResources.
-#
-# Two things this harness cannot prove, and now says so instead of passing:
-#   - @Parcelize. The Parcelize plugin does not run here (see stubs), so a class whose fields
-#     the plugin rejects compiles green here and fails at compileDebugKotlin. A slice that
-#     touches such a file is refused, not compiled.
-#   - Resource XML. Nothing here compiles resources; `resources` parses them for the three
-#     mistakes that break mergeFreeDebugResources.
+#     mistakes that break mergeFreeDebugResources, reading element text and attribute values and
+#     leaving comment prose alone.
+#   - Android types. android.content.Context, android.content.res.Configuration and
+#     android.util.DisplayMetrics are signature-only stubs (see stubs), there so a slice that
+#     reaches com.civileg.app.utils.LocaleHelper through InputGuard compiles. A member they lack
+#     fails as an unresolved reference, and compile reports that as a stale list rather than as
+#     a green.
 set -uo pipefail
 
 KC="${KC:-/tmp/kc}"
@@ -78,6 +77,55 @@ package kotlinx.parcelize
 @Retention(AnnotationRetention.BINARY)
 annotation class Parcelize
 EOF
+  # Signature-only, and only the members a slice here reaches: LocaleHelper through InputGuard.
+  # A member missing from these fails as an unresolved reference, which compile reports as a
+  # stale list, so the stub cannot turn a real error into a green.
+  mkdir -p "$d/android/content/res" "$d/android/util"
+  cat > "$d/android/content/Context.kt" <<'EOF'
+package android.content
+
+interface SharedPreferences {
+    fun edit(): Editor
+    fun getString(key: String, defValue: String?): String?
+    interface Editor {
+        fun putString(key: String, value: String?): Editor
+        fun apply()
+    }
+}
+
+abstract class Context {
+    abstract fun getSharedPreferences(name: String, mode: Int): SharedPreferences
+    abstract val resources: android.content.res.Resources
+    abstract val applicationContext: Context
+    abstract fun createConfigurationContext(overrideConfiguration: android.content.res.Configuration): Context
+    companion object {
+        const val MODE_PRIVATE = 0
+    }
+}
+EOF
+  cat > "$d/android/content/res/Configuration.kt" <<'EOF'
+package android.content.res
+
+import java.util.Locale
+
+open class Configuration {
+    constructor()
+    constructor(other: Configuration)
+    fun setLocale(locale: Locale) {}
+    fun setLayoutDirection(locale: Locale) {}
+}
+
+class Resources {
+    val configuration: Configuration get() = Configuration()
+    val displayMetrics: android.util.DisplayMetrics get() = android.util.DisplayMetrics()
+    fun updateConfiguration(config: Configuration, metrics: android.util.DisplayMetrics?) {}
+}
+EOF
+  cat > "$d/android/util/DisplayMetrics.kt" <<'EOF'
+package android.util
+
+class DisplayMetrics
+EOF
 }
 
 # The Parcelize plugin never runs here: the stub below is a bare annotation, so a @Parcelize
@@ -99,8 +147,25 @@ compile() { # repo outdir file...
   local list=()
   local f
   for f in "$@"; do list+=("$repo/$f"); done
-  list+=("$sdir/android/os/Parcelable.kt" "$sdir/kotlinx/parcelize/Parcelize.kt")
-  "$KOTLINC" -J-Xmx1200m -nowarn -cp "$JARS" -d "$out" "${list[@]}"
+  list+=("$sdir/android/os/Parcelable.kt" "$sdir/kotlinx/parcelize/Parcelize.kt"
+         "$sdir/android/content/Context.kt" "$sdir/android/content/res/Configuration.kt"
+         "$sdir/android/util/DisplayMetrics.kt")
+  local logf="$out/kotlinc.log"
+  "$KOTLINC" -J-Xmx1200m -nowarn -cp "$JARS" -d "$out" "${list[@]}" >"$logf" 2>&1
+  local rc=$?
+  if [ "$rc" -ne 0 ]; then
+    local names
+    names=$(grep -oE "unresolved reference: [A-Za-z_0-9]+" "$logf" | awk '{print $3}' | sort -u | paste -sd, -)
+    [ -z "$names" ] && names=$(grep -oE "nresolved reference '([A-Za-z_0-9]+)'" "$logf" | sed "s/.*'\(.*\)'/\1/" | sort -u | paste -sd, -)
+    if [ -n "$names" ]; then
+      echo "harness: source list is stale or the slice reaches an Android type the stubs lack: $names" >&2
+      echo "harness: grow the list with '$0 closure $repo $out <seed...>'; a framework type needs a stub in stubs()" >&2
+      echo "harness: compiler output kept at $logf" >&2
+      return 4
+    fi
+    cat "$logf" >&2
+  fi
+  return "$rc"
 }
 
 closure() { # repo outdir seed...
@@ -164,9 +229,6 @@ for f in sorted(set(files)):
 PY
 }
 
-resources() { # repo
-  python3 "$(dirname "$0")/resource_xml_check.py" "$1"
-}
 
 # A subset run is a pre-check, never evidence, and the line that says so has to be on the
 # screen every time rather than in a rule someone has to remember. suite_size counts the
@@ -209,10 +271,12 @@ beam() { # repo [outdir]
   local repo="$1" out="${2:-/tmp/harness-out/beam}"
   rm -rf "$out"
   resources "$repo" || exit 3
-  resources "$repo" || exit 3
-  # The beam slice: the two engines and what they need, plus the three test classes.
+  # The beam slice: the two engines and what they need, plus the two test classes. InputGuard is
+  # in it because the engines validate through it, and it reaches LocaleHelper, which is why the
+  # Android stubs exist; CodeProvisions and UtilizationBearing arrived with `closure`.
   compile "$repo" "$out" \
     app/src/main/java/com/civileg/app/domain/calculations/InputGuard.kt \
+    app/src/main/java/com/civileg/app/utils/LocaleHelper.kt \
     app/src/main/java/com/civileg/app/domain/calculations/aci/ACIBeam.kt \
     app/src/main/java/com/civileg/app/domain/calculations/sbc/SBCBeam.kt \
     app/src/main/java/com/civileg/app/domain/calculations/base/BeamDesign.kt \
@@ -221,6 +285,7 @@ beam() { # repo [outdir]
     app/src/main/java/com/civileg/app/domain/calculations/beam/BeamRowFit.kt \
     app/src/main/java/com/civileg/app/domain/calculations/beam/RcDevelopmentLength.kt \
     core/calculations/src/main/kotlin/com/civileg/app/domain/entities/BeamEntities.kt \
+    core/calculations/src/main/kotlin/com/civileg/app/domain/entities/CodeProvisions.kt \
     core/calculations/src/main/kotlin/com/civileg/app/domain/entities/CodeReference.kt \
     core/calculations/src/main/kotlin/com/civileg/app/domain/entities/ColumnEntities.kt \
     core/calculations/src/main/kotlin/com/civileg/app/domain/entities/CommonEntities.kt \
@@ -228,6 +293,7 @@ beam() { # repo [outdir]
     core/calculations/src/main/kotlin/com/civileg/app/domain/entities/LoadCombination.kt \
     core/calculations/src/main/kotlin/com/civileg/app/domain/entities/RebarInventory.kt \
     core/calculations/src/main/kotlin/com/civileg/app/domain/entities/ReinforcementResult.kt \
+    core/calculations/src/main/kotlin/com/civileg/app/domain/entities/UtilizationBearing.kt \
     app/src/test/java/com/civileg/app/domain/calculations/aci/ACIBeamTest.kt \
     app/src/test/java/com/civileg/app/domain/calculations/sbc/SBCBeamTest.kt
   # Add app/src/test/java/com/civileg/app/domain/calculations/beam/BeamDesignCodePinsTest.kt
@@ -246,7 +312,6 @@ case "$cmd" in
   closure) closure "$@" ;;
   test)    test "$@" ;;
   resources) resources "$@" ;;
-  resources) resources "$@" ;;
   beam)    beam "$@" ;;
-  *) sed -n '2,20p' "$0"; exit 1 ;;
+  *) sed -n '2,/^set -uo/p' "$0" | head -n -1; exit 1 ;;
 esac
