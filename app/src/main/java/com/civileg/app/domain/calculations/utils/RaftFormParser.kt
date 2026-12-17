@@ -47,8 +47,11 @@ object RaftFormParser {
         val acrossX = count(b)
         val acrossY = count(l)
         val out = mutableListOf<ColumnText>()
-        for (i in 1..acrossX) {
-            for (j in 1..acrossY) {
+        // Reading order, the way the list and the drawing are read: one row of columns at a time, from the near edge
+        // outward, and within a row from left to right. The grid is a list the user then edits, so its order is the
+        // order he reads, not an artefact of which loop is outside.
+        for (j in 1..acrossY) {
+            for (i in 1..acrossX) {
                 out += ColumnText(
                     x = "%.0f".format(b / (acrossX + 1) * i),
                     y = "%.0f".format(l / (acrossY + 1) * j),

@@ -9,10 +9,13 @@ import org.junit.Test
  * The raft page's column list drives the design, and a layout that cannot be built is refused before it is designed.
  *
  * Two things are pinned here, and the first is what the row was opened about. Adding a column changes the design:
- * N columns give N punching checks and, per direction, one strip fewer than there are column lines. The second is
- * geometry: a column whose face falls outside the raft, and two columns whose faces overlap, are refused by the
- * parser with their own reason instead of reaching the engine, where the first is a require that arrives at the page
- * as an exception and the second is not looked for at all.
+ * N columns give N punching checks and, per direction, one strip per column line. The raft is cut at the midpoints
+ * between the lines, so N lines give N bands, the outer two reaching the raft edge, and each band carries the column
+ * line it surrounds. The form enters Esoil and K because ECP 6-7-3-2 decides whether the rigid method applies and
+ * the engine withholds the strips while that check cannot run: a fixture without them measures the withholding, not
+ * the column count. The second thing is geometry: a column whose face falls outside the raft, and two columns whose
+ * faces overlap, are refused by the parser with their own reason instead of reaching the engine, where the first is a
+ * require that arrives at the page as an exception and the second is not looked for at all.
  */
 class RaftFormParserColumnsTest {
 
@@ -22,7 +25,7 @@ class RaftFormParserColumnsTest {
         raftL: String = "6000"
     ) = RaftFormParser.Form(
         raftB = raftB, raftL = raftL, thickness = "600", soil = "150", fcu = "25", fy = "360",
-        cover = "", esoil = "", subgrade = "", code = DesignCode.ECP, columns = columns, stock = ""
+        cover = "", esoil = "20", subgrade = "20000", code = DesignCode.ECP, columns = columns, stock = ""
     )
 
     /** An n x n grid of 400 mm columns spread evenly inside the raft, centred where the raft is `size` wide. */
@@ -50,13 +53,13 @@ class RaftFormParserColumnsTest {
     fun `the column count reaches the design, one punching check per column and one strip fewer than the lines`() {
         val two = designed(2)
         assertEquals("2 x 2 columns punch four times", 4, two.punching.size)
-        assertEquals("2 x 2 columns give one strip along x", 1, two.strips.count { it.axis == RaftFoundationEngine.Axis.X })
-        assertEquals("2 x 2 columns give one strip along y", 1, two.strips.count { it.axis == RaftFoundationEngine.Axis.Y })
+        assertEquals("2 x 2 columns give two strips along x, one per column line", 2, two.strips.count { it.axis == RaftFoundationEngine.Axis.X })
+        assertEquals("2 x 2 columns give two strips along y, one per column line", 2, two.strips.count { it.axis == RaftFoundationEngine.Axis.Y })
 
         val three = designed(3)
         assertEquals("3 x 3 columns punch nine times", 9, three.punching.size)
-        assertEquals("3 x 3 columns give two strips along x", 2, three.strips.count { it.axis == RaftFoundationEngine.Axis.X })
-        assertEquals("3 x 3 columns give two strips along y", 2, three.strips.count { it.axis == RaftFoundationEngine.Axis.Y })
+        assertEquals("3 x 3 columns give three strips along x, one per column line", 3, three.strips.count { it.axis == RaftFoundationEngine.Axis.X })
+        assertEquals("3 x 3 columns give three strips along y, one per column line", 3, three.strips.count { it.axis == RaftFoundationEngine.Axis.Y })
     }
 
     @Test
