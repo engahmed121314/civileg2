@@ -33,7 +33,7 @@ class StrapFootingReportVerdictTest {
     /** 600 and 900 kN over 4.0 m, columns 350x450 and 400x500, soil 180, fcu 28, fy 420, strap beam 400 mm. */
     private fun medium(code: DesignCode = DesignCode.ECP) = engine.calculateStrapFooting(
         600.0, 900.0, 4000.0, 350.0, 450.0, 400.0, 500.0, 180.0, 28.0, 420.0, code, 20, 400.0
-    )
+    , coverMm = 50.0)
 
     @Test
     fun aRefusedTopRowIsItsOwnFailedCheckAndTheFlexureRowStillPassesOnArea() {

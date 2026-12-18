@@ -68,7 +68,7 @@ class CalculatorEngineInputGuardTest {
             col1W = 300.0, col1D = 500.0, col2W = 300.0, col2D = 500.0,
             soil = 150.0, fcu = 25.0, fy = 360.0,
             code = DesignCode.ECP, preferredDiameter = 16, strapWidth = 400.0
-        )
+        , coverMm = 50.0)
         assertTrue("footing volume must be > 0", res.concreteVolume > 0.0)
         assertTrue("footing widths must be > 0", res.footing1.width > 0.0 && res.footing2.width > 0.0)
     }
