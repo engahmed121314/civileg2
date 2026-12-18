@@ -74,6 +74,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import com.civileg.app.R
+import com.civileg.app.domain.calculations.SteelFrameDesign
 import com.civileg.app.domain.entities.ConcreteSectionProps
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.FrameAnalysisResult
@@ -90,7 +91,6 @@ import com.civileg.app.domain.frameview.FrameViewType
 import com.civileg.app.ui.components.AppText
 import com.civileg.app.utils.FrameAnalysisPdfExporter
 import com.civileg.app.utils.LocaleHelper
-import com.civileg.app.utils.SteelTables
 import com.civileg.app.viewmodel.DiagramType
 import com.civileg.app.viewmodel.FrameAnalysisViewModel
 import com.civileg.app.viewmodel.ProjectViewModel
@@ -206,11 +206,11 @@ fun FrameWorkspaceScreen(
 
     val solved = result?.hasResults == true
     val geometry = remember(nodes) { frameGeometryOf(nodes) }
-    val steelDefaultSection = remember {
-        SteelTables.getSectionByName("IPE 300")?.name
-            ?: SteelTables.getAllSections().firstOrNull()?.name
-            ?: "IPE 300"
-    }
+    // A new steel member starts on the app's own auto marker, not on a named section. It used to start on IPE 300,
+    // which is a section nobody chose: the card and the shop drawing then showed a section, and a solve designed on
+    // it, as if it had been picked. Auto-selection is the documented behaviour for a member with no section - the
+    // engine picks the lightest section that passes and says so - so the page now asks for exactly that.
+    val steelDefaultSection = SteelFrameDesign.AUTO_SECTION
 
     fun snap(value: Double): Double = (value * 4.0).roundToInt() / 4.0
 
