@@ -3825,14 +3825,14 @@ object ElementDxfDrawings {
         // the other dimension lines and records the box it wrote, but until it runs there is nothing to record. So the
         // queue is flushed HERE, before the fit, at the height the provisional scale implies - a string one paper step
         // off is a blemish, a string outside the border is a defect - and the bounds are read afterwards.
-        run {
-            val provisional = SheetPaper.fit(
-                SheetPaper.A4_LANDSCAPE,
-                maxOf(1.0, contentMaxX() - minOf(0.0, contentMinX())) + 2.0 * pad,
-                maxOf(1.0, maxOf(heightMm, contentMaxY()) - contentBottom) + 2.0 * pad
-            ).denominator
-            flushDimensionText(minOf(SheetPaper.BODY_TEXT_MM * provisional, minOf(widthMm, heightMm) / 20.0) * 0.85)
-        }
+        // The queued dimensions are written once, after the fit, at the paper height. They used to be flushed here at
+        // a provisional scale, and that flush is what put them on the sheet: the post-fit flush then found an empty
+        // queue, so the denominator the sheet fitted at never reached the dimension style - the column printed style 43
+        // on a 1:100 page, 1.07 mm on paper, under the 2.0 mm the gate asserts, while its notes printed at 2.50 mm.
+        //
+        // The fit does not need them written to measure them: the candidate loop asks pendingDimensionExtent for their
+        // extents at each candidate's own text height, bounded by textCeilingMm above so that the term cannot grow with
+        // the candidate.
         val contentLeft = minOf(0.0, contentMinX())
         val contentRight = maxOf(widthMm, contentMaxX())
         val contentTop = maxOf(heightMm, contentMaxY())
@@ -3904,9 +3904,17 @@ object ElementDxfDrawings {
         var left = contentLeft
         var right = contentRight
         var top = contentTop
+        // A twentieth of the sheet's short side, in model mm: the largest text that can sit inside a drawing of this
+        // size without becoming the drawing. Used to bound the fit's measurement, never to size what is written.
+        val textCeilingMm = minOf(widthMm, heightMm) / 20.0
         for (candidate in SheetPaper.STANDARD_SCALES) {
             // Anything queued after the flush above (a sheet that adds a dimension at the end) is still measured here.
-            val dims = pendingDimensionExtent(SheetPaper.BODY_TEXT_MM * candidate * 0.85)
+            // The bound is for the MEASUREMENT, not for the write. Without it the height the loop tries grows with
+            // the candidate it is testing, the measured extent grows with it, and the fit can never satisfy itself on a
+            // small sheet: a 2 x 2 m footing fell through to the largest standard scale and reported an extent of
+            // 88900 mm. Capped by the sheet's own short side, the term is bounded whatever candidate is being tried, and
+            // the loop converges. What is WRITTEN is sized from the paper, below.
+            val dims = pendingDimensionExtent(minOf(SheetPaper.BODY_TEXT_MM * candidate, textCeilingMm) * 0.85)
             val candidateBand = bandAt(candidate, maxOf(contentTop, dims?.get(3) ?: contentTop))
             val l = minOf(contentLeft, dims?.get(0) ?: contentLeft)
             val r = maxOf(contentRight, dims?.get(2) ?: contentRight)
