@@ -3896,7 +3896,12 @@ object ElementDxfDrawings {
         // dimension string reads against the drawing instead of swamping it. The bound only bites on small sheets,
         // where the scale would otherwise inflate the text.
         fun bandAt(denominator: Int, topMm: Double) =
-            bandFor(SheetPaper.BODY_TEXT_MM * denominator, denominator, topMm)
+            // Capped for the MEASUREMENT. The band wraps more lines the taller its text, so with the paper height
+            // uncapped the measured extent grows faster than the paper it is compared against: the fit can never
+            // satisfy itself on a small sheet and falls through to the largest standard scale. That is one number
+            // behind both the 88900 mm extent on a 2 m footing and its dimension strings at 1062.5 model mm. What is
+            // WRITTEN is the paper height at the denominator the fit chose - see below.
+            bandFor(minOf(SheetPaper.BODY_TEXT_MM * denominator, textCeilingMm), denominator, topMm)
         var band = bandAt(SheetPaper.STANDARD_SCALES.last(), contentTop)
         // The queued dimension strings are part of the drawing even though they are written later: a string pushed
         // clear of its extension lines sits outside the endpoints the queue reported. Each candidate is measured with
@@ -3928,7 +3933,12 @@ object ElementDxfDrawings {
         }
         val fit = SheetPaper.fit(SheetPaper.A4_LANDSCAPE, right - left + 2.0 * pad, band.extentHeightMm)
         lastSheetExtent = doubleArrayOf(left, right, top, band.extentHeightMm)
-        val th = band.th
+        // The band that is laid out and printed is the paper's, at the denominator the fit chose - not the capped one
+        // the loop measured with. On a sheet where the cap never binds, as the column at 1:100, the two are the same
+        // band and nothing moves; where it does bind, the text is the paper height and the layout is what has to give,
+        // which the layout lint can see.
+        val written = bandFor(SheetPaper.BODY_TEXT_MM * fit.denominator, fit.denominator, top)
+        val th = written.th
         // The denominator the fit chose is passed with the height, so the dimension style is sized against the paper
         // rather than against a height that may have been capped.
         flushDimensionText(th * 0.85, fit.denominator)
@@ -3957,7 +3967,7 @@ object ElementDxfDrawings {
         // shrinking or the border growing.
         val edge = maxOf(pad, SheetPaper.MARGIN_MM * fit.denominator)
         val paperLeft = left - edge
-        val paperBottom = band.blockBottom - edge
+        val paperBottom = written.blockBottom - edge
         val paperRight = paperLeft + fit.paper.widthMm * fit.denominator
         val paperTop = paperBottom + fit.paper.heightMm * fit.denominator
         addPolyline(
@@ -3966,8 +3976,8 @@ object ElementDxfDrawings {
         )
         run {
             // The block is the paper's: 90 x 25 paper mm at the bottom right of every sheet, in paper text heights.
-            val bw = band.blockWidthMm
-            val bh = band.blockHeightMm
+            val bw = written.blockWidthMm
+            val bh = written.blockHeightMm
             val bx = paperRight - edge - bw
             val by = paperBottom + edge
             addPolyline(listOf(bx to by, bx + bw to by, bx + bw to by + bh, bx to by + bh), "TITLE", closed = true)
@@ -3994,10 +4004,10 @@ object ElementDxfDrawings {
             cell("ALL DIMENSIONS IN MILLIMETRES", bx + bw * 0.57, by + bh * 0.30, 1.8, rightCol)
             cell("DO NOT SCALE FROM DRAWING", bx + bw * 0.57, by + bh * 0.12, 1.8, rightCol)
         }
-        var y = band.notesTop
+        var y = written.notesTop
         if (line2.isNotBlank()) addText(widthMm * 0.55, y, line2, th * 0.8, "TEXT")
         y -= th * 1.8
-        band.wrapped.forEach { line ->
+        written.wrapped.forEach { line ->
             addText(0.0, y, line, noteTextH, "TEXT")
             y -= notePitch
         }
