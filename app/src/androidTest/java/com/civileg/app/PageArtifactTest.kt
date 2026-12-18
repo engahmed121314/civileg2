@@ -2054,7 +2054,6 @@ class PageArtifactTest {
         "strap_footing" -> "This strap footing artifact case does not specify a required sentence."
         "shear_wall" -> "This shear wall artifact case does not specify a required sentence."
         "steel" -> "This steel artifact case does not specify a required sentence."
-        "hordi_slab" -> "This hordi slab artifact case does not specify a required sentence."
         "waffle_slab" -> "This waffle slab artifact case does not specify a required sentence."
         "post_tensioned" -> "This post tensioned artifact case does not specify a required sentence."
         "frame" -> "This frame artifact case does not specify a required sentence."
@@ -2330,7 +2329,12 @@ class PageArtifactTest {
             calloutsNoneWhy = "its result rows carry no bar string, and the rib bars reach the report only through " +
                 "the BBS table, whose diameter and count are separate cells",
             pickLabel = "Support condition (deflection check)", pickOption = "Simply supported",
-            changeFrom = "the page default support condition", changeTo = "Simply supported"
+            changeFrom = "the page default support condition", changeTo = "Simply supported",
+            // The only artifact this page has ever produced is its input form: no result card, no verdict, no report
+            // and no drawing, two nights running. The sentence that is on it, and the one that matters, is the page's
+            // own scope notice - "this is a partial review, not a construction drawing" - which the page prints with
+            // every form. Without it the numbers on this page read as a construction design.
+            requiredPageRes = listOf(com.civileg.app.R.string.hordi_jc_note)
         )
         // The pile page: its numbers are PileInputFields labelled from string resources, its selectors are read-only
         // dropdowns. The case is the one-pile cap, because a single pile is the only layout on this page whose critical
