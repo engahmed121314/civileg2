@@ -210,7 +210,7 @@ class FootingViewModel @Inject constructor(
                 blindingThicknessM = solved?.blindingThicknessM ?: 0.0,
                 codeLabel = res.code.name,
                 reviewNotes = listOf(
-                    "REVIEW ONLY - NOT A FABRICATION DETAIL",
+                    com.civileg.app.domain.calculations.base.SheetDisclosure.REVIEW_ONLY,
                     "Cover ${res.coverMm.toInt()} mm from the calc",
                     com.civileg.app.domain.calculations.detailing.HookGeometry.LEG_NOTE,
                     "Same bars both directions (the calc gives one spacing)",
@@ -219,7 +219,7 @@ class FootingViewModel @Inject constructor(
                     // "NOT" and "ISSUED": the sheet then carried a text record reading only ISSUED beside a bar table
                     // reading TOTAL (PRELIMINARY), two statuses in one document.
                     "Pile and footing calcs, bearing and punching are assessed on the result page, not by this drawing.",
-                    "Cut lengths PRELIMINARY; steel cost NOT ISSUED"
+                    com.civileg.app.domain.calculations.base.SheetDisclosure.STEEL_COST_NOT_ISSUED
                 )
             )
         }

@@ -253,7 +253,7 @@ class StairViewModel @Inject constructor(
                     kotlin.math.hypot(geometry.runMm, geometry.riseMm), d, currentResult.fcu, currentResult.fy) else 0.0
             },
             reviewNotes = listOfNotNull(
-                "REVIEW ONLY - NOT A FABRICATION DETAIL",
+                com.civileg.app.domain.calculations.base.SheetDisclosure.REVIEW_ONLY,
                 supportBasisLine(currentResult),
                 currentResult.documentaryBasisLabel,
                 "Detailing layout after the design reference (practice, not a code requirement)",

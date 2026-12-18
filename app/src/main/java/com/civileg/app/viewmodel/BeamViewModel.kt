@@ -244,7 +244,7 @@ class BeamViewModel @Inject constructor(
             bentUp = res.bentUp,
             stirrupSpacingNominal = res.stirrups.spacingIsNominal,
             reviewNotes = listOf(
-                "REVIEW ONLY - NOT A FABRICATION DETAIL",
+                com.civileg.app.domain.calculations.base.SheetDisclosure.REVIEW_ONLY,
                 *(if (res.isSafe) emptyArray<String>() else arrayOf(
                     run {
                         // One line, structurally bounded: at most three names (each cut to 28 chars), then "and N more".
@@ -271,7 +271,7 @@ class BeamViewModel @Inject constructor(
                 *(if (res.stirrups.spacingIsNominal) arrayOf(
                     "Stirrup spacing is NOMINAL MINIMUM DETAILING: the shear demand does not exceed the concrete capacity the code allows without stirrups, so no stirrup was sized for shear and the spacing is the code maximum, not a designed spacing"
                 ) else emptyArray<String>()),
-                "Cut lengths are PRELIMINARY: bend allowances to be confirmed by the fabricator. Steel cost NOT ISSUED"
+                com.civileg.app.domain.calculations.base.SheetDisclosure.STEEL_COST_NOT_ISSUED
             // The engine's English design notes, never its warning list. The warnings are the app's own language -
             // the load-combination line among them - and this sheet is English-only: a fabricator cannot read Arabic
             // prose and the export guard refuses it. The information is not lost: every warning the sheet needs is

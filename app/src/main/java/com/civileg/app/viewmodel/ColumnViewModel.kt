@@ -623,9 +623,9 @@ class ColumnViewModel @Inject constructor(
                 tieSpacingMm = res.stirrups.spacing.toDouble(),
                 fyMpa = snap.fy,
                 reviewNotes = listOf(
-                    "REVIEW ONLY - NOT A FABRICATION DETAIL",
+                    com.civileg.app.domain.calculations.base.SheetDisclosure.REVIEW_ONLY,
                     "Bar values: SBC 304 Table 25.3.1 (foot hook 12 db), Table 25.3.2 (tie 135 deg hook), 25.5.5.1(a) (compression lap, greater of 0.071 fy db and 300 mm); ECP 203 column detailing: printed (6-4-7)",
-                    "Cut lengths PRELIMINARY (foot hook plus clear height plus lap). Steel cost NOT ISSUED"
+                    "Cut lengths: foot hook plus clear height plus lap. " + com.civileg.app.domain.calculations.base.SheetDisclosure.STEEL_COST_NOT_ISSUED
                 ),
                 // Warnings change how a reader uses the sheet; the code notes stay in the report.
                 warnings = com.civileg.app.domain.calculations.exportWarnings(res.warnings, res.warningsEn),

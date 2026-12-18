@@ -84,7 +84,7 @@ class RaftFoundationViewModel @Inject constructor() : ViewModel() {
                 )
             },
             notes = listOf(
-                "REVIEW ONLY - NOT A FABRICATION DETAIL",
+                com.civileg.app.domain.calculations.base.SheetDisclosure.REVIEW_ONLY,
                 "Conventional strip method. X strips: bars along X, outer layer; Y strips: bars along Y, inner layer. Strip tags X1.. (by Y) and Y1.. (by X).",
                 "Bottom bars under the columns, top bars between the columns, per metre width of the band, from the calc result." +
                     // The calc is the rigid (linear pressure) method for every code; the sheet must not claim the ECP applicability

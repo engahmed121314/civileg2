@@ -87,7 +87,7 @@ class StripFoundationViewModel @Inject constructor() : ViewModel() {
             fcuMpa = if (inp.code == DesignCode.ECP) inp.fcu else 0.0,
             code = inp.code.name,
             notes = listOf(
-                "REVIEW ONLY - NOT A FABRICATION DETAIL",
+                com.civileg.app.domain.calculations.base.SheetDisclosure.REVIEW_ONLY,
                 // The calc is the rigid (linear pressure) method for every code; the sheet must not claim the ECP applicability
                 // conditions when they are unmet, still waiting for an input, or do not apply to the selected code.
                 "Longitudinal bars over the whole strip width, from the calc result." + when (res.rigidity.status) {
