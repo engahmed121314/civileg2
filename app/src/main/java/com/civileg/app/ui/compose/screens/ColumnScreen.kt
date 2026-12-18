@@ -90,6 +90,17 @@ fun ColumnScreen(
 ) {
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsState()
+
+    // A load handed over from the plan's take-down: the same numbers the plan's table showed for this column.
+    // It fills the two service loads and nothing else, and only once, so a page opened later starts clean.
+    LaunchedEffect(projectId) {
+        com.civileg.app.domain.plan2d.PlanPrefill.takeColumn(projectId)?.let { p ->
+            viewModel.updateInputs(
+                deadLoad = String.format(java.util.Locale.US, "%.1f", p.deadKn),
+                liveLoad = String.format(java.util.Locale.US, "%.1f", p.liveKn)
+            )
+        }
+    }
     val boqRows by viewModel.boqRows.collectAsState()
     val projects by projectViewModel.allProjects.observeAsState(emptyList())
     val errorMessage by viewModel.errorMessage.observeAsState()

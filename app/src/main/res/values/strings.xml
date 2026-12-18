@@ -4253,4 +4253,102 @@
     <string name="pt_label_depth">Depth (mm)</string>
     <string name="pt_label_cover">Cover (mm)</string>
     <string name="frame_design_on_envelope">Design on envelope: %1$s</string>
+    <!-- Plan loads: the gravity take-down shown on the 2D plan page -->
+    <string name="plan_loads_title">Column loads from the plan</string>
+    <string name="plan_loads_basis">Basis: slab %1$s mm, dead %2$s kN/m2 (of which %3$s is its own weight), live %4$s, beam %5$s x %6$s mm, extra on the beam %7$s dead and %8$s live, %9$s storeys.</string>
+    <string name="plan_loads_note">The load travels slab, beam, column, footing. These are the numbers to enter on the column page and the footing page; the design itself stays on those pages.</string>
+    <string name="plan_loads_col_mark">Column</string>
+    <string name="plan_loads_col_area">Area m2</string>
+    <string name="plan_loads_col_dead">Dead kN</string>
+    <string name="plan_loads_col_live">Live kN</string>
+    <string name="plan_loads_col_factored">Factored kN</string>
+    <string name="plan_loads_sources_title">Where the number came from</string>
+    <string name="plan_loads_storey_row">Storey %1$s: dead %2$s, live %3$s</string>
+    <string name="plan_loads_source_row">%1$s, %2$s m: dead %3$s and live %4$s, half to this column</string>
+    <string name="plan_loads_service_row">Service load %1$s kN</string>
+    <string name="plan_loads_footing_title">Footing loads</string>
+    <string name="plan_loads_footing_row">%1$s under %2$s: service %3$s, factored %4$s kN</string>
+    <string name="plan_loads_empty">No columns are placed yet.</string>
+    <string name="plan_loads_no_grid">Enter the grid first.</string>
+    <string name="plan_loads_no_storey">Add a storey.</string>
+    <string name="plan_loads_no_column">Place a column on the grid.</string>
+    <string name="plan_loads_no_column_type">No column type is defined.</string>
+    <string name="plan_loads_note_bay">Some bays have no column on every corner, so their load is not carried.</string>
+    <string name="plan_loads_note_footing">Footings with no column on the same node take no load.</string>
+
+    <!-- Project guide: the six steps from an example to a finished house -->
+    <string name="guide_title">Project guide, foundations to finishes</string>
+    <string name="guide_intro">Six steps in order. Each one names the page to open and what to enter there, and what the page gives back.</string>
+    <string name="guide_step1_title">1. Start a project or the example</string>
+    <string name="guide_step1_page">Page: Projects, then the 2D plan</string>
+    <string name="guide_step1_body">Create the project, open its 2D plan, and enter the grid and the storeys. The ready example does the same in one press: 3 storeys, bays 4.5 x 5.0, columns 30 x 60.</string>
+    <string name="guide_step2_title">2. Grid, columns and levels</string>
+    <string name="guide_step2_page">Page: 2D plan</string>
+    <string name="guide_step2_body">X spans 4500,4500,4500 and Y spans 5000,5000 give 12 columns on 4 x 3 axes. Add 3 storeys, 3000 mm each with a 600 mm structural depth, then read the column loads table: each column shows its tributary area, its dead, its live and the factored load.</string>
+    <string name="guide_step3_title">3. Footings, columns, beams, slabs, stairs</string>
+    <string name="guide_step3_page">Page: the project workspace, one page per element</string>
+    <string name="guide_step3_body">Work down in that order. Each page takes its own dimensions and loads and gives a drawing, a PDF and its quantities.</string>
+    <string name="guide_step4_title">4. The load from the element above</string>
+    <string name="guide_step4_page">Page: columns, then footings</string>
+    <string name="guide_step4_body">The slab gives the beam, the beam gives the column, the column gives the footing. For the example, an interior column carries 22.5 m2: 527 kN dead and 135 kN live over three storeys, which is 954 kN factored and 662 kN in service. Read those numbers from the column loads table, enter them on the column page, then carry the service load to the footing page.</string>
+    <string name="guide_step5_title">5. One bill of quantities</string>
+    <string name="guide_step5_page">Page: quantities, then BOQ</string>
+    <string name="guide_step5_body">Every design saved in the project collects into one bill. Pricing comes from the rates you type, never from a rate built into the app.</string>
+    <string name="guide_step6_title">6. The whole project report</string>
+    <string name="guide_step6_page">Page: project summary</string>
+    <string name="guide_step6_body">One press gives the project totals: concrete, steel, cost per element, and the PDF.</string>
+    <string name="guide_open">Open the page</string>
+    <string name="guide_note">Step four is a hand-off you make by hand today: the loads table gives the numbers, and you type them on the column and footing pages. The automatic hand-off between pages is the next piece of work.</string>
+
+    <string name="plan_loads_typed_column_row">Typed on the column type: %1$s kN factored</string>
+    <string name="plan_loads_typed_footing_row">Typed on the footing type: %1$s factored, %2$s service kN</string>
+    <string name="plan_loads_basis_used">The plan\'s own design still uses the number typed on the type, not the number in this table. The gap between the two is what the next wiring closes.</string>
+
+    <string name="plan_loads_unavailable">The take-down needs a column type (for its design code) and the project\'s stored floor loads. Add a column type on this page.</string>
+    <string name="plan_loads_design_title">What each type is designed on</string>
+    <string name="plan_loads_governing_column">Column type %1$s: designed on %2$s at %3$s kN factored, the heaviest column of that type.</string>
+    <string name="plan_loads_governing_footing">Footing type %1$s: designed on %2$s at %3$s kN factored and %4$s kN service, the heaviest footing of that type.</string>
+    <string name="plan_loads_column_verdict_note">The plan\'s column design still runs without a bracing condition or end restraints, so its verdict stays unconfirmed and the quantities table says so. Those two inputs are being added to the column type.</string>
+
+    <string name="plan_loads_column_slenderness">Bracing %1$s, end ratios %2$s and %3$s.</string>
+    <string name="plan_loads_braced">braced against sidesway</string>
+    <string name="plan_loads_unbraced">not braced</string>
+    <string name="plan_loads_not_set">not set</string>
+
+    <string name="plan_loads_open_column">Open the column page with these loads</string>
+    <string name="plan_loads_open_footing">Open the footing page with these loads</string>
+
+    <string name="plan_table_title">Every element: dimensions, reinforcement, ratio, cost</string>
+    <string name="plan_table_thresholds">Marked when a check is at or above %1$s%%, steel at or above %2$s kg/m3, or the factored load at or above %3$s%% of fcu on the section. No settlement flag: the plan holds an allowable bearing pressure, not a soil model.</string>
+    <string name="plan_table_col_element">Element</string>
+    <string name="plan_table_col_size">Size mm</string>
+    <string name="plan_table_col_bars">Reinforcement</string>
+    <string name="plan_table_col_ratio">Ratio</string>
+    <string name="plan_table_col_cost">Cost</string>
+    <string name="plan_table_unpriced">not priced</string>
+    <string name="plan_table_total">Total %1$s %2$s</string>
+    <string name="plan_table_total_unpriced">Total not priced: a rate an element needs has not been entered.</string>
+    <string name="plan_risk_low_safety">check near its limit</string>
+    <string name="plan_risk_high_steel">heavy steel</string>
+    <string name="plan_risk_high_load">heavy load</string>
+
+    <string name="plan_detail_title">%1$s %2$s</string>
+    <string name="plan_detail_size">Section</string>
+    <string name="plan_detail_bars">Reinforcement</string>
+    <string name="plan_detail_ratio">Safety ratio</string>
+    <string name="plan_detail_cost">Cost</string>
+    <string name="plan_detail_concrete">Concrete</string>
+    <string name="plan_detail_formwork">Formwork</string>
+    <string name="plan_detail_steel">Steel</string>
+    <string name="plan_detail_flags">Flags</string>
+    <string name="plan_detail_load">Designed on</string>
+    <string name="plan_detail_governing">Heaviest element of its type</string>
+    <string name="plan_detail_service">Service load</string>
+    <string name="plan_detail_code">Code</string>
+    <string name="plan_detail_slenderness">Slenderness inputs</string>
+    <string name="plan_detail_soil">Allowable bearing</string>
+    <string name="plan_detail_storeys">Storeys</string>
+    <string name="plan_detail_no_design">This element has no design yet: open its page, design it, and the detail fills in.</string>
+    <string name="plan_detail_close">Close</string>
+    <string name="plan2d_risk_note">The outline marks an element the plan flagged: %1$s</string>
 </resources>
