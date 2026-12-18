@@ -3627,20 +3627,50 @@ class CalculatorEngine @Inject constructor(
         // ECP cover, resolved once and read by the design, the bar schedule and the card alike.
         // Table 4-13, in the group for all elements except walls and solid slabs, floored at the largest bar diameter,
         // against the clause 2-4-3-2-7 floor of Tables 2-21 to 2-23: both are minimums, so the larger governs, and the
-        // result names the table and the row that won. A cover the user typed is his own input and is used as given.
-        // With none of the three there is no cover the code prints, so an isolated ECP footing refuses below instead of
-        // being designed on a constant: the 50 mm that used to reach every ECP footing came from nowhere in the code.
-        // The largest-bar floor uses the diameter the page asks for, because the design chooses its bar from the cover
-        // and cannot choose it before; the row the result carries states the value it was floored against.
+        // result names the table and the row that won. A cover the user typed is his own input and is used as given,
+        // unless it is below the minimum these rules give: then it is refused by name, because a cover under the table
+        // is not his to lower and raising it silently would design on a number he did not enter.
+        // With none of the three there is no cover the code prints, so an ECP footing refuses below instead of being
+        // designed on a constant: the 50 mm that used to reach every isolated footing, and the 75 mm constant that
+        // sized every combined one, came from nowhere in the code.
+        // The largest-bar floor: an isolated pad reads the diameter the page asks for, because the design chooses its
+        // bar from the cover and cannot choose it before. A combined footing's bars come from its own selector, so its
+        // floor is that selector's largest, and its cover is never below a bar the design can pick.
+        val largestBarForCoverMm =
+            if (type == FootingType.COMBINED) {
+                com.civileg.app.domain.calculations.ecp.ECPCombinedFooting.LARGEST_BAR_MM
+            } else preferredDiameter.toDouble()
         val ecpCoverRead: com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover? =
             if (domainCode == DesignCode.ECP) {
                 when {
-                    coverMm != null -> com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover(
-                        coverMm!!, "", "the cover entered on the page, not read from a table"
-                    )
+                    coverMm != null -> {
+                        // A number he typed is his own input and is used as given, unless it is below what the code
+                        // demands: the table, its row and the bar floor are minimums, and they are not his to lower.
+                        // Below them the value is refused by name rather than raised into a number he did not enter.
+                        val typed = coverMm!!
+                        if (ecpCover != null) {
+                            when (val minimum = com.civileg.app.domain.calculations.exposure.EcpColumnCover.cover(
+                                ecpCover.exposureClass, ecpCover.fcuNmm2, largestBarForCoverMm,
+                                ecpCover.durability,
+                                com.civileg.app.domain.calculations.exposure.EcpCoverGroup.GENERAL
+                            )) {
+                                is com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover ->
+                                    if (typed < minimum.mm) throw IllegalArgumentException(
+                                        "The cover entered (${"%.0f".format(typed)} mm) is below the minimum this ECP " +
+                                            "footing needs: ${minimum.governingTable}, ${minimum.governingRow}, gives " +
+                                            "${"%.0f".format(minimum.mm)} mm. Enter that value or more, or clear the field " +
+                                            "and let the exposure class and the environment row set it."
+                                    )
+                                is com.civileg.app.domain.calculations.exposure.CoverOutcome.Refused -> Unit
+                            }
+                        }
+                        com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover(
+                            typed, "", "the cover entered on the page, not read from a table"
+                        )
+                    }
                     ecpCover != null -> when (val read =
                         com.civileg.app.domain.calculations.exposure.EcpColumnCover.cover(
-                            ecpCover.exposureClass, ecpCover.fcuNmm2, preferredDiameter.toDouble(),
+                            ecpCover.exposureClass, ecpCover.fcuNmm2, largestBarForCoverMm,
                             ecpCover.durability,
                             com.civileg.app.domain.calculations.exposure.EcpCoverGroup.GENERAL
                         )
@@ -3949,9 +3979,31 @@ class CalculatorEngine @Inject constructor(
         val strapCoverRead: com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover? =
             if (code == DesignCode.ECP) {
                 when {
-                    coverMm != null -> com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover(
-                        coverMm!!, "", "the cover entered on the page, not read from a table"
-                    )
+                    coverMm != null -> {
+                        // The same rule as the single and combined footings: a typed cover stands as given unless it
+                        // is below the minimum the table, its row and the bar floor give, and then it is refused by
+                        // name rather than raised into a number he did not enter.
+                        val typed = coverMm!!
+                        if (ecpCover != null) {
+                            when (val minimum = com.civileg.app.domain.calculations.exposure.EcpColumnCover.cover(
+                                ecpCover.exposureClass, ecpCover.fcuNmm2, preferredDiameter.toDouble(),
+                                ecpCover.durability,
+                                com.civileg.app.domain.calculations.exposure.EcpCoverGroup.GENERAL
+                            )) {
+                                is com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover ->
+                                    if (typed < minimum.mm) throw IllegalArgumentException(
+                                        "The cover entered (${"%.0f".format(typed)} mm) is below the minimum this ECP " +
+                                            "strap footing needs: ${minimum.governingTable}, ${minimum.governingRow}, " +
+                                            "gives ${"%.0f".format(minimum.mm)} mm. Enter that value or more, or clear " +
+                                            "the field and let the exposure class and the environment row set it."
+                                    )
+                                is com.civileg.app.domain.calculations.exposure.CoverOutcome.Refused -> Unit
+                            }
+                        }
+                        com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover(
+                            typed, "", "the cover entered on the page, not read from a table"
+                        )
+                    }
                     ecpCover != null -> when (val read =
                         com.civileg.app.domain.calculations.exposure.EcpColumnCover.cover(
                             ecpCover.exposureClass, ecpCover.fcuNmm2, preferredDiameter.toDouble(),

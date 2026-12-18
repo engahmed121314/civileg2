@@ -125,6 +125,14 @@ class ECPCombinedFooting {
         private const val MIN_THICKNESS = 300.0  // mm
         // Footing min steel: ECP 203-2025 §4-2-1-2-ح Eq 4-9 via ECPFooting.minFootingSteelRatio
         private const val STEEL_DENSITY = 7850.0  // kg/m^3
+        /**
+         * The bar diameters this design can choose from, mm, in the order it tries them. The cover is floored at the
+         * largest of them, because Table 4-13's footnote makes the cover not less than the bar diameter, so the
+         * selector below and the cover resolution in CalculatorEngine read one list and cannot drift apart.
+         */
+        val AVAILABLE_BARS_MM = listOf(12, 14, 16, 18, 20, 22, 25)
+        /** The largest bar this design can choose, mm: the floor its cover is read against. */
+        val LARGEST_BAR_MM: Double = AVAILABLE_BARS_MM.max().toDouble()
     }
 
     /**
@@ -702,7 +710,7 @@ class ECPCombinedFooting {
         if (requiredArea <= 0) return BarSelection(0, "None", 0, 0.0)
 
         // Choose bar diameter based on required area
-        val availableBars = listOf(12, 14, 16, 18, 20, 22, 25)
+        val availableBars = AVAILABLE_BARS_MM
         val barDia = availableBars.firstOrNull { dia ->
             val barArea = PI * (dia.toDouble() / 2.0).pow(2)
             val spacing = spreadingWidth / ceil(requiredArea / barArea).toInt()

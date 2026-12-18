@@ -4,6 +4,7 @@ import com.civileg.app.domain.calculations.exposure.EcpColumnInputs
 import com.civileg.app.domain.calculations.exposure.EcpDurabilityRow
 import com.civileg.app.domain.calculations.exposure.EcpExposureClass
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
+import com.civileg.app.domain.calculations.utils.CombinedTopBar
 import com.civileg.app.domain.entities.DesignCode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -41,11 +42,25 @@ class EcpCombinedFootingCoverTest {
     }
 
     @Test
-    fun aTypedCoverIsUsedAsGivenAndNamesItself() {
-        val r = combined(coverMm = 60.0)
+    fun aTypedCoverAtOrAboveTheMinimumIsUsedAsGivenAndNamesItself() {
+        // The class and the humid row give 35 mm. 60 is his own number and above that minimum, so it stands as typed.
+        val r = combined(coverMm = 60.0, ecpCover = humid)
         assertEquals(60.0, r.coverMm, 0.0)
         assertNull("no table gave this cover, so none is named", r.coverTable)
         assertTrue("and the row says where it came from: ${r.coverRow}", r.coverRow!!.contains("entered"))
+    }
+
+    @Test
+    fun aTypedCoverBelowTheMinimumIsRefusedByName() {
+        // 20 mm typed against a class and row that give 35: refused, and the message names the table and the number.
+        // It is not raised to 35 either - a design on a number he did not enter is the defect this row is about.
+        val e = assertThrows(IllegalArgumentException::class.java) {
+            combined(coverMm = 20.0, ecpCover = humid)
+        }
+        val m = e.message.orEmpty()
+        assertTrue("names the table: $m", m.contains("Table 2-21"))
+        assertTrue("names the minimum: $m", m.contains("35"))
+        assertTrue("names what was entered: $m", m.contains("20"))
     }
 
     @Test
@@ -63,5 +78,65 @@ class EcpCombinedFootingCoverTest {
             )
         }
         assertTrue("names the cover: ${e.message}", e.message!!.contains("cover", ignoreCase = true))
+    }
+
+    @Test
+    fun thePrintIsFlooredAtTheLargestBarTheCombinedSelectorCanChoose() {
+        // Class 1 at fcu 30 is 20 mm and the very dry row is 20 mm, but the selector can pick a 25 mm bar, and
+        // Table 4-13's footnote makes the cover not less than that diameter. The floor is the selector's largest, not
+        // the 16 mm the page happens to pass as its preferred diameter.
+        val r = combined(ecpCover = EcpColumnInputs(EcpExposureClass.FIRST, 30.0, EcpDurabilityRow.CARBONATION_VERY_DRY))
+        assertEquals(ECPCombinedFooting.LARGEST_BAR_MM, r.coverMm, 0.0)
+        assertEquals("Table 4-13", r.coverTable)
+        assertTrue(
+            "the row says the floor was applied: ${r.coverRow}",
+            r.coverRow.orEmpty().contains("raised to the largest bar diameter")
+        )
+    }
+
+    @Test
+    fun theBarFloorGovernsEvenWhenTheTableWouldAllowLess() {
+        // Class 1 at fcu 30 gives 20 mm and the very dry row gives 20 mm, but the selector can pick a 25 mm bar, so
+        // the minimum this footing needs is 25. A typed 20 is refused by name against that 25, which is the floor
+        // reaching the comparison rather than only the record.
+        val e = assertThrows(IllegalArgumentException::class.java) {
+            combined(
+                coverMm = 20.0,
+                ecpCover = EcpColumnInputs(EcpExposureClass.FIRST, 30.0, EcpDurabilityRow.CARBONATION_VERY_DRY)
+            )
+        }
+        val m = e.message.orEmpty()
+        assertTrue("names the bar floor as the minimum: $m", m.contains("25"))
+        assertTrue("names the table: $m", m.contains("Table 4-13"))
+    }
+
+    @Test
+    fun theEffectiveDepthIsTheThicknessLessTheCoverAndHalfABar() {
+        // The depth is measured from the cover the engine runs on, not from a constant of its own.
+        val cover = 40.0
+        val r = ECPCombinedFooting().apply { coverMm = cover }.design(
+            1500.0, 1800.0, 400.0, 500.0, 400.0, 500.0, 4000.0, 200.0, 600.0, 30.0, 360.0
+        )
+        assertEquals(r.footingThickness - cover - 10.0, r.effectiveDepth, 1e-9)
+    }
+
+    @Test
+    fun thePricedBottomBarLengthIsThePlanLengthLessTwiceTheRecordCover() {
+        // The schedule prices the record's length, and that length is the plan dimension less two covers of the
+        // record's own cover: the cover has to reach the priced bar, not stop at the drawing.
+        val sixty = combined(coverMm = 60.0)
+        assertEquals(
+            "the priced length is the record's length less its own cover twice",
+            CombinedTopBar.straightMm(sixty.length, sixty.coverMm), sixty.bottomBarDesignLengthXMm, 1e-6
+        )
+        val forty = combined(coverMm = 40.0)
+        assertEquals(
+            "the priced length follows the record's cover on the second design too",
+            CombinedTopBar.straightMm(forty.length, forty.coverMm), forty.bottomBarDesignLengthXMm, 1e-6
+        )
+        assertTrue(
+            "a 20 mm cover difference has to reach the priced length",
+            kotlin.math.abs(forty.bottomBarDesignLengthXMm - sixty.bottomBarDesignLengthXMm) > 1.0
+        )
     }
 }
