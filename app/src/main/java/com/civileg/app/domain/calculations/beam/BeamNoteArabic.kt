@@ -50,23 +50,23 @@ object BeamNoteArabic {
                 "الحد ${m.groupValues[4]} — ${redesign(m.groupValues[5])} [${m.groupValues[6]}]"
         }
 
-        // ── Flexure, ECP 203-2025 ──
+        // ── Flexure, ECP 203 ──
         OVER_SINGLE.matchEntire(text)?.let { m ->
             return "المقطع يتجاوز حد التسليح المفرد (K=${m.groupValues[1]} > K_max=${m.groupValues[2]} = Rmax/γc، " +
-                "ECP 203-2025 جدول \u200e4-1\u200e ومعادلة 4-4). مطلوب حديد ضغط (معادلتا \u200e4-6\u200e و\u200e4-7\u200e)"
+                "ECP 203 جدول \u200e4-1\u200e ومعادلة 4-4). مطلوب حديد ضغط (معادلتا \u200e4-6\u200e و\u200e4-7\u200e)"
         }
         if (text.startsWith("Lever arm discriminant")) {
-            return "مميز ذراع العزم ≤ 0 — يُستخدم z = 0.7d (ECP 203-2025 البند \u200e4-2-1-2\u200e-د؛ مطلوب تسليح مزدوج)"
+            return "مميز ذراع العزم ≤ 0 — يُستخدم z = 0.7d (ECP 203 البند \u200e4-2-1-2\u200e-د؛ مطلوب تسليح مزدوج)"
         }
         if (text.startsWith("The section is past its singly reinforced capacity")) {
             return "المقطع يتجاوز قدرته بتسليح الشد فقط: هذا العزم يحتاج حديد ضغط أو مقطعاً أكبر، ويُطبع العزم المؤثر " +
                 "والمقاومة عند أقصى نسبة تسليح مسموحة في كارت الانحناء"
         }
-        if (text.startsWith("Minimum reinforcement applied per ECP 203-2025")) {
-            return "طُبِّق أقل حديد وفق ECP 203-2025 البند \u200e4-2-1-2\u200e-ح فقرة 1 ومعادلة \u200e4-9\u200e (النسب على b×d)"
+        if (text.startsWith("Minimum reinforcement applied per ECP 203")) {
+            return "طُبِّق أقل حديد وفق ECP 203 البند \u200e4-2-1-2\u200e-ح فقرة 1 ومعادلة \u200e4-9\u200e (النسب على b×d)"
         }
         MIN_APPLIED.matchEntire(text)?.let { m ->
-            return "طُبِّق أقل حديد وفق ECP 203-2025 البند \u200e4-2-1-2\u200e-ح فقرة 1 ومعادلة \u200e4-9\u200e: " +
+            return "طُبِّق أقل حديد وفق ECP 203 البند \u200e4-2-1-2\u200e-ح فقرة 1 ومعادلة \u200e4-9\u200e: " +
                 "As,min = ρ_min b d = ${m.groupValues[1]}% × ${m.groupValues[2]} × " +
                 "${m.groupValues[3]} = ${m.groupValues[4]} مم² (الحد الأدنى حكم على المطلوب)"
         }
@@ -140,13 +140,13 @@ object BeamNoteArabic {
             return "الطرف المثبَّت مسند يمنع الدوران ويستطيع تحمل عزم السلب عنده. إن لم يستطع، فالكمرة ببساطة الاستناد: عزم منتصف البحر wu·L²/8 مقابل 9·wu·L²/128 المصمَّم عليه هنا، أي 1.78 مثلاً، وحديد السلب لا يقاوم شيئاً."
         }
 
-        // ── Shear, ECP 203-2025 ──
+        // ── Shear, ECP 203 ──
         if (text.startsWith("Shear reinforcement at minimum per code")) {
-            return "تسليح القص عند الحد الأدنى (ECP 203-2025 البند \u200e4-2-2-1-6\u200e ومعادلة \u200e4-40\u200e)"
+            return "تسليح القص عند الحد الأدنى (ECP 203 البند \u200e4-2-2-1-6\u200e ومعادلة \u200e4-40\u200e)"
         }
         if (text.startsWith("WARNING: Shear stress exceeds maximum limit")) {
             return "تحذير: إجهاد القص يتجاوز الحد الأقصى — كبِّر المقطع أو زد مقاومة الخرسانة " +
-                "(ECP 203-2025 معادلة \u200e4-27\u200e وجدول \u200e4-3\u200e)"
+                "(ECP 203 معادلة \u200e4-27\u200e وجدول \u200e4-3\u200e)"
         }
         if (text.startsWith("ECP 203 4-2-2-1-6(b): four branches where the web width is 400 mm or more")) {
             return "أربعة فروع للكانات: البند \u200e4-2-2-1-6\u200e(ب) يطلبها عندما يساوي أو يزيد عرض جانب الكمرة عن 400 مم أو عندما يزيد العرض عن العمق، والمسافة بين الفروع لا تزيد عن 250 مم. عدد الفروع المستخدم هنا يتبع حد 250 مم، والزيادة فوق الأربعة التزام من التطبيق بذلك الحد لا رقم يطبعه البند. وحيث لا تُشترط الكانات، تُوزَّع الكانات ذات الخطافات الزلزالية على الطرفين بمسافة لا تزيد عن d/2 على طول الكمرة (18.6.4.6)"
@@ -155,13 +155,13 @@ object BeamNoteArabic {
             return "البند \u200e4-2-2-1-6\u200e(ب) يقارن عرض الكمرة بعمقها، ولم يكن العمق الكلي متوفراً في هذا المسار، فقُورن العرض بالعمق الفعال وهو أصغر من العمق الكلي: كمرة يقع عرضها بينهما تأخذ أربعة فروع من التطبيق وليس من نص البند"
         }
         if (text.startsWith("Shear stress exceeds maximum")) {
-            return "إجهاد القص يتجاوز الحد الأقصى — كبِّر المقطع (ECP 203-2025 معادلة \u200e4-27\u200e وجدول \u200e4-3\u200e)"
+            return "إجهاد القص يتجاوز الحد الأقصى — كبِّر المقطع (ECP 203 معادلة \u200e4-27\u200e وجدول \u200e4-3\u200e)"
         }
         QCU_UNCRACKED.matchEntire(text)?.let { m ->
-            return "q_cu (غير متشققة) = ${m.groupValues[1]} ميجاباسكال [ECP 203-2025 معادلة \u200e4-29\u200e]"
+            return "q_cu (غير متشققة) = ${m.groupValues[1]} ميجاباسكال [ECP 203 معادلة \u200e4-29\u200e]"
         }
         QCU_CRACKED.matchEntire(text)?.let { m ->
-            return "q_cu (متشققة) = ${m.groupValues[1]} ميجاباسكال [ECP 203-2025 معادلة \u200e4-30\u200e]"
+            return "q_cu (متشققة) = ${m.groupValues[1]} ميجاباسكال [ECP 203 معادلة \u200e4-30\u200e]"
         }
 
         // ── Section limits that are the app's, said as the app's ──
@@ -171,20 +171,20 @@ object BeamNoteArabic {
         }
         PROVIDED_BELOW_MIN.matchEntire(text)?.let { m ->
             return "الحديد الموفَّر As (${m.groupValues[1]} مم²) أقل من أقل حديد (${m.groupValues[2]} مم²) — " +
-                "يُستخدم الحد الأدنى (ECP 203-2025 معادلة \u200e4-9\u200e)"
+                "يُستخدم الحد الأدنى (ECP 203 معادلة \u200e4-9\u200e)"
         }
         MIN_REINFORCEMENT.matchEntire(text)?.let { m ->
             return "طُبِّق أقل حديد وفق ${m.groupValues[1]} — ρ_min = max(0.25√f'c/fy, 1.4/fy)"
         }
         if (text.startsWith("Minimum reinforcement applied per ")) return null
         ADV_MIN_ROW.matchEntire(text)?.let { m ->
-            return "طُبِّق أقل حديد: ρ_min = ${m.groupValues[1]}% من b d، أي As,min = ${m.groupValues[2]} مم² (ECP 203-2025 مع. \u200e4-9\u200e)"
+            return "طُبِّق أقل حديد: ρ_min = ${m.groupValues[1]}% من b d، أي As,min = ${m.groupValues[2]} مم² (ECP 203 مع. \u200e4-9\u200e)"
         }
         AS_MIN_ROW.matchEntire(text)?.let { m ->
-            return "أقل حديد: ρ_min = ${m.groupValues[1]}% من b d، أي As,min = ${m.groupValues[2]} مم² (ECP 203-2025 مع. \u200e4-9\u200e)"
+            return "أقل حديد: ρ_min = ${m.groupValues[1]}% من b d، أي As,min = ${m.groupValues[2]} مم² (ECP 203 مع. \u200e4-9\u200e)"
         }
         if (text.startsWith("Doubly reinforced section - compression steel required")) {
-            return "مقطع بتسليح مزدوج — مطلوب حديد ضغط (ECP 203-2025 البند \u200e4-2-1-1\u200e (د))"
+            return "مقطع بتسليح مزدوج — مطلوب حديد ضغط (ECP 203 البند \u200e4-2-1-1\u200e (د))"
         }
         if (text.startsWith("Doubly reinforced - compression steel needed (ACI)")) {
             return "مقطع بتسليح مزدوج — مطلوب حديد ضغط (ACI 318 — تصميم المقطع بالتوافق مع توزيع الانفعال)"
@@ -195,24 +195,24 @@ object BeamNoteArabic {
         }
 
         // ── SBC 304 ──
-        if (text.startsWith("SBC 304-CR-18 18.6.2.1(b): عرض الكمرة")) return text
+        if (text.startsWith("SBC 304-CR 18.6.2.1(b): عرض الكمرة")) return text
         SBC_WIDTH.matchEntire(text)?.let { m ->
             val verdict = if (m.groupValues[4] == "satisfied") "مطابق" else "أقل من الحد"
-            return "SBC 304-CR-18 البند 18.6.2.1(ب): عرض الكمرة ${m.groupValues[1]} مم مقابل الحد " +
+            return "SBC 304-CR البند 18.6.2.1(ب): عرض الكمرة ${m.groupValues[1]} مم مقابل الحد " +
                 "${m.groupValues[2]} مم (الأقل من 0.3h = ${m.groupValues[3]} مم و250 مم): $verdict"
         }
         SBC_RHO_MIN.matchEntire(text)?.let { m ->
-            return "SBC 304-CR-18 البند 18.6.3.1 مع 9.6.1.2: أقل نسبة تسليح زلزالية = max(0.25√f'c/fy, 1.4/fy) " +
+            return "SBC 304-CR البند 18.6.3.1 مع 9.6.1.2: أقل نسبة تسليح زلزالية = max(0.25√f'c/fy, 1.4/fy) " +
                 "= ${m.groupValues[1]}؛ الموفَّر ${m.groupValues[2]}"
         }
         SBC_RHO_MAX.matchEntire(text)?.let { m ->
-            return "SBC 304-CR-18 البند 18.6.3.1: أقصى نسبة تسليح = ${m.groupValues[1]}؛ الموفَّر ${m.groupValues[2]}"
+            return "SBC 304-CR البند 18.6.3.1: أقصى نسبة تسليح = ${m.groupValues[1]}؛ الموفَّر ${m.groupValues[2]}"
         }
         SBC_RHO_BELOW.matchEntire(text)?.let { m ->
-            return "SBC 304-CR-18 البند 18.6.3.1: ρ الفعلي ${m.groupValues[1]} أقل من ρ_min ${m.groupValues[2]}"
+            return "SBC 304-CR البند 18.6.3.1: ρ الفعلي ${m.groupValues[1]} أقل من ρ_min ${m.groupValues[2]}"
         }
         SBC_RHO_ABOVE.matchEntire(text)?.let { m ->
-            return "SBC 304-CR-18 البند 18.6.3.1: ρ الفعلي ${m.groupValues[1]} أكبر من ρ_max ${m.groupValues[2]}"
+            return "SBC 304-CR البند 18.6.3.1: ρ الفعلي ${m.groupValues[1]} أكبر من ρ_max ${m.groupValues[2]}"
         }
         SBC_PHI.matchEntire(text)?.let { m ->
             return "SBC 304 §21.2.2 / جدول 21.2.2: φ = ${m.groupValues[1]} (مقطع محكوم بالشد، εt ≥ 0.005)"
@@ -222,22 +222,22 @@ object BeamNoteArabic {
                 "(تحويل تطبيقي من مقاومة المكعب إلى الأسطوانية، وليس اشتراطاً من الكود)"
         }
         SBC_VC.matchEntire(text)?.let { m ->
-            return "SBC 304-CR-18 البند 22.5.6.1: Vc = ${m.groupValues[1]} كيلونيوتن، " +
+            return "SBC 304-CR البند 22.5.6.1: Vc = ${m.groupValues[1]} كيلونيوتن، " +
                 "φVc = ${m.groupValues[2]} كيلونيوتن"
         }
         SBC_AV.matchEntire(text)?.let { m ->
-            return "SBC 304-CR-18 البند 22.5.3.2: Av ${m.groupValues[1]} ≥ Av,min ${m.groupValues[2]} مم²/م، " +
+            return "SBC 304-CR البند 22.5.3.2: Av ${m.groupValues[1]} ≥ Av,min ${m.groupValues[2]} مم²/م، " +
                 "لذلك تُستخدم Vc كاملة (22.5.5.1)"
         }
-        if (text.startsWith("SBC 304-CR-18 9.6.3.3: minimum shear reinforcement applied")) {
-            return "طُبِّق أقل تسليح قص وفق SBC 304-CR-18 البند 9.6.3.3"
+        if (text.startsWith("SBC 304-CR 9.6.3.3: minimum shear reinforcement applied")) {
+            return "طُبِّق أقل تسليح قص وفق SBC 304-CR البند 9.6.3.3"
         }
-        if (text.startsWith("SBC 304-CR-18 22.5.1.2: shear exceeds the section limit")) {
-            return "SBC 304-CR-18 البند 22.5.1.2: القص يتجاوز حد المقطع — كبِّر المقطع أو fcu"
+        if (text.startsWith("SBC 304-CR 22.5.1.2: shear exceeds the section limit")) {
+            return "SBC 304-CR البند 22.5.1.2: القص يتجاوز حد المقطع — كبِّر المقطع أو fcu"
         }
         SBC_FY_CAP.matchEntire(text)?.let { m ->
             return "fy = ${m.groupValues[1]} ميجاباسكال يتجاوز 420 ميجاباسكال: استُخدم 420 للكانات " +
-                "(SBC 304-CR-18 البند 22.5.3.3)"
+                "(SBC 304-CR البند 22.5.3.3)"
         }
         if (text.startsWith("Axial compression with no gross area supplied")) {
             return "حمل محوري ضغط دون مساحة إجمالية: لم تُطبَّق زيادة Vc في البند 22.5.6.1"
@@ -295,7 +295,7 @@ object BeamNoteArabic {
      * A bent-up bar is not a code requirement (the code asks for shear reinforcement, which the stirrups and the bent bars
      * provide together), so the line says that in as many words, and where the engine relaxed the stirrups by the shear the
      * bars carry it says that with both spacings. Where the code does give the rule it is named with the limit used: the spacing of
-     * the bent locations (ECP 203-2025 4-2-2-1-6), the flexural cut-off and the third of the bars that stays straight
+     * the bent locations (ECP 203 4-2-2-1-6), the flexural cut-off and the third of the bars that stays straight
      * (4-2-5-3), and the shear value of the bar (Eq 4-35 to 4-38; ACI 318 / SBC 304 22.5.10.6, 9.7.6.2, 9.7.3.8.1).
      */
     fun bentBasis(bent: BeamBentUpBars.Result): String {
@@ -303,8 +303,8 @@ object BeamNoteArabic {
         val used = if (bent.bentBars.size > 1)
             "، والتباعد المستخدم " + String.format(java.util.Locale.US, "%.0f", bent.spacingUsedMm) + " مم" else ""
         val clauses = when {
-            bent.reference.startsWith("ECP") -> "ECP 203-2025 البنود \u200e4-2-2-1-6\u200e و\u200e4-2-5-3\u200e ومعادلات \u200e4-35\u200e إلى \u200e4-38\u200e"
-            bent.reference.startsWith("SBC") -> "SBC 304-CR-2018 البنود 22.5.10.6 و9.7.6.2 و9.7.3.8.1"
+            bent.reference.startsWith("ECP") -> "ECP 203 البنود \u200e4-2-2-1-6\u200e و\u200e4-2-5-3\u200e ومعادلات \u200e4-35\u200e إلى \u200e4-38\u200e"
+            bent.reference.startsWith("SBC") -> "SBC 304-CR البنود 22.5.10.6 و9.7.6.2 و9.7.3.8.1"
             else -> "ACI 318 البنود 22.5.10.6 و9.7.6.2 و9.7.3.8.1"
         }
         val ends = when (bent.ends) {
@@ -365,8 +365,8 @@ object BeamNoteArabic {
     /** The review's basis line, which names the edition the checks were run against. */
     fun basis(english: String): String = when (english.trim()) {
         "ECP203-2020" -> "ECP 203 (جدول \u200e4-1\u200e ومعادلات القص \u200e4-27\u200e إلى \u200e4-40\u200e)"
-        "ACI318M-14" -> "ACI 318M-14 (الفصل 22)"
-        "SBC304-CR-2018" -> "SBC 304-CR-2018 (الفصل 22)"
+        "ACI318M-14" -> "ACI 318M (الفصل 22)"
+        "SBC304-CR-2018" -> "SBC 304-CR (الفصل 22)"
         else -> english
     }
 
@@ -417,7 +417,7 @@ object BeamNoteArabic {
     }
 
     private val MIN_APPLIED =
-        Regex("""^Minimum reinforcement applied \(ECP 203-2025 Eq 4-9\): As,min = ρ_min b d = ([\d.]+)% × ([\d.]+) × ([\d.]+) = ([\d.]+) mm²$""")
+        Regex("""^Minimum reinforcement applied \(ECP 203 Eq 4-9\): As,min = ρ_min b d = ([\d.]+)% × ([\d.]+) × ([\d.]+) = ([\d.]+) mm²$""")
     private val MIN_REINFORCEMENT = Regex("""^Minimum reinforcement applied per (.+) — ρ_min = max\(0\.25√f'c/fy, 1\.4/fy\)$""")
     private val ADV_MIN_ROW = Regex("""Minimum reinforcement applied: ρ_min = ([0-9.]+)% of b d, As,min = ([0-9]+) mm²""")
     private val AS_MIN_ROW = Regex("""Minimum reinforcement applied: As,min = ρ_min b d = ([0-9.]+)% × [0-9]+ × [0-9]+ = ([0-9]+) mm²""")
@@ -437,15 +437,15 @@ object BeamNoteArabic {
     private val MIN_PER_ROW = Regex("""^At least (\d+) bars are required in a row.*$""")
     private val TOO_MANY_ROWS = Regex("""^(\d+) bars of dia (\d+) mm need (\d+) rows at (\d+) per row; at most (\d+) rows.*$""")
     private val UPPER_ROW = Regex("""^The upper row would hold (\d+) bar; at least (\d+) per row.*$""")
-    private val SBC_WIDTH = Regex("""^SBC 304-CR-18 18\.6\.2\.1\(b\): beam width (\d+)mm against the limit (\d+)mm \(lesser of 0\.3h = (\d+)mm and \d+mm\): (satisfied|below the limit).*$""")
-    private val SBC_RHO_MIN = Regex("""^SBC 304-CR-18 18\.6\.3\.1 with 9\.6\.1\.2: seismic rho minimum = .* = ([\d.]+); provided rho = ([\d.]+).*$""")
-    private val SBC_RHO_MAX = Regex("""^SBC 304-CR-18 18\.6\.3\.1: rho maximum = ([\d.]+); provided rho = ([\d.]+).*$""")
-    private val SBC_RHO_BELOW = Regex("""^SBC 304-CR-18 18\.6\.3\.1: ρ_actual=([\d.]+) < ρ_min=([\d.]+).*$""")
-    private val SBC_RHO_ABOVE = Regex("""^SBC 304-CR-18 18\.6\.3\.1: ρ_actual=([\d.]+) > ρ_max=([\d.]+).*$""")
+    private val SBC_WIDTH = Regex("""^SBC 304-CR 18\.6\.2\.1\(b\): beam width (\d+)mm against the limit (\d+)mm \(lesser of 0\.3h = (\d+)mm and \d+mm\): (satisfied|below the limit).*$""")
+    private val SBC_RHO_MIN = Regex("""^SBC 304-CR 18\.6\.3\.1 with 9\.6\.1\.2: seismic rho minimum = .* = ([\d.]+); provided rho = ([\d.]+).*$""")
+    private val SBC_RHO_MAX = Regex("""^SBC 304-CR 18\.6\.3\.1: rho maximum = ([\d.]+); provided rho = ([\d.]+).*$""")
+    private val SBC_RHO_BELOW = Regex("""^SBC 304-CR 18\.6\.3\.1: ρ_actual=([\d.]+) < ρ_min=([\d.]+).*$""")
+    private val SBC_RHO_ABOVE = Regex("""^SBC 304-CR 18\.6\.3\.1: ρ_actual=([\d.]+) > ρ_max=([\d.]+).*$""")
     private val SBC_PHI = Regex("""^SBC 304 §21\.2\.2 / Table 21\.2\.2: φ = ([\d.]+).*$""")
     private val SBC_FC = Regex("""^f'c = 0\.8 × fcu = ([\d.]+) MPa$""")
-    private val SBC_VC = Regex("""^SBC 304-CR-18 22\.5\.6\.1: Vc = ([\d.]+) kN, φVc = ([\d.]+) kN$""")
-    private val SBC_AV = Regex("""^SBC 304-CR-18 22\.5\.3\.2: Av ([\d.]+) >= Av,min ([\d.]+) mm²/m.*$""")
+    private val SBC_VC = Regex("""^SBC 304-CR 22\.5\.6\.1: Vc = ([\d.]+) kN, φVc = ([\d.]+) kN$""")
+    private val SBC_AV = Regex("""^SBC 304-CR 22\.5\.3\.2: Av ([\d.]+) >= Av,min ([\d.]+) mm²/m.*$""")
     private val SBC_FY_CAP = Regex("""^fy (\d+) MPa exceeds 420 MPa: the shear design used 420 MPa for the stirrups \(SBC.*$""")
     private val ACI_PHI = Regex("""^φ = ([\d.]+) for tension-controlled sections$""")
     private val ACI_FY_CAP = Regex("""^fy (\d+) MPa exceeds 420 MPa: the shear design used 420 MPa for the stirrups \(ACI.*$""")

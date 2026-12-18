@@ -22,7 +22,7 @@
   "app/src/main/java/com/civileg/app/domain/calculations/base/SupportConditionNote.kt": 15,
   "app/src/main/java/com/civileg/app/domain/calculations/beam/BeamBentUpBars.kt": 2,
   "app/src/main/java/com/civileg/app/domain/calculations/beam/BeamDeepClassification.kt": 2,
-  "app/src/main/java/com/civileg/app/domain/calculations/beam/BeamNoteArabic.kt": 40,
+  "app/src/main/java/com/civileg/app/domain/calculations/beam/BeamNoteArabic.kt": 1,
   "app/src/main/java/com/civileg/app/domain/calculations/beam/RcDevelopmentLength.kt": 3,
   "app/src/main/java/com/civileg/app/domain/calculations/column/ColumnBarFit.kt": 7,
   "app/src/main/java/com/civileg/app/domain/calculations/column/ColumnDrawingPackageBuilder.kt": 1,
