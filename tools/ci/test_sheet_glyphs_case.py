@@ -51,6 +51,20 @@ def main() -> int:
         elif needle and not any(needle in p for p in problems):
             failures.append("%s failed without saying %r: %s" % (name, needle, problems))
 
+    # A callout with an annotation tail: what follows a callout is annotation unless it carries a diameter sign of its
+    # own. The app's own suffix list is an example of that, not the rule.
+    passes("a callout with a parenthetical result behind it",
+           ["8\u00D812 @ 250 mm (201 mm\u00B2/m) \u2014 \u2265 20% of"], callouts=1)
+    passes("a callout with a clause behind it",
+           ["5\u00D810 @ 200 mm (393 mm\u00B2/m) per Eq. 6-2;"], callouts=1)
+    fails("a second diameter in the tail", ["8\u00D812 @ 250 mm and also \u00D88"])
+    # A label in front of a bare mark. This one is a list and not a rule: nothing separates "FOO" from "Distribution"
+    # except that the app prints one, so a word the app does not print stays a finding.
+    passes("a labelled bare mark", ["Main Reinforcement 8\u00D812"], callouts=1)
+    passes("a labelled bare mark with a short label", ["Distribution 4\u00D88"], callouts=1)
+    fails("a bare mark behind a word the app does not print", ["FOO 8\u00D812"])
+    fails("a labelled mark with a second diameter behind it", ["Main Reinforcement 8\u00D812 and \u00D810 too"])
+
     # The two shapes the app prints, and the forms around them.
     passes("the @ form", ["8Ø12 @ 125 mm"], callouts=1)
     passes("the SPACING form", ["8Ø12, SPACING 125 mm"], callouts=1)
