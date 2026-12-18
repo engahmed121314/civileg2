@@ -190,6 +190,20 @@ class FlatSlabViewModel @Inject constructor(
      * Lap and stock-length context for the bar schedule: the shared detailing helper needs the concrete
      * and steel grades to size a lap. Null when a grade is missing, and then no lap is applied.
      */
+    /**
+     * A strip's bars as the report row prints them: the count, the diameter and the spacing, the same three the
+     * sheet's callout carries.
+     *
+     * [com.civileg.app.domain.RebarResult.barString] prints the diameter and the spacing and leaves the count out, and
+     * the count is there: the engine sets it from the strip width (ECPFlatSlab.designRebarForResult). A row printed
+     * that way - "Ø12@105 mm" - reads as a callout that lost its count, which is the failure the glyph gate exists to
+     * catch, and it is what this report printed until now. The entity's own string is left alone: ninety places read
+     * it, and a change there would move sheets that are not in this row.
+     */
+    private fun stripBarText(r: com.civileg.app.domain.RebarResult): String =
+        if (r.bars > 0 && r.diameter > 0 && r.spacing > 0) "${r.bars}Ø${r.diameter} @ ${r.spacing} mm"
+        else r.barString
+
     private fun lapContext(input: FlatSlabInput): com.civileg.app.domain.calculations.detailing.SlabBarDetailing.CodeContext? =
         com.civileg.app.domain.calculations.utils.FlatSlabDetailing.codeContext(
             lastCode, input.fcu, input.fy, input.slabThickness
@@ -265,8 +279,8 @@ class FlatSlabViewModel @Inject constructor(
                     "MoY" to "${"%.1f".format(res.panelMomentY)} kN.m",
                     "Col Strip +M" to "${"%.1f".format(res.columnStripMomentPos)} kN.m",
                     "Col Strip -M" to "${"%.1f".format(res.columnStripMomentNeg)} kN.m",
-                    "Col Top Rebar" to res.columnStripTopRebar.barString,
-                    "Col Bot Rebar" to res.columnStripBotRebar.barString,
+                    "Col Top Rebar" to stripBarText(res.columnStripTopRebar),
+                    "Col Bot Rebar" to stripBarText(res.columnStripBotRebar),
                     "Punching Vu" to "${"%.1f".format(res.punchingShearVu)} kN",
                     "Punching Vc (concrete only)" to "${"%.1f".format(res.punchingShearVc)} kN"
                 ) + listOfNotNull(
