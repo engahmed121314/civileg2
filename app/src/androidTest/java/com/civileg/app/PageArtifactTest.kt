@@ -2025,7 +2025,9 @@ class PageArtifactTest {
          * page is opened, and the activity's resources are what the page is drawing in. A literal here would be
          * English on an Arabic page, which is the failure #1657 already fixed once on the footing case.
          */
-        val requiredPageRes: List<Int> = emptyList()
+        val requiredPageRes: List<Int> = emptyList(),
+        /** The artifact a [requiredPageRes] sentence is owed by. Null is the design dump. */
+        val requiredPageResArtifact: String? = null
     )
 
     /** One conditional sentence: what says which branch ran, and what each branch owes. See [PageSpec.branchSentences]. */
@@ -2045,11 +2047,8 @@ class PageArtifactTest {
         "beam" -> "This beam artifact case does not specify a required sentence."
         "column" -> "This column artifact case does not specify a required sentence."
         "slab" -> "This slab artifact case does not specify a required sentence."
-        "raft" -> "This raft artifact case does not specify a required sentence."
         "strap_footing" -> "This strap footing artifact case does not specify a required sentence."
-        "pile" -> "This pile artifact case does not specify a required sentence."
         "shear_wall" -> "This shear wall artifact case does not specify a required sentence."
-        "tank" -> "This tank artifact case does not specify a required sentence."
         "steel" -> "This steel artifact case does not specify a required sentence."
         "hordi_slab" -> "This hordi slab artifact case does not specify a required sentence."
         "waffle_slab" -> "This waffle slab artifact case does not specify a required sentence."
@@ -2180,12 +2179,27 @@ class PageArtifactTest {
                 Triple("Pu (kN)", 0, "1200"), Triple("Pu (kN)", 1, "1200"),
                 Triple("Ps (kN)", 0, "800"), Triple("Ps (kN)", 1, "800")
             ),
-            changeLabel = "Length L (mm, y)", changeFrom = "6000", changeTo = "6600"
+            changeLabel = "Length L (mm, y)", changeFrom = "6000", changeTo = "6600",
+            // This fixture enters no soil modulus and no subgrade modulus either, so ECP 203 6-7-3-2 cannot be
+            // completed and the page prints the prompt naming both. Verified in the before-change dump at
+            // 5ef01d82b, which is the dump it is declared against: no raft design dump was in hand, and the prompt
+            // is in the state the input-change step reads, not only in the design one.
+            requiredPageRes = listOf(com.civileg.app.R.string.raft_rigidity_enter_esoil_k),
+            requiredPageResArtifact = "04-before-input-change.txt"
         )
         "tank" -> PageSpec(
             open = "home_tank", design = "tank_start_design",
             labels = listOf("Height (m)" to "3.5", "Steel fy (MPa)" to "400"),
-            changeLabel = "Height (m)", changeFrom = "3.5", changeTo = "4.0"
+            changeLabel = "Height (m)", changeFrom = "3.5", changeTo = "4.0",
+            // This fixture's assessment is incomplete - a check was not performed - and the page says so on both
+            // surfaces: the verdict reads ASSESSMENT INCOMPLETE, and the report's status line says a check was not
+            // performed and asks for a review. That is the sentence that stops a utilization of 0.98 being read as
+            // a pass: above 1 is only a failure when the assessment is complete, and below 1 is only a pass then
+            // too. Verified against the artifacts at 5ef01d82b.
+            requiredStrings = listOf(com.civileg.app.domain.calculations.utils.TankVerdict.INCOMPLETE),
+            requiredReportStrings = listOf(
+                "ASSESSMENT INCOMPLETE - a check was not performed, review design"
+            )
         )
         "flat_slab" -> PageSpec(
             open = "home_flat_slab", design = "fs_design_button",
@@ -2336,7 +2350,16 @@ class PageArtifactTest {
             ),
             initialPicks = listOf("2x2" to "1x1"),
             changeLabel = "Spacing (x Dia)", changeFrom = "3", changeTo = "4.5",
-            drawingAnchorRes = "pile_detail_drawing"
+            drawingAnchorRes = "pile_detail_drawing",
+            // This fixture enters no allowable settlement and no soil modulus, so the settlement check cannot run
+            // and the page prints the two prompts naming what it needs. Without them the page prints a capacity and
+            // says nothing about the settlement check it could not perform, which reads as a pile designed for both.
+            // Verified against the page dump at 5ef01d82b; the report side is not declared because no pile report
+            // sentence was checked against it.
+            requiredStrings = listOf(
+                "Enter the soil modulus Es (MPa) for the settlement check",
+                "Enter the allowable settlement (mm) for the settlement check"
+            )
         )
         // Left for the first run's dump: the steel page is seventeen fields with labels split between
         // stringResource and a literal parameter. A read against a real 01-page dump beats a guess.
@@ -2456,7 +2479,11 @@ class PageArtifactTest {
         k.shot("01-page")
         requireStrings(k, id, s.requiredStrings, s.requiredReportStrings)
         if (s.requiredPageRes.isNotEmpty()) {
-            requireStrings(k, id, onPage = s.requiredPageRes.map { rule.activity.getString(it) })
+            requireStrings(
+                k, id,
+                onPage = s.requiredPageRes.map { rule.activity.getString(it) },
+                onPageArtifact = s.requiredPageResArtifact
+            )
         }
         // The conditional sentences, decided from the design dump and declared for the branch this run took.
         for (b in s.branchSentences) {
