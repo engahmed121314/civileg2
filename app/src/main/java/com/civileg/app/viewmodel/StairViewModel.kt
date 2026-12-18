@@ -220,7 +220,6 @@ class StairViewModel @Inject constructor(
         // The cover the design used, from its own record: the sheet draws the bars at it and the schedule cuts the
         // hooks from it, so neither re-derives the number from the code.
         val pdfCover = com.civileg.app.domain.calculations.stair.StairCover.of(currentResult)
-        }
         return com.civileg.app.utils.ElementDxfDrawings.stairSection(
             title = "STAIR ${currentResult.type.displayNameEn}",
             runMm = geometry.runMm,
