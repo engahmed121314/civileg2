@@ -312,7 +312,7 @@ class SBCSteelDesignEngine {
         val codeNotes = mutableListOf<String>()
 
         codeNotes.add(CodeReference.SBC.STEEL_BEAM_FLEXURE)
-        codeNotes.add("SBC 306: تصميم الكمرات (Chapter F - يتبع AISC 360-16)")
+        codeNotes.add("SBC 306: تصميم الكمرات (الفصل F — يتبع AISC 360 الفصل F)")
         codeNotes.add("درجة الصلب: ${grade.displayName} (Fy=${grade.fy} MPa, Fu=${grade.fu} MPa)")
 
         // خصائص المقطع

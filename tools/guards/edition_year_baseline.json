@@ -65,7 +65,7 @@
   "app/src/main/java/com/civileg/app/domain/calculations/sbc/SBCRetainingWall.kt": 1,
   "app/src/main/java/com/civileg/app/domain/calculations/sbc/SBCSolidSlabKind.kt": 1,
   "app/src/main/java/com/civileg/app/domain/calculations/sbc/SBCStaircase.kt": 10,
-  "app/src/main/java/com/civileg/app/domain/calculations/sbc/SBCSteelDesignEngine.kt": 8,
+  "app/src/main/java/com/civileg/app/domain/calculations/sbc/SBCSteelDesignEngine.kt": 7,
   "app/src/main/java/com/civileg/app/domain/calculations/sbc/SBCTwoWaySlab.kt": 1,
   "app/src/main/java/com/civileg/app/domain/calculations/steel/WarehouseBracing.kt": 1,
   "app/src/main/java/com/civileg/app/domain/calculations/utils/BbsGenerator.kt": 8,
