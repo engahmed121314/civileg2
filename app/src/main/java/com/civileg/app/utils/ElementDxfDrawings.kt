@@ -3825,15 +3825,14 @@ object ElementDxfDrawings {
         // the other dimension lines and records the box it wrote, but until it runs there is nothing to record. So the
         // queue is flushed HERE, before the fit, at the height the provisional scale implies - a string one paper step
         // off is a blemish, a string outside the border is a defect - and the bounds are read afterwards.
-        // The queued dimensions are NOT written here any more. They used to be flushed at a provisional scale, before
-        // the fit, and that flush is what put them on the sheet: the post-fit flush below then found an empty queue, so
-        // the denominator the sheet actually fitted at never reached the dimension style. On the column sheet the
-        // strings came out at style 43 on a 1:100 page - 1.07 mm on paper, under the 2.0 mm the gate asserts - while the
-        // notes beside them printed at 2.50 mm.
-        //
-        // The fit does not need them written to measure them: the candidate loop below asks pendingDimensionExtent for
-        // the strings' extents at each candidate's own text height, so the scale it chooses still accounts for the
-        // dimensions it has not written yet.
+        run {
+            val provisional = SheetPaper.fit(
+                SheetPaper.A4_LANDSCAPE,
+                maxOf(1.0, contentMaxX() - minOf(0.0, contentMinX())) + 2.0 * pad,
+                maxOf(1.0, maxOf(heightMm, contentMaxY()) - contentBottom) + 2.0 * pad
+            ).denominator
+            flushDimensionText(minOf(SheetPaper.BODY_TEXT_MM * provisional, minOf(widthMm, heightMm) / 20.0) * 0.85)
+        }
         val contentLeft = minOf(0.0, contentMinX())
         val contentRight = maxOf(widthMm, contentMaxX())
         val contentTop = maxOf(heightMm, contentMaxY())
