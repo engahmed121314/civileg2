@@ -2626,7 +2626,13 @@ object ElementDxfDrawings {
                     y += sp
                 }
             }
-            ex.addText(runMm * 0.30, py0 + w + th * 1.5, "MAIN " + SheetBarCallout.spacingText(SheetBarCallout.runCount(runMm, coverMm, barSpacingMm), barDiaMm, barSpacingMm) + " | SECONDARY " + SheetBarCallout.spacingText(0, distBarDiaMm, distBarSpacingMm) + (if (topBarDiaMm > 0.0 && topBarSpacingMm > 0.0) " | TOP " + SheetBarCallout.spacingText(0, topBarDiaMm, topBarSpacingMm) else ""), th * 0.8, "TEXT")
+            // Counted across the width, which is the extent these bars are spaced over: the loop above steps y across
+            // stairWidthMm and draws one bar at each step, and the sheet's own bar-shape schedule counts mark 1 the same
+            // way (nAcross(barSpacingMm), floor((stairWidth - 2 cover)/sp) + 1). The note counted over the run, so on a
+            // 4.0 m flight 1.2 m wide it printed about 3.2 times the bars the sheet draws and the schedule prices. The
+            // drawing and the schedule are the authority here, not the engine: the engine's count is a per-metre rate
+            // (ceil(As / barArea) with spacing = 1000/numBars), which is a third number and stays per metre.
+            ex.addText(runMm * 0.30, py0 + w + th * 1.5, "MAIN " + SheetBarCallout.spacingText(SheetBarCallout.runCount(stairWidthMm, coverMm, barSpacingMm), barDiaMm, barSpacingMm) + " | SECONDARY " + SheetBarCallout.spacingText(0, distBarDiaMm, distBarSpacingMm) + (if (topBarDiaMm > 0.0 && topBarSpacingMm > 0.0) " | TOP " + SheetBarCallout.spacingText(0, topBarDiaMm, topBarSpacingMm) else ""), th * 0.8, "TEXT")
             ex.addDimensionV(py0, py0 + w, runMm + 150.0, fmt(w), offset = 100.0)
             // Mark callouts on the plan (below the plan, leaders up to the bars).
             run {
