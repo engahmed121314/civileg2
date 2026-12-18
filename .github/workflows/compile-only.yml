@@ -33,7 +33,10 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: compile-only-${{ github.ref }}
+  # A push to a branch gets its own group per commit, so a merge to master is never cancelled by the
+  # next merge - each master commit's run is the only evidence that that commit was ever green. A pull
+  # request keeps one group for the ref, so a new push still cancels the superseded run.
+  group: compile-only-${{ github.ref }}-${{ github.event_name == 'pull_request' && 'pr' || github.sha }}
   cancel-in-progress: true
 
 env:
