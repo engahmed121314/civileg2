@@ -24,8 +24,13 @@ object TankBarSchedule {
      * modelled and the generator throws rather than issuing a schedule it cannot back). The caller then draws no card
      * and prints no schedule section, so nothing is claimed for that tank.
      */
-    fun entries(result: CalculatorEngine.TankResult): List<BbsEntry> =
-        runCatching { BbsGenerator.generateTankBbs(MEMBER_MARK, result) }.getOrDefault(emptyList())
+    fun entries(result: CalculatorEngine.TankResult): List<BbsEntry> {
+        // No recorded cover, no schedule: the generator cuts every bar at its own 50 mm fallback, which is the same cover
+        // the sheet refuses to print for this design. The page then shows no schedule rather than one built on a cover
+        // nobody computed.
+        if (result.coverMm <= 0.0) return emptyList()
+        return runCatching { BbsGenerator.generateTankBbs(MEMBER_MARK, result) }.getOrDefault(emptyList())
+    }
 
     /**
      * Bar groups the design holds but the schedule does not issue, so the total it prints reads as partial.

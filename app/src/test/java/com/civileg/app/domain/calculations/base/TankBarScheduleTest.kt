@@ -66,6 +66,14 @@ class TankBarScheduleTest {
     }
 
     @Test
+    fun `a tank with no recorded cover issues no schedule`() {
+        // coverMm 0 = the engine recorded none. The sheet refuses that design, and the schedule refuses with it rather
+        // than cutting every bar at the generator's 50 mm fallback.
+        assertTrue(TankBarSchedule.entries(rectangular(coverMm = 0.0)).isEmpty())
+        assertTrue(TankBarSchedule.withheld(rectangular(coverMm = 0.0)).isEmpty())
+    }
+
+    @Test
     fun `a tank with no horizontal bars and a tank with no schedule carry no note`() {
         assertTrue(TankBarSchedule.withheld(rectangular(horizontalBars = false)).isEmpty())
         assertTrue(TankBarSchedule.withheld(circular()).isEmpty())
