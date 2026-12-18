@@ -1697,13 +1697,16 @@ class PageArtifactTest {
         label: String = "pdf_report",
         literal: String? = null,
         tag: String? = null,
-        control: SemanticsMatcher? = null
+        control: SemanticsMatcher? = null,
+        /** The control that writes the file, for a page whose export control only opens a dialog. */
+        confirm: SemanticsMatcher? = null
     ) {
         // A tag names one control; a label names every control that carries it. Steel has eight pdf_report buttons, so
         // its case matches by tag and the rest keep matching by label.
         val pdf = k.export(
             name,
-            control ?: if (tag != null) hasTestTag(tag) else if (literal != null) k.L(literal) else k.R_(label)
+            control ?: if (tag != null) hasTestTag(tag) else if (literal != null) k.L(literal) else k.R_(label),
+            confirm = confirm
         )
         if (pdf != null) {
             val pages = pdfPageCount(pdf)
@@ -2531,18 +2534,17 @@ class PageArtifactTest {
         // pages label the button with a literal instead of a resource. Reading the table here is what keeps this
         // case and the sweep from disagreeing about where a page's report button is.
         k.step("pdf") {
-            // Steel's eight report buttons live on four tabs and the page opens on the Warehouse tab, so the control
-            // the case means is not composed until the case opens the tab that holds it. Asking for it without this is
-            // how steel's report step has been failing with "no node on the page matches this control".
-            if (id == "steel") {
-                k.tap(k.R_("steel_connections_tab"))
-                runCatching { k.waitVisible(hasTestTag("steel_export_pdf_connection_bolt"), 30000) }
-            }
+            // Steel used to be walked to the connections tab here and then pressed by a tag that lives on the
+            // section tab, so the control named and the tab opened disagreed and the press found nothing. The recipe
+            // this case runs is the warehouse design, and the warehouse tab is where that design's export is, so the
+            // page is left on the tab it opens on. Run 50241243951 is the failure this replaces: the dump it left
+            // holds the warehouse export button twice and nothing from the connections tab.
             pdfStep(
                 k, "02-report",
                 label = PageLabels.pdfRes[id]?.firstOrNull() ?: "pdf_report",
                 literal = PageLabels.pdfLiteral[id]?.firstOrNull(),
-                tag = PageLabels.pdfTag[id]
+                tag = PageLabels.pdfTag[id],
+                confirm = PageLabels.pdfConfirmTag[id]?.let { hasTestTag(it) }
             )
         }
 
