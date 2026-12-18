@@ -166,7 +166,7 @@ class StrapFootingViewModel @Inject constructor(
                 val dir = context.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS) ?: context.cacheDir
                 val file = File(dir, fileName)
                 
-                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing()) ?: pendingDrawingBitmap
+                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.renderOrNoDrawingYet(page = "Strap Footing", drawing = buildDxfDrawing(), missing = listOf("cover", "column spacing", "stirrup diameter and spacing"))
                 pendingDrawingBitmap = null  // consume after use
 
                 val codeName = when (res.code) {

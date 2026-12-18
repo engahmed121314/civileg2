@@ -252,6 +252,24 @@ object DxfBitmapRenderer {
         }
     }
 
+    /**
+     * The drawing, or the line that says the design it would draw is not complete yet.
+     *
+     * Two different facts, two different sentences: a renderer that failed is a fault in the sheet, and a page whose
+     * design has not been completed is a statement about the design. A reader who has not pressed calculate has not hit
+     * a fault, so this prints [DrawingRefusal.noDrawingYet] - naming the values the page is waiting for, where the page
+     * can say which they are.
+     */
+    fun renderOrNoDrawingYet(
+        page: String,
+        drawing: DxfDrawable?,
+        missing: List<String> = emptyList(),
+        widthPx: Int = 2000
+    ): Bitmap {
+        if (drawing == null) return refusalBitmap(DrawingRefusal.noDrawingYet(page, missing), widthPx)
+        return renderOrRefusal(page, drawing, widthPx)
+    }
+
     /** The refusal line as a bitmap, so it lands where the drawing would have been rather than nowhere. */
     fun refusalBitmap(line: String, widthPx: Int = 2000): Bitmap {
         val heightPx = (widthPx / 6).coerceAtLeast(220)

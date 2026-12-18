@@ -120,7 +120,7 @@ class RaftFoundationViewModel @Inject constructor() : ViewModel() {
             try {
                 val dir = context.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS) ?: context.cacheDir
                 val file = File(dir, "Raft_${System.currentTimeMillis()}.pdf")
-                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing()) ?: pendingDrawingBitmap
+                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.renderOrNoDrawingYet(page = "Raft", drawing = buildDxfDrawing(), missing = emptyList())
                 pendingDrawingBitmap = null
                 val codeName = when (inp.code) { DesignCode.ACI -> "ACI 318"; DesignCode.SBC -> "SBC 304"; else -> "ECP 203" }
                 val inputs = linkedMapOf(
