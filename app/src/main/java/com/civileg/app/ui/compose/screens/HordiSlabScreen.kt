@@ -403,6 +403,25 @@ fun HordiSlabScreen(
                     item { JoistDetailInputCard(detailDraft) { viewModel.clearResult(); detailDraft = it } }
                 }
 
+                // ── Refusal, above the button that caused it ──────────
+                // A refusal used to be composed only after the design button and only as a snackbar plus a card below
+                // the form, so a user who tapped Design at the top of the page saw nothing happen. A refusal is an
+                // answer and it belongs where the tap was, before the button rather than under the fold beneath it.
+                errorMsg?.let { err ->
+                    item {
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = Color(0x1AE53935)),
+                            shape = PremiumDesignSystem.CardShape
+                        ) {
+                            Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.Error, "Error", tint = Color(0xFFE53935))
+                                Spacer(modifier = Modifier.width(10.dp))
+                                AppText(err, fontSize = 13.sp, color = Color(0xFFE53935))
+                            }
+                        }
+                    }
+                }
+
                 // ── Calculate Button ──────────────────────────────────
                 item {
                     AppButton(
@@ -440,22 +459,6 @@ fun HordiSlabScreen(
                         fontSize = 15.sp,
                         icon = Icons.Default.Engineering
                     )
-                }
-
-                // ── Error Message ─────────────────────────────────────
-                errorMsg?.let { err ->
-                    item {
-                        Card(
-                            colors = CardDefaults.cardColors(containerColor = Color(0x1AE53935)),
-                            shape = PremiumDesignSystem.CardShape
-                        ) {
-                            Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.Error, "Error", tint = Color(0xFFE53935))
-                                Spacer(modifier = Modifier.width(10.dp))
-                                AppText(err, fontSize = 13.sp, color = Color(0xFFE53935))
-                            }
-                        }
-                    }
                 }
 
                 // ── Results ───────────────────────────────────────────
