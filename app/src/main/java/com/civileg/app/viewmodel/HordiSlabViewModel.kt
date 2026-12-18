@@ -31,6 +31,14 @@ class HordiSlabViewModel @Inject constructor(
     private val _result = MutableLiveData<SlabDesignResult?>()
     val result: LiveData<SlabDesignResult?> = _result
 
+    /** Why a running design was thrown away. Recorded so the page can say which, rather than saying nothing. */
+    enum class CancelReason { FIELD_EDIT, NEW_DESIGN, LEFT_PAGE }
+
+    private val _superseded = MutableLiveData<CancelReason?>()
+    val superseded: LiveData<CancelReason?> = _superseded
+
+    private var lastCancelReason: CancelReason? = null
+
     private val _isLoading = MutableLiveData(false)
     val isLoading: LiveData<Boolean> = _isLoading
 
@@ -159,7 +167,16 @@ class HordiSlabViewModel @Inject constructor(
                     loadingApplicability = loadingApplicability
                 ) }
                 val frozenResult = result.copy(warnings = result.warnings.toList(), codeNotes = result.codeNotes.toList() + diaNote)
-                if (calculatedCase.complete(ticket, input, frozenResult)) _result.value = frozenResult
+                // A stale result must not publish, but it must not vanish either: without this the page showed
+                // nothing at all - no result, no error, no message - which is indistinguishable from a broken button.
+                if (calculatedCase.complete(ticket, input, frozenResult)) {
+                    _result.value = frozenResult
+                } else {
+                    // complete() is false exactly when the ticket was invalidated mid-flight, so the reason is
+                    // whatever invalidated it. A cancelled job never reaches here at all - cancellation throws -
+                    // which is why the reason is recorded at clearResult rather than inferred here.
+                    _superseded.value = lastCancelReason ?: CancelReason.FIELD_EDIT
+                }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -445,13 +462,15 @@ class HordiSlabViewModel @Inject constructor(
         }
     }
 
-    fun clearResult() {
+    fun clearResult(reason: CancelReason? = null) {
         activeCalculation?.cancel()
         activeCalculation = null
         calculatedCase.invalidate()
         pendingDrawingBitmap = null
         _result.value = null
         _isLoading.value = false
+        lastCancelReason = reason
+        _superseded.value = null
         _error.value = null
     }
 

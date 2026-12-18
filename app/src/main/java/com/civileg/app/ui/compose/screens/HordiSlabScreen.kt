@@ -88,11 +88,16 @@ fun HordiSlabScreen(
     val isLoading by viewModel.isLoading.observeAsState(false)
     val isExporting by viewModel.isExporting.observeAsState(false)
     val errorMsg by viewModel.error.observeAsState()
+    val superseded by viewModel.superseded.observeAsState()
 
     // Show errors via Snackbar
     val snackbarHostState = remember { SnackbarHostState() }
-    LaunchedEffect(errorMsg) {
-        errorMsg?.let {
+    // A design thrown away mid-flight says so in the same place a refusal does, rather than showing nothing: the
+    // sentence is a resource, so the page resolves it and the view model stays free of strings.
+    val supersededMsg = if (superseded != null) stringResource(R.string.st_design_superseded) else null
+    val shownError = errorMsg ?: supersededMsg
+    LaunchedEffect(shownError) {
+        shownError?.let {
             snackbarHostState.showSnackbar(it, duration = SnackbarDuration.Long)
         }
     }
@@ -443,7 +448,7 @@ fun HordiSlabScreen(
                 }
 
                 // ── Error Message ─────────────────────────────────────
-                errorMsg?.let { err ->
+                shownError?.let { err ->
                     item {
                         Card(
                             colors = CardDefaults.cardColors(containerColor = Color(0x1AE53935)),

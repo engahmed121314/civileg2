@@ -4254,4 +4254,8 @@
     <string name="pt_label_depth">العمق (mm)</string>
     <string name="pt_label_cover">الغطاء (mm)</string>
     <string name="frame_design_on_envelope">التصميم على المغلف: %1$s</string>
+    <!-- TODO(arabic): placeholder. The Arabic for this sentence is Ahmed's to word; until he approves one, this
+         prints the true sentence in English rather than an empty string (which would be the same silence this
+         string exists to remove) or st_calc_failed (which would say the calculation failed, which it did not). -->
+    <string name="st_design_superseded">The design was cancelled because an input changed while it was calculating. Run it again once the inputs are settled.</string>
 </resources>
