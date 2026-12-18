@@ -43,7 +43,8 @@ def run(texts, dxf=False):
                                       forbid_escapes=not dxf, bar_mark=patterns["bar_mark"],
                                       diameter_only=patterns["diameter_only"], stud=patterns["stud"],
                                       ties=patterns["ties"], section=patterns["section"],
-                                      spacing_form=patterns["spacing_form"])
+                                      spacing_form=patterns["spacing_form"],
+                                      neighbour_citation=not dxf)
     return problems, callouts, notes, signs
 
 
@@ -127,6 +128,20 @@ def main():
             "maximum aggregate assumed); %%c32 would", "16%%c16 @ 150"], want_callouts=1, want_notes=1, dxf=True)
     accept("a callout that cites a clause is a callout, not a note",
            ["8 Ø12 @ 125 mm (ECP 6-2-5-5)"], want_callouts=1, want_notes=0)
+    # The strength-reduction factor: Ø followed by a letter is not a diameter, and a report that prints "ØPn" is not
+    # printing bar steel.
+    accept("the strength-reduction factor is not a diameter",
+           ["Result: ØPn = 1190 kN · Pu = 1059 kN", "8 Ø12 @ 125 mm"], want_callouts=1)
+    # A stirrup or a distribution: no count to give, and the sheet says what it is.
+    accept("stirrups named on the row",
+           ["Stirrups                                             Ø8 @ 200 mm"], want_callouts=1)
+    accept("stirrups named inside the sentence",
+           ["Result: Strap stirrups: Ø8@200 mm; Vn = 254.2 kN"], want_callouts=1)
+    accept("a bar at c/c spacing", ["Substitution: As,req = 291 mm²/m → Ø12 c/c 200 mm"], want_callouts=1)
+    # A note that wraps: the citation is on the line before, and the line with the diameter is still prose.
+    accept("a note whose citation is on the line before",
+           ["mm usable width, against the 30.0 mm minimum clear spacing (ECP 203-2025 7-3-3-1, 20 mm",
+            "nominal maximum aggregate assumed); Ø32 would", "16 Ø16 @ 150"], want_callouts=1, want_notes=1)
     accept("the DXF spelling of a stud ring",
            ["PUNCHING STUDS: 240 studs %%c8 @ 105 mm (SCHEMATIC)", "8 %%c12 @ 125 mm"],
            want_callouts=1, dxf=True)
@@ -159,6 +174,8 @@ def main():
            ["31%%c12, SPACING 5000 mm", "8 %%c12 @ 125 mm"], "spaced callout spacing 5000 is outside", dxf=True)
     refuse("a named-spacing diameter the app does not offer",
            ["TIES %%c13, SPACING 288 mm", "8 %%c12 @ 125 mm"], "spaced callout diameter 13 is not a bar", dxf=True)
+    refuse("a count-less bar with nothing saying what it is",
+           ["Ø8 @ 200 mm", "8Ø12 @ 200 mm"], "does not parse")
     refuse("a diameter sign with no shape and no citation",
            ["Tie dia φ13: the design says so", "8Ø12 @ 200 mm"], "cites no clause")
     refuse("an empty pair of parentheses", ["6-5-3-6 ()"], "empty parentheses")

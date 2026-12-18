@@ -97,10 +97,21 @@ DIAMETER_SIGNS = ("\u00D8", "\u03A6", "\u03C6", "\u2300")
 # against tools/ci/glyph-notes-baseline.txt: a page whose notes rise fails, because real callouts turning into prose
 # is exactly the change nobody would otherwise see.
 CITATION = re.compile(r"\b(?:SBC|ECP|ACI|AISC|BS|EN|ISO)\s*[-0-9]")
+# A stirrup or a distribution has no count to give, and the sheet says so in words: "Stirrups   Ø8 @ 200 mm",
+# "Result: Strap stirrups: Ø8@200 mm", "As,req = 291 mm²/m → Ø12 c/c 200 mm". The word is required, the same way the
+# stud shape requires "studs": without it this is a callout that lost its count and still fails.
+SPACED_WORDS = re.compile(r"\b(?:stirrups?|ties|links?)\b|c/c", re.IGNORECASE)
+NO_COUNT_BARS = re.compile(r"(?<![\d.])[\u00D8\u03A6\u03C6\u2300]\s*(\d{1,2})\s*(?:c/c|@)\s*(\d{1,4})\s*mm")
+
+
+# A diameter sign is followed by a number. Ø followed by a letter is not a diameter: it is the strength-reduction
+# factor the reports print as "ØPn = 1190 kN", and the PDF's WinAnsi map turns phi into the same character. Reading
+# that as a diameter made the column report fail on its own capacity line.
+DIAMETER_SIGN = re.compile(r"[\u00D8\u03A6\u03C6\u2300]\s*\d|%%[cC]\s*\d")
 
 
 def has_diameter_sign(body):
-    return any(sign in body for sign in DIAMETER_SIGNS) or "%%c" in body or "%%C" in body
+    return DIAMETER_SIGN.search(body) is not None
 CLAUSE = re.compile(r"^\d+(?:-\d+)+$")
 
 
@@ -182,7 +193,10 @@ def section_problems(label, match, body):
 def spacing_form_problems(label, match, body):
     """A sheet that names its spacing in words: count (optional), diameter, spacing, each checked when present."""
     problems = []
-    count, diameter, spacing = match.group(1), int(match.group(2)), int(match.group(3))
+    if match.re.groups == 2:
+        count, diameter, spacing = None, int(match.group(1)), int(match.group(2))
+    else:
+        count, diameter, spacing = match.group(1), int(match.group(2)), int(match.group(3))
     if count is not None and not 1 <= int(count) <= 200:
         problems.append("%s: spaced callout count %s is outside 1..200: %r" % (label, count, body))
     if diameter not in BAR_DIAMETERS:
@@ -193,7 +207,7 @@ def spacing_form_problems(label, match, body):
 
 
 def check(label, texts, callout, forbid_escapes, bar_mark=None, diameter_only=None, stud=None,
-          ties=None, section=None, spacing_form=None):
+          ties=None, section=None, spacing_form=None, neighbour_citation=False):
     problems = []
     callouts = 0
     parsed = 0
@@ -201,7 +215,8 @@ def check(label, texts, callout, forbid_escapes, bar_mark=None, diameter_only=No
     headers = 0
     notes = 0
     signs = 0
-    for text in texts:
+    stripped = [t.strip() for t in texts]
+    for index, text in enumerate(texts):
         body = text.strip()
         if not body:
             continue
@@ -215,7 +230,18 @@ def check(label, texts, callout, forbid_escapes, bar_mark=None, diameter_only=No
         ties_found = list(ties.finditer(body)) if ties is not None else []
         section_found = list(section.finditer(body)) if section is not None else []
         spaced_found = list(spacing_form.finditer(body)) if spacing_form is not None else []
-        if spaced_found:
+        no_count_found = list(NO_COUNT_BARS.finditer(body)) if spacing_form is not None and SPACED_WORDS.search(body) else []
+        # callout.search, not finditer: a fresh iterator is always truthy, so "not finditer(...)" is always False.
+        if no_count_found and callout.search(body) is None:
+            # A stirrup or distribution the sheet has named, with or without an "@": "Ø8 @ 200 mm" under a Stirrups
+            # label, or "Ø12 c/c 200 mm". Checked here, before the callout branch, because a line like the first has
+            # an "@" and would otherwise be read as a callout that lost its count.
+            for match in no_count_found:
+                callouts += 1
+                parsed += 1
+                parsed_here += 1
+                problems += spacing_form_problems(label, match, body)
+        elif spaced_found:
             # The sheet names its spacing in words. Checked here, before the "@" callout, because such a line has no
             # "@" and would otherwise be read as a bar mark with its spacing never looked at.
             for match in spaced_found:
@@ -261,7 +287,10 @@ def check(label, texts, callout, forbid_escapes, bar_mark=None, diameter_only=No
             if not found and cell is None:
                 # Neither shape. If it cites a clause it is prose about a rule and its diameters are not judged; if it
                 # does not, it is a callout that lost something and still fails.
-                if CITATION.search(body):
+                wrapped = neighbour_citation and (
+                    (index > 0 and CITATION.search(stripped[index - 1]))
+                    or (index + 1 < len(stripped) and CITATION.search(stripped[index + 1])))
+                if CITATION.search(body) or wrapped:
                     notes += 1
                 else:
                     problems.append("%s: a diameter sign in a text that is neither a bar mark nor a callout, and it "
@@ -347,7 +376,8 @@ def main():
         return 2
     problems, pdf_callouts, pdf_notes, pdf_signs = check("pdf", page.splitlines(), CALL_OUT_PDF, forbid_escapes=True,
                                    bar_mark=BAR_MARK_PDF, diameter_only=DIAMETER_ONLY_PDF, stud=STUD_PDF,
-                                   ties=TIES_PDF, section=SECTION_PDF, spacing_form=SPACING_PDF)
+                                   ties=TIES_PDF, section=SECTION_PDF, spacing_form=SPACING_PDF,
+                                   neighbour_citation=True)
     dxf_problems, dxf_callouts, dxf_notes, dxf_signs = check("dxf", drawing, CALL_OUT_DXF, forbid_escapes=False,
                                        bar_mark=BAR_MARK_DXF, diameter_only=DIAMETER_ONLY_DXF, stud=STUD_DXF,
                                        ties=TIES_DXF, section=SECTION_DXF, spacing_form=SPACING_DXF)

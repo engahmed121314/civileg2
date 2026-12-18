@@ -4,4 +4,6 @@
 #
 # page  notes
 column 1
-strap_footing 1
+# strap_footing prints two: one on the drawing ("20 mm nominal maximum aggregate assumed; Ø32 would …") and one on
+# the report, where the same note wraps and the line carrying Ø32 has its citation on the line before.
+strap_footing 2
