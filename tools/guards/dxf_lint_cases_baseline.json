@@ -1,4 +1,3 @@
 {
-  "generic": "the generic fallback outline; the exporter tests draw it, no page does, so no lint case owns it",
-  "windLoadSheet": "the wind load sheet: no DxfLintCases entry has ever linted it"
+  "generic": "the generic fallback outline; the exporter tests draw it, no page does, so no lint case owns it"
 }

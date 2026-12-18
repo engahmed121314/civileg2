@@ -133,6 +133,29 @@ object DxfLintCases {
         }
     )
 
+    // ---- Wind load ----
+    // The sheet the wind page exports, the third of the three that had never been linted. The summary lines are
+    // the shapes WindLoadViewModel builds - a pressure and base shear, an overturning moment, the gust factor and
+    // the Kz note - so the lint sees the text the page really prints rather than a placeholder.
+    private val wind = listOf(
+        LintCase("wind load sheet 45 m/s 12.0 x 20.0 m terrain C") {
+            ElementDxfDrawings.windLoadSheet(
+                title = "WIND LOAD",
+                basicSpeedMs = 45.0, heightM = 12.0, widthM = 20.0, depthM = 15.0,
+                designPressureKpa = 1.20, baseShearKn = 324.0, overturningMomentKnM = 1944.0,
+                gustFactor = 1.90, kzAtTop = 1.10,
+                exposureLabel = "B", terrainCategory = "C",
+                summaryLines = listOf(
+                    "TOP PRESSURE 1.20 kN/m2, BASE SHEAR 324.0 kN.",
+                    "OVERTURNING MOMENT 1944.0 kN.m ABOUT THE BASE.",
+                    "GUST FACTOR G = 1.900 (as entered).",
+                    "Kz AT ROOF 1.10 - exposure B.",
+                    "PRESSURES ARE THE DESIGN VALUES THIS CALC APPLIED. NO COMBINATION WITH DEAD OR LIVE LOAD IS DRAWN."
+                )
+            )
+        }
+    )
+
     // ---- Frame modeler ----
     // The sheet the frame page exports. FrameDxfExporter writes a File and needs a Context, so this case goes
     // through FrameDxfBuilder - the function that actually produces the text - and not through the writer.
@@ -322,5 +345,5 @@ object DxfLintCases {
         }
     )
 
-    val all: List<LintCase> = beam + column + slab + flatSlab + stairs + frame + footing + foundations + pile + plan + other + seismic
+    val all: List<LintCase> = beam + column + slab + flatSlab + stairs + wind + frame + footing + foundations + pile + plan + other + seismic
 }
