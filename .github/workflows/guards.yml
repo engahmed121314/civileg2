@@ -121,3 +121,8 @@ jobs:
 
       - name: Run commit-identity guard's own test (it must pass on his identities and fail on anything else)
         run: python tools/guards/test_commit_identity_case.py
+
+      # The gates in tools/guards/gates.txt. One line there wires a new guard; this
+      # step is the only thing that has to exist in the workflow.
+      - name: Run the guards listed in gates.txt
+        run: python tools/guards/run_gates.py
