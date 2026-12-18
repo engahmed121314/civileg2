@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
 import androidx.compose.ui.res.stringResource
+import com.civileg.app.domain.calculations.base.TankWallBarLabel
 import com.civileg.app.domain.calculations.utils.BbsGenerator
 import com.civileg.app.domain.calculations.utils.BoqEstimator
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
@@ -419,8 +420,16 @@ fun TankScreen(
                             ResultRow(stringResource(R.string.tank_wall_thickness), "${res.wallThickness.toInt()} mm")
                             ResultRow(stringResource(R.string.tank_base_thickness), "${res.baseThickness.toInt()} mm")
                             ResultRow(stringResource(R.string.tank_max_water_pressure), "${"%.1f".format(res.waterPressure)} kN/m²")
-                            ResultRow(stringResource(R.string.tank_wall_reinforcement), res.wallReinforcement.barString)
-                            ResultRow("Wall horizontal / أفقي", res.wallHorizontalBar.barString)
+                            // The by-direction pair, not wallReinforcement: on a circular tank that field is the hoop, so
+                            // the page printed the hoop twice and never the vertical bar the sheet draws.
+                            ResultRow(stringResource(R.string.tank_wall_vertical), res.wallVerticalBar.barString)
+                            ResultRow(
+                                stringResource(
+                                    if (TankWallBarLabel.isCircular(res.type)) R.string.tank_wall_hoop
+                                    else R.string.tank_wall_horizontal
+                                ),
+                                res.wallHorizontalBar.barString
+                            )
                             ResultRow(stringResource(R.string.lbl_concrete_volume), "${"%.3f".format(res.concreteVolume)} m³")
                             ResultRow(stringResource(R.string.lbl_steel_indicative), "${"%.1f".format(res.steelWeight)} kg")
                             SteelBasisNote(com.civileg.app.domain.calculations.base.TankSteelBasis.NOTE, R.string.tank_steel_basis)

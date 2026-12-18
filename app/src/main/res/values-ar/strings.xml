@@ -1784,6 +1784,9 @@
     <string name="tank_base_thickness">سمك القاعدة (مم)</string>
     <string name="tank_max_water_pressure">أقصى ضغط</string>
     <string name="tank_wall_reinforcement">حديد الحائط</string>
+    <string name="tank_wall_vertical">حديد الحائط الرأسي</string>
+    <string name="tank_wall_horizontal">حديد الحائط الأفقي (لكل وجه)</string>
+    <string name="tank_wall_hoop">حديد حلقي (لكل وجه)</string>
 
     <!-- المحول -->
     <string name="converter_length">الطول</string>

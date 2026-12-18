@@ -7,6 +7,7 @@ import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.civileg.app.db.DesignRepository
+import com.civileg.app.domain.calculations.base.TankWallBarLabel
 import com.civileg.app.domain.calculations.utils.BbsGenerator
 import com.civileg.app.domain.calculations.utils.CalculationValidator
 import com.civileg.app.domain.calculations.utils.BoqEstimator
@@ -260,8 +261,10 @@ class TankViewModel @Inject constructor(
                     "Capacity" to "${String.format("%.2f", res.capacity)} m³",
                     "Water Pressure" to "${String.format("%.2f", res.waterPressure)} kN/m²",
                     "Design Moment" to "${String.format("%.1f", res.mu)} kN.m/m",
-                    "Wall Reinforcement" to res.wallReinforcement.barString,
-                    "Wall Horizontal Steel (each face)" to res.wallHorizontalBar.barString,
+                    // The by-direction pair with the shape's own labels: wallReinforcement is the hoop on a circular tank,
+                    // so printing it beside wallHorizontalBar printed one bar set twice and the vertical bar never.
+                    TankWallBarLabel.VERTICAL to res.wallVerticalBar.barString,
+                    TankWallBarLabel.secondGroup(res.type) to res.wallHorizontalBar.barString,
                     "Base Reinforcement" to res.baseReinforcement.barString,
                     "Status" to res.reportStatus,
                     "Utilization" to String.format("%.2f", res.utilizationRatio),
