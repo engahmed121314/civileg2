@@ -48,7 +48,7 @@ class BeamShearCrackedBasisTest {
     @Test
     fun `the floored cracked value at b 250 is the five phi eight floor, and the designed area is reported`() {
         val r = shear(width = 250.0, vuKn = 130.0, h = 900.0)
-        assertEquals("the (a) floor governs at 251.3 mm2/m", 251.3, r.requiredStirrups, 0.2)
+        assertEquals("the (a) floor governs at 251.3 mm2/m", 251.3, r.requiredShearReinforcement, 0.2)
         val note = r.codeNotes.first { it.startsWith("Shear basis:") }
         assertTrue("the designed area is reported, not hidden: $note", note.contains("51.4 mm2/m"))
         assertTrue("and the minimum is named as the governing one: $note", note.contains("minimum governs here"))
@@ -58,7 +58,7 @@ class BeamShearCrackedBasisTest {
     @Test
     fun `a wider beam pins the floor as a floor, above the designed area`() {
         val r = shear(width = 600.0, vuKn = 360.0, h = 900.0)
-        assertEquals("the (a) floor governs at 571.4 mm2/m", 571.4, r.requiredStirrups, 0.3)
+        assertEquals("the (a) floor governs at 571.4 mm2/m", 571.4, r.requiredShearReinforcement, 0.3)
         val note = r.codeNotes.first { it.startsWith("Shear basis:") }
         assertTrue("the designed area is the smaller number and is stated: $note", note.contains("278.0 mm2/m"))
     }
