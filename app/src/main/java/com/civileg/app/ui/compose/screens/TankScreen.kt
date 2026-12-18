@@ -450,6 +450,18 @@ fun TankScreen(
                     }
                 }
 
+                // The engine's advice, labelled as advice: recommendations, not code requirements. Arabic only, so it
+                // stays on the page - the report is English-only and would print these as empty boxes.
+                if (res.recommendations.isNotEmpty()) {
+                    item {
+                        AppCollapsedNotes(
+                            title = stringResource(R.string.tank_recommendations),
+                            summary = "${res.recommendations.size}",
+                            notes = res.recommendations
+                        )
+                    }
+                }
+
                 if (res.calculationSteps.isNotEmpty()) {
                     item { CalculationStepsCard(res.calculationSteps, title = stringResource(R.string.tk_calc_steps)) }
 

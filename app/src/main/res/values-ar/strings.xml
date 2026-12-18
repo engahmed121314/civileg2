@@ -1785,6 +1785,7 @@
     <string name="tank_max_water_pressure">أقصى ضغط</string>
     <string name="tank_wall_reinforcement">حديد الحائط</string>
     <string name="tank_wall_vertical">حديد الحائط الرأسي</string>
+    <string name="tank_recommendations">التوصيات</string>
     <string name="tank_wall_horizontal">حديد الحائط الأفقي (لكل وجه)</string>
     <string name="tank_wall_hoop">حديد حلقي (لكل وجه)</string>
 

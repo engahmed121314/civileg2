@@ -751,7 +751,13 @@ class CalculatorEngine @Inject constructor(
          */
         val bondLengths: TankBondLengths = TankBondLengths(),
         /** The engine's own notes for this design; the page shows them behind one control and the report prints them. */
-        val codeNotes: List<String> = emptyList()
+        val codeNotes: List<String> = emptyList(),
+        /**
+         * The engine's advice for this design - joints, curing, the leak test, the cover basis. The app's
+         * recommendations, not code requirements, and Arabic only: the report is English-only, so they stay on the page
+         * until an English twin exists.
+         */
+        val recommendations: List<String> = emptyList()
     ) : Parcelable {
         val wallThick: Double get() = wallThickness
         val baseThick: Double get() = baseThickness
@@ -4714,7 +4720,8 @@ class CalculatorEngine @Inject constructor(
             warningsEn = res.warningsEn,
             codeRefs = res.codeRefs,
             bondLengths = res.bondLengths,
-            codeNotes = res.codeNotes
+            codeNotes = res.codeNotes,
+            recommendations = res.recommendations
         )
     }
 
