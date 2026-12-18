@@ -25,7 +25,10 @@ class CombinedFootingScreenBarsTest {
     private fun combined(code: DesignCode) = engine.calculateFooting(
         type = CalculatorEngine.FootingType.COMBINED,
         p = 1200.0, fcu = 30.0, fy = 420.0, soil = 200.0, colB = 400.0, colT = 400.0,
-        code = code, p2 = 1200.0, distance = 4000.0, combinedThickness = 600.0
+        code = code, p2 = 1200.0, distance = 4000.0, combinedThickness = 600.0,
+        // ECP reads its cover from the print, so the page path states it: 75 mm, the combined engine's own constant
+        // until this row. SBC and ACI keep their own table's default.
+        coverMm = if (code == DesignCode.ECP) 75.0 else null
     )
 
     @Test
@@ -52,7 +55,9 @@ class CombinedFootingScreenBarsTest {
     @Test
     fun `the ecp combined transverse row keeps the engine's own count`() {
         val r = combined(DesignCode.ECP)
-        val ecp = CalculationFactory.getECPCombinedFootingSpecialized().design(
+        // The specialised engine carries no default cover: state the 75 mm the combined path's numbers were
+        // produced with, the same value the other combined sites state.
+        val ecp = CalculationFactory.getECPCombinedFootingSpecialized().also { it.coverMm = 75.0 }.design(
             p1 = 1200.0, p2 = 1200.0,
             col1Width = 400.0, col1Depth = 400.0, col2Width = 400.0, col2Depth = 400.0,
             distanceBetweenColumns = 4000.0, soilBearingCapacity = 200.0,

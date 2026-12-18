@@ -24,7 +24,8 @@ import org.junit.Test
  */
 class CombinedFootingSheetBarsTest {
 
-    private val ecp: ECPCombinedFooting = CalculationFactory.getECPCombinedFootingSpecialized()
+    // 75 mm, stated here: the engine no longer carries a cover of its own, and these numbers were pinned at 75.
+    private val ecp: ECPCombinedFooting = CalculationFactory.getECPCombinedFootingSpecialized().apply { coverMm = 75.0 }
     private val aci: FootingDesign = CalculationFactory.getCombinedFootingDesign(DesignCode.ACI)
 
     private fun ecpResult() = ecp.design(
@@ -67,9 +68,9 @@ class CombinedFootingSheetBarsTest {
         val rows = CombinedFootingSheetBars.forEcp(r)
         // The engine spreads the transverse row along the footing length, so its spacing is (length - 2 cover)/(n - 1).
         // The replaced code divided the *width*, so this number moving is the defect being closed.
-        val fromLength = (r.footingLength * 1000.0 - 2 * ECPCombinedFooting.MIN_COVER) / (r.transBottomBarCount - 1)
+        val fromLength = (r.footingLength * 1000.0 - 2 * 75.0) / (r.transBottomBarCount - 1)
         assertEquals(fromLength, rows.transverse.spacingMm, 0.5)
-        val fromWidth = (r.footingWidth * 1000.0 - 2 * ECPCombinedFooting.MIN_COVER) / (r.transBottomBarCount - 1)
+        val fromWidth = (r.footingWidth * 1000.0 - 2 * 75.0) / (r.transBottomBarCount - 1)
         assertFalse(
             "the transverse spacing must not be the width-derived number the old sheet printed",
             kotlin.math.abs(rows.transverse.spacingMm - fromWidth) < 1e-9 && kotlin.math.abs(fromWidth - fromLength) > 1.0

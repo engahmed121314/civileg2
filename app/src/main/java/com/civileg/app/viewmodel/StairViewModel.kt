@@ -227,6 +227,7 @@ class StairViewModel @Inject constructor(
             runMm = geometry.runMm,
             riseMm = currentResult.riser,
             steps = geometry.riserCount,
+            scheduleIssued = currentResult.quantityReview?.fabricationScheduleAvailable != false,
             treadCount = geometry.treadCount,
             waistThicknessMm = currentResult.thickness,
             coverMm = pdfCover,

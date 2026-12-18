@@ -211,8 +211,18 @@ class DxfExporter {
         return if (x0 == Double.MAX_VALUE) null else doubleArrayOf(x0, y0, x1, y1)
     }
 
-    fun flushDimensionText(minHeight: Double) {
+    /** The smallest dimension text the paper gate accepts, in paper mm. */
+    private val MIN_DIM_TEXT_MM = 2.0
+
+    /** The denominator a paper-framed sheet fitted at, when it has told this exporter one. */
+    private var dimPaperDenominator: Int? = null
+
+    fun flushDimensionText(minHeight: Double, paperDenominator: Int? = null) {
         if (pendingDims.isEmpty()) return
+        // A paper-framed sheet passes the denominator it actually fitted at, so the dimension style is chosen against
+        // the paper and not against a text height that may itself have been capped. Drawings that are not on paper pass
+        // nothing and keep the behaviour they had.
+        if (paperDenominator != null) dimPaperDenominator = paperDenominator
         // A sheet states its annotation height once; the safety flush at the end of the document asks with 0 and
         // must use the same scale, or the last dimensions would come out at a different size from the rest.
         if (minHeight > 0.0) dimMinHeight = minHeight
@@ -226,8 +236,16 @@ class DxfExporter {
         if (tightestParallelGap != null && tightestParallelGap > 0.0) {
             dimMinHeight = minOf(dimMinHeight, tightestParallelGap * 0.5)
         }
-        val scale = if (dimMinHeight > 0.0)
+        val spacingScale = if (dimMinHeight > 0.0)
             Math.round(dimMinHeight / RbctDimStyles.PAPER_TEXT_MM).toInt().coerceAtLeast(1) else 1
+        // On paper, the style may not print below the floor the sheet is measured against. The spacing term is allowed
+        // to pull the size down only as far as that floor: past it the sheet keeps the floor and the overlap check
+        // reports the crowding, rather than a dimension string nobody can read passing the height gate.
+        val paperDen = dimPaperDenominator
+        val scale = if (paperDen != null && paperDen > 0) {
+            val floorScale = Math.ceil(MIN_DIM_TEXT_MM * paperDen / RbctDimStyles.PAPER_TEXT_MM).toInt().coerceAtLeast(1)
+            maxOf(floorScale, spacingScale)
+        } else spacingScale
         val style = RbctDimStyles.at(scale)
         dimScalesUsed.add(scale)
         // The block name runs from the count already written, so a sheet that flushes twice does not reuse *D1.
@@ -236,7 +254,17 @@ class DxfExporter {
         // straddles the extension line that runs through it, which is a crossing a reader sees as a strike-through.
         val dimLines = pendingDims.map { dimensionLines(it, style) }
         pendingDims.forEachIndexed { index, d ->
-            val avoid = annotationSegments + dimLines.filterIndexed { i, _ -> i != index }.flatten()
+            // The placed strings count as obstacles too: the four edges of each box, so a dimension string is pushed
+            // clear of a heading or a refusal line the same way it is pushed clear of an extension line.
+            val textEdges = placedTextBoxes.flatMap { b ->
+                listOf(
+                    doubleArrayOf(b[0], b[1], b[2], b[1]),
+                    doubleArrayOf(b[0], b[3], b[2], b[3]),
+                    doubleArrayOf(b[0], b[1], b[0], b[3]),
+                    doubleArrayOf(b[2], b[1], b[2], b[3])
+                )
+            }
+            val avoid = annotationSegments + textEdges + dimLines.filterIndexed { i, _ -> i != index }.flatten()
             writeDimension(d, style, "*D" + (dimBlocks.size + 1), avoid)
         }
         pendingDims.clear()
@@ -337,10 +365,19 @@ class DxfExporter {
         val textRun = d.text.length * t * 0.62
         val spanMin = if (d.vertical) minOf(d.y1, d.y2) else minOf(d.x1, d.x2)
         val spanMax = if (d.vertical) maxOf(d.y1, d.y2) else maxOf(d.x1, d.x2)
+        // A vertical dimension's string goes on the side of its line AWAY from the element it measures. It used to go
+        // always to the left, which is the away side only when the line is left of the element: on the raft the thickness
+        // line sits at x 6189.5 with the section to its left ending at x 6000, so a string placed to the left of the line
+        // landed at x 5955.7 - inside the section, labelling the thickness from within the concrete it measures.
+        val stringSide = if (d.vertical) (if (dir > 0) 1.0 else -1.0) else 1.0
         fun clears(anchor: Double, push: Double): Boolean {
-            val bx0 = if (d.vertical) d.base - textOffset - push - t else anchor
+            // On the +x side the insertion point is one text height further out, so the ink starts at the line's
+            // offset instead of straddling the line it measures. On the -x side the ink already runs from textX - t to
+            // textX, so the insertion is the offset itself and nothing there changes.
+            val sx = if (stringSide > 0) d.base + textOffset + push + t else d.base - textOffset - push
+            val bx0 = if (d.vertical) (if (stringSide > 0) sx else sx - t) else anchor
             val by0 = if (d.vertical) anchor else d.base + textOffset + push
-            val bx1 = if (d.vertical) d.base - textOffset - push else anchor + textRun
+            val bx1 = if (d.vertical) (if (stringSide > 0) sx + t else sx) else anchor + textRun
             val by1 = if (d.vertical) anchor + textRun else d.base + textOffset + push + t
             return avoid.none { segmentCrossesBox(it, bx0, by0, bx1, by1) }
         }
@@ -358,7 +395,12 @@ class DxfExporter {
             (spanMax + t * 0.3) to 0.0,
             (spanMin - t * 0.3 - textRun) to 0.0
         )
-        val placement = placements.firstOrNull { clears(it.first, it.second) } ?: (midAnchor to 0.0)
+        // If none of the drafting positions clears, push the string off the line in further steps rather than falling
+        // back to a position that was just found to collide. A fallback nobody checks is how a push becomes a duplicate.
+        val extraPushes = (1..6).map { k -> midAnchor to t * 0.6 * k } +
+            (1..6).map { k -> (spanMin + (spanMax - spanMin) * 0.5) to t * 0.6 * k }
+        val placement = (placements + extraPushes).firstOrNull { clears(it.first, it.second) }
+            ?: (midAnchor to 0.0)
         val anchor = placement.first
         val push = placement.second
         if (d.vertical) {
@@ -369,7 +411,7 @@ class DxfExporter {
             blockLine(d.base, d.y1, d.base, d.y2)
             blockArrow(d.base, d.y1, 0.0, 1.0)
             blockArrow(d.base, d.y2, 0.0, -1.0)
-            textX = d.base - textOffset - push
+            textX = if (stringSide > 0) d.base + textOffset + push + t else d.base - textOffset - push
             textY = anchor
             blockText(textX, textY, d.text, t, 90.0)
         } else {
@@ -383,6 +425,21 @@ class DxfExporter {
             blockText(textX, textY, d.text, t, 0.0)
         }
 
+        // The string this dimension just placed is an obstacle for every dimension written after it. Without this the
+        // queue only avoided the dimension LINES it had drawn, so two strings could be pushed to the same point: on the
+        // footing sheet with review notes, '300' and '850' both landed at (1277.5, 1662.5) with identical boxes, which
+        // is one string placed on another rather than a near miss.
+        run {
+            // A TEXT at rotation 90 draws its ink on the -x side of its insertion point, from textX - t to textX. The box
+            // registered here used to run from textX to textX + t, which is the mirror of the ink: on the raft sheet the
+            // '600' string's midpoint is x 5955.72 and the record guarded 5955.72..6168.22 - empty paper right of the
+            // dimension line - while the real ink sat at 5743.22..5955.72, inside the section. So the queue was blind to
+            // the one place the string actually was, and the next string was free to land there. A record that describes
+            // something other than what is drawn is worse than no record, because it reads as coverage.
+            val box = if (d.vertical) doubleArrayOf(textX - t, textY, textX, textY + textRun)
+                      else doubleArrayOf(textX, textY, textX + textRun, textY + t)
+            placedTextBoxes.add(box)
+        }
         dimBlocks.add(DimBlock(blockName, recordHandle, blockHandle, endHandle, body.toString()))
 
         val dimX = if (d.vertical) d.base else mid
@@ -645,6 +702,9 @@ class DxfExporter {
     /** Straight annotation lines drawn so far (leaders and callouts), as x1, y1, x2, y2. */
     private val annotationSegments = mutableListOf<DoubleArray>()
 
+    /** The boxes of every string already placed, as x0, y0, x1, y1 in model mm, so the queue can avoid them. */
+    private val placedTextBoxes = mutableListOf<DoubleArray>()
+
     fun addCircle(centerX: Double, centerY: Double, radius: Double, layer: String = "0") {
         header("CIRCLE", layer)
         entities.append("100\nAcDbCircle\n")
@@ -688,6 +748,14 @@ class DxfExporter {
     ) {
         val value = ascii(text)
         if (value.isBlank()) return
+        // Every string placed on the sheet is an obstacle for the dimension strings written later. The queue used to
+        // avoid only the segments it could see, so a dimension string could land on a schedule heading, a section label
+        // or a refusal line - text written by the sheet code, which the queue never saw. The four edges go in as segments
+        // so the queue's own placement rule pushes off them exactly as it pushes off a line.
+        run {
+            val w = value.length.coerceAtLeast(1) * 0.62 * height
+            placedTextBoxes.add(doubleArrayOf(x, y, x + w, y + height))
+        }
         header("TEXT", layer)
         entities.append("100\nAcDbText\n")
         entities.append("10\n").append(fmt(x)).append("\n20\n").append(fmt(y)).append("\n30\n0\n")
@@ -792,9 +860,18 @@ class DxfExporter {
     /** Vertical dimension at [x] between [y1] and [y2], the element [offset] away from the dimension line. */
     fun addDimensionV(
         y1: Double, y2: Double, x: Double, text: String,
-        layer: String = "DIMENSIONS", offset: Double = 60.0
+        layer: String = "DIMENSIONS", offset: Double = 60.0,
+        /**
+         * The x of the concrete edge this dimension measures, when the caller knows it.
+         *
+         * Without it the element point was invented as x + offset - a virtual point on the far side of the dimension line
+         * from the thing being measured - so the queue could not tell which side of the line was outside. On the raft the
+         * thickness line is at widthMm + 3 th and the concrete ends at widthMm, but the invented point sat 126 mm to the
+         * RIGHT of the line, so "away from the element" was inward and the label was drawn inside the section it measures.
+         */
+        elementXmm: Double? = null
     ) {
-        val elementX = x + offset
+        val elementX = elementXmm ?: (x + offset)
         pendingDims.add(DimRequest(elementX, y1, elementX, y2, x, text, layer, vertical = true))
         updateBounds(minOf(x, elementX), minOf(y1, y2))
         updateBounds(maxOf(x, elementX), maxOf(y1, y2))

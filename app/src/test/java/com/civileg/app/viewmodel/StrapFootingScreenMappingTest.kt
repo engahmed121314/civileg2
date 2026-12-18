@@ -47,7 +47,9 @@ class StrapFootingScreenMappingTest {
                 1200.0, 1800.0, 5000.0,
                 300.0, 600.0, 350.0, 700.0,
                 150.0, 25.0, 360.0,
-                DesignCode.SBC, 18, 450.0
+                DesignCode.SBC, 18, 450.0,
+                // This call passes no cover and no ECP inputs: SBC keeps its clause value, and an ECP strap would refuse.
+                coverMm = null, ecpCover = null
             )
         }
     }

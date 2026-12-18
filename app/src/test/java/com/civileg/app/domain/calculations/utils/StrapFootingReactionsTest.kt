@@ -19,7 +19,7 @@ class StrapFootingReactionsTest {
     fun bothReactionsToOneDecimalInKilonewtons() {
         val r = engine.calculateStrapFooting(
             600.0, 900.0, 4000.0, 350.0, 450.0, 400.0, 500.0, 180.0, 28.0, 420.0, DesignCode.ECP, 20, 400.0
-        )
+        , coverMm = 50.0)
         val text = StrapFootingReactions.text(r)
         // R1 first, then R2, one decimal each, unit once at the end.
         assertEquals(

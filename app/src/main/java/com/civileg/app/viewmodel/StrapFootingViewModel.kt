@@ -69,7 +69,12 @@ class StrapFootingViewModel @Inject constructor(
         col1Load: Double, col2Load: Double, distance: Double,
         col1W: Double, col1D: Double, col2W: Double, col2D: Double,
         soil: Double, fcu: Double, fy: Double,
-        code: DesignCode, preferredDiameter: Int, strapWidth: Double
+        code: DesignCode, preferredDiameter: Int, strapWidth: Double,
+        /** Cover the user entered, mm. The page collected it and this function dropped it: the strap designed on the
+         *  per-code default while the field on screen said otherwise. It is passed through and used as given. */
+        coverMm: Double? = null,
+        /** The ECP exposure class, fcu and environment row, when the page carries them. Null = not chosen. */
+        ecpCover: com.civileg.app.domain.calculations.exposure.EcpColumnInputs? = null
     ) {
         InputGuard.positive("col1Load", col1Load)
         InputGuard.positive("col2Load", col2Load)
@@ -103,7 +108,8 @@ class StrapFootingViewModel @Inject constructor(
             try {
                 val res = withContext(Dispatchers.Default) { calculatorEngine.calculateStrapFooting(
                     col1Load, col2Load, distance, col1W, col1D, col2W, col2D,
-                    soil, fcu, fy, code, preferredDiameter, strapWidth
+                    soil, fcu, fy, code, preferredDiameter, strapWidth,
+                    coverMm = coverMm, ecpCover = ecpCover
                 ) }
                 _result.value = res
                 _error.value = null

@@ -11,26 +11,28 @@ import org.junit.Test
 class StrapFootingSheetCoverTest {
     private val engine = CalculatorEngine(io.mockk.mockk(relaxed = true))
 
-    private fun run(code: DesignCode) = engine.calculateStrapFooting(
+    private fun run(code: DesignCode, coverMm: Double? = null) = engine.calculateStrapFooting(
         col1Load = 800.0, col2Load = 1200.0, distance = 5000.0,
         col1W = 400.0, col1D = 400.0, col2W = 400.0, col2D = 400.0,
-        soil = 200.0, fcu = 30.0, fy = 420.0, code = code, preferredDiameter = 16
+        soil = 200.0, fcu = 30.0, fy = 420.0, code = code, preferredDiameter = 16, coverMm = coverMm
     )
 
     @Test fun recordCoverIsTheCoverTheEngineUsed() {
-        // One default per code now, so the premise is asserted per code rather than against a single 75 mm.
+        // SBC 304 and ACI 318 print a cast-against-ground cover, so a strap with none typed runs on that clause value.
+        // ECP prints none, so an ECP strap has to be given one, exactly as the page gives the cover the user typed;
+        // there is no ECP default left to fall back on. Either way the record carries the cover the design ran on.
         for (c in DesignCode.entries) {
-            val codeDefault = FootingCover.defaultMm(c)
+            val given = if (c == DesignCode.ECP) 50.0 else FootingCover.defaultMm(c)
             // What the engine is given when the user types no cover: the code's own default.
             val designCover = StrapFootingDesignEngine.Inputs(
                 column1Load = 800.0, column2Load = 1200.0, distanceBetweenColumns = 5000.0,
                 column1Width = 400.0, column1Depth = 400.0, column2Width = 400.0, column2Depth = 400.0,
                 soilBearingCapacity = 200.0, fcu = 30.0, fy = 420.0,
-                cover = codeDefault
+                cover = given
             ).cover
-            assertEquals(c.name, codeDefault, designCover, 1e-9)
+            assertEquals(c.name, given, designCover, 1e-9)
             // And the record carries the cover the design ran on, not a second guess.
-            assertEquals(c.name, designCover, run(c).coverMm, 1e-9)
+            assertEquals(c.name, designCover, run(c, given).coverMm, 1e-9)
         }
     }
 

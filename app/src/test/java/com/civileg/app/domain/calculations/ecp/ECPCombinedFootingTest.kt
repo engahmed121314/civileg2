@@ -11,7 +11,7 @@ class ECPCombinedFootingTest {
 
     @Before
     fun setUp() {
-        engine = ECPCombinedFooting()
+        engine = ECPCombinedFooting().apply { coverMm = 75.0 }
     }
 
     @Test
