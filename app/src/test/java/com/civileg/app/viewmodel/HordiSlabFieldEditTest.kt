@@ -15,6 +15,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /**
  * A design in flight survives a field edit, and the page never ends a press with nothing.
@@ -27,6 +28,7 @@ import org.robolectric.RobolectricTestRunner
  * edit is applied, and only then is the work allowed to finish.
  */
 @RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class HordiSlabFieldEditTest {
 
     private val dispatcher = StandardTestDispatcher()
