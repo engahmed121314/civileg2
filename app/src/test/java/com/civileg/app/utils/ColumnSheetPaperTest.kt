@@ -139,25 +139,63 @@ class ColumnSheetPaperTest {
      */
     private fun dimensionHeightsOnPaper(dxf: String): List<Double> {
         val lines = dxf.replace("\r\n", "\n").split('\n')
-        var entity = ""; var layer = ""; var h = 0.0; var text = ""
-        val out = ArrayList<Double>()
         val denominator = texts(dxf).firstOrNull { it.startsWith("SCALE: 1:") }
             ?.removePrefix("SCALE: 1:")?.trim()?.toIntOrNull() ?: return emptyList()
+
+        // A dimension string is one the exporter queued as a dimension, and the queue writes two things: a DIMENSION
+        // entity naming its style, and a TEXT string carrying the same value. Selecting by the DIMENSIONS layer instead
+        // counts the sheet's in-drawing marks, which share that layer and print at 65 and 130 model mm - that is where
+        // the "1.3 mm" and "0.65 mm" failures came from, three real strings beside six marks. So the DIMENSION entities
+        // define the values, and only TEXT whose string is one of those values counts.
+        val dimensionValues = HashSet<String>()
+        val dimensionStyles = HashSet<String>()
+        var entity = ""; var value = ""; var style = ""
         var i = 0
         while (i + 1 < lines.size) {
-            val code = lines[i].trim(); val value = lines[i + 1].trim()
+            val code = lines[i].trim(); val v = lines[i + 1].trim()
             i += 2
             when (code) {
                 "0" -> {
-                    if (entity == "TEXT" && layer == "DIMENSIONS" && h > 0.0) out.add(h / denominator)
-                    entity = value; layer = ""; h = 0.0; text = ""
+                    if (entity == "DIMENSION") {
+                        if (value.isNotBlank()) dimensionValues.add(value)
+                        if (style.isNotBlank()) dimensionStyles.add(style)
+                    }
+                    entity = v; value = ""; style = ""
                 }
-                "8" -> layer = value
-                "40" -> h = value.toDoubleOrNull() ?: 0.0
-                "1" -> text = value
+                "1" -> if (entity == "DIMENSION") value = v
+                "3" -> if (entity == "DIMENSION") style = v
             }
         }
-        if (entity == "TEXT" && layer == "DIMENSIONS" && h > 0.0) out.add(h / denominator)
+        if (entity == "DIMENSION") {
+            if (value.isNotBlank()) dimensionValues.add(value)
+            if (style.isNotBlank()) dimensionStyles.add(style)
+        }
+
+        val out = ArrayList<Double>()
+        entity = ""; var layer = ""; var h = 0.0; var text = ""
+        i = 0
+        while (i + 1 < lines.size) {
+            val code = lines[i].trim(); val v = lines[i + 1].trim()
+            i += 2
+            when (code) {
+                "0" -> {
+                    if (entity == "TEXT" && h > 0.0 && text in dimensionValues) out.add(h / denominator)
+                    entity = v; layer = ""; h = 0.0; text = ""
+                }
+                "8" -> layer = v
+                "40" -> h = v.toDoubleOrNull() ?: 0.0
+                "1" -> text = v
+            }
+        }
+        if (entity == "TEXT" && h > 0.0 && text in dimensionValues) out.add(h / denominator)
+        // The native entities carry their height in the style x the sheet scale, so they are converted the same way.
+        // Only the styles the dimensions actually name - the DIMSTYLE table carries the whole family whether it is used
+        // or not, so scanning the file for "RBCT DIM n" would count styles no entity references.
+        dimensionStyles.forEach { name ->
+            Regex("RBCT DIM (\\d+)").find(name)?.let { m ->
+                out.add(SheetPaper.BODY_TEXT_MM * m.groupValues[1].toInt() / denominator)
+            }
+        }
         return out
     }
 
