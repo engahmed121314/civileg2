@@ -2052,9 +2052,7 @@ class PageArtifactTest {
 
     /** These artifact cases do not yet pin particular text. This does not waive anything the app must print. */
     private fun requiredStringsNoneWhy(page: String): String? = when (page) {
-        "beam" -> "This beam artifact case does not specify a required sentence."
         "steel" -> "This steel artifact case does not specify a required sentence."
-        "waffle_slab" -> "This waffle slab artifact case does not specify a required sentence."
         "post_tensioned" -> "This post tensioned artifact case does not specify a required sentence."
         "plan2d" -> "This plan2d artifact case does not specify a required sentence."
         "plan2d_section" -> "This plan2d section artifact case does not specify a required sentence."
@@ -2128,6 +2126,11 @@ class PageArtifactTest {
         // Tagged forms (ValidatedNumberField): the same tags the footing and stairs cases use.
         "beam" -> PageSpec(
             open = "home_beam", design = "beam_design_now",
+            requiredReportStrings = listOf(
+                // The page's own statement of what its clause references are and are not. Stable across inputs,
+                // and absent from a report that never got as far as writing its basis.
+                "Basis of the calculation steps: the clause references below are quoted from ECP 203."
+            ),
             resultTag = "beam_export_pdf",
             tagged = listOf(
                 "span" to "6.0", "width" to "300", "height" to "500", "deadLoad" to "15",
@@ -2256,6 +2259,11 @@ class PageArtifactTest {
         )
         "waffle_slab" -> PageSpec(
             open = "home_waffle_slab", design = "waffle_slab_design_button",
+            requiredReportStrings = listOf(
+                // A calculation this page never runs, and the sentence that says so. A page that stopped saying
+                // it would be claiming a solid head it did not design.
+                "no solid-head flexure calculation runs on this page, so no head bars are drawn or scheduled"
+            ),
             labels = listOf("Lx (mm)" to "5000", "Ly (mm)" to "6000"),
             // The page refuses to design until the support case is chosen, and says so in its own report. Without
             // this the design tap returns nothing, the drawing never renders, and the DXF the contract asks for
