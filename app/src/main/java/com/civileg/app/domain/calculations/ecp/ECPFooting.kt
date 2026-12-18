@@ -559,7 +559,11 @@ class ECPFooting : FootingDesign {
         InputGuard.positive("columnDepth", columnDepth)
 
         val factor = loadCombination.getFactorForCode(DesignCode.ECP)
-        val r = ECPCombinedFooting().design(
+        // The cover the caller resolved, handed to the combined engine: it measures every effective depth, spacing and
+        // bar length from this number, and it carries no default of its own any more.
+        val combinedEngine = ECPCombinedFooting()
+        combinedEngine.coverMm = getMinCover()
+        val r = combinedEngine.design(
             // Factored in, recovered as service inside the engine (serviceLoadFactor = factor). Never factored twice.
             p1 = axialLoad1,
             p2 = axialLoad2,
@@ -649,7 +653,7 @@ class ECPFooting : FootingDesign {
             // letting a bare number read as if a clause had set it.
             if (r.longBottomBarSpacing > 0.0) String.format(
                 "Bottom steel %s at %.1f mm centres: the spacing is the layout this design determines across the footing width at the %.0f mm cover the engine assumes, an app value for which no ECP 203 footing-cover clause is held. The selector's 100 to 200 mm band is the engine's own and carries no clause.",
-                r.longBottomBars, r.longBottomBarSpacing, ECPCombinedFooting.MIN_COVER
+                r.longBottomBars, r.longBottomBarSpacing, getMinCover()
             ) else null
         )
 

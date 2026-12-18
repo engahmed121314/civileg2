@@ -35,7 +35,7 @@ class FootingTopRowTest {
         type = CalculatorEngine.FootingType.COMBINED,
         p = 500.0, fcu = 25.0, fy = 360.0, soil = 250.0, colB = 400.0, colT = 400.0,
         code = DesignCode.ECP, p2 = 500.0, distance = 3000.0, combinedThickness = 500.0
-    )
+    , coverMm = 75.0)
 
     @Test
     fun `a design with no top steel states no top diameter instead of 16 mm`() {

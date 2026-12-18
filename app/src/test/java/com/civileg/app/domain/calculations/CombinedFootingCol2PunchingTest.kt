@@ -101,7 +101,7 @@ class CombinedFootingCol2PunchingTest {
 
     @Test
     fun ecpFooting_differentCol2Dimensions_differentPunchingResult() {
-        val footing = ECPFooting()
+        val footing = ECPFooting().also { it.coverMm = 75.0 }
 
         val resultSame = footing.designCombinedFooting(
             FCU, FY, P1, P2, DIST, SBC, DEPTH, LC,
@@ -178,7 +178,7 @@ class CombinedFootingCol2PunchingTest {
     @Test
     fun allCodes_sameCol2Dims_produceConsistentResults() {
         val aci = ACIFooting()
-        val ecp = ECPFooting()
+        val ecp = ECPFooting().also { it.coverMm = 75.0 }
         val sbc = SBCFooting()
 
         val aciResult = aci.designCombinedFooting(

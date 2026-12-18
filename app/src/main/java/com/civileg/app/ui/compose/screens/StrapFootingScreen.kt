@@ -216,7 +216,11 @@ fun StrapFootingScreen(
                             nC1!!, nC2!!, nDist!! * 1000.0,
                             nW1!!, nD1!!, nW2!!, nD2!!,
                             nSoil!!, nFcu!!, nFy!!,
-                            selectedCode, nBar, nStrap!!
+                            selectedCode, nBar, nStrap!!,
+                            // The cover field this page already requires, and used to drop. It is the cover the design
+                            // runs on, and the engine prints it as the user's own input. The exposure class and the
+                            // environment row are not collected here yet: on ECP this page designs on a typed cover only.
+                            coverMm = nCover
                         )
                     },
                     modifier = Modifier.fillMaxWidth(),

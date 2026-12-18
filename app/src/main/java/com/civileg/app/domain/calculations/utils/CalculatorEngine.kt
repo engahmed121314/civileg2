@@ -567,7 +567,11 @@ class CalculatorEngine @Inject constructor(
         val stirrupSpacingMm: Double = 0.0,
         val col1WidthMm: Double = 0.0, val col1DepthMm: Double = 0.0,
         val col2WidthMm: Double = 0.0, val col2DepthMm: Double = 0.0,
-        val distanceMm: Double = 0.0
+        val distanceMm: Double = 0.0,
+        /** The table the cover was read from, or null when no table gave it (a cover the user typed). */
+        val coverTable: String? = null,
+        /** The row of that table, or the basis when the cover was the user's own input. */
+        val coverRow: String? = null
     ) : Parcelable
 
     @Parcelize
@@ -3639,20 +3643,50 @@ class CalculatorEngine @Inject constructor(
         // ECP cover, resolved once and read by the design, the bar schedule and the card alike.
         // Table 4-13, in the group for all elements except walls and solid slabs, floored at the largest bar diameter,
         // against the clause 2-4-3-2-7 floor of Tables 2-21 to 2-23: both are minimums, so the larger governs, and the
-        // result names the table and the row that won. A cover the user typed is his own input and is used as given.
-        // With none of the three there is no cover the code prints, so an isolated ECP footing refuses below instead of
-        // being designed on a constant: the 50 mm that used to reach every ECP footing came from nowhere in the code.
-        // The largest-bar floor uses the diameter the page asks for, because the design chooses its bar from the cover
-        // and cannot choose it before; the row the result carries states the value it was floored against.
+        // result names the table and the row that won. A cover the user typed is his own input and is used as given,
+        // unless it is below the minimum these rules give: then it is refused by name, because a cover under the table
+        // is not his to lower and raising it silently would design on a number he did not enter.
+        // With none of the three there is no cover the code prints, so an ECP footing refuses below instead of being
+        // designed on a constant: the 50 mm that used to reach every isolated footing, and the 75 mm constant that
+        // sized every combined one, came from nowhere in the code.
+        // The largest-bar floor: an isolated pad reads the diameter the page asks for, because the design chooses its
+        // bar from the cover and cannot choose it before. A combined footing's bars come from its own selector, so its
+        // floor is that selector's largest, and its cover is never below a bar the design can pick.
+        val largestBarForCoverMm =
+            if (type == FootingType.COMBINED) {
+                com.civileg.app.domain.calculations.ecp.ECPCombinedFooting.LARGEST_BAR_MM
+            } else preferredDiameter.toDouble()
         val ecpCoverRead: com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover? =
-            if (domainCode == DesignCode.ECP && type == FootingType.ISOLATED) {
+            if (domainCode == DesignCode.ECP) {
                 when {
-                    coverMm != null -> com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover(
-                        coverMm!!, "", "the cover entered on the page, not read from a table"
-                    )
+                    coverMm != null -> {
+                        // A number he typed is his own input and is used as given, unless it is below what the code
+                        // demands: the table, its row and the bar floor are minimums, and they are not his to lower.
+                        // Below them the value is refused by name rather than raised into a number he did not enter.
+                        val typed = coverMm!!
+                        if (ecpCover != null) {
+                            when (val minimum = com.civileg.app.domain.calculations.exposure.EcpColumnCover.cover(
+                                ecpCover.exposureClass, ecpCover.fcuNmm2, largestBarForCoverMm,
+                                ecpCover.durability,
+                                com.civileg.app.domain.calculations.exposure.EcpCoverGroup.GENERAL
+                            )) {
+                                is com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover ->
+                                    if (typed < minimum.mm) throw IllegalArgumentException(
+                                        "The cover entered (${"%.0f".format(typed)} mm) is below the minimum this ECP " +
+                                            "footing needs: ${minimum.governingTable}, ${minimum.governingRow}, gives " +
+                                            "${"%.0f".format(minimum.mm)} mm. Enter that value or more, or clear the field " +
+                                            "and let the exposure class and the environment row set it."
+                                    )
+                                is com.civileg.app.domain.calculations.exposure.CoverOutcome.Refused -> Unit
+                            }
+                        }
+                        com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover(
+                            typed, "", "the cover entered on the page, not read from a table"
+                        )
+                    }
                     ecpCover != null -> when (val read =
                         com.civileg.app.domain.calculations.exposure.EcpColumnCover.cover(
-                            ecpCover.exposureClass, ecpCover.fcuNmm2, preferredDiameter.toDouble(),
+                            ecpCover.exposureClass, ecpCover.fcuNmm2, largestBarForCoverMm,
                             ecpCover.durability,
                             com.civileg.app.domain.calculations.exposure.EcpCoverGroup.GENERAL
                         )
@@ -3664,7 +3698,7 @@ class CalculatorEngine @Inject constructor(
                     else -> null
                 }
             } else null
-        require(domainCode != DesignCode.ECP || type != FootingType.ISOLATED || ecpCoverRead != null) {
+        require(domainCode != DesignCode.ECP || ecpCoverRead != null) {
             "No cover to design this ECP footing on. ECP 203 reads it from Table 4-13 by the exposure class of the " +
                 "tension surface and fcu, and from the floor of clause 2-4-3-2-7 in Tables 2-21 to 2-23. Enter the " +
                 "exposure class and the environment row, or the cover itself; no constant stands in for them."
@@ -3706,7 +3740,9 @@ class CalculatorEngine @Inject constructor(
             val barAreaSingle = PI / 4.0 * barDia * barDia
             // Bottom and transverse bars as placed: L - 2 cover and B - 2 cover, straight (CombinedTopBar.straightMm, the same length the sheet and the BBS use).
             // The cover the combined engine itself used for d (ECP combined 75 mm, not the isolated-footing 50 mm), so weight, sheet, BBS and DXF share one value.
-            val coverPlaced = if (code == DesignCode.ECP) com.civileg.app.domain.calculations.ecp.ECPCombinedFooting.MIN_COVER else footingEngine.getMinCover()
+            // The cover the design itself ran on: the resolved one for ECP, the code's own for SBC and ACI. It used to be
+            // ECPCombinedFooting.MIN_COVER here while the engine measured from that same constant - one number, no table.
+            val coverPlaced = footingEngine.getMinCover()
             val totalLengthX = numBarsX * com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(lengthM * 1000.0, coverPlaced) / 1000.0
             val totalLengthY = numBarsY * com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(widthM * 1000.0, coverPlaced) / 1000.0
             // Top mat: cover to cover + one hook (CombinedTopBar: the design reference, ECP 203-2025 Table 4-7).
@@ -3768,6 +3804,8 @@ class CalculatorEngine @Inject constructor(
                 bottomBarDesignLengthXMm = com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(lengthM * 1000.0, coverPlaced),
                 bottomBarDesignLengthYMm = com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(widthM * 1000.0, coverPlaced),
                 coverMm = coverPlaced,
+                coverTable = ecpCoverRead?.governingTable?.takeIf { it.isNotBlank() },
+                coverRow = ecpCoverRead?.governingRow,
                 assessmentIncomplete = combinedRes.assessmentIncomplete
             )
         }
@@ -3931,7 +3969,13 @@ class CalculatorEngine @Inject constructor(
         code: DesignCode, preferredDiameter: Int, strapWidth: Double = 400.0,
         /** Cover the user entered, mm. Null = the one per-code default (FootingCover); this is the value the strap was
          *  hard-wired to 75 for on every code, which left it designing at 75 while the schedule reported 50 under ECP. */
-        coverMm: Double? = null
+        coverMm: Double? = null,
+        /**
+         * The ECP inputs the strap's cover is read from, on the same terms as the single footing: the exposure class of
+         * the tension surface, fcu, and the environment row of Tables 2-21 to 2-23. ECP prints no cast-against-ground
+         * cover, so an ECP strap has none without them or a typed [coverMm].
+         */
+        ecpCover: com.civileg.app.domain.calculations.exposure.EcpColumnInputs? = null
     ): StrapFootingResult {
         InputGuard.positive("col1Load", col1Load)
         InputGuard.positive("col2Load", col2Load)
@@ -3947,6 +3991,59 @@ class CalculatorEngine @Inject constructor(
         // `preferredDiameter` is deliberately not guarded: this function never reads it.
 
         val design = CalculationFactory.getStrapFootingDesign(code)
+        // The same resolution as the single footing, through the same function: Table 4-13 in the group for all elements
+        // except walls and solid slabs, floored at the largest bar diameter, against the clause 2-4-3-2-7 floor of
+        // Tables 2-21 to 2-23. Both are minimums, so the larger governs and the result names the table that won. A cover
+        // the user typed is his own input. With none of the three an ECP strap refuses: the 50 mm it used to design on
+        // was FootingCover's app rule, read from no table.
+        val strapCoverRead: com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover? =
+            if (code == DesignCode.ECP) {
+                when {
+                    coverMm != null -> {
+                        // The same rule as the single and combined footings: a typed cover stands as given unless it
+                        // is below the minimum the table, its row and the bar floor give, and then it is refused by
+                        // name rather than raised into a number he did not enter.
+                        val typed = coverMm!!
+                        if (ecpCover != null) {
+                            when (val minimum = com.civileg.app.domain.calculations.exposure.EcpColumnCover.cover(
+                                ecpCover.exposureClass, ecpCover.fcuNmm2, preferredDiameter.toDouble(),
+                                ecpCover.durability,
+                                com.civileg.app.domain.calculations.exposure.EcpCoverGroup.GENERAL
+                            )) {
+                                is com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover ->
+                                    if (typed < minimum.mm) throw IllegalArgumentException(
+                                        "The cover entered (${"%.0f".format(typed)} mm) is below the minimum this ECP " +
+                                            "strap footing needs: ${minimum.governingTable}, ${minimum.governingRow}, " +
+                                            "gives ${"%.0f".format(minimum.mm)} mm. Enter that value or more, or clear " +
+                                            "the field and let the exposure class and the environment row set it."
+                                    )
+                                is com.civileg.app.domain.calculations.exposure.CoverOutcome.Refused -> Unit
+                            }
+                        }
+                        com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover(
+                            typed, "", "the cover entered on the page, not read from a table"
+                        )
+                    }
+                    ecpCover != null -> when (val read =
+                        com.civileg.app.domain.calculations.exposure.EcpColumnCover.cover(
+                            ecpCover.exposureClass, ecpCover.fcuNmm2, preferredDiameter.toDouble(),
+                            ecpCover.durability,
+                            com.civileg.app.domain.calculations.exposure.EcpCoverGroup.GENERAL
+                        )
+                    ) {
+                        is com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover -> read
+                        is com.civileg.app.domain.calculations.exposure.CoverOutcome.Refused ->
+                            throw IllegalArgumentException(read.reasonEn)
+                    }
+                    else -> null
+                }
+            } else null
+        require(code != DesignCode.ECP || strapCoverRead != null) {
+            "No cover to design this ECP strap footing on. ECP 203 reads it from Table 4-13 by the exposure class of " +
+                "the tension surface and fcu, and from the floor of clause 2-4-3-2-7 in Tables 2-21 to 2-23. Enter the " +
+                "exposure class and the environment row, or the cover itself; no constant stands in for them."
+        }
+        val strapCoverMm = strapCoverRead?.mm ?: coverMm ?: FootingCover.defaultMm(code)
         val inputs = StrapFootingDesignEngine.Inputs(
             column1Load = col1Load, column2Load = col2Load,
             distanceBetweenColumns = distance,
@@ -3954,7 +4051,7 @@ class CalculatorEngine @Inject constructor(
             column2Width = col2W, column2Depth = col2D,
             soilBearingCapacity = soil, fcu = fcu, fy = fy,
             strapBeamWidth = strapWidth,
-            cover = coverMm ?: FootingCover.defaultMm(code)
+            cover = strapCoverMm
         )
         // Route through the selected code engine so code notes/load factors apply (§P1-1).
         val res = design.design(inputs)
@@ -4090,6 +4187,8 @@ class CalculatorEngine @Inject constructor(
                 isSafe = footing1Safe, code = code, allowablePressure = soil,
                 soilPressure = q1,
                 concreteVolume = vol1, steelWeight = steel1, cost = 0.0, coverMm = inputs.cover,
+                coverTable = strapCoverRead?.governingTable?.takeIf { it.isNotBlank() },
+                coverRow = strapCoverRead?.governingRow,
                 // padSteelKg above prices (plan dimension - 2 cover) in each direction, and the sheet draws the pad bars straight
                 // between covers, so the priced length IS the net length: no bend-up is added here and none is priced. It used to
                 // add 2(t - c) per bar, which made the schedule 850 mm longer than the steel it described on a 2000 mm pad at
@@ -4122,6 +4221,8 @@ class CalculatorEngine @Inject constructor(
                 isSafe = footing2Safe, code = code, allowablePressure = soil,
                 soilPressure = q2,
                 concreteVolume = vol2, steelWeight = steel2, cost = 0.0, coverMm = inputs.cover,
+                coverTable = strapCoverRead?.governingTable?.takeIf { it.isNotBlank() },
+                coverRow = strapCoverRead?.governingRow,
                 // As pad 1: the net length is the priced length, and the sheet draws these bars straight between covers.
                 bottomBarDesignLengthXMm = res.footing2.length - 2 * inputs.cover,
                 bottomBarDesignLengthYMm = res.footing2.width - 2 * inputs.cover,
@@ -4165,6 +4266,8 @@ class CalculatorEngine @Inject constructor(
             stirrupSpacingMm = res.strapBeam.stirrupSpacing,
             col1WidthMm = col1W, col1DepthMm = col1D, col2WidthMm = col2W, col2DepthMm = col2D,
             distanceMm = distance,
+            coverTable = strapCoverRead?.governingTable?.takeIf { it.isNotBlank() },
+            coverRow = strapCoverRead?.governingRow,
             calculationSteps = res.calculationSteps.mapIndexed { i, line ->
                 CalculationStep(
                     stepNumber = i + 1, title = "Strap Design ${i + 1}",

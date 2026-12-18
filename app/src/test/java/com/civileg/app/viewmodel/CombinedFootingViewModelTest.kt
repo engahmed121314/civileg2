@@ -37,6 +37,9 @@ class CombinedFootingViewModelTest {
     @Before
     fun setUp() {
         ecpCombinedFooting = CalculationFactory.getECPCombinedFootingSpecialized()
+        // The 75 mm this engine carried as a constant until the cover row: SBC's cast-against-ground value, which is
+        // what its asserted numbers were produced with, now stated by the test instead of inherited.
+        ecpCombinedFooting.coverMm = 75.0
         aciFootingDesign = CalculationFactory.getCombinedFootingDesign(DesignCode.ACI)
     }
 

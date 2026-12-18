@@ -26,7 +26,7 @@ class CombinedFootingThicknessAndOneWayShearRowTest {
         CalculatorEngine.FootingType.COMBINED, 1500.0, 25.0, 360.0, 200.0, 400.0, 500.0, DesignCode.ECP,
         p2 = 1800.0, distance = 4000.0,
         combinedThickness = combinedThickness ?: 600.0
-    )
+    , coverMm = 75.0)
 
     @Test fun defaultDepthIs600AndOneWayShearIsAListedFailingRow() {
         val r = design()

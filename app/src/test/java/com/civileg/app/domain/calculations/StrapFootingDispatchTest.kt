@@ -27,7 +27,9 @@ class StrapFootingDispatchTest {
         soil: Double = 400.0, fcu: Double = 25.0, fy: Double = 420.0,
         dia: Int = 16, strapWidth: Double = 400.0
     ) = engine.calculateStrapFooting(
-        p1, p2, distance, c1w, c1d, c2w, c2d, soil, fcu, fy, code, dia, strapWidth
+        p1, p2, distance, c1w, c1d, c2w, c2d, soil, fcu, fy, code, dia, strapWidth,
+        // The cover this dispatch designed on before the page's field reached the engine: ECP's app rule, stated here.
+        coverMm = if (code == DesignCode.ECP) 50.0 else null
     )
 
     @Test

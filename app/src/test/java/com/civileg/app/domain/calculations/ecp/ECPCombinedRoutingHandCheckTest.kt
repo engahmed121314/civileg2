@@ -31,7 +31,7 @@ import org.junit.Test
  */
 class ECPCombinedRoutingHandCheckTest {
 
-    private val r = ECPFooting().designCombinedFooting(
+    private val r = ECPFooting().also { it.coverMm = 75.0 }.designCombinedFooting(
         fcu = 25.0, fy = 360.0, axialLoad1 = 3600.0, axialLoad2 = 2400.0,
         distanceBetweenColumns = 3000.0, soilBearingCapacity = 200.0, footingDepth = 800.0,
         loadCombination = LoadCombination.DEAD_LIVE,
@@ -62,7 +62,7 @@ class ECPCombinedRoutingHandCheckTest {
 
     @Test fun routingMatchesDirectEngineCall() {
         // The facade hands factored loads to the engine unchanged: it must reproduce the direct call exactly.
-        val direct = ECPCombinedFooting().design(
+        val direct = ECPCombinedFooting().apply { coverMm = 75.0 }.design(
             p1 = 2400.0 * 1.5, p2 = 1600.0 * 1.5,
             col1Width = 400.0, col1Depth = 400.0, col2Width = 400.0, col2Depth = 400.0,
             distanceBetweenColumns = 3000.0, soilBearingCapacity = 200.0,
@@ -79,7 +79,7 @@ class ECPCombinedRoutingHandCheckTest {
     @Test fun deadOnlyThreadsTheSameFactor() {
         // DEAD_ONLY (factor 1.4): the same SERVICE loads (2400/1600 -> factored 3360/2240) give the same dimensions (service sizing),
         // lower ultimate pressure -> less bottom steel. Verifies serviceLoadFactor threading.
-        val rd = ECPFooting().designCombinedFooting(
+        val rd = ECPFooting().also { it.coverMm = 75.0 }.designCombinedFooting(
             fcu = 25.0, fy = 360.0, axialLoad1 = 3360.0, axialLoad2 = 2240.0,
             distanceBetweenColumns = 3000.0, soilBearingCapacity = 200.0, footingDepth = 800.0,
             loadCombination = LoadCombination.DEAD_ONLY,
@@ -94,7 +94,7 @@ class ECPCombinedRoutingHandCheckTest {
     }
 
     @Test fun handCaseBHoggingTopSteel() {
-        val rb = ECPFooting().designCombinedFooting(
+        val rb = ECPFooting().also { it.coverMm = 75.0 }.designCombinedFooting(
             fcu = 25.0, fy = 360.0, axialLoad1 = 2250.0, axialLoad2 = 2250.0,  // 1500/1500 service x 1.5
             distanceBetweenColumns = 4000.0, soilBearingCapacity = 200.0, footingDepth = 600.0,
             loadCombination = LoadCombination.DEAD_LIVE,
