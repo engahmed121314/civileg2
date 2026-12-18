@@ -271,8 +271,29 @@ class ECPBeam : BeamDesign {
         // إجهاد حديد الكانات لا يتجاوز 420 ن/مم² — البند ٤-٢-٢-١-٦(هـ)، ص ٤-٢٣
         val fydWeb = minOf(fy, 420.0) / GAMMA_S
         
+        // ECP 203/2025 §6-1-2-2-4(د), printed 4-23: designing the member with the concrete alone carrying the shear
+        // is permitted only for the elements the item names - footings and slabs generally, solid slabs at least
+        // 250 mm, and beams whose height does not exceed the greater of 250 mm, 2.5 times the flange thickness or
+        // half the web width - and the item states the case for buried beams and hollow slabs. A beam deeper than
+        // that is not in the concrete-only case at all, whatever its shear demand: it takes designed links.
+        // This is a rectangular section, so there is no flange term and the limit is max(250, b/2).
+        val depthForConcreteOnly = if (totalDepthMm > 0.0) totalDepthMm else effectiveDepth
+        val concreteOnlyLimitMm = maxOf(250.0, width / 2.0)
+        val insideConcreteOnlyLimit = depthForConcreteOnly <= concreteOnlyLimitMm
+
         var requiredStirrups = 0.0
-        if (Vu / 1000 > concreteShearCapacity) {
+        if (Vu / 1000 > concreteShearCapacity || !insideConcreteOnlyLimit) {
+            if (!insideConcreteOnlyLimit) {
+                // One line on screen. The clause, the limit and the depth are in the code note below, which the page
+                // shows behind the info control and the report prints: a consequence with no way to check it is a claim.
+                warnings.add("Links designed, not minimum")
+                codeNotes.add(
+                    "ECP 203 §6-1-2-2-4(د): the concrete-only shear case is limited to a height of " +
+                        "${String.format("%.0f", concreteOnlyLimitMm)} mm (max of 250 mm and b/2 on a rectangular section); " +
+                        "this beam is ${String.format("%.0f", depthForConcreteOnly)} mm, so the links are designed on the cracked " +
+                        "concrete share q_cu = 0.12 sqrt(fcu/gamma_c) (Eq [4-30]) rather than taken at the minimum."
+                )
+            }
             // q_su = q_u - q_cu(cracked) — معادلة (٤-٣٣)، ص ٤-٢١؛ μ_st = q_su/(fy/γs) — معادلة (٤-٣٤)، ص ٤-٢٢
             val excessShear = Vu - qcuCracked * width * effectiveDepth // N
             requiredStirrups = excessShear / (fydWeb * effectiveDepth) * 1000  // mm²/m

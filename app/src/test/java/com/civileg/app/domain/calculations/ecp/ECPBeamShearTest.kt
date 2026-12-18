@@ -57,6 +57,42 @@ class ECPBeamShearTest {
     }
 
     @Test
+    fun `a beam deeper than the concrete-only limit is not told the concrete carries the shear`() {
+        // ECP 203 §6-1-2-2-4(د) limits the concrete-only case to a height of max(250 mm, b/2) on a rectangular
+        // section. 900 mm against b 250 gives a limit of 250 mm, so this beam is outside it and the minimum-links
+        // sentence would be a claim the clause does not support. fcu 30, b 250, d 830: the uncracked capacity is
+        // 0.7155 x 250 x 830 / 1000 = 148.5 kN, and Vu 130 kN sits under it - which is exactly the case the old
+        // branch called "minimum per code".
+        val deep = beam.calculateShearReinforcement(
+            fcu = 30.0, fy = 400.0, width = 250.0, effectiveDepth = 830.0,
+            designShear = 130.0, axialLoad = 0.0,
+            loadCombination = LoadCombination.DEAD_LIVE, totalDepthMm = 900.0
+        )
+        assertTrue(
+            "the result must say the concrete-only case does not apply, in one line: ${deep.warnings}",
+            deep.warnings.any { it == "Links designed, not minimum" }
+        )
+        assertTrue(
+            "and must not claim the reinforcement is only the code minimum: ${deep.warnings}",
+            deep.warnings.none { it == "Shear reinforcement at minimum per code" }
+        )
+        assertTrue(
+            "the note must name the clause and the limit: ${deep.codeNotes}",
+            deep.codeNotes.any { it.contains("6-1-2-2-4(د)") && it.contains("250") }
+        )
+        // The same beam inside the limit keeps the old sentence: 200 mm deep is under 250.
+        val shallow = beam.calculateShearReinforcement(
+            fcu = 30.0, fy = 400.0, width = 250.0, effectiveDepth = 180.0,
+            designShear = 20.0, axialLoad = 0.0,
+            loadCombination = LoadCombination.DEAD_LIVE, totalDepthMm = 200.0
+        )
+        assertTrue(
+            "inside the limit the minimum-links sentence still applies: ${shallow.warnings}",
+            shallow.warnings.any { it == "Shear reinforcement at minimum per code" }
+        )
+    }
+
+    @Test
     fun `wide beam b450 gets 4 legs - b450 d700 Vu500 fy360`() {
         val r = shear(30.0, 360.0, 450.0, 700.0, 500.0)
         // §4-2-2-1-6(ب): b ≥ 400 → ≥ 4 legs
