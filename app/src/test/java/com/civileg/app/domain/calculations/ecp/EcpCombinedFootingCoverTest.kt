@@ -57,7 +57,7 @@ class EcpCombinedFootingCoverTest {
 
     @Test
     fun theCombinedEngineItselfRefusesToDesignWithoutACover() {
-        val e = assertThrows(IllegalStateException::class.java) {
+        val e = assertThrows(IllegalArgumentException::class.java) {
             ECPCombinedFooting().design(
                 1500.0, 1500.0, 700.0, 700.0, 700.0, 700.0, 4000.0, 200.0, 500.0, 25.0, 360.0
             )

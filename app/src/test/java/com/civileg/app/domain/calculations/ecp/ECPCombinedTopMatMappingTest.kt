@@ -19,7 +19,7 @@ class ECPCombinedTopMatMappingTest {
 
     @Test fun facadeCarriesTheTopMatSteel() {
         // Factored interface loads (the convention of this path): 1500/1800 kN = 1000/1200 service x 1.5.
-        val r = ECPFooting().designCombinedFooting(
+        val r = ECPFooting().also { it.coverMm = 75.0 }.designCombinedFooting(
             25.0, 360.0, 1500.0, 1800.0, 4000.0, 200.0, 500.0, LoadCombination.DEAD_LIVE, 400.0, 500.0, 400.0, 500.0
         )
         val top = r.topReinforcement
@@ -34,7 +34,7 @@ class ECPCombinedTopMatMappingTest {
             p2 = 1800.0, distance = 4000.0
         , coverMm = 75.0)
         // same inputs the screen path hands to the engine are used by calculateFooting (initial depth 600, column width/depth as entered)
-        val expect = ECPFooting().designCombinedFooting(
+        val expect = ECPFooting().also { it.coverMm = 75.0 }.designCombinedFooting(
             25.0, 360.0, 1500.0, 1800.0, 4000.0, 200.0, 600.0, LoadCombination.DEAD_LIVE, 400.0, 500.0, 400.0, 500.0
         ).topReinforcement
         assertEquals(expect?.numberOfBars ?: 0, screen.reinforcementTopX)
@@ -47,7 +47,7 @@ class ECPCombinedTopMatMappingTest {
             CalculatorEngine.FootingType.COMBINED, 1500.0, 25.0, 360.0, 200.0, 400.0, 500.0, DesignCode.ECP,
             p2 = 1800.0, distance = 4000.0
         , coverMm = 75.0)
-        val engine = ECPFooting().designCombinedFooting(
+        val engine = ECPFooting().also { it.coverMm = 75.0 }.designCombinedFooting(
             25.0, 360.0, 1500.0, 1800.0, 4000.0, 200.0, 600.0, LoadCombination.DEAD_LIVE, 400.0, 500.0, 400.0, 500.0
         )
         assertEquals(engine.reinforcement.numberOfBars, screen.barsX)

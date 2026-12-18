@@ -108,7 +108,7 @@ class ECPCombinedFooting {
     var coverMm: Double? = null
 
     /** The cover, or the refusal naming what it is read from. Nothing is invented here. */
-    private fun cover(): Double = coverMm ?: throw IllegalStateException(
+    private fun cover(): Double = coverMm ?: throw IllegalArgumentException(
         "No cover to design this ECP combined footing on: the code reads it from Table 4-13 by the exposure class " +
             "of the tension surface and fcu, and from the floor of clause 2-4-3-2-7 in Tables 2-21 to 2-23. Enter " +
             "the exposure class and the environment row, or the cover itself; no constant stands in for them."
