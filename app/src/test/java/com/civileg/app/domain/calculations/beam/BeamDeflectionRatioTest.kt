@@ -81,6 +81,28 @@ class BeamDeflectionRatioTest {
     }
 
     @Test
+    fun `above fy 500 the ECP recommendation does not offer a depth from the withdrawn ratio`() {
+        // Note b withdraws Table 4-10 above fy 500. The message said so, but the recommendation printed beside it
+        // still named "Total depth of at least N mm meets Table 4-10", a depth derived from the ratio the note had
+        // just withdrawn: one result, two statements, and the actionable one wrong.
+        val d = ecp(6.0, fy = 560.0)
+        assertFalse("Table 4-10 stops at fy 500", d.tableApplies)
+        assertFalse("a member outside the table is not reported safe by it", d.isSafe)
+        assertFalse(
+            "the recommendation must not name a minimum depth from a withdrawn ratio: ${d.recommendation}",
+            d.recommendation.contains("Total depth of at least")
+        )
+        assertFalse(
+            "nor print a millimetre figure at all: ${d.recommendation}",
+            d.recommendation.contains("mm meets Table 4-10")
+        )
+        assertTrue(
+            "it says what is required instead, in one line: ${d.recommendation}",
+            d.recommendation == "Deflection: calculate per 4-3"
+        )
+    }
+
+    @Test
     fun `ACI and SBC carry their own tabulated limit for the same section`() {
         val aciCheck = aci(6.0)
         assertEquals("ACI Table 9.3.1.1 simply supported row l/16", 16.0, aciCheck.ratioLimit, 1e-9)
