@@ -230,15 +230,22 @@ object ElementDxfDrawings {
             // it. The two counts are the takeoff's own terms, so the sheet and the schedule cannot disagree; the
             // stations drawn on the elevation are a symbol of the pitch, not a second count, and the note below says
             // so rather than leaving a reader to count them.
-            if (stirrupZoneCount != null && stirrupMidCount != null) {
+            // Counted from the stations this view just drew, not from a takeoff object and not from a second
+            // expression: the list above is the one count the schedule also reads. The two ends are counted
+            // together because the walk lands on the right zone wherever the midspan spacing puts it, so the ends
+            // can differ by one and "each end" would print a number the drawing does not have.
+            if (stirrupStations.isNotEmpty()) {
+                val zoneSets = com.civileg.app.domain.calculations.utils.BeamStirrupStations
+                    .inSupportZone(stirrupStations, spanMm, zone)
+                val midSets = stirrupStations.size - zoneSets
                 ly -= lh * 1.8
-                ex.addText(0.0, ly, "4 STIRRUP SETS - SUPPORT ZONES, BOTH ENDS", lh, "TEXT")
+                ex.addText(0.0, ly, "STIRRUP SETS - SUPPORT ZONES, BOTH ENDS", lh, "TEXT")
                 ly -= lh * 1.8
-                ex.addText(0.0, ly, SheetBarCallout.of(stirrupZoneCount, stirrupDiaMm, takeoff.line("3")?.spacingMm ?: stirrupSpacingMm), lh, "TEXT")
+                ex.addText(0.0, ly, SheetBarCallout.of(zoneSets, stirrupDiaMm, sSup), lh, "TEXT")
                 ly -= lh * 1.8
-                ex.addText(0.0, ly, "5 STIRRUP SETS - MIDSPAN", lh, "TEXT")
+                ex.addText(0.0, ly, "STIRRUP SETS - MIDSPAN", lh, "TEXT")
                 ly -= lh * 1.8
-                ex.addText(0.0, ly, SheetBarCallout.of(stirrupMidCount, stirrupDiaMm, midSpacingMm ?: stirrupSpacingMm), lh, "TEXT")
+                ex.addText(0.0, ly, SheetBarCallout.of(midSets, stirrupDiaMm, sMid), lh, "TEXT")
             }
             if (bent != null) { ly -= lh * 1.8; ex.addText(0.0, ly, "MARK 5 - BENT-UP ${bentN}\u00D8${fmt(bent.barDiaMm)} AT ${fmt(bent.angleDeg)} DEG, MID-DEPTH CROSSING ${bent.bentBars.joinToString(", ") { fmt(it.midDepthMm) }} mm FROM THE SUPPORT AXIS (CODE RULES, STIRRUPS NOT REDUCED)", lh, "TEXT") }
             if (stirrupLegs > 2) { ly -= lh * 1.8; ex.addText(0.0, ly, "5 INTERNAL LEGS \u00D8${fmt(stirrupDiaMm)} (${stirrupLegs - 2} PER STIRRUP, SAME SPACING)", lh, "TEXT") }
