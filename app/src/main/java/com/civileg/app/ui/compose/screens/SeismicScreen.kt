@@ -143,6 +143,7 @@ private val ECP_CT_OPTIONS = listOf(
 // ─── Local result holder (bridges domain → UI) ─────────────────────────────
 private data class SeismicUiResult(
     val baseShearResult: SeismicBaseShearResult,
+    val totalWeightKn: Double,
     val spectrumValues: List<SpectrumValue>,
     val floorForces: List<SeismicForceDistribution>,
     val fundamentalPeriod: Double,
@@ -162,7 +163,6 @@ private fun SeismicUiResult.toSheetData(
     codeLabel: String,
     zoneLabel: String,
     buildingHeightM: Double,
-    totalWeightKn: Double,
     spectrumLabel: String = ""
 ): SeismicSheetData = SeismicSheetData(
     code = code,
@@ -275,6 +275,10 @@ fun SeismicScreen(
     }
 
     val totalHeight = (numFloors.toIntOrNull() ?: 0) * (avgFloorHeight.toDoubleOrNull() ?: 0.0)
+    val enteredWeight = totalWeight.toDoubleOrNull()?.takeIf { it.isFinite() && it > 0.0 }
+    // A result cannot be drawn or saved against a weight the calculation did not use.
+    val resultWeight = result?.totalWeightKn?.takeIf { it == enteredWeight }
+    val sheetMissing = viewModel.sheetMissing
 
     // A code switch can leave a zone the new code does not offer. Clear it and let the engineer choose
     // again instead of substituting a nearby value on their behalf. Soil class stays put: the ECP list is A to E
@@ -319,7 +323,7 @@ fun SeismicScreen(
                 ?: throw IllegalArgumentException("Number of floors must be a whole number from 1 to 50 / عدد الأدوار عدد صحيح من 1 إلى 50")
             val floorH = avgFloorHeight.toDoubleOrNull()?.takeIf { it in 2.0..6.0 }
                 ?: throw IllegalArgumentException("Average floor height must be a number from 2 to 6 m / متوسط ارتفاع الدور من 2 إلى 6 م")
-            val w = totalWeight.toDoubleOrNull()?.takeIf { it > 0.0 }
+            val w = enteredWeight
                 ?: throw IllegalArgumentException("Total weight must be a positive number (kN) / الوزن الكلي رقم موجب (kN)")
 
             if (selectedCode == SeismicCodeOption.SBC_301) {
@@ -340,6 +344,7 @@ fun SeismicScreen(
                 val elf = SbcSeismic301.compute(sbcInput)
                 val sbcResult = SeismicUiResult(
                     baseShearResult = SbcSeismic301Adapter.baseShear(sbcInput, elf),
+                    totalWeightKn = w,
                     spectrumValues = SbcSeismic301Adapter.spectrum(sbcInput, elf),
                     floorForces = SbcSeismic301Adapter.floorForces(sbcInput, elf),
                     fundamentalPeriod = elf.t,
@@ -355,8 +360,7 @@ fun SeismicScreen(
                         // Locale.US by name: this label reaches the DXF subtitle, and the sheet is ASCII only (ADR-009).
                         zoneLabel = "Ss = ${String.format(java.util.Locale.US, "%.3f", ss)} g, S1 = " +
                             "${String.format(java.util.Locale.US, "%.3f", s1)} g, SDC ${elf.sdc}",
-                        buildingHeightM = sbcModel.buildingHeightM,
-                        totalWeightKn = w
+                        buildingHeightM = sbcModel.buildingHeightM
                     )
                 )
                 return
@@ -451,6 +455,7 @@ fun SeismicScreen(
 
             val ecpResult = SeismicUiResult(
                 baseShearResult = baseShearResult,
+                totalWeightKn = w,
                 spectrumValues = spectrumValues,
                 floorForces = floorForces,
                 fundamentalPeriod = T,
@@ -464,7 +469,6 @@ fun SeismicScreen(
                     codeLabel = selectedCode.displayName,
                     zoneLabel = zoneLabelForCode(selectedCode, zone),
                     buildingHeightM = totalHeight,
-                    totalWeightKn = w,
                     // Read off the result, not off the selector: the sheet names the spectrum the numbers came from.
                     spectrumLabel = ecpResult.baseShearResult.spectrumType
                         ?.let { "SPECTRUM ${it.displayName.uppercase(java.util.Locale.US)}" } ?: ""
@@ -830,7 +834,10 @@ fun SeismicScreen(
 
                 // ── Base Shear Card with Utilization Bar ──────────────────────
                 item {
-                    val utilization = (res.baseShearResult.baseShear / (totalWeight.toDoubleOrNull() ?: 5000.0)).coerceIn(0.0, 1.0)
+                    // No weight, no ratio: the ring stays empty and both labels print a dash rather than dividing by a
+                    // total weight the engineer never typed.
+                    val utilization = resultWeight?.let { (res.baseShearResult.baseShear / it).coerceIn(0.0, 1.0) } ?: 0.0
+                    val utilizationKnown = resultWeight != null
                     val utilColor = MaterialTheme.colorScheme.onSurfaceVariant  // No clause prints a base-shear coefficient: no band, no colour verdict.
 
                     Card(
@@ -878,7 +885,7 @@ fun SeismicScreen(
                                         trackColor = MaterialTheme.colorScheme.surfaceVariant
                                     )
                                     AppText(
-                                        "${(utilization * 100).toInt()}%",
+                                        if (utilizationKnown) "${(utilization * 100).toInt()}%" else "\u2014",
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 11.sp
                                     )
@@ -901,7 +908,7 @@ fun SeismicScreen(
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     AppText(stringResource(R.string.seismic_vw_ratio_label), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    AppText("${"%.3f".format(utilization)}", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = utilColor)
+                                    AppText(if (utilizationKnown) "%.3f".format(utilization) else "\u2014", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = utilColor)
                                 }
 
                                 // A warning that changed this number is printed with it. The notes card at the foot of the
@@ -1104,9 +1111,9 @@ fun SeismicScreen(
                                     )
                                 }
                             }
-                            ProfessionalSeismicDrawing(
+                            if (resultWeight != null) ProfessionalSeismicDrawing(
                                 buildingHeight = totalHeight,
-                                totalWeight = totalWeight.toDoubleOrNull() ?: 5000.0,
+                                totalWeight = resultWeight,
                                 baseShear = res.baseShearResult.baseShear,
                                 zoneFactor = res.baseShearResult.zoneFactor,
                                 soilFactor = res.baseShearResult.soilFactor,
@@ -1147,13 +1154,13 @@ fun SeismicScreen(
                     // What the DXF would be missing if it were asked for now. The sheet is drawn from the result on
                     // this screen, so the answer comes from that result and not from a guess about which field was
                     // left blank: the export is off while a piece is absent, and the line below says which.
-                    val sheetMissing = viewModel.sheetMissing
                     val missingReasons = sheetMissing.map { stringResource(it.reasonRes()) }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AppButton(
                             label = stringResource(R.string.pdf_report),
                             testTag = "seismic_export_pdf",
                             onClick = {
+                                val weight = resultWeight ?: return@AppButton
                                 if (isExporting) return@AppButton
                                 isExporting = true
                                 val zoneText = res.sbcElf?.let { "Ss=$ssText g, S1=$s1Text g, TL=$tlText s" }
@@ -1166,7 +1173,7 @@ fun SeismicScreen(
                                     labelSoilType to soilText,
                                     labelNumFloors to (numFloors.toIntOrNull() ?: 5).toString(),
                                     labelHeight to "${"%.1f".format(totalHeight)} m",
-                                    labelWeight to "${totalWeight} kN",
+                                    labelWeight to "$weight kN",
                                     labelImportance to (res.sbcElf?.let { "%.2f".format(it.ie) } ?: importanceFactor),
                                     // The sheet prints the R its own base shear was computed at. With the limited-ductility
                                     // detailing unconfirmed the engine computes at 85% of the typed value, and a sheet showing
@@ -1244,7 +1251,7 @@ fun SeismicScreen(
                                 }
                             },
                             modifier = Modifier.weight(1f),
-                            enabled = !isExporting,
+                            enabled = !isExporting && resultWeight != null,
                             loading = isExporting,
                             icon = Icons.Default.PictureAsPdf
                         )
@@ -1324,9 +1331,9 @@ fun SeismicScreen(
             heightPx = screenHeightPx
         ) {
             Box(modifier = Modifier.background(Color(0xFF1A1A2E))) {
-                ProfessionalSeismicDrawing(
+                if (resultWeight != null) ProfessionalSeismicDrawing(
                     buildingHeight = totalHeight,
-                    totalWeight = totalWeight.toDoubleOrNull() ?: 5000.0,
+                    totalWeight = resultWeight,
                     baseShear = res.baseShearResult.baseShear,
                     zoneFactor = res.baseShearResult.zoneFactor,
                     soilFactor = res.baseShearResult.soilFactor,
@@ -1412,8 +1419,10 @@ fun SeismicScreen(
                 AppButton(
                     label = stringResource(R.string.save),
                     fillMaxWidth = false,
-                    enabled = projects.any { it.id == selectedProjectId },
+                    enabled = projects.any { it.id == selectedProjectId } && sheetMissing.isEmpty() && resultWeight != null,
                     onClick = {
+                        val weight = resultWeight ?: return@AppButton
+                        if (sheetMissing.isNotEmpty()) return@AppButton
                         result?.let { res ->
                             val engineResult = CalculatorEngine.SeismicResult(
                                 baseShear = res.baseShearResult.baseShear,
@@ -1430,7 +1439,7 @@ fun SeismicScreen(
                                 zone = res.baseShearResult.zoneFactor,
                                 importance = res.baseShearResult.importanceFactor,
                                 reductionFactor = res.baseShearResult.responseModification,
-                                totalWeight = totalWeight.toDoubleOrNull() ?: 5000.0,
+                                totalWeight = weight,
                                 height = totalHeight
                             )
                             val pId = selectedProjectId
