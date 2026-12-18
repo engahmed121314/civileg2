@@ -65,6 +65,14 @@ from pathlib import Path
 ROOTS = ["app/src/main", "app/src/test", "core/calculations/src/main"]
 EXTS = {".kt", ".xml", ".java"}
 BASELINE = Path("tools/guards/page_citations_baseline.json")
+# Recorded ratchets. Each one names the citations it lets through, because a ceiling that is just a
+# number cannot tell the next reader a citation that was read off the print from one that only names
+# where the text would be.
+#   2026-12-18 ECPBeam.kt 18 -> 20 (#1778). Two citations of printed 4-21: Eq (4-30)'s cracked share,
+#     and the axial factors delta_c = 1 + 0.07(Pu/Ac) and delta_t = 1 - 0.3(Pu/Ac). Both were read off
+#     the crops and verified. The Eq (4-41) mention added in the same patch is NOT part of this count
+#     and is not a claim about its content: it names the web equation the scan we hold cannot be read
+#     for, which is the reason the concrete-only case is not taken, and the note says so.
 
 PATTERNS = [
     re.compile(r"printed\s+pp?\.\s*\d"),
