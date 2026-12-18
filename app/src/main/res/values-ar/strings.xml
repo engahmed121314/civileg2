@@ -2188,6 +2188,7 @@
     <string name="frame_max_forces">أقصى M=%1$.1f kN.m | أقصى V=%2$.1f kN | N=%3$.1f kN</string>
     <string name="frame_reinforcement_required">حديد التسليح المطلوب As: %.0f مم²</string>
     <string name="frame_reinforcement_bottom">سفلي: %1$dØ%2$d (As=%3$.0f مم²)</string>
+    <string name="frame_reinforcement_cage">الأسياخ الرئيسية: %1$dØ%2$d (As=%3$.0f مم²)</string>
     <string name="frame_reinforcement_top">علوي: %1$dØ%2$d (As=%3$.0f مم²)</string>
     <string name="frame_stirrups">الكانات: Ø%1$d @ %2$d مم</string>
     <string name="frame_bending">الانحناء:</string>

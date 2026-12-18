@@ -1936,6 +1936,8 @@
     <string name="frame_max_forces">Max M=%1$.1f kN.m | Max V=%2$.1f kN | N=%3$.1f kN</string>
     <string name="frame_reinforcement_required">As required: %.0f mm²</string>
     <string name="frame_reinforcement_bottom">Bottom: %1$dØ%2$d (As=%3$.0f mm²)</string>
+    <!-- A column's bars are a perimeter cage, not a bottom row: the same number under the wrong word reads as a beam. -->
+    <string name="frame_reinforcement_cage">Main bars: %1$dØ%2$d (As=%3$.0f mm²)</string>
     <string name="frame_reinforcement_top">Top: %1$dØ%2$d (As=%3$.0f mm²)</string>
     <string name="frame_stirrups">Stirrups: Ø%1$d @ %2$d mm</string>
     <string name="frame_bending">Bending: </string>
