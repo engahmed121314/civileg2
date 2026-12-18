@@ -857,9 +857,18 @@ class DxfExporter {
     /** Vertical dimension at [x] between [y1] and [y2], the element [offset] away from the dimension line. */
     fun addDimensionV(
         y1: Double, y2: Double, x: Double, text: String,
-        layer: String = "DIMENSIONS", offset: Double = 60.0
+        layer: String = "DIMENSIONS", offset: Double = 60.0,
+        /**
+         * The x of the concrete edge this dimension measures, when the caller knows it.
+         *
+         * Without it the element point was invented as x + offset - a virtual point on the far side of the dimension line
+         * from the thing being measured - so the queue could not tell which side of the line was outside. On the raft the
+         * thickness line is at widthMm + 3 th and the concrete ends at widthMm, but the invented point sat 126 mm to the
+         * RIGHT of the line, so "away from the element" was inward and the label was drawn inside the section it measures.
+         */
+        elementXmm: Double? = null
     ) {
-        val elementX = x + offset
+        val elementX = elementXmm ?: (x + offset)
         pendingDims.add(DimRequest(elementX, y1, elementX, y2, x, text, layer, vertical = true))
         updateBounds(minOf(x, elementX), minOf(y1, y2))
         updateBounds(maxOf(x, elementX), maxOf(y1, y2))
