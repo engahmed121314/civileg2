@@ -43,6 +43,16 @@ object FlatSlabDxfSheet {
     /** Vertical band the schedule may occupy on the sheet, in drawing units. */
     private const val BBS_BAND = 4200.0
 
+    /**
+     * Which end of its span a run of bars is set out from.
+     *
+     * A section row is symmetric about its own centre, so the two outer bands are set out from their own outer face -
+     * that is what keeps the cover at both ends of the section - and the column strip is centred on the column. The
+     * difference between what the bands leave and what the strip fills is the two gaps at the strip boundaries, and
+     * setting the row out this way makes those two gaps equal instead of dumping one band's leftover at the face.
+     */
+    private enum class BarRunAnchor { START, END, CENTRE }
+
     fun typicalPanelSheet(
         input: FlatSlabInput,
         res: FlatSlabResult,
@@ -280,12 +290,26 @@ object FlatSlabDxfSheet {
          * bars at 11.9 mm centres under a callout that printed 105 mm on this section's first artifact run: the count was
          * right, the drawing was impossible, and nothing on the sheet said so. A count that does not fit its extent is a
          * fault in the extent, and it surfaces here as a smaller returned number for the label to state.
+         *
+         * Where the run sits inside that extent is [anchor], and it is not a cosmetic choice. Setting every run out
+         * from the left edge of its band put the whole leftover at the far end: the section read 25 mm of cover at one
+         * face and 110 at the other, and the strip boundary fell exactly one printed pitch from the last strip bar, so
+         * thirty bars in the column strip read as thirty-one. The row has to be symmetric, and it has to keep the
+         * cover at both faces, which is what [BarRunAnchor.START] on the left band and [BarRunAnchor.END] on the right
+         * band give, with the strip centred between them.
          */
-        fun rebarDots(from: Double, to: Double, bars: Int, spacingMm: Double, y: Double, dia: Int, layer: String): Int {
+        fun rebarDots(from: Double, to: Double, bars: Int, spacingMm: Double, y: Double, dia: Int, layer: String,
+                      anchor: BarRunAnchor = BarRunAnchor.START): Int {
             if (bars <= 0 || dia <= 0 || to <= from || spacingMm <= 0.0) return 0
             val fits = ((to - from) / spacingMm).toInt() + 1
             val n = minOf(bars, fits)
-            for (i in 0 until n) ex.addRebarDot(from + i * spacingMm, y, dia.toDouble(), layer)
+            val run = (n - 1) * spacingMm
+            val start = when (anchor) {
+                BarRunAnchor.START -> from
+                BarRunAnchor.END -> to - run
+                BarRunAnchor.CENTRE -> (from + to) / 2.0 - run / 2.0
+            }
+            for (i in 0 until n) ex.addRebarDot(start + i * spacingMm, y, dia.toDouble(), layer)
             return n
         }
 
@@ -366,7 +390,7 @@ object FlatSlabDxfSheet {
             // Bottom bars: the column strip over its own band, the middle strip over the two bands with its count split.
             if (colBot != null && colBot.bars > 0 && colBot.diameter > 0) {
                 val drawn = rebarDots(colFrom + cover, colTo - cover, colBot.bars, colBot.spacing.toDouble(),
-                    y0 + cover + colBot.diameter / 2.0, colBot.diameter, LAYER_BOT)
+                    y0 + cover + colBot.diameter / 2.0, colBot.diameter, LAYER_BOT, BarRunAnchor.CENTRE)
                 val label = barCallout(colBot)
                 if (label != null) ex.addLeaderCallout((colFrom + colTo) / 2.0, y0 + cover, (colFrom + colTo) / 2.0 + 300.0, y0 - 350.0,
                     "BOT: $label (COLUMN STRIP ${"%.0f".format(colStripWidth)}${drawnOf(drawn, colBot.bars)})", LAYER_TEXT, callH)
@@ -374,8 +398,10 @@ object FlatSlabDxfSheet {
             if (midBot != null && midBot.bars > 0 && midBot.diameter > 0) {
                 val shares = shareOf(midBot.bars, bandWidths)
                 val yb = y0 + cover + midBot.diameter / 2.0
-                val l = rebarDots(leftFrom, leftTo, shares[0], midBot.spacing.toDouble(), yb, midBot.diameter, LAYER_BOT)
-                val r = rebarDots(rightFrom, rightTo, shares[1], midBot.spacing.toDouble(), yb, midBot.diameter, LAYER_BOT)
+                val l = rebarDots(leftFrom, leftTo, shares[0], midBot.spacing.toDouble(), yb, midBot.diameter, LAYER_BOT,
+                    BarRunAnchor.START)
+                val r = rebarDots(rightFrom, rightTo, shares[1], midBot.spacing.toDouble(), yb, midBot.diameter, LAYER_BOT,
+                    BarRunAnchor.END)
                 val label = barCallout(midBot)
                 if (label != null) ex.addLeaderCallout(rightTo - 200.0, y0 + cover, rightTo + 300.0, y0 - 700.0,
                     "BOT: $label (MIDDLE STRIP ${"%.0f".format(midStripWidthMm)} BOTH BANDS, $l + $r${drawnOf(l + r, midBot.bars)})",
@@ -389,7 +415,7 @@ object FlatSlabDxfSheet {
             val yTop = y0 + t - cover
             if (colTop != null && colTop.bars > 0 && colTop.diameter > 0) {
                 val drawn = rebarDots(maxOf(colFrom + cover, zoneFrom), minOf(colTo - cover, zoneTo), colTop.bars, colTop.spacing.toDouble(),
-                    yTop - colTop.diameter / 2.0, colTop.diameter, LAYER_TOP)
+                    yTop - colTop.diameter / 2.0, colTop.diameter, LAYER_TOP, BarRunAnchor.CENTRE)
                 val label = barCallout(colTop)
                 if (label != null) ex.addLeaderCallout(colX + ext, yTop, colX + ext + 300.0, y0 + t + 400.0,
                     "TOP: $label (COLUMN STRIP ${"%.0f".format(colStripWidth)}${drawnOf(drawn, colTop.bars)})", LAYER_TEXT, callH)
@@ -400,8 +426,10 @@ object FlatSlabDxfSheet {
                 // fourteen bars into 180 mm at 11.9 mm centres under a callout that printed 105.
                 val shares = shareOf(midTop.bars, bandWidths)
                 val yt = yTop - midTop.diameter / 2.0
-                val l = rebarDots(leftFrom, leftTo, shares[0], midTop.spacing.toDouble(), yt, midTop.diameter, LAYER_TOP)
-                val r = rebarDots(rightFrom, rightTo, shares[1], midTop.spacing.toDouble(), yt, midTop.diameter, LAYER_TOP)
+                val l = rebarDots(leftFrom, leftTo, shares[0], midTop.spacing.toDouble(), yt, midTop.diameter, LAYER_TOP,
+                    BarRunAnchor.START)
+                val r = rebarDots(rightFrom, rightTo, shares[1], midTop.spacing.toDouble(), yt, midTop.diameter, LAYER_TOP,
+                    BarRunAnchor.END)
                 val label = barCallout(midTop)
                 if (label != null) ex.addLeaderCallout(rightTo - 200.0, yTop, rightTo + 300.0, y0 + t + 900.0,
                     "TOP: $label (MIDDLE STRIP ${"%.0f".format(midStripWidthMm)} BOTH BANDS, $l + $r${drawnOf(l + r, midTop.bars)})", LAYER_TEXT, callH)
