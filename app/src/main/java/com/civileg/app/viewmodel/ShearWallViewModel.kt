@@ -534,7 +534,11 @@ class ShearWallViewModel @Inject constructor(
                     safetyChecks = safetyChecks,
                     isSafe = res.verdict == com.civileg.app.domain.ShearWallVerdict.PASS,
                     assessmentPending = res.verdict == com.civileg.app.domain.ShearWallVerdict.INCOMPLETE,
-                    drawingBitmap = pendingDrawingBitmap,
+                    // The sheet's drawing comes from the page's own drawing data, not from a screenshot of the phone.
+                    // The capture is only what is left if the renderer cannot draw it, and that is a gap the sheet
+                    // should report rather than a picture it should ship.
+                    drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing())
+                        ?: pendingDrawingBitmap,
                     calculationSteps = res.calculationSteps,
                     outputPath = file.absolutePath
                 ).pdfFile
