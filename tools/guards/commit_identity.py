@@ -55,6 +55,13 @@ ALLOWED_IDENTITIES = (
 # an ordinary commit committed by GitHub still fails, and a merge commit whose author is not recorded fails on
 # the author side. Forging this pair means setting GIT_COMMITTER_EMAIL by hand, which is a lie about the tool
 # rather than a way past the guard - and the author would still have to be one of his.
+#
+# THE COMMITTER FIELD IS NOT AUTHENTICATED. Anyone can write this pair, and a merge commit created locally with
+# GIT_COMMITTER_NAME=GitHub and GIT_COMMITTER_EMAIL=noreply@github.com passes this guard exactly as one GitHub
+# created does - verified, not assumed. This exemption is therefore HYGIENE, NOT PROVENANCE: it says the history
+# has the shape a GitHub merge leaves behind, and it is not evidence that GitHub made the commit. Do not read a
+# pass here as proof of who created a merge, and do not build a control on it that needs that proof. Closing it
+# needs a verifiable committer - a GitHub-signed commit - which is a different change from this one.
 GITHUB_COMMITTER = ("GitHub", "noreply@github.com")
 SEP = "\x00"
 
