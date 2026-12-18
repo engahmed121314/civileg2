@@ -24,6 +24,8 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 CHECKER = HERE / "check-required-strings.py"
 
+NOTE = "The design holds no longitudinal top row: no top bars are drawn or priced."
+
 REFUSAL = ("The support is declared continuous over the landing, and no continuous-flight analysis model "
            "is implemented: the hogging moment at the landing is not computed, so the top steel over the "
            "landing is not designed.")
@@ -144,6 +146,34 @@ def main() -> int:
         code, out = run(d)
         if code == 0 or "declares both" not in out:
             failures.append("a page that declares a sentence and a reason is not refused: " + out)
+
+        # 9. Two groups in one page declaration: the default artifact, then a named one. This is the shape the
+        # footing case writes - the punching scope on 01-page.txt and the row notes on 09-combined-page.txt - and a
+        # checker that read only the first group, or applied the header backwards, would pass the first and miss the
+        # second.
+        d = folder(root, "two-groups")
+        (d / "01-page.txt").write_text("a design dump\n" + REFUSAL + "\n", encoding="utf-8")
+        (d / "09-combined-page.txt").write_text("top=1 left=1 " + NOTE + "\n", encoding="utf-8")
+        (d / "07-required-strings.txt").write_text(
+            "# strings p must print\n" + REFUSAL + "\n# artifact: 09-combined-page.txt\n" + NOTE + "\n",
+            encoding="utf-8")
+        code, out = run(d)
+        if code != 0:
+            failures.append("two groups in one declaration are not both read: " + out)
+
+        # 10. The same two groups with the named artifact's sentence gone: the failure must name that artifact and
+        # not the default, or the reader is sent to the file that is right.
+        d = folder(root, "two-groups-negative")
+        (d / "01-page.txt").write_text("a design dump\n" + REFUSAL + "\n", encoding="utf-8")
+        (d / "09-combined-page.txt").write_text("top=1 left=1 a different sentence entirely\n", encoding="utf-8")
+        (d / "07-required-strings.txt").write_text(
+            "# strings p must print\n" + REFUSAL + "\n# artifact: 09-combined-page.txt\n" + NOTE + "\n",
+            encoding="utf-8")
+        code, out = run(d)
+        if code == 0:
+            failures.append("a sentence missing from the named group passed")
+        elif "09-combined-page.txt does not print" not in out:
+            failures.append("the second group's failure does not name its artifact: " + out)
 
         # 8. Negative control: neither a sentence nor a reason is still a failure.
         d = folder(root, "neither")

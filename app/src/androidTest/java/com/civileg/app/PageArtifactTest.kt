@@ -79,6 +79,7 @@ class PageArtifactTest {
         requiredStringsNoneWhy(page)?.let { why ->
             k.write("07-required-strings-none.txt", why + "\n")
         }
+        writeRequiredStrings(k, page)
         k.step("manifest") { manifest(k) }
         k.finish()
     }
@@ -374,6 +375,19 @@ class PageArtifactTest {
                 if (!sheetSaysTransverse) k.failures +=
                     "09 combined: the design holds no transverse row and the page says so, but the sheet's notes do not"
             }
+            // The note a row the design does not hold is owed by the combined dump, not by the design dump: it is
+            // written only in this run. Declared only for the branch this run took - a page that designs the row
+            // prints the row and correctly prints no note, so an unconditional declaration would redden whichever
+            // branch the fixture did not take.
+            val owedRowNotes = listOfNotNull(
+                if (sheetHasTopMark) null
+                else rule.activity.getString(com.civileg.app.R.string.footing_row_note_top),
+                if (sheetHasTransverseMark) null
+                else rule.activity.getString(com.civileg.app.R.string.footing_row_note_transverse)
+            )
+            if (owedRowNotes.isNotEmpty()) {
+                requireStrings(k, "footing", onPage = owedRowNotes, onPageArtifact = "09-combined-page.txt")
+            }
             k.write("09-combined-rows.txt",
                 "# what the combined design states, and what each artefact says about the rows it does not hold\n" +
                     "sha=" + (InstrumentationRegistry.getArguments().getString(SHA_ARG) ?: "unknown") + "\n" +
@@ -472,6 +486,13 @@ class PageArtifactTest {
             k.dump("02-results")
             k.shot("02-results")
             k.expect("seismic result card", "Seismic Analysis Results")
+            // Owed by 02-results, the dump taken after the scroll: 01-page is the form above, where the card is not
+            // on screen, so a declaration against the default would compare a dump that cannot contain it.
+            requireStrings(
+                k, "seismic",
+                onPage = listOf(rule.activity.getString(com.civileg.app.R.string.seismic_results)),
+                onPageArtifact = "02-results.txt"
+            )
         }
         // The number, not a typed constant: the case asks the engine the same question the page asked it - the
         // same zone, soil, Ct, floors, height, weight, I and R, the detailing switch left unconfirmed and the
@@ -1988,7 +2009,6 @@ class PageArtifactTest {
 
     /** These artifact cases do not yet pin particular text. This does not waive anything the app must print. */
     private fun requiredStringsNoneWhy(page: String): String? = when (page) {
-        "seismic" -> "This seismic artifact case does not specify a required sentence."
         "beam" -> "This beam artifact case does not specify a required sentence."
         "column" -> "This column artifact case does not specify a required sentence."
         "slab" -> "This slab artifact case does not specify a required sentence."
@@ -2019,6 +2039,9 @@ class PageArtifactTest {
      * PDF's text is produced by pdftotext in the workflow, not on the device, so the list is written to
      * 07-required-strings.txt and the workflow checks both files against it.
      */
+    /** What this case has declared, in the order it was declared: (the artifact it is owed by, the sentence, report). */
+    private val owedStrings = mutableListOf<Triple<String, String, Boolean>>()
+
     private fun requireStrings(
         k: SampleKit,
         page: String,
@@ -2039,17 +2062,36 @@ class PageArtifactTest {
         if (onPage.isEmpty() && inReport.isEmpty()) return
         if (onPage.isNotEmpty()) {
             k.expect(page + " required strings", *onPage.toTypedArray())
-            k.write("07-required-strings.txt",
-                "# strings " + page + " must print on the page, in the language the page is showing, one per line\n" +
-                    (onPageArtifact?.let { "# artifact: " + it + "\n" } ?: "") +
-                    onPage.joinToString("\n") + "\n")
+            for (sentence in onPage) owedStrings += Triple(onPageArtifact ?: PAGE_ARTIFACT, sentence, false)
         }
-        if (inReport.isNotEmpty()) {
-            k.write("07-required-report-strings.txt",
-                "# strings " + page + " must print in the exported report, one per line\n" +
-                    (inReportArtifact?.let { "# artifact: " + it + "\n" } ?: "") +
-                    inReport.joinToString("\n") + "\n")
+        for (sentence in inReport) owedStrings += Triple(inReportArtifact ?: REPORT_ARTIFACT, sentence, true)
+    }
+
+    /**
+     * Writes the two declaration files once, in the order the case declared them, with a "# artifact:" line
+     * wherever the artifact changes.
+     *
+     * Once, because a page can owe a sentence to more than one file: the footing case owes its punching scope to
+     * the design dump and its row notes to the combined dump, and a second write would have truncated the first.
+     * Grouped by artifact rather than one file per artifact, because the gate reads two names and the group header
+     * is what says which file each sentence is owed by.
+     */
+    private fun writeRequiredStrings(k: SampleKit, page: String) {
+        fun one(name: String, header: String, isReport: Boolean, fallback: String) {
+            val groups = owedStrings.filter { it.third == isReport }.groupBy({ it.first }, { it.second })
+            if (groups.isEmpty()) return
+            val body = StringBuilder(header)
+            for ((artifact, sentences) in groups) {
+                if (artifact != fallback) body.append("# artifact: ").append(artifact).append("\n")
+                body.append(sentences.joinToString("\n")).append("\n")
+            }
+            k.write(name, body.toString())
         }
+        one("07-required-strings.txt",
+            "# strings " + page + " must print on the page, in the language the page is showing, one per line\n",
+            false, PAGE_ARTIFACT)
+        one("07-required-report-strings.txt",
+            "# strings " + page + " must print in the exported report, one per line\n", true, REPORT_ARTIFACT)
     }
 
     /** The page ids of this batch, each with the recipe its case runs. */
@@ -2580,6 +2622,10 @@ class PageArtifactTest {
     companion object {
         const val PAGE_ARG = "pageArtifact"
         const val SHA_ARG = SampleKit.SHA_ARG
+
+        /** The artifact a declared sentence is owed by when the case does not name one. */
+        const val PAGE_ARTIFACT = "01-page.txt"
+        const val REPORT_ARTIFACT = "02-report.txt"
     }
 
     /**
