@@ -519,14 +519,23 @@ item {
                     if (res.calculationSteps.isNotEmpty()) {
                         item { CalculationStepsCard(res.calculationSteps, title = stringResource(R.string.fs_calc_steps_title)) }
 
-                        val bbsEntries = runCatching {
+                        // The schedule is measured off the panel, so a panel the page does not hold cannot be scheduled:
+                        // lx fell back to 6 m, ly to 7.5 m and the column to 400 mm, and those numbers printed as cut
+                        // lengths in a table a fabricator reads. The dimensions are read first and the schedule is
+                        // generated only from what was entered.
+                        val bbsLx = lx.toDoubleOrNull()
+                        val bbsLy = ly.toDoubleOrNull()
+                        val bbsColW = columnWidth.toDoubleOrNull()
+                        val bbsColD = columnDepth.toDoubleOrNull()
+                        val bbsHasPanel = bbsLx != null && bbsLy != null && bbsColW != null && bbsColD != null
+                        val bbsEntries = if (!bbsHasPanel) emptyList() else runCatching {
                             BbsGenerator.generateFlatSlabBbs(
                                 mark = "FS1",
                                 result = res,
-                                lxMm = (lx.toDoubleOrNull() ?: 6.0) * 1000.0,
-                                lyMm = (ly.toDoubleOrNull() ?: 7.5) * 1000.0,
-                                columnWidthMm = columnWidth.toDoubleOrNull() ?: 400.0,
-                                columnDepthMm = columnDepth.toDoubleOrNull() ?: 400.0,
+                                lxMm = bbsLx!! * 1000.0,
+                                lyMm = bbsLy!! * 1000.0,
+                                columnWidthMm = bbsColW!!,
+                                columnDepthMm = bbsColD!!,
                                 hasDrop = showDropInputs && (dropSizeX.toDoubleOrNull() ?: 0.0) > 0.0,
                                 sourceSupported = designCode == "ECP",
                                 lapContext = slabLapContext,
@@ -539,6 +548,11 @@ item {
                         }.getOrDefault(emptyList())
                         if (designCode != "ECP") item {
                             AppText(stringResource(R.string.fs_bbs_not_issued, BbsGenerator.flatSlabBbsWithheld(false, true, false).joinToString("; ")),
+                                fontSize = AppFontSize.Small, color = Color(0xFFF57C00))
+                        }
+                        // A schedule that did not run says so in one line: an absent table reads as a panel with no bars.
+                        if (designCode == "ECP" && !bbsHasPanel) item {
+                            AppText(stringResource(R.string.fs_bbs_enter_panel),
                                 fontSize = AppFontSize.Small, color = Color(0xFFF57C00))
                         }
                         if (bbsEntries.isNotEmpty()) {

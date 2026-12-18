@@ -3691,6 +3691,7 @@
     <string name="fs_shear_studs">Shear Studs</string>
     <string name="fs_studs_count">%1$d studs</string>
     <string name="fs_calc_steps_title">Flat Slab Calculation Steps</string>
+    <string name="fs_bbs_enter_panel">Bar schedule not issued: enter the panel span, the panel length and the column size</string>
     <string name="fs_bbs_title">Flat Slab Bar Bending Schedule</string>
     <string name="fs_boq_title">Flat Slab Bill of Quantities</string>
     <string name="fs_design_calcs_title">Design Calculations</string>
