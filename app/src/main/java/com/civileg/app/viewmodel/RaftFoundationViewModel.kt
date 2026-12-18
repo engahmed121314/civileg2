@@ -65,7 +65,7 @@ class RaftFoundationViewModel @Inject constructor() : ViewModel() {
     }
 
     private fun barText(r: ReinforcementResult): String =
-        if (r.spacing > 0.0) "D${r.barDiameter.toInt()} @ ${r.spacing.toInt()} mm/m" else "${r.barString} /m"
+        if (r.spacing > 0.0) "Ø${r.barDiameter.toInt()} @ ${r.spacing.toInt()} mm" else r.barString
 
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
         val res = _result.value ?: return null

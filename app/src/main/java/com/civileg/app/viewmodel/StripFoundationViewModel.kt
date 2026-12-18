@@ -65,7 +65,7 @@ class StripFoundationViewModel @Inject constructor() : ViewModel() {
     }
 
     private fun barText(r: ReinforcementResult): String =
-        if (r.spacing > 0.0) "D${r.barDiameter.toInt()} @ ${r.spacing.toInt()} mm/m" else "${r.barString} /m"
+        if (r.spacing > 0.0) "Ø${r.barDiameter.toInt()} @ ${r.spacing.toInt()} mm" else r.barString
 
     private fun sheetBar(r: ReinforcementResult, bandMm: Double) = ElementDxfDrawings.SheetBar(
         r.barDiameter, com.civileg.app.domain.calculations.utils.RaftFoundationEngine.barCount(r, bandMm), r.spacing
