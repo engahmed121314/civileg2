@@ -88,6 +88,15 @@ ARABIC = re.compile(
     r"(?:\u0627\u0644\u0643\u0648\u062f\s+\u0627\u0644\u0645\u0635\u0631\u064a|\u0643\u0648\u062f)"
     r"[^\n]{0,24}?(?:" + YEAR + r"|" + ARABIC_YEAR + r")",
 )
+# The Arabic two-digit edition. A recent revision is named "\u0662\u0665" on its cover as often as
+# "\u0662\u0660\u0662\u0665", and the four-digit shape above could not see it. It is allowed only after the code's full
+# name and only when the digits are not the number of a clause, a table or an equation inside the code - those are
+# references to the code's contents, not the edition of it, and reading them as years would make the count a lie.
+ARABIC_SHORT_EDITION = re.compile(
+    r"\u0627\u0644\u0643\u0648\u062f\s+\u0627\u0644\u0645\u0635\u0631\u064a[^\n]{0,24}?"
+    r"(?<!\u0627\u0644\u0628\u0646\u062f )(?<!\u062c\u062f\u0648\u0644 )(?<!\u0645\u0639\u0627\u062f\u0644\u0629 )"
+    r"[\u0660-\u0669]{2}(?![\u0660-\u0669\d.])"
+)
 # The code's own number, then a two-digit edition suffix: ACI 318-14, ACI 318M-19, SBC 304-CR-18, AISC 360-16.
 # The suffix must not be followed by a dot or a digit, which is what keeps "ACI 318-22.4" - section 22.4 of ACI
 # 318 - out of the count while "ACI 318-14 22.5" stays in it.
@@ -102,7 +111,12 @@ XML_TEXT = re.compile(r">([^<]+)<")
 
 def matches(text: str) -> bool:
     """True when this string content prints an edition year."""
-    return bool(LATIN.search(text) or ARABIC.search(text) or EDITION_SUFFIX.search(text))
+    return bool(
+        LATIN.search(text)
+        or ARABIC.search(text)
+        or EDITION_SUFFIX.search(text)
+        or ARABIC_SHORT_EDITION.search(text)
+    )
 
 
 def _skip_char(text, i):
