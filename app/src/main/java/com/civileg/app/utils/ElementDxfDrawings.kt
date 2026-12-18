@@ -2437,7 +2437,10 @@ object ElementDxfDrawings {
         stepBarSpacingMm: Double = 0.0,
         stepCageDiaMm: Double = 0.0,
         /** Top-bar extension from the support; 0 = use L/4 of the flight length. */
-        topExtensionMm: Double = 0.0
+        topExtensionMm: Double = 0.0,
+        /** False when the design's bar schedule was withheld: the plan then prints no count, because a count from a
+         *  schedule that is not issued is not final. Diameters and spacings stay. */
+        scheduleIssued: Boolean = true
     ): DxfDrawable = DxfDrawable { ex ->
         require(steps > 0 && treadCount > 0 && (steps == treadCount || steps == treadCount + 1))
         // Stirrup cage per step, sized from the stair design: height = waist thickness less cover top and bottom (perpendicular to the slope),
@@ -2578,6 +2581,19 @@ object ElementDxfDrawings {
         // Plan view above the section (the design reference: plan with main bars, secondary bars, top bars and the step lines).
         // Bar positions come from the calc spacing; lengths are plan dimensions, not cutting lengths.
         var sheetH = totalRise + waistThicknessMm
+        // The counts the schedule prints, computed once for both the plan summary and the bar-shapes panel. Each is
+        // the count in the direction its bar is placed - main and top across the stair width, top at both ends,
+        // distribution along the incline - which is the arithmetic the schedule uses. The line this replaces counted
+        // the flight run at the across-width spacing, a run the main bars do not occupy: 31 where the schedule says 10.
+        // Zero = no count to print: an absent row, or a schedule that was not issued.
+        val inclineForCounts = kotlin.math.hypot(runMm, riseMm * steps)
+        val mainCount = if (barSpacingMm > 0.0 && stairWidthMm > 0.0 && scheduleIssued)
+            (kotlin.math.floor((stairWidthMm - 2.0 * coverMm) / barSpacingMm).toInt() + 1) else 0
+        val topCount = if (topBarDiaMm > 0.0 && topBarSpacingMm > 0.0 && scheduleIssued)
+            2 * (kotlin.math.floor((stairWidthMm - 2.0 * coverMm) / topBarSpacingMm).toInt() + 1) else 0
+        val secondaryCount = if (distBarDiaMm > 0.0 && distBarSpacingMm > 0.0 && scheduleIssued)
+            (kotlin.math.floor((inclineForCounts - 2.0 * coverMm) / distBarSpacingMm).toInt() + 1) else 0
+
         if (stairWidthMm > 0.0) {
             val py0 = sheetH + 400.0
             val w = stairWidthMm
@@ -2626,7 +2642,12 @@ object ElementDxfDrawings {
                     y += sp
                 }
             }
-            ex.addText(runMm * 0.30, py0 + w + th * 1.5, "MAIN " + SheetBarCallout.spacingText(SheetBarCallout.runCount(runMm, coverMm, barSpacingMm), barDiaMm, barSpacingMm) + " | SECONDARY " + SheetBarCallout.spacingText(0, distBarDiaMm, distBarSpacingMm) + (if (topBarDiaMm > 0.0 && topBarSpacingMm > 0.0) " | TOP " + SheetBarCallout.spacingText(0, topBarDiaMm, topBarSpacingMm) else ""), th * 0.8, "TEXT")
+            // The counts the schedule prints, computed once here: each is the count in the direction its bar is placed -
+            // main and top across the stair width, top at both ends, distribution along the incline - which is the
+            // arithmetic the schedule uses. The line this replaces counted the flight run at the across-width spacing,
+            // a run the main bars do not occupy: 31 where the schedule says 10. Zero = no count to print: an absent row,
+            // or a schedule that was not issued.
+            ex.addText(runMm * 0.30, py0 + w + th * 1.5, "MAIN " + SheetBarCallout.spacingText(mainCount, barDiaMm, barSpacingMm) + " | SECONDARY " + SheetBarCallout.spacingText(secondaryCount, distBarDiaMm, distBarSpacingMm) + (if (topBarDiaMm > 0.0 && topBarSpacingMm > 0.0) " | TOP " + SheetBarCallout.spacingText(topCount, topBarDiaMm, topBarSpacingMm) else ""), th * 0.8, "TEXT")
             ex.addDimensionV(py0, py0 + w, runMm + 150.0, fmt(w), offset = 100.0)
             // Mark callouts on the plan (below the plan, leaders up to the bars).
             run {
@@ -2655,15 +2676,14 @@ object ElementDxfDrawings {
             val wStair = stairWidthMm
             fun nAcross(sp: Double): Int = if (sp > 0.0 && wStair > 0.0) kotlin.math.floor((wStair - 2.0 * coverMm) / sp).toInt() + 1 else 0
             val p1 = listOf(0.0 to hk, 0.0 to 0.0, barLen to 0.0, barLen to hk)
-            shapes += BarShape("1", p1, barDiaMm, barSpacingMm, nAcross(barSpacingMm), cutMm = Detailing.cutLength(p1, barDiaMm))
+            shapes += BarShape("1", p1, barDiaMm, barSpacingMm, mainCount, cutMm = Detailing.cutLength(p1, barDiaMm))
             if (topBarDiaMm > 0.0) {
                 val ext = if (topExtensionMm > 0.0) topExtensionMm.coerceAtMost(barLen / 2.0) else (barLen / 4.0).coerceAtMost(barLen / 2.0)
                 val p2 = listOf(0.0 to -hk, 0.0 to 0.0, ext to 0.0)
-                shapes += BarShape("2", p2, topBarDiaMm, topBarSpacingMm, 2 * nAcross(topBarSpacingMm), cutMm = Detailing.cutLength(p2, topBarDiaMm))
+                shapes += BarShape("2", p2, topBarDiaMm, topBarSpacingMm, topCount, cutMm = Detailing.cutLength(p2, topBarDiaMm))
             }
             if (distBarDiaMm > 0.0 && stairWidthMm > 0.0) {
-                val nd = if (distBarSpacingMm > 0.0) kotlin.math.floor((barLen - 2.0 * coverMm) / distBarSpacingMm).toInt() + 1 else 0
-                shapes += BarShape("3", listOf(0.0 to 0.0, stairWidthMm - 2.0 * coverMm to 0.0), distBarDiaMm, distBarSpacingMm, nd, cutMm = stairWidthMm - 2.0 * coverMm)
+                shapes += BarShape("3", listOf(0.0 to 0.0, stairWidthMm - 2.0 * coverMm to 0.0), distBarDiaMm, distBarSpacingMm, secondaryCount, cutMm = stairWidthMm - 2.0 * coverMm)
             }
             if (stepBarDiaMm > 0.0) {
                 val p4 = listOf(0.0 to 0.0, 0.0 to riseMm - coverMm, stepRun - 2.0 * coverMm to riseMm - coverMm)
