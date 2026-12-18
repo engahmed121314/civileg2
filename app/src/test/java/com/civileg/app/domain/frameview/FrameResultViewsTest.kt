@@ -4,6 +4,8 @@ import com.civileg.app.domain.entities.ConcreteMemberDesignResult
 import com.civileg.app.domain.entities.ConcreteSectionProps
 import com.civileg.app.domain.entities.DiagramPoint
 import com.civileg.app.domain.entities.FrameAnalysisResult
+import com.civileg.app.domain.entities.FrameColumnDesign
+import com.civileg.app.domain.entities.FrameVerdict
 import com.civileg.app.domain.entities.FrameMember
 import com.civileg.app.domain.entities.FrameMemberType
 import com.civileg.app.domain.entities.MemberDiagram
@@ -266,5 +268,26 @@ class FrameResultViewsTest {
         val view = FrameResultViews.build(solved(), FrameViewType.CHECK)
         assertFalse(view.drawable)
         assertTrue(view.unavailableReason!!.contains("no member was designed"))
+    }
+    @Test
+    fun partialColumnKeepsTheMeasuredUtilisationAndHasNoVerdictUnlessThePlaneFailed() {
+        val column = FrameColumnDesign(memberId = 3, assessed = true, pmUtilization = 0.6)
+        fun result(c: FrameColumnDesign) = solved(concrete = listOf(ConcreteMemberDesignResult(
+            memberId = c.memberId, memberName = "C3", memberType = FrameMemberType.Column,
+            section = ConcreteSectionProps(300.0, 500.0), maxMoment = 10.0, maxShear = 5.0, axialForce = 20.0,
+            column = c
+        )))
+        val partial = result(column)
+        val partialView = FrameResultViews.build(partial, FrameViewType.CHECK)
+        assertEquals(0.6, partialView.utilisations.single().utilisation, 1e-9)
+        assertEquals(FrameVerdict.NOT_ASSESSED, partial.frameVerdict())
+        assertEquals(FrameVerdict.NOT_ASSESSED, partialView.utilisations.single().verdict)
+        assertTrue(FrameResultCsv.of(partialView).contains(",no verdict,"))
+
+        val failed = result(column.copy(confirmedInPlaneFailure = true, pmUtilization = 1.2))
+        val failedView = FrameResultViews.build(failed, FrameViewType.CHECK)
+        assertEquals(FrameVerdict.UNSAFE, failed.frameVerdict())
+        assertEquals(FrameVerdict.UNSAFE, failedView.utilisations.single().verdict)
+        assertTrue(FrameResultCsv.of(failedView).contains(",UNSAFE,"))
     }
 }

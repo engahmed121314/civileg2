@@ -387,8 +387,18 @@ data class FrameColumnDesign(
      * Empty on a result built before the pair existed, and the export then prints [warnings] as it always did.
      */
     val warningsEn: List<String> = emptyList(),
-    val isSafe: Boolean = false
-) : Parcelable
+    val isSafe: Boolean = false,
+    /** A check that ran and failed in the frame plane, distinct from an incomplete minor-axis assessment. */
+    val confirmedInPlaneFailure: Boolean = false
+) : Parcelable {
+    val verdict: FrameVerdict get() = when {
+        !assessed -> FrameVerdict.NOT_ASSESSED
+        confirmedInPlaneFailure -> FrameVerdict.UNSAFE
+        !outOfPlaneEvaluated -> FrameVerdict.NOT_ASSESSED
+        isSafe -> FrameVerdict.SAFE
+        else -> FrameVerdict.UNSAFE
+    }
+}
 
 /**
  * نتيجة التصميم لعضو خرساني
@@ -549,11 +559,11 @@ data class FrameAnalysisResult(
      */
     fun frameVerdict(): FrameVerdict {
         if (concreteDesignResults.isEmpty() && steelDesignResults.isEmpty()) return FrameVerdict.NOT_ASSESSED
-        // A column with no design carries isSafe = false because nothing was designed, so it is counted as unassessed,
-        // never as a failure: only a member that was assessed and failed makes the record unsafe.
-        val unassessed = concreteDesignResults.any { it.column != null && !it.column.assessed }
-        val unsafe = concreteDesignResults.any { cr -> (cr.column == null || cr.column.assessed) && !cr.isSafe } ||
-            steelDesignResults.any { !it.isSafe }
+        val concreteVerdicts = concreteDesignResults.map { cr ->
+            cr.column?.verdict ?: if (cr.isSafe) FrameVerdict.SAFE else FrameVerdict.UNSAFE
+        }
+        val unassessed = FrameVerdict.NOT_ASSESSED in concreteVerdicts
+        val unsafe = FrameVerdict.UNSAFE in concreteVerdicts || steelDesignResults.any { !it.isSafe }
         return when {
             unsafe -> FrameVerdict.UNSAFE
             unassessed -> FrameVerdict.NOT_ASSESSED

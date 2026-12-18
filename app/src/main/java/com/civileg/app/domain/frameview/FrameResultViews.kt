@@ -2,6 +2,7 @@ package com.civileg.app.domain.frameview
 
 import com.civileg.app.domain.entities.FrameAnalysisResult
 import com.civileg.app.domain.entities.FrameMember
+import com.civileg.app.domain.entities.FrameVerdict
 
 /**
  * The data behind one canvas view on the frames page.
@@ -57,7 +58,12 @@ data class FrameUtilisationRow(
     val safe: Boolean,
     val basis: String,
     /** True when the row's forces came from the load envelope, false when from the base solve. */
-    val fromEnvelope: Boolean = false
+    val fromEnvelope: Boolean = false,
+    val verdict: FrameVerdict = when {
+        utilisation.isNaN() -> FrameVerdict.NOT_ASSESSED
+        safe -> FrameVerdict.SAFE
+        else -> FrameVerdict.UNSAFE
+    }
 )
 
 /**
@@ -211,7 +217,7 @@ object FrameResultViews {
                     rows += FrameUtilisationRow(
                         cr.memberId, col.pmUtilization, col.isSafe,
                         "P-M ${col.axialKn} kN / ${col.momentKnM} kN.m at ${col.governingCombination} end ${col.governingEnd}",
-                        cr.forcesFromEnvelope
+                        cr.forcesFromEnvelope, verdict = col.verdict
                     )
                 }
             } else {
