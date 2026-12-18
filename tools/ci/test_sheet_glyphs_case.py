@@ -7,11 +7,12 @@ Accepting a suffix is only half the change; the other half is that the count, di
 still parsed and range-checked, so this test carries both directions:
 
   accepted   a labelled callout with a parenthetical behind it, a labelled bar mark, a schedule cell that is only a
-             diameter, a stud ring in the sheet's own words, and a plain callout with nothing around it
+             diameter, a stud ring in the sheet's own words, a pile's bars with their ties, a member's diameter and
+             length (which is not bar steel), and a plain callout with nothing around it
   refused    a callout that lost its diameter sign, its spacing, its diameter or its count; a count outside 1..200;
-             a diameter the app does not offer; a spacing outside 25..600 mm; a stud count outside 1..2000; a sheet
-             that prints a diameter and no callout at all; an empty pair of parentheses; a raw DXF escape in the PDF
-             text
+             a diameter the app does not offer; a spacing outside 25..600 mm; a stud count outside 1..2000; a ties
+             count, diameter or spacing out of range; a member diameter with no length behind it; a sheet that prints
+             a diameter and no callout at all; an empty pair of parentheses; a raw DXF escape in the PDF text
 
 Every fixture in the accepted half is a string the stair sheet at 4be9ace57 actually printed.
 
@@ -27,9 +28,9 @@ glyphs = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(glyphs)
 
 PDF = dict(callout=glyphs.CALL_OUT_PDF, bar_mark=glyphs.BAR_MARK_PDF, diameter_only=glyphs.DIAMETER_ONLY_PDF,
-           stud=glyphs.STUD_PDF)
+           stud=glyphs.STUD_PDF, ties=glyphs.TIES_PDF, section=glyphs.SECTION_PDF)
 DXF = dict(callout=glyphs.CALL_OUT_DXF, bar_mark=glyphs.BAR_MARK_DXF, diameter_only=glyphs.DIAMETER_ONLY_DXF,
-           stud=glyphs.STUD_DXF)
+           stud=glyphs.STUD_DXF, ties=glyphs.TIES_DXF, section=glyphs.SECTION_DXF)
 
 failures = []
 
@@ -38,7 +39,8 @@ def run(texts, dxf=False):
     patterns = DXF if dxf else PDF
     problems, callouts = glyphs.check("dxf" if dxf else "pdf", texts, patterns["callout"],
                                       forbid_escapes=not dxf, bar_mark=patterns["bar_mark"],
-                                      diameter_only=patterns["diameter_only"], stud=patterns["stud"])
+                                      diameter_only=patterns["diameter_only"], stud=patterns["stud"],
+                                      ties=patterns["ties"], section=patterns["section"])
     return problems, callouts
 
 
@@ -93,7 +95,14 @@ def main():
     accept("the stud ring's schedule note, which carries the same line in a sentence",
            ["STUD STEEL IS IN THE TOTAL: 240 studs φ8 @ 105 mm at length = slab thickness 250 mm",
             "Col Top Rebar                     10Ø16 @ 150 mm"], want_callouts=1)
-    accept("the DXF spelling of the stud ring",
+    # The pile sheet: its steel is the longitudinal bars with their ties, and its own diameter is not bar steel.
+    accept("a pile's bars with their ties", ["Pile Rebar                    16Ø18 ties Ø8 @288"], want_callouts=1)
+    accept("the DXF spelling of a pile's bars with their ties",
+           ["PILE REBAR: 16%%c18 ties %%c8 @288"], want_callouts=1, dxf=True)
+    accept("a pile's diameter and length beside its steel",
+           ["Bored Pile | Ø1000×15.0m | 1 piles", "Pile Rebar                    16Ø18 ties Ø8 @288"],
+           want_callouts=1)
+    accept("the DXF spelling of a stud ring",
            ["PUNCHING STUDS: 240 studs %%c8 @ 105 mm (SCHEMATIC)", "8 %%c12 @ 125 mm"],
            want_callouts=1, dxf=True)
 
@@ -112,6 +121,13 @@ def main():
            ["240 studs φ13 @ 105 mm", "8Ø12 @ 200 mm"], "diameter 13 is not a bar")
     refuse("a stud spacing outside 25..600 mm",
            ["240 studs φ8 @ 5000 mm", "8Ø12 @ 200 mm"], "spacing 5000 is outside 25..600")
+    refuse("a ties count outside 1..200", ["999Ø18 ties Ø8 @288", "8Ø12 @ 200 mm"], "ties count 999 is outside 1..200")
+    refuse("a tie diameter the app does not offer",
+           ["16Ø18 ties Ø13 @288", "8Ø12 @ 200 mm"], "ties tie diameter 13 is not a bar")
+    refuse("a tie spacing outside 25..600 mm",
+           ["16Ø18 ties Ø8 @5000", "8Ø12 @ 200 mm"], "ties spacing 5000 is outside 25..600")
+    refuse("a member diameter with no length behind it",
+           ["Ø1000", "8Ø12 @ 200 mm"], "neither a bar mark nor a callout")
     refuse("an empty pair of parentheses", ["6-5-3-6 ()"], "empty parentheses")
     refuse("a raw DXF escape in the PDF text", ["8 %%c12 @ 200 mm"], "raw DXF escape")
 

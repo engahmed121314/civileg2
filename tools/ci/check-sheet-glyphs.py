@@ -8,6 +8,8 @@ script asks is not what characters are on the sheet but whether each string stil
 
   callout    every text containing "@" is count, diameter, spacing: 32\u00D814 @ 250 mm   (DXF: 32%%c14 @ 250)
   stud       a text that says "studs" is a stud count, not bars: 240 studs \u00D88 @ 105 mm
+  ties       a pile's steel is its bars with their ties: 16\u00D818 ties \u00D88 @288
+  section    a member's diameter and length is not bar steel: \u00D81000\u00D715.0m
   present    a sheet that prints a diameter sign anywhere prints at least one callout
   parens     no "()" anywhere: an empty pair is a label that lost its item letter
   marker     no replacement marker ("?") inside a callout or a clause label
@@ -36,6 +38,16 @@ CALL_OUT_DXF = re.compile(r"(?<![\d.])(\d{1,3})\s*%%[cC]\s*(\d{1,2})\s*@\s*(\d{1
 # own bound instead of the 1..200 a bar callout is held to.
 STUD_PDF = re.compile(r"(?<![\d.])(\d{1,4})\s*studs?\s*[\u00D8\u03A6\u03C6\u2300]\s*(\d{1,2})\s*@\s*(\d{1,4})(?!\d)")
 STUD_DXF = re.compile(r"(?<![\d.])(\d{1,4})\s*studs?\s*%%[cC]\s*(\d{1,2})\s*@\s*(\d{1,4})(?!\d)")
+# A pile's steel is a longitudinal count and diameter with the ties behind it, and the app prints it as one string:
+# "16Ø18 ties Ø8 @288" (PileDesignResult.barString). It is bar steel, so it counts as a callout; the tie diameter and
+# the tie spacing are checked with it, because a row that lost either still has to fail.
+TIES_PDF = re.compile(r"(?<![\d.])(\d{1,3})\s*[\u00D8\u03A6\u03C6\u2300]\s*(\d{1,2})\s*ties\s*[\u00D8\u03A6\u03C6\u2300]\s*(\d{1,2})\s*@\s*(\d{1,4})(?!\d)")
+TIES_DXF = re.compile(r"(?<![\d.])(\d{1,3})\s*%%[cC]\s*(\d{1,2})\s*ties\s*%%[cC]\s*(\d{1,2})\s*@\s*(\d{1,4})(?!\d)")
+# A member's own diameter is not bar steel: the pile report's subtitle reads "Bored Pile | Ø1000×15.0m | 1 piles", a
+# diameter and a length in metres. A bar callout carries a spacing, never a length, so the two cannot be confused, and
+# the shape requires the length to be there: "Ø1000" alone is still refused.
+SECTION_PDF = re.compile(r"(?<![\d.])[\u00D8\u03A6\u03C6\u2300]\s*(\d{2,4})\s*[\u00D7xX]\s*(\d{1,3}(?:\.\d+)?)\s*m(?![a-z])")
+SECTION_DXF = re.compile(r"(?<![\d.])%%[cC]\s*(\d{2,4})\s*[\u00D7xX]\s*(\d{1,3}(?:\.\d+)?)\s*m(?![a-z])")
 # A bar mark is a count and a diameter with no spacing: a column's longitudinal bars are that, and the engine has no
 # spacing to give them. Demanding one made the gate red every column sheet for printing the truth ("8Ø12"). A mark
 # is searched for the same way, because a sheet prints it in a row too ("Main Reinforcement   8Ø12"), and every mark
@@ -107,7 +119,33 @@ def ranges(label, kind, match, body, count_max=200):
     return problems
 
 
-def check(label, texts, callout, forbid_escapes, bar_mark=None, diameter_only=None, stud=None):
+def ties_problems(label, match, body):
+    """A pile's longitudinal bars and its ties: count, bar diameter, tie diameter, tie spacing, all checked."""
+    problems = []
+    count, bar, tie, spacing = (int(match.group(i)) for i in (1, 2, 3, 4))
+    if count < 1 or count > 200:
+        problems.append("%s: ties count %d is outside 1..200: %r" % (label, count, body))
+    for name, diameter in (("bar", bar), ("tie", tie)):
+        if diameter not in BAR_DIAMETERS:
+            problems.append("%s: ties %s diameter %d is not a bar the app offers: %r" % (label, name, diameter, body))
+    if spacing < 25 or spacing > 600:
+        problems.append("%s: ties spacing %d is outside 25..600 mm: %r" % (label, spacing, body))
+    return problems
+
+
+def section_problems(label, match, body):
+    """A member's diameter and length: a pile, not bar steel. Checked so a lost digit is still caught."""
+    diameter, length = int(match.group(1)), float(match.group(2))
+    problems = []
+    if diameter < 100 or diameter > 5000:
+        problems.append("%s: member diameter %d mm is outside 100..5000: %r" % (label, diameter, body))
+    if length <= 0 or length > 200:
+        problems.append("%s: member length %g m is outside 0..200: %r" % (label, length, body))
+    return problems
+
+
+def check(label, texts, callout, forbid_escapes, bar_mark=None, diameter_only=None, stud=None,
+          ties=None, section=None):
     problems = []
     callouts = 0
     signs = 0
@@ -119,7 +157,18 @@ def check(label, texts, callout, forbid_escapes, bar_mark=None, diameter_only=No
             signs += 1
         has_sign = "\u00D8" in body or "%%c" in body or "%%C" in body
         studs_found = list(stud.finditer(body)) if stud is not None else []
-        if studs_found:
+        ties_found = list(ties.finditer(body)) if ties is not None else []
+        section_found = list(section.finditer(body)) if section is not None else []
+        if ties_found:
+            # A pile's steel: longitudinal bars with their ties, counted as a callout because it is bar steel.
+            for match in ties_found:
+                callouts += 1
+                problems += ties_problems(label, match, body)
+        elif section_found and "@" not in body:
+            # A member dimension - a diameter and a length - not bar steel, and not counted as a callout.
+            for match in section_found:
+                problems += section_problems(label, match, body)
+        elif studs_found:
             # Checked as studs and not as a callout: the same three numbers mean a different quantity in each shape,
             # and this text says which one it is. A stud ring's count is a total, so it gets its own bound.
             for match in studs_found:
@@ -174,9 +223,11 @@ def main():
     if page is None or drawing is None:
         return 2
     problems, pdf_callouts = check("pdf", page.splitlines(), CALL_OUT_PDF, forbid_escapes=True,
-                                   bar_mark=BAR_MARK_PDF, diameter_only=DIAMETER_ONLY_PDF, stud=STUD_PDF)
+                                   bar_mark=BAR_MARK_PDF, diameter_only=DIAMETER_ONLY_PDF, stud=STUD_PDF,
+                                   ties=TIES_PDF, section=SECTION_PDF)
     dxf_problems, dxf_callouts = check("dxf", drawing, CALL_OUT_DXF, forbid_escapes=False,
-                                       bar_mark=BAR_MARK_DXF, diameter_only=DIAMETER_ONLY_DXF, stud=STUD_DXF)
+                                       bar_mark=BAR_MARK_DXF, diameter_only=DIAMETER_ONLY_DXF, stud=STUD_DXF,
+                                       ties=TIES_DXF, section=SECTION_DXF)
     problems += dxf_problems
     print("pdf_callouts=%d dxf_callouts=%d problems=%d" % (pdf_callouts, dxf_callouts, len(problems)))
     for problem in problems:
