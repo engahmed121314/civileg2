@@ -820,6 +820,9 @@
     <string name="fs_moy">Moment MoY</string>
     <string name="fs_col_strip">Column Strip</string>
     <string name="fs_mid_strip">Middle Strip</string>
+    <string name="fs_column_moments">Column Moments</string>
+    <string name="fs_col_moment_interior">Interior column</string>
+    <string name="fs_col_moment_exterior">Exterior column</string>
     <string name="fs_pos_m">Positive M</string>
     <string name="fs_neg_m">Negative M</string>
     <string name="fs_top_rebar">Top Rebar</string>

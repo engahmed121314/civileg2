@@ -817,6 +817,9 @@
     <string name="fs_moy">عزم في اتجاه Y</string>
     <string name="fs_col_strip">شريحة العمود (X)</string>
     <string name="fs_mid_strip">شريحة الوسط (X)</string>
+    <string name="fs_column_moments">عزوم الأعمدة</string>
+    <string name="fs_col_moment_interior">العمود الداخلي</string>
+    <string name="fs_col_moment_exterior">العمود الخارجي</string>
     <string name="fs_pos_m">عزم موجب</string>
     <string name="fs_neg_m">عزم سالب</string>
     <string name="fs_top_rebar">تسليح علوي</string>

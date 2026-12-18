@@ -332,6 +332,10 @@ object FlatSlabDxfSheet {
         notes.add("CONCRETE: $concreteLabel; STEEL: fy = %.0f MPa; COVER: %.0f mm".format(input.fy, cover))
         notes.add("SLAB: %.0f mm".format(t) + if (hasDrop) "; DROP PANEL: %.0f mm".format(input.dropThickness) else "")
         notes.add("METHOD: $methodLabel; PANEL: ${input.panelType.displayName}; STRIP WIDTHS PER CALC")
+        // ECP 203 6-2-5-5 item هـ: the moment the column at each support takes out of the column-strip negative
+        // moment. Two lines, not one: the figures, then the qualification that they are totals, so the number never
+        // travels without it. Absent on a code that forms no column moment.
+        com.civileg.app.domain.calculations.utils.FlatSlabColumnMoments.sheetLines(res)?.forEach { notes.add(it) }
         if (res.punchingReinforcement != null && res.punchingReinforcement.bars > 0) {
             notes.add("STUD RING SCHEMATIC - COUNT AND SPACING FROM THE PUNCHING CALC; LAYOUT PER DESIGNER")
             // The schedule on this sheet carries the stud row, so the sheet carries the length it was built on and
