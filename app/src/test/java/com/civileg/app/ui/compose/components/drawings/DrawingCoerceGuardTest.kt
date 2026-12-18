@@ -156,7 +156,7 @@ class DrawingCoerceGuardTest {
                     longBottomDia = 18.0, longBottomCount = 12,
                     longTopDia = 14.0, longTopCount = 8,
                     transBottomDia = 12.0, transBottomCount = 20,
- soilPressureMax = 180.0, soilPressureMin = 60.0
+                    cover = 75.0, soilPressureMax = 180.0, soilPressureMin = 60.0
                 )
             }
             Box(Modifier.size(24.dp)) {
