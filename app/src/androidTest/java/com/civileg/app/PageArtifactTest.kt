@@ -1004,7 +1004,11 @@ class PageArtifactTest {
             val opened = k.dump("00-export-with-no-grid")
             k.shot("00-export-with-no-grid")
             val printed = opened.contains(noGrid)
-            k.write("00-export-with-no-grid.txt",
+            // The summary goes to its own file: k.dump() writes <name>.txt, so writing the summary to the dump's own
+            // name replaced the page's text with the case's notes about it - and the notes quote the sentence the
+            // page was supposed to print, which would make any declaration pointed at that file true by construction.
+            // Five dumps in this case were replaced that way; the summaries keep their step number and gain -check.
+            k.write("00-export-with-no-grid-check.txt",
                 "pressed=Export AutoCAD (DXF), with no grid entered\n" +
                     "expected=" + noGrid + "\n" +
                     "printed=" + printed + "\n"
@@ -1102,7 +1106,7 @@ class PageArtifactTest {
             if (!again.contains("C1")) missing += "the column he placed is not in the quantities table"
             if (!again.contains(columnRow)) missing += "the column's row does not carry his storey height as \"$columnRow\""
             val missingText = if (missing.isEmpty()) "none" else missing.joinToString(" | ")
-            k.write("10-reopened.txt",
+            k.write("10-reopened-check.txt",
                 "project=" + projectName + "\n" +
                     "reopened_from=the project picker, after leaving the plan page\n" +
                     "missing=" + missingText + "\n"
@@ -1151,7 +1155,7 @@ class PageArtifactTest {
             if (!rooms.contains(storey1Areas))
                 wrong += "the storey's area and its bathroom count are not carried into the quantities (\"$storey1Areas\")"
             val wrongText = if (wrong.isEmpty()) "none" else wrong.joinToString(" | ")
-            k.write("11-rooms.txt",
+            k.write("11-rooms-check.txt",
                 "drawn=one bathroom over the first bay, corners A1 B1 B2 A2, closed on A1\n" +
                     "expected_area_m2=20.00\nmissing=" + wrongText + "\n"
             )
@@ -1178,7 +1182,7 @@ class PageArtifactTest {
             if (!perStorey.contains(storey1Areas))
                 wrong += "storey 1's area and bathrooms are not carried per storey (\"$storey1Areas\")"
             val wrongText = if (wrong.isEmpty()) "none" else wrong.joinToString(" | ")
-            k.write("12-second-storey.txt",
+            k.write("12-second-storey-check.txt",
                 "second_storey=3300 mm floor to floor, 600 mm structural depth\n" +
                     "shown=storey 2\nmissing=" + wrongText + "\n"
             )
@@ -1220,7 +1224,7 @@ class PageArtifactTest {
             } else if (amounts[0] != amounts[1]) {
                 wrong += "the total (" + amounts[1] + ") is not the element's own cost (" + amounts[0] + ")"
             }
-            k.write("13-cost.txt",
+            k.write("13-cost-check.txt",
                 "rates=concrete 2000 per m3, steel 30000 per ton, formwork 300 per m2\n" +
                     "currency=" + currency + "\n" +
                     "amounts=" + amounts.joinToString(", ") + "\n" +
