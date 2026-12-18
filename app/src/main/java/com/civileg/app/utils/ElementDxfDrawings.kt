@@ -825,8 +825,11 @@ object ElementDxfDrawings {
         val sec = if (secDiaMm > 0.0 && secSpacingMm > 0.0) secDiaMm else mainDiaMm
         val secSp = if (secDiaMm > 0.0 && secSpacingMm > 0.0) secSpacingMm else mainSpacingMm
         val r = (minOf(lxMm, lyMm) / 16.0).coerceIn(50.0, 110.0)
-        val spM = mainSpacingMm.coerceAtLeast(50.0)
-        val spS = secSp.coerceAtLeast(50.0)
+        // The design's own pitches. The two loops below count bars from these, so a floor here changed how many bars
+        // the plan drew and printed a spacing the design had not chosen; neither loop steps by the spacing, so the
+        // values cannot hang, and the require above already refuses a non-positive main spacing.
+        val spM = mainSpacingMm
+        val spS = secSp
         val nMain = kotlin.math.floor((lyMm - 2.0 * coverMm) / spM).toInt() + 1 // bars along lx, spread across ly
         val nSec = kotlin.math.floor((lxMm - 2.0 * coverMm) / spS).toInt() + 1  // bars along ly, spread across lx
         val secY = 2900.0
