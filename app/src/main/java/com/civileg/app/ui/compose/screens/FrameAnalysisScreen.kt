@@ -1452,15 +1452,20 @@ internal fun MembersTab(
                     label = stringResource(R.string.save),
                     fillMaxWidth = false,
                     style = AppButtonStyle.Text,
+                    // A concrete member saved with 250 x 500, fcu 25 and fy 400 because a field was blank is a section
+                    // nobody entered, and the analysis then designs it. Save is disabled until the four read.
+                    enabled = editMaterial != FrameMaterialType.Concrete ||
+                        (editWidth.toDoubleOrNull() != null && editDepth.toDoubleOrNull() != null &&
+                            editFcu.toDoubleOrNull() != null && editFy.toDoubleOrNull() != null),
                     onClick = {
                         val nI = editNodeI.toIntOrNull() ?: return@AppButton
                         val nJ = editNodeJ.toIntOrNull() ?: return@AppButton
                         val concreteSec = if (editMaterial == FrameMaterialType.Concrete)
                             ConcreteSectionProps(
-                                width = editWidth.toDoubleOrNull() ?: 250.0,
-                                depth = editDepth.toDoubleOrNull() ?: 500.0,
-                                fcu = editFcu.toDoubleOrNull() ?: 25.0,
-                                fy = editFy.toDoubleOrNull() ?: 400.0
+                                width = editWidth.trim().toDouble(),
+                                depth = editDepth.trim().toDouble(),
+                                fcu = editFcu.trim().toDouble(),
+                                fy = editFy.trim().toDouble()
                             ) else null
                         val steelSectionChoice = if (
                             editMaterial == FrameMaterialType.Steel &&

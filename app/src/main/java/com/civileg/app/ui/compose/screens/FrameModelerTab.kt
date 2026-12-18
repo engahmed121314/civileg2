@@ -1097,9 +1097,12 @@ private fun MemberPropsDialog(
                 label = t("حفظ", "Save"),
                 fillMaxWidth = false,
                 style = AppButtonStyle.Text,
+                // A blank section used to save as 250 x 500. Save waits until both dimensions read.
+                enabled = material != FrameMaterialType.Concrete ||
+                    (widthMm.toDoubleOrNull() != null && depthMm.toDoubleOrNull() != null),
                 onClick = {
-                    val w = widthMm.toDoubleOrNull() ?: 250.0
-                    val d = depthMm.toDoubleOrNull() ?: 500.0
+                    val w = widthMm.trim().toDouble()
+                    val d = depthMm.trim().toDouble()
                     val updated = member.copy(
                         materialType = material,
                         memberType = type,
