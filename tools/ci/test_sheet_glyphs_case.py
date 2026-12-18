@@ -7,10 +7,11 @@ Accepting a suffix is only half the change; the other half is that the count, di
 still parsed and range-checked, so this test carries both directions:
 
   accepted   a labelled callout with a parenthetical behind it, a labelled bar mark, a schedule cell that is only a
-             diameter, and a plain callout with nothing around it
+             diameter, a stud ring in the sheet's own words, and a plain callout with nothing around it
   refused    a callout that lost its diameter sign, its spacing, its diameter or its count; a count outside 1..200;
-             a diameter the app does not offer; a spacing outside 25..600 mm; a sheet that prints a diameter and no
-             callout at all; an empty pair of parentheses; a raw DXF escape in the PDF text
+             a diameter the app does not offer; a spacing outside 25..600 mm; a stud count outside 1..2000; a sheet
+             that prints a diameter and no callout at all; an empty pair of parentheses; a raw DXF escape in the PDF
+             text
 
 Every fixture in the accepted half is a string the stair sheet at 4be9ace57 actually printed.
 
@@ -25,8 +26,10 @@ spec = importlib.util.spec_from_file_location("glyphs", HERE / "check-sheet-glyp
 glyphs = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(glyphs)
 
-PDF = dict(callout=glyphs.CALL_OUT_PDF, bar_mark=glyphs.BAR_MARK_PDF, diameter_only=glyphs.DIAMETER_ONLY_PDF)
-DXF = dict(callout=glyphs.CALL_OUT_DXF, bar_mark=glyphs.BAR_MARK_DXF, diameter_only=glyphs.DIAMETER_ONLY_DXF)
+PDF = dict(callout=glyphs.CALL_OUT_PDF, bar_mark=glyphs.BAR_MARK_PDF, diameter_only=glyphs.DIAMETER_ONLY_PDF,
+           stud=glyphs.STUD_PDF)
+DXF = dict(callout=glyphs.CALL_OUT_DXF, bar_mark=glyphs.BAR_MARK_DXF, diameter_only=glyphs.DIAMETER_ONLY_DXF,
+           stud=glyphs.STUD_DXF)
 
 failures = []
 
@@ -35,11 +38,13 @@ def run(texts, dxf=False):
     patterns = DXF if dxf else PDF
     problems, callouts = glyphs.check("dxf" if dxf else "pdf", texts, patterns["callout"],
                                       forbid_escapes=not dxf, bar_mark=patterns["bar_mark"],
-                                      diameter_only=patterns["diameter_only"])
+                                      diameter_only=patterns["diameter_only"], stud=patterns["stud"])
     return problems, callouts
 
 
 def accept(label, texts, want_callouts=None, dxf=False):
+    global accepted
+    accepted += 1
     problems, callouts = run(texts, dxf)
     if problems:
         failures.append("%s: expected no problems, got %r" % (label, problems))
@@ -48,11 +53,17 @@ def accept(label, texts, want_callouts=None, dxf=False):
 
 
 def refuse(label, texts, want, dxf=False):
+    global refused
+    refused += 1
     problems, _ = run(texts, dxf)
     if not problems:
         failures.append("%s: expected a problem, got none" % label)
     elif not any(want in p for p in problems):
         failures.append("%s: no problem contains %r; got %r" % (label, want, problems))
+
+
+accepted = 0
+refused = 0
 
 
 def main():
@@ -75,6 +86,16 @@ def main():
     accept("schedule cells beside a callout, as the stair sheet prints them",
            ["%%c12", "%%c10", "%%c8", "8 %%c12 @ 125 mm"], want_callouts=1, dxf=True)
     accept("two callouts in one line", ["8Ø12 @ 200 mm and 4Ø8 @ 250 mm"], want_callouts=2)
+    # The flat slab's stud ring: a count that is a total over the ring, so it is read as studs and held to 1..2000.
+    accept("a stud ring in the sheet's own words",
+           ["Punching Studs                    240 studs φ8 @ 105 mm",
+            "Col Top Rebar                     10Ø16 @ 150 mm"], want_callouts=1)
+    accept("the stud ring's schedule note, which carries the same line in a sentence",
+           ["STUD STEEL IS IN THE TOTAL: 240 studs φ8 @ 105 mm at length = slab thickness 250 mm",
+            "Col Top Rebar                     10Ø16 @ 150 mm"], want_callouts=1)
+    accept("the DXF spelling of the stud ring",
+           ["PUNCHING STUDS: 240 studs %%c8 @ 105 mm (SCHEMATIC)", "8 %%c12 @ 125 mm"],
+           want_callouts=1, dxf=True)
 
     # ---- refused: every one of these is a sheet that lost something
     refuse("a callout that lost its diameter sign", ["3214 @ 250mm"], "does not parse")
@@ -86,6 +107,11 @@ def main():
     refuse("a spacing outside 25..600 mm", ["8Ø12 @ 5000 mm"], "spacing 5000 is outside 25..600")
     refuse("a schedule cell whose diameter is not a bar", ["Ø13", "8Ø12 @ 200 mm"], "diameter 13 is not a bar")
     refuse("a sheet that prints a diameter and no callout", ["%%c12", "%%c10"], "no callout parses", dxf=True)
+    refuse("a stud count outside 1..2000", ["5000 studs φ8 @ 105 mm", "8Ø12 @ 200 mm"], "count 5000 is outside 1..2000")
+    refuse("a stud diameter the app does not offer",
+           ["240 studs φ13 @ 105 mm", "8Ø12 @ 200 mm"], "diameter 13 is not a bar")
+    refuse("a stud spacing outside 25..600 mm",
+           ["240 studs φ8 @ 5000 mm", "8Ø12 @ 200 mm"], "spacing 5000 is outside 25..600")
     refuse("an empty pair of parentheses", ["6-5-3-6 ()"], "empty parentheses")
     refuse("a raw DXF escape in the PDF text", ["8 %%c12 @ 200 mm"], "raw DXF escape")
 
@@ -94,7 +120,7 @@ def main():
         for f in failures:
             print("  " + f)
         return 1
-    print("sheet glyph case test: OK - 10 shapes accepted, 11 refused")
+    print("sheet glyph case test: OK - %d shapes accepted, %d refused" % (accepted, refused))
     return 0
 
 

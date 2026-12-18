@@ -49,7 +49,7 @@ class FlatSlabDxfSheetTest {
             // zone reaches 200 + 105k and ten lines give 200 + 1050 = 1250 exactly. The capacity basis of the same
             // item, concrete alone per Eq 4-46 at d/2 beyond the zone, is met with three lines - that is where the
             // old 48 came from - so the floor, not the capacity, sets this count.
-            "PUNCHING STUDS: 240%%c8@105 (SCHEMATIC)",
+            "PUNCHING STUDS: 240 studs %%c8 @ 105 mm (SCHEMATIC)",
             "SECTION A-A (COLUMN STRIP)", "SECTION B-B (MIDDLE STRIP)",
             // This panel used to print a verdict line saying the punching section d/2 beyond the reinforced zone
             // (ECP 203-2025 4-2-2-3 item 3-b, Fig 4-14) had not been assessed. That section is built and checked now

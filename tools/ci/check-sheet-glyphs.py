@@ -7,6 +7,7 @@ The first is ASCII once the sign is gone; the second is a missing character, not
 script asks is not what characters are on the sheet but whether each string still parses as the thing it claims.
 
   callout    every text containing "@" is count, diameter, spacing: 32\u00D814 @ 250 mm   (DXF: 32%%c14 @ 250)
+  stud       a text that says "studs" is a stud count, not bars: 240 studs \u00D88 @ 105 mm
   present    a sheet that prints a diameter sign anywhere prints at least one callout
   parens     no "()" anywhere: an empty pair is a label that lost its item letter
   marker     no replacement marker ("?") inside a callout or a clause label
@@ -28,6 +29,13 @@ import sys
 # "3214 @ 250mm" the gate exists for.
 CALL_OUT_PDF = re.compile(r"(?<![\d.])(\d{1,3})\s*[\u00D8\u03A6\u03C6\u2300]\s*(\d{1,2})\s*@\s*(\d{1,4})(?!\d)")
 CALL_OUT_DXF = re.compile(r"(?<![\d.])(\d{1,3})\s*%%[cC]\s*(\d{1,2})\s*@\s*(\d{1,4})(?!\d)")
+# A stud ring is not a bar callout, and the sheet says so in words. Its count is a total over the ring - the studs
+# along the perimeter times the number of rows - not bars in one line at one spacing, so "240 studs Ø8 @ 105 mm" and
+# "240Ø8@105" are two different quantities with the same three numbers. The word "studs" is required here for exactly
+# that reason: the parser never has to guess which of the two it is reading, and the stud count is checked against its
+# own bound instead of the 1..200 a bar callout is held to.
+STUD_PDF = re.compile(r"(?<![\d.])(\d{1,4})\s*studs?\s*[\u00D8\u03A6\u03C6\u2300]\s*(\d{1,2})\s*@\s*(\d{1,4})(?!\d)")
+STUD_DXF = re.compile(r"(?<![\d.])(\d{1,4})\s*studs?\s*%%[cC]\s*(\d{1,2})\s*@\s*(\d{1,4})(?!\d)")
 # A bar mark is a count and a diameter with no spacing: a column's longitudinal bars are that, and the engine has no
 # spacing to give them. Demanding one made the gate red every column sheet for printing the truth ("8Ø12"). A mark
 # is searched for the same way, because a sheet prints it in a row too ("Main Reinforcement   8Ø12"), and every mark
@@ -80,7 +88,7 @@ def dxf_texts(path):
     return texts
 
 
-def ranges(label, kind, match, body):
+def ranges(label, kind, match, body, count_max=200):
     """The numbers a callout or a mark carries, range-checked. Both shapes go through here.
 
     The callout checks used to sit after a `continue` in the bar-mark branch, where nothing could reach them, so a
@@ -88,8 +96,8 @@ def ranges(label, kind, match, body):
     """
     problems = []
     count, diameter = int(match.group(1)), int(match.group(2))
-    if count < 1 or count > 200:
-        problems.append("%s: %s count %d is outside 1..200: %r" % (label, kind, count, body))
+    if count < 1 or count > count_max:
+        problems.append("%s: %s count %d is outside 1..%d: %r" % (label, kind, count, count_max, body))
     if diameter not in BAR_DIAMETERS:
         problems.append("%s: %s diameter %d is not a bar the app offers: %r" % (label, kind, diameter, body))
     if match.re.groups >= 3:
@@ -99,7 +107,7 @@ def ranges(label, kind, match, body):
     return problems
 
 
-def check(label, texts, callout, forbid_escapes, bar_mark=None, diameter_only=None):
+def check(label, texts, callout, forbid_escapes, bar_mark=None, diameter_only=None, stud=None):
     problems = []
     callouts = 0
     signs = 0
@@ -110,7 +118,13 @@ def check(label, texts, callout, forbid_escapes, bar_mark=None, diameter_only=No
         if "%%" in body or "\\U+" in body:
             signs += 1
         has_sign = "\u00D8" in body or "%%c" in body or "%%C" in body
-        if "@" in body:
+        studs_found = list(stud.finditer(body)) if stud is not None else []
+        if studs_found:
+            # Checked as studs and not as a callout: the same three numbers mean a different quantity in each shape,
+            # and this text says which one it is. A stud ring's count is a total, so it gets its own bound.
+            for match in studs_found:
+                problems += ranges(label, "stud", match, body, count_max=2000)
+        elif "@" in body:
             # Every callout in the line, not the first: a row that prints two must have both checked.
             found = list(callout.finditer(body))
             if not found:
@@ -160,9 +174,9 @@ def main():
     if page is None or drawing is None:
         return 2
     problems, pdf_callouts = check("pdf", page.splitlines(), CALL_OUT_PDF, forbid_escapes=True,
-                                   bar_mark=BAR_MARK_PDF, diameter_only=DIAMETER_ONLY_PDF)
+                                   bar_mark=BAR_MARK_PDF, diameter_only=DIAMETER_ONLY_PDF, stud=STUD_PDF)
     dxf_problems, dxf_callouts = check("dxf", drawing, CALL_OUT_DXF, forbid_escapes=False,
-                                       bar_mark=BAR_MARK_DXF, diameter_only=DIAMETER_ONLY_DXF)
+                                       bar_mark=BAR_MARK_DXF, diameter_only=DIAMETER_ONLY_DXF, stud=STUD_DXF)
     problems += dxf_problems
     print("pdf_callouts=%d dxf_callouts=%d problems=%d" % (pdf_callouts, dxf_callouts, len(problems)))
     for problem in problems:

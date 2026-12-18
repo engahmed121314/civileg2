@@ -13,11 +13,20 @@ import com.civileg.app.domain.calculations.fsT
  */
 object FlatSlabStuds {
 
-    /** The count, diameter and spacing the engine designed, as the sheet and the card print them, or null if none. */
+    /**
+     * The stud ring as the sheet and the report print it, or null when the engine designed none.
+     *
+     * It says "studs" because that is what it is. [com.civileg.app.domain.RebarResult.bars] here is the total stud
+     * count over the ring - the studs along the perimeter times the number of rows (ECPFlatSlab.kt) - and not a count
+     * of bars in one line at one spacing. Printed in bar-callout form, "240φ8@105", it read as 240 bars at 105 mm: a
+     * different quantity, and a number the design never made. A reader could not tell the two apart, and neither could
+     * the glyph gate, which is why the sheet now names the quantity and the gate has a stud shape that requires the
+     * word. The diameter stays φ, which the WinAnsi map and the DXF exporter both turn into Ø and %%c.
+     */
     fun text(res: FlatSlabResult): String? {
         val s = res.punchingReinforcement ?: return null
         if (s.bars <= 0 || s.diameter <= 0 || s.spacing <= 0) return null
-        return "${s.bars}φ${s.diameter}@${s.spacing}"
+        return "${s.bars} studs φ${s.diameter} @ ${s.spacing} mm"
     }
 
     /** The one line the sheet prints for the ring. */
@@ -50,7 +59,7 @@ object FlatSlabStuds {
     fun noteEn(res: FlatSlabResult, slabThicknessMm: Double, coverMm: Double): String? {
         val studs = text(res) ?: return null
         val length = lengthMm(res, slabThicknessMm, coverMm) ?: return null
-        return "STUD STEEL IS IN THE TOTAL: $studs studs at length = slab thickness ${mm(slabThicknessMm)} mm - cover " +
+        return "STUD STEEL IS IN THE TOTAL: $studs at length = slab thickness ${mm(slabThicknessMm)} mm - cover " +
             "${mm(coverMm)} mm - cover ${mm(coverMm)} mm (one clear cover input, applied to both faces) = " +
             "${mm(length)} mm each. The weight covers the bar between covers only: the stud head, the anchor plate " +
             "and any proprietary rail end detail are not included."
@@ -61,7 +70,7 @@ object FlatSlabStuds {
         val studs = text(res) ?: return null
         val length = lengthMm(res, slabThicknessMm, coverMm) ?: return null
         return fsT(
-            "حديد الناشون داخل الإجمالي: $studs ناشون بطول = سماكة البلاطة ${mm(slabThicknessMm)} مم - الغطاء " +
+            "حديد الناشون داخل الإجمالي: $studs بطول = سماكة البلاطة ${mm(slabThicknessMm)} مم - الغطاء " +
                 "${mm(coverMm)} مم - الغطاء ${mm(coverMm)} مم (قيمة غطاء واحدة مطبقة على الوجهين) = ${mm(length)} مم " +
                 "لكل ناشون. الوزن يشمل القضيب بين الغطائين فقط: رأس الناشون ولوح التثبيت وأي تفصيلة نهاية خاصة " +
                 "بالنظام غير مشمولة",

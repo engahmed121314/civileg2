@@ -37,15 +37,15 @@ class FlatSlabStudsTest {
         val i = input()
         val r = result()
         // The same count, diameter and spacing FlatSlabDxfSheetTest pins on the sheet.
-        assertEquals("240φ8@105", FlatSlabStuds.text(r))
-        assertEquals("PUNCHING STUDS: 240φ8@105 (SCHEMATIC)", FlatSlabStuds.callout(r))
+        assertEquals("240 studs φ8 @ 105 mm", FlatSlabStuds.text(r))
+        assertEquals("PUNCHING STUDS: 240 studs φ8 @ 105 mm (SCHEMATIC)", FlatSlabStuds.callout(r))
         // The sheet prints the helper's line, with the diameter in the DXF's own code.
         val dxf = DxfExporter().renderToString(
             FlatSlabDxfSheet.typicalPanelSheet(i, r, "ECP 203-2025", "fcu = 30.0 MPa (cube)")
         )
         assertTrue(
             "the sheet must print the helper's own callout",
-            dxf.contains("PUNCHING STUDS: 240%%c8@105 (SCHEMATIC)")
+            dxf.contains("PUNCHING STUDS: 240 studs %%c8 @ 105 mm (SCHEMATIC)")
         )
     }
 
