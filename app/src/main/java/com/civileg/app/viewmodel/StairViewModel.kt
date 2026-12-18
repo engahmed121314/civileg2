@@ -224,23 +224,49 @@ class StairViewModel @Inject constructor(
 
     /** True when this case's sheet is not issued, so no surface may draw a flight in its place. */
     private fun sheetNotIssued(result: CalculatorEngine.StairResult): Boolean =
-        result.type == CalculatorEngine.StairType.CANTILEVER || result.type == CalculatorEngine.StairType.SPIRAL
+        result.type == CalculatorEngine.StairType.SPIRAL
 
     /** Standalone DXF sheet for the current stair design (null when no result). */
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
         val currentResult = _result.value ?: return null
         if (!com.civileg.app.utils.StairResultGate.isDesignUsable(currentResult)) return null
-        // The cantilever step has no sheet yet: its section is not the flight section, and drawing a
-        // flight for a cantilever would show a member the design does not have. [noSheetReason] is that sentence in
-        // the form the report prints, and the PDF no longer substitutes a flight drawing for the missing sheet.
-        if (currentResult.type == CalculatorEngine.StairType.CANTILEVER ||
-            currentResult.type == CalculatorEngine.StairType.SPIRAL) return null
+        // The spiral step has no sheet yet: its section is not the flight section, and drawing a flight for it would
+        // show a member the design does not have. [noSheetReason] is that sentence in the form the report prints, and
+        // the PDF no longer substitutes a flight drawing for the missing sheet. The cantilever step has its own sheet
+        // below, built from its own design values.
+        if (currentResult.type == CalculatorEngine.StairType.SPIRAL) return null
         // Same geometry as CalculatorEngine.designStaircase: span in metres, riser and tread in mm.
         val geometry = StairFlightGeometry.from(currentResult.span, currentResult.riser, currentResult.tread)
         val pdfCover = when (currentResult.code) {
             DesignCode.ACI -> 38.0
             DesignCode.SBC -> 40.0
             else -> 25.0
+        }
+        if (currentResult.type == CalculatorEngine.StairType.CANTILEVER) {
+            // The cantilever step sheet: the same values the design and the bar schedule carry - the flight run, the
+            // step's span (the stair width), the step thickness, the bars and the anchorage into the wall.
+            return com.civileg.app.utils.ElementDxfDrawings.cantileverStairSection(
+                title = "STAIR ${currentResult.type.displayNameEn}",
+                runMm = geometry.runMm,
+                riseMm = currentResult.riser,
+                steps = geometry.riserCount,
+                waistThicknessMm = currentResult.thickness,
+                coverMm = pdfCover,
+                barDiaMm = currentResult.reinforcement.diameter.toDouble(),
+                barSpacingMm = currentResult.reinforcement.spacing,
+                stairWidthMm = currentResult.stairWidthMm,
+                distBarDiaMm = currentResult.distributionReinforcement.diameter.toDouble(),
+                distBarSpacingMm = currentResult.distributionReinforcement.spacing,
+                anchorage = currentResult.anchorage,
+                reviewNotes = listOfNotNull(
+                    "REVIEW ONLY - NOT A FABRICATION DETAIL",
+                    supportBasisLine(currentResult),
+                    currentResult.documentaryBasisLabel,
+                    "Each step is a cantilever slab from the wall or spine, designed as a 1 m strip along the flight",
+                    "Hooks, bends, cut lengths: SBC 304 Table 25.3.1 (ECP 203 pages pending); weights PRELIMINARY, steel cost NOT ISSUED",
+                    currentResult.barMaterialClassification
+                ) + currentResult.qualificationNotes
+            )
         }
         return com.civileg.app.utils.ElementDxfDrawings.stairSection(
             title = "STAIR ${currentResult.type.displayNameEn}",

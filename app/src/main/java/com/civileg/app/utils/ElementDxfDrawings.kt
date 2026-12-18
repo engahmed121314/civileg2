@@ -2742,6 +2742,212 @@ object ElementDxfDrawings {
     }
 
     /**
+     * Cantilever stair sheet: the steps project from a wall or spine over the stair width, and each step is a slab
+     * cantilever of span W designed as a 1 m strip along the flight (ECP 203 case model, M = wu W^2/2, V = wu W).
+     *
+     * Three views, the same three the flight sheet carries:
+     * - ELEVATION along the flight: the wall, the steps in profile, the main bars where they cross this view (dots at
+     *   the top face of every step) and the distribution bars running along the flight.
+     * - SECTION A-A through one step: the cantilever, the main bar at the top face running into the wall by the
+     *   development length the engine recorded, and the dimensions the bar is cut to.
+     * - PLAN of the steps: the main bars across the width at their spacing along the flight, the distribution bars
+     *   along the flight, and the step lines.
+     * Plus the bar shapes panel and the notes. Every length is the design's own: the bar's run into the wall is
+     * [StairAnchorage.mainDevelopmentMm], the step's span is the stair width, the bar counts are the spacing applied
+     * to the same run the bar schedule uses, so the sheet and the schedule cannot state different bars.
+     *
+     * @param runMm the flight run along the wall (the same run [com.civileg.app.domain.calculations.utils.StairFlightGeometry]
+     *   gives the design and the schedule), not steps x going, so the two cannot drift.
+     * @param riseMm the riser height of one step; the total rise is [steps] x [riseMm].
+     */
+    fun cantileverStairSection(
+        title: String,
+        runMm: Double,
+        riseMm: Double,
+        steps: Int,
+        waistThicknessMm: Double,
+        coverMm: Double,
+        barDiaMm: Double,
+        barSpacingMm: Double,
+        stairWidthMm: Double,
+        distBarDiaMm: Double = 0.0,
+        distBarSpacingMm: Double = 0.0,
+        /** The wall or spine the steps project from, drawn behind the first step; 0 = not drawn. */
+        wallThicknessMm: Double = 250.0,
+        /** The anchorage the engine recorded for this design; 0 = not recorded, and no length is drawn or printed. */
+        anchorage: StairAnchorage = StairAnchorage(),
+        reviewNotes: List<String> = emptyList()
+    ): DxfDrawable = DxfDrawable { ex ->
+        require(runMm > 0.0 && riseMm > 0.0 && steps > 0 && stairWidthMm > 0.0 && waistThicknessMm > 0.0) {
+            "cantilever stair sheet needs a run, a riser, the step count, the stair width and a step thickness"
+        }
+        val totalRise = riseMm * steps
+        val stepRun = runMm / steps
+        val th = (maxOf(runMm, stairWidthMm) / 55.0).coerceIn(30.0, 90.0)
+        // The bar's run into the wall: the engine's one number, never a second computation on the sheet.
+        val wallBarMm = anchorage.mainDevelopmentMm.takeIf { it > 0.0 } ?: 0.0
+        // Bars along the flight, at the spacing the design used, over the same run the schedule counts them on.
+        val barsAlongFlight = if (barSpacingMm > 0.0)
+            (kotlin.math.floor((runMm - 2.0 * coverMm) / barSpacingMm).toInt() + 1).coerceAtLeast(1) else 0
+        val distBars = if (distBarSpacingMm > 0.0)
+            (kotlin.math.floor((runMm - 2.0 * coverMm) / distBarSpacingMm).toInt() + 1).coerceAtLeast(1) else 0
+
+        // ── ELEVATION along the flight ───────────────────────────────────────────────────────────────────
+        val e0 = 0.0
+        ex.addViewTitle(e0, totalRise + waistThicknessMm + th * 3.0, "ELEVATION ALONG THE FLIGHT", th, "TEXT")
+        // The wall or spine the steps come out of, behind the first step.
+        if (wallThicknessMm > 0.0) {
+            ex.rect(e0 - wallThicknessMm, -waistThicknessMm, wallThicknessMm, totalRise + 2.0 * waistThicknessMm, "SLABS")
+            ex.addText(e0 - wallThicknessMm + th * 0.4, totalRise + waistThicknessMm + th * 0.6, "WALL / SPINE", th * 0.7, "TEXT")
+        }
+        // The step profile: one riser and one tread per step, the step slab under the tread at the step's thickness.
+        val profile = ArrayList<Pair<Double, Double>>(steps * 2 + 2)
+        profile += e0 to 0.0
+        for (i in 0 until steps) {
+            val x = e0 + i * stepRun
+            profile += x to (i * riseMm)
+            profile += x to ((i + 1) * riseMm)
+            profile += (x + stepRun) to ((i + 1) * riseMm)
+        }
+        ex.addPolyline(profile, "SLABS", closed = false)
+        // The step slab: each step carries a slab of the step thickness under its tread, and the soffit follows the
+        // steps - horizontal under every tread, a vertical face at every riser. A straight inclined soffit would be the
+        // flight's waist slab, and a flight is the member this design does not have.
+        val soffit = ArrayList<Pair<Double, Double>>(steps * 2 + 1)
+        for (i in 0 until steps) {
+            val x0 = e0 + i * stepRun
+            soffit += x0 to ((i + 1) * riseMm - waistThicknessMm)
+            soffit += (x0 + stepRun) to ((i + 1) * riseMm - waistThicknessMm)
+        }
+        ex.addPolyline(soffit, "SLABS", closed = false)
+        ex.addPolyline(listOf(e0 to (riseMm - waistThicknessMm), e0 to 0.0), "SLABS", closed = false)
+        // Main bars: they run across the width, so this view cuts them - one dot per bar, at the top face of each step.
+        if (barsAlongFlight > 0 && barDiaMm > 0.0) {
+            for (i in 0 until barsAlongFlight) {
+                val x = e0 + coverMm + i * barSpacingMm
+                if (x > e0 + runMm - coverMm) break
+                val step = (x / stepRun).toInt().coerceIn(0, steps - 1)
+                val topY = (step + 1) * riseMm - coverMm - barDiaMm / 2.0
+                ex.rebar(x, topY, barDiaMm, "0_REBAR_TOP")
+            }
+        }
+        // Distribution bars: along the flight, on top of the main bars.
+        if (distBars > 0 && distBarDiaMm > 0.0) {
+            var i = 0
+            while (i < distBars) {
+                val x = e0 + coverMm + i * distBarSpacingMm
+                if (x > e0 + runMm - coverMm) break
+                val step = (x / stepRun).toInt().coerceIn(0, steps - 1)
+                val y = (step + 1) * riseMm - coverMm - barDiaMm - distBarDiaMm / 2.0
+                ex.rebar(x, y, distBarDiaMm, "0_REBAR_DISTRIBUTION")
+                i++
+            }
+        }
+        ex.addDimensionH(e0, e0 + runMm, -waistThicknessMm - th * 4.0, fmt(runMm), offset = th * 2.0)
+        ex.addDimensionV(0.0, totalRise, e0 - wallThicknessMm - th * 3.0, fmt(totalRise), offset = th * 2.0)
+        ex.addText(e0, -waistThicknessMm - th * 6.5, "RUN ALONG THE WALL " + fmt(runMm) + " MM, " + steps + " STEPS, TOTAL RISE " + fmt(totalRise) + " MM", th * 0.8, "TEXT")
+
+        // ── SECTION A-A through one step ─────────────────────────────────────────────────────────────────
+        val sx = e0 + runMm + wallThicknessMm + th * 14.0
+        val sy = totalRise * 0.35
+        ex.addViewTitle(sx - wallThicknessMm, sy + waistThicknessMm + th * 3.4, "SECTION A-A THROUGH A STEP", th, "TEXT")
+        if (wallThicknessMm > 0.0) {
+            ex.rect(sx - wallThicknessMm, sy - th * 2.0, wallThicknessMm, waistThicknessMm + th * 4.0, "SLABS")
+        }
+        ex.rect(sx, sy, stairWidthMm, waistThicknessMm, "SLABS")
+        // The main bar at the top face: from inside the wall (its anchorage) out to the nose, straight, as it is cut.
+        if (barDiaMm > 0.0 && wallBarMm > 0.0) {
+            val yBar = sy + waistThicknessMm - coverMm - barDiaMm / 2.0
+            ex.addLine2D(sx - wallBarMm, yBar, sx + stairWidthMm - coverMm, yBar, "0_REBAR_TOP")
+            ex.addDimensionH(sx - wallBarMm, sx, sy + waistThicknessMm + th * 1.6, fmt(wallBarMm), offset = th * 1.2)
+            ex.addText(sx - wallBarMm, sy + waistThicknessMm + th * 2.4, "ANCHORAGE INTO THE WALL " + fmt(wallBarMm) + " MM", th * 0.7, "TEXT")
+        } else if (barDiaMm > 0.0) {
+            // No recorded length: the bar is drawn out of the wall face only, and the notes say why.
+            val yBar = sy + waistThicknessMm - coverMm - barDiaMm / 2.0
+            ex.addLine2D(sx, yBar, sx + stairWidthMm - coverMm, yBar, "0_REBAR_TOP")
+        }
+        // Distribution bars in this section run along the flight, so they are cut: one dot above the main bar.
+        if (distBarDiaMm > 0.0) {
+            val yD = sy + waistThicknessMm - coverMm - barDiaMm - distBarDiaMm / 2.0
+            ex.addRebarDot(sx + stairWidthMm * 0.5, yD, distBarDiaMm, "0_REBAR_DISTRIBUTION")
+        }
+        ex.addDimensionH(sx, sx + stairWidthMm, sy - th * 2.6, fmt(stairWidthMm), offset = th * 1.6)
+        ex.addDimensionV(sy, sy + waistThicknessMm, sx + stairWidthMm + th * 2.2, fmt(waistThicknessMm), offset = th * 1.4)
+        ex.addText(sx, sy - th * 5.0, "CANTILEVER SPAN " + fmt(stairWidthMm) + " MM (THE STAIR WIDTH); STEP " + fmt(waistThicknessMm) + " MM THICK, COVER " + fmt(coverMm) + " MM", th * 0.8, "TEXT")
+
+        // ── PLAN of the steps ────────────────────────────────────────────────────────────────────────────
+        val py0 = -waistThicknessMm - th * 12.0 - stairWidthMm
+        ex.addViewTitle(e0, py0 + stairWidthMm + th * 2.2, "PLAN OF THE STEPS", th, "TEXT")
+        if (wallThicknessMm > 0.0) ex.rect(e0 - wallThicknessMm, py0, wallThicknessMm, stairWidthMm, "SLABS")
+        ex.rect(e0, py0, runMm, stairWidthMm, "SLABS")
+        var i = 1
+        while (i < steps) {
+            val x = e0 + i * stepRun
+            ex.addLine2D(x, py0, x, py0 + stairWidthMm, "SLABS")
+            i++
+        }
+        // Main bars across the width at their spacing along the flight.
+        if (barSpacingMm > 0.0 && barDiaMm > 0.0) {
+            var b = 0
+            while (b < barsAlongFlight) {
+                val x = e0 + coverMm + b * barSpacingMm
+                if (x > e0 + runMm - coverMm) break
+                ex.addLine2D(x, py0 + coverMm, x, py0 + stairWidthMm - coverMm, "0_REBAR_TOP")
+                b++
+            }
+        }
+        // Distribution bars along the flight, on top of them.
+        if (distBarSpacingMm > 0.0 && distBarDiaMm > 0.0) {
+            var b = 0
+            while (b < distBars) {
+                val y = py0 + coverMm + b * distBarSpacingMm
+                if (y > py0 + stairWidthMm - coverMm) break
+                ex.addLine2D(e0 + coverMm, y, e0 + runMm - coverMm, y, "0_REBAR_DISTRIBUTION")
+                b++
+            }
+        }
+        ex.addDimensionV(py0, py0 + stairWidthMm, e0 - wallThicknessMm - th * 3.0, fmt(stairWidthMm), offset = th * 2.0)
+
+        // ── Bar shapes and schedule ──────────────────────────────────────────────────────────────────────
+        val shapes = ArrayList<BarShape>()
+        if (barDiaMm > 0.0) {
+            // Shape 1: the main bar, straight, from inside the wall to the nose - the length the schedule cuts.
+            val p1 = if (wallBarMm > 0.0)
+                listOf(-wallBarMm to 0.0, stairWidthMm - coverMm to 0.0)
+            else listOf(0.0 to 0.0, stairWidthMm - coverMm to 0.0)
+            shapes += BarShape(
+                "1", p1, barDiaMm, barSpacingMm, barsAlongFlight,
+                cutMm = (stairWidthMm - coverMm) + wallBarMm,
+                basis = listOfNotNull(
+                    "across the stair width, at the top face of every step",
+                    if (wallBarMm > 0.0) anchorage.sheetLine else StairAnchorage.NOT_RECORDED_NOTE
+                )
+            )
+        }
+        if (distBarDiaMm > 0.0 && distBarSpacingMm > 0.0) {
+            val p2 = listOf(0.0 to 0.0, runMm - 2.0 * coverMm to 0.0)
+            shapes += BarShape("2", p2, distBarDiaMm, distBarSpacingMm, distBars, cutMm = runMm - 2.0 * coverMm,
+                basis = listOf("along the flight, on top of the main bars"))
+        }
+        val panelW = maxOf(1800.0, stairWidthMm * 0.6)
+        val panelLeft = sx + stairWidthMm + th * 12.0
+        barShapesPanel(ex, panelLeft, totalRise * 0.6, panelW, totalRise * 0.6, shapes, "BAR SHAPES")
+        val sheetW = panelLeft + panelW
+
+        // ── Notes ────────────────────────────────────────────────────────────────────────────────────────
+        if (anchorage.isRecorded) {
+            ex.addText(e0, totalRise + waistThicknessMm + th * 1.4, anchorage.sheetLine, th * 0.9, "TEXT")
+        }
+        ex.notes(title, sheetW, totalRise + waistThicknessMm, "$steps steps / cantilever", "",
+            listOfNotNull(
+                if (anchorage.isRecorded) null else StairAnchorage.NOT_RECORDED_NOTE,
+                "Each step is a cantilever slab of span " + fmt(stairWidthMm) + " mm from the wall or spine, designed as a 1 m strip along the flight (M = wu W^2/2, V = wu W)",
+                "Main bars run across the stair width at the top face of every step; distribution bars run along the flight on top of them",
+                "Not part of this sheet: the torsion of the step group, the wall or spine itself, and any edge beam"
+            ) + reviewNotes, topGap = 350.0)
+    }
+
+    /**
      * Tank section through the plan width: base slab, both walls (set on the wall centrelines 0 and [widthMm], as the engine measures
      * the span) and the bars the calc selected, with a bar schedule per 1 m run. Wall main bars sit on the water (inner) face and
      * run down into the base; base bars lie along the bottom. Bars are drawn straight: anchorage, laps and bends are not in the calc,
