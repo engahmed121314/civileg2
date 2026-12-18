@@ -93,6 +93,9 @@ class ECPShearWall : ShearWallDesign {
         if (input.wallType == WallType.COUPLED) {
             codeNotes.add("Coupling beam: the wall is designed on this page; the beam between the walls is not sized here, but its 6-8-3-7 band, the Eq 6-66 stress and the entered demand against that capacity are checked.")
         }
+        // Which number the 6-8-3-5 (c) test is made against: the engine has one axial load and no load
+        // combinations, so a reader has to know the threshold was applied to what the page collected.
+        codeNotes.add("The axial load entered is the value the 6-8-3-5 (c) test is made against: check the wall with its maximum axial compression under the earthquake combination.")
         codeNotes.add("γc = $GAMMA_C, γs = $GAMMA_S")
 
         // ── Effective section properties ───────────────────────────
