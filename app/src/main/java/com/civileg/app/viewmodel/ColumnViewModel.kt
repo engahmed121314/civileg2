@@ -65,6 +65,14 @@ data class ColumnUiState(
     val ecpExposureClass: String = "",
     val ecpDurabilityRow: String = "",
     /**
+     * Where the column sits in the plan: INTERIOR, EDGE or CORNER. This is the only input on the page that sets the
+     * maximum longitudinal steel ECP 203-2025 6-4-7 (أ) allows - 4 per cent of Ag at an interior column, 5 at an edge
+     * and 6 at a corner - and blank means the page has not been told. Blank is not a fourth position: the interior
+     * limit then applies, which is the strictest of the three, and the result carries a note saying no position was
+     * entered, so a limit is never shown whose position the engineer did not choose.
+     */
+    val columnPosition: String = "",
+    /**
      * Inclination of the member from vertical, in degrees. "0" is a vertical column. For an inclined member the axial load
      * on this page is the VERTICAL load and the height is the VERTICAL clear height: the engine resolves both onto the axis
      * and prints what the inclination did.
@@ -117,7 +125,7 @@ data class ColumnUiState(
         width, depth, height, fcu, fy, deadLoad, liveLoad, mxD, mxL, myD, myL,
         isSeismic, bracing, endCondition, heOutOfPlane, ecpExposureClass, ecpDurabilityRow,
         inclinationDeg, leanAgainstH, horizontalKn, isCircular, connectedSlab, hasCap,
-        designCode, loadCombination
+        designCode, loadCombination, columnPosition
     )
     val solvedHeightM: Double? get() = snapshot?.heightM
     /**
@@ -138,6 +146,8 @@ data class ColumnCalcSnapshot(
     val isSeismic: Boolean, val isCircular: Boolean,
     /** ECP slenderness inputs the result was computed with; blank means the slenderness row was not assessed. */
     val bracing: String = "", val endCondition: String = "",
+    /** The column position the steel ceiling was taken from; blank means the interior column's limit was applied. */
+    val columnPosition: String = "",
     /** Inclination from vertical the result was computed with, degrees, and the lean direction. */
     val inclinationDeg: Double, val leanAgainstH: Boolean,
     /** Horizontal force at the top the result was computed with, kN. */
@@ -255,6 +265,16 @@ class ColumnViewModel @Inject constructor(
 
     fun updateBracing(bracing: String) {
         _uiState.update { it.copy(bracing = bracing) }
+        calculate()
+    }
+
+    /**
+     * Where the column sits in the plan, as the page's own three keys. Blank is the engineer clearing it, and it goes to
+     * the engine as null rather than as the interior column: the engine then applies the interior limit AND says on the
+     * notes that no position was entered.
+     */
+    fun updateColumnPosition(position: String) {
+        _uiState.update { it.copy(columnPosition = position) }
         calculate()
     }
 
@@ -378,6 +398,7 @@ class ColumnViewModel @Inject constructor(
             deadLoad = deadKn, liveLoad = liveKn, mx = mxVal, my = myVal,
             isSeismic = state.isSeismic, isCircular = state.isCircular,
             bracing = state.bracing, endCondition = state.endCondition,
+            columnPosition = state.columnPosition,
             inclinationDeg = inclinationDegVal, leanAgainstH = state.leanAgainstH,
             horizontalKn = horizontalKnVal,
             connectedSlab = state.connectedSlab, hasCap = state.hasCap,
@@ -392,6 +413,18 @@ class ColumnViewModel @Inject constructor(
         // behalf without saying it.
         val slendernessBracing = com.civileg.app.domain.calculations.column.ColumnSlendernessInputs.bracingOf(state.bracing)
         val slendernessAlphas = com.civileg.app.domain.calculations.column.ColumnSlendernessInputs.alphas(state.endCondition)
+        // The column's position, as the engine's steel-limit position. The page's keys are the punching vocabulary
+        // (ColumnPosition), so the two pages that ask for a position ask in the same words, and EcpColumnRules is the one
+        // place that maps them to the 6-4-7 table. A blank choice is passed as null, never as the interior column.
+        val steelPosition = when (state.columnPosition) {
+            "INTERIOR" -> com.civileg.app.domain.calculations.ecp.EcpColumnRules.steelPosition(
+                com.civileg.app.domain.calculations.ColumnPosition.INTERIOR)
+            "EDGE" -> com.civileg.app.domain.calculations.ecp.EcpColumnRules.steelPosition(
+                com.civileg.app.domain.calculations.ColumnPosition.EDGE)
+            "CORNER" -> com.civileg.app.domain.calculations.ecp.EcpColumnRules.steelPosition(
+                com.civileg.app.domain.calculations.ColumnPosition.CORNER)
+            else -> null
+        }
         // Off the main thread. The design is a bounded computation, not a spinner: the ECP path walks at most 64 steel
         // trials of a 49-point diagram, and the ACI and SBC path runs a biaxial contour search (a 360-direction scan with
         // a 60-step bisection inside it) once per bar count it considers, which on a 300 x 300 is thousands of section
@@ -430,7 +463,7 @@ class ColumnViewModel @Inject constructor(
                     bracing = slendernessBracing, alpha1 = slendernessAlphas?.first, alpha2 = slendernessAlphas?.second,
                     heOutOfPlaneMm = state.heOutOfPlane.trim().toDoubleOrNull()?.takeIf { it > 0.0 },
                     inclinationDeg = inclinationDegVal, leanAgainstH = state.leanAgainstH, horizontalKn = horizontalKnVal,
-                    ecpCover = ecpCoverInputs
+                    ecpCover = ecpCoverInputs, columnPosition = steelPosition
                 )
                 val fitIn = com.civileg.app.domain.calculations.column.ColumnBarFit.Input(
                     code = if (engineCode == DesignCode.ECP) com.civileg.app.domain.calculations.column.ColumnBarFit.Code.ECP
@@ -496,7 +529,7 @@ class ColumnViewModel @Inject constructor(
                     bracing = slendernessBracing, alpha1 = slendernessAlphas?.first, alpha2 = slendernessAlphas?.second,
                     heOutOfPlaneMm = state.heOutOfPlane.trim().toDoubleOrNull()?.takeIf { it > 0.0 },
                     inclinationDeg = inclinationDegVal, leanAgainstH = state.leanAgainstH, horizontalKn = horizontalKnVal,
-                    ecpCover = ecpCoverInputs
+                    ecpCover = ecpCoverInputs, columnPosition = steelPosition
                 )
                 
                 // Validate consistency & Dead Load (Axial logic)

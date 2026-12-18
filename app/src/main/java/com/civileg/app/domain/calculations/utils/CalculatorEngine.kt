@@ -1559,7 +1559,15 @@ class CalculatorEngine @Inject constructor(
          * every other code and every older caller reads. The ECP page supplies it, so the flat 40 mm stops being the
          * answer there and the card can print the table and the row it read.
          */
-        ecpCover: com.civileg.app.domain.calculations.exposure.EcpColumnInputs? = null
+        ecpCover: com.civileg.app.domain.calculations.exposure.EcpColumnInputs? = null,
+        /**
+         * Where the column sits in the plan, which sets the maximum longitudinal steel of ECP 203-2025 6-4-7 (أ): 4 per
+         * cent of Ag at an interior column, 5 at an edge and 6 at a corner. Null means the page has not asked. The
+         * interior limit then applies - the strictest of the three - and a note on the result says no position was
+         * entered, so the engineer is never shown a limit whose position he did not choose. ACI 318 and SBC 304 carry
+         * no such table, and this parameter changes nothing for them.
+         */
+        columnPosition: com.civileg.app.domain.calculations.ecp.EcpColumnRules.Position? = null
     ): ColumnResult {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -1747,6 +1755,11 @@ class CalculatorEngine @Inject constructor(
         // Entered bars: their area is the steel used by every check below, including the second-order magnifier.
         val manualArea: Double? = manualBars?.let { it * PI * preferredDiameter.toDouble() * preferredDiameter.toDouble() / 4.0 }
 
+        // The position the steel ceiling is taken from. ECP 203-2025 6-4-7 (أ) is a table by position - 4% of Ag at an
+        // interior column, 5% at an edge, 6% at a corner - so a column designed at one position and held to another's
+        // limit is held to a number that is not its own. With no position entered the interior column's limit stands,
+        // which is the strictest of the three, and the notes say that is what happened.
+        val ecpSteelPosition = columnPosition ?: com.civileg.app.domain.calculations.ecp.EcpColumnRules.Position.MIDDLE
         // First pass with the un-magnified moments.
         var designMx = mx
         var designMy = my
@@ -1757,7 +1770,8 @@ class CalculatorEngine @Inject constructor(
                 engine.calculateReinforcement(
                     fcu = fcu, fy = fy, width = width, depth = depth,
                     axialLoad = puDesign, momentX = mxKnM, momentY = myKnM,
-                    loadCombination = LoadCombination.DEAD_LIVE, circular = isCircular
+                    loadCombination = LoadCombination.DEAD_LIVE, circular = isCircular,
+                    position = ecpSteelPosition
                 )
             else engine.calculateReinforcement(
                 fcu = fcu, fy = fy, width = width, depth = depth,
@@ -1980,7 +1994,15 @@ class CalculatorEngine @Inject constructor(
         // for every other column. The seismic switch on this page is what selects the special moment frame branch
         // (it already selects 18.7.4.3 for the lap), and only for SBC: the 0.06 Ag text was read in SBC 304-CR-18 alone.
         val specialMomentFrameColumn = isSeismic && domainCode == DesignCode.SBC
-        val maxReinforcementRatio = if (specialMomentFrameColumn) 0.06 else engine.getMaxReinforcementRatio()
+        // The ceiling the page reports and the bar fit is checked against. For ECP it is the position's limit, not the
+        // interior 4% for every column: a corner column at 5.5% of Ag is a legal section that the interior limit
+        // reported as one to enlarge. The engine's own getMaxReinforcementRatio() answers the interior column's 4% and
+        // is what every other code still uses.
+        val maxReinforcementRatio = when {
+            specialMomentFrameColumn -> 0.06
+            domainCode == DesignCode.ECP -> EcpColumnRules.maxSteelRatio(ecpSteelPosition)
+            else -> engine.getMaxReinforcementRatio()
+        }
         val maxReinforcement = maxReinforcementRatio * grossArea
         val ratioSafe = res.astProvided >= minReinforcement - 1e-6 &&
             res.astProvided <= maxReinforcement + 1e-6
@@ -2256,6 +2278,19 @@ class CalculatorEngine @Inject constructor(
             momentBasisNote = momentBasisNote,
             astRequiredMm2 = res.astRequired,
             codeNotes = res.codeNotes + listOfNotNull(
+                // The limit that was applied, named with the position it came from. A limit is never applied without
+                // being printed: at an interior column the engineer may accept 4%, but he has to be told that is the
+                // number his section was held to and that the page did not ask him for a position.
+                if (domainCode == DesignCode.ECP)
+                    "ECP 203 6-4-7 (أ): maximum longitudinal steel taken at " +
+                        EcpColumnRules.positionLabel(ecpSteelPosition) + ": " +
+                        "%.1f".format(EcpColumnRules.maxSteelRatio(ecpSteelPosition) * 100.0) + "% of Ag = " +
+                        "%.0f".format(maxReinforcement) + " mm2" +
+                        (if (columnPosition == null)
+                            ". No column position was entered on this page, so the interior column's limit applies; " +
+                                "choose the position to use the edge or corner limit."
+                        else "")
+                else null,
                 if (domainCode == DesignCode.ECP) "ECP 203-2025 4-2-1-3 (ج) with Eq 4-11 / 6-4-3, each axis against its own minimum: about the depth, e = ${
                     "%.1f".format(ecpEccentricityXMm)} mm against e_min = ${"%.1f".format(ecpMinEccentricityX)} mm; about the width, e = ${
                     "%.1f".format(ecpEccentricityYMm)} mm against e_min = ${"%.1f".format(ecpMinEccentricityY)} mm. " +

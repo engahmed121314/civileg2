@@ -439,6 +439,43 @@ fun ColumnScreen(
             }
 
             item {
+                // Where the column sits. This is the one input on the page that sets the maximum longitudinal steel of
+                // ECP 203-2025 6-4-7 (أ): 4 per cent of Ag at an interior column, 5 at an edge and 6 at a corner. No
+                // position is preselected, because the limit is the number this choice changes and a limit taken from a
+                // position nobody entered is the one number on the page the engineer cannot see. Left blank the interior
+                // limit applies, which is the strictest of the three, and the notes on the result say that is what
+                // happened. ACI 318 and SBC 304 carry no such table, so the card is not shown for them.
+                if (uiState.designCode == DesignCode.ECP) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.4f)),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            AppText(stringResource(R.string.column_position_title), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                            AppText(stringResource(R.string.column_position_sub), style = MaterialTheme.typography.labelSmall)
+                            Spacer(Modifier.height(8.dp))
+                            ChipRow {
+                                listOf(
+                                    "INTERIOR" to R.string.column_position_interior,
+                                    "EDGE" to R.string.column_position_edge,
+                                    "CORNER" to R.string.column_position_corner
+                                ).forEach { (key, labelRes) ->
+                                    FilterChip(
+                                        selected = uiState.columnPosition == key,
+                                        onClick = { viewModel.updateColumnPosition(if (uiState.columnPosition == key) "" else key) },
+                                        label = { AppText(stringResource(labelRes), fontSize = AppFontSize.Caption) }
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.height(6.dp))
+                            AppText(stringResource(R.string.column_position_hint), style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
+            }
+
+            item {
                 FormErrorSummary(form)
                 AppButton(
                     label = stringResource(R.string.column_design_now),
