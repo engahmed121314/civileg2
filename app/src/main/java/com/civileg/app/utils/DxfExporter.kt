@@ -386,7 +386,12 @@ class DxfExporter {
             (spanMax + t * 0.3) to 0.0,
             (spanMin - t * 0.3 - textRun) to 0.0
         )
-        val placement = placements.firstOrNull { clears(it.first, it.second) } ?: (midAnchor to 0.0)
+        // If none of the drafting positions clears, push the string off the line in further steps rather than falling
+        // back to a position that was just found to collide. A fallback nobody checks is how a push becomes a duplicate.
+        val extraPushes = (1..6).map { k -> midAnchor to t * 0.6 * k } +
+            (1..6).map { k -> (spanMin + (spanMax - spanMin) * 0.5) to t * 0.6 * k }
+        val placement = (placements + extraPushes).firstOrNull { clears(it.first, it.second) }
+            ?: (midAnchor to 0.0)
         val anchor = placement.first
         val push = placement.second
         if (d.vertical) {
@@ -411,6 +416,15 @@ class DxfExporter {
             blockText(textX, textY, d.text, t, 0.0)
         }
 
+        // The string this dimension just placed is an obstacle for every dimension written after it. Without this the
+        // queue only avoided the dimension LINES it had drawn, so two strings could be pushed to the same point: on the
+        // footing sheet with review notes, '300' and '850' both landed at (1277.5, 1662.5) with identical boxes, which
+        // is one string placed on another rather than a near miss.
+        run {
+            val box = if (d.vertical) doubleArrayOf(textX, textY, textX + t, textY + textRun)
+                      else doubleArrayOf(textX, textY, textX + textRun, textY + t)
+            placedTextBoxes.add(box)
+        }
         dimBlocks.add(DimBlock(blockName, recordHandle, blockHandle, endHandle, body.toString()))
 
         val dimX = if (d.vertical) d.base else mid
