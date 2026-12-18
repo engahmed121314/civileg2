@@ -73,6 +73,11 @@ advanced_design  01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-
 # exists cannot be excused by this line. When the control lands, the line grows.
 # It also does not owe 08-drawing.png: its drawing is a Compose canvas, not the sheet it exports.
 plan2d           01-page.png 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
+# soil_structure writes 03-drawing.dxf and no 02-report.pdf: the row's scope is the DXF, its case presses only the DXF
+# control and there is no PDF control in it to fail, so a line asking for a report would be asking the case for a file
+# it has no way to make. This is the same short-line decision as plan2d above, said in the commit that adds the line,
+# and the line grows 02-report.pdf the day the page gains a PDF control.
+soil_structure   01-page.png 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 # plan2d_section is the facade section cut through the plan. It owes neither 02-report.pdf nor 03-drawing.dxf: it has no
 # report control and no export of its own, and its case proves the report absence (02-report-absent.txt) before the
 # runner will excuse it. It does owe 02-card.txt and 02-card.png: the card a tap opens is the page's whole point, and a
