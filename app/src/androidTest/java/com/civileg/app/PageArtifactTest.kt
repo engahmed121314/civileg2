@@ -2017,7 +2017,15 @@ class PageArtifactTest {
          * correspondence rather than restating the dump: a page that prints the schedule's total under the estimate's
          * sentence fails here, and a page that prints both rows fails the absent half.
          */
-        val branchSentences: List<BranchSentence> = emptyList()
+        val branchSentences: List<BranchSentence> = emptyList(),
+        /**
+         * A sentence the page owes, named by its string resource.
+         *
+         * Resolved from the activity when the case runs, not when the spec is built: the spec is built before the
+         * page is opened, and the activity's resources are what the page is drawing in. A literal here would be
+         * English on an Arabic page, which is the failure #1657 already fixed once on the footing case.
+         */
+        val requiredPageRes: List<Int> = emptyList()
     )
 
     /** One conditional sentence: what says which branch ran, and what each branch owes. See [PageSpec.branchSentences]. */
@@ -2037,7 +2045,6 @@ class PageArtifactTest {
         "beam" -> "This beam artifact case does not specify a required sentence."
         "column" -> "This column artifact case does not specify a required sentence."
         "slab" -> "This slab artifact case does not specify a required sentence."
-        "strip" -> "This strip artifact case does not specify a required sentence."
         "raft" -> "This raft artifact case does not specify a required sentence."
         "strap_footing" -> "This strap footing artifact case does not specify a required sentence."
         "pile" -> "This pile artifact case does not specify a required sentence."
@@ -2045,12 +2052,10 @@ class PageArtifactTest {
         "tank" -> "This tank artifact case does not specify a required sentence."
         "steel" -> "This steel artifact case does not specify a required sentence."
         "hordi_slab" -> "This hordi slab artifact case does not specify a required sentence."
-        "flat_slab" -> "This flat slab artifact case does not specify a required sentence."
         "waffle_slab" -> "This waffle slab artifact case does not specify a required sentence."
         "post_tensioned" -> "This post tensioned artifact case does not specify a required sentence."
         "frame" -> "This frame artifact case does not specify a required sentence."
         "wind_load" -> "This wind load artifact case does not specify a required sentence."
-        "concrete_mix" -> "This concrete mix artifact case does not specify a required sentence."
         "plan2d" -> "This plan2d artifact case does not specify a required sentence."
         "plan2d_section" -> "This plan2d section artifact case does not specify a required sentence."
         else -> null
@@ -2155,7 +2160,17 @@ class PageArtifactTest {
                 "Allowable soil (kPa)" to "250", "fcu (MPa)" to "30", "fy (MPa)" to "400",
                 "Cover (optional)" to "50"
             ),
-            changeLabel = "Thickness (mm)", changeFrom = "700", changeTo = "800"
+            changeLabel = "Thickness (mm)", changeFrom = "700", changeTo = "800",
+            // This fixture enters no soil modulus and no subgrade modulus, so the ECP 203 6-7-3-2 rigidity check
+            // cannot be completed and the page says which two values are missing. That sentence is the one that
+            // matters here: without it the page prints a SAFE verdict and a set of numbers from a method whose
+            // applicability was never established. Verified against the artifact at 5ef01d82b, where the page
+            // prints the Arabic prompt and the report prints the rigidity conclusion below.
+            requiredPageRes = listOf(com.civileg.app.R.string.strip_rigidity_enter_esoil_k),
+            requiredReportStrings = listOf(
+                "the met condition is not enough yet; enter the missing soil value to complete the check " +
+                    "(the rigid method applies when EITHER 6-7-3-2 condition is met)."
+            )
         )
         "raft" -> PageSpec(
             open = "raft_title", design = "calculate",
@@ -2176,7 +2191,14 @@ class PageArtifactTest {
         "flat_slab" -> PageSpec(
             open = "home_flat_slab", design = "fs_design_button",
             labels = listOf("Slab Thk (mm)" to "250"),
-            changeLabel = "Slab Thk (mm)", changeFrom = "250", changeTo = "200"
+            changeLabel = "Slab Thk (mm)", changeFrom = "250", changeTo = "200",
+            // The utilization card names the check the ratio belongs to. Without that name 82.8% is a number with
+            // no subject, and the reader cannot tell whether the governing check was punching, deflection or a
+            // reinforcement ratio. The fixture's governing check is punching shear at 5ef01d82b on both surfaces;
+            // if the design changes so another check governs, this declaration changes with it, because it is the
+            // sentence this design owes rather than a fixed string.
+            requiredStrings = listOf("Governing: punching shear"),
+            requiredReportStrings = listOf("Governing: punching shear")
         )
         // Label-driven, second group: pages whose fields are labelled OutlinedTextFields behind a shared
         // component (DesignInputField, StrapInputField, NumberField) rather than a tagged form. The label
@@ -2319,17 +2341,29 @@ class PageArtifactTest {
         )
         // Left for the first run's dump: the steel page is seventeen fields with labels split between
         // stringResource and a literal parameter. A read against a real 01-page dump beats a guess.
-        "steel" -> PageSpec(open = "home_steel", design = "steel_design_warehouse")
-        "steel" -> PageSpec(open = "home_steel", design = "steel_design_warehouse",
-            calloutsNoneWhy = "a steel section check has no bars: its report carries capacities, not reinforcement")
+        // The third of the three: same duplicate, same effect, the callout reason never written.
+        "steel" -> PageSpec(
+            open = "home_steel", design = "steel_design_warehouse",
+            calloutsNoneWhy = "a steel section check has no bars: its report carries capacities, not reinforcement"
+        )
         // The two rows that closed on the ViewModel's own flag: their reports assert no verdict, and the question that
         // remained was whether the rendered screen still paints a green one somewhere else. The capture is the check.
-        "wind_load" -> PageSpec(open = "home_wind_load", design = "wind_calc_button")
-        "wind_load" -> PageSpec(open = "home_wind_load", design = "wind_calc_button",
-            calloutsNoneWhy = "the wind load page reports pressures and coefficients and designs no reinforcement")
-        "concrete_mix" -> PageSpec(open = "home_concrete_mix", design = "mix_calc_button")
-        "concrete_mix" -> PageSpec(open = "home_concrete_mix", design = "mix_calc_button",
-            calloutsNoneWhy = "a concrete mix design carries no reinforcement, so its report has no bar to call out")
+        // The same duplicate this commit removes from concrete_mix: the first branch won, so the callout reason was
+        // never written for this page either.
+        "wind_load" -> PageSpec(
+            open = "home_wind_load", design = "wind_calc_button",
+            calloutsNoneWhy = "the wind load page reports pressures and coefficients and designs no reinforcement"
+        )
+        // One entry, not two: this page was listed twice and the first branch won, so the callout reason below was
+        // never written and the page was judged as a sheet that prints no callout and does not say why.
+        "concrete_mix" -> PageSpec(
+            open = "home_concrete_mix", design = "mix_calc_button",
+            calloutsNoneWhy = "a concrete mix design carries no reinforcement, so its report has no bar to call out",
+            // The notice under the result card is what separates a preliminary ACI 211.1 estimate from a mix design
+            // someone pours: it names the code basis, the material properties and the trial batch still owed. It is
+            // printed whenever the page has a result, with no condition in front of it, so this needs no branch.
+            requiredPageRes = listOf(com.civileg.app.R.string.mix_preliminary_notice)
+        )
         else -> throw AssertionError(
             "no artifact case is wired for page '" + id + "': add it to specFor() in PageArtifactTest " +
                 "and to the matrix in .github/workflows/page-artifacts.yml"
@@ -2416,6 +2450,9 @@ class PageArtifactTest {
         k.dump("01-page")
         k.shot("01-page")
         requireStrings(k, id, s.requiredStrings, s.requiredReportStrings)
+        if (s.requiredPageRes.isNotEmpty()) {
+            requireStrings(k, id, onPage = s.requiredPageRes.map { rule.activity.getString(it) })
+        }
         // The conditional sentences, decided from the design dump and declared for the branch this run took.
         for (b in s.branchSentences) {
             val marker = rule.activity.getString(b.marker)
