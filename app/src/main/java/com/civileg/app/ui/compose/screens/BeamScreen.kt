@@ -139,6 +139,11 @@ fun BeamScreen(
     // The exposure class of the tension surface. No chip starts selected: it is an input the engineer enters, and a
     // default here would be the fabricated-default defect this row exists to remove.
     var exposureClass by remember { mutableStateOf<com.civileg.app.domain.calculations.exposure.EcpExposureClass?>(null) }
+    // The durability row the cover read needs (ECP Tables 2-21 to 2-23). Nothing is preselected: a row nobody chose is a
+    // cover nobody's table gave, and the design refuses and says so instead of designing on a plausible 40 mm.
+    var durabilityRow by remember {
+        mutableStateOf<com.civileg.app.domain.calculations.exposure.EcpDurabilityRow?>(null)
+    }
     // The link steel type of ECP 4-2-2-1-6 item a. Nothing is declared until a chip is tapped: a control that opens
     // on "plain steel" is a declaration the engineer never made, and it would move the design toward more steel
     // silently. Null is the page's "not entered", which the engine reads as NOT_ENTERED.
@@ -311,6 +316,36 @@ fun BeamScreen(
                     }
                 }
                 }
+                if (selectedCode == DesignCode.ECP) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    AppText(stringResource(R.string.beam_durability_row), fontWeight = FontWeight.Bold)
+                    Spacer(modifier = Modifier.height(6.dp))
+                    // One chip per printed row, grouped by its table, labelled with the condition the print states.
+                    com.civileg.app.domain.calculations.exposure.EcpDurabilityTable.entries.forEach { table ->
+                        AppText(
+                            if (com.civileg.app.utils.LocaleHelper.isArabic()) table.titleAr else table.titleEn,
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                        com.civileg.app.domain.calculations.exposure.EcpDurabilityRow.entries
+                            .filter { it.table == table }
+                            .forEach { row ->
+                                FilterChip(
+                                    selected = durabilityRow == row,
+                                    onClick = {
+                                        durabilityRow = if (durabilityRow == row) null else row
+                                        calculatedDiagramInputs = null
+                                        viewModel.clearResult()
+                                    },
+                                    label = {
+                                        AppText(
+                                            if (com.civileg.app.utils.LocaleHelper.isArabic()) row.labelAr else row.labelEn
+                                        )
+                                    }
+                                )
+                            }
+                        Spacer(modifier = Modifier.height(4.dp))
+                    }
+                }
                 Spacer(modifier = Modifier.height(10.dp))
                 AppText(stringResource(R.string.beam_link_steel_type), fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(6.dp))
@@ -396,6 +431,7 @@ fun BeamScreen(
                             selectedCode,
                             selectedSupport,
                             exposureClass,
+                            durabilityRow,
                             linkSteelType
                                 ?: com.civileg.app.domain.calculations.beam.LinkSteelType.NOT_ENTERED
                         )
@@ -408,6 +444,32 @@ fun BeamScreen(
             }
 
             result?.let { res ->
+                // A refused cover stops the design at the effective depth. The section it was given is still shown, and
+                // the sentence names the input that is missing: no bar count, no spacing, no utilization, because every
+                // one of them would have been computed on a d that does not exist.
+                res.coverRefusal?.let { refusal ->
+                    item {
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                // One line on the screen; the engine's full sentence sits behind the control and in the
+                                // PDF. The refusal still stops the design: nothing below the section is computed.
+                                AppText(
+                                    stringResource(R.string.beam_cover_refused_line),
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onErrorContainer
+                                )
+                                AppCollapsedNotes(
+                                    title = stringResource(R.string.beam_cover_refused_title),
+                                    summary = stringResource(R.string.beam_cover_refused_summary),
+                                    notes = listOf(refusal)
+                                )
+                            }
+                        }
+                    }
+                }
                 item { SectionHeader(stringResource(R.string.beam_results_economy), R.drawable.ic_calculator) }
                 item {
                     val beamNotes = ValidationNotes.of(validationReport)

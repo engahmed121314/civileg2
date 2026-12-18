@@ -4242,6 +4242,10 @@
     <string name="waffle_drawing_title" formatted="false">رسم بلاطة الوافل</string>
     <string name="waffle_drawing_subtitle" formatted="false">توزيع الأعصاب، وقطاع في الأعصاب مع طبقة الخرسانة العليا، وتفصيلة الرأس.</string>
     <string name="waffle_drawing_no_top_mesh" formatted="false">المحرك يصمم حديد أسفل الأعصاب فقط، ولا يصمم شبكة علوية، لذلك لا تُرسم.</string>
+    <string name="beam_durability_row">صف الديمومة للغطاء (جداول الكود المصري 2-21 إلى 2-23)</string>
+    <string name="beam_cover_refused_line">لم يُقرأ غطاء: مدخل يحتاجه الغطاء ناقص</string>
+    <string name="beam_cover_refused_summary">توقف التصميم: لا يُحسب شيء بعد المقطع</string>
+    <string name="beam_cover_refused_title">لم يُقرأ غطاء، فلا يُصمَّم شيء بعد المقطع</string>
     <string name="beam_link_steel_type">نوع حديد الكانات (ECP ‎4-2-2-1-6‎ بند أ: ٠٫١٥٪ عادي أملس، ٠٫١٠٪ عالي المقاومة مششر)</string>
     <string name="pt_label_span">البحر (m)</string>
     <string name="pt_label_width">العرض (mm)</string>

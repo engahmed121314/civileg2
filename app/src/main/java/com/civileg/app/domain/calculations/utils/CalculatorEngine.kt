@@ -260,6 +260,17 @@ class CalculatorEngine @Inject constructor(
          */
         val coverMm: Double? = null,
         /**
+         * Why no cover was read, when the ECP rule refused: the exposure class, fcu or the durability row was not
+         * supplied. A refused cover stops the design at the first quantity that needs the effective depth, so every
+         * number below the geometry is absent and the page prints this sentence where the cover would print. Null
+         * means the cover was read (or the code reads the engine constant).
+         */
+        val coverRefusal: String? = null,
+        /** The table the cover came from, as the print names it: Table 4-13, or Table 2-21, 2-22 or 2-23. */
+        val coverTable: String? = null,
+        /** The row of that table: the printed condition, and the cover it gave. */
+        val coverRow: String? = null,
+        /**
          * The crack-width check of the live beam page. Never null on a result this engine builds: when the check
          * could not run, [com.civileg.app.domain.entities.CrackWidthCheckResult.notComputed] carries the reason and
          * the page prints that reason instead of a width. A check that did not run is not a pass, and the verdict
@@ -2531,6 +2542,13 @@ class CalculatorEngine @Inject constructor(
         deadLoad: Double, liveLoad: Double, preferredDiameter: Int, code: DesignCode,
         supportType: SupportType = SupportType.HINGED_HINGED, customMoment: Double? = null, customShear: Double? = null,
         exposureClass: com.civileg.app.domain.calculations.exposure.EcpExposureClass? = null,
+        /**
+         * ECP cover inputs: the exposure class of the tension surface, fcu and the durability row of Tables 2-21 to
+         * 2-23 that clause 2-4-3-2-7 sends the cover to. A beam takes its cover from the same table a column does, in
+         * the general group, so this is the same input the column page carries. Null on an ECP call refuses the design
+         * rather than defaulting: 40 mm looks plausible and under-designs the chloride and sea-water rows by 20 to 40.
+         */
+        ecpCover: com.civileg.app.domain.calculations.exposure.EcpColumnInputs? = null,
         autoIncludeSelfWeight: Boolean = true,
         // The combination the beam is designed for. It defaults to gravity because every existing caller
         // designs gravity, and it is threaded to the engine instead of being assumed inside it: a seismic
@@ -2613,12 +2631,33 @@ class CalculatorEngine @Inject constructor(
         }
         val mu = maxOf(topMoment, bottomMoment)
 
-        val cover = when (code) {
-            DesignCode.ECP -> 40.0
-            DesignCode.ACI -> 40.0
-            DesignCode.SBC -> 50.0
-            else -> 40.0
+        // ── Cover: ECP Table 4-13 by exposure class, fcu and the durability row, in the general group a beam belongs
+        // to. The read is BeamCoverRule, which is the same rule a column runs; SBC and ACI keep the engine constant,
+        // which is the row their table gives for a beam not exposed to weather.
+        val coverRead = if (domainCode == DesignCode.ECP)
+            com.civileg.app.domain.calculations.exposure.BeamCoverRule.cover(
+                code = domainCode,
+                exposure = com.civileg.app.domain.calculations.exposure.Exposure(
+                    com.civileg.app.domain.calculations.exposure.SurfaceExposure.INTERIOR
+                ),
+                barDiameterMm = preferredDiameter.toDouble(),
+                ecp = ecpCover
+            )
+        else null
+        if (coverRead is com.civileg.app.domain.calculations.exposure.CoverOutcome.Refused) {
+            // Nothing below is computed, because everything below needs the effective depth and the effective depth
+            // needs the cover. The section, the span and the loads are carried and nothing else: a bar count over a d
+            // that does not exist is the silent substitution this refusal exists to stop, and a number in its place
+            // would read as a design.
+            return BeamResult(
+                width = width, depth = depth, span = span, mu = mu, vu = vu, code = domainCode,
+                supportType = supportType, appliedMoment = mu, appliedShear = vu,
+                coverRefusal = coverRead.reasonEn,
+                warnings = listOf(coverRead.reasonEn)
+            )
         }
+        val coverOutcome = coverRead as? com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover
+        val cover = coverOutcome?.mm ?: if (code == DesignCode.SBC) 50.0 else 40.0
 
         // ── Effective depth: cover + stirrup + half the main bar ──
         var stirrupDiameter = 8.0
@@ -2858,6 +2897,8 @@ class CalculatorEngine @Inject constructor(
             // The cover the beam was designed with, not the sheet's constant: the stored steelWeight is a number on
             // this design and has to be weighed at the cover this design used.
             coverMm = cover,
+            coverTable = coverOutcome?.governingTable,
+            coverRow = coverOutcome?.governingRow,
             bottomDiaMm = bottomRes.barDiameter,
             bottomCount = (bottomRes.numberOfBars - bentUpCount).coerceAtLeast(0),
             topDiaMm = topRes.barDiameter,

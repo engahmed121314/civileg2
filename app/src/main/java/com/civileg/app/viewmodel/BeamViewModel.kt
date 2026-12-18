@@ -109,6 +109,10 @@ class BeamViewModel @Inject constructor(
         // No default value on the page: null means the engineer has not entered the exposure class, and the engine
         // reports the crack-width check as not run rather than picking a class for them.
         exposureClass: com.civileg.app.domain.calculations.exposure.EcpExposureClass? = null,
+        // The durability row of ECP Tables 2-21 to 2-23 that clause 2-4-3-2-7 sends the cover to. With the class and
+        // this row both entered, the engine reads the cover from Table 4-13 and its floor; with either missing, an ECP
+        // design refuses and says which input is missing rather than designing on a plausible 40 mm.
+        durabilityRow: com.civileg.app.domain.calculations.exposure.EcpDurabilityRow? = null,
         // ECP 4-2-2-1-6 item a keys the web-steel floor to the link steel type. The page passes what the engineer
         // declared; an untouched control is NOT_ENTERED, which keeps the plain-steel floor and the sentence saying
         // the type was not entered.
@@ -139,6 +143,9 @@ class BeamViewModel @Inject constructor(
                 lastFy = fy
                 lastSupportType = supportType
 
+                val ecpCoverInputs = if (code == DesignCode.ECP && exposureClass != null && durabilityRow != null)
+                    com.civileg.app.domain.calculations.exposure.EcpColumnInputs(exposureClass, fcu, durabilityRow)
+                else null
                 val res = withContext(Dispatchers.Default) { calculatorEngine.designBeam(
                     width = width,
                     height = height,
@@ -151,6 +158,7 @@ class BeamViewModel @Inject constructor(
                     code = code,
                     supportType = supportType,
                     exposureClass = exposureClass,
+                    ecpCover = ecpCoverInputs,
                     linkSteelType = linkSteelType,
                     autoIncludeSelfWeight = true
                 ) }
@@ -390,7 +398,16 @@ class BeamViewModel @Inject constructor(
                     "Utilization" to "${(res.utilizationRatio * 100).toInt()}%",
                     "Concrete Volume" to "${String.format("%.3f", res.concreteVolume)} m³",
                     "Steel Weight (${com.civileg.app.domain.calculations.base.BeamSteelBasis.NOTE})" to "${String.format("%.1f", res.steelWeight)} kg",
-                    "Bar Bending Schedule" to beamScheduleNote(res)
+                    "Bar Bending Schedule" to beamScheduleNote(res),
+                    // The cover the design used, with the table and row it came from: a reader who sees 25 mm and no row
+                    // cannot tell whether the app chose it or the code did. On ECP it is Table 4-13 or the clause
+                    // 2-4-3-2-7 floor; on SBC and ACI the row is the one their table prints for a beam not exposed to
+                    // weather, and the engine constant is that row.
+                    "Cover" to (res.coverMm?.let { mm ->
+                        String.format("%.0f", mm) + " mm" + (res.coverTable?.let { table ->
+                            " from " + table + (res.coverRow?.let { row -> ", " + row } ?: "")
+                        } ?: "")
+                    } ?: "not read: " + (res.coverRefusal ?: "no cover was recorded on this result"))
                 )
                 res.shearCodeReview?.unresolved?.forEachIndexed { i, u -> resultsMap["Unresolved code item ${i + 1}"] = u }
                 res.bentUp?.let { bu ->

@@ -79,6 +79,48 @@ sealed class CoverOutcome {
  * function refuses unless the caller supplies EcpColumnInputs, and the ECP page keeps the cover path it had
  * before this rule until it is wired.
  */
+/**
+ * The cover of a cast-in-place beam under ECP 203-2025, SBC 304 and ACI 318.
+ *
+ * ECP: a beam reads the same Table 4-13 group as a column, «جميع العناصر عدا الحوائط والبلاطات المصمتة», so the read
+ * is EcpColumnCover with EcpCoverGroup.GENERAL and nothing is re-read: fcu above 25 N/mm2 gives 20, 25, 30 and 40 mm
+ * for exposure classes 1 to 4, at or below 25 N/mm2 gives 25, 30, 35 and 45. The table's footnote (cover not less
+ * than the largest bar diameter) and the floor of clause 2-4-3-2-7 against Tables 2-21 to 2-23 are inside that read,
+ * and the larger governs.
+ *
+ * The beam page must collect the exposure class, fcu and the durability row for this to be read. Where it has not,
+ * this refuses and names the three. That refusal is the point: the alternative is the constant this replaces, a
+ * plausible 40 mm that no row produced, and a refusal that names the missing row is what stops it creeping back.
+ *
+ * SBC and ACI: the rows are the ones a column reads (Table 20.6.1.3.1 names beams, columns, pedestals and tension
+ * ties in a single row), so the read is ColumnCoverRule's rather than a second copy of the same rows.
+ */
+object BeamCoverRule {
+
+    fun cover(
+        code: DesignCode,
+        exposure: Exposure,
+        barDiameterMm: Double,
+        ecp: EcpColumnInputs? = null
+    ): CoverOutcome = when (code) {
+        DesignCode.SBC, DesignCode.ACI -> ColumnCoverRule.cover(code, exposure, barDiameterMm)
+        DesignCode.ECP -> if (ecp == null) {
+            CoverOutcome.Refused(
+                reasonEn = "No cover is read: a beam takes its cover from Table 4-13 by the exposure class of its " +
+                    "tension surface, fcu, and the durability row of Tables 2-21 to 2-23 that clause 2-4-3-2-7 " +
+                    "sends it to. This page has not collected all three, so no row is read and no cover is " +
+                    "guessed. Enter the class, fcu and the durability row; a default is not used here.",
+                reasonAr = "لا يُقرأ غطاء: تأخذ الكمرة غطاءها من جدول 4-13 من قسم تعرض سطح الشد، ومن fcu، ومن صف " +
+                    "الديمومة في الجداول 2-21 إلى 2-23 الذي يحيلها إليه البند 2-4-3-2-7. هذه الصفحة لم تجمع " +
+                    "الثلاثة، فلا يُقرأ صف ولا يُخمَّن غطاء. أدخل القسم وfcu وصف الديمومة؛ ولا يُستخدم غطاء " +
+                    "افتراضي هنا."
+            )
+        } else {
+            ColumnCoverRule.cover(code, exposure, barDiameterMm, ecp)
+        }
+    }
+}
+
 object ColumnCoverRule {
 
     private const val TABLE_SBC_ACI = "Table 20.6.1.3.1"
