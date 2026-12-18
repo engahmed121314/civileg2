@@ -1133,9 +1133,17 @@ object ProfessionalEnglishPdfReporter {
      * printing: a half reading on a sheet that leaves the office is worse than no report, and an error message printed
      * on paper is a liability rather than a guard.
      */
-    private fun addInventoryReading(document: Document, results: Map<String, String>, sections: SectionCounter) {
+    /**
+     * The rows the inventory reading prints, or none.
+     *
+     * Split out of [addInventoryReading] so the all-or-nothing rule is testable without a PDF. The guard is the
+     * reason this block exists, and a guard that can only be reached by building a document is a guard nothing
+     * exercises. Empty when no inventory was entered, which is the normal case for most reports; a partial set of the
+     * three required figures throws, naming the ones that are missing.
+     */
+    internal fun inventoryRows(results: Map<String, String>): List<Pair<String, String>> {
         val present = InventoryKeys.required.filter { results.containsKey(it) }
-        if (present.isEmpty()) return
+        if (present.isEmpty()) return emptyList()
         if (present.size != InventoryKeys.required.size) {
             // A hard failure, not a printed notice: this sheet leaves the office, so a half reading must not exist on
             // paper at all. The caller surfaces this as an export failure on screen, which is where a caller bug
@@ -1147,14 +1155,25 @@ object ProfessionalEnglishPdfReporter {
                     "No report is written from a partial reading."
             )
         }
-        document.add(sectionTitle(sections.label("Inventory Reading")))
-        val rows = listOf(
+        return listOf(
             "Additional bars needed" to results.getValue(InventoryKeys.ADDITIONAL_BARS),
             "Additional weight to buy (t)" to results.getValue(InventoryKeys.ADDITIONAL_WEIGHT),
             "Waste (%)" to results.getValue(InventoryKeys.WASTE_PERCENT)
         ) + listOfNotNull(
             results[InventoryKeys.ADDITIONAL_COST]?.let { "Additional cost" to it }
         )
+    }
+
+    /**
+     * The inventory reading, printed after the design results and only when the caller supplied one.
+     *
+     * Writes nothing when there was nothing to write. What a partial reading does is [inventoryRows]'s rule, and it
+     * throws before this function touches the document.
+     */
+    private fun addInventoryReading(document: Document, results: Map<String, String>, sections: SectionCounter) {
+        val rows = inventoryRows(results)
+        if (rows.isEmpty()) return
+        document.add(sectionTitle(sections.label("Inventory Reading")))
         val table = Table(UnitValue.createPercentArray(floatArrayOf(0.62f, 0.38f))).useAllAvailableWidth()
         for ((label, value) in rows) {
             table.addCell(labelCell(label))
