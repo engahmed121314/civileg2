@@ -582,7 +582,11 @@ fun WallOpeningScreen(
 
                 item { DesignSectionHeader(title = stringResource(R.string.wo_section_drawing)) }
 
-                item {
+                // The drawing is measured from the snapshot the design ran on, not from the fields: a field cleared after
+                // the design would otherwise draw a wall nobody entered (3000 x 250, opening 1000 x 2000 at 800, length
+                // 5000 were the defaults). No snapshot, no drawing.
+                val drawnGeometry = calculatedInputs?.geometry()
+                if (drawnGeometry != null) item {
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -591,16 +595,16 @@ fun WallOpeningScreen(
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                     ) {
                         ProfessionalWallOpeningDrawing(
-                            wallHeightMm = wallHeightMm.toDoubleOrNull() ?: 3000.0,
-                            wallThicknessMm = wallThicknessMm.toDoubleOrNull() ?: 250.0,
-                            openingWidthMm = openingWidthMm.toDoubleOrNull() ?: 1000.0,
-                            openingHeightMm = openingHeightMm.toDoubleOrNull() ?: 2000.0,
-                            openingFromBaseMm = openingFromBaseMm.toDoubleOrNull() ?: 800.0,
-                            wallLengthMm = wallLengthMm.toDoubleOrNull() ?: 5000.0,
+                            wallHeightMm = drawnGeometry.wallHeightMm,
+                            wallThicknessMm = drawnGeometry.wallThicknessMm,
+                            openingWidthMm = drawnGeometry.openingWidthMm,
+                            openingHeightMm = drawnGeometry.openingHeightMm,
+                            openingFromBaseMm = drawnGeometry.openingFromBaseMm,
+                            wallLengthMm = drawnGeometry.wallLengthMm,
                             headerBarDia = res.headerBeamReinforcement.barDiameterMm,
                             headerBarCount = res.headerBeamReinforcement.numberOfBars,
                             verticalBarDia = res.lintel?.verticalMeshDiaMm ?: 0.0,
-                            cover = coverMm.toDoubleOrNull() ?: 25.0,
+                            cover = drawnGeometry.coverMm,
                             openingOffsetLeftMm = res.lintel?.openingOffsetLeftMm ?: openingOffsetLeftMm.trim().toDoubleOrNull(),
                             stirrupDia = res.lintel?.stirrupDiaMm ?: 0.0,
                             stirrupLegs = res.lintel?.stirrupLegs ?: 0,
@@ -622,22 +626,25 @@ fun WallOpeningScreen(
                     AppButton(
                         label = stringResource(R.string.wo_export_pdf),
                         onClick = {
+                            // The report is the copy that leaves the app, so it carries the geometry the design ran on.
+                            val g = calculatedInputs?.geometry() ?: return@AppButton
                             viewModel.exportToPdf(
                                 context = context,
-                                wallHeightMm = wallHeightMm.toDoubleOrNull() ?: 3000.0,
-                                wallThicknessMm = wallThicknessMm.toDoubleOrNull() ?: 250.0,
-                                openingWidthMm = openingWidthMm.toDoubleOrNull() ?: 1000.0,
-                                openingHeightMm = openingHeightMm.toDoubleOrNull() ?: 2000.0,
-                                openingFromBaseMm = openingFromBaseMm.toDoubleOrNull() ?: 800.0,
-                                wallLengthMm = wallLengthMm.toDoubleOrNull() ?: 5000.0,
-                                fcu = fcu.toDoubleOrNull() ?: 25.0,
-                                fy = fy.toDoubleOrNull() ?: 360.0,
-                                loadAboveOpeningKNm = loadAboveOpeningKNm.toDoubleOrNull() ?: 0.0,
+                                wallHeightMm = g.wallHeightMm,
+                                wallThicknessMm = g.wallThicknessMm,
+                                openingWidthMm = g.openingWidthMm,
+                                openingHeightMm = g.openingHeightMm,
+                                openingFromBaseMm = g.openingFromBaseMm,
+                                wallLengthMm = g.wallLengthMm,
+                                fcu = g.fcu,
+                                fy = g.fy,
+                                loadAboveOpeningKNm = g.loadAboveOpeningKNm,
                                 code = selectedCode,
                                 openingOffsetFromLeftMm = openingOffsetLeftMm.trim().toDoubleOrNull(),
-                                coverMm = coverMm.toDoubleOrNull() ?: 25.0
+                                coverMm = g.coverMm
                             )
                         },
+                        enabled = calculatedInputs?.geometry() != null,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 4.dp),
@@ -789,3 +796,31 @@ internal fun shouldInvalidateWallOpeningResult(
     calculatedInputs: WallOpeningInputSnapshot?,
     currentInputs: WallOpeningInputSnapshot
 ): Boolean = hasResult && calculatedInputs != null && calculatedInputs != currentInputs
+
+/** The geometry the shown design was run on. Null when the snapshot does not parse: nothing is drawn from a guess. */
+internal data class DrawnWallGeometry(
+    val wallHeightMm: Double,
+    val wallThicknessMm: Double,
+    val openingWidthMm: Double,
+    val openingHeightMm: Double,
+    val openingFromBaseMm: Double,
+    val wallLengthMm: Double,
+    val fcu: Double,
+    val fy: Double,
+    val loadAboveOpeningKNm: Double,
+    val coverMm: Double
+)
+
+internal fun WallOpeningInputSnapshot.geometry(): DrawnWallGeometry? {
+    val h = wallHeightMm.toDoubleOrNull() ?: return null
+    val t = wallThicknessMm.toDoubleOrNull() ?: return null
+    val ow = openingWidthMm.toDoubleOrNull() ?: return null
+    val oh = openingHeightMm.toDoubleOrNull() ?: return null
+    val ob = openingFromBaseMm.toDoubleOrNull() ?: return null
+    val wl = wallLengthMm.toDoubleOrNull() ?: return null
+    val f = fcu.toDoubleOrNull() ?: return null
+    val y = fy.toDoubleOrNull() ?: return null
+    val la = loadAboveOpeningKNm.toDoubleOrNull() ?: return null
+    val cv = coverMm.toDoubleOrNull() ?: return null
+    return DrawnWallGeometry(h, t, ow, oh, ob, wl, f, y, la, cv)
+}
