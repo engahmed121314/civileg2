@@ -12,7 +12,9 @@ The audit moved there on 17 December. It reports rather than fails for now: it p
 sheet, and no sheet has been measured against it yet, so the count is not known here - it arrives in the
 page-artifacts log from the first run. Flipping it to a failing exit is one marked line in dxf-sheet.py.
 
-What is left here is the walk over tools/, which finds nothing. It is kept only because guards.yml still
+The walk over tools/ still finds nothing, and now says so on every run: `NOTHING TO AUDIT: tools/ holds no
+.dxf file`. Silence there read as a pass, which is the one thing this file must not do. What is left here is
+that walk plus the lint-case coverage check below. It is kept only because guards.yml still
 invokes it, and removing that step is a workflow change this lane cannot make. Delete this file in the same
 change that removes the step - not before, or the guards job fails on a missing file. Nothing else should
 call it: a validator pointed at a directory with no drawings in it is a pass that checked nothing, which is
@@ -254,7 +256,14 @@ def main():
     success = True
 
     if target.is_dir():
-        for dxf in target.rglob("*.dxf"):
+        drawings = sorted(target.rglob("*.dxf"))
+        if not drawings:
+            # This repository holds no DXF, so the step that runs this guard walks a directory with nothing
+            # in it and exits 0. Printing nothing there reads as "the drawings are fine" when in fact no
+            # drawing was opened, which is the defect this file was written around. Say what was examined.
+            print("NOTHING TO AUDIT: %s holds no .dxf file, so the walk examined nothing and proves nothing. "
+                  "The lint-case coverage check below is what this step proves." % target)
+        for dxf in drawings:
             if not validate_dxf(dxf):
                 success = False
     else:

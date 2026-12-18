@@ -103,6 +103,21 @@ def main():
         if code != 1 or "name is not a case" not in out:
             failures.append("a case that builds nothing must fail: %s" % out.strip()[:300])
 
+    # The walk: a directory with no drawing in it must say so, not pass in silence. This is the shape the
+    # guard had for months - tools/ holds no DXF, so it walked nothing and printed nothing, and a silent exit 0
+    # read as "the drawings are fine".
+    import subprocess
+    with tempfile.TemporaryDirectory() as tmp:
+        empty = Path(tmp) / "no-drawings"
+        empty.mkdir()
+        proc = subprocess.run([sys.executable, str(Path(__file__).with_name("dxf_validate.py")), str(empty)],
+                              capture_output=True, text=True, check=False)
+        if "NOTHING TO AUDIT" not in (proc.stdout + proc.stderr):
+            failures.append("a directory with no drawing must say it examined nothing: %s"
+                            % (proc.stdout + proc.stderr).strip()[:300])
+        if proc.returncode != 0:
+            failures.append("a directory with no drawing must not fail the step: exit %d" % proc.returncode)
+
     if failures:
         print("dxf lint-case coverage case test: FAILED")
         for f in failures:
