@@ -1,0 +1,102 @@
+#!/usr/bin/env python3
+"""Case test for check-sheet-glyphs.py: the shapes it must accept, and the ones it must still refuse.
+
+The gate was red on a stair sheet that printed every callout correctly: a callout on a sheet is part of a line -
+"Main reinforcement: 8 Ø12 @ 125 mm (905 mm²/m);" - and the checker required the whole line to be the callout.
+Accepting a suffix is only half the change; the other half is that the count, diameter and spacing inside it are
+still parsed and range-checked, so this test carries both directions:
+
+  accepted   a labelled callout with a parenthetical behind it, a labelled bar mark, a schedule cell that is only a
+             diameter, and a plain callout with nothing around it
+  refused    a callout that lost its diameter sign, its spacing, its diameter or its count; a count outside 1..200;
+             a diameter the app does not offer; a spacing outside 25..600 mm; a sheet that prints a diameter and no
+             callout at all; an empty pair of parentheses; a raw DXF escape in the PDF text
+
+Every fixture in the accepted half is a string the stair sheet at 4be9ace57 actually printed.
+
+Run: python3 tools/ci/test_sheet_glyphs_case.py
+"""
+import importlib.util
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+spec = importlib.util.spec_from_file_location("glyphs", HERE / "check-sheet-glyphs.py")
+glyphs = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(glyphs)
+
+PDF = dict(callout=glyphs.CALL_OUT_PDF, bar_mark=glyphs.BAR_MARK_PDF, diameter_only=glyphs.DIAMETER_ONLY_PDF)
+DXF = dict(callout=glyphs.CALL_OUT_DXF, bar_mark=glyphs.BAR_MARK_DXF, diameter_only=glyphs.DIAMETER_ONLY_DXF)
+
+failures = []
+
+
+def run(texts, dxf=False):
+    patterns = DXF if dxf else PDF
+    problems, callouts = glyphs.check("dxf" if dxf else "pdf", texts, patterns["callout"],
+                                      forbid_escapes=not dxf, bar_mark=patterns["bar_mark"],
+                                      diameter_only=patterns["diameter_only"])
+    return problems, callouts
+
+
+def accept(label, texts, want_callouts=None, dxf=False):
+    problems, callouts = run(texts, dxf)
+    if problems:
+        failures.append("%s: expected no problems, got %r" % (label, problems))
+    elif want_callouts is not None and callouts != want_callouts:
+        failures.append("%s: %d callout(s), wanted %d" % (label, callouts, want_callouts))
+
+
+def refuse(label, texts, want, dxf=False):
+    problems, _ = run(texts, dxf)
+    if not problems:
+        failures.append("%s: expected a problem, got none" % label)
+    elif not any(want in p for p in problems):
+        failures.append("%s: no problem contains %r; got %r" % (label, want, problems))
+
+
+def main():
+    # ---- accepted: the strings the stair sheet printed, one per line, as the PDF text layer gives them
+    accept("a labelled callout with an area behind it",
+           ["Main reinforcement: 8 Ø12 @ 125 mm (905 mm²/m);"], want_callouts=1)
+    accept("a labelled callout with a clause behind it",
+           ["Distribution: 4 Ø8 @ 250 mm (201 mm²/m) — ≥ 20% of"], want_callouts=1)
+    accept("a labelled callout with a reference behind it",
+           ["at supports: 5 Ø10 @ 200 mm (393 mm²/m) per Eq. 6-2;"], want_callouts=1)
+    accept("a table row with the callout in a column",
+           ["Top steel at supports                    5 Ø10 @ 200 mm (provided 393 / required 376 mm²/m)"],
+           want_callouts=1)
+    accept("the plain shape, with nothing around it", ["8Ø12 @ 200 mm"], want_callouts=1)
+    accept("a labelled bar mark with no spacing",
+           ["Main Reinforcement                    8Ø12"], want_callouts=1)
+    accept("a second labelled bar mark", ["Distribution                    4Ø8"], want_callouts=1)
+    accept("the DXF spelling of a labelled callout",
+           ["Main reinforcement: 8 %%c12 @ 125 mm (905 mm^2/m)"], want_callouts=1, dxf=True)
+    accept("schedule cells beside a callout, as the stair sheet prints them",
+           ["%%c12", "%%c10", "%%c8", "8 %%c12 @ 125 mm"], want_callouts=1, dxf=True)
+    accept("two callouts in one line", ["8Ø12 @ 200 mm and 4Ø8 @ 250 mm"], want_callouts=2)
+
+    # ---- refused: every one of these is a sheet that lost something
+    refuse("a callout that lost its diameter sign", ["3214 @ 250mm"], "does not parse")
+    refuse("a callout that lost its spacing", ["8 Ø12 @ "], "does not parse")
+    refuse("a callout that lost its diameter", ["8 @ 125 mm"], "does not parse")
+    refuse("a callout that lost its count", ["Ø12 @ 125 mm"], "does not parse")
+    refuse("a count outside 1..200", ["999Ø12 @ 200 mm"], "count 999 is outside 1..200")
+    refuse("a diameter the app does not offer", ["8Ø13 @ 200 mm"], "diameter 13 is not a bar")
+    refuse("a spacing outside 25..600 mm", ["8Ø12 @ 5000 mm"], "spacing 5000 is outside 25..600")
+    refuse("a schedule cell whose diameter is not a bar", ["Ø13", "8Ø12 @ 200 mm"], "diameter 13 is not a bar")
+    refuse("a sheet that prints a diameter and no callout", ["%%c12", "%%c10"], "no callout parses", dxf=True)
+    refuse("an empty pair of parentheses", ["6-5-3-6 ()"], "empty parentheses")
+    refuse("a raw DXF escape in the PDF text", ["8 %%c12 @ 200 mm"], "raw DXF escape")
+
+    if failures:
+        print("sheet glyph case test: FAILED")
+        for f in failures:
+            print("  " + f)
+        return 1
+    print("sheet glyph case test: OK - 10 shapes accepted, 11 refused")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

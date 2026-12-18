@@ -19,13 +19,32 @@ import re
 import subprocess
 import sys
 
-CALL_OUT_PDF = re.compile(r"^(\d{1,3})[\u00D8\u03A6\u03C6\u2300](\d{1,2})\s*@\s*(\d{1,3})(\s*mm)?$")
-CALL_OUT_DXF = re.compile(r"^(\d{1,3})%%[cC](\d{1,2})\s*@\s*(\d{1,3})(\s*mm)?$")
-# A bar mark with no spacing at all: a column's longitudinal bars are a count and a diameter, and the engine has no
-# spacing to give them. Demanding one made the gate red every column sheet for printing the truth ("8Ø12"). A text
-# that does carry a spacing word is still held to the full form, so a stirrup line that lost its number still fails.
-BAR_MARK_PDF = re.compile(r"^(\d{1,3})[\u00D8\u03A6\u03C6\u2300](\d{1,2})$")
-BAR_MARK_DXF = re.compile(r"^(\d{1,3})%%[cC](\d{1,2})$")
+# The callout is looked for INSIDE the text, not required to be the whole of it. A sheet prints a callout as part of
+# a line - "Main reinforcement: 8 Ø12 @ 125 mm (905 mm²/m);" - with a label in front and the steel area, a clause or a
+# full stop behind, and every one of those is the sheet being correct. Anchoring to both ends did not test "is this
+# callout on the sheet", it tested "is this string alone in its line", which is a formatting habit rather than a
+# defect. What is still required is the whole shape: a count, a diameter sign, a bar size, "@", and a spacing, with
+# the numbers range-checked. A text that carries "@" and no callout in it is still a failure - that is the 12 Dec
+# "3214 @ 250mm" the gate exists for.
+CALL_OUT_PDF = re.compile(r"(?<![\d.])(\d{1,3})\s*[\u00D8\u03A6\u03C6\u2300]\s*(\d{1,2})\s*@\s*(\d{1,4})(?!\d)")
+CALL_OUT_DXF = re.compile(r"(?<![\d.])(\d{1,3})\s*%%[cC]\s*(\d{1,2})\s*@\s*(\d{1,4})(?!\d)")
+# A bar mark is a count and a diameter with no spacing: a column's longitudinal bars are that, and the engine has no
+# spacing to give them. Demanding one made the gate red every column sheet for printing the truth ("8Ø12"). A mark
+# is searched for the same way, because a sheet prints it in a row too ("Main Reinforcement   8Ø12"), and every mark
+# found in the text is range-checked rather than only the first.
+BAR_MARK_PDF = re.compile(r"(?<![\d.])(\d{1,3})\s*[\u00D8\u03A6\u03C6\u2300]\s*(\d{1,2})(?!\d)")
+BAR_MARK_DXF = re.compile(r"(?<![\d.])(\d{1,3})\s*%%[cC]\s*(\d{1,2})(?!\d)")
+# A diameter on its own is a cell in a bar schedule, not a callout: the stairs sheet prints its schedule as
+# MARK | DIA | CUT LEN | SPACING, and the DIA column holds "Ø12" with the count and the spacing in the cells beside
+# it. This shape is matched against the WHOLE text, unlike the other two, because that is what makes it a cell: a
+# line that carries a diameter and anything else is still held to the callout and mark shapes above.
+#
+# What this costs, said plainly: a callout that lost both its count and its spacing prints "Ø12" and is now
+# accepted, because by text alone that is indistinguishable from a schedule cell. A callout that lost one of the
+# two still keeps its "@" and still fails, and the sheet as a whole still has to parse at least one callout, so the
+# hole is one text that lost everything at once rather than the ordinary mistakes.
+DIAMETER_ONLY_PDF = re.compile(r"^[\u00D8\u03A6\u03C6\u2300]\s*(\d{1,2})$")
+DIAMETER_ONLY_DXF = re.compile(r"^%%[cC]\s*(\d{1,2})$")
 BAR_DIAMETERS = {6, 8, 10, 12, 14, 16, 18, 20, 22, 25, 28, 32, 36, 40}
 CLAUSE = re.compile(r"^\d+(?:-\d+)+$")
 
@@ -61,7 +80,26 @@ def dxf_texts(path):
     return texts
 
 
-def check(label, texts, callout, forbid_escapes, bar_mark=None):
+def ranges(label, kind, match, body):
+    """The numbers a callout or a mark carries, range-checked. Both shapes go through here.
+
+    The callout checks used to sit after a `continue` in the bar-mark branch, where nothing could reach them, so a
+    callout's count, diameter and spacing were never checked at all: "999Ø12 @ 5000 mm" parsed and passed.
+    """
+    problems = []
+    count, diameter = int(match.group(1)), int(match.group(2))
+    if count < 1 or count > 200:
+        problems.append("%s: %s count %d is outside 1..200: %r" % (label, kind, count, body))
+    if diameter not in BAR_DIAMETERS:
+        problems.append("%s: %s diameter %d is not a bar the app offers: %r" % (label, kind, diameter, body))
+    if match.re.groups >= 3:
+        spacing = int(match.group(3))
+        if spacing < 25 or spacing > 600:
+            problems.append("%s: %s spacing %d is outside 25..600 mm: %r" % (label, kind, spacing, body))
+    return problems
+
+
+def check(label, texts, callout, forbid_escapes, bar_mark=None, diameter_only=None):
     problems = []
     callouts = 0
     signs = 0
@@ -71,34 +109,33 @@ def check(label, texts, callout, forbid_escapes, bar_mark=None):
             continue
         if "%%" in body or "\\U+" in body:
             signs += 1
+        has_sign = "\u00D8" in body or "%%c" in body or "%%C" in body
         if "@" in body:
-            match = callout.match(body)
-            if not match:
+            # Every callout in the line, not the first: a row that prints two must have both checked.
+            found = list(callout.finditer(body))
+            if not found:
                 problems.append("%s: a callout that does not parse as count, diameter, spacing: %r" % (label, body))
-                continue
-            count, diameter, spacing = int(match.group(1)), int(match.group(2)), int(match.group(3))
-            callouts += 1
-        elif bar_mark is not None and ("\u00D8" in body or "%%c" in body or "%%C" in body):
-            # A mark with no spacing word is read as a count and a diameter, which is what a column's longitudinal
-            # bars are. Anything else that carries a diameter sign is still a callout that lost something.
-            mark = bar_mark.match(body)
-            if mark is None:
+            for match in found:
+                callouts += 1
+                problems += ranges(label, "callout", match, body)
+        elif has_sign and bar_mark is not None:
+            # A mark with no spacing word is a count and a diameter. Anything carrying a diameter sign that is
+            # neither shape is a callout that lost something, and still fails.
+            found = list(bar_mark.finditer(body))
+            cell = diameter_only.fullmatch(body) if diameter_only is not None else None
+            if not found and cell is None:
                 problems.append("%s: a diameter sign in a text that is neither a bar mark nor a callout: %r"
                                 % (label, body))
-                continue
-            count, diameter = int(mark.group(1)), int(mark.group(2))
-            callouts += 1
-            if count < 1 or count > 200:
-                problems.append("%s: bar mark count %d is outside 1..200: %r" % (label, count, body))
-            if diameter not in BAR_DIAMETERS:
-                problems.append("%s: bar mark diameter %d is not a bar the app offers: %r" % (label, diameter, body))
-            continue
-            if count < 1 or count > 200:
-                problems.append("%s: callout count %d is outside 1..200: %r" % (label, count, body))
-            if diameter not in BAR_DIAMETERS:
-                problems.append("%s: callout diameter %d is not a bar the app offers: %r" % (label, diameter, body))
-            if spacing < 25 or spacing > 600:
-                problems.append("%s: callout spacing %d is outside 25..600 mm: %r" % (label, spacing, body))
+            elif cell is not None and not found:
+                # A schedule cell: a diameter with no count and no spacing, which is a column of a table rather than
+                # a callout. Its diameter is still checked; it is not counted as a callout because it is not one.
+                diameter = int(cell.group(1))
+                if diameter not in BAR_DIAMETERS:
+                    problems.append("%s: schedule diameter %d is not a bar the app offers: %r"
+                                    % (label, diameter, body))
+            for match in found:
+                callouts += 1
+                problems += ranges(label, "bar mark", match, body)
         if "\u00D8" in body or "%%c" in body or "%%C" in body:
             signs += 1
         if "()" in body:
@@ -123,9 +160,9 @@ def main():
     if page is None or drawing is None:
         return 2
     problems, pdf_callouts = check("pdf", page.splitlines(), CALL_OUT_PDF, forbid_escapes=True,
-                                   bar_mark=BAR_MARK_PDF)
+                                   bar_mark=BAR_MARK_PDF, diameter_only=DIAMETER_ONLY_PDF)
     dxf_problems, dxf_callouts = check("dxf", drawing, CALL_OUT_DXF, forbid_escapes=False,
-                                       bar_mark=BAR_MARK_DXF)
+                                       bar_mark=BAR_MARK_DXF, diameter_only=DIAMETER_ONLY_DXF)
     problems += dxf_problems
     print("pdf_callouts=%d dxf_callouts=%d problems=%d" % (pdf_callouts, dxf_callouts, len(problems)))
     for problem in problems:
