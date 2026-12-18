@@ -72,6 +72,8 @@ object PostTensionedExporter {
             "Cover" to "${f(i.cover, 0)} mm"
         )
 
+        // The six loss components the page prints, in the same order, placed before the total they add up to.
+        val lossRows = PTLossTable.reportRows(losses) { f(it) }.toList().toTypedArray()
         val results = linkedMapOf(
             "Required Effective Force" to "${f(pd.requiredForce)} kN",
             "Jacking Force" to "${f(pd.jackingForce)} kN",
@@ -80,6 +82,7 @@ object PostTensionedExporter {
             "Required Eccentricity" to "${f(pd.requiredEccentricity, 1)} mm",
             "Provided Eccentricity" to "${f(pd.providedEccentricity, 1)} mm",
             "Tendon Profile" to pd.tendonProfile.displayName,
+            *lossRows,
             "Total Losses" to "${f(losses.total)} MPa (${f(losses.totalPercent)}%)",
             "Effective Prestress Force" to "${f(losses.effectiveForce)} kN",
             "Flexural Capacity" to "${f(us.flexuralCapacity)} kN·m",

@@ -57,6 +57,7 @@ import com.civileg.app.ui.compose.components.drawings.PostTensionedElevationDraw
 import com.civileg.app.ui.compose.components.drawings.PostTensionedSectionDrawing
 import com.civileg.app.utils.ComposeDrawingCaptureUtil
 import com.civileg.app.utils.captureToAndroidBitmap
+import com.civileg.app.utils.exporters.PTLossTable
 import com.civileg.app.viewmodel.PostTensionedViewModel
 import kotlinx.coroutines.launch
 import com.civileg.app.ui.defaultDesignCode
@@ -373,12 +374,11 @@ private fun PostTensionedResultContent(
         }
 
         ResultCard("\u2066Prestress Losses / \u2067فقد الإجهاد\u2069\u2069") {
-            ResultRow("Elastic shortening", "${fmt(result.losses.elasticShortening)} MPa")
-            ResultRow("Creep", "${fmt(result.losses.creep)} MPa")
-            ResultRow("Shrinkage", "${fmt(result.losses.shrinkage)} MPa")
-            ResultRow("Relaxation", "${fmt(result.losses.steelRelaxation)} MPa")
-            ResultRow("Friction", "${fmt(result.losses.friction)} MPa")
-            ResultRow("Anchorage slip", "${fmt(result.losses.anchorageSlip)} MPa")
+            // The components come from PTLossTable, the same list the exported report prints, so the page and the
+            // report cannot list different components or a different number of them.
+            PTLossTable.components(result.losses).forEach { component ->
+                ResultRow(component.label, "${fmt(component.valueMPa)} MPa")
+            }
             HorizontalDivider(Modifier.padding(vertical = 4.dp))
             ResultRow("Total losses", "${fmt(result.losses.total)} MPa (${fmt(result.losses.totalPercent)}%)", bold = true)
         }
