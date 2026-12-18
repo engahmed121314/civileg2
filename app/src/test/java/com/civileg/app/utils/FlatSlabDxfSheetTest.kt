@@ -69,6 +69,73 @@ class FlatSlabDxfSheetTest {
     }
 
     /**
+     * Every bar row the sheet draws is drawn at the pitch its callout prints.
+     *
+     * A count can be right while the drawing is impossible. The first run of the section rework drew fourteen T8 bars
+     * into 180 mm - 11.9 mm centres - under a callout that printed T8-105, and every count on the sheet was correct:
+     * the number was the design's, the extent it was drawn over was not. So the assertion is on the gaps between the
+     * circles, not on the counts, and it compares them with the pitches the sheet itself prints rather than with a
+     * list kept here. A gap wider than the widest printed pitch is the boundary between two strips, not a pitch.
+     */
+    @Test
+    fun everyDrawnBarRowIsDrawnAtThePitchItsCalloutPrints() {
+        val input = defaultInput()
+        val res = CalculationFactory.getFlatSlabDesign(DesignCode.ECP).design(input)
+        val dxf = DxfExporter().renderToString(
+            FlatSlabDxfSheet.typicalPanelSheet(input, res, "ECP 203-2025", "fcu = 30.0 MPa (cube)")
+        )
+        val printed = Regex("""T\d{1,2}-(\d{1,3})""").findAll(dxf).map { it.groupValues[1].toDouble() }.toSet()
+        assertTrue("the sheet printed no bar pitch to check the drawing against", printed.isNotEmpty())
+        val widest = printed.max()
+        for (layer in listOf("REBAR_BOTTOM", "REBAR_TOP")) {
+            val xs = barDotCentres(dxf, layer)
+            assertTrue("$layer: the sheet draws no bars", xs.size >= 2)
+            val sorted = xs.sorted()
+            for (i in 1 until sorted.size) {
+                val gap = sorted[i] - sorted[i - 1]
+                if (gap > widest + 1.0) continue // the boundary between two strips, not a pitch
+                assertTrue(
+                    "$layer: two bars are ${"%.1f".format(Locale.US, gap)} mm apart, which is none of the pitches the " +
+                        "sheet prints (${printed.sorted().joinToString(", ") { "%.0f".format(Locale.US, it) }})",
+                    printed.any { kotlin.math.abs(gap - it) <= 1.0 }
+                )
+            }
+        }
+    }
+
+    /** The x centres of the rebar circles on one layer, the concentric pair of each dot collapsed to one bar. */
+    private fun barDotCentres(dxf: String, layer: String): List<Double> {
+        val lines = dxf.split("\n")
+        val out = LinkedHashSet<Double>()
+        var inCircle = false
+        var thisLayer = ""
+        var x: Double? = null
+        fun flush() {
+            val at = x
+            if (inCircle && thisLayer.contains(layer) && at != null) out.add(at)
+        }
+        var i = 0
+        while (i + 1 < lines.size) {
+            val code = lines[i].trim()
+            val value = lines[i + 1].trim()
+            if (code == "0") {
+                flush()
+                inCircle = value == "CIRCLE"
+                thisLayer = ""
+                x = null
+            } else if (inCircle) {
+                when (code) {
+                    "8" -> thisLayer = value
+                    "10" -> x = value.toDoubleOrNull()
+                }
+            }
+            i += 2
+        }
+        flush()
+        return out.toList()
+    }
+
+    /**
      * A design that carries a not-assessed reason still prints it on the sheet, in the clause's own words and with
      * the clause named. The case is built from the same design so only the verdict line differs: the engine no
      * longer produces this reason for this panel, but the sheet's duty to state what is missing has not gone away.
