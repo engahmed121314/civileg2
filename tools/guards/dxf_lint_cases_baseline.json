@@ -1,0 +1,6 @@
+{
+  "generic": "the generic fallback outline; the exporter tests draw it, no page does, so no lint case owns it",
+  "stairSection": "the stair sheet: the stairs page draws it and no DxfLintCases entry has ever linted it",
+  "typicalPanelSheet": "the flat slab typical panel sheet: no DxfLintCases entry has ever linted it",
+  "windLoadSheet": "the wind load sheet: no DxfLintCases entry has ever linted it"
+}
