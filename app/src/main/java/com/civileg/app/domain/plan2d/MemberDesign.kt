@@ -40,6 +40,12 @@ object MemberDesign {
         val concreteM3: Double? = null
     )
 
+    /**
+     * A design and the moment the page saved it. The stamp is written by the store, never by the page, so it is
+     * the time the design was saved rather than the time the page was opened.
+     */
+    data class Stored(val result: BeamResult, val designedAtMs: Long)
+
     /** A beam's key: its storey and the two nodes it runs between, e.g. "s1:0,0-1,0". */
     fun beamKey(storeyId: Int, fromI: Int, fromJ: Int, toI: Int, toJ: Int): String =
         "s$storeyId:$fromI,$fromJ-$toI,$toJ"
