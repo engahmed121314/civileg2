@@ -2335,6 +2335,10 @@ class PageArtifactTest {
             // the node that says a design ran. Without it the case waited on the first text change - which on this
             // page is the selection label disappearing - and photographed the page before the design finished.
             resultTag = "hordi_slab_export_pdf",
+            // The cover field starts EMPTY on this page (HordiSlabScreen.kt:74) and the press passes
+            // cover.toDoubleOrNull() ?: NaN into a require that refuses anything outside 10..75, so a case that types
+            // no cover is a case asking the page to refuse. 50 is inside the range and inside the default geometry.
+            labels = listOf("الغطاء الفعلي لأبعد تسليح (مم)" to "50"),
             pickLabel = "حالة الارتكاز (فحص الترخيم)", pickOption = "بسيط",
             changeFrom = "the page default support condition", changeTo = "بسيط",
             // The only artifact this page has ever produced is its input form: no result card, no verdict, no report
