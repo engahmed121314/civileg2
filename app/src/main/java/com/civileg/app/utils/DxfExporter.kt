@@ -211,8 +211,18 @@ class DxfExporter {
         return if (x0 == Double.MAX_VALUE) null else doubleArrayOf(x0, y0, x1, y1)
     }
 
-    fun flushDimensionText(minHeight: Double) {
+    /** The smallest dimension text the paper gate accepts, in paper mm. */
+    private val MIN_DIM_TEXT_MM = 2.0
+
+    /** The denominator a paper-framed sheet fitted at, when it has told this exporter one. */
+    private var dimPaperDenominator: Int? = null
+
+    fun flushDimensionText(minHeight: Double, paperDenominator: Int? = null) {
         if (pendingDims.isEmpty()) return
+        // A paper-framed sheet passes the denominator it actually fitted at, so the dimension style is chosen against
+        // the paper and not against a text height that may itself have been capped. Drawings that are not on paper pass
+        // nothing and keep the behaviour they had.
+        if (paperDenominator != null) dimPaperDenominator = paperDenominator
         // A sheet states its annotation height once; the safety flush at the end of the document asks with 0 and
         // must use the same scale, or the last dimensions would come out at a different size from the rest.
         if (minHeight > 0.0) dimMinHeight = minHeight
@@ -226,8 +236,16 @@ class DxfExporter {
         if (tightestParallelGap != null && tightestParallelGap > 0.0) {
             dimMinHeight = minOf(dimMinHeight, tightestParallelGap * 0.5)
         }
-        val scale = if (dimMinHeight > 0.0)
+        val spacingScale = if (dimMinHeight > 0.0)
             Math.round(dimMinHeight / RbctDimStyles.PAPER_TEXT_MM).toInt().coerceAtLeast(1) else 1
+        // On paper, the style may not print below the floor the sheet is measured against. The spacing term is allowed
+        // to pull the size down only as far as that floor: past it the sheet keeps the floor and the overlap check
+        // reports the crowding, rather than a dimension string nobody can read passing the height gate.
+        val paperDen = dimPaperDenominator
+        val scale = if (paperDen != null && paperDen > 0) {
+            val floorScale = Math.ceil(MIN_DIM_TEXT_MM * paperDen / RbctDimStyles.PAPER_TEXT_MM).toInt().coerceAtLeast(1)
+            maxOf(floorScale, spacingScale)
+        } else spacingScale
         val style = RbctDimStyles.at(scale)
         dimScalesUsed.add(scale)
         // The block name runs from the count already written, so a sheet that flushes twice does not reuse *D1.

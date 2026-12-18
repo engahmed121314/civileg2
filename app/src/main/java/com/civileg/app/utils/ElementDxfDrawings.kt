@@ -3921,7 +3921,9 @@ object ElementDxfDrawings {
         val fit = SheetPaper.fit(SheetPaper.A4_LANDSCAPE, right - left + 2.0 * pad, band.extentHeightMm)
         lastSheetExtent = doubleArrayOf(left, right, top, band.extentHeightMm)
         val th = band.th
-        flushDimensionText(th * 0.85)
+        // The denominator the fit chose is passed with the height, so the dimension style is sized against the paper
+        // rather than against a height that may have been capped.
+        flushDimensionText(th * 0.85, fit.denominator)
         // Body text prints at the height the sheet sets, on the paper, with nothing taken off it. This used to be
         // th * 0.78, and th itself was capped at a twentieth of the element's short side, so a 400 mm footing at 1:25
         // printed its notes at 0.62 mm on paper against the 2.5 mm SheetPaper sets - the sheet said one size and
@@ -3939,8 +3941,15 @@ object ElementDxfDrawings {
         //
         // The block goes in the space the notes band already reserves for it (blockTop..blockBottom in bandFor), so
         // nothing moves except the border, which stops being padded.
-        val paperLeft = left - pad
-        val paperBottom = band.blockBottom - pad
+        // The paper's own margin, not the content's breathing space, decides where the border sits. pad is 8% of the
+        // element and shrinks with it: on a 3.3 m column it was 264 model mm, so the border, the content and the title
+        // block all sat 2.64 mm apart on paper against the 10 mm the sheet declares. fit() already chose the
+        // denominator so the content fits inside the paper minus its margins, so using the margin here puts the content
+        // inside the band by construction - and the paper moves outward around the drawing rather than the drawing
+        // shrinking or the border growing.
+        val edge = maxOf(pad, SheetPaper.MARGIN_MM * fit.denominator)
+        val paperLeft = left - edge
+        val paperBottom = band.blockBottom - edge
         val paperRight = paperLeft + fit.paper.widthMm * fit.denominator
         val paperTop = paperBottom + fit.paper.heightMm * fit.denominator
         addPolyline(
@@ -3951,16 +3960,18 @@ object ElementDxfDrawings {
             // The block is the paper's: 90 x 25 paper mm at the bottom right of every sheet, in paper text heights.
             val bw = band.blockWidthMm
             val bh = band.blockHeightMm
-            val bx = paperRight - pad - bw
-            val by = paperBottom + pad
+            val bx = paperRight - edge - bw
+            val by = paperBottom + edge
             addPolyline(listOf(bx to by, bx + bw to by, bx + bw to by + bh, bx to by + bh), "TITLE", closed = true)
             addLine2D(bx + bw * 0.55, by, bx + bw * 0.55, by + bh, "TITLE")
-            addLine2D(bx, by + bh * 0.42, bx + bw, by + bh * 0.42, "TITLE")
+            // The row divider stops at the column split. Run the full width it crosses the right column's text - on
+            // the column sheet it drew a line straight through DATE.
+            addLine2D(bx, by + bh * 0.42, bx + bw * 0.55, by + bh * 0.42, "TITLE")
             val paperMm = fit.denominator.toDouble()
             fun cell(text: String, x: Double, y: Double, paperHeightMm: Double, cellWidth: Double) {
                 if (text.isBlank()) return
                 val wanted = paperHeightMm * paperMm
-                val h = minOf(wanted, cellWidth * 0.94 / (text.length.coerceAtLeast(1) * 0.62))
+                val h = minOf(wanted, cellWidth * 0.94 / (text.length.coerceAtLeast(1) * TITLE_ADVANCE))
                 addText(x, y, text, h, "TITLE")
             }
             val leftCol = bw * 0.55
@@ -3983,6 +3994,15 @@ object ElementDxfDrawings {
             y -= notePitch
         }
     }
+
+    /**
+     * The advance a DXF text character takes, as a fraction of its height, for laying text out inside a cell.
+     *
+     * Measured, not assumed: on the column sheet the title "COLUMN RECTANGULAR" - 18 characters at 3.5 mm - runs about
+     * 46 mm in the rendered artifact, which is 0.73 per character. The 0.62 used elsewhere in the writer is a collision
+     * estimate for annotations; in a fixed cell it is optimistic enough that the title touches the column split.
+     */
+    private const val TITLE_ADVANCE = 0.73
 
     /**
      * Wind load sheet from the calc: the elevation the wind acts on, the pressure profile the design used, and the
