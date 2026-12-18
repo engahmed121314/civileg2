@@ -40,6 +40,7 @@ import com.civileg.app.ui.compose.components.common.BoqTableCard
 import com.civileg.app.domain.calculations.utils.BoqEstimator
 import com.civileg.app.domain.calculations.utils.UtilizationDisplay
 import com.civileg.app.domain.calculations.utils.FlatSlabDetailing
+import com.civileg.app.domain.calculations.utils.FlatSlabColumnMoments
 import com.civileg.app.ui.compose.components.common.CalculationStepsCard
 import com.civileg.app.ui.compose.components.drawings.InteractiveDrawingScreen
 import com.civileg.app.ui.compose.components.drawings.ProfessionalFlatSlabDrawing
@@ -611,6 +612,35 @@ item {
                             ),
                             icon = Icons.Default.ViewStream, accentColor = Color(0xFF2E7D32)
                         )
+                    }
+
+                    // Column moments (ECP 203 6-2-5-5 item هـ): two numbers on the card, no prose. What the clause
+                    // asks, and that its upper/lower split is not made, is behind AppCollapsedNotes below, on the
+                    // sheet and in the PDF. Absent on a code that forms no column moment, never a zero.
+                    if (FlatSlabColumnMoments.formed(res)) {
+                        item {
+                            ResultDataCard(
+                                stringResource(R.string.fs_column_moments),
+                                listOfNotNull(
+                                    FlatSlabColumnMoments.interior(res)?.let {
+                                        stringResource(R.string.fs_col_moment_interior) to it
+                                    },
+                                    FlatSlabColumnMoments.exterior(res)?.let {
+                                        stringResource(R.string.fs_col_moment_exterior) to it
+                                    }
+                                ),
+                                icon = Icons.Default.ViewColumn, accentColor = Color(0xFF1565C0)
+                            )
+                        }
+                        // The numbers stay on the card; the sentence that says what they are and that the clause's
+                        // upper/lower split is not made sits behind the shared control, closed.
+                        item {
+                            AppCollapsedNotes(
+                                title = FlatSlabColumnMoments.title(),
+                                summary = FlatSlabColumnMoments.summary(),
+                                notes = listOf(FlatSlabColumnMoments.note())
+                            )
+                        }
                     }
 
                     // Punching Shear

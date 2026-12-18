@@ -770,3 +770,80 @@ fun WrappingChipRow(
         verticalArrangement = verticalArrangement
     ) { content() }
 }
+
+/**
+ * The app's one collapsed-note control: a title and a summary line that stay visible, with the full notes behind the
+ * chevron, closed by default.
+ *
+ * Lifted from the beam page's notes card so there is ONE such control rather than a second affordance beside it.
+ * Ahmed's rule (18 Dec): the design screens carry numbers, not prose. An explanation, a reason, a clause reference or a
+ * caveat goes behind this control; the row keeps its number and the PDF keeps the full text.
+ *
+ * [summary] is the ONE line that stays on the screen, and it should name the thing rather than only count it: "read by
+ * area, 4 sides against 0 on width" tells a reader something a count cannot. [notes] are the full sentences, never
+ * summaries. [flag] is an optional second line for a state the reader must not miss, such as a refusal.
+ *
+ * It draws no card and no divider of its own, so it can sit inside any card, row or dialog, and it does not hide
+ * itself when [notes] is empty: the caller decides whether the control is worth showing, because a control whose
+ * summary is the point of the row must not vanish when its detail is empty.
+ */
+@Composable
+fun AppCollapsedNotes(
+    title: String,
+    summary: String,
+    notes: List<String>,
+    modifier: Modifier = Modifier,
+    flag: String? = null,
+    initiallyExpanded: Boolean = false
+) {
+    var expanded by remember { mutableStateOf(initiallyExpanded) }
+    Column(modifier = modifier) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { expanded = !expanded },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                AppText(
+                    title,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                AppText(
+                    summary,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (flag == null) MaterialTheme.colorScheme.onSurfaceVariant
+                    else MaterialTheme.colorScheme.error
+                )
+                if (flag != null) {
+                    AppText(
+                        flag,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+            Icon(
+                if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+        if (expanded) {
+            Column(modifier = Modifier.padding(top = 4.dp)) {
+                notes.forEach { note ->
+                    AppText(
+                        note,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 4.dp)
+                    )
+                }
+            }
+        }
+    }
+}
