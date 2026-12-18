@@ -4248,4 +4248,5 @@
     <string name="pt_label_width">Width (mm)</string>
     <string name="pt_label_depth">Depth (mm)</string>
     <string name="pt_label_cover">Cover (mm)</string>
+    <string name="frame_design_on_envelope">Design on envelope: %1$s</string>
 </resources>

@@ -4250,4 +4250,5 @@
     <string name="pt_label_width">العرض (mm)</string>
     <string name="pt_label_depth">العمق (mm)</string>
     <string name="pt_label_cover">الغطاء (mm)</string>
+    <string name="frame_design_on_envelope">التصميم على المغلف: %1$s</string>
 </resources>

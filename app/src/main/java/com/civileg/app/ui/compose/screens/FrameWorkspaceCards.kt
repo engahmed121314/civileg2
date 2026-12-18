@@ -632,6 +632,17 @@ fun FrameMemberExpandedCard(
                                 Spacer(Modifier.height(6.dp))
                                 UtilisationRow("الانحناء", concrete.momentUtilization, concrete.isSafe)
                                 UtilisationRow("القص", concrete.shearUtilization, concrete.isSafe)
+                                if (concrete.forcesFromEnvelope) {
+                                    val governing = com.civileg.app.domain.frameview.FrameDesignBasis.governing(
+                                        concrete.governingMomentCombination, concrete.governingShearCombination
+                                    )
+                                    if (governing.isNotEmpty()) {
+                                        AppText(
+                                            stringResource(R.string.frame_design_on_envelope, governing),
+                                            color = CardMuted, fontSize = FrameCanvasType.caption, maxLines = 1
+                                        )
+                                    }
+                                }
                             }
                         }
                         Spacer(Modifier.width(10.dp))
