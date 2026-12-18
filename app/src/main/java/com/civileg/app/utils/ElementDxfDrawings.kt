@@ -3895,9 +3895,8 @@ object ElementDxfDrawings {
         // No sheet is set in text larger than a twentieth of its short side: on a 2.0 m footing that is 100 mm, so a
         // dimension string reads against the drawing instead of swamping it. The bound only bites on small sheets,
         // where the scale would otherwise inflate the text.
-        val textCeilingMm = minOf(widthMm, heightMm) / 20.0
         fun bandAt(denominator: Int, topMm: Double) =
-            bandFor(minOf(SheetPaper.BODY_TEXT_MM * denominator, textCeilingMm), denominator, topMm)
+            bandFor(SheetPaper.BODY_TEXT_MM * denominator, denominator, topMm)
         var band = bandAt(SheetPaper.STANDARD_SCALES.last(), contentTop)
         // The queued dimension strings are part of the drawing even though they are written later: a string pushed
         // clear of its extension lines sits outside the endpoints the queue reported. Each candidate is measured with
@@ -3907,7 +3906,7 @@ object ElementDxfDrawings {
         var top = contentTop
         for (candidate in SheetPaper.STANDARD_SCALES) {
             // Anything queued after the flush above (a sheet that adds a dimension at the end) is still measured here.
-            val dims = pendingDimensionExtent(minOf(SheetPaper.BODY_TEXT_MM * candidate, textCeilingMm) * 0.85)
+            val dims = pendingDimensionExtent(SheetPaper.BODY_TEXT_MM * candidate * 0.85)
             val candidateBand = bandAt(candidate, maxOf(contentTop, dims?.get(3) ?: contentTop))
             val l = minOf(contentLeft, dims?.get(0) ?: contentLeft)
             val r = maxOf(contentRight, dims?.get(2) ?: contentRight)
@@ -3923,7 +3922,12 @@ object ElementDxfDrawings {
         lastSheetExtent = doubleArrayOf(left, right, top, band.extentHeightMm)
         val th = band.th
         flushDimensionText(th * 0.85)
-        val noteTextH = th * 0.78
+        // Body text prints at the height the sheet sets, on the paper, with nothing taken off it. This used to be
+        // th * 0.78, and th itself was capped at a twentieth of the element's short side, so a 400 mm footing at 1:25
+        // printed its notes at 0.62 mm on paper against the 2.5 mm SheetPaper sets - the sheet said one size and
+        // printed another. Dimension text keeps its 0.85 (2.125 mm on paper), which clears the 2.0 mm floor; the two
+        // were set differently and the gate was reporting the body text, not the dimensions.
+        val noteTextH = th
         val notePitch = th * 1.45
         // The frame IS the paper, drawn as the paper and nothing else.
         //
