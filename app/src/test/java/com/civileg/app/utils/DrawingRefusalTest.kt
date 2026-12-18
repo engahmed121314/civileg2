@@ -1,6 +1,7 @@
 package com.civileg.app.utils
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -31,6 +32,27 @@ class DrawingRefusalTest {
         for ((page, line) in pages.zip(lines)) {
             assertTrue("the line names $page: $line", line.contains(page))
         }
+    }
+
+    @Test
+    fun theIncompleteDesignLineDoesNotReadAsAnError() {
+        val line = DrawingRefusal.noDrawingYet("Raft")
+        assertEquals(
+            "NO DRAWING YET - Raft: the design is not complete, so there is nothing to draw. Complete it on the page and export again.",
+            line
+        )
+        for (errorish in listOf("FAIL", "ERROR", "could not", "invalid", "missing")) {
+            assertFalse("'$errorish' makes an unfinished design read as a fault: $line", line.contains(errorish, ignoreCase = true))
+        }
+        assertTrue("and it says what to do", line.endsWith("Complete it on the page and export again."))
+    }
+
+    @Test
+    fun theLineNamesWhatIsMissingWhenThePageCanSay() {
+        val line = DrawingRefusal.noDrawingYet("Strap Footing", listOf("cover", "column spacing", "stirrup diameter and spacing"))
+        assertTrue("names the page: $line", line.contains("Strap Footing"))
+        assertTrue("names the values: $line", line.contains("cover, column spacing, stirrup diameter and spacing required"))
+        assertTrue("and still ends with what to do", line.endsWith("Complete it on the page and export again."))
     }
 
     @Test
