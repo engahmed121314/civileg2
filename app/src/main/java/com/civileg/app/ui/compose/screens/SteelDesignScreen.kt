@@ -2969,6 +2969,11 @@ fun SteelStructureAndBOMTab(
                         memberLengthMm = (lastInputs?.span ?: 20.0) * 1000.0, // span is stored in metres
                         utilizationRatio = null, // unavailable: warehouse analysis has no per-member ratio
                         isSafe = finalResult?.safetyStatus ?: true,
+                        // The member's own DXF, from the same builder the member tab exports: ElementDxfDrawings.steelISection.
+                        // Nothing to export before a design exists, so the control stays disabled until then.
+                        onExportDxf = if (finalResult != null) {
+                            { viewModel.exportToDxf(context) }
+                        } else null,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -3726,6 +3731,12 @@ fun SteelShopDrawingPreview(
     memberLengthMm: Double,
     utilizationRatio: Double?, // null = unavailable
     isSafe: Boolean,
+    /**
+     * Export the same member the preview draws, or null when there is nothing to export. Null disables the
+     * button: a control that is enabled and does nothing is worse than a disabled one, because the engineer
+     * reads a tap that produced no file as a failed export rather than as an absent feature.
+     */
+    onExportDxf: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
@@ -3781,11 +3792,11 @@ fun SteelShopDrawingPreview(
         ) {
             AppButton(
                 label = stringResource(R.string.steel_export_dxf),
-                onClick = {},
+                onClick = { onExportDxf?.invoke() },
                 modifier = Modifier.weight(0.5f),
                 containerOverride = MaterialTheme.colorScheme.secondary,
                 contentOverride = onColorFor(MaterialTheme.colorScheme.secondary),
-                enabled = false
+                enabled = onExportDxf != null
             )
             AppButton(
                 label = stringResource(R.string.steel_export_cnc),
