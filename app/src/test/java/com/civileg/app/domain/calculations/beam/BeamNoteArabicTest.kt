@@ -171,4 +171,24 @@ class BeamNoteArabicTest {
             BeamNoteArabic.note("Shear reinforcement at minimum per code")
         )
     }
+
+    @Test
+    fun `a basis note whose numbers cannot be read is not worded at all`() {
+        // The Arabic carries the coefficient and the floor. If the English stops carrying one, the mapping must
+        // refuse rather than print a sentence with the figure missing - that is what the coverage test checks.
+        val noCoefficient = "Shear basis: every beam is designed on the cracked concrete share of Eq [4-30], " +
+            "then raised to the 6-1-2-2-4(a) minimum of 251 mm2/m. The minimum governs here: the designed area was 51.4 mm2/m."
+        assertEquals(
+            "no coefficient means no Arabic sentence",
+            noCoefficient,
+            BeamNoteArabic.note(noCoefficient)
+        )
+        val noVerdict = "Shear basis: every beam is designed on the cracked concrete share of Eq [4-30], q_cu = 0.537 N/mm2 " +
+            "(0.12 sqrt(fcu/gamma_c)), then raised to the 6-1-2-2-4(a) minimum of 251 mm2/m."
+        assertEquals(
+            "no governing verdict means no Arabic sentence",
+            noVerdict,
+            BeamNoteArabic.note(noVerdict)
+        )
+    }
 }

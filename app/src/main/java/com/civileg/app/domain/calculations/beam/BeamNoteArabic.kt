@@ -131,14 +131,17 @@ object BeamNoteArabic {
         }
         if (text.startsWith("Shear basis: every beam is designed")) {
             // الرقم والبند كما يبنيها المحرك، والمعامل يظهر لأن الصفحة تمرر حملاً محورياً صفراً فيساوي واحداً.
-            val qcu = Regex("""q_cu = ([0-9.]+) N/mm2""").find(text)?.groupValues?.get(1)
-            val min = Regex("""minimum of ([0-9]+) mm2/m""").find(text)?.groupValues?.get(1)
+            // The Arabic sentence carries numbers the English carries, so a number that cannot be pulled out is a
+            // failure, not an omission: null means "not worded", and BeamNoteArabicCoverageTest then fails on the
+            // engine note instead of the page printing an Arabic sentence with a hole where its figure should be.
+            val qcu = Regex("""q_cu = ([0-9.]+) N/mm2""").find(text)?.groupValues?.get(1) ?: return null
+            val min = Regex("""minimum of ([0-9]+) mm2/m""").find(text)?.groupValues?.get(1) ?: return null
             val designed = Regex("""designed area was ([0-9.]+) mm2/m""").find(text)?.groupValues?.get(1)
             val above = Regex("""designed area governs here: ([0-9.]+) mm2/m""").find(text)?.groupValues?.get(1)
             val governing = when {
                 designed != null -> "والحد الأدنى هو الحاكم هنا: المساحة المصمَّمة $designed مم²/م"
                 above != null -> "والمساحة المصمَّمة هي الحاكمة هنا: $above مم²/م فوق الحد الأدنى"
-                else -> ""
+                else -> return null
             }
             return "أساس القص: كل كمرة تُصمَّم على نصيب الخرسانة المشققة من المعادلة \u200e4-30\u200e، " +
                 "q_cu = $qcu ن/مم² (0.12√(fcu/γc) مضروبة في معامل الحمل المحوري)، ثم يُرفع الناتج إلى الحد الأدنى " +
