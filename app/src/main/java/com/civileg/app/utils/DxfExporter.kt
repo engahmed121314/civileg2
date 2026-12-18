@@ -371,7 +371,10 @@ class DxfExporter {
         // landed at x 5955.7 - inside the section, labelling the thickness from within the concrete it measures.
         val stringSide = if (d.vertical) (if (dir > 0) 1.0 else -1.0) else 1.0
         fun clears(anchor: Double, push: Double): Boolean {
-            val sx = d.base + stringSide * (textOffset + push)
+            // On the +x side the insertion point is one text height further out, so the ink starts at the line's
+            // offset instead of straddling the line it measures. On the -x side the ink already runs from textX - t to
+            // textX, so the insertion is the offset itself and nothing there changes.
+            val sx = if (stringSide > 0) d.base + textOffset + push + t else d.base - textOffset - push
             val bx0 = if (d.vertical) (if (stringSide > 0) sx else sx - t) else anchor
             val by0 = if (d.vertical) anchor else d.base + textOffset + push
             val bx1 = if (d.vertical) (if (stringSide > 0) sx + t else sx) else anchor + textRun
@@ -408,7 +411,7 @@ class DxfExporter {
             blockLine(d.base, d.y1, d.base, d.y2)
             blockArrow(d.base, d.y1, 0.0, 1.0)
             blockArrow(d.base, d.y2, 0.0, -1.0)
-            textX = d.base + stringSide * (textOffset + push)
+            textX = if (stringSide > 0) d.base + textOffset + push + t else d.base - textOffset - push
             textY = anchor
             blockText(textX, textY, d.text, t, 90.0)
         } else {
@@ -857,9 +860,18 @@ class DxfExporter {
     /** Vertical dimension at [x] between [y1] and [y2], the element [offset] away from the dimension line. */
     fun addDimensionV(
         y1: Double, y2: Double, x: Double, text: String,
-        layer: String = "DIMENSIONS", offset: Double = 60.0
+        layer: String = "DIMENSIONS", offset: Double = 60.0,
+        /**
+         * The x of the concrete edge this dimension measures, when the caller knows it.
+         *
+         * Without it the element point was invented as x + offset - a virtual point on the far side of the dimension line
+         * from the thing being measured - so the queue could not tell which side of the line was outside. On the raft the
+         * thickness line is at widthMm + 3 th and the concrete ends at widthMm, but the invented point sat 126 mm to the
+         * RIGHT of the line, so "away from the element" was inward and the label was drawn inside the section it measures.
+         */
+        elementXmm: Double? = null
     ) {
-        val elementX = x + offset
+        val elementX = elementXmm ?: (x + offset)
         pendingDims.add(DimRequest(elementX, y1, elementX, y2, x, text, layer, vertical = true))
         updateBounds(minOf(x, elementX), minOf(y1, y2))
         updateBounds(maxOf(x, elementX), maxOf(y1, y2))

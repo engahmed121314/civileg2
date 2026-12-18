@@ -1822,7 +1822,9 @@ object ElementDxfDrawings {
                     i += thinStep(cb.bottom.count)
                 }
             }
-            ex.addDimensionV(secXY, secXY + thicknessMm, widthMm + th * 3.0, fmt(thicknessMm), offset = th * 2.0)
+            // The concrete's right edge, not a point beyond the line: the label belongs outside the section it measures.
+            ex.addDimensionV(secXY, secXY + thicknessMm, widthMm + th * 3.0, fmt(thicknessMm), offset = th * 2.0,
+                elementXmm = widthMm)
         }
 
         // SECTION along the first Y band, mirrored.
@@ -1852,7 +1854,8 @@ object ElementDxfDrawings {
                     i += thinStep(cb.bottom.count)
                 }
             }
-            ex.addDimensionV(secYY, secYY + thicknessMm, lengthMm + th * 3.0, fmt(thicknessMm), offset = th * 2.0)
+            ex.addDimensionV(secYY, secYY + thicknessMm, lengthMm + th * 3.0, fmt(thicknessMm), offset = th * 2.0,
+                elementXmm = lengthMm)
         }
 
         // PLAN: outline, cover, band delimiter lines, numbered columns, bottom bars at true spacing with marks and callouts.
