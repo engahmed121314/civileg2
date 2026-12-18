@@ -152,7 +152,7 @@ object RaftFoundationEngine {
         val dPunch = h - cover - ASSUMED_BAR_MM
         require(dPunch > 0) { "Raft thickness is not larger than cover plus bar allowance; increase the thickness." }
         val notes = ArrayList<String>()
-        notes += "Method: conventional (rigid) strip method, statics only; d uses bar D${ASSUMED_BAR_MM.toInt()} (X bars outer layer, Y bars inner layer)."
+        notes += "Method: conventional (rigid) strip method, statics only; d uses bar \u00D8${ASSUMED_BAR_MM.toInt()} (X bars outer layer, Y bars inner layer)."
 
         // 1. Service pressure
         val netAllow = input.soilAllowableKpa - CONCRETE_UNIT_WEIGHT * h / 1000.0

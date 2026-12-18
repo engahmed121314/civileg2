@@ -596,7 +596,7 @@ class ColumnViewModel @Inject constructor(
                     beamDepthBottomMm = 0.0,
                     beamDepthTopMm = 0.0,
                     barDiaMm = res.reinforcement.diameter.toDouble(),
-                    barsNote = "As = ${res.reinforcement.numBars} D${res.reinforcement.diameter} " +
+                    barsNote = "As = ${res.reinforcement.numBars} \u00D8${res.reinforcement.diameter} " +
                         "(${res.reinforcementArea.toInt()} mm2), TIES ${res.stirrups.diameter} mm @ ${res.stirrups.spacing.toInt()} mm",
                     detailing = detailing,
                     designAxialKn = res.appliedAxial,

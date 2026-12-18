@@ -142,7 +142,7 @@ object StripFootingEngine {
         val dPunch = h - cover - ASSUMED_BAR_MM
         require(dInner > 0) { "Strip thickness is not larger than cover plus bar allowance; increase the thickness." }
         val notes = ArrayList<String>()
-        notes += "Method: conventional (rigid) strip method, statics only; loads on the strip axis; d uses bar D${ASSUMED_BAR_MM.toInt()} (" +
+        notes += "Method: conventional (rigid) strip method, statics only; loads on the strip axis; d uses bar \u00D8${ASSUMED_BAR_MM.toInt()} (" +
             (if (wallOnly) "transverse bars outer layer" else "longitudinal bars outer layer, transverse bars inner layer") + ")."
 
         val lenM = len / 1000.0

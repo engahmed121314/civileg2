@@ -1713,7 +1713,7 @@ object ElementDxfDrawings {
                     val y = if (topCount > 1) planY0 + coverMm + i * spanY / (topCount - 1) else planY0 + widthMm / 2.0
                     ex.hLine(coverMm, y, lengthMm - coverMm, "STIRRUPS")
                 }
-                ex.addText(0.0, planY0 - th * 2.0, "TOP MAT (MARK 3): $topCount x D${fmt(topDiaMm)}, SHOWN ON LAYER STIRRUPS", th, "TEXT")
+                ex.addText(0.0, planY0 - th * 2.0, "TOP MAT (MARK 3): $topCount x \u00D8${fmt(topDiaMm)}, SHOWN ON LAYER STIRRUPS", th, "TEXT")
             }
             ex.addViewTitle(0.0, planY0 + widthMm + th * 1.5, "PLAN", th * 1.1, "TEXT")
         }
@@ -1722,10 +1722,10 @@ object ElementDxfDrawings {
         // drawn loose at the section they ran into the title block.
         val markNotes = ArrayList<String>(5)
         if (hasCounts) {
-            markNotes += "1 BOTTOM LONG. $longBottomCount x D${fmt(barDiaMm)}"
-            if (transCount > 0) markNotes += "2 TRANS. BOTTOM $transCount x D${fmt(transDiaMm)}"
+            markNotes += "1 BOTTOM LONG. $longBottomCount x \u00D8${fmt(barDiaMm)}"
+            if (transCount > 0) markNotes += "2 TRANS. BOTTOM $transCount x \u00D8${fmt(transDiaMm)}"
             if (topCount > 0) {
-                markNotes += "3 TOP LONG. $topCount x D${fmt(topDiaMm)}, L = $topLenText MM"
+                markNotes += "3 TOP LONG. $topCount x \u00D8${fmt(topDiaMm)}, L = $topLenText MM"
                 markNotes += "(COVER TO COVER, ONE HOOK: DESIGN REFERENCE, ECP 203 T4-7)"
                 markNotes += "CUT LENGTH INCLUDES THE BEND DEDUCTION; THE BEND ARC IS DRAWN AT THE BEND DIAMETER"
             }
@@ -1738,7 +1738,7 @@ object ElementDxfDrawings {
             sheetH,
             // Kept short on purpose: the cut-length tail lives in the notes block, and a long
             // subtitle can reach the DATE cell of the title block.
-            if (hasCounts) "BOTTOM $longBottomCount x D${fmt(barDiaMm)}" + (if (topCount > 0) ", TOP $topCount x D${fmt(topDiaMm)}" else "") else "MAIN " + SheetBarCallout.spacingText(SheetBarCallout.runCount(lengthMm, coverMm, barSpacingMm), barDiaMm, barSpacingMm),
+            if (hasCounts) "BOTTOM $longBottomCount x \u00D8${fmt(barDiaMm)}" + (if (topCount > 0) ", TOP $topCount x \u00D8${fmt(topDiaMm)}" else "") else "MAIN " + SheetBarCallout.spacingText(SheetBarCallout.runCount(lengthMm, coverMm, barSpacingMm), barDiaMm, barSpacingMm),
             "L=${fmt(lengthMm)} mm",
             markNotes
         )

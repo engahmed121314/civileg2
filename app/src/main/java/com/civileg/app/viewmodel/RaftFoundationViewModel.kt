@@ -65,7 +65,10 @@ class RaftFoundationViewModel @Inject constructor() : ViewModel() {
     }
 
     private fun barText(r: ReinforcementResult): String =
-        if (r.spacing > 0.0) "D${r.barDiameter.toInt()} @ ${r.spacing.toInt()} mm/m" else "${r.barString} /m"
+        // Ø, not a Latin D: D16 is not this app's notation anywhere else, and a reader on a printed sheet has no way to
+        // tell it from a mark. The spacing is a plain distance in mm - mm/m labelled it a rate, and the "/m" form is
+        // what barString already carries when it means per metre.
+        if (r.spacing > 0.0) "\u00D8${r.barDiameter.toInt()} @ ${r.spacing.toInt()} mm" else r.barString
 
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
         val res = _result.value ?: return null
