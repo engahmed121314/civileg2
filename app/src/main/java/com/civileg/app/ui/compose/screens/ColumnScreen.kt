@@ -5,6 +5,7 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.toggleable
 import com.civileg.app.ui.theme.AppFontSize
+import com.civileg.app.ui.compose.components.AppCollapsedNotes
 import com.civileg.app.ui.compose.components.localizedEngineNote
 import com.civileg.app.ui.responsive.dimens
 import com.civileg.app.ui.compose.validation.FormErrorSummary
@@ -996,11 +997,22 @@ private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
                         )
                     }
                     result.slendernessOutOfPlaneHeMm?.let { he ->
+                        // The number stays on the screen. Why it is the member's own length, or that it was entered,
+                        // sits behind the collapsed control and in the PDF: no prose on the design screens.
                         ResultDataRow(
                             stringResource(R.string.column_he_out_of_plane_row),
-                            if (result.slendernessOutOfPlaneHeDeclared)
-                                stringResource(R.string.column_he_out_of_plane_entered_fmt, String.format("%.0f", he))
-                            else stringResource(R.string.column_he_out_of_plane_default_fmt, String.format("%.0f", he))
+                            stringResource(R.string.column_he_out_of_plane_value_fmt, String.format("%.0f", he))
+                        )
+                        AppCollapsedNotes(
+                            title = stringResource(R.string.column_he_out_of_plane_row),
+                            summary = if (result.slendernessOutOfPlaneHeDeclared)
+                                stringResource(R.string.column_he_out_of_plane_entered_short)
+                            else stringResource(R.string.column_he_out_of_plane_default_short),
+                            notes = listOf(
+                                if (result.slendernessOutOfPlaneHeDeclared)
+                                    stringResource(R.string.column_he_out_of_plane_entered_fmt, String.format("%.0f", he))
+                                else stringResource(R.string.column_he_out_of_plane_default_fmt, String.format("%.0f", he))
+                            )
                         )
                     }
                 } else {

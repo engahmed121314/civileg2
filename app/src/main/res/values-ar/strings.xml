@@ -2752,6 +2752,9 @@
     <string name="column_slenderness_axis_y">المحور خارج المستوى</string>
     <string name="column_slenderness_axis_both">لا محور، القيمتان متساويتان</string>
     <string name="column_he_out_of_plane_row">الطول الفعّال خارج المستوى</string>
+    <string name="column_he_out_of_plane_value_fmt">%1$s مم</string>
+    <string name="column_he_out_of_plane_entered_short">كما أُدخل</string>
+    <string name="column_he_out_of_plane_default_short">طول العنصر، لا يوجد تدعيم خارج المستوى</string>
     <string name="column_he_out_of_plane_entered_fmt">%1$s مم، كما أُدخل</string>
     <string name="column_he_out_of_plane_default_fmt">%1$s مم: لا يوجد تدعيم للعنصر في ذلك الاتجاه، فطوله الفعّال هناك هو طوله الكامل</string>
     <string name="column_slenderness_alpha_note">α من معادلة ‎6-35‎: 1 للطرف المثبت، 10 للمفصلي. والطول الفعال من معادلة ‎6-33‎ للعمود الممنوع جانبيًا، ومن معادلة ‎6-34‎ للعمود غير الممنوع.</string>

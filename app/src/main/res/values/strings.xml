@@ -2749,6 +2749,9 @@
     <string name="column_slenderness_axis_y">The out-of-plane axis</string>
     <string name="column_slenderness_axis_both">Neither, the two are equal</string>
     <string name="column_he_out_of_plane_row">Out-of-plane effective length</string>
+    <string name="column_he_out_of_plane_value_fmt">%1$s mm</string>
+    <string name="column_he_out_of_plane_entered_short">as entered</string>
+    <string name="column_he_out_of_plane_default_short">the member length, nothing declared out of plane</string>
     <string name="column_he_out_of_plane_entered_fmt">%1$s mm, as entered</string>
     <string name="column_he_out_of_plane_default_fmt">%1$s mm: nothing braces the member in that direction, so its effective length there is the full member length</string>
     <string name="column_slenderness_alpha_note">alpha from Eq 6-35: 1 at a fixed end, 10 at a pinned end. The effective length comes from Eq 6-33 for a braced column and Eq 6-34 for an unbraced one.</string>
