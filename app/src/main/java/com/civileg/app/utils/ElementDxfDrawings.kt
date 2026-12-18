@@ -3792,6 +3792,8 @@ object ElementDxfDrawings {
          * are its own few lines and wrong for one that carries a page of engine text: there the band is deeper than the
          * drawing, and the paper-fit scale answers by shrinking the drawing to a thumbnail.
          */
+        /** The share of the paper's usable width the drawing keeps; the notes wrap in what is left. */
+        drawingShareOfWidth: Double = 0.5,
         // Half the usable height of the paper, for the notes and the title block, by default. A default of 0.0 meant
         // uncapped, and only the one caller that remembered to set it was bounded: that is how the footing and column
         // paths ended up with a band that grew without limit while the retaining wall sheet was fine.
@@ -3860,7 +3862,15 @@ object ElementDxfDrawings {
             val blockH = blockPaperH * denominator
             val noteTextH = textHeight * 0.78
             val notePitch = textHeight * 1.45
-            val notesWidth = (widthMm + pad * 0.55).coerceAtLeast(widthMm * 0.5)
+            // The notes wrap at a share of the PAPER's usable width, not at a multiple of the element's own size. The old
+            // expression was (widthMm + pad * 0.55) - the element plus a little - so on a 2 m footing the notes column
+            // came out about 35 mm wide on paper, a paragraph that would run four lines at the sheet's width ran to
+            // eighteen, the block set grew tall, and the fit answered the height by shrinking the drawing to 1:200. A
+            // narrow column was choosing the scale for the whole sheet.
+            //
+            // The drawing gets the left of the paper and the notes the right of it, so the wrap width is that share of
+            // the usable width converted into model mm at the denominator being tried.
+            val notesWidth = availableWidthMm * (1.0 - drawingShareOfWidth) * denominator
             val maxChars = (notesWidth / (noteTextH * 0.68)).toInt().coerceAtLeast(24)
             // The band's own budget, in wrapped lines, when it is capped: the cap less the fixed furniture it always
             // carries (the title line, the second line, the block above it), with one line kept for the overflow line.
