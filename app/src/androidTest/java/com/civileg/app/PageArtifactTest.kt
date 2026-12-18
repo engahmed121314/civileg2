@@ -344,6 +344,19 @@ class PageArtifactTest {
             }
         }
 
+        // The callout count, declared from what the run measured rather than from what the sheet should print. The
+        // page artifact of run 50313700258 read pdf_callouts=0 against dxf_callouts=2 on this page: the drawing
+        // prints two count-diameter callouts and the exported report carries none the reading can parse. That gap is
+        // the sheet's text and is tracked on its own; what this file records is that the report has no callout for
+        // the counter to find, so a zero here is not a page that prints no bars at all.
+        k.write(
+            "09-callouts.txt",
+            "# footing declares why its report carries no count-diameter callout for the checker to count.\n" +
+                "the exported report carries no count-diameter callout the reading can parse, while the drawing " +
+                "prints two: pdf_callouts=0 against dxf_callouts=2 on run 50313700258. The bars are in the report; " +
+                "the callout form is what the report does not carry, and that gap is the sheet's text\n"
+        )
+
         k.step("input change") {
             val before = k.dump("04-before-input-change")
             val beforeLines = before.lines().filter { it.isNotBlank() }.toSet()
