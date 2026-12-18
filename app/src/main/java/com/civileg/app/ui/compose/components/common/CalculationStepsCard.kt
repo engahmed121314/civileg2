@@ -17,9 +17,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Functions
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -27,6 +29,10 @@ import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.components.AppTextBlock
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -56,6 +62,7 @@ fun CalculationStepsCard(
     // so the screen shows it too. Nothing is decided by what a row's text happens to say.
     val sorted = CalculationStepList.shown(steps)
     if (sorted.isEmpty()) return
+    var noticeOpen by remember { mutableStateOf(false) }
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
@@ -77,15 +84,31 @@ fun CalculationStepsCard(
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary
                 )
+                // The edition qualifier is one fact about the whole trace, and it is a tag on the title rather than a
+                // paragraph: a design screen carries numbers, and the sentence behind the control says the same thing
+                // in full for a reader who wants it. The rows keep their clause and lose the code and the edition.
+                Spacer(modifier = Modifier.weight(1f))
+                AppText(
+                    text = stringResource(R.string.steps_basis_tag),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                IconButton(onClick = { noticeOpen = !noticeOpen }, modifier = Modifier.size(28.dp)) {
+                    Icon(
+                        imageVector = Icons.Default.Info,
+                        contentDescription = stringResource(R.string.steps_basis_notice),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
             }
-            Spacer(modifier = Modifier.height(8.dp))
-            // The edition qualifier is one fact about the whole trace, so it is printed once here, above the first
-            // row, instead of as a suffix on every reference. Repeated on every row it is text a reader stops reading,
-            // and the row that genuinely has no basis disappears into it.
-            AppTextBlock(
-                text = stringResource(R.string.steps_basis_notice),
-                role = AppTextRole.Note
-            )
+            if (noticeOpen) {
+                AppTextBlock(
+                    text = stringResource(R.string.steps_basis_notice),
+                    role = AppTextRole.Note
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+            }
             Spacer(modifier = Modifier.height(8.dp))
             sorted.forEachIndexed { index, step ->
                 if (index > 0) {

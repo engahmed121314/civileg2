@@ -83,13 +83,21 @@ class StepsBasisNoticeTest {
     }
 
     @Test
-    fun theScreenCardPrintsItInBothLanguages() {
+    fun theScreenCardSaysItInATagAndKeepsTheSentenceBehindTheControl() {
+        // A design screen carries numbers. The card shows a tag on its title row and the full sentence behind the "!"
+        // control, so the explanation survives intact without sitting on the page - the owner's rule for the design
+        // screens, and the reason this is not a paragraph any more.
         val card = source("src/main/java/com/civileg/app/ui/compose/components/common/CalculationStepsCard.kt")
-        assertTrue("the card prints the notice", card.contains("R.string.steps_basis_notice"))
+        assertTrue("the title row carries the tag", card.contains("R.string.steps_basis_tag"))
+        assertTrue("and the control opens the full sentence", card.contains("R.string.steps_basis_notice"))
+        assertTrue("behind a control rather than always printed", card.contains("noticeOpen"))
         for (file in listOf("src/main/res/values/strings.xml", "src/main/res/values-ar/strings.xml")) {
             val xml = source(file)
-            assertTrue("$file defines the notice", xml.contains("name=\"steps_basis_notice\""))
-            assertFalse("$file prints no edition year in it", Regex("name=\"steps_basis_notice\"[^<]*20\\d\\d").containsMatchIn(xml))
+            assertTrue("$file defines the tag", xml.contains("name=\"steps_basis_tag\""))
+            assertTrue("$file defines the full sentence", xml.contains("name=\"steps_basis_notice\""))
+            assertFalse("$file prints no edition year in either", Regex("name=\"steps_basis_(tag|notice)\"[^<]*20\\d\\d").containsMatchIn(xml))
         }
+        val tag = Regex("<string name=\"steps_basis_tag\"[^>]*>([^<]+)</string>").find(source("src/main/res/values/strings.xml"))!!.groupValues[1]
+        assertTrue("the tag is short enough for a title row: '$tag'", tag.length <= 24)
     }
 }
