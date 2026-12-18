@@ -71,6 +71,24 @@ def empty_repo():
     return repo
 
 
+GITHUB = ("GitHub", "noreply@github.com")
+
+
+def merge(repo, branch, author, message):
+    """The merge commit the GitHub button press makes: authored by the person, committed by GitHub."""
+    sh(repo, "git", "merge", "--no-ff", "-q", branch, "-m", message, env={
+        "GIT_AUTHOR_NAME": author[0], "GIT_AUTHOR_EMAIL": author[1],
+        "GIT_COMMITTER_NAME": GITHUB[0], "GIT_COMMITTER_EMAIL": GITHUB[1],
+    })
+
+
+def rebase_onto(repo, onto, committer):
+    """Rebase, keeping the author and giving the rewritten commits a committer of his own."""
+    sh(repo, "git", "rebase", "-q", onto, env={
+        "GIT_COMMITTER_NAME": committer[0], "GIT_COMMITTER_EMAIL": committer[1],
+    })
+
+
 def repo_with(commits):
     """A repository whose first commit is the base and whose later ones are the range."""
     repo = empty_repo()
@@ -175,6 +193,63 @@ def main():
     # A range that cannot be read is a failure, not a pass.
     code, out = guard(repo, "no-such-ref..HEAD")
     expect("unreadable range", code, out, 2, "cannot read the range")
+
+    # The race the guard met in real work: a merge commit GitHub created lands on master while a branch is being
+    # pushed, and the branch is rebased onto it. A range computed from the pre-merge base then contains that merge
+    # commit - authored by him, committed by GitHub. Against master's guard this case fails on the committer; it is
+    # not a commit anybody can re-author, and the branch did not write it.
+    repo = empty_repo()
+    commit(repo, "his.txt", "his\n", *IDENTITIES[0], "his work")
+    sh(repo, "git", "checkout", "-q", "-b", "side", "master")
+    commit(repo, "side.txt", "side\n", *IDENTITIES[1], "side work")
+    sh(repo, "git", "checkout", "-q", "master")
+    merge(repo, "side", IDENTITIES[0], "Merge pull request #1 from side")
+    pre_merge_base = sh(repo, "git", "rev-parse", "master~1").strip()
+    sh(repo, "git", "checkout", "-q", "feature")
+    rebase_onto(repo, "master", IDENTITIES[0])
+    code, out = guard(repo, f"{pre_merge_base}..HEAD")
+    expect("racing range, GitHub merge commit in it", code, out, 0, "commit identity: OK - 3 commit(s)")
+    code, out = guard(repo, "master...HEAD")
+    expect("settled range, the merge commit is the base", code, out, 0, "commit identity: OK - 1 commit(s)")
+
+    # The exemption is a merge commit and nothing else: an ordinary commit committed by GitHub still fails.
+    repo = repo_with([(IDENTITIES[0])])
+    (Path(repo) / "g.txt").write_text("g\n", encoding="utf-8")
+    sh(repo, "git", "add", "-A")
+    sh(repo, "git", "commit", "-q", "-m", "not a merge", env={
+        "GIT_AUTHOR_NAME": IDENTITIES[0][0], "GIT_AUTHOR_EMAIL": IDENTITIES[0][1],
+        "GIT_COMMITTER_NAME": GITHUB[0], "GIT_COMMITTER_EMAIL": GITHUB[1],
+    })
+    code, out = guard(repo, "master..HEAD")
+    expect("an ordinary commit committed by GitHub", code, out, 1, "[committer not recorded]")
+
+    # And a merge commit whose author is not recorded still fails, on the author side.
+    repo = empty_repo()
+    sh(repo, "git", "checkout", "-q", "-b", "side", "master")
+    commit(repo, "side.txt", "side\n", OTHER_NAME, OTHER_EMAIL, "somebody else")
+    sh(repo, "git", "checkout", "-q", "master")
+    merge(repo, "side", (OTHER_NAME, OTHER_EMAIL), "Merge pull request #2 from side")
+    code, out = guard(repo, "master~1..HEAD")
+    # Both sides are unrecorded here, and both are named: the committer exemption is for a merge commit authored
+    # under one of his identities, so a foreign merge gets no exemption and no quiet half.
+    expect("a merge commit under a foreign author", code, out, 1, "[author, committer not recorded]")
+
+    # The message: a commit the pusher did not create is not one to re-author, so that instruction is not printed
+    # for it, and the instruction is still printed for his own commit whose committer is wrong.
+    repo = repo_with([(IDENTITIES[0]), (OTHER_NAME, OTHER_EMAIL)])
+    code, out = guard(repo, "master..HEAD")
+    expect("a foreign commit", code, out, 1, "nobody here can re-author them")
+    if "git rebase --exec" in out:
+        failures.append(f"the re-author instruction was printed for a commit the pusher did not create:\n{out}")
+    repo = repo_with([(IDENTITIES[0])])
+    (Path(repo) / "h.txt").write_text("h\n", encoding="utf-8")
+    sh(repo, "git", "add", "-A")
+    sh(repo, "git", "commit", "-q", "-m", "his work, wrong committer", env={
+        "GIT_AUTHOR_NAME": IDENTITIES[0][0], "GIT_AUTHOR_EMAIL": IDENTITIES[0][1],
+        "GIT_COMMITTER_NAME": OTHER_NAME, "GIT_COMMITTER_EMAIL": OTHER_EMAIL,
+    })
+    code, out = guard(repo, "master..HEAD")
+    expect("his commit, wrong committer", code, out, 1, "git rebase --exec")
 
     if failures:
         print("commit identity guard: FAILED")
