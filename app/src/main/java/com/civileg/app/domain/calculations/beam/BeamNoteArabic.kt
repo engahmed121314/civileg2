@@ -126,8 +126,29 @@ object BeamNoteArabic {
         }
 
         // ── Shear, ECP 203-2025 ──
-        if (text.startsWith("Shear reinforcement at minimum per code")) {
-            return "تسليح القص عند الحد الأدنى (ECP 203-2025 البند \u200e4-2-2-1-6\u200e ومعادلة \u200e4-40\u200e)"
+        if (text.startsWith("Links designed on the cracked share")) {
+            return "الكانات مصمَّمة على نصيب الخرسانة المشققة (ECP 203-2025 معادلة \u200e4-30\u200e)"
+        }
+        if (text.startsWith("Shear basis: every beam is designed")) {
+            // الرقم والبند كما يبنيها المحرك، والمعامل يظهر لأن الصفحة تمرر حملاً محورياً صفراً فيساوي واحداً.
+            val qcu = Regex("""q_cu = ([0-9.]+) N/mm2""").find(text)?.groupValues?.get(1)
+            val min = Regex("""minimum of ([0-9]+) mm2/m""").find(text)?.groupValues?.get(1)
+            val designed = Regex("""designed area was ([0-9.]+) mm2/m""").find(text)?.groupValues?.get(1)
+            val above = Regex("""designed area governs here: ([0-9.]+) mm2/m""").find(text)?.groupValues?.get(1)
+            val governing = when {
+                designed != null -> "والحد الأدنى هو الحاكم هنا: المساحة المصمَّمة $designed مم²/م"
+                above != null -> "والمساحة المصمَّمة هي الحاكمة هنا: $above مم²/م فوق الحد الأدنى"
+                else -> ""
+            }
+            return "أساس القص: كل كمرة تُصمَّم على نصيب الخرسانة المشققة من المعادلة \u200e4-30\u200e، " +
+                "q_cu = $qcu ن/مم² (0.12√(fcu/γc) مضروبة في معامل الحمل المحوري)، ثم يُرفع الناتج إلى الحد الأدنى " +
+                "للبند \u200e4-2-2-1-6\u200e(أ) = $min مم²/م (معادلة \u200e4-40\u200e وحد ٥Φ٨ مم/م). $governing"
+        }
+        if (text.startsWith("The concrete-only case of 6-1-2-2-4(d)(2) is not taken")) {
+            return "حالة «الخرسانة وحدها» في البند \u200e4-2-2-1-6\u200e(د)(٢) غير مأخوذة هنا: البند يشترط أن يكون " +
+                "العنصر كمرة مدفونة أو بلاطة مفرغة، ويشترط للجذع المعادلة \u200e4-41\u200e، وهي لا تُحسب في هذا " +
+                "التطبيق. فالكمرة التي يكون قصها تحت مقاومة الخرسانة غير المشققة تأخذ كانات مصمَّمة، لا حداً أدنى " +
+                "يُقرأ كأن الخرسانة وحدها تحمل القص."
         }
         if (text.startsWith("WARNING: Shear stress exceeds maximum limit")) {
             return "تحذير: إجهاد القص يتجاوز الحد الأقصى — كبِّر المقطع أو زد مقاومة الخرسانة " +

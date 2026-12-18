@@ -139,4 +139,36 @@ class BeamNoteArabicTest {
             assertNotEquals("still English: " + r, r, ar)
         }
     }
+
+    @Test
+    fun `the cracked-basis notes are worded, and the old minimum-basis sentence is gone`() {
+        val screen = BeamNoteArabic.note("Links designed on the cracked share (Eq 4-30)")
+        assertTrue("the basis is named on screen: $screen", screen!!.contains("المشققة"))
+        assertTrue("and names Eq 4-30: $screen", screen.contains("4-30"))
+
+        val basis = BeamNoteArabic.note(
+            "Shear basis: every beam is designed on the cracked concrete share of Eq [4-30], q_cu = 0.537 N/mm2 " +
+                "(0.12 sqrt(fcu/gamma_c), multiplied by the axial factor delta = 1.000 for Pu/Ac = 0.0000), then " +
+                "raised to the 6-1-2-2-4(a) minimum of 251 mm2/m (Eq [4-40], and the 5 phi 8 per metre floor). " +
+                "The minimum governs here: the designed area was 51.4 mm2/m."
+        )!!
+        assertTrue("the coefficient is carried: $basis", basis.contains("0.537"))
+        assertTrue("the floor is carried: $basis", basis.contains("251"))
+        assertTrue("and the designed area with its verdict: $basis", basis.contains("51.4"))
+
+        val notTaken = BeamNoteArabic.note(
+            "The concrete-only case of 6-1-2-2-4(d)(2) is not taken. That clause requires the element to be a " +
+                "buried beam or a hollow slab and its web to satisfy Eq [4-41], which this app does not compute, " +
+                "so taking the case would claim a basis it cannot honour. A beam under the uncracked capacity " +
+                "therefore still gets designed links rather than the minimum."
+        )!!
+        assertTrue("the reason is Eq 4-41: $notTaken", notTaken.contains("4-41"))
+        assertTrue("and it is a scope statement, not a caveat: $notTaken", notTaken.contains("غير مأخوذة"))
+
+        assertEquals(
+            "the old minimum-basis sentence is unreachable and must not be worded any more",
+            "Shear reinforcement at minimum per code",
+            BeamNoteArabic.note("Shear reinforcement at minimum per code")
+        )
+    }
 }
