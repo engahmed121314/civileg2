@@ -752,6 +752,15 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
                 "# A string whose node reported no bounds is kept and marked bounds=missing, and is listed last:\n" +
                 "# a text that vanished because its node could not be measured makes a page read clean when it is not.\n" +
                 "# A line beginning error: is a field's error, which is not a text node and is otherwise invisible.\n" +
+                "# Capture: " + when (lastCaptureEnd) {
+                    CaptureEnd.AT_END -> "the walk reached the end of the page (offset " +
+                        lastCaptureOffset.first.toInt() + " of " + lastCaptureOffset.second.toInt() + ")"
+                    CaptureEnd.STOPPED_SHORT -> "THE WALK STOPPED SHORT at offset " +
+                        lastCaptureOffset.first.toInt() + " of " + lastCaptureOffset.second.toInt() +
+                        ": a text missing from this dump is not evidence that the page omits it"
+                    CaptureEnd.KEYBOARD_UP -> "THE SOFT KEYBOARD WAS UP over the page: a text missing from this dump " +
+                        "is not evidence that the page omits it"
+                } + "\n" +
                 "# A string that contains a newline continues on the following line with no top= prefix.\n" +
                 (if (pressLog.isEmpty()) "" else
                     "# presses this run made, and what the button looked like at the moment of the press:\n" +
@@ -885,17 +894,49 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
      */
     private fun assertCaptureComplete(name: String) {
         val ime = imeVisible()
-        val before = screenTexts()
-        smallUp(); rule.waitForIdle()
-        val moved = screenTexts() != before
-        val (value, maxValue) = scrollRange()
-        if (ime || moved) {
+        var (value, maxValue) = scrollRange()
+        var moved = false
+        var swipes = 0
+        // The page is at its end when its own scroll range says so. The test used to be whether a swipe still changed
+        // the composed text, and on a tall page the last item composes and an overscroll redraws, so a page that had
+        // been walked to its end reported "a swipe at the end still moved the page" - the harness making a claim in the
+        // words of a claim about the page. The range is the page's own statement; the text is a symptom of it.
+        while (swipes < 3 && !atEnd(value, maxValue)) {
+            val before = screenTexts()
+            smallUp(); rule.waitForIdle()
+            moved = screenTexts() != before
+            val next = scrollRange()
+            val advanced = next.first > value + 0.5f
+            value = next.first; maxValue = next.second
+            if (!advanced && !moved) break
+            swipes++
+        }
+        lastCaptureEnd = when {
+            ime -> CaptureEnd.KEYBOARD_UP
+            atEnd(value, maxValue) -> CaptureEnd.AT_END
+            else -> CaptureEnd.STOPPED_SHORT
+        }
+        lastCaptureOffset = value to maxValue
+        if (lastCaptureEnd != CaptureEnd.AT_END) {
             val why = if (ime) "the soft keyboard was still up over the page"
-                      else "a swipe at the end still moved the page (offset " + value.toInt() + " of " + maxValue.toInt() + ")"
+                      else "the page stopped at offset " + value.toInt() + " of " + maxValue.toInt() +
+                          " and " + (if (moved) "a swipe moved it there without reaching the end" else "a swipe did not move it further")
             failures += "CAPTURE $name: truncated, the walk did not reach the end of the page: " + why +
                 ". A text missing from this dump is not evidence that the page omits it."
         }
     }
+
+    /** True when the page's own scroll range says it is at the end. A page that does not scroll is at its end. */
+    private fun atEnd(value: Float, maxValue: Float): Boolean = value >= maxValue - 1f
+
+    /** How far the dump's walk got, as a fact the dump carries and a case can assert on. */
+    enum class CaptureEnd { AT_END, STOPPED_SHORT, KEYBOARD_UP }
+
+    /** Where the last dump's walk ended, and in the page's own units. */
+    var lastCaptureEnd: CaptureEnd = CaptureEnd.AT_END
+        private set
+    var lastCaptureOffset: Pair<Float, Float> = 0f to 0f
+        private set
 
     /** Texts currently composed, without scrolling. */
     fun screenTexts(): Set<String> = allTexts().filter { it.isNotBlank() }.toSet()
