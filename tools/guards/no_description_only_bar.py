@@ -25,6 +25,25 @@ HAS_SPACING = re.compile(r"\bspacing\s*=")
 REFUSED = re.compile(r"\bplaceable\s*=\s*false")
 
 
+def _skip_char(text, i):
+    """Index just past the Kotlin char literal that opens at text[i].
+
+    A char literal may hold a quote - s.contains('"') is ordinary Kotlin - and a scanner that reads that
+    quote as the start of a string swallows everything after it on the line. Two guards were blind to real
+    code because of this: a string after s.contains('"') was never read, and a constructor argument list
+    holding one was never closed. The same helper exists in note_rule_coverage.py, which learned it first.
+    """
+    n = len(text)
+    j = i + 1
+    if j < n and text[j] == "\\":
+        j += 2
+    else:
+        j += 1
+    while j < n and text[j] != "'":
+        j += 1
+    return min(j + 1, n)
+
+
 def _body(text, start):
     """The argument list that opens at text[start] == '(', string-aware, or None when it never closes."""
     depth = 0
@@ -40,6 +59,11 @@ def _body(text, start):
                 in_string = False
         elif ch == '"':
             in_string = True
+        elif ch == "'":
+            # A char literal may hold a quote, and a parenthesis counter that reads it as a string never
+            # closes the argument list - the construction then looks like it has no body at all.
+            i = _skip_char(text, i)
+            continue
         elif ch == "(":
             depth += 1
         elif ch == ")":

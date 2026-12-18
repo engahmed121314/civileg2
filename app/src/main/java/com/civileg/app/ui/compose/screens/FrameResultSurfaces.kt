@@ -22,6 +22,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.civileg.app.R
+import com.civileg.app.domain.entities.FrameVerdict
 import com.civileg.app.domain.frameview.FrameResultView
 
 /**
@@ -154,16 +155,16 @@ fun FrameCheckTable(view: FrameResultView, modifier: Modifier = Modifier) {
                         BodyCell("${row.memberId}", 0.6f)
                         BodyCell(if (row.utilisation.isNaN()) "—" else formatComputed(row.utilisation), 1f)
                         BodyCell(
-                            text = when {
-                                row.utilisation.isNaN() -> context.getString(R.string.frame_result_verdict_none)
-                                row.safe -> context.getString(R.string.frame_result_verdict_safe)
-                                else -> context.getString(R.string.frame_result_verdict_unsafe)
-                            },
+                            text = context.getString(when (row.verdict) {
+                                FrameVerdict.NOT_ASSESSED -> R.string.frame_result_verdict_none
+                                FrameVerdict.SAFE -> R.string.frame_result_verdict_safe
+                                FrameVerdict.UNSAFE -> R.string.frame_result_verdict_unsafe
+                            }),
                             1f,
-                            colour = when {
-                                row.utilisation.isNaN() -> MaterialTheme.colorScheme.onSurfaceVariant
-                                row.safe -> Color(0xFF2E7D32)
-                                else -> Color(0xFFC62828)
+                            colour = when (row.verdict) {
+                                FrameVerdict.NOT_ASSESSED -> MaterialTheme.colorScheme.onSurfaceVariant
+                                FrameVerdict.SAFE -> Color(0xFF2E7D32)
+                                FrameVerdict.UNSAFE -> Color(0xFFC62828)
                             }
                         )
                     }

@@ -96,9 +96,14 @@ object ConcreteFrameDesign {
             asRequired = column.asRequiredMm2,
             asProvided = column.asProvidedMm2,
             barDia = column.barDia,
-            numBarsTop = column.numBars,
+            // A column's steel is a perimeter cage, not a top and a bottom row. Writing the cage into both fields
+            // doubled it for every consumer that adds them: FrameRebarSectionDrawing sums numBarsTop + numBarsBot,
+            // and a BOQ that adds top + bottom would price twice the steel. The cage is stated once, in numBarsBot
+            // and asBot, which is the row the screen and the drawing read for it; top stays 0 because a column has
+            // no top row to report.
+            numBarsTop = 0,
             numBarsBot = column.numBars,
-            asTop = column.asProvidedMm2,
+            asTop = 0.0,
             asBot = column.asProvidedMm2,
             stirrupDia = column.tiesDia,
             stirrupSpacing = column.tiesSpacingMm,

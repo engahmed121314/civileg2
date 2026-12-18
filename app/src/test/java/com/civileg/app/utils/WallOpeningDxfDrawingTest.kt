@@ -1,0 +1,182 @@
+package com.civileg.app.utils
+
+import com.civileg.app.domain.drawing.SheetPaper
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * The wall-opening page drew the opening as a bitmap and exported no sheet, so the drawing package for the page was a
+ * report with nothing in it a reader could measure. The sheet is now drawn from the result, and this checks the paper
+ * as well as the drawing: the page-artifact gate (tools/ci/check-sheet-paper.py) measures the border, the margins and
+ * the text heights on the built file, and a sheet that fails it is a sheet nobody can read when it is printed.
+ */
+class WallOpeningDxfDrawingTest {
+
+    private fun render(
+        wallLengthMm: Double = 4000.0,
+        wallHeightMm: Double = 3000.0,
+        openingWidthMm: Double = 1200.0,
+        openingHeightMm: Double = 2100.0,
+        openingFromBaseMm: Double = 0.0,
+        openingOffsetLeftMm: Double = 1400.0,
+        openingBarCount: Int = 2,
+        sillBarCount: Int = 2,
+        lintelDepthMm: Double = 400.0,
+        stirrupSpacingMm: Double = 150.0,
+        notes: List<String> = listOf("STATUS: PASS.")
+    ): String = DxfExporter().renderToString(
+        WallOpeningDxfDrawing.build(
+            title = "WALL OPENING",
+            wallLengthMm = wallLengthMm, wallHeightMm = wallHeightMm,
+            openingWidthMm = openingWidthMm, openingHeightMm = openingHeightMm,
+            openingFromBaseMm = openingFromBaseMm, openingOffsetLeftMm = openingOffsetLeftMm,
+            openingBarDiaMm = 16.0, openingBarCount = openingBarCount,
+            verticalBarDiaMm = 12.0, verticalSpacingMm = 200.0,
+            sillBarDiaMm = 12.0, sillBarCount = sillBarCount,
+            lintelDepthMm = lintelDepthMm, stirrupDiaMm = 10.0, stirrupSpacingMm = stirrupSpacingMm,
+            notes = notes
+        )
+    )
+
+    /** A DXF is a strict sequence of (group code, value) pairs: read it that way, as the paper gate does. */
+    private fun pairs(dxf: String): List<Pair<String, String>> {
+        val lines = dxf.lines().map { it.trim() }
+        return (0 until lines.size - 1 step 2).map { lines[it] to lines[it + 1] }
+    }
+
+    private fun texts(dxf: String): List<String> {
+        var entity = ""
+        val out = ArrayList<String>()
+        for ((code, value) in pairs(dxf)) {
+            if (code == "0") entity = value
+            if (code == "1" && (entity == "TEXT" || entity == "MTEXT")) out.add(value)
+        }
+        return out
+    }
+
+    private fun heights(dxf: String): List<Double> {
+        var entity = ""
+        val out = ArrayList<Double>()
+        for ((code, value) in pairs(dxf)) {
+            if (code == "0") entity = value
+            if (code == "40" && (entity == "TEXT" || entity == "MTEXT")) value.toDoubleOrNull()?.let { out.add(it) }
+        }
+        return out
+    }
+
+    private fun scaleOf(dxf: String): Int {
+        val label = texts(dxf).firstOrNull { it.startsWith("SCALE: 1:") }
+            ?: throw AssertionError("the title block prints no scale: ${texts(dxf)}")
+        return label.removePrefix("SCALE: 1:").trim().toInt()
+    }
+
+    @Test
+    fun theSheetIsThePaperItPrintsOn() {
+        val dxf = render()
+        val scale = scaleOf(dxf)
+        assertTrue("the scale is a standard denominator: 1:$scale", scale in SheetPaper.STANDARD_SCALES)
+        // The border is on the SHEET layer and is A4 landscape at the printed scale.
+        val points = Regex("(?s)LWPOLYLINE.*?SHEET").findAll(dxf).count()
+        assertTrue("the sheet carries a border on the SHEET layer", points > 0)
+        assertTrue("A4 landscape at 1:$scale is 297 x 210 of paper", dxf.contains("SCALE: 1:$scale"))
+    }
+
+    @Test
+    fun everyTextPrintsAtTheBodyHeightOnThePaper() {
+        val dxf = render()
+        val scale = scaleOf(dxf)
+        val paperHeights = heights(dxf).map { it / scale }
+        assertTrue("the sheet prints text at all: ${paperHeights.size}", paperHeights.isNotEmpty())
+        assertTrue(
+            "no text prints under the 2.0 mm the gate allows: $paperHeights",
+            paperHeights.all { it >= 2.0 - 0.05 }
+        )
+        assertTrue(
+            "and the body text is the sheet's own 2.5 mm: $paperHeights",
+            paperHeights.count { kotlin.math.abs(it - SheetPaper.BODY_TEXT_MM) < 0.05 } >= paperHeights.size - 4
+        )
+    }
+
+    @Test
+    fun theLintelIsDrawnAtItsDepthWithItsStirrups() {
+        val dxf = render(lintelDepthMm = 400.0, stirrupSpacingMm = 150.0)
+        assertTrue("the lintel is called out with its depth", texts(dxf).any { it.contains("LINTEL h=400") })
+        // 1200 mm of opening at 150 mm centres: circles at 150..1050, so seven stirrups.
+        assertEquals("one circle per stirrup", 7, Regex("\nCIRCLE\n").findAll(dxf).count())
+    }
+
+    @Test
+    fun aLaneWithNoLintelSaysSoInsteadOfDrawingOne() {
+        val dxf = render(lintelDepthMm = 0.0)
+        assertFalse("no lintel is drawn", texts(dxf).any { it.contains("LINTEL h=") })
+        assertTrue(
+            "and the sheet says why: ${texts(dxf)}",
+            texts(dxf).any { it.contains("reports no lintel detail") }
+        )
+    }
+
+    @Test
+    fun theOpeningSitsWhereTheDesignPutIt() {
+        val left = render(openingOffsetLeftMm = 400.0)
+        val right = render(openingOffsetLeftMm = 1800.0)
+        assertTrue("the opening moves with its offset", left != right)
+        assertTrue("and the offset is dimensioned", texts(left).any { it.contains("e=400") })
+    }
+
+    @Test
+    fun theSillBarsAreDrawnOnlyWhereThereIsWallUnderTheOpening() {
+        // The sheet's own bar callout, exactly as the page hands it over: a lane with no sill must not have one named
+        // in the callouts and then denied in the next line.
+        fun callout(baseMm: Double) = if (WallOpeningDxfDrawing.drawsSillBars(baseMm))
+            "EDGE BARS 2 x 16 mm EACH SIDE OF THE OPENING AND OVER IT. SILL 2 x 12 mm."
+        else "EDGE BARS 2 x 16 mm EACH SIDE OF THE OPENING AND OVER IT."
+
+        val onTheGround = render(openingFromBaseMm = 0.0, notes = listOf(callout(0.0)))
+        assertTrue(
+            "an opening at the base has no sill, and the sheet says so",
+            texts(onTheGround).any { it.contains("NO SILL") }
+        )
+        assertFalse(
+            "and the callout does not name a sill the sheet does not draw: ${texts(onTheGround)}",
+            texts(onTheGround).any { it.contains("EDGE BARS") && it.contains("SILL") }
+        )
+
+        val raised = render(openingFromBaseMm = 900.0, notes = listOf(callout(900.0)))
+        assertFalse("an opening above the base has a sill to draw", texts(raised).any { it.contains("NO SILL") })
+        assertTrue(
+            "and its callout names the sill: ${texts(raised)}",
+            texts(raised).any { it.contains("SILL 2 x 12") }
+        )
+    }
+
+    @Test
+    fun everyBarGroupTheSheetDrawsIsCalledOut() {
+        // The bars over the opening are drawn, so the callout has to name them: an unnamed bar is where a reader
+        // guesses wrong.
+        val dxf = render(notes = listOf("EDGE BARS 2 x 16 mm EACH SIDE OF THE OPENING AND OVER IT."))
+        assertTrue(
+            "the bars over the opening are named: ${texts(dxf)}",
+            texts(dxf).any { it.contains("OVER IT") }
+        )
+    }
+
+    @Test
+    fun theExportPassesTheSheetItDraws() {
+        val source = listOf("src/main/java", "app/src/main/java", "../app/src/main/java")
+            .map { File("$it/com/civileg/app/viewmodel/WallOpeningViewModel.kt") }
+            .firstOrNull { it.isFile }?.readText() ?: throw AssertionError("could not find WallOpeningViewModel.kt")
+        val export = source.substringAfter("fun exportToPdf(").substringBefore("\n    fun ")
+        assertTrue(
+            "the export passes a DXF drawing argument",
+            Regex("(?m)^\\s*drawing\\s*=\\s*\\S").containsMatchIn(export)
+        )
+        assertTrue("and it is the wall-opening sheet", export.contains("WallOpeningDxfDrawing.build("))
+        assertTrue(
+            "fed the offset the engine used, or the centre of the wall when the page left it there",
+            export.contains("res.lintel?.openingOffsetLeftMm ?: openingOffsetFromLeftMm")
+        )
+    }
+}

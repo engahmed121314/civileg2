@@ -202,12 +202,16 @@ class ACITank : TankDesign {
         val d = wallThickness - MIN_COVER - 10.0
         val b = 1000.0
 
-        // العزم الأقصى عند القاعدة (معامل 1.4F للسوائل)
-        val maxMoment = GAMMA_W * hW * hW * hW / 6.0 * FLUID_LOAD_FACTOR
-        val maxShear = GAMMA_W * hW * hW / 2.0 * FLUID_LOAD_FACTOR
+        // العزم الأقصى عند القاعدة كقيمة خدمة (بدون معامل)، ومعامل 1.4F يُطبَّق عند موضع الفحص فقط — نفس شكل
+        // ECPTank.designRectangularWall. فحص الشقوق يقرأ عزماً غير معامل أصلاً بدل أن يقسم العزم المعامل رجوعاً:
+        // لو دخل حمل ثانٍ إلى maxMoment (وزن ذاتي، تربة) لكانت القسمة تُنقص عزم الخدمة بصمت، ويتبعها fs وحد التباعد.
+        val maxMoment = GAMMA_W * hW * hW * hW / 6.0
+        val maxShear = GAMMA_W * hW * hW / 2.0
+        val Mu = maxMoment * FLUID_LOAD_FACTOR
+        val Vu = maxShear * FLUID_LOAD_FACTOR
 
         // Rn-ρ method (ACI 318)
-        val Mu_Nmm = maxMoment * 1e6
+        val Mu_Nmm = Mu * 1e6
         val Rn = Mu_Nmm / (PHI_FLEXURE * b * d * d)
 
         // β₁ = 0.85 (fc' ≤ 28 MPa)
@@ -247,22 +251,21 @@ class ACITank : TankDesign {
         // The 0.17√f'c form this replaces is printed in that edition only for members WITH axial load (Table 22.5.6.1).
         val lambda = 1.0  // normalweight concrete
         val rhoW = asProvided / (b * d)
-        val vuDOverMu = maxShear * (d / 1000.0) / maxMoment  // Mu simultaneous with Vu at the section (table footnote [1])
+        val vuDOverMu = Vu * (d / 1000.0) / Mu  // Mu simultaneous with Vu at the section (table footnote [1])
         val vcA = (0.16 * lambda * sqrt(fcPrime) + 17.0 * rhoW * vuDOverMu) * b * d / 1000.0
         val vcB = (0.16 * lambda * sqrt(fcPrime) + 17.0 * rhoW) * b * d / 1000.0
         val vcC = 0.29 * lambda * sqrt(fcPrime) * b * d / 1000.0
         val Vc = PHI_SHEAR * minOf(vcA, vcB, vcC)
-        val shearSafe = maxShear <= Vc
+        val shearSafe = Vu <= Vc
         safetyChecks.add(TankSafetyCheck(
-            "Wall Shear", maxShear, Vc, "kN/m",
+            "Wall Shear", Vu, Vc, "kN/m",
             shearSafe, "ACI 318 Table 22.5.5.1 (as printed in SBC 304, printed): Vc = least of (a)/(b)/(c), λ=1.0 normalweight; φ=0.75 (Table 21.2.1(b))"
         ))
 
         // ضبط الشقوق: fs من العزم غير المعامل (§24.3.2.1, printed) ثم حد التباعد
         // s <= min(380*(280/fs) - 2.5*cc, 300*(280/fs)) — Table 24.3.2 (printed)
         val jd = d * 0.875
-        val serviceMoment = maxMoment / FLUID_LOAD_FACTOR
-        val fs = serviceMoment * 1e6 / (asProvided * jd)  // N/mm²
+        val fs = maxMoment * 1e6 / (asProvided * jd)  // N/mm² - the working moment, never factored
         val cc = MIN_COVER
         val sMax = if (fs > 1.0) min(380.0 * (280.0 / fs) - 2.5 * cc, 300.0 * (280.0 / fs)) else 300.0
         val crackSafe = spacing <= sMax

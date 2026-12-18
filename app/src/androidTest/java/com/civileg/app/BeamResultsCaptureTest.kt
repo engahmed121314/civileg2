@@ -55,8 +55,10 @@ class BeamResultsCaptureTest {
             k.shot("beam-results-missing")
             throw AssertionError(
                 "no beam_results_economy header after design -> grade -> design, having scrolled the page from the " +
-                    "top; the page's text at that moment is in beam-results-missing.txt and its frame in " +
-                    "beam-results-missing.png",
+                    "top. The page's text at that moment and its frame are in beam-results-missing.txt and " +
+                    "beam-results-missing.png, which land in the actual-drawing-samples artifact under " +
+                    "beamresults/ - not in ui-test-report, which holds only the HTML report. A reader sent to " +
+                    "the wrong artifact concludes the evidence was never captured.",
                 e
             )
         }

@@ -9,7 +9,10 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: guards-${{ github.ref }}
+  # A push to a branch gets its own group per commit, so a merge to master is never cancelled by the
+  # next merge - each master commit's run is the only evidence that that commit was ever green. A pull
+  # request keeps one group for the ref, so a new push still cancels the superseded run.
+  group: guards-${{ github.ref }}-${{ github.event_name == 'pull_request' && 'pr' || github.sha }}
   cancel-in-progress: true
 
 permissions:
@@ -121,3 +124,8 @@ jobs:
 
       - name: Run commit-identity guard's own test (it must pass on his identities and fail on anything else)
         run: python tools/guards/test_commit_identity_case.py
+
+      # The gates in tools/guards/gates.txt. One line there wires a new guard; this
+      # step is the only thing that has to exist in the workflow.
+      - name: Run the guards listed in gates.txt
+        run: python tools/guards/run_gates.py

@@ -1,5 +1,7 @@
 package com.civileg.app.domain.frameview
 
+import com.civileg.app.domain.entities.FrameVerdict
+
 /**
  * The CSV for one result view, written from the same computed values the screen prints.
  *
@@ -56,7 +58,7 @@ object FrameResultCsv {
                 for (row in view.utilisations) {
                     sb.append(row.memberId).append(',')
                         .append(if (row.utilisation.isNaN()) "" else num(row.utilisation)).append(',')
-                        .append(if (row.utilisation.isNaN()) "no verdict" else if (row.safe) "SAFE" else "UNSAFE").append(',')
+                        .append(if (row.verdict == FrameVerdict.NOT_ASSESSED) "no verdict" else row.verdict.name).append(',')
                         .append(escape(row.basis)).append('\n')
                 }
                 for (entry in view.notEvaluated) {

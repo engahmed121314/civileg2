@@ -13,7 +13,7 @@ import org.junit.Test
  *   circular formula gave i = 0.25 x 500 = 125, lambda_i = 48.8 <= 50 (short).
  */
 class EcpSlendernessDefinitionTest {
-    private val col = ECPColumn()
+    private val col = ECPColumn(40.0)
 
     @Test fun circularColumnJustAboveTable67LimitIsSlender() {
         val r = col.checkSlenderness(6100.0, 500.0, 500.0, isBraced = true, isCircular = true)

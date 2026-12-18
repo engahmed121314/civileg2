@@ -86,7 +86,9 @@ object FrameColumnBiaxial {
         }
         val ratio = (puKn / axialCapacityKn).coerceIn(0.0, 1.0)
         val alpha = EcpColumnRules.alphaN(ratio)
-        val engine = ECPColumn()
+        // Same as ColumnPmCurve: the biaxial check reads capacities from the diagram and places no bars, so the cover
+        // does not reach it. Stated rather than defaulted.
+        val engine = ECPColumn(coverMm = 40.0)
         // Mx bends about x, so the depth resists it; My bends about y, so the width does. Each axis gets only the steel
         // that sits in its own extreme layers, never the section's whole area.
         val capX = engine.uniaxialMomentCapacity(fcu, fy, widthMm, depthMm, aboutX.twoLayerTotalMm2, puKn)

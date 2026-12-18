@@ -33,6 +33,8 @@ MUST_CATCH = {
     "Arabic code name, Latin digits": "الكود المصري 2025",
     "Arabic code name, Arabic-Indic digits": "الكود المصري ٢٠٢٥",
     "bare Arabic code word with a year": "كود 2025",
+    # The Arabic two-digit edition: the printed cover of a recent revision is named "٢٥" as often as "٢٠٢٥".
+    "Arabic code name, two-digit Arabic-Indic edition": "الكود المصري ٢٥",
     "lower case family": "ecp 203-2025",
     # The two-digit edition suffix. This is the shape the guard could not see while a shear wall sheet printed
     # "ACI 318-14 evaluated from SBC 304-CR-18 text" and the guards job stayed green.
@@ -58,6 +60,11 @@ MUST_NOT_CATCH = {
     # edition, and neither is a table number or a clause id.
     "a section number after the code number": "ACI 318-22.4: slenderness ratio",
     "a table number": "ECP 203 Table 4-12",
+    # What keeps the two-digit Arabic edition honest: a clause, table or equation number after the code word is
+    # a reference inside the code, not the edition of it.
+    "an Arabic clause number after the code name": "الكود المصري البند ٢٤",
+    "an Arabic table number after the code name": "الكود المصري جدول ٢١",
+    "a bare Arabic code word and a clause number": "كود ٢٤",
     "a clause id with dashes": "clause 6-4-5",
     "a one-digit suffix": "ACI 318-1",
     "empty": "",
@@ -90,6 +97,20 @@ val b = "ECP 203 minimum thickness"
         lines = [number for number, _ in hits]
         if lines != [1]:
             failures.append(f"Kotlin scan should find only line 1, found {lines}")
+
+    # A char literal may hold a quote - s.contains('"') is ordinary Kotlin - and a scanner that read that
+    # quote as the start of a string swallowed the rest of the line: the edition-year string after it was
+    # never seen, and this guard was green over it. Both spellings of the char literal are here.
+    chars = """fun a(s: String) = if (s.contains('"')) "ECP 203-2025 4-2-1-2" else s
+fun b(s: String) = if (s.contains('\\'')) "SBC 304-CR-2018 7.3.2" else s
+"""
+    with tempfile.TemporaryDirectory() as tmp:
+        p = Path(tmp) / "Chars.kt"
+        p.write_text(chars, encoding="utf-8")
+        hits = g.scan_file(p)
+        lines = [number for number, _ in hits]
+        if lines != [1, 2]:
+            failures.append(f"a string after a char literal must still be read, found lines {lines}")
 
     xml = '''<resources>
     <!-- <string name="old">ECP 203-2025</string> -->

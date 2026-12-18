@@ -1,7 +1,9 @@
 package com.civileg.app.domain.calculations.aci
 
 import com.civileg.app.domain.*
+import com.civileg.app.domain.entities.CalculationStep
 import com.civileg.app.domain.entities.CodeReference
+import com.civileg.app.domain.entities.StepStatus
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.ShearWallDesign
 import com.civileg.app.domain.calculations.sbc.SBCShearWall
@@ -253,6 +255,120 @@ class ACIShearWall : ShearWallDesign {
         val overallSafe = safetyChecks.none { !it.isSafe } && unassessed.isEmpty()
         val maxUtil = Double.NaN
 
+        // ── Calculation steps ──────────────────────────────────────
+        // The page, the report and the reader get one list, built from the same locals the result below is built
+        // from, so a step cannot drift from the result field it explains. The rows this engine clears before it
+        // returns - the unsourced flexure pair and the shear capacity it does not assert - get no step: what the page
+        // computes is what it steps through. What it declines is a NOT_RUN step, carried from unassessed in the
+        // engine's own words, because the report prints those sentences and a screen without them would show less
+        // than the paper.
+        val steps = mutableListOf<CalculationStep>()
+        fun step(
+            title: String,
+            formula: String,
+            values: String,
+            result: String,
+            code: String = "",
+            status: StepStatus = StepStatus.CALCULATION,
+            pass: Boolean = true
+        ) {
+            steps.add(
+                CalculationStep(
+                    stepNumber = steps.size + 1,
+                    title = "Step ${steps.size + 1}: $title",
+                    formula = formula,
+                    formulaWithValues = values,
+                    result = result,
+                    codeReference = code,
+                    isPass = pass,
+                    status = status
+                )
+            )
+        }
+
+        step(
+            title = "Section",
+            formula = "Lw x bw; Hw = n x h; Acv = Lw x bw",
+            values = String.format(
+                "Lw = %.0f mm, bw = %.0f mm, n = %d, h = %.0f mm, f'c = %.1f MPa",
+                Lw, bw, input.numberOfStories, input.wallHeight, input.fcu),
+            result = String.format("Hw = %.0f mm, Acv = %.0f mm2", Hw, Ag),
+            code = "ACI 318 via SBC 304 11.5 / 18.10"
+        )
+
+        // The flexure pair runs on the SBC 304 text, which is where this page's ACI numbers come from. When it could
+        // not run, `fr` is null and the reason is already in unassessed: no step is invented for it here.
+        fr?.let { f ->
+            step(
+                title = "Flexural capacity",
+                formula = "phi Mn from strain compatibility, phi from Table 21.2.2 at the strain the section reaches",
+                values = String.format(
+                    "Mu = %.1f kN.m, Pu = %.0f kN, phi = %.3f",
+                    input.bendingMoment, input.axialLoad, f.phi),
+                result = String.format(
+                    "phi Mn = %.1f kN.m, c = %.1f mm, a = %.1f mm, Mu/phiMn = %.2f",
+                    f.phiMn, f.c, f.a, if (f.phiMn > 0) input.bendingMoment / f.phiMn else 2.0),
+                code = "ACI 318 via SBC 304 22.4",
+                status = if (f.mnOk) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL,
+                pass = f.mnOk
+            )
+            step(
+                title = "Axial capacity",
+                formula = "phi Pn,max = 0.65 x 0.80 Po",
+                values = String.format("Pu = %.0f kN", input.axialLoad),
+                result = String.format("phi Pn,max = %.0f kN", f.phiPnMax),
+                code = "ACI 318 via SBC 304 22.4.2.1",
+                status = if (f.axialOk) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL,
+                pass = f.axialOk
+            )
+        }
+
+        step(
+            title = "Vertical reinforcement",
+            formula = "As provided >= As required",
+            values = String.format("required As = %.0f mm2", vertRebar.requiredArea),
+            result = String.format(
+                "%d phi %d @ %d mm, As = %.0f mm2",
+                vertRebar.bars, vertRebar.diameter, vertRebar.spacing, vertRebar.providedArea),
+            code = "ACI 318 via SBC 304 11.7.2"
+        )
+
+        step(
+            title = "Horizontal reinforcement",
+            formula = "Ast/(bw s) >= the clause minimum, spacing <= the clause maximum",
+            values = String.format("required As = %.0f mm2", horzRebar.requiredArea),
+            result = String.format(
+                "%d phi %d @ %d mm, As = %.0f mm2",
+                horzRebar.bars, horzRebar.diameter, horzRebar.spacing, horzRebar.providedArea),
+            code = "ACI 318 via SBC 304 11.5.4 / 18.10.4"
+        )
+
+        // The in-plane shear row belongs to the shared SBC 304 function; the step repeats its numbers rather than
+        // computing a second shear capacity here, which is the same rule the result follows.
+        aciShear.check?.let { row ->
+            step(
+                title = "Wall shear",
+                formula = "in-plane shear demand against the capacity the row names",
+                values = String.format("Vu = %.1f kN", input.shearForce),
+                result = String.format("%s = %.3f against %.3f %s", row.name, row.value, row.limit, row.unit),
+                code = "ACI 318 via SBC 304 11.5.4 / 18.10.4",
+                status = if (row.isSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL,
+                pass = row.isSafe
+            )
+        }
+
+        // Every check this engine declines, in its own words.
+        unassessed.forEach { reason ->
+            step(
+                title = "Not computed",
+                formula = "",
+                values = "",
+                result = reason,
+                status = StepStatus.NOT_RUN,
+                pass = false
+            )
+        }
+
         return ShearWallResult(
             isSafe = overallSafe,
             utilizationRatio = maxUtil,
@@ -287,7 +403,8 @@ class ACIShearWall : ShearWallDesign {
             codeNotes = codeNotes,
             safetyChecks = safetyChecks,
             unassessed = unassessed,
-            basisNotes = basisNotes
+            basisNotes = basisNotes,
+            calculationSteps = steps,
         )
     }
 

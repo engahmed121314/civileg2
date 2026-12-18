@@ -7,7 +7,7 @@ import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.civileg.app.db.DesignRepository
-import com.civileg.app.domain.calculations.utils.BbsGenerator
+import com.civileg.app.domain.calculations.base.TankBarSchedule
 import com.civileg.app.domain.calculations.utils.CalculationValidator
 import com.civileg.app.domain.calculations.utils.BoqEstimator
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
@@ -294,9 +294,10 @@ class TankViewModel @Inject constructor(
                     // NOT ASSESSED prints as PRELIMINARY - NOT FULLY CHECKED; a real failed check still prints UNSAFE
                     assessmentPending = res.isSafe && !res.codeAcceptanceComplete,
                     calculationSteps = res.calculationSteps,
-                    // Tank bar schedule not issued: the generator schedules only vertical wall bars and one base mat
-                    // (no horizontal wall bars, no top base layer), so it is not a designed-bar schedule.
-                    bbsEntries = emptyList(),
+                    // The same designed schedule the screen's card draws, so the report and the page cannot print
+                    // different bars. Withheld groups are stated under the table rather than dropped from a total.
+                    bbsEntries = TankBarSchedule.entries(res),
+                    bbsNotes = TankBarSchedule.withheld(res),
                     boqRows = BoqEstimator.tankRows(
                         res.concreteVolume, res.steelWeight, res.length, res.width, res.height,
                         "T1", excavationDepthM, blindingThicknessM,

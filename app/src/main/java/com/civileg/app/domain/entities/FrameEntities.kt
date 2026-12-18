@@ -387,8 +387,18 @@ data class FrameColumnDesign(
      * Empty on a result built before the pair existed, and the export then prints [warnings] as it always did.
      */
     val warningsEn: List<String> = emptyList(),
-    val isSafe: Boolean = false
-) : Parcelable
+    val isSafe: Boolean = false,
+    /** A check that ran and failed in the frame plane, distinct from an incomplete minor-axis assessment. */
+    val confirmedInPlaneFailure: Boolean = false
+) : Parcelable {
+    val verdict: FrameVerdict get() = when {
+        !assessed -> FrameVerdict.NOT_ASSESSED
+        confirmedInPlaneFailure -> FrameVerdict.UNSAFE
+        !outOfPlaneEvaluated -> FrameVerdict.NOT_ASSESSED
+        isSafe -> FrameVerdict.SAFE
+        else -> FrameVerdict.UNSAFE
+    }
+}
 
 /**
  * نتيجة التصميم لعضو خرساني
@@ -522,8 +532,14 @@ data class FrameAnalysisResult(
     val loadEnvelopes: List<MemberForceEnvelope> = emptyList(),
     // Each combination's own solve, in the order the settings list them. Empty when no combination was defined, in
     // which case the base solve above is the only result there is.
-    val combinationSolves: List<CombinationSolve> = emptyList()
+    val combinationSolves: List<CombinationSolve> = emptyList(),
+    // Which combination the member designs were computed for. Null = the envelope over every combination, which is what
+    // the engine designs today; a name means the designs belong to that one combination only. A surface that prints a
+    // verdict or a basis line reads this, never a separately chosen label, so the two cannot drift apart.
+    val designCombination: String? = null
 ) : Parcelable {
+    /** True when the designs cover every combination rather than one named one. */
+    val designedOnEnvelope: Boolean get() = designCombination == null
     /**
      * The same result with one combination's own solve standing in for the base solve, so every surface that reads
      * nodeResults, memberEndForces or memberDiagrams shows that combination. The design results are the ones already
@@ -549,11 +565,11 @@ data class FrameAnalysisResult(
      */
     fun frameVerdict(): FrameVerdict {
         if (concreteDesignResults.isEmpty() && steelDesignResults.isEmpty()) return FrameVerdict.NOT_ASSESSED
-        // A column with no design carries isSafe = false because nothing was designed, so it is counted as unassessed,
-        // never as a failure: only a member that was assessed and failed makes the record unsafe.
-        val unassessed = concreteDesignResults.any { it.column != null && !it.column.assessed }
-        val unsafe = concreteDesignResults.any { cr -> (cr.column == null || cr.column.assessed) && !cr.isSafe } ||
-            steelDesignResults.any { !it.isSafe }
+        val concreteVerdicts = concreteDesignResults.map { cr ->
+            cr.column?.verdict ?: if (cr.isSafe) FrameVerdict.SAFE else FrameVerdict.UNSAFE
+        }
+        val unassessed = FrameVerdict.NOT_ASSESSED in concreteVerdicts
+        val unsafe = FrameVerdict.UNSAFE in concreteVerdicts || steelDesignResults.any { !it.isSafe }
         return when {
             unsafe -> FrameVerdict.UNSAFE
             unassessed -> FrameVerdict.NOT_ASSESSED

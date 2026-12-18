@@ -40,6 +40,7 @@ import com.civileg.app.ui.compose.components.common.BoqTableCard
 import com.civileg.app.domain.calculations.utils.BoqEstimator
 import com.civileg.app.domain.calculations.utils.UtilizationDisplay
 import com.civileg.app.domain.calculations.utils.FlatSlabDetailing
+import com.civileg.app.domain.calculations.utils.FlatSlabColumnMoments
 import com.civileg.app.ui.compose.components.common.CalculationStepsCard
 import com.civileg.app.ui.compose.components.drawings.InteractiveDrawingScreen
 import com.civileg.app.ui.compose.components.drawings.ProfessionalFlatSlabDrawing
@@ -518,14 +519,23 @@ item {
                     if (res.calculationSteps.isNotEmpty()) {
                         item { CalculationStepsCard(res.calculationSteps, title = stringResource(R.string.fs_calc_steps_title)) }
 
-                        val bbsEntries = runCatching {
+                        // The schedule is measured off the panel, so a panel the page does not hold cannot be scheduled:
+                        // lx fell back to 6 m, ly to 7.5 m and the column to 400 mm, and those numbers printed as cut
+                        // lengths in a table a fabricator reads. The dimensions are read first and the schedule is
+                        // generated only from what was entered.
+                        val bbsLx = lx.toDoubleOrNull()
+                        val bbsLy = ly.toDoubleOrNull()
+                        val bbsColW = columnWidth.toDoubleOrNull()
+                        val bbsColD = columnDepth.toDoubleOrNull()
+                        val bbsHasPanel = bbsLx != null && bbsLy != null && bbsColW != null && bbsColD != null
+                        val bbsEntries = if (!bbsHasPanel) emptyList() else runCatching {
                             BbsGenerator.generateFlatSlabBbs(
                                 mark = "FS1",
                                 result = res,
-                                lxMm = (lx.toDoubleOrNull() ?: 6.0) * 1000.0,
-                                lyMm = (ly.toDoubleOrNull() ?: 7.5) * 1000.0,
-                                columnWidthMm = columnWidth.toDoubleOrNull() ?: 400.0,
-                                columnDepthMm = columnDepth.toDoubleOrNull() ?: 400.0,
+                                lxMm = bbsLx!! * 1000.0,
+                                lyMm = bbsLy!! * 1000.0,
+                                columnWidthMm = bbsColW!!,
+                                columnDepthMm = bbsColD!!,
                                 hasDrop = showDropInputs && (dropSizeX.toDoubleOrNull() ?: 0.0) > 0.0,
                                 sourceSupported = designCode == "ECP",
                                 lapContext = slabLapContext,
@@ -538,6 +548,11 @@ item {
                         }.getOrDefault(emptyList())
                         if (designCode != "ECP") item {
                             AppText(stringResource(R.string.fs_bbs_not_issued, BbsGenerator.flatSlabBbsWithheld(false, true, false).joinToString("; ")),
+                                fontSize = AppFontSize.Small, color = Color(0xFFF57C00))
+                        }
+                        // A schedule that did not run says so in one line: an absent table reads as a panel with no bars.
+                        if (designCode == "ECP" && !bbsHasPanel) item {
+                            AppText(stringResource(R.string.fs_bbs_enter_panel),
                                 fontSize = AppFontSize.Small, color = Color(0xFFF57C00))
                         }
                         if (bbsEntries.isNotEmpty()) {
@@ -611,6 +626,35 @@ item {
                             ),
                             icon = Icons.Default.ViewStream, accentColor = Color(0xFF2E7D32)
                         )
+                    }
+
+                    // Column moments (ECP 203 6-2-5-5 item هـ): two numbers on the card, no prose. What the clause
+                    // asks, and that its upper/lower split is not made, is behind AppCollapsedNotes below, on the
+                    // sheet and in the PDF. Absent on a code that forms no column moment, never a zero.
+                    if (FlatSlabColumnMoments.formed(res)) {
+                        item {
+                            ResultDataCard(
+                                stringResource(R.string.fs_column_moments),
+                                listOfNotNull(
+                                    FlatSlabColumnMoments.interior(res)?.let {
+                                        stringResource(R.string.fs_col_moment_interior) to it
+                                    },
+                                    FlatSlabColumnMoments.exterior(res)?.let {
+                                        stringResource(R.string.fs_col_moment_exterior) to it
+                                    }
+                                ),
+                                icon = Icons.Default.ViewColumn, accentColor = Color(0xFF1565C0)
+                            )
+                        }
+                        // The numbers stay on the card; the sentence that says what they are and that the clause's
+                        // upper/lower split is not made sits behind the shared control, closed.
+                        item {
+                            AppCollapsedNotes(
+                                title = FlatSlabColumnMoments.title(),
+                                summary = FlatSlabColumnMoments.summary(),
+                                notes = listOf(FlatSlabColumnMoments.note())
+                            )
+                        }
                     }
 
                     // Punching Shear

@@ -191,11 +191,18 @@ class SBCTank : TankDesign {
         val d = wallThickness - MIN_COVER - 10.0
         val b = 1000.0
 
-        val maxMoment = GAMMA_W * hW * hW * hW / 6.0 * FLUID_LOAD_FACTOR
-        val maxShear = GAMMA_W * hW * hW / 2.0 * FLUID_LOAD_FACTOR
+        // Working (unfactored) fluid moments, with the 1.4F factor applied only where the factored value is the one
+        // wanted - the shape ECPTank.designRectangularWall already uses. The crack check below then reads a service
+        // moment that was never factored, instead of dividing the factored one back out: a second load entering
+        // maxMoment (self weight, soil) would make that division silently under-recover the service moment, and fs and
+        // the spacing limit the user reads follow it.
+        val maxMoment = GAMMA_W * hW * hW * hW / 6.0
+        val maxShear = GAMMA_W * hW * hW / 2.0
+        val Mu = maxMoment * FLUID_LOAD_FACTOR
+        val Vu = maxShear * FLUID_LOAD_FACTOR
 
         // Rn-ρ method
-        val Mu_Nmm = maxMoment * 1e6
+        val Mu_Nmm = Mu * 1e6
         val Rn = Mu_Nmm / (PHI_FLEXURE * b * d * d)
         val disc = 1.0 - 2.0 * Rn / (0.85 * fcPrime)
         val rho = if (disc > 0) {
@@ -230,14 +237,14 @@ class SBCTank : TankDesign {
         // The 0.17√f'c form this replaces is printed in this edition only for members WITH axial load (Table 22.5.6.1).
         val lambda = 1.0  // normalweight concrete
         val rhoW = asProvided / (b * d)
-        val vuDOverMu = maxShear * (d / 1000.0) / maxMoment  // Mu simultaneous with Vu at the section (table footnote [1])
+        val vuDOverMu = Vu * (d / 1000.0) / Mu  // Mu simultaneous with Vu at the section (table footnote [1])
         val vcA = (0.16 * lambda * sqrt(fcPrime) + 17.0 * rhoW * vuDOverMu) * b * d / 1000.0
         val vcB = (0.16 * lambda * sqrt(fcPrime) + 17.0 * rhoW) * b * d / 1000.0
         val vcC = 0.29 * lambda * sqrt(fcPrime) * b * d / 1000.0
         val Vc = PHI_SHEAR * minOf(vcA, vcB, vcC)
-        val shearSafe = maxShear <= Vc
+        val shearSafe = Vu <= Vc
         safetyChecks.add(TankSafetyCheck(
-            "Wall Shear", maxShear, Vc, "kN/m",
+            "Wall Shear", Vu, Vc, "kN/m",
             shearSafe, "SBC 304 Table 22.5.5.1: Vc = least of (a)/(b)/(c), λ=1.0 normalweight; φ=0.75 (Table 21.2.1(b), printed)"
         ))
 
@@ -245,8 +252,7 @@ class SBCTank : TankDesign {
         // §24.3.2.1 printed) ثم حد التباعد من Table 24.3.2 (printed):
         // s <= min(380*(280/fs) - 2.5*cc, 300*(280/fs))
         val jd = d * 0.875
-        val serviceMoment = maxMoment / FLUID_LOAD_FACTOR
-        val fs = serviceMoment * 1e6 / (asProvided * jd)
+        val fs = maxMoment * 1e6 / (asProvided * jd)  // the working moment: never factored, so nothing has to recover it
         val cc = MIN_COVER
         val sMax = if (fs > 1.0) min(380.0 * (280.0 / fs) - 2.5 * cc, 300.0 * (280.0 / fs)) else 300.0
         val crackSafe = spacing <= sMax

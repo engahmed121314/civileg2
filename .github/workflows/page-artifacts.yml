@@ -430,37 +430,11 @@ jobs:
       # sentence that says its punching check covers an interior column only - the engine wrote it and the result
       # type the page received could not carry it, so both surfaces printed nothing and every structural check
       # stayed green. A string a case requires is a verdict, not a warning.
+      # PDF text can wrap inside the report's table cells. Preserve the wording but ignore whitespace
+      # from the layout within each page. The screen dump still requires the exact localized text.
       - name: Check the required strings
         if: always()
-        run: |
-          set -uo pipefail
-          OUT="app/build/page-artifacts/${{ matrix.page }}"
-          MISSING=$(mktemp)
-          check_list() {
-            list="$1"; file="$2"
-            [ -s "$list" ] || return 0
-            while IFS= read -r s; do
-              [ -n "$s" ] || continue
-              case "$s" in \#*) continue ;; esac
-              if [ ! -s "$OUT/$file" ]; then
-                printf '%s is missing or empty, so this string could not be read: %s\n' "$file" "$s" >> "$MISSING"
-              elif ! grep -qF -- "$s" "$OUT/$file"; then
-                printf '%s does not print: %s\n' "$file" "$s" >> "$MISSING"
-              fi
-            done < "$list"
-          }
-          check_list "$OUT/07-required-strings.txt" 01-page.txt
-          check_list "$OUT/07-required-report-strings.txt" 02-report.txt
-          if [ -s "$MISSING" ]; then
-            echo "::error::page ${{ matrix.page }} does not print a string its case requires:"
-            cat "$MISSING"
-            exit 1
-          fi
-          if [ -s "$OUT/07-required-strings.txt" ] || [ -s "$OUT/07-required-report-strings.txt" ]; then
-            echo "required strings: every declared string is in the file it is owed by"
-          else
-            echo "page ${{ matrix.page }} declares no required strings"
-          fi
+        run: python3 tools/ci/check-required-strings.py "app/build/page-artifacts/${{ matrix.page }}"
 
       # The source guard cannot see Arabic that arrives as DATA, and it cannot see the produced file at
       # all. Both holes were live in one beam DXF export: a whole Arabic heading printed inside an
@@ -514,6 +488,6 @@ jobs:
           CODE=${CODE:-3}
           cat "$FILE" 2>/dev/null || echo "no result.txt: the page test never wrote anything"
           if [ "$CODE" != "0" ]; then
-            echo "::error::page ${{ matrix.page }} is not complete (exit $CODE): 0 complete, 2 incomplete, 3 nothing came back, 4 text stacked on text on a tracked sheet, 5 the sheet questions were not answered (the checker was missing, could not read a file, or gave no verdict), 6 what this page owes was never declared in tools/ci/page-artifact-contract.txt. See result.txt and 04-overlaps.txt in the artifact."
+            echo "::error::page ${{ matrix.page }} is not complete (exit $CODE): 0 complete, 2 incomplete, 3 nothing came back, 4 text stacked on text on a tracked sheet, 5 the sheet questions were not answered (the checker was missing, could not read a file, or gave no verdict), 6 what this page owes was never declared in tools/ci/page-artifact-contract.txt, 7 the sheet's text does not parse (a callout the glyph checker cannot read as count, diameter and spacing, or a sheet that prints a diameter sign with no callout at all), 8 the page was excused a report but has a report control, so its excuse is false. See result.txt, 04-overlaps.txt and 06-glyphs.txt in the artifact."
             exit 1
           fi

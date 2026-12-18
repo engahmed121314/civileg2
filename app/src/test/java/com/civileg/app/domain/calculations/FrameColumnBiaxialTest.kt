@@ -41,7 +41,7 @@ class FrameColumnBiaxialTest {
         // layers are the thin ones. The overstatement is not confined to the weak axis, which is why the join uses the
         // distribution for both.
         val split = ColumnBarDistribution.of(300.0, 600.0, 50.0, 10.0, 16.0, 8)
-        val engine = ECPColumn()
+        val engine = ECPColumn(40.0)
         val symmetricX = engine.uniaxialMomentCapacity(fcu, fy, 300.0, 600.0, split.symmetricTotalMm2, 1000.0)
         val check = FrameColumnBiaxial.check(fcu, fy, 300.0, 600.0, 50.0, 10.0, 16.0, 8, 1000.0, 50.0, 30.0, 2500.0)
         assertEquals(320.0, symmetricX, 0.5)

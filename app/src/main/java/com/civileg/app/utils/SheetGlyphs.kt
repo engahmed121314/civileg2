@@ -20,13 +20,37 @@ object SheetGlyphs {
     /** The form WinAnsi carries, and the only diameter glyph a standard PDF font can print. */
     private const val DIAMETER = '\u00D8'
 
-    data class Converted(val text: String, val replaced: List<Char>)
+    /**
+     * [text] is what the font can print. [replaced] are the bytes that had no printable form and were printed as
+     * [REPLACEMENT]: a stray control character, which is a byte that reached a string by accident and is reported so
+     * the caller can say so. [refused] are visible characters with no honest form: they are NOT printed, and [text]
+     * carries nothing in their place - a caller that sees a refusal prints [WITHHELD] instead of the string. A
+     * printable character a label needs is not a marker in the middle of an arithmetic line; it is a label that has
+     * to be rewritten, and refusing is what says so.
+     */
+    data class Converted(val text: String, val replaced: List<Char>, val refused: List<Char> = emptyList()) {
+        /** False when something in the string had no honest form: the caller must not print [text] as it stands. */
+        val printable: Boolean get() = refused.isEmpty()
+    }
+
+    /**
+     * What a caller prints in place of a string that carries a refused character.
+     *
+     * Not a marker and not a blank: the sheet says a value exists and could not be printed, which is a fact a reader
+     * can act on, where "?" inside "4.23 ? 0.75" is a fact they will read as a number.
+     */
+    const val WITHHELD = "not printed: this line carries a character the sheet cannot draw"
+
+    /** The sentence for a refusal, naming the characters so the label that needs rewriting can be found. */
+    fun withheld(refused: List<Char>): String =
+        if (refused.isEmpty()) "" else WITHHELD + " (" + refused.joinToString(", ") { "U+%04X".format(it.code) } + ")"
 
     /** The text as the font can print it, plus the characters that had no printable form. */
     fun toWinAnsi(text: String): Converted {
         if (text.isEmpty()) return Converted(text, emptyList())
         val out = StringBuilder(text.length)
         val replaced = ArrayList<Char>(0)
+        val refused = ArrayList<Char>(0)
         for (ch in text) {
             // A mapping is a STRING, not a Char, because two of the characters the engines write have no
             // single-character WinAnsi form: the minus sign and the arrow that means "use this". A one-for-one map
@@ -42,24 +66,51 @@ object SheetGlyphs {
                 // The separator the report subtitles use. WinAnsi has no bullet, so it prints as the middle dot
                 // rather than becoming a '?' - which is what every subtitle header printed until this line existed.
                 ch == '\u2022' -> "\u00B7"
-                // The minus sign becomes the ASCII hyphen and the arrow becomes "->". WinAnsi has a code point for
-                // neither, so a label carrying one printed the replacement marker in the middle of its arithmetic.
-                // PdfDrawingGenerator.drawBilingualText sends every drawing label through printable(), and the writers
-                // still on Standard-14 Helvetica do the same; the engines write U+2212 in 78 Kotlin files and U+2192
-                // in the step lines of many of them, so this is not a rare label.
-                ch == '\u2212' -> "-"
+                // The arrow means "this gives that", and "->" reads the same, so it has an honest form.
                 ch == '\u2192' -> "->"
+                // The minus sign becomes the ASCII hyphen, and this line is mapped rather than refused on purpose:
+                // a reader sees the same minus, every font carries it, and "-0.5" is the number the row computed.
+                // Refusing it printed a withheld sentence in place of a comparison on every sheet that carries one,
+                // which is a worse artifact than a hyphen where a minus was meant. Do not delete this again.
+                ch == '\u2212' -> "-"
+                // The comparison signs, the multiplication and division signs, the superscripts and the dashes have
+                // forms that read the same as the glyph they replace.
+                ch == '\u2264' -> "<="
+                ch == '\u2265' -> ">="
+                ch == '\u2248' || ch == '\u2245' -> "~="
+                ch == '\u00D7' -> "x"
+                ch == '\u00F7' -> "/"
+                ch == '\u00B2' -> "^2"
+                ch == '\u00B3' -> "^3"
+                ch == '\u00B5' -> "u"
+                ch == '\u221A' -> "sqrt"
+                ch == '\u0394' -> "delta"
+                ch == '\u03A3' -> "sum"
+                ch == '\u2013' || ch == '\u2014' -> "-"
+                ch == '\u2018' || ch == '\u2019' -> "'"
+                ch == '\u201C' || ch == '\u201D' -> "\""
+                ch == '\u2032' -> "'"
+                ch == '\u2033' -> "\""
                 ch == '\n' || ch == '\t' -> ch.toString()
                 ch.code in 0x20..0x7E -> ch.toString()
                 ch.code in 0xA0..0xFF -> ch.toString()
-                else -> null
+                // A control byte is not text: it is a byte that reached a string by accident. It keeps the visible
+                // marker and is reported, so the caller can say a byte got in.
+                ch.code < 0x20 || ch.code == 0x7F -> {
+                    out.append(REPLACEMENT)
+                    replaced.add(ch)
+                    null
+                }
+                // Everything else is a visible character with no honest form. It is refused rather than printed as a
+                // marker: a label that needs it has to be rewritten, and a marker would hide which label that is.
+                else -> {
+                    refused.add(ch)
+                    ""
+                }
             }
-            if (mapped != null) out.append(mapped) else {
-                out.append(REPLACEMENT)
-                replaced.add(ch)
-            }
+            if (mapped != null) out.append(mapped)
         }
-        return Converted(out.toString(), replaced)
+        return Converted(out.toString(), replaced, refused)
     }
 
 
@@ -114,6 +165,14 @@ object SheetGlyphs {
 
     private val ARABIC = Regex("[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]")
 
-    /** The text alone, for a caller that has nowhere to record what it lost. */
-    fun printable(text: String): String = toWinAnsi(text).text
+    /**
+     * The text alone, for a caller that has nowhere to record what it lost.
+     *
+     * A string with a refused character prints [WITHHELD] rather than a marker: the caller that cannot record the
+     * refusal still must not print a line that reads as arithmetic it is not.
+     */
+    fun printable(text: String): String {
+        val converted = toWinAnsi(text)
+        return if (converted.printable) converted.text else withheld(converted.refused)
+    }
 }

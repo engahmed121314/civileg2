@@ -61,6 +61,7 @@ import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
 import com.civileg.app.ui.DesignCodeStore
 import com.civileg.app.ui.compose.components.*
+import com.civileg.app.ui.compose.components.localizedCheckName
 import com.civileg.app.ui.compose.components.charts.*
 import com.civileg.app.ui.compose.components.drawings.*
 import com.civileg.app.ui.compose.components.drawings.DisciplineQcGenericDrawing
@@ -789,7 +790,7 @@ private fun RebarQCTab(
                     Spacer(modifier = Modifier.height(8.dp))
                     checks.forEach { check ->
                         SafetyCheckRow(
-                            label = check.name,
+                            label = localizedCheckName(check.name),
                             isSafe = check.passed,
                             detail = "\u2066${"%.2f".format(check.calculated)} / ${"%.2f".format(check.limit)} ${check.unit}\u2069"
                         )
@@ -990,7 +991,7 @@ private fun SteelStructureQCTab(
                     Spacer(modifier = Modifier.height(8.dp))
                     checks.forEach { check ->
                         SafetyCheckRow(
-                            label = check.name,
+                            label = localizedCheckName(check.name),
                             isSafe = check.passed,
                             detail = "\u2066${"%.2f".format(check.calculated)} / ${"%.2f".format(check.limit)} ${check.unit}\u2069"
                         )
@@ -1531,7 +1532,7 @@ private fun BuildingsQCTab(
                     Spacer(modifier = Modifier.height(8.dp))
                     checks.forEach { check ->
                         SafetyCheckRow(
-                            label = check.name,
+                            label = localizedCheckName(check.name),
                             isSafe = check.passed,
                             detail = "\u2066${"%.2f".format(check.calculated)} / ${"%.2f".format(check.limit)} ${check.unit}\u2069"
                         )
@@ -3190,7 +3191,7 @@ private fun QcOutcomeCard(outcome: QualityControlEngine.QcOutcome?) {
                 Spacer(modifier = Modifier.height(4.dp))
                 outcome.checks.forEach { check ->
                     QualityCheckRow(
-                        label = check.name,
+                        label = localizedCheckName(check.name),
                         passed = check.passed,
                         detail = qcCheckDetail(check)
                     )

@@ -820,6 +820,9 @@
     <string name="fs_moy">Moment MoY</string>
     <string name="fs_col_strip">Column Strip</string>
     <string name="fs_mid_strip">Middle Strip</string>
+    <string name="fs_column_moments">Column Moments</string>
+    <string name="fs_col_moment_interior">Interior column</string>
+    <string name="fs_col_moment_exterior">Exterior column</string>
     <string name="fs_pos_m">Positive M</string>
     <string name="fs_neg_m">Negative M</string>
     <string name="fs_top_rebar">Top Rebar</string>
@@ -919,6 +922,8 @@
     <string name="sw_h_t_ratio">H/t Ratio</string>
     <string name="sw_limit">Limit</string>
     <string name="sw_quantities_story">Quantities (Per Story)</string>
+    <string name="sw_calc_steps_title">Shear Wall Calculation Steps</string>
+    <string name="sw_calc_steps_not_built">Calculation steps are not built for this design code yet. Switch to ECP to see the trace.</string>
     <string name="sw_wall_drawing">Wall Drawing</string>
     <string name="sw_export_pdf">Export PDF</string>
 
@@ -1931,6 +1936,8 @@
     <string name="frame_max_forces">Max M=%1$.1f kN.m | Max V=%2$.1f kN | N=%3$.1f kN</string>
     <string name="frame_reinforcement_required">As required: %.0f mm²</string>
     <string name="frame_reinforcement_bottom">Bottom: %1$dØ%2$d (As=%3$.0f mm²)</string>
+    <!-- A column's bars are a perimeter cage, not a bottom row: the same number under the wrong word reads as a beam. -->
+    <string name="frame_reinforcement_cage">Main bars: %1$dØ%2$d (As=%3$.0f mm²)</string>
     <string name="frame_reinforcement_top">Top: %1$dØ%2$d (As=%3$.0f mm²)</string>
     <string name="frame_stirrups">Stirrups: Ø%1$d @ %2$d mm</string>
     <string name="frame_bending">Bending: </string>
@@ -2925,6 +2932,7 @@
     <string name="rw_steel_basis_estimate" formatted="false">stem main bars per metre run x wall length, not the bar schedule total (no schedule could be built for this wall)</string>
     <string name="tank_steel_basis" formatted="false">indicative ratio of 120 kg/m3 of concrete volume, not designed bars and not a take-off from a bar schedule</string>
     <string name="hordi_steel_partial_panel" formatted="false">bottom straight bars of ONE PARTIAL PANEL at their developed lengths, from that partial panel schedule; no other steel is included, and the concrete row is a 1 m periodic strip on a different basis</string>
+    <string name="hordi_steel_total" formatted="false">one rib\'s main straight bar bodies x the rib count entered on the page; distribution, topping and all other steel are not included, and the concrete row is a 1 m periodic strip on a different basis</string>
     <string name="hordi_steel_one_rib" formatted="false">main straight bar bodies of ONE RIB ONLY (no distribution, topping or other steel): an incomplete steel take-off, not a panel or member quantity, and the concrete row is a 1 m periodic strip on a different basis</string>
     <string name="hordi_steel_none" formatted="false">no steel quantity is issued (no bar schedule for this design); the concrete row is a 1 m periodic strip on a different basis</string>
     <string name="hordi_steel_strip" formatted="false">steel per 1 m width of the strip, not a panel or member total (the concrete row is the same strip)</string>
@@ -2999,6 +3007,7 @@
     <string name="st_bbs_title" formatted="false">Stair bar bending schedule</string>
     <string name="st_boq_title" formatted="false">Stair bill of quantities</string>
     <string name="bx_total" formatted="false">Total</string>
+    <string name="bx_total_partial" formatted="false">Total (partial)</string>
     <string name="chk_st_waist" formatted="false">Waist Thickness</string>
     <string name="chk_st_case_support" formatted="false">Case model support</string>
     <string name="chk_st_flexure" formatted="false">Flexure (K ≤ Rmax/γc, Table 4-1)</string>
@@ -3686,6 +3695,7 @@
     <string name="fs_shear_studs">Shear Studs</string>
     <string name="fs_studs_count">%1$d studs</string>
     <string name="fs_calc_steps_title">Flat Slab Calculation Steps</string>
+    <string name="fs_bbs_enter_panel">Bar schedule not issued: enter the panel span, the panel length and the column size</string>
     <string name="fs_bbs_title">Flat Slab Bar Bending Schedule</string>
     <string name="fs_boq_title">Flat Slab Bill of Quantities</string>
     <string name="fs_design_calcs_title">Design Calculations</string>
@@ -3998,6 +4008,8 @@
     <string name="frame_joint_transverse_width">Transverse beam width (mm)</string>
     <string name="frame_joint_face_note">In a plane frame a beam meets the face of the column out-of-plane dimension b; the confinement rule compares the beam\'s section area with the column\'s section area b x h.</string>
     <string name="frame_joint_kj_fmt">kj = %1$.2f</string>
+    <string name="frame_joint_conf_sides_fmt">%1$d sides by area, %2$d on width</string>
+    <string name="frame_joint_conf_basis_title">How confinement is read</string>
     <string name="frame_joint_transverse_depth">Transverse beam depth (mm)</string>
     <string name="frame_joint_conf_basis_head_fmt">Confinement is read by section area: a beam confines the column face it meets when the beam\'s section area is at least 0.75 of the column\'s section area (here 0.75 x %1$s = %2$s mm²).</string>
     <string name="frame_joint_conf_basis_gained_fmt">%1$d confined side(s) pass on area and fail on width, so the width rule alone would have reported fewer confined sides and a lower kj.</string>
@@ -4240,4 +4252,5 @@
     <string name="pt_label_width">Width (mm)</string>
     <string name="pt_label_depth">Depth (mm)</string>
     <string name="pt_label_cover">Cover (mm)</string>
+    <string name="frame_design_on_envelope">Design on envelope: %1$s</string>
 </resources>

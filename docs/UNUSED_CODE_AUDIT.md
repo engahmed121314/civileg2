@@ -38,7 +38,6 @@ Dependencies removed with the code: Glide (+ KSP compiler), RecyclerView,
 | Item | Reason |
 |---|---|
 | `domain/calculations/sbc/SBCJoistSlab.kt` | Verified design engine and part of ECP/ACI/SBC parity; engines are assets, not UI dead weight. |
-| `domain/modelcheck/ModelCheckEngine.kt` | Domain feature scaffold, no UI yet. |
 | `utils/ContinuousBeamAnalysis.kt` | Calculation asset used by future continuous-beam work. |
 | `ui/compose/screens/ExportScreen.kt`, `viewmodel/ExportViewModel.kt` | Complete export feature that is not yet wired into navigation; deleting it would remove working functionality. |
 | `app/src/play/**` (`AdComponents`, `BillingManager`) | Dormant `play` flavor; required when that distribution is revived. |

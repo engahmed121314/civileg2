@@ -20,10 +20,19 @@ class FrameReportArabicLineTest {
     private val arabicName = "\u0645\u062D\u0645\u062F \u0639\u0644\u064A (#1) - Column"
 
     @Test
-    fun `a WinAnsi pass turns an Arabic member name into question marks`() {
-        // This is the defect as the reader saw it, at the level it happened: the mapping, not the font.
+    fun `a WinAnsi pass refuses an Arabic member name instead of printing question marks`() {
+        // This test used to assert the defect: printable(arabicName) == "???? ??? (#1) - Column". Question marks are
+        // fake output - the reader sees them where a name should be, cannot tell whether the font, the encoding or
+        // the app failed, and the line looks printed, so nothing prompts anyone to look. A line that says it was not
+        // printed, and which characters stopped it, is honest where a line of question marks is not.
         assertTrue(SheetGlyphs.carriesArabic(arabicName))
-        assertEquals("???? ??? (#1) - Column", SheetGlyphs.printable(arabicName))
+        val printed = SheetGlyphs.printable(arabicName)
+        assertTrue(
+            "the refusal says the line was not printed: $printed",
+            printed.startsWith("not printed:")
+        )
+        assertFalse("no question-mark substitution survives: $printed", printed.contains("?"))
+        assertTrue("and it names the characters that stopped it: $printed", printed.contains("U+0645"))
     }
 
     @Test

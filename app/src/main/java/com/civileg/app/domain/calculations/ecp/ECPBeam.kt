@@ -382,7 +382,16 @@ class ECPBeam : BeamDesign {
             tableApplies = inScope,
             isSafe = ok,
             message = msg,
-            recommendation = if (ok) "Deflection OK by Table 4-10" else "Total depth of at least $minDepth mm meets Table 4-10, or a computed deflection is required"
+            // Gated on the same scope test as the message above. Above fy 500 (or past the span cap) the ratio
+            // has been withdrawn by note b, so a depth derived from it is a number the code does not sanction
+            // at that grade: the only guidance that survives is that a computed deflection is required.
+            recommendation = when {
+                // One line on screen; the reason is in [msg], which the page shows behind the info control, and in
+                // the report. A design screen does not carry the explanation.
+                !inScope -> "Deflection: calculate per 4-3"
+                ok -> "Deflection OK by Table 4-10"
+                else -> "Total depth of at least $minDepth mm meets Table 4-10, or a computed deflection is required"
+            }
         )
     }
 

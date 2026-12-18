@@ -11,11 +11,19 @@ import com.civileg.app.domain.entities.DesignCode
 
 object CalculationFactory {
 
-    fun getColumnDesign(code: DesignCode): ColumnDesign {
+    /**
+     * @param coverMm the cover the design places its bars at, resolved by the caller from the code's own table. Required:
+     *   the ECP engine positioned every column at its own 40 mm constant while the page printed the table value, and a
+     *   value that reaches a check has to be given rather than assumed. ACI and SBC do not read it here - their shear
+     *   design takes the cover as its own argument - so they ignore it, and saying so here is cheaper than a second
+     *   factory for one code.
+     */
+    fun getColumnDesign(code: DesignCode, coverMm: Double): ColumnDesign {
         // ── InputGuard (ADR-010) ──
         InputGuard.notNull("code", code)
+        InputGuard.positive("cover", coverMm)
         return when (code) {
-            DesignCode.ECP -> ECPColumn()
+            DesignCode.ECP -> ECPColumn(coverMm)
             DesignCode.ACI -> ACIColumn()
             DesignCode.SBC -> SBCColumn()
         }

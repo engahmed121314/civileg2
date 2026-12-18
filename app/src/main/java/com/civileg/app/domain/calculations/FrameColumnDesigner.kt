@@ -231,7 +231,7 @@ object FrameColumnDesigner {
             )
         }
 
-        val engine = CalculationFactory.getColumnDesign(code)
+        val engine = CalculationFactory.getColumnDesign(code, cover)
         val steelMin = engine.getMinReinforcementRatio() * b * h
         val steelMax = engine.getMaxReinforcementRatio() * b * h
 
@@ -263,7 +263,8 @@ object FrameColumnDesigner {
                 heOutOfPlaneMm = heOutMm, lambdaOutOfPlane = lambdaOut, outOfPlaneShortLimit = outShortLimit,
                 outOfPlaneMaxLimit = outMaxLimit, outOfPlaneSlender = outSlender, outOfPlaneNote = outNote,
                 warnings = warn,
-                isSafe = false
+                isSafe = false,
+                confirmedInPlaneFailure = klass == SlendernessClass.NotPermitted
             )
         }
 
@@ -320,7 +321,7 @@ object FrameColumnDesigner {
                     memberId = member.id, assessed = true, governingCombination = un.first, governingEnd = un.second,
                     axialKn = un.third,
                     slendernessClass = klass, slendernessBasis = basis, lambda = lambda, heMm = heMm, hoMm = hoMm,
-                    inPlaneSideMm = tInPlane, isSafe = false,
+                    inPlaneSideMm = tInPlane, isSafe = false, confirmedInPlaneFailure = true,
                     warnings = listOf(
                         "N = ${fmt(un.third)} ك.ن ليس أقل من 0.75 Pc: لا يوجد مُكبِّر من الدرجة الثانية منتهٍ، والعضو غير مستقر"
                     ),
@@ -579,6 +580,8 @@ object FrameColumnDesigner {
             isSafe = pmOk && axialOk && steelOk && shearOk && outEvaluated &&
                 (!outSlender || (biaxial?.assessed == true && biaxial.passes)),
             biaxial = biaxial,
+            // Refusing a tension-pair shear check or lacking He_b is not itself a measured failure.
+            confirmedInPlaneFailure = !pmOk || !axialOk || !steelOk || (shearComputed && !shear.isSafe),
         )
     }
 

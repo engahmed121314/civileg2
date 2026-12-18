@@ -1,7 +1,9 @@
 package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.*
+import com.civileg.app.domain.entities.CalculationStep
 import com.civileg.app.domain.entities.CodeReference
+import com.civileg.app.domain.entities.StepStatus
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.ShearWallDesign
 import kotlin.math.*
@@ -213,7 +215,7 @@ class ECPShearWall : ShearWallDesign {
         if (flex == null) unassessed.add("Flexure capacity: " + flexReason)
         if (be.tieSpacingMm == null && input.wallType != WallType.ORDINARY) {
             unassessed.add(
-                "Tie spacing s0 (6-8-3-3-3 د via 6-8-2-3-2 ي): not computed, because the tie diameter field was " +
+                "Tie spacing s0 (6-8-3-3-3 (d) via 6-8-2-3-2 (y)): not computed, because the tie diameter field was " +
                     "emptied and the clause's 24 x tie diameter term needs it. Enter a tie diameter, or leave the " +
                     "field blank.")
         }
@@ -520,6 +522,158 @@ class ECPShearWall : ShearWallDesign {
             if (flex != null) flexUtilRatio else null)
         val maxUtil = assessedRatios.maxOrNull() ?: Double.NaN
 
+        // ── Calculation steps ──────────────────────────────────────
+        // The page, the report and the reader get one list. Each step's number is read off the same local the
+        // result field above was built from, so a step cannot drift from the result it explains, and the test can
+        // hold the two against each other. A check the engine declined is a step of its own (NOT_RUN) with the
+        // reason the result carries in `unassessed`, because the report prints that sentence and a screen that
+        // dropped it would be the shorter of the two. A check this page never makes on this wall type - an ordinary
+        // wall's in-plane shear strength, which 6-5 does not give - gets no step: there is no result field to
+        // explain, and a step saying so would read as a check a user could satisfy.
+        val steps = mutableListOf<CalculationStep>()
+        fun step(
+            title: String,
+            formula: String,
+            values: String,
+            result: String,
+            code: String = "",
+            status: StepStatus = StepStatus.CALCULATION,
+            pass: Boolean = true
+        ) {
+            steps.add(
+                CalculationStep(
+                    stepNumber = steps.size + 1,
+                    title = "Step ${steps.size + 1}: $title",
+                    formula = formula,
+                    formulaWithValues = values,
+                    result = result,
+                    codeReference = code,
+                    isPass = pass,
+                    status = status
+                )
+            )
+        }
+
+        step(
+            title = "Section",
+            formula = "Lw x bw; Hw = n x h",
+            values = String.format(
+                "Lw = %.0f mm, bw = %.0f mm, n = %d, h = %.0f mm",
+                Lw, bw, input.numberOfStories, input.wallHeight),
+            result = String.format("Hw = %.0f mm, Ag = %.0f mm2, d = %.0f mm", Hw, Ag, d),
+            code = "ECP 203 6-8-3"
+        )
+
+        if (flex != null) {
+            step(
+                title = "Flexural capacity",
+                formula = "0.67 fcu/gamma_c on a = 0.8c, ecu = 0.003, steel at fy/gamma_s",
+                values = String.format(
+                    "fcu = %.0f MPa, Pu = %.0f kN, Mu = %.1f kN.m",
+                    input.fcu, input.axialLoad, input.bendingMoment),
+                result = String.format(
+                    "Mn = %.1f kN.m, c = %.1f mm, a = %.1f mm, Mu/Mn = %.2f",
+                    Mn, c, a, flexUtilRatio),
+                code = "ECP 203 4-2-1-1",
+                status = if (flexOk) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL,
+                pass = flexOk
+            )
+        }
+
+        step(
+            title = "Vertical reinforcement",
+            formula = "As provided >= As required, spacing <= the clause maximum",
+            values = String.format(
+                "required As = %.0f mm2, spacing maximum %.0f mm",
+                vertRebar.requiredArea, vertSMax),
+            result = String.format(
+                "%d phi %d @ %d mm, As = %.0f mm2",
+                vertRebar.bars, vertRebar.diameter, vertRebar.spacing, vertRebar.providedArea),
+            code = "ECP 203 $vertClause"
+        )
+
+        val horzMinOk = horzPct >= horzMinPct - 1e-9
+        step(
+            title = "Horizontal reinforcement",
+            formula = "Ast/(bw s) >= the clause minimum, spacing <= the clause maximum",
+            values = String.format(
+                "minimum = %.2f %%, spacing maximum %.0f mm", horzMinPct, horzSMax),
+            result = String.format(
+                "%d phi %d @ %d mm, As = %.0f mm2, provided %.2f %%",
+                horzRebar.bars, horzRebar.diameter, horzRebar.spacing, horzRebar.providedArea, horzPct),
+            code = "ECP 203 $horzClause",
+            status = if (horzMinOk) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL,
+            pass = horzMinOk
+        )
+
+        if (input.wallType != WallType.ORDINARY && ws != null) {
+            val shearOk = ws.qu <= ws.qumax + 1e-9
+            step(
+                title = "Wall shear, critical zone",
+                formula = "qu = 1.25 Q/(bw d) <= qumax (Eq 6-65)",
+                values = String.format(
+                    "Q = %.1f kN, bw = %.0f mm, ac = %.3f, hw/Lw = %.2f",
+                    input.shearForce, bw, ws.alphaC, ws.hwOverLw),
+                result = String.format(
+                    "qu = %.3f N/mm2, qumax = %.3f N/mm2", ws.qu, ws.qumax),
+                code = "ECP 203 6-8-3-5 (Eq 6-65)",
+                status = if (shearOk) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL,
+                pass = shearOk
+            )
+        }
+
+        if (beType != BoundaryElementType.NONE && beRebar != null) {
+            // The same expression the result field carries, so the step's zone length and
+            // boundaryElementLength are one number and not two.
+            val beLength = if (c.isFinite()) c / 2.0 else Double.NaN
+            val ties = when {
+                be.tieDiameterMm != null && be.tieSpacingMm != null ->
+                    String.format(", ties phi %.0f @ %.0f mm", be.tieDiameterMm, be.tieSpacingMm)
+                be.tieSpacingMm == null -> ", ties not computed: tie diameter field emptied"
+                else -> String.format(", ties %.0f mm (bound: tie diameter not entered)", be.tieSpacingMm)
+            }
+            val beOk = beRebar.ratio >= 1.0
+            step(
+                title = "Boundary element",
+                formula = "zone length = c/2, end bars sized from the compression zone",
+                values = String.format(
+                    "end bars %d phi %d",
+                    beRebar.bars, beRebar.diameter),
+                result = String.format(
+                    "%s, zone = %.0f mm, As = %.0f mm2 against %.0f mm2",
+                    beType.displayName, beLength, beRebar.providedArea, beRebar.requiredArea) + ties,
+                code = "ECP 203 6-8-3-3-3",
+                status = if (beOk) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL,
+                pass = beOk
+            )
+        }
+
+        val hu = input.clearHeight
+        if (hu != null && hu > 0.0 && slendernessRatio.isFinite()) {
+            step(
+                title = "Slenderness",
+                formula = "hu/bw <= 10",
+                values = String.format("hu = %.0f mm, bw = %.0f mm", hu, bw),
+                result = String.format("hu/bw = %.2f", slendernessRatio),
+                code = "ECP 203 6-8-3-2",
+                status = if (slenderOk) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL,
+                pass = slenderOk
+            )
+        }
+
+        // Every check the engine declined, in the engine's own words: the report prints these sentences, so the
+        // step list carries them instead of a gap where a row used to be.
+        unassessed.forEach { reason ->
+            step(
+                title = "Not computed",
+                formula = "",
+                values = "",
+                result = reason,
+                status = StepStatus.NOT_RUN,
+                pass = false
+            )
+        }
+
         return ShearWallResult(
             isSafe = overallSafe,
             utilizationRatio = maxUtil,
@@ -556,7 +710,7 @@ class ECPShearWall : ShearWallDesign {
             // The basis of every number above: which edition was read, and how the entered strength was read. A pass
             // that does not say this cannot be checked by the person reading it.
             basisNotes = listOf("Basis: ECP 203 6-8-3, read from the print. The entered strength is fcu (cube) and is used directly, with gamma_c = 1.5 and gamma_s = 1.15 and no cube-to-cylinder conversion."),
-
+            calculationSteps = steps,
         )
     }
 

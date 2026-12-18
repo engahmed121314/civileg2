@@ -27,6 +27,11 @@
 # Taking an obligation off a page: change its line in the same commit that says why, so the exception is
 # a visible decision and not a quiet edit.
 #
+# A page no run reaches says so. The second field is NOT-RUN: the page still owes the files on its line, and the
+# line still says what a finished page of that kind owes, but no matrix entry runs it, so nothing compares those
+# files and the line must not read as coverage. tools/ci/run-page-artifacts.sh refuses a NOT-RUN page it is asked
+# to run, and a page that is neither in the matrix nor marked here is a page whose obligations nobody checks.
+#
 # A page whose screen draws the sheet it exports also owes 08-drawing.png. That frame is the only evidence
 # that the screen and the export are one object, so the file joins the page's line in the commit that puts
 # the sheet on that page, never in a later one: a gate that does not require the frame the proof is made of
@@ -39,7 +44,8 @@
 #   wall_opening, quality_engineer
 #                     draw on screen and export a PDF, and export no DXF
 #   frame             draws on screen and exports a PDF and a DXF
-#   advanced_design   computes eight result modules on screen, has no view model and no export at all
+#   advanced_design   computes eight result modules on screen, has no view model and no export at all, so no
+#                     run reaches it: its line carries the marker
 #   the other fourteen
 #                     have a DXF path and no case yet
 
@@ -63,9 +69,9 @@ post_tensioned   01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-
 seismic          01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 # frame's sheet frame is 10-solved-canvas.png, written by frame(k): this page does not go through pageCase.
 frame            01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
-wall_opening     01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
-quality_engineer 01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
-advanced_design  01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
+wall_opening     NOT-RUN 01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
+quality_engineer NOT-RUN 01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
+advanced_design  NOT-RUN 01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 # plan2d writes every file below but 02-report.pdf: the page has no report control at all, so there is no PDF to
 # export until that control exists (the PDF row's work). The line is short on purpose and this is the commit that says
 # why, which is the contract's own rule for taking an obligation off a page. The absence is not taken on trust: the
@@ -78,4 +84,4 @@ plan2d           01-page.png 03-drawing.dxf 01-page.txt 04-before-input-change.t
 # runner will excuse it. It does owe 02-card.txt and 02-card.png: the card a tap opens is the page's whole point, and a
 # page whose tap opens nothing has to fail here rather than look finished. The input-change pair moves the foundation
 # depth in the advanced settings and reads the level the page prints.
-plan2d_section   01-page.png 02-card.png 03-card-detail.png 03-footing-card.png 01-page.txt 02-card.txt 03-card-detail.txt 03-footing-page.txt 03-footing-check.txt 04-before-input-change.txt 05-after-input-change.txt
+plan2d_section   NOT-RUN 01-page.png 02-card.png 03-card-detail.png 03-footing-card.png 01-page.txt 02-card.txt 03-card-detail.txt 03-footing-page.txt 03-footing-check.txt 04-before-input-change.txt 05-after-input-change.txt
