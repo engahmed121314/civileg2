@@ -4332,6 +4332,7 @@
     <!-- أعضاء البلان: التصميم اللي صفحة الكمرة حفظته، يتقرأ على البلان -->
     <string name="plan_member_title">كمرات البلان</string>
     <string name="plan_member_note">الكمرة بتتصمم على صفحة الكمرة. الكارت ده بيطبع التصميم اللي الصفحة حفظته، ومش بيحسب كمرة.</string>
+    <string name="plan_member_no_takedown">حساب الأحمال لسه ما اشتغلش، فمفيش كمرة تتفتح من هنا. محتاج نوع عمود وأحمال الأرضيات المحفوظة.</string>
     <string name="plan_member_empty">مفيش كمرات موضوعة لسه.</string>
     <string name="plan_member_row">%1$s: بحر %2$s م</string>
     <string name="plan_member_not_designed">مفيش تصميم لسه</string>
