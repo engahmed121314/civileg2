@@ -165,7 +165,10 @@ internal object SBCSlabCommon {
     /** The page's deflection row, printed from the family's note: its sentence, its state and its clause. */
     fun deflectionResult(note: com.civileg.app.domain.calculations.base.ServiceabilityNote, h: Double, hMin: Double): DeflectionCheckResult = DeflectionCheckResult(
         ratio = if (hMin > 0.0) h / hMin else 0.0,
-        isSafe = note.state != com.civileg.app.domain.calculations.base.NoteState.CALCULATED || note.satisfied,
+        // A check that did not run cannot read as a pass. The old test was "not CALCULATED, or satisfied", which
+        // made an unassessed note (state NOT_CALCULATED) return true - a green verdict on a check the engine declined
+        // to make. It now requires the note to have been assessed and to have passed.
+        isSafe = note.assessed && note.satisfied,
         message = note.line(),
         recommendation = deflectionRecommendation(note)
     )

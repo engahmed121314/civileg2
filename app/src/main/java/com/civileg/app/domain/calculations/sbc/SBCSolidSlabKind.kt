@@ -100,11 +100,9 @@ internal object SBCSolidSlabKind {
                 criticalSection = d,
                 criticalPerimeter = 1000.0
             ),
-            deflectionCheck = DeflectionCheckResult(
-                isSafe = true,
-                message = deflNote.line(),
-                recommendation = SBCSlabCommon.deflectionRecommendation(deflNote)
-            ),
+            // The verdict and the ratio come from the same place as every other SBC slab kind: the family's note
+            // decides both, so this page can no longer report a pass on a deflection check it did not compute.
+            deflectionCheck = SBCSlabCommon.deflectionResult(deflNote, h, hMin),
             punchingShearCheck = null,
             reinforcementLayout = ReinforcementLayout(
                 topBars = BarLayout(0.0, 0.0, BarDirection.SHORT, 0.0, 0),

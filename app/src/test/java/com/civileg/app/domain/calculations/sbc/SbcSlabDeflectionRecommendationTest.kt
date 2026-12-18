@@ -40,6 +40,19 @@ class SbcSlabDeflectionRecommendationTest {
     }
 
     @Test
+    fun `an unassessed note does not read as a pass`() {
+        val row = SBCSlabCommon.deflectionResult(openNote(), h = 200.0, hMin = 180.0)
+        assertFalse("a check that did not run cannot be safe", row.isSafe)
+        assertEquals("the ratio the row carries is still the one it compared", 200.0 / 180.0, row.ratio, 1e-9)
+    }
+
+    @Test
+    fun `an assessed note that passed reads as a pass`() {
+        val row = SBCSlabCommon.deflectionResult(assessedNote(), h = 200.0, hMin = 180.0)
+        assertTrue("assessed and satisfied is a pass", row.isSafe)
+    }
+
+    @Test
     fun `an assessed note leaves the recommendation to the message`() {
         assertEquals("the row's own message carries the verdict", "", SBCSlabCommon.deflectionRecommendation(assessedNote()))
     }
