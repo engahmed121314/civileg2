@@ -45,6 +45,7 @@ import com.civileg.app.domain.calculations.ecp.ECP2025FlexureLimits
 import com.civileg.app.domain.calculations.beam.BeamNoteArabic
 import com.civileg.app.domain.calculations.utils.BbsGenerator
 import com.civileg.app.viewmodel.BeamViewModel
+import com.civileg.app.ui.compose.components.AppCollapsedNotes
 import com.civileg.app.ui.compose.components.WrappingChipRow
 import com.civileg.app.ui.compose.components.SteelGradeSelectorRow
 import com.civileg.app.ui.compose.components.common.BbsTableCard
@@ -897,55 +898,17 @@ private fun BeamNotesCard(warnings: List<String>, notes: List<String>, prelimina
     val warningsAr = remember(warnings) { BeamNoteArabic.notes(warnings) }
     val notesAr = remember(notes) { BeamNoteArabic.notes(notes) }
     if (warningsAr.isEmpty() && notesAr.isEmpty() && !preliminary) return
-    var expanded by remember { mutableStateOf(false) }
     HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f))
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { expanded = !expanded },
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            AppText(
-                stringResource(R.string.beam_notes_title),
-                fontSize = AppFontSize.Small,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
-            )
-            AppText(
-                if (warningsAr.isEmpty()) stringResource(R.string.beam_notes_none)
-                else stringResource(R.string.beam_notes_unresolved, warningsAr.size),
-                fontSize = AppFontSize.Small,
-                color = if (warningsAr.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error
-            )
-            if (preliminary) {
-                AppText(
-                    stringResource(R.string.beam_notes_preliminary),
-                    fontSize = AppFontSize.Small,
-                    color = MaterialTheme.colorScheme.error
-                )
-            }
-        }
-        Icon(
-            if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-            contentDescription = stringResource(
-                if (expanded) R.string.beam_notes_hide else R.string.beam_notes_show
-            ),
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(20.dp)
-        )
-    }
-    if (expanded) {
-        Column(modifier = Modifier.padding(top = 4.dp)) {
-            warningsAr.forEach { warning ->
-                AppTextBlock("• $warning", fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.error)
-            }
-            notesAr.forEach { note ->
-                AppTextBlock("• $note", fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-    }
+    // This card IS the app's collapsed-note control, lifted to SharedComponents so the other pages use the same one
+    // instead of growing a second affordance beside it. Its own behaviour is unchanged: nothing to say, nothing drawn;
+    // closed it shows the count and the preliminary flag; open it lists every note.
+    AppCollapsedNotes(
+        title = stringResource(R.string.beam_notes_title),
+        summary = if (warningsAr.isEmpty()) stringResource(R.string.beam_notes_none)
+        else stringResource(R.string.beam_notes_unresolved, warningsAr.size),
+        flag = if (preliminary) stringResource(R.string.beam_notes_preliminary) else null,
+        notes = warningsAr.map { "\u2022 $it" } + notesAr.map { "\u2022 $it" }
+    )
 }
 
 @Composable

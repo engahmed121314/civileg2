@@ -4002,6 +4002,8 @@
     <string name="frame_joint_transverse_width">عرض الكمرة العرضية (مم)</string>
     <string name="frame_joint_face_note">في الإطار المستوي تلاقي الكمرة وجه العمود ذا البُعد خارج المستوى b، ويقارن شرط الحصر مساحة مقطع الكمرة بمساحة مقطع العمود b × h.</string>
     <string name="frame_joint_kj_fmt">kj = %1$.2f</string>
+    <string name="frame_joint_conf_sides_fmt">%1$d جانباً بالمساحة، %2$d بالعرض</string>
+    <string name="frame_joint_conf_basis_title">كيف يُقرأ الحصر</string>
     <string name="frame_joint_transverse_depth">عمق الكمرة المستعرضة (مم)</string>
     <string name="frame_joint_conf_basis_head_fmt">الحصر محسوب بمساحة المقطع: الكمرة تحصر وجه العمود الذي تقابله إذا لم تقل مساحة مقطعها عن 0.75 من مساحة مقطع العمود (هنا 0.75 × %1$s = %2$s مم²).</string>
     <string name="frame_joint_conf_basis_gained_fmt">عدد %1$d من الجوانب المحصورة يقبلها شرط المساحة ويرفضها شرط العرض، فلو حُسب الحصر بالعرض وحده لقلّ عدد الجوانب المحصورة ولقلّ معامل kj.</string>

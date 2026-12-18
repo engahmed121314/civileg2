@@ -58,6 +58,7 @@ import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.theme.AppFontSize
+import com.civileg.app.ui.compose.components.AppCollapsedNotes
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
 import com.civileg.app.domain.frameview.FrameResultCsv
@@ -2367,10 +2368,16 @@ private fun JointsCard(
                 }
                 val basisNote = if (j.transverseJudgedOnWidth)
                     " " + stringResource(R.string.frame_joint_conf_basis_transverse_width) else ""
-                // The row is a note, so it takes the Body role: theme typography and the theme text colour, and it
-                // wraps instead of ellipsizing (Caption would cut the sentence at one line). No size literal and no
-                // raw colour in a screen.
-                AppText(basisHead + " " + basisTail + basisNote, role = AppTextRole.Body)
+                // The screen keeps the numbers - the chip above says how many sides, kj is printed - and the sentence
+                // that explains which reading produced them sits behind the help control, closed. Ahmed's rule: no
+                // prose on the design screens; the full sentence is in the control and in the PDF.
+                AppCollapsedNotes(
+                    title = stringResource(R.string.frame_joint_conf_basis_title),
+                    summary = stringResource(
+                        R.string.frame_joint_conf_sides_fmt, j.areaConfinedSides, j.widthConfinedSides
+                    ),
+                    notes = listOf(basisHead + " " + basisTail + basisNote)
+                )
                 val sc = JointClassifier.shearCheck(j, nodes, members, concreteResults, result.loadEnvelopes, settings.designCode)
                 if (!sc.assessed) {
                     val why = stringResource(
