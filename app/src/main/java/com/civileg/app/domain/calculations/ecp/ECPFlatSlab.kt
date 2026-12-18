@@ -139,6 +139,11 @@ class ECPFlatSlab : FlatSlabDesign {
         // finds another subject and stops trusting the citations that are right. Both languages sit in this one call.
         codeNotes.add(fsT("ECP 203 6-2-5: تصميم البلاطة المسطحة", "ECP 203 6-2-5: Flat Slab Design"))
         codeNotes.add(fsT("الطريقة: ${input.designMethod.displayNameArFor(DesignCode.ECP)}", "Method: ${input.designMethod.displayNameFor(DesignCode.ECP)}"))
+        // A flat slab's governing dimension is the panel, not a bearing-to-bearing span, and the page takes it as given.
+        codeNotes.add(
+            "Analysis span: this page uses the panel dimension (the larger of the two spans entered) as given. " +
+                "A flat slab's governing dimension is the panel, and no effective span is formed from it here."
+        )
         codeNotes.add("γc = $GAMMA_C, γs = $GAMMA_S")
 
         // ── 1. Material checks ─────────────────────────────────────

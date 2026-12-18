@@ -135,6 +135,17 @@ class ECPAdvancedSlab {
             if (!p.isSafe && p.appliedShear > 0.0) addBoth("⚠️ Punching shear failure! Increase thickness or use shear reinforcement")
         }
         
+        // Only the types whose geometry IS a span the engineer enters: solid, one-way and two-way all take shortSpan
+        // or span axis to axis and use it as given. The other types this engine designs do not have a
+        // bearing-to-bearing span at all, and a note stating an axis-to-axis basis for them would be a claim about a
+        // page that does not use one - worse than no note, because it reads as though someone checked.
+        if (slabType is SlabType.Solid || slabType is SlabType.OneWay || slabType is SlabType.TwoWay) {
+            codeNotes.add(
+                "Analysis span: the span entered on this page is axis to axis and is used as given. ECP 203 §6-2-1-1-1 " +
+                    "forms the effective span from the clear span, which is shorter for the same member; designing on " +
+                    "the axis-to-axis span is the conservative direction."
+            )
+        }
         codeNotes.add(getCodeReference(slabType))
         
         return AdvancedSlabResult(
