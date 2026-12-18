@@ -2444,8 +2444,10 @@ object ElementDxfDrawings {
         // length = one step along the slope less cover at both ends, so the cages sit side by side. A user input overrides either value.
         val cageDerivedH = stepCageHeightMm <= 0.0
         val cageDerivedL = stepCageLengthMm <= 0.0
-        val cageH = if (cageDerivedH) (waistThicknessMm - 2.0 * coverMm).coerceAtLeast(100.0) else stepCageHeightMm
-        val cageL = if (cageDerivedL) (kotlin.math.hypot(runMm / treadCount, riseMm) - 2.0 * coverMm).coerceAtLeast(100.0) else stepCageLengthMm
+        val cageH = if (cageDerivedH)
+            com.civileg.app.domain.calculations.stair.StairCage.heightMm(waistThicknessMm, coverMm).coerceAtLeast(100.0) else stepCageHeightMm
+        val cageL = if (cageDerivedL)
+            com.civileg.app.domain.calculations.stair.StairCage.lengthMm(runMm / treadCount, riseMm, coverMm).coerceAtLeast(100.0) else stepCageLengthMm
         val totalRise = riseMm * steps
         val landLen = landingLengthMm.coerceAtLeast(0.0)
         ex.sheetFrame(runMm + landLen, totalRise + waistThicknessMm)

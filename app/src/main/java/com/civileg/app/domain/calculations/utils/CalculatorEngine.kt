@@ -701,7 +701,13 @@ class CalculatorEngine @Inject constructor(
          * design body runs (bars entered by hand on a lane that does not apply them). A third producer
          * needs a gate on every export path, so add one only together with that gate.
          */
-        val calculationFailed: Boolean = false
+        val calculationFailed: Boolean = false,
+        /**
+         * The cover the lane designed with (mm), recorded here so the sheet, the bar schedule and the page read one
+         * number. 0 = not recorded (a row saved before the field existed);
+         * [com.civileg.app.domain.calculations.stair.StairCover] answers that case with the lane's own default and says why.
+         */
+        val coverMm: Double = 0.0
     ) : Parcelable
 
     @Parcelize
@@ -4467,6 +4473,7 @@ class CalculatorEngine @Inject constructor(
                 adoptedRunMm = result.adoptedRunMm,
                 flightTopRebar = result.flightTopRebar,
                 landingRebar = result.landingRebar,
+                coverMm = result.coverMm,
                 codeAcceptanceComplete = acceptanceComplete,
                 quantityReview = quantityReview,
                 documentaryBasisLabel = ref,

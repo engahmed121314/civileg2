@@ -613,12 +613,9 @@ object BbsGenerator {
         // A review that withholds the schedule (an older saved result) still returns no rows: the rows exist
         // only where the review was issued with the sheet's own cut geometry.
         if (result.quantityReview?.fabricationScheduleAvailable == false) return emptyList()
-        // Same cover the sheet is drawn with, so a row and its shape carry the same dimension.
-        val coverMm = coverOverrideMm ?: when (result.code) {
-            DesignCode.ACI -> 38.0
-            DesignCode.SBC -> 40.0
-            else -> 25.0
-        }
+        // The cover the design used, from its own record - the same number the sheet draws the bars at, so a row and
+        // its shape cannot disagree. The override is for a caller that already holds a cover (a saved schedule).
+        val coverMm = coverOverrideMm ?: com.civileg.app.domain.calculations.stair.StairCover.of(result)
         // Cantilever stair: the main bars run across the stair width at the top face and are
         // anchored into the wall or spine by the ECP 203-2025 4-2-5-1 development length; the
         // distribution bars run along the flight on top of them. The step-bar and cage inputs
@@ -735,9 +732,13 @@ object BbsGenerator {
         // Mark 07: closed stirrup cage per tread, size from the waist, cover and step unless the user overrides it.
         if (cageDiaMm > 0.0 && cageSpacingMm > 0.0) {
             val dia = cageDiaMm.toInt()
-            val h = if (cageHeightMm > 0.0) cageHeightMm else (result.thickness - 2.0 * coverMm).coerceAtLeast(100.0)
-            val l = if (cageLengthMm > 0.0) cageLengthMm else
-                (kotlin.math.hypot(runMm / geometry.treadCount, result.riser) - 2.0 * coverMm).coerceAtLeast(100.0)
+            // One formula for the cage, shared with the sheet: a rule change on one side would otherwise draw a cage the
+            // schedule does not cut. The 100 mm floor is this side's own (a cut length below it is not a cage).
+            val h = if (cageHeightMm > 0.0) cageHeightMm
+                else com.civileg.app.domain.calculations.stair.StairCage.heightMm(result.thickness, coverMm).coerceAtLeast(100.0)
+            val l = if (cageLengthMm > 0.0) cageLengthMm
+                else com.civileg.app.domain.calculations.stair.StairCage
+                    .lengthMm(runMm / geometry.treadCount, result.riser, coverMm).coerceAtLeast(100.0)
             val cut = com.civileg.app.utils.ElementDxfDrawings.Detailing.stirrupCut(l, h, cageDiaMm)
             val n = geometry.treadCount * across(cageSpacingMm)
             entries.add(BbsEntry(memberMark = mark, barMark = "07", diameter = dia, shapeCode = 0, count = n,

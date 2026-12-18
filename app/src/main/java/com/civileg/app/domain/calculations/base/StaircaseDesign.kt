@@ -163,6 +163,11 @@ enum class StairCheckKind(val prefix: String) {
 data class StaircaseResult(
     val isSafe: Boolean,
     val designCode: DesignCode,
+    /**
+     * The cover the lane designed with (mm), from that lane's own constant. Carried here so the sheet, the bar
+     * schedule and the page read the value the design used instead of each re-deriving it from the code.
+     */
+    val coverMm: Double = 0.0,
 
     // التصميم الهندسي
     val riser: Double,          // mm - rise per step

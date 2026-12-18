@@ -217,10 +217,9 @@ class StairViewModel @Inject constructor(
             currentResult.type == CalculatorEngine.StairType.SPIRAL) return null
         // Same geometry as CalculatorEngine.designStaircase: span in metres, riser and tread in mm.
         val geometry = StairFlightGeometry.from(currentResult.span, currentResult.riser, currentResult.tread)
-        val pdfCover = when (currentResult.code) {
-            DesignCode.ACI -> 38.0
-            DesignCode.SBC -> 40.0
-            else -> 25.0
+        // The cover the design used, from its own record: the sheet draws the bars at it and the schedule cuts the
+        // hooks from it, so neither re-derives the number from the code.
+        val pdfCover = com.civileg.app.domain.calculations.stair.StairCover.of(currentResult)
         }
         return com.civileg.app.utils.ElementDxfDrawings.stairSection(
             title = "STAIR ${currentResult.type.displayNameEn}",

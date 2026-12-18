@@ -430,6 +430,7 @@ class SBCStaircase : StaircaseDesign {
         return StaircaseResult(
             isSafe = safetyChecks.all { it.isSafe },
             designCode = DesignCode.SBC,
+            coverMm = COVER_INTERIOR,
             riser = riserMm,
             going = goingMm,
             numberOfRisers = numRisers,
