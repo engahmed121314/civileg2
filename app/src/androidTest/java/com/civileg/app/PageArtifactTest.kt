@@ -2204,6 +2204,23 @@ class PageArtifactTest {
                 "ASSESSMENT INCOMPLETE - a check was not performed, review design"
             )
         )
+        // The soil-structure page's fields are labelled Arabic literals on the screen itself, and its design control is
+        // the literal "حساب" rather than a string resource, so this case names both. Its drawing is exported from its
+        // own control, the DXF button beside the drawing card.
+        "soil_structure" -> PageSpec(
+            open = "home_soil_structure", designText = "حساب",
+            labels = listOf(
+                "طول الأساس (mm)" to "3000", "عرض الأساس (mm)" to "2000",
+                "سماكة الأساس (mm)" to "500", "حمل العمود (kN)" to "1200",
+                "العزم (kN.m)" to "150", "سعة التربة المسموحة (kPa)" to "200",
+                "الوزن النوعي للتربة (kN/m³)" to "18", "زاوية الاحتكاك (درجة)" to "30",
+                "مقاومة الخرسانة fcu (MPa)" to "25", "إجهاد الخضوع fy (MPa)" to "360",
+                "عرض العمود للرسم فقط (mm)" to "400", "عمق العمود للرسم فقط (mm)" to "600",
+                "عمق الدفن (mm)" to "1500"
+            ),
+            dxfText = "تصدير الرسم DXF",
+            changeLabel = "عمق الدفن (mm)", changeFrom = "1500", changeTo = "1800"
+        )
         "flat_slab" -> PageSpec(
             open = "home_flat_slab", design = "fs_design_button",
             labels = listOf("Slab Thk (mm)" to "250"),

@@ -5,6 +5,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Architecture
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -218,7 +219,9 @@ fun SoilStructureScreen(
                                     frictionAngleDeg = frictionAngleDeg.toDoubleOrNull()!!,
                                     embedmentDepthMm = embedmentDepthMm.toDoubleOrNull()!!,
                                     cohesionKpa = cohesionKpa.toDoubleOrNull(),
-                                    gwtDepthM = gwtDepthM.toDoubleOrNull()
+                                    gwtDepthM = gwtDepthM.toDoubleOrNull(),
+                                    columnWidthMm = columnWidthMm.toDoubleOrNull() ?: 500.0,
+                                    columnDepthMm = columnDepthMm.toDoubleOrNull() ?: 500.0
                                 )
                             },
                             modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
@@ -229,6 +232,25 @@ fun SoilStructureScreen(
                         )
 
                         DesignSectionHeader(title = "الرسم الهندسي لتفاعل المنشأ مع التربة")
+
+                        // The drawing as a file a reviewer can open, from the same builder the report bundles.
+                        AppButton(
+                            label = "تصدير الرسم DXF",
+                            onClick = {
+                                viewModel.exportDxf(
+                                    context = context,
+                                    foundationLengthMm = foundationLengthMm.toDoubleOrNull()!!,
+                                    foundationWidthMm = foundationWidthMm.toDoubleOrNull()!!,
+                                    foundationThicknessMm = foundationThicknessMm.toDoubleOrNull()!!,
+                                    embedmentDepthMm = embedmentDepthMm.toDoubleOrNull()!!,
+                                    waterTableDepthM = gwtDepthM.toDoubleOrNull(),
+                                    columnWidthMm = columnWidthMm.toDoubleOrNull() ?: 500.0,
+                                    columnDepthMm = columnDepthMm.toDoubleOrNull() ?: 500.0
+                                )
+                            },
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                            icon = Icons.Default.Architecture
+                        )
 
                         Card(
                             modifier = Modifier.fillMaxWidth().height(350.dp),
