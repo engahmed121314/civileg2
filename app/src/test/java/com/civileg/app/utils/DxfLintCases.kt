@@ -4,7 +4,14 @@ import com.civileg.app.domain.DesignMethod
 import com.civileg.app.domain.FlatSlabInput
 import com.civileg.app.domain.PanelType
 import com.civileg.app.domain.calculations.CalculationFactory
+import com.civileg.app.domain.entities.ConcreteSectionProps
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.domain.entities.FrameMaterialType
+import com.civileg.app.domain.entities.FrameMember
+import com.civileg.app.domain.entities.FrameMemberType
+import com.civileg.app.domain.entities.FrameNode
+import com.civileg.app.domain.entities.SupportType
+import com.civileg.app.domain.modeler.FrameDxfBuilder
 
 import com.civileg.app.domain.calculations.detailing.SlabBarDetailing
 
@@ -17,7 +24,29 @@ import com.civileg.app.domain.calculations.detailing.SlabBarDetailing
  * The lint reports every overlapping text, text outside the sheet or in a title block that is not
  * its own, and every dimension line or leader that runs through text, with coordinates.
  */
-class LintCase(val name: String, val build: () -> DxfDrawable)
+/**
+ * One sheet the lint examines.
+ *
+ * Two shapes, because not every sheet reaches the lint as a [DxfDrawable]. A sheet a page draws is a builder;
+ * a sheet produced as DXF text - the frame modeler's, whose writer takes an Android Context and gets its content
+ * from [FrameDxfBuilder] as a String - cannot be one, and leaving it out of the list entirely is how it went
+ * unlinted. The lint parses text anyway (DxfLayoutLint.parse), so a text case needs no change in the lint.
+ */
+class LintCase private constructor(
+    val name: String,
+    private val drawable: (() -> DxfDrawable)?,
+    private val text: (() -> String)?
+) {
+    constructor(name: String, build: () -> DxfDrawable) : this(name, build, null)
+
+    /** The DXF text this case examines, from whichever shape it was built with. */
+    fun render(exporter: DxfExporter): String =
+        text?.invoke() ?: exporter.renderToString(drawable!!.invoke())
+
+    companion object {
+        fun ofText(name: String, build: () -> String) = LintCase(name, null, build)
+    }
+}
 
 object DxfLintCases {
 
@@ -101,6 +130,30 @@ object DxfLintCases {
                 "STAIR", 3900.0, 150.0, 14, 160.0, 25.0, 12.0, 150.0,
                 treadCount = 13, distBarDiaMm = 10.0, distBarSpacingMm = 200.0, stairWidthMm = 1200.0
             )
+        }
+    )
+
+    // ---- Frame modeler ----
+    // The sheet the frame page exports. FrameDxfExporter writes a File and needs a Context, so this case goes
+    // through FrameDxfBuilder - the function that actually produces the text - and not through the writer.
+    // The portal is the four-node frame the analysis tests solve, so a layout regression on the frame sheet
+    // shows up with a name attached to it.
+    private val frame = listOf(
+        LintCase.ofText("frame modeler portal 6.0 m two columns") {
+            val colSection = ConcreteSectionProps(300.0, 300.0, 25.0, 400.0, 50.0)
+            val beamSection = ConcreteSectionProps(300.0, 500.0, 25.0, 400.0, 50.0)
+            val nodes = listOf(
+                FrameNode(1, 0.0, 0.0, SupportType.Fixed),
+                FrameNode(2, 0.0, 4.0, SupportType.Free),
+                FrameNode(3, 6.0, 4.0, SupportType.Free),
+                FrameNode(4, 6.0, 0.0, SupportType.Fixed)
+            )
+            val members = listOf(
+                FrameMember(1, 1, 2, FrameMaterialType.Concrete, FrameMemberType.Column, colSection, name = "LeftCol"),
+                FrameMember(2, 2, 3, FrameMaterialType.Concrete, FrameMemberType.Beam, beamSection, name = "Beam"),
+                FrameMember(3, 4, 3, FrameMaterialType.Concrete, FrameMemberType.Column, colSection, name = "RightCol")
+            )
+            FrameDxfBuilder.build(nodes, members, emptyList(), emptyList(), emptyList())
         }
     )
 
@@ -269,5 +322,5 @@ object DxfLintCases {
         }
     )
 
-    val all: List<LintCase> = beam + column + slab + flatSlab + stairs + footing + foundations + pile + plan + other + seismic
+    val all: List<LintCase> = beam + column + slab + flatSlab + stairs + frame + footing + foundations + pile + plan + other + seismic
 }

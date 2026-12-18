@@ -21,7 +21,7 @@ class SheetLanguageGuardTest {
         val report = StringBuilder()
         var offenders = 0
         for (case in DxfLintCases.all) {
-            val dxf = DxfExporter().renderToString(case.build())
+            val dxf = case.render(DxfExporter())
             val hits = DxfLayoutLint.parse(dxf).texts.filter { arabic.containsMatchIn(it.text) }
             if (hits.isNotEmpty()) {
                 offenders += hits.size

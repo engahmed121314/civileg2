@@ -21,7 +21,7 @@ class DxfLayoutLintTest {
         var framed = 0
         for (case in DxfLintCases.all) {
             val exporter = DxfExporter()
-            val dxf = exporter.renderToString(case.build())
+            val dxf = case.render(exporter)
             val parsed = DxfLayoutLint.parse(dxf)
             // Every check in the lint is a loop over a collection filtered out of the drawing, and a loop over
             // nothing records nothing: a sheet that stops emitting its frame comes back clean, exactly as a sheet

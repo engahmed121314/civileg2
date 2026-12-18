@@ -127,11 +127,26 @@ def drawing_producers():
     return sheets, producers
 
 
+def text_producers():
+    """Functions in a DXF-producing file that hand back the DXF text rather than a DxfDrawable.
+
+    The frame modeler is the case this exists for: its writer takes an Android Context and writes a File, and
+    the text comes from FrameDxfBuilder.build as a String. A LintCase cannot hold that builder, so it carries
+    the text instead - and a text case is a real case only when it calls one of these.
+    """
+    names = set()
+    for path in sorted((REPO / "app/src/main").rglob("*Dxf*.kt")):
+        text = path.read_text(encoding="utf-8", errors="replace")
+        for m in FUN.finditer(text):
+            names.add(m.group(1))
+    return names
+
+
 def lint_cases():
-    """[(name, {called names})] for every LintCase entry, with the body matched brace for brace."""
+    """[(name, {called names}, is_text)] for every LintCase entry, with the body matched brace for brace."""
     text = LINT_CASES.read_text(encoding="utf-8", errors="replace")
     out = []
-    for m in re.finditer(r'LintCase\("([^"]*)"\)\s*\{', text):
+    for m in re.finditer(r'LintCase(?:\.ofText)?\("([^"]*)"\)\s*\{', text):
         i = m.end() - 1
         depth, j = 0, i
         while j < len(text):
@@ -143,7 +158,11 @@ def lint_cases():
                     break
             j += 1
         body = text[i + 1:j]
-        out.append((m.group(1), {c.group(1) for c in re.finditer(r"\b(\w+)\s*\(", body)}))
+        out.append((
+            m.group(1),
+            {c.group(1) for c in re.finditer(r"\b(\w+)\s*\(", body)},
+            ".ofText(" in m.group(0),
+        ))
     return out
 
 
@@ -166,13 +185,16 @@ def check_lint_case_coverage():
         return ["no LintCase was read from %s: the check examined nothing, which is not a pass"
                 % LINT_CASES.relative_to(REPO)]
 
+    text_builders = text_producers()
     covered = set()
-    for name, calls in cases:
+    for name, calls, is_text in cases:
         hit = calls & set(builders)
-        if not (calls & producers):
+        real = bool(calls & text_builders) if is_text else bool(calls & producers)
+        if not real:
             problems.append(
-                "DxfLintCases entry %r calls no sheet builder this guard knows, so it lints nothing: "
-                "a name is not a case" % name)
+                "DxfLintCases entry %r calls no %s this guard knows, so it lints nothing: "
+                "a name is not a case"
+                % (name, "DXF-text builder" if is_text else "sheet builder"))
         covered |= hit
 
     for name in sorted(set(builders) - covered - set(baseline)):
@@ -192,7 +214,7 @@ def _main_lint(argv):
     if "--write-lint-baseline" in argv:
         builders, _ = drawing_producers()
         covered = set()
-        for _, calls in lint_cases():
+        for _, calls, _ in lint_cases():
             covered |= calls & set(builders)
         entries = {name: "not a page's sheet: recorded by hand on the day the check landed"
                    for name in sorted(set(builders) - covered)}
