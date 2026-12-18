@@ -566,7 +566,8 @@ private fun DrawScope.drawSteelMemberSheet(
     nodes: List<FrameNode>,
     canvasW: Float,
     canvasH: Float,
-    textMeasurer: TextMeasurer
+    textMeasurer: TextMeasurer,
+    context: android.content.Context
 ) {
     val designResult = result?.steelDesignResults?.firstOrNull { it.memberId == member.id }
     val nodeI = nodes.find { it.id == member.nodeI }
@@ -576,10 +577,19 @@ private fun DrawScope.drawSteelMemberSheet(
     } else {
         6000.0
     }
+    val sectionName = designResult?.selectedSection?.takeIf { it.isNotBlank() }
+        ?: member.steelSectionName?.trim()?.takeUnless { SteelFrameDesign.isAutoSection(it) }
+    if (sectionName == null) {
+        // A section the calculation did not choose is not drawn: the old fallback rendered "IPE 300" for a member
+        // with no selection, which reads as a chosen section on a shop drawing.
+        drawText(
+            textMeasurer = textMeasurer, text = context.getString(R.string.frame_no_section_selected),
+            topLeft = Offset(12f, 36f), style = TextStyle(color = Color(0xFF616161), fontSize = 12.sp)
+        )
+        return
+    }
     drawSteelSectionViews(
-        sectionName = designResult?.selectedSection
-            ?: member.steelSectionName?.trim()?.takeUnless { SteelFrameDesign.isAutoSection(it) }
-            ?: "IPE 300",
+        sectionName = sectionName,
         memberLengthMm = lengthMm,
         memberType = member.memberType,
         textMeasurer = textMeasurer,
@@ -619,7 +629,7 @@ private fun DrawScope.drawCrossSection(
 
     val selectedMember = selectedMemberId?.let { id -> members.find { it.id == id } }
     if (selectedMember != null && selectedMember.materialType == FrameMaterialType.Steel) {
-        drawSteelMemberSheet(selectedMember, result, nodes, canvasW, canvasH, textMeasurer)
+        drawSteelMemberSheet(selectedMember, result, nodes, canvasW, canvasH, textMeasurer, context)
         return
     }
     if (selectedMember != null && selectedMember.materialType == FrameMaterialType.Concrete) {
@@ -656,7 +666,7 @@ private fun DrawScope.drawCrossSection(
         val representative = steelMembers.firstOrNull { it.memberType == FrameMemberType.Column }
             ?: steelMembers.firstOrNull()
         if (representative != null) {
-            drawSteelMemberSheet(representative, result, nodes, canvasW, canvasH, textMeasurer)
+            drawSteelMemberSheet(representative, result, nodes, canvasW, canvasH, textMeasurer, context)
             return
         }
     }
@@ -702,12 +712,15 @@ private fun DrawScope.drawColumnSection(
     val cover = cs?.cover?.toInt() ?: 40
 
     val designRes = result?.concreteDesignResults?.firstOrNull { it.memberId == member?.id }
-    val numBarsBot = designRes?.numBarsBot?.takeIf { it > 0 } ?: 4
-    val numBarsTop = designRes?.numBarsTop?.takeIf { it > 0 } ?: 2
+    // A cage is only drawn when a design produced one. The defaults that used to stand in for it (4T16 bottom,
+    // 2T16 top, ties at 8/150) were a reinforcement schedule nobody computed, on a sheet that goes to site.
+    val designed = designRes != null && designRes.numBarsBot > 0 && designRes.barDia > 0.0
+    val numBarsBot = designRes?.numBarsBot?.takeIf { it > 0 } ?: 0
+    val numBarsTop = designRes?.numBarsTop?.takeIf { it > 0 } ?: 0
     val numBars = maxOf(numBarsBot, numBarsTop)
-    val barDia = designRes?.barDia?.takeIf { it > 0 }?.toInt() ?: 16
-    val tieDia = designRes?.stirrupDia?.takeIf { it > 0 }?.toInt() ?: 8
-    val stirrupSpacing = designRes?.stirrupSpacing?.takeIf { it > 0 }?.toInt() ?: 150
+    val barDia = designRes?.barDia?.takeIf { it > 0 }?.toInt() ?: 0
+    val tieDia = designRes?.stirrupDia?.takeIf { it > 0 }?.toInt() ?: 0
+    val stirrupSpacing = designRes?.stirrupSpacing?.takeIf { it > 0 }?.toInt() ?: 0
 
     val maxMm = maxOf(colW, colD)
     val sectionSize = 220f
@@ -739,12 +752,14 @@ private fun DrawScope.drawColumnSection(
 
     // Stirrup
     val tieInset = coverInset + 4f
-    drawRect(
-        Color(0xFF4CAF50),
-        Offset(left + tieInset, top + tieInset),
-        Size(drawW - 2 * tieInset, drawH - 2 * tieInset),
-        style = Stroke(width = 2f)
-    )
+    if (designed && stirrupDia > 0 && stirrupSpacing > 0) {
+        drawRect(
+            Color(0xFF4CAF50),
+            Offset(left + tieInset, top + tieInset),
+            Size(drawW - 2 * tieInset, drawH - 2 * tieInset),
+            style = Stroke(width = 2f)
+        )
+    }
 
     val barR = (barDia.toFloat() / maxMm.toFloat() * sectionSize * 0.5f).coerceIn(3.5f, 8f)
     val barPositions = mutableListOf<Offset>()
@@ -795,6 +810,15 @@ private fun DrawScope.drawColumnSection(
     val labelPaint = android.graphics.Paint().apply {
         color = Color(0xFF333333).toArgb(); textSize = 16f; isFakeBoldText = true; textAlign = android.graphics.Paint.Align.CENTER
     }
+    if (!designed) {
+        drawContext.canvas.nativeCanvas.drawText(
+            context.getString(R.string.frame_no_reinforcement_design), cx, top + drawH + 35f,
+            android.graphics.Paint().apply {
+                color = Color(0xFF616161).toArgb(); textSize = 13f; textAlign = android.graphics.Paint.Align.CENTER
+            }
+        )
+        return
+    }
     drawContext.canvas.nativeCanvas.drawText(
         context.getString(R.string.frame_rebar_column_format, numBars, barDia, tieDia, stirrupSpacing),
         cx, top + drawH + 35f, labelPaint
@@ -825,11 +849,14 @@ private fun DrawScope.drawBeamSection(
     val cover = cs?.cover?.toInt() ?: 25
 
     val designRes = result?.concreteDesignResults?.firstOrNull { it.memberId == member?.id }
-    val numBarsBottom = designRes?.numBarsBot?.takeIf { it > 0 } ?: 3
-    val numBarsTop = designRes?.numBarsTop?.takeIf { it > 0 } ?: 2
-    val barDia = designRes?.barDia?.takeIf { it > 0 }?.toInt() ?: 16
-    val stirrupDia = designRes?.stirrupDia?.takeIf { it > 0 }?.toInt() ?: 8
-    val stirrupSpacing = designRes?.stirrupSpacing?.takeIf { it > 0 }?.toInt() ?: 150
+    // Same rule as the column section: no design, no cage. The old defaults drew 3T16 + 2T16 at ties 8/150 for a
+    // member the engine never designed.
+    val designed = designRes != null && designRes.numBarsBot > 0 && designRes.barDia > 0.0
+    val numBarsBottom = designRes?.numBarsBot?.takeIf { it > 0 } ?: 0
+    val numBarsTop = designRes?.numBarsTop?.takeIf { it > 0 } ?: 0
+    val barDia = designRes?.barDia?.takeIf { it > 0 }?.toInt() ?: 0
+    val stirrupDia = designRes?.stirrupDia?.takeIf { it > 0 }?.toInt() ?: 0
+    val stirrupSpacing = designRes?.stirrupSpacing?.takeIf { it > 0 }?.toInt() ?: 0
 
     val maxMm = maxOf(beamW, beamD)
     val drawSize = 220f
@@ -860,12 +887,14 @@ private fun DrawScope.drawBeamSection(
 
     // Stirrup
     val tieInset = coverInset + 4f
-    drawRect(
-        Color(0xFF4CAF50),
-        Offset(left + tieInset, top + tieInset),
-        Size(drawW - 2 * tieInset, drawH - 2 * tieInset),
-        style = Stroke(width = 2f)
-    )
+    if (designed && stirrupDia > 0 && stirrupSpacing > 0) {
+        drawRect(
+            Color(0xFF4CAF50),
+            Offset(left + tieInset, top + tieInset),
+            Size(drawW - 2 * tieInset, drawH - 2 * tieInset),
+            style = Stroke(width = 2f)
+        )
+    }
 
     val barR = (barDia.toFloat() / maxMm.toFloat() * drawSize * 0.5f).coerceIn(3.5f, 8f)
 
@@ -917,6 +946,15 @@ private fun DrawScope.drawBeamSection(
 
     val labelPaint = android.graphics.Paint().apply {
         color = Color(0xFF333333).toArgb(); textSize = 16f; isFakeBoldText = true; textAlign = android.graphics.Paint.Align.CENTER
+    }
+    if (!designed) {
+        drawContext.canvas.nativeCanvas.drawText(
+            context.getString(R.string.frame_no_reinforcement_design), cx, top + drawH + 35f,
+            android.graphics.Paint().apply {
+                color = Color(0xFF616161).toArgb(); textSize = 13f; textAlign = android.graphics.Paint.Align.CENTER
+            }
+        )
+        return
     }
     drawContext.canvas.nativeCanvas.drawText(
         context.getString(R.string.frame_rebar_beam_bot_top_format, numBarsBottom, barDia, numBarsTop, barDia),

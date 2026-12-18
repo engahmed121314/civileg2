@@ -39,9 +39,15 @@ fun FrameRebarSectionDrawing(
 ) {
     val textMeasurer = rememberTextMeasurer()
     val isColumn = result.memberType == FrameMemberType.Column
-    val barDia = result.barDia.takeIf { it > 0.0 }?.toInt() ?: 16
-    val tieDia = result.stirrupDia.takeIf { it > 0.0 }?.toInt() ?: 8
-    val tieSpacing = result.stirrupSpacing.takeIf { it > 0.0 }?.toInt() ?: 150
+    // A result that carries no bar is not a result this drawing can show. The defaults it used to substitute
+    // (16 mm bars, ties at 8/150) were a schedule nobody computed.
+    if (result.barDia <= 0.0 || maxOf(result.numBarsTop, result.numBarsBot) <= 0) {
+        AppText(stringResource(R.string.frame_no_reinforcement_design), modifier = modifier)
+        return
+    }
+    val barDia = result.barDia.toInt()
+    val tieDia = result.stirrupDia.takeIf { it > 0.0 }?.toInt() ?: 0
+    val tieSpacing = result.stirrupSpacing.takeIf { it > 0.0 }?.toInt() ?: 0
     val totalBars = if (isColumn) {
         maxOf(result.numBarsTop, result.numBarsBot)
     } else {

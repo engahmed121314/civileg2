@@ -4240,4 +4240,6 @@
     <string name="pt_label_width">Width (mm)</string>
     <string name="pt_label_depth">Depth (mm)</string>
     <string name="pt_label_cover">Cover (mm)</string>
+    <string name="frame_no_reinforcement_design">No reinforcement design to draw</string>
+    <string name="frame_no_section_selected">No section selected</string>
 </resources>
