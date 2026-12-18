@@ -866,6 +866,10 @@ class PageArtifactTest {
             bringIntoView(pdf)
             pdfStep(k, "02-report", label = "frame_export_pdf", control = pdf)
             stamp(k, "07-after-pdf")
+            // The report this page exports states the combination it solved on. A section of its own report, not a
+            // verdict: the frames page designs no reinforcement, so its result is the analysis, and this is the line
+            // that only exists once the model has been solved.
+            requireStrings(k, "frame", inReport = listOf("Governing combination"))
         }
 
         k.step("result tables") {
@@ -2049,14 +2053,9 @@ class PageArtifactTest {
     /** These artifact cases do not yet pin particular text. This does not waive anything the app must print. */
     private fun requiredStringsNoneWhy(page: String): String? = when (page) {
         "beam" -> "This beam artifact case does not specify a required sentence."
-        "column" -> "This column artifact case does not specify a required sentence."
-        "slab" -> "This slab artifact case does not specify a required sentence."
-        "strap_footing" -> "This strap footing artifact case does not specify a required sentence."
-        "shear_wall" -> "This shear wall artifact case does not specify a required sentence."
         "steel" -> "This steel artifact case does not specify a required sentence."
         "waffle_slab" -> "This waffle slab artifact case does not specify a required sentence."
         "post_tensioned" -> "This post tensioned artifact case does not specify a required sentence."
-        "frame" -> "This frame artifact case does not specify a required sentence."
         "plan2d" -> "This plan2d artifact case does not specify a required sentence."
         "plan2d_section" -> "This plan2d section artifact case does not specify a required sentence."
         else -> null
@@ -2139,6 +2138,10 @@ class PageArtifactTest {
         )
         "column" -> PageSpec(
             open = "home_column_biaxial", design = "column_design_now",
+            // A section of this page's own report that exists only once it has a result. It is a
+            // section, not a verdict: the verdict sentence on this page carries the input's numbers, and a
+            // declaration that pinned one would assert a snapshot instead of a requirement.
+            requiredReportStrings = listOf("Moment capacity basis"),
             resultTag = "column_export_pdf",
             tagged = listOf(
                 "width" to "300", "depth" to "300", "height" to "3.0", "deadLoad" to "350",
@@ -2148,6 +2151,10 @@ class PageArtifactTest {
         )
         "slab" -> PageSpec(
             open = "home_slab", design = "slab_design_now",
+            // A section of this page's own report that exists only once it has a result. It is a
+            // section, not a verdict: the verdict sentence on this page carries the input's numbers, and a
+            // declaration that pinned one would assert a snapshot instead of a requirement.
+            requiredReportStrings = listOf("Substitution:"),
             resultTag = "slab_export_pdf",
             tagged = listOf(
                 "shortSpan" to "4.0", "longSpan" to "5.0", "thickness" to "150", "deadLoad" to "6.0",
@@ -2280,6 +2287,10 @@ class PageArtifactTest {
         // DXF button is the literal "DXF", and the drawing the case frames is the card the view-mode chips sit on.
         "strap_footing" -> PageSpec(
             open = "home_strap_footing", design = "calculate",
+            // A section of this page's own report that exists only once it has a result. It is a
+            // section, not a verdict: the verdict sentence on this page carries the input's numbers, and a
+            // declaration that pinned one would assert a snapshot instead of a requirement.
+            requiredReportStrings = listOf("Thickness 1 (punching)"),
             resultTag = "strap_footing_export_pdf",
             labels = listOf(
                 "P1 (Edge) kN" to "600", "P2 (Int) kN" to "900", "Distance C/C (m)" to "4.0",
@@ -2302,6 +2313,10 @@ class PageArtifactTest {
         )
         "shear_wall" -> PageSpec(
             open = "home_shear_wall", design = "sw_design_button",
+            // A section of this page's own report that exists only once it has a result. It is a
+            // section, not a verdict: the verdict sentence on this page carries the input's numbers, and a
+            // declaration that pinned one would assert a snapshot instead of a requirement.
+            requiredReportStrings = listOf("Overall verdict"),
             resultTag = "shear_wall_export_pdf",
             calloutsNoneWhy = "its result rows carry forces and areas, and the wall bars reach the report only " +
                 "through the BBS table, whose diameter and count are separate cells",
