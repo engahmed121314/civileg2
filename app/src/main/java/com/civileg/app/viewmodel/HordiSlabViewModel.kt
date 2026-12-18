@@ -272,7 +272,9 @@ class HordiSlabViewModel @Inject constructor(
         val p = snapshot.input
         return com.civileg.app.domain.calculations.utils.BoqEstimator.hordiReviewRows(
             p.span, p.totalThickness, p.toppingThickness, p.ribWidth, p.ribSpacing,
-            reviewSchedule()?.totalWeightKg, panelBottomTakeoff()?.schedule?.totalWeightKg
+            reviewSchedule()?.totalWeightKg, panelBottomTakeoff()?.schedule?.totalWeightKg,
+            // The rib count the user entered, so a one-rib figure can be printed as the member total it makes.
+            ribCount = p.detailCase.actualRibCount
         )
     }
 
