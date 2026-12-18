@@ -87,64 +87,62 @@ class FlatSlabDxfSheetTest {
         val printed = Regex("""T\d{1,2}-(\d{1,3})""").findAll(dxf).map { it.groupValues[1].toDouble() }.toSet()
         assertTrue("the sheet printed no bar pitch to check the drawing against", printed.isNotEmpty())
         val widest = printed.max()
+        val (polys, _, dots) = readSheetEntities(dxf)
+        val bodies = sectionBodies(polys, input)
+        assertEquals("the sheet draws ${bodies.size} section bodies, not two", 2, bodies.size)
         for (key in listOf("0_REBAR_BOTTOM", "0_REBAR_TOP")) {
             val layer = OfficeLayers.nameOf(key)
-            val xs = barDotCentres(dxf, key)
-            assertTrue("$key ($layer): the sheet draws no bars", xs.size >= 2)
-            val sorted = xs.sorted()
-            for (i in 1 until sorted.size) {
-                val gap = sorted[i] - sorted[i - 1]
-                if (gap > widest + 1.0) continue // the boundary between two strips, not a pitch
-                assertTrue(
-                    "$layer: two bars are ${"%.1f".format(Locale.US, gap)} mm apart, which is none of the pitches the " +
-                        "sheet prints (${printed.sorted().joinToString(", ") { "%.0f".format(Locale.US, it) }})",
-                    printed.any { kotlin.math.abs(gap - it) <= 1.0 }
-                )
+            for (body in bodies) {
+                val xs = barCentres(dots, body, key)
+                val where = "$layer, the section at y ${"%.0f".format(Locale.US, body.minY)}"
+                assertTrue("$where: the sheet draws no bars", xs.size >= 2)
+                for (i in 1 until xs.size) {
+                    val gap = xs[i] - xs[i - 1]
+                    if (gap > widest + 1.0) continue // the boundary between two strips, not a pitch
+                    assertTrue(
+                        "$where: two bars are ${"%.1f".format(Locale.US, gap)} mm apart, which is none of the pitches " +
+                            "the sheet prints (${printed.sorted().joinToString(", ") { "%.0f".format(Locale.US, it) }})",
+                        printed.any { kotlin.math.abs(gap - it) <= 1.0 }
+                    )
+                }
             }
         }
     }
 
     /**
-     * The x centres of the rebar circles on one layer, the concentric pair of each dot collapsed to one bar.
+     * The x centres of one section's bars on one layer, the concentric pair of each dot collapsed to one bar.
      *
-     * The sheet names its layers by the app's keys and the exporter writes the office's name for each one
-     * (OfficeLayers.nameOf), which is what a reader of the exported file sees. Mapping through the standard here,
-     * rather than hard-coding "SD-Lower RFT", keeps this test on the geometry: a change of layer standard renames
-     * the layer, not the bars. It also fails loudly - a key that stops resolving finds no circle and the caller says
-     * so - instead of quietly asserting over an empty list, which is how the first version of this test passed
-     * nothing and proved nothing.
+     * Two scopes, and both are load-bearing. The layer, because the sheet names its layers by the app's keys and the
+     * exporter writes the office's name for each one (OfficeLayers.nameOf), which is what a reader of the exported
+     * file sees: a key that stops resolving finds no circle and the caller says so, rather than asserting over an
+     * empty list. And the section, because both sections are drawn from the same x origin (FlatSlabDxfSheet.kt:283,
+     * secX0) - A-A over lx and B-B over ly, differing only in y - so collecting x across the whole sheet merges them,
+     * and interleaving a 105 run with a 130 run from the same origin leaves gaps of exactly 25 mm that no callout
+     * prints. Only the y band tells the two sections apart.
      */
-    private fun barDotCentres(dxf: String, layerKey: String): List<Double> {
+    private fun barCentres(dots: List<SheetDot>, body: SheetPoly, layerKey: String): List<Double> {
         val layer = OfficeLayers.nameOf(layerKey)
-        val lines = dxf.split("\n")
-        val out = LinkedHashSet<Double>()
-        var inCircle = false
-        var thisLayer = ""
-        var x: Double? = null
-        fun flush() {
-            val at = x
-            if (inCircle && thisLayer == layer && at != null) out.add(at)
-        }
-        var i = 0
-        while (i + 1 < lines.size) {
-            val code = lines[i].trim()
-            val value = lines[i + 1].trim()
-            if (code == "0") {
-                flush()
-                inCircle = value == "CIRCLE"
-                thisLayer = ""
-                x = null
-            } else if (inCircle) {
-                when (code) {
-                    "8" -> thisLayer = value
-                    "10" -> x = value.toDoubleOrNull()
-                }
-            }
-            i += 2
-        }
-        flush()
-        return out.toList()
+        return dots.filter {
+            it.layer == layer && it.x >= body.minX - 1.0 && it.x <= body.maxX + 1.0 &&
+                it.y >= body.minY - 5.0 && it.y <= body.maxY + 5.0
+        }.map { it.x }.distinct().sorted()
     }
+
+    /**
+     * The two section bodies the sheet draws, in the order A-A then B-B.
+     *
+     * A section is a slab band on paper: its body is the four-point polyline whose height is the slab thickness and
+     * whose length is the span that cut crosses. The plan's own outline is the same four points on the same layer,
+     * and only its height tells it apart.
+     */
+    private fun sectionBodies(polys: List<SheetPoly>, input: FlatSlabInput): List<SheetPoly> =
+        listOf(input.lx, input.ly).mapNotNull { span ->
+            polys.firstOrNull {
+                it.points.size == 4 && it.layer == OfficeLayers.nameOf("SLABS") &&
+                    kotlin.math.abs(it.maxY - it.minY - input.slabThickness) <= 1.0 &&
+                    kotlin.math.abs(it.maxX - it.minX - span) <= 1.0
+            }
+        }
 
     /**
      * A design that carries a not-assessed reason still prints it on the sheet, in the clause's own words and with
@@ -253,14 +251,12 @@ class FlatSlabDxfSheetTest {
             Triple("SECTION A-A (Y-DIRECTION BARS)", input.lx, printedStripWidth(dxf, "COLUMN STRIP Y")),
             Triple("SECTION B-B (X-DIRECTION BARS)", input.ly, printedStripWidth(dxf, "COLUMN STRIP X"))
         )
-        for ((tag, span, stripWidth) in sections) {
-            val secX0 = texts.firstOrNull { it.text == tag }?.x
-                ?: error("$tag: the sheet has no such section title")
-            val body = polys.firstOrNull {
-                it.points.size == 4 && it.layer == OfficeLayers.nameOf("SLABS") &&
-                    kotlin.math.abs(it.maxY - it.minY - input.slabThickness) <= 1.0 &&
-                    kotlin.math.abs(it.maxX - it.minX - span) <= 1.0 && it.minX >= secX0 - 1.0
-            } ?: error("$tag: no section body of $span x ${input.slabThickness}")
+        val bodies = sectionBodies(polys, input)
+        assertEquals("the sheet draws ${bodies.size} section bodies, not two", 2, bodies.size)
+        for ((i, section) in sections.withIndex()) {
+            val (tag, span, stripWidth) = section
+            val body = bodies[i]
+            assertEquals("$tag: the body is not $span long", span, body.maxX - body.minX, 1.0)
             val faceL = body.minX
             val faceR = body.maxX
             val y0 = body.minY
