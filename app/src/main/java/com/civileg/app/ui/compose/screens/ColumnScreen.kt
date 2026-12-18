@@ -914,7 +914,9 @@ private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
                 Spacer(modifier = Modifier.width(8.dp))
                 AppText(
                     when (com.civileg.app.domain.calculations.column.ColumnStatus.of(result)) {
-                        com.civileg.app.domain.calculations.column.ColumnStatus.PRELIMINARY -> ""
+                        // An incomplete design says so. Mapping this state to an empty string printed no verdict at
+                        // all, which threw away the one thing the app knew about the case.
+                        com.civileg.app.domain.calculations.column.ColumnStatus.PRELIMINARY -> stringResource(R.string.column_section_preliminary)
                         com.civileg.app.domain.calculations.column.ColumnStatus.SAFE -> stringResource(R.string.column_section_safe)
                         com.civileg.app.domain.calculations.column.ColumnStatus.FAIL -> stringResource(R.string.column_section_unsafe_label)
                     },

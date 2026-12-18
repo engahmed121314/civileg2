@@ -3499,7 +3499,9 @@ object PdfDrawingGenerator {
         // ===== STATUS BADGE =====
         val statusColor = if (isSafe) Color.parseColor("#F39C12") else SECONDARY_RED
         // The drawing only knows the drift flag. It must not claim the building is SAFE.
-        val statusText = if (isSafe) "PRELIMINARY" else "REVIEW"
+        // The same state must not be called CHECK FAILED on one drawing and REVIEW on another: a check that failed
+        // is a check that failed, on every fallback sheet.
+        val statusText = if (isSafe) "PRELIMINARY" else "CHECK FAILED"
         canvas.drawText(statusText, W - 190f, 50f, textPaint(statusColor, 28f, true))
 
         // ===== TITLE BLOCK =====

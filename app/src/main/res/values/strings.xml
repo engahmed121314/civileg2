@@ -1368,6 +1368,7 @@
     <string name="column_name_hint">Column Name</string>
     <string name="column_section_safe">Section is Safe</string>
     <string name="column_section_unsafe_label">Unsafe Status</string>
+    <string name="column_section_preliminary">PRELIMINARY - UNVERIFIED</string>
     <string name="column_provided_reinforcement">Provided Reinforcement</string>
     <string name="column_reinforcement_ratio">Reinforcement Ratio</string>
     <string name="column_quantities">Column Quantities</string>

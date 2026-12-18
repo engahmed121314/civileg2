@@ -251,7 +251,9 @@ class BeamViewModel @Inject constructor(
                         val failing = res.safetyChecks.filter { !it.isSafe }.map { it.name.take(28) }
                         val shown = failing.take(3).joinToString("; ").ifBlank { "one or more checks" }
                         val more = if (failing.size > 3) " and ${failing.size - 3} more" else ""
-                        "PRELIMINARY - DESIGN FAILS: $shown$more. NOT FOR CONSTRUCTION"
+                        // A real failure is not preliminary. The incomplete-acceptance state has its own line below,
+                        // and printing a failure under the preliminary word is the one direction a reader can argue with.
+                        "DESIGN FAILS: $shown$more. NOT FOR CONSTRUCTION"
                     }
                 )),
                 *(if (res.codeAcceptanceComplete) emptyArray<String>() else arrayOf("PRELIMINARY: the code acceptance review of this design is incomplete (see the result card)")),
