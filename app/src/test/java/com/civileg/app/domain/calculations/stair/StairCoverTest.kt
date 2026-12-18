@@ -15,8 +15,12 @@ import org.junit.Test
  */
 class StairCoverTest {
 
+    // designStaircase is an instance method (CalculatorEngine.kt:4255), not a static: the engine is built the way
+    // EngineeringDetailExpansionTest.kt:198 builds it, one relaxed mock, and the design is reached through it.
+    private val engine = CalculatorEngine(io.mockk.mockk(relaxed = true))
+
     private fun design(code: DesignCode): CalculatorEngine.StairResult =
-        CalculatorEngine.designStaircase(
+        engine.designStaircase(
             type = CalculatorEngine.StairType.SINGLE_FLIGHT,
             span = 3.0, riser = 175.0, tread = 300.0,
             deadLoad = 1.5, liveLoad = 3.0, fcu = 25.0, fy = 400.0,
