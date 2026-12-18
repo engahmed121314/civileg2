@@ -532,8 +532,14 @@ data class FrameAnalysisResult(
     val loadEnvelopes: List<MemberForceEnvelope> = emptyList(),
     // Each combination's own solve, in the order the settings list them. Empty when no combination was defined, in
     // which case the base solve above is the only result there is.
-    val combinationSolves: List<CombinationSolve> = emptyList()
+    val combinationSolves: List<CombinationSolve> = emptyList(),
+    // Which combination the member designs were computed for. Null = the envelope over every combination, which is what
+    // the engine designs today; a name means the designs belong to that one combination only. A surface that prints a
+    // verdict or a basis line reads this, never a separately chosen label, so the two cannot drift apart.
+    val designCombination: String? = null
 ) : Parcelable {
+    /** True when the designs cover every combination rather than one named one. */
+    val designedOnEnvelope: Boolean get() = designCombination == null
     /**
      * The same result with one combination's own solve standing in for the base solve, so every surface that reads
      * nodeResults, memberEndForces or memberDiagrams shows that combination. The design results are the ones already

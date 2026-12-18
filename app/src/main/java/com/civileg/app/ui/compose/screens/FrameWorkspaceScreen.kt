@@ -83,6 +83,7 @@ import com.civileg.app.domain.entities.FrameMember
 import com.civileg.app.domain.entities.FrameMemberType
 import com.civileg.app.domain.entities.FrameNode
 import com.civileg.app.domain.entities.SupportType
+import com.civileg.app.domain.frameview.FrameDesignBasis
 import com.civileg.app.domain.frameview.FrameResultCsv
 import com.civileg.app.domain.frameview.FrameTemplates
 import com.civileg.app.domain.frameview.FrameResultViews
@@ -651,8 +652,9 @@ fun FrameWorkspaceScreen(
                 nodes = nodes,
                 members = members,
                 summary = summary,
-                combinationLabel = selectedCombination?.let { t("التوافيق: $it", "Combination: $it") }
-                    ?: t("الحل الأساسي", "Base solve"),
+                combinationLabel = FrameDesignBasis.label(
+                    LocaleHelper.isArabic(), selectedCombination, result
+                ),
                 onDismiss = { showTables = false }
             )
         }
