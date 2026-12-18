@@ -683,7 +683,8 @@ class SBCPileFoundation : PileFoundationDesign {
         // Pattern string
         val rows = ceil(sqrt(n.toDouble())).toInt()
         val cols = ceil(n.toDouble() / rows).toInt()
-        val pattern = if (rows == cols) "${rows}×${cols}" else "${rows}×${cols} (${n} piles)"
+        val pattern = if (rows == cols) "${rows}×${cols}"
+            else "${rows}×${cols} (${n} " + (if (n == 1) "pile" else "piles") + ")"
 
         return PileGroupResult(
             // Reported efficiency: the governing group capacity over the sum of the singles (GEC-12 Eq 7-35)

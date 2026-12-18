@@ -677,7 +677,8 @@ class ACIPileFoundation : PileFoundationDesign {
 
         val rows = kotlin.math.ceil(kotlin.math.sqrt(n.toDouble())).toInt()
         val cols = kotlin.math.ceil(n.toDouble() / rows).toInt()
-        val pattern = if (rows == cols) "${rows}×${cols}" else "${rows}×${cols} (${n} piles)"
+        val pattern = if (rows == cols) "${rows}×${cols}"
+            else "${rows}×${cols} (${n} " + (if (n == 1) "pile" else "piles") + ")"
 
         return PileGroupResult(
             efficiencyFactor = if (n * singleAllowable > 0.0) groupCapacity / (n * singleAllowable) else 1.0,

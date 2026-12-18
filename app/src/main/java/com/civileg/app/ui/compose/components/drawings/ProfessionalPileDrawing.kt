@@ -131,7 +131,8 @@ fun ProfessionalPileDrawing(
         // ══════════════════════════════════════════════════
         drawRect(color = headerBg, topLeft = Offset(0f, 0f), size = Size(w, cfg.headerHeight))
         drawTextAnnotated(
-            "PILE FOUNDATION DETAIL — $pattern (${numberOfPiles} piles)",
+            "PILE FOUNDATION DETAIL — $pattern (${numberOfPiles} " +
+                (if (numberOfPiles == 1) "pile" else "piles") + ")",
             w / 2f, cfg.headerHeight * 0.65f, textColor, cfg.headerTextSize, center = true, bold = true
         )
 

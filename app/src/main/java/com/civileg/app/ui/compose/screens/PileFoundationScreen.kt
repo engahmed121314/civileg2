@@ -830,7 +830,11 @@ fun PileFoundationScreen(
                         title = stringResource(R.string.pile_group_eff_card),
                         icon = Icons.Default.GridView
                     ) {
-                        ResultRow(stringResource(R.string.pile_pattern), "${group.pattern} (${group.numberOfPiles} piles)")
+                        ResultRow(
+                            stringResource(R.string.pile_pattern),
+                            "${group.pattern} (${group.numberOfPiles} " +
+                                (if (group.numberOfPiles == 1) "pile" else "piles") + ")"
+                        )
                         // The layout check reads the spacing and the pattern off the result. When the record does not carry
                         // them, the check did not run, and that is said here rather than left looking passed.
                         if (res.pileSpacingMm <= 0.0 || res.pilePattern.isBlank()) {

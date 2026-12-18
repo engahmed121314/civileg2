@@ -301,7 +301,10 @@ class PileFoundationViewModel @Inject constructor(
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير تصميم خوازيق",
                     titleEn = "Pile Foundation Design Report",
-                    subtitle = "${res.pileType} | Ø${res.pileDiameterMm.toInt()}×${res.pileLengthM}m | ${res.numberOfPiles} piles",
+                    // One pile is "1 pile": the subtitle is a line the user reads, and a design of a single pile is the
+                    // ordinary case on this page, not the exception the plural made it look like.
+                    subtitle = "${res.pileType} | Ø${res.pileDiameterMm.toInt()}×${res.pileLengthM}m | " +
+                        "${res.numberOfPiles} " + (if (res.numberOfPiles == 1) "pile" else "piles"),
                     designType = "Pile Foundation",
                     inputs = inputsMap,
                     results = resultsMap,

@@ -2029,7 +2029,8 @@ object PdfDrawingGenerator {
         val titleP = textPaint(Color.WHITE, 24f, true)
 
         canvas.drawTextCentered(
-            "PILE FOUNDATION DETAIL — $pattern (${numberOfPiles} piles) | L=${pileLength.toInt()}m",
+            "PILE FOUNDATION DETAIL — $pattern (${numberOfPiles} " +
+                (if (numberOfPiles == 1) "pile" else "piles") + ") | L=${pileLength.toInt()}m",
             W / 2f, 40f, titleP
         )
 

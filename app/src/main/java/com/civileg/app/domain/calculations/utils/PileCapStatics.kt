@@ -36,7 +36,8 @@ object PileCapStatics {
             val c = parts[0]!!
             val r = parts[1]!!
             if (c >= 1 && r >= 1 && c * r == n) return Layout(grid(c, r, s), null)
-            note = "Pile group pattern $pattern does not give $n piles; the standard layout for $n piles is used"
+            val one = if (n == 1) "pile" else "piles"
+            note = "Pile group pattern $pattern does not give $n $one; the standard layout for $n $one is used"
         }
         val piles: List<Pile> = when (n) {
             1 -> listOf(Pile(0.0, 0.0))
