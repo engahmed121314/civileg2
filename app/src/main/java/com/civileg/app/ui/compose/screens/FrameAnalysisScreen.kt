@@ -2738,18 +2738,29 @@ private fun ColumnResultCard(
     combinations: List<LoadCombinationFrame>
 ) {
     val arabic = com.civileg.app.utils.LocaleHelper.isArabic()
+    // Three states, not two: a column whose design could not run is neither a pass nor a failure, so it is painted
+    // amber with the warning icon rather than red. Red said the checks ran and failed.
+    val assessed = col.assessed
     Card(
         modifier = Modifier.fillMaxWidth().padding(4.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (col.isSafe) Color(0xFFE8F5E9) else Color(0xFFFFEBEE)
+            containerColor = when {
+                !assessed -> Color(0xFFFFF3E0)
+                col.isSafe -> Color(0xFFE8F5E9)
+                else -> Color(0xFFFFEBEE)
+            }
         )
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
-                    if (col.isSafe) Icons.Default.CheckCircle else Icons.Default.Warning,
+                    if (assessed && col.isSafe) Icons.Default.CheckCircle else Icons.Default.Warning,
                     contentDescription = null,
-                    tint = if (col.isSafe) Color(0xFF4CAF50) else Color(0xFFF44336),
+                    tint = when {
+                        !assessed -> Color(0xFFFB8C00)
+                        col.isSafe -> Color(0xFF4CAF50)
+                        else -> Color(0xFFF44336)
+                    },
                     modifier = Modifier.size(20.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
@@ -2764,7 +2775,7 @@ private fun ColumnResultCard(
 
             if (!col.assessed) {
                 // The check could not run: name the input, print no row and no verdict.
-                AppText(col.reason, fontSize = 12.sp, color = Color(0xFFE65100))
+                AppText(col.reason, fontSize = 12.sp, color = Color(0xFFFB8C00))
                 return@Column
             }
 
