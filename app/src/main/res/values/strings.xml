@@ -2760,6 +2760,12 @@
     <string name="column_he_out_of_plane_default_fmt">%1$s mm: nothing braces the member in that direction, so its effective length there is the full member length</string>
     <string name="column_slenderness_alpha_note">alpha from Eq 6-35: 1 at a fixed end, 10 at a pinned end. The effective length comes from Eq 6-33 for a braced column and Eq 6-34 for an unbraced one.</string>
     <string name="column_cover_title">Concrete cover</string>
+    <string name="column_position_title">Maximum longitudinal steel by column position (ECP 203 6-4-7 (أ))</string>
+    <string name="column_position_sub">Where the column sits sets the steel ceiling: 4 per cent of the section at an interior column, 5 at an edge, 6 at a corner.</string>
+    <string name="column_position_interior">Interior</string>
+    <string name="column_position_edge">Edge</string>
+    <string name="column_position_corner">Corner</string>
+    <string name="column_position_hint">No position is preselected. Left blank, the interior column limit of 4 per cent applies and the result says so.</string>
     <string name="column_cover_sub">The cover is the largest of Table 4-13 read by exposure class and fcu, the largest bar diameter, and the durability floor of Tables 2-21 to 2-23 under clause 2-4-3-2-7. Choose the class of the tension surface and the environment of the element; the answer prints the table and the row it read.</string>
     <string name="column_cover_class">Exposure class of the tension surface (Table 4-11)</string>
     <string name="column_cover_environment">Environment of the element (Tables 2-21 to 2-23)</string>

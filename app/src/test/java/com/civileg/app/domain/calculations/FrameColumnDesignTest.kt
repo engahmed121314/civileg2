@@ -757,4 +757,33 @@ class FrameColumnDesignTest {
         assertNotNull(col)
         assertTrue("a grade at the limit is still designed", col!!.assessed)
     }
+
+    /**
+     * ECP 203-2025 6-4-7 (أ) allows 4 per cent of Ag at an interior column, 5 at an edge and 6 at a corner. A plane frame
+     * carries x and y in elevation and no plan, so this page cannot be told which one a member is; the interior limit
+     * therefore applies to every member, which is the strictest of the three. What the note must not do is print 4 per
+     * cent as if it were the only limit in the code: it names the ceiling as the interior column's and says why.
+     */
+    @Test
+    fun `the steel ceiling names the interior column limit and says a plane frame cannot supply a position`() {
+        val member = columnMember()
+        val env = envelope(pair("1.4DL + 1.6LL", m = 40.0, compression = 800.0))
+        val col = FrameColumnDesigner.design(
+            member, nodes(), env, slenderness(SlendernessClass.Short), DesignCode.ECP, ColumnBracing.Braced
+        )!!
+        val note = col.codeNotes.firstOrNull { it.startsWith("Steel limits") }
+        assertNotNull("the ceiling is printed on the member", note)
+        assertTrue(
+            "the note names the interior column ceiling of 6-4-7 (أ), was: $note",
+            note!!.contains("interior column ceiling of ECP 203 6-4-7")
+        )
+        assertTrue(
+            "and it names the two limits an edge or corner member may use, was: $note",
+            note.contains("5%") && note.contains("6%")
+        )
+        assertTrue(
+            "and it says the page has no plan position, was: $note",
+            note.contains("no plan position")
+        )
+    }
 }
