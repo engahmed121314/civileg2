@@ -702,6 +702,21 @@ class SteelViewModel @Inject constructor(
                     safetyChecks = safetyChecks,
                     isSafe = result.isSafe,
                     drawingBitmap = drawing,
+                    // The page draws the plate on the paper, so it exports the sheet as well. Every number on it comes
+                    // from the result: the plate and the column footprint it was checked against, the bolt count and
+                    // diameter the anchors were designed for, and the edge distance the engine computed rather than
+                    // the builder's 50 mm default, which would have drawn a dimension this design never used.
+                    drawing = com.civileg.app.utils.ElementDxfDrawings.basePlate(
+                        title = "STEEL BASE PLATE",
+                        plateWidthMm = result.plateWidth,
+                        plateLengthMm = result.plateLength,
+                        plateThicknessMm = result.plateThickness,
+                        boltDiaMm = result.anchorBolts.boltDiameter,
+                        boltCount = result.anchorBolts.numberOfBolts,
+                        columnWidthMm = bf,
+                        columnDepthMm = dc,
+                        edgeDistanceMm = result.anchorBolts.edgeDistance
+                    ),
                     outputPath = file.absolutePath,
                     // No methodology section rather than a canned one: the steel member and connection results carry no calculation steps.
                     defaultCalculationSteps = false,
