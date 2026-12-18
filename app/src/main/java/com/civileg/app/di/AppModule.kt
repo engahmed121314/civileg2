@@ -8,6 +8,8 @@ import com.civileg.app.data.repository.ProjectRepositoryImpl
 import com.civileg.app.domain.repository.ProjectRepository
 import dagger.Module
 import dagger.Provides
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
@@ -107,4 +109,14 @@ object AppModule {
         return ProjectRepositoryImpl(projectDao, preferencesManager)
     }
 
+
+    /**
+     * The dispatcher a design runs on. Injected rather than referenced directly so a test can drive a calculation to
+     * completion instead of racing the default scheduler: the view model's own state machine is what decides whether a
+     * result publishes, and that cannot be asserted while the work happens on a thread the test does not own.
+     */
+    @Provides
+    @Singleton
+    @DesignDispatcher
+    fun provideDesignDispatcher(): CoroutineDispatcher = Dispatchers.Default
 }
