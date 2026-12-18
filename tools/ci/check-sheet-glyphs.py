@@ -21,6 +21,11 @@ import sys
 
 CALL_OUT_PDF = re.compile(r"^(\d{1,3})[\u00D8\u03A6\u03C6\u2300](\d{1,2})\s*@\s*(\d{1,3})(\s*mm)?$")
 CALL_OUT_DXF = re.compile(r"^(\d{1,3})%%[cC](\d{1,2})\s*@\s*(\d{1,3})(\s*mm)?$")
+# A bar mark with no spacing at all: a column's longitudinal bars are a count and a diameter, and the engine has no
+# spacing to give them. Demanding one made the gate red every column sheet for printing the truth ("8Ø12"). A text
+# that does carry a spacing word is still held to the full form, so a stirrup line that lost its number still fails.
+BAR_MARK_PDF = re.compile(r"^(\d{1,3})[\u00D8\u03A6\u03C6\u2300](\d{1,2})$")
+BAR_MARK_DXF = re.compile(r"^(\d{1,3})%%[cC](\d{1,2})$")
 BAR_DIAMETERS = {6, 8, 10, 12, 14, 16, 18, 20, 22, 25, 28, 32, 36, 40}
 CLAUSE = re.compile(r"^\d+(?:-\d+)+$")
 
@@ -56,7 +61,7 @@ def dxf_texts(path):
     return texts
 
 
-def check(label, texts, callout, forbid_escapes):
+def check(label, texts, callout, forbid_escapes, bar_mark=None):
     problems = []
     callouts = 0
     signs = 0
@@ -73,6 +78,21 @@ def check(label, texts, callout, forbid_escapes):
                 continue
             count, diameter, spacing = int(match.group(1)), int(match.group(2)), int(match.group(3))
             callouts += 1
+        elif bar_mark is not None and ("\u00D8" in body or "%%c" in body or "%%C" in body):
+            # A mark with no spacing word is read as a count and a diameter, which is what a column's longitudinal
+            # bars are. Anything else that carries a diameter sign is still a callout that lost something.
+            mark = bar_mark.match(body)
+            if mark is None:
+                problems.append("%s: a diameter sign in a text that is neither a bar mark nor a callout: %r"
+                                % (label, body))
+                continue
+            count, diameter = int(mark.group(1)), int(mark.group(2))
+            callouts += 1
+            if count < 1 or count > 200:
+                problems.append("%s: bar mark count %d is outside 1..200: %r" % (label, count, body))
+            if diameter not in BAR_DIAMETERS:
+                problems.append("%s: bar mark diameter %d is not a bar the app offers: %r" % (label, diameter, body))
+            continue
             if count < 1 or count > 200:
                 problems.append("%s: callout count %d is outside 1..200: %r" % (label, count, body))
             if diameter not in BAR_DIAMETERS:
@@ -102,8 +122,10 @@ def main():
     drawing = dxf_texts(dxf_path)
     if page is None or drawing is None:
         return 2
-    problems, pdf_callouts = check("pdf", page.splitlines(), CALL_OUT_PDF, forbid_escapes=True)
-    dxf_problems, dxf_callouts = check("dxf", drawing, CALL_OUT_DXF, forbid_escapes=False)
+    problems, pdf_callouts = check("pdf", page.splitlines(), CALL_OUT_PDF, forbid_escapes=True,
+                                   bar_mark=BAR_MARK_PDF)
+    dxf_problems, dxf_callouts = check("dxf", drawing, CALL_OUT_DXF, forbid_escapes=False,
+                                       bar_mark=BAR_MARK_DXF)
     problems += dxf_problems
     print("pdf_callouts=%d dxf_callouts=%d problems=%d" % (pdf_callouts, dxf_callouts, len(problems)))
     for problem in problems:
