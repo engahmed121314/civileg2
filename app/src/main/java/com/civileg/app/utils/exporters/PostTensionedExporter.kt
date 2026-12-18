@@ -80,7 +80,11 @@ object PostTensionedExporter {
             "Required Eccentricity" to "${f(pd.requiredEccentricity, 1)} mm",
             "Provided Eccentricity" to "${f(pd.providedEccentricity, 1)} mm",
             "Tendon Profile" to pd.tendonProfile.displayName,
-            "Total Losses" to "${f(losses.total)} MPa (${f(losses.totalPercent)}%)",
+            // Seven component values and a total are a result only when the engine computed them. Where it did not, the
+            // sheet says so in one line and prints no numbers: a zero here would read as a computed loss.
+            "Total Losses" to (losses.computedTotalPercent?.let { pct ->
+                "${f(losses.total)} MPa (${f(pct)}%)"
+            } ?: "not computed: " + (losses.notComputedReason ?: "the engine reported no reason")),,
             "Effective Prestress Force" to "${f(losses.effectiveForce)} kN",
             "Flexural Capacity" to "${f(us.flexuralCapacity)} kN·m",
             "Required Moment" to "${f(us.requiredMoment)} kN·m",
@@ -98,11 +102,13 @@ object PostTensionedExporter {
             "Estimated Cost" to f(result.quantity.totalCost)
         )
 
-        val checks = listOf(
-            SafetyCheck(
-                "Losses of Prestress", losses.totalPercent, 25.0, "%",
-                losses.totalPercent <= 25.0, "ACI 318 / ECP 203"
-            ),
+        // The losses grade exists only when the total does: built from the nullable percentage, so no caller can grade
+        // a total that was never computed. Absent here means the check is absent from the sheet, not printed as a pass.
+        val lossesCheck = losses.computedTotalPercent?.let { pct ->
+            SafetyCheck("Losses of Prestress", pct, 25.0, "%", pct <= 25.0, "ACI 318 / ECP 203")
+        }
+        val checks = listOfNotNull(
+            lossesCheck,
             SafetyCheck(
                 "Transfer Stress (compression)", sc.transferTopCompression,
                 sc.allowableTransferComp, "MPa",

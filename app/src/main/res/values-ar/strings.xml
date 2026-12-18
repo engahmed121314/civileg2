@@ -4244,4 +4244,6 @@
     <string name="pt_label_width">العرض (mm)</string>
     <string name="pt_label_depth">العمق (mm)</string>
     <string name="pt_label_cover">الغطاء (mm)</string>
+    <string name="pt_losses_not_computed_title">فقد الإجهاد</string>
+    <string name="pt_losses_not_computed_summary">لم تُحسب: أبلغ المحرك عن سبب</string>
 </resources>

@@ -52,6 +52,7 @@ import com.civileg.app.domain.calculations.base.posttensioned.PTSupportType
 import com.civileg.app.domain.calculations.base.posttensioned.PTTendonType
 import com.civileg.app.domain.calculations.base.posttensioned.PTExposureClass
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.ui.compose.components.AppCollapsedNotes
 import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
 import com.civileg.app.ui.compose.components.drawings.PostTensionedElevationDrawing
 import com.civileg.app.ui.compose.components.drawings.PostTensionedSectionDrawing
@@ -373,6 +374,17 @@ private fun PostTensionedResultContent(
         }
 
         ResultCard("\u2066Prestress Losses / \u2067فقد الإجهاد\u2069\u2069") {
+            val lossReason = result.losses.notComputedReason
+            if (lossReason != null) {
+                // One line on the screen, the engine's reason behind the control, and no component values and no total:
+                // none of them were computed, and a zero in their place reads as a computed loss.
+                ResultRow("Losses", "not computed")
+                AppCollapsedNotes(
+                    title = stringResource(R.string.pt_losses_not_computed_title),
+                    summary = stringResource(R.string.pt_losses_not_computed_summary),
+                    notes = listOf(lossReason)
+                )
+            } else {
             ResultRow("Elastic shortening", "${fmt(result.losses.elasticShortening)} MPa")
             ResultRow("Creep", "${fmt(result.losses.creep)} MPa")
             ResultRow("Shrinkage", "${fmt(result.losses.shrinkage)} MPa")
@@ -381,6 +393,7 @@ private fun PostTensionedResultContent(
             ResultRow("Anchorage slip", "${fmt(result.losses.anchorageSlip)} MPa")
             HorizontalDivider(Modifier.padding(vertical = 4.dp))
             ResultRow("Total losses", "${fmt(result.losses.total)} MPa (${fmt(result.losses.totalPercent)}%)", bold = true)
+            }
         }
 
         ResultCard("\u2066Stress Check / \u2067فحص الإجهادات\u2069\u2069") {

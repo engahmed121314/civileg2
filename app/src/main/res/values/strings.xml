@@ -4242,4 +4242,6 @@
     <string name="pt_label_width">Width (mm)</string>
     <string name="pt_label_depth">Depth (mm)</string>
     <string name="pt_label_cover">Cover (mm)</string>
+    <string name="pt_losses_not_computed_title">Prestress losses</string>
+    <string name="pt_losses_not_computed_summary">not computed: the engine reported a reason</string>
 </resources>

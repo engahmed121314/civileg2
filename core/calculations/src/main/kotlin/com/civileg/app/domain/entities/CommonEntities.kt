@@ -240,7 +240,17 @@ data class PrestressLosses(
     val totalLossPercentage: Double = 0.0,
     /** Set when the losses could not be computed. While it is set, the components above carry no result. */
     val notComputedReason: String? = null
-) : Parcelable
+) : Parcelable {
+    /**
+     * The total as a percentage, and ONLY when the losses were computed: null while [notComputedReason] is set.
+     *
+     * A grade against a limit reads this rather than [totalLossPercentage], so a caller cannot score a total the engine
+     * never produced. The absence is in the path, not a guard at the print site: a future caller that reaches for the
+     * raw field has to write the null check itself, and one that reaches for this cannot grade nothing by accident.
+     */
+    val computedTotalPercent: Double?
+        get() = if (notComputedReason == null) totalLossPercentage else null
+}
 
 /**
  * شروط التثبيت (Support Conditions)
