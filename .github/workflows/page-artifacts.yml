@@ -339,6 +339,13 @@ jobs:
               *) echo "::error::page ${{ matrix.page }}: the schedule checker exited $SCHEDULE, which is not a verdict"; exit 1 ;;
             esac
           fi
+          # ezdxf measures a string against the font the raster is drawn with, and it is what turns "these two
+          # labels are 1.2 text heights apart" into "these two labels are drawn through each other": the sheet's
+          # own 0.62-per-character estimate put the plan2d schedule headers 1.1 heights apart when the font puts
+          # them 0.31 heights inside one another. It is installed here because the read-back step below is the
+          # first place in this job that used to install it, and by then the overlap verdict has been given.
+          python3 -m pip install --quiet 'ezdxf==1.4.5' \
+            || echo "::warning::ezdxf did not install; the overlap checker will say it measured against the sheet's estimate"
           python3 tools/ci/check-sheet-overlaps.py "$OUT/02-report.pdf" "$OUT/03-drawing.dxf" 2>&1 | tee "$OUT/04-overlaps.txt"
 
           # A sheet is a piece of paper, and the only place that is measurable is the built file. This check has
@@ -356,7 +363,14 @@ jobs:
           CODE=${PIPESTATUS[0]}
           echo "checker exit=$CODE (0 clean, 1 text stacked on text, 2 a file could not be read)"
           case "$CODE" in
-            0) echo "sheet: clean" ;;
+            0)
+              # A clean verdict measured on the estimate is not the same evidence as one measured on the font,
+              # and only the second is what a tracked page's verdict is worth.
+              if [ "${TRACKED#* ${{ matrix.page }} }" != "$TRACKED" ] && grep -q "ezdxf is not importable" "$OUT/04-overlaps.txt"; then
+                echo "::error::page ${{ matrix.page }} is a tracked sheet and the checker measured every string with the sheet's estimate, not the font: 04-overlaps.txt says so in its widths line"
+                exit 1
+              fi
+              echo "sheet: clean" ;;
             1)
               if [ "${TRACKED#* ${{ matrix.page }} }" != "$TRACKED" ]; then
                 echo "::error::text stacked on text on ${{ matrix.page }}: see 04-overlaps.txt"

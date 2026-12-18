@@ -38,7 +38,19 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ADVANCE = 0.62          # SheetText.ADVANCE_PER_HEIGHT: width of a character per unit of text height
-MIN_OVERLAP_PCT = 15.0  # shared area over the smaller box; below this two boxes are touching, not stacked
+# The estimate above is the sheet's own wrap metric, and it under-measures what a reader sees. On the plan2d
+# sheet it puts the schedule headers 1.1 to 1.3 text heights apart, and the rendered raster has them on top of
+# each other: measured with the font the raster draws with, three of those gaps are negative. So when ezdxf is
+# importable - it is, in the job that renders the sheet - its measurement of each string is the width compared,
+# and the estimate is only the fallback for a tree without it. The counts are printed either way, because a
+# verdict measured on the fallback is weaker than one measured on the font and the caller should know which.
+MIN_OVERLAP_PCT = 15.0  # shared area over the smaller box: the two strings are drawn through each other
+# A clash a reader sees does not have to be a large share of the box. Two schedule headers that overlap by a third
+# of a character are two words run together on the sheet, and on the plan2d sheet that is 6.7% of the smaller box -
+# well under the area threshold, which is why the sheet came back clean with its headers on top of each other. So
+# a pair also fails when the shared width reaches a quarter of the smaller text's height, measured on the width the
+# font actually gives the string.
+MIN_OVERLAP_WIDTH_H = 0.25
 PAGE_EDGE_TOL = 1.0     # points a PDF box may hang past its page edge before it is reported
 SCHEDULE_LAYER = re.compile(r"(?i)bbs|schedule|table")
 TOTAL_ROW = re.compile(r"(?i)\btotal\b|grand\s*total|الإجمالي|اجمالي")
@@ -47,6 +59,18 @@ NOTE_MIN_CHARS = 25     # a sentence, not a label
 
 def box(x, y, w, h):
     return (x, y, x + w, y + h)
+
+
+def overlap_width_h(a, b):
+    """Shared width of two boxes, in units of the smaller text's height: a quarter of a character is a clash."""
+    h = min(a[3] - a[1], b[3] - b[1])
+    if h <= 0:
+        return 0.0
+    iy = min(a[3], b[3]) - max(a[1], b[1])
+    if iy <= 0:
+        return 0.0
+    ix = min(a[2], b[2]) - max(a[0], b[0])
+    return ix / h if ix > 0 else 0.0
 
 
 def overlap_pct(a, b):
@@ -145,10 +169,48 @@ def _dxf_records(path):
     return blocks, entities
 
 
+def measured_widths(path):
+    """Each text's rendered width, measured with the font the raster is drawn with, or None.
+
+    ezdxf measures a TEXT against the same font metrics the drawing add-on rasterises with, so its width is
+    the one a reader sees. Matching is by rounded insertion point and text, so an entity this cannot place is
+    left on the estimate rather than given a width from the wrong row.
+    """
+    try:
+        import ezdxf
+        from ezdxf.tools.text_size import text_size
+    except Exception:
+        return None
+    try:
+        doc = ezdxf.readfile(str(path))
+    except Exception:
+        return None
+    out = {}
+    try:
+        for e in doc.modelspace():
+            if e.dxftype() != "TEXT":
+                continue
+            text = (e.dxf.text or "").strip()
+            if not text:
+                continue
+            try:
+                w = text_size(e).width
+                ins = e.dxf.insert
+            except Exception:
+                continue
+            if w and w > 0:
+                out[(round(float(ins.x), 1), round(float(ins.y), 1), text)] = float(w)
+    except Exception:
+        return None
+    return out
+
+
 def dxf_items(path):
     """Every TEXT/MTEXT the sheet draws, including the ones a dimension or an insert keeps in a block."""
     blocks, entities = _dxf_records(path)
     items = []
+    widths = measured_widths(path)
+    measured = [0]
 
     def add_text(codes, line_no, kind, tx, ty, sx, sy, layer_default):
         text = (codes.get("1") or "").strip()
@@ -160,7 +222,12 @@ def dxf_items(path):
             return
         if text and h > 0:
             layer = codes.get("8", layer_default)
-            items.append(Item(text, box(x, y, len(text) * ADVANCE * h, h),
+            w = None
+            if widths is not None:
+                w = widths.get((round(x, 1), round(y, 1), text))
+            if w is not None:
+                measured[0] += 1
+            items.append(Item(text, box(x, y, w if w is not None else len(text) * ADVANCE * h, h),
                               f"{path.name}:{line_no - 1} ({kind} on layer {layer})", layer))
 
     def emit(kind, codes, line_no, tx=0.0, ty=0.0, sx=1.0, sy=1.0, depth=0):
@@ -190,6 +257,13 @@ def dxf_items(path):
 
     for kind, codes, line_no in entities:
         emit(kind, codes, line_no)
+    # Say which widths the verdict rests on: the font's, or the sheet's estimate.
+    if widths is None:
+        print(f"widths: {len(items)} from the sheet's estimate ({ADVANCE} of the text height); "
+              f"ezdxf is not importable, so no string was measured against the font")
+    else:
+        print(f"widths: {measured[0]} of {len(items)} measured against the font, "
+              f"{len(items) - measured[0]} on the sheet's estimate")
     return items
 
 
@@ -347,15 +421,16 @@ def findings(items):
             if a.page is not None and b.page is not None and a.page != b.page:
                 continue
             pct = overlap_pct(a.box, b.box)
-            if pct >= MIN_OVERLAP_PCT:
-                out.append((pct, a, b))
+            width_h = overlap_width_h(a.box, b.box)
+            if pct >= MIN_OVERLAP_PCT or width_h >= MIN_OVERLAP_WIDTH_H:
+                out.append((max(pct, width_h), a, b))
     out.sort(key=lambda t: -t[0])
     return out
 
 
-def print_groups(notes, totals, items):
-    """Print the two sheet questions, and say so when a question had nothing to answer."""
-    for label, group in (("notes", notes), ("schedule total row", totals)):
+def print_groups(notes, totals, items, extra=()):
+    """Print the sheet questions, and say so when a question had nothing to answer."""
+    for label, group in [("notes", notes), ("schedule total row", totals)] + list(extra):
         if not group:
             if label == "notes" or any(it.is_schedule or it.is_total for it in items):
                 print(f"{label}: none")
@@ -365,7 +440,10 @@ def print_groups(notes, totals, items):
                 print(f"{label}: nothing to check (no total row and no schedule layer in this file)")
             continue
         for pct, a, b in group[:20]:
-            print(f"{label}: {pct:.0f}%  A={a.text[:70]!r}  B={b.text[:70]!r}")
+            share = overlap_pct(a.box, b.box)
+            width_h = overlap_width_h(a.box, b.box)
+            print(f"{label}: {share:.0f}% of the smaller box, {width_h:.2f} of a text height across  "
+                  f"A={a.text[:70]!r}  B={b.text[:70]!r}")
             print(f"    {a.where}")
             print(f"    {b.where}")
 
@@ -378,9 +456,11 @@ def report(path):
         notes = [p for p in pairs if p[1].is_note or p[2].is_note]
         totals = [p for p in pairs if p[1].is_total or p[2].is_total]
         print(f"== {path.name}: {len(items)} text lines, {len(pairs)} overlapping pairs")
-        print_groups(notes, totals, items)
-        if len(notes) + len(totals) < len(pairs):
-            print(f"other overlapping text pairs: {len(pairs) - len(notes) - len(totals)}")
+        # The pairs that are neither a note nor a total row are named one by one, with the line each string is
+        # drawn at: a count alone is a number the reader has to go and find, and on the plan2d sheet the four
+        # behind that count are the schedule headers laid through each other.
+        others = [p for p in pairs if p not in notes and p not in totals]
+        print_groups(notes, totals, items, [("other overlapping text pairs", others)])
         # A note laid over the drawing is the other half of the question, and only the DXF can answer
         # it: a PDF carries no geometry a text extractor can see.
         drawn = dxf_drawing_boxes(path)
@@ -406,7 +486,11 @@ def report(path):
                 print(f"notes over the drawing: {pct:.0f}% of the note  {note.text[:70]!r}")
                 print(f"    {note.where}")
                 print(f"    {where}")
-        return notes + [(o[0], o[1], Item("drawn geometry", o[2], o[3])) for o in over], totals
+        # Every pair fails the file, not only the pairs that fall into one of the printed groups. A label laid
+        # over another label is text on text whether or not it is a note or a total row, and printing the count
+        # without failing on it is how a sheet with two schedule headers on top of each other came back clean.
+        others = [p for p in pairs if p not in notes and p not in totals]
+        return (notes + [(o[0], o[1], Item("drawn geometry", o[2], o[3])) for o in over] + others), totals
 
     if suffix == ".pdf":
         items = pdf_lines(path)
@@ -425,13 +509,15 @@ def report(path):
         for e in edges[:20]:
             print(f"crosses the page edge: {e.text[:50]!r}")
             print(f"    {e.where}")
-        if len(notes) + len(totals) < len(pairs):
-            print(f"other overlapping line pairs: {len(pairs) - len(notes) - len(totals)}")
+
         # A word drawn over another word is the same defect as a line drawn over a line, and in a PDF
         # the two runs often land on one baseline, where line boxes alone cannot see it.
         if words and not (notes or totals):
             print("notes: none at line level, but word boxes are stacked: see the pairs above")
-        return notes or words or edges, totals
+        others = [p for p in pairs if p not in notes and p not in totals]
+        if others:
+            print_groups([], [], items, [("other overlapping line pairs", others)])
+        return (notes or others or words or edges), totals
 
     print(f"{path}: not a .pdf or .dxf")
     return None
@@ -513,6 +599,14 @@ def _self_test():
             [("Note one on page two: cover measured to the bar", 500),
              ("Note two on page two: lap lengths follow the code", 500)],
         ])
+        # The plan2d schedule headers, as a fixture: two labels on one baseline, the second placed exactly where
+        # the sheet's own 0.62-per-character estimate says the first one ends. On the estimate the two boxes only
+        # touch; measured against the font the first label is wider and they are drawn through each other by about
+        # a third of a character. A checker that reports this file clean is the checker that passed the sheet.
+        dxf(td / "header.dxf", [
+            ("TEXT", "TEXT", 0, 0, 130, "Symbol (mm)"),
+            ("TEXT", "TEXT", round(len("Symbol (mm)") * ADVANCE * 130, 1), 0, 130, "A (mm)"),
+        ])
         # A box that hangs past its page edge cannot be placed by the page key, so it is reported.
         pdf(td / "edge.pdf", [("Bottom of the sheet running long past the edge", 836)])
 
@@ -527,30 +621,37 @@ def _self_test():
                 over = [n for n in items if n.is_note for b, _ in drawn
                         if min(n.box[2], b[2] + 0.5) - max(n.box[0], b[0] - 0.5) > 0
                         and min(n.box[3], b[3] + 0.5) - max(n.box[1], b[1] - 0.5) > 0]
-                return bool(notes), bool(totals), bool(over)
+                others = [q for q in pairs if q not in notes and q not in totals]
+                return bool(notes), bool(totals), bool(over), bool(others)
             items = pdf_lines(path)
             pairs = findings(items)
             notes = [p for p in pairs if p[1].is_note or p[2].is_note]
             totals = [p for p in pairs if p[1].is_total or p[2].is_total]
             edges = pdf_page_edges(path)
-            return bool(notes or pdf_word_conflicts(path) or edges), bool(totals), False
+            others = [q for q in pairs if q not in notes and q not in totals]
+            return bool(notes or others or pdf_word_conflicts(path) or edges), bool(totals), False, bool(others)
 
+        # (a note is involved, a schedule total is involved, a note sits over drawn geometry, two other strings
+        # collide). The last field is the one the plan2d sheet needed: a collision between two labels that are
+        # neither a note nor a total used to be printed and then dropped, so the sheet passed.
         cases = {
-            "dirty.dxf": (True, True, False),
-            "clean.dxf": (False, False, False),
-            "over.dxf": (False, False, True),
-            "dirty.pdf": (True, False, False),
-            "clean.pdf": (False, False, False),
-            "twopage.pdf": (False, False, False),
-            "twopage_dirty.pdf": (True, False, False),
-            "edge.pdf": (True, False, False),
+            "dirty.dxf": (True, True, False, False),
+            "clean.dxf": (False, False, False, False),
+            "over.dxf": (False, False, True, False),
+            "header.dxf": (False, False, False, True),
+            "dirty.pdf": (True, False, False, False),
+            "clean.pdf": (False, False, False, False),
+            "twopage.pdf": (False, False, False, False),
+            "twopage_dirty.pdf": (True, False, False, False),
+            "edge.pdf": (True, False, False, False),
         }
         for name, want in cases.items():
             got = verdict(td / name)
             status = "ok" if got == want else "FAIL"
             if got != want:
                 ok = False
-            print(f"self-test {name}: {status} (notes={got[0]} total_row={got[1]} drawing={got[2]}, wanted {want})")
+            print(f"self-test {name}: {status} (notes={got[0]} total_row={got[1]} drawing={got[2]} "
+                  f"other={got[3]}, wanted {want})")
     print("self-test: " + ("all cases as expected" if ok else "a case did not behave"))
     return 0 if ok else 1
 

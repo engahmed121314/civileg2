@@ -128,4 +128,15 @@ jobs:
       # The gates in tools/guards/gates.txt. One line there wires a new guard; this
       # step is the only thing that has to exist in the workflow.
       - name: Run the guards listed in gates.txt
+      # The overlap checker shells out to pdftotext for every PDF it measures. It is not on the runner image,
+      # so without this the checker dies on FileNotFoundError before it measures anything - which is what made
+      # this gate red on a checker that passed all 23 of its own steps locally. page-artifacts.yml already
+      # installs it for the same reason; the guard job needs it for the same reason.
+      - name: Install the PDF text extractor
+        run: |
+          set -eu
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq poppler-utils
+          command -v pdftotext >/dev/null || { echo "::error::poppler-utils did not install pdftotext"; exit 1; }
+
         run: python tools/guards/run_gates.py
