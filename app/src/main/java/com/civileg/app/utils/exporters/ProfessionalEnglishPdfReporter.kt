@@ -1108,6 +1108,64 @@ object ProfessionalEnglishPdfReporter {
      * @param outputPath Absolute path for output PDF file
      * @return Generated File or null on failure
      */
+    /**
+     * The inventory reading's three figures, carried as results-map keys so the reporter's signature does not ripple
+     * through every caller. Declared here, next to the reader, so a caller cannot mistype one end of a string pair.
+     *
+     * The block is all-or-nothing: none of the three means no inventory was entered and nothing prints, which is the
+     * normal case for most reports; one or two of the three is a caller bug and the report says so rather than
+     * printing a partial reading, because a sheet carrying two of three figures reads as though the third were zero.
+     */
+    object InventoryKeys {
+        const val ADDITIONAL_BARS = "inventory.additionalBarsNeeded"
+        const val ADDITIONAL_WEIGHT = "inventory.additionalWeightTon"
+        const val WASTE_PERCENT = "inventory.wastePercent"
+        /** Optional: present only when a price was entered for the stock the analysis used. */
+        const val ADDITIONAL_COST = "inventory.additionalCost"
+
+        val required = listOf(ADDITIONAL_BARS, ADDITIONAL_WEIGHT, WASTE_PERCENT)
+    }
+
+    /**
+     * The inventory reading, printed after the design results and only when the caller supplied one.
+     *
+     * Writes nothing when there was nothing to write. A partial set of the three required figures throws instead of
+     * printing: a half reading on a sheet that leaves the office is worse than no report, and an error message printed
+     * on paper is a liability rather than a guard.
+     */
+    private fun addInventoryReading(document: Document, results: Map<String, String>, sections: SectionCounter) {
+        val present = InventoryKeys.required.filter { results.containsKey(it) }
+        if (present.isEmpty()) return
+        if (present.size != InventoryKeys.required.size) {
+            // A hard failure, not a printed notice: this sheet leaves the office, so a half reading must not exist on
+            // paper at all. The caller surfaces this as an export failure on screen, which is where a caller bug
+            // belongs. Naming the missing keys is what makes it fixable.
+            val missing = InventoryKeys.required - present.toSet()
+            throw IllegalStateException(
+                "Inventory reading is incomplete: the report was given ${present.size} of " +
+                    "${InventoryKeys.required.size} figures and is missing ${missing.joinToString(", ")}. " +
+                    "No report is written from a partial reading."
+            )
+        }
+        document.add(sectionTitle(sections.label("Inventory Reading")))
+        val rows = listOf(
+            "Additional bars needed" to results.getValue(InventoryKeys.ADDITIONAL_BARS),
+            "Additional weight to buy (t)" to results.getValue(InventoryKeys.ADDITIONAL_WEIGHT),
+            "Waste (%)" to results.getValue(InventoryKeys.WASTE_PERCENT)
+        ) + listOfNotNull(
+            results[InventoryKeys.ADDITIONAL_COST]?.let { "Additional cost" to it }
+        )
+        val table = Table(UnitValue.createPercentArray(floatArrayOf(0.62f, 0.38f))).useAllAvailableWidth()
+        for ((label, value) in rows) {
+            table.addCell(labelCell(label))
+            table.addCell(valueCell(value))
+        }
+        document.add(table)
+        if (!results.containsKey(InventoryKeys.ADDITIONAL_COST)) {
+            document.add(Paragraph("No price was entered for the stock this analysis used, so no cost is shown."))
+        }
+    }
+
     fun generateReport(
         reportType: ReportType,
         title: String,
@@ -1157,6 +1215,10 @@ object ProfessionalEnglishPdfReporter {
 
             // Results
             addResultsSection(document, results, sections.label("Design Results"))
+
+            // The inventory reading, when the caller supplied one: after the results, because it is a reading of the
+            // design and not a design result of its own.
+            addInventoryReading(document, results, sections)
 
             // Input warnings sit with the numbers they are about, not in a note at the back.
             addInputWarnings(document, config.inputWarnings)
