@@ -65,6 +65,28 @@ class DxfLayoutLintTest {
         assertTrue("DXF layout lint found $total issue(s) in ${DxfLintCases.all.size} sheets:\n$report", total == 0)
     }
 
+    /**
+     * Publisher instrumentation, on a throwaway branch only: writes the three footing sheets out as DXF so the
+     * layout can be looked at rather than argued about. The path is under app/build/reports/tests/ because the
+     * diagnostic unit-test workflow uploads that directory, so the files come back as an artifact.
+     */
+    @Test
+    fun dumpTheFootingSheetsForReading() {
+        val wanted = setOf(
+            "footing sheet 2.0 x 2.0 m",
+            "footing sheet 2.0 x 2.0 m with the review notes",
+            "footing sheet 1.8 x 2.6 m",
+            "raft 6.0 x 3.0 m with section",
+            "rib slab 6.0 x 5.0 m"
+        )
+        val dir = java.io.File("build/reports/tests/testFreeDebugUnitTest/dxf").apply { mkdirs() }
+        for (case in DxfLintCases.all.filter { it.name in wanted }) {
+            val dxf = DxfExporter().renderToString(case.build())
+            val name = case.name.replace(Regex("[^A-Za-z0-9]+"), "-").trim('-') + ".dxf"
+            java.io.File(dir, name).writeText(dxf)
+        }
+    }
+
     // ---- The lint itself: each check must catch a planted defect and print where it is. ----
 
     private fun dxf(vararg entities: String): String =
