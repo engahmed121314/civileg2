@@ -3895,6 +3895,9 @@ object ElementDxfDrawings {
         // No sheet is set in text larger than a twentieth of its short side: on a 2.0 m footing that is 100 mm, so a
         // dimension string reads against the drawing instead of swamping it. The bound only bites on small sheets,
         // where the scale would otherwise inflate the text.
+        // A twentieth of the sheet's short side, in model mm: the largest text that can sit inside a drawing of this
+        // size without becoming the drawing. Used to bound the fit's measurement, never to size what is written.
+        val textCeilingMm = minOf(widthMm, heightMm) / 20.0
         fun bandAt(denominator: Int, topMm: Double) =
             // Capped for the MEASUREMENT. The band wraps more lines the taller its text, so with the paper height
             // uncapped the measured extent grows faster than the paper it is compared against: the fit can never
@@ -3909,9 +3912,6 @@ object ElementDxfDrawings {
         var left = contentLeft
         var right = contentRight
         var top = contentTop
-        // A twentieth of the sheet's short side, in model mm: the largest text that can sit inside a drawing of this
-        // size without becoming the drawing. Used to bound the fit's measurement, never to size what is written.
-        val textCeilingMm = minOf(widthMm, heightMm) / 20.0
         for (candidate in SheetPaper.STANDARD_SCALES) {
             // Anything queued after the flush above (a sheet that adds a dimension at the end) is still measured here.
             // The bound is for the MEASUREMENT, not for the write. Without it the height the loop tries grows with
