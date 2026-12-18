@@ -3866,7 +3866,11 @@ class CalculatorEngine @Inject constructor(
                 stepNumber = 5, title = "Flexural Steel",
                 formula = "As = M / (0.87fy·j·d)",
                 formulaWithValues = "As,req = ${"%.0f".format(res.reinforcement.astRequired)} mm² → As,prov = ${"%.0f".format(res.reinforcement.astProvided)} mm²",
-                result = "${numBarsX}Ø${barDia} @ ${"%.0f".format(spacing)} mm", unit = "mm²",
+                // The result is the arrangement and it already ends in its own unit, the spacing in mm. A unit here
+                // read "mm²", so the row printed "18Ø18 @ 111 mm mm²": a unit with no number in front of it, which a
+                // reader takes as a filled-in area. The area is stated in the substitution line above, where it
+                // belongs, and the row's unit is empty because the row's last number already carries one.
+                result = "${numBarsX}Ø${barDia} @ ${"%.0f".format(spacing)} mm", unit = "",
                 codeReference = footingStepRef(domainCode, 5, minSteel, res.reinforcement.astRequired), isPass = res.reinforcement.isSafe,
                 status = if (res.reinforcement.isSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
             )

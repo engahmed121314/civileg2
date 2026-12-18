@@ -58,7 +58,10 @@ fun flatSlabCalculationSteps(
             stepNumber = 4, title = "Column Strip Steel",
             formula = "As = M / (0.87fy·j·d)",
             formulaWithValues = "As,req,top = ${"%.0f".format(columnStripTopRebar.requiredArea)} mm², As,prov = ${"%.0f".format(columnStripTopRebar.providedArea)} mm²",
-            result = "${columnStripTopRebar.bars}Ø${columnStripTopRebar.diameter} @ ${columnStripTopRebar.spacing} mm", unit = "mm²",
+            // The arrangement already ends in its own unit, the spacing in mm, so this row has no separate unit. It
+            // read "mm²" and printed "4Ø16 @ 200 mm mm²": a unit with no number in front of it. The areas are in the
+            // substitution line above.
+            result = "${columnStripTopRebar.bars}Ø${columnStripTopRebar.diameter} @ ${columnStripTopRebar.spacing} mm", unit = "",
             codeReference = ref,
             isPass = columnStripTopRebar.ratio >= 0.999,
             status = if (columnStripTopRebar.ratio >= 0.999) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
