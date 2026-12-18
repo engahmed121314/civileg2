@@ -191,7 +191,7 @@ class SteelDesignEngine {
                 details = refusalEn
             )
         }
-        val Zx_mm3 = section.Zx // mm³
+        val Zx_mm3 = section.Zx * 1000.0 // cm³ -> mm³ (the table holds cm³; see SectionProperties.Zx)
         // C-65: nominal capacity with local-buckling reduction (before C-65 it was always Fy·Zx
         // and the page flagged noncompact/slender sections as not assessed).
         val Mn = localBucklingMn(section, grade) // kN.m (القدرة الإسمية)
@@ -673,7 +673,9 @@ class SteelDesignEngine {
         // reaches this function anyway.
         require(slenderFlexureClause(section, grade) == null) { slenderRefusalEn(section, grade) }
         val fy = fyOf(section, grade)
-        val Mp = fy * section.Zx / 1e6            // kN.m
+        // SectionProperties.Zx is cm³. Mp = Fy (N/mm²) x Zx (mm³) / 1e6 gives kN.m, so the cm³ has to be
+        // taken to mm³ first; without the 1e3 this was 1000x low, and plasticMomentCapacity below already did it.
+        val Mp = fy * section.Zx * 1000.0 / 1e6   // kN.m
         val Sx = section.Sx
         val limits = EcpSectionClassification.iSectionFlexure(
             EcpSectionClassification.Fabrication.ROLLED, tFyOf(section, grade)
