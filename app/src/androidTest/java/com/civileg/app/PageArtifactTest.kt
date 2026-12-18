@@ -202,6 +202,21 @@ class PageArtifactTest {
      * total row overlapping a bar row, in both the DXF and the PDF. These artifacts are the evidence;
      * reading them is check-sheet-overlaps.py's job, not this case's.
      */
+    /**
+     * The footing page's ECP environment row, which is a row of FilterChips above the design button and not a tagged
+     * field. The chip's label is composed in Kotlin from the enum's own two languages, so it is found by its English
+     * label as a substring and works on an English or an Arabic page alike.
+     */
+    private fun pickFootingDurabilityRow(row: com.civileg.app.domain.calculations.exposure.EcpDurabilityRow) {
+        val chip = (hasText(row.labelEn, substring = true) or hasText(row.labelAr, substring = true)) and hasClickAction()
+        rule.waitUntil(20000) {
+            runCatching { rule.onAllNodes(hasScrollAction())[0].performScrollToNode(chip) }
+            rule.onAllNodes(chip).fetchSemanticsNodes().isNotEmpty()
+        }
+        rule.onAllNodes(chip)[0].performClick()
+        rule.waitForIdle()
+    }
+
     private fun footing(k: SampleKit) {
         k.open("home_footing")
         // The one place the case's inputs are stated. fcu 37 is deliberate: the two plan directions step to
@@ -213,10 +228,21 @@ class PageArtifactTest {
         // own selection.
         val typed = listOf(
             "colWidth" to "300", "colLength" to "600", "fcu" to "37", "fy" to "360",
-            "soilCapacity" to "150", "axialLoad" to "1260", "axialServiceLoad" to "840"
+            "soilCapacity" to "150", "axialLoad" to "1260", "axialServiceLoad" to "840",
+            // #1689's cover comes from the exposure class AND the environment row, both of which the page now needs
+            // before an ECP footing will design. Class 2 with the first row of Table 2-21 is a real pair, not a
+            // constant: the cover is then read from the tables as the clause intends.
+            "exposureClass" to "2"
         )
         for ((id, value) in typed) setTaggedField(id, value)
         k.hideKeyboard()
+        // The page now requires the ECP environment row before it will design: #1689 made the cover come from Tables
+        // 2-21 to 2-23, and with no row chosen the page refuses with "No cover to design this ECP footing on" and
+        // renders no result, so there is no report and no drawing to export. The case has to choose one the way a
+        // user must. CARBONATION_VERY_DRY is the first row of Table 2-21 and the smallest cover it can give.
+        pickFootingDurabilityRow(
+            com.civileg.app.domain.calculations.exposure.EcpDurabilityRow.CARBONATION_VERY_DRY
+        )
         val beforeDesign = k.screenTexts()
         k.tap(k.R_("footing_design_now"))
         k.waitTextChanged(beforeDesign, 60000)
