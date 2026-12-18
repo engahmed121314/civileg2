@@ -24,7 +24,7 @@ class StrapFootingReinforcementTextTest {
     /** 600 and 900 kN over 4.0 m, columns 350x450 and 400x500, soil 180, fcu 28, fy 420, strap beam 400 mm. */
     private fun medium() = engine.calculateStrapFooting(
         600.0, 900.0, 4000.0, 350.0, 450.0, 400.0, 500.0, 180.0, 28.0, 420.0, DesignCode.ECP, 20, 400.0
-    )
+    , coverMm = 50.0)
 
     /** The same sheet the view model builds for the DXF button, from the same result. */
     private fun sheetDxf(res: CalculatorEngine.StrapFootingResult): String = DxfExporter().renderToString(

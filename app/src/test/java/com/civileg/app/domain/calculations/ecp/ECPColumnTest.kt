@@ -6,7 +6,7 @@ import org.junit.Test
 
 class ECPColumnTest {
     
-    private val column = ECPColumn()
+    private val column = ECPColumn(40.0)
     
     @Test
     fun `calculateAxialCapacity returns correct value for basic case`() {
@@ -74,7 +74,7 @@ class ECPColumnTest {
  * e > max(0.05 t, 20 mm) fail, and steel was scaled by the unsourced factor 1 + Mu/(Pu 0.1 h).
  */
 class ECPColumnEq412DomainTest {
-    private val column = ECPColumn()
+    private val column = ECPColumn(40.0)
 
     @org.junit.Test
     fun `interaction point for c 150 is reproduced by hand`() {

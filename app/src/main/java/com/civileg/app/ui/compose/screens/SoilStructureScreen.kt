@@ -267,7 +267,6 @@ fun SoilStructureScreen(
                                 maxPressureKpa = res.bearing.maxPressureKpa,
                                 minPressureKpa = res.bearing.minPressureKpa,
                                 averagePressureKpa = res.bearing.averagePressureKpa,
-                                settlementMm = res.settlement.totalSettlementMm,
                                 overturningFS = res.stability.factorOfSafetyOverturning,
                                 slidingFS = res.stability.factorOfSafetySliding,
                                 bearingFS = res.stability.factorOfSafetyBearing,

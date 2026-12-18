@@ -13,7 +13,7 @@ import org.junit.Test
  */
 class ECPCircularAxialAreaTest {
 
-    private val column = ECPColumn()
+    private val column = ECPColumn(40.0)
 
     @Test
     fun `a circular section's axial capacity is formed on its own area, not on D x D`() {

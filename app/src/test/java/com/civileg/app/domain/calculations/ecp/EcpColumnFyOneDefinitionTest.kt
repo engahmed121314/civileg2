@@ -34,8 +34,8 @@ class EcpColumnFyOneDefinitionTest {
 
     @Test
     fun `the rectangular interaction diagram is formed at the cap, not at the entered grade`() {
-        val atCap = ECPColumn().generateInteractionDiagram(fcu, 420.0, width, depth, ast)
-        val above = ECPColumn().generateInteractionDiagram(fcu, 500.0, width, depth, ast)
+        val atCap = ECPColumn(40.0).generateInteractionDiagram(fcu, 420.0, width, depth, ast)
+        val above = ECPColumn(40.0).generateInteractionDiagram(fcu, 500.0, width, depth, ast)
         assertEquals("the same sweep of neutral-axis depths", atCap.size, above.size)
         atCap.indices.forEach { i ->
             assertEquals("point $i moment", atCap[i].first, above[i].first, 1e-9)
@@ -45,18 +45,18 @@ class EcpColumnFyOneDefinitionTest {
 
     @Test
     fun `the moment capacity at an axial load does not rise with a grade above the cap`() {
-        val atCap = ECPColumn().uniaxialMomentCapacity(fcu, 420.0, width, depth, ast, 600.0)
-        val above = ECPColumn().uniaxialMomentCapacity(fcu, 500.0, width, depth, ast, 600.0)
+        val atCap = ECPColumn(40.0).uniaxialMomentCapacity(fcu, 420.0, width, depth, ast, 600.0)
+        val above = ECPColumn(40.0).uniaxialMomentCapacity(fcu, 500.0, width, depth, ast, 600.0)
         assertTrue("a capacity is formed at the cap, so this compares two numbers: $atCap", atCap > 0.0)
         assertEquals("500 N/mm2 buys no moment capacity the code does not allow", atCap, above, 1e-9)
     }
 
     @Test
     fun `the steel the column is sized for does not change with a grade above the cap`() {
-        val atCap = ECPColumn().calculateReinforcement(
+        val atCap = ECPColumn(40.0).calculateReinforcement(
             fcu, 420.0, width, depth, 900.0, 60.0, 0.0, LoadCombination.DEAD_LIVE
         )
-        val above = ECPColumn().calculateReinforcement(
+        val above = ECPColumn(40.0).calculateReinforcement(
             fcu, 500.0, width, depth, 900.0, 60.0, 0.0, LoadCombination.DEAD_LIVE
         )
         assertEquals("the bar count", atCap.numberOfBars, above.numberOfBars)

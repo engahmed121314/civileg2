@@ -231,7 +231,7 @@ object FrameColumnDesigner {
             )
         }
 
-        val engine = CalculationFactory.getColumnDesign(code)
+        val engine = CalculationFactory.getColumnDesign(code, cover)
         val steelMin = engine.getMinReinforcementRatio() * b * h
         val steelMax = engine.getMaxReinforcementRatio() * b * h
 

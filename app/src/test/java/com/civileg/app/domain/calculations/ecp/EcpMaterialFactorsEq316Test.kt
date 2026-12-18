@@ -41,7 +41,7 @@ class EcpMaterialFactorsEq316Test {
         // Before (flat 1.5 / 1.15): 70.60 kN.m at Pu 1000 kN (20-point diagram, same interpolation as the engine).
         // After (gamma_c 1.65, gamma_s 1.265 for e = 60 mm, t = 300): 57.26 kN.m, 18.9 % lower.
         // The 60 kN.m demand passed with the flat factors (70.60) and fails with Eq 3-16 (57.26).
-        val col = ECPColumn()
+        val col = ECPColumn(40.0)
         val before = col.uniaxialMomentCapacity(25.0, 420.0, 300.0, 300.0, 2000.0, 1000.0)
         val f = EcpColumnRules.bendingWithAxialFactors(1_000_000.0, 60e6, 300.0)
         val after = col.uniaxialMomentCapacity(25.0, 420.0, 300.0, 300.0, 2000.0, 1000.0, f.gammaC, f.gammaS)
@@ -52,7 +52,7 @@ class EcpMaterialFactorsEq316Test {
     }
 
     @Test fun `column design note shows gammas, e and t when the factors apply`() {
-        val r = ECPColumn().calculateReinforcement(25.0, 420.0, 300.0, 300.0, 1000.0, 60.0, 0.0,
+        val r = ECPColumn(40.0).calculateReinforcement(25.0, 420.0, 300.0, 300.0, 1000.0, 60.0, 0.0,
             com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE)
         assertTrue(r.codeNotes.any { it.contains("3-2-1-2, Eq 3-16-a/b") && it.contains("gamma_c = 1.650") && it.contains("gamma_s = 1.265") })
     }

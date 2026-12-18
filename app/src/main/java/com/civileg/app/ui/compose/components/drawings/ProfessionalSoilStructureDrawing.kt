@@ -39,7 +39,6 @@ import kotlin.math.*
  *  - viewMode 2 (Plan & Kern): Plan view with column, center of pressure, kern diamond,
  *                            e_x eccentricity and 100% compression vs partial uplift check
  *  - viewMode 3 (Stress Bulb): Boussinesq stress isobars (0.1q to 0.9q) beneath foundation
- *                            and settlement depth profile
  *  - viewMode 4 (Table):     Complete Geotechnical Capacity & Stability Table with F.S.
  */
 @Composable
@@ -53,7 +52,6 @@ fun ProfessionalSoilStructureDrawing(
     maxPressureKpa: Double,
     minPressureKpa: Double,
     averagePressureKpa: Double,
-    settlementMm: Double,
     overturningFS: Double,
     slidingFS: Double,
     bearingFS: Double,

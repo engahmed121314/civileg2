@@ -47,6 +47,22 @@ ALLOWED_IDENTITIES = (
     ("engahmed121314", "eng.ahmedmagdy121314@gmail.com"),
     ("Eng Ahmed", "eng.ahmedmagdy121314@gmail.com"),
 )
+# The committer GitHub writes on the merge commit the button press creates. It is not a person and not a
+# recorded identity, and it is the normal shape on this repository: the merge commits are made from the GitHub
+# UI. The exemption below is deliberately narrow - a merge commit, authored under a recorded identity, committed
+# by exactly this pair - because the thing this guard is about is whose work the history reads as. A merge commit
+# authored by him reads as his work; the tool that assembled it is not the question. Nothing else may carry it:
+# an ordinary commit committed by GitHub still fails, and a merge commit whose author is not recorded fails on
+# the author side. Forging this pair means setting GIT_COMMITTER_EMAIL by hand, which is a lie about the tool
+# rather than a way past the guard - and the author would still have to be one of his.
+#
+# THE COMMITTER FIELD IS NOT AUTHENTICATED. Anyone can write this pair, and a merge commit created locally with
+# GIT_COMMITTER_NAME=GitHub and GIT_COMMITTER_EMAIL=noreply@github.com passes this guard exactly as one GitHub
+# created does - verified, not assumed. This exemption is therefore HYGIENE, NOT PROVENANCE: it says the history
+# has the shape a GitHub merge leaves behind, and it is not evidence that GitHub made the commit. Do not read a
+# pass here as proof of who created a merge, and do not build a control on it that needs that proof. Closing it
+# needs a verifiable committer - a GitHub-signed commit - which is a different change from this one.
+GITHUB_COMMITTER = ("GitHub", "noreply@github.com")
 SEP = "\x00"
 
 
@@ -97,14 +113,49 @@ def recorded(name, email):
     return (name, email) in ALLOWED_IDENTITIES
 
 
+def is_merge(sha):
+    """A commit with two or more parents: the shape a merge has, whoever made it."""
+    out = git("rev-list", "--parents", "-n", "1", sha, check=False)
+    if out.returncode != 0:
+        return False
+    return len(out.stdout.split()) >= 3
+
+
+def base_of(rng):
+    """The commit the range starts from, as a sha, so a red log says which base it judged against.
+
+    A range the guard computes itself is merge-base..HEAD, and the merge base comes from whatever origin/master
+    this clone has. When that ref is stale and the branch has been rebased onto a newer master, the range contains
+    commits master already has - and the failure then reads like a commit problem when it is a stale fetch. The
+    sha in the log is what makes that visible without a fetch the guard does not do.
+    """
+    if ".." not in rng:
+        return ""
+    left = rng.split("..", 1)[0]
+    if not left:
+        return ""
+    out = git("rev-parse", "--verify", "--quiet", left + "^{commit}", check=False)
+    return out.stdout.strip() if out.returncode == 0 else ""
+
+
 def check(rng):
+    base = base_of(rng)
+    if base:
+        tip = git("rev-parse", "--verify", "--quiet", "origin/master^{commit}", check=False)
+        tip_sha = tip.stdout.strip() if tip.returncode == 0 else ""
+        behind = ""
+        if tip_sha and tip_sha != base:
+            behind = f"; origin/master here is {tip_sha[:12]}, so if that ref is stale this range contains commits it already has"
+        print(f"commit identity: base {base[:12]} ({rng}){behind}")
     rows = commits_in(rng)
     bad = []
     for sha, an, ae, cn, ce in rows:
         sides = []
         if not recorded(an, ae):
             sides.append("author")
-        if not recorded(cn, ce):
+        if not recorded(cn, ce) and not (
+            (cn, ce) == GITHUB_COMMITTER and recorded(an, ae) and is_merge(sha)
+        ):
             sides.append("committer")
         if sides:
             bad.append((sha, an, ae, cn, ce, sides))
@@ -126,9 +177,23 @@ def check(rng):
     print("  the recorded identities are:")
     for name, email in ALLOWED_IDENTITIES:
         print(f"    {name} <{email}>")
+    # The instruction has to be one somebody can follow. A commit whose author is recorded is his to fix: only
+    # the committer is wrong, and amending it is a rewrite of his own work. A commit whose author is not recorded
+    # was not created here, and telling the pusher to re-author it is telling them to put somebody else's commit
+    # under his name - which is the thing this guard exists to prevent, done by hand.
+    his = [b for b in bad if recorded(b[1], b[2])]
+    not_his = [b for b in bad if not recorded(b[1], b[2])]
+    if his:
+        print("  re-author these, they are his and only the committer is wrong: "
+              "git rebase --exec 'git commit --amend --no-edit --reset-author' <base>")
+    if not_his:
+        print("  these were not created under one of his identities, so nobody here can re-author them:")
+        for sha, an, ae, _, _, _ in not_his:
+            print(f"    {sha[:12]}  author={an} <{ae}>")
+        print("  drop them from the branch (git rebase --onto <base> <their first commit>^) or have their author")
+        print("  commit again under one of his identities. Do not amend them into his name.")
     print(
-        "  re-author them: git rebase --exec 'git commit --amend --no-edit --reset-author' <base>\n"
-        "  if the commit really is his under a pair missing from that list, add the pair to "
+        "  if a commit really is his under a pair missing from that list, add the pair to "
         "ALLOWED_IDENTITIES in tools/guards/commit_identity.py - do not replace the list with a name "
         "or a domain rule"
     )

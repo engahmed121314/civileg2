@@ -6,7 +6,7 @@ import org.junit.Test
 
 /** Combined footing: footing centred on the resultant (no spurious eccentricity), strip shear/moment analysis. */
 class ECPCombinedFootingStaticsTest {
-    private val engine = ECPCombinedFooting()
+    private val engine = ECPCombinedFooting().apply { coverMm = 75.0 }
 
     /** Bearing capacity 150 kPa, not 200: at 200 the plan came out 1000 mm wide on a 400 mm column, narrower than the
      *  column plus the 615 mm effective depth, so the d/2 punching section ran off both side edges and the engine

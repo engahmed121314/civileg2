@@ -80,7 +80,7 @@ class DrawingCoerceGuardTest {
                             foundationThicknessMm = 500.0, columnLoadKN = 1200.0,
                             momentKNm = 50.0, soilBearingCapacityKpa = 150.0,
                             maxPressureKpa = 133.0, minPressureKpa = 61.0,
-                            averagePressureKpa = 97.0, settlementMm = 12.0,
+                            averagePressureKpa = 97.0,
                             overturningFS = 4.4, slidingFS = 2.1, bearingFS = 1.13,
                             viewMode = mode
                         )
@@ -100,9 +100,9 @@ class DrawingCoerceGuardTest {
                     foundationThicknessMm = 200.0, columnLoadKN = 100.0,
                     momentKNm = 500.0, soilBearingCapacityKpa = 100.0,
                     maxPressureKpa = 950.0, minPressureKpa = -394.0,
-                    averagePressureKpa = 278.0, settlementMm = 45.0,
+                    averagePressureKpa = 278.0,
                     overturningFS = 0.9, slidingFS = 1.1, bearingFS = 0.3,
-                            viewMode = 0,
+                    viewMode = 0,
                     waterTableDepthM = 0.0
                 )
             }
@@ -118,9 +118,9 @@ class DrawingCoerceGuardTest {
                     foundationThicknessMm = 500.0, columnLoadKN = 1200.0,
                     momentKNm = 50.0, soilBearingCapacityKpa = 150.0,
                     maxPressureKpa = 133.0, minPressureKpa = 61.0,
-                    averagePressureKpa = 97.0, settlementMm = 12.0,
+                    averagePressureKpa = 97.0,
                     overturningFS = 4.4, slidingFS = 2.1, bearingFS = 1.13,
-                            viewMode = 0
+                    viewMode = 0
                 )
             }
         }
