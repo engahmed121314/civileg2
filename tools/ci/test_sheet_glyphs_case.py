@@ -28,9 +28,11 @@ glyphs = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(glyphs)
 
 PDF = dict(callout=glyphs.CALL_OUT_PDF, bar_mark=glyphs.BAR_MARK_PDF, diameter_only=glyphs.DIAMETER_ONLY_PDF,
-           stud=glyphs.STUD_PDF, ties=glyphs.TIES_PDF, section=glyphs.SECTION_PDF)
+           stud=glyphs.STUD_PDF, ties=glyphs.TIES_PDF, section=glyphs.SECTION_PDF,
+           spacing_form=glyphs.SPACING_PDF)
 DXF = dict(callout=glyphs.CALL_OUT_DXF, bar_mark=glyphs.BAR_MARK_DXF, diameter_only=glyphs.DIAMETER_ONLY_DXF,
-           stud=glyphs.STUD_DXF, ties=glyphs.TIES_DXF, section=glyphs.SECTION_DXF)
+           stud=glyphs.STUD_DXF, ties=glyphs.TIES_DXF, section=glyphs.SECTION_DXF,
+           spacing_form=glyphs.SPACING_DXF)
 
 failures = []
 
@@ -40,7 +42,8 @@ def run(texts, dxf=False):
     problems, callouts = glyphs.check("dxf" if dxf else "pdf", texts, patterns["callout"],
                                       forbid_escapes=not dxf, bar_mark=patterns["bar_mark"],
                                       diameter_only=patterns["diameter_only"], stud=patterns["stud"],
-                                      ties=patterns["ties"], section=patterns["section"])
+                                      ties=patterns["ties"], section=patterns["section"],
+                                      spacing_form=patterns["spacing_form"])
     return problems, callouts
 
 
@@ -102,6 +105,16 @@ def main():
     accept("a pile's diameter and length beside its steel",
            ["Bored Pile | Ø1000×15.0m | 1 piles", "Pile Rebar                    16Ø18 ties Ø8 @288"],
            want_callouts=1)
+    # A sheet that names its spacing in words, and a sheet whose steel is a schedule of cells: both are the app's own
+    # notation, and neither is a check over nothing as long as something on the sheet parsed.
+    accept("a sheet that names its spacing in words, three sets in one line",
+           ["MAIN 31%%c12, SPACING 125 mm | SECONDARY %%c8, SPACING 250 mm | TOP %%c10, SPACING 200 mm"],
+           want_callouts=3, dxf=True)
+    accept("a pile cap's bars with a named spacing",
+           ["CAP BOTTOM 22%%c14, SPACING 100 mm", "8 %%c12 @ 125 mm"], want_callouts=2, dxf=True)
+    accept("a schedule sheet whose steel is only cells, with the table's own headers",
+           ["MARK", "DIA", "CUT LEN", "SPACING", "COUNT", "KG", "1", "%%c16", "5900", "100", "10", "2", "%%c20"],
+           want_callouts=0, dxf=True)
     accept("the DXF spelling of a stud ring",
            ["PUNCHING STUDS: 240 studs %%c8 @ 105 mm (SCHEMATIC)", "8 %%c12 @ 125 mm"],
            want_callouts=1, dxf=True)
@@ -115,7 +128,9 @@ def main():
     refuse("a diameter the app does not offer", ["8Ø13 @ 200 mm"], "diameter 13 is not a bar")
     refuse("a spacing outside 25..600 mm", ["8Ø12 @ 5000 mm"], "spacing 5000 is outside 25..600")
     refuse("a schedule cell whose diameter is not a bar", ["Ø13", "8Ø12 @ 200 mm"], "diameter 13 is not a bar")
-    refuse("a sheet that prints a diameter and no callout", ["%%c12", "%%c10"], "no callout parses", dxf=True)
+    refuse("a sheet where nothing parses as steel", ["%%c1000"], "nothing on it parses", dxf=True)
+    refuse("bare diameters with no schedule table around them",
+           ["%%c12", "%%c10", "%%c8"], "no schedule header", dxf=True)
     refuse("a stud count outside 1..2000", ["5000 studs φ8 @ 105 mm", "8Ø12 @ 200 mm"], "count 5000 is outside 1..2000")
     refuse("a stud diameter the app does not offer",
            ["240 studs φ13 @ 105 mm", "8Ø12 @ 200 mm"], "diameter 13 is not a bar")
@@ -128,6 +143,10 @@ def main():
            ["16Ø18 ties Ø8 @5000", "8Ø12 @ 200 mm"], "ties spacing 5000 is outside 25..600")
     refuse("a member diameter with no length behind it",
            ["Ø1000", "8Ø12 @ 200 mm"], "neither a bar mark nor a callout")
+    refuse("a named spacing outside 25..600 mm",
+           ["31%%c12, SPACING 5000 mm", "8 %%c12 @ 125 mm"], "spaced callout spacing 5000 is outside", dxf=True)
+    refuse("a named-spacing diameter the app does not offer",
+           ["TIES %%c13, SPACING 288 mm", "8 %%c12 @ 125 mm"], "spaced callout diameter 13 is not a bar", dxf=True)
     refuse("an empty pair of parentheses", ["6-5-3-6 ()"], "empty parentheses")
     refuse("a raw DXF escape in the PDF text", ["8 %%c12 @ 200 mm"], "raw DXF escape")
 
