@@ -2055,7 +2055,6 @@ class PageArtifactTest {
         "waffle_slab" -> "This waffle slab artifact case does not specify a required sentence."
         "post_tensioned" -> "This post tensioned artifact case does not specify a required sentence."
         "frame" -> "This frame artifact case does not specify a required sentence."
-        "wind_load" -> "This wind load artifact case does not specify a required sentence."
         "plan2d" -> "This plan2d artifact case does not specify a required sentence."
         "plan2d_section" -> "This plan2d section artifact case does not specify a required sentence."
         else -> null
@@ -2352,7 +2351,13 @@ class PageArtifactTest {
         // never written for this page either.
         "wind_load" -> PageSpec(
             open = "home_wind_load", design = "wind_calc_button",
-            calloutsNoneWhy = "the wind load page reports pressures and coefficients and designs no reinforcement"
+            calloutsNoneWhy = "the wind load page reports pressures and coefficients and designs no reinforcement",
+            // The basis card under the pressures names the figure the coefficients were read from. It is printed
+            // whenever the page has a result, with no condition in front of it, so this needs no branch. Without it
+            // the pressures are numbers whose Cp has no stated source, and a coefficient read from the wrong figure
+            // looks exactly like one read from the right one. Code-derived, not read from a dump: the first wind_load
+            // artifact must confirm it or the declaration comes out.
+            requiredStrings = listOf(com.civileg.app.utils.SbcWind301.CP_BASIS)
         )
         // One entry, not two: this page was listed twice and the first branch won, so the callout reason below was
         // never written and the page was judged as a sheet that prints no callout and does not say why.
