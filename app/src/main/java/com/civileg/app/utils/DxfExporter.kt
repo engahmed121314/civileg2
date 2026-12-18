@@ -365,10 +365,16 @@ class DxfExporter {
         val textRun = d.text.length * t * 0.62
         val spanMin = if (d.vertical) minOf(d.y1, d.y2) else minOf(d.x1, d.x2)
         val spanMax = if (d.vertical) maxOf(d.y1, d.y2) else maxOf(d.x1, d.x2)
+        // A vertical dimension's string goes on the side of its line AWAY from the element it measures. It used to go
+        // always to the left, which is the away side only when the line is left of the element: on the raft the thickness
+        // line sits at x 6189.5 with the section to its left ending at x 6000, so a string placed to the left of the line
+        // landed at x 5955.7 - inside the section, labelling the thickness from within the concrete it measures.
+        val stringSide = if (d.vertical) (if (dir > 0) 1.0 else -1.0) else 1.0
         fun clears(anchor: Double, push: Double): Boolean {
-            val bx0 = if (d.vertical) d.base - textOffset - push - t else anchor
+            val sx = d.base + stringSide * (textOffset + push)
+            val bx0 = if (d.vertical) (if (stringSide > 0) sx else sx - t) else anchor
             val by0 = if (d.vertical) anchor else d.base + textOffset + push
-            val bx1 = if (d.vertical) d.base - textOffset - push else anchor + textRun
+            val bx1 = if (d.vertical) (if (stringSide > 0) sx + t else sx) else anchor + textRun
             val by1 = if (d.vertical) anchor + textRun else d.base + textOffset + push + t
             return avoid.none { segmentCrossesBox(it, bx0, by0, bx1, by1) }
         }
@@ -402,7 +408,7 @@ class DxfExporter {
             blockLine(d.base, d.y1, d.base, d.y2)
             blockArrow(d.base, d.y1, 0.0, 1.0)
             blockArrow(d.base, d.y2, 0.0, -1.0)
-            textX = d.base - textOffset - push
+            textX = d.base + stringSide * (textOffset + push)
             textY = anchor
             blockText(textX, textY, d.text, t, 90.0)
         } else {
@@ -421,7 +427,13 @@ class DxfExporter {
         // footing sheet with review notes, '300' and '850' both landed at (1277.5, 1662.5) with identical boxes, which
         // is one string placed on another rather than a near miss.
         run {
-            val box = if (d.vertical) doubleArrayOf(textX, textY, textX + t, textY + textRun)
+            // A TEXT at rotation 90 draws its ink on the -x side of its insertion point, from textX - t to textX. The box
+            // registered here used to run from textX to textX + t, which is the mirror of the ink: on the raft sheet the
+            // '600' string's midpoint is x 5955.72 and the record guarded 5955.72..6168.22 - empty paper right of the
+            // dimension line - while the real ink sat at 5743.22..5955.72, inside the section. So the queue was blind to
+            // the one place the string actually was, and the next string was free to land there. A record that describes
+            // something other than what is drawn is worse than no record, because it reads as coverage.
+            val box = if (d.vertical) doubleArrayOf(textX - t, textY, textX, textY + textRun)
                       else doubleArrayOf(textX, textY, textX + textRun, textY + t)
             placedTextBoxes.add(box)
         }
