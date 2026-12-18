@@ -15,7 +15,7 @@ class CalculationFactoryTest {
         val codes = DesignCode.entries
 
         for (code in codes) {
-            assertNotNull("ColumnDesign null for $code", CalculationFactory.getColumnDesign(code))
+            assertNotNull("ColumnDesign null for $code", CalculationFactory.getColumnDesign(code, 40.0))
             assertNotNull("BeamDesign null for $code", CalculationFactory.getBeamDesign(code))
             assertNotNull("SlabDesign null for $code", CalculationFactory.getSlabDesign(code))
             assertNotNull("FootingDesign null for $code", CalculationFactory.getFootingDesign(code))
@@ -29,7 +29,7 @@ class CalculationFactoryTest {
     fun `each factory method returns correct interface type`() {
         val code = DesignCode.ECP
 
-        assertTrue(CalculationFactory.getColumnDesign(code) is ColumnDesign)
+        assertTrue(CalculationFactory.getColumnDesign(code, 40.0) is ColumnDesign)
         assertTrue(CalculationFactory.getBeamDesign(code) is BeamDesign)
         assertTrue(CalculationFactory.getSlabDesign(code) is SlabDesign)
         assertTrue(CalculationFactory.getFootingDesign(code) is FootingDesign)

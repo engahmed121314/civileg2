@@ -16,7 +16,7 @@ import org.junit.Test
 class ColumnSlendernessNoteTest {
 
     private fun recommendation(effectiveLengthMm: Double): String =
-        ECPColumn().checkSlenderness(
+        ECPColumn(40.0).checkSlenderness(
             effectiveLength = effectiveLengthMm, width = 300.0, depth = 300.0, isBraced = true
         ).recommendation
 

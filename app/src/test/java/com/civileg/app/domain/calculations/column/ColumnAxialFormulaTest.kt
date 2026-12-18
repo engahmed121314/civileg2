@@ -51,7 +51,7 @@ class ColumnAxialFormulaTest {
         val ag = 400.0 * 400.0
         val ast = 1600.0
         val expected = (0.35 * fcu * (ag - ast) + 0.67 * fy * ast) / 1000.0
-        val capacity = ECPColumn().calculateAxialCapacity(
+        val capacity = ECPColumn(40.0).calculateAxialCapacity(
             fcu = fcu, fy = fy, width = 400.0, depth = 400.0,
             reinforcementArea = ast, loadCombination = LoadCombination.DEAD_LIVE
         )
@@ -61,11 +61,11 @@ class ColumnAxialFormulaTest {
     /** The cap is the print's, not the app's: a higher fy must not raise the capacity above the capped value. */
     @Test
     fun theYieldCapIsThePrints() {
-        val capped = ECPColumn().calculateAxialCapacity(
+        val capped = ECPColumn(40.0).calculateAxialCapacity(
             fcu = 30.0, fy = 420.0, width = 400.0, depth = 400.0,
             reinforcementArea = 1600.0, loadCombination = LoadCombination.DEAD_LIVE
         )
-        val above = ECPColumn().calculateAxialCapacity(
+        val above = ECPColumn(40.0).calculateAxialCapacity(
             fcu = 30.0, fy = 520.0, width = 400.0, depth = 400.0,
             reinforcementArea = 1600.0, loadCombination = LoadCombination.DEAD_LIVE
         )

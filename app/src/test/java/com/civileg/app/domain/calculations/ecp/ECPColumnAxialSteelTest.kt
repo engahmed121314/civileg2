@@ -10,7 +10,7 @@ import org.junit.Test
  */
 class ECPColumnAxialSteelTest {
     private fun run(b: Double, d: Double, pu: Double, mx: Double = 0.0, my: Double = 0.0) =
-        ECPColumn().calculateReinforcement(25.0, 400.0, b, d, pu, mx, my, LoadCombination.DEAD_LIVE, false)
+        ECPColumn(40.0).calculateReinforcement(25.0, 400.0, b, d, pu, mx, my, LoadCombination.DEAD_LIVE, false)
 
     @Test fun `axial load of 1009 kN is governed by the Eq 3-16 P-M check, above the Eq 4-12-a 856 mm2`() {
         // Eq 4-12-a alone gives (1 009 450 - 787 500) / 259.25 = 856.1 mm2. The design moment Pu x e_min = 20.2 kN.m has

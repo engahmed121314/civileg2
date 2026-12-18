@@ -15,7 +15,7 @@ class ECPColumnDetailedTest {
 
     @Test
     fun `all column implementations are instances of ColumnDesign`() {
- val ecp = ECPColumn()
+ val ecp = ECPColumn(40.0)
  val aci = ACIColumn()
  val sbc = SBCColumn()
  
@@ -27,9 +27,9 @@ class ECPColumnDetailedTest {
     @Test
     fun `factory returns distinct instances for each code`() {
  val factory = CalculationFactory
- val ecp = factory.getColumnDesign(DesignCode.ECP)
- val aci = factory.getColumnDesign(DesignCode.ACI)
- val sbc = factory.getColumnDesign(DesignCode.SBC)
+ val ecp = factory.getColumnDesign(DesignCode.ECP, 40.0)
+ val aci = factory.getColumnDesign(DesignCode.ACI, 40.0)
+ val sbc = factory.getColumnDesign(DesignCode.SBC, 40.0)
  
  assertNotSame("ECP and ACI should be different instances", ecp, aci)
  assertNotSame("ECP and SBC should be different instances", ecp, sbc)

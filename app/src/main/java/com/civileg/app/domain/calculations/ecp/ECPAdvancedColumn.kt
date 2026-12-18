@@ -53,7 +53,10 @@ data class ColumnSlendernessResult(
 
 class ECPAdvancedColumn : ColumnDesign {
     
-    private val baseDesign = ECPColumn()
+    // 40 mm is stated, not defaulted: this page has no cover input at all - it is the dependency the advanced column
+    // sheet row is waiting on - so the engine is handed the value it has always used rather than choosing one itself.
+    // When the page reads Table 4-13, this is the line that passes the resolved cover.
+    private val baseDesign = ECPColumn(coverMm = 40.0)
 
     /**
      * تصميم متقدم للأعمدة بجميع أنواعها حسب الكود المصري ECP 203
