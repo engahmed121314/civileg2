@@ -13,7 +13,6 @@ import com.civileg.app.domain.calculations.utils.CalculationValidator
 import com.civileg.app.domain.calculations.utils.BoqEstimator
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter
-import com.civileg.app.shared.reporting.PdfDrawingGenerator
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.launch
 import android.graphics.Bitmap
@@ -337,31 +336,13 @@ class StairViewModel @Inject constructor(
                     directory.mkdirs()
                     val file = java.io.File(directory, fileName)
 
-                    // Generate drawing for PDF
-                    // Same geometry as CalculatorEngine.designStaircase: span is in metres, riser and tread in mm.
-                    val geometry = StairFlightGeometry.from(currentResult.span, currentResult.riser, currentResult.tread)
-                    val pdfCover = when(currentResult.code) {
-                        DesignCode.ACI -> 38.0
-                        DesignCode.SBC -> 40.0
-                        else -> 25.0
-                    }
-                    // Use captured Compose drawing bitmap if available, otherwise fallback to PdfDrawingGenerator
+                    // One drawing, one source: the sheet the page shows and the DXF export writes, rasterised, or the
+                    // captured screen drawing. The old PdfDrawingGenerator fallback drew a second, cruder flight - no
+                    // top bars, no anchorage, none of the marks the schedule bills - so a rasteriser failure produced
+                    // a report drawing that disagreed with its own schedule. No sheet, no drawing: the report's
+                    // drawing section prints its own line saying so.
                     val hasCapturedScreenDrawing = pendingDrawingBitmap != null
-                    val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing()) ?: pendingDrawingBitmap ?: try {
-                        PdfDrawingGenerator.generateStairDrawing(
-                            totalHeight = geometry.riseMm,
-                            totalLength = geometry.runMm, // mm
-                            stairWidth = currentResult.stairWidthMm,
-                            riserHeight = currentResult.riser,
-                            treadWidth = currentResult.tread,
-                            slabThickness = currentResult.thickness,
-                            mainDia = currentResult.reinforcement.diameter.toDouble(),
-                            mainSpacing = currentResult.reinforcement.spacing,
-                            distDia = currentResult.distributionReinforcement.diameter.toDouble(),
-                            distSpacing = currentResult.distributionReinforcement.spacing,
-                            cover = pdfCover
-                        )
-                    } catch (e: Exception) { e.printStackTrace(); null }
+                    val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing()) ?: pendingDrawingBitmap
                     pendingDrawingBitmap = null  // consume after use
 
                     val codeName = currentResult.documentaryBasisLabel
