@@ -2243,15 +2243,33 @@ class PageArtifactTest {
                 return@step
             }
             val button = hasTestTag(tag)
-            if (!k.exists(button)) {
-                k.failures += "SOURCE PANEL: no node tagged '" + tag + "' on " + id + " - the card prints no source " +
-                    "button, so a citation it no longer prints has nowhere to be read"
+            // Scroll to it first. exists() does not scroll, and the dump that runs before this step ends at the
+            // bottom of the page (SampleKit.dump jumps to the last item after its walk), so a card in the middle of a
+            // 14000 px page is out of composition when this asks: run 50342272123 reported "no node tagged
+            // strap_source_steps" while the dump it had just written held three exclamation marks at top=7120, 8000
+            // and 8890. The tag is on the same node as the clickable - SourceNoteButton puts testTag and clickable on
+            // one Box - so the merged tree does see it once the card is composed, and scrollTo is the whole fix.
+            val found = runCatching { k.scrollTo(button) }.isSuccess
+            if (!found || !k.exists(button)) {
+                k.failures += "SOURCE PANEL: no node tagged '" + tag + "' on " + id + " after scrolling to it - the " +
+                    "card prints no source button, so a citation it no longer prints has nowhere to be read"
                 return@step
             }
             for (sentence in s.sourceStrings) {
                 if (k.lastDump.contains(sentence)) {
                     k.failures += "SOURCE PANEL: " + id + " still prints the citation in the page dump the gate " +
                         "writes, before any button was tapped: " + sentence
+                }
+            }
+            // The dump is the gate's artifact, and a dump whose walk never reached this card would report the
+            // citation absent for the wrong reason. So the composed page is read here too, with the card on screen:
+            // the citation has to be absent from the page a reader is looking at, not only from a dump that may have
+            // stopped short.
+            val onScreen = k.screenTexts()
+            for (sentence in s.sourceStrings) {
+                if (onScreen.contains(sentence)) {
+                    k.failures += "SOURCE PANEL: " + id + " still prints the citation on the composed page with the " +
+                        "card on screen, so the card did not move it behind the button: " + sentence
                 }
             }
             val before = k.screenTexts()
