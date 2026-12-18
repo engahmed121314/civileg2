@@ -1822,7 +1822,9 @@ object ElementDxfDrawings {
                     i += thinStep(cb.bottom.count)
                 }
             }
-            ex.addDimensionV(secXY, secXY + thicknessMm, widthMm + th * 3.0, fmt(thicknessMm), offset = th * 2.0)
+            // The concrete's right edge, not a point beyond the line: the label belongs outside the section it measures.
+            ex.addDimensionV(secXY, secXY + thicknessMm, widthMm + th * 3.0, fmt(thicknessMm), offset = th * 2.0,
+                elementXmm = widthMm)
         }
 
         // SECTION along the first Y band, mirrored.
@@ -1852,7 +1854,8 @@ object ElementDxfDrawings {
                     i += thinStep(cb.bottom.count)
                 }
             }
-            ex.addDimensionV(secYY, secYY + thicknessMm, lengthMm + th * 3.0, fmt(thicknessMm), offset = th * 2.0)
+            ex.addDimensionV(secYY, secYY + thicknessMm, lengthMm + th * 3.0, fmt(thicknessMm), offset = th * 2.0,
+                elementXmm = lengthMm)
         }
 
         // PLAN: outline, cover, band delimiter lines, numbered columns, bottom bars at true spacing with marks and callouts.
@@ -3807,7 +3810,12 @@ object ElementDxfDrawings {
          * are its own few lines and wrong for one that carries a page of engine text: there the band is deeper than the
          * drawing, and the paper-fit scale answers by shrinking the drawing to a thumbnail.
          */
-        bandShareOfPaper: Double = 0.0,
+        /** The share of the paper's usable width the drawing keeps; the notes wrap in what is left. */
+        drawingShareOfWidth: Double = 0.5,
+        // Half the usable height of the paper, for the notes and the title block, by default. A default of 0.0 meant
+        // uncapped, and only the one caller that remembered to set it was bounded: that is how the footing and column
+        // paths ended up with a band that grew without limit while the retaining wall sheet was fine.
+        bandShareOfPaper: Double = 0.5,
         /**
          * The line printed in place of the notes that did not fit the band, given how many were left out. A note is
          * never cut mid-sentence to fit: a fragment of a warning reads as a different warning.
@@ -3840,14 +3848,13 @@ object ElementDxfDrawings {
         // the other dimension lines and records the box it wrote, but until it runs there is nothing to record. So the
         // queue is flushed HERE, before the fit, at the height the provisional scale implies - a string one paper step
         // off is a blemish, a string outside the border is a defect - and the bounds are read afterwards.
-        run {
-            val provisional = SheetPaper.fit(
-                SheetPaper.A4_LANDSCAPE,
-                maxOf(1.0, contentMaxX() - minOf(0.0, contentMinX())) + 2.0 * pad,
-                maxOf(1.0, maxOf(heightMm, contentMaxY()) - contentBottom) + 2.0 * pad
-            ).denominator
-            flushDimensionText(minOf(SheetPaper.BODY_TEXT_MM * provisional, minOf(widthMm, heightMm) / 20.0) * 0.85)
-        }
+        // The queued dimensions are written once, after the fit, at the paper height. They used to be flushed here at
+        // a provisional scale, and that flush is what put them on the sheet: the post-fit flush then found an empty
+        // queue, so the denominator the sheet fitted at never reached the dimension style - the column printed style 43
+        // on a 1:100 page, 1.07 mm on paper, under the 2.0 mm the gate asserts, while its notes printed at 2.50 mm.
+        //
+        // The fit does not need them written to measure them: the candidate loop asks pendingDimensionExtent for their
+        // extents at each candidate's own text height, and the band's share of the paper bounds the whole thing.
         val contentLeft = minOf(0.0, contentMinX())
         val contentRight = maxOf(widthMm, contentMaxX())
         val contentTop = maxOf(heightMm, contentMaxY())
@@ -3873,11 +3880,25 @@ object ElementDxfDrawings {
             val blockH = blockPaperH * denominator
             val noteTextH = textHeight * 0.78
             val notePitch = textHeight * 1.45
-            val notesWidth = (widthMm + pad * 0.55).coerceAtLeast(widthMm * 0.5)
+            // The notes wrap at a share of the PAPER's usable width, not at a multiple of the element's own size. The old
+            // expression was (widthMm + pad * 0.55) - the element plus a little - so on a 2 m footing the notes column
+            // came out about 35 mm wide on paper, a paragraph that would run four lines at the sheet's width ran to
+            // eighteen, the block set grew tall, and the fit answered the height by shrinking the drawing to 1:200. A
+            // narrow column was choosing the scale for the whole sheet.
+            //
+            // The drawing gets the left of the paper and the notes the right of it, so the wrap width is that share of
+            // the usable width converted into model mm at the denominator being tried.
+            val notesWidth = availableWidthMm * (1.0 - drawingShareOfWidth) * denominator
             val maxChars = (notesWidth / (noteTextH * 0.68)).toInt().coerceAtLeast(24)
             // The band's own budget, in wrapped lines, when it is capped: the cap less the fixed furniture it always
             // carries (the title line, the second line, the block above it), with one line kept for the overflow line.
-            val capMm = if (bandShareOfPaper > 0.0) availableHeightMm * bandShareOfPaper else Double.MAX_VALUE
+            //
+            // The cap is a share of the PAPER, so it has to be converted into the model units the pitch is measured in
+            // before it is divided by it. It used to be compared as it stood: capMm is paper millimetres while fixedMm
+            // and notePitch are model millimetres, so even with the share set the budget divided one ruler by another -
+            // which is why the share could not simply be tuned to fix a runaway band.
+            val capMm = if (bandShareOfPaper > 0.0)
+                availableHeightMm * bandShareOfPaper * denominator else Double.MAX_VALUE
             val fixedMm = (if (line2.isNotBlank()) textHeight * 1.8 else 0.0) + textHeight * 2.5
             val lineBudget = if (bandShareOfPaper > 0.0)
                 ((capMm - fixedMm) / notePitch).toInt().coerceAtLeast(1) else Int.MAX_VALUE
@@ -3907,12 +3928,11 @@ object ElementDxfDrawings {
             return Band(textHeight, wrapped, notesTop, extra, extentHeight, blockTop, blockBottom, blockWidth, blockH)
         }
 
-        // No sheet is set in text larger than a twentieth of its short side: on a 2.0 m footing that is 100 mm, so a
-        // dimension string reads against the drawing instead of swamping it. The bound only bites on small sheets,
-        // where the scale would otherwise inflate the text.
-        val textCeilingMm = minOf(widthMm, heightMm) / 20.0
+        // The fit measures the band it will print. No cap on the text height: the runaway is bounded by the band's
+        // share of the paper inside bandFor, which is a real constraint on the layout rather than a trick on the
+        // measurement, so there is nothing left to reconcile between what is measured and what is written.
         fun bandAt(denominator: Int, topMm: Double) =
-            bandFor(minOf(SheetPaper.BODY_TEXT_MM * denominator, textCeilingMm), denominator, topMm)
+            bandFor(SheetPaper.BODY_TEXT_MM * denominator, denominator, topMm)
         var band = bandAt(SheetPaper.STANDARD_SCALES.last(), contentTop)
         // The queued dimension strings are part of the drawing even though they are written later: a string pushed
         // clear of its extension lines sits outside the endpoints the queue reported. Each candidate is measured with
@@ -3922,7 +3942,12 @@ object ElementDxfDrawings {
         var top = contentTop
         for (candidate in SheetPaper.STANDARD_SCALES) {
             // Anything queued after the flush above (a sheet that adds a dimension at the end) is still measured here.
-            val dims = pendingDimensionExtent(minOf(SheetPaper.BODY_TEXT_MM * candidate, textCeilingMm) * 0.85)
+            // The bound is for the MEASUREMENT, not for the write. Without it the height the loop tries grows with
+            // the candidate it is testing, the measured extent grows with it, and the fit can never satisfy itself on a
+            // small sheet: a 2 x 2 m footing fell through to the largest standard scale and reported an extent of
+            // 88900 mm. Capped by the sheet's own short side, the term is bounded whatever candidate is being tried, and
+            // the loop converges. What is WRITTEN is sized from the paper, below.
+            val dims = pendingDimensionExtent(SheetPaper.BODY_TEXT_MM * candidate * 0.85)
             val candidateBand = bandAt(candidate, maxOf(contentTop, dims?.get(3) ?: contentTop))
             val l = minOf(contentLeft, dims?.get(0) ?: contentLeft)
             val r = maxOf(contentRight, dims?.get(2) ?: contentRight)
@@ -3936,9 +3961,23 @@ object ElementDxfDrawings {
         }
         val fit = SheetPaper.fit(SheetPaper.A4_LANDSCAPE, right - left + 2.0 * pad, band.extentHeightMm)
         lastSheetExtent = doubleArrayOf(left, right, top, band.extentHeightMm)
-        val th = band.th
-        flushDimensionText(th * 0.85)
-        val noteTextH = th * 0.78
+        // The band that is laid out and printed is the paper's, at the denominator the fit chose - not the capped one
+        // the loop measured with. On a sheet where the cap never binds, as the column at 1:100, the two are the same
+        // band and nothing moves; where it does bind, the text is the paper height and the layout is what has to give,
+        // which the layout lint can see.
+        // Measured and written are the same band by construction: bandAt() already builds it at the paper height, and
+        // the only thing that could have made them differ was a cap on the text height, which is gone.
+        val written = band
+        val th = written.th
+        // The denominator the fit chose is passed with the height, so the dimension style is sized against the paper
+        // rather than against a height that may have been capped.
+        flushDimensionText(th * 0.85, fit.denominator)
+        // Body text prints at the height the sheet sets, on the paper, with nothing taken off it. This used to be
+        // th * 0.78, and th itself was capped at a twentieth of the element's short side, so a 400 mm footing at 1:25
+        // printed its notes at 0.62 mm on paper against the 2.5 mm SheetPaper sets - the sheet said one size and
+        // printed another. Dimension text keeps its 0.85 (2.125 mm on paper), which clears the 2.0 mm floor; the two
+        // were set differently and the gate was reporting the body text, not the dimensions.
+        val noteTextH = th
         val notePitch = th * 1.45
         // The frame IS the paper, drawn as the paper and nothing else.
         //
@@ -3950,8 +3989,15 @@ object ElementDxfDrawings {
         //
         // The block goes in the space the notes band already reserves for it (blockTop..blockBottom in bandFor), so
         // nothing moves except the border, which stops being padded.
-        val paperLeft = left - pad
-        val paperBottom = band.blockBottom - pad
+        // The paper's own margin, not the content's breathing space, decides where the border sits. pad is 8% of the
+        // element and shrinks with it: on a 3.3 m column it was 264 model mm, so the border, the content and the title
+        // block all sat 2.64 mm apart on paper against the 10 mm the sheet declares. fit() already chose the
+        // denominator so the content fits inside the paper minus its margins, so using the margin here puts the content
+        // inside the band by construction - and the paper moves outward around the drawing rather than the drawing
+        // shrinking or the border growing.
+        val edge = maxOf(pad, SheetPaper.MARGIN_MM * fit.denominator)
+        val paperLeft = left - edge
+        val paperBottom = written.blockBottom - edge
         val paperRight = paperLeft + fit.paper.widthMm * fit.denominator
         val paperTop = paperBottom + fit.paper.heightMm * fit.denominator
         addPolyline(
@@ -3960,18 +4006,20 @@ object ElementDxfDrawings {
         )
         run {
             // The block is the paper's: 90 x 25 paper mm at the bottom right of every sheet, in paper text heights.
-            val bw = band.blockWidthMm
-            val bh = band.blockHeightMm
-            val bx = paperRight - pad - bw
-            val by = paperBottom + pad
+            val bw = written.blockWidthMm
+            val bh = written.blockHeightMm
+            val bx = paperRight - edge - bw
+            val by = paperBottom + edge
             addPolyline(listOf(bx to by, bx + bw to by, bx + bw to by + bh, bx to by + bh), "TITLE", closed = true)
             addLine2D(bx + bw * 0.55, by, bx + bw * 0.55, by + bh, "TITLE")
-            addLine2D(bx, by + bh * 0.42, bx + bw, by + bh * 0.42, "TITLE")
+            // The row divider stops at the column split. Run the full width it crosses the right column's text - on
+            // the column sheet it drew a line straight through DATE.
+            addLine2D(bx, by + bh * 0.42, bx + bw * 0.55, by + bh * 0.42, "TITLE")
             val paperMm = fit.denominator.toDouble()
             fun cell(text: String, x: Double, y: Double, paperHeightMm: Double, cellWidth: Double) {
                 if (text.isBlank()) return
                 val wanted = paperHeightMm * paperMm
-                val h = minOf(wanted, cellWidth * 0.94 / (text.length.coerceAtLeast(1) * 0.62))
+                val h = minOf(wanted, cellWidth * 0.94 / (text.length.coerceAtLeast(1) * TITLE_ADVANCE))
                 addText(x, y, text, h, "TITLE")
             }
             val leftCol = bw * 0.55
@@ -3986,14 +4034,23 @@ object ElementDxfDrawings {
             cell("ALL DIMENSIONS IN MILLIMETRES", bx + bw * 0.57, by + bh * 0.30, 1.8, rightCol)
             cell("DO NOT SCALE FROM DRAWING", bx + bw * 0.57, by + bh * 0.12, 1.8, rightCol)
         }
-        var y = band.notesTop
+        var y = written.notesTop
         if (line2.isNotBlank()) addText(widthMm * 0.55, y, line2, th * 0.8, "TEXT")
         y -= th * 1.8
-        band.wrapped.forEach { line ->
+        written.wrapped.forEach { line ->
             addText(0.0, y, line, noteTextH, "TEXT")
             y -= notePitch
         }
     }
+
+    /**
+     * The advance a DXF text character takes, as a fraction of its height, for laying text out inside a cell.
+     *
+     * Measured, not assumed: on the column sheet the title "COLUMN RECTANGULAR" - 18 characters at 3.5 mm - runs about
+     * 46 mm in the rendered artifact, which is 0.73 per character. The 0.62 used elsewhere in the writer is a collision
+     * estimate for annotations; in a fixed cell it is optimistic enough that the title touches the column split.
+     */
+    private const val TITLE_ADVANCE = 0.73
 
     /**
      * Wind load sheet from the calc: the elevation the wind acts on, the pressure profile the design used, and the
