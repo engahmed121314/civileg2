@@ -107,7 +107,11 @@ class DoublyReinforcedBeamTest {
             b = 250.0,
             h = 600.0,
             fcu = 30.0,
-            fy = 400.0
+            fy = 400.0,
+            // Stated, not defaulted. 50 mm is the value the old default carried and is kept here so this test pins the
+            // same geometry; which cover the SBC row actually gives a beam is the beam cover row's question, and this
+            // class has no caller today.
+            cover = 50.0
         )
 
         assertNotNull(result)
@@ -122,7 +126,8 @@ class DoublyReinforcedBeamTest {
             b = 250.0,
             h = 600.0,
             fcu = 30.0,
-            fy = 400.0
+            fy = 400.0,
+            cover = 50.0   // as above: stated, not defaulted
         )
 
         assertNotNull(result)
@@ -206,7 +211,7 @@ class DoublyReinforcedBeamTest {
 
         val ecpResult = ecpBeam.design(mu, b, h, fcu, fy)
         val aciResult = aciBeam.design(mu, b, h, fcu * 0.8, fy)
-        val sbcResult = sbcBeam.design(mu, b, h, fcu, fy)
+        val sbcResult = sbcBeam.design(mu, b, h, fcu, fy, 50.0)   // cover stated: the class has no default any more
 
         // All should need compression steel for this large moment
         assertTrue(ecpResult.needsCompressionSteel)

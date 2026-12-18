@@ -65,7 +65,10 @@ class SBCDoublyReinforcedBeam {
      * @param b beam width (mm), @param h total depth (mm)
      * @param fcu cube strength (MPa); f'c = 0.8 fcu (app rule)
      * @param fy steel yield (MPa)
-     * @param cover cover to the bar surface (mm), @param tensionBarDia / compBarDia assumed bar diameters (mm)
+     * @param cover cover to the bar surface (mm). REQUIRED, with no default: a default that reaches a design is the
+     * shape of defect this app keeps finding, and 50 mm on a section another code covers at 40 is the kind of
+     * difference nobody notices until a drawing is questioned. The caller states it.
+     * @param tensionBarDia / compBarDia assumed bar diameters (mm)
      */
     fun design(
         mu: Double,
@@ -73,7 +76,7 @@ class SBCDoublyReinforcedBeam {
         h: Double,
         fcu: Double,
         fy: Double,
-        cover: Double = 50.0,
+        cover: Double,
         tensionBarDia: Int = 20,
         compBarDia: Int = 16
     ): DoublyReinforcedBeamResult {
