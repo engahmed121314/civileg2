@@ -338,25 +338,42 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
      */
     fun scrollTo(m: SemanticsMatcher) {
         last = "scrollTo " + m.description
+        // The walk is bounded by the page, not by a clock. It used to be rule.waitUntil(COMPOSE_WAIT_MS), so a slow
+        // runner ran out of elapsed time and shotCard reported "the capture stopped short" - a limit of the harness
+        // wearing the clothes of a finding about the page, which is what put a red on a branch that cannot touch the
+        // page under test. The bound now is the page's own scroll extent: the walk covers every viewport of it, four
+        // gestures to a viewport, and stops when the page stops moving or that budget is spent.
         var spins = 0
-        val shown = runCatching {
-            rule.waitUntil(COMPOSE_WAIT_MS) {
-                heal()
-                if (!isDisplayed(m) && spins++ % 2 == 1) {
-                    // nodes nested inside one lazy item cannot be reached by performScrollToNode: swipe in small steps, rewind when at the end
-                    smallUp()
-                    if (spins % 40 == 39) toTop()
-                }
-                if (!isDisplayed(m)) {
-                    val n = runCatching { rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes().size }.getOrDefault(0)
-                    for (i in 0 until n) {
-                        runCatching { rule.onAllNodes(hasScrollAction())[i].performScrollToNode(m) }
-                        if (isDisplayed(m)) break
-                    }
-                }
-                isDisplayed(m)
+        var stagnant = 0
+        var prevValue = Float.NaN
+        var shown = isDisplayed(m)
+        while (!shown) {
+            heal()
+            if (spins++ % 2 == 1) {
+                // nodes nested inside one lazy item cannot be reached by performScrollToNode: swipe in small steps, rewind when at the end
+                smallUp()
+                if (spins % 40 == 39) toTop()
             }
-        }.isSuccess
+            if (!isDisplayed(m)) {
+                val n = runCatching { rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes().size }.getOrDefault(0)
+                for (i in 0 until n) {
+                    runCatching { rule.onAllNodes(hasScrollAction())[i].performScrollToNode(m) }
+                    if (isDisplayed(m)) break
+                }
+            }
+            rule.waitForIdle()
+            shown = isDisplayed(m)
+            if (shown) break
+            val page = pageScroll()
+            if (page.value == prevValue) stagnant++ else stagnant = 0
+            prevValue = page.value
+            val budget = if (page.viewportPx > 0f && page.maxPx > 0f)
+                ((page.maxPx / page.viewportPx).toInt() + 2) * 4
+            else 40
+            // Five readings with no movement, each after waitForIdle: a page that has stopped, not a page that has
+            // not been given its turn yet.
+            if (stagnant >= 5 || spins > budget) break
+        }
         if (!shown) throw AssertionError(
             "scrollTo: " + m.description + " was never displayed (in the tree: " + exists(m) + ", " +
                 pressPosition() + ")"
@@ -374,6 +391,16 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
      * The tallest scrollable on screen is the page column (see [pageScrollerIndex]); its vertical range is the one a
      * reader means by "2400 dp down the page".
      */
+    /** The page's own scroll position, extent and viewport height in px - what bounds a walk by the page. */
+    private data class PageScroll(val value: Float, val maxPx: Float, val viewportPx: Float)
+
+    private fun pageScroll(): PageScroll = runCatching {
+        val nodes = rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes()
+        val n = nodes.maxByOrNull { it.boundsInRoot.height } ?: return@runCatching PageScroll(0f, 0f, 0f)
+        val r = n.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)
+        PageScroll(r?.value?.invoke() ?: 0f, r?.maxValue?.invoke() ?: 0f, n.boundsInRoot.height)
+    }.getOrDefault(PageScroll(0f, 0f, 0f))
+
     fun pressPosition(): String = runCatching {
         val nodes = rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes()
         val n = nodes.maxByOrNull { it.boundsInRoot.height }
