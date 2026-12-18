@@ -175,7 +175,13 @@ private class AdvancedFormState {
     var colTop by mutableStateOf(EndCondition.PINNED)
     var colBottom by mutableStateOf(EndCondition.FIXED)
     var colSlab by mutableStateOf(ConnectedSlabType.SOLID)
-    var colPosition by mutableStateOf(ColumnPosition.INTERIOR)
+    // No position is preselected. The position decides two numbers: the punching perimeter (alpha 4 interior, 3 edge,
+    // 2 corner) and the maximum longitudinal steel (4, 5 or 6 per cent of Ag). A preselected INTERIOR is the most
+    // favourable of the three on the punching alpha and the strictest on the steel, so a corner column left at the
+    // default was handed the largest punching capacity in the code on a number nobody entered. A default that is the
+    // most favourable answer is never allowed, whatever it is labelled; the design refuses until the engineer says
+    // where the column sits.
+    var colPosition by mutableStateOf<ColumnPosition?>(null)
     var colEdgeOffset by mutableStateOf("")
     var colHasCap by mutableStateOf(true)
     var colWidth by mutableStateOf("300")
@@ -533,9 +539,10 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
             val ends = ColumnEndConditions(form.colTop, form.colBottom)
             // One placement for the three engines: the position the engineer picked here, and, for an edge or corner
             // column, the distance to the free edge. A blank distance there is an input error, not a default.
+            val position = requireColumnPosition(form.colPosition)
             val placement = ColumnPlacement(
-                form.colPosition,
-                if (form.colPosition == ColumnPosition.INTERIOR) null
+                position,
+                if (position == ColumnPosition.INTERIOR) null
                 else form.colEdgeOffset.num("distance from the column face to the free edge")
             )
             when (form.colCode) {
@@ -1126,7 +1133,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
             label = { AdvancedLocale.loc(columnPositionLabel(it)) },
             onSelected = { form.colPosition = it }
         )
-        if (form.colPosition != ColumnPosition.INTERIOR) {
+        if (form.colPosition != null && form.colPosition != ColumnPosition.INTERIOR) {
             Spacer(Modifier.height(4.dp))
             NumField("Free edge (mm)", form.colEdgeOffset, Modifier.fillMaxWidth()) { form.colEdgeOffset = it }
         }
@@ -2292,6 +2299,26 @@ internal fun requireValidBeamGeometry(code: DesignCode, widthMm: Double, depthMm
 }
 
 /** A zero section gives zero area and radius of gyration, so slenderness divides by zero. */
+/**
+ * Where the column sits, which the column design cannot be formed without.
+ *
+ * ECP 203 6-4-7 (أ) sets the maximum longitudinal steel by position (4 per cent of Ag at an interior column, 5 at an
+ * edge, 6 at a corner) and Eq 4-46-a sets the punching alpha by position (4, 3, 2). Both numbers move the answer, and
+ * the alpha moves it in the unsafe direction: the interior column gets the largest perimeter and so the largest
+ * capacity, so a corner column designed on the interior default was passed on the strength of a number nobody entered.
+ * There is therefore no default here, in either direction.
+ */
+internal fun requireColumnPosition(selection: ColumnPosition?): ColumnPosition =
+    selection ?: error(
+        "Column position: choose where the column sits before designing. " +
+            "The position sets the punching alpha (4 interior, 3 edge, 2 corner) and the maximum longitudinal steel " +
+            "(4, 5 or 6 per cent of Ag), so a corner column designed as an interior one is given the largest capacity " +
+            "of the three. No position is assumed. / " +
+            "موضع العمود: اختر موضع العمود قبل التصميم. " +
+            "الموضع يحدد معامل الثقب (٤ داخلي، ٣ حافة، ٢ ركن) والحد الأقصى لحديد التسليح الطولي (٤ أو ٥ أو ٦٪ من مساحة المقطع)، " +
+            "لذلك فإن تصميم عمود ركن كعمود داخلي يمنحه أكبر سعة من الثلاثة. لا يُفترض أي موضع."
+    )
+
 internal fun requireValidColumnGeometry(widthMm: Double, depthMm: Double) {
     require(widthMm > 0.0) { "column width must be positive" }
     require(depthMm > 0.0) { "column depth must be positive" }
