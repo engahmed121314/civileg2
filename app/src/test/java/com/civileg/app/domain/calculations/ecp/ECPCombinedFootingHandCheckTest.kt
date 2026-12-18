@@ -19,7 +19,7 @@ import org.junit.Test
  *   spacing across the width = (2300 - 2*75) / (20 - 1) = 2150/19 = 113.2 mm centre to centre (the layout number, not 1000/20 = 50)
  */
 class ECPCombinedFootingHandCheckTest {
-    private val r = ECPCombinedFooting().design(
+    private val r = ECPCombinedFooting().apply { coverMm = 75.0 }.design(
         1500.0, 1800.0, 400.0, 500.0, 400.0, 500.0, 4000.0, 200.0, 500.0, 25.0, 360.0
     )
 
@@ -61,7 +61,7 @@ class ECPCombinedFootingHandCheckTest {
     @Test fun punchingPerimeterIsCarried() {
         assertEquals(3460.0, r.punchingCol1Perimeter, 1e-6)
         assertEquals(3460.0, r.punchingCol2Perimeter, 1e-6)
-        val full = com.civileg.app.domain.calculations.ecp.ECPFooting().designCombinedFooting(
+        val full = com.civileg.app.domain.calculations.ecp.ECPFooting().also { it.coverMm = 75.0 }.designCombinedFooting(
             25.0, 360.0, 1500.0, 1800.0, 4000.0, 200.0, 500.0,
             com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE, 400.0, 500.0, 400.0, 500.0
         )

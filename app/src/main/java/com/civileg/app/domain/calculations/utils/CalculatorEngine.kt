@@ -3629,7 +3629,7 @@ class CalculatorEngine @Inject constructor(
         // The largest-bar floor uses the diameter the page asks for, because the design chooses its bar from the cover
         // and cannot choose it before; the row the result carries states the value it was floored against.
         val ecpCoverRead: com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover? =
-            if (domainCode == DesignCode.ECP && type == FootingType.ISOLATED) {
+            if (domainCode == DesignCode.ECP) {
                 when {
                     coverMm != null -> com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover(
                         coverMm!!, "", "the cover entered on the page, not read from a table"
@@ -3648,7 +3648,7 @@ class CalculatorEngine @Inject constructor(
                     else -> null
                 }
             } else null
-        require(domainCode != DesignCode.ECP || type != FootingType.ISOLATED || ecpCoverRead != null) {
+        require(domainCode != DesignCode.ECP || ecpCoverRead != null) {
             "No cover to design this ECP footing on. ECP 203 reads it from Table 4-13 by the exposure class of the " +
                 "tension surface and fcu, and from the floor of clause 2-4-3-2-7 in Tables 2-21 to 2-23. Enter the " +
                 "exposure class and the environment row, or the cover itself; no constant stands in for them."
@@ -3690,7 +3690,9 @@ class CalculatorEngine @Inject constructor(
             val barAreaSingle = PI / 4.0 * barDia * barDia
             // Bottom and transverse bars as placed: L - 2 cover and B - 2 cover, straight (CombinedTopBar.straightMm, the same length the sheet and the BBS use).
             // The cover the combined engine itself used for d (ECP combined 75 mm, not the isolated-footing 50 mm), so weight, sheet, BBS and DXF share one value.
-            val coverPlaced = if (code == DesignCode.ECP) com.civileg.app.domain.calculations.ecp.ECPCombinedFooting.MIN_COVER else footingEngine.getMinCover()
+            // The cover the design itself ran on: the resolved one for ECP, the code's own for SBC and ACI. This used to be
+            // ECPCombinedFooting.MIN_COVER here while the engine measured from that same constant - one number, no table.
+            val coverPlaced = footingEngine.getMinCover()
             val totalLengthX = numBarsX * com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(lengthM * 1000.0, coverPlaced) / 1000.0
             val totalLengthY = numBarsY * com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(widthM * 1000.0, coverPlaced) / 1000.0
             // Top mat: cover to cover + one hook (CombinedTopBar: the design reference, ECP 203-2025 Table 4-7).
@@ -3752,6 +3754,8 @@ class CalculatorEngine @Inject constructor(
                 bottomBarDesignLengthXMm = com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(lengthM * 1000.0, coverPlaced),
                 bottomBarDesignLengthYMm = com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(widthM * 1000.0, coverPlaced),
                 coverMm = coverPlaced,
+                coverTable = ecpCoverRead?.governingTable?.takeIf { it.isNotBlank() },
+                coverRow = ecpCoverRead?.governingRow,
                 assessmentIncomplete = combinedRes.assessmentIncomplete
             )
         }
