@@ -80,6 +80,15 @@ BAR_DIAMETERS = {6, 8, 10, 12, 14, 16, 18, 20, 22, 25, 28, 32, 36, 40}
 # a table: without one of these on the sheet those diameters are rows whose bars went missing, not a table. This is a
 # requirement on the sheet, not a loosening of the rule that something must parse.
 SCHEDULE_HEADERS = {"MARK", "DIA", "CUT LEN", "SPACING", "COUNT", "KG", "LENGTH"}
+# The characters that mean "diameter", and nothing else. This used to be "any %% or any \U+ escape", which counted a
+# degree sign and a multiplication sign as diameter signs: the seismic drawing prints no steel text at all and still
+# failed with "prints a diameter sign but nothing parses", because it prints a degree symbol. A sign that is not one of
+# these four characters or the DXF %%c code is not a diameter, and the sheet is not judged as if it were.
+DIAMETER_SIGNS = ("\u00D8", "\u03A6", "\u03C6", "\u2300")
+
+
+def has_diameter_sign(body):
+    return any(sign in body for sign in DIAMETER_SIGNS) or "%%c" in body or "%%C" in body
 CLAUSE = re.compile(r"^\d+(?:-\d+)+$")
 
 
@@ -185,9 +194,9 @@ def check(label, texts, callout, forbid_escapes, bar_mark=None, diameter_only=No
             continue
         if body.upper() in SCHEDULE_HEADERS:
             headers += 1
-        if "%%" in body or "\\U+" in body:
+        has_sign = has_diameter_sign(body)
+        if has_sign:
             signs += 1
-        has_sign = "\u00D8" in body or "%%c" in body or "%%C" in body
         studs_found = list(stud.finditer(body)) if stud is not None else []
         ties_found = list(ties.finditer(body)) if ties is not None else []
         section_found = list(section.finditer(body)) if section is not None else []
@@ -246,8 +255,6 @@ def check(label, texts, callout, forbid_escapes, bar_mark=None, diameter_only=No
                 callouts += 1
                 parsed += 1
                 problems += ranges(label, "bar mark", match, body)
-        if "\u00D8" in body or "%%c" in body or "%%C" in body:
-            signs += 1
         if "()" in body:
             problems.append("%s: empty parentheses, a label that lost its item letter: %r" % (label, body))
         if "?" in body and ("@" in body or "(" in body):
