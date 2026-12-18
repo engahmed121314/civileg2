@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.calculations.shearwall.ShearWallNoteArabic
+import java.io.File
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -14,9 +15,32 @@ import org.junit.Test
  */
 class ECPWallAxialBasisNoteTest {
 
+    // Resolved by walking up from the working directory rather than from a fixed prefix: Gradle runs this test with
+    // the module directory as its working directory, so a path beginning "app/" resolves to "app/app/..." and the
+    // file is never found - which is how this test passed where it was written and failed in CI. Both forms are
+    // tried at each level, so it works from the module directory and from the repository root.
+    private val engine: File = run {
+        val rel = "src/main/java/com/civileg/app/domain/calculations/ecp/ECPShearWall.kt"
+        generateSequence(File("").absoluteFile) { it.parentFile }
+            .flatMap { dir -> sequenceOf(File(dir, "app/$rel"), File(dir, rel)) }
+            .firstOrNull { it.isFile }
+            ?: File(rel)
+    }
+
+    /** The sentence as the engine actually emits it: a copy in the test would pass while the engine said something
+     *  else, which is the defect this is meant to catch. */
+    private fun theSentence(): String {
+        assertTrue("engine source is missing: ${engine.path}", engine.isFile)
+        val line = engine.readLines().firstOrNull {
+            it.contains("codeNotes.add(") && it.contains("6-8-3-5 (c) test is made against")
+        }
+        assertTrue("the engine no longer states which axial load the test used", line != null)
+        return line!!.substringAfter("codeNotes.add(\"").substringBeforeLast("\")")
+    }
+
     @Test
     fun theSentenceSaysWhichNumberTheTestUsed() {
-        val note = AXIAL_BASIS_NOTE
+        val note = theSentence()
         assertTrue("names the clause: $note", note.contains("6-8-3-5"))
         assertTrue("names the input: $note", note.contains("axial load entered"))
         assertTrue("says what to check it with: $note", note.contains("maximum axial compression"))
@@ -25,8 +49,9 @@ class ECPWallAxialBasisNoteTest {
 
     @Test
     fun thePageCanWordItInArabic() {
-        val arabic = ShearWallNoteArabic.reason(AXIAL_BASIS_NOTE)
-        assertFalse("left in English on an Arabic page: $arabic", arabic == AXIAL_BASIS_NOTE)
+        val note = theSentence()
+        val arabic = ShearWallNoteArabic.reason(note)
+        assertFalse("left in English on an Arabic page: $arabic", arabic == note)
         assertTrue("no Arabic script: $arabic", arabic.any { it in '\u0600'..'\u06FF' })
         assertTrue("lost the clause: $arabic", arabic.contains("6-8-3-5"))
     }
