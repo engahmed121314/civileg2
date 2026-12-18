@@ -873,7 +873,11 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         smallUp(); rule.waitForIdle()
         val moved = screenTexts() != before
         val (value, maxValue) = scrollRange()
-        if (ime || moved) {
+        // At the end of the page the scroller sits at its maximum, and one more swipe still recomposes a sticky header
+        // or an overscroll, so "the texts changed" is true on a page the walk did finish: hordi_slab reported "offset
+        // 14220 of 14220" three times and its dumps reached the bottom. A capture is only short of the page when there
+        // is page left to reach, so the position decides, not the movement.
+        if (ime || (moved && value < maxValue)) {
             val why = if (ime) "the soft keyboard was still up over the page"
                       else "a swipe at the end still moved the page (offset " + value.toInt() + " of " + maxValue.toInt() + ")"
             failures += "CAPTURE $name: truncated, the walk did not reach the end of the page: " + why +
