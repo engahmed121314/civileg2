@@ -33,7 +33,13 @@ object PlanDrawing {
         val label: String,
         val confirmed: Boolean,
         /** The flags the design's own numbers produced for this element; empty when none. */
-        val risks: List<PlanElementReport.Risk> = emptyList()
+        val risks: List<PlanElementReport.Risk> = emptyList(),
+        /**
+         * The safety ratio the design reported for this element, from the same row the table prints. Null when the
+         * design produced none - an element that was never assessed has no ratio, and a zero drawn there would be
+         * a number the design never formed.
+         */
+        val utilization: Double? = null
     ) {
         /**
          * The only text the page puts on an element: its mark.
@@ -44,6 +50,9 @@ object PlanDrawing {
          * bill use anyway. The exported sheet still writes mark, type and size on each element.
          */
         val pageLabel: String get() = mark
+
+        /** The ratio as the drawing prints it, to two decimals, or null when the design reported none. */
+        val ratioText: String? get() = utilization?.let { ratioFmt(it) }
     }
 
     /** One legend row per type actually placed, the way the sheet lists them. */
@@ -108,7 +117,13 @@ object PlanDrawing {
         footingSizes: Map<String, Pair<Double, Double>>,
         unconfirmedMarks: Set<String> = emptySet(),
         /** Flags per element mark, from PlanElementReport. Empty when the page has no design rows yet. */
-        risks: Map<String, List<PlanElementReport.Risk>> = emptyMap()
+        risks: Map<String, List<PlanElementReport.Risk>> = emptyMap(),
+        /**
+         * The safety ratio per element mark, from the same rows the table prints (PlanQuantities.ElementRow
+         * .utilization). The drawing reads it; it never recomputes a ratio of its own, so the number on the plan and
+         * the number in the table cannot become two answers to one question.
+         */
+        utilizations: Map<String, Double?> = emptyMap()
     ): Drawing {
         val xs = state.grid.xLines
         val ys = state.grid.yLines
@@ -145,7 +160,8 @@ object PlanDrawing {
                 label = if (size == null) "$mark DESIGN FAILED"
                 else "$mark $name ${fmt(size.first)}x${fmt(size.second)}" + if (confirmed) "" else "*",
                 confirmed = confirmed && size != null,
-                risks = risks[mark].orEmpty()
+                risks = risks[mark].orEmpty(),
+                utilization = utilizations[mark]
             )
         }
 
@@ -234,6 +250,9 @@ object PlanDrawing {
 
     /** A length as the drawing prints it: whole millimetres. */
     fun fmt(mm: Double): String = Math.round(mm).toString()
+
+    /** A ratio to two decimals, in the same locale-independent form as every other number the drawing prints. */
+    fun ratioFmt(v: Double): String = String.format(java.util.Locale.US, "%.2f", v)
 
     private fun spans(lines: List<Double>): List<SpanDim> =
         (0 until (lines.size - 1).coerceAtLeast(0)).map { i ->
