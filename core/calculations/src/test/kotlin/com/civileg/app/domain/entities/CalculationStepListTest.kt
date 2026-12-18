@@ -57,4 +57,25 @@ class CalculationStepListTest {
         val steps = listOf(step(3, "c"), step(1, "a"), step(2, "b", StepStatus.NOT_RUN))
         assertEquals(listOf(1, 2, 3), CalculationStepList.shown(steps).map { it.stepNumber })
     }
+
+    @Test
+    fun `a step that did not run is named by the thing, not by the word not computed`() {
+        // The line a NOT_RUN step shows on the screen: specific enough that a reader knows which row to open, with
+        // the clause reference and the explanation left for the sentence behind it.
+        val row = step(7, "Boundary element hoops (18.10.6.4(e)): the spacing requirement, which refers to " +
+            "18.7.5.2(a) through (e) and 18.7.5.3, is not verified here", StepStatus.NOT_RUN)
+        assertEquals("boundary element hoops", CalculationStepList.notComputedName(row))
+    }
+
+    @Test
+    fun `a sentence with no colon is named by itself`() {
+        val row = step(2, "Coupling beam not designed on this page", StepStatus.NOT_RUN)
+        assertEquals("coupling beam not designed on this page", CalculationStepList.notComputedName(row))
+    }
+
+    @Test
+    fun `a name that is only a clause keeps something to read`() {
+        val row = step(3, "(18.10.6.2): the displacement route needs a design displacement", StepStatus.NOT_RUN)
+        assertEquals("(18.10.6.2)", CalculationStepList.notComputedName(row))
+    }
 }

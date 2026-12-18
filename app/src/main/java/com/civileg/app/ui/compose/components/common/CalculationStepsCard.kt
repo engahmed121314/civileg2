@@ -26,6 +26,7 @@ import androidx.compose.material3.Text
 import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.components.AppTextBlock
+import com.civileg.app.ui.compose.components.AppCollapsedNotes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -257,21 +258,35 @@ private fun StepRow(step: CalculationStep) {
                     color = MaterialTheme.colorScheme.onSurface
                 )
             }
-            AppTextBlock(
-                text = buildString {
-                    append(loc(step.result))
-                    if (step.unit.isNotBlank()) append("  [${step.unit}]")
-                },
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-                color = statusColor
-            )
-            if (step.codeReference.isNotBlank()) {
-                AppTextBlock(
-                    text = loc(step.codeReference),
-                    fontSize = 10.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+            if (step.status == StepStatus.NOT_RUN) {
+                // A design screen carries numbers, not paragraphs: the line names what was not computed and the
+                // engine's sentence sits behind the chevron. The sentence stays in the step, so the report still
+                // prints it in full - collapsing the card loses nothing.
+                AppCollapsedNotes(
+                    title = loc(step.title),
+                    summary = CalculationStepList.notComputedName(step),
+                    notes = listOfNotNull(
+                        loc(step.result),
+                        step.codeReference.takeIf { it.isNotBlank() }?.let { loc(it) }
+                    )
                 )
+            } else {
+                AppTextBlock(
+                    text = buildString {
+                        append(loc(step.result))
+                        if (step.unit.isNotBlank()) append("  [${step.unit}]")
+                    },
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = statusColor
+                )
+                if (step.codeReference.isNotBlank()) {
+                    AppTextBlock(
+                        text = loc(step.codeReference),
+                        fontSize = 10.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
     }
