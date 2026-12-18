@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.beam
 
+import com.civileg.app.domain.calculations.ecp.ECPBeam
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
