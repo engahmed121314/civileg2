@@ -20,7 +20,11 @@ class TakeoffGridTest {
     fun thePageOpensOnTheOfficesEightSheetsEachWithARowToTypeInto() {
         val grid = TakeoffGrid.start()
         assertEquals(8, grid.tabs().size)
-        TakeoffSheet.entries.filter { it.alwaysPresent }.forEach { sheet ->
+        val alwaysPresent = TakeoffSheet.entries.filter { it.alwaysPresent }
+        // A loop over an empty filter asserts nothing and passes, so the eight-office claim is proven to have
+        // something to check before it is checked.
+        assertTrue("no sheet is marked always present, so the loop below checks nothing", alwaysPresent.isNotEmpty())
+        alwaysPresent.forEach { sheet ->
             assertEquals(sheet.name, 1, grid.rows(sheet).size)
             assertTrue(sheet.name, TakeoffGrid.isDraft(grid.rows(sheet).first()))
             // A draft is not a refused row: the sheet does not open in a state that reads as an error.
@@ -134,7 +138,9 @@ class TakeoffGridTest {
         assertEquals(8, grid.tabs().size)
 
         // The office's eight stay in the strip even with no row at all: an empty sheet there is a page that did not load.
-        TakeoffSheet.entries.filter { it.alwaysPresent }.forEach { sheet ->
+        val alwaysPresentHere = TakeoffSheet.entries.filter { it.alwaysPresent }
+        assertTrue("no sheet is marked always present, so the loop below checks nothing", alwaysPresentHere.isNotEmpty())
+        alwaysPresentHere.forEach { sheet ->
             val only = grid.rows(sheet).firstOrNull()
             if (only != null) grid = grid.removeRow(only.id)
             assertTrue(sheet.name, grid.rows(sheet).isEmpty())
