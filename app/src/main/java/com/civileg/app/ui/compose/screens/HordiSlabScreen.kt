@@ -135,7 +135,7 @@ fun HordiSlabScreen(
                         selectedCode = designCode,
                         codes = com.civileg.app.domain.calculations.utils.RcReferenceBasis.entries.map { it.code to it.edition },
                         onCodeSelected = { newCode ->
-                            viewModel.clearResult()
+                            viewModel.clearResult(HordiSlabViewModel.CancelReason.FIELD_EDIT)
                             designCode = newCode
                             val combos = LoadCombination.getByCode(
                                 runCatching { DesignCode.valueOf(newCode) }.getOrDefault(DesignCode.ECP)
@@ -152,8 +152,8 @@ fun HordiSlabScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        PremiumInputField(fcu, stringResource(R.string.hordi_in_fcu), { viewModel.clearResult(); fcu = it }, modifier = Modifier.weight(1f))
-                        PremiumInputField(fy, stringResource(R.string.hordi_in_fy), { viewModel.clearResult(); fy = it }, modifier = Modifier.weight(1f))
+                        PremiumInputField(fcu, stringResource(R.string.hordi_in_fcu), { viewModel.clearResult(HordiSlabViewModel.CancelReason.FIELD_EDIT); fcu = it }, modifier = Modifier.weight(1f))
+                        PremiumInputField(fy, stringResource(R.string.hordi_in_fy), { viewModel.clearResult(HordiSlabViewModel.CancelReason.FIELD_EDIT); fy = it }, modifier = Modifier.weight(1f))
                     }
                 }
 
@@ -165,11 +165,11 @@ fun HordiSlabScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         PremiumInputField(
-                            ribWidth, stringResource(R.string.hordi_in_rib_width), { viewModel.clearResult(); ribWidth = it },
+                            ribWidth, stringResource(R.string.hordi_in_rib_width), { viewModel.clearResult(HordiSlabViewModel.CancelReason.FIELD_EDIT); ribWidth = it },
                             modifier = Modifier.weight(1f)
                         )
                         PremiumInputField(
-                            ribSpacing, stringResource(R.string.hordi_in_rib_spacing), { viewModel.clearResult(); ribSpacing = it },
+                            ribSpacing, stringResource(R.string.hordi_in_rib_spacing), { viewModel.clearResult(HordiSlabViewModel.CancelReason.FIELD_EDIT); ribSpacing = it },
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -180,18 +180,18 @@ fun HordiSlabScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         PremiumInputField(
-                            totalThickness, stringResource(R.string.hordi_in_total_thickness), { viewModel.clearResult(); totalThickness = it },
+                            totalThickness, stringResource(R.string.hordi_in_total_thickness), { viewModel.clearResult(HordiSlabViewModel.CancelReason.FIELD_EDIT); totalThickness = it },
                             modifier = Modifier.weight(1f)
                         )
                         PremiumInputField(
-                            toppingThickness, stringResource(R.string.hordi_in_topping), { viewModel.clearResult(); toppingThickness = it },
+                            toppingThickness, stringResource(R.string.hordi_in_topping), { viewModel.clearResult(HordiSlabViewModel.CancelReason.FIELD_EDIT); toppingThickness = it },
                             modifier = Modifier.weight(1f)
                         )
                     }
                 }
                 item {
                     PremiumInputField(
-                        span, "البحر الصافي mm / Clear span between support faces", { viewModel.clearResult(); span = it },
+                        span, "البحر الصافي mm / Clear span between support faces", { viewModel.clearResult(HordiSlabViewModel.CancelReason.FIELD_EDIT); span = it },
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -204,11 +204,11 @@ fun HordiSlabScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         PremiumInputField(
-                            designMoment, stringResource(R.string.hordi_in_moment), { viewModel.clearResult(); designMoment = it },
+                            designMoment, stringResource(R.string.hordi_in_moment), { viewModel.clearResult(HordiSlabViewModel.CancelReason.FIELD_EDIT); designMoment = it },
                             modifier = Modifier.weight(1f)
                         )
                         PremiumInputField(
-                            designShear, stringResource(R.string.hordi_in_shear), { viewModel.clearResult(); designShear = it },
+                            designShear, stringResource(R.string.hordi_in_shear), { viewModel.clearResult(HordiSlabViewModel.CancelReason.FIELD_EDIT); designShear = it },
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -216,7 +216,7 @@ fun HordiSlabScreen(
 
                 item {
                     PremiumInputField(
-                        cover, stringResource(R.string.hordi_in_cover), { viewModel.clearResult(); cover = it },
+                        cover, stringResource(R.string.hordi_in_cover), { viewModel.clearResult(HordiSlabViewModel.CancelReason.FIELD_EDIT); cover = it },
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -257,7 +257,7 @@ fun HordiSlabScreen(
                                         }, fontSize = 13.sp)
                                     },
                                     onClick = {
-                                        viewModel.clearResult()
+                                        viewModel.clearResult(HordiSlabViewModel.CancelReason.FIELD_EDIT)
                                         barBondClass = option
                                         bondClassExpanded = false
                                     }
@@ -307,7 +307,7 @@ fun HordiSlabScreen(
                                         }, fontSize = 13.sp)
                                     },
                                     onClick = {
-                                        viewModel.clearResult()
+                                        viewModel.clearResult(HordiSlabViewModel.CancelReason.FIELD_EDIT)
                                         supportCondition = option
                                         supportExpanded = false
                                     }
@@ -353,7 +353,7 @@ fun HordiSlabScreen(
                                         }, fontSize = 13.sp)
                                     },
                                     onClick = {
-                                        viewModel.clearResult()
+                                        viewModel.clearResult(HordiSlabViewModel.CancelReason.FIELD_EDIT)
                                         loadingApplicability = option
                                         loadingExpanded = false
                                     }
@@ -389,7 +389,7 @@ fun HordiSlabScreen(
                                 DropdownMenuItem(
                                     text = { AppText(combo.description, fontSize = 13.sp) },
                                     onClick = {
-                                        viewModel.clearResult()
+                                        viewModel.clearResult(HordiSlabViewModel.CancelReason.FIELD_EDIT)
                                         loadCombination = combo
                                         loadCombinationExpanded = false
                                     }
@@ -400,7 +400,7 @@ fun HordiSlabScreen(
                 }
 
                 if (designCode == "ECP") {
-                    item { JoistDetailInputCard(detailDraft) { viewModel.clearResult(); detailDraft = it } }
+                    item { JoistDetailInputCard(detailDraft) { viewModel.clearResult(HordiSlabViewModel.CancelReason.FIELD_EDIT); detailDraft = it } }
                 }
 
                 // ── Calculate Button ──────────────────────────────────
@@ -408,7 +408,9 @@ fun HordiSlabScreen(
                     AppButton(
                         label = stringResource(R.string.hordi_slab_design_button),
                         onClick = {
-                            viewModel.clearResult()
+                            // A newer press owns the result: the older one is discarded, silently, because the user
+                            // has just asked for this one instead.
+                            viewModel.clearResult(HordiSlabViewModel.CancelReason.NEW_DESIGN)
                             viewModel.calculateHordiSlab(
                                 fcu = fcu.toDoubleOrNull() ?: Double.NaN,
                                 fy = fy.toDoubleOrNull() ?: Double.NaN,

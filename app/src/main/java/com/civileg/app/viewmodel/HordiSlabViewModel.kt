@@ -445,7 +445,20 @@ class HordiSlabViewModel @Inject constructor(
         }
     }
 
-    fun clearResult() {
+    /** Why a page asked for the displayed result to go. It decides behaviour, not text: see [clearResult]. */
+    enum class CancelReason { FIELD_EDIT, NEW_DESIGN, LEFT_PAGE }
+
+    fun clearResult(reason: CancelReason? = null) {
+        // A field edit is not a reason to throw away a design that is already running. The user pressed design and
+        // that design is the answer to the press, computed for the inputs it was given; cancelling it here is what
+        // left the page with nothing at all - no result, no error, no message - whenever a keystroke or a pick landed
+        // during a calculation. The displayed result is still cleared, so nothing stale sits beside new inputs, and
+        // the running calculation publishes with the inputs it was actually computed for.
+        if (reason == CancelReason.FIELD_EDIT && activeCalculation != null) {
+            _result.value = null
+            _error.value = null
+            return
+        }
         activeCalculation?.cancel()
         activeCalculation = null
         calculatedCase.invalidate()
