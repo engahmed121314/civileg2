@@ -368,7 +368,7 @@ class EngineeringDetailExpansionTest {
             for (p in listOf(800.0, 1200.0, 2000.0)) {
                 val r = engine.calculateFooting(
                     type = CalculatorEngine.FootingType.ISOLATED, p = p, ps = p / 1.5, fcu = 25.0, fy = 360.0,
-                    soil = soil, colB = 300.0, colT = 500.0, code = DesignCode.ECP
+                    soil = soil, colB = 300.0, colT = 500.0, code = DesignCode.ECP, coverMm = 50.0
                 )
                 val flex = r.safetyChecks.first { it.name == "Flexure Steel" }
                 val barArea = Math.PI / 4.0 * r.barDiameter * r.barDiameter
@@ -385,7 +385,7 @@ class EngineeringDetailExpansionTest {
         // A = 1200/150 = 8.00 m2 beside a 6.1 m2 plan.
         val r = engine.calculateFooting(
             type = CalculatorEngine.FootingType.ISOLATED, p = 1200.0, ps = 800.0, fcu = 25.0, fy = 360.0,
-            soil = 150.0, colB = 300.0, colT = 500.0, code = DesignCode.ECP
+            soil = 150.0, colB = 300.0, colT = 500.0, code = DesignCode.ECP, coverMm = 50.0
         )
         val area = r.width * r.length / 1e6
         assertEquals(800.0, r.soilPressure * area, 0.5)
@@ -398,7 +398,7 @@ class EngineeringDetailExpansionTest {
     fun `footing drawing status never reads SAFE and a failing footing reads FAIL`() {
         val ok = engine.calculateFooting(
             type = CalculatorEngine.FootingType.ISOLATED, p = 1200.0, ps = 800.0, fcu = 25.0, fy = 360.0,
-            soil = 150.0, colB = 300.0, colT = 500.0, code = DesignCode.ECP
+            soil = 150.0, colB = 300.0, colT = 500.0, code = DesignCode.ECP, coverMm = 50.0
         )
         assertTrue(ok.isSafe)
         val okSummary = com.civileg.app.ui.compose.components.drawings.footingDrawingSummary(ok)
@@ -418,14 +418,14 @@ class EngineeringDetailExpansionTest {
         val e = org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
             engine.calculateFooting(
                 type = CalculatorEngine.FootingType.ISOLATED, p = 1200.0, fcu = 25.0, fy = 360.0,
-                soil = 150.0, colB = 300.0, colT = 500.0, code = DesignCode.ECP
+                soil = 150.0, colB = 300.0, colT = 500.0, code = DesignCode.ECP, coverMm = 50.0
             )
         }
         assertTrue(e.message, e.message!!.contains("Service load Ps"))
         // Ps = 900 with the same Pu = 1200: pressure x area must be 900 (hand value), not 1200/1.5 = 800.
         val r = engine.calculateFooting(
             type = CalculatorEngine.FootingType.ISOLATED, p = 1200.0, ps = 900.0, fcu = 25.0, fy = 360.0,
-            soil = 150.0, colB = 300.0, colT = 500.0, code = DesignCode.ECP
+            soil = 150.0, colB = 300.0, colT = 500.0, code = DesignCode.ECP, coverMm = 50.0
         )
         assertEquals(900.0, r.soilPressure * r.width * r.length / 1e6, 0.5)
         assertEquals(900.0, r.serviceLoadKn!!, 1e-9)
@@ -435,7 +435,8 @@ class EngineeringDetailExpansionTest {
     fun `footing engines reject moments together with an entered service load`() {
         for (code in listOf(DesignCode.ECP, DesignCode.ACI, DesignCode.SBC)) {
             val e = org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
-                com.civileg.app.domain.calculations.CalculationFactory.getFootingDesign(code).designIsolatedFooting(
+                com.civileg.app.domain.calculations.CalculationFactory.getFootingDesign(code)
+                    .also { it.coverMm = 75.0 }.designIsolatedFooting(
                     fcu = 25.0, fy = 360.0, columnWidth = 300.0, columnDepth = 500.0, axialLoad = 1200.0,
                     momentX = 50.0, momentY = 0.0, soilBearingCapacity = 150.0, footingDepth = 600.0,
                     loadCombination = com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE, serviceAxialLoad = 800.0
@@ -449,7 +450,7 @@ class EngineeringDetailExpansionTest {
     fun `footing net length note uses the design cover and the independently computed net steel`() {
         val r = engine.calculateFooting(
             type = CalculatorEngine.FootingType.ISOLATED, p = 1200.0, ps = 800.0, fcu = 25.0, fy = 360.0,
-            soil = 150.0, colB = 300.0, colT = 500.0, code = DesignCode.ECP
+            soil = 150.0, colB = 300.0, colT = 500.0, code = DesignCode.ECP, coverMm = 50.0
         )
         val netX = r.length - 2 * r.coverMm
         val netY = r.width - 2 * r.coverMm
@@ -466,7 +467,7 @@ class EngineeringDetailExpansionTest {
         // qp = Qup*1000/(b0*d) [MPa] with the net force Qup (ECP 203-2025 Eq 4-44), b0 = 2(c1+c2)+4d [mm], d = t - cover - 0.75*dia (mean of the two layers, the diameter actually selected). The row used to be labelled kN.
         val r = engine.calculateFooting(
             type = CalculatorEngine.FootingType.ISOLATED, p = 1200.0, ps = 800.0, fcu = 25.0, fy = 360.0,
-            soil = 150.0, colB = 300.0, colT = 500.0, code = DesignCode.ECP
+            soil = 150.0, colB = 300.0, colT = 500.0, code = DesignCode.ECP, coverMm = 50.0
         )
         val row = r.safetyChecks.first { it.name == "Punching Shear" }
         assertEquals("MPa", row.unit)
@@ -489,7 +490,7 @@ class EngineeringDetailExpansionTest {
             listOf(800.0, 100.0, 400.0, 400.0), listOf(2000.0, 200.0, 300.0, 500.0)
         )) {
             val r = engine.calculateFooting(type = CalculatorEngine.FootingType.ISOLATED, p = p, ps = p / factor, fcu = 25.0, fy = 360.0,
-                soil = soil, colB = colB, colT = colT, code = DesignCode.ECP)
+                soil = soil, colB = colB, colT = colT, code = DesignCode.ECP, coverMm = 50.0)
             val area = (p / factor) / (soil - 25.0 * 0.6)
             val ratio = Math.sqrt(colT / colB * 1.2)
             val b = Math.sqrt(area / ratio)
@@ -505,7 +506,7 @@ class EngineeringDetailExpansionTest {
     @Test
     fun `ECP footing effective depth follows the bar diameter actually selected`() {
         // d (mean of the two layers) = t - cover - 0.75*dia. The engine must not keep a fixed 10 mm allowance when it steps the diameter up.
-        val res = com.civileg.app.domain.calculations.ecp.ECPFooting().designIsolatedFooting(
+        val res = com.civileg.app.domain.calculations.ecp.ECPFooting().also { it.coverMm = 50.0 }.designIsolatedFooting(
             fcu = 25.0, fy = 360.0, columnWidth = 300.0, columnDepth = 600.0, axialLoad = 1200.0, momentX = 0.0, momentY = 0.0,
             soilBearingCapacity = 150.0, footingDepth = 600.0,
             loadCombination = com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE,
@@ -523,7 +524,7 @@ class EngineeringDetailExpansionTest {
         val e = org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
             engine.calculateFooting(
                 type = CalculatorEngine.FootingType.ISOLATED, p = 800.0, ps = 540.0, fcu = 25.0, fy = 360.0,
-                soil = 150.0, colB = 300.0, colT = 500.0, code = DesignCode.ECP, maxLeft = 1000.0
+                soil = 150.0, colB = 300.0, colT = 500.0, code = DesignCode.ECP, coverMm = 50.0, maxLeft = 1000.0
             )
         }
         assertTrue(e.message!!.contains("not supported"))
@@ -533,7 +534,7 @@ class EngineeringDetailExpansionTest {
     fun `footing result exposes calculation steps`() {
         val r = engine.calculateFooting(
             type = CalculatorEngine.FootingType.ISOLATED, p = 800.0, ps = 540.0, fcu = 25.0, fy = 360.0,
-            soil = 150.0, colB = 300.0, colT = 500.0, code = DesignCode.ECP
+            soil = 150.0, colB = 300.0, colT = 500.0, code = DesignCode.ECP, coverMm = 50.0
         )
         assertEquals("five traceable design steps expected", 5, r.calculationSteps.size)
         assertTrue("steps must carry code references", r.calculationSteps.all { it.codeReference.isNotBlank() })

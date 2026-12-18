@@ -25,7 +25,8 @@ class FootingStepRefTest {
     /** The page's entry point. The constructor takes the settings manager, which none of these steps reads. */
     private fun footing(code: DesignCode) = CalculatorEngine(io.mockk.mockk(relaxed = true)).calculateFooting(
         type = CalculatorEngine.FootingType.ISOLATED, p = 1200.0, fcu = 25.0, fy = 360.0, soil = 150.0,
-        colB = 400.0, colT = 400.0, code = code, ps = 900.0
+        colB = 400.0, colT = 400.0, code = code, ps = 900.0,
+        coverMm = if (code == DesignCode.ECP) 50.0 else null
     )
 
     /**
@@ -34,7 +35,7 @@ class FootingStepRefTest {
      * one that carries [FootingDesignResult.minimumSteel]; the page's record does not.
      */
     private fun lane(code: DesignCode): FootingDesignResult = when (code) {
-        DesignCode.ECP -> ECPFooting()
+        DesignCode.ECP -> ECPFooting().also { it.coverMm = 50.0 }
         DesignCode.ACI -> ACIFooting()
         DesignCode.SBC -> SBCFooting()
     }.designIsolatedFooting(

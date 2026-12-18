@@ -55,7 +55,7 @@ class CombinedFootingThicknessAndOneWayShearRowTest {
     @Test fun theIsolatedFootingKeepsItsOwnRequestedDepth() {
         // The field belongs to the combined page: a single footing must not inherit it.
         val isolated = engine.calculateFooting(
-            CalculatorEngine.FootingType.ISOLATED, 1500.0, 25.0, 360.0, 200.0, 400.0, 400.0, DesignCode.ECP,
+            CalculatorEngine.FootingType.ISOLATED, 1500.0, 25.0, 360.0, 200.0, 400.0, 400.0, DesignCode.ECP, coverMm = 50.0,
             ps = 1000.0, combinedThickness = 900.0
         )
         assertTrue("isolated thickness ${isolated.thickness}", isolated.thickness < 900.0)

@@ -1462,6 +1462,8 @@
     <string name="footing_strength_basis_ecp">الأساس: fcu مقاومة مكعبات، تُستخدم كما هي. التبديل إلى SBC أو ACI يقرأ نفس الرقم كـ f\'c مقاومة أسطوانية.</string>
     <string name="footing_strength_basis_fc">الأساس: f\'c مقاومة أسطوانية، تُستخدم كما هي. التبديل إلى ECP يقرأ نفس الرقم كـ fcu مقاومة مكعبات.</string>
     <string name="footing_cover_table_hint">جدول ‎4-13‎ مع حد أكبر سيخ: %1$s مم</string>
+    <string name="footing_cover_row_label">بيئة القاعدة (الجداول ‎2-21‎ إلى ‎2-23‎)</string>
+    <string name="footing_cover_answer">الغطاء من</string>
     <string name="footing_ps_label">حمل الخدمة Ps (kN، غير مضروب)</string>
     <string name="footing_pu1_label">حمل محوري Pu1 (kN)</string>
     <string name="footing_soil_label">قدرة التربة (kN/m²)</string>
