@@ -63,6 +63,15 @@ jobs:
       - name: Run the Arabic-in-exports guard's own test
         run: python tools/guards/test_no_arabic_in_exports_case.py
 
+      - name: Run produced-export Arabic guard's own case test
+        run: python tools/guards/test_no_arabic_in_produced_exports_case.py
+
+      - name: Run note-rule coverage guard (a rule that matches no engine string is dead)
+        run: python tools/guards/note_rule_coverage.py
+
+      - name: Run the failing-test printer's own case test
+        run: python tools/ci/test_print_failing_tests_case.py
+
       - name: Run contrast + theme guard
         run: python -I tools/guards/contrast_check.py .
 
