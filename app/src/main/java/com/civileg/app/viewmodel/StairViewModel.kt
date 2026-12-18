@@ -298,9 +298,19 @@ class StairViewModel @Inject constructor(
             onComplete(null)
             return
         }
+        // A case whose sheet is not issued has nothing to hand over. One line on screen, the case and no more: the
+        // full reason is in the report's drawing section, which is where a reader goes for it. The alternative -
+        // nothing at all - leaves the user unable to tell a refusal from a control that was ignored.
+        val drawing = buildDxfDrawing()
+        if (drawing == null && currentResult != null) {
+            _error.value = "DXF not issued: no sheet for this case yet"
+            pendingDrawingBitmap = null
+            onComplete(null)
+            return
+        }
         com.civileg.app.utils.DxfQuickExport.export(
             context = context,
-            drawing = buildDxfDrawing(),
+            drawing = drawing,
             baseName = "Stair",
             scope = viewModelScope,
             onComplete = onComplete
