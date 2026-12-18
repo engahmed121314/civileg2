@@ -9,6 +9,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import com.civileg.app.R
 import com.civileg.app.domain.entities.*
+import com.civileg.app.domain.frameview.FrameDesignLabels
 import com.civileg.app.domain.frameview.DiagramLabels
 import com.civileg.app.domain.calculations.DesignVerdict
 import com.civileg.app.domain.calculations.sbc.SbcCh18MemberLimits
@@ -305,7 +306,7 @@ object FrameAnalysisPdfExporter {
                 document.add(styledEnglishParagraph("Concrete Design Results", arabicBold, 14f, bold = true))
                 for (cr in result.concreteDesignResults) {
                     val col = cr.column
-                    document.add(styledEnglishParagraph("${cr.memberName} (#${cr.memberId}) - ${cr.memberType.displayNameEn}", arabicBold, 11f, bold = true).setMarginTop(8f))
+                    document.add(styledEnglishParagraph("${FrameDesignLabels.of(cr.memberName, cr.memberId, arabic = false)} (#${cr.memberId}) - ${cr.memberType.displayNameEn}", arabicBold, 11f, bold = true).setMarginTop(8f))
                     document.add(styledEnglishParagraph("Section: ${cr.section.width} x ${cr.section.depth} mm | f'c = ${cr.section.fcu} MPa | fy = ${cr.section.fy} MPa", arabicFont, 9f))
                     if (col != null) {
                         // Column rows only: no bottom/top bars and no rho_min on b*d for a column.
@@ -399,7 +400,7 @@ object FrameAnalysisPdfExporter {
                 document.add(AreaBreak())
                 document.add(styledEnglishParagraph("Steel Design Results", arabicBold, 14f, bold = true))
                 for (sr in result.steelDesignResults) {
-                    document.add(styledEnglishParagraph("${sr.memberName} (#${sr.memberId}) - ${sr.memberType.displayNameEn}", arabicBold, 11f, bold = true).setMarginTop(8f))
+                    document.add(styledEnglishParagraph("${FrameDesignLabels.of(sr.memberName, sr.memberId, arabic = false)} (#${sr.memberId}) - ${sr.memberType.displayNameEn}", arabicBold, 11f, bold = true).setMarginTop(8f))
                     document.add(styledEnglishParagraph("Selected: ${sr.selectedSection} | W = ${sr.sectionWeight} kg/m | Ix = ${sr.sectionIx} cm^4", arabicFont, 9f))
                     document.add(styledEnglishParagraph("Max M = ${fmt(sr.maxMoment)} kN.m | Max V = ${fmt(sr.maxShear)} kN | N = ${fmt(sr.axialForce)} kN", arabicFont, 9f))
                     if (sr.forcesFromEnvelope) {

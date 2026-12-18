@@ -1986,7 +1986,7 @@ internal fun ResultsTab(
                                 modifier = Modifier.size(20.dp)
                             )
                             Spacer(Modifier.width(8.dp))
-                            AppText(stringResource(R.string.frame_result_member_id, sr.memberName, sr.memberId), fontWeight = FontWeight.Bold)
+                            AppText(stringResource(R.string.frame_result_member_id, com.civileg.app.domain.frameview.FrameDesignLabels.of(sr.memberName, sr.memberId, com.civileg.app.utils.LocaleHelper.isArabic()), sr.memberId), fontWeight = FontWeight.Bold)
                         }
                         Spacer(Modifier.height(4.dp))
                         // The verdict in words, so a member this route could not check never reads as a computed failure.
@@ -2683,7 +2683,7 @@ private fun ConcreteBeamResultCard(
                                 modifier = Modifier.size(20.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
-                        AppText(stringResource(R.string.frame_result_member_id, cr.memberName, cr.memberId), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        AppText(stringResource(R.string.frame_result_member_id, com.civileg.app.domain.frameview.FrameDesignLabels.of(cr.memberName, cr.memberId, com.civileg.app.utils.LocaleHelper.isArabic()), cr.memberId), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         }
                         Spacer(Modifier.height(4.dp))
                         AppText(stringResource(R.string.frame_concrete_section_info, cr.section.width, cr.section.depth, cr.section.fcu), fontSize = 11.sp, color = Color.Gray)
@@ -2754,7 +2754,7 @@ private fun ColumnResultCard(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 AppText(
-                    stringResource(R.string.frame_result_member_id, cr.memberName, cr.memberId),
+                    stringResource(R.string.frame_result_member_id, com.civileg.app.domain.frameview.FrameDesignLabels.of(cr.memberName, cr.memberId, com.civileg.app.utils.LocaleHelper.isArabic()), cr.memberId),
                     fontWeight = FontWeight.Bold, fontSize = 14.sp
                 )
                 Spacer(modifier = Modifier.width(8.dp))

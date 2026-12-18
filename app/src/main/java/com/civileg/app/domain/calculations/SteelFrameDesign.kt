@@ -1,6 +1,5 @@
 package com.civileg.app.domain.calculations
 
-import com.civileg.app.utils.LocaleHelper
 import com.civileg.app.domain.entities.*
 import com.civileg.app.utils.SteelTables
 import com.civileg.app.domain.calculations.InputGuard
@@ -123,7 +122,7 @@ object SteelFrameDesign {
                     "enter it in the member's properties - the length the member buckles over, not its drawn length"
             return SteelMemberDesignResult(
                 memberId = member.id,
-                memberName = member.name.ifEmpty { memberLabel(member.id) },
+                memberName = member.name,
                 memberType = type,
                 selectedSection = member.steelSectionName?.trim().orEmpty().ifEmpty { SteelFrameDesign.AUTO_SECTION },
                 sectionIx = 0.0, sectionSx = 0.0, sectionZx = 0.0, sectionArea = 0.0, sectionWeight = 0.0,
@@ -165,7 +164,7 @@ object SteelFrameDesign {
             codeNotes.add("لم يتم العثور على قطاع مناسب - يرجى مراجعة الأحمال")
             return SteelMemberDesignResult(
                 memberId = member.id,
-                memberName = member.name.ifEmpty { memberLabel(member.id) },
+                memberName = member.name,
                 memberType = member.memberType,
                 selectedSection = largest.name,
                 sectionIx = largest.iy, sectionSx = largest.effectiveSx, sectionZx = largest.effectiveZx,
@@ -201,7 +200,7 @@ object SteelFrameDesign {
         ) {
             return SteelMemberDesignResult(
                 memberId = member.id,
-                memberName = member.name.ifEmpty { memberLabel(member.id) },
+                memberName = member.name,
                 memberType = type,
                 selectedSection = bestSection.name,
                 sectionIx = bestSection.iy, sectionSx = bestSection.effectiveSx, sectionZx = bestSection.effectiveZx,
@@ -231,7 +230,7 @@ object SteelFrameDesign {
 
         return SteelMemberDesignResult(
             memberId = member.id,
-            memberName = member.name.ifEmpty { memberLabel(member.id) },
+            memberName = member.name,
             memberType = member.memberType,
             selectedSection = bestSection.name,
             sectionIx = bestSection.iy,
@@ -342,7 +341,3 @@ object SteelFrameDesign {
 
     private fun fmt1(v: Double): String = String.format(java.util.Locale.US, "%.1f", v)
 }
-
-/** The label for a member the modeler did not name, in the language the page is in. */
-private fun memberLabel(id: Int): String =
-    if (LocaleHelper.isArabic()) "عضو $id" else "Member $id"
