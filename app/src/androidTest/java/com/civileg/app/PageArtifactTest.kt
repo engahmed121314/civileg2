@@ -2465,8 +2465,14 @@ class PageArtifactTest {
         val beforeDesign = k.screenTexts()
         if (design != null) {
             k.tap(design)
-            val moved = runCatching { k.waitTextChanged(beforeDesign, 120000) }.getOrDefault(false)
-            if (!moved) {
+            // `textSetChanged`, not `moved`: this asks whether the set of texts on the page is different, and a
+            // line disappearing from it satisfies the question just as a line appearing does. On hordi the press cost
+            // the page a label - 88 distinct texts before, 87 after, nothing added - and this came back true, so it
+            // proved nothing about whether a design produced output. What proves that is the artifact contract: every
+            // page that runs owes 02-report.pdf and 03-drawing.dxf, so a page that composes nothing fails at export
+            // whatever this says. The name is the fix; a second assertion here would only restate the contract.
+            val textSetChanged = runCatching { k.waitTextChanged(beforeDesign, 120000) }.getOrDefault(false)
+            if (!textSetChanged) {
                 k.failures += "DESIGN " + (s.design ?: s.designText) +
                     ": the page showed the same text after the design tap within 120s"
             }
