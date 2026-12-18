@@ -1347,8 +1347,11 @@ private fun DrawScope.drawReinforcementScheduleTable(
         "B1",
         "Ø${mainRebarDia.toInt()}",
         "@ ${mainRebarSpacing.toInt()}",
-        if (hooksVerified) "Incl. 90° hk ${(10 * mainRebarDia).toInt()}" else "Straight, no hooks",
-        "${mainBarLength.toInt()} mm (net)",
+        // The hook this bar is drawn and cut with: a vertical leg of the step depth less cover at top and bottom,
+        // which is the leg the DXF sheet draws and the bar schedule cuts. It used to read "10 phi", a standard-hook
+        // length the sheet never drew and the schedule never cut - two statements of one bar.
+        if (hooksVerified) "Incl. hk ${(slabThickness - 2 * cover).toInt()}" else "Straight, no hooks",
+        "${mainBarLength.toInt()} + 2x${(slabThickness - 2 * cover).toInt()} mm",
         "$mainBarCount",
         "${"%.1f".format(mainBarWeight)} kg"
     )
