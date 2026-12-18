@@ -385,12 +385,6 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
     fun isDisplayed(m: SemanticsMatcher): Boolean =
         runCatching { rule.onAllNodes(m)[0].isDisplayed() }.getOrDefault(false)
 
-    /**
-     * Where the page is scrolled to, in the page's own units, for a press record and a failure sentence.
-     *
-     * The tallest scrollable on screen is the page column (see [pageScrollerIndex]); its vertical range is the one a
-     * reader means by "2400 dp down the page".
-     */
     /** The page's own scroll position, extent and viewport height in px - what bounds a walk by the page. */
     private data class PageScroll(val value: Float, val maxPx: Float, val viewportPx: Float)
 
@@ -401,6 +395,12 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         PageScroll(r?.value?.invoke() ?: 0f, r?.maxValue?.invoke() ?: 0f, n.boundsInRoot.height)
     }.getOrDefault(PageScroll(0f, 0f, 0f))
 
+    /**
+     * Where the page is scrolled to, in the page's own units, for a press record and a failure sentence.
+     *
+     * The tallest scrollable on screen is the page column (see [pageScrollerIndex]); its vertical range is the one a
+     * reader means by "2400 dp down the page".
+     */
     fun pressPosition(): String = runCatching {
         val nodes = rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes()
         val n = nodes.maxByOrNull { it.boundsInRoot.height }
