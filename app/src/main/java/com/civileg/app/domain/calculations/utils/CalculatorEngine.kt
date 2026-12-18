@@ -2466,7 +2466,9 @@ class CalculatorEngine @Inject constructor(
                 stepNumber = 3, title = "Reinforcement", subtitle = "Required vs provided",
                 formula = "As,req → As,prov (ρ = As/Ag)",
                 formulaWithValues = "As,req = ${"%.0f".format(res.astRequired)} mm², As,prov = ${"%.0f".format(res.astProvided)} mm², ρ = ${"%.2f".format(reinforcementPercent)}%",
-                result = "${res.numberOfBars}Ø${res.barDiameter.toInt()}", unit = "mm²",
+                // A bar mark is not an area: the unit read "mm²" and the row printed "8Ø16 mm²". The areas are in
+                // the substitution line, each with its number.
+                result = "${res.numberOfBars}Ø${res.barDiameter.toInt()}", unit = "",
                 codeReference = stepRef("6-4-7 (longitudinal steel limits and bar arrangement)"), status = if (res.isSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL,
                 isPass = res.isSafe
             ),
@@ -2949,7 +2951,9 @@ class CalculatorEngine @Inject constructor(
                 stepNumber = 4, title = "Flexural Steel",
                 formula = "As = Mu / (fy·lever arm)",
                 formulaWithValues = "Top: ${"%.0f".format(topRes.astRequired)} → ${"%.0f".format(topRes.astProvided)} mm²; Bottom: ${"%.0f".format(bottomRes.astRequired)} → ${"%.0f".format(bottomRes.astProvided)} mm²",
-                result = "Top ${topRes.numberOfBars}Ø${topRes.barDiameter.toInt()} · Bottom ${bottomRes.numberOfBars}Ø${bottomRes.barDiameter.toInt()}", unit = "mm²",
+                // Two bar marks, neither of them an area: the row read "Top 4Ø16 · Bottom 6Ø20 mm²". The areas are in
+                // the substitution line above, each with its number.
+                result = "Top ${topRes.numberOfBars}Ø${topRes.barDiameter.toInt()} · Bottom ${bottomRes.numberOfBars}Ø${bottomRes.barDiameter.toInt()}", unit = "",
                 codeReference = ref,
                 isPass = flexureSafe,
                 status = if (flexureSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
@@ -5160,7 +5164,9 @@ class CalculatorEngine @Inject constructor(
                 stepNumber = 0, title = "Pile Reinforcement",
                 formula = "As = ρ·Ac",
                 formulaWithValues = "As,req = ${"%.0f".format(res.pileReinforcement.requiredLongitudinalArea)} mm² → ${res.pileReinforcement.barString}",
-                result = res.pileReinforcement.barString, unit = "mm²",
+                // The bar string is the arrangement and its ties, not an area: the row read "8Ø16 ties Ø10 @200 mm²".
+                // The required area is in the substitution line above, with its number.
+                result = res.pileReinforcement.barString, unit = "",
                 codeReference = ref, isPass = res.pileReinforcement.isSafe,
                 status = if (res.pileReinforcement.isSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
             ))

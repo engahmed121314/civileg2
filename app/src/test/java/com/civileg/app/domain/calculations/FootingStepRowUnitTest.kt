@@ -46,6 +46,55 @@ class FootingStepRowUnitTest {
         }
     }
 
+    /**
+     * A step whose result is a bar arrangement carries no unit of its own.
+     *
+     * "8Ø16 mm²", "Top 4Ø16 · Bottom 6Ø20 mm²" and "8Ø16 ties Ø10 @200 mm²" are the same defect as the footing row:
+     * a unit attached to a count and a diameter, which are not an area. The rule is checked over the two files that
+     * build these steps rather than over their results, because three of the sites sit in builders whose results this
+     * test cannot construct without the whole Android graph - and a rule that only covers the one lane I can build is
+     * the rule that let the other three through.
+     *
+     * What a green run here proves, and what it does not: it proves that no step built in these two files pairs a bar
+     * arrangement in `result` with a non-empty `unit` today. It does not prove that no step anywhere prints a false
+     * unit. A builder in another file, a step that moves the arrangement out of `result` into `formulaWithValues`, or
+     * a string assembled in two pieces would all pass this scan. Read a green run as a statement about these two
+     * files, never as a statement about every sheet.
+     */
+    @Test
+    fun `no step pairs a bar arrangement with a unit of its own`() {
+        val arrangement = Regex("""result\s*=\s*"[^"]*Ø""")
+        val barString = Regex("""result\s*=\s*\S*barString""")
+        val unit = Regex("""unit\s*=\s*"([^"]*)"""")
+        val offenders = mutableListOf<String>()
+        for (rel in listOf(
+            "app/src/main/java/com/civileg/app/domain/calculations/utils/CalculatorEngine.kt",
+            "app/src/main/java/com/civileg/app/domain/calculations/FlatSlabSteps.kt"
+        )) {
+            repoFile(rel).readLines().forEachIndexed { i, line ->
+                val u = unit.find(line)?.groupValues?.get(1) ?: return@forEachIndexed
+                if (u.isBlank()) return@forEachIndexed
+                if (arrangement.containsMatchIn(line) || barString.containsMatchIn(line)) {
+                    offenders += rel.substringAfterLast('/') + ":" + (i + 1) + " unit=" + u + "  " + line.trim().take(110)
+                }
+            }
+        }
+        assertTrue(
+            "a step gives a bar arrangement a unit of its own, so its row prints a unit with no number in front " +
+                "of it: " + offenders,
+            offenders.isEmpty()
+        )
+    }
+
+    /** The file, found by walking up from the test's working directory to the module root. */
+    private fun repoFile(relative: String): java.io.File {
+        var dir = java.io.File(System.getProperty("user.dir")).absoluteFile
+        while (dir.parentFile != null && !java.io.File(dir, "app/src/main/java").isDirectory) dir = dir.parentFile
+        val f = java.io.File(dir, relative)
+        assertTrue("not found: " + f.path, f.isFile)
+        return f
+    }
+
     @Test
     fun `the flexural steel row is the arrangement with the unit the arrangement has`() {
         val step = footing().calculationSteps.first { it.title == "Flexural Steel" }
