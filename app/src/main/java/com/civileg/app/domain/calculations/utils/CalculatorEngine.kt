@@ -2452,14 +2452,16 @@ class CalculatorEngine @Inject constructor(
                 stepNumber = 1, title = "Ultimate Loads", subtitle = "Factored actions",
                 formula = "Pu = Pu,applied + γD·self-weight",
                 formulaWithValues = "Pu = ${"%.0f".format(pu)} + ${"%.2f".format(deadFactor)}×${"%.2f".format(selfWeightKn)} = ${"%.0f".format(puDesign)} kN, Mux = ${"%.1f".format(mx)} kN·m, Muy = ${"%.1f".format(my)} kN·m",
-                result = "Pu = ${"%.0f".format(puDesign)} kN, Mu = ${"%.1f".format(mResultant)} kN·m", unit = "kN·m",
+                // The result already ends in its unit: a unit here printed "... kN·m kN·m".
+                result = "Pu = ${"%.0f".format(puDesign)} kN, Mu = ${"%.1f".format(mResultant)} kN·m", unit = "",
                 codeReference = stepRef("Eq 3-1"), status = StepStatus.CALCULATION
             ),
             CalculationStep(
                 stepNumber = 2, title = "Eccentricity", subtitle = "e = Mu / Pu",
                 formula = "e = Mu / Pu",
                 formulaWithValues = "e = ${"%.1f".format(mResultant)} / ${"%.0f".format(puDesign)} = ${"%.0f".format(eMm)} mm",
-                result = "${"%.0f".format(eMm)} mm", unit = "mm",
+                // The result already ends in mm: a unit here printed "0 mm mm" on the column sheet.
+                result = "${"%.0f".format(eMm)} mm", unit = "",
                 codeReference = stepRef("4-2-1-3, Eq 4-12-a (the axial capacity is applied while e <= max(0.05t, 20 mm))"), status = StepStatus.CALCULATION
             ),
             CalculationStep(
@@ -2476,7 +2478,8 @@ class CalculatorEngine @Inject constructor(
                 stepNumber = 4, title = "Axial Capacity", subtitle = "φPn",
                 formula = axialFormula,
                 formulaWithValues = "Ag = ${"%.0f".format(if (code == DesignCode.ECP) width * depth else width * depth)} mm², As = ${"%.0f".format(res.astProvided)} mm²",
-                result = "φPn = ${"%.0f".format(axialCapacity)} kN · Pu = ${"%.0f".format(puDesign)} kN", unit = "kN",
+                // Both numbers already carry kN: a unit here printed "... Pu = 1059 kN kN" on the column sheet.
+                result = "φPn = ${"%.0f".format(axialCapacity)} kN · Pu = ${"%.0f".format(puDesign)} kN", unit = "",
                 codeReference = stepRef("4-2-1-3, Eq 4-12-a"),
                 status = if (axialCapacity >= puDesign) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL,
                 isPass = axialCapacity >= puDesign

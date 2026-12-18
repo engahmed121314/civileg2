@@ -67,10 +67,7 @@ class FootingStepRowUnitTest {
         val barString = Regex("""result\s*=\s*\S*barString""")
         val unit = Regex("""unit\s*=\s*"([^"]*)"""")
         val offenders = mutableListOf<String>()
-        for (rel in listOf(
-            "app/src/main/java/com/civileg/app/domain/calculations/utils/CalculatorEngine.kt",
-            "app/src/main/java/com/civileg/app/domain/calculations/FlatSlabSteps.kt"
-        )) {
+        for (rel in SCANNED_FILES) {
             repoFile(rel).readLines().forEachIndexed { i, line ->
                 val u = unit.find(line)?.groupValues?.get(1) ?: return@forEachIndexed
                 if (u.isBlank()) return@forEachIndexed
@@ -86,7 +83,62 @@ class FootingStepRowUnitTest {
         )
     }
 
+    /**
+     * A step whose result already ends in the unit it declares prints that unit twice.
+     *
+     * The column sheet printed "0 mm mm", "... Pu = 1059 kN kN" and "... kN·m kN·m" from rows whose result ended in
+     * the unit and whose unit field repeated it. Same class as the arrangement rule, opposite direction: there the
+     * unit belonged to nothing, here it belongs to a number that already says it.
+     *
+     * The same limit applies as above: this is a statement about these two files, not about every step in the app.
+     */
+    @Test
+    fun `no step declares a unit its result already ends with`() {
+        val repeated = Regex("""result\s*=\s*"[^"]*\b(mm²|mm2|mm|kN·m|kN|kPa|MPa|N)"\s*,\s*unit\s*=\s*"(\1)"""")
+        val offenders = mutableListOf<String>()
+        for (rel in SCANNED_FILES) {
+            repoFile(rel).readLines().forEachIndexed { i, line ->
+                if (repeated.containsMatchIn(line)) {
+                    offenders += rel.substringAfterLast('/') + ":" + (i + 1) + "  " + line.trim().take(110)
+                }
+            }
+        }
+        // The rule lands as a ratchet, the way the edition-year guard does: the rows that already repeat their unit
+        // are listed here, the list may only shrink, and a row that is not on it fails the test. Nineteen rows were
+        // repeating a unit when this rule was written, all of them single-quantity results whose unit belongs in the
+        // `unit` field and not in the string. They are visible on their sheets and each is a one-line fix; the list
+        // is here so the rule can hold today without pretending the other nineteen are clean.
+        val known = KNOWN_REPEATED_UNIT.toSet()
+        val unexpected = offenders.filterNot { o -> known.any { k -> o.contains(k) } }
+        val stale = known.filterNot { k -> offenders.any { o -> o.contains(k) } }
+        assertTrue("a step repeats the unit its result already ends with, and it is not on the known list: " + unexpected, unexpected.isEmpty())
+        assertTrue("a row on the known list no longer repeats its unit, so take it off the list: " + stale, stale.isEmpty())
+    }
+
     /** The file, found by walking up from the test's working directory to the module root. */
+    /**
+     * The rows that still repeat their unit, by the result expression they print. May only shrink: a row that stops
+     * repeating its unit must be taken off this list in the same change, and a row that starts must not be added
+     * without a decision.
+     */
+    private val KNOWN_REPEATED_UNIT = listOf(
+        "wu = ${"%.2f".format(wu)} kN/m", "Mu = ${"%.1f".format(mu)} kN·m", "Vu = ${"%.1f".format(vu)} kN",
+        "V = ${"%.1f".format(totalShearCapacity)} kN", "wu = ${"%.2f".format(wu)} kN/m²",
+        "Mx = ${"%.2f".format(muX)} kN·m/m", "As,prov = ${"%.0f".format(mainProvided)} mm²/m",
+        "As,prov = ${"%.0f".format(secondaryProvided)} mm²/m", "Ps = ${"%.0f".format(pService)} kN",
+        "format(res.requiredWidth)} × ${"%.0f".format(res.requiredLength)} mm",
+        "${"%.1f".format(res.pressure)} kN/m²", "${"%.0f".format(res.wallThickness)} mm",
+        "${"%.1f".format(res.stemMoment)} kN·m/m", "Exceeds 200 kPa",
+        "${"%.1f".format(res.capacityResult.allowableCapacity)} kN",
+        "Qgroup = ${"%.1f".format(res.groupResult.groupCapacity)} kN", "Mo = ${"%.1f".format(moX)} kN·m",
+        "M− = ${"%.1f".format(columnStripMomentNeg)} kN·m"
+    )
+
+    private val SCANNED_FILES = listOf(
+        "app/src/main/java/com/civileg/app/domain/calculations/utils/CalculatorEngine.kt",
+        "app/src/main/java/com/civileg/app/domain/calculations/FlatSlabSteps.kt"
+    )
+
     private fun repoFile(relative: String): java.io.File {
         var dir = java.io.File(System.getProperty("user.dir")).absoluteFile
         while (dir.parentFile != null && !java.io.File(dir, "app/src/main/java").isDirectory) dir = dir.parentFile
