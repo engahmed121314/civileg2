@@ -182,7 +182,10 @@ class ExportManager(private val context: Context) {
         assessmentPending: Boolean = false,
         /** The fixed per-report-type derivation, OFF unless a caller asks for it: a report whose engine wrote no
          *  steps prints no methodology section rather than a canned list that belongs to no run. */
-        defaultCalculationSteps: Boolean = false
+        defaultCalculationSteps: Boolean = false,
+        /** Why this member's sheet is not issued, when it is not: the drawing section prints that sentence instead of
+         *  the "no drawing image" line. The same sentence the page carries. */
+        drawingNotIssuedReason: String? = null
     ): ExportBundle {
         val pdfFile = try {
             ProfessionalEnglishPdfReporter.generateReportLegacy(
@@ -207,6 +210,7 @@ class ExportManager(private val context: Context) {
                 assessmentPending = assessmentPending,
                 defaultCalculationSteps = defaultCalculationSteps,
                 calculationNotes = calculationNotes,
+                drawingNotIssuedReason = drawingNotIssuedReason,
                 bbsRows = bbsEntries.map { entry ->
                     ProfessionalEnglishPdfReporter.BbsRow(
                         memberMark = entry.memberMark,

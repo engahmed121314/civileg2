@@ -207,12 +207,32 @@ class StairViewModel @Inject constructor(
         return "Declared support: $declared. Analysis model: $model."
     }
 
+    /**
+     * Why a cantilever or spiral stair has no sheet: the sentence the page and the report both print. It is a case the
+     * app handles, not a failure - the design is computed and usable, only the sheet is missing - so nothing here
+     * refuses the design, and nothing draws a flight in its place.
+     */
+    private fun noSheetReason(type: CalculatorEngine.StairType): String = when (type) {
+        CalculatorEngine.StairType.CANTILEVER ->
+            "the cantilever step has no sheet yet: its section is not the flight section, and drawing a flight for a " +
+                "cantilever would show a member the design does not have"
+        CalculatorEngine.StairType.SPIRAL ->
+            "the spiral step has no sheet yet: its section is not the flight section, and drawing a flight for a " +
+                "spiral would show a member the design does not have"
+        else -> ""
+    }
+
+    /** True when this case's sheet is not issued, so no surface may draw a flight in its place. */
+    private fun sheetNotIssued(result: CalculatorEngine.StairResult): Boolean =
+        result.type == CalculatorEngine.StairType.CANTILEVER || result.type == CalculatorEngine.StairType.SPIRAL
+
     /** Standalone DXF sheet for the current stair design (null when no result). */
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
         val currentResult = _result.value ?: return null
         if (!com.civileg.app.utils.StairResultGate.isDesignUsable(currentResult)) return null
         // The cantilever step has no sheet yet: its section is not the flight section, and drawing a
-        // flight for a cantilever would show a member the design does not have.
+        // flight for a cantilever would show a member the design does not have. [noSheetReason] is that sentence in
+        // the form the report prints, and the PDF no longer substitutes a flight drawing for the missing sheet.
         if (currentResult.type == CalculatorEngine.StairType.CANTILEVER ||
             currentResult.type == CalculatorEngine.StairType.SPIRAL) return null
         // Same geometry as CalculatorEngine.designStaircase: span in metres, riser and tread in mm.
@@ -345,7 +365,10 @@ class StairViewModel @Inject constructor(
                     }
                     // Use captured Compose drawing bitmap if available, otherwise fallback to PdfDrawingGenerator
                     val hasCapturedScreenDrawing = pendingDrawingBitmap != null
-                    val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing()) ?: pendingDrawingBitmap ?: try {
+                    // A case whose sheet is not issued gets no drawing, and no substitute: PdfDrawingGenerator draws a
+                    // flight, and a flight is the member the cantilever and spiral designs do not have. The report's
+                    // drawing section then prints the reason instead.
+                    val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing()) ?: pendingDrawingBitmap ?: if (sheetNotIssued(currentResult)) null else try {
                         PdfDrawingGenerator.generateStairDrawing(
                             totalHeight = geometry.riseMm,
                             totalLength = geometry.runMm, // mm
@@ -472,6 +495,7 @@ class StairViewModel @Inject constructor(
                             scheduleSteelKg = stairScheduledKg
                         ) else emptyList(),
                         drawingBitmap = drawingBitmap,
+                        drawingNotIssuedReason = if (sheetNotIssued(currentResult)) noSheetReason(currentResult.type) else null,
                         outputPath = file.absolutePath
                     ).pdfFile
                     generated

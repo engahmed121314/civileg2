@@ -138,7 +138,13 @@ object ProfessionalEnglishPdfReporter {
         /** The end connection's own notes (EN only), printed under the results beside the connection verdict.
          *  The caller passes the same text the member card shows, so a connection that fails on screen cannot
          *  leave the building silent. */
-        val connectionNotes: List<String> = emptyList()
+        val connectionNotes: List<String> = emptyList(),
+        /**
+         * Why this member's sheet is not issued, when it is not: the drawing section then prints that sentence instead
+         * of the "no drawing image was supplied" paragraph. It is a case the app handles, not a failure, and the
+         * sentence is the one the page carries, so the report says the same thing the page does.
+         */
+        val drawingNotIssuedReason: String? = null
     )
 
     // ==================== Font Helpers (English Only) ====================
@@ -986,15 +992,34 @@ object ProfessionalEnglishPdfReporter {
         document.add(emptyLine())
     }
 
-    private fun addDrawingSection(document: Document, bitmap: Bitmap?, title: String, diagnostic: Boolean = false, heading: String) {
+    /**
+     * The drawing section's line when the report carries no image.
+     *
+     * A case whose sheet is not issued (a cantilever or spiral stair today) passes the reason the page itself carries,
+     * and the section then prints "Drawing not issued: <reason>." - the case, and why. A member that simply arrived
+     * without an image keeps the generic line. Neither reads as a failure: this is what the report does and does not
+     * carry, not an error, and a page that treats a handled case as a failure teaches the reader to ignore failures.
+     */
+    fun drawingSectionLine(notIssuedReason: String?): String =
+        if (notIssuedReason.isNullOrBlank())
+            "No drawing image was supplied for this report. Export from the element screen to include the generated detail drawing."
+        else "Drawing not issued: $notIssuedReason."
+
+    private fun addDrawingSection(
+        document: Document,
+        bitmap: Bitmap?,
+        title: String,
+        diagnostic: Boolean = false,
+        heading: String,
+        /** Why the sheet is not issued for this case. Null = no reason was given, and the section says so. */
+        notIssuedReason: String? = null
+    ) {
         document.add(sectionTitle(if (diagnostic) "Captured Screen Review" else heading))
         document.add(separator())
 
         if (bitmap == null) {
-            document.add(Paragraph().add(text(
-                "No drawing image was supplied for this report. Export from the element screen to include the generated detail drawing.",
-                createPdfFont(), 9f, SECONDARY
-            )).setTextAlignment(TextAlignment.CENTER))
+            val line = drawingSectionLine(notIssuedReason)
+            document.add(Paragraph().add(text(line, createPdfFont(), 9f, SECONDARY)).setTextAlignment(TextAlignment.CENTER))
             document.add(emptyLine())
             return
         }
@@ -1188,7 +1213,8 @@ object ProfessionalEnglishPdfReporter {
                 // The drawing section prints its heading even with no image, so it always takes a number.
                 addDrawingSection(
                     document, drawingBitmap, "$title - Engineering Detail",
-                    heading = sections.label("Engineering Drawing")
+                    heading = sections.label("Engineering Drawing"),
+                    notIssuedReason = config.drawingNotIssuedReason
                 )
             }
 
@@ -1267,7 +1293,10 @@ object ProfessionalEnglishPdfReporter {
         defaultCalculationSteps: Boolean = false,
         /** Steps the engine wrote as text lines, printed under the methodology heading as text. Distinct
          *  from [calculationSteps] on purpose: a text line has no formula/value split to fill a step row. */
-        calculationNotes: List<String> = emptyList()
+        calculationNotes: List<String> = emptyList(),
+        /** Why this member's sheet is not issued, when it is not; printed in the drawing section in place of the
+         *  "no drawing image" line. The same sentence the page carries. */
+        drawingNotIssuedReason: String? = null
     ): File? {
         val convertedChecks = safetyChecks.map {
             SafetyCheck(it.name, it.calculated, it.limit, it.unit, it.passed, it.reference, it.notAssessed, it.informational, reason = it.reason, direction = it.direction)
@@ -1308,7 +1337,7 @@ object ProfessionalEnglishPdfReporter {
             calculationNotes = calculationNotes,
             bbsRows = bbsRows,
             boqRows = boqRows,
-            config = ReportConfig(incompleteReview = incompleteReview, includeDiagnosticDrawing=includeDiagnosticDrawing, assessmentPending = assessmentPending, bbsNotes = bbsNotes, inputWarnings = inputWarnings, designNotes = designNotes, designWarnings = designWarnings, connectionNotes = connectionNotes),
+            config = ReportConfig(incompleteReview = incompleteReview, includeDiagnosticDrawing=includeDiagnosticDrawing, assessmentPending = assessmentPending, bbsNotes = bbsNotes, inputWarnings = inputWarnings, designNotes = designNotes, designWarnings = designWarnings, connectionNotes = connectionNotes, drawingNotIssuedReason = drawingNotIssuedReason),
             outputPath = outputPath
         )
     }
