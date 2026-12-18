@@ -99,6 +99,11 @@ class SoilStructureViewModel @Inject constructor() : ViewModel() {
         embedmentDepthMm: Double,
         cohesionKpa: Double? = null,
         gwtDepthM: Double? = null,
+        /** The column the section draws. The page has the field; the sheet uses it rather than a default of its own. */
+        columnWidthMm: Double = 500.0,
+        columnDepthMm: Double = 500.0,
+        /** The cover the page draws. This page has no cover input: the 75 mm is the number its drawing uses. */
+        coverMm: Double = 75.0,
         onComplete: (java.io.File?) -> Unit = {}
     ) {
         val res = _result.value ?: return
@@ -122,8 +127,21 @@ class SoilStructureViewModel @Inject constructor() : ViewModel() {
                     isSafe = res.isSafe
                 )
 
-                val inputsMap = mapOf(
-                    "Foundation Length" to "$foundationLengthMm mm",
+                // The same section the page draws, as vectors. The DXF half of this export used to be empty: the report
+                // carried a bitmap and the DXF carried nothing, so the page had no drawing to hand anyone.
+                val dxfDrawing = com.civileg.app.utils.SoilStructureDxfDrawing.build(
+                    foundationLengthMm = foundationLengthMm,
+                    foundationWidthMm = foundationWidthMm,
+                    foundationThicknessMm = foundationThicknessMm,
+                    coverMm = coverMm,
+                    embedmentDepthMm = embedmentDepthMm,
+                    waterTableDepthM = gwtDepthM,
+                    result = res,
+                    columnWidthMm = columnWidthMm,
+                    columnDepthMm = columnDepthMm
+                )
+
+                val inputsMap = mapOf(                    "Foundation Length" to "$foundationLengthMm mm",
                     "Foundation Width" to "$foundationWidthMm mm",
                     "Thickness" to "$foundationThicknessMm mm",
                     "Column Load" to "$columnLoadKN kN",
@@ -160,6 +178,7 @@ class SoilStructureViewModel @Inject constructor() : ViewModel() {
                     // A failed bearing/no-tension check prints UNSAFE; otherwise the banner says "not confirmed", never SAFE.
                     assessmentPending = res.bearingChecksPass,
                     drawingBitmap = drawingBitmap,
+                    drawing = dxfDrawing,
                     calculationNotes = res.calculationSteps,
                     outputPath = file.absolutePath,
                     openPdfOnComplete = true
@@ -170,5 +189,42 @@ class SoilStructureViewModel @Inject constructor() : ViewModel() {
                 onComplete(null)
             }
         }
+    }
+
+    /**
+     * The section alone, as a DXF, for the page's own drawing control. The same builder the report bundles, so the
+     * file a reviewer opens and the drawing inside the report cannot disagree.
+     */
+    fun exportDxf(
+        context: android.content.Context,
+        foundationLengthMm: Double,
+        foundationWidthMm: Double,
+        foundationThicknessMm: Double,
+        coverMm: Double,
+        embedmentDepthMm: Double,
+        waterTableDepthM: Double?,
+        columnWidthMm: Double = 500.0,
+        columnDepthMm: Double = 500.0,
+        onComplete: (java.io.File?) -> Unit = {}
+    ) {
+        val res = _result.value ?: return
+        val drawing = com.civileg.app.utils.SoilStructureDxfDrawing.build(
+            foundationLengthMm = foundationLengthMm,
+            foundationWidthMm = foundationWidthMm,
+            foundationThicknessMm = foundationThicknessMm,
+            coverMm = coverMm,
+            embedmentDepthMm = embedmentDepthMm,
+            waterTableDepthM = waterTableDepthM,
+            result = res,
+            columnWidthMm = columnWidthMm,
+            columnDepthMm = columnDepthMm
+        )
+        com.civileg.app.utils.DxfQuickExport.export(
+            context = context,
+            drawing = drawing,
+            baseName = "Soil_Structure",
+            scope = viewModelScope,
+            onComplete = onComplete
+        )
     }
 }
