@@ -12,8 +12,11 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -23,8 +26,12 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * §12.7 #4 / R14: a result (number, unit, ratio) is never truncated, while a
- * caption is single-line.
+ * §12.7 #4 / R14: a result (number, unit, ratio) is never truncated, while a caption is single-line, and a note is set
+ * in the supporting type, wraps, and is never ellipsized.
+ *
+ * These run on the JVM, where text is measured without real font metrics, so an assertion on how many lines a string
+ * took is an assertion about the environment. Where the role's contract can be read from the layout's own input, that
+ * is what is checked; how it actually wraps is shown by the page-artifact render of a page that carries the card.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -62,6 +69,33 @@ class AppTextTest {
         }
         val layout = layoutOf("result")
         assertTrue("result text must not overflow", !layout.hasVisualOverflow)
+    }
+
+    @Test
+    fun aNoteIsASupportingTypeThatWrapsAndIsNeverEllipsized() {
+        // The role's contract, read from the layout's input rather than from measured lines. This suite runs on the JVM,
+        // where text is measured without real font metrics: a line count there says more about the environment than
+        // about the role, and a test that passes on one machine and fails on another teaches nothing about the code.
+        // What the role does own is the type it names, softWrap on, no ellipsis and no line cap - and that is what is
+        // asserted. The measured wrapping is the card's page-artifact run, which renders the real page as an image.
+        var supportingType = TextUnit.Unspecified
+        rule.setContent {
+            MaterialTheme {
+                supportingType = MaterialTheme.typography.bodySmall.fontSize
+                Box(modifier = Modifier.width(120.dp)) {
+                    AppText(
+                        text = "A note long enough that one line cannot hold it, so it wraps over several",
+                        role = AppTextRole.Note,
+                        modifier = Modifier.testTag("note")
+                    )
+                }
+            }
+        }
+        val input = layoutOf("note").layoutInput
+        assertEquals("a note is set in the theme's supporting type", supportingType, input.style.fontSize)
+        assertTrue("a note wraps: softWrap stays on", input.softWrap)
+        assertEquals("and is never ellipsized", TextOverflow.Clip, input.overflow)
+        assertEquals("with no line cap", Int.MAX_VALUE, input.maxLines)
     }
 
     @Test

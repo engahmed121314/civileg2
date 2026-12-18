@@ -2423,10 +2423,13 @@ class CalculatorEngine @Inject constructor(
         // invented for them would put five unchecked numbers where one stood.
         val blockRef = when (code) {
             DesignCode.ECP -> ""
-            DesignCode.ACI -> "${code.version} §22.4"
-            DesignCode.SBC -> "${code.version} §6.6.4"
+            DesignCode.ACI -> "§22.4"
+            DesignCode.SBC -> "§6.6.4"
         }
-        fun stepRef(ecpClause: String) = if (code == DesignCode.ECP) "${code.version} $ecpClause" else blockRef
+        // The edition qualifier is not repeated on every row. It is a statement about the whole sheet, and it is
+        // printed once above the step table (ProfessionalEnglishPdfReporter.calculationStepsSection). Forty identical
+        // suffixes teach a reader to stop reading them, and then the one row with no basis is invisible.
+        fun stepRef(ecpClause: String) = if (code == DesignCode.ECP) ecpClause else blockRef
         val mResultant = sqrt(mx * mx + my * my)
         val eMm = if (puDesign > 0) mResultant / puDesign * 1000.0 else 0.0
         // ECP reports the classifier's band; ACI / SBC compare lambda against their own 22.
@@ -2488,7 +2491,7 @@ class CalculatorEngine @Inject constructor(
                 stepNumber = 5, title = "Slenderness",
                 subtitle = if (code == DesignCode.ECP) "λ = He / t" else "λ = l0 / i",
                 formula = if (code == DesignCode.ECP)
-                    "λ = He / t (ECP 203-2025 6-4-4); He from Eq 6-33 braced / 6-34 unbraced, Ho the clear height (6-4-5-1)"
+                    "λ = He / t (6-4-4); He from Eq 6-33 braced / 6-34 unbraced, Ho the clear height (6-4-5-1)"
                 else "λ = l0 / (h/√12)",
                 formulaWithValues = when {
                     code != DesignCode.ECP ->
@@ -2501,7 +2504,7 @@ class CalculatorEngine @Inject constructor(
                 },
                 result = when {
                     slendernessRefused -> "Not designed: no slenderness, no second-order moment and no verdict for this column"
-                    slendernessExempt -> "Not classified: ECP 203-2025 6-4-1 (ج) takes this column out of Tables 6-7 and 6-8 because its axial load does not exceed 0.04 fcu Ac, so no band applies and no slenderness effect is added"
+                    slendernessExempt -> "Not classified: 6-4-1 (ج) takes this column out of Tables 6-7 and 6-8 because its axial load does not exceed 0.04 fcu Ac, so no band applies and no slenderness effect is added"
                     !slendernessFormed -> "Not formed: the section and the clear height do not give a slenderness ratio, so there is no band to report"
                     code != DesignCode.ECP -> if (!slender) "Short column" else if (momentMagnifier.isFinite()) "Slender — second-order effects applied (δ=${"%.2f".format(momentMagnifier)})" else "Slender — UNSTABLE, no second-order result"
                     band == SlendernessClass.NotPermitted -> "Not permitted: above the Table 6-8 ceiling the code gives no method for the column"
@@ -2908,10 +2911,12 @@ class CalculatorEngine @Inject constructor(
             }
         }
         val codeNotes = (topRes.codeNotes + bottomRes.codeNotes + shearRes.codeNotes + supportNotes).distinct()
-        val ref = when (code) {   // edition text follows the selected code (DesignCode.version), not a hardcoded year
-            DesignCode.ECP -> "${code.version} §4"
-            DesignCode.ACI -> "${code.version} §9"
-            DesignCode.SBC -> "${code.version} §9"
+        // Section only. The edition qualifier is a statement about the whole sheet and is printed once above the step
+        // table (StepsBasisNotice); repeated on every beam row it was the same suffix a reader skips.
+        val ref = when (code) {
+            DesignCode.ECP -> "§4"
+            DesignCode.ACI -> "§9"
+            DesignCode.SBC -> "§9"
         }
 
         val steps = listOf(
@@ -3478,7 +3483,7 @@ class CalculatorEngine @Inject constructor(
                 if (topMeshReq > 0.0) add("Top mesh (t > 160 mm, ECP 203-2025 6-2-1-2-3 item 9): required ${"%.0f".format(topMeshReq)} mm2/m each way, provided ${topDia}@${"%.0f".format(topSpacing)} mm")
             }
 
-            val ref = if (domainCode == DesignCode.ECP) "ECP 203-2025 (solid slab: Table 4-1 K limit, 6-2-1-2-3 minimum steel, Eq 6-6 minimum thickness; shear Eq 4-29 concrete only; secondary steel 6-2-1-2-3 item 7)" else codeNoteRef(domainCode)
+            val ref = if (domainCode == DesignCode.ECP) "(solid slab: Table 4-1 K limit, 6-2-1-2-3 minimum steel, Eq 6-6 minimum thickness; shear Eq 4-29 concrete only; secondary steel 6-2-1-2-3 item 7)" else codeNoteRef(domainCode)
             val steps = listOf(
                 CalculationStep(
                     stepNumber = 1, title = "Factored Load",
@@ -4160,7 +4165,7 @@ class CalculatorEngine @Inject constructor(
                 CalculationStep(
                     stepNumber = i + 1, title = "Strap Design ${i + 1}",
                     formula = "", formulaWithValues = "", result = line,
-                    codeReference = if (code == DesignCode.ECP) "ECP 203-2025 (strap: Eq 4-46 punching, Eq 4-30 shear, Table 4-1 K-method; other clauses not compared)" else codeNoteRef(code)
+                    codeReference = if (code == DesignCode.ECP) "(strap: Eq 4-46 punching, Eq 4-30 shear, Table 4-1 K-method; other clauses not compared)" else codeNoteRef(code)
                 )
             }
         )
@@ -4196,11 +4201,11 @@ class CalculatorEngine @Inject constructor(
             DesignCode.ECP -> when (step) {
                 1, 2 -> footingAppPlanRef
                 3 -> footingAppBearingEcpRef
-                4 -> "ECP 203-2025 Eq 4-46 (punching; net force per Eq 4-44)"
+                4 -> "Eq 4-46 (punching; net force per Eq 4-44)"
                 5 -> when {
                     minSteel is MinimumSteel.NotExposed -> footingAppMinSteelNotExposedRef
                     minGoverns -> footingAppMinSteelRef
-                    else -> "ECP 203-2025 Eq 4-4, Table 4-1 (single-reinforcement limit)"
+                    else -> "Eq 4-4, Table 4-1 (single-reinforcement limit)"
                 }
                 else -> ""
             }
@@ -4916,7 +4921,7 @@ class CalculatorEngine @Inject constructor(
                 formula = "Ld = alpha x beta x eta x (fy / gamma_s) / (4 x fbu) x phi, fbu = 0.30 x sqrt(fcu / gamma_c)",
                 formulaWithValues = "Ld = ${"%.0f".format(anchorComputed)} mm after flexure reduction (floor ${"%.0f".format(anchorFloor)} mm); required ${"%.0f".format(anchorRequired)} mm; available ${"%.0f".format(anchorAvailable)} mm = base ${"%.0f".format(baseThick * 1000.0 - 50.0)} mm vertical + 12 phi hook leg",
                 result = if (stemAnchorOk) "OK" else "Anchorage insufficient", unit = "mm",
-                codeReference = "ECP 203-2025 4-2-5-1, Eq 4-66/4-67, Table 4-7, Table 4-9",
+                codeReference = "4-2-5-1, Eq 4-66/4-67, Table 4-7, Table 4-9",
                 isPass = stemAnchorOk,
                 status = if (stemAnchorOk) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
             ) else CalculationStep(
@@ -4950,7 +4955,7 @@ class CalculatorEngine @Inject constructor(
                     formula = if (code == DesignCode.ECP) "qu = Vu/(b d) vs qcu = 0.16 x sqrt(fcu / gamma_c) (Eq 4-29)" else "Vu/(b d) vs phi Vc/(b d)",
                     formulaWithValues = "qu = ${"%.3f".format(shearRow.value)} MPa vs qcu = ${"%.3f".format(shearRow.limit)} MPa",
                     result = if (shearRow.isSafe) "OK" else "Shear capacity exceeded", unit = "MPa",
-                    codeReference = if (code == DesignCode.ECP) "ECP 203-2025 Eq 4-29" else ref, isPass = shearRow.isSafe,
+                    codeReference = if (code == DesignCode.ECP) "Eq 4-29" else ref, isPass = shearRow.isSafe,
                     status = if (shearRow.isSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
                 )
             }

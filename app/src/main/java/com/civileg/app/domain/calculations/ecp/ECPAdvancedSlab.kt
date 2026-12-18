@@ -449,7 +449,7 @@ class ECPAdvancedSlab {
                 isSafe = isSafe,
                 criticalPerimeter = bo,
                 shearHeadsRequired = false,
-                codeReference = "ECP 203-2025 4-2-2-3 (section outside the drop panel)",
+                codeReference = "4-2-2-3 (section outside the drop panel)",
                 warnings = if (isSafe) emptyList() else listOf(String.format(
                     java.util.Locale.US,
                     "Punching shear FAILED at the drop edge (second critical section, ECP 203-2025 4-2-2-3): %.1f kN > %.1f kN. Enlarge the drop panel or thicken the slab; studs are not provided outside the drop / فشل القص الثاقب عند حد لوحة السقوط (المقطع الحرج الثاني، ECP 203-2025 4-2-2-3): كبّر لوحة السقوط أو زِد سماكة البلاطة؛ لا تُوفَّر مسامير قص خارج لوحة السقوط",
