@@ -3792,7 +3792,10 @@ object ElementDxfDrawings {
          * are its own few lines and wrong for one that carries a page of engine text: there the band is deeper than the
          * drawing, and the paper-fit scale answers by shrinking the drawing to a thumbnail.
          */
-        bandShareOfPaper: Double = 0.0,
+        // Half the usable height of the paper, for the notes and the title block, by default. A default of 0.0 meant
+        // uncapped, and only the one caller that remembered to set it was bounded: that is how the footing and column
+        // paths ended up with a band that grew without limit while the retaining wall sheet was fine.
+        bandShareOfPaper: Double = 0.5,
         /**
          * The line printed in place of the notes that did not fit the band, given how many were left out. A note is
          * never cut mid-sentence to fit: a fragment of a warning reads as a different warning.
@@ -3831,8 +3834,7 @@ object ElementDxfDrawings {
         // on a 1:100 page, 1.07 mm on paper, under the 2.0 mm the gate asserts, while its notes printed at 2.50 mm.
         //
         // The fit does not need them written to measure them: the candidate loop asks pendingDimensionExtent for their
-        // extents at each candidate's own text height, bounded by textCeilingMm above so that the term cannot grow with
-        // the candidate.
+        // extents at each candidate's own text height, and the band's share of the paper bounds the whole thing.
         val contentLeft = minOf(0.0, contentMinX())
         val contentRight = maxOf(widthMm, contentMaxX())
         val contentTop = maxOf(heightMm, contentMaxY())
@@ -3862,7 +3864,13 @@ object ElementDxfDrawings {
             val maxChars = (notesWidth / (noteTextH * 0.68)).toInt().coerceAtLeast(24)
             // The band's own budget, in wrapped lines, when it is capped: the cap less the fixed furniture it always
             // carries (the title line, the second line, the block above it), with one line kept for the overflow line.
-            val capMm = if (bandShareOfPaper > 0.0) availableHeightMm * bandShareOfPaper else Double.MAX_VALUE
+            //
+            // The cap is a share of the PAPER, so it has to be converted into the model units the pitch is measured in
+            // before it is divided by it. It used to be compared as it stood: capMm is paper millimetres while fixedMm
+            // and notePitch are model millimetres, so even with the share set the budget divided one ruler by another -
+            // which is why the share could not simply be tuned to fix a runaway band.
+            val capMm = if (bandShareOfPaper > 0.0)
+                availableHeightMm * bandShareOfPaper * denominator else Double.MAX_VALUE
             val fixedMm = (if (line2.isNotBlank()) textHeight * 1.8 else 0.0) + textHeight * 2.5
             val lineBudget = if (bandShareOfPaper > 0.0)
                 ((capMm - fixedMm) / notePitch).toInt().coerceAtLeast(1) else Int.MAX_VALUE
@@ -3892,19 +3900,11 @@ object ElementDxfDrawings {
             return Band(textHeight, wrapped, notesTop, extra, extentHeight, blockTop, blockBottom, blockWidth, blockH)
         }
 
-        // No sheet is set in text larger than a twentieth of its short side: on a 2.0 m footing that is 100 mm, so a
-        // dimension string reads against the drawing instead of swamping it. The bound only bites on small sheets,
-        // where the scale would otherwise inflate the text.
-        // A twentieth of the sheet's short side, in model mm: the largest text that can sit inside a drawing of this
-        // size without becoming the drawing. Used to bound the fit's measurement, never to size what is written.
-        val textCeilingMm = minOf(widthMm, heightMm) / 20.0
+        // The fit measures the band it will print. No cap on the text height: the runaway is bounded by the band's
+        // share of the paper inside bandFor, which is a real constraint on the layout rather than a trick on the
+        // measurement, so there is nothing left to reconcile between what is measured and what is written.
         fun bandAt(denominator: Int, topMm: Double) =
-            // Capped for the MEASUREMENT. The band wraps more lines the taller its text, so with the paper height
-            // uncapped the measured extent grows faster than the paper it is compared against: the fit can never
-            // satisfy itself on a small sheet and falls through to the largest standard scale. That is one number
-            // behind both the 88900 mm extent on a 2 m footing and its dimension strings at 1062.5 model mm. What is
-            // WRITTEN is the paper height at the denominator the fit chose - see below.
-            bandFor(minOf(SheetPaper.BODY_TEXT_MM * denominator, textCeilingMm), denominator, topMm)
+            bandFor(SheetPaper.BODY_TEXT_MM * denominator, denominator, topMm)
         var band = bandAt(SheetPaper.STANDARD_SCALES.last(), contentTop)
         // The queued dimension strings are part of the drawing even though they are written later: a string pushed
         // clear of its extension lines sits outside the endpoints the queue reported. Each candidate is measured with
@@ -3919,7 +3919,7 @@ object ElementDxfDrawings {
             // small sheet: a 2 x 2 m footing fell through to the largest standard scale and reported an extent of
             // 88900 mm. Capped by the sheet's own short side, the term is bounded whatever candidate is being tried, and
             // the loop converges. What is WRITTEN is sized from the paper, below.
-            val dims = pendingDimensionExtent(minOf(SheetPaper.BODY_TEXT_MM * candidate, textCeilingMm) * 0.85)
+            val dims = pendingDimensionExtent(SheetPaper.BODY_TEXT_MM * candidate * 0.85)
             val candidateBand = bandAt(candidate, maxOf(contentTop, dims?.get(3) ?: contentTop))
             val l = minOf(contentLeft, dims?.get(0) ?: contentLeft)
             val r = maxOf(contentRight, dims?.get(2) ?: contentRight)
@@ -3937,7 +3937,9 @@ object ElementDxfDrawings {
         // the loop measured with. On a sheet where the cap never binds, as the column at 1:100, the two are the same
         // band and nothing moves; where it does bind, the text is the paper height and the layout is what has to give,
         // which the layout lint can see.
-        val written = bandFor(SheetPaper.BODY_TEXT_MM * fit.denominator, fit.denominator, top)
+        // Measured and written are the same band by construction: bandAt() already builds it at the paper height, and
+        // the only thing that could have made them differ was a cap on the text height, which is gone.
+        val written = band
         val th = written.th
         // The denominator the fit chose is passed with the height, so the dimension style is sized against the paper
         // rather than against a height that may have been capped.
