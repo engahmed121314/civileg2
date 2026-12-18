@@ -27,6 +27,9 @@ object ShearWallNoteArabic {
 
     private val RULES: List<Rule> = listOf(
 
+        rule("""^The axial load entered is the value the 6-8-3-5 \(c\) test is made against: check the wall with its maximum axial compression under the earthquake combination\.$""") {
+            "الحمل المحوري المُدخل هو القيمة التي يُجرى عليها اختبار البند \u200e6-8-3-5 (c)\u200e: افحص الحائط بأقصى ضغط محوري تحت تركيبة الزلزال."
+        },
         // ── lines that both ECP and SBC build the same way ──────────────────────────────
         rule("""^Lw = (\S+) mm, bw = (\S+) mm, Hw = (\S+) mm \((\d+) stories\)$""") {
             "Lw = ${it.groupValues[1]} مم، bw = ${it.groupValues[2]} مم، Hw = ${it.groupValues[3]} مم (${it.groupValues[4]} أدوار)"

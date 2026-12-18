@@ -93,6 +93,7 @@ class ECPShearWall : ShearWallDesign {
         if (input.wallType == WallType.COUPLED) {
             codeNotes.add("Coupling beam: the wall is designed on this page; the beam between the walls is not sized here, but its 6-8-3-7 band, the Eq 6-66 stress and the entered demand against that capacity are checked.")
         }
+        codeNotes.add(AXIAL_BASIS_NOTE)
         codeNotes.add("γc = $GAMMA_C, γs = $GAMMA_S")
 
         // ── Effective section properties ───────────────────────────
