@@ -915,6 +915,7 @@
     <string name="sw_stability">الاستقرار</string>
     <string name="sw_h_t_ratio">نسبة H/t</string>
     <string name="sw_limit">الحد</string>
+    <string name="sw_warnings">تحذيرات</string>
     <string name="sw_reasons">أسباب</string>
     <string name="sw_notes">ملاحظات</string>
     <string name="sw_code_notes">ملاحظات الكود</string>
