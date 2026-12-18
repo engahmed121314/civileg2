@@ -66,6 +66,11 @@ if [ "$TOOLBOX_PULL_EXIT" -ne 0 ] || [ "$TOOLBOX_UNPACK_EXIT" -ne 0 ]; then exit
 # An artifact that says sha=unknown cannot be tied to the tree it came from, and it looks exactly like
 # one written before the runner passed pageArtifactSha. Reject it here rather than record it quietly.
 python3 tools/ci/check-sample-sha.py app/build/drawing-samples || exit 1
+# The manifest is checked on BOTH paths. This one reads the test sources, not the produced files: it fails when a
+# sample-producing page exists with no manifest line, which is a fact about the tree and is equally true on a
+# sharded run. It used to sit inside the full-run branch below, so a sharded run - the run that covers the most
+# samples - never consulted the manifest at all.
+python3 tools/ci/check-drawing-sample-manifest.py || exit 1
 # The full sample set only exists on a full run; a single shard writes its own folder and is judged on its index.
 if [ -z "${SWEEP_SHARD:-}" ]; then
   for tool in calculator converter level ruler; do
@@ -73,8 +78,9 @@ if [ -z "${SWEEP_SHARD:-}" ]; then
       test -s "app/build/toolbox-samples/$tool-$orientation.png" || exit 1
     done
   done
+  # This one reads the produced directory and needs every page the manifest lists, so it cannot run on a shard,
+  # which produces one folder. That is why it stays inside this branch while the check above does not.
   bash tools/ci/check-drawing-samples.sh app/build/drawing-samples tools/ci/drawing-samples-manifest.txt || exit 1
-  python3 tools/ci/check-drawing-sample-manifest.py || exit 1
 else
   SHARD_DIR="app/build/drawing-samples/sweep/$SWEEP_SHARD"
   if [ ! -d "$SHARD_DIR" ] || [ -z "$(find "$SHARD_DIR" -type f -size +0c -print -quit)" ]; then
