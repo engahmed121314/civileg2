@@ -87,9 +87,10 @@ class FlatSlabDxfSheetTest {
         val printed = Regex("""T\d{1,2}-(\d{1,3})""").findAll(dxf).map { it.groupValues[1].toDouble() }.toSet()
         assertTrue("the sheet printed no bar pitch to check the drawing against", printed.isNotEmpty())
         val widest = printed.max()
-        for (layer in listOf("REBAR_BOTTOM", "REBAR_TOP")) {
-            val xs = barDotCentres(dxf, layer)
-            assertTrue("$layer: the sheet draws no bars", xs.size >= 2)
+        for (key in listOf("0_REBAR_BOTTOM", "0_REBAR_TOP")) {
+            val layer = OfficeLayers.nameOf(key)
+            val xs = barDotCentres(dxf, key)
+            assertTrue("$key ($layer): the sheet draws no bars", xs.size >= 2)
             val sorted = xs.sorted()
             for (i in 1 until sorted.size) {
                 val gap = sorted[i] - sorted[i - 1]
@@ -103,8 +104,18 @@ class FlatSlabDxfSheetTest {
         }
     }
 
-    /** The x centres of the rebar circles on one layer, the concentric pair of each dot collapsed to one bar. */
-    private fun barDotCentres(dxf: String, layer: String): List<Double> {
+    /**
+     * The x centres of the rebar circles on one layer, the concentric pair of each dot collapsed to one bar.
+     *
+     * The sheet names its layers by the app's keys and the exporter writes the office's name for each one
+     * (OfficeLayers.nameOf), which is what a reader of the exported file sees. Mapping through the standard here,
+     * rather than hard-coding "SD-Lower RFT", keeps this test on the geometry: a change of layer standard renames
+     * the layer, not the bars. It also fails loudly - a key that stops resolving finds no circle and the caller says
+     * so - instead of quietly asserting over an empty list, which is how the first version of this test passed
+     * nothing and proved nothing.
+     */
+    private fun barDotCentres(dxf: String, layerKey: String): List<Double> {
+        val layer = OfficeLayers.nameOf(layerKey)
         val lines = dxf.split("\n")
         val out = LinkedHashSet<Double>()
         var inCircle = false
@@ -112,7 +123,7 @@ class FlatSlabDxfSheetTest {
         var x: Double? = null
         fun flush() {
             val at = x
-            if (inCircle && thisLayer.contains(layer) && at != null) out.add(at)
+            if (inCircle && thisLayer == layer && at != null) out.add(at)
         }
         var i = 0
         while (i + 1 < lines.size) {
@@ -215,5 +226,183 @@ class FlatSlabDxfSheetTest {
             )
         )
         assertTrue(aciDxf.contains("METHOD: Direct Design Method; PANEL: Interior Panel"))
+    }
+
+    /**
+     * The section rows are symmetric about their own centre, and each band carries the count its callout prints.
+     *
+     * The pitch test above proves the dots sit at the printed spacing, and it passed on a drawing whose right-hand band
+     * was 85 mm short of its face: every run started at its band's inner edge and the leftover went to the outer end, so
+     * the section read 25 mm of cover on the left and 110 on the right, and the strip boundary landed exactly one
+     * printed pitch from the last strip bar, which made thirty bars in the column strip read as thirty-one. A count and
+     * a pitch can both be right while the row is not the row the design drew. So the assertion is on the ends: the
+     * outermost bar sits at the cover the design used, at both faces; the two gaps either side of the column strip are
+     * equal; and the dots between each band's edges are the number that band's callout prints.
+     */
+    @Test
+    fun everySectionBarRowIsSymmetricAndCarriesItsCalloutCount() {
+        val input = defaultInput()
+        val res = CalculationFactory.getFlatSlabDesign(DesignCode.ECP).design(input)
+        val dxf = DxfExporter().renderToString(
+            FlatSlabDxfSheet.typicalPanelSheet(input, res, "ECP 203-2025", "fcu = 30.0 MPa (cube)")
+        )
+        val (polys, texts, dots) = readSheetEntities(dxf)
+        val barLayers = setOf(OfficeLayers.nameOf("0_REBAR_BOTTOM"), OfficeLayers.nameOf("0_REBAR_TOP"))
+        // A-A runs along X, so it crosses the Y strips and is drawn over lx; B-B the other way about.
+        val sections = listOf(
+            Triple("SECTION A-A (Y-DIRECTION BARS)", input.lx, printedStripWidth(dxf, "COLUMN STRIP Y")),
+            Triple("SECTION B-B (X-DIRECTION BARS)", input.ly, printedStripWidth(dxf, "COLUMN STRIP X"))
+        )
+        for ((tag, span, stripWidth) in sections) {
+            val secX0 = texts.firstOrNull { it.text == tag }?.x
+                ?: error("$tag: the sheet has no such section title")
+            val body = polys.firstOrNull {
+                it.points.size == 4 && it.layer == OfficeLayers.nameOf("SLABS") &&
+                    kotlin.math.abs(it.maxY - it.minY - input.slabThickness) <= 1.0 &&
+                    kotlin.math.abs(it.maxX - it.minX - span) <= 1.0 && it.minX >= secX0 - 1.0
+            } ?: error("$tag: no section body of $span x ${input.slabThickness}")
+            val faceL = body.minX
+            val faceR = body.maxX
+            val y0 = body.minY
+            val stub = polys.firstOrNull {
+                it.points.size == 4 && it.layer == OfficeLayers.nameOf("COLUMNS") &&
+                    kotlin.math.abs(it.maxX - it.minX - input.columnWidth) <= 1.0 &&
+                    it.minX >= faceL - 1.0 && it.maxY <= y0 + 1.0 && it.minY >= y0 - 1200.0
+            } ?: error("$tag: no column stub under the section")
+            val colX = (stub.minX + stub.maxX) / 2.0
+            val stripL = colX - stripWidth / 2.0
+            val stripR = colX + stripWidth / 2.0
+            val rows = barRows(
+                dots.filter {
+                    it.layer in barLayers && it.x >= faceL - 1.0 && it.x <= faceR + 1.0 &&
+                        it.y >= y0 - 5.0 && it.y <= y0 + input.slabThickness + 5.0
+                }
+            )
+            assertEquals("$tag: the section draws ${rows.size} bar rows, not two", 2, rows.size)
+            for (row in rows) {
+                val xs = row.map { it.x }.distinct().sorted()
+                val rowY = row.map { it.y }.average()
+                val rowTag = if (rowY > y0 + input.slabThickness / 2.0) "TOP" else "BOT"
+                val callouts = texts.filter {
+                    it.text.startsWith("$rowTag: ") && kotlin.math.abs(it.y - rowY) <= 1500.0
+                }
+                val colText = callouts.firstOrNull { it.text.contains("(COLUMN STRIP") }
+                    ?: error("$tag $rowTag: no column-strip callout beside the row")
+                val midText = callouts.firstOrNull { it.text.contains("(MIDDLE STRIP") }
+                    ?: error("$tag $rowTag: no middle-strip callout beside the row")
+                val colCount = Regex("""^\w+: (\d+) T\d+-\d+""").find(colText.text)!!.groupValues[1].toInt()
+                val colPitch = Regex("""T\d+-(\d+)""").find(colText.text)!!.groupValues[1].toDouble()
+                val midPitch = Regex("""T\d+-(\d+)""").find(midText.text)!!.groupValues[1].toDouble()
+                val shares = Regex("""BOTH BANDS, (\d+) \+ (\d+)""").find(midText.text)
+                    ?: error("$tag $rowTag: the middle-strip callout does not state its two shares: ${midText.text}")
+                val shareL = shares.groupValues[1].toInt()
+                val shareR = shares.groupValues[2].toInt()
+
+                val left = xs.filter { it < stripL }
+                val middle = xs.filter { it > stripL && it < stripR }
+                val right = xs.filter { it > stripR }
+                assertEquals("$tag $rowTag: the left band draws ${left.size}, not the $shareL its callout prints",
+                    shareL, left.size)
+                assertEquals("$tag $rowTag: the column strip draws ${middle.size}, not the $colCount its callout prints",
+                    colCount, middle.size)
+                assertEquals("$tag $rowTag: the right band draws ${right.size}, not the $shareR its callout prints",
+                    shareR, right.size)
+
+                assertEquals("$tag $rowTag: the first bar is not at the cover from the left face",
+                    input.clearCover, xs.first() - faceL, 0.5)
+                assertEquals("$tag $rowTag: the last bar is not at the cover from the right face",
+                    input.clearCover, faceR - xs.last(), 0.5)
+                val gapLeft = middle.first() - left.last()
+                val gapRight = right.first() - middle.last()
+                assertEquals(
+                    "$tag $rowTag: the gap into the column strip is ${"%.1f".format(Locale.US, gapLeft)} mm on the left " +
+                        "and ${"%.1f".format(Locale.US, gapRight)} on the right",
+                    gapLeft, gapRight, 0.5
+                )
+                for ((band, pitch) in listOf(left to midPitch, middle to colPitch, right to midPitch)) {
+                    for (i in 1 until band.size) {
+                        assertEquals(
+                            "$tag $rowTag: two bars are ${"%.1f".format(Locale.US, band[i] - band[i - 1])} mm apart " +
+                                "in a row its callout prints at ${"%.0f".format(Locale.US, pitch)}",
+                            pitch, band[i] - band[i - 1], 0.5
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private data class SheetText(val text: String, val x: Double, val y: Double)
+
+    private data class SheetDot(val x: Double, val y: Double, val layer: String)
+
+    private data class SheetPoly(val layer: String, val points: List<Pair<Double, Double>>) {
+        val minX: Double get() = points.minOf { it.first }
+        val maxX: Double get() = points.maxOf { it.first }
+        val minY: Double get() = points.minOf { it.second }
+        val maxY: Double get() = points.maxOf { it.second }
+    }
+
+    /** The strip width the plan prints, e.g. "COLUMN STRIP Y = 3000". */
+    private fun printedStripWidth(dxf: String, label: String): Double =
+        Regex(Regex.escape(label) + """ = (\d+)""").find(dxf)?.groupValues?.get(1)?.toDouble()
+            ?: error("the sheet does not print $label")
+
+    /** LWPOLYLINE vertices, TEXT insertions and CIRCLE centres, in one pass over the code/value pairs. */
+    private fun readSheetEntities(dxf: String): Triple<List<SheetPoly>, List<SheetText>, List<SheetDot>> {
+        val lines = dxf.split("\n")
+        val polys = mutableListOf<SheetPoly>()
+        val texts = mutableListOf<SheetText>()
+        val dots = mutableListOf<SheetDot>()
+        var type = ""
+        var layer = ""
+        var x = 0.0
+        var y = 0.0
+        var text = ""
+        val points = mutableListOf<Pair<Double, Double>>()
+        fun flush() {
+            when (type) {
+                "LWPOLYLINE" -> if (points.isNotEmpty()) polys.add(SheetPoly(layer, points.toList()))
+                "CIRCLE" -> dots.add(SheetDot(x, y, layer))
+                "TEXT" -> texts.add(SheetText(text, x, y))
+            }
+            points.clear()
+            layer = ""
+            x = 0.0
+            y = 0.0
+            text = ""
+        }
+        var i = 0
+        while (i + 1 < lines.size) {
+            val code = lines[i].trim()
+            val value = lines[i + 1].trim()
+            if (code == "0") {
+                flush()
+                type = value
+            } else {
+                when {
+                    code == "8" -> layer = value
+                    code == "10" -> x = value.toDoubleOrNull() ?: x
+                    code == "20" -> {
+                        y = value.toDoubleOrNull() ?: y
+                        if (type == "LWPOLYLINE") points.add(x to y)
+                    }
+                    code == "1" && type == "TEXT" -> text = value
+                }
+            }
+            i += 2
+        }
+        flush()
+        return Triple(polys, texts, dots)
+    }
+
+    /** Rows of bars: dots whose y agree within a bar radius, because each diameter sits at its own cover + d/2. */
+    private fun barRows(dots: List<SheetDot>): List<List<SheetDot>> {
+        val rows = mutableListOf<MutableList<SheetDot>>()
+        for (dot in dots.sortedBy { it.y }) {
+            val last = rows.lastOrNull()
+            if (last == null || dot.y - last.last().y > 5.0) rows.add(mutableListOf(dot)) else last.add(dot)
+        }
+        return rows
     }
 }
