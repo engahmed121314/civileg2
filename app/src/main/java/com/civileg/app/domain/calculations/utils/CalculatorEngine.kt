@@ -1583,7 +1583,11 @@ class CalculatorEngine @Inject constructor(
         val manualBars: Int? = if (!autoOptimize) manualNumBars else null
         require(autoOptimize || manualBars != null) { "Custom reinforcement needs a bar count." }
         val domainCode = code
-        val engine = CalculationFactory.getColumnDesign(domainCode)
+        // 40 mm is the value this engine used before the cover was a parameter, passed explicitly now so that the next
+        // change - resolving the cover from the exposure class and durability row, designing, then re-resolving with the
+        // bar the design chose and re-running once if it moved - has a single line to replace. Passing the conservative
+        // large-bar cover here without that second pass would change designs with nothing to confirm them.
+        val engine = CalculationFactory.getColumnDesign(domainCode, coverMm = 40.0)
 
         val grossArea = if (isCircular) PI * width * width / 4.0 else width * depth
 

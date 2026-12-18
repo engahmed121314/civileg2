@@ -42,7 +42,7 @@ class ColumnEcpSteelRequirementTest {
     /** Uniaxial capacity at the design e of the hand case, built at the Eq 3-16 factors that e produces. */
     private fun capacity(areaMm2: Double, puKn: Double): Double {
         val f = factors(puKn)
-        return ECPColumn().uniaxialMomentCapacity(25.0, 420.0, 300.0, 300.0, areaMm2, puKn, f.gammaC, f.gammaS)
+        return ECPColumn(40.0).uniaxialMomentCapacity(25.0, 420.0, 300.0, 300.0, areaMm2, puKn, f.gammaC, f.gammaS)
     }
 
     @Test fun `required steel is the first 0_05 percent step that carries the demand at the Eq 3-16 factors`() {

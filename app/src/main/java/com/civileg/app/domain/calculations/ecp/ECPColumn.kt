@@ -13,7 +13,16 @@ import com.civileg.app.domain.entities.ReinforcementResult
 import com.civileg.app.domain.entities.SlendernessCheckResult
 import kotlin.math.*
 
-class ECPColumn : ColumnDesign {
+class ECPColumn(
+    /**
+     * The cover this engine places the bars at, mm. Required: the class used to answer 40.0 for every column from its own
+     * constant, while the page resolved the table value from the exposure class and the durability row - so a column
+     * designed at 45 mm was positioned at 40, and its fit rule admitted a bar that does not fit.
+     *
+     * Nothing here resolves the cover and nothing here defaults it. The caller that knows the exposure passes it.
+     */
+    private val coverMm: Double
+) : ColumnDesign {
     
     companion object {
         private const val ALPHA = 0.8          // عامل اختزال الخرسانة
@@ -468,7 +477,7 @@ class ECPColumn : ColumnDesign {
     override fun getMaxReinforcementRatio(): Double = EcpColumnRules.maxSteelRatio(EcpColumnRules.Position.MIDDLE) // 4% middle; edge 5%, corner 6%, 8% at laps
     override fun getMinSpacing(): Double = 100.0
     override fun getMaxSpacing(): Double = 300.0
-    override fun getMinCover(): Double = 40.0
+    override fun getMinCover(): Double = coverMm
 
 
     /**

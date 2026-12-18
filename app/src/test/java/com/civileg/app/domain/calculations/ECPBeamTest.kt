@@ -55,7 +55,7 @@ class ECPBeamTest {
         val factory = CalculationFactory
         val code = DesignCode.ECP
 
-        assertNotNull(factory.getColumnDesign(code))
+        assertNotNull(factory.getColumnDesign(code, 40.0))
         assertNotNull(factory.getBeamDesign(code))
         assertNotNull(factory.getSlabDesign(code))
         assertNotNull(factory.getFootingDesign(code))
