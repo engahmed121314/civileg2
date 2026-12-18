@@ -4281,7 +4281,7 @@
     <string name="guide_intro">Six steps in order. Each one names the page to open and what to enter there, and what the page gives back.</string>
     <string name="guide_step1_title">1. Start a project or the example</string>
     <string name="guide_step1_page">Page: Projects, then the 2D plan</string>
-    <string name="guide_step1_body">Create the project, open its 2D plan, and enter the grid and the storeys. The ready example does the same in one press: 3 storeys, bays 4.5 x 5.0, columns 30 x 60.</string>
+    <string name="guide_step1_body">Create the project, open its 2D plan, and enter the grid and the storeys. Nothing is filled in for you: the grid, the storeys and the column type are yours to enter.</string>
     <string name="guide_step2_title">2. Grid, columns and levels</string>
     <string name="guide_step2_page">Page: 2D plan</string>
     <string name="guide_step2_body">X spans 4500,4500,4500 and Y spans 5000,5000 give 12 columns on 4 x 3 axes. Add 3 storeys, 3000 mm each with a 600 mm structural depth, then read the column loads table: each column shows its tributary area, its dead, its live and the factored load.</string>
