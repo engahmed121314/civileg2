@@ -518,8 +518,9 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
     /** Dropdown: tap the field by its label, then the option whose text contains `option`. */
     fun pick(label: String, option: String) {
         val f = L(label); scrollTo(f); rule.onAllNodes(f)[0].performClick(); rule.waitForIdle()
-        rule.waitUntil(10000) { rule.onAllNodes(hasText(option, substring = true) and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
-        rule.onAllNodes(hasText(option, substring = true) and hasClickAction()).onLast().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        // L, not hasText: the option is named in English by the case and drawn in the app's language by the page.
+        rule.waitUntil(10000) { rule.onAllNodes(L(option, substring = true) and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
+        rule.onAllNodes(L(option, substring = true) and hasClickAction()).onLast().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         rule.waitForIdle()
     }
 
