@@ -3054,6 +3054,7 @@
     <string name="stp_safe" formatted="false">آمن</string>
     <string name="stp_mm2_at" formatted="false">مم²/م عند </string>
     <string name="stp_stem_moment" formatted="false">عزم الجذع</string>
+    <string name="steps_basis_tag" formatted="false">الإصدار غير متحقَّق</string>
     <string name="steps_basis_notice" formatted="false">أساس خطوات الحساب: مراجع البنود أدناه منقولة عن الكود التصميمي الذي استخدمه هذا الحساب. الإصدار الذي يطبّقه المحرك لم يُتحقَّق منه بعد مقابل نسخة الكود المطبوعة، ولذلك يشير المرجع إلى الكود والبند، لا إلى إصدار متحقَّق منه.</string>
     <string name="stp_stem_steel" formatted="false">حديد الجذع</string>
     <string name="stp_overturning" formatted="false">الثبات ضد الانقلاب</string>

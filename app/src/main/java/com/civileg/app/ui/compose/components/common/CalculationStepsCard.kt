@@ -25,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.components.AppTextRole
+import com.civileg.app.ui.compose.components.AppCollapsedNotes
 import com.civileg.app.ui.components.AppTextBlock
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -78,6 +79,14 @@ fun CalculationStepsCard(
                     color = MaterialTheme.colorScheme.primary
                 )
             }
+            // The edition qualifier is a tag on the card and one sentence behind the shared collapsed control: a design
+            // screen carries numbers, and the explanation lives behind the control the rest of the app already uses
+            // rather than in a paragraph on the page or in a second affordance of this card's own.
+            AppCollapsedNotes(
+                title = stringResource(R.string.steps_basis_tag),
+                summary = "",
+                notes = listOf(stringResource(R.string.steps_basis_notice))
+            )
             Spacer(modifier = Modifier.height(8.dp))
             // The edition qualifier is one fact about the whole trace, so it is printed once here, above the first
             // row, instead of as a suffix on every reference. Repeated on every row it is text a reader stops reading,

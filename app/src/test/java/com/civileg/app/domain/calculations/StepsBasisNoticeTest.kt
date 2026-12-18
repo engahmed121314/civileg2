@@ -83,13 +83,23 @@ class StepsBasisNoticeTest {
     }
 
     @Test
-    fun theScreenCardPrintsItInBothLanguages() {
+    fun theScreenCardShowsATagAndKeepsTheSentenceBehindTheSharedControl() {
+        // A design screen carries numbers. The card shows a tag and puts the full sentence behind AppCollapsedNotes,
+        // the app's one collapsed-notes control, so the explanation survives intact without a paragraph on the page
+        // and without a second affordance of this card's own.
         val card = source("src/main/java/com/civileg/app/ui/compose/components/common/CalculationStepsCard.kt")
-        assertTrue("the card prints the notice", card.contains("R.string.steps_basis_notice"))
+        assertTrue("the card uses the shared control", card.contains("AppCollapsedNotes("))
+        assertTrue("the tag is the title line", card.contains("R.string.steps_basis_tag"))
+        assertTrue("and the full sentence is what it opens", card.contains("R.string.steps_basis_notice"))
+        assertFalse("no second affordance of its own", card.contains("Icons.Default.Info"))
         for (file in listOf("src/main/res/values/strings.xml", "src/main/res/values-ar/strings.xml")) {
             val xml = source(file)
-            assertTrue("$file defines the notice", xml.contains("name=\"steps_basis_notice\""))
-            assertFalse("$file prints no edition year in it", Regex("name=\"steps_basis_notice\"[^<]*20\\d\\d").containsMatchIn(xml))
+            assertTrue("$file defines the tag", xml.contains("name=\"steps_basis_tag\""))
+            assertTrue("$file defines the full sentence", xml.contains("name=\"steps_basis_notice\""))
+            assertFalse("$file prints no edition year in either", Regex("name=\"steps_basis_(tag|notice)\"[^<]*20\\d\\d").containsMatchIn(xml))
         }
+        val tag = Regex("<string name=\"steps_basis_tag\"[^>]*>([^<]+)</string>").find(source("src/main/res/values/strings.xml"))!!.groupValues[1]
+        assertTrue("the tag is short enough for a title line: '$tag'", tag.length <= 24)
     }
+}
 }
