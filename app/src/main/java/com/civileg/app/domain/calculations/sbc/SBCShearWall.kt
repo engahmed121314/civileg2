@@ -2,7 +2,9 @@ package com.civileg.app.domain.calculations.sbc
 
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.*
+import com.civileg.app.domain.entities.CalculationStep
 import com.civileg.app.domain.entities.CodeReference
+import com.civileg.app.domain.entities.StepStatus
 import com.civileg.app.domain.calculations.base.ShearWallDesign
 import com.civileg.app.domain.entities.CheckDirection
 import kotlin.math.*
@@ -288,6 +290,130 @@ class SBCShearWall : ShearWallDesign {
         val overallSafe = safetyChecks.none { !it.isSafe } && unassessed.isEmpty()
         val maxUtil = Double.NaN
 
+        // ── Calculation steps ──────────────────────────────────────
+        // The page, the report and the reader get one list, built from the same locals the result below is built
+        // from, so a step cannot drift from the result field it explains. What this engine declines is a NOT_RUN step
+        // carrying its own sentence from unassessed, because the report prints those sentences and a screen without
+        // them would show less than the paper.
+        val steps = mutableListOf<CalculationStep>()
+        fun step(
+            title: String,
+            formula: String,
+            values: String,
+            result: String,
+            code: String = "",
+            status: StepStatus = StepStatus.CALCULATION,
+            pass: Boolean = true
+        ) {
+            steps.add(
+                CalculationStep(
+                    stepNumber = steps.size + 1,
+                    title = "Step ${steps.size + 1}: $title",
+                    formula = formula,
+                    formulaWithValues = values,
+                    result = result,
+                    codeReference = code,
+                    isPass = pass,
+                    status = status
+                )
+            )
+        }
+
+        step(
+            title = "Section",
+            formula = "Lw x bw; Hw = n x h; Acv = Lw x bw",
+            values = String.format(
+                "Lw = %.0f mm, bw = %.0f mm, n = %d, h = %.0f mm, f'c = %.1f MPa",
+                Lw, bw, input.numberOfStories, input.wallHeight, input.fcu),
+            result = String.format("Hw = %.0f mm, Acv = %.0f mm2", input.wallHeight * input.numberOfStories, Lw * bw),
+            code = "SBC 304 11.5 / 18.10"
+        )
+
+        // The flexure pair, when the shared flexure could run. When it could not, `flexRes` is null and the reason is
+        // already in unassessed: no step is invented for a check that did not run.
+        flexRes?.let { f ->
+            step(
+                title = "Flexural capacity",
+                formula = "phi Mn from strain compatibility, phi from Table 21.2.2 at the strain the section reaches",
+                values = String.format(
+                    "Mu = %.1f kN.m, Pu = %.0f kN, phi = %.3f",
+                    input.bendingMoment, input.axialLoad, f.phi),
+                result = String.format(
+                    "phi Mn = %.1f kN.m, c = %.1f mm, a = %.1f mm, Mu/phiMn = %.2f",
+                    f.phiMn, f.c, f.a, if (f.phiMn > 0) input.bendingMoment / f.phiMn else 2.0),
+                code = "SBC 304 22.4",
+                status = if (f.mnOk) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL,
+                pass = f.mnOk
+            )
+            step(
+                title = "Axial capacity",
+                formula = "phi Pn,max = 0.65 x 0.80 Po",
+                values = String.format("Pu = %.0f kN", input.axialLoad),
+                result = String.format("phi Pn,max = %.0f kN", f.phiPnMax),
+                code = "SBC 304 22.4.2.1",
+                status = if (f.axialOk) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL,
+                pass = f.axialOk
+            )
+        }
+
+        step(
+            title = "Vertical reinforcement",
+            formula = "As provided >= As required, spacing within the 11.7.2.1 branch this wall is on",
+            values = String.format("required As = %.0f mm2", vertRebar.requiredArea),
+            result = String.format(
+                "%d phi %d @ %d mm, As = %.0f mm2",
+                vertRebar.bars, vertRebar.diameter, vertRebar.spacing, vertRebar.providedArea),
+            code = "SBC 304 11.7.2"
+        )
+
+        step(
+            title = "Horizontal reinforcement",
+            formula = "Ast/(bw s) >= the minimum that applies, spacing within the 11.7.3.1 branch this wall is on",
+            values = String.format("required As = %.0f mm2", horzRebar.requiredArea),
+            result = String.format(
+                "%d phi %d @ %d mm, As = %.0f mm2",
+                horzRebar.bars, horzRebar.diameter, horzRebar.spacing, horzRebar.providedArea),
+            code = "SBC 304 11.7.3"
+        )
+
+        sbcShear.check?.let { row ->
+            step(
+                title = "Wall shear",
+                formula = "in-plane shear demand against the capacity the row names",
+                values = String.format("Vu = %.1f kN", input.shearForce),
+                result = String.format("%s = %.3f against %.3f %s", row.name, row.value, row.limit, row.unit),
+                code = "SBC 304 11.5.4 / 18.10.4",
+                status = if (row.isSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL,
+                pass = row.isSafe
+            )
+        }
+
+        // The minimum web reinforcement rows this engine reports, one step each: the ratio the layout provides against
+        // the ratio the clause requires. Read off the rows themselves so the step and the row cannot say different
+        // things, and skipped when the wall type adds none.
+        safetyChecks.filter { it.name.startsWith("Web reinforcement") }.forEach { row ->
+            step(
+                title = row.name.substringBefore(" (").removePrefix("Web reinforcement "),
+                formula = "provided against required",
+                values = "",
+                result = String.format("%.3f against %.3f %s", row.value, row.limit, row.unit),
+                code = "SBC 304 18.10.2.1",
+                status = if (row.isSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL,
+                pass = row.isSafe
+            )
+        }
+
+        unassessed.forEach { reason ->
+            step(
+                title = "Not computed",
+                formula = "",
+                values = "",
+                result = reason,
+                status = StepStatus.NOT_RUN,
+                pass = false
+            )
+        }
+
         return ShearWallResult(
             isSafe = overallSafe, utilizationRatio = maxUtil,
             flexuralOk = flexOk, momentCapacity = phiMn, axialCapacity = phiPn,
@@ -306,7 +432,8 @@ class SBCShearWall : ShearWallDesign {
             warnings = warnings, codeNotes = codeNotes, safetyChecks = safetyChecks,
             unassessed = unassessed,
             // The basis of every number above: which edition was read, and how the entered strength was read.
-            basisNotes = listOf("Basis: SBC 304, read from the print. The entered strength is used as f'c (cylinder), lambda = 1 for normal-weight concrete, and the fyt used for the shear steel is capped at 420 MPa (22.5.3.3 and Table 20.2.2.4a).")
+            basisNotes = listOf("Basis: SBC 304, read from the print. The entered strength is used as f'c (cylinder), lambda = 1 for normal-weight concrete, and the fyt used for the shear steel is capped at 420 MPa (22.5.3.3 and Table 20.2.2.4a)."),
+            calculationSteps = steps,
         )
     }
 
