@@ -248,16 +248,14 @@ class StairViewModel @Inject constructor(
             stepBarDiaMm = stepBarDiaMm ?: 0.0,
             stepBarSpacingMm = stepBarSpacingMm ?: 0.0,
             stepCageDiaMm = cageDiaMm ?: 0.0,
-            topExtensionMm = barOf(currentResult.flightTopRebar).first.let { d ->
-                if (d > 0.0) com.civileg.app.domain.calculations.utils.StairTopBar.extensionMm(
-                    kotlin.math.hypot(geometry.runMm, geometry.riseMm), d, currentResult.fcu, currentResult.fy) else 0.0
-            },
+            // The engine's one record of the anchorage: the sheet draws the top bar's extension from it and prints it.
+            anchorage = currentResult.anchorage,
             reviewNotes = listOfNotNull(
                 "REVIEW ONLY - NOT A FABRICATION DETAIL",
                 supportBasisLine(currentResult),
                 currentResult.documentaryBasisLabel,
                 "Detailing layout after the design reference (practice, not a code requirement)",
-                "Top bars: size from ECP 203 Eq. 6-2, extension = larger of L/4 and the ECP 4-2-5-1 development length",
+                "Top bars: size from ECP 203 Eq. 6-2; the extension into the span and the anchorage lengths are the ones printed above",
                 "Landing bars: one-way strip per ECP 4-2-1-2 and 6-2-1-2-3. Step bars and stirrup cage: diameter and spacing are user inputs", "Hooks, bends, cut lengths: SBC 304 Table 25.3.1 (ECP 203 pages pending); weights PRELIMINARY, steel cost NOT ISSUED",
                 "Overall height dimension = total rise + waist thickness",
                 beamSupport?.let { "Supporting beam: stirrup size and spacing are user inputs, not designed; stirrup hook per SBC 304 Table 25.3.2; shape after the design reference" },
@@ -385,9 +383,20 @@ class StairViewModel @Inject constructor(
                     )
                     // One schedule, one number: the rows the report prints are summed once here, and both
                     // the results row and the BOQ row read that sum.
-                    val stairBbs = BbsGenerator.generateStairBbs("ST1", currentResult, currentResult.stairWidthMm,
-                        stepBarDiaMm = stepBarDiaMm ?: 0.0, stepBarSpacingMm = stepBarSpacingMm ?: 0.0, cageDiaMm = cageDiaMm ?: 0.0,
-                        cageSpacingMm = cageSpacingMm ?: 0.0, cageHeightMm = cageHeightMm ?: 0.0, cageLengthMm = cageLengthMm ?: 0.0)
+                    // A result that cannot carry a schedule - a stored row saved before the engine carried its
+                    // anchorage, so the schedule has no length to cut to - is reported as a missing line, never
+                    // thrown: a crash on export is worse than a schedule the report says is not issued. The screen
+                    // and the engine wrap the same call for the same reason.
+                    val stairSchedule = runCatching {
+                        BbsGenerator.generateStairBbs("ST1", currentResult, currentResult.stairWidthMm,
+                            stepBarDiaMm = stepBarDiaMm ?: 0.0, stepBarSpacingMm = stepBarSpacingMm ?: 0.0, cageDiaMm = cageDiaMm ?: 0.0,
+                            cageSpacingMm = cageSpacingMm ?: 0.0, cageHeightMm = cageHeightMm ?: 0.0, cageLengthMm = cageLengthMm ?: 0.0)
+                    }
+                    val stairBbs = stairSchedule.getOrNull().orEmpty()
+                    val stairScheduleRefusal = stairSchedule.exceptionOrNull()?.let { refused ->
+                        "NOT ISSUED: the bar schedule could not be built from this result (" +
+                            (refused.message ?: refused::class.java.simpleName) + "); no steel quantity is billed"
+                    }
                     val stairScheduledKg = stairBbs.sumOf { it.totalWeightKg }
                     val resultsMap = mapOf(
                         "Analysis status" to when (currentResult.analysisStatus) {
@@ -411,6 +420,11 @@ class StairViewModel @Inject constructor(
                             (currentResult.safetyChecks.firstOrNull { it.name.contains("Support top steel") }?.let {
                                 " (provided ${String.format("%.0f", it.value)} / required ${String.format("%.0f", it.limit)} mm²/m)"
                             } ?: "")),
+                        // The engine's one anchorage record, with the clause it came from: the same numbers the sheet
+                        // prints and the schedule prices, so the report cannot state a third length.
+                        "Anchorage length" to currentResult.anchorage.reportLine.ifBlank {
+                            com.civileg.app.domain.calculations.stair.StairAnchorage.NOT_RECORDED_NOTE
+                        },
                         "Landing steel" to currentResult.landingRebar.ifBlank {
                             "Not designed: no landing slab on this flight, or its length, width and thickness were not all entered"
                         },
@@ -418,7 +432,8 @@ class StairViewModel @Inject constructor(
                         "Main Reinforcement" to currentResult.reinforcement.barString,
                         "Distribution" to currentResult.distributionReinforcement.barString,
                         "Concrete Volume" to "${String.format("%.3f", currentResult.concreteVolume)} m³",
-                        "Steel Weight (${com.civileg.app.domain.calculations.base.StairSteelBasis.NOTE})" to "${String.format("%.1f", stairScheduledKg)} kg",
+                        "Steel Weight (${com.civileg.app.domain.calculations.base.StairSteelBasis.NOTE})" to
+                            (stairScheduleRefusal ?: "${String.format("%.1f", stairScheduledKg)} kg"),
                         "Quantity qualification" to "Excludes lap splices, stock-length splices, and anchorage beyond the lengths the scheduled shapes carry",
                         "Flexure check ratio (${currentResult.flexureRatioBasis.ifEmpty { "n/a" }}; one check, not an overall utilization)" to (currentResult.flexureRatio?.let { "${String.format("%.0f", it * 100)}%" } ?: "Unavailable (no assessed flexure row)")
                     )
@@ -450,10 +465,12 @@ class StairViewModel @Inject constructor(
                         // canned stair derivation to fall back to: a run that wrote none prints none.
                         defaultCalculationSteps = false,
                         bbsEntries = stairBbs,
-                        boqRows = BoqEstimator.stairRows(
+                        // No rows, no BOQ line: a schedule that was not issued bills nothing, and a zero row would
+                        // read as a stair with no steel.
+                        boqRows = if (stairScheduleRefusal == null) BoqEstimator.stairRows(
                             currentResult, currentResult.stairWidthMm / 1000.0, "ST1",
-                            scheduleSteelKg = stairBbs.sumOf { it.totalWeightKg }
-                        ),
+                            scheduleSteelKg = stairScheduledKg
+                        ) else emptyList(),
                         drawingBitmap = drawingBitmap,
                         outputPath = file.absolutePath
                     ).pdfFile

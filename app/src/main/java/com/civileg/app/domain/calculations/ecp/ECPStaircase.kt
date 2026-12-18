@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.*
+import com.civileg.app.domain.calculations.stair.StairAnchorageRule
 import com.civileg.app.domain.entities.*
 import kotlin.math.*
 import com.civileg.app.domain.entities.CheckDirection
@@ -331,6 +332,7 @@ class ECPStaircase : StaircaseDesign {
         // The count the selection produced, carried to the result so a sheet prints the design's number and not one
         // divided out of the spacing at print time.
         var mainBarCount: Int? = null
+        var mainBarDiameterMm = 0.0
         var distributionBarCount: Int? = null
         var refined = false
         while (true) {
@@ -350,6 +352,7 @@ class ECPStaircase : StaircaseDesign {
                 val pick = pickBars(astRequired)
                 mainRebar = pick.label
                 mainBarCount = pick.count
+                mainBarDiameterMm = pick.diameterMm
             }
             mainRebarArea = parseBarArea(mainRebar)
             val selectedRadius = barDiameterOf(mainRebar) / 2.0
@@ -371,6 +374,7 @@ class ECPStaircase : StaircaseDesign {
             val ms = input.manualMainSpacing!!
             mainRebar = "${Math.round(1000.0 / ms).toInt()} Ø$md @ ${ms.toInt()} mm"
             mainBarCount = Math.round(1000.0 / ms).toInt()
+            mainBarDiameterMm = md.toDouble()
             mainRebarArea = PI * md * md / 4.0 * 1000.0 / ms
             codeNotes.add("Manual bottom steel entered by the user: $mainRebar (${"%.0f".format(mainRebarArea)} mm²/m); the checks below run on the entered bars. Effective depth is kept from the auto pass.")
         }
@@ -431,7 +435,8 @@ class ECPStaircase : StaircaseDesign {
         //      steel is required even with the simply supported positive-moment model.
         //  (b) §6-2-1-2-3 item 9: slabs thicker than 160 mm need a top mesh
         //      in each direction ≥ 20% of the main steel and not less than 5Ø8/m.
-        // Extension/anchorage lengths are not computed — no clause for them was located.
+        // Extension and anchorage lengths are computed below, from ECP 203-2025 4-2-5-1 (StairAnchorageRule), and carried
+        // on the result: the sheet, the report and the bar schedule all read that one object.
         val muNeg = horizontalLoad * span * span / 16.0 * 1e6
         val kNeg = muNeg / (input.fcu * b * d * d)
         val leverArmNeg = if (0.25 - kNeg / K_DIVISOR > 0) {
@@ -448,8 +453,21 @@ class ECPStaircase : StaircaseDesign {
         val topRequired = max(topFlexureArea, topMeshFloor)
         val manualTop = input.manualTopDia != null && input.manualTopSpacing != null &&
             input.manualTopDia > 0 && input.manualTopSpacing > 0.0
-        val topRebar = if (manualTop) "${Math.round(1000.0 / input.manualTopSpacing!!).toInt()} Ø${input.manualTopDia} @ ${input.manualTopSpacing!!.toInt()} mm" else selectBars(topRequired)
+        val topPick = pickBars(topRequired)
+        val topRebar = if (manualTop) "${Math.round(1000.0 / input.manualTopSpacing!!).toInt()} Ø${input.manualTopDia} @ ${input.manualTopSpacing!!.toInt()} mm" else topPick.label
+        val topBarDiameterMm = if (manualTop) input.manualTopDia!!.toDouble() else topPick.diameterMm
         val topRebarArea = if (manualTop) PI * input.manualTopDia!! * input.manualTopDia / 4.0 * 1000.0 / input.manualTopSpacing!! else parseBarArea(topRebar)
+        // Anchorage of the bars this design selected, computed once here (ECP 203-2025 4-2-5-1, Eq. [4-66]/[4-67]) and
+        // carried on the result. The sheet, the report and the bar schedule read this object and none of them computes
+        // a length of its own, so the drawing and the schedule cannot price different bars.
+        val anchorage = StairAnchorageRule.ecp(
+            mainDiaMm = mainBarDiameterMm,
+            topDiaMm = topBarDiameterMm,
+            fcu = input.fcu,
+            fy = input.fy,
+            inclineMm = inclinedLength * 1000.0,
+            mainBarEta130 = input.stairType == StairType.CANTILEVER || input.stairType == StairType.SPIRAL
+        )
         if (manualMain) {
             safetyChecks.add(StairSafetyCheck(
                 name = "Entered bottom steel vs required flexure steel",
@@ -465,9 +483,11 @@ class ECPStaircase : StaircaseDesign {
             isSafe = topRebarArea >= topRequired,
             description = "Negative support moment −w·L²/16 (Eq. 6-2, partial fixity at monolithic supports)" +
                 (if (topMeshFloor > 0.0) "; waist > 160 mm → mandatory top mesh ≥ max(20% of main, 5Ø8/m) (§6-2-1-2-3 item 9)" else "") +
-                ". Required ${"%.0f".format(topRequired)} mm²/m, provided ${"%.0f".format(topRebarArea)} mm²/m; anchorage/extension not computed (no clause located)", direction = CheckDirection.MINIMUM
+                ". Required ${"%.0f".format(topRequired)} mm²/m, provided ${"%.0f".format(topRebarArea)} mm²/m; " +
+                "anchorage ${"%.0f".format(anchorage.topDevelopmentMm)} mm and extension into the span " +
+                "${"%.0f".format(anchorage.topExtensionMm)} mm per ECP 203 4-2-5-1", direction = CheckDirection.MINIMUM
         ))
-        codeNotes.add("Top steel at supports: $topRebar (${"%.0f".format(topRebarArea)} mm²/m) per Eq. 6-2" + (if (topMeshFloor > 0.0) " and the t>160 mm top-mesh rule" else "") + "; extension into the span not computed (no clause located)")
+        codeNotes.add("Top steel at supports: $topRebar (${"%.0f".format(topRebarArea)} mm²/m) per Eq. 6-2" + (if (topMeshFloor > 0.0) " and the t>160 mm top-mesh rule" else "") + "; " + anchorage.sheetLine)
 
         // ========== 6. تصميم القص ==========
         val Vu = adjustedShear * 1000.0
@@ -660,7 +680,8 @@ class ECPStaircase : StaircaseDesign {
             adoptedRunMm = adoptedRunMm,
             flightBottomRebar = mainRebar,
             flightTopRebar = topRebar,
-            landingRebar = landingRebar
+            landingRebar = landingRebar,
+            anchorage = anchorage
         )
     }
 
@@ -757,8 +778,8 @@ class ECPStaircase : StaircaseDesign {
      * النتيجة بصيغة: "7 Ø12 @ 142 mm" — العدد والقطر والمسافة.
      * المسافة تُقصّ إلى العدد الصحيح ولا تُقرَّب لأعلى: التقريب لأعلى يوسّع المسافة ويضع حديداً أقل من المحسوب.
      */
-    /** A bar selection: the label a sheet prints, and the count the selection produced, so no caller derives one. */
-    private data class BarPick(val label: String, val count: Int)
+    /** A bar selection: the label a sheet prints, the count the selection produced, and the diameter it chose. */
+    private data class BarPick(val label: String, val count: Int, val diameterMm: Double = 0.0)
 
     private fun pickBars(requiredArea: Double): BarPick {
         val availableBars = listOf(10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0)
@@ -777,7 +798,7 @@ class ECPStaircase : StaircaseDesign {
         // already computed, and the parsers below still read the diameter and the spacing out of the same string.
         // The spacing is truncated, never rounded up: a printed pitch larger than 1000/numBars puts less steel on the
         // sheet than the calculation provided, and truncation is the safe direction.
-        return BarPick("$numBars Ø${barDia.toInt()} @ ${spacing.toInt()} mm", numBars)
+        return BarPick("$numBars Ø${barDia.toInt()} @ ${spacing.toInt()} mm", numBars, barDia)
     }
 
     private fun selectBars(requiredArea: Double): String = pickBars(requiredArea).label

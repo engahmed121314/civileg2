@@ -807,6 +807,8 @@ fun StairScreen(
                                 quantityReview = res.quantityReview,
                                 documentaryBasisLabel = res.documentaryBasisLabel,
                                 designCode = res.code,
+                                anchorageText = res.anchorage.reportLine,
+                                topExtensionMm = res.anchorage.topExtensionMm,
                                 resultSummary = stairDrawingSummary(res),
                                 modifier = Modifier.fillMaxWidth()
                             )
@@ -855,6 +857,8 @@ fun StairScreen(
                         quantityReview = res.quantityReview,
                                 documentaryBasisLabel = res.documentaryBasisLabel,
                                 designCode = res.code,
+                                anchorageText = res.anchorage.reportLine,
+                                topExtensionMm = res.anchorage.topExtensionMm,
                                 resultSummary = stairDrawingSummary(res),
                         modifier = Modifier.fillMaxWidth()
                     )

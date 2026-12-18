@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations.aci
 
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.*
+import com.civileg.app.domain.calculations.stair.StairAnchorageRule
 import com.civileg.app.domain.entities.*
 import kotlin.math.*
 import com.civileg.app.domain.entities.CheckDirection
@@ -308,6 +309,17 @@ class ACIStaircase : StaircaseDesign {
         codeNotes.add("Main reinforcement: $mainRebar (${String.format("%.0f", mainRebarArea)} mm²/m)")
         codeNotes.add("Distribution: $distributionRebar (${String.format("%.0f", distributionRebarArea)} mm²/m)")
         codeNotes.add("Deflection is not computed")
+        // Anchorage of the main bar, computed once here (ACI 318M-14 25.4.2) and carried on the result: the sheet, the report and
+        // the bar schedule read this object and none of them computes a length of its own. This lane designs no
+        // support top steel, so only the main bar carries a length.
+        val anchorage = StairAnchorageRule.aciSbc(
+            code = DesignCode.ACI,
+            mainDiaMm = mainPick.diameterMm,
+            fcPrimeMpa = fc,
+            fy = input.fy,
+            inclineMm = inclinedLength * 1000.0
+        )
+        codeNotes.add(anchorage.sheetLine)
 
         // ========== 6. تصميم القص ==========
         val Vu = adjustedShear * 1000.0
@@ -478,7 +490,8 @@ class ACIStaircase : StaircaseDesign {
             adoptedRunMm = numTreads * goingMm,
             flightBottomRebar = mainRebar,
             flightTopRebar = "",
-            landingRebar = ""
+            landingRebar = "",
+            anchorage = anchorage
         )
     }
 
@@ -497,7 +510,7 @@ class ACIStaircase : StaircaseDesign {
      */
     /** A bar selection: the label a sheet prints, and the count the selection produced, so no caller derives one. */
     /** Internal because pickDistBars is internal: a private type may not leak through an internal signature. */
-    internal data class BarPick(val label: String, val count: Int)
+    internal data class BarPick(val label: String, val count: Int, val diameterMm: Double = 0.0)
 
     private fun pickBars(requiredArea: Double): BarPick {
         val availableBars = listOf(12.0, 16.0, 19.0, 22.0, 25.0, 29.0, 32.0)
@@ -517,7 +530,7 @@ class ACIStaircase : StaircaseDesign {
         // reading the same two numbers.
         // Truncated, never rounded up: a printed pitch larger than 1000/numBars puts less steel on the sheet than the
         // calculation provided.
-        return BarPick("$numBars Ø${barDia.toInt()} @ ${spacing.toInt()} mm", numBars)
+        return BarPick("$numBars Ø${barDia.toInt()} @ ${spacing.toInt()} mm", numBars, barDia)
     }
 
     private fun selectBars(requiredArea: Double): String = pickBars(requiredArea).label

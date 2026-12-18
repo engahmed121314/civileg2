@@ -3,6 +3,7 @@ package com.civileg.app.utils
 import com.civileg.app.domain.calculations.base.TankSheetBarCount
 import com.civileg.app.domain.calculations.base.TankSheetBarNotes
 import com.civileg.app.domain.calculations.base.TankBondLengths
+import com.civileg.app.domain.calculations.stair.StairAnchorage
 import com.civileg.app.domain.calculations.base.TankJointDetail
 import com.civileg.app.domain.calculations.column.ColumnBarPlacement
 import com.civileg.app.domain.drawing.SheetPaper
@@ -2436,8 +2437,12 @@ object ElementDxfDrawings {
         stepBarDiaMm: Double = 0.0,
         stepBarSpacingMm: Double = 0.0,
         stepCageDiaMm: Double = 0.0,
-        /** Top-bar extension from the support; 0 = use L/4 of the flight length. */
-        topExtensionMm: Double = 0.0
+        /**
+         * The anchorage lengths the engine recorded for this design ([StairAnchorageRule]); the sheet draws the top
+         * bar's extension from it and prints its line. Not recorded = the sheet falls back to L/4 for the drawn
+         * extension and prints no anchorage line, so a length the engine never computed is never presented as one.
+         */
+        anchorage: StairAnchorage = StairAnchorage()
     ): DxfDrawable = DxfDrawable { ex ->
         require(steps > 0 && treadCount > 0 && (steps == treadCount || steps == treadCount + 1))
         // Stirrup cage per step, sized from the stair design: height = waist thickness less cover top and bottom (perpendicular to the slope),
@@ -2471,6 +2476,10 @@ object ElementDxfDrawings {
         }
         // Main bar: one polyline along the soffit at cover, with a vertical hook at each end.
         val barLen = kotlin.math.hypot(runMm, totalRise)
+        // The top bar's run into the span: the engine's one number, used by the elevation, the plan, the callouts and
+        // the shapes panel. Not recorded = L/4, and the notes then print no anchorage line (see the parameter note).
+        val topExt = if (anchorage.topExtensionMm > 0.0) anchorage.topExtensionMm.coerceAtMost(barLen / 2.0)
+            else (barLen / 4.0).coerceAtMost(barLen / 2.0)
         val ux = runMm / barLen
         val uy = totalRise / barLen
         val nx = -uy
@@ -2486,7 +2495,7 @@ object ElementDxfDrawings {
         // Size from the calc (ECP 203-2025 Eq. 6-2); extension = max(L/4 of the flight length, development length per ECP 4-2-5-1).
         if (topBarDiaMm > 0.0) {
             val ot = waistThicknessMm * ux - off
-            val ext = if (topExtensionMm > 0.0) topExtensionMm.coerceAtMost(barLen / 2.0) else (barLen / 4.0).coerceAtMost(barLen / 2.0)
+            val ext = topExt
             val tx0 = ot * nx
             val ty0 = ot * ny
             ex.barWithBends(listOf(tx0 to (ty0 - hook), tx0 to ty0, ext * ux + tx0 to ext * uy + ty0), topBarDiaMm, 1.0, "0_REBAR_TOP")
@@ -2546,7 +2555,7 @@ object ElementDxfDrawings {
             callout(ex, "1", t1 * ux + off * nx + nx * (-r * 3.0), t1 * uy + off * ny + ny * (-r * 3.0), t1 * ux + off * nx, t1 * uy + off * ny, r)
             if (topBarDiaMm > 0.0) {
                 val ot = waistThicknessMm * ux - off
-                val ext = if (topExtensionMm > 0.0) topExtensionMm.coerceAtMost(barLen / 2.0) else (barLen / 4.0).coerceAtMost(barLen / 2.0)
+                val ext = topExt
                 val t2 = ext * 0.5
                 val px = t2 * ux + ot * nx
                 val py = t2 * uy + ot * ny
@@ -2615,9 +2624,9 @@ object ElementDxfDrawings {
                     x += sp
                 }
             }
-            // Top bars at both supports, extension L/4 (derived, code page pending).
+            // Top bars at both supports: the same extension the elevation draws, projected on the run.
             if (topBarDiaMm > 0.0 && topBarSpacingMm > 0.0) {
-                val ext = runMm / 4.0
+                val ext = (topExt * runMm / barLen).coerceAtMost(runMm / 2.0)
                 val sp = topBarSpacingMm.coerceAtLeast(w / 40.0)
                 var y = coverMm + sp / 2.0
                 while (y <= w - coverMm) {
@@ -2657,7 +2666,7 @@ object ElementDxfDrawings {
             val p1 = listOf(0.0 to hk, 0.0 to 0.0, barLen to 0.0, barLen to hk)
             shapes += BarShape("1", p1, barDiaMm, barSpacingMm, nAcross(barSpacingMm), cutMm = Detailing.cutLength(p1, barDiaMm))
             if (topBarDiaMm > 0.0) {
-                val ext = if (topExtensionMm > 0.0) topExtensionMm.coerceAtMost(barLen / 2.0) else (barLen / 4.0).coerceAtMost(barLen / 2.0)
+                val ext = topExt
                 val p2 = listOf(0.0 to -hk, 0.0 to 0.0, ext to 0.0)
                 shapes += BarShape("2", p2, topBarDiaMm, topBarSpacingMm, 2 * nAcross(topBarSpacingMm), cutMm = Detailing.cutLength(p2, topBarDiaMm))
             }
@@ -2735,7 +2744,15 @@ object ElementDxfDrawings {
             barShapesPanel(ex, panelLeft, sheetH, panelW, sheetH, shapes, "BAR SHAPES")
             sheetW = panelLeft + panelW
         }
-        ex.notes(title, sheetW, sheetH, "$steps risers / $treadCount treads", "", reviewNotes, topGap = 350.0)
+        // The anchorage the engine recorded, printed on the sheet itself: a length the schedule prices must be on the
+        // page that carries the schedule. Its own line, not a note, so it is never wrapped or dropped for space.
+        if (anchorage.isRecorded) {
+            val noteTh = (maxOf(runMm, totalRise) / 55.0).coerceIn(30.0, 90.0)
+            ex.addText(0.0, totalRise + waistThicknessMm + noteTh * 4.0, anchorage.sheetLine, noteTh, "TEXT")
+            ex.addText(0.0, totalRise + waistThicknessMm + noteTh * 2.4, anchorage.basisLine, noteTh * 0.8, "TEXT")
+        }
+        ex.notes(title, sheetW, sheetH, "$steps risers / $treadCount treads", "",
+            (if (anchorage.isRecorded) emptyList() else listOf(StairAnchorage.NOT_RECORDED_NOTE)) + reviewNotes, topGap = 350.0)
     }
 
     /**
