@@ -525,18 +525,31 @@ class DxfExporter {
         boundsInitialized = true
     }
 
-    /** DXF strings are ASCII only (ADR-009). Unsupported characters become '?'. */
-    private fun ascii(text: String): String = buildString(text.length) {
-        text.forEach { ch ->
-            when {
-                ch == '\n' || ch == '\r' || ch == '\t' -> append(' ')
-                ch.code in 32..126 -> append(ch)
-                ch.code == 0x200E || ch.code == 0x200F || ch.code in 0x2066..0x2069 -> Unit
-                // AutoCAD special codes: diameter, degree, plus/minus (read by every DXF viewer).
-                ch.code == 0x00D8 || ch.code == 0x03A6 || ch.code == 0x03C6 || ch.code == 0x2300 -> append("%%c")
-                ch.code == 0x00B0 -> append("%%d")
-                ch.code == 0x00B1 -> append("%%p")
-                else -> append("\\U+%04X".format(ch.code))
+    /**
+     * A DXF string, from the one map the sheets share (ADR-009: the file is ASCII).
+     *
+     * The map is [SheetGlyphs], the same one the PDF writers use, so the two cannot disagree about a character - they
+     * did, and a strap-footing callout read "4.23?0.75" on the paper while the DXF carried a raw U+2212 escape for the
+     * same line. Only the three AutoCAD codes below are added here, and they are DXF syntax rather than
+     * substitutions: %%c, %%d and %%p are how a DXF prints a diameter, a degree and a plus-minus.
+     *
+     * A character the map refuses is not printed and not marked: the whole string becomes [SheetGlyphs.WITHHELD], so a
+     * label that needs a glyph the sheet cannot draw is rewritten instead of printing something a reader would take
+     * for arithmetic. A Latin-1 character the map keeps is written as the DXF unicode escape, which is how a DXF
+     * carries non-ASCII text and is not a marker.
+     */
+    private fun ascii(text: String): String {
+        val converted = SheetGlyphs.toWinAnsi(text)
+        if (!converted.printable) return SheetGlyphs.withheld(converted.refused)
+        return buildString(converted.text.length) {
+            converted.text.forEach { ch ->
+                when (ch.code) {
+                    0x00D8, 0x00F8 -> append("%%c")
+                    0x00B0 -> append("%%d")
+                    0x00B1 -> append("%%p")
+                    in 0x20..0x7E -> append(ch)
+                    else -> append("\\U+%04X".format(ch.code))
+                }
             }
         }
     }
