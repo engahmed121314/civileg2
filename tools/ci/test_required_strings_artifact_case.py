@@ -26,6 +26,8 @@ CHECKER = HERE / "check-required-strings.py"
 
 NOTE = "The design holds no longitudinal top row: no top bars are drawn or priced."
 
+NOTE_AR = "التصميم لا يحمل صفاً علوياً طولياً: لا تُرسم قضبان علوية ولا تُسعّر."
+
 REFUSAL = ("The support is declared continuous over the landing, and no continuous-flight analysis model "
            "is implemented: the hogging moment at the landing is not computed, so the top steel over the "
            "landing is not designed.")
@@ -174,6 +176,59 @@ def main() -> int:
             failures.append("a sentence missing from the named group passed")
         elif "09-combined-page.txt does not print" not in out:
             failures.append("the second group's failure does not name its artifact: " + out)
+
+        # 11. An engine sentence on a page that has started translating it. The case's own matcher would accept the
+        # English through its resource dictionary; this checker compares the line, so it fails - and the failure has
+        # to say that the declaration named the language, or the next reader goes looking for a page that stopped
+        # printing something it still prints.
+        d = folder(root, "engine-translated")
+        (d / "01-page.txt").write_text("a design dump\n" + NOTE_AR + "\n", encoding="utf-8")
+        (d / "07-required-strings.txt").write_text(
+            "# strings p must print\n# page-side sentences: 1 (0 resource, 1 engine English printed untranslated)\n"
+            "# lang: engine-english\n" + NOTE + "\n", encoding="utf-8")
+        code, out = run(d)
+        if code == 0:
+            failures.append("an engine sentence the page translated passed")
+        elif "does not print" not in out or "declared engine-english" not in out:
+            failures.append("the failure does not carry the language the declaration named: " + out)
+
+        # 12. The same declaration while the page still prints the engine sentence in English: passes, and the log
+        # counts it as engine English rather than reading like a resource.
+        d = folder(root, "engine-printed")
+        (d / "01-page.txt").write_text("a design dump\n" + NOTE + "\n", encoding="utf-8")
+        (d / "07-required-strings.txt").write_text(
+            "# strings p must print\n# page-side sentences: 1 (0 resource, 1 engine English printed untranslated)\n"
+            "# lang: engine-english\n" + NOTE + "\n", encoding="utf-8")
+        code, out = run(d)
+        if code != 0:
+            failures.append("an engine sentence the page prints in English failed: " + out)
+        elif "1 declared: 0 resource, 1 engine English" not in out:
+            failures.append("the log does not count the declaration by language: " + out)
+
+        # 13. A resource sentence in the page's own language passes and is counted as a resource. This is the
+        # declaration the Arabic run is supposed to hold, and the count is what tells it apart from an engine one.
+        d = folder(root, "resource-arabic")
+        (d / "01-page.txt").write_text("a design dump\n" + NOTE_AR + "\n", encoding="utf-8")
+        (d / "07-required-strings.txt").write_text(
+            "# strings p must print\n# page-side sentences: 1 (1 resource, 0 engine English printed untranslated)\n"
+            "# lang: resource\n" + NOTE_AR + "\n", encoding="utf-8")
+        code, out = run(d)
+        if code != 0:
+            failures.append("a resource sentence in the page's language failed: " + out)
+        elif "1 declared: 1 resource, 0 engine English" not in out:
+            failures.append("the log does not count a resource declaration as one: " + out)
+
+        # 14. A language this checker does not know is a failure, not a comment: falling back to the default would
+        # report the failure in the wrong language, which is the defect this file exists to stop.
+        d = folder(root, "unknown-lang")
+        (d / "01-page.txt").write_text("a design dump\n" + NOTE + "\n", encoding="utf-8")
+        (d / "07-required-strings.txt").write_text(
+            "# strings p must print\n# lang: francais\n" + NOTE + "\n", encoding="utf-8")
+        code, out = run(d)
+        if code == 0:
+            failures.append("an unknown language label passed")
+        elif "names a language this checker does not know: francais" not in out:
+            failures.append("an unknown language label is not named: " + out)
 
         # 8. Negative control: neither a sentence nor a reason is still a failure.
         d = folder(root, "neither")
