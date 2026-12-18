@@ -277,7 +277,7 @@ object FlatSlabDxfSheet {
          * Dots at exactly [spacingMm], as many of [bars] as fit between [from] and [to]; returns how many were drawn.
          *
          * The spacing is never compressed to make a count fit. Squeezing the pitch to fit an extent is what drew fourteen
-         * bars at 11.9 mm centres under a callout that printed 105 on this section's first artifact run: the count was
+         * bars at 11.9 mm centres under a callout that printed 105 mm on this section's first artifact run: the count was
          * right, the drawing was impossible, and nothing on the sheet said so. A count that does not fit its extent is a
          * fault in the extent, and it surfaces here as a smaller returned number for the label to state.
          */
