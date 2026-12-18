@@ -129,4 +129,65 @@ class ColumnSheetPaperTest {
             all.any { it.contains("ALL DIMENSIONS IN MILLIMETRES") })
         assertTrue("the review notice belongs on the sheet: $all", all.any { it.startsWith("REVIEW ONLY") })
     }
+
+    /**
+     * The dimension strings on the sheet print at the paper height, not at whatever scale the flush happened to run at.
+     *
+     * The failure this pins was invisible: the DIMSTYLE table says 2.5 model mm for every family member, so an assertion
+     * on the table passes while the entity on the sheet carries 1.07 mm. These read the exported text heights and divide
+     * by the denominator the sheet states.
+     */
+    private fun dimensionHeightsOnPaper(dxf: String): List<Double> {
+        val lines = dxf.replace("\r\n", "\n").split('\n')
+        var entity = ""; var layer = ""; var h = 0.0; var text = ""
+        val out = ArrayList<Double>()
+        val denominator = texts(dxf).firstOrNull { it.startsWith("SCALE: 1:") }
+            ?.removePrefix("SCALE: 1:")?.trim()?.toIntOrNull() ?: return emptyList()
+        var i = 0
+        while (i + 1 < lines.size) {
+            val code = lines[i].trim(); val value = lines[i + 1].trim()
+            i += 2
+            when (code) {
+                "0" -> {
+                    if (entity == "TEXT" && layer == "DIMENSIONS" && h > 0.0) out.add(h / denominator)
+                    entity = value; layer = ""; h = 0.0; text = ""
+                }
+                "8" -> layer = value
+                "40" -> h = value.toDoubleOrNull() ?: 0.0
+                "1" -> text = value
+            }
+        }
+        if (entity == "TEXT" && layer == "DIMENSIONS" && h > 0.0) out.add(h / denominator)
+        return out
+    }
+
+    @Test
+    fun `every dimension string prints at or above the 2 mm floor`() {
+        val dxf = dxf()
+        val heights = dimensionHeightsOnPaper(dxf)
+        assertTrue("the sheet must carry dimension strings to measure", heights.isNotEmpty())
+        val smallest = heights.min()
+        assertTrue(
+            "a dimension string prints at $smallest mm on paper; the floor is 2.0 mm. Heights found: $heights",
+            smallest >= 2.0
+        )
+    }
+
+    @Test
+    fun `a sheet whose geometry forces another scale still prints its dimensions at the floor`() {
+        // A taller, slender column fits at a larger denominator than the 3 m case, so this is the case where a
+        // provisional flush would have written the strings one paper step off.
+        val dxf = DxfExporter().renderToString(
+            ElementDxfDrawings.columnSheet(
+                title = "COLUMN RECTANGULAR",
+                widthMm = 250.0, depthMm = 250.0, heightMm = 6000.0,
+                coverMm = 40.0, barDiaMm = 16.0, barCount = 8,
+                tieDiaMm = 10.0, tieSpacingMm = 200.0, fyMpa = 420.0,
+                reviewNotes = listOf("REVIEW ONLY - NOT A FABRICATION DETAIL")
+            )
+        )
+        val heights = dimensionHeightsOnPaper(dxf)
+        assertTrue("the taller sheet must carry dimension strings", heights.isNotEmpty())
+        assertTrue("the taller sheet prints a dimension at ${heights.min()} mm on paper", heights.min() >= 2.0)
+    }
 }
