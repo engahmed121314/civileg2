@@ -30,11 +30,16 @@ class CaseHelpersLocaleTest {
 
     @Test
     fun theSpecTapsGoThroughTheLocaleMap() {
+        // The loop is a block now, not a one-liner: after the tap it reads the control back, because a chip that is
+        // not selected after the tap leaves the page on a default the case never chose, and that is a failure worth
+        // naming. What this test exists to protect is the matcher, not the shape of the loop: the tap must go through
+        // k.L, and it must never go through the English text alone. The one-liner this used to assert no longer
+        // exists, so the assertion was testing a layout that had been replaced rather than the property it names.
         assertTrue(
-            "the taps loop must match through k.L",
-            case.contains("for (t in s.taps) k.tap(k.L(t, substring = true) and hasClickAction())")
+            "the tap inside the taps loop must match through k.L",
+            case.contains("k.tap(k.L(t, substring = true) and hasClickAction())")
         )
-        assertFalse("the taps loop still matches English only", case.contains("for (t in s.taps) k.tap(hasText(t,"))
+        assertFalse("the taps loop still taps the English text alone", case.contains("k.tap(hasText(t,"))
     }
 
     @Test
