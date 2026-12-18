@@ -25,7 +25,10 @@ import kotlinx.coroutines.withContext
 
 @HiltViewModel
 class HordiSlabViewModel @Inject constructor(
-    private val repository: DesignRepository
+    private val repository: DesignRepository,
+    /** The dispatcher the design runs on. Injected so a test can own the scheduler; production gets the default. */
+    @com.civileg.app.di.DesignDispatcher private val designDispatcher: kotlinx.coroutines.CoroutineDispatcher =
+        kotlinx.coroutines.Dispatchers.Default
 ) : ViewModel() {
 
     private val _result = MutableLiveData<SlabDesignResult?>()
@@ -140,7 +143,7 @@ class HordiSlabViewModel @Inject constructor(
                     ", main bar ${mainDia.toInt()} mm " +
                     (if (cardMain != null) "(joist review input)" else "(default, no main bar diameter entered)")
                 val designer: HordiSlabDesign = CalculationFactory.getHordiSlabDesign(code)
-                val result = withContext(Dispatchers.Default) { designer.designHordiSlab(
+                val result = withContext(designDispatcher) { designer.designHordiSlab(
                     fcu = fcu,
                     fy = fy,
                     ribWidth = ribWidth,
