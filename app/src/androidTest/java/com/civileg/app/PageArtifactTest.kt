@@ -239,7 +239,7 @@ class PageArtifactTest {
             // 01-page is the top of the form. The drawing is a card further down and the two marks are
             // the whole question on this page, so the card gets its own frame rather than being left
             // out of the artifact set and read from a text dump instead.
-            k.shotCard("08-drawing", k.R_("footing_drawing_title"))
+            k.shotCard("08-drawing", k.R_("footing_drawing_title"), required = true)
         }
 
         k.step("08 fields") {
@@ -545,7 +545,7 @@ class PageArtifactTest {
             }
         }
         k.step("drawing") {
-            k.shotCard("08-drawing", hasTestTag("seismic_drawing"))
+            k.shotCard("08-drawing", hasTestTag("seismic_drawing"), required = true)
         }
 
         // The drawing first, then the report: the report's export opens the platform share sheet, and a
@@ -2529,7 +2529,7 @@ class PageArtifactTest {
         val drawingAnchor = s.drawingAnchorRes?.let { k.R_(it) } ?: dxfButton
 
         k.step("drawing frame") {
-            k.shotCard("08-drawing", drawingAnchor)
+            k.shotCard("08-drawing", drawingAnchor, required = true)
         }
 
         // The PDF control comes from PageLabels, the table the sweep already drives every page with: the strap,

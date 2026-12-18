@@ -573,7 +573,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
      * after a scroll can show the viewport the page is leaving. The page is settled and the frame retaken once; if
      * the bytes still repeat the previous frame, the frame is dropped and the note says so.
      */
-    fun shotCard(name: String, anchor: SemanticsMatcher) {
+    fun shotCard(name: String, anchor: SemanticsMatcher, required: Boolean = false) {
         val before = lastShotHash
         if (!runCatching { scrollTo(anchor); true }.getOrDefault(false)) {
             // A card that was not reached is not a card that is not there. When the capture stopped short -
@@ -595,6 +595,17 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
             // The card is not on this screen. A frame here would be the form again, and a frame that
             // repeats another viewport reads as evidence for a card that was never drawn, so the note
             // is the whole finding.
+            //
+            // Unless the page declared the anchor. A page that says "the drawing is here" and whose frame
+            // cannot be taken has not been excused, it has failed: footing's case expects a 'Reinforcement
+            // Plan' title, the run recorded "card not on this screen", and the note went into an artifact
+            // nothing reads. [required] is set at the call sites whose anchor is the page's own claim.
+            if (required) {
+                failures += "CAPTURE $name: the page declares this anchor and the frame could not be taken: " +
+                    anchor.description + ". That is the page failing, not the capture stopping short."
+                noteOnly(name, "required frame withheld: the page does not show the anchor it declares: " + anchor.description)
+                return
+            }
             noteOnly(name, "card not on this screen: " + anchor.description)
             return
         }
