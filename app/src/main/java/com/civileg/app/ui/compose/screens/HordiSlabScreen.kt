@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -609,7 +610,10 @@ fun HordiSlabScreen(
                             AppButton(
                                 label = stringResource(R.string.hordi_btn_export_pdf),
                                 onClick = { viewModel.exportToPdf(context) { } },
-                                modifier = Modifier.weight(1f),
+                                // This button is composed only inside result?.let, so its own node is what says a
+                                // design ran. The artifact case waits on it instead of on the first text change,
+                                // which on this page is the selection label disappearing.
+                                modifier = Modifier.weight(1f).testTag("hordi_slab_export_pdf"),
                                 enabled = !isExporting,
                                 loading = isExporting,
                                 fontWeight = FontWeight.Bold,

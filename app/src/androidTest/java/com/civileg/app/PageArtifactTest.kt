@@ -2331,6 +2331,10 @@ class PageArtifactTest {
             // The page prints Arabic, so the case declares what it prints. Declaring the English label here and then
             // asking the page for that same English string is an assertion that cannot pass on the page it runs on:
             // it failed as "SELECTION: 'Simply supported' is not on the page" while the page was showing 'بسيط'.
+            // The export block is the results block: it is composed only inside result?.let, so its own button is
+            // the node that says a design ran. Without it the case waited on the first text change - which on this
+            // page is the selection label disappearing - and photographed the page before the design finished.
+            resultTag = "hordi_slab_export_pdf",
             pickLabel = "حالة الارتكاز (فحص الترخيم)", pickOption = "بسيط",
             changeFrom = "the page default support condition", changeTo = "بسيط",
             // The only artifact this page has ever produced is its input form: no result card, no verdict, no report
@@ -2484,7 +2488,10 @@ class PageArtifactTest {
             // for three runs: the export block is composed only inside result?.let, so its own node is what says a
             // design ran, and its absence is named rather than left as a page that happened to change.
             s.resultTag?.let { tag ->
-                if (!k.exists(hasTestTag(tag))) {
+                // Waited for, not peeked at: the design runs on Dispatchers.Default and takes as long as the engine
+                // takes, so an immediate exists() photographs a page mid-press and calls it a page with no result.
+                val appeared = runCatching { k.waitVisible(hasTestTag(tag), 120000) }.isSuccess
+                if (!appeared) {
                     k.failures += "DESIGN RESULT: no node tagged '" + tag + "' after the design tap on " + id +
                         " - the page changed its text but holds no result, which is what a refusal looks like from here"
                 }
