@@ -2919,7 +2919,7 @@ class CalculatorEngine @Inject constructor(
                 stepNumber = 1, title = "Ultimate Load",
                 formula = "wu = γD·(DL+self) + γL·LL",
                 formulaWithValues = "wu = ${"%.2f".format(wu)} kN/m (self-weight ${"%.2f".format(selfWeight)} kN/m)",
-                result = "wu = ${"%.2f".format(wu)} kN/m", unit = "kN/m",
+                result = "wu = ${"%.2f".format(wu)} kN/m", unit = "",
                 codeReference = ref
             ),
             CalculationStep(
@@ -2934,7 +2934,7 @@ class CalculatorEngine @Inject constructor(
                     SupportType.HINGED_HINGED, SupportType.ROLLER_HINGED -> "M = wu·L²/8 (elastic coefficient)"
                 },
                 formulaWithValues = "Mtop = ${"%.2f".format(topMoment)} kN·m, Mbottom = ${"%.2f".format(bottomMoment)} kN·m",
-                result = "Mu = ${"%.1f".format(mu)} kN·m", unit = "kN·m",
+                result = "Mu = ${"%.1f".format(mu)} kN·m", unit = "",
                 codeReference = ref
             ),
             CalculationStep(
@@ -2947,7 +2947,7 @@ class CalculatorEngine @Inject constructor(
                     SupportType.ROLLER_HINGED -> "Vu = wu·L/2"
                 },
                 formulaWithValues = "Vu = ${"%.2f".format(wu)} × ${"%.2f".format(span)} × coeff = ${"%.1f".format(vu)} kN",
-                result = "Vu = ${"%.1f".format(vu)} kN", unit = "kN",
+                result = "Vu = ${"%.1f".format(vu)} kN", unit = "",
                 codeReference = ref
             ),
             CalculationStep(
@@ -2967,7 +2967,7 @@ class CalculatorEngine @Inject constructor(
                 formulaWithValues = "Vc = ${"%.1f".format(vcWithLinks)} kN, Vs = ${"%.1f".format(vsKn)} kN" +
                     (if (bentCapacityKn > 0.0) ", Vb = ${"%.1f".format(bentCapacityKn)} kN (bent-up bars)" else "") +
                     ", ø${stirrupDia.toInt()}@${"%.0f".format(stirrupSpacing)} mm",
-                result = "V = ${"%.1f".format(totalShearCapacity)} kN vs Vu = ${"%.1f".format(vu)} kN", unit = "kN",
+                result = "V = ${"%.1f".format(totalShearCapacity)} kN vs Vu = ${"%.1f".format(vu)} kN", unit = "",
                 codeReference = ref,
                 isPass = shearSafe,
                 status = if (shearSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
@@ -3484,14 +3484,14 @@ class CalculatorEngine @Inject constructor(
                     stepNumber = 1, title = "Factored Load",
                     formula = if (domainCode == DesignCode.ECP) "wu = 1.4DL + 1.6LL" else "wu = 1.2DL + 1.6LL",
                     formulaWithValues = "wu = ${"%.2f".format(wu)} kN/m²",
-                    result = "wu = ${"%.2f".format(wu)} kN/m²", unit = "kN/m²",
+                    result = "wu = ${"%.2f".format(wu)} kN/m²", unit = "",
                     codeReference = ref
                 ),
                 CalculationStep(
                     stepNumber = 2, title = "Design Moment",
                     formula = if (sbcAci && isTwoWay) "Mx = wu·lx²/8 (short strips carry the full load, SBC 8.2.1; long direction As,min)" else if (isTwoWay) "M = α·wu·L² (coefficient method)" else "M = wu·L²/8",
                     formulaWithValues = if (sbcAci && isTwoWay) "Mx = ${"%.2f".format(muX)} kN·m/m, long direction: As,min governs (no moment is designed)" else "Mx = ${"%.2f".format(muX)} kN·m/m, My = ${"%.2f".format(muY)} kN·m/m",
-                    result = "Mx = ${"%.2f".format(muX)} kN·m/m", unit = "kN·m/m",
+                    result = "Mx = ${"%.2f".format(muX)} kN·m/m", unit = "",
                     codeReference = ref
                 ),
                 CalculationStep(
@@ -3509,7 +3509,7 @@ class CalculatorEngine @Inject constructor(
                     stepNumber = 4, title = "Main Flexural Steel",
                     formula = if (sbcAci) "ρ = 0.85f'c/fy·[1 − √(1 − 2Rn/(0.85f'c))], Rn = Mu/(φ b d²), φ from Table 21.2.2, As ≥ As,min (Table 7.6.1.1)" else "As = M / (0.87fy·j·d)",
                     formulaWithValues = "As,req = ${"%.0f".format(mainRequired)} mm²/m → Ø$preferredDiameter c/c ${"%.0f".format(mainSpacing)} mm",
-                    result = "As,prov = ${"%.0f".format(mainProvided)} mm²/m", unit = "mm²/m",
+                    result = "As,prov = ${"%.0f".format(mainProvided)} mm²/m", unit = "",
                     codeReference = ref, isPass = flexureSafe,
                     status = if (flexureSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
                 ),
@@ -3517,7 +3517,7 @@ class CalculatorEngine @Inject constructor(
                     stepNumber = 5, title = "Secondary Steel",
                     formula = if (domainCode == DesignCode.ECP) "As,sec = max(0.2·As,main (6-2-1-2-3 item 7), long-direction design)" else "As,sec = As,min (Table 7.6.1.1 / 8.6.1.1) on b·h",
                     formulaWithValues = "As,req = ${"%.0f".format(secondaryRequired)} mm²/m → Ø$preferredDiameter c/c ${"%.0f".format(secondarySpacing)} mm",
-                    result = "As,prov = ${"%.0f".format(secondaryProvided)} mm²/m", unit = "mm²/m",
+                    result = "As,prov = ${"%.0f".format(secondaryProvided)} mm²/m", unit = "",
                     codeReference = ref, isPass = secondarySafe,
                     status = if (secondarySafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
                 ),
@@ -3843,14 +3843,14 @@ class CalculatorEngine @Inject constructor(
                 stepNumber = 1, title = "Service Load and Plan Area",
                 formula = "Plan area A = B x L sized from the entered service load Ps (net of overburden) and q_allow",
                 formulaWithValues = "Ps = ${"%.0f".format(pService)} kN (entered); Pu = ${"%.0f".format(p)} kN (entered); plan area provided = ${"%.2f".format(res.requiredWidth * res.requiredLength / 1e6)} m²",
-                result = "Ps = ${"%.0f".format(pService)} kN, Pu = ${"%.0f".format(p)} kN", unit = "kN",
+                result = "Ps = ${"%.0f".format(pService)} kN, Pu = ${"%.0f".format(p)} kN", unit = "",
                 codeReference = footingStepRef(domainCode, 1, minSteel, res.reinforcement.astRequired)
             ),
             CalculationStep(
                 stepNumber = 2, title = "Footing Dimensions",
                 formula = "B × L ≥ A (proportioned to column)",
                 formulaWithValues = "B × L = ${"%.2f".format(res.requiredWidth / 1000.0)} × ${"%.2f".format(res.requiredLength / 1000.0)} m",
-                result = "${"%.0f".format(res.requiredWidth)} × ${"%.0f".format(res.requiredLength)} mm", unit = "mm",
+                result = "${"%.0f".format(res.requiredWidth)} × ${"%.0f".format(res.requiredLength)} mm", unit = "",
                 codeReference = footingStepRef(domainCode, 2, minSteel, res.reinforcement.astRequired)
             ),
             CalculationStep(
@@ -4646,14 +4646,14 @@ class CalculatorEngine @Inject constructor(
                 stepNumber = 2, title = "Water Pressure",
                 formula = "p = γw·hw",
                 formulaWithValues = "p = 9.81 × ${"%.2f".format((height - 300.0) / 1000.0)} = ${"%.1f".format(res.pressure)} kN/m²",
-                result = "${"%.1f".format(res.pressure)} kN/m²", unit = "kN/m²",
+                result = "${"%.1f".format(res.pressure)} kN/m²", unit = "",
                 codeReference = ref
             ),
             CalculationStep(
                 stepNumber = 3, title = "Wall Thickness",
                 formula = "t ≥ tmin (code crack/serviceability)",
                 formulaWithValues = "t = ${"%.0f".format(res.wallThickness)} mm, base = ${"%.0f".format(res.baseThickness)} mm",
-                result = "${"%.0f".format(res.wallThickness)} mm", unit = "mm",
+                result = "${"%.0f".format(res.wallThickness)} mm", unit = "",
                 codeReference = ref
             ),
             CalculationStep(
@@ -4873,7 +4873,7 @@ class CalculatorEngine @Inject constructor(
                 stepNumber = 2, title = "Stem Moment",
                 formula = "Mu = ka·γs·H³/6 + ks·q·H²/2",
                 formulaWithValues = "Mu = ${"%.1f".format(res.stemMoment)} kN·m/m",
-                result = "${"%.1f".format(res.stemMoment)} kN·m/m", unit = "kN·m/m",
+                result = "${"%.1f".format(res.stemMoment)} kN·m/m", unit = "",
                 codeReference = ref
             ),
             CalculationStep(
@@ -4903,7 +4903,7 @@ class CalculatorEngine @Inject constructor(
                 stepNumber = 6, title = "Bearing Pressure",
                 formula = "qmax/min = ΣV/A ± ΣM·c/I",
                 formulaWithValues = "qmax = ${"%.1f".format(res.maxBearingPressure)} kPa, qmin = ${"%.1f".format(res.minBearingPressure)} kPa",
-                result = if (res.maxBearingPressure <= 200.0) "OK" else "Exceeds 200 kPa", unit = "kPa",
+                result = if (res.maxBearingPressure <= 200.0) "OK" else "Exceeds 200 kPa", unit = "",
                 codeReference = ref, isPass = res.maxBearingPressure <= 200.0,
                 status = if (res.maxBearingPressure <= 200.0) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
             ),
@@ -5139,14 +5139,14 @@ class CalculatorEngine @Inject constructor(
                 stepNumber = 0, title = "Single Pile Capacity",
                 formula = "Qu = Qs + Qb; Qall = Qu / FS",
                 formulaWithValues = "Qu = ${"%.1f".format(res.capacityResult.ultimateCapacity)} kN, Qall = ${"%.1f".format(res.capacityResult.allowableCapacity)} kN",
-                result = "${"%.1f".format(res.capacityResult.allowableCapacity)} kN", unit = "kN",
+                result = "${"%.1f".format(res.capacityResult.allowableCapacity)} kN", unit = "",
                 codeReference = ref
             ))
             add(CalculationStep(
                 stepNumber = 0, title = "Group Efficiency",
                 formula = "η = Qgroup / (n·Qsingle)",
                 formulaWithValues = "η = ${"%.2f".format(res.groupResult.efficiencyFactor)}, n = ${res.groupResult.numberOfPiles} (${res.groupResult.pattern})",
-                result = "Qgroup = ${"%.1f".format(res.groupResult.groupCapacity)} kN", unit = "kN",
+                result = "Qgroup = ${"%.1f".format(res.groupResult.groupCapacity)} kN", unit = "",
                 codeReference = ref
             ))
             // PILE-STEP-OMIT-1: no settlement row when the engine computed none - Es or the allowable

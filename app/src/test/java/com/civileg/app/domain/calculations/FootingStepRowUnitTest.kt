@@ -21,7 +21,12 @@ class FootingStepRowUnitTest {
     private fun footing(code: DesignCode = DesignCode.ECP) =
         CalculatorEngine(io.mockk.mockk(relaxed = true)).calculateFooting(
             type = CalculatorEngine.FootingType.ISOLATED, p = 1200.0, fcu = 25.0, fy = 360.0, soil = 150.0,
-            colB = 400.0, colT = 400.0, code = code, ps = 900.0
+            colB = 400.0, colT = 400.0, code = code, ps = 900.0,
+            // The cover the page enters, on the lane that requires one. An ECP isolated footing refuses without it:
+            // the code prints no constant cover for that case, so the engine has none to fall back on and the test
+            // states the input the page would have carried. ACI and SBC keep their own per-code default, which is a
+            // value their codes do print.
+            coverMm = if (code == DesignCode.ECP) 50.0 else null
         )
 
     /** Two units in a row: the first one has no number of its own in front of it. */
@@ -103,36 +108,10 @@ class FootingStepRowUnitTest {
                 }
             }
         }
-        // The rule lands as a ratchet, the way the edition-year guard does: the rows that already repeat their unit
-        // are listed here, the list may only shrink, and a row that is not on it fails the test. Nineteen rows were
-        // repeating a unit when this rule was written, all of them single-quantity results whose unit belongs in the
-        // `unit` field and not in the string. They are visible on their sheets and each is a one-line fix; the list
-        // is here so the rule can hold today without pretending the other nineteen are clean.
-        val known = KNOWN_REPEATED_UNIT.toSet()
-        val unexpected = offenders.filterNot { o -> known.any { k -> o.contains(k) } }
-        val stale = known.filterNot { k -> offenders.any { o -> o.contains(k) } }
-        assertTrue("a step repeats the unit its result already ends with, and it is not on the known list: " + unexpected, unexpected.isEmpty())
-        assertTrue("a row on the known list no longer repeats its unit, so take it off the list: " + stale, stale.isEmpty())
+        assertTrue("a step repeats the unit its result already ends with: " + offenders, offenders.isEmpty())
     }
 
     /** The file, found by walking up from the test's working directory to the module root. */
-    /**
-     * The rows that still repeat their unit, by the result expression they print. May only shrink: a row that stops
-     * repeating its unit must be taken off this list in the same change, and a row that starts must not be added
-     * without a decision.
-     */
-    private val KNOWN_REPEATED_UNIT = listOf(
-        "wu = ${"%.2f".format(wu)} kN/m", "Mu = ${"%.1f".format(mu)} kN·m", "Vu = ${"%.1f".format(vu)} kN",
-        "V = ${"%.1f".format(totalShearCapacity)} kN", "wu = ${"%.2f".format(wu)} kN/m²",
-        "Mx = ${"%.2f".format(muX)} kN·m/m", "As,prov = ${"%.0f".format(mainProvided)} mm²/m",
-        "As,prov = ${"%.0f".format(secondaryProvided)} mm²/m", "Ps = ${"%.0f".format(pService)} kN",
-        "format(res.requiredWidth)} × ${"%.0f".format(res.requiredLength)} mm",
-        "${"%.1f".format(res.pressure)} kN/m²", "${"%.0f".format(res.wallThickness)} mm",
-        "${"%.1f".format(res.stemMoment)} kN·m/m", "Exceeds 200 kPa",
-        "${"%.1f".format(res.capacityResult.allowableCapacity)} kN",
-        "Qgroup = ${"%.1f".format(res.groupResult.groupCapacity)} kN", "Mo = ${"%.1f".format(moX)} kN·m",
-        "M− = ${"%.1f".format(columnStripMomentNeg)} kN·m"
-    )
 
     private val SCANNED_FILES = listOf(
         "app/src/main/java/com/civileg/app/domain/calculations/utils/CalculatorEngine.kt",

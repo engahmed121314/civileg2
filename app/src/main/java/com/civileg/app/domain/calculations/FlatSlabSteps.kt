@@ -37,21 +37,21 @@ fun flatSlabCalculationSteps(
             stepNumber = 1, title = "Factored Load",
             formula = "wu = γD·DL + γL·LL",
             formulaWithValues = "wu = ${"%.2f".format(wu)} kN/m²",
-            result = "${"%.2f".format(wu)} kN/m²", unit = "kN/m²",
+            result = "${"%.2f".format(wu)} kN/m²", unit = "",
             codeReference = ref
         ),
         CalculationStep(
             stepNumber = 2, title = "Static Moment",
             formula = "Mo = wu·l2·ln²/8",
             formulaWithValues = "Mo,x = ${"%.1f".format(moX)} kN·m, Mo,y = ${"%.1f".format(moY)} kN·m",
-            result = "Mo = ${"%.1f".format(moX)} kN·m", unit = "kN·m",
+            result = "Mo = ${"%.1f".format(moX)} kN·m", unit = "",
             codeReference = ref
         ),
         CalculationStep(
             stepNumber = 3, title = "Column Strip Moment",
             formula = "M = α·Mo (DDM distribution)",
             formulaWithValues = "M− = ${"%.1f".format(columnStripMomentNeg)} kN·m, M+ = ${"%.1f".format(columnStripMomentPos)} kN·m",
-            result = "M− = ${"%.1f".format(columnStripMomentNeg)} kN·m", unit = "kN·m",
+            result = "M− = ${"%.1f".format(columnStripMomentNeg)} kN·m", unit = "",
             codeReference = ref
         ),
         CalculationStep(
