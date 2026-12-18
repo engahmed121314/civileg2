@@ -284,12 +284,83 @@ def unescape(s):
     return s.replace('\\"', '"').replace("\\n", "\n").replace("\\'", "'").replace("\\$", "$")
 
 
-def candidates(lit):
-    """1..N concrete strings this literal can produce, interpolations replaced by a probe or by each
-    quoted alternative inside them."""
+# ── Dec 18: a probe is not a value ──────────────────────────────────────────
+# candidates() replaces every interpolation with the probe "1". That is right for a number and
+# wrong for a word: the column steel note reads "the 4.0% limit of an interior column", the
+# position comes from EcpColumnRules.positionLabel, and a rule that names the three positions it
+# can return - the better rule, because the ceiling is not the same number on every position -
+# matched nothing once that position became a "1". The guard then called a correct rule a rule
+# with no engine string behind it, and the parity guard said the same thing more strongly.
+#
+# An interpolation whose value set is known is expanded here, so both guards see the sentences the
+# engine really writes. Everything else keeps the probe, and is reported as unexpanded rather than
+# passed off as a sentence the guard is sure about.
+EXPANSIONS = [
+    (re.compile(r"\bpositionLabel\s*\("), ["an interior column", "an edge column", "a corner column"]),
+]
+
+
+def expand(interp):
+    """The values a known interpolation can take, or None when this guard cannot expand it."""
+    for matcher, values in EXPANSIONS:
+        if matcher.search(interp):
+            return values
+    return None
+
+
+def fragments(pattern_source):
+    """The plain word runs in a rule's source, longest first.
+
+    Used only to say which interpolation a failing rule was probably up against: a rule that names
+    a value shares its static words with the literal it is meant to match.
+    """
+    runs = re.findall(r"[A-Za-z][A-Za-z0-9 ,.%]{7,}", pattern_source)
+    return sorted({r.strip() for r in runs}, key=len, reverse=True)
+
+
+def gaps_near(pattern, entries):
+    """[(interpolation, location or None)] the guard could not expand, in the sentences closest to a rule.
+
+    entries are (text, gaps, static) or (text, gaps, static, location). A rule with no match is scored
+    against every sentence by the longest run of the rule's own words that sentence carries; the
+    sentences sharing the longest run are the ones the rule was written against, and the interpolations
+    they could not expand are the reason it matched nothing. At most three are named, so the message
+    stays a pointer to the code rather than a dump of the corpus.
+    """
+    frags = fragments(pattern.pattern)
+    best, best_len = [], 0
+    for entry in entries:
+        if not entry[1]:
+            continue
+        static = entry[2]
+        # Score by every run the sentence shares with the rule, not just the longest: "increase the
+        # section" is common to several notes, while the sentence the rule was written against shares
+        # "Provided steel" and "mm2 exceeds the" with it as well.
+        hit = sum(len(f) for f in frags if f in static)
+        if hit > best_len:
+            best, best_len = [entry], hit
+        elif hit == best_len and hit:
+            best.append(entry)
+    if not best:
+        return []
+    out = []
+    for entry in best:
+        location = entry[3] if len(entry) > 3 else None
+        for gap in entry[1]:
+            item = (gap, location)
+            if item not in out:
+                out.append(item)
+    return out[:3]
+
+
+def expand_literal(lit):
+    """(concrete strings, interpolations this guard could not expand, the static text)."""
     variants = [""]
+    static = []
+    gaps = []
     for plain, interp in interpolations(lit):
         plain = unescape(plain)
+        static.append(plain)
         if interp is None:
             variants = [v + plain for v in variants]
             continue
@@ -297,11 +368,25 @@ def candidates(lit):
         # Only a branch chooses between quoted alternatives - ${if (x) "within" else "outside"}. A format
         # string such as ${"%.1f".format(v)} is not one of the values, so it gets the probe instead.
         branched = len(alts) >= 2 and re.search(r"\bif\b", interp) is not None
-        fills = alts if branched else ["1"]
+        if branched:
+            fills = alts
+        else:
+            known = expand(interp)
+            if known is None:
+                fills = ["1"]
+                gaps.append(interp.strip())
+            else:
+                fills = known
         variants = [v + plain + f for v in variants for f in fills]
         if len(variants) > 16:
             variants = variants[:16]
-    return [v for v in variants if v.strip()]
+    return [v for v in variants if v.strip()], gaps, "".join(static)
+
+
+def candidates(lit):
+    """1..N concrete strings this literal can produce, interpolations replaced by a probe, by each
+    quoted alternative inside them, or by every value of a known interpolation."""
+    return expand_literal(lit)[0]
 
 
 def main():
@@ -321,20 +406,23 @@ def main():
                 for line, reason in unterminated_literals(text):
                     broken.append("%s:%d: %s" % (path, line, reason))
                 for lit in raw_literals(text):
-                    cands.extend(candidates(lit))
+                    variants, gaps, static = expand_literal(lit)
+                    cands.extend((v, gaps, static) for v in variants)
 
     baseline = {}
     if os.path.isfile(BASELINE):
         baseline = json.load(open(BASELINE, encoding="utf-8")).get("known_dead", {})
 
     live, dead, bad = [], [], []
+    compiled = {}
     for res, pattern, flags in rules:
         try:
             rx = re.compile(pattern, flags)
         except re.error as e:
             bad.append((res, str(e)))
             continue
-        (live if any(rx.search(c) for c in cands) else dead).append(res)
+        compiled[res] = rx
+        (live if any(rx.search(c[0]) for c in cands) else dead).append(res)
 
     new_dead = [r for r in dead if r not in baseline]
     stale = [r for r in live if r in baseline]
@@ -345,7 +433,16 @@ def main():
         print("  UNPARSED %s - a file that does not parse cannot be searched, so the dead rules below may be a "
               "symptom of this and not of the code" % b)
     for r in new_dead:
-        print("  DEAD  %s matches nothing an engine writes" % r)
+        # A rule can match nothing because the engine writes nothing that fits it, or because this
+        # guard could not rebuild the sentence it was written against. Those are different findings
+        # and must not share a message: the second one is the guard's blind spot, not the rule's.
+        gaps = gaps_near(compiled[r], cands) if r in compiled else []
+        if gaps:
+            print("  UNVERIFIED %s matches nothing only with an interpolation this guard cannot expand (%s), "
+                  "so the rule is unverified rather than dead"
+                  % (r, ", ".join(g if not where else "%s in %s" % (g, where) for g, where in gaps)))
+        else:
+            print("  DEAD  %s matches nothing an engine writes" % r)
     for r in stale:
         # Baselined dead, now matching: the repair landed. Printed as the burn-down.
         print("  BURNED DOWN %s is baselined dead but now matches - ratchet the baseline when the batch lands" % r)

@@ -122,12 +122,55 @@ def main():
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
+    # ── Dec 18: a probe is not a value ────────────────────────────────────────
+    # The column steel note names the position its ceiling belongs to, and the position comes from an
+    # interpolation. A rule that names the three positions that interpolation can return is the better
+    # rule, and it was reported dead because the sentence had been rebuilt with a "1" in its place.
+    steel_note = ("Provided steel 1200 mm2 exceeds the 4.0% limit of "
+                  "${EcpColumnRules.positionLabel(position)}: increase the section")
+    position_rule = (r"^Provided steel ([\d.]+) mm2 exceeds the ([\d.]+)% limit"
+                     r"(?: of an? (?:interior|edge|corner) column)?: increase the section$")
+
+    tmp = tempfile.mkdtemp()
+    try:
+        build(tmp, position_rule, steel_note)
+        r = run(tmp)
+        if r.returncode != 0:
+            failures.append(
+                "a rule that names the values an interpolation can take was reported dead (exit %d): %s"
+                % (r.returncode, r.stdout.strip()))
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+    # A value the guard cannot expand at all - a format string, not a known label - with a rule that
+    # names a value outside it. The guard must say it could not rebuild the sentence, because calling
+    # that rule dead is a claim about the engine that the guard is in no position to make.
+    steel_note_gap = ("Provided steel ${String.format(\"%.0f\", ast)} mm2 exceeds the 4.0% limit of "
+                      "${positionWord(position)}: increase the section")
+    tmp = tempfile.mkdtemp()
+    try:
+        build(tmp, r"^Provided steel ([\d.]+) mm2 exceeds the ([\d.]+)% limit of an interior column: "
+                   r"increase the section$", steel_note_gap)
+        r = run(tmp)
+        if r.returncode != 1 or "UNVERIFIED" not in r.stdout:
+            failures.append(
+                "a rule blocked only by an unexpandable interpolation was not reported as UNVERIFIED "
+                "(exit %d): %s" % (r.returncode, r.stdout.strip()))
+        if "  DEAD " in r.stdout:
+            failures.append(
+                "a rule blocked only by an unexpandable interpolation was still called DEAD: %s"
+                % r.stdout.strip())
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
     for f in failures:
         print("FAIL " + f)
     if failures:
         return 1
-    print("note-rule guard case test: dead rule fails, live rule passes, %d scanner shape(s) hold, and an "
-          "unparseable file is named as such" % len(AWKWARD_SOURCES))
+    print("note-rule guard case test: dead rule fails, live rule passes, %d scanner shape(s) hold, an "
+          "unparseable file is named as such, a rule that names an expandable interpolation passes, and "
+          "one blocked by an unexpandable interpolation is UNVERIFIED rather than DEAD"
+          % len(AWKWARD_SOURCES))
     return 0
 
 
