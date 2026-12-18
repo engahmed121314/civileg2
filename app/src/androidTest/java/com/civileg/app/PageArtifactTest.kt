@@ -2004,7 +2004,32 @@ class PageArtifactTest {
          * A default here would be the silent pass this guard exists to prevent, and a second list in tools/ci
          * would be a second place to forget a page.
          */
-        val calloutsNoneWhy: String? = null
+        val calloutsNoneWhy: String? = null,
+        /**
+         * A sentence the page owes only in the branch this run took, and the marker that says which branch it took.
+         *
+         * Three of the sentences this row owes are conditional: the retaining wall prints a steel figure that is
+         * either the bar schedule's whole-wall total or the per-metre estimate times the length, and it must print
+         * the sentence that matches the figure it printed. Declaring one of the two unconditionally reddens the page
+         * in the run that took the other branch, which is a page being right and reading red.
+         *
+         * The marker is a different string in a different place from the sentence it selects, so the pair checks a
+         * correspondence rather than restating the dump: a page that prints the schedule's total under the estimate's
+         * sentence fails here, and a page that prints both rows fails the absent half.
+         */
+        val branchSentences: List<BranchSentence> = emptyList()
+    )
+
+    /** One conditional sentence: what says which branch ran, and what each branch owes. See [PageSpec.branchSentences]. */
+    private class BranchSentence(
+        /** A string resource the page prints only when this branch ran. */
+        val marker: Int,
+        /** Owed when the marker is on the page. */
+        val owed: Int,
+        /** Owed when it is not. */
+        val other: Int,
+        /** The artifact the sentence is owed by. Null is the design dump the gate already reads. */
+        val artifact: String? = null
     )
 
     /** These artifact cases do not yet pin particular text. This does not waive anything the app must print. */
@@ -2016,7 +2041,6 @@ class PageArtifactTest {
         "raft" -> "This raft artifact case does not specify a required sentence."
         "strap_footing" -> "This strap footing artifact case does not specify a required sentence."
         "pile" -> "This pile artifact case does not specify a required sentence."
-        "retaining_wall" -> "This retaining wall artifact case does not specify a required sentence."
         "shear_wall" -> "This shear wall artifact case does not specify a required sentence."
         "tank" -> "This tank artifact case does not specify a required sentence."
         "steel" -> "This steel artifact case does not specify a required sentence."
@@ -2164,7 +2188,18 @@ class PageArtifactTest {
                 "Friction Angle (\u00b0)" to "30", "Surcharge (kN/m\u00b2)" to "10",
                 "Concrete fcu (MPa)" to "25", "Steel fy (MPa)" to "360"
             ),
-            changeLabel = "Height (m)", changeFrom = "3.0", changeTo = "4.0"
+            changeLabel = "Height (m)", changeFrom = "3.0", changeTo = "4.0",
+            // The steel row prints one of two figures and one of two sentences, chosen by whether a bar schedule
+            // could be built for this wall. The figure and the sentence have to agree: a page that prints the
+            // schedule's whole-wall total under the estimate's sentence, or the estimate under the schedule's, is
+            // two numbers on one page that disagree about what the first one is.
+            branchSentences = listOf(
+                BranchSentence(
+                    marker = com.civileg.app.R.string.rw_steel_schedule,
+                    owed = com.civileg.app.R.string.rw_steel_basis_schedule,
+                    other = com.civileg.app.R.string.rw_steel_basis_estimate
+                )
+            )
         )
         "waffle_slab" -> PageSpec(
             open = "home_waffle_slab", design = "waffle_slab_design_button",
@@ -2381,6 +2416,17 @@ class PageArtifactTest {
         k.dump("01-page")
         k.shot("01-page")
         requireStrings(k, id, s.requiredStrings, s.requiredReportStrings)
+        // The conditional sentences, decided from the design dump and declared for the branch this run took.
+        for (b in s.branchSentences) {
+            val marker = rule.activity.getString(b.marker)
+            val present = k.dumpHas(marker)
+            if (present) k.expect(id + " branch marker", marker) else k.expectAbsent(id + " branch marker", marker)
+            requireStrings(
+                k, id,
+                onPage = listOf(rule.activity.getString(if (present) b.owed else b.other)),
+                onPageArtifact = b.artifact
+            )
+        }
         // The callout classification, in the page's own case: a page that prints no count-diameter callout says
         // why here, and the workflow fails the page when it prints none and says nothing.
         s.calloutsNoneWhy?.let {
