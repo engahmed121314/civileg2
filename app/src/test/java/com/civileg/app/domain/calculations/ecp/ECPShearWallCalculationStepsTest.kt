@@ -198,15 +198,14 @@ class ECPShearWallCalculationStepsTest {
     @Test
     fun theCodesWhoseEngineBuildsNoStepsAreTheOnesThePageSaysSoOn() {
         // The page offers three codes and CalculationFactory.getShearWallDesign (CalculationFactory.kt:214) hands
-        // each its own engine. A code whose engine builds no trace gets the page's notice rather than an absent
-        // card, because an absent card reads as "nothing to show". This test pins the state that notice stands for:
-        // ECP and ACI build their lists, so SBC is the only code left with a notice. Building SBC's steps turns this
-        // red, and the notice goes with it.
+        // each its own engine. All three engines build their traces now, so no code reaches the page's "not built for
+        // this code yet" notice: the notice stays for a code that has none, and this test is what says the three that
+        // exist do not need it.
         val aci = ACIShearWall().designWall(ductileWall())
         val sbc = SBCShearWall().designWall(ductileWall())
         assertFalse("ACI builds its steps now: ${aci.calculationSteps.map { it.title }}",
             aci.calculationSteps.isEmpty())
-        assertTrue("SBC builds no steps yet: ${sbc.calculationSteps.map { it.title }}",
+        assertFalse("SBC builds its steps now: ${sbc.calculationSteps.map { it.title }}",
             sbc.calculationSteps.isEmpty())
     }
 }
