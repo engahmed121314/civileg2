@@ -492,6 +492,9 @@ fun BeamScreen(
                         val beamPdfErrorMsg = stringResource(R.string.beam_pdf_error)
                         AppButton(
                             label = stringResource(R.string.pdf_report),
+                            // The result's own node: this button is composed inside result?.let, so its
+                            // tag says a design ran where a refusal leaves the page with no tag at all.
+                            testTag = "beam_export_pdf",
                             onClick = {
                                 scope.launch {
                                     val captureBitmap = try {

@@ -413,7 +413,9 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
         }
 
         result?.let { res ->
-            item { WarehouseResultSummary(res) }
+            // The result's own node, for the artifact case: the only export tag this page has is inside a
+            // dialog a result row opens, which is not a node that says a design ran.
+            item { Box(Modifier.testTag("steel_result_summary")) { WarehouseResultSummary(res) } }
             
             item {
                 // The pie used fixed 60/25/15 shares and the cost used invented rates: both removed.

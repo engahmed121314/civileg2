@@ -2129,6 +2129,7 @@ class PageArtifactTest {
         // Tagged forms (ValidatedNumberField): the same tags the footing and stairs cases use.
         "beam" -> PageSpec(
             open = "home_beam", design = "beam_design_now",
+            resultTag = "beam_export_pdf",
             tagged = listOf(
                 "span" to "6.0", "width" to "300", "height" to "500", "deadLoad" to "15",
                 "liveLoad" to "10", "fcu" to "30", "barDiameter" to "16"
@@ -2138,6 +2139,7 @@ class PageArtifactTest {
         )
         "column" -> PageSpec(
             open = "home_column_biaxial", design = "column_design_now",
+            resultTag = "column_export_pdf",
             tagged = listOf(
                 "width" to "300", "depth" to "300", "height" to "3.0", "deadLoad" to "350",
                 "liveLoad" to "350", "fcu" to "30", "fy" to "420"
@@ -2146,6 +2148,7 @@ class PageArtifactTest {
         )
         "slab" -> PageSpec(
             open = "home_slab", design = "slab_design_now",
+            resultTag = "slab_export_pdf",
             tagged = listOf(
                 "shortSpan" to "4.0", "longSpan" to "5.0", "thickness" to "150", "deadLoad" to "6.0",
                 "liveLoad" to "3.0", "fcu" to "30", "fy" to "420"
@@ -2156,6 +2159,7 @@ class PageArtifactTest {
         // and FlatSlabSampleUiTest already drive on a device, reused here rather than guessed.
         "strip" -> PageSpec(
             open = "strip_title", design = "calculate",
+            resultTag = "strip_export_pdf",
             labels = listOf(
                 "Width B (mm, across)" to "1000", "Thickness (mm)" to "700",
                 "Allowable soil (kPa)" to "250", "fcu (MPa)" to "30", "fy (MPa)" to "400",
@@ -2175,6 +2179,7 @@ class PageArtifactTest {
         )
         "raft" -> PageSpec(
             open = "raft_title", design = "calculate",
+            resultTag = "raft_export_pdf",
             labels = listOf("Cover (optional)" to "50"),
             rows = listOf(
                 Triple("x (mm)", 0, "1000"), Triple("x (mm)", 1, "5000"),
@@ -2192,6 +2197,7 @@ class PageArtifactTest {
         )
         "tank" -> PageSpec(
             open = "home_tank", design = "tank_start_design",
+            resultTag = "tank_export_pdf",
             labels = listOf("Height (m)" to "3.5", "Steel fy (MPa)" to "400"),
             changeLabel = "Height (m)", changeFrom = "3.5", changeTo = "4.0",
             // This fixture's assessment is incomplete - a check was not performed - and the page says so on both
@@ -2223,6 +2229,7 @@ class PageArtifactTest {
         )
         "flat_slab" -> PageSpec(
             open = "home_flat_slab", design = "fs_design_button",
+            resultTag = "flat_slab_export_pdf",
             labels = listOf("Slab Thk (mm)" to "250"),
             changeLabel = "Slab Thk (mm)", changeFrom = "250", changeTo = "200",
             // The utilization card names the check the ratio belongs to. Without that name 82.8% is a number with
@@ -2238,6 +2245,7 @@ class PageArtifactTest {
         // text below is the English string each screen passes to that component.
         "retaining_wall" -> PageSpec(
             open = "home_retaining_wall", design = "rw_analyze",
+            resultTag = "retaining_wall_export_pdf",
             labels = listOf(
                 "Height (m)" to "3.0", "Wall Length (m)" to "6.0", "Soil Density (kN/m\u00b3)" to "18",
                 "Friction Angle (\u00b0)" to "30", "Surcharge (kN/m\u00b2)" to "10",
@@ -2289,6 +2297,7 @@ class PageArtifactTest {
         // DXF button is the literal "DXF", and the drawing the case frames is the card the view-mode chips sit on.
         "strap_footing" -> PageSpec(
             open = "home_strap_footing", design = "calculate",
+            resultTag = "strap_footing_export_pdf",
             labels = listOf(
                 "P1 (Edge) kN" to "600", "P2 (Int) kN" to "900", "Distance C/C (m)" to "4.0",
                 "Width (b1)" to "350", "Depth (a1)" to "450", "Width (b2)" to "400", "Depth (a2)" to "500",
@@ -2310,6 +2319,7 @@ class PageArtifactTest {
         )
         "shear_wall" -> PageSpec(
             open = "home_shear_wall", design = "sw_design_button",
+            resultTag = "shear_wall_export_pdf",
             calloutsNoneWhy = "its result rows carry forces and areas, and the wall bars reach the report only " +
                 "through the BBS table, whose diameter and count are separate cells",
             // The page refuses to design without the base loads and the materials, and a page that refuses
@@ -2332,6 +2342,7 @@ class PageArtifactTest {
         // so it is matched on the English half, and its design control is a literal too.
         "post_tensioned" -> PageSpec(
             open = "home_post_tensioned", designText = "Calculate",
+            resultTag = "post_tensioned_export_pdf",
             calloutsNoneWhy = "the strands are reported as a count and an area, with no count-diameter callout",
             labelsSub = listOf(
                 "Span (m)" to "8.0", "Width (mm)" to "3000", "Depth (mm)" to "250",
@@ -2369,6 +2380,7 @@ class PageArtifactTest {
         // inside the pile's own allowable capacity, so the sheet's verdict is not carried by an unrelated failure.
         "pile" -> PageSpec(
             open = "home_pile", design = "pile_design_button",
+            resultTag = "pile_export_pdf",
             labels = listOf(
                 "Pile Diameter (mm)" to "1000", "Number of Piles" to "1",
                 "Spacing (x Dia)" to "3", "Axial Load (kN)" to "300"
@@ -2391,6 +2403,7 @@ class PageArtifactTest {
         // The third of the three: same duplicate, same effect, the callout reason never written.
         "steel" -> PageSpec(
             open = "home_steel", design = "steel_design_warehouse",
+            resultTag = "steel_result_summary",
             calloutsNoneWhy = "a steel section check has no bars: its report carries capacities, not reinforcement"
         )
         // The two rows that closed on the ViewModel's own flag: their reports assert no verdict, and the question that
@@ -2399,6 +2412,7 @@ class PageArtifactTest {
         // never written for this page either.
         "wind_load" -> PageSpec(
             open = "home_wind_load", design = "wind_calc_button",
+            resultTag = "wind_load_export_pdf",
             calloutsNoneWhy = "the wind load page reports pressures and coefficients and designs no reinforcement",
             // The basis card under the pressures names the figure the coefficients were read from. It is printed
             // whenever the page has a result, with no condition in front of it, so this needs no branch. Without it
