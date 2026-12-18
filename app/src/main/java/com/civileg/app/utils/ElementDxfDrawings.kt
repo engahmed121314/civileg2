@@ -178,12 +178,15 @@ object ElementDxfDrawings {
                 ex.addPolyline(pts, "0_REBAR_BOTTOM", closed = false)
             }
         }
-        var x = coverMm
+        // One walk, shared with the takeoff (BeamStirrupStations): the elevation draws the stations the schedule
+        // counts, so the sheet and the BBS cannot disagree about how many stirrups a beam has.
+        val stirrupStations = com.civileg.app.domain.calculations.utils.BeamStirrupStations.stations(
+            spanMm, coverMm, zone, sSup, sMid
+        )
         var nSt = 0
-        while (sSup > 0.0 && sMid > 0.0 && x <= spanMm - coverMm) {
+        for (x in stirrupStations) {
             ex.addLine2D(x, elevY + coverMm, x, elevY + depthMm - coverMm, "0_REBAR_STIRRUP")
             nSt++
-            x += if (x < zone || x > spanMm - zone) sSup else sMid
         }
         // The cut markers: A-A at the left support, B-B at mid-span, C-C at the right support, marked on the
         // elevation and repeated underneath in the same order, each with its own section drawn below (reference).
@@ -255,6 +258,20 @@ object ElementDxfDrawings {
             val stirTxt = (if (kotlin.math.abs(sSup - sMid) < 1e-6) "${fmt(sMid)} mm C/C" else "${fmt(sSup)} SUPPORT ZONE, ${fmt(sMid)} MID-SPAN C/C") +
                 (if (stirrupSpacingNominal) " (NOMINAL MINIMUM DETAILING, NOT A DESIGNED SPACING)" else "")
             ex.addText(0.0, ly, "3 STIRRUP \u00D8${fmt(stirrupDiaMm)} $stirTxt" + (if (stirrupLegs > 2) " ($stirrupLegs LEGS)" else ""), lh, "TEXT")
+            // The stirrup count, split the way the takeoff splits it: a label for each zone and a bare callout under
+            // it. The two counts are the takeoff's own terms, so the sheet and the schedule cannot disagree; the
+            // stations drawn on the elevation are a symbol of the pitch, not a second count, and the note below says
+            // so rather than leaving a reader to count them.
+            if (stirrupZoneCount != null && stirrupMidCount != null) {
+                ly -= lh * 1.8
+                ex.addText(0.0, ly, "4 STIRRUP SETS - SUPPORT ZONES, BOTH ENDS", lh, "TEXT")
+                ly -= lh * 1.8
+                ex.addText(0.0, ly, SheetBarCallout.of(stirrupZoneCount, stirrupDiaMm, takeoff.line("3")?.spacingMm ?: stirrupSpacingMm), lh, "TEXT")
+                ly -= lh * 1.8
+                ex.addText(0.0, ly, "5 STIRRUP SETS - MIDSPAN", lh, "TEXT")
+                ly -= lh * 1.8
+                ex.addText(0.0, ly, SheetBarCallout.of(stirrupMidCount, stirrupDiaMm, midSpacingMm ?: stirrupSpacingMm), lh, "TEXT")
+            }
             if (bent != null) { ly -= lh * 1.8; ex.addText(0.0, ly, "MARK 5 - BENT-UP ${bentN}\u00D8${fmt(bent.barDiaMm)} AT ${fmt(bent.angleDeg)} DEG, MID-DEPTH CROSSING ${bent.bentBars.joinToString(", ") { fmt(it.midDepthMm) }} mm FROM THE SUPPORT AXIS (CODE RULES, STIRRUPS NOT REDUCED)", lh, "TEXT") }
             if (stirrupLegs > 2) { ly -= lh * 1.8; ex.addText(0.0, ly, "5 INTERNAL LEGS \u00D8${fmt(stirrupDiaMm)} (${stirrupLegs - 2} PER STIRRUP, SAME SPACING)", lh, "TEXT") }
         }
@@ -370,6 +387,11 @@ object ElementDxfDrawings {
         // this sheet, so a weight cannot be computed one way here and another way in the BOQ.
         // The stirrup count is the takeoff's, not a second copy of the rule (BeamSteelTakeoff owns it).
         val stirrupSets = takeoff.line("3")?.count ?: 0
+        // The zone callouts print the takeoff's own two terms, never a ceil() run again in the drawing: 2 x one
+        // zone plus the midspan is the count above by construction, and a second copy of the rule would agree
+        // today and drift tomorrow. Null means the line was not split into zones, and then no zone callout prints.
+        val stirrupZoneCount = takeoff.line("3")?.supportZoneCount
+        val stirrupMidCount = takeoff.line("3")?.midspanCount
         // The bent-up bars leave the bottom layer, so mark 1 schedules only the bars that stay there and mark 5
         // carries the ones that left. Both rows are weighed from the takeoff's own kg, so the schedule total is
         // the sum of the rows and the bars are neither counted twice nor lost.
