@@ -1,6 +1,6 @@
 package com.civileg.app.viewmodel
 
-import com.civileg.app.domain.repository.DesignRepository
+import com.civileg.app.db.DesignRepository
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.StandardTestDispatcher
