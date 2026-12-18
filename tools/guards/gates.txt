@@ -1,0 +1,16 @@
+# The guards CI runs, one per line: <script> [arguments]
+#
+# This file exists so that a new guard is one line here and never an edit to
+# .github/workflows/guards.yml. It is a manifest rather than a glob over
+# tools/guards/*.py on purpose: clean_english_only.py and clean_pdf_translations.py
+# live in that directory and rewrite Kotlin files when imported, so a glob would
+# edit the tree inside CI.
+#
+# A line starting with # is a comment. Blank lines are ignored.
+# Paths are relative to the repository root.
+
+tools/guards/resource_apostrophes.py
+tools/guards/test_resource_apostrophes_case.py
+tools/guards/shear_wall_note_rules.py
+tools/guards/test_shear_wall_note_rules_case.py
+tools/guards/test_note_rule_coverage_case.py
