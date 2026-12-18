@@ -45,7 +45,15 @@ object BeamSteelTakeoff {
         val count: Int,
         val spacingMm: Double = 0.0,
         /** Stock split with lap splices when the cut length includes them (drawn and labelled on the sheet). */
-        val stock: Detailing.StockSplit? = null
+        val stock: Detailing.StockSplit? = null,
+        /**
+         * The two terms a stirrup count is made of, on the line that carries the count: stirrups in one support
+         * zone at the support spacing, and stirrups in the span between the zones at the midspan spacing. Their
+         * sum is [count] by construction, and the sheet prints its zone callouts from these rather than running
+         * the rule a second time in the drawing. Null on every line whose count is not split into zones.
+         */
+        val supportZoneCount: Int? = null,
+        val midspanCount: Int? = null
     ) {
         val lengthM: Double get() = cutMm / 1000.0 * count
         val kg: Double get() = Detailing.kgPerM(diameterMm) * lengthM
@@ -126,9 +134,13 @@ object BeamSteelTakeoff {
         val sSup = supportSpacingMm
         val sMid = midResolved
         val zone = if (supportZoneMm > 0.0) supportZoneMm.coerceAtMost(spanMm / 2.0) else spanMm / 4.0
-        val nSup = 2 * ceil(zone / sSup).toInt()
-        val nMid = ceil((spanMm - 2.0 * zone) / sMid).toInt()
-        val stirrupCount = nSup + nMid
+        // The count is the drawing's walk, not a second copy of the rule: the axis formula counted the bar at a
+        // shared boundary twice and ignored the cover the walk starts from, so the schedule and the elevation
+        // disagreed by one or two bars on ordinary spans.
+        val stations = BeamStirrupStations.stations(spanMm, coverMm, zone, sSup, sMid)
+        val nSup = BeamStirrupStations.inSupportZone(stations, spanMm, zone)
+        val nMid = stations.size - nSup
+        val stirrupCount = stations.size
 
         val lines = ArrayList<Line>()
         lines += Line("1", bottomDiaMm, split1?.totalCutMm ?: barLen, bottomCount, stock = split1)
@@ -138,7 +150,11 @@ object BeamSteelTakeoff {
         lines += Line(
             "3", stirrupDiaMm,
             Detailing.stirrupCut(widthMm - 2.0 * coverMm, depthMm - 2.0 * coverMm, stirrupDiaMm),
-            stirrupCount, sSup
+            stirrupCount, sSup,
+            // The two terms the count is made of, carried so the sheet's zone callouts print the takeoff's own
+            // numbers instead of running the rule again: one support zone at sSup, the span between them at sMid.
+            supportZoneCount = nSup,
+            midspanCount = nMid
         )
         // Internal legs of a multi-leg stirrup are their own mark 4: (legs - 2) straight legs of clear
         // height h - 2 cover per stirrup, no hook or bend added (the detailer adds them).
