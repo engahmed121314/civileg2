@@ -29,6 +29,11 @@ object BeamNoteArabic {
      * what the page does not do, and for the bar alternatives, which name no clause of their own and repeat
      * a choice the page already prints as bars.
      */
+    private val MIN_WEB = Regex(
+        """^ECP 203 6-1-2-2-4\(a\): minimum web reinforcement is the greater of mu_min x b = ([\d.]+) mm2/m.*?""" +
+            """floor of 5Ø8 mm/m = ([\d.]+) mm2/m\. (The ratio governed here\.|The printed floor governed here\.)$"""
+    )
+
     fun note(english: String): String? {
         val text = english.trim()
 
@@ -81,6 +86,16 @@ object BeamNoteArabic {
 
         // ── Bent-up bars (mark 4): why the card shows none ──
         // The card prints these reasons when the result is not DESIGNED, so each one has to read in Arabic here.
+        // The minimum web reinforcement, with both limbs and which one governed. The numbers are read out of the
+        // English note rather than restated, so the Arabic can never disagree with the engine's arithmetic.
+        MIN_WEB.find(text)?.let { m ->
+            val ratio = m.groupValues[1]
+            val floor = m.groupValues[2]
+            val governed = if (m.groupValues[3].startsWith("The ratio")) "والنسبة هي الحاكمة هنا" else "والحد المطبوع هو الحاكم هنا"
+            return "الحد الأدنى لتسليح الجذع وفق ECP 203 البند \u200e6-1-2-2-4\u200e-أ: الأكبر من " +
+                "μmin×b = $ratio مم²/م (μmin = 0.4/fy، معادلة \u200e4-40\u200e) والحد المطبوع ٥Ø٨ مم/م = " +
+                "$floor مم²/م؛ $governed"
+        }
         if (text.startsWith("The concrete alone carries the shear at the support")) {
             return "الخرسانة وحدها تحمل القص عند المسند، فلا حاجة لتكسية سيخ."
         }
