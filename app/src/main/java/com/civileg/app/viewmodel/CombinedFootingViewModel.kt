@@ -107,17 +107,40 @@ class CombinedFootingViewModel @Inject constructor(
 
     fun calculate() {
         val state = _uiState.value
-        val p1 = state.p1.toDoubleOrNull() ?: return
-        val p2 = state.p2.toDoubleOrNull() ?: return
-        val c1w = state.col1Width.toDoubleOrNull() ?: return
-        val c1d = state.col1Depth.toDoubleOrNull() ?: return
-        val c2w = state.col2Width.toDoubleOrNull() ?: return
-        val c2d = state.col2Depth.toDoubleOrNull() ?: return
-        val dist = state.distanceBetweenColumns.toDoubleOrNull() ?: return
-        val qAll = state.soilBearingCapacity.toDoubleOrNull() ?: return
-        val tFtg = state.footingThickness.toDoubleOrNull() ?: 500.0
-        val fcu = state.fcu.toDoubleOrNull() ?: 25.0
-        val fy = state.fy.toDoubleOrNull() ?: 360.0
+        // A field that does not read is answered, not ignored: this returned silently on eight of them, so a tap with a
+        // letter in a load did nothing and said nothing. Three more fell back to a constant - thickness 500, fcu 25,
+        // fy 360 - which is a design on a number nobody entered. All eleven are required now, and the page gets a list.
+        val fields = listOf(
+            "Pu column 1" to state.p1,
+            "Pu column 2" to state.p2,
+            "Column 1 width" to state.col1Width,
+            "Column 1 depth" to state.col1Depth,
+            "Column 2 width" to state.col2Width,
+            "Column 2 depth" to state.col2Depth,
+            "Column spacing" to state.distanceBetweenColumns,
+            "Allowable bearing" to state.soilBearingCapacity,
+            "Footing thickness" to state.footingThickness,
+            "fcu" to state.fcu,
+            "fy" to state.fy
+        )
+        val unreadable = fields.filter { it.second.trim().toDoubleOrNull() == null }.map { it.first }
+        if (unreadable.isNotEmpty()) {
+            _uiState.update {
+                it.copy(errors = listOf("Enter a number for: " + unreadable.joinToString(", ")), isLoading = false)
+            }
+            return
+        }
+        val p1 = state.p1.trim().toDouble()
+        val p2 = state.p2.trim().toDouble()
+        val c1w = state.col1Width.trim().toDouble()
+        val c1d = state.col1Depth.trim().toDouble()
+        val c2w = state.col2Width.trim().toDouble()
+        val c2d = state.col2Depth.trim().toDouble()
+        val dist = state.distanceBetweenColumns.trim().toDouble()
+        val qAll = state.soilBearingCapacity.trim().toDouble()
+        val tFtg = state.footingThickness.trim().toDouble()
+        val fcu = state.fcu.trim().toDouble()
+        val fy = state.fy.trim().toDouble()
 
         InputGuard.positive("p1", p1)
         InputGuard.positive("p2", p2)
