@@ -38,12 +38,16 @@ fun PlanMemberCard(
     beams: List<PlanLoadPath.BeamRow>?,
     designs: Map<String, MemberDesign.Stored>,
     keyOf: (PlanLoadPath.BeamRow) -> String,
+    /** The inputs the plan derives for a beam now, so a design made on other inputs can be called out. */
+    fingerprintOf: (PlanLoadPath.BeamRow) -> MemberDesign.Fingerprint? = { null },
     onOpenMember: (PlanLoadPath.BeamRow) -> Unit,
     modifier: Modifier = Modifier
 ) {
     // The rows are built in the domain, where the four states and the "no numbers without a design" rule are
     // tested; this composable only formats what it is handed.
-    val rows = remember(beams, designs) { PlanMemberRows.build(beams.orEmpty(), designs, keyOf) }
+    val rows = remember(beams, designs) {
+        PlanMemberRows.build(beams.orEmpty(), designs, keyOf, fingerprintOf)
+    }
     Card(modifier = modifier.fillMaxWidth()) {
         Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             AppText(
@@ -94,6 +98,23 @@ fun PlanMemberCard(
                         )
                     }
                 }
+                // A design made on other inputs is still shown - it is the page's answer - but it is never
+                // presented as an answer to what the plan asks now.
+                val stored = row.fingerprint
+                val current = row.currentFingerprint
+                if (row.stale && stored != null && current != null) {
+                    AppText(
+                        stringResource(
+                            R.string.plan_member_stale,
+                            fmt2(stored.deadKn), fmt2(stored.liveKn),
+                            fmt0(stored.widthMm), fmt0(stored.depthMm), stored.code,
+                            fmt2(current.deadKn), fmt2(current.liveKn),
+                            fmt0(current.widthMm), fmt0(current.depthMm), current.code
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
                 row.reason?.let { reason ->
                     AppText(
                         stringResource(R.string.plan_member_incomplete_reason, reason),
@@ -130,5 +151,6 @@ private fun verdictLabel(verdict: MemberDesign.Verdict): Int = when (verdict) {
     MemberDesign.Verdict.DESIGNED_INCOMPLETE -> R.string.plan_member_designed_incomplete
 }
 
+private fun fmt0(v: Double): String = String.format(Locale.US, "%.0f", v)
 private fun fmt1(v: Double): String = String.format(Locale.US, "%.1f", v)
 private fun fmt2(v: Double): String = String.format(Locale.US, "%.2f", v)

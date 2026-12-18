@@ -15,13 +15,21 @@ class PlanMemberRowsTest {
             lengthMm = 4500.0, slabDeadKn = 20.0, slabLiveKn = 5.0, deadKn = 40.0, liveKn = 12.5
         )
 
-    private fun design(verdict: MemberDesign.Verdict, utilization: Double? = null) = MemberDesign.Stored(
+    private fun fingerprint(dead: Double = 40.0, live: Double = 12.5, width: Double = 250.0, depth: Double = 600.0, code: String = "ECP") =
+        MemberDesign.Fingerprint(dead, live, width, depth, code)
+
+    private fun design(
+        verdict: MemberDesign.Verdict,
+        utilization: Double? = null,
+        fp: MemberDesign.Fingerprint = fingerprint()
+    ) = MemberDesign.Stored(
         result = MemberDesign.BeamResult(
             mark = "B1", widthMm = 250.0, depthMm = 600.0, spanM = 4.5, verdict = verdict,
             reason = if (verdict == MemberDesign.Verdict.DESIGNED_INCOMPLETE) "EXPOSURE" else null,
             utilization = utilization, steelKg = null, concreteM3 = null
         ),
-        designedAtMs = 1_700_000_000_000L
+        designedAtMs = 1_700_000_000_000L,
+        fingerprint = fp
     )
 
     private val keyOf: (PlanLoadPath.BeamRow) -> String = { b ->
@@ -57,6 +65,60 @@ class PlanMemberRowsTest {
         assertEquals("EXPOSURE", rows[0].reason)
         assertFalse(rows[0].hasNumbers)
         assertTrue(rows[0].verdict != MemberDesign.Verdict.DESIGNED_UNSAFE)
+    }
+
+    @Test
+    fun aDesignMadeOnTheSameInputsIsNotStale() {
+        val b = beam("B1")
+        val rows = PlanMemberRows.build(
+            listOf(b), mapOf(keyOf(b) to design(MemberDesign.Verdict.DESIGNED_SAFE, 0.8)), keyOf, { fingerprint() }
+        )
+        assertFalse(rows[0].stale)
+    }
+
+    @Test
+    fun aLoadChangeUnderTheSameGeometryMakesTheDesignStale() {
+        val b = beam("B1")
+        // Same nodes, same key: only the live load moved, which is exactly the case the key cannot see.
+        val rows = PlanMemberRows.build(
+            listOf(b), mapOf(keyOf(b) to design(MemberDesign.Verdict.DESIGNED_SAFE, 0.8)), keyOf,
+            { fingerprint(live = 20.0) }
+        )
+        assertEquals(MemberDesign.Verdict.DESIGNED_SAFE, rows[0].verdict)
+        assertTrue(rows[0].stale)
+        assertEquals(12.5, rows[0].fingerprint?.liveKn ?: 0.0, 0.0)
+        assertEquals(20.0, rows[0].currentFingerprint?.liveKn ?: 0.0, 0.0)
+    }
+
+    @Test
+    fun aSectionChangeMakesTheDesignStaleAndACodeChangeDoesToo() {
+        val b = beam("B1")
+        val bySection = PlanMemberRows.build(
+            listOf(b), mapOf(keyOf(b) to design(MemberDesign.Verdict.DESIGNED_SAFE)), keyOf, { fingerprint(depth = 700.0) }
+        )
+        assertTrue(bySection[0].stale)
+        val byCode = PlanMemberRows.build(
+            listOf(b), mapOf(keyOf(b) to design(MemberDesign.Verdict.DESIGNED_SAFE)), keyOf, { fingerprint(code = "ACI") }
+        )
+        assertTrue(byCode[0].stale)
+    }
+
+    @Test
+    fun aChangeBelowThePrintedPrecisionIsTheSameDesign() {
+        val b = beam("B1")
+        val rows = PlanMemberRows.build(
+            listOf(b), mapOf(keyOf(b) to design(MemberDesign.Verdict.DESIGNED_SAFE)), keyOf,
+            { fingerprint(dead = 40.0 + MemberDesign.LOAD_TOLERANCE_KN / 2.0) }
+        )
+        assertFalse(rows[0].stale)
+    }
+
+    @Test
+    fun withNoInputsToCompareAgainstNothingIsClaimed() {
+        val b = beam("B1")
+        val rows = PlanMemberRows.build(listOf(b), mapOf(keyOf(b) to design(MemberDesign.Verdict.DESIGNED_SAFE)), keyOf)
+        assertFalse(rows[0].stale)
+        assertNull(rows[0].currentFingerprint)
     }
 
     @Test

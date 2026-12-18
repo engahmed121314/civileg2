@@ -26,7 +26,16 @@ object MemberDesignStore {
             root.keys().asSequence().mapNotNull { k ->
                 val o = root.optJSONObject(k) ?: return@mapNotNull null
                 val result = runCatching { read(k, o) }.getOrNull() ?: return@mapNotNull null
-                k to MemberDesign.Stored(result, o.optLong("designedAtMs", 0L))
+                val fp = runCatching {
+                    MemberDesign.Fingerprint(
+                        deadKn = o.getDouble("fpDeadKn"),
+                        liveKn = o.getDouble("fpLiveKn"),
+                        widthMm = o.getDouble("fpWidthMm"),
+                        depthMm = o.getDouble("fpDepthMm"),
+                        code = o.getString("fpCode")
+                    )
+                }.getOrNull() ?: return@mapNotNull null
+                k to MemberDesign.Stored(result, o.optLong("designedAtMs", 0L), fp)
             }.toMap()
         }.getOrDefault(emptyMap())
         if (all.isEmpty()) return emptyMap()
@@ -37,10 +46,17 @@ object MemberDesignStore {
     }
 
     /** Records [result] for the member its own key names, stamped now. */
-    fun save(context: Context, projectId: Long, key: String, result: MemberDesign.BeamResult, nowMs: Long = System.currentTimeMillis()) {
+    fun save(
+        context: Context,
+        projectId: Long,
+        key: String,
+        result: MemberDesign.BeamResult,
+        fingerprint: MemberDesign.Fingerprint,
+        nowMs: Long = System.currentTimeMillis()
+    ) {
         if (!MemberDesign.isMemberKey(key)) return
         val current = loadAll(context, projectId)
-        write(context, projectId, current + (key to MemberDesign.Stored(result, nowMs)))
+        write(context, projectId, current + (key to MemberDesign.Stored(result, nowMs, fingerprint)))
     }
 
     /** Forgets one member's design, for a member that was designed and then cleared. */
@@ -58,7 +74,16 @@ object MemberDesignStore {
             root.keys().asSequence().mapNotNull { k ->
                 val o = root.optJSONObject(k) ?: return@mapNotNull null
                 val result = runCatching { read(k, o) }.getOrNull() ?: return@mapNotNull null
-                k to MemberDesign.Stored(result, o.optLong("designedAtMs", 0L))
+                val fp = runCatching {
+                    MemberDesign.Fingerprint(
+                        deadKn = o.getDouble("fpDeadKn"),
+                        liveKn = o.getDouble("fpLiveKn"),
+                        widthMm = o.getDouble("fpWidthMm"),
+                        depthMm = o.getDouble("fpDepthMm"),
+                        code = o.getString("fpCode")
+                    )
+                }.getOrNull() ?: return@mapNotNull null
+                k to MemberDesign.Stored(result, o.optLong("designedAtMs", 0L), fp)
             }.toMap()
         }.getOrDefault(emptyMap())
     }
@@ -68,6 +93,11 @@ object MemberDesignStore {
         entries.forEach { (k, e) ->
             root.put(k, JSONObject()
                 .put("mark", e.result.mark)
+                .put("fpDeadKn", e.fingerprint.deadKn)
+                .put("fpLiveKn", e.fingerprint.liveKn)
+                .put("fpWidthMm", e.fingerprint.widthMm)
+                .put("fpDepthMm", e.fingerprint.depthMm)
+                .put("fpCode", e.fingerprint.code)
                 .put("widthMm", e.result.widthMm)
                 .put("depthMm", e.result.depthMm)
                 .put("spanM", e.result.spanM)

@@ -16,7 +16,8 @@ class PlanPrefillMemberTest {
         widthMm = 250.0,
         depthMm = 600.0,
         deadKn = 40.0,
-        liveKn = 12.5
+        liveKn = 12.5,
+        fingerprint = MemberDesign.Fingerprint(40.0, 12.5, 250.0, 600.0, "ECP")
     )
 
     @After
