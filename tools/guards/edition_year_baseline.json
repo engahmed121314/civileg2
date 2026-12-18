@@ -52,7 +52,6 @@
   "app/src/main/java/com/civileg/app/domain/calculations/sbc/SBCAdvancedBeam.kt": 22,
   "app/src/main/java/com/civileg/app/domain/calculations/sbc/SBCAdvancedColumn.kt": 25,
   "app/src/main/java/com/civileg/app/domain/calculations/sbc/SBCAdvancedSlab.kt": 24,
-  "app/src/main/java/com/civileg/app/domain/calculations/sbc/SBCBeam.kt": 19,
   "app/src/main/java/com/civileg/app/domain/calculations/sbc/SBCCantileverSlab.kt": 1,
   "app/src/main/java/com/civileg/app/domain/calculations/sbc/SBCColumn.kt": 2,
   "app/src/main/java/com/civileg/app/domain/calculations/sbc/SBCFlatSlab.kt": 6,

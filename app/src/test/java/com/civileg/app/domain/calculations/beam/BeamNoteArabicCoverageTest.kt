@@ -32,8 +32,8 @@ class BeamNoteArabicCoverageTest {
     /** Shapes whose wording depends on the interpolated text, so the sample has to look like a real note. */
     private val samples = listOf(
         "Bar layout: " to "Bar layout: 3 dia 16: one row of 3 (3 fit per row at 25 mm clear)",
-        "SBC 304-CR-18 18.6.2.1(b): beam width " to
-            "SBC 304-CR-18 18.6.2.1(b): beam width 300mm against the limit 400mm " +
+        "SBC 304-CR 18.6.2.1(b): beam width " to
+            "SBC 304-CR 18.6.2.1(b): beam width 300mm against the limit 400mm " +
             "(lesser of 0.3h = 400mm and 250mm): below the limit"
     )
 
@@ -44,17 +44,39 @@ class BeamNoteArabicCoverageTest {
     @Test
     fun `every engine note is worded or deliberately not shown`() {
         val unworded = mutableListOf<String>()
+        val unsampled = mutableListOf<String>()
         for (path in engines) {
             val file = File(root, path)
             assertTrue("engine source is missing: $path", file.isFile)
             for (raw in emissionSamples(file.readText())) {
                 if (raw.isBlank()) continue
                 if (raw.any { it.code in 0x0600..0x06FF }) continue
-                val sample = samples.firstOrNull { raw.startsWith(it.first) }?.second ?: raw
+                val known = samples.firstOrNull { raw.startsWith(it.first) }
+                // A note whose text was built around an interpolated value renders that value as 0 here, and its
+                // wording may depend on the text itself. When no sample covers such a note the lookup below can
+                // only fail, so it is reported as a missing sample rather than as a missing wording - the two are
+                // different faults and the old single assertion named the wrong one.
+                val interpolating = raw.contains(" 0") || raw.contains("=0") || raw.contains("(0")
+                if (known == null && interpolating) {
+                    unsampled += "$path -> $raw"
+                    continue
+                }
+                val sample = known?.second ?: raw
                 if (BeamNoteArabic.note(sample) == sample) unworded += "$path -> $raw"
             }
         }
-        assertEquals("these engine notes have no wording and would print in English:\n" + unworded.joinToString("\n"), 0, unworded.size)
+        // Two assertions, two messages: one names a note the sample table does not cover, the other names a note
+        // the map does not word. A failure that names the wrong subsystem costs the next person the same hour.
+        assertEquals(
+            "these notes carry an interpolated value and no entry in `samples` covers them, so their wording " +
+                "cannot be checked - add a sample for each:\n" + unsampled.joinToString("\n"),
+            0, unsampled.size
+        )
+        assertEquals(
+            "these engine notes have no wording in BeamNoteArabic and would print in English:\n" +
+                unworded.joinToString("\n"),
+            0, unworded.size
+        )
     }
 
     @Test
