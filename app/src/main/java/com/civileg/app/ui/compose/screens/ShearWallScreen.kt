@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
 import com.civileg.app.domain.*
+import com.civileg.app.ui.compose.components.AppCollapsedNotes
 import com.civileg.app.ui.compose.components.DesignInputField
 import com.civileg.app.ui.compose.components.DesignResultRow
 import com.civileg.app.ui.compose.components.DesignSectionHeader
@@ -395,11 +396,14 @@ fun ShearWallScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(modifier = Modifier.padding(16.dp)) {
-                                Text("PRELIMINARY",
-                                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                                result.unassessed.forEach { reason ->
-                                    Text(ShearWallNoteArabic.reason(reason), style = MaterialTheme.typography.bodySmall)
-                                }
+                                // One line on the screen, the reasons behind the control: a design page carries the
+                                // verdict and the numbers, and a reader opens the reasons when they need them. The
+                                // report prints every sentence in full.
+                                AppCollapsedNotes(
+                                    title = "PRELIMINARY",
+                                    summary = "${result.unassessed.size} " + stringResource(R.string.sw_reasons),
+                                    notes = result.unassessed.map { ShearWallNoteArabic.reason(it) }
+                                )
                             }
                         }
                     }
@@ -563,12 +567,11 @@ fun ShearWallScreen(
                             )
                         ) {
                             Column(modifier = Modifier.padding(12.dp)) {
-                                codeNotesAr.forEach { note ->
-                                    AppTextBlock(note, style = MaterialTheme.typography.labelSmall,
-                                        fontFamily = FontFamily.Monospace,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(vertical = 1.dp))
-                                }
+                                AppCollapsedNotes(
+                                    title = stringResource(R.string.sw_code_notes),
+                                    summary = "${codeNotesAr.size} " + stringResource(R.string.sw_notes),
+                                    notes = codeNotesAr
+                                )
                             }
                         }
                     }

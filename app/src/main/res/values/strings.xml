@@ -918,6 +918,9 @@
     <string name="sw_stability">Stability</string>
     <string name="sw_h_t_ratio">H/t Ratio</string>
     <string name="sw_limit">Limit</string>
+    <string name="sw_reasons">reasons</string>
+    <string name="sw_notes">notes</string>
+    <string name="sw_code_notes">Code Notes</string>
     <string name="sw_quantities_story">Quantities (Per Story)</string>
     <string name="sw_wall_drawing">Wall Drawing</string>
     <string name="sw_export_pdf">Export PDF</string>
