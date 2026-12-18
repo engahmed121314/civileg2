@@ -47,6 +47,7 @@ fun localizedBoqText(text: String): String {
         // Whole sentences first: PARTIAL_PANEL and ONE_RIB are long, NONE and STRIP are shorter fragments.
         HordiSlabSteelBasis.PARTIAL_PANEL_NOTE to stringResource(R.string.hordi_steel_partial_panel),
         HordiSlabSteelBasis.ONE_RIB_NOTE to stringResource(R.string.hordi_steel_one_rib),
+        HordiSlabSteelBasis.TOTAL_NOTE to stringResource(R.string.hordi_steel_total),
         HordiSlabSteelBasis.NONE_NOTE to stringResource(R.string.hordi_steel_none),
         HordiSlabSteelBasis.STRIP_NOTE to stringResource(R.string.hordi_steel_strip),
         TankSteelBasis.NOTE to stringResource(R.string.tank_steel_basis),

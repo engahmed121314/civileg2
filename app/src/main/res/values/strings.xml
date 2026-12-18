@@ -2932,6 +2932,7 @@
     <string name="rw_steel_basis_estimate" formatted="false">stem main bars per metre run x wall length, not the bar schedule total (no schedule could be built for this wall)</string>
     <string name="tank_steel_basis" formatted="false">indicative ratio of 120 kg/m3 of concrete volume, not designed bars and not a take-off from a bar schedule</string>
     <string name="hordi_steel_partial_panel" formatted="false">bottom straight bars of ONE PARTIAL PANEL at their developed lengths, from that partial panel schedule; no other steel is included, and the concrete row is a 1 m periodic strip on a different basis</string>
+    <string name="hordi_steel_total" formatted="false">one rib\'s main straight bar bodies x the rib count entered on the page; distribution, topping and all other steel are not included, and the concrete row is a 1 m periodic strip on a different basis</string>
     <string name="hordi_steel_one_rib" formatted="false">main straight bar bodies of ONE RIB ONLY (no distribution, topping or other steel): an incomplete steel take-off, not a panel or member quantity, and the concrete row is a 1 m periodic strip on a different basis</string>
     <string name="hordi_steel_none" formatted="false">no steel quantity is issued (no bar schedule for this design); the concrete row is a 1 m periodic strip on a different basis</string>
     <string name="hordi_steel_strip" formatted="false">steel per 1 m width of the strip, not a panel or member total (the concrete row is the same strip)</string>

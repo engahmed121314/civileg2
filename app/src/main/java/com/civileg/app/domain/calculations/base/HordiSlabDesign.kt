@@ -60,6 +60,19 @@ object HordiSlabSteelBasis {
     /** A per-metre strip figure supplied by the caller. */
     val STRIP_NOTE: String = "steel per 1 m width of the strip, not a panel or member total (the concrete row is the " +
         "same strip)"
+    /** One rib's main bars times the entered rib count: a member total for those bars, still without other steel. */
+    val TOTAL_NOTE: String = "one rib's main straight bar bodies x the rib count entered on the page; distribution, " +
+        "topping and all other steel are not included, and the concrete row is a 1 m periodic strip on a different basis"
+
+    /**
+     * A one-rib figure as the member total it makes, when the page holds the rib count: the product, and the sentence
+     * that prints the arithmetic so a reader can check it instead of trusting it.
+     */
+    fun totalKg(perRibKg: Double, ribCount: Int): Double = perRibKg * ribCount
+
+    fun totalLabel(perRibKg: Double, ribCount: Int): String =
+        "$ribCount ribs x " + String.format(java.util.Locale.US, "%.1f", perRibKg) + " kg per rib"
+
     /** The sentence that matches the figure that is actually printed. */
     fun note(partialPanelKg: Double?, oneRibKg: Double?): String = when {
         partialPanelKg != null -> PARTIAL_PANEL_NOTE
