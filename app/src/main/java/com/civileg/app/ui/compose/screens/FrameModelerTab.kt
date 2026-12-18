@@ -1972,10 +1972,13 @@ private fun SlabDialog(
                 label = t("إضافة", "Add"),
                 fillMaxWidth = false,
                 style = AppButtonStyle.Text,
+                // A slab added with 200 mm and 10 kN/m2 because the fields were blank is a slab nobody described; the
+                // model then analyses and draws it. Add waits until both read.
+                enabled = thickness.trim().toDoubleOrNull() != null && load.trim().toDoubleOrNull() != null,
                 onClick = {
                     onConfirm(
-                        thickness.toDoubleOrNull() ?: 200.0,
-                        load.toDoubleOrNull() ?: 10.0,
+                        thickness.trim().toDouble(),
+                        load.trim().toDouble(),
                         loadCase.ifBlank { "DL" },
                         distribution
                     )

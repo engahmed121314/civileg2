@@ -239,14 +239,16 @@ fun PostTensionedScreen(
                             deadLoad = deadLoad.toDoubleOrNull() ?: 0.0,
                             liveLoad = liveLoad.toDoubleOrNull() ?: 0.0,
                             supportType = supportType,
-                            cover = cover.toDoubleOrNull() ?: 40.0,
+                            cover = cover.trim().toDouble(),
                             designCode = designCode,
                             exposureClass = exposureClass
                         )
                         viewModel.calculate(input)
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    enabled = !isLoading,
+                    // The cover decides whether the tendon fits (h/2 - cover - 10), so a blank one used to design the
+                    // slab on 40 mm nobody entered. Every other field here is read or guarded; this one is required.
+                    enabled = !isLoading && cover.trim().toDoubleOrNull() != null,
                     loading = isLoading,
                     fontWeight = FontWeight.Bold,
                     icon = Icons.Default.Calculate
