@@ -493,22 +493,34 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
                 )
             }
 
-            item { StructuralAnalysisVisualizer(lastWarehouseInputs(span, spacing, eaveHeight, totalLength, roofSlope, deadLoad, claddingWeight, liveLoad, windSpeed, numberOfStories, selectedCode), res) }
-            item { SteelWarehouseVisualizer(lastWarehouseInputs(span, spacing, eaveHeight, totalLength, roofSlope, deadLoad, claddingWeight, liveLoad, windSpeed, numberOfStories, selectedCode), res, pdfCaptureLayer, screenWidthPx, screenHeightPx) }
+            // A shed drawn on a span the page does not hold is a dimension nobody typed: 20 m was the default here and
+            // it looks deliberate on a drawing. Nothing is drawn until the geometry the drawing is measured from reads.
+            val drawnInputs = lastWarehouseInputs(span, spacing, eaveHeight, totalLength, roofSlope, deadLoad, claddingWeight, liveLoad, windSpeed, numberOfStories, selectedCode)
+            if (drawnInputs != null) {
+                item { StructuralAnalysisVisualizer(drawnInputs, res) }
+                item { SteelWarehouseVisualizer(drawnInputs, res, pdfCaptureLayer, screenWidthPx, screenHeightPx) }
+            }
         }
     }
 }
 
+/**
+ * The inputs the warehouse drawings are measured from, or null when the page does not hold them.
+ *
+ * Every dimension here is read back off a drawing, so a default is a fabricated dimension: the span used to fall
+ * back to 20 m, the length to 60, the height to 6, the bay spacing to 6 and the slope to 10 degrees, and a blank
+ * form drew a building nobody entered. The loads keep their documented class defaults; the geometry does not get one.
+ */
 private fun lastWarehouseInputs(
     span: String, spacing: String, height: String, length: String, slope: String,
     dl: String, clad: String, ll: String, ws: String, stories: Int = 1,
     code: DesignCode = DesignCode.ECP
-): SteelWarehouseInputs {
-    val s = span.toDoubleOrNull() ?: 20.0
-    val l = length.toDoubleOrNull() ?: 60.0
-    val h = height.toDoubleOrNull() ?: 6.0
-    val sp = spacing.toDoubleOrNull() ?: 6.0
-    val sl = slope.toDoubleOrNull() ?: 10.0
+): SteelWarehouseInputs? {
+    val s = span.toDoubleOrNull() ?: return null
+    val l = length.toDoubleOrNull() ?: return null
+    val h = height.toDoubleOrNull() ?: return null
+    val sp = spacing.toDoubleOrNull() ?: return null
+    val sl = slope.toDoubleOrNull() ?: return null
     val ridgeH = h + (s / 2.0 * tan(Math.toRadians(sl)))
     
     return SteelWarehouseInputs(
