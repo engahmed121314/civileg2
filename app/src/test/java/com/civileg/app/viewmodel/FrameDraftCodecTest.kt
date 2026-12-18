@@ -1,5 +1,6 @@
 package com.civileg.app.viewmodel
 
+import com.civileg.app.db.FrameSettingsCodec
 import com.civileg.app.domain.entities.ColumnBracing
 import com.civileg.app.domain.entities.FrameAnalysisSettings
 import org.junit.Assert.assertEquals
@@ -83,5 +84,26 @@ class FrameDraftCodecTest {
         assertTrue(read is DraftRead.Failed)
         assertNotNull((read as DraftRead.Failed).reason)
         assertFalse(read.reason.isBlank())
+    }
+    @Test
+    fun autosavingOneConfirmedValueDoesNotLaunderAnotherIntoTheRecord() {
+        val original = (FrameDraftCodec.decode(draftWithoutSettings) as DraftRead.Restored).draft
+        val stillPending = FrameSettingsCodec.LOAD_BEARING - "columnBracing"
+        val updated = original.copy(settings = original.settings.copy(columnBracing = ColumnBracing.Braced))
+        val roundTrip = FrameDraftCodec.decode(FrameDraftCodec.encode(updated, stillPending)) as DraftRead.Restored
+        assertEquals(stillPending.toSet(), roundTrip.decodedSettings.blocking.toSet())
+        assertEquals(ColumnBracing.Braced, roundTrip.draft.settings.columnBracing)
+        assertEquals(original.nodes, roundTrip.draft.nodes)
+        assertEquals(original.memberLoads, roundTrip.draft.memberLoads)
+    }
+
+    @Test
+    fun aMalformedSettingsBlockDoesNotDiscardTheFrameAndLoads() {
+        val malformed = draftWithoutSettings.replace("\"steelFy\"", "\"settings\": 123, \"steelFy\"")
+        val restored = FrameDraftCodec.decode(malformed) as DraftRead.Restored
+        assertTrue(restored.decodedSettings.hadBlock)
+        assertEquals(FrameSettingsCodec.LOAD_BEARING.toSet(), restored.decodedSettings.blocking.toSet())
+        assertEquals(4, restored.draft.nodes.size)
+        assertEquals(1, restored.draft.memberLoads.size)
     }
 }

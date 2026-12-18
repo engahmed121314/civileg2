@@ -32,11 +32,22 @@ internal data class FrameDraft(
 
 /** What reading a stored draft produced: the draft, or why it could not be read. */
 internal sealed class DraftRead {
-    data class Restored(val draft: FrameDraft, val settingsDefaulted: Boolean) : DraftRead()
+    data class Restored(val draft: FrameDraft, val decodedSettings: FrameSettingsCodec.Decoded) : DraftRead() {
+        val settingsDefaulted: Boolean get() = decodedSettings.needsReview
+    }
     data class Failed(val reason: String) : DraftRead()
 }
 
 internal object FrameDraftCodec {
+    /** Preserve what still needs review through autosave; never serialize guessed values as confirmed inputs. */
+    fun encode(draft: FrameDraft, unconfirmedKeys: Collection<String> = emptyList(), gson: Gson = Gson()): String {
+        val root = gson.toJsonTree(draft).asJsonObject
+        val settings = JsonParser.parseString(FrameSettingsCodec.encode(draft.settings)).asJsonObject
+        unconfirmedKeys.forEach { settings.remove(it) }
+        root.add(FrameSettingsCodec.KEY, settings)
+        return root.toString()
+    }
+
 
     /**
      * Reads a stored draft.
@@ -50,13 +61,13 @@ internal object FrameDraftCodec {
         val parsed = runCatching { JsonParser.parseString(raw) }.getOrNull()
         if (parsed == null || !parsed.isJsonObject) return DraftRead.Failed("the stored draft is not a JSON object")
         val root = parsed.asJsonObject
-        val draft = runCatching { gson.fromJson(root, FrameDraft::class.java) }.getOrNull()
+        val draft = runCatching { gson.fromJson(root.deepCopy().apply { remove(FrameSettingsCodec.KEY) }, FrameDraft::class.java) }.getOrNull()
             ?: return DraftRead.Failed("the stored draft could not be read as a frame model")
-        val settingsRaw = root.get(FrameSettingsCodec.KEY)?.takeIf { it.isJsonObject }?.toString()
+        val settingsRaw = root.get(FrameSettingsCodec.KEY)?.toString()
         val decoded = FrameSettingsCodec.decode(settingsRaw)
         return DraftRead.Restored(
             draft = draft.copy(settings = decoded.settings),
-            settingsDefaulted = !decoded.hadBlock || decoded.needsReview
+            decodedSettings = decoded
         )
     }
 }

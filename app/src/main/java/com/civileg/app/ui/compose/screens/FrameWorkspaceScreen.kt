@@ -93,6 +93,7 @@ import com.civileg.app.utils.LocaleHelper
 import com.civileg.app.utils.SteelTables
 import com.civileg.app.viewmodel.DiagramType
 import com.civileg.app.viewmodel.FrameAnalysisViewModel
+import com.civileg.app.viewmodel.FrameDesignNotice
 import com.civileg.app.viewmodel.ProjectViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -135,7 +136,14 @@ fun FrameWorkspaceScreen(
     val slabs by viewModel.slabs.observeAsState(emptyList())
     val dimensions by viewModel.dimensions.observeAsState(emptyList())
     val settingsVal by viewModel.settings.observeAsState(FrameAnalysisSettings())
-    val result by viewModel.displayResult.observeAsState()
+    val rawResult by viewModel.displayResult.observeAsState()
+    val review by viewModel.settingsReview.observeAsState()
+    val reviewingDraft by viewModel.reviewingDraft.observeAsState(false)
+    val remainingReview by viewModel.settingsReviewRemaining.observeAsState(emptyList())
+    val verdictTrusted by viewModel.verdictTrusted.observeAsState(true)
+    val designNotice by viewModel.designNotice.observeAsState()
+    val unreadableDraft = designNotice == FrameDesignNotice.DRAFT_NOT_RESTORED
+    val result = rawResult.takeIf { verdictTrusted }
     val isLoading by viewModel.isLoading.observeAsState(false)
     val errorMsg by viewModel.errorMessage.observeAsState()
     val validationIssues by viewModel.validationIssues.observeAsState(emptyList())
@@ -180,6 +188,13 @@ fun FrameWorkspaceScreen(
     var showSaveDialog by remember { mutableStateOf(false) }
     var showOpenDialog by remember { mutableStateOf(false) }
     var showMoreMenu by remember { mutableStateOf(false) }
+    var showSettingsReview by remember { mutableStateOf(false) }
+    val reviewHint = when {
+        unreadableDraft -> stringResource(R.string.frame_review_draft_unreadable)
+        remainingReview.isNotEmpty() -> stringResource(R.string.frame_review_needed)
+        !verdictTrusted -> stringResource(R.string.frame_review_solve_again)
+        else -> null
+    }
 
     LaunchedEffect(modelLoadVersion) { fitRequest++ }
     LaunchedEffect(nodes.size) { if (nodes.isNotEmpty() && fitRequest == 0) fitRequest++ }
@@ -216,6 +231,7 @@ fun FrameWorkspaceScreen(
 
     // One implementation per export, used by the app-bar menu and by the data panel, so the two cannot drift.
     fun exportPdf() {
+        if (!verdictTrusted) { showSettingsReview = true; return }
         val inputs = viewModel.getStoredInputs()
         scope.launch(Dispatchers.IO) {
             try {
@@ -234,6 +250,7 @@ fun FrameWorkspaceScreen(
     }
 
     fun exportCsv() {
+        if (!verdictTrusted) { showSettingsReview = true; return }
         val inputs = viewModel.getStoredInputs()
         scope.launch(Dispatchers.IO) {
             try {
@@ -280,8 +297,8 @@ fun FrameWorkspaceScreen(
         val member = members.firstOrNull { it.id == memberId } ?: return null
         return FrameMemberCardModel(
             member = member,
-            concrete = concreteResults.firstOrNull { it.memberId == memberId },
-            steel = steelResults.firstOrNull { it.memberId == memberId }
+            concrete = if (verdictTrusted) concreteResults.firstOrNull { it.memberId == memberId } else null,
+            steel = if (verdictTrusted) steelResults.firstOrNull { it.memberId == memberId } else null
         )
     }
 
@@ -425,7 +442,9 @@ fun FrameWorkspaceScreen(
                     // One clickable node carrying the label: a press and a label on separate nodes is a control a
                     // screen reader and a device test both have to guess at.
                     Button(
-                        onClick = { viewModel.solveFrame() },
+                        onClick = {
+                            if (remainingReview.isNotEmpty()) showSettingsReview = true else viewModel.solveFrame()
+                        },
                         enabled = nodes.size >= 2 && members.isNotEmpty(),
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
@@ -464,7 +483,10 @@ fun FrameWorkspaceScreen(
                         )
                         DropdownMenuItem(
                             text = { AppText(t("حفظ", "Save")) },
-                            onClick = { showMoreMenu = false; showSaveDialog = true }
+                            onClick = {
+                                showMoreMenu = false
+                                if (verdictTrusted) showSaveDialog = true else showSettingsReview = true
+                            }
                         )
                         DropdownMenuItem(
                             text = { AppText(t("فتح", "Open")) },
@@ -581,7 +603,7 @@ fun FrameWorkspaceScreen(
                     }
                     FrameCanvasOverlay(
                         summary = summary,
-                        hint = if (solved) null else t(
+                        hint = if (solved || reviewHint != null) null else t(
                             "ابدأ بمفصل ← مسند ← عضو",
                             "Start with joint → support → member"
                         ),
@@ -609,6 +631,8 @@ fun FrameWorkspaceScreen(
                         showResultChip = solved,
                         onOpenResults = { showTables = true },
                         showStatusChips = !(nodes.isEmpty() && !startPanelDismissed),
+                        reviewHint = reviewHint,
+                        onOpenReview = { showSettingsReview = true },
                         selectionBar = {
                             FrameSelectionBar(
                                 members = members,
@@ -643,6 +667,13 @@ fun FrameWorkspaceScreen(
                 }
                 Spacer(Modifier.height(6.dp))
             }
+        }
+
+        if (showSettingsReview) {
+            FrameSettingsReviewDialog(
+                review, reviewingDraft, unreadableDraft, remainingReview, settingsVal,
+                onConfirm = viewModel::confirmSetting, onClose = { showSettingsReview = false }
+            )
         }
 
         if (showTables) {
@@ -912,6 +943,8 @@ private fun FrameCanvasOverlay(
     /** The summary, view and hint chips are readouts of a model. While the start panel is up they would float over
      *  its first card and its Create button, so they collapse into the panel's own status line instead. */
     showStatusChips: Boolean = true,
+    reviewHint: String? = null,
+    onOpenReview: () -> Unit = {},
     selectionBar: @Composable () -> Unit
 ) {
     var viewMenu by remember { mutableStateOf(false) }
@@ -1046,6 +1079,9 @@ private fun FrameCanvasOverlay(
             }
         }
 
+        if (reviewHint != null) {
+            Box(Modifier.padding(start = 10.dp, end = 10.dp, top = 6.dp)) { FrameReviewHint(reviewHint, onOpenReview) }
+        }
         Spacer(Modifier.weight(1f))
 
         Column(modifier = Modifier.padding(start = 10.dp, end = 10.dp, bottom = 8.dp)) {

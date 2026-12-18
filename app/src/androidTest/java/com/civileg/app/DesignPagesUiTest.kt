@@ -14,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.platform.app.InstrumentationRegistry
@@ -21,7 +22,16 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import java.util.Locale
+import android.content.Context
 import android.content.res.Configuration
+import androidx.test.espresso.Espresso
+import com.civileg.app.domain.calculations.FrameAnalysisEngine
+import com.civileg.app.viewmodel.FrameAnalysisViewModel
+import com.civileg.app.db.FrameSettingsCodec
+import com.civileg.app.domain.entities.FrameAnalysisSettings
+import com.google.gson.Gson
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
 
 /**
  * Compose UI smoke tests for the main design flow, running on an emulator in
@@ -136,6 +146,54 @@ class DesignPagesUiTest {
             runCatching { rule.onNodeWithTag("frame_solve").assertIsDisplayed() }.isSuccess
         }
         rule.onNodeWithTag("frame_solve").assertIsNotEnabled()
+    }
+
+    @Test
+    fun frameReviewKeepsOneMissingAxisFromBecomingATrustedResult() {
+        val (nodes, members, loads) = FrameAnalysisEngine.createSimplePortalFrame(6.0, 4.0, 20.0)
+        val prefs = rule.activity.getSharedPreferences(FrameAnalysisViewModel.DRAFT_PREFS, Context.MODE_PRIVATE)
+        val keys = listOf("columnBracing", "columnBracingMinor")
+        val gson = Gson()
+        val draft = JsonObject().apply {
+            addProperty("version", 1)
+            add("nodes", gson.toJsonTree(nodes))
+            add("members", gson.toJsonTree(members))
+            add("memberLoads", gson.toJsonTree(loads))
+            add(FrameSettingsCodec.KEY, JsonParser.parseString(FrameSettingsCodec.encode(FrameAnalysisSettings())).asJsonObject.apply {
+                keys.forEach { remove(it) }
+            })
+        }
+        check(prefs.edit().putString(FrameAnalysisViewModel.DRAFT_KEY, draft.toString()).commit())
+        try {
+            rule.onNodeWithText(arString(R.string.nav_design_hub)).performClick()
+            scrollToText(arString(R.string.home_frame))
+            rule.onNodeWithText(arString(R.string.home_frame)).performClick()
+            val open = "frame_settings_review_help"
+            rule.waitUntil(20_000) { rule.onAllNodesWithTag(open).fetchSemanticsNodes().isNotEmpty() }
+            rule.onNodeWithText(arString(R.string.frame_review_needed)).assertIsDisplayed()
+            rule.onNodeWithTag(open).performClick()
+
+            fun confirm(key: String) = rule.onNodeWithTag("frame_settings_review_confirm_$key")
+                .performScrollTo().assertIsDisplayed().performClick()
+            confirm(keys.first())
+            rule.onNodeWithTag("frame_settings_review_confirm_${keys.first()}").assertDoesNotExist()
+            rule.onNodeWithTag("frame_settings_review_confirm_${keys.last()}").assertIsDisplayed()
+            rule.onNodeWithTag("frame_results_ready", useUnmergedTree = true).assertDoesNotExist()
+            confirm(keys.last())
+            rule.onNodeWithText(arString(R.string.close)).performClick()
+            rule.onNodeWithText(arString(R.string.frame_review_solve_again)).assertIsDisplayed()
+            rule.onNodeWithTag("frame_results_ready", useUnmergedTree = true).assertDoesNotExist()
+
+            rule.onNodeWithTag("frame_solve").performClick()
+            rule.waitUntil(120_000) {
+                rule.onAllNodesWithTag("frame_results_ready", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+            }
+            rule.onNodeWithTag(open).assertDoesNotExist()
+        } finally {
+            // Leaving first lets the frame's onCleared finish its final autosave before the test wipes its fixture.
+            runCatching { Espresso.pressBack(); rule.waitForIdle() }
+            prefs.edit().clear().commit()
+        }
     }
 
     @Test

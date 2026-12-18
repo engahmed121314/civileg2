@@ -10,6 +10,7 @@ import androidx.lifecycle.MediatorLiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.Observer
 import androidx.lifecycle.viewModelScope
+import com.civileg.app.R
 import com.civileg.app.db.DesignRepository
 import com.civileg.app.db.DesignType
 import com.civileg.app.db.FrameSettingsCodec
@@ -97,7 +98,11 @@ class FrameAnalysisViewModel @Inject constructor(
         val slabs: List<SlabPanel>,
         val dimensions: List<Dimension>,
         val selectedNodeIds: Set<Int>,
-        val selectedMemberIds: Set<Int>
+        val selectedMemberIds: Set<Int>,
+        val settingsAtReviewBoundary: FrameAnalysisSettings,
+        val review: FrameSettingsCodec.Decoded?,
+        val reviewFromDraft: Boolean,
+        val confirmedKeys: Set<String>
     )
 
     private val undoStack = ArrayDeque<ModelSnapshot>()
@@ -120,7 +125,11 @@ class FrameAnalysisViewModel @Inject constructor(
         _slabs.value ?: emptyList(),
         _dimensions.value ?: emptyList(),
         _selectedNodeIds.value ?: emptySet(),
-        _selectedMemberIds.value ?: emptySet()
+        _selectedMemberIds.value ?: emptySet(),
+        _settings.value ?: FrameAnalysisSettings(),
+        _settingsReview.value,
+        _reviewingDraft.value == true,
+        _confirmedSettingKeys.value.orEmpty()
     )
 
     private fun recordUndo() {
@@ -163,6 +172,12 @@ class FrameAnalysisViewModel @Inject constructor(
         _dimensions.value = s.dimensions
         _selectedNodeIds.value = s.selectedNodeIds
         _selectedMemberIds.value = s.selectedMemberIds
+        if (s.review !== _settingsReview.value) {
+            // Undoing a Clear restores the old model's review too. Regular geometry edits do not undo confirmations.
+            _settings.value = s.settingsAtReviewBoundary
+            beginSettingsReview(s.review, draft = s.reviewFromDraft)
+            confirmSettings(s.confirmedKeys)
+        }
         _result.value = null
         _concreteResults.value = emptyList()
         _steelResults.value = emptyList()
@@ -423,6 +438,8 @@ class FrameAnalysisViewModel @Inject constructor(
      */
     private val _settingsReview = MutableLiveData<FrameSettingsCodec.Decoded?>(null)
     val settingsReview: LiveData<FrameSettingsCodec.Decoded?> get() = _settingsReview
+    private val _reviewingDraft = MutableLiveData(false)
+    val reviewingDraft: LiveData<Boolean> get() = _reviewingDraft
 
     /**
      * False while a reopened record's load-bearing settings are unreviewed, and false again after a confirmation
@@ -454,11 +471,20 @@ class FrameAnalysisViewModel @Inject constructor(
      */
     fun confirmSetting(key: String) {
         val review = _settingsReview.value ?: return
-        if (key !in review.blocking) return
+        if (key !in _settingsReviewRemaining.value.orEmpty()) return
         val confirmed = _confirmedSettingKeys.value.orEmpty() + key
         _confirmedSettingKeys.value = confirmed
         _settingsReviewRemaining.value = FrameSettingsCodec.remainingBlocking(review, confirmed)
         _verdictTrusted.value = false
+        scheduleAutosave()
+    }
+
+    private fun beginSettingsReview(decoded: FrameSettingsCodec.Decoded?, draft: Boolean) {
+        _reviewingDraft.value = draft
+        _settingsReview.value = decoded?.takeIf { it.needsReview }
+        _confirmedSettingKeys.value = emptySet()
+        _settingsReviewRemaining.value = decoded?.blocking.orEmpty()
+        _verdictTrusted.value = decoded?.blocksVerdict != true
     }
 
     /** Confirms several settings at once, for a page that shows them together. Each key is still confirmed on its own. */
@@ -511,7 +537,10 @@ class FrameAnalysisViewModel @Inject constructor(
         autosaveHandler.postDelayed(autosaveRunnable, 600)
     }
 
+    private var keepUnreadableDraft = false
+
     private fun persistDraft() {
+        if (keepUnreadableDraft) return
         try {
             val draft = FrameDraft(
                 nodes = _nodes.value.orEmpty(),
@@ -522,7 +551,8 @@ class FrameAnalysisViewModel @Inject constructor(
                 settings = _settings.value ?: FrameAnalysisSettings(),
                 steelFy = _steelFy.value ?: 355.0
             )
-            draftPrefs.edit().putString(DRAFT_KEY, draftGson.toJson(draft)).apply()
+            val encoded = FrameDraftCodec.encode(draft, _settingsReviewRemaining.value.orEmpty(), draftGson)
+            draftPrefs.edit().putString(DRAFT_KEY, encoded).apply()
         } catch (_: Exception) {
         }
     }
@@ -533,6 +563,7 @@ class FrameAnalysisViewModel @Inject constructor(
         if (read is DraftRead.Failed) {
             // A draft that cannot be read is said out loud: it used to vanish into a catch that returned false and
             // told nobody, which is a user's model gone with no explanation.
+            keepUnreadableDraft = true
             _designNotice.value = FrameDesignNotice.DRAFT_NOT_RESTORED
             return false
         }
@@ -545,6 +576,7 @@ class FrameAnalysisViewModel @Inject constructor(
         _slabs.value = draft.slabs
         _settings.value = draft.settings
         _steelFy.value = draft.steelFy
+        beginSettingsReview(read.decodedSettings, draft = true)
         _historyState.value = (_historyState.value ?: 0) + 1
         return true
     }
@@ -927,15 +959,21 @@ class FrameAnalysisViewModel @Inject constructor(
     /** SBC 304 chapter 18 scope: whether this frame is part of the seismic-force-resisting system. An input, never inferred. */
     fun setSfrsDesignation(value: Boolean) {
         _settings.value = (_settings.value ?: FrameAnalysisSettings()).copy(isPartOfSfrs = value)
+        noteSettingsEdited("isPartOfSfrs")
+        invalidateResults()
     }
 
     /** The seismic system row the chapter 18 limits belong to (Table 12-1). Blank means none selected. */
     fun setSeismicSystemCode(code: String) {
         _settings.value = (_settings.value ?: FrameAnalysisSettings()).copy(seismicSystemCode = code)
+        noteSettingsEdited("seismicSystemCode")
+        invalidateResults()
     }
 
     fun setJointLoadingType(type: JointLoadingType) {
         _settings.value = (_settings.value ?: FrameAnalysisSettings()).copy(jointLoadingType = type)
+        noteSettingsEdited("jointLoadingType")
+        invalidateResults()
     }
 
     /** Transverse (out of plane) beams at a joint. count 0 removes the entry. depthMm 0 = not supplied. */
@@ -945,10 +983,13 @@ class FrameAnalysisViewModel @Inject constructor(
         val next = if (count <= 0) rest
         else rest + JointTransverseBeams(nodeId, count.coerceAtMost(2), widthMm, depthMm.coerceAtLeast(0.0))
         _settings.value = cur.copy(jointTransverseBeams = next)
+        noteSettingsEdited("jointTransverseBeams")
+        invalidateResults()
     }
 
     fun updateDesignCode(code: DesignCode) {
         val current = _settings.value
+        if (current?.designCode == code) return
         val newDefaults = FrameAnalysisSettings.defaultLoadCombinations(code)
         _settings.value = when {
             current == null -> FrameAnalysisSettings(designCode = code, loadCombinations = newDefaults)
@@ -957,6 +998,8 @@ class FrameAnalysisViewModel @Inject constructor(
                 current.copy(designCode = code, loadCombinations = newDefaults)
             else -> current.copy(designCode = code)
         }
+        noteSettingsEdited("designCode")
+        invalidateResults()
     }
 
     fun updateSteelFy(fy: Double) {
@@ -976,6 +1019,11 @@ class FrameAnalysisViewModel @Inject constructor(
     // ========================================================================
 
     fun solveFrame() {
+        if (_settingsReviewRemaining.value.orEmpty().isNotEmpty()) {
+            _errorMessage.value = getApplication<Application>().getString(R.string.frame_review_before_solve)
+            return
+        }
+        val reviewAtStart = _settingsReview.value
         val issues = FrameModelValidator.validate(
             nodes = _nodes.value.orEmpty(),
             members = _members.value.orEmpty(),
@@ -1010,6 +1058,9 @@ class FrameAnalysisViewModel @Inject constructor(
                 )
 
                 withContext(Dispatchers.Main) {
+                    if (reviewAtStart !== _settingsReview.value || !_settingsReviewRemaining.value.isNullOrEmpty() ||
+                        settings != _settings.value
+                    ) return@withContext // A different record or settings arrived during the solve.
                     if (!analysisResult.isSolved) {
                         _errorMessage.value = analysisResult.errorMessage
                         _result.value = analysisResult
@@ -1095,7 +1146,12 @@ class FrameAnalysisViewModel @Inject constructor(
     }
 
     fun clearAll() {
+        if (keepUnreadableDraft) {
+            keepUnreadableDraft = false
+            _designNotice.value = null
+        }
         recordUndo()
+        beginSettingsReview(null, draft = false)
         _nodes.value = emptyList()
         _members.value = emptyList()
         _nodalLoads.value = emptyList()
@@ -1116,6 +1172,10 @@ class FrameAnalysisViewModel @Inject constructor(
     // ========================================================================
 
     fun saveFrameDesign(projectId: Long, name: String) {
+        if (_verdictTrusted.value == false) {
+            _errorMessage.value = getApplication<Application>().getString(R.string.frame_review_before_save_export)
+            return
+        }
         val res = _result.value ?: FrameAnalysisResult()
         val ns = _nodes.value ?: emptyList()
         val ms = _members.value ?: emptyList()
@@ -1197,11 +1257,19 @@ class FrameAnalysisViewModel @Inject constructor(
                 val decoded = FrameSettingsCodec.decode(settingsRaw)
                 // The record's settings replace the session's. Otherwise a braced frame reopens unbraced, and an
                 // unbraced one inherits a braced choice made on a different frame earlier in the same session.
-                val restored = if ("designCode" in decoded.missing || "designCode" in decoded.invalid) {
-                    decoded.settings.copy(designCode = code)
+                val restoredCode = if ("designCode" in decoded.missing || "designCode" in decoded.invalid) {
+                    code
                 } else {
-                    decoded.settings
+                    decoded.settings.designCode
                 }
+                val restored = decoded.settings.copy(
+                    designCode = restoredCode,
+                    // If both the code and combinations came from outside this block, use the restored code's own
+                    // defaults for the preview; the missing combination key still needs explicit review.
+                    loadCombinations = if ("loadCombinations" in decoded.blocking) {
+                        FrameAnalysisSettings.defaultLoadCombinations(restoredCode)
+                    } else decoded.settings.loadCombinations
+                )
                 withContext(Dispatchers.Main) {
                     _nodes.value = loadedNodes
                     _members.value = loadedMembers
@@ -1212,10 +1280,7 @@ class FrameAnalysisViewModel @Inject constructor(
                     _settings.value = restored
                     // Which settings the record does not state, so the page can ask for a review instead of letting
                     // a recomputed verdict pass as the record's. Cleared by acknowledgeSettingsReview().
-                    _settingsReview.value = if (decoded.needsReview) decoded else null
-                    _confirmedSettingKeys.value = emptySet()
-                    _settingsReviewRemaining.value = if (decoded.needsReview) decoded.blocking else emptyList()
-                    _verdictTrusted.value = !decoded.blocksVerdict
+                    beginSettingsReview(decoded, draft = false)
                     _steelFy.value = steelFy
                     _result.value = null
                     _concreteResults.value = emptyList()

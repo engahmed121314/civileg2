@@ -188,6 +188,9 @@ object FrameSettingsCodec {
             if (beams == null) invalid += "jointTransverseBeams" else s = s.copy(jointTransverseBeams = beams)
         }
 
+        if ("loadCombinations" in missing || "loadCombinations" in invalid) {
+            s = s.copy(loadCombinations = FrameAnalysisSettings.defaultLoadCombinations(s.designCode))
+        }
         return Decoded(s, missing, invalid, hadBlock = true)
     }
 

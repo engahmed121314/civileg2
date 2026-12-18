@@ -167,4 +167,11 @@ class FrameSettingsCodecTest {
         assertTrue(decoded.blocksVerdict)
         assertEquals(FrameAnalysisSettings().columnBracing, decoded.settings.columnBracing)
     }
+    @Test
+    fun missingCombinationsPreviewTheRecordedCodesDefaultsWithoutConfirmingThem() {
+        val decoded = FrameSettingsCodec.decode("""{"designCode":"ACI"}""")
+        assertEquals(DesignCode.ACI, decoded.settings.designCode)
+        assertEquals(FrameAnalysisSettings.defaultLoadCombinations(DesignCode.ACI), decoded.settings.loadCombinations)
+        assertTrue("loadCombinations" in decoded.blocking)
+    }
 }

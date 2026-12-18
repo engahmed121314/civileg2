@@ -10,6 +10,7 @@ import com.civileg.app.db.DesignRepository
 import com.civileg.app.db.DesignType
 import com.civileg.app.db.FrameSettingsCodec
 import com.civileg.app.db.Project
+import com.civileg.app.domain.calculations.FrameAnalysisEngine
 import com.civileg.app.domain.entities.ColumnBracing
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.FrameAnalysisSettings
@@ -282,5 +283,29 @@ class FrameDesignSettingsReloadTest {
         assertEquals(ColumnBracing.Braced, decoded.settings.columnBracing)
         assertEquals(ColumnBracing.Braced, decoded.settings.columnBracingMinor)
         assertFalse("a record written now is complete", decoded.needsReview)
+    }
+    @Test
+    fun `a reopened draft cannot solve until both bracing declarations are reviewed`() {
+        val (nodes, members, loads) = FrameAnalysisEngine.createSimplePortalFrame(6.0, 4.0, 20.0)
+        val pending = listOf("columnBracing", "columnBracingMinor")
+        val draft = FrameDraft(nodes = nodes, members = members, memberLoads = loads)
+        application.getSharedPreferences(FrameAnalysisViewModel.DRAFT_PREFS, Context.MODE_PRIVATE).edit()
+            .putString(FrameAnalysisViewModel.DRAFT_KEY, FrameDraftCodec.encode(draft, pending)).commit()
+        val vm = viewModel()
+        assertEquals(true, vm.reviewingDraft.value)
+        assertEquals(pending, vm.settingsReviewRemaining.value)
+        assertEquals(3, vm.members.value?.size)
+        vm.confirmSetting("columnBracing")
+        vm.solveFrame()
+        assertEquals(listOf("columnBracingMinor"), vm.settingsReviewRemaining.value)
+        assertEquals(false, vm.verdictTrusted.value)
+        assertNull(vm.result.value)
+        assertEquals(false, vm.isLoading.value)
+
+        vm.confirmSetting("columnBracingMinor")
+        assertEquals(false, vm.verdictTrusted.value)
+        vm.solveFrame()
+        AwaitState.until("the reviewed frame to solve") { vm.result.value?.isSolved == true && vm.verdictTrusted.value == true }
+        assertTrue(vm.result.value!!.memberEndForces.isNotEmpty())
     }
 }
