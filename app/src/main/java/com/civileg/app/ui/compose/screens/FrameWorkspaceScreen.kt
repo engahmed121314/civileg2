@@ -232,13 +232,13 @@ fun FrameWorkspaceScreen(
     // One implementation per export, used by the app-bar menu and by the data panel, so the two cannot drift.
     fun exportPdf() {
         if (!verdictTrusted) { showSettingsReview = true; return }
-        val inputs = viewModel.getStoredInputs()
+        val inputs = viewModel.getResultExportInputs() ?: run { showSettingsReview = true; return }
         scope.launch(Dispatchers.IO) {
             try {
                 val file = FrameAnalysisPdfExporter.generateFrameAnalysisPdf(
                     context, inputs.nodes, inputs.members, inputs.nodalLoads,
                     inputs.memberLoads, inputs.settings, inputs.result,
-                    inputs.slabs, inputs.sceneView, concreteResults
+                    inputs.slabs, inputs.sceneView, inputs.result?.concreteDesignResults.orEmpty()
                 )
                 withContext(Dispatchers.Main) { shareFile(context, file, "application/pdf") }
             } catch (e: Exception) {
@@ -251,7 +251,7 @@ fun FrameWorkspaceScreen(
 
     fun exportCsv() {
         if (!verdictTrusted) { showSettingsReview = true; return }
-        val inputs = viewModel.getStoredInputs()
+        val inputs = viewModel.getResultExportInputs() ?: run { showSettingsReview = true; return }
         scope.launch(Dispatchers.IO) {
             try {
                 val csv = FrameResultCsv.of(

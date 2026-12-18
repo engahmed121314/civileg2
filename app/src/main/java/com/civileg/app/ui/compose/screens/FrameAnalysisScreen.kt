@@ -244,15 +244,18 @@ fun FrameAnalysisScreen(
                     )
                 },
                 onClearAll = { viewModel.clearAll() },
-                onExportPdf = {
+                onExportPdf = exportPdf@{
                     val scope = pillScope
-                                val inputs = viewModel.getStoredInputs()
+                                val inputs = viewModel.getResultExportInputs() ?: run {
+                                    Toast.makeText(context, R.string.frame_review_before_save_export, Toast.LENGTH_SHORT).show()
+                                    return@exportPdf
+                                }
                                 scope.launch(Dispatchers.IO) {
                                     try {
                                         val file = FrameAnalysisPdfExporter.generateFrameAnalysisPdf(
                                             context, inputs.nodes, inputs.members, inputs.nodalLoads,
                                             inputs.memberLoads, inputs.settings, inputs.result,
-                                            inputs.slabs, inputs.sceneView, concreteResults
+                                            inputs.slabs, inputs.sceneView, inputs.result?.concreteDesignResults.orEmpty()
                                         )
                                         withContext(Dispatchers.Main) {
                                             val uri = androidx.core.content.FileProvider.getUriForFile(
@@ -270,9 +273,12 @@ fun FrameAnalysisScreen(
                                     }
                                 }
                 },
-                onExportCsv = {
+                onExportCsv = exportCsv@{
                     val scope = pillScope
-                    val inputs = viewModel.getStoredInputs()
+                    val inputs = viewModel.getResultExportInputs() ?: run {
+                        Toast.makeText(context, R.string.frame_review_before_save_export, Toast.LENGTH_SHORT).show()
+                        return@exportCsv
+                    }
                     val view = activeResultView
                     scope.launch(Dispatchers.IO) {
                         try {

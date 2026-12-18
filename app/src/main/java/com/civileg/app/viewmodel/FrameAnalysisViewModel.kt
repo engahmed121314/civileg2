@@ -1322,7 +1322,9 @@ class FrameAnalysisViewModel @Inject constructor(
         val sceneView: FrameSceneView?
     )
 
-    fun getStoredInputs(): FrameStoredInputs {
+    /** PDF and CSV must acquire this snapshot before starting export. Refuse until the review and fresh solve finish. */
+    fun getResultExportInputs(): FrameStoredInputs? {
+        if (_verdictTrusted.value == false) return null
         return FrameStoredInputs(
             nodes = _nodes.value ?: emptyList(),
             members = _members.value ?: emptyList(),

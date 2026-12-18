@@ -300,12 +300,15 @@ class FrameDesignSettingsReloadTest {
         assertEquals(listOf("columnBracingMinor"), vm.settingsReviewRemaining.value)
         assertEquals(false, vm.verdictTrusted.value)
         assertNull(vm.result.value)
+        assertNull("PDF/CSV cannot acquire a snapshot while a key is pending", vm.getResultExportInputs())
         assertEquals(false, vm.isLoading.value)
 
         vm.confirmSetting("columnBracingMinor")
         assertEquals(false, vm.verdictTrusted.value)
+        assertNull("confirmation alone does not unlock exports", vm.getResultExportInputs())
         vm.solveFrame()
         AwaitState.until("the reviewed frame to solve") { vm.result.value?.isSolved == true && vm.verdictTrusted.value == true }
         assertTrue(vm.result.value!!.memberEndForces.isNotEmpty())
+        assertTrue(vm.getResultExportInputs()?.result?.isSolved == true)
     }
 }
