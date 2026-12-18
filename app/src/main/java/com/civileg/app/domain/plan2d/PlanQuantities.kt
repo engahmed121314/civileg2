@@ -4,6 +4,7 @@ import com.civileg.app.domain.calculations.utils.BbsEntry
 import com.civileg.app.domain.calculations.utils.BbsGenerator
 import com.civileg.app.domain.calculations.utils.BoqEstimator
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
+import com.civileg.app.domain.entities.DesignCode
 
 /**
  * Builds the quantities table for a [PlanState] by calling the existing engine once per
@@ -213,7 +214,10 @@ class PlanQuantities(private val engine: CalculatorEngine) {
     private fun designFooting(t: FootingTypeDef) = engine.calculateFooting(
         type = CalculatorEngine.FootingType.ISOLATED,
         p = t.pKn, ps = t.serviceKn, fcu = t.fcuMpa, fy = t.fyMpa, soil = t.soilKpa,
-        colB = t.colBMm, colT = t.colTMm, code = t.code
+        colB = t.colBMm, colT = t.colTMm, code = t.code,
+        // The take-off states the cover it measures the footing on: the app's rule for a member cast in ground. It used
+        // to come from the engine's own default, which is the same number stated somewhere the take-off could not show.
+        coverMm = if (t.code == DesignCode.ECP) com.civileg.app.domain.calculations.base.FootingCover.ECP_DEFAULT_MM else null
     )
 
     private fun addFailure(list: MutableList<TypeFailure>, name: String, e: Throwable) {

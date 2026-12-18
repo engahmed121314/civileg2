@@ -24,6 +24,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import com.civileg.app.ui.components.AppText
+import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.components.AppTextBlock
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -98,6 +99,14 @@ fun CalculationStepsCard(
                 SourceNoteButton(sources = sources, testTag = sourceButtonTag)
             }
             Spacer(modifier = Modifier.height(8.dp))
+            // The edition qualifier is one fact about the whole trace, so it is printed once here, above the first
+            // row, instead of as a suffix on every reference. Repeated on every row it is text a reader stops reading,
+            // and the row that genuinely has no basis disappears into it.
+            AppTextBlock(
+                text = stringResource(R.string.steps_basis_notice),
+                role = AppTextRole.Note
+            )
+            Spacer(modifier = Modifier.height(8.dp))
             sorted.forEachIndexed { index, step ->
                 if (index > 0) {
                     HorizontalDivider(
@@ -106,6 +115,18 @@ fun CalculationStepsCard(
                     )
                 }
                 StepRow(step, showReference = !sourceBehindButton)
+            }
+            // A source that also states a limit keeps the limit here, once for the card: the citation may move behind
+            // the button, but what the app does not establish is said where the numbers are, because a caveat behind
+            // a tap is a caveat a reader never meets. Once, because a page whose eight steps share one admission would
+            // otherwise print it eight times - the repetition this change exists to take off the card.
+            sorted.mapNotNull { it.caveat.takeIf(String::isNotBlank) }.distinct().forEach { caveat ->
+                Spacer(modifier = Modifier.height(8.dp))
+                AppTextBlock(
+                    text = loc(caveat),
+                    fontSize = 10.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }

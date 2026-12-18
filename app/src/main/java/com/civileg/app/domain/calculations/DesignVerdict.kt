@@ -1,5 +1,8 @@
 package com.civileg.app.domain.calculations
 
+import com.civileg.app.domain.entities.FrameColumnDesign
+import com.civileg.app.domain.entities.FrameVerdict
+
 /**
  * The words a design result's verdict is printed in, in one place.
  *
@@ -18,6 +21,12 @@ object DesignVerdict {
         !isSafe -> "UNSAFE"
         basis.isNullOrBlank() -> "CHECKS PASS (PRELIMINARY) - $NO_BASIS"
         else -> "CHECKS PASS (PRELIMINARY) - $basis"
+    }
+
+    fun column(result: FrameColumnDesign, basis: String?): String = when (result.verdict) {
+        FrameVerdict.NOT_ASSESSED -> "NOT ASSESSED"
+        FrameVerdict.UNSAFE -> if (result.confirmedInPlaneFailure && !result.outOfPlaneEvaluated) "UNSAFE IN PLANE" else "UNSAFE"
+        FrameVerdict.SAFE -> text(true, basis)
     }
 
     /** Printed when the steel route could not check the member at all. */

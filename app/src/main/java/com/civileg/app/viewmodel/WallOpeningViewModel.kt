@@ -48,7 +48,12 @@ class WallOpeningViewModel @Inject constructor(
         loadBasisConfirmed: Boolean = false,
         stressState: WallOpeningDesign.WallStressState = WallOpeningDesign.WallStressState.UNSTATED,
         /** The wall's surface exposure, for the cover minimum. null = not entered, and the cover check says so. */
-        exposure: com.civileg.app.domain.calculations.exposure.Exposure? = null
+        exposure: com.civileg.app.domain.calculations.exposure.Exposure? = null,
+        /** ECP only: the exposure class of the tension surface (Table 4-11), which is the axis ECP Table 4-13 keys
+         *  a wall's cover on. null = not entered, and the cover check refuses rather than reading a class nobody chose. */
+        ecpExposureClass: com.civileg.app.domain.calculations.exposure.EcpExposureClass? = null,
+        /** ECP only: the environment row of Tables 2-21 to 2-23 that clause 2-4-3-2-7 sends cover to. */
+        ecpDurabilityRow: com.civileg.app.domain.calculations.exposure.EcpDurabilityRow? = null
     ) {
         lastCode = code
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.Default) {
@@ -69,7 +74,9 @@ class WallOpeningViewModel @Inject constructor(
                     coverMm = coverMm,
                     loadBasisConfirmed = loadBasisConfirmed,
                     stressState = stressState,
-                    exposure = exposure
+                    exposure = exposure,
+                    ecpExposureClass = ecpExposureClass,
+                    ecpDurabilityRow = ecpDurabilityRow
                 )
                 val res = design.design(inputs)
                 _result.postValue(res)
@@ -200,6 +207,46 @@ class WallOpeningViewModel @Inject constructor(
                     results = resultsMap,
                     isSafe = res.isSafe,
                     drawingBitmap = drawingBitmap,
+                    // The page draws the opening on the paper, so it exports the sheet as well. Every dimension and
+                    // every bar callout on it comes from the result; the offset is the one the engine used, or the
+                    // centre of the wall when the page left it to the middle, and the sheet says which.
+                    drawing = com.civileg.app.utils.WallOpeningDxfDrawing.build(
+                        title = "WALL OPENING",
+                        wallLengthMm = wallLengthMm,
+                        wallHeightMm = wallHeightMm,
+                        openingWidthMm = openingWidthMm,
+                        openingHeightMm = openingHeightMm,
+                        openingFromBaseMm = openingFromBaseMm,
+                        openingOffsetLeftMm = res.lintel?.openingOffsetLeftMm ?: openingOffsetFromLeftMm
+                            ?: ((wallLengthMm - openingWidthMm) / 2.0),
+                        openingBarDiaMm = res.openingReinforcement.barDiameterMm,
+                        openingBarCount = res.openingReinforcement.numberOfBars,
+                        verticalBarDiaMm = res.lintel?.verticalMeshDiaMm ?: 0.0,
+                        verticalSpacingMm = res.lintel?.verticalMeshSpacingMm ?: 0.0,
+                        sillBarDiaMm = res.sillReinforcement.barDiameterMm,
+                        sillBarCount = res.sillReinforcement.numberOfBars,
+                        lintelDepthMm = res.lintel?.depthMm ?: 0.0,
+                        stirrupDiaMm = res.lintel?.stirrupDiaMm ?: 0.0,
+                        stirrupSpacingMm = res.lintel?.stirrupSpacingMm ?: 0.0,
+                        notes = listOfNotNull(
+                            res.lintel?.let { l ->
+                                "MODE ${l.mode}, Le/d = ${"%.2f".format(l.spanToDepth)}, CLEAR SPAN ${l.clearSpanMm.toInt()} mm."
+                            },
+                            res.lintel?.let { l ->
+                                "LINTEL ${l.depthMm.toInt()} mm DEEP, STIRRUPS ${l.stirrupDiaMm.toInt()} @ ${l.stirrupSpacingMm.toInt()} mm."
+                            },
+                            res.lintel?.let { l ->
+                                "WALL MESH (ECP Table 6-14 row ${l.verticalRowEn}): vertical ${l.verticalMeshDiaMm.toInt()} @ ${l.verticalMeshSpacingMm.toInt()}, horizontal ${l.horizontalMeshDiaMm.toInt()} @ ${l.horizontalMeshSpacingMm.toInt()} mm, each face."
+                            },
+                            // The bars the sheet actually draws, and only those: a sill the sheet does not draw is
+                            // explained by its own line below, not named in the callouts as well.
+                            "EDGE BARS ${res.openingReinforcement.numberOfBars} x ${res.openingReinforcement.barDiameterMm.toInt()} mm EACH SIDE OF THE OPENING AND OVER IT." +
+                                if (com.civileg.app.utils.WallOpeningDxfDrawing.drawsSillBars(openingFromBaseMm))
+                                    " SILL ${res.sillReinforcement.numberOfBars} x ${res.sillReinforcement.barDiameterMm.toInt()} mm." else "",
+                            "COVER ${coverMm.toInt()} mm.",
+                            "STATUS: ${res.status}."
+                        ) + res.warningsEn.orEmpty().map { "WARNING: $it" }
+                    ),
                     // The report is English-only and the PDF font cannot encode Arabic: the English side of the
                     // steps goes to the paper. A code whose engine has no English side yet still passes its own
                     // steps rather than losing the section, and the sheet's glyph check names what could not print.

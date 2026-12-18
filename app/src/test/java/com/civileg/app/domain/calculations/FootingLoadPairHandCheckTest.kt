@@ -53,7 +53,7 @@ class FootingLoadPairHandCheckTest {
         assertEquals("governing factored load, max(1.4D, 1.4D + 1.6L)", 1440.0, pair.factoredKn, 1e-9)
         assertEquals("service load is the entered sum", 1000.0, pair.serviceKn, 1e-9)
 
-        val engine = ECPFooting()
+        val engine = ECPFooting().also { it.coverMm = 50.0 }
         val fromPair = engine.designIsolatedFooting(
             fcu, fy, col, col, pair.factoredKn, 0.0, 0.0, sbc, depth,
             LoadCombination.DEAD_LIVE, constraints, pair.serviceKn

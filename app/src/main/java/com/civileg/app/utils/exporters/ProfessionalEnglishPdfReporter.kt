@@ -326,7 +326,24 @@ object ProfessionalEnglishPdfReporter {
         if (steps.isEmpty() && notes.isEmpty() && defaults.isEmpty()) return
         document.add(sectionTitle(sections.label("Calculation Methodology & Verification")))
         document.add(separator())
-        document.add(Paragraph().add(text("Applicable design basis: $designCode", createPdfFont(), 10f, SECONDARY)))
+        // The basis names the code family. The edition qualifier is stated once, in the notice below it, so the
+        // section does not say the same thing twice in two different voices.
+        document.add(
+            Paragraph().add(
+                text(
+                    "Applicable design basis: " + com.civileg.app.domain.entities.StepsBasisNotice.familyOf(designCode),
+                    createPdfFont(), 10f, SECONDARY
+                )
+            )
+        )
+        // One statement of the edition, above the step table, instead of the same suffix on every row. What is
+        // unverified is the edition behind the whole sheet, not forty independent facts, and a qualifier repeated on
+        // every row is one a reader stops reading - which hides the row that genuinely has no basis.
+        document.add(
+            Paragraph().add(
+                text(com.civileg.app.domain.entities.StepsBasisNotice.english(designCode), createPdfFont(), 9f, SECONDARY)
+            )
+        )
         document.add(emptyLine())
 
         // One reference for the whole section prints once. Repeating it under every step is noise a reader skips,
@@ -401,6 +418,15 @@ object ProfessionalEnglishPdfReporter {
                 .add(text("  Ref: ", boldFont, 8f, DeviceRgb(150, 150, 150)))
                 .add(text(reference, font, 8f, DeviceRgb(150, 150, 150)))
             stepTable.addCell(Cell().setPadding(4f).add(refPara))
+        }
+        // What the app does not establish goes on the sheet with the reference it qualifies. The screen keeps the
+        // same sentence on the card while the citation moves behind its button, so the two surfaces state the limit
+        // in the same words and neither one leaves it to the reader to notice.
+        if (step.caveat.isNotBlank()) {
+            val caveatPara = Paragraph()
+                .add(text("  Note: ", boldFont, 8f, DeviceRgb(150, 150, 150)))
+                .add(text(step.caveat, font, 8f, DeviceRgb(150, 150, 150)))
+            stepTable.addCell(Cell().setPadding(4f).add(caveatPara))
         }
 
         document.add(stepTable)

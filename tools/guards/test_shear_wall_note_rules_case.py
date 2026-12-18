@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """shear_wall_note_rules must catch a rule with no note behind it, and must not be talked out of it.
 
-Five cases: a rule whose text the engine writes, a rule whose text no engine writes, a rule that carries
+Seven cases: a rule whose text the engine writes, a rule whose text no engine writes, a rule that carries
 nothing to search for, that same rule listed as unverifiable, and a listed rule that has since become
-verifiable - the last one because a list that cannot go stale is a list nobody maintains.
+verifiable - the last one because a list that cannot go stale is a list nobody maintains, and two for the corpus: a
+note defined beside the engine rather than in it, and the same note missed by a corpus of named files.
 
 Run: python3 tools/guards/test_shear_wall_note_rules_case.py
 """
@@ -37,6 +38,10 @@ def build(tmp, rules, engine_text):
     rules_file.write_text(RULES_HEAD + rules + RULES_TAIL, encoding="utf-8")
     engine.write_text('codeNotes.add("%s")\n' % engine_text, encoding="utf-8")
     g.RULES_FILE = rules_file
+    # The corpus is a package now, and the real repository is a package too: without this the guard reads the real
+    # tree and every rule passes on text the throwaway tree does not have. The first run after the widening failed
+    # on exactly that, which is why the case at the end exists.
+    g.CODE_DIRS = []
     g.ENGINES = [engine]
     g.UNVERIFIABLE = {}
     return tmp
@@ -78,6 +83,24 @@ def main():
         rc = run(tmp, rule(r"^Wall Type: (.+)$"), "Wall Type: Ordinary Shear Wall",
                  {r"^Wall Type: (.+)$": "listed by mistake"})
         cases.append(("a stale listing fails", rc == 1, "exit %s" % rc))
+
+    # 6. A note defined beside the engine rather than in it. The package is the corpus, so a constant in a sibling
+    # file backs the rule; a corpus of named files does not see it. That is the shape found in real work: a
+    # constant under app/.../calculations/ecp the guard could not read until it was moved into core.
+    with tempfile.TemporaryDirectory() as tmp:
+        pattern = r"^Torsion in the wall: T = (\S+) kNm, at or below the threshold\.$"
+        note = "Torsion in the wall: T = 12.0 kNm, at or below the threshold."
+        build(tmp, rule(pattern), "something else entirely")
+        package = Path(tmp) / "app/src/main/java/com/civileg/app/domain/calculations/ecp"
+        (package / "WallNoteConstants.kt").write_text('const val TORSION = "%s"\n' % note, encoding="utf-8")
+        g.CODE_DIRS = [package]
+        g.ENGINES = []
+        rc = g.main([])
+        cases.append(("a note in a file beside the engine backs the rule", rc == 0, "exit %s" % rc))
+        g.CODE_DIRS = []
+        g.ENGINES = [package / "ECPShearWall.kt"]
+        rc = g.main([])
+        cases.append(("a corpus of named files does not see it", rc == 1, "exit %s" % rc))
 
     failed = 0
     for name, ok, detail in cases:

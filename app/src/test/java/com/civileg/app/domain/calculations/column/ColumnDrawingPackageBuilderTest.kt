@@ -86,6 +86,25 @@ class ColumnDrawingPackageBuilderTest {
 
         // Ensure 8 bars have Cross-ties (Group 04)
         assertTrue(layout.groups.any { it.mark == "04" })
+
+        // The schedule's clause column is drawn text, so it carries no Arabic script: the clause number locates the
+        // item, and the item letter (و) is a sub-paragraph that a drawing does not print.
+        // A schedule row's clause is nullable in the model - a takeoff that carries no clause passes null - but this
+        // path always states one, and a row the column schedule draws with no clause is a defect of its own rather
+        // than something to skip. So it is asserted first, by name, and only then checked for Arabic: a null clause
+        // fails here instead of being silently blank through an orEmpty().
+        layout.groups.forEach { group ->
+            val clause = group.clause
+            assertNotNull(
+                "group ${group.mark} is drawn on the column schedule with no clause: every drawn row has to say where " +
+                    "its rule comes from, and the drawing prints that column",
+                clause
+            )
+            assertFalse(
+                "group ${group.mark} clause must be drawn text with no Arabic: $clause",
+                Regex("[\u0600-\u06FF]").containsMatchIn(clause!!)
+            )
+        }
     }
 
     @Test

@@ -9,13 +9,42 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: guards-${{ github.ref }}
+  # A push to a branch gets its own group per commit, so a merge to master is never cancelled by the
+  # next merge - each master commit's run is the only evidence that that commit was ever green. A pull
+  # request keeps one group for the ref, so a new push still cancels the superseded run.
+  group: guards-${{ github.ref }}-${{ github.event_name == 'pull_request' && 'pr' || github.sha }}
   cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
+  # Every commit that reaches this repository is meant to carry one of his identities. This judges only the
+  # commits a pull request adds, never master's history: master carries hundreds of commits from other
+  # identities (agents, tools, dependabot), made before this guard existed, and a guard that fails on those is
+  # a guard people learn to ignore.
+  commit-identity:
+    name: Commit identity
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout the pull request with its history
+        uses: actions/checkout@v7
+        with:
+          # The merge base is what makes the range mean "the commits this PR adds", so the history has to be there.
+          fetch-depth: 0
+      - name: Every commit this pull request adds is authored and committed under one of his recorded identities
+        env:
+          # The pull request's own head, not HEAD: on a pull_request event the checkout is GitHub's synthetic
+          # merge commit, whose committer is GitHub itself. Judging HEAD failed every pull request on a commit
+          # nobody wrote - this guard's own first run went red on the merge commit it was built to ignore.
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          git fetch --no-tags origin "+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF"
+          BASE=$(git merge-base "origin/$BASE_REF" "$PR_HEAD")
+          python3 tools/guards/commit_identity.py --range "$BASE..$PR_HEAD"
+
   guards:
     name: Export Guard Checks
     runs-on: ubuntu-latest
@@ -36,6 +65,15 @@ jobs:
 
       - name: Run the Arabic-in-exports guard's own test
         run: python tools/guards/test_no_arabic_in_exports_case.py
+
+      - name: Run produced-export Arabic guard's own case test
+        run: python tools/guards/test_no_arabic_in_produced_exports_case.py
+
+      - name: Run note-rule coverage guard (a rule that matches no engine string is dead)
+        run: python tools/guards/note_rule_coverage.py
+
+      - name: Run the failing-test printer's own case test
+        run: python tools/ci/test_print_failing_tests_case.py
 
       - name: Run contrast + theme guard
         run: python -I tools/guards/contrast_check.py .
@@ -83,3 +121,11 @@ jobs:
 
       - name: Run clause-shape checker's own test (a schedule is read, and a sheet with none fails)
         run: python tools/ci/test_clause_shape_schedule_case.py
+
+      - name: Run commit-identity guard's own test (it must pass on his identities and fail on anything else)
+        run: python tools/guards/test_commit_identity_case.py
+
+      # The gates in tools/guards/gates.txt. One line there wires a new guard; this
+      # step is the only thing that has to exist in the workflow.
+      - name: Run the guards listed in gates.txt
+        run: python tools/guards/run_gates.py

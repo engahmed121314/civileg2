@@ -14,7 +14,7 @@ import org.junit.Test
  */
 class ECPColumnVerdictReasonTest {
 
-    private val column = ECPColumn()
+    private val column = ECPColumn(40.0)
 
     private fun circular(d: Double, fcu: Double, pu: Double, mx: Double = 0.0, my: Double = 0.0) =
         column.calculateReinforcement(

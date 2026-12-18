@@ -57,7 +57,6 @@ class WindLoadViewModel @Inject constructor(
     val buildingDepth = MutableLiveData("10.0")
     val roofType = MutableLiveData(RoofType.FLAT)
     val roofSlope = MutableLiveData("0.0")
-    val importanceFactor = MutableLiveData("1.0")
     // Topography, the opening state, the basic speed and the flexible-structure mode are site facts: they open
     // empty so the page cannot run on an assumed flat site, an assumed enclosed box or an assumed map speed.
     val topographyFactor = MutableLiveData("")
@@ -97,7 +96,6 @@ class WindLoadViewModel @Inject constructor(
         InputGuard.positive("buildingHeight", buildingHeight.value?.toDoubleOrNull() ?: 20.0)
         InputGuard.positive("buildingWidth", buildingWidth.value?.toDoubleOrNull() ?: 15.0)
         InputGuard.positive("buildingDepth", buildingDepth.value?.toDoubleOrNull() ?: 10.0)
-        InputGuard.positive("importanceFactor", importanceFactor.value?.toDoubleOrNull() ?: 1.0)
         InputGuard.positive("topographyFactor", topographyFactor.value?.toDoubleOrNull() ?: 0.0)
         InputGuard.positive("numberOfFloors", numberOfFloors.value?.toIntOrNull() ?: 5)
         if (flexible) {
@@ -114,7 +112,6 @@ class WindLoadViewModel @Inject constructor(
             buildingDepth      = buildingDepth.value?.toDoubleOrNull() ?: 10.0,
             roofType           = roofType.value ?: RoofType.FLAT,
             roofSlope          = roofSlope.value?.toDoubleOrNull() ?: 0.0,
-            importanceFactor   = importanceFactor.value?.toDoubleOrNull() ?: 1.0,
             topographyFactor   = topographyFactor.value!!.toDouble(),
             numberOfFloors     = numberOfFloors.value?.toIntOrNull() ?: 5,
             openingsInWindward = openingsInWindward.value!!,
@@ -169,7 +166,6 @@ class WindLoadViewModel @Inject constructor(
         buildingDepth.postValue("10.0")
         roofType.postValue(RoofType.FLAT)
         roofSlope.postValue("0.0")
-        importanceFactor.postValue("1.0")
         topographyFactor.postValue("")
         numberOfFloors.postValue("5")
         openingsInWindward.postValue(null)
@@ -214,7 +210,6 @@ class WindLoadViewModel @Inject constructor(
                 buildingDepth.postValue("10.0")
                 roofType.postValue(RoofType.GABLED)
                 roofSlope.postValue("15.0")
-                importanceFactor.postValue("1.0")
                 numberOfFloors.postValue("3")
                 isFlexibleStructure.postValue(false)
             }
@@ -226,7 +221,6 @@ class WindLoadViewModel @Inject constructor(
                 buildingDepth.postValue("20.0")
                 roofType.postValue(RoofType.FLAT)
                 roofSlope.postValue("0.0")
-                importanceFactor.postValue("1.0")
                 numberOfFloors.postValue("15")
                 isFlexibleStructure.postValue(true)
                 naturalFrequency.postValue("0.5")
@@ -240,7 +234,6 @@ class WindLoadViewModel @Inject constructor(
                 buildingDepth.postValue("50.0")
                 roofType.postValue(RoofType.GABLED)
                 roofSlope.postValue("10.0")
-                importanceFactor.postValue("0.9")
                 numberOfFloors.postValue("1")
                 isFlexibleStructure.postValue(false)
             }
@@ -252,7 +245,6 @@ class WindLoadViewModel @Inject constructor(
                 buildingDepth.postValue("15.0")
                 roofType.postValue(RoofType.FLAT)
                 roofSlope.postValue("0.0")
-                importanceFactor.postValue("1.15")
                 numberOfFloors.postValue("25")
                 isFlexibleStructure.postValue(true)
                 naturalFrequency.postValue("0.3")
@@ -329,7 +321,8 @@ class WindLoadViewModel @Inject constructor(
                     "Terrain Category" to input.terrainCategory.name,
                     "Topography Factor (Kzt)" to "${input.topographyFactor}",
                     "Windward Openings" to if (input.openingsInWindward) "Partially enclosed (GCpi 0.55)" else "Enclosed (GCpi 0.18)",
-                    "Importance Factor (I)" to "${input.importanceFactor}"
+                    // No importance factor row: the page has no such input, and the report does not print a number
+                    // the design did not use.
                 )
 
                 // The report's result lines live in one function so the bases it discloses can be pinned by a test.

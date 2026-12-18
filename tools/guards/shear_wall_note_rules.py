@@ -7,8 +7,9 @@ test goes red, and the rule sits there looking like coverage. The pairing that p
 rule and a test exemption hiding each other, which is why this guard exists next to the test rather than
 inside it.
 
-What it proves: for every rule, the literal opening of the note it words appears in one of the three wall
-engines. A rule whose opening words are nowhere in the engines cannot match anything an engine writes.
+What it proves: for every rule, the literal opening of the note it words appears somewhere in the three wall
+code packages - ecp, aci and sbc - or in the shared constants module. The package and not the engine file,
+because a note is often a constant and a constant can sit beside the engine that writes it. A rule whose opening words are nowhere in the engines cannot match anything an engine writes.
 
 What it does not prove: that the rule matches the whole note - the coverage test proves that direction, from
 the engine string to the rule. Nor that the note is reachable at runtime: a literal inside a dead branch is
@@ -29,11 +30,15 @@ RULES_FILE = ROOT / "app/src/main/java/com/civileg/app/domain/calculations/shear
 # The engines write some notes through a constant - CodeReference.SBC.SW_SHEAR is the SBC in-plane shear line -
 # so the constants module is part of the text a rule can be backed by.
 CONSTANTS = ROOT / "core/calculations/src/main/kotlin"
-ENGINES = [
-    ROOT / "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPShearWall.kt",
-    ROOT / "app/src/main/java/com/civileg/app/domain/calculations/aci/ACIShearWall.kt",
-    ROOT / "app/src/main/java/com/civileg/app/domain/calculations/sbc/SBCShearWall.kt",
-]
+# The corpus is the three code packages, not three named files. A note is often a constant, and a constant lives
+# wherever its author put it: one was defined under app/.../calculations/ecp, beside the engine but not in it, and
+# this guard could not see it - it was moved into core to make the guard pass, which is the wrong fix for the
+# guard. A note defined anywhere in the package a code's engines live in is part of the text a rule can be backed
+# by, so the package is what is searched.
+CODE = ROOT / "app/src/main/java/com/civileg/app/domain/calculations"
+CODE_DIRS = [CODE / "ecp", CODE / "aci", CODE / "sbc"]
+# Named files, for a layout that stops being one package per code and for the case test's throwaway tree.
+ENGINES = []
 
 MIN_ANCHOR = 6
 
@@ -84,13 +89,25 @@ def literal_runs(pattern):
     return [r for r in runs if len(r.strip()) >= MIN_ANCHOR]
 
 
+def corpus_files():
+    """Every file whose text can back a rule: the three code packages, any named engine, and the constants."""
+    files = []
+    for d in CODE_DIRS:
+        if d.is_dir():
+            files += sorted(d.rglob("*.kt"))
+    for f in ENGINES:
+        if f.is_file() and f not in files:
+            files.append(f)
+    if CONSTANTS.is_dir():
+        files += sorted(CONSTANTS.rglob("*.kt"))
+    return files
+
+
 def main(argv):
     if not RULES_FILE.is_file():
         print("guard: %s is missing" % RULES_FILE)
         return 1
-    corpus = [p for p in ENGINES if p.is_file()]
-    if CONSTANTS.is_dir():
-        corpus += sorted(CONSTANTS.rglob("*.kt"))
+    corpus = corpus_files()
     raw = "\n".join(p.read_text(encoding="utf-8") for p in corpus)
     # A note is often built as "..." + "..." across lines; joining the pieces first means a rule's literal run
     # is looked for in the note the engine writes, not in the way the source happens to wrap it.

@@ -37,28 +37,31 @@ fun flatSlabCalculationSteps(
             stepNumber = 1, title = "Factored Load",
             formula = "wu = γD·DL + γL·LL",
             formulaWithValues = "wu = ${"%.2f".format(wu)} kN/m²",
-            result = "${"%.2f".format(wu)} kN/m²", unit = "kN/m²",
+            result = "${"%.2f".format(wu)} kN/m²", unit = "",
             codeReference = ref
         ),
         CalculationStep(
             stepNumber = 2, title = "Static Moment",
             formula = "Mo = wu·l2·ln²/8",
             formulaWithValues = "Mo,x = ${"%.1f".format(moX)} kN·m, Mo,y = ${"%.1f".format(moY)} kN·m",
-            result = "Mo = ${"%.1f".format(moX)} kN·m", unit = "kN·m",
+            result = "Mo = ${"%.1f".format(moX)} kN·m", unit = "",
             codeReference = ref
         ),
         CalculationStep(
             stepNumber = 3, title = "Column Strip Moment",
             formula = "M = α·Mo (DDM distribution)",
             formulaWithValues = "M− = ${"%.1f".format(columnStripMomentNeg)} kN·m, M+ = ${"%.1f".format(columnStripMomentPos)} kN·m",
-            result = "M− = ${"%.1f".format(columnStripMomentNeg)} kN·m", unit = "kN·m",
+            result = "M− = ${"%.1f".format(columnStripMomentNeg)} kN·m", unit = "",
             codeReference = ref
         ),
         CalculationStep(
             stepNumber = 4, title = "Column Strip Steel",
             formula = "As = M / (0.87fy·j·d)",
             formulaWithValues = "As,req,top = ${"%.0f".format(columnStripTopRebar.requiredArea)} mm², As,prov = ${"%.0f".format(columnStripTopRebar.providedArea)} mm²",
-            result = "${columnStripTopRebar.bars}Ø${columnStripTopRebar.diameter} @ ${columnStripTopRebar.spacing} mm", unit = "mm²",
+            // The arrangement already ends in its own unit, the spacing in mm, so this row has no separate unit. It
+            // read "mm²" and printed "4Ø16 @ 200 mm mm²": a unit with no number in front of it. The areas are in the
+            // substitution line above.
+            result = "${columnStripTopRebar.bars}Ø${columnStripTopRebar.diameter} @ ${columnStripTopRebar.spacing} mm", unit = "",
             codeReference = ref,
             isPass = columnStripTopRebar.ratio >= 0.999,
             status = if (columnStripTopRebar.ratio >= 0.999) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL

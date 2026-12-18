@@ -77,7 +77,7 @@ object FrameColumnDesigner {
             )
         }
         val codeLabel = when (code) {
-            DesignCode.ECP -> "ECP 203-2025"
+            DesignCode.ECP -> "ECP 203"
             DesignCode.ACI -> "ACI 318"
             DesignCode.SBC -> "SBC 304"
         }
@@ -231,7 +231,7 @@ object FrameColumnDesigner {
             )
         }
 
-        val engine = CalculationFactory.getColumnDesign(code)
+        val engine = CalculationFactory.getColumnDesign(code, cover)
         val steelMin = engine.getMinReinforcementRatio() * b * h
         val steelMax = engine.getMaxReinforcementRatio() * b * h
 
@@ -263,7 +263,8 @@ object FrameColumnDesigner {
                 heOutOfPlaneMm = heOutMm, lambdaOutOfPlane = lambdaOut, outOfPlaneShortLimit = outShortLimit,
                 outOfPlaneMaxLimit = outMaxLimit, outOfPlaneSlender = outSlender, outOfPlaneNote = outNote,
                 warnings = warn,
-                isSafe = false
+                isSafe = false,
+                confirmedInPlaneFailure = klass == SlendernessClass.NotPermitted
             )
         }
 
@@ -320,7 +321,7 @@ object FrameColumnDesigner {
                     memberId = member.id, assessed = true, governingCombination = un.first, governingEnd = un.second,
                     axialKn = un.third,
                     slendernessClass = klass, slendernessBasis = basis, lambda = lambda, heMm = heMm, hoMm = hoMm,
-                    inPlaneSideMm = tInPlane, isSafe = false,
+                    inPlaneSideMm = tInPlane, isSafe = false, confirmedInPlaneFailure = true,
                     warnings = listOf(
                         "N = ${fmt(un.third)} ك.ن ليس أقل من 0.75 Pc: لا يوجد مُكبِّر من الدرجة الثانية منتهٍ، والعضو غير مستقر"
                     ),
@@ -579,6 +580,8 @@ object FrameColumnDesigner {
             isSafe = pmOk && axialOk && steelOk && shearOk && outEvaluated &&
                 (!outSlender || (biaxial?.assessed == true && biaxial.passes)),
             biaxial = biaxial,
+            // Refusing a tension-pair shear check or lacking He_b is not itself a measured failure.
+            confirmedInPlaneFailure = !pmOk || !axialOk || !steelOk || (shearComputed && !shear.isSafe),
         )
     }
 
@@ -618,7 +621,7 @@ object FrameColumnDesigner {
         val capacityKn = vcKn + stirrupKn
         val utilization = if (capacityKn > 0.0) vuKn / capacityKn else 2.0
         val notes = mutableListOf(
-            "ECP 203-2025 4-2-2-1 applied to a column section: the code has no column shear " +
+            "ECP 203 4-2-2-1 applied to a column section: the code has no column shear " +
                 "clause, so the beam clause is applied with the column's axial factor, and that is a reading",
             "d = h - cover - tie - bar/2 = ${fmt(d)} mm",
             "q_u = Qu/(b.d) = ${fmt(r.qU)} MPa (Eq 4-24); q_cu(cracked) = 0.12 sqrt(fcu/1.5) = ${fmt(r.qCuCracked)} MPa (Eq 4-30)",

@@ -33,6 +33,16 @@ What it cannot see: a factor that is written as a word in both languages (the Ar
 constant spelled out in words ("one third"), and any note that no rule matches - those are the coverage guard's
 business, not this one.
 
+How an interpolation is read, because this is where the guard used to lie. The engine sentence is rebuilt from
+the source literal, and a ${...} in it is replaced by the probe "1" unless its value set is known: the
+expansion table in note_rule_coverage.py holds the interpolations this repo can name, starting with
+EcpColumnRules.positionLabel, whose three values are the three column positions. A rule that names a value the
+table can produce is matched against every value, so the better rule - the one that says "of an interior
+column" rather than accepting any tail - verifies instead of being reported as a rule with no engine string.
+Where a value cannot be expanded, the guard says "interpolation not expandable, rule unverified" and names it.
+It never falls through to "no engine string matches" in that case: that sentence is a claim about the engine,
+and a guard that cannot rebuild a sentence is in no position to make it.
+
 Not wired into guards.yml yet, on purpose and with the reason: the push credential has no workflow scope, so a
 branch that carries a change under .github/workflows cannot be pushed at all. The two steps are held as their own
 patch. Until they land, a green CI says nothing about this guard - run it by hand, or wait for the wiring. Known legitimate differences live in note_factor_parity_baseline.json, one entry per
@@ -117,7 +127,12 @@ def read_rules():
 
 
 def engine_sentences():
-    """Every concrete string an engine can write, one entry per literal variant."""
+    """Every concrete string an engine can write: (sentence, unexpanded interpolations, static text, file).
+
+    The gaps matter as much as the sentences. A rule that names a value cannot be matched against a
+    sentence rebuilt with a probe, and the guard must be able to say that instead of reporting that no
+    engine string matches - which is a claim about the engine, and would be false.
+    """
     out = []
     for base in ENGINE_ROOTS:
         root = ROOT / base
@@ -126,7 +141,8 @@ def engine_sentences():
         for path in root.rglob("*.kt"):
             text = path.read_text(encoding="utf-8", errors="replace")
             for literal in coverage.raw_literals(text):
-                out.extend(coverage.candidates(literal))
+                variants, gaps, static = coverage.expand_literal(literal)
+                out.extend((v, gaps, static, str(path)) for v in variants)
     return out
 
 
@@ -139,13 +155,26 @@ def main(argv):
     arabic = read_resources(ROOT / AR_RES)
     baseline = json.loads(BASELINE.read_text(encoding="utf-8")) if BASELINE.exists() else {}
     sentences = engine_sentences()
+    texts = [s for s, _, _, _ in sentences]
+    entries = [(t, g, st) for t, g, st, _ in sentences]
 
     problems = []
     seen = set()
     for res, pattern in read_rules():
-        matched = sorted({s for s in sentences if pattern.search(s)})
+        matched = sorted({s for s in texts if pattern.search(s)})
         if not matched:
-            problems.append("%s: no engine string matches the rule, so there is nothing to compare (the coverage guard owns this)" % res)
+            # Two different findings share one message here until Dec 18, and the wrong one won: a
+            # rule that names a real value ("of an interior column") matched nothing because the
+            # value had been replaced by a probe, and the guard called that a missing engine string.
+            # The engine string exists; the guard could not rebuild it.
+            gaps = coverage.gaps_near(pattern, entries)
+            if gaps:
+                problems.append(
+                    "%s: interpolation not expandable, rule unverified: %s - the guard cannot rebuild this "
+                    "sentence, so it cannot say the rule matches nothing"
+                    % (res, ", ".join(g if not where else "%s in %s" % (g, where) for g, where in gaps)))
+            else:
+                problems.append("%s: no engine string matches the rule, so there is nothing to compare (the coverage guard owns this)" % res)
             continue
         if res not in english or res not in arabic:
             problems.append("%s: the resource is missing from values or values-ar" % res)
@@ -182,9 +211,11 @@ def main(argv):
                     % (res, language, ", ".join(missing), matched[0].strip()[:120])
                 )
 
-    for key in sorted(baseline):
-        if key not in seen:
-            problems.append("%s is in the baseline but no longer differs - remove the entry" % key)
+    # A baselined difference that no longer differs is a repair, not a failure: the
+    # resource now carries what the engine sentence carries. It is printed as the
+    # burn-down and the guard passes, so the lane that fixed it is not sent to edit
+    # the baseline it is trying to empty.
+    burned = [key for key in sorted(baseline) if key not in seen]
 
     if problems:
         print("Note factor parity: FAILED")
@@ -197,8 +228,9 @@ def main(argv):
         return 1
 
     print(
-        "Note factor parity: OK - %d rule(s), engine sentence against values and values-ar, %d baselined difference(s)."
-        % (len(read_rules()), len(baseline))
+        "Note factor parity: OK - %d rule(s), engine sentence against values and values-ar, %d baselined difference(s)%s."
+        % (len(read_rules()), len(baseline),
+           "; %d burned down, ratchet the baseline when the batch lands" % len(burned) if burned else "")
     )
     return 0
 

@@ -52,6 +52,12 @@ data class ColumnUiState(
     val bracing: String = "",
     val endCondition: String = "",
     /**
+     * Out-of-plane effective length, mm, as the user entered it. Blank is not missing: nothing declared in that
+     * direction means the member's own length, which is what it physically has with nothing bracing it there, and the
+     * engine says so on the row. Kept as text so a half-typed number does not become a zero.
+     */
+    val heOutOfPlane: String = "",
+    /**
      * ECP cover inputs: the exposure class of the tension surface (1 to 4, Table 4-11) and the durability row
      * (Tables 2-21 to 2-23). Blank means the page has not been told, and the engine keeps its constant 40 mm for
      * ECP, which is what the page did before the cover rule existed.
@@ -109,7 +115,7 @@ data class ColumnUiState(
      */
     val inputKey: List<Any?> get() = listOf(
         width, depth, height, fcu, fy, deadLoad, liveLoad, mxD, mxL, myD, myL,
-        isSeismic, bracing, endCondition, ecpExposureClass, ecpDurabilityRow,
+        isSeismic, bracing, endCondition, heOutOfPlane, ecpExposureClass, ecpDurabilityRow,
         inclinationDeg, leanAgainstH, horizontalKn, isCircular, connectedSlab, hasCap,
         designCode, loadCombination
     )
@@ -267,6 +273,12 @@ class ColumnViewModel @Inject constructor(
         calculate()
     }
 
+    /** Out-of-plane effective length as typed. Blank leaves the engine's own value, the member's length. */
+    fun updateHeOutOfPlane(text: String) {
+        _uiState.update { it.copy(heOutOfPlane = text) }
+        calculate()
+    }
+
     // The slenderness row is the ENGINE's verdict, not the page's: designColumn takes the bracing condition and the two
     // end ratios and sets slendernessAssessed, the missing keys and the band itself. The page no longer re-stamps a
     // result, so the row the engineer reads and the numbers behind it cannot disagree. See the designColumn calls below:
@@ -387,6 +399,7 @@ class ColumnViewModel @Inject constructor(
         // Android raised "isn't responding" on a code switch. State is written through _uiState, which is safe from any
         // thread; the UI collects it on the main one.
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.Default) {
+            _uiState.update { it.copy(isLoading = true) }
             try {
                 val engineCode = mapDesignCode(state.designCode)
                 // The engine's own automatic design gives As required for the applied loads; the bar fit is checked against it.
@@ -415,6 +428,7 @@ class ColumnViewModel @Inject constructor(
                     hasCap = state.hasCap, clearHeight = h * 1000.0, preferredDiameter = dia,
                     autoOptimize = true, manualNumBars = null, autoIncludeSelfWeight = true, isSeismic = state.isSeismic,
                     bracing = slendernessBracing, alpha1 = slendernessAlphas?.first, alpha2 = slendernessAlphas?.second,
+                    heOutOfPlaneMm = state.heOutOfPlane.trim().toDoubleOrNull()?.takeIf { it > 0.0 },
                     inclinationDeg = inclinationDegVal, leanAgainstH = state.leanAgainstH, horizontalKn = horizontalKnVal,
                     ecpCover = ecpCoverInputs
                 )
@@ -480,6 +494,7 @@ class ColumnViewModel @Inject constructor(
                     hasCap = state.hasCap, clearHeight = h * 1000.0, preferredDiameter = useDia,
                     autoOptimize = false, manualNumBars = useBars, autoIncludeSelfWeight = true, isSeismic = state.isSeismic,
                     bracing = slendernessBracing, alpha1 = slendernessAlphas?.first, alpha2 = slendernessAlphas?.second,
+                    heOutOfPlaneMm = state.heOutOfPlane.trim().toDoubleOrNull()?.takeIf { it > 0.0 },
                     inclinationDeg = inclinationDegVal, leanAgainstH = state.leanAgainstH, horizontalKn = horizontalKnVal,
                     ecpCover = ecpCoverInputs
                 )
@@ -507,6 +522,10 @@ class ColumnViewModel @Inject constructor(
                 _boqRows.value = emptyList()  // a failed solve must not leave the last design's rows standing
                 _uiState.update { it.copy(result = null, snapshot = null, validationReport = null, errors = listOf(e.message ?: "Error")) }
                 _errorMessage.value = LocaleHelper.errorText("خطأ في حساب العمود: ", "Column calculation error: ", e.message)
+            }
+            finally {
+                // Cleared on every exit path: both return@launch paths and the catch above.
+                _uiState.update { it.copy(isLoading = false) }
             }
         }
     }
@@ -610,7 +629,7 @@ class ColumnViewModel @Inject constructor(
                 fyMpa = snap.fy,
                 reviewNotes = listOf(
                     "REVIEW ONLY - NOT A FABRICATION DETAIL",
-                    "Bar values: SBC 304-CR-2018 Table 25.3.1 (foot hook 12 db), Table 25.3.2 (tie 135 deg hook), 25.5.5.1(a) (compression lap, greater of 0.071 fy db and 300 mm); ECP 203-2025 column detailing: printed (6-4-7)",
+                    "Bar values: SBC 304 Table 25.3.1 (foot hook 12 db), Table 25.3.2 (tie 135 deg hook), 25.5.5.1(a) (compression lap, greater of 0.071 fy db and 300 mm); ECP 203 column detailing: printed (6-4-7)",
                     "Cut lengths PRELIMINARY (foot hook plus clear height plus lap). Steel cost NOT ISSUED"
                 ),
                 // Warnings change how a reader uses the sheet; the code notes stay in the report.
@@ -711,10 +730,10 @@ class ColumnViewModel @Inject constructor(
                     "Design Code" to codeName,
                     "Load Combination" to snap.loadCombination.name,
                     "Load Combination Source" to when {
-                        snap.loadCombination == LoadCombination.DEAD_LIVE && snap.designCode == DesignCode.ECP -> "ECP 203-2025 Eq 3-1: U = 1.4 D + 1.6 L"
+                        snap.loadCombination == LoadCombination.DEAD_LIVE && snap.designCode == DesignCode.ECP -> "ECP 203 Eq 3-1: U = 1.4 D + 1.6 L"
                         snap.loadCombination == LoadCombination.DEAD_LIVE && snap.designCode == DesignCode.ACI -> "ACI 318 clause 5.3: U = 1.2 D + 1.6 L"
-                        snap.loadCombination == LoadCombination.DEAD_LIVE && snap.designCode == DesignCode.SBC -> "SBC 304-CR-2018 Table 5.3.1: U = 1.4 D + 1.7 L"
-                        snap.loadCombination == LoadCombination.DEAD_ONLY && snap.designCode == DesignCode.ECP -> "ECP 203-2025 Eq 3-1 with L = 0: U = 1.4 D"
+                        snap.loadCombination == LoadCombination.DEAD_LIVE && snap.designCode == DesignCode.SBC -> "SBC 304 Table 5.3.1: U = 1.4 D + 1.7 L"
+                        snap.loadCombination == LoadCombination.DEAD_ONLY && snap.designCode == DesignCode.ECP -> "ECP 203 Eq 3-1 with L = 0: U = 1.4 D"
                         else -> "Selected combination of the code: U = ${snap.gammaD} D + ${snap.gammaL} L"
                     }
                 )
@@ -726,14 +745,14 @@ class ColumnViewModel @Inject constructor(
                 } else {
                     val d = res.shearDesign
                     if (d == null) {
-                        "${String.format("%.1f", res.shearOnAxisKn)} kN - NOT DESIGNED: the stirrups are not checked against it (ECP 203/2025 4-2-2-1 with the axial compression factor of Eq [4-31])"
+                        "${String.format("%.1f", res.shearOnAxisKn)} kN - NOT DESIGNED: the stirrups are not checked against it (ECP 203 4-2-2-1 with the axial compression factor of Eq [4-31])"
                     } else {
                         val verdict = when (d.verdict) {
                             com.civileg.app.domain.calculations.column.EcpColumnShear.Verdict.CONCRETE_ALONE -> "concrete alone carries it, minimum ties of 4-2-2-1-6"
                             com.civileg.app.domain.calculations.column.EcpColumnShear.Verdict.REINFORCEMENT_REQUIRED -> "shear reinforcement required"
                             com.civileg.app.domain.calculations.column.EcpColumnShear.Verdict.SECTION_INADEQUATE -> "section inadequate for this shear (Eq [4-27])"
                         }
-                        "${String.format("%.1f", res.shearOnAxisKn)} kN - designed to ECP 203/2025 4-2-2-1: q_u = ${String.format("%.2f", d.qU)} N/mm\u00B2, q_cu = ${String.format("%.2f", d.qCu)} N/mm\u00B2 (Eq [4-30] with the axial factor \u03b4c = ${String.format("%.3f", d.deltaC)} of [4-31]), q_su = ${String.format("%.2f", d.qSu)} N/mm\u00B2, A_st/s = ${String.format("%.3f", d.requiredSteelPerSpacingMm2PerMm)} mm\u00B2/mm, $verdict"
+                        "${String.format("%.1f", res.shearOnAxisKn)} kN - designed to ECP 203 4-2-2-1: q_u = ${String.format("%.2f", d.qU)} N/mm\u00B2, q_cu = ${String.format("%.2f", d.qCu)} N/mm\u00B2 (Eq [4-30] with the axial factor \u03b4c = ${String.format("%.3f", d.deltaC)} of [4-31]), q_su = ${String.format("%.2f", d.qSu)} N/mm\u00B2, A_st/s = ${String.format("%.3f", d.requiredSteelPerSpacingMm2PerMm)} mm\u00B2/mm, $verdict"
                     }
                 }
                 // No band word and no Yes/No when no ratio was formed. The ratio row below already says which input is
@@ -762,10 +781,28 @@ class ColumnViewModel @Inject constructor(
                     // A refused slenderness prints no lambda: a zero here reads as a computed value, and "(checked as
                     // braced)" claims a basis the engine does not use. The row names the missing input instead, the same
                     // way the slenderness row on the page does.
-                    "Slenderness Ratio" to (res.slenderness?.let { String.format("%.1f", it) }
-                        ?: ("not computed: " + slendernessMissingWords(res).ifBlank {
-                            "the section and the clear height do not form a slenderness ratio"
-                        })),
+                    // The ratio with the axis it belongs to. One number alone cannot tell a reader whether the column is
+                    // slender in the direction it was drawn in or in the one it was not, and the two directions have
+                    // different effective lengths whenever anything braces the member in one of them.
+                    "Slenderness Ratio" to (res.slenderness?.let { lam ->
+                        val x = res.slendernessAboutX
+                        val y = res.slendernessAboutY
+                        if (x == null || y == null) String.format("%.1f", lam)
+                        else "lambda about X (in plane) = " + String.format("%.1f", x) +
+                            ", about Y (out of plane) = " + String.format("%.1f", y) +
+                            ". Governing: " + when (res.slendernessGoverningAxis) {
+                                "X" -> "X, the in-plane axis"
+                                "Y" -> "Y, the out-of-plane axis"
+                                "BOTH" -> "both axes (equal)"
+                                else -> "not named"
+                            } + "."
+                    } ?: ("not computed: " + slendernessMissingWords(res).ifBlank {
+                        "the section and the clear height do not form a slenderness ratio"
+                    })),
+                    "Out-of-plane effective length" to (res.slendernessOutOfPlaneHeMm?.let { he ->
+                        String.format("%.0f", he) + " mm - " + if (res.slendernessOutOfPlaneHeDeclared) "as entered"
+                        else "nothing braces the member in that direction, so the length it has there is its own length"
+                    } ?: "not computed"),
                     // Both rows are removed below when no ratio was formed. A class word or a Yes/No beside "not
                     // computed" is a verdict on a check that never ran, which is what this table used to print.
                     "Slenderness Class" to (bandWord ?: ""),
@@ -790,7 +827,7 @@ class ColumnViewModel @Inject constructor(
                     resultsMap["Assessment status"] = "PRELIMINARY - NOT FULLY CHECKED: the moment capacity is not confirmed for this column; the moment capacity basis line gives the reason."
                 }
                 res.shearDesign?.let {
-                    resultsMap["Shear design basis"] = "ECP 203/2025 4-2-2-1 as written: q_u [4-24], q_umax [4-27], q_cu [4-30] raised by the axial factor \u03b4c of [4-31], q_su [4-33], A_st/s [4-34], \u03bc_min [4-40]. 4-2-2-1 is written for beams, and the two components of the section shear are combined on the section because the code is silent on an inclined column, not because it says so."
+                    resultsMap["Shear design basis"] = "ECP 203 4-2-2-1 as written: q_u [4-24], q_umax [4-27], q_cu [4-30] raised by the axial factor \u03b4c of [4-31], q_su [4-33], A_st/s [4-34], \u03bc_min [4-40]. 4-2-2-1 is written for beams, and the two components of the section shear are combined on the section because the code is silent on an inclined column, not because it says so."
                 }
                 res.detailing?.let { d ->
                     val basis = when (d.criticalBasis) {
@@ -807,7 +844,7 @@ class ColumnViewModel @Inject constructor(
                     resultsMap["Lap splices"] = if (d.lapSplicesPermitted) "permitted" else
                         "not permitted in an inclined column: full-length bars (project requirement, no clause number)"
                     resultsMap["Detailing basis"] =
-                        "ECP 203/2025 6-8-1-3 (w) and 6-8-2-2-6 (a), read on the page. Ho is taken along the member axis, " +
+                        "ECP 203 6-8-1-3 (w) and 6-8-2-2-6 (a), read on the page. Ho is taken along the member axis, " +
                         "${String.format("%.1f", res.axisLengthMm)} mm: 6-4-5-1 defines Ho between the restraining members of a vertical column, and the code does not define it for an inclined axis."
                 }
                 // The lap splice of the longitudinal bar, printed for every column: the length and the clause that
@@ -922,6 +959,6 @@ private fun slendernessMissingWords(res: CalculatorEngine.ColumnResult): String 
         },
         joiner = " and ",
         prefix = "",
-        suffix = " not entered, so the effective length He was not formed (ECP 203-2025 6-4-5)"
+        suffix = " not entered, so the effective length He was not formed (ECP 203 6-4-5)"
     )
 }

@@ -49,7 +49,17 @@ class LimitDirectionCensusTest {
         // four 6-8-3-7 (d) requires. The horizontal spacing ceiling beside them is a maximum, so it does not count.
         "domain/calculations/ecp/ECPShearWall.kt" to 8,
         "domain/calculations/ecp/ECPStaircase.kt" to 6,
-        "domain/calculations/ecp/ECPTank.kt" to 1,
+        // ECPTank.kt marks four floors: the wall's vertical row (each face against the band, the Table 6-14 tension-face
+        // value and half of the table's 0.40% two-face total), the wall's horizontal row (the total of the two faces
+        // against clause 6-5-2-2's 0.25% or 0.30%), and the circular wall's two - the hoop steel over both layers
+        // against the same 0.25% or 0.30% floor, and the hoop bar diameter against the 8 mm floor the clause sets.
+        // The spacing rows beside them are ceilings, so they take no mark, and the horizontal bar-diameter limit is
+        // applied when the bar is chosen rather than carried as a row.
+        // Two more joined with clause 6-5-2-2-1's vertical limits: the total vertical steel against 0.50% of Ac,req
+        // (the section the design required, read as b x d_req at Table 4-1's kMax - an app reading the row states), and
+        // the vertical bar diameter against the clause's 10 mm floor. The 4% of b.t cap and the 250 mm spacing row
+        // beside them are ceilings and take no mark.
+        "domain/calculations/ecp/ECPTank.kt" to 6,
         // SBCShearWall.kt marks three floors: the web reinforcement row, rho_l and rho_t >= 0.0025 (SBC 18.10.2.1),
         // whose value is the smaller of the two provided ratios and whose limit is the 0.25 % the code sets, and the
         // two rows the Table 11.6.1 change added - the vertical and the horizontal minimum that govern a wall below

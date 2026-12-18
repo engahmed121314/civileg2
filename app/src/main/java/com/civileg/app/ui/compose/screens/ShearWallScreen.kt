@@ -36,6 +36,7 @@ import com.civileg.app.ui.compose.components.DesignInputField
 import com.civileg.app.ui.compose.components.DesignResultRow
 import com.civileg.app.ui.compose.components.DesignSectionHeader
 import com.civileg.app.ui.compose.components.DesignStatusBanner
+import com.civileg.app.ui.compose.components.common.CalculationStepsCard
 import com.civileg.app.ui.compose.components.UtilizationGauge
 import com.civileg.app.ui.components.drawings.ProfessionalShearWallDrawing
 import com.civileg.app.ui.components.AppButton
@@ -485,6 +486,30 @@ fun ShearWallScreen(
                             DesignResultRow(stringResource(R.string.status),
                                 if (result.slendernessOk) stringResource(R.string.pile_ok) else "bw < hu/10")
                         }
+                    }
+                }
+
+                // The engine's own trace, the same list the PDF prints (ShearWallViewModel passes
+                // res.calculationSteps to the report), so the screen and the paper cannot differ.
+                item {
+                    if (result.calculationSteps.isEmpty()) {
+                        // The page offers three codes and not every engine builds its trace yet. An absent card
+                        // reads as "nothing to show", so where the steps would be the page says which state it is in.
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                Text(stringResource(R.string.sw_calc_steps_title), fontWeight = FontWeight.Bold)
+                                Text(
+                                    stringResource(R.string.sw_calc_steps_not_built),
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                        }
+                    } else {
+                        CalculationStepsCard(result.calculationSteps, title = stringResource(R.string.sw_calc_steps_title))
                     }
                 }
 

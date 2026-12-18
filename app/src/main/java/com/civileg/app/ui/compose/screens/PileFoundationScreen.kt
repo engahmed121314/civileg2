@@ -618,12 +618,26 @@ fun PileFoundationScreen(
 
             // ─── DESIGN BUTTON ────────────────────────────────────
             item {
+                // The design reads the soil, the embedment and the cap geometry, so a blank one of those used to design on
+                // a number nobody typed: phi fell back to 30 degrees, gamma to 18 kN/m3, cu to 50 kPa, the water table to
+                // 5 m, the embedment to 1.5 m and the safety factor to 3.0. A bearing capacity computed on an assumed
+                // friction angle is a fabricated number, so those fields are required now. cu and phi are alternatives -
+                // a clay design reads cu, a sand design reads phi - so the gate asks for one of them, not both.
+                val soilKnown = cu.toDoubleOrNull()?.let { it > 0 } == true || phi.toDoubleOrNull()?.let { it > 0 } == true
                 val inputValid = axialLoad.toDoubleOrNull()?.let { it > 0 } == true
                         && pileDiameter.toDoubleOrNull()?.let { it > 0 } == true
                         && pileLength.toDoubleOrNull()?.let { it > 0 } == true
                         && fcu.toDoubleOrNull()?.let { it > 0 } == true
                         && fy.toDoubleOrNull()?.let { it > 0 } == true
                         && numberOfPiles.toIntOrNull()?.let { it > 0 } == true
+                        && soilKnown
+                        && gammaSoil.toDoubleOrNull()?.let { it > 0 } == true
+                        && waterTableDepth.toDoubleOrNull()?.let { it >= 0 } == true
+                        && embedmentDepth.toDoubleOrNull()?.let { it > 0 } == true
+                        && safetyFactor.toDoubleOrNull()?.let { it > 0 } == true
+                        && capCover.toDoubleOrNull()?.let { it > 0 } == true
+                        && columnWidth.toDoubleOrNull()?.let { it > 0 } == true
+                        && columnLength.toDoubleOrNull()?.let { it > 0 } == true
 
                 AppButton(
                     label = stringResource(R.string.pile_design_button),
@@ -646,20 +660,22 @@ fun PileFoundationScreen(
                             fy = fy.toDouble()!!,
                             fyp = fyp.toDoubleOrNull() ?: fy.toDouble()!!,
                             soilType = selectedSoilType,
-                            cu = cu.toDoubleOrNull() ?: 50.0,
-                            phi = phi.toDoubleOrNull() ?: 30.0,
-                            gammaSoil = gammaSoil.toDoubleOrNull() ?: 18.0,
-                            waterTableDepth = waterTableDepth.toDoubleOrNull() ?: 5.0,
-                            embedmentDepth = embedmentDepth.toDoubleOrNull() ?: 1.5,
-                            safetyFactor = safetyFactor.toDoubleOrNull() ?: 3.0,
+                            // 0.0 is the engine's "not used": a blank cu or phi is a soil the design did not read,
+                            // not a clay at 50 kPa. The gate above requires one of the two.
+                            cu = cu.toDoubleOrNull() ?: 0.0,
+                            phi = phi.toDoubleOrNull() ?: 0.0,
+                            gammaSoil = gammaSoil.toDouble()!!,
+                            waterTableDepth = waterTableDepth.toDouble()!!,
+                            embedmentDepth = embedmentDepth.toDouble()!!,
+                            safetyFactor = safetyFactor.toDouble()!!,
                             loadCase = selectedLoadCase,
                             pileGroupPattern = selectedPattern,
                             eccentricityX = eccentricityX.toDoubleOrNull() ?: 0.0,
                             eccentricityY = eccentricityY.toDoubleOrNull() ?: 0.0,
                             scourDepth = scourDepth.toDoubleOrNull() ?: 0.0,
-                            capConcreteCover = capCover.toDoubleOrNull() ?: 75.0,
-                            columnWidth = columnWidth.toDoubleOrNull() ?: 400.0,
-                            columnLength = columnLength.toDoubleOrNull() ?: 400.0,
+                            capConcreteCover = capCover.toDouble()!!,
+                            columnWidth = columnWidth.toDouble()!!,
+                            columnLength = columnLength.toDouble()!!,
                             code = selectedCode,
                             soilModulusEsMpa = soilModulusEs.toDoubleOrNull() ?: 0.0,
                             allowableSettlementMm = allowableSettlement.toDoubleOrNull() ?: 0.0,

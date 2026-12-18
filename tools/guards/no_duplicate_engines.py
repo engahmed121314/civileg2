@@ -6,9 +6,15 @@ calculation engine or entity exists under core/calculations, no class with
 the same name may remain under app/domain/calculations, and vice versa.
 
 Known pre-existing duplicates live in duplicate_engines_baseline.json and
-must burn down as Phase 2 migrates each family into core. The guard fails
-on (a) any duplicate NOT in the baseline and (b) any baseline entry whose
-duplicate was fixed - so the baseline can only shrink.
+burn down as Phase 2 migrates each family into core. The guard fails on any
+duplicate NOT in the baseline, and passes when a baseline entry's duplicate has
+been fixed, printing the burn-down.
+
+It used to fail a fixed duplicate as well, on the reasoning that the baseline
+should track the work. That told the lane that had just migrated a family to go
+and edit the baseline - the file it was trying to empty - and two lanes doing it
+at once collided on it. A ceiling cannot collide that way, and growth still
+fails: --write-baseline is the only way down.
 """
 import json
 import re
@@ -58,10 +64,9 @@ def main():
             for p in core[name]:
                 print(f"    core: {p}")
     if fixed:
-        ok = False
-        print("FAIL: these baseline duplicates were fixed - remove them from duplicate_engines_baseline.json:")
-        for name in fixed:
-            print(f"  {name}")
+        # A fixed duplicate is the point of the guard, not a failure of it.
+        print(f"burned down: {', '.join(fixed)} no longer duplicate"
+              f"{'s' if len(fixed) == 1 else ''} - ratchet the baseline when the batch lands.")
     if ok:
         print(f"OK: no new duplicates ({len(current)} known, burning down).")
     return 0 if ok else 1

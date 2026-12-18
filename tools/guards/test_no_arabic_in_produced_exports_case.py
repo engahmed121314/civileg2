@@ -56,6 +56,52 @@ ENDSEC
 EOF
 """
 
+# ── Dec 18: data a person typed is not text the app chose ────────────────────
+# A member the user named in Arabic must print its name, so the harness passes the strings it typed
+# and the guard allows them. Written as escapes here, both so this file carries no Arabic and because
+# that is the form a DXF stores: matching the escapes against the raw name is the bug this pins.
+MEMBER_ESCAPED = "\\U+0639\\U+0645\\U+0648\\U+062F \\U+0623"      # "amoud alif" - a member name
+MEMBER_RAW = __import__("re").sub(
+    r"\\U\+([0-9A-Fa-f]{4})", lambda m: chr(int(m.group(1), 16)), MEMBER_ESCAPED)
+
+DXF_MEMBER = f"""0
+SECTION
+2
+ENTITIES
+0
+TEXT
+8
+TEXT
+1
+Member: {MEMBER_ESCAPED}
+0
+ENDSEC
+0
+EOF
+"""
+
+DXF_MEMBER_AND_PROSE = f"""0
+SECTION
+2
+ENTITIES
+0
+TEXT
+8
+TEXT
+1
+Member: {MEMBER_ESCAPED}
+0
+TEXT
+8
+TEXT
+1
+{HEADING}
+0
+ENDSEC
+0
+EOF
+"""
+
 DXF_CLEAN = """0
 SECTION
 2
@@ -73,9 +119,12 @@ EOF
 """
 
 
-def run(targets):
+def run(targets, user_data=None):
+    args = [str(GUARD)]
+    if user_data is not None:
+        args += ["--user-data", str(user_data)]
     proc = subprocess.run(
-        [sys.executable, str(GUARD), *map(str, targets)],
+        [*args, *map(str, targets)],
         capture_output=True, text=True, check=False,
     )
     return proc.returncode, proc.stdout + proc.stderr
@@ -130,6 +179,41 @@ def main():
                 if code not in (0, 1):
                     failures.append(f"a readable PDF must not be UNREAD, got {code}\n{out}")
 
+        # ── the two proofs, kept apart ────────────────────────────────────────
+        # The clean fixture above is ASCII on purpose: a run that must prove the page is clean cannot
+        # also be the run that proves an Arabic name prints. These cases are the guard's half of the
+        # second proof - an Arabic name the harness declared is allowed and reported as user data.
+        member = write(tmp, "member.dxf", DXF_MEMBER)
+        both = write(tmp, "member-and-prose.dxf", DXF_MEMBER_AND_PROSE)
+        names = write(tmp, "08-user-data.txt", "# names the harness typed for this run\n%s\n" % MEMBER_RAW)
+        empty_list = write(tmp, "empty-user-data.txt", "# nothing was typed\n")
+
+        code, out = run([member])
+        if code != 1:
+            failures.append(f"an Arabic member name with no declared list must still fail, got {code}\n{out}")
+
+        code, out = run([member], user_data=names)
+        if code != 0:
+            failures.append(f"a declared Arabic member name must pass, got {code}\n{out}")
+        elif "user data" not in out:
+            failures.append(f"the pass must say the Arabic was user data, not leave it unmentioned\n{out}")
+
+        code, out = run([both], user_data=names)
+        if code != 1:
+            failures.append(f"app prose beside a declared name must still fail, got {code}\n{out}")
+        elif "app text" not in out:
+            failures.append(f"the failure must say the Arabic was the app's, not the user's\n{out}")
+        elif "line 16" in out.split("app text")[0] and "line 10" in out.split("app text")[0]:
+            failures.append(f"the failure must name only the app's line, not the declared one\n{out}")
+
+        code, out = run([member], user_data=Path(tmp) / "no-such-list.txt")
+        if code != 2:
+            failures.append(f"a declared list that cannot be read must exit 2, got {code}\n{out}")
+
+        code, out = run([member], user_data=empty_list)
+        if code != 2:
+            failures.append(f"a declared list with nothing in it must exit 2, got {code}\n{out}")
+
         missing = Path(tmp) / "does-not-exist.dxf"
         code, out = run([missing])
         if code != 2:
@@ -146,7 +230,8 @@ def main():
         for f in failures:
             print(f"  - {f}")
         return 1
-    print("SUCCESS: prose fails, a clause letter passes, an unread file is not clean.")
+    print("SUCCESS: prose fails, a clause letter passes, an unread file is not clean, and Arabic the "
+          "harness supplied as user data passes while app text beside it still fails.")
     return 0
 
 

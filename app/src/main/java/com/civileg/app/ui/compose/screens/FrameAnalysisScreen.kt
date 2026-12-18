@@ -58,6 +58,7 @@ import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.theme.AppFontSize
+import com.civileg.app.ui.compose.components.AppCollapsedNotes
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
 import com.civileg.app.domain.frameview.FrameResultCsv
@@ -923,6 +924,7 @@ internal fun NodesTab(
     var editSupport by remember { mutableStateOf(SupportType.Free) }
     var editTransCount by remember { mutableIntStateOf(0) }
     var editTransWidth by remember { mutableStateOf("") }
+    var editTransDepth by remember { mutableStateOf("") }
     val jointSettings by viewModel.settings.observeAsState(FrameAnalysisSettings())
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -943,6 +945,7 @@ internal fun NodesTab(
                     editSupport = SupportType.Free
                     editTransCount = 0
                     editTransWidth = ""
+                    editTransDepth = ""
                     editingNode = null
                     showAddDialog = true
                 },
@@ -1001,6 +1004,7 @@ internal fun NodesTab(
                         val tb = jointSettings.jointTransverseBeams.firstOrNull { it.nodeId == node.id }
                         editTransCount = tb?.count ?: 0
                         editTransWidth = tb?.widthMm?.let { if (it > 0) it.toString() else "" } ?: ""
+                        editTransDepth = tb?.depthMm?.let { if (it > 0) it.toString() else "" } ?: ""
                         showAddDialog = true
                     }) {
                         Icon(Icons.Default.Edit, stringResource(R.string.frame_edit), modifier = Modifier.size(18.dp), tint = Color(0xFF1565C0))
@@ -1069,6 +1073,15 @@ internal fun NodesTab(
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                 modifier = Modifier.fillMaxWidth()
                             )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            // The depth is what lets the area rule run on a transverse beam. Left blank, the joint
+                            // is judged on width and the result row says so.
+                            OutlinedTextField(
+                                value = editTransDepth, onValueChange = { editTransDepth = it },
+                                label = { AppText(stringResource(R.string.frame_joint_transverse_depth)) },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                modifier = Modifier.fillMaxWidth()
+                            )
                         }
                         AppText(stringResource(R.string.frame_joint_face_note), fontSize = 11.sp, color = Color.Gray)
                     }
@@ -1085,7 +1098,8 @@ internal fun NodesTab(
                         if (editingNode != null) {
                             viewModel.updateNode(editingNode!!.id, x, y, editSupport)
                             viewModel.setJointTransverseBeams(
-                                editingNode!!.id, editTransCount, editTransWidth.toDoubleOrNull() ?: 0.0
+                                editingNode!!.id, editTransCount, editTransWidth.toDoubleOrNull() ?: 0.0,
+                                editTransDepth.toDoubleOrNull() ?: 0.0
                             )
                             showAddDialog = false
                         } else {
@@ -2340,6 +2354,30 @@ private fun JointsCard(
                     fontWeight = FontWeight.Bold, fontSize = 12.sp
                 )
                 AppText(stringResource(R.string.frame_joint_kj_fmt, j.kj), fontSize = 12.sp)
+                // Which reading produced kj, and where the two readings disagree. The numbers come from the
+                // classification; the words live in both language files.
+                val faceAreaTxt = String.format(Locale.US, "%.0f", j.columnFaceAreaMm2)
+                val minAreaTxt = String.format(Locale.US, "%.0f", j.minConfiningBeamAreaMm2)
+                val gainedSides = (j.areaConfinedSides - j.widthConfinedSides).coerceAtLeast(0)
+                val lostSides = (j.widthConfinedSides - j.areaConfinedSides).coerceAtLeast(0)
+                val basisHead = stringResource(R.string.frame_joint_conf_basis_head_fmt, faceAreaTxt, minAreaTxt)
+                val basisTail = when {
+                    gainedSides > 0 -> stringResource(R.string.frame_joint_conf_basis_gained_fmt, gainedSides)
+                    lostSides > 0 -> stringResource(R.string.frame_joint_conf_basis_lost_fmt, lostSides)
+                    else -> stringResource(R.string.frame_joint_conf_basis_agree)
+                }
+                val basisNote = if (j.transverseJudgedOnWidth)
+                    " " + stringResource(R.string.frame_joint_conf_basis_transverse_width) else ""
+                // The screen keeps the numbers - the chip above says how many sides, kj is printed - and the sentence
+                // that explains which reading produced them sits behind the help control, closed. Ahmed's rule: no
+                // prose on the design screens; the full sentence is in the control and in the PDF.
+                AppCollapsedNotes(
+                    title = stringResource(R.string.frame_joint_conf_basis_title),
+                    summary = stringResource(
+                        R.string.frame_joint_conf_sides_fmt, j.areaConfinedSides, j.widthConfinedSides
+                    ),
+                    notes = listOf(basisHead + " " + basisTail + basisNote)
+                )
                 val sc = JointClassifier.shearCheck(j, nodes, members, concreteResults, result.loadEnvelopes, settings.designCode)
                 if (!sc.assessed) {
                     val why = stringResource(
@@ -2655,7 +2693,15 @@ private fun ConcreteBeamResultCard(
                         Spacer(Modifier.height(4.dp))
                         AppText(stringResource(R.string.frame_reinforcement_required, cr.asRequired), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1565C0))
                         if (cr.numBarsBot > 0) {
-                            AppText(stringResource(R.string.frame_reinforcement_bottom, cr.numBarsBot, cr.barDia.toInt(), cr.asBot), fontSize = 11.sp)
+                            // A column carries its cage in the bottom field (there is no top row for a column), so the
+                            // word follows the member: calling a column's bars "bottom" reads as a beam's row.
+                            AppText(
+                                stringResource(
+                                    if (cr.column != null) R.string.frame_reinforcement_cage else R.string.frame_reinforcement_bottom,
+                                    cr.numBarsBot, cr.barDia.toInt(), cr.asBot
+                                ),
+                                fontSize = 11.sp
+                            )
                         }
                         if (cr.numBarsTop > 0) {
                             AppText(stringResource(R.string.frame_reinforcement_top, cr.numBarsTop, cr.barDia.toInt(), cr.asTop), fontSize = 11.sp)

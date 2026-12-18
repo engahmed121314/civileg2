@@ -15,6 +15,9 @@ MUST_CATCH = {
     "tank wall row, bar string in description": 'ReinforcementResult(\n    astRequired = 1.0,\n    description = "V: 5\u00d812@200mm, H: 5\u00d812@200mm"\n)',
     "the retaining wall give-up, one line": 'return ReinforcementBar(description = spec)',
     "spacing only mentioned in a comment is not a spacing": 'ReinforcementBar(\n    // spacing is set elsewhere\n    description = "3\u00d828"\n)',
+    # A char literal holding a quote used to open a string inside the argument list, so the parenthesis
+    # counter never closed it and this construction read as having no body at all.
+    "a char literal inside the argument list": 'ReinforcementBar(description = if (q == \'"\') "d" else "d", placeable = true)',
 }
 
 MUST_PASS = {

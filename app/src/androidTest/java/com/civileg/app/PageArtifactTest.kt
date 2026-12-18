@@ -17,6 +17,7 @@ import com.civileg.app.ui.compose.components.common.SOURCE_PANEL_CLOSE_TAG
 import com.civileg.app.ui.compose.components.common.SOURCE_PANEL_TAG
 import com.civileg.app.ui.compose.screens.FOOTING_CHECKS_SOURCE_TAG
 import com.civileg.app.ui.compose.screens.FOOTING_STEPS_SOURCE_TAG
+import com.civileg.app.ui.compose.screens.STRAP_STEPS_SOURCE_TAG
 import com.civileg.app.domain.plan2d.GridSpec
 import com.civileg.app.domain.plan2d.PlanDrawing
 import com.civileg.app.domain.plan2d.PlanState
@@ -49,6 +50,8 @@ import java.util.Locale
  */
 class PageArtifactTest {
 
+    private lateinit var k: SampleKit
+
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
 
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
@@ -64,7 +67,9 @@ class PageArtifactTest {
     }
 
     @Test fun page() {
-        val k = SampleKit(rule, "page/$page")
+        // Held on the class so the private helpers below can match a label through the locale map: SampleKit.L is
+        // what turns an English label into a matcher that also accepts its Arabic, and it needs the instance.
+        k = SampleKit(rule, "page/$page")
         k.step("page $page") {
             when (page) {
                 "stairs" -> stairs(k)
@@ -76,6 +81,11 @@ class PageArtifactTest {
                 else -> pageCase(k, page, specFor(page))
             }
         }
+        requiredStringsNoneWhy(page)?.let { why ->
+            k.write("07-required-strings-none.txt", why + "\n")
+        }
+        writeRequiredStrings(k, page)
+        writeAbsentStrings(k, page)
         k.step("manifest") { manifest(k) }
         k.finish()
     }
@@ -171,6 +181,18 @@ class PageArtifactTest {
             // refused design, which is what made this step red on every run for days.
             k.expect("declared continuity refusal",
                 com.civileg.app.domain.calculations.base.STAIR_CONTINUITY_REFUSAL)
+
+            // The refusal is the page's answer in this state, so it is owed by this state and not by a design: it is
+            // in the 08-continuous dump taken above and in the refusal record this case exports next, and it is
+            // absent from 01-page.txt and 02-report.txt because a refused run produces neither. Declared by name so
+            // the gate compares it on both surfaces rather than trusting a sentence the case happened to read once.
+            requireStrings(
+                k, "stairs",
+                onPage = listOf(com.civileg.app.domain.calculations.base.STAIR_CONTINUITY_REFUSAL),
+                inReport = listOf(com.civileg.app.domain.calculations.base.STAIR_CONTINUITY_REFUSAL),
+                onPageArtifact = "08-continuous.txt",
+                inReportArtifact = "08-continuity-report.pdf"
+            )
         }
 
         // A refused run still hands one thing over: the record of what was entered and what stopped it. That is a
@@ -212,10 +234,10 @@ class PageArtifactTest {
         // surfaces owe it: the page in the language it is showing, resolved from the resource, and the report in the
         // engine's English. Until the engine's field reached FootingResult, neither printed it and every structural
         // check stayed green, which is why the sentence is asserted by name rather than left to a screenshot.
-        val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        // The target context can be English while the activity renders in Arabic. Declare the rendered locale.
         requireStrings(
             k, "footing",
-            onPage = listOf(context.getString(com.civileg.app.R.string.footing_punching_interior_only)),
+            onPage = listOf(rule.activity.getString(com.civileg.app.R.string.footing_punching_interior_only)),
             inReport = listOf(com.civileg.app.domain.calculations.ecp.ECPFooting.PUNCHING_INTERIOR_ONLY)
         )
 
@@ -225,23 +247,39 @@ class PageArtifactTest {
         // print one look identical to a check. The source is read where the reader meets it: open the panel, dump
         // what it says, and require the clause number and one whole sentence from that dump.
         k.step("source panels") {
+            // What the page composes before the button is pressed, so the panel dump holds only what the tap added.
+            val beforeSteps = k.screenTexts()
             k.tap(hasTestTag(FOOTING_STEPS_SOURCE_TAG))
-            k.panelDump("01-source")
+            k.panelDump("01-source", beforeSteps)
             k.shot("01-source")
+            // The panel's sentences are owed by the panel's own file: 01-page.txt is the card before the tap, and a
+            // gate that looked for them there would redden a page for being right.
             requireStrings(
                 k, "footing",
                 onPage = listOf(FOOTING_PUNCHING_STEP_SOURCE, FOOTING_PLAN_STEP_SOURCE),
-                inReport = listOf(FOOTING_PUNCHING_REPORT_CLAUSE)
+                inReport = listOf(FOOTING_PUNCHING_REPORT_CLAUSE),
+                onPageArtifact = "01-source.txt"
             )
+            // The other half: the card must not still print either sentence. Declared against the page dump and
+            // checked after the run, so a copy left in a hidden node is a red page and not a green one.
+            declareAbsent("01-page.txt", FOOTING_PUNCHING_STEP_SOURCE)
+            declareAbsent("01-page.txt", FOOTING_PLAN_STEP_SOURCE)
             k.tap(hasTestTag(SOURCE_PANEL_CLOSE_TAG))
 
             // The ceiling row's clause is the checks card's only source, and the report prints it under the row's
             // name: the page proves the sentence the reader can open, the report list proves the clause alone.
+            val beforeChecks = k.screenTexts()
             k.tap(hasTestTag(FOOTING_CHECKS_SOURCE_TAG))
-            k.panelDump("01-source-checks")
+            k.panelDump("01-source-checks", beforeChecks)
             k.shot("01-source-checks")
             k.expect("footing checks source", FOOTING_SPACING_CLAUSE)
-            requireStrings(k, "footing", onPage = listOf(FOOTING_SPACING_CLAUSE), inReport = listOf(FOOTING_SPACING_CLAUSE))
+            requireStrings(
+                k, "footing",
+                onPage = listOf(FOOTING_SPACING_CLAUSE),
+                inReport = listOf(FOOTING_SPACING_CLAUSE),
+                onPageArtifact = "01-source-checks.txt"
+            )
+            declareAbsent("01-page.txt", FOOTING_SPACING_CLAUSE)
             k.tap(hasTestTag(SOURCE_PANEL_CLOSE_TAG))
             // The dialog covers the page, so the case continues on the page only if it actually closed. Without this
             // the next step would read the panel and call it the page, and a dialog that never closed would look like
@@ -392,6 +430,19 @@ class PageArtifactTest {
                 if (!sheetSaysTransverse) k.failures +=
                     "09 combined: the design holds no transverse row and the page says so, but the sheet's notes do not"
             }
+            // The note a row the design does not hold is owed by the combined dump, not by the design dump: it is
+            // written only in this run. Declared only for the branch this run took - a page that designs the row
+            // prints the row and correctly prints no note, so an unconditional declaration would redden whichever
+            // branch the fixture did not take.
+            val owedRowNotes = listOfNotNull(
+                if (sheetHasTopMark) null
+                else rule.activity.getString(com.civileg.app.R.string.footing_row_note_top),
+                if (sheetHasTransverseMark) null
+                else rule.activity.getString(com.civileg.app.R.string.footing_row_note_transverse)
+            )
+            if (owedRowNotes.isNotEmpty()) {
+                requireStrings(k, "footing", onPage = owedRowNotes, onPageArtifact = "09-combined-page.txt")
+            }
             k.write("09-combined-rows.txt",
                 "# what the combined design states, and what each artefact says about the rows it does not hold\n" +
                     "sha=" + (InstrumentationRegistry.getArguments().getString(SHA_ARG) ?: "unknown") + "\n" +
@@ -490,6 +541,13 @@ class PageArtifactTest {
             k.dump("02-results")
             k.shot("02-results")
             k.expect("seismic result card", "Seismic Analysis Results")
+            // Owed by 02-results, the dump taken after the scroll: 01-page is the form above, where the card is not
+            // on screen, so a declaration against the default would compare a dump that cannot contain it.
+            requireStrings(
+                k, "seismic",
+                onPage = listOf(rule.activity.getString(com.civileg.app.R.string.seismic_results)),
+                onPageArtifact = "02-results.txt"
+            )
         }
         // The number, not a typed constant: the case asks the engine the same question the page asked it - the
         // same zone, soil, Ct, floors, height, weight, I and R, the detailing switch left unconfirmed and the
@@ -1001,7 +1059,11 @@ class PageArtifactTest {
             val opened = k.dump("00-export-with-no-grid")
             k.shot("00-export-with-no-grid")
             val printed = opened.contains(noGrid)
-            k.write("00-export-with-no-grid.txt",
+            // The summary goes to its own file: k.dump() writes <name>.txt, so writing the summary to the dump's own
+            // name replaced the page's text with the case's notes about it - and the notes quote the sentence the
+            // page was supposed to print, which would make any declaration pointed at that file true by construction.
+            // Five dumps in this case were replaced that way; the summaries keep their step number and gain -check.
+            k.write("00-export-with-no-grid-check.txt",
                 "pressed=Export AutoCAD (DXF), with no grid entered\n" +
                     "expected=" + noGrid + "\n" +
                     "printed=" + printed + "\n"
@@ -1099,7 +1161,7 @@ class PageArtifactTest {
             if (!again.contains("C1")) missing += "the column he placed is not in the quantities table"
             if (!again.contains(columnRow)) missing += "the column's row does not carry his storey height as \"$columnRow\""
             val missingText = if (missing.isEmpty()) "none" else missing.joinToString(" | ")
-            k.write("10-reopened.txt",
+            k.write("10-reopened-check.txt",
                 "project=" + projectName + "\n" +
                     "reopened_from=the project picker, after leaving the plan page\n" +
                     "missing=" + missingText + "\n"
@@ -1148,7 +1210,7 @@ class PageArtifactTest {
             if (!rooms.contains(storey1Areas))
                 wrong += "the storey's area and its bathroom count are not carried into the quantities (\"$storey1Areas\")"
             val wrongText = if (wrong.isEmpty()) "none" else wrong.joinToString(" | ")
-            k.write("11-rooms.txt",
+            k.write("11-rooms-check.txt",
                 "drawn=one bathroom over the first bay, corners A1 B1 B2 A2, closed on A1\n" +
                     "expected_area_m2=20.00\nmissing=" + wrongText + "\n"
             )
@@ -1175,7 +1237,7 @@ class PageArtifactTest {
             if (!perStorey.contains(storey1Areas))
                 wrong += "storey 1's area and bathrooms are not carried per storey (\"$storey1Areas\")"
             val wrongText = if (wrong.isEmpty()) "none" else wrong.joinToString(" | ")
-            k.write("12-second-storey.txt",
+            k.write("12-second-storey-check.txt",
                 "second_storey=3300 mm floor to floor, 600 mm structural depth\n" +
                     "shown=storey 2\nmissing=" + wrongText + "\n"
             )
@@ -1217,7 +1279,7 @@ class PageArtifactTest {
             } else if (amounts[0] != amounts[1]) {
                 wrong += "the total (" + amounts[1] + ") is not the element's own cost (" + amounts[0] + ")"
             }
-            k.write("13-cost.txt",
+            k.write("13-cost-check.txt",
                 "rates=concrete 2000 per m3, steel 30000 per ton, formwork 300 per m2\n" +
                     "currency=" + currency + "\n" +
                     "amounts=" + amounts.joinToString(", ") + "\n" +
@@ -1904,6 +1966,15 @@ class PageArtifactTest {
         val open: String,
         val design: String? = null,
         val designText: String? = null,
+    /**
+     * A node that exists only once the page holds a design result, by test tag.
+     *
+     * The design step asserted only that the page's text changed, and a refusal prints text of its own, so a page
+     * that refused every run recorded a design. waffle_slab refused on three runs because its support case was never
+     * selected, and each run blamed the drawing that then could not exist. A tag named here is read back after the
+     * design tap, so a refusal is reported on the page that refused instead of passing as a design.
+     */
+    val resultTag: String? = null,
         val tagged: List<Pair<String, String>> = emptyList(),
         val labels: List<Pair<String, String>> = emptyList(),
         val labelsSub: List<Pair<String, String>> = emptyList(),
@@ -1919,6 +1990,15 @@ class PageArtifactTest {
          * nearest clickable ancestor, because the label text itself is not the clickable node.
          */
         val preDesignTexts: List<String> = emptyList(),
+    /**
+     * A control chosen before the design tap by its own test tag, and read back afterwards.
+     *
+     * [preDesignTexts] taps a label's clickable sibling and asserts nothing about what that did, which is how
+     * waffle_slab was asked for a support case, refused on every run, and had the refusal recorded as a design. A page
+     * that tags its control is selected by the tag and the selection is read back, so a case that fails to select says
+     * so instead of reporting on the page's default.
+     */
+    val preDesignTag: String? = null,
         val changeTag: String? = null,
         val changeLabel: String? = null,
         val changeSub: Boolean = false,
@@ -1983,8 +2063,70 @@ class PageArtifactTest {
          * A default here would be the silent pass this guard exists to prevent, and a second list in tools/ci
          * would be a second place to forget a page.
          */
-        val calloutsNoneWhy: String? = null
+        val calloutsNoneWhy: String? = null,
+        /**
+         * A sentence the page owes only in the branch this run took, and the marker that says which branch it took.
+         *
+         * Three of the sentences this row owes are conditional: the retaining wall prints a steel figure that is
+         * either the bar schedule's whole-wall total or the per-metre estimate times the length, and it must print
+         * the sentence that matches the figure it printed. Declaring one of the two unconditionally reddens the page
+         * in the run that took the other branch, which is a page being right and reading red.
+         *
+         * The marker is a different string in a different place from the sentence it selects, so the pair checks a
+         * correspondence rather than restating the dump: a page that prints the schedule's total under the estimate's
+         * sentence fails here, and a page that prints both rows fails the absent half.
+         */
+        val branchSentences: List<BranchSentence> = emptyList(),
+        /**
+         * A sentence the page owes, named by its string resource.
+         *
+         * Resolved from the activity when the case runs, not when the spec is built: the spec is built before the
+         * page is opened, and the activity's resources are what the page is drawing in. A literal here would be
+         * English on an Arabic page, which is the failure #1657 already fixed once on the footing case.
+         */
+        val requiredPageRes: List<Int> = emptyList(),
+        /** The artifact a [requiredPageRes] sentence is owed by. Null is the design dump. */
+        val requiredPageResArtifact: String? = null,
+        /**
+         * The tag of the card's source button, for a page whose citations have moved behind one.
+         *
+         * A page named here owes its case four facts, and the case checks all four: the button is on the card, the
+         * citation is absent from the page dump the gate writes, the citation is in the text the opened panel ADDED,
+         * and it is absent again once the panel is closed. [sourceStrings] is what the case looks for.
+         */
+        val sourceButtonTag: String? = null,
+        /** The citations the opened panel must print, and the page dump must not. */
+        val sourceStrings: List<String> = emptyList(),
+        /** The artifact the panel's own text is written to, so the absence can be declared against the page file. */
+        val sourceArtifact: String = "01-source.txt"
     )
+
+    /** One conditional sentence: what says which branch ran, and what each branch owes. See [PageSpec.branchSentences]. */
+    private class BranchSentence(
+        /** A string resource the page prints only when this branch ran. */
+        val marker: Int,
+        /** Owed when the marker is on the page. */
+        val owed: Int,
+        /** Owed when it is not. */
+        val other: Int,
+        /** The artifact the sentence is owed by. Null is the design dump the gate already reads. */
+        val artifact: String? = null
+    )
+
+    /** These artifact cases do not yet pin particular text. This does not waive anything the app must print. */
+    private fun requiredStringsNoneWhy(page: String): String? = when (page) {
+        "beam" -> "This beam artifact case does not specify a required sentence."
+        "column" -> "This column artifact case does not specify a required sentence."
+        "slab" -> "This slab artifact case does not specify a required sentence."
+        "shear_wall" -> "This shear wall artifact case does not specify a required sentence."
+        "steel" -> "This steel artifact case does not specify a required sentence."
+        "waffle_slab" -> "This waffle slab artifact case does not specify a required sentence."
+        "post_tensioned" -> "This post tensioned artifact case does not specify a required sentence."
+        "frame" -> "This frame artifact case does not specify a required sentence."
+        "plan2d" -> "This plan2d artifact case does not specify a required sentence."
+        "plan2d_section" -> "This plan2d section artifact case does not specify a required sentence."
+        else -> null
+    }
 
     /**
      * The strings a page must print, asserted on the page and declared for the report.
@@ -1993,11 +2135,25 @@ class PageArtifactTest {
      * PDF's text is produced by pdftotext in the workflow, not on the device, so the list is written to
      * 07-required-strings.txt and the workflow checks both files against it.
      */
+    /** What this case has declared, in the order it was declared: (the artifact it is owed by, the sentence, report). */
+    private val owedStrings = mutableListOf<Triple<String, String, Boolean>>()
+
     private fun requireStrings(
         k: SampleKit,
         page: String,
         onPage: List<String> = emptyList(),
-        inReport: List<String> = emptyList()
+        inReport: List<String> = emptyList(),
+        /**
+         * The artifact a sentence is owed by, when it is not the design's.
+         *
+         * Null is the default the gate has always read - 01-page.txt on the page side, 02-report.txt on the
+         * report side. A sentence owed by a state the page refuses is not in either: the stairs continuity
+         * refusal is in 08-continuous.txt and in the refusal record the page hands over, and it is absent from
+         * the design dump and the design report on purpose. Naming the artifact is what lets that sentence be
+         * declared and compared without asking the page to print a refusal it correctly does not print.
+         */
+        onPageArtifact: String? = null,
+        inReportArtifact: String? = null
     ) {
         if (onPage.isEmpty() && inReport.isEmpty()) return
         // A page now owes its strings in more than one state: the card it opens on, and the source panel behind the
@@ -2006,24 +2162,127 @@ class PageArtifactTest {
         // whichever state was declared last and silent about the other.
         if (onPage.isNotEmpty()) {
             k.expect(page + " required strings", *onPage.toTypedArray())
-            val all = declaredPageStrings.getOrPut(page) { ArrayList() }.apply { addAll(onPage) }
-            k.write("07-required-strings.txt",
-                "# strings " + page + " must print on the page, in the language the page is showing, one per line\n" +
-                    all.joinToString("\n") + "\n")
+            for (sentence in onPage) owedStrings += Triple(onPageArtifact ?: PAGE_ARTIFACT, sentence, false)
         }
-        if (inReport.isNotEmpty()) {
-            val all = declaredReportStrings.getOrPut(page) { ArrayList() }.apply { addAll(inReport) }
-            k.write("07-required-report-strings.txt",
-                "# strings " + page + " must print in the exported report, one per line\n" +
-                    all.joinToString("\n") + "\n")
+        for (sentence in inReport) owedStrings += Triple(inReportArtifact ?: REPORT_ARTIFACT, sentence, true)
+    }
+
+    /**
+     * Writes the two declaration files once, in the order the case declared them, with a "# artifact:" line
+     * wherever the artifact changes.
+     *
+     * Once, because a page can owe a sentence to more than one file: the footing case owes its punching scope to
+     * the design dump and its row notes to the combined dump, and a second write would have truncated the first.
+     * Grouped by artifact rather than one file per artifact, because the gate reads two names and the group header
+     * is what says which file each sentence is owed by.
+     */
+    private fun writeRequiredStrings(k: SampleKit, page: String) {
+        fun one(name: String, header: String, isReport: Boolean, fallback: String) {
+            val groups = owedStrings.filter { it.third == isReport }.groupBy({ it.first }, { it.second })
+            if (groups.isEmpty()) return
+            val body = StringBuilder(header)
+            for ((artifact, sentences) in groups) {
+                if (artifact != fallback) body.append("# artifact: ").append(artifact).append("\n")
+                body.append(sentences.joinToString("\n")).append("\n")
+            }
+            k.write(name, body.toString())
+        }
+        one("07-required-strings.txt",
+            "# strings " + page + " must print on the page, in the language the page is showing, one per line\n",
+            false, PAGE_ARTIFACT)
+        one("07-required-report-strings.txt",
+            "# strings " + page + " must print in the exported report, one per line\n", true, REPORT_ARTIFACT)
+    }
+
+    /**
+     * The sentences this run has declared must NOT be printed by an artifact, as (artifact, sentence).
+     *
+     * The other half of a required string. A case that opens a panel proves the sentence is reachable; it does not
+     * prove the sentence left the page. A citation still composed somewhere the page dump walks - a hidden node, a
+     * semantics property, a card that was never wired - would pass every on-device assertion and still be in the
+     * artifact the gate reads, which makes the panel decoration. Declared here and checked after the run against the
+     * file itself, so the claim is about the artifact and not about what the test believed it saw.
+     */
+    private val owedAbsent = mutableListOf<Pair<String, String>>()
+
+    /** One sentence an artifact must not print. See [owedAbsent]. */
+    private fun declareAbsent(artifact: String, sentence: String) {
+        if (owedAbsent.none { it.first == artifact && it.second == sentence }) {
+            owedAbsent += artifact to sentence
         }
     }
 
-    /** The page strings this run has declared, per page, so a second declaration adds to the first instead of replacing it. */
-    private val declaredPageStrings = HashMap<String, MutableList<String>>()
+    /** Writes the absence declarations, grouped by artifact, in the same shape the required strings use. */
+    private fun writeAbsentStrings(k: SampleKit, page: String) {
+        if (owedAbsent.isEmpty()) return
+        val body = StringBuilder(
+            "# sentences " + page + " must NOT print in the named artifact: the citation moved behind the card's " +
+                "source button, and a copy left in the page dump would make the button decoration\n"
+        )
+        for ((artifact, sentence) in owedAbsent) {
+            body.append("# artifact: ").append(artifact).append("\n").append(sentence).append("\n")
+        }
+        k.write("07-absent-strings.txt", body.toString())
+    }
 
-    /** The report strings this run has declared, per page, for the same reason. */
-    private val declaredReportStrings = HashMap<String, MutableList<String>>()
+    /**
+     * The card's source button, opened, read and closed, with the citation proved absent from the page dump first.
+     *
+     * The absence is what makes the rest a check. A card that still prints its citation passes a "the panel prints it"
+     * test with the panel doing nothing, and a card whose button never appeared passes it too when the case reads only
+     * composed text - the page and the panel are one composed tree. So the case reads the page dump the gate writes,
+     * requires the citation absent from it, taps the button by tag, requires the panel tag, requires the citation in
+     * the text the tap ADDED, closes by tag, and requires the citation gone from the composed page again.
+     */
+    private fun sourcePanel(k: SampleKit, id: String, s: PageSpec) {
+        val tag = s.sourceButtonTag ?: return
+        k.step("source panel") {
+            if (s.sourceStrings.isEmpty()) {
+                k.failures += "SOURCE PANEL: " + id + " names a source button and no source string, so the case " +
+                    "cannot tell a panel that prints the citation from one that opens empty"
+                return@step
+            }
+            val button = hasTestTag(tag)
+            if (!k.exists(button)) {
+                k.failures += "SOURCE PANEL: no node tagged '" + tag + "' on " + id + " - the card prints no source " +
+                    "button, so a citation it no longer prints has nowhere to be read"
+                return@step
+            }
+            for (sentence in s.sourceStrings) {
+                if (k.lastDump.contains(sentence)) {
+                    k.failures += "SOURCE PANEL: " + id + " still prints the citation in the page dump the gate " +
+                        "writes, before any button was tapped: " + sentence
+                }
+            }
+            val before = k.screenTexts()
+            k.tap(button)
+            if (!k.exists(hasTestTag(SOURCE_PANEL_TAG))) {
+                k.failures += "SOURCE PANEL: the button on " + id + " opened no panel, so nothing was read and the " +
+                    "citation the card stopped printing is unreachable"
+                return@step
+            }
+            val panel = k.panelDump(s.sourceArtifact.removeSuffix(".txt"), before)
+            for (sentence in s.sourceStrings) {
+                if (!panel.contains(sentence)) {
+                    k.failures += "SOURCE PANEL: the opened panel on " + id + " does not print the citation the card " +
+                        "no longer prints: " + sentence
+                }
+                declareAbsent(s.sourceArtifact, sentence)
+            }
+            k.tap(hasTestTag(SOURCE_PANEL_CLOSE_TAG))
+            if (k.exists(hasTestTag(SOURCE_PANEL_TAG))) {
+                k.failures += "SOURCE PANEL: the panel on " + id + " was still open after its close control, so the " +
+                    "rest of this case would read the panel and call it the page"
+            }
+            val after = k.screenTexts()
+            for (sentence in s.sourceStrings) {
+                if (after.contains(sentence)) {
+                    k.failures += "SOURCE PANEL: " + id + " composes the citation again after the panel closed, so " +
+                        "it was not moved behind the button: " + sentence
+                }
+            }
+        }
+    }
 
     /** The page ids of this batch, each with the recipe its case runs. */
     private fun specFor(id: String): PageSpec = when (id) {
@@ -2062,7 +2321,17 @@ class PageArtifactTest {
                 "Allowable soil (kPa)" to "250", "fcu (MPa)" to "30", "fy (MPa)" to "400",
                 "Cover (optional)" to "50"
             ),
-            changeLabel = "Thickness (mm)", changeFrom = "700", changeTo = "800"
+            changeLabel = "Thickness (mm)", changeFrom = "700", changeTo = "800",
+            // This fixture enters no soil modulus and no subgrade modulus, so the ECP 203 6-7-3-2 rigidity check
+            // cannot be completed and the page says which two values are missing. That sentence is the one that
+            // matters here: without it the page prints a SAFE verdict and a set of numbers from a method whose
+            // applicability was never established. Verified against the artifact at 5ef01d82b, where the page
+            // prints the Arabic prompt and the report prints the rigidity conclusion below.
+            requiredPageRes = listOf(com.civileg.app.R.string.strip_rigidity_enter_esoil_k),
+            requiredReportStrings = listOf(
+                "the met condition is not enough yet; enter the missing soil value to complete the check " +
+                    "(the rigid method applies when EITHER 6-7-3-2 condition is met)."
+            )
         )
         "raft" -> PageSpec(
             open = "raft_title", design = "calculate",
@@ -2073,17 +2342,39 @@ class PageArtifactTest {
                 Triple("Pu (kN)", 0, "1200"), Triple("Pu (kN)", 1, "1200"),
                 Triple("Ps (kN)", 0, "800"), Triple("Ps (kN)", 1, "800")
             ),
-            changeLabel = "Length L (mm, y)", changeFrom = "6000", changeTo = "6600"
+            changeLabel = "Length L (mm, y)", changeFrom = "6000", changeTo = "6600",
+            // This fixture enters no soil modulus and no subgrade modulus either, so ECP 203 6-7-3-2 cannot be
+            // completed and the page prints the prompt naming both. Verified in the before-change dump at
+            // 5ef01d82b, which is the dump it is declared against: no raft design dump was in hand, and the prompt
+            // is in the state the input-change step reads, not only in the design one.
+            requiredPageRes = listOf(com.civileg.app.R.string.raft_rigidity_enter_esoil_k),
+            requiredPageResArtifact = "04-before-input-change.txt"
         )
         "tank" -> PageSpec(
             open = "home_tank", design = "tank_start_design",
             labels = listOf("Height (m)" to "3.5", "Steel fy (MPa)" to "400"),
-            changeLabel = "Height (m)", changeFrom = "3.5", changeTo = "4.0"
+            changeLabel = "Height (m)", changeFrom = "3.5", changeTo = "4.0",
+            // This fixture's assessment is incomplete - a check was not performed - and the page says so on both
+            // surfaces: the verdict reads ASSESSMENT INCOMPLETE, and the report's status line says a check was not
+            // performed and asks for a review. That is the sentence that stops a utilization of 0.98 being read as
+            // a pass: above 1 is only a failure when the assessment is complete, and below 1 is only a pass then
+            // too. Verified against the artifacts at 5ef01d82b.
+            requiredStrings = listOf(com.civileg.app.domain.calculations.utils.TankVerdict.INCOMPLETE),
+            requiredReportStrings = listOf(
+                "ASSESSMENT INCOMPLETE - a check was not performed, review design"
+            )
         )
         "flat_slab" -> PageSpec(
             open = "home_flat_slab", design = "fs_design_button",
             labels = listOf("Slab Thk (mm)" to "250"),
-            changeLabel = "Slab Thk (mm)", changeFrom = "250", changeTo = "200"
+            changeLabel = "Slab Thk (mm)", changeFrom = "250", changeTo = "200",
+            // The utilization card names the check the ratio belongs to. Without that name 82.8% is a number with
+            // no subject, and the reader cannot tell whether the governing check was punching, deflection or a
+            // reinforcement ratio. The fixture's governing check is punching shear at 5ef01d82b on both surfaces;
+            // if the design changes so another check governs, this declaration changes with it, because it is the
+            // sentence this design owes rather than a fixed string.
+            requiredStrings = listOf("Governing: punching shear"),
+            requiredReportStrings = listOf("Governing: punching shear")
         )
         // Label-driven, second group: pages whose fields are labelled OutlinedTextFields behind a shared
         // component (DesignInputField, StrapInputField, NumberField) rather than a tagged form. The label
@@ -2095,7 +2386,18 @@ class PageArtifactTest {
                 "Friction Angle (\u00b0)" to "30", "Surcharge (kN/m\u00b2)" to "10",
                 "Concrete fcu (MPa)" to "25", "Steel fy (MPa)" to "360"
             ),
-            changeLabel = "Height (m)", changeFrom = "3.0", changeTo = "4.0"
+            changeLabel = "Height (m)", changeFrom = "3.0", changeTo = "4.0",
+            // The steel row prints one of two figures and one of two sentences, chosen by whether a bar schedule
+            // could be built for this wall. The figure and the sentence have to agree: a page that prints the
+            // schedule's whole-wall total under the estimate's sentence, or the estimate under the schedule's, is
+            // two numbers on one page that disagree about what the first one is.
+            branchSentences = listOf(
+                BranchSentence(
+                    marker = com.civileg.app.R.string.rw_steel_schedule,
+                    owed = com.civileg.app.R.string.rw_steel_basis_schedule,
+                    other = com.civileg.app.R.string.rw_steel_basis_estimate
+                )
+            )
         )
         "waffle_slab" -> PageSpec(
             open = "home_waffle_slab", design = "waffle_slab_design_button",
@@ -2103,7 +2405,12 @@ class PageArtifactTest {
             // The page refuses to design until the support case is chosen, and says so in its own report. Without
             // this the design tap returns nothing, the drawing never renders, and the DXF the contract asks for
             // cannot exist - which is exactly what the first run of this page found.
-            preDesignTexts = listOf("Simply supported on beams"),
+            // Selected by the radio's own tag and read back, not by the label's sibling: the label tap is what left
+            // the page on UNSPECIFIED for three runs.
+            preDesignTag = "waffle_support_on_beams",
+            // The export block is the results block: it is composed only inside result?.let, so its own button is the
+            // node that says a design ran. Its absence is what three runs reported as a missing drawing.
+            resultTag = "waffle_slab_export_pdf",
             changeLabel = "Lx (mm)", changeFrom = "5000", changeTo = "5500",
             calloutsNoneWhy = "its result rows carry no bar string, and the rib bars reach the report only through " +
                 "the BBS table, whose diameter and count are separate cells"
@@ -2138,7 +2445,14 @@ class PageArtifactTest {
             // prose about a row that was not placed, not a callout. Verified on the exported DXF: 89 text entities,
             // not one of them a callout.
             calloutsNoneWhy = "its bar schedule prints the diameter and the count in separate cells, and its only " +
-                "count-diameter text is the engine's refusal sentence for the top mat it did not place"
+                "count-diameter text is the engine's refusal sentence for the top mat it did not place",
+            // The first page whose citations move behind the card's source button, and the page that proves the path:
+            // its steps card is the only place its source is stated, so the four facts are readable on one card. The
+            // citation leaves the page dump and appears in the panel's delta; the admission that goes with it stays
+            // on the card, which is why it is a required string of the page and not a panel sentence.
+            sourceButtonTag = STRAP_STEPS_SOURCE_TAG,
+            sourceStrings = listOf(com.civileg.app.domain.calculations.utils.StrapFootingStepSource.ECP_CITATION),
+            requiredStrings = listOf(com.civileg.app.domain.calculations.utils.StrapFootingStepSource.ECP_CAVEAT),
             // No drawing anchor: this card's only text is the four view chips, and they are hardcoded English
             // literals in StrapFootingScreen.kt ("All", "Plan", "Section", "Detail"), so there is no resource
             // to anchor on. The frame anchors on the DXF control until this page carries the sheet and a titled
@@ -2182,7 +2496,12 @@ class PageArtifactTest {
             calloutsNoneWhy = "its result rows carry no bar string, and the rib bars reach the report only through " +
                 "the BBS table, whose diameter and count are separate cells",
             pickLabel = "Support condition (deflection check)", pickOption = "Simply supported",
-            changeFrom = "the page default support condition", changeTo = "Simply supported"
+            changeFrom = "the page default support condition", changeTo = "Simply supported",
+            // The only artifact this page has ever produced is its input form: no result card, no verdict, no report
+            // and no drawing, two nights running. The sentence that is on it, and the one that matters, is the page's
+            // own scope notice - "this is a partial review, not a construction drawing" - which the page prints with
+            // every form. Without it the numbers on this page read as a construction design.
+            requiredPageRes = listOf(com.civileg.app.R.string.hordi_jc_note)
         )
         // The pile page: its numbers are PileInputFields labelled from string resources, its selectors are read-only
         // dropdowns. The case is the one-pile cap, because a single pile is the only layout on this page whose critical
@@ -2206,21 +2525,48 @@ class PageArtifactTest {
             ),
             initialPicks = listOf("2x2" to "1x1"),
             changeLabel = "Spacing (x Dia)", changeFrom = "3", changeTo = "4.5",
-            drawingAnchorRes = "pile_detail_drawing"
+            drawingAnchorRes = "pile_detail_drawing",
+            // This fixture enters no allowable settlement and no soil modulus, so the settlement check cannot run
+            // and the page prints the two prompts naming what it needs. Without them the page prints a capacity and
+            // says nothing about the settlement check it could not perform, which reads as a pile designed for both.
+            // Verified against the page dump at 5ef01d82b; the report side is not declared because no pile report
+            // sentence was checked against it.
+            requiredStrings = listOf(
+                "Enter the soil modulus Es (MPa) for the settlement check",
+                "Enter the allowable settlement (mm) for the settlement check"
+            )
         )
         // Left for the first run's dump: the steel page is seventeen fields with labels split between
         // stringResource and a literal parameter. A read against a real 01-page dump beats a guess.
-        "steel" -> PageSpec(open = "home_steel", design = "steel_design_warehouse")
-        "steel" -> PageSpec(open = "home_steel", design = "steel_design_warehouse",
-            calloutsNoneWhy = "a steel section check has no bars: its report carries capacities, not reinforcement")
+        // The third of the three: same duplicate, same effect, the callout reason never written.
+        "steel" -> PageSpec(
+            open = "home_steel", design = "steel_design_warehouse",
+            calloutsNoneWhy = "a steel section check has no bars: its report carries capacities, not reinforcement"
+        )
         // The two rows that closed on the ViewModel's own flag: their reports assert no verdict, and the question that
         // remained was whether the rendered screen still paints a green one somewhere else. The capture is the check.
-        "wind_load" -> PageSpec(open = "home_wind_load", design = "wind_calc_button")
-        "wind_load" -> PageSpec(open = "home_wind_load", design = "wind_calc_button",
-            calloutsNoneWhy = "the wind load page reports pressures and coefficients and designs no reinforcement")
-        "concrete_mix" -> PageSpec(open = "home_concrete_mix", design = "mix_calc_button")
-        "concrete_mix" -> PageSpec(open = "home_concrete_mix", design = "mix_calc_button",
-            calloutsNoneWhy = "a concrete mix design carries no reinforcement, so its report has no bar to call out")
+        // The same duplicate this commit removes from concrete_mix: the first branch won, so the callout reason was
+        // never written for this page either.
+        "wind_load" -> PageSpec(
+            open = "home_wind_load", design = "wind_calc_button",
+            calloutsNoneWhy = "the wind load page reports pressures and coefficients and designs no reinforcement",
+            // The basis card under the pressures names the figure the coefficients were read from. It is printed
+            // whenever the page has a result, with no condition in front of it, so this needs no branch. Without it
+            // the pressures are numbers whose Cp has no stated source, and a coefficient read from the wrong figure
+            // looks exactly like one read from the right one. Code-derived, not read from a dump: the first wind_load
+            // artifact must confirm it or the declaration comes out.
+            requiredStrings = listOf(com.civileg.app.utils.SbcWind301.CP_BASIS)
+        )
+        // One entry, not two: this page was listed twice and the first branch won, so the callout reason below was
+        // never written and the page was judged as a sheet that prints no callout and does not say why.
+        "concrete_mix" -> PageSpec(
+            open = "home_concrete_mix", design = "mix_calc_button",
+            calloutsNoneWhy = "a concrete mix design carries no reinforcement, so its report has no bar to call out",
+            // The notice under the result card is what separates a preliminary ACI 211.1 estimate from a mix design
+            // someone pours: it names the code basis, the material properties and the trial batch still owed. It is
+            // printed whenever the page has a result, with no condition in front of it, so this needs no branch.
+            requiredPageRes = listOf(com.civileg.app.R.string.mix_preliminary_notice)
+        )
         else -> throw AssertionError(
             "no artifact case is wired for page '" + id + "': add it to specFor() in PageArtifactTest " +
                 "and to the matrix in .github/workflows/page-artifacts.yml"
@@ -2230,7 +2576,24 @@ class PageArtifactTest {
     /** One page, one artifact set, in the shape the stairs and footing cases established. */
     private fun pageCase(k: SampleKit, id: String, s: PageSpec) {
         k.open(s.open)
-        for (t in s.taps) k.tap(hasText(t, substring = true) and hasClickAction())
+        for (t in s.taps) {
+            // Matched through the locale map, so a case names a label in English and the tap finds it in whichever
+            // language the page is drawing in - Arabic is the default on a fresh install.
+            k.tap(k.L(t, substring = true) and hasClickAction())
+            // The tap is not the selection: read the control back. A chip that exposes no selected state fails here by
+            // name rather than leaving the page on a default the case never chose.
+            if (!k.exists(k.L(t, substring = true) and isSelected())) {
+                k.failures += "SELECTION: '" + t + "' is not selected after the tap on " + id +
+                    " - either the control exposes no selected state or the tap did not take, and the page is on its default"
+            }
+        }
+        s.preDesignTag?.let { tag ->
+            k.tap(hasTestTag(tag))
+            if (!k.exists(hasTestTag(tag) and isSelected())) {
+                k.failures += "PRE-DESIGN: the control tagged '" + tag + "' is not selected after the tap on " + id +
+                    ", so the page would design with whatever it defaulted to"
+            }
+        }
         for ((tag, value) in s.tagged) setTaggedField(tag, value)
         for ((label, value) in s.labels) k.setField(label, value)
         for (text in s.preDesignTexts) {
@@ -2254,7 +2617,13 @@ class PageArtifactTest {
         }
         for ((label, value) in s.labelsSub) setFieldSub(k, label, value)
         for ((label, index, value) in s.rows) setFieldAt(k, label, index, value)
-        for ((showing, option) in s.initialPicks) k.pick(showing, option)
+        for ((showing, option) in s.initialPicks) {
+            k.pick(showing, option)
+            if (!k.exists(hasText(option, substring = true))) {
+                k.failures += "SELECTION: '" + option + "' is not on the page after picking it in " + id +
+                    ", so the field kept the value the case did not intend"
+            }
+        }
         k.hideKeyboard()
         // A page whose steel grade is a picker needs one chosen before Design, or the page refuses to design.
         s.grade?.let { BeamGradePicker.select(rule, it) }
@@ -2268,12 +2637,41 @@ class PageArtifactTest {
                 k.failures += "DESIGN " + (s.design ?: s.designText) +
                     ": the page showed the same text after the design tap within 120s"
             }
+            // The result, not the movement: a refusal changes the page's text too - an error line appears - so a case
+            // that only checks for movement records a refused design as a design. This is the assertion waffle needed
+            // for three runs: the export block is composed only inside result?.let, so its own node is what says a
+            // design ran, and its absence is named rather than left as a page that happened to change.
+            s.resultTag?.let { tag ->
+                if (!k.exists(hasTestTag(tag))) {
+                    k.failures += "DESIGN RESULT: no node tagged '" + tag + "' after the design tap on " + id +
+                        " - the page changed its text but holds no result, which is what a refusal looks like from here"
+                }
+            }
         } else {
             k.failures += "DESIGN: no design control is declared for this page, so the case could not ask it to design"
         }
         k.dump("01-page")
         k.shot("01-page")
+        if (s.sourceButtonTag != null) sourcePanel(k, id, s)
         requireStrings(k, id, s.requiredStrings, s.requiredReportStrings)
+        if (s.requiredPageRes.isNotEmpty()) {
+            requireStrings(
+                k, id,
+                onPage = s.requiredPageRes.map { rule.activity.getString(it) },
+                onPageArtifact = s.requiredPageResArtifact
+            )
+        }
+        // The conditional sentences, decided from the design dump and declared for the branch this run took.
+        for (b in s.branchSentences) {
+            val marker = rule.activity.getString(b.marker)
+            val present = k.dumpHas(marker)
+            if (present) k.expect(id + " branch marker", marker) else k.expectAbsent(id + " branch marker", marker)
+            requireStrings(
+                k, id,
+                onPage = listOf(rule.activity.getString(if (present) b.owed else b.other)),
+                onPageArtifact = b.artifact
+            )
+        }
         // The callout classification, in the page's own case: a page that prints no count-diameter callout says
         // why here, and the workflow fails the page when it prints none and says nothing.
         s.calloutsNoneWhy?.let {
@@ -2353,6 +2751,9 @@ class PageArtifactTest {
                 if (s.changeSub) setFieldSub(k, label, s.changeTo) else k.setField(label, s.changeTo)
             } else if (pick != null) {
                 k.pick(pick, s.pickOption ?: "")
+                if (!k.exists(hasText(s.pickOption ?: "", substring = true))) {
+                    k.failures += "SELECTION: '" + s.pickOption + "' is not on the page after picking it in " + id
+                }
             }
             k.hideKeyboard()
             k.tap(design)
@@ -2377,13 +2778,15 @@ class PageArtifactTest {
     private fun designMatcher(k: SampleKit, s: PageSpec): SemanticsMatcher? {
         if (s.design != null) return k.R_(s.design)
         val text = s.designText ?: return null
-        return hasText(text, substring = true) and hasClickAction()
+        return k.L(text, substring = true) and hasClickAction()
     }
 
     /** The field whose label merely contains [label], for a label that carries more than the English text. */
     private fun setFieldSub(k: SampleKit, label: String, value: String) {
-        val m = (hasText(label, substring = true) and hasSetTextAction()) or
-            (hasSetTextAction() and hasAnyDescendant(hasText(label, substring = true)))
+        // k.L, not hasText: the app draws one language, and a label given in English has to match the page's own
+        // rendering of it. Matching the English text alone is what made this helper invisible on an Arabic page.
+        val m = (k.L(label, substring = true) and hasSetTextAction()) or
+            (hasSetTextAction() and hasAnyDescendant(k.L(label, substring = true)))
         var tries = 0
         while (rule.onAllNodes(m).fetchSemanticsNodes().isEmpty() && tries++ < 40) {
             k.smallUp()
@@ -2429,7 +2832,7 @@ class PageArtifactTest {
         }
         rule.onAllNodes(field)[0].performClick()
         rule.waitForIdle()
-        val item = hasText(option, substring = true) and hasClickAction()
+        val item = k.L(option, substring = true) and hasClickAction()
         rule.waitUntil(10000) { rule.onAllNodes(item).fetchSemanticsNodes().isNotEmpty() }
         rule.onAllNodes(item).onLast()
             .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
@@ -2520,12 +2923,19 @@ class PageArtifactTest {
          * and the report prints the clause and equation numbers alone. Both are asserted by name because a source
          * that quietly stops being printed is exactly what moving it behind a button makes possible.
          */
-        const val FOOTING_PUNCHING_STEP_SOURCE = "ECP 203-2025 Eq 4-46 (punching; net force per Eq 4-44)"
+        // No code family and no edition year in either form: the card prints one basis notice above its rows, which
+        // names the family, and the edition is a question the edition row owns. These two strings are the ones the
+        // engine writes today (CalculatorEngine.footingStepSource), kept as literals here so a change to them reddens
+        // this case instead of silently moving the sentence the case is supposed to be watching.
+        const val FOOTING_PUNCHING_STEP_SOURCE = "Eq 4-46 (punching; net force per Eq 4-44)"
         const val FOOTING_PLAN_STEP_SOURCE = "App rule: plan area and proportions are the app's own; no clause fixes them"
-        const val FOOTING_PUNCHING_REPORT_CLAUSE = "ECP 203-2025 Eq 4-46, Eq 4-44"
+        const val FOOTING_PUNCHING_REPORT_CLAUSE = "Eq 4-46, Eq 4-44"
 
         /** The bar-spacing ceiling's clause: the checks card's source, and the report's line under that row. */
         const val FOOTING_SPACING_CLAUSE = "ECP 203 6-3-1-2-6-4"
+        /** The artifact a declared sentence is owed by when the case does not name one. */
+        const val PAGE_ARTIFACT = "01-page.txt"
+        const val REPORT_ARTIFACT = "02-report.txt"
     }
 
     /**

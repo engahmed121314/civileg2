@@ -23,7 +23,8 @@ enum class JointLoadingType(val lambda: Double) {
 data class JointTransverseBeams(
     val nodeId: Int,
     val count: Int = 0,
-    val widthMm: Double = 0.0
+    val widthMm: Double = 0.0,
+    val depthMm: Double = 0.0    // 0 = not supplied: the beam is then judged on width only (see JointClassifier)
 ) : Parcelable
 
 /** Confinement case of a joint (ECP 203-2025 6-6, item 7 and Table 6-15). */
@@ -41,7 +42,12 @@ data class JointClassification(
     val loadingType: JointLoadingType,
     val kj: Double,
     val columnFaceInPlaneMm: Double,       // column out-of-plane dimension b: the face an in-plane beam meets
-    val columnFaceTransverseMm: Double     // column in-plane dimension h: the face a transverse beam meets
+    val columnFaceTransverseMm: Double,    // column in-plane dimension h: the face a transverse beam meets
+    val columnFaceAreaMm2: Double = 0.0,   // b x h: the section area item 7 compares a beam's area against
+    val minConfiningBeamAreaMm2: Double = 0.0, // 0.75 x columnFaceAreaMm2: the smallest confining beam area
+    val areaConfinedSides: Int = 0,        // sides confined by the section-area reading: the one used for kj
+    val widthConfinedSides: Int = 0,       // sides the width reading would count: only to disclose a disagreement
+    val transverseJudgedOnWidth: Boolean = false // true when a transverse beam had no depth, so the area rule could not run
 )
 
 /** Joint shear check, ECP 203-2025 Eq 6-57 and 6-58 (per main's read of the scan, crops). */

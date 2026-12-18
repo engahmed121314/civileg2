@@ -321,6 +321,22 @@ class CalculatorEngine @Inject constructor(
          */
         val slendernessClass: SlendernessClass? = null,
         /**
+         * The ratio about each axis, and which one governs. X divides He by the section DEPTH (the direction in the plane
+         * of the frame), Y by the WIDTH (out of plane), the same convention the advanced column page uses. A column has
+         * one ratio per direction and they differ unless the section is square, so a single number with no axis cannot
+         * tell a reader whether the column is slender in the direction it was drawn in or in the one it was not.
+         * [slenderness] and [slendernessClass] are the governing axis's, so nothing downstream moves; these carry the
+         * pair the page and the sheet print.
+         */
+        val slendernessAboutX: Double? = null, val slendernessAboutY: Double? = null,
+        val slendernessGoverningAxis: String = "",
+        /**
+         * The out-of-plane effective length this design used, and whether it was DECLARED or is the member's own length
+         * because nothing was. Undeclared is not a guess at a bracing condition: with nothing bracing the member in that
+         * direction, the length it physically has is its full length. The row says which of the two is in force.
+         */
+        val slendernessOutOfPlaneHeMm: Double? = null, val slendernessOutOfPlaneHeDeclared: Boolean = false,
+        /**
          * ECP 203-2025 6-4-1 (ج): the member is outside Tables 6-7 and 6-8 because its factored axial load does not exceed
          * 0.04 fcu Ac, so it carries no band. The two numbers that prove it travel with the result, so the page prints the
          * clause and the margin rather than a band word for tables that were never applied. Null when it does not apply.
@@ -486,7 +502,14 @@ class CalculatorEngine @Inject constructor(
         /** Entered unfactored column load (kN) the bearing check used. Null on a record saved before this input existed: the basis is unknown, not reinterpreted. */
         val serviceLoadKn: Double? = null,
         /** Checks the engine could not compute (unsupported geometry). Not a failure and not a pass: the verdict stays pending, a computed failure still wins. */
-        val assessmentIncomplete: List<String> = emptyList()
+        val assessmentIncomplete: List<String> = emptyList(),
+        /**
+         * The table the cover was read from, or null when no table gave it. A cover the user typed is his own input
+         * and names itself in [coverRow] instead; a table the code prints is named, so a reader can check the number.
+         */
+        val coverTable: String? = null,
+        /** The row of that table, or the basis when the cover was the user's own input. */
+        val coverRow: String? = null
     ) : Parcelable {
         /**
          * The top row a reader may draw or price: [topRow] when the engine set it, otherwise the loose [reinforcementTopX]
@@ -1504,6 +1527,14 @@ class CalculatorEngine @Inject constructor(
          */
         bracing: ColumnBracing? = null, alpha1: Double? = null, alpha2: Double? = null,
         /**
+         * Out-of-plane effective length, mm, when the user declares one. Null means nothing is declared for that
+         * direction: the member's own length is used, which is what the member physically has with nothing bracing it
+         * there, and the row says so in words. This is a computed value the user may override, not a field the page
+         * demands: the two-direction case that used to read short (braced in plane, nothing out of plane) now forms its
+         * own ratio without the engineer entering anything.
+         */
+        heOutOfPlaneMm: Double? = null,
+        /**
          * Inclination of the member from vertical, in degrees, and whether it leans against the horizontal direction of
          * the frame. 0 is a vertical column and nothing below changes. For an inclined member the entered Pu is the
          * VERTICAL load and the entered clearHeight is the VERTICAL clear height: the design force is resolved onto the
@@ -1552,7 +1583,11 @@ class CalculatorEngine @Inject constructor(
         val manualBars: Int? = if (!autoOptimize) manualNumBars else null
         require(autoOptimize || manualBars != null) { "Custom reinforcement needs a bar count." }
         val domainCode = code
-        val engine = CalculationFactory.getColumnDesign(domainCode)
+        // 40 mm is the value this engine used before the cover was a parameter, passed explicitly now so that the next
+        // change - resolving the cover from the exposure class and durability row, designing, then re-resolving with the
+        // bar the design chose and re-running once if it moved - has a single line to replace. Passing the conservative
+        // large-bar cover here without that second pass would change designs with nothing to confirm them.
+        val engine = CalculationFactory.getColumnDesign(domainCode, coverMm = 40.0)
 
         val grossArea = if (isCircular) PI * width * width / 4.0 else width * depth
 
@@ -1644,12 +1679,30 @@ class CalculatorEngine @Inject constructor(
         // The limits, the lambda comparison and the band come from the classifier's standalone entry, which asks
         // EcpColumnRules for the pair: the columns page and the frame page cannot drift apart on Table 6-7 or Table 6-8,
         // and no limit number is written in this engine.
-        val ecpCheck = if (domainCode == DesignCode.ECP)
-            SlendernessClassifier.classifyStandalone(
-                hoMm = memberLengthMm, heMm = effectiveLengthMm,
-                tMm = if (isCircular) width else min(width, depth),
+        // Two directions, two ratios. The in-plane He is the one Eq 6-33 / 6-34 gave; the out-of-plane He is what the
+        // user declared, or the member's own length when nothing was, and the row says which. One ratio on the smaller
+        // side would give the governing NUMBER but never the governing DIRECTION, and it cannot express a column braced
+        // in plane with nothing bracing it out of plane: there the two effective lengths are different quantities.
+        val heOutOfPlaneUsedMm = heOutOfPlaneMm?.takeIf { it > 0.0 } ?: memberLengthMm
+        val heOutOfPlaneDeclared = heOutOfPlaneMm != null && heOutOfPlaneMm > 0.0
+        val ecpAxes = if (domainCode == DesignCode.ECP)
+            SlendernessClassifier.classifyBothAxes(
+                hoMm = memberLengthMm,
+                heInPlaneMm = effectiveLengthMm,
+                heOutOfPlaneMm = heOutOfPlaneUsedMm,
+                depthMm = if (isCircular) width else depth,
+                widthMm = width,
                 braced = bracedAssumed, exemptSmallAxial = ecpLowAxial, circular = isCircular
             ) else null
+        // Everything below reads the governing axis, so the band, the verdict and the second-order pass are unchanged in
+        // value from the one-ratio form: the governing ratio is the same number. What is new is that it is named.
+        val ecpCheck = ecpAxes?.let { axes ->
+            when (axes.governing) {
+                SlendernessClassifier.SlendernessAxis.Y -> axes.aboutY
+                SlendernessClassifier.SlendernessAxis.NONE -> null
+                else -> axes.aboutX
+            }
+        }
         val slenderness = if (ecpCheck != null) ecpCheck.lambda else effectiveLengthMm / radiusOfGyration.coerceAtLeast(1.0)
         val slendernessLimit = if (ecpCheck != null) ecpCheck.shortLimit else 22.0
         // A ratio was formed only when the row ran and the classifier did not refuse the geometry (a zero side, a zero
@@ -1676,9 +1729,14 @@ class CalculatorEngine @Inject constructor(
         val isSlender = slendernessClass == SlendernessClass.Slender ||
             slendernessClass == SlendernessClass.NotPermitted
         // One statement of where He came from, used by the warnings and by the page's basis line.
+        // The two branch strings are hoisted out of the literal on purpose: a quoted branch inside a literal makes
+        // the shared note scanner read the rest of this file wrong, and that scanner is under other lanes' work.
+        val heEqBasis = if (bracedAssumed) "6-33 (braced)" else "6-34 (unbraced)"
+        val heOutOfPlaneSource = if (heOutOfPlaneDeclared) "as entered"
+            else "because nothing braces the member in that direction, so the length it has there is its own length"
         val heBasis = when {
             domainCode != DesignCode.ECP -> ""
-            slendernessAssessed -> "He = ${"%.0f".format(effectiveLengthMm)} mm from Eq ${if (bracedAssumed) "6-33 (braced)" else "6-34 (unbraced)"} with Ho = ${"%.0f".format(memberLengthMm)} mm the clear length (6-4-5-1) and alpha1 = ${"%.2f".format(alpha1 ?: 0.0)}, alpha2 = ${"%.2f".format(alpha2 ?: 0.0)} (Eq 6-35, clamped 1 to 10)"
+            slendernessAssessed -> "He = ${"%.0f".format(effectiveLengthMm)} mm from Eq $heEqBasis with Ho = ${"%.0f".format(memberLengthMm)} mm the clear length (6-4-5-1) and alpha1 = ${"%.2f".format(alpha1 ?: 0.0)}, alpha2 = ${"%.2f".format(alpha2 ?: 0.0)} (Eq 6-35, clamped 1 to 10); out of plane He = ${"%.0f".format(heOutOfPlaneUsedMm)} mm $heOutOfPlaneSource"
             else -> "He is taken as Ho = ${"%.0f".format(memberLengthMm)} mm, braced with alpha not applied: the length this engine used before the bracing condition and the end condition were inputs"
         }
 
@@ -2143,6 +2201,18 @@ class CalculatorEngine @Inject constructor(
             slendernessClass = slendernessClass,
             slendernessExempt = if (ecpLowAxial) SlendernessExemption(puDesign, 0.04 * fcu * grossArea / 1000.0) else null,
             slendernessEffectiveLengthMm = effectiveLengthMm,
+            slendernessAboutX = ecpAxes?.aboutX?.takeIf { it.assessed }?.lambda,
+            slendernessAboutY = ecpAxes?.aboutY?.takeIf { it.assessed }?.lambda,
+            slendernessGoverningAxis = when (ecpAxes?.governing) {
+                SlendernessClassifier.SlendernessAxis.X -> "X"
+                SlendernessClassifier.SlendernessAxis.Y -> "Y"
+                SlendernessClassifier.SlendernessAxis.BOTH -> "BOTH"
+                else -> ""
+            },
+            // ECP only: ACI and SBC form one ratio and have no out-of-plane effective length here, so a number in this
+            // field on those codes would be a length nothing used.
+            slendernessOutOfPlaneHeMm = if (domainCode == DesignCode.ECP) heOutOfPlaneUsedMm else null,
+            slendernessOutOfPlaneHeDeclared = domainCode == DesignCode.ECP && heOutOfPlaneDeclared,
             inclinationDeg = inclinationDeg,
             axisLengthMm = if (inclined) memberLengthMm else 0.0,
             shearOnAxisKn = if (inclined || horizontalKn > 0.0) abs(shearOnAxisKn) else 0.0,
@@ -2357,10 +2427,13 @@ class CalculatorEngine @Inject constructor(
         // invented for them would put five unchecked numbers where one stood.
         val blockRef = when (code) {
             DesignCode.ECP -> ""
-            DesignCode.ACI -> "${code.version} §22.4"
-            DesignCode.SBC -> "${code.version} §6.6.4"
+            DesignCode.ACI -> "§22.4"
+            DesignCode.SBC -> "§6.6.4"
         }
-        fun stepRef(ecpClause: String) = if (code == DesignCode.ECP) "${code.version} $ecpClause" else blockRef
+        // The edition qualifier is not repeated on every row. It is a statement about the whole sheet, and it is
+        // printed once above the step table (ProfessionalEnglishPdfReporter.calculationStepsSection). Forty identical
+        // suffixes teach a reader to stop reading them, and then the one row with no basis is invisible.
+        fun stepRef(ecpClause: String) = if (code == DesignCode.ECP) ecpClause else blockRef
         val mResultant = sqrt(mx * mx + my * my)
         val eMm = if (puDesign > 0) mResultant / puDesign * 1000.0 else 0.0
         // ECP reports the classifier's band; ACI / SBC compare lambda against their own 22.
@@ -2386,21 +2459,25 @@ class CalculatorEngine @Inject constructor(
                 stepNumber = 1, title = "Ultimate Loads", subtitle = "Factored actions",
                 formula = "Pu = Pu,applied + γD·self-weight",
                 formulaWithValues = "Pu = ${"%.0f".format(pu)} + ${"%.2f".format(deadFactor)}×${"%.2f".format(selfWeightKn)} = ${"%.0f".format(puDesign)} kN, Mux = ${"%.1f".format(mx)} kN·m, Muy = ${"%.1f".format(my)} kN·m",
-                result = "Pu = ${"%.0f".format(puDesign)} kN, Mu = ${"%.1f".format(mResultant)} kN·m", unit = "kN·m",
+                // The result already ends in its unit: a unit here printed "... kN·m kN·m".
+                result = "Pu = ${"%.0f".format(puDesign)} kN, Mu = ${"%.1f".format(mResultant)} kN·m", unit = "",
                 codeReference = stepRef("Eq 3-1"), status = StepStatus.CALCULATION
             ),
             CalculationStep(
                 stepNumber = 2, title = "Eccentricity", subtitle = "e = Mu / Pu",
                 formula = "e = Mu / Pu",
                 formulaWithValues = "e = ${"%.1f".format(mResultant)} / ${"%.0f".format(puDesign)} = ${"%.0f".format(eMm)} mm",
-                result = "${"%.0f".format(eMm)} mm", unit = "mm",
+                // The result already ends in mm: a unit here printed "0 mm mm" on the column sheet.
+                result = "${"%.0f".format(eMm)} mm", unit = "",
                 codeReference = stepRef("4-2-1-3, Eq 4-12-a (the axial capacity is applied while e <= max(0.05t, 20 mm))"), status = StepStatus.CALCULATION
             ),
             CalculationStep(
                 stepNumber = 3, title = "Reinforcement", subtitle = "Required vs provided",
                 formula = "As,req → As,prov (ρ = As/Ag)",
                 formulaWithValues = "As,req = ${"%.0f".format(res.astRequired)} mm², As,prov = ${"%.0f".format(res.astProvided)} mm², ρ = ${"%.2f".format(reinforcementPercent)}%",
-                result = "${res.numberOfBars}Ø${res.barDiameter.toInt()}", unit = "mm²",
+                // A bar mark is not an area: the unit read "mm²" and the row printed "8Ø16 mm²". The areas are in
+                // the substitution line, each with its number.
+                result = "${res.numberOfBars}Ø${res.barDiameter.toInt()}", unit = "",
                 codeReference = stepRef("6-4-7 (longitudinal steel limits and bar arrangement)"), status = if (res.isSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL,
                 isPass = res.isSafe
             ),
@@ -2408,7 +2485,8 @@ class CalculatorEngine @Inject constructor(
                 stepNumber = 4, title = "Axial Capacity", subtitle = "φPn",
                 formula = axialFormula,
                 formulaWithValues = "Ag = ${"%.0f".format(if (code == DesignCode.ECP) width * depth else width * depth)} mm², As = ${"%.0f".format(res.astProvided)} mm²",
-                result = "φPn = ${"%.0f".format(axialCapacity)} kN · Pu = ${"%.0f".format(puDesign)} kN", unit = "kN",
+                // Both numbers already carry kN: a unit here printed "... Pu = 1059 kN kN" on the column sheet.
+                result = "φPn = ${"%.0f".format(axialCapacity)} kN · Pu = ${"%.0f".format(puDesign)} kN", unit = "",
                 codeReference = stepRef("4-2-1-3, Eq 4-12-a"),
                 status = if (axialCapacity >= puDesign) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL,
                 isPass = axialCapacity >= puDesign
@@ -2417,7 +2495,7 @@ class CalculatorEngine @Inject constructor(
                 stepNumber = 5, title = "Slenderness",
                 subtitle = if (code == DesignCode.ECP) "λ = He / t" else "λ = l0 / i",
                 formula = if (code == DesignCode.ECP)
-                    "λ = He / t (ECP 203-2025 6-4-4); He from Eq 6-33 braced / 6-34 unbraced, Ho the clear height (6-4-5-1)"
+                    "λ = He / t (6-4-4); He from Eq 6-33 braced / 6-34 unbraced, Ho the clear height (6-4-5-1)"
                 else "λ = l0 / (h/√12)",
                 formulaWithValues = when {
                     code != DesignCode.ECP ->
@@ -2430,7 +2508,7 @@ class CalculatorEngine @Inject constructor(
                 },
                 result = when {
                     slendernessRefused -> "Not designed: no slenderness, no second-order moment and no verdict for this column"
-                    slendernessExempt -> "Not classified: ECP 203-2025 6-4-1 (ج) takes this column out of Tables 6-7 and 6-8 because its axial load does not exceed 0.04 fcu Ac, so no band applies and no slenderness effect is added"
+                    slendernessExempt -> "Not classified: 6-4-1 (ج) takes this column out of Tables 6-7 and 6-8 because its axial load does not exceed 0.04 fcu Ac, so no band applies and no slenderness effect is added"
                     !slendernessFormed -> "Not formed: the section and the clear height do not give a slenderness ratio, so there is no band to report"
                     code != DesignCode.ECP -> if (!slender) "Short column" else if (momentMagnifier.isFinite()) "Slender — second-order effects applied (δ=${"%.2f".format(momentMagnifier)})" else "Slender — UNSTABLE, no second-order result"
                     band == SlendernessClass.NotPermitted -> "Not permitted: above the Table 6-8 ceiling the code gives no method for the column"
@@ -2837,10 +2915,12 @@ class CalculatorEngine @Inject constructor(
             }
         }
         val codeNotes = (topRes.codeNotes + bottomRes.codeNotes + shearRes.codeNotes + supportNotes).distinct()
-        val ref = when (code) {   // edition text follows the selected code (DesignCode.version), not a hardcoded year
-            DesignCode.ECP -> "${code.version} §4"
-            DesignCode.ACI -> "${code.version} §9"
-            DesignCode.SBC -> "${code.version} §9"
+        // Section only. The edition qualifier is a statement about the whole sheet and is printed once above the step
+        // table (StepsBasisNotice); repeated on every beam row it was the same suffix a reader skips.
+        val ref = when (code) {
+            DesignCode.ECP -> "§4"
+            DesignCode.ACI -> "§9"
+            DesignCode.SBC -> "§9"
         }
 
         val steps = listOf(
@@ -2848,7 +2928,7 @@ class CalculatorEngine @Inject constructor(
                 stepNumber = 1, title = "Ultimate Load",
                 formula = "wu = γD·(DL+self) + γL·LL",
                 formulaWithValues = "wu = ${"%.2f".format(wu)} kN/m (self-weight ${"%.2f".format(selfWeight)} kN/m)",
-                result = "wu = ${"%.2f".format(wu)} kN/m", unit = "kN/m",
+                result = "wu = ${"%.2f".format(wu)} kN/m", unit = "",
                 codeReference = ref
             ),
             CalculationStep(
@@ -2863,7 +2943,7 @@ class CalculatorEngine @Inject constructor(
                     SupportType.HINGED_HINGED, SupportType.ROLLER_HINGED -> "M = wu·L²/8 (elastic coefficient)"
                 },
                 formulaWithValues = "Mtop = ${"%.2f".format(topMoment)} kN·m, Mbottom = ${"%.2f".format(bottomMoment)} kN·m",
-                result = "Mu = ${"%.1f".format(mu)} kN·m", unit = "kN·m",
+                result = "Mu = ${"%.1f".format(mu)} kN·m", unit = "",
                 codeReference = ref
             ),
             CalculationStep(
@@ -2876,14 +2956,16 @@ class CalculatorEngine @Inject constructor(
                     SupportType.ROLLER_HINGED -> "Vu = wu·L/2"
                 },
                 formulaWithValues = "Vu = ${"%.2f".format(wu)} × ${"%.2f".format(span)} × coeff = ${"%.1f".format(vu)} kN",
-                result = "Vu = ${"%.1f".format(vu)} kN", unit = "kN",
+                result = "Vu = ${"%.1f".format(vu)} kN", unit = "",
                 codeReference = ref
             ),
             CalculationStep(
                 stepNumber = 4, title = "Flexural Steel",
                 formula = "As = Mu / (fy·lever arm)",
                 formulaWithValues = "Top: ${"%.0f".format(topRes.astRequired)} → ${"%.0f".format(topRes.astProvided)} mm²; Bottom: ${"%.0f".format(bottomRes.astRequired)} → ${"%.0f".format(bottomRes.astProvided)} mm²",
-                result = "Top ${topRes.numberOfBars}Ø${topRes.barDiameter.toInt()} · Bottom ${bottomRes.numberOfBars}Ø${bottomRes.barDiameter.toInt()}", unit = "mm²",
+                // Two bar marks, neither of them an area: the row read "Top 4Ø16 · Bottom 6Ø20 mm²". The areas are in
+                // the substitution line above, each with its number.
+                result = "Top ${topRes.numberOfBars}Ø${topRes.barDiameter.toInt()} · Bottom ${bottomRes.numberOfBars}Ø${bottomRes.barDiameter.toInt()}", unit = "",
                 codeReference = ref,
                 isPass = flexureSafe,
                 status = if (flexureSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
@@ -2894,7 +2976,7 @@ class CalculatorEngine @Inject constructor(
                 formulaWithValues = "Vc = ${"%.1f".format(vcWithLinks)} kN, Vs = ${"%.1f".format(vsKn)} kN" +
                     (if (bentCapacityKn > 0.0) ", Vb = ${"%.1f".format(bentCapacityKn)} kN (bent-up bars)" else "") +
                     ", ø${stirrupDia.toInt()}@${"%.0f".format(stirrupSpacing)} mm",
-                result = "V = ${"%.1f".format(totalShearCapacity)} kN vs Vu = ${"%.1f".format(vu)} kN", unit = "kN",
+                result = "V = ${"%.1f".format(totalShearCapacity)} kN vs Vu = ${"%.1f".format(vu)} kN", unit = "",
                 codeReference = ref,
                 isPass = shearSafe,
                 status = if (shearSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
@@ -3405,20 +3487,20 @@ class CalculatorEngine @Inject constructor(
                 if (topMeshReq > 0.0) add("Top mesh (t > 160 mm, ECP 203-2025 6-2-1-2-3 item 9): required ${"%.0f".format(topMeshReq)} mm2/m each way, provided ${topDia}@${"%.0f".format(topSpacing)} mm")
             }
 
-            val ref = if (domainCode == DesignCode.ECP) "ECP 203-2025 (solid slab: Table 4-1 K limit, 6-2-1-2-3 minimum steel, Eq 6-6 minimum thickness; shear Eq 4-29 concrete only; secondary steel 6-2-1-2-3 item 7)" else codeNoteRef(domainCode)
+            val ref = if (domainCode == DesignCode.ECP) "(solid slab: Table 4-1 K limit, 6-2-1-2-3 minimum steel, Eq 6-6 minimum thickness; shear Eq 4-29 concrete only; secondary steel 6-2-1-2-3 item 7)" else codeNoteRef(domainCode)
             val steps = listOf(
                 CalculationStep(
                     stepNumber = 1, title = "Factored Load",
                     formula = if (domainCode == DesignCode.ECP) "wu = 1.4DL + 1.6LL" else "wu = 1.2DL + 1.6LL",
                     formulaWithValues = "wu = ${"%.2f".format(wu)} kN/m²",
-                    result = "wu = ${"%.2f".format(wu)} kN/m²", unit = "kN/m²",
+                    result = "wu = ${"%.2f".format(wu)} kN/m²", unit = "",
                     codeReference = ref
                 ),
                 CalculationStep(
                     stepNumber = 2, title = "Design Moment",
                     formula = if (sbcAci && isTwoWay) "Mx = wu·lx²/8 (short strips carry the full load, SBC 8.2.1; long direction As,min)" else if (isTwoWay) "M = α·wu·L² (coefficient method)" else "M = wu·L²/8",
                     formulaWithValues = if (sbcAci && isTwoWay) "Mx = ${"%.2f".format(muX)} kN·m/m, long direction: As,min governs (no moment is designed)" else "Mx = ${"%.2f".format(muX)} kN·m/m, My = ${"%.2f".format(muY)} kN·m/m",
-                    result = "Mx = ${"%.2f".format(muX)} kN·m/m", unit = "kN·m/m",
+                    result = "Mx = ${"%.2f".format(muX)} kN·m/m", unit = "",
                     codeReference = ref
                 ),
                 CalculationStep(
@@ -3436,7 +3518,7 @@ class CalculatorEngine @Inject constructor(
                     stepNumber = 4, title = "Main Flexural Steel",
                     formula = if (sbcAci) "ρ = 0.85f'c/fy·[1 − √(1 − 2Rn/(0.85f'c))], Rn = Mu/(φ b d²), φ from Table 21.2.2, As ≥ As,min (Table 7.6.1.1)" else "As = M / (0.87fy·j·d)",
                     formulaWithValues = "As,req = ${"%.0f".format(mainRequired)} mm²/m → Ø$preferredDiameter c/c ${"%.0f".format(mainSpacing)} mm",
-                    result = "As,prov = ${"%.0f".format(mainProvided)} mm²/m", unit = "mm²/m",
+                    result = "As,prov = ${"%.0f".format(mainProvided)} mm²/m", unit = "",
                     codeReference = ref, isPass = flexureSafe,
                     status = if (flexureSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
                 ),
@@ -3444,7 +3526,7 @@ class CalculatorEngine @Inject constructor(
                     stepNumber = 5, title = "Secondary Steel",
                     formula = if (domainCode == DesignCode.ECP) "As,sec = max(0.2·As,main (6-2-1-2-3 item 7), long-direction design)" else "As,sec = As,min (Table 7.6.1.1 / 8.6.1.1) on b·h",
                     formulaWithValues = "As,req = ${"%.0f".format(secondaryRequired)} mm²/m → Ø$preferredDiameter c/c ${"%.0f".format(secondarySpacing)} mm",
-                    result = "As,prov = ${"%.0f".format(secondaryProvided)} mm²/m", unit = "mm²/m",
+                    result = "As,prov = ${"%.0f".format(secondaryProvided)} mm²/m", unit = "",
                     codeReference = ref, isPass = secondarySafe,
                     status = if (secondarySafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
                 ),
@@ -3518,7 +3600,13 @@ class CalculatorEngine @Inject constructor(
         combinedThickness: Double = 600.0,
         /** Cover the user entered, mm. Null = the one per-code default (FootingCover). Set on the engine so the design and the
          *  bar schedule below report the same number. */
-        coverMm: Double? = null
+        coverMm: Double? = null,
+        /**
+         * The ECP inputs a footing's cover is read from: the exposure class of the tension surface, fcu, and the
+         * environment row of Tables 2-21 to 2-23. An isolated ECP footing has no cover without them or a typed
+         * [coverMm]: the code prints no cast-against-ground cover, so there is no constant to fall back on.
+         */
+        ecpCover: com.civileg.app.domain.calculations.exposure.EcpColumnInputs? = null
     ): FootingResult {
         InputGuard.positive("p", p)
         InputGuard.positive("fcu", fcu)
@@ -3548,7 +3636,40 @@ class CalculatorEngine @Inject constructor(
             "Property-line limits (Max Left / Max Right) are not supported: the footing/column offset and the axis of left/right are not modelled, so the limit cannot be checked. Clear the limit fields; no result is issued with an unchecked limit."
         }
         val footingEngine = CalculationFactory.getFootingDesign(domainCode)
-        footingEngine.coverMm = coverMm
+        // ECP cover, resolved once and read by the design, the bar schedule and the card alike.
+        // Table 4-13, in the group for all elements except walls and solid slabs, floored at the largest bar diameter,
+        // against the clause 2-4-3-2-7 floor of Tables 2-21 to 2-23: both are minimums, so the larger governs, and the
+        // result names the table and the row that won. A cover the user typed is his own input and is used as given.
+        // With none of the three there is no cover the code prints, so an isolated ECP footing refuses below instead of
+        // being designed on a constant: the 50 mm that used to reach every ECP footing came from nowhere in the code.
+        // The largest-bar floor uses the diameter the page asks for, because the design chooses its bar from the cover
+        // and cannot choose it before; the row the result carries states the value it was floored against.
+        val ecpCoverRead: com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover? =
+            if (domainCode == DesignCode.ECP && type == FootingType.ISOLATED) {
+                when {
+                    coverMm != null -> com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover(
+                        coverMm!!, "", "the cover entered on the page, not read from a table"
+                    )
+                    ecpCover != null -> when (val read =
+                        com.civileg.app.domain.calculations.exposure.EcpColumnCover.cover(
+                            ecpCover.exposureClass, ecpCover.fcuNmm2, preferredDiameter.toDouble(),
+                            ecpCover.durability,
+                            com.civileg.app.domain.calculations.exposure.EcpCoverGroup.GENERAL
+                        )
+                    ) {
+                        is com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover -> read
+                        is com.civileg.app.domain.calculations.exposure.CoverOutcome.Refused ->
+                            throw IllegalArgumentException(read.reasonEn)
+                    }
+                    else -> null
+                }
+            } else null
+        require(domainCode != DesignCode.ECP || type != FootingType.ISOLATED || ecpCoverRead != null) {
+            "No cover to design this ECP footing on. ECP 203 reads it from Table 4-13 by the exposure class of the " +
+                "tension surface and fcu, and from the floor of clause 2-4-3-2-7 in Tables 2-21 to 2-23. Enter the " +
+                "exposure class and the environment row, or the cover itself; no constant stands in for them."
+        }
+        footingEngine.coverMm = ecpCoverRead?.mm ?: coverMm
 
         // The combined design's requested depth is the screen's thickness field (default 600 mm, the value it always used). The isolated design keeps
         // its own 600 mm request: the field belongs to the combined page and must not move the single footing.
@@ -3736,14 +3857,14 @@ class CalculatorEngine @Inject constructor(
                 stepNumber = 1, title = "Service Load and Plan Area",
                 formula = "Plan area A = B x L sized from the entered service load Ps (net of overburden) and q_allow",
                 formulaWithValues = "Ps = ${"%.0f".format(pService)} kN (entered); Pu = ${"%.0f".format(p)} kN (entered); plan area provided = ${"%.2f".format(res.requiredWidth * res.requiredLength / 1e6)} m²",
-                result = "Ps = ${"%.0f".format(pService)} kN, Pu = ${"%.0f".format(p)} kN", unit = "kN",
+                result = "Ps = ${"%.0f".format(pService)} kN, Pu = ${"%.0f".format(p)} kN", unit = "",
                 codeReference = stepSources.getValue(1).full, codeClause = stepSources.getValue(1).clause
             ),
             CalculationStep(
                 stepNumber = 2, title = "Footing Dimensions",
                 formula = "B × L ≥ A (proportioned to column)",
                 formulaWithValues = "B × L = ${"%.2f".format(res.requiredWidth / 1000.0)} × ${"%.2f".format(res.requiredLength / 1000.0)} m",
-                result = "${"%.0f".format(res.requiredWidth)} × ${"%.0f".format(res.requiredLength)} mm", unit = "mm",
+                result = "${"%.0f".format(res.requiredWidth)} × ${"%.0f".format(res.requiredLength)} mm", unit = "",
                 codeReference = stepSources.getValue(2).full, codeClause = stepSources.getValue(2).clause
             ),
             CalculationStep(
@@ -3766,7 +3887,11 @@ class CalculatorEngine @Inject constructor(
                 stepNumber = 5, title = "Flexural Steel",
                 formula = "As = M / (0.87fy·j·d)",
                 formulaWithValues = "As,req = ${"%.0f".format(res.reinforcement.astRequired)} mm² → As,prov = ${"%.0f".format(res.reinforcement.astProvided)} mm²",
-                result = "${numBarsX}Ø${barDia} @ ${"%.0f".format(spacing)} mm", unit = "mm²",
+                // The result is the arrangement and it already ends in its own unit, the spacing in mm. A unit here
+                // read "mm²", so the row printed "18Ø18 @ 111 mm mm²": a unit with no number in front of it, which a
+                // reader takes as a filled-in area. The area is stated in the substitution line above, where it
+                // belongs, and the row's unit is empty because the row's last number already carries one.
+                result = "${numBarsX}Ø${barDia} @ ${"%.0f".format(spacing)} mm", unit = "",
                 codeReference = stepSources.getValue(5).full, codeClause = stepSources.getValue(5).clause, isPass = res.reinforcement.isSafe,
                 status = if (res.reinforcement.isSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
             )
@@ -3791,6 +3916,8 @@ class CalculatorEngine @Inject constructor(
             column1Size = Pair(colB, colT),
             calculationSteps = steps,
             coverMm = footingEngine.getMinCover(),
+            coverTable = ecpCoverRead?.governingTable?.takeIf { it.isNotBlank() },
+            coverRow = ecpCoverRead?.governingRow,
             serviceLoadKn = ps,
             // The engine states the scope of what it could not complete - for an isolated footing, that the punching
             // check covers an interior column only (ECPFooting.PUNCHING_INTERIOR_ONLY). It was dropped here: the field
@@ -4047,7 +4174,13 @@ class CalculatorEngine @Inject constructor(
                 CalculationStep(
                     stepNumber = i + 1, title = "Strap Design ${i + 1}",
                     formula = "", formulaWithValues = "", result = line,
-                    codeReference = if (code == DesignCode.ECP) "ECP 203-2025 (strap: Eq 4-46 punching, Eq 4-30 shear, Table 4-1 K-method; other clauses not compared)" else codeNoteRef(code)
+                    // One blanket source under every step, split into what a reader looks up and what the app
+                    // admits: the citations go behind the card's button, the admission stays on the card, and the
+                    // report prints both. A page whose source was a single sentence could not do that while it was
+                    // one field.
+                    codeReference = if (code == DesignCode.ECP) StrapFootingStepSource.ECP_CITATION else codeNoteRef(code),
+                    codeClause = if (code == DesignCode.ECP) StrapFootingStepSource.ECP_CLAUSE else "",
+                    caveat = if (code == DesignCode.ECP) StrapFootingStepSource.ECP_CAVEAT else ""
                 )
             }
         )
@@ -4094,15 +4227,15 @@ class CalculatorEngine @Inject constructor(
                 1, 2 -> StepSource(footingNoClause, footingAppPlanRef)
                 3 -> StepSource(footingNoClause, footingAppBearingEcpRef)
                 4 -> StepSource(
-                    "ECP 203-2025 Eq 4-46, Eq 4-44",
-                    "ECP 203-2025 Eq 4-46 (punching; net force per Eq 4-44)"
+                    "Eq 4-46, Eq 4-44",
+                    "Eq 4-46 (punching; net force per Eq 4-44)"
                 )
                 5 -> when {
                     minSteel is MinimumSteel.NotExposed -> StepSource(footingNoClause, footingAppMinSteelNotExposedRef)
                     minGoverns -> StepSource(footingNoClause, footingAppMinSteelRef)
                     else -> StepSource(
-                        "ECP 203-2025 Eq 4-4, Table 4-1",
-                        "ECP 203-2025 Eq 4-4, Table 4-1 (single-reinforcement limit)"
+                        "Eq 4-4, Table 4-1",
+                        "Eq 4-4, Table 4-1 (single-reinforcement limit)"
                     )
                 }
                 else -> StepSource("", "")
@@ -4549,14 +4682,14 @@ class CalculatorEngine @Inject constructor(
                 stepNumber = 2, title = "Water Pressure",
                 formula = "p = γw·hw",
                 formulaWithValues = "p = 9.81 × ${"%.2f".format((height - 300.0) / 1000.0)} = ${"%.1f".format(res.pressure)} kN/m²",
-                result = "${"%.1f".format(res.pressure)} kN/m²", unit = "kN/m²",
+                result = "${"%.1f".format(res.pressure)} kN/m²", unit = "",
                 codeReference = ref
             ),
             CalculationStep(
                 stepNumber = 3, title = "Wall Thickness",
                 formula = "t ≥ tmin (code crack/serviceability)",
                 formulaWithValues = "t = ${"%.0f".format(res.wallThickness)} mm, base = ${"%.0f".format(res.baseThickness)} mm",
-                result = "${"%.0f".format(res.wallThickness)} mm", unit = "mm",
+                result = "${"%.0f".format(res.wallThickness)} mm", unit = "",
                 codeReference = ref
             ),
             CalculationStep(
@@ -4602,7 +4735,11 @@ class CalculatorEngine @Inject constructor(
             mu = if (tankEngine is com.civileg.app.domain.calculations.ecp.ECPTank) res.maxMomentWall * 1.4 else res.maxMomentWall,
             calculationSteps = steps,
             utilizationRatio = tankUtilization,
-            coverMm = res.coverMm.takeIf { it > 0.0 } ?: 50.0,  // ECP: the one tank cover (Table 2-21 over Table 4-13); otherwise MIN_COVER of ACITank/SBCTank
+            // No cover substitution here: a tank engine that records no cover leaves 0 and the consumers refuse it - the
+            // sheet (TankViewModel.buildDxfDrawing) and the bar schedule (TankBarSchedule) - rather than printing a cover
+            // no clause and no computation produced. ECP records max(Table 4-13, Table 2-21 water contact); ACI and SBC
+            // record the 50 mm app constant that their own sheet lines already declare as an app constant.
+            coverMm = res.coverMm,
             waterDepthMm = res.waterDepthMm,
             wallVerticalBar = if (isCircularWall) tiesBar else wallBar,
             wallHorizontalBar = if (isCircularWall) wallBar else tiesBar,
@@ -4776,7 +4913,7 @@ class CalculatorEngine @Inject constructor(
                 stepNumber = 2, title = "Stem Moment",
                 formula = "Mu = ka·γs·H³/6 + ks·q·H²/2",
                 formulaWithValues = "Mu = ${"%.1f".format(res.stemMoment)} kN·m/m",
-                result = "${"%.1f".format(res.stemMoment)} kN·m/m", unit = "kN·m/m",
+                result = "${"%.1f".format(res.stemMoment)} kN·m/m", unit = "",
                 codeReference = ref
             ),
             CalculationStep(
@@ -4806,7 +4943,7 @@ class CalculatorEngine @Inject constructor(
                 stepNumber = 6, title = "Bearing Pressure",
                 formula = "qmax/min = ΣV/A ± ΣM·c/I",
                 formulaWithValues = "qmax = ${"%.1f".format(res.maxBearingPressure)} kPa, qmin = ${"%.1f".format(res.minBearingPressure)} kPa",
-                result = if (res.maxBearingPressure <= 200.0) "OK" else "Exceeds 200 kPa", unit = "kPa",
+                result = if (res.maxBearingPressure <= 200.0) "OK" else "Exceeds 200 kPa", unit = "",
                 codeReference = ref, isPass = res.maxBearingPressure <= 200.0,
                 status = if (res.maxBearingPressure <= 200.0) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
             ),
@@ -4819,7 +4956,7 @@ class CalculatorEngine @Inject constructor(
                 formula = "Ld = alpha x beta x eta x (fy / gamma_s) / (4 x fbu) x phi, fbu = 0.30 x sqrt(fcu / gamma_c)",
                 formulaWithValues = "Ld = ${"%.0f".format(anchorComputed)} mm after flexure reduction (floor ${"%.0f".format(anchorFloor)} mm); required ${"%.0f".format(anchorRequired)} mm; available ${"%.0f".format(anchorAvailable)} mm = base ${"%.0f".format(baseThick * 1000.0 - 50.0)} mm vertical + 12 phi hook leg",
                 result = if (stemAnchorOk) "OK" else "Anchorage insufficient", unit = "mm",
-                codeReference = "ECP 203-2025 4-2-5-1, Eq 4-66/4-67, Table 4-7, Table 4-9",
+                codeReference = "4-2-5-1, Eq 4-66/4-67, Table 4-7, Table 4-9",
                 isPass = stemAnchorOk,
                 status = if (stemAnchorOk) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
             ) else CalculationStep(
@@ -4853,7 +4990,7 @@ class CalculatorEngine @Inject constructor(
                     formula = if (code == DesignCode.ECP) "qu = Vu/(b d) vs qcu = 0.16 x sqrt(fcu / gamma_c) (Eq 4-29)" else "Vu/(b d) vs phi Vc/(b d)",
                     formulaWithValues = "qu = ${"%.3f".format(shearRow.value)} MPa vs qcu = ${"%.3f".format(shearRow.limit)} MPa",
                     result = if (shearRow.isSafe) "OK" else "Shear capacity exceeded", unit = "MPa",
-                    codeReference = if (code == DesignCode.ECP) "ECP 203-2025 Eq 4-29" else ref, isPass = shearRow.isSafe,
+                    codeReference = if (code == DesignCode.ECP) "Eq 4-29" else ref, isPass = shearRow.isSafe,
                     status = if (shearRow.isSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
                 )
             }
@@ -5042,14 +5179,14 @@ class CalculatorEngine @Inject constructor(
                 stepNumber = 0, title = "Single Pile Capacity",
                 formula = "Qu = Qs + Qb; Qall = Qu / FS",
                 formulaWithValues = "Qu = ${"%.1f".format(res.capacityResult.ultimateCapacity)} kN, Qall = ${"%.1f".format(res.capacityResult.allowableCapacity)} kN",
-                result = "${"%.1f".format(res.capacityResult.allowableCapacity)} kN", unit = "kN",
+                result = "${"%.1f".format(res.capacityResult.allowableCapacity)} kN", unit = "",
                 codeReference = ref
             ))
             add(CalculationStep(
                 stepNumber = 0, title = "Group Efficiency",
                 formula = "η = Qgroup / (n·Qsingle)",
                 formulaWithValues = "η = ${"%.2f".format(res.groupResult.efficiencyFactor)}, n = ${res.groupResult.numberOfPiles} (${res.groupResult.pattern})",
-                result = "Qgroup = ${"%.1f".format(res.groupResult.groupCapacity)} kN", unit = "kN",
+                result = "Qgroup = ${"%.1f".format(res.groupResult.groupCapacity)} kN", unit = "",
                 codeReference = ref
             ))
             // PILE-STEP-OMIT-1: no settlement row when the engine computed none - Es or the allowable
@@ -5070,7 +5207,9 @@ class CalculatorEngine @Inject constructor(
                 stepNumber = 0, title = "Pile Reinforcement",
                 formula = "As = ρ·Ac",
                 formulaWithValues = "As,req = ${"%.0f".format(res.pileReinforcement.requiredLongitudinalArea)} mm² → ${res.pileReinforcement.barString}",
-                result = res.pileReinforcement.barString, unit = "mm²",
+                // The bar string is the arrangement and its ties, not an area: the row read "8Ø16 ties Ø10 @200 mm²".
+                // The required area is in the substitution line above, with its number.
+                result = res.pileReinforcement.barString, unit = "",
                 codeReference = ref, isPass = res.pileReinforcement.isSafe,
                 status = if (res.pileReinforcement.isSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
             ))

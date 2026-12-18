@@ -518,8 +518,9 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
     /** Dropdown: tap the field by its label, then the option whose text contains `option`. */
     fun pick(label: String, option: String) {
         val f = L(label); scrollTo(f); rule.onAllNodes(f)[0].performClick(); rule.waitForIdle()
-        rule.waitUntil(10000) { rule.onAllNodes(hasText(option, substring = true) and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
-        rule.onAllNodes(hasText(option, substring = true) and hasClickAction()).onLast().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        // L, not hasText: the option is named in English by the case and drawn in the app's language by the page.
+        rule.waitUntil(10000) { rule.onAllNodes(L(option, substring = true) and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
+        rule.onAllNodes(L(option, substring = true) and hasClickAction()).onLast().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         rule.waitForIdle()
     }
 
@@ -912,19 +913,22 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
      * sentence the card no longer prints is printed somewhere the reader can reach. Written to <name>.txt and left in
      * lastDump, so the case's required strings are read against the opened state and not against the quiet card.
      */
-    fun panelDump(name: String): String {
-        val lines = LinkedHashSet<String>()
+    fun panelDump(name: String, before: Set<String> = emptySet()): String {
+        // Only what the tap ADDED. The composed tree still holds the page under the dialog, so a dump of everything
+        // would let a sentence the card still prints pass as a sentence the panel prints - which is the exact failure
+        // moving a citation behind a button makes possible. [before] is screenTexts() taken before the tap.
+        val added = LinkedHashSet<String>()
         for (n in rule.onAllNodes(SemanticsMatcher("any") { true }).fetchSemanticsNodes()) {
             val texts = (n.config.getOrNull(SemanticsProperties.Text)?.map { it.text } ?: emptyList()) +
                 (n.config.getOrNull(SemanticsProperties.EditableText)?.let { listOf(it.text) } ?: emptyList())
-            for (t in texts) if (t.isNotBlank()) lines.add(t)
+            for (t in texts) if (t.isNotBlank() && t !in before) added.add(t)
         }
-        lastDump = lines.joinToString("\n")
+        lastDump = added.joinToString("\n")
         write(
             "$name.txt",
-            "# every distinct text composed while the panel was open, in tree order. Read without the page walk:\n" +
-                "# the panel covers the page, and a walk over it would swipe a scroller it is sitting on top of.\n" +
-                lastDump
+            "# the text the opened panel added, in tree order: every composed text minus the " + before.size +
+                " that were composed before the button was tapped. Read without the page walk, which cannot be run " +
+                "over a dialog - it swipes a scroller the dialog is sitting on top of.\n" + lastDump
         )
         return lastDump
     }

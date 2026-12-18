@@ -51,6 +51,20 @@ MUST_CATCH = {
     "Arabic sad, RLM before the number": "    <string name=\"x\">\u200f\u0635 \u200f47</string>",
     "printed page, LRM before the number": "// printed \u200e4-58 in the code",
     "bare p. with LRM": "// (P.\u200e 6-80)",
+    # Dec 17: the locator shapes a note actually writes. Every one of these was
+    # green before the widening, and none of them adds a line to the tree today -
+    # which is why the guard was blind to them, not why they were safe.
+    "see page": "// see page 42 for the table",
+    "on page": "// as noted on page 42",
+    "page of": "// page 42 of the supplied code",
+    "see the page": "// see the page 42 note",
+    "pages, plural, no printed word": "// pages 4-17 to 4-21",
+    "printed pp, no dot": "// SBC 304-CR-18 (printed pp 42): As,min",
+    "printed p, no dot": "// (printed p 42)",
+    "p with Arabic-Indic digits, no dot": "// (p \u0664\u0662)",
+    # Dec 17: the other half of the bar-size fix. A bare page number after the printed
+    # word is still a citation; only a bar size is not.
+    "Arabic printed, bare page number": "// \u0645\u0637\u0628\u0648\u0639 47",
 }
 MUST_NOT = {
     "bare clause number": "ECP 6-8-1-3 (W)",
@@ -71,6 +85,18 @@ MUST_NOT = {
     "plate girder section name": "plateGirder(\"PG 600x250x12x8\", 600.0, 250.0, 12.0, 8.0),",
     "a load called P": " * Case A: P 600, D 600, 3.5 D, embedment 15 m",
     "PDF layout comment": "// === Page 1: Frame Geometry + Drawing ===",
+    # Dec 17: the two boundaries the widening stops at, each measured on the tree.
+    # A bare "page <n>" added three lines and all three were these shapes; a bare
+    # Latin "p <n>" added 356, every one a variable or a load. Both stay out.
+    "bare page number, page-layout note": "// forced break left page 2 mostly blank.",
+    "bare page number, load description": "// beam page 15.0 dead and 10.0 live kN/m",
+    "bare p, a point variable": "// val p1 = Offset(centerX - dx/2, centerY + dy/2)",
+    # Dec 17: a bar size after the printed word is not a page number. These are the lines
+    # that made an Arabic note reword itself to satisfy the guard: the note says "the
+    # printed limit 5\u00d88 mm/m" and the pattern read the 5 as a page.
+    "the printed limit, a bar size": "\u0627\u0644\u062d\u062f \u0627\u0644\u0645\u0637\u0628\u0648\u0639 5\u00d88 \u0645\u0645/\u0645",
+    "the printed limit, a D bar": "\u0627\u0644\u062d\u062f \u0627\u0644\u0645\u0637\u0628\u0648\u0639 5D8 \u0645\u0645/\u0645",
+    "the printed limit, a spaced bar": "\u0627\u0644\u062d\u062f \u0627\u0644\u0645\u0637\u0628\u0648\u0639 5 \u00d88 \u0645\u0645/\u0645",
     # Dec 10: the new pattern must leave the app's own page alone.
     "Arabic, this page": "// \u0648\u0647\u0630\u0647 \u0627\u0644\u0635\u0641\u062d\u0629 \u0644\u0627 \u062a\u062a\u062d\u0642\u0642 \u0645\u0646 \u0647\u0630\u0627 \u0627\u0644\u062a\u0641\u0635\u064a\u0644",
     "Arabic, the same row in the table": "// \u0645\u0623\u062e\u0648\u0630\u0629 \u0645\u0646 \u0627\u0644\u0635\u0641 \u0646\u0641\u0633\u0647 \u0641\u064a \u0627\u0644\u062c\u062f\u0648\u0644.",

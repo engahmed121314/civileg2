@@ -786,10 +786,29 @@ class ECPFooting : FootingDesign {
         // ===================== طرق مساعدة =====================
     override fun getMinFootingThickness(): Double = MIN_THICKNESS
 
-    /** Set by the caller when the user entered a cover; null keeps the per-code default. */
+    /**
+     * The cover this design runs on, set by the caller: the one the user typed, or the one read from Table 4-13 and
+     * the clause 2-4-3-2-7 floor of Tables 2-21 to 2-23.
+     */
     override var coverMm: Double? = null
 
-    override fun getMinCover(): Double = coverMm ?: FootingCover.defaultMm(DesignCode.ECP)
+    /**
+     * Never defaulted. ECP prints no cast-against-ground cover, so a constant here would be a number the code does
+     * not give, and every effective depth in this design is measured from it.
+     *
+     * The refusal names the cover field, which every page that designs a footing carries. It does not name the
+     * exposure class or the environment row: only the footing page carries those, and a refusal that sends a raft or
+     * strip page to an input it does not have is a dead end. The page that does carry them says so in its own refusal,
+     * before the design starts (CalculatorEngine.calculateFooting).
+     *
+     * The type is IllegalArgumentException because this is a missing input, and the raft and strip engines reach this
+     * method through their own design call: their view models catch IllegalArgumentException and show it as a field
+     * error, and a state exception would go past them as an uncaught crash on a page whose cover field is simply blank.
+     */
+    override fun getMinCover(): Double = coverMm ?: throw IllegalArgumentException(
+        "No cover to design this ECP footing on: enter the cover. A cover you enter is used as given and printed " +
+            "as your own input; no constant stands in for it."
+    )
 
     override fun getPunchingShearCapacity(
         fcu: Double,

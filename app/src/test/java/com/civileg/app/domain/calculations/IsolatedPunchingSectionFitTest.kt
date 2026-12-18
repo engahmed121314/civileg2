@@ -40,7 +40,7 @@ class IsolatedPunchingSectionFitTest {
         loadCombination = load, serviceAxialLoad = axialLoad / 1.4
     )
 
-    private fun ecp(axialLoad: Double = 400.0) = ECPFooting().designIsolatedFooting(
+    private fun ecp(axialLoad: Double = 400.0) = ECPFooting().also { it.coverMm = 50.0 }.designIsolatedFooting(
         fcu = 30.0, fy = 420.0, columnWidth = 400.0, columnDepth = 400.0, axialLoad = axialLoad,
         momentX = 0.0, momentY = 0.0, soilBearingCapacity = 300.0, footingDepth = 800.0,
         loadCombination = load, serviceAxialLoad = axialLoad / 1.5

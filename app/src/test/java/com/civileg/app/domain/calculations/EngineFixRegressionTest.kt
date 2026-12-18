@@ -48,6 +48,27 @@ class EngineFixRegressionTest {
 
     // ── SBC doubly-reinforced: ACI-style limit (strain compatibility, eps_t = 0.005, phi 0.9), no ECP gammas ──
     @Test
+    fun `SBC doubly reinforced answers differently when the cover changes`() {
+        // The cover reaches the design, and the case is chosen so the effect is large enough to mean something: a shallow
+        // 250 x 350 at 180 kN.m, where d falls faster than h and the cover is a larger share of it. Measured on this
+        // engine: d = 267.5 mm at 50 mm cover and 300.0 mm at 40 mm (the bar layout changes with it), required steel
+        // 25.78 against 22.04, a 14.5% drop. The assertion is relative, because an absolute tolerance is satisfied by a
+        // difference that is only a rounding step - the first version of this case missed by 0.024 on a 1.0 threshold.
+        val eng = SBCDoublyReinforcedBeam()
+        val at50 = eng.design(mu = 180.0, b = 250.0, h = 350.0, fcu = 25.0, fy = 360.0, cover = 50.0)
+        val at40 = eng.design(mu = 180.0, b = 250.0, h = 350.0, fcu = 25.0, fy = 360.0, cover = 40.0)
+        assertTrue(
+            "40 mm leaves a deeper section, so the required steel must fall: ${at40.asRequired} against ${at50.asRequired}",
+            at40.asRequired < at50.asRequired
+        )
+        val drop = (at50.asRequired - at40.asRequired) / at50.asRequired
+        assertTrue(
+            "the cover must move the answer by more than a rounding step: a ${"%.2f".format(drop * 100)}% drop",
+            drop > 0.10
+        )
+    }
+
+    @Test
     fun `SBC doubly reinforced kBal is the tension-controlled limit`() {
         // Hand check: f'c = 0.8 fcu; a/d = beta1 x 0.375 = 0.85 x 0.375 = 0.31875;
         // K = phi x 0.85 x 0.8 x (a/d)(1 - a/2d) = 0.9 x 0.68 x 0.31875 x 0.840625 = 0.1640 (independent of fcu and fy)
@@ -59,11 +80,14 @@ class EngineFixRegressionTest {
     fun `SBC doubly reinforced adds compression steel only when K exceeds kBal`() {
         val eng = SBCDoublyReinforcedBeam()
 
-        val singly = eng.design(mu = 120.0, b = 300.0, h = 450.0, fcu = 25.0, fy = 360.0)
+        // Cover stated, not defaulted: 50 mm is what the hand values below were worked at (two rows of 20 mm bars,
+        // centroid 82.5 mm from the tension face, d = 450 - 82.5). The class has no default any more, so each case
+        // names the cover it chose.
+        val singly = eng.design(mu = 120.0, b = 300.0, h = 450.0, fcu = 25.0, fy = 360.0, cover = 50.0)
         assertFalse("K < K_bal must be singly reinforced", singly.needsCompressionSteel)
         assertEquals(0.0, singly.asCompression, 1e-9)
 
-        val doubly = eng.design(mu = 230.0, b = 300.0, h = 450.0, fcu = 25.0, fy = 360.0)
+        val doubly = eng.design(mu = 230.0, b = 300.0, h = 450.0, fcu = 25.0, fy = 360.0, cover = 50.0)
         assertTrue("K > K_bal must need compression steel", doubly.needsCompressionSteel)
         assertTrue("Compression steel area must be positive", doubly.asCompression > 0.0)
         assertTrue("Total steel must exceed balanced portion",

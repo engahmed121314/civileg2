@@ -209,6 +209,16 @@ data class CalculationStep(
      * before.
      */
     val codeClause: String = "",
+    /**
+     * The part of a step's source that is a limitation rather than a citation, when the engine states both in one
+     * sentence - the strap page's "other clauses not compared" is the case in point.
+     *
+     * The card keeps this on the screen when the citation moves behind the button. A caveat behind a tap is a caveat
+     * a reader never meets, and the rule this app follows is that what it does not establish is said where the
+     * number is, not filed away with the argument for the number. The report prints it under the reference, because
+     * a sheet that leaves the office has to carry its own limits.
+     */
+    val caveat: String = "",
     val isPass: Boolean = true, // for checks
     val status: StepStatus = StepStatus.CALCULATION
 ) : Parcelable {

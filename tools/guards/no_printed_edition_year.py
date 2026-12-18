@@ -19,12 +19,22 @@ What this guard looks at, and what it deliberately does not:
 The shapes it counts:
 
     "ECP 203-2025 ..."          "SBC 304-CR-2018 ..."       "ACI 318-2019 ..."
-    "الكود المصري ٢٠٢٥"          "... 2025 ..." beside a code family name
+    "ACI 318-14 ..."            "ACI 318M-19 ..."           "SBC 304-CR-18 ..."
+    "AISC 360-16 ..."           "الكود المصري ٢٠٢٥"          "... 2025 ..." beside a code family name
 
-A bare clause number such as 24.2, a table number such as 7.3.1.1, a two-digit
-edition suffix such as ACI 318-19, and a copyright year with no code family in
-front of it are outside this guard. Widening it later is fine; the baseline is
-what keeps a widening from being mistaken for a regression.
+A bare clause number such as 24.2, a table number such as 7.3.1.1, and a copyright
+year with no code family in front of it are outside this guard.
+
+The two-digit edition suffix was outside this guard until it was widened, and that
+was a mistake worth recording: a shear wall sheet printed "ACI 318-14 evaluated from
+SBC 304-CR-18 text" - the only edition years on any surface - and this guard was
+green, because it only knew the four-digit shape. A green guards job was therefore
+no evidence at all for that row, and the string went red on a unit test instead.
+The shape is now read as: the code's own number, then a two-digit suffix, with or
+without M and CR - and NOT followed by a dot or another digit, so a clause
+reference such as "ACI 318-22.4" (section 22.4 of ACI 318) is still not a year.
+Widening it moved the recorded count from 385 to 666 strings, which is the measure
+of how much of the class the old shape could not see.
 
 Known pre-existing strings live in edition_year_baseline.json as a count per
 file, and that baseline is a CEILING, not an equality:
@@ -78,6 +88,22 @@ ARABIC = re.compile(
     r"(?:\u0627\u0644\u0643\u0648\u062f\s+\u0627\u0644\u0645\u0635\u0631\u064a|\u0643\u0648\u062f)"
     r"[^\n]{0,24}?(?:" + YEAR + r"|" + ARABIC_YEAR + r")",
 )
+# The Arabic two-digit edition. A recent revision is named "\u0662\u0665" on its cover as often as
+# "\u0662\u0660\u0662\u0665", and the four-digit shape above could not see it. It is allowed only after the code's full
+# name and only when the digits are not the number of a clause, a table or an equation inside the code - those are
+# references to the code's contents, not the edition of it, and reading them as years would make the count a lie.
+ARABIC_SHORT_EDITION = re.compile(
+    r"\u0627\u0644\u0643\u0648\u062f\s+\u0627\u0644\u0645\u0635\u0631\u064a[^\n]{0,24}?"
+    r"(?<!\u0627\u0644\u0628\u0646\u062f )(?<!\u062c\u062f\u0648\u0644 )(?<!\u0645\u0639\u0627\u062f\u0644\u0629 )"
+    r"[\u0660-\u0669]{2}(?![\u0660-\u0669\d.])"
+)
+# The code's own number, then a two-digit edition suffix: ACI 318-14, ACI 318M-19, SBC 304-CR-18, AISC 360-16.
+# The suffix must not be followed by a dot or a digit, which is what keeps "ACI 318-22.4" - section 22.4 of ACI
+# 318 - out of the count while "ACI 318-14 22.5" stays in it.
+EDITION_SUFFIX = re.compile(
+    r"\b(?:ECP|SBC|ACI|AISC)\s*\d{2,3}[A-Z]?\s*(?:-|/)\s*(?:CR\s*-\s*)?\d{2}(?![\d.])",
+    re.IGNORECASE,
+)
 
 KT_STRING = re.compile(r'"((?:[^"\\]|\\.)*)"')
 XML_TEXT = re.compile(r">([^<]+)<")
@@ -85,7 +111,31 @@ XML_TEXT = re.compile(r">([^<]+)<")
 
 def matches(text: str) -> bool:
     """True when this string content prints an edition year."""
-    return bool(LATIN.search(text) or ARABIC.search(text))
+    return bool(
+        LATIN.search(text)
+        or ARABIC.search(text)
+        or EDITION_SUFFIX.search(text)
+        or ARABIC_SHORT_EDITION.search(text)
+    )
+
+
+def _skip_char(text, i):
+    """Index just past the Kotlin char literal that opens at text[i].
+
+    A char literal may hold a quote - s.contains('"') is ordinary Kotlin - and a scanner that reads that
+    quote as the start of a string swallows everything after it on the line. Two guards were blind to real
+    code because of this: a string after s.contains('"') was never read, and a constructor argument list
+    holding one was never closed. The same helper exists in note_rule_coverage.py, which learned it first.
+    """
+    n = len(text)
+    j = i + 1
+    if j < n and text[j] == "\\":
+        j += 2
+    else:
+        j += 1
+    while j < n and text[j] != "'":
+        j += 1
+    return min(j + 1, n)
 
 
 def _kt_strings_with_lines(lines):
@@ -120,6 +170,9 @@ def _kt_strings_with_lines(lines):
             if two == "/*":
                 in_block = True
                 i += 2
+                continue
+            if c == "'" and i + 1 < n and line[i + 1] != "'":
+                i = _skip_char(line, i)
                 continue
             if c == '"':
                 in_string = True

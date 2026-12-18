@@ -57,13 +57,13 @@ object SlabDrawingPackageBuilder {
         )
 
         val cuts = listOf(
-            SectionCut("1-1", 0.0, "Section 1-1 (Support)", "قطاع 1-1 (الركيزة)", shortSpan, thickness, listOf("02"), providedAsMm2 = 500.0, requiredAsMm2 = 400.0),
-            SectionCut("2-2", shortSpan / 2, "Section 2-2 (Mid-Span)", "قطاع 2-2 (منتصف البحر)", shortSpan, thickness, listOf("01"), providedAsMm2 = 600.0, requiredAsMm2 = 450.0),
-            SectionCut("3-3", shortSpan, "Section 3-3 (Edge Support)", "قطاع 3-3 (الركيزة الطرفية)", shortSpan, thickness, listOf("02"), providedAsMm2 = 500.0, requiredAsMm2 = 400.0)
+            SectionCut("1-1", 0.0, "Section 1-1 (Support)", shortSpan, thickness, listOf("02"), providedAsMm2 = 500.0, requiredAsMm2 = 400.0),
+            SectionCut("2-2", shortSpan / 2, "Section 2-2 (Mid-Span)", shortSpan, thickness, listOf("01"), providedAsMm2 = 600.0, requiredAsMm2 = 450.0),
+            SectionCut("3-3", shortSpan, "Section 3-3 (Edge Support)", shortSpan, thickness, listOf("02"), providedAsMm2 = 500.0, requiredAsMm2 = 400.0)
         )
 
         val details = listOf(
-            DetailSpec("D1", "Support Bar Anchorage", "تفصيلة تثبيت حديد الركائز", "ALWAYS", listOf("02"))
+            DetailSpec("D1", "Support Bar Anchorage", "ALWAYS", listOf("02"))
         )
 
         return BbsEngine.buildLayout(

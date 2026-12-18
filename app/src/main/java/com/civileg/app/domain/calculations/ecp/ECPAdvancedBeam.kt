@@ -1643,7 +1643,7 @@ class ECPAdvancedBeam {
                 stirrupAreaPerLeg = 0.0, stirrupSpacing = 200.0, additionalLongitudinalArea = 0.0,
                 longitudinalBars = 0, longitudinalDiameter = 0.0,
                 aoh = g.aoh, ao = g.ao, ph = g.ph, isSafe = true,
-                codeReference = "ECP 203-2025 Eq 4-28: qtu = ${"%.3f".format(r.qtu)} <= ${"%.3f".format(r.qtuNeglectLimit)} N/mm2, torsion neglected",
+                codeReference = "Eq 4-28: qtu = ${"%.3f".format(r.qtu)} <= ${"%.3f".format(r.qtuNeglectLimit)} N/mm2, torsion neglected",
                 warnings = warnings
             )
         }
@@ -1652,7 +1652,7 @@ class ECPAdvancedBeam {
             stirrupAreaPerLeg = PI * r.stirrupDia * r.stirrupDia / 4.0, stirrupSpacing = r.stirrupSpacing,
             additionalLongitudinalArea = r.aslDesign, longitudinalBars = r.longBars, longitudinalDiameter = r.longDia,
             aoh = g.aoh, ao = g.ao, ph = g.ph, isSafe = r.combinedOk,
-            codeReference = "ECP 203-2025 Eq 4-57, 4-58, 4-60, 4-62, 4-63 (printed 4-43 to 4-47)",
+            codeReference = "Eq 4-57, 4-58, 4-60, 4-62, 4-63 (printed 4-43 to 4-47)",
             warnings = warnings
         )
     }
@@ -1712,7 +1712,7 @@ class ECPAdvancedBeam {
             requiredLength = ld_final,
             availableLength = effectiveAvailable,
             isSafe = ld_final <= effectiveAvailable,
-            codeReference = "ECP 203-2025 4-2-5-1 (printed 4-50), section 4-2-5-1 (printed 4-50), Tables 4-7/4-8/4-9"
+            codeReference = "4-2-5-1 (printed 4-50), section 4-2-5-1 (printed 4-50), Tables 4-7/4-8/4-9"
         )
     }
 

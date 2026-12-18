@@ -50,10 +50,28 @@ data class CardSource(val label: String, val text: String)
  * Blank entries are dropped rather than printed empty: a step whose engine stated no source leaves the field blank,
  * and an empty line in the panel would read as a source that failed to load.
  */
-fun cardSources(entries: List<Pair<String, String>>): List<CardSource> =
-    entries.mapNotNull { (label, text) ->
-        if (text.isBlank()) null else CardSource(label.trim(), text.trim())
+fun cardSources(entries: List<Pair<String, String>>): List<CardSource> {
+    // One entry per distinct sentence, with every row that states it named on it. The strap page puts one blanket
+    // source under all eight of its steps, and a panel that printed it eight times would be the repetition this
+    // change exists to take off the card - with the difference that a reader has now asked for it.
+    val byText = LinkedHashMap<String, MutableList<String>>()
+    for ((label, text) in entries) {
+        val sentence = text.trim()
+        if (sentence.isEmpty()) continue
+        byText.getOrPut(sentence) { ArrayList() }.add(label.trim())
     }
+    return byText.map { (sentence, labels) ->
+        val named = labels.filter { it.isNotBlank() }
+        CardSource(
+            label = when (named.size) {
+                0 -> ""
+                1 -> named.first()
+                else -> named.joinToString(", ")
+            },
+            text = sentence
+        )
+    }
+}
 
 /**
  * The card's source button: the exclamation at the top of a card, and the panel it opens.

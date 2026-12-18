@@ -9,6 +9,7 @@ import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.LoadCombination
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -25,7 +26,8 @@ class FootingStepRefTest {
     /** The page's entry point. The constructor takes the settings manager, which none of these steps reads. */
     private fun footing(code: DesignCode) = CalculatorEngine(io.mockk.mockk(relaxed = true)).calculateFooting(
         type = CalculatorEngine.FootingType.ISOLATED, p = 1200.0, fcu = 25.0, fy = 360.0, soil = 150.0,
-        colB = 400.0, colT = 400.0, code = code, ps = 900.0
+        colB = 400.0, colT = 400.0, code = code, ps = 900.0,
+        coverMm = if (code == DesignCode.ECP) 50.0 else null
     )
 
     /**
@@ -34,7 +36,7 @@ class FootingStepRefTest {
      * one that carries [FootingDesignResult.minimumSteel]; the page's record does not.
      */
     private fun lane(code: DesignCode): FootingDesignResult = when (code) {
-        DesignCode.ECP -> ECPFooting()
+        DesignCode.ECP -> ECPFooting().also { it.coverMm = 50.0 }
         DesignCode.ACI -> ACIFooting()
         DesignCode.SBC -> SBCFooting()
     }.designIsolatedFooting(
@@ -55,6 +57,20 @@ class FootingStepRefTest {
     }
 
     @Test
+    fun noFootingStepNamesAnEdition() {
+        // The edition the engine implements is not verified, and the sheet now says so once above the step table
+        // (StepsBasisNotice). A row that printed "ECP 203-2025" contradicted that sentence on the same page.
+        for (code in DesignCode.entries) {
+            footing(code).calculationSteps.forEach { step ->
+                assertFalse(
+                    "step ${step.stepNumber} names an edition: ${step.codeReference}",
+                    Regex("20\\d\\d").containsMatchIn(step.codeReference)
+                )
+            }
+        }
+    }
+
+    @Test
     fun everyEcopFootingStepStatesWhatGovernsIt() {
         assertSameDesign(DesignCode.ECP)
         val res = footing(DesignCode.ECP)
@@ -70,14 +86,14 @@ class FootingStepRefTest {
         assertTrue("the bearing step names no shear or punching equation: ${refs[2]}", !refs[2].contains("4-29") && !refs[2].contains("4-46"))
         assertTrue("and no other code's clause: ${refs[2]}", !refs[2].contains("SBC"))
         // 4 is punching, with the net force it is computed on named.
-        assertEquals("ECP 203-2025 Eq 4-46 (punching; net force per Eq 4-44)", refs[3])
+        assertEquals("Eq 4-46 (punching; net force per Eq 4-44)", refs[3])
         // 5 names the requirement that governs this design and not both: the engine's limit is max(As,flexure, As,min),
         // and the minimum is the number the lane reports, taken on the strip width the lane chose.
         val minSteel = lane.minimumSteel
         val minGoverns = minSteel is MinimumSteel.Known && minSteel.mm2PerMetre >= lane.reinforcement.astRequired - 1e-9
         assertEquals(
             if (minGoverns) "App rule: the minimum steel governs; its clause is not yet read from the print"
-            else "ECP 203-2025 Eq 4-4, Table 4-1 (single-reinforcement limit)",
+            else "Eq 4-4, Table 4-1 (single-reinforcement limit)",
             refs[4]
         )
         // The sentence and the step have to come from the same numbers: the flexural step prints the required steel the

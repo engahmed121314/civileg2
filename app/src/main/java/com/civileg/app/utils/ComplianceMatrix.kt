@@ -129,7 +129,7 @@ object ComplianceMatrix {
 
     private val buildingsChecks = listOf(
         ChecklistItem("BD-001", "Seismic design category", "ASCE 7 / ECP 201", "BUILDINGS"),
-        ChecklistItem("BD-002", "Story drift ≤ 2%", "ASCE 7 Table 12.12-1", "BUILDINGS"),
+        ChecklistItem("BD-002", "Story drift ≤ 2% hsx", "SBC 301 Table 12-8, RC I-II", "BUILDINGS"),
         ChecklistItem("BD-003", "Base shear verification", "ASCE 7 §12.8", "BUILDINGS"),
         ChecklistItem("BD-004", "P-delta effects check", "ASCE 7 §12.8.7", "BUILDINGS"),
         ChecklistItem("BD-005", "Foundation settlement", "ECP 202 / ASCE 7", "BUILDINGS"),

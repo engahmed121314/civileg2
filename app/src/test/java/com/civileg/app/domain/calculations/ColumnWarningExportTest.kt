@@ -16,7 +16,7 @@ class ColumnWarningExportTest {
     /** A 300 x 300 column under 3000 kN cannot take the steel within the code limit: it must warn. */
     @Test
     fun ecpColumnExportsItsWarningsInEnglish() {
-        val res = ECPColumn().calculateReinforcement(
+        val res = ECPColumn(40.0).calculateReinforcement(
             fcu = 30.0, fy = 400.0, width = 300.0, depth = 300.0,
             axialLoad = 3000.0, momentX = 60.0, momentY = 0.0,
             loadCombination = LoadCombination.DEAD_LIVE, circular = false

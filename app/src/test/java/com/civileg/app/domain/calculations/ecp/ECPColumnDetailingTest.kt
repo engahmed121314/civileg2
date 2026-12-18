@@ -24,7 +24,7 @@ class ECPColumnDetailingTest {
     // Circular: 3 raised to the six-bar minimum -> 6 x 113.097 = 678.58 mm2.
     @Test
     fun circularColumnTakesAtLeastSixLongitudinalBars() {
-        val r = ECPColumn().calculateReinforcement(
+        val r = ECPColumn(40.0).calculateReinforcement(
             fcu = 30.0, fy = 420.0, width = 200.0, depth = 200.0,
             axialLoad = 100.0, momentX = 0.0, momentY = 0.0,
             loadCombination = LoadCombination.DEAD_LIVE, circular = true
@@ -38,7 +38,7 @@ class ECPColumnDetailingTest {
     // 4 x 113.097 = 452.39 mm2.
     @Test
     fun rectangularColumnKeepsTheFourCornerMinimum() {
-        val r = ECPColumn().calculateReinforcement(
+        val r = ECPColumn(40.0).calculateReinforcement(
             fcu = 30.0, fy = 420.0, width = 200.0, depth = 200.0,
             axialLoad = 100.0, momentX = 0.0, momentY = 0.0,
             loadCombination = LoadCombination.DEAD_LIVE
@@ -58,7 +58,7 @@ class ECPColumnDetailingTest {
     // Pu = 0 with a moment: pure bending, where no eccentricity exists. The note says so instead of printing a stand-in.
     @Test
     fun pureBendingNoteReportsNoEccentricity() {
-        val r = ECPColumn().calculateReinforcement(
+        val r = ECPColumn(40.0).calculateReinforcement(
             fcu = 30.0, fy = 420.0, width = 300.0, depth = 300.0,
             axialLoad = 0.0, momentX = 60.0, momentY = 0.0,
             loadCombination = LoadCombination.DEAD_LIVE

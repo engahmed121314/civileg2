@@ -143,6 +143,80 @@ object SlendernessClassifier {
      *
      * memberId is 0: this check belongs to a section, not to a member of a frame.
      */
+    /**
+     * Which axis a slenderness ratio was formed about.
+     *
+     * X is the axis whose ratio divides the effective length by the section DEPTH: the direction in the plane of the
+     * frame, the one the drawing calls h. Y divides by the WIDTH: the direction out of the frame, b. Both names follow
+     * the convention the advanced column page already uses (lambdaX = H0 / sectionDepth, lambdaY = H0 / sectionWidth),
+     * so the two column pages cannot name the same axis two ways.
+     */
+    enum class SlendernessAxis { X, Y, BOTH, NONE }
+
+    /**
+     * The two ratios of one column and which of them governs.
+     *
+     * A column has one slenderness per direction, and they are not the same number unless the section is square: the
+     * same effective length divided by h and by b differs, and the larger ratio is the one that decides whether the
+     * member is slender. Reporting one number without its axis leaves a reader unable to tell a ratio about the strong
+     * direction from one about the weak, which is the difference between a column that is slender and one that is not.
+     *
+     * [governing] is the axis with the larger ratio, or BOTH when the two are equal (a square section, or a circular
+     * one where the code forms a single ratio), and NONE when neither ratio could be formed.
+     */
+    data class AxesSlenderness(
+        val aboutX: SlendernessCheck?,
+        val aboutY: SlendernessCheck?,
+        val governing: SlendernessAxis,
+        val lambda: Double,
+        val assessed: Boolean
+    )
+
+    /**
+     * Forms lambda about both axes and names the governing one.
+     *
+     * The rule is the one the advanced column page already runs (ECP 203-2025 6-4-5-a with Table 6-8): lambda = He / t
+     * about each direction, each compared with the same limit for the bracing condition. The two effective lengths are
+     * separate inputs because they are separate quantities: the in-plane one comes from Eq 6-33 or 6-34 with the frame's
+     * bracing, and the out-of-plane one from whatever braces the member in that direction. A caller that has nothing
+     * declared for the out-of-plane direction passes the member's own length, which is what the member physically has,
+     * and says so where it prints the row. Nothing is invented here and no limit number is written in this file; both
+     * limits come from EcpColumnRules.
+     *
+     * A circular section forms one ratio, lambda_D, so both entries carry it and the governing axis is BOTH.
+     */
+    fun classifyBothAxes(
+        hoMm: Double,
+        heInPlaneMm: Double,
+        heOutOfPlaneMm: Double,
+        depthMm: Double,
+        widthMm: Double,
+        braced: Boolean,
+        exemptSmallAxial: Boolean = false,
+        circular: Boolean = false
+    ): AxesSlenderness {
+        if (circular) {
+            val one = classifyStandalone(hoMm, heInPlaneMm, widthMm, braced, exemptSmallAxial, circular = true)
+            return AxesSlenderness(
+                aboutX = one, aboutY = one,
+                governing = if (one.assessed) SlendernessAxis.BOTH else SlendernessAxis.NONE,
+                lambda = if (one.assessed) one.lambda else Double.NaN,
+                assessed = one.assessed
+            )
+        }
+        val x = classifyStandalone(hoMm, heInPlaneMm, depthMm, braced, exemptSmallAxial)
+        val y = classifyStandalone(hoMm, heOutOfPlaneMm, widthMm, braced, exemptSmallAxial)
+        if (!x.assessed || !y.assessed) {
+            return AxesSlenderness(x, y, SlendernessAxis.NONE, Double.NaN, false)
+        }
+        val governing = when {
+            x.lambda > y.lambda + 1e-12 -> SlendernessAxis.X
+            y.lambda > x.lambda + 1e-12 -> SlendernessAxis.Y
+            else -> SlendernessAxis.BOTH
+        }
+        return AxesSlenderness(x, y, governing, maxOf(x.lambda, y.lambda), true)
+    }
+
     fun classifyStandalone(
         hoMm: Double,
         heMm: Double,

@@ -323,17 +323,31 @@ object BoqEstimator {
 
     /** Per-metre-width quantities for a hordi (hollow-block) slab strip. */
     /** Explicit review quantities, never a full panel or total steel claim. */
+    /**
+     * [ribCount] is the member's own rib count, when the page holds one. A one-rib figure times that count is a
+     * member total and is printed as that arithmetic; without the count no total can be formed, and the row says so
+     * rather than putting a one-rib number in a kg column that the project total would then add up.
+     */
     fun hordiReviewRows(
         spanMm: Double, totalMm: Double, toppingMm: Double, ribWidthMm: Double,
-        spacingMm: Double, mainBarBodiesWeightKg: Double?, partialPanelBottomWeightKg: Double? = null
+        spacingMm: Double, mainBarBodiesWeightKg: Double?, partialPanelBottomWeightKg: Double? = null,
+        ribCount: Int? = null
     ): List<BoqRow> = buildList {
         add(item(1, "Net ribs+topping concrete per 1 m periodic strip; excludes support/cross-rib zones", "m3",
             HordiReviewTakeoff.concreteM3(spanMm, totalMm, toppingMm, ribWidthMm, spacingMm)))
-        // One sentence per figure, from HordiSlabSteelBasis, so the strip basis cannot drift from the number. With no
+        // One sentence per figure, from HordiSlabSteelBasis, so the basis cannot drift from the number. With no
         // schedule at all the row says so instead of disappearing, which would read as steel being zero.
+        val ribs = ribCount?.takeIf { it > 0 }
         if (partialPanelBottomWeightKg != null) {
             require(partialPanelBottomWeightKg.isFinite() && partialPanelBottomWeightKg >= 0)
             add(item(2, "Reinforcement steel (${com.civileg.app.domain.calculations.base.HordiSlabSteelBasis.PARTIAL_PANEL_NOTE})", "kg", partialPanelBottomWeightKg))
+        } else if (mainBarBodiesWeightKg != null && ribs != null) {
+            require(mainBarBodiesWeightKg.isFinite() && mainBarBodiesWeightKg >= 0)
+            add(item(2,
+                "Reinforcement steel - " +
+                    com.civileg.app.domain.calculations.base.HordiSlabSteelBasis.totalLabel(mainBarBodiesWeightKg, ribs) +
+                    " (${com.civileg.app.domain.calculations.base.HordiSlabSteelBasis.TOTAL_NOTE})",
+                "kg", com.civileg.app.domain.calculations.base.HordiSlabSteelBasis.totalKg(mainBarBodiesWeightKg, ribs)))
         } else if (mainBarBodiesWeightKg != null) {
             add(item(2, "Reinforcement steel (${com.civileg.app.domain.calculations.base.HordiSlabSteelBasis.ONE_RIB_NOTE})", "kg", mainBarBodiesWeightKg))
         } else {
@@ -341,6 +355,7 @@ object BoqEstimator {
         }
         add(item(size + 1, "Soffit plan area per 1 m strip; not a shuttering system takeoff", "m2", spanMm / 1000))
     }
+
 
     fun hordiSlabRows(
         spanM: Double,

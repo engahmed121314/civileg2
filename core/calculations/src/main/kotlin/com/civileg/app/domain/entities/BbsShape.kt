@@ -5,14 +5,14 @@ import kotlin.math.max
 /**
  * Standard Bar Bending Schedule shape definitions, parameters, and cut-length formulas.
  */
-enum class BbsShapeCode(val code: Int, val titleEn: String, val titleAr: String) {
-    STRAIGHT(0, "Straight Bar", "سيخ مستقيم"),
-    L_BEND(11, "L-Bend Bar", "سيخ بركبة (L)"),
-    U_BEND(21, "U-Bend Bar / Hairpin", "سيخ U / شوكة"),
-    STIRRUP_RECT(51, "Rectangular Link / Stirrup", "كانة مستطيلة مغلقة"),
-    STIRRUP_135(67, "Confined Link with 135° Hooks", "كانة تكثيف بجميع الخطافات 135°"),
-    TIE_CROSS(77, "Cross Tie / S-Hook", "كانة حابسة / كانة فردية"),
-    CUSTOM(99, "Custom Bending Shape", "شكل خاص");
+enum class BbsShapeCode(val code: Int, val titleEn: String) {
+    STRAIGHT(0, "Straight Bar"),
+    L_BEND(11, "L-Bend Bar"),
+    U_BEND(21, "U-Bend Bar / Hairpin"),
+    STIRRUP_RECT(51, "Rectangular Link / Stirrup"),
+    STIRRUP_135(67, "Confined Link with 135° Hooks"),
+    TIE_CROSS(77, "Cross Tie / S-Hook"),
+    CUSTOM(99, "Custom Bending Shape");
 
     companion object {
         /**

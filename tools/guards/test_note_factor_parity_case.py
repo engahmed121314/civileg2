@@ -32,11 +32,12 @@ ENGINE = '''object SBCColumn {
 '''
 
 
-def tree(root: Path, en: str, ar: str, baseline: dict):
+def tree(root: Path, en: str, ar: str, baseline: dict, rules: str = None, engine: str = None):
     (root / "app/src/main/java/com/civileg/app/ui/compose/components").mkdir(parents=True)
-    (root / "app/src/main/java/com/civileg/app/ui/compose/components/LocalizedEngineNotes.kt").write_text(RULES, encoding="utf-8")
+    (root / "app/src/main/java/com/civileg/app/ui/compose/components/LocalizedEngineNotes.kt").write_text(
+        rules or RULES, encoding="utf-8")
     (root / "app/src/main/java/com/civileg/app/domain").mkdir(parents=True)
-    (root / "app/src/main/java/com/civileg/app/domain/SBCColumn.kt").write_text(ENGINE, encoding="utf-8")
+    (root / "app/src/main/java/com/civileg/app/domain/SBCColumn.kt").write_text(engine or ENGINE, encoding="utf-8")
     (root / "app/src/main/res/values").mkdir(parents=True)
     (root / "app/src/main/res/values/strings.xml").write_text(
         '<resources>\n    <string name="note_stirrups">%s</string>\n</resources>\n' % en, encoding="utf-8")
@@ -47,11 +48,11 @@ def tree(root: Path, en: str, ar: str, baseline: dict):
     (root / "tools/guards/note_factor_parity_baseline.json").write_text(json.dumps(baseline), encoding="utf-8")
 
 
-def run(en: str, ar: str, baseline=None):
+def run(en: str, ar: str, baseline=None, rules=None, engine=None):
     out = io.StringIO()
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
-        tree(root, en, ar, baseline or {})
+        tree(root, en, ar, baseline or {}, rules, engine)
         with contextlib.redirect_stdout(out):
             code = g.main(["--root", str(root)])
     return code, out.getvalue()
@@ -88,8 +89,59 @@ def main():
     code, out = run("Vu (%1$s kN) &gt; \u03c6Vc \u2192 Stirrups required",
                     "\u200f\u200eVu (%1$s kN)\u200e \u0623\u0643\u0628\u0631 \u0645\u0646 \u03c6Vc: \u0627\u0644\u0643\u0627\u0646\u0627\u062a \u0645\u0637\u0644\u0648\u0628\u0629",
                     baselined)
-    if code != 1 or "no longer differs" not in out:
-        failures.append("a stale baseline entry must fail: %s" % out.strip()[:300])
+    # A baselined difference that stopped differing is a repair, not a failure: the
+    # guard prints the burn-down and passes, so the lane that fixed the note is not
+    # sent to edit the baseline it is trying to empty.
+    if code != 0 or "burned down" not in out:
+        failures.append("a stale baseline entry must pass and print the burn-down: %s" % out.strip()[:300])
+
+    # ── Dec 18: a probe is not a value ────────────────────────────────────────
+    # The column steel note names the position its ceiling belongs to. A rule that names the three
+    # positions EcpColumnRules.positionLabel can return is the better rule - the ceiling is not the
+    # same number on every position - and it matched nothing while the position was rebuilt as a "1".
+    position_rules = (
+        'internal val noteRules: List<NoteRule> = listOf(\n'
+        '    NoteRule(Regex("""^Provided steel ([\\d.]+) mm2 exceeds the ([\\d.]+)% limit'
+        '(?: of an? (?:interior|edge|corner) column)?: increase the section$"""), R.string.note_stirrups),\n'
+        ')\n'
+    )
+    position_engine = (
+        'object ECPColumn {\n'
+        '    fun note(ast: Double, position: String) {\n'
+        '        failReasons.add("Provided steel ${String.format("%.0f", ast)} mm2 exceeds the '
+        '${String.format("%.1f", 4.0)}% limit of ${EcpColumnRules.positionLabel(position)}: increase the section")\n'
+        '    }\n'
+        '}\n'
+    )
+    en_steel = "Provided steel %1$s mm2 exceeds the %2$s%% limit of the column: increase the section"
+    ar_steel = "\u0627\u0644\u062d\u062f\u064a\u062f \u0627\u0644\u0645\u0648\u0641\u0631 %1$s \u0645\u0645\u0662 \u064a\u062a\u062c\u0627\u0648\u0632 \u062d\u062f %2$s%%: \u0632\u062f \u0627\u0644\u0642\u0637\u0627\u0639"
+
+    code, out = run(en_steel, ar_steel, rules=position_rules, engine=position_engine)
+    if code != 0:
+        failures.append(
+            "a rule that names the position the engine prints must verify against it, not be reported "
+            "as a missing engine string: %s" % out.strip()[:300])
+
+    # The same rule with a value no expansion table knows: the guard must say it could not rebuild the
+    # sentence, and must not claim that the engine writes nothing that fits the rule.
+    # An interpolation the table does not know, in the position the rule names: the guard cannot
+    # rebuild the sentence, so it must not claim the engine writes nothing that fits.
+    unexpandable_engine = (
+        'object ECPColumn {\n'
+        '    fun note(ast: Double, position: String) {\n'
+        '        failReasons.add("Provided steel ${String.format("%.0f", ast)} mm2 exceeds the '
+        '${String.format("%.1f", 4.0)}% limit of ${positionWord(position)}: increase the section")\n'
+        '    }\n'
+        '}\n'
+    )
+    names_position = position_rules.replace("(?: of an? (?:interior|edge|corner) column)?",
+                                            " of an interior column")
+    code, out = run(en_steel, ar_steel, rules=names_position, engine=unexpandable_engine)
+    if code != 1 or "interpolation not expandable" not in out:
+        failures.append("an unexpandable value must be reported as unverified: %s" % out.strip()[:300])
+    if "no engine string matches" in out:
+        failures.append("an unexpandable value must not be reported as a missing engine string: %s"
+                        % out.strip()[:300])
 
     if failures:
         print("note_factor_parity case test: FAILED")

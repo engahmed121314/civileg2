@@ -156,7 +156,7 @@ object ShearWallNoteArabic {
         // The two sentences the emptied tie-diameter field produces. One is the reason the row leaves unassessed, the
         // other the code note beside it: the clause's own 24 x tie diameter term cannot be computed without a
         // diameter, so the spacing is refused instead of printed as an upper bound.
-        rule("""^Tie spacing s0 \(6-8-3-3-3 د via 6-8-2-3-2 ي\): not computed, because the tie diameter field was emptied and the clause's 24 x tie diameter term needs it\. Enter a tie diameter, or leave the field blank\.$""") {
+        rule("""^Tie spacing s0 \(6-8-3-3-3 \(d\) via 6-8-2-3-2 \(y\)\): not computed, because the tie diameter field was emptied and the clause's 24 x tie diameter term needs it\. Enter a tie diameter, or leave the field blank\.$""") {
             "تباعد الكانات s0 (البند ‎6-8-3-3-3‎ د عبر ‎6-8-2-3-2‎ ي): لم يُحسب، لأن حقل قطر الكانة مُسح، وحد ٢٤ × قطر الكانة في البند يحتاجه. أدخل قطر الكانة، أو اترك الحقل فارغاً."
         },
         rule("""^Tie spacing s0: refused, not bounded\. The tie diameter field was emptied, and the 24 x tie diameter term of 6-8-2-3-2, referred by 6-8-3-3-3 \(d\), cannot be computed without it\. No tie spacing is printed, drawn or scheduled\.$""") {

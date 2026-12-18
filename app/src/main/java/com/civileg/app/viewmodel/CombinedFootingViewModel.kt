@@ -250,7 +250,7 @@ class CombinedFootingViewModel @Inject constructor(
                         "Punching Col1" to when {
                             !fr.punchingShearCheck.assessed ->
                                 fr.punchingShearCheck.notAssessedReason
-                                    ?: "punching at this column did not run and the engine returned no reason, so it is reported as not run rather than as a pass (ECP 203-2025 4-2-2-3)"
+                                    ?: "punching at this column did not run and the engine returned no reason, so it is reported as not run rather than as a pass (ECP 203 4-2-2-3)"
                             fr.punchingShearCheck.isSafe -> "PASS"
                             else -> "FAIL"
                         },

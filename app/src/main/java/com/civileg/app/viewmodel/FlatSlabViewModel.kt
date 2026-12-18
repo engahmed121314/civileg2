@@ -273,6 +273,17 @@ class FlatSlabViewModel @Inject constructor(
                     // The ring the card shows as four rows and the sheet prints as one callout, from the same fields:
                     // the report was the only one of the three surfaces that said nothing about the studs.
                     com.civileg.app.domain.calculations.utils.FlatSlabStuds.text(res)?.let { "Punching Studs" to it }
+                ) + listOfNotNull(
+                    // ECP 203 6-2-5-5 item هـ: the moment each column takes out of the column-strip negative moment.
+                    // The label carries the clause and the fact that the figure is the column's total, because the
+                    // report prints label and value as one row: no number reaches this page without saying that the
+                    // upper and lower split was not made. Absent when the engine formed none, never a zero.
+                    com.civileg.app.domain.calculations.utils.FlatSlabColumnMoments.interior(res)?.let {
+                        com.civileg.app.domain.calculations.utils.FlatSlabColumnMoments.labelEn(interior = true) to it
+                    },
+                    com.civileg.app.domain.calculations.utils.FlatSlabColumnMoments.exterior(res)?.let {
+                        com.civileg.app.domain.calculations.utils.FlatSlabColumnMoments.labelEn(interior = false) to it
+                    }
                 ) + mapOf(
                     "Deflection" to "${"%.2f".format(res.deflection)} mm",
                     "Concrete Vol" to "${"%.3f".format(res.concreteVolumePerPanel)} m³",

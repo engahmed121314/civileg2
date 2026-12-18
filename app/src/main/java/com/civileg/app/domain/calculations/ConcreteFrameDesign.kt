@@ -96,9 +96,14 @@ object ConcreteFrameDesign {
             asRequired = column.asRequiredMm2,
             asProvided = column.asProvidedMm2,
             barDia = column.barDia,
-            numBarsTop = column.numBars,
+            // A column's steel is a perimeter cage, not a top and a bottom row. Writing the cage into both fields
+            // doubled it for every consumer that adds them: FrameRebarSectionDrawing sums numBarsTop + numBarsBot,
+            // and a BOQ that adds top + bottom would price twice the steel. The cage is stated once, in numBarsBot
+            // and asBot, which is the row the screen and the drawing read for it; top stays 0 because a column has
+            // no top row to report.
+            numBarsTop = 0,
             numBarsBot = column.numBars,
-            asTop = column.asProvidedMm2,
+            asTop = 0.0,
             asBot = column.asProvidedMm2,
             stirrupDia = column.tiesDia,
             stirrupSpacing = column.tiesSpacingMm,
@@ -343,7 +348,7 @@ object ConcreteFrameDesign {
         // لا تزيد عن 250 مم. لا يوجد بند مماثل في ACI 318 / SBC 304، فيبقى فرعان في فرعيهما.
         val legs = stirrupLegs(code, b, h, cover)
         if (code == DesignCode.ECP && legs > 2) {
-            codeNotes.add("ECP 203-2025 البند 4-2-2-1-6 (ب): عرض الكمرة ${b.toInt()} مم (400 مم أو أكثر، أو أكبر من العمق ${h.toInt()} مم) — كانات $legs فروع على الأقل، والمسافة بين الفروع لا تزيد عن 250 مم")
+            codeNotes.add("ECP 203 البند 4-2-2-1-6 (ب): عرض الكمرة ${b.toInt()} مم (400 مم أو أكثر، أو أكبر من العمق ${h.toInt()} مم) — كانات $legs فروع على الأقل، والمسافة بين الفروع لا تزيد عن 250 مم")
         }
 
         val p = CodeProvisions.forCode(code)
@@ -371,7 +376,7 @@ object ConcreteFrameDesign {
 
         codeNotes.add(
             if (ecp)
-                "ECP 203-2025 معادلة (4-29): qcu = 0.16·√(fcu/γc) = ${String.format("%.3f", 0.16 * root)} MPa → Vc = ${String.format("%.1f", vcUncracked)} kN؛ ومع الكانات 0.12·√(fcu/γc) = ${String.format("%.3f", 0.12 * root)} MPa — معادلة (4-30)، qsu = qu − qcu — معادلة (4-33)"
+                "ECP 203 معادلة (4-29): qcu = 0.16·√(fcu/γc) = ${String.format("%.3f", 0.16 * root)} MPa → Vc = ${String.format("%.1f", vcUncracked)} kN؛ ومع الكانات 0.12·√(fcu/γc) = ${String.format("%.3f", 0.12 * root)} MPa — معادلة (4-30)، qsu = qu − qcu — معادلة (4-33)"
             else
                 "${if (code == DesignCode.SBC) "SBC 304 §22.5" else "ACI 318 §22.5.5.1"}: φVc = ${String.format("%.1f", vcUncracked)} kN"
         )

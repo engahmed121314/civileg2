@@ -38,7 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
 import androidx.compose.ui.res.stringResource
-import com.civileg.app.domain.calculations.utils.BbsGenerator
+import com.civileg.app.domain.calculations.base.TankBarSchedule
 import com.civileg.app.domain.calculations.utils.BoqEstimator
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.calculations.utils.CalculatorEngine.TankType
@@ -430,10 +430,20 @@ fun TankScreen(
                 if (res.calculationSteps.isNotEmpty()) {
                     item { CalculationStepsCard(res.calculationSteps, title = stringResource(R.string.tk_calc_steps)) }
 
-                    // Not issued: generator omits horizontal wall bars and the top base layer (unverified, incomplete).
-                    val bbsEntries = emptyList<com.civileg.app.domain.calculations.utils.BbsEntry>()
+                    // The designed bars, from the one schedule this card and the PDF share (TankBarSchedule). Empty only
+                    // when the generator refuses the case - a circular tank today - and then no card is drawn rather
+                    // than a schedule assembled on the page.
+                    val bbsEntries = TankBarSchedule.entries(res)
                     if (bbsEntries.isNotEmpty()) {
-                        item { BbsTableCard(bbsEntries, title = stringResource(R.string.tk_bbs_title)) }
+                        item {
+                            BbsTableCard(
+                                bbsEntries,
+                                title = stringResource(R.string.tk_bbs_title),
+                                // The wall horizontal bars are designed and not scheduled, so the total is partial and
+                                // the label says so; the note naming the group is in the PDF, not on the page.
+                                totalIsPartial = TankBarSchedule.withheld(res).isNotEmpty()
+                            )
+                        }
                     }
 
                     if (boqRows.isNotEmpty()) {

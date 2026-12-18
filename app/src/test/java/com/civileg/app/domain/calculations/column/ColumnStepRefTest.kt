@@ -16,6 +16,10 @@ import org.junit.Test
  *
  * ACI and SBC keep one reference for the block: their column clauses have not been read, and five invented numbers would
  * be worse than the one that stood.
+ *
+ * No reference repeats the code or its edition qualifier any more. "ECP 203 (edition not verified)" on all forty rows
+ * was one fact told forty times, and a reader skips a suffix they have read twice; the fact is now printed once above
+ * the step table (StepsBasisNotice), where the reader starts on the numbers.
  */
 class ColumnStepRefTest {
 
@@ -31,12 +35,23 @@ class ColumnStepRefTest {
     fun everyEcpColumnStepStatesWhatGovernsIt() {
         val steps = design().calculationSteps
         assertEquals("the column page prints five steps", 5, steps.size)
-        val v = DesignCode.ECP.version
-        assertEquals("$v Eq 3-1", steps[0].codeReference)
-        assertTrue("eccentricity: ${steps[1].codeReference}", steps[1].codeReference.startsWith("$v 4-2-1-3"))
-        assertTrue("reinforcement: ${steps[2].codeReference}", steps[2].codeReference.startsWith("$v 6-4-7"))
-        assertEquals("$v 4-2-1-3, Eq 4-12-a", steps[3].codeReference)
-        assertTrue("slenderness: ${steps[4].codeReference}", steps[4].codeReference.startsWith("$v 6-4-4 and 6-4-5"))
+        assertEquals("Eq 3-1", steps[0].codeReference)
+        assertTrue("eccentricity: ${steps[1].codeReference}", steps[1].codeReference.startsWith("4-2-1-3"))
+        assertTrue("reinforcement: ${steps[2].codeReference}", steps[2].codeReference.startsWith("6-4-7"))
+        assertEquals("4-2-1-3, Eq 4-12-a", steps[3].codeReference)
+        assertTrue("slenderness: ${steps[4].codeReference}", steps[4].codeReference.startsWith("6-4-4 and 6-4-5"))
+        // The edition qualifier is printed once above the table now, so no row may carry it back.
+        steps.forEach { step ->
+            assertFalse(
+                "step ${step.stepNumber} repeats the code or its qualifier: ${step.codeReference}",
+                step.codeReference.contains("edition not verified") || step.codeReference.contains(DesignCode.ECP.version)
+            )
+            assertTrue("step ${step.stepNumber} still names its clause: ${step.codeReference}", step.codeReference.isNotBlank())
+            assertFalse(
+                "step ${step.stepNumber} names an edition: ${step.codeReference}",
+                Regex("20\\d\\d").containsMatchIn(step.codeReference)
+            )
+        }
     }
 
     @Test
@@ -64,11 +79,13 @@ class ColumnStepRefTest {
 
     @Test
     fun aciAndSbcKeepTheirOwnSingleReference() {
-        listOf(DesignCode.ACI, DesignCode.SBC).forEach { code ->
+        val own = mapOf(DesignCode.ACI to "§22.4", DesignCode.SBC to "§6.6.4")
+        own.forEach { (code, section) ->
             design(code).calculationSteps.forEach { step ->
-                assertTrue(
-                    "$code step ${step.stepNumber} carries the code's own edition text: ${step.codeReference}",
-                    step.codeReference.startsWith(code.version)
+                assertEquals(
+                    "$code step ${step.stepNumber} carries the block's own section and nothing else",
+                    section,
+                    step.codeReference
                 )
                 assertFalse(
                     "$code step ${step.stepNumber} must not borrow an ECP clause: ${step.codeReference}",

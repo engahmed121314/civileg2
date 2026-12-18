@@ -93,7 +93,7 @@ private const val ENGINE_BAR_FALLBACK_SPACING = 150.0
 const val FOOTING_STEPS_SOURCE_TAG = "footing_source_steps"
 const val FOOTING_CHECKS_SOURCE_TAG = "footing_source_checks"
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun FootingScreen(
     viewModel: FootingViewModel = hiltViewModel(),
@@ -161,6 +161,10 @@ fun FootingScreen(
     // Exposure class for the Table 4-13 lookup, 1 to 3. Blank = the app's cast-in-ground default and no lookup. The code does not
     // assign a footing a class, so this is the user's judgment; the table value it produces is shown under the field.
     var exposureClass by remember { mutableStateOf("") }
+    // The environment row of Tables 2-21 to 2-23, by enum name, whose cover is the clause 2-4-3-2-7 floor on an ECP
+    // footing. Blank = not chosen, and an ECP footing then has no cover: the code prints no cast-against-ground cover,
+    // so the page asks for the two inputs instead of designing on a constant.
+    var durabilityRow by remember { mutableStateOf("") }
     
     // Combined Footing and Boundary Parameters
     var axialLoad2 by remember { mutableStateOf("1000") }
@@ -291,12 +295,50 @@ fun FootingScreen(
                     style = MaterialTheme.typography.labelSmall
                 )
                 val cls = exposureClass.trim().toIntOrNull()
-                if (cls != null && cls in 1..3) {
+                if (cls != null && cls in 1..4) {
                     val tableMm = FootingCover.tableCoverMm(cls, fcu.toDoubleOrNull() ?: 0.0, ENGINE_BAR_FALLBACK_DIAMETER.toDouble())
                     Text(
                         stringResource(R.string.footing_cover_table_hint, tableMm.let { if (it == it.toInt().toDouble()) it.toInt().toString() else it.toString() }),
                         style = MaterialTheme.typography.labelSmall
                     )
+                }
+                // ECP: the environment row the cover's durability floor is read from. Each chip carries the condition the
+                // table states, because that is what the engineer is choosing between, and the answer prints the table and
+                // the row it read. No row is preselected: a row nobody chose is a fabricated input, and on a cover it stays
+                // silent because 35 mm looks plausible.
+                if (selectedCode == DesignCode.ECP) {
+                    val durabilityTables = com.civileg.app.domain.calculations.exposure.EcpDurabilityTable.entries
+                    val durabilityRows = com.civileg.app.domain.calculations.exposure.EcpDurabilityRow.entries
+                    Spacer(Modifier.height(8.dp))
+                    Text(stringResource(R.string.footing_cover_row_label), style = MaterialTheme.typography.labelMedium)
+                    durabilityTables.forEach { table ->
+                        Text("Table ${table.number}: ${table.titleEn} / ${table.titleAr}", style = MaterialTheme.typography.labelSmall)
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            durabilityRows.filter { it.table == table }.forEach { row ->
+                                FilterChip(
+                                    selected = durabilityRow == row.name,
+                                    onClick = { durabilityRow = if (durabilityRow == row.name) "" else row.name },
+                                    label = { Text("${row.labelEn} - ${row.coverMm.toInt()} mm / ${row.labelAr}", style = MaterialTheme.typography.labelSmall) }
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(6.dp))
+                    }
+                    result?.let { r ->
+                        val rowText = r.coverRow
+                        if (rowText != null) {
+                            Text(
+                                stringResource(R.string.footing_cover_answer) + " " +
+                                    "${r.coverMm.toInt()} mm - ${r.coverTable ?: ""}: $rowText",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
                 }
             }
 
@@ -433,7 +475,9 @@ fun FootingScreen(
                                 FieldSpec("fcu", fcu, FieldKind.POSITIVE),
                                 FieldSpec("fy", fy, FieldKind.POSITIVE),
                                 FieldSpec("coverMm", coverMm, FieldKind.POSITIVE, group = "cover"),
-                                FieldSpec("exposureClass", exposureClass, FieldKind.POSITIVE_INT, group = "exp"),
+                                // Table 4-13 carries four classes of the tension surface, so a class outside 1 to 4 is a field
+                                // error here rather than an exception inside the click handler.
+                                FieldSpec("exposureClass", exposureClass, FieldKind.POSITIVE_INT, group = "exp", min = 1.0, max = 4.0),
                                 FieldSpec("axialLoad", axialLoad, FieldKind.POSITIVE),
                                 FieldSpec("soilCapacity", soilCapacity, FieldKind.POSITIVE),
                                 FieldSpec("axialServiceLoad", axialServiceLoad, FieldKind.POSITIVE, group = "single"),
@@ -465,11 +509,24 @@ fun FootingScreen(
                         }
                         viewModel.calculateFooting(
                             type = selectedType,
-                            // A typed cover wins. Otherwise an exposure class fills it from Table 4-13, floored at the largest bar
-                            // diameter as the table's footnote requires. Neither = the app's cast-in-ground default.
-                            coverMm = checked.valueOrNull("coverMm") ?: checked.valueOrNull("exposureClass")?.toInt()?.let { cls ->
-                                FootingCover.tableCoverMm(cls, checked.value("fcu"), ENGINE_BAR_FALLBACK_DIAMETER.toDouble())
-                            },
+                            // A typed cover is the user's own input and wins. Otherwise an ECP footing's cover is read from
+                            // Table 4-13 by the exposure class and fcu, and from the clause 2-4-3-2-7 floor of the environment
+                            // row in Tables 2-21 to 2-23: the larger governs, and the result names the table and the row.
+                            coverMm = checked.valueOrNull("coverMm"),
+                            ecpCover = if (selectedCode == DesignCode.ECP && checked.valueOrNull("coverMm") == null) {
+                                val ecpClass = checked.valueOrNull("exposureClass")?.toInt()?.let { n ->
+                                    runCatching {
+                                        com.civileg.app.domain.calculations.exposure.EcpExposureClass.of(n)
+                                    }.getOrNull()
+                                }
+                                val ecpRow = com.civileg.app.domain.calculations.exposure.EcpDurabilityRow.entries
+                                    .firstOrNull { it.name == durabilityRow }
+                                if (ecpClass != null && ecpRow != null) {
+                                    com.civileg.app.domain.calculations.exposure.EcpColumnInputs(
+                                        ecpClass, checked.value("fcu"), ecpRow
+                                    )
+                                } else null
+                            } else null,
                             p = checked.value("axialLoad"),
                             ps = if (combined) null else checked.value("axialServiceLoad"),
                             fcu = checked.value("fcu"),

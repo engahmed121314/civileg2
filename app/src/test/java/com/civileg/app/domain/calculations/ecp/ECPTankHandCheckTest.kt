@@ -17,9 +17,11 @@ import org.junit.Test
  *   Wall: t = max(H/10, 250) = 300 mm; cover 35 mm (Table 2-21 water contact, above Table 4-13 Section 3 = 25)
  *     M = 9.81*2.7^3/6 = 32.18 ; Mu = 1.4*M = 45.05 kNm/m
  *     Φ12: d = 259; K = 45.05e6/(30*1000*259^2) = 0.02239; z = 252.3; betaCr = 0.83 (fy 420, 12 mm)
- *     As = 45.05e6/(0.83*(420/1.15)*252.3) = 589.0 mm2 ; rho_min = 0.1875% -> 562.5
+ *     As,flex = 45.05e6/(0.83*(420/1.15)*252.3) = 589.0 mm2 ; face minimum = max(0.1875% band (4-3-2-7),
+ *       Table 6-14 tension face 0.18%, half of the Table 6-14 0.40% two-face total = 0.20%) = 0.20% -> 600 governs
  *     n = 6 -> spacing 160 -> provided 706.9
- *     horizontal: max(562.5, 5Φ10 = 392.7) = 562.5 -> Φ10 n = 8, spacing 120
+ *     horizontal: max(562.5, 5Φ10 = 392.7) = 562.5 -> Φ10 n = 8, spacing 120 (cap min(15x12, 200) = 180);
+ *       both faces 0.436% of b·t against the clause 6-5-2-2 total floor of 0.25%
  *     shear: Vu = 1.4*9.81*2.7^2/2 = 50.06 ; Vc = 0.16*sqrt(30/1.5)*1000*259/1000 = 185.3
  *   Base floor: tf = 5000/16 = 312.5 -> 325 ; wf = 0.325*25 + 9.81*2.7 = 34.61 kN/m2 ; alpha = 0.5 (square)
  *     M_span = 0.5*34.61*25/8 - 32.18 = 21.90 ; M_support = 32.18 -> governs ; Mu = 45.05
@@ -36,15 +38,133 @@ class ECPTankHandCheckTest {
     }
 
     @Test fun wallVerticalSteel() {
-        assertEquals(589.0, r.wallReinforcement.astRequired, 0.5)
+        // The flexural area is 589.0 and the face minimum is 0.20% of b.t = 600, but clause 4-2-1-2-ح item 1's Eq [4-9]
+        // is the third minimum and it is larger here: 0.29346% of b.d x 1000 x 259 = 760.0, so it governs the selection.
+        assertEquals(760.0, r.wallReinforcement.astRequired, 0.5)
         assertEquals(12.0, r.wallReinforcement.barDiameter, 1e-9)
-        assertEquals(160.0, r.wallReinforcement.spacing, 1e-9)
-        assertEquals(706.9, r.wallReinforcement.astProvided, 0.5)
+        assertEquals(140.0, r.wallReinforcement.spacing, 1e-9)
+        assertEquals(807.8, r.wallReinforcement.astProvided, 0.5)
+    }
+
+    /**
+     * The wall's vertical steel carries three minimums and the row names the one that governs, so each input here has a
+     * different winner. A test where the same rule always wins would prove nothing about the other two.
+     */
+    @Test fun theGoverningWallMinimumIsNamedPerInput() {
+        // Eq [4-9] governs: 300 mm wall, fcu 30, fy 420. Face minimum 0.20% of b.t = 600; Eq [4-9] 0.29346% of b.d x
+        // 1000 x 259 = 760.0. The row's limit is that area read on b.t, 0.2533%.
+        val eq49 = check(r, "Wall Reinforcement Ratio")
+        assertEquals(0.2533, eq49.limit, 5e-4)
+        assertTrue(eq49.description, eq49.description.contains("Eq [4-9] on b·d") && eq49.description.contains("governing minimum"))
+
+        // The face minimum governs: 600 mm wall, fcu 25, fy 420. The clause 4-3-2-7 band is 0.30% of b.t there, above
+        // Eq [4-9]'s 0.29346% of b.d, which is 0.25% of b.t at that depth.
+        val thick = ECPTank().calculateTank(5000.0, 5000.0, 6000.0, 5700.0, 25.0, 420.0, TankType.RECTANGULAR_GROUND)
+        val face = check(thick, "Wall Reinforcement Ratio")
+        assertEquals(0.30, face.limit, 1e-9)
+        assertTrue(face.description, face.description.contains("the face minimum on b·t") && face.description.contains("0.300% of b·t"))
+
+        // The notes' five bars govern: 250 mm wall, fcu 20, fy 500. Five bars of 12 mm are 565.5 mm2/m = 0.2262% of b.t,
+        // above the face minimum 0.20% and above Eq [4-9]'s 0.1676% of b.t at that depth.
+        val thin = ECPTank().calculateTank(5000.0, 5000.0, 2000.0, 1700.0, 20.0, 500.0, TankType.RECTANGULAR_GROUND)
+        val bars = check(thin, "Wall Reinforcement Ratio")
+        assertEquals(0.2262, bars.limit, 5e-4)
+        assertTrue(bars.description, bars.description.contains("five bars of 12 mm"))
+        assertEquals(565.5, thin.wallReinforcement.astRequired, 0.5)
+    }
+
+    /**
+     * Same tank, shallower water: the flexural requirement falls, but the wall is the same thickness (t = H/10 from the
+     * 3000 mm tank height, not the 2200 mm water depth), so the governing minimum does not fall with the moment. Derived:
+     * t = 300, d = 300 - 35 - 12/2 = 259; Eq [4-9] = max(0.225 sqrt(30)/420, 1.1/420) = 0.29346% of b.d x 1000 x 259 =
+     * 760.0 mm2/m; the face minimum is 0.20% of b.t = 600 and the Ac,req floor is 0.005 x 1000 x d_req where
+     * d_req = sqrt(24.37e6/(0.126 x 30 x 1000)) = 80.3 mm, so 401.5 over the two faces. Eq [4-9] governs.
+     * Bars: n = ceil(760.0/113.1) = 7 of 12 mm, spacing floor(1000/7/10)*10 = 140, provided (1000/140) x 113.1 = 807.8.
+     * The row's limit is that area on b.t: 760.0/300000 = 0.2533%.
+     */
+    @Test fun wallVerticalMinimumGovernsAtLowMoment() {
+        val low = ECPTank().calculateTank(5000.0, 5000.0, 3000.0, 2200.0, 30.0, 420.0, TankType.RECTANGULAR_GROUND)
+        assertEquals(760.0, low.wallReinforcement.astRequired, 0.5)
+        assertEquals(12.0, low.wallReinforcement.barDiameter, 1e-9)
+        assertEquals(140.0, low.wallReinforcement.spacing, 1e-9)
+        assertEquals(807.8, low.wallReinforcement.astProvided, 0.5)
+        val face = check(low, "Wall Reinforcement Ratio")
+        assertEquals(0.2533, face.limit, 5e-4)
+        assertTrue(face.isSafe)
     }
 
     @Test fun wallHorizontalSteelIsTheSourcedMinimum() {
         assertEquals(10.0, r.wallReinforcement.tiesDiameter, 1e-9)
         assertEquals(120.0, r.wallReinforcement.tiesSpacing, 1e-9)
+    }
+
+    @Test fun wallHorizontalClause6522() {
+        // Total of the two faces: 2 x 654.5 / (1000 x 300) = 0.436% against the clause 6-5-2-2 floor of 0.25%.
+        val both = check(r, "Wall Horizontal Steel, Both Faces")
+        assertEquals(0.25, both.limit, 1e-9)
+        assertEquals(0.4363, both.value, 5e-4)
+        assertTrue(both.isSafe)
+        // Spacing ceiling is 15 x the 12 mm vertical bar = 180 mm, below the clause's 200 mm; the chosen 120 mm passes.
+        val sp = check(r, "Wall Horizontal Spacing")
+        assertEquals(180.0, sp.limit, 1e-9)
+        assertEquals(120.0, sp.value, 1e-9)
+        assertTrue(sp.isSafe)
+    }
+
+    @Test fun circularHoopCarriesClause6522() {
+        val c = ECPTank().calculateTank(6000.0, 6000.0, 4000.0, 3500.0, 35.0, 400.0, TankType.CIRCULAR_ELEVATED)
+        val hoop = c.safetyChecks.first { it.name == "Wall Hoop Steel, Two Layers" }
+        assertEquals(0.25, hoop.limit, 1e-9)                 // fy 400 is the fy >= 350 column of clause 6-5-2-2
+        assertEquals(0.4488, hoop.value, 1e-3)               // 2 x 785.4 / (1000 x 350)
+        assertTrue(hoop.isSafe)
+        val dia = c.safetyChecks.first { it.name == "Wall Hoop Bar Diameter" }
+        assertEquals(8.0, dia.limit, 1e-9)                   // 0.25 x the 10 mm vertical bar sits below the 8 mm floor
+        assertEquals(10.0, dia.value, 1e-9)
+        assertTrue(dia.isSafe)
+        val sp = c.safetyChecks.first { it.name == "Wall Hoop Spacing" }
+        // 15 x the vertical bar, below the clause's 200 mm ceiling. The vertical bar is 12 mm here because Eq [4-9] asks
+        // 1021.4 mm2/m a face, so the ceiling is 180; it was 150 while the vertical minimum was a 10 mm bar.
+        assertEquals(180.0, sp.limit, 1e-9)
+        assertEquals(100.0, sp.value, 1e-9)
+        assertTrue(sp.isSafe)
+    }
+
+    /**
+     * The hoop line reaches the list the sheet's notes block and the report's design notes print. It used to be written
+     * to the wall result's codeNotes, which TankResult has no field for, so nothing printed it.
+     */
+    @Test fun circularHoopLineIsOnTheClauseLinesTheSheetPrints() {
+        val c = ECPTank().calculateTank(6000.0, 6000.0, 4000.0, 3500.0, 35.0, 400.0, TankType.CIRCULAR_ELEVATED)
+        val line = c.codeRefs.firstOrNull { it.contains("WALL HOOP BARS") }
+            ?: throw AssertionError("no hoop bar line on the sheet: ${c.codeRefs}")
+        assertTrue(line, line.contains("ECP 203 CLAUSE 6-5-2-2"))
+        assertTrue(line, line.contains("BOTH LAYERS 0.449%"))
+    }
+
+    /** Ac,req as this app reads it: b x d_req at Table 4-1's kMax, so the 0.50% floor is 0.005 x that area. */
+    @Test fun verticalFloorFollowsAcReqFromTable41KMax() {
+        val e = ECPTank()
+        // Mu 100 kN.m/m, fcu 35, fy 400: kMax = 0.189 / 1.5 = 0.126, d_req = sqrt(100e6 / (0.126 x 35 x 1000)) = 150.6 mm
+        assertEquals(753.0, e.verticalFloorAcReq(1000.0, 100e6, 35.0, 400.0), 0.5)
+        assertEquals(14000.0, e.verticalCapGross(1000.0, 350.0), 1e-9)   // 4% of b.t at t = 350
+    }
+
+    /** The four limits 6-5-2-2-1 puts on the vertical steel are rows on the page, and the hand case passes all four. */
+    @Test fun theFourVerticalClauseLimitsAreRowsAndPassOnTheHandCase() {
+        val c = ECPTank().calculateTank(6000.0, 6000.0, 4000.0, 3500.0, 35.0, 400.0, TankType.CIRCULAR_ELEVATED)
+        val floor = c.safetyChecks.first { it.name == "Wall Vertical Steel, Both Faces vs 0.50% of Ac,req" }
+        // 0.005 x 1000 x d_req, d_req = sqrt(39.29e6 / (0.126 x 35 x 1000)) = 94.4 mm, so 472.0 over the two faces.
+        assertEquals(471.8, floor.limit, 1.0)
+        // The provided total is the vertical bars, not the hoop: Eq [4-9] asks 0.33272% of b.d x 1000 x 307 = 1021.4
+        // mm2/m on each face, so the selection is ten 12 mm bars a metre, (1000/100) x 113.1 = 1131.0 a face, 2261.9 for
+        // the two. It was 1570.8 when the vertical minimum was a 10 mm bar a face.
+        assertEquals(2261.9, floor.value, 1.0)
+        assertTrue(floor.isSafe)
+        assertTrue(c.safetyChecks.first { it.name == "Wall Vertical Steel, Both Faces vs 4% of b.t" }.isSafe)
+        assertTrue(c.safetyChecks.first { it.name == "Wall Vertical Bar Diameter" }.isSafe)
+        assertTrue(c.safetyChecks.first { it.name == "Wall Vertical Spacing" }.isSafe)
+        // The floor does not govern on this case: the 0.40% two-face rule and the 4-3-2-7 band are both above it.
+        assertTrue(floor.value > floor.limit)
     }
 
     @Test fun wallShear() {
@@ -76,10 +196,14 @@ class ECPTankHandCheckTest {
     @Test fun theElevatedRowsAreGoneWithTheElevatedCase() {
         val res = tank()
         // An absence proved by iterating a list is true of an empty list as well, so an engine that emitted no
-        // check rows at all would satisfy this test perfectly. The ground case emits six checks
+        // check rows at all would satisfy this test perfectly. The ground case emits seven checks
         // (ECPTank.calculateTank on RECTANGULAR_GROUND: cantilever scope, crack-control grade, base model, wall
-        // shear, service steel stress, wall reinforcement ratio), so the absence below is asserted against six.
-        assertEquals("the ground tank emits its six safety checks", 6, res.safetyChecks.size)
+        // shear, service steel stress, wall reinforcement ratio, and the wall horizontal steel row that clause 6-5-2-2
+        // added - the total of the two faces against its 0.25% or 0.30% floor - and the four that clause 6-5-2-2-1's
+        // vertical limits added: the total vertical steel against 0.50% of Ac,req, against 4% of b.t, the vertical bar
+        // diameter against 10 mm, and the vertical spacing against 250 mm), plus the horizontal spacing ceiling beside
+        // the horizontal steel row, so the absence below is asserted against twelve.
+        assertEquals("the ground tank emits its twelve safety checks", 12, res.safetyChecks.size)
         assertTrue(
             "no floor-model or floor-support row may remain: " + res.safetyChecks.map { it.name },
             res.safetyChecks.none { it.name.startsWith("Floor Model") || it.name == "Floor Support Confirmation" }

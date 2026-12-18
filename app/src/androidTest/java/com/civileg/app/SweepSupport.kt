@@ -942,6 +942,11 @@ class SweepKit(
         }
         runCatching { kit.tapClickable(matcher) }
         rule.waitForIdle()
+        // The mark below records the code the case meant to choose. This reads back the control, because a page tested
+        // under the wrong code is a page whose every number is about the wrong code.
+        if (!kit.exists(matcher and isSelected())) {
+            markHarness("code chip tapped but not selected on " + c.pageId + ": " + matcher.description)
+        }
         mark("code_selected", c.code.uppercase() + " via " + matcher.description)
         return true
     }

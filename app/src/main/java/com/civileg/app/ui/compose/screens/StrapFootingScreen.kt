@@ -59,6 +59,14 @@ import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
 import com.civileg.app.utils.LocaleHelper
 
+/**
+ * The tag this page's artifact case opens the steps card's source panel by.
+ *
+ * Named here rather than typed into the case, so renaming it breaks the build instead of the run: a case that taps a
+ * tag nothing carries finds no button, and the artifact would report a page that prints no source at all.
+ */
+const val STRAP_STEPS_SOURCE_TAG = "strap_source_steps"
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StrapFootingScreen(
@@ -328,7 +336,16 @@ fun StrapFootingScreen(
                 }
 
                 if (res.calculationSteps.isNotEmpty()) {
-                    item { CalculationStepsCard(res.calculationSteps, title = stringResource(R.string.strap_steps_title)) }
+                    // The card states its numbers and carries the source behind an exclamation at its top right. The
+                    // engine's admission ("other clauses not compared") stays on the rows; only the citations move.
+                    item {
+                        CalculationStepsCard(
+                            res.calculationSteps,
+                            title = stringResource(R.string.strap_steps_title),
+                            sourceBehindButton = true,
+                            sourceButtonTag = STRAP_STEPS_SOURCE_TAG
+                        )
+                    }
 
                     val bbsEntries = runCatching {
                         BbsGenerator.generateStrapFootingBbs(

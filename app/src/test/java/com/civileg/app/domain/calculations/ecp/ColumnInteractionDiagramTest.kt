@@ -17,7 +17,7 @@ import org.junit.Test
  */
 class ColumnInteractionDiagramTest {
 
-    private val col = ECPColumn()
+    private val col = ECPColumn(40.0)
 
     /** 400 x 400, fcu 30, fy 420, Ast 1600, d' = 50: the case the sizing loop runs on. */
     private fun diagram() = col.generateInteractionDiagram(

@@ -32,6 +32,26 @@ enum class EcpExposureClass(val number: Int, val labelEn: String, val labelAr: S
         /** The class the print numbers [number]; throws for a number Table 4-11 does not print. */
         fun of(number: Int): EcpExposureClass = entries.firstOrNull { it.number == number }
             ?: throw IllegalArgumentException("ECP exposure class must be 1 to 4 (Table 4-11)")
+
+        /**
+         * The class Table 4-11 gives the surfaces this app already asks about, where the print names them.
+         *
+         * Class 1 is "surfaces protected: interior elements, elements permanently buried or permanently dry, well
+         * insulated roofs", and INTERIOR is one of the elements it names. Class 2 is "unprotected surfaces: open
+         * air, near shores, damp that cannot be isolated", and EXPOSED_TO_WEATHER is the open air it names. Those
+         * two are read off the print, not inferred.
+         *
+         * The two ground rows have no honest mapping and return null. The print puts an element permanently buried
+         * and dry in class 1 and an element in damp that cannot be isolated in class 2, and the app's single "in
+         * contact with ground" and "cast against and permanently in contact with ground" distinguish neither: the
+         * same chip covers a dry basement wall and a wall in wet soil, which the print classes differently. A
+         * mapping here would be a guess wearing a class number, and on a cover it is the guess nobody sees.
+         */
+        fun fromSurface(surface: SurfaceExposure): EcpExposureClass? = when (surface) {
+            SurfaceExposure.INTERIOR -> FIRST
+            SurfaceExposure.EXPOSED_TO_WEATHER -> SECOND
+            SurfaceExposure.IN_CONTACT_WITH_GROUND, SurfaceExposure.CAST_AGAINST_GROUND -> null
+        }
     }
 }
 

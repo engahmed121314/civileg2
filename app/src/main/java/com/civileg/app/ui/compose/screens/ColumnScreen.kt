@@ -359,6 +359,19 @@ fun ColumnScreen(
                             }
                             Spacer(Modifier.height(8.dp))
                             AppText(stringResource(R.string.column_slenderness_alpha_note), style = MaterialTheme.typography.labelSmall)
+                            Spacer(Modifier.height(8.dp))
+                            // The out-of-plane direction is COMPUTED, not asked for: with nothing declared there the member's
+                            // own length is what it has, and the result row says so in words. This field exists for the
+                            // engineer who knows the direction is braced at some other height; it is not a required input.
+                            AppText(stringResource(R.string.column_he_out_of_plane_label), style = MaterialTheme.typography.labelMedium)
+                            OutlinedTextField(
+                                value = uiState.heOutOfPlane,
+                                onValueChange = { viewModel.updateHeOutOfPlane(it) },
+                                label = { AppText(stringResource(R.string.column_he_out_of_plane_hint)) },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
                         }
                     }
                 }
@@ -962,6 +975,34 @@ private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
                 val lambda = result.slenderness
                 if (lambda != null) {
                     ResultDataRow(stringResource(R.string.column_slenderness), "${String.format("%.1f", lambda)} ($band)")
+                    // Which direction that ratio belongs to. The two axes have their own effective lengths, so the same
+                    // number can be the in-plane one or the out-of-plane one, and the column can be slender in the
+                    // direction it was not drawn in.
+                    val lx = result.slendernessAboutX
+                    val ly = result.slendernessAboutY
+                    if (lx != null && ly != null) {
+                        val axisWord = when (result.slendernessGoverningAxis) {
+                            "X" -> stringResource(R.string.column_slenderness_axis_x)
+                            "Y" -> stringResource(R.string.column_slenderness_axis_y)
+                            "BOTH" -> stringResource(R.string.column_slenderness_axis_both)
+                            else -> ""
+                        }
+                        ResultDataRow(
+                            stringResource(R.string.column_slenderness_axes_row),
+                            stringResource(
+                                R.string.column_slenderness_axes_fmt,
+                                String.format("%.1f", lx), String.format("%.1f", ly), axisWord
+                            )
+                        )
+                    }
+                    result.slendernessOutOfPlaneHeMm?.let { he ->
+                        ResultDataRow(
+                            stringResource(R.string.column_he_out_of_plane_row),
+                            if (result.slendernessOutOfPlaneHeDeclared)
+                                stringResource(R.string.column_he_out_of_plane_entered_fmt, String.format("%.0f", he))
+                            else stringResource(R.string.column_he_out_of_plane_default_fmt, String.format("%.0f", he))
+                        )
+                    }
                 } else {
                     ResultDataRow(
                         stringResource(R.string.column_slenderness),

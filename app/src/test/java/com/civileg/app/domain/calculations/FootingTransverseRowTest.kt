@@ -26,7 +26,7 @@ class FootingTransverseRowTest {
     private fun isolated() = engine.calculateFooting(
         type = CalculatorEngine.FootingType.ISOLATED,
         p = 1500.0, fcu = 25.0, fy = 360.0, soil = 200.0, colB = 400.0, colT = 400.0,
-        code = DesignCode.ECP, ps = 1000.0
+        code = DesignCode.ECP, coverMm = 50.0, ps = 1000.0
     )
 
     @Test

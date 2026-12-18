@@ -817,6 +817,9 @@
     <string name="fs_moy">عزم في اتجاه Y</string>
     <string name="fs_col_strip">شريحة العمود (X)</string>
     <string name="fs_mid_strip">شريحة الوسط (X)</string>
+    <string name="fs_column_moments">عزوم الأعمدة</string>
+    <string name="fs_col_moment_interior">العمود الداخلي</string>
+    <string name="fs_col_moment_exterior">العمود الخارجي</string>
     <string name="fs_pos_m">عزم موجب</string>
     <string name="fs_neg_m">عزم سالب</string>
     <string name="fs_top_rebar">تسليح علوي</string>
@@ -841,6 +844,9 @@
     <string name="wo_stress_tension">شد</string>
     <string name="wo_stress_compression">ضغط</string>
     <string name="wo_stress_bending">انحناء</string>
+    <string name="wo_cover_ecp_title">الغطاء حسب الكود المصري: قسم تعرض سطح الشد وصف البيئة</string>
+    <string name="wo_cover_ecp_class">قسم تعرض سطح الشد (جدول ‎4-11‎)</string>
+    <string name="wo_cover_ecp_environment">صف البيئة من الجداول ‎2-21‎ إلى ‎2-23‎</string>
     <string name="wo_exposure_not_entered">التعرض: غير محدد</string>
     <string name="wo_exposure_interior">داخلي</string>
     <string name="wo_exposure_weather">معرض للجو</string>
@@ -913,6 +919,8 @@
     <string name="sw_h_t_ratio">نسبة H/t</string>
     <string name="sw_limit">الحد</string>
     <string name="sw_quantities_story">كميات الدور الواحد</string>
+    <string name="sw_calc_steps_title">خطوات حساب حوائط القص</string>
+    <string name="sw_calc_steps_not_built">خطوات الحساب غير مبنية لكود التصميم هذا بعد. اختر ‎ECP‎ لعرض الخطوات.</string>
     <string name="sw_wall_drawing">رسم الحائط</string>
     <string name="sw_export_pdf">تصدير تقرير PDF</string>
 
@@ -1462,6 +1470,8 @@
     <string name="footing_strength_basis_ecp">الأساس: fcu مقاومة مكعبات، تُستخدم كما هي. التبديل إلى SBC أو ACI يقرأ نفس الرقم كـ f\'c مقاومة أسطوانية.</string>
     <string name="footing_strength_basis_fc">الأساس: f\'c مقاومة أسطوانية، تُستخدم كما هي. التبديل إلى ECP يقرأ نفس الرقم كـ fcu مقاومة مكعبات.</string>
     <string name="footing_cover_table_hint">جدول ‎4-13‎ مع حد أكبر سيخ: %1$s مم</string>
+    <string name="footing_cover_row_label">بيئة القاعدة (الجداول ‎2-21‎ إلى ‎2-23‎)</string>
+    <string name="footing_cover_answer">الغطاء من</string>
     <string name="footing_ps_label">حمل الخدمة Ps (kN، غير مضروب)</string>
     <string name="footing_pu1_label">حمل محوري Pu1 (kN)</string>
     <string name="footing_soil_label">قدرة التربة (kN/m²)</string>
@@ -2181,6 +2191,7 @@
     <string name="frame_max_forces">أقصى M=%1$.1f kN.m | أقصى V=%2$.1f kN | N=%3$.1f kN</string>
     <string name="frame_reinforcement_required">حديد التسليح المطلوب As: %.0f مم²</string>
     <string name="frame_reinforcement_bottom">سفلي: %1$dØ%2$d (As=%3$.0f مم²)</string>
+    <string name="frame_reinforcement_cage">الأسياخ الرئيسية: %1$dØ%2$d (As=%3$.0f مم²)</string>
     <string name="frame_reinforcement_top">علوي: %1$dØ%2$d (As=%3$.0f مم²)</string>
     <string name="frame_stirrups">الكانات: Ø%1$d @ %2$d مم</string>
     <string name="frame_bending">الانحناء:</string>
@@ -2742,6 +2753,16 @@
     <string name="column_end_fixed_fixed">مثبت - مثبت</string>
     <string name="column_end_fixed_pinned">مثبت - مفصلي</string>
     <string name="column_end_pinned_pinned">مفصلي - مفصلي</string>
+    <string name="column_he_out_of_plane_label">الطول الفعّال خارج المستوى (مم) - محسوب وقابل للتعديل</string>
+    <string name="column_he_out_of_plane_hint">فراغ: طول العنصر الكامل</string>
+    <string name="column_slenderness_axes_row">النحافة بالمحور</string>
+    <string name="column_slenderness_axes_fmt">حول X (داخل المستوى) %1$s، وحول Y (خارج المستوى) %2$s. المحور الحاكم: %3$s.</string>
+    <string name="column_slenderness_axis_x">المحور داخل المستوى</string>
+    <string name="column_slenderness_axis_y">المحور خارج المستوى</string>
+    <string name="column_slenderness_axis_both">لا محور، القيمتان متساويتان</string>
+    <string name="column_he_out_of_plane_row">الطول الفعّال خارج المستوى</string>
+    <string name="column_he_out_of_plane_entered_fmt">%1$s مم، كما أُدخل</string>
+    <string name="column_he_out_of_plane_default_fmt">%1$s مم: لا يوجد تدعيم للعنصر في ذلك الاتجاه، فطوله الفعّال هناك هو طوله الكامل</string>
     <string name="column_slenderness_alpha_note">α من معادلة ‎6-35‎: 1 للطرف المثبت، 10 للمفصلي. والطول الفعال من معادلة ‎6-33‎ للعمود الممنوع جانبيًا، ومن معادلة ‎6-34‎ للعمود غير الممنوع.</string>
     <string name="column_cover_title">الغطاء الخرساني</string>
     <string name="column_cover_sub">الغطاء هو الأكبر من جدول ‎4-13‎ مقروءاً بقسم تعرض سطح الشد وfcu، وقطر أكبر سيخ، والحد الأدنى للديمومة من الجداول ‎2-21‎ إلى ‎2-23‎ طبقاً للبند ‎2-4-3-2-7‎. اختر قسم تعرض سطح الشد وبيئة العنصر، وتطبع النتيجة الجدول والصف المقروء.</string>
@@ -2914,6 +2935,7 @@
     <string name="rw_steel_basis_estimate" formatted="false">أسياخ الحائط الرئيسية لكل متر طول × طول الحائط، وليست إجمالي جدول التسليح (تعذر إنشاء جدول لهذا الحائط)</string>
     <string name="tank_steel_basis" formatted="false">نسبة تقريبية 120 كجم/م3 من حجم الخرسانة، وليست أسياخًا مصممة وليست حصرًا من جدول تسليح</string>
     <string name="hordi_steel_partial_panel" formatted="false">أسياخ سفلية مستقيمة للوح جزئي واحد بأطوال تطويرها، من جدول ذلك اللوح الجزئي؛ ولا يُدرج أي حديد آخر، وسطر الخرسانة شريط دوري بعرض 1 م على أساس مختلف</string>
+    <string name="hordi_steel_total" formatted="false">أجسام الأسياخ المستقيمة لضلع واحد × عدد الأضلاع المُدخل في الصفحة؛ ولا يُدرج التوزيع أو التغطية أو أي حديد آخر، وسطر الخرسانة شريط دوري بعرض 1 م على أساس مختلف</string>
     <string name="hordi_steel_one_rib" formatted="false">أجسام الأسياخ المستقيمة لضلع واحد فقط (بدون توزيع أو تغطية أو حديد آخر): حصر حديد غير مكتمل، وليس كمية لوح أو عنصر، وسطر الخرسانة شريط دوري بعرض 1 م على أساس مختلف</string>
     <string name="hordi_steel_none" formatted="false">لا تُصدر كمية حديد (لا يوجد جدول تسليح لهذا التصميم)؛ وسطر الخرسانة شريط دوري بعرض 1 م على أساس مختلف</string>
     <string name="hordi_steel_strip" formatted="false">حديد لكل 1 م عرض من الشريط، وليس إجمالي لوح أو عنصر (وسطر الخرسانة هو نفس الشريط)</string>
@@ -2988,6 +3010,7 @@
     <string name="st_bbs_title" formatted="false">جدول قص وثني حديد السلم</string>
     <string name="st_boq_title" formatted="false">حصر كميات السلم</string>
     <string name="bx_total" formatted="false">الإجمالي</string>
+    <string name="bx_total_partial" formatted="false">الإجمالي (جزئي)</string>
     <string name="chk_st_waist" formatted="false">سمك البلاطة المائلة</string>
     <string name="chk_st_case_support" formatted="false">دعم نموذج الحالة</string>
     <string name="chk_st_flexure" formatted="false">الانحناء (K ≤ Rmax/γc، جدول ‎4-1‎)</string>
@@ -3042,6 +3065,7 @@
     <string name="stp_safe" formatted="false">آمن</string>
     <string name="stp_mm2_at" formatted="false">مم²/م عند </string>
     <string name="stp_stem_moment" formatted="false">عزم الجذع</string>
+    <string name="steps_basis_notice" formatted="false">أساس خطوات الحساب: مراجع البنود أدناه منقولة عن الكود التصميمي الذي استخدمه هذا الحساب. الإصدار الذي يطبّقه المحرك لم يُتحقَّق منه بعد مقابل نسخة الكود المطبوعة، ولذلك يشير المرجع إلى الكود والبند، لا إلى إصدار متحقَّق منه.</string>
     <string name="stp_stem_steel" formatted="false">حديد الجذع</string>
     <string name="stp_overturning" formatted="false">الثبات ضد الانقلاب</string>
     <string name="stp_sliding" formatted="false">الثبات ضد الانزلاق</string>
@@ -3673,6 +3697,7 @@
     <string name="fs_shear_studs">مسامير القص</string>
     <string name="fs_studs_count">%1$d مسمار</string>
     <string name="fs_calc_steps_title">خطوات حساب البلاطة المسطحة</string>
+    <string name="fs_bbs_enter_panel">لم يُصدر جدول التسليح: أدخل بحر البلاطة وطولها ومقاس العمود</string>
     <string name="fs_bbs_title">جدول حصر حديد البلاطة المسطحة</string>
     <string name="fs_boq_title">حصر كميات البلاطة المسطحة</string>
     <string name="fs_design_calcs_title">حسابات التصميم</string>
@@ -3987,8 +4012,16 @@
     <string name="frame_joint_transverse_one">واحدة</string>
     <string name="frame_joint_transverse_both">اثنتان</string>
     <string name="frame_joint_transverse_width">عرض الكمرة العرضية (مم)</string>
-    <string name="frame_joint_face_note">في الإطار المستوي، وجه العمود الذي تلاقيه الكمرة هو بُعد العمود خارج المستوى b.</string>
+    <string name="frame_joint_face_note">في الإطار المستوي تلاقي الكمرة وجه العمود ذا البُعد خارج المستوى b، ويقارن شرط الحصر مساحة مقطع الكمرة بمساحة مقطع العمود b × h.</string>
     <string name="frame_joint_kj_fmt">kj = %1$.2f</string>
+    <string name="frame_joint_conf_sides_fmt">%1$d جانباً بالمساحة، %2$d بالعرض</string>
+    <string name="frame_joint_conf_basis_title">كيف يُقرأ الحصر</string>
+    <string name="frame_joint_transverse_depth">عمق الكمرة المستعرضة (مم)</string>
+    <string name="frame_joint_conf_basis_head_fmt">الحصر محسوب بمساحة المقطع: الكمرة تحصر وجه العمود الذي تقابله إذا لم تقل مساحة مقطعها عن 0.75 من مساحة مقطع العمود (هنا 0.75 × %1$s = %2$s مم²).</string>
+    <string name="frame_joint_conf_basis_gained_fmt">عدد %1$d من الجوانب المحصورة يقبلها شرط المساحة ويرفضها شرط العرض، فلو حُسب الحصر بالعرض وحده لقلّ عدد الجوانب المحصورة ولقلّ معامل kj.</string>
+    <string name="frame_joint_conf_basis_lost_fmt">عدد %1$d من الجوانب كان شرط العرض سيعدّها محصورة وهي غير محصورة بمساحة المقطع، فلا تُعدّ محصورة هنا ويكون معامل kj أقل.</string>
+    <string name="frame_joint_conf_basis_agree">وشرط العرض يعطي نفس عدد الجوانب المحصورة هنا، فلا يغيّر هذا الاختيار معامل kj.</string>
+    <string name="frame_joint_conf_basis_transverse_width">الكمرات المستعرضة حُكم عليها بالعرض لأن عمقها لم يُدخل؛ أدخل عمقها ليُحكم عليها بمساحة المقطع.</string>
     <string name="frame_joint_demand_fmt">القوة المؤثرة Qujh (معادلة ‎6-57‎a: %1$.1f، ‎6-57‎b: %2$.1f) = %3$.1f ك.ن</string>
     <string name="frame_joint_capacity_fmt">المقاومة Qujmax (معادلة ‎6-58‎) = %1$.1f ك.ن، bj = %2$.0f مم، Aj = %3$.0f مم²</string>
     <string name="frame_joint_util_fmt">نسبة الاستخدام %1$.2f</string>
@@ -4219,4 +4252,9 @@
     <string name="waffle_drawing_subtitle" formatted="false">توزيع الأعصاب، وقطاع في الأعصاب مع طبقة الخرسانة العليا، وتفصيلة الرأس.</string>
     <string name="waffle_drawing_no_top_mesh" formatted="false">المحرك يصمم حديد أسفل الأعصاب فقط، ولا يصمم شبكة علوية، لذلك لا تُرسم.</string>
     <string name="beam_link_steel_type">نوع حديد الكانات (ECP ‎4-2-2-1-6‎ بند أ: ٠٫١٥٪ عادي أملس، ٠٫١٠٪ عالي المقاومة مششر)</string>
+    <string name="pt_label_span">البحر (m)</string>
+    <string name="pt_label_width">العرض (mm)</string>
+    <string name="pt_label_depth">العمق (mm)</string>
+    <string name="pt_label_cover">الغطاء (mm)</string>
+    <string name="frame_design_on_envelope">التصميم على المغلف: %1$s</string>
 </resources>

@@ -34,9 +34,10 @@ T1 acceptance is **≥ 70% instructions on `domain/calculations`**: the current
 the larger gap. `domain/repository` has no counters (interface-only package);
 `domain/calculations/slab` has no branch counter.
 
-**Update 2026-11-19 (Phase 1.3, batch 1):** after golden vectors for
-`ModelCheckEngine`, that class is 685/702 instructions (97.6%); `domain/**` is
-63.6% instructions / 46.7% branches; the app suite is 143 XML / 1,935 tests.
+**Update 2026-11-19 (Phase 1.3, batch 1):** `domain/**` is 63.6% instructions /
+46.7% branches; the app suite is 143 XML / 1,935 tests. (`ModelCheckEngine`, the
+class that batch measured, was deleted on 2026-12-18 as a third copy of a fixed
+ratio with no caller.)
 **Update 2026-11-19 (Phase 1.3, batch 2):** after golden vectors for
 `SBCJoistSlab`, that class is 909/979 instructions (92.8%, 40/46 branches);
 `domain/**` is 64.0% instructions / 47.1% branches; the app suite is 144 XML /
@@ -95,9 +96,10 @@ the larger gap. `domain/repository` has no counters (interface-only package);
 
 ## Priority for Phase 1.3 (golden vectors)
 
-Pick **one engine per batch** (§9.1). **Done:** `ModelCheckEngine` (10 tests,
-`ModelCheckEngineTest.kt`) and `SBCJoistSlab` (8 tests, golden vector + geometry
-boundaries + guards + cross-code divergence, `SBCJoistSlabTest.kt`). The only
+Pick **one engine per batch** (§9.1). **Done:** `SBCJoistSlab` (8 tests, golden
+vector + geometry boundaries + guards + cross-code divergence,
+`SBCJoistSlabTest.kt`); `ModelCheckEngine` was measured the same way and then
+deleted on 2026-12-18 as a duplicate with no caller. The only
 remaining confirmed zero-coverage candidate from that list is
 `SlabDrawingPackageBuilder` (0/222, belongs to Phase 4 drawing work, not 1.3).
 The name-based audit in

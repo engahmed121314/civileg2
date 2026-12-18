@@ -820,6 +820,9 @@
     <string name="fs_moy">Moment MoY</string>
     <string name="fs_col_strip">Column Strip</string>
     <string name="fs_mid_strip">Middle Strip</string>
+    <string name="fs_column_moments">Column Moments</string>
+    <string name="fs_col_moment_interior">Interior column</string>
+    <string name="fs_col_moment_exterior">Exterior column</string>
     <string name="fs_pos_m">Positive M</string>
     <string name="fs_neg_m">Negative M</string>
     <string name="fs_top_rebar">Top Rebar</string>
@@ -844,6 +847,9 @@
     <string name="wo_stress_tension">Tension</string>
     <string name="wo_stress_compression">Compression</string>
     <string name="wo_stress_bending">Bending</string>
+    <string name="wo_cover_ecp_title">Cover under ECP: exposure class and environment row</string>
+    <string name="wo_cover_ecp_class">Exposure class of the tension surface (Table 4-11)</string>
+    <string name="wo_cover_ecp_environment">Environment row of Tables 2-21 to 2-23</string>
     <string name="wo_exposure_not_entered">Exposure: not entered</string>
     <string name="wo_exposure_interior">Interior</string>
     <string name="wo_exposure_weather">Exposed to weather</string>
@@ -916,6 +922,8 @@
     <string name="sw_h_t_ratio">H/t Ratio</string>
     <string name="sw_limit">Limit</string>
     <string name="sw_quantities_story">Quantities (Per Story)</string>
+    <string name="sw_calc_steps_title">Shear Wall Calculation Steps</string>
+    <string name="sw_calc_steps_not_built">Calculation steps are not built for this design code yet. Switch to ECP to see the trace.</string>
     <string name="sw_wall_drawing">Wall Drawing</string>
     <string name="sw_export_pdf">Export PDF</string>
 
@@ -1468,6 +1476,8 @@
     <string name="footing_strength_basis_ecp">Basis: fcu, cube strength, used as entered. Switching to SBC or ACI reads the same number as f\'c, a cylinder strength.</string>
     <string name="footing_strength_basis_fc">Basis: f\'c, cylinder strength, used as entered. Switching to ECP reads the same number as fcu, a cube strength.</string>
     <string name="footing_cover_table_hint">Table 4-13 with the largest bar floor: %1$s mm</string>
+    <string name="footing_cover_row_label">Environment of the footing (Tables 2-21 to 2-23)</string>
+    <string name="footing_cover_answer">Cover from</string>
     <string name="footing_ps_label">Service Load Ps (kN, unfactored)</string>
     <string name="footing_pu1_label">Axial Load Pu1 (kN)</string>
     <string name="footing_soil_label">Soil Capacity (kN/m²)</string>
@@ -1930,6 +1940,8 @@
     <string name="frame_max_forces">Max M=%1$.1f kN.m | Max V=%2$.1f kN | N=%3$.1f kN</string>
     <string name="frame_reinforcement_required">As required: %.0f mm²</string>
     <string name="frame_reinforcement_bottom">Bottom: %1$dØ%2$d (As=%3$.0f mm²)</string>
+    <!-- A column's bars are a perimeter cage, not a bottom row: the same number under the wrong word reads as a beam. -->
+    <string name="frame_reinforcement_cage">Main bars: %1$dØ%2$d (As=%3$.0f mm²)</string>
     <string name="frame_reinforcement_top">Top: %1$dØ%2$d (As=%3$.0f mm²)</string>
     <string name="frame_stirrups">Stirrups: Ø%1$d @ %2$d mm</string>
     <string name="frame_bending">Bending: </string>
@@ -2740,6 +2752,16 @@
     <string name="column_end_fixed_fixed">Fixed - Fixed</string>
     <string name="column_end_fixed_pinned">Fixed - Pinned</string>
     <string name="column_end_pinned_pinned">Pinned - Pinned</string>
+    <string name="column_he_out_of_plane_label">Out-of-plane effective length (mm) - computed, editable</string>
+    <string name="column_he_out_of_plane_hint">Blank: the full member length</string>
+    <string name="column_slenderness_axes_row">Slenderness by axis</string>
+    <string name="column_slenderness_axes_fmt">about X (in plane) %1$s, about Y (out of plane) %2$s. %3$s governs.</string>
+    <string name="column_slenderness_axis_x">The in-plane axis</string>
+    <string name="column_slenderness_axis_y">The out-of-plane axis</string>
+    <string name="column_slenderness_axis_both">Neither, the two are equal</string>
+    <string name="column_he_out_of_plane_row">Out-of-plane effective length</string>
+    <string name="column_he_out_of_plane_entered_fmt">%1$s mm, as entered</string>
+    <string name="column_he_out_of_plane_default_fmt">%1$s mm: nothing braces the member in that direction, so its effective length there is the full member length</string>
     <string name="column_slenderness_alpha_note">alpha from Eq 6-35: 1 at a fixed end, 10 at a pinned end. The effective length comes from Eq 6-33 for a braced column and Eq 6-34 for an unbraced one.</string>
     <string name="column_cover_title">Concrete cover</string>
     <string name="column_cover_sub">The cover is the largest of Table 4-13 read by exposure class and fcu, the largest bar diameter, and the durability floor of Tables 2-21 to 2-23 under clause 2-4-3-2-7. Choose the class of the tension surface and the environment of the element; the answer prints the table and the row it read.</string>
@@ -2914,6 +2936,7 @@
     <string name="rw_steel_basis_estimate" formatted="false">stem main bars per metre run x wall length, not the bar schedule total (no schedule could be built for this wall)</string>
     <string name="tank_steel_basis" formatted="false">indicative ratio of 120 kg/m3 of concrete volume, not designed bars and not a take-off from a bar schedule</string>
     <string name="hordi_steel_partial_panel" formatted="false">bottom straight bars of ONE PARTIAL PANEL at their developed lengths, from that partial panel schedule; no other steel is included, and the concrete row is a 1 m periodic strip on a different basis</string>
+    <string name="hordi_steel_total" formatted="false">one rib\'s main straight bar bodies x the rib count entered on the page; distribution, topping and all other steel are not included, and the concrete row is a 1 m periodic strip on a different basis</string>
     <string name="hordi_steel_one_rib" formatted="false">main straight bar bodies of ONE RIB ONLY (no distribution, topping or other steel): an incomplete steel take-off, not a panel or member quantity, and the concrete row is a 1 m periodic strip on a different basis</string>
     <string name="hordi_steel_none" formatted="false">no steel quantity is issued (no bar schedule for this design); the concrete row is a 1 m periodic strip on a different basis</string>
     <string name="hordi_steel_strip" formatted="false">steel per 1 m width of the strip, not a panel or member total (the concrete row is the same strip)</string>
@@ -2988,6 +3011,7 @@
     <string name="st_bbs_title" formatted="false">Stair bar bending schedule</string>
     <string name="st_boq_title" formatted="false">Stair bill of quantities</string>
     <string name="bx_total" formatted="false">Total</string>
+    <string name="bx_total_partial" formatted="false">Total (partial)</string>
     <string name="chk_st_waist" formatted="false">Waist Thickness</string>
     <string name="chk_st_case_support" formatted="false">Case model support</string>
     <string name="chk_st_flexure" formatted="false">Flexure (K ≤ Rmax/γc, Table 4-1)</string>
@@ -3043,6 +3067,7 @@
     <string name="stp_safe" formatted="false">SAFE</string>
     <string name="stp_mm2_at" formatted="false">mm²/m at </string>
     <string name="stp_stem_moment" formatted="false">Stem Moment</string>
+    <string name="steps_basis_notice" formatted="false">Basis of the calculation steps: the clause references below are quoted from the design code this calculation used. The edition the engine implements has not yet been verified against the printed code, so a reference names the code and the clause, not a verified edition.</string>
     <string name="stp_stem_steel" formatted="false">Stem Steel</string>
     <string name="stp_overturning" formatted="false">Overturning Stability</string>
     <string name="stp_sliding" formatted="false">Sliding Stability</string>
@@ -3674,6 +3699,7 @@
     <string name="fs_shear_studs">Shear Studs</string>
     <string name="fs_studs_count">%1$d studs</string>
     <string name="fs_calc_steps_title">Flat Slab Calculation Steps</string>
+    <string name="fs_bbs_enter_panel">Bar schedule not issued: enter the panel span, the panel length and the column size</string>
     <string name="fs_bbs_title">Flat Slab Bar Bending Schedule</string>
     <string name="fs_boq_title">Flat Slab Bill of Quantities</string>
     <string name="fs_design_calcs_title">Design Calculations</string>
@@ -3984,8 +4010,16 @@
     <string name="frame_joint_transverse_one">One</string>
     <string name="frame_joint_transverse_both">Both</string>
     <string name="frame_joint_transverse_width">Transverse beam width (mm)</string>
-    <string name="frame_joint_face_note">In a plane frame, the column face a beam meets is the column out-of-plane dimension b.</string>
+    <string name="frame_joint_face_note">In a plane frame a beam meets the face of the column out-of-plane dimension b; the confinement rule compares the beam\'s section area with the column\'s section area b x h.</string>
     <string name="frame_joint_kj_fmt">kj = %1$.2f</string>
+    <string name="frame_joint_conf_sides_fmt">%1$d sides by area, %2$d on width</string>
+    <string name="frame_joint_conf_basis_title">How confinement is read</string>
+    <string name="frame_joint_transverse_depth">Transverse beam depth (mm)</string>
+    <string name="frame_joint_conf_basis_head_fmt">Confinement is read by section area: a beam confines the column face it meets when the beam\'s section area is at least 0.75 of the column\'s section area (here 0.75 x %1$s = %2$s mm²).</string>
+    <string name="frame_joint_conf_basis_gained_fmt">%1$d confined side(s) pass on area and fail on width, so the width rule alone would have reported fewer confined sides and a lower kj.</string>
+    <string name="frame_joint_conf_basis_lost_fmt">%1$d side(s) that the width rule would count are not confined on area, so they are not counted here and kj is the lower value.</string>
+    <string name="frame_joint_conf_basis_agree">The width rule gives the same number of confined sides here, so the reading does not change kj.</string>
+    <string name="frame_joint_conf_basis_transverse_width">Transverse beams were judged on width because their depth was not supplied; enter their depth to have them judged on area.</string>
     <string name="frame_joint_demand_fmt">Demand Qujh (Eq. 6-57a: %1$.1f, 6-57b: %2$.1f) = %3$.1f kN</string>
     <string name="frame_joint_capacity_fmt">Capacity Qujmax (Eq. 6-58) = %1$.1f kN, bj = %2$.0f mm, Aj = %3$.0f mm2</string>
     <string name="frame_joint_util_fmt">Utilization %1$.2f</string>
@@ -4218,4 +4252,9 @@
     <string name="waffle_drawing_subtitle" formatted="false">Rib layout, a section through the ribs and the topping, and the head detail.</string>
     <string name="waffle_drawing_no_top_mesh" formatted="false">The engine designs the rib bottom steel; no top mesh is designed, so none is drawn.</string>
     <string name="beam_link_steel_type">Link steel type (ECP 4-2-2-1-6 item a: 0.15% plain, 0.10% high-strength deformed)</string>
+    <string name="pt_label_span">Span (m)</string>
+    <string name="pt_label_width">Width (mm)</string>
+    <string name="pt_label_depth">Depth (mm)</string>
+    <string name="pt_label_cover">Cover (mm)</string>
+    <string name="frame_design_on_envelope">Design on envelope: %1$s</string>
 </resources>
