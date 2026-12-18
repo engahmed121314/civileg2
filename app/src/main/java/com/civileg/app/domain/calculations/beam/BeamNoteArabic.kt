@@ -364,9 +364,9 @@ object BeamNoteArabic {
 
     /** The review's basis line, which names the edition the checks were run against. */
     fun basis(english: String): String = when (english.trim()) {
-        "ECP203-2020" -> "ECP 203 (جدول \u200e4-1\u200e ومعادلات القص \u200e4-27\u200e إلى \u200e4-40\u200e)"
-        "ACI318M-14" -> "ACI 318M (الفصل 22)"
-        "SBC304-CR-2018" -> "SBC 304-CR (الفصل 22)"
+        "ECP 203" -> "ECP 203 (جدول \u200e4-1\u200e ومعادلات القص \u200e4-27\u200e إلى \u200e4-40\u200e)"
+        "ACI 318M" -> "ACI 318M (الفصل 22)"
+        "SBC 304-CR" -> "SBC 304-CR (الفصل 22)"
         else -> english
     }
 

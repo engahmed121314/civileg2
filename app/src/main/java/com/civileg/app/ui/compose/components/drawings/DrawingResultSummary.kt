@@ -37,7 +37,7 @@ data class DrawingResultSummary(
     val steelIsQuantity: Boolean = false,
     val safetyChecks: List<GenericSafetyCheck> = emptyList(),
     val codeNotes: List<String> = emptyList(),
-    val designCodeLabel: String = "",        // e.g. "ECP 203", "ACI 318", "SBC 304"
+    val designCodeLabel: String = "",        // e.g. "ECP 203", "ACI 318M", "SBC 304-CR" - the M is the metric variant, not a year
     // ── Round 4 additions ──
     val punchingShearRatio: Double = 0.0,   // V_ed / V_rd (should be ≤ 1.0)
     val deflectionRatio: Double = 0.0,      // actual / allowable (should be ≤ 1.0)
