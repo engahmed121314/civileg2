@@ -39,15 +39,21 @@
 # gain it when their sheet lands.
 #
 # Where the pages stand today, against this contract:
-#   stairs, footing   write every file below (cases exist)
-#   seismic           writes all but 03-drawing.dxf: SeismicViewModel.buildDxfDrawing() returns null
+#   every page the matrix runs
+#                     has a case: seventeen from a PageSpec line and five written out in the test (stairs,
+#                     footing, seismic, frame, plan2d). A page that owes files and a page that is compared are
+#                     the same list, so no page that runs is unchecked for output
+#   seismic           writes its drawing: buildDxfDrawing() draws SeismicDxfSheet over the result on screen and
+#                     returns null only when there is no result, which is when the page offers no export
 #   wall_opening, quality_engineer
 #                     draw on screen and export a PDF, and export no DXF
 #   frame             draws on screen and exports a PDF and a DXF
 #   advanced_design   computes eight result modules on screen, has no view model and no export at all, so no
 #                     run reaches it: its line carries the marker
-#   the other fourteen
-#                     have a DXF path and no case yet
+#   the pages no run reaches
+#                     are wall_opening, quality_engineer, advanced_design and plan2d_section, and they are the
+#                     coverage hole. advanced_design is unfinished rather than untested: no case can exist for
+#                     it until the eight modules come behind one result and one export
 
 beam             01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 column           01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
