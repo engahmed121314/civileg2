@@ -33,7 +33,14 @@ enum class AppTextRole {
     Caption,
 
     /** Numbers, units and utilization ratios: never truncated (R14). */
-    Result
+    Result,
+
+    /**
+     * A qualifier printed under a heading, about the block below it rather than about one row in it: smaller and
+     * muted, and it wraps. Distinct from [Body], which is the reading size of a description and carries full-strength
+     * colour; a note that competes with the numbers it qualifies is a note a reader skips.
+     */
+    Note
 }
 
 /**
@@ -80,10 +87,11 @@ fun AppText(
             AppTextRole.Body -> MaterialTheme.typography.bodyMedium
             AppTextRole.Caption -> MaterialTheme.typography.bodySmall
             AppTextRole.Result -> MaterialTheme.typography.titleMedium
+            AppTextRole.Note -> MaterialTheme.typography.bodySmall
         }
         if (color == Color.Unspecified) {
             effectiveColor = when (role) {
-                AppTextRole.Caption -> scheme.onSurfaceVariant
+                AppTextRole.Caption, AppTextRole.Note -> scheme.onSurfaceVariant
                 else -> scheme.onSurface
             }
         }
@@ -102,7 +110,7 @@ fun AppText(
                 effectiveOverflow = TextOverflow.Clip
                 effectiveSoftWrap = true
             }
-            AppTextRole.Body -> Unit
+            AppTextRole.Body, AppTextRole.Note -> Unit
         }
     }
 
@@ -166,12 +174,13 @@ fun AppTextBlock(
     fontFamily: FontFamily? = null,
     lineHeight: TextUnit = TextUnit.Unspecified,
     maxLines: Int = Int.MAX_VALUE,
-    style: TextStyle = LocalTextStyle.current
+    style: TextStyle = LocalTextStyle.current,
+    role: AppTextRole? = null
 ) = AppText(
     text = text,
     modifier = androidx.compose.ui.Modifier.fillMaxWidth().then(modifier),
     color = color, fontSize = fontSize, fontStyle = fontStyle, fontWeight = fontWeight, fontFamily = fontFamily,
-    lineHeight = lineHeight, maxLines = maxLines, style = style
+    lineHeight = lineHeight, maxLines = maxLines, style = style, role = role
 )
 
 /**

@@ -326,7 +326,24 @@ object ProfessionalEnglishPdfReporter {
         if (steps.isEmpty() && notes.isEmpty() && defaults.isEmpty()) return
         document.add(sectionTitle(sections.label("Calculation Methodology & Verification")))
         document.add(separator())
-        document.add(Paragraph().add(text("Applicable design basis: $designCode", createPdfFont(), 10f, SECONDARY)))
+        // The basis names the code family. The edition qualifier is stated once, in the notice below it, so the
+        // section does not say the same thing twice in two different voices.
+        document.add(
+            Paragraph().add(
+                text(
+                    "Applicable design basis: " + com.civileg.app.domain.entities.StepsBasisNotice.familyOf(designCode),
+                    createPdfFont(), 10f, SECONDARY
+                )
+            )
+        )
+        // One statement of the edition, above the step table, instead of the same suffix on every row. What is
+        // unverified is the edition behind the whole sheet, not forty independent facts, and a qualifier repeated on
+        // every row is one a reader stops reading - which hides the row that genuinely has no basis.
+        document.add(
+            Paragraph().add(
+                text(com.civileg.app.domain.entities.StepsBasisNotice.english(designCode), createPdfFont(), 9f, SECONDARY)
+            )
+        )
         document.add(emptyLine())
 
         // One reference for the whole section prints once. Repeating it under every step is noise a reader skips,
