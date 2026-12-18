@@ -55,7 +55,7 @@ object QualityControlEngine {
     private fun steelCodeBasis(code: DesignCode): String = when (code) {
         DesignCode.ECP -> "ECP 205 (steel)"
         DesignCode.ACI -> "AISC 360 (US steel; ACI 318 is concrete)"
-        DesignCode.SBC -> "SBC 306-2018 (steel)"
+        DesignCode.SBC -> "SBC 306 (steel)"
     }
 
     // ==================================================================

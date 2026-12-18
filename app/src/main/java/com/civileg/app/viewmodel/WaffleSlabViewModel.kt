@@ -173,7 +173,7 @@ class WaffleSlabViewModel @Inject constructor(
                     "Clear Cover" to "${input.clearCover} mm",
                     "Design Code" to if (input.designCode == DesignCode.ACI) com.civileg.app.domain.calculations.base.SBCWaffleReview.ACI_LABEL else input.designCode.displayName,
                     // The rib span drives every moment and shear on the page, so the basis is printed with the inputs.
-                    "Span basis" to if (input.spanBasis == WaffleSlabDesign.SpanBasis.CENTRE_TO_CENTRE) "centre-to-centre, as entered" else "clear, effective span per ECP 203-2025 6-2-1-1-1(a)",
+                    "Span basis" to if (input.spanBasis == WaffleSlabDesign.SpanBasis.CENTRE_TO_CENTRE) "centre-to-centre, as entered" else "clear, effective span per ECP 203 6-2-1-1-1(a)",
                     "Support width each side" to "${input.supportWidthMm} mm"
                 )
 
