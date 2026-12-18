@@ -1,4 +1,6 @@
 {
   "note_col_use_emin:values": "the engine prints the edition year (ECP 203-2025) and the resource prints the code without it, which is the no-year rule of 7 December 2026, not a lost value.",
-  "note_col_use_emin:values-ar": "same as note_col_use_emin:values - the year is left out on purpose."
+  "note_col_use_emin:values-ar": "same as note_col_use_emin:values - the year is left out on purpose.",
+  "note_col_slender:values": "the engine's tail after the prefix - the additional-moment sentence with its clause and He basis, or the magnifier - is carried through %3$s rather than repeated in the resource, so its numbers are in the engine sentence and not in this body.",
+  "note_col_slender:values-ar": "same as note_col_slender:values: the tail rides through %3$s."
 }

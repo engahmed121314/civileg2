@@ -16,6 +16,12 @@ internal val noteRules: List<NoteRule> = listOf(
     // "Section capacity exceeds demand" line is not printed anywhere. Same subject, new words.
     NoteRule(Regex("""^Minimum reinforcement governs$"""), R.string.note_col_section_exceeds),
     NoteRule(Regex("""^Cover: ([\d.]+)mm minimum$"""), R.string.note_cover_min),
+    // The live column engine writes "Slender column (lambda = a > b)" followed by a code-dependent tail: the ECP
+    // additional-moment sentence with its clause and He basis, the ACI and SBC magnifier, or nothing at all when Pu
+    // reaches Pcr. The prefix is what this rule localizes; the tail rides through %3$s unchanged, because it is the
+    // engine's own sentence and its numbers belong to the emitter rather than to a resource that would then have to be
+    // kept in step with every clause correction.
+    NoteRule(Regex("""^Slender column \(λ=([\d.]+) > ([\d.]+)\)(.*)$"""), R.string.note_col_slender),
     NoteRule(Regex("""^Strain-compatibility P-M check at e=([\d.]+)mm: within the diagram$"""), R.string.note_col_pm_within),
     NoteRule(Regex("""^Strain-compatibility P-M check at e=([\d.]+)mm: outside the diagram$"""), R.string.note_col_pm_outside),
     NoteRule(Regex("""^Limitation: the moment capacity is a strain-compatibility screening check.*$""", RegexOption.DOT_MATCHES_ALL), R.string.note_col_pm_limitation_placed),
