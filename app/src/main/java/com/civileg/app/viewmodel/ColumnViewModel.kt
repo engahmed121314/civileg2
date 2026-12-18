@@ -399,6 +399,7 @@ class ColumnViewModel @Inject constructor(
         // Android raised "isn't responding" on a code switch. State is written through _uiState, which is safe from any
         // thread; the UI collects it on the main one.
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.Default) {
+            _uiState.update { it.copy(isLoading = true) }
             try {
                 val engineCode = mapDesignCode(state.designCode)
                 // The engine's own automatic design gives As required for the applied loads; the bar fit is checked against it.
@@ -521,6 +522,10 @@ class ColumnViewModel @Inject constructor(
                 _boqRows.value = emptyList()  // a failed solve must not leave the last design's rows standing
                 _uiState.update { it.copy(result = null, snapshot = null, validationReport = null, errors = listOf(e.message ?: "Error")) }
                 _errorMessage.value = LocaleHelper.errorText("خطأ في حساب العمود: ", "Column calculation error: ", e.message)
+            }
+            finally {
+                // Cleared on every exit path: both return@launch paths and the catch above.
+                _uiState.update { it.copy(isLoading = false) }
             }
         }
     }
