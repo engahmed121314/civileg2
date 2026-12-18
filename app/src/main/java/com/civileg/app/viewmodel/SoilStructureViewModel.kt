@@ -102,8 +102,6 @@ class SoilStructureViewModel @Inject constructor() : ViewModel() {
         /** The column the section draws. The page has the field; the sheet uses it rather than a default of its own. */
         columnWidthMm: Double = 500.0,
         columnDepthMm: Double = 500.0,
-        /** The cover the page draws. This page has no cover input: the 75 mm is the number its drawing uses. */
-        coverMm: Double = 75.0,
         onComplete: (java.io.File?) -> Unit = {}
     ) {
         val res = _result.value ?: return
@@ -133,7 +131,6 @@ class SoilStructureViewModel @Inject constructor() : ViewModel() {
                     foundationLengthMm = foundationLengthMm,
                     foundationWidthMm = foundationWidthMm,
                     foundationThicknessMm = foundationThicknessMm,
-                    coverMm = coverMm,
                     embedmentDepthMm = embedmentDepthMm,
                     waterTableDepthM = gwtDepthM,
                     result = res,
@@ -200,7 +197,6 @@ class SoilStructureViewModel @Inject constructor() : ViewModel() {
         foundationLengthMm: Double,
         foundationWidthMm: Double,
         foundationThicknessMm: Double,
-        coverMm: Double,
         embedmentDepthMm: Double,
         waterTableDepthM: Double?,
         columnWidthMm: Double = 500.0,
@@ -212,7 +208,6 @@ class SoilStructureViewModel @Inject constructor() : ViewModel() {
             foundationLengthMm = foundationLengthMm,
             foundationWidthMm = foundationWidthMm,
             foundationThicknessMm = foundationThicknessMm,
-            coverMm = coverMm,
             embedmentDepthMm = embedmentDepthMm,
             waterTableDepthM = waterTableDepthM,
             result = res,

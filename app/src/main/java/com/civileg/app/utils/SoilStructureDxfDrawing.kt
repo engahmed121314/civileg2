@@ -3,9 +3,8 @@ package com.civileg.app.utils
 import com.civileg.app.domain.calculations.base.SoilStructureInteraction
 
 /**
- * Review sheet for the soil-structure page: the footing in plan and in section, the cover inside the section, the
- * groundwater line when a level was entered, and the contact pressure diagram under the base drawn from the two
- * pressures the statics returned.
+ * Review sheet for the soil-structure page: the footing in plan and in section, the groundwater line when a level was
+ * entered, and the contact pressure diagram under the base drawn from the two pressures the statics returned.
  *
  * Everything drawn is a number the user entered or the engine returned. This page designs no reinforcement, so no bar
  * is drawn and the sheet says so; the column above the footing is drawn as a stub, because its height is not an input
@@ -29,7 +28,6 @@ object SoilStructureDxfDrawing {
         foundationLengthMm: Double,
         foundationWidthMm: Double,
         foundationThicknessMm: Double,
-        coverMm: Double,
         embedmentDepthMm: Double,
         waterTableDepthM: Double?,
         result: SoilStructureInteraction.Result,
@@ -41,7 +39,6 @@ object SoilStructureDxfDrawing {
             lengthMm = foundationLengthMm,
             widthMm = foundationWidthMm,
             thicknessMm = foundationThicknessMm,
-            coverMm = coverMm,
             embedmentDepthMm = embedmentDepthMm,
             waterTableDepthM = waterTableDepthM,
             result = result,
@@ -58,7 +55,6 @@ object SoilStructureDxfDrawing {
         lengthMm: Double,
         widthMm: Double,
         thicknessMm: Double,
-        coverMm: Double,
         embedmentDepthMm: Double,
         waterTableDepthM: Double?,
         result: SoilStructureInteraction.Result,
@@ -68,7 +64,6 @@ object SoilStructureDxfDrawing {
         val l = lengthMm.coerceAtLeast(1.0)
         val w = widthMm.coerceAtLeast(1.0)
         val t = thicknessMm.coerceAtLeast(1.0)
-        val cover = coverMm.coerceIn(0.0, minOf(l, w) / 2.0)
 
         // ── Elevation, drawn first at the foot of the sheet, ground line at yGround ──
         val ySoffit = PRESSURE_HEIGHT_MM + 600.0
@@ -80,22 +75,6 @@ object SoilStructureDxfDrawing {
         ex.addLine2D(l, yGround, l, ySoffit, "STRUCTURE")
         ex.addLine2D(l, ySoffit, 0.0, ySoffit, "STRUCTURE")
         ex.addLine2D(0.0, ySoffit, 0.0, yGround, "STRUCTURE")
-
-        // The cover, drawn as the line the steel would sit behind: this page designs no bars, so the line is the only
-        // thing the cover can be read from.
-        if (cover > 0.0) {
-            val cx1 = cover
-            val cx2 = l - cover
-            val cy1 = ySoffit + cover
-            val cy2 = yGround - cover
-            if (cx2 > cx1 && cy2 > cy1) {
-                ex.addLine2D(cx1, cy1, cx2, cy1, "COVER")
-                ex.addLine2D(cx2, cy1, cx2, cy2, "COVER")
-                ex.addLine2D(cx2, cy2, cx1, cy2, "COVER")
-                ex.addLine2D(cx1, cy2, cx1, cy1, "COVER")
-            }
-            ex.addDimensionV(ySoffit, ySoffit + cover, l, "c=${f0(cover)}", offset = 120.0)
-        }
 
         // The column above the footing, as the stub it is.
         val cw = columnWidthMm.coerceAtLeast(1.0)
@@ -163,12 +142,6 @@ object SoilStructureDxfDrawing {
         ex.addLine2D(l, yPlan0, l, yPlan1, "STRUCTURE")
         ex.addLine2D(l, yPlan1, 0.0, yPlan1, "STRUCTURE")
         ex.addLine2D(0.0, yPlan1, 0.0, yPlan0, "STRUCTURE")
-        if (cover > 0.0) {
-            ex.addLine2D(cover, yPlan0 + cover, l - cover, yPlan0 + cover, "COVER")
-            ex.addLine2D(l - cover, yPlan0 + cover, l - cover, yPlan1 - cover, "COVER")
-            ex.addLine2D(l - cover, yPlan1 - cover, cover, yPlan1 - cover, "COVER")
-            ex.addLine2D(cover, yPlan1 - cover, cover, yPlan0 + cover, "COVER")
-        }
         val cd = columnDepthMm.coerceAtLeast(1.0)
         val cx1 = l / 2.0 - cw / 2.0
         val cx2 = l / 2.0 + cw / 2.0
@@ -209,6 +182,7 @@ object SoilStructureDxfDrawing {
         val notes = mutableListOf(
             "STATUS: $verdict",
             "REVIEW SHEET, NOT FOR CONSTRUCTION. This page designs no reinforcement: no bar is drawn, scheduled or priced on this sheet.",
+            "No cover is drawn: this page has no cover input, and a cover line would be a number nobody entered.",
             "The column above the footing is drawn as a ${f0(COLUMN_STUB_MM)} mm stub at the page's ${f0(cw)} x ${f0(cd)} mm default; this page has no column size input, so its real size is not claimed here.",
             "The pressure diagram is drawn with q_max at the left edge and q_min at the right. The statics return the two values, not which edge each belongs to, so the sheet does not state the side.",
             if (waterTableDepthM == null || waterTableDepthM <= 0.0)

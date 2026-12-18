@@ -30,7 +30,7 @@ class SoilStructureDxfDrawingTest {
         DxfExporter().renderToString(
             SoilStructureDxfDrawing.build(
                 foundationLengthMm = 3000.0, foundationWidthMm = 2000.0, foundationThicknessMm = 500.0,
-                coverMm = 75.0, embedmentDepthMm = 1500.0, waterTableDepthM = waterTableM,
+                embedmentDepthMm = 1500.0, waterTableDepthM = waterTableM,
                 result = result(verdict), columnWidthMm = 400.0, columnDepthMm = 600.0
             )
         )
@@ -38,12 +38,11 @@ class SoilStructureDxfDrawingTest {
     @Test
     fun `the sheet draws the section, the plan and the pressure diagram`() {
         val dxf = render()
-        listOf("SECTION", "PLAN", "RESULTS", "STRUCTURE", "COVER", "PRESSURE").forEach {
+        listOf("SECTION", "PLAN", "RESULTS", "STRUCTURE", "PRESSURE").forEach {
             assertTrue("missing $it", dxf.contains(it))
         }
         assertTrue("the length is dimensioned: L = 3000", dxf.contains("L = 3000"))
         assertTrue("the thickness is dimensioned: t = 500", dxf.contains("t = 500"))
-        assertTrue("the cover is dimensioned: c=75", dxf.contains("c=75"))
         assertTrue("q_max is labelled", dxf.contains("q_max 180.0 kPa"))
         assertTrue("q_min is labelled", dxf.contains("q_min 120.0 kPa"))
         assertTrue("the settlement is printed", dxf.contains("12.5 mm"))
@@ -65,6 +64,8 @@ class SoilStructureDxfDrawingTest {
     fun `the sheet says no reinforcement is designed and the column is a stub`() {
         val dxf = render()
         assertTrue("the reinforcement row is stated, not left blank", dxf.contains("designs no reinforcement"))
+        assertTrue("the absent cover is stated too", dxf.contains("No cover is drawn"))
+        assertFalse("and no cover line is drawn at all", dxf.contains("COVER"))
         assertTrue("the column is a stub and says so", dxf.contains("COLUMN (stub"))
     }
 

@@ -220,8 +220,7 @@ fun SoilStructureScreen(
                                     cohesionKpa = cohesionKpa.toDoubleOrNull(),
                                     gwtDepthM = gwtDepthM.toDoubleOrNull(),
                                     columnWidthMm = columnWidthMm.toDoubleOrNull() ?: 500.0,
-                                    columnDepthMm = columnDepthMm.toDoubleOrNull() ?: 500.0,
-                                    coverMm = 75.0
+                                    columnDepthMm = columnDepthMm.toDoubleOrNull() ?: 500.0
                                 )
                             },
                             modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
@@ -242,7 +241,6 @@ fun SoilStructureScreen(
                                     foundationLengthMm = foundationLengthMm.toDoubleOrNull()!!,
                                     foundationWidthMm = foundationWidthMm.toDoubleOrNull()!!,
                                     foundationThicknessMm = foundationThicknessMm.toDoubleOrNull()!!,
-                                    coverMm = 75.0,
                                     embedmentDepthMm = embedmentDepthMm.toDoubleOrNull()!!,
                                     waterTableDepthM = gwtDepthM.toDoubleOrNull(),
                                     columnWidthMm = columnWidthMm.toDoubleOrNull() ?: 500.0,
@@ -268,11 +266,10 @@ fun SoilStructureScreen(
                                 maxPressureKpa = res.bearing.maxPressureKpa,
                                 minPressureKpa = res.bearing.minPressureKpa,
                                 averagePressureKpa = res.bearing.averagePressureKpa,
-                                settlementMm = 0.0,
+                                settlementMm = res.settlement.totalSettlementMm,
                                 overturningFS = res.stability.factorOfSafetyOverturning,
                                 slidingFS = res.stability.factorOfSafetySliding,
                                 bearingFS = res.stability.factorOfSafetyBearing,
-                                cover = 75.0,
                                 columnWidthMm = columnWidthMm.toDoubleOrNull()!!,
                                 columnDepthMm = columnDepthMm.toDoubleOrNull()!!,
                                 waterTableDepthM = gwtDepthM.toDoubleOrNull(),

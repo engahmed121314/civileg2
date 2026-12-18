@@ -57,7 +57,6 @@ fun ProfessionalSoilStructureDrawing(
     overturningFS: Double,
     slidingFS: Double,
     bearingFS: Double,
-    cover: Double,
     columnWidthMm: Double = 500.0,
     columnDepthMm: Double = 500.0,
     // No default depth: null means the user did not enter a groundwater level.
@@ -73,7 +72,6 @@ fun ProfessionalSoilStructureDrawing(
     InputGuard.positive("foundationThicknessMm", foundationThicknessMm)
     InputGuard.positive("columnLoadKN", columnLoadKN)
     InputGuard.positive("soilBearingCapacityKpa", soilBearingCapacityKpa)
-    InputGuard.positive("cover", cover)
 
     val cfg = drawingDimensionsConfig()
 
