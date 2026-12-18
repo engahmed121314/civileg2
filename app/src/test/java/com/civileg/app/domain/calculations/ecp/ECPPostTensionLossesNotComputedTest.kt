@@ -1,8 +1,10 @@
 package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.entities.*
+import com.civileg.app.ui.compose.screens.PostTensionCardContent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -75,13 +77,45 @@ class ECPPostTensionLossesNotComputedTest {
     }
 
     @Test
-    fun thePeDependentResultsAreMarkedNotComputed() {
+    fun thePeDependentResultsCarryNoNumberAndEachOneIsNamed() {
         val calc = designPostTensioned(200.0, 7.5, 5.0, 1000.0, 75.0).postTensionCalculations!!
         assertNotNull(calc.notComputedReason)
-        assertEquals(0.0, calc.prestressForce, 0.0)
-        assertEquals(0.0, calc.equivalentLoad, 0.0)
-        assertEquals(0.0, calc.camber, 0.0)
-        assertEquals(0.0, calc.stressAtService, 0.0)
+        // A number that was never computed is absent, not zero: a zero on the page reads as a result. These four used
+        // to be 0.0 here and the card printed them as results.
+        assertNull(calc.prestressForce)
+        assertNull(calc.equivalentLoad)
+        assertNull(calc.camber)
+        assertNull(calc.stressAtService)
+        // And every absent number is named with the input it waits for, so the page can say why instead of printing
+        // nothing at all.
+        assertEquals(
+            setOf(PTField.PRESTRESS_FORCE, PTField.BALANCED_LOAD, PTField.CAMBER, PTField.STRESS_AT_SERVICE),
+            calc.notComputed.map { it.field }.toSet()
+        )
+        calc.notComputed.forEach { entry ->
+            assertTrue("${entry.field} must name what it waits for", entry.reason.contains("losses"))
+        }
+    }
+
+    @Test
+    fun theCardPrintsTheTransferStressAndNamesTheFourItCannotPrint() {
+        val calc = designPostTensioned(200.0, 7.5, 5.0, 1000.0, 75.0).postTensionCalculations!!
+        val card = PostTensionCardContent.of(calc)
+        // The one number this member has, printed with the value the engine computed.
+        assertEquals(listOf("Concrete stress at transfer"), card.rows.map { it.label })
+        assertEquals("16.25 MPa", card.rows.single().value)
+        // The four it does not have, each named, and no zero standing in for any of them.
+        assertEquals(
+            listOf(
+                "Effective prestress Pe",
+                "Balanced load 8 Pe e / l²",
+                "Elastic camber, uncracked section",
+                "Concrete stress at midspan"
+            ),
+            card.missing.map { it.label }
+        )
+        assertTrue(card.missing.all { it.reason.isNotBlank() })
+        assertTrue(card.rows.none { it.value.startsWith("0") })
     }
 
     @Test
@@ -89,6 +123,6 @@ class ECPPostTensionLossesNotComputedTest {
         // 1000 kN over 1000 x 200 mm is 5.0 MPa of axial stress, plus the eccentricity term
         // 1000e3 x 75 / (1000 x 200^2 / 6) = 11.25 MPa, so 16.25 MPa at transfer.
         val calc = designPostTensioned(200.0, 7.5, 5.0, 1000.0, 75.0).postTensionCalculations!!
-        assertEquals(16.25, calc.stressAtTransfer, 1e-6)
+        assertEquals(16.25, calc.stressAtTransfer!!, 1e-6)
     }
 }
