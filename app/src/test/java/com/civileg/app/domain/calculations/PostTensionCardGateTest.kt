@@ -35,7 +35,10 @@ class PostTensionCardGateTest {
             "the card must print the numbers the member has and name the ones it does not",
             screen.contains("PostTensionCardContent.of(pt)")
         )
-        assertTrue(screen.contains("card.missing.forEach"))
+        assertTrue(
+            "the card must name what it did not compute in one line",
+            screen.contains("card.missing.isNotEmpty()")
+        )
     }
 
     @Test

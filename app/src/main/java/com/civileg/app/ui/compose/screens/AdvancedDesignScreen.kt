@@ -2019,14 +2019,19 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
         r.postTensionCalculations?.let { pt ->
             val card = PostTensionCardContent.of(pt)
             // The card used to be hidden whenever the effective force was zero, which on a post-tensioned ECP slab
-            // meant no card and no word about why. It now prints the numbers the member has and names each one it
-            // does not have, with the input that one waits for; a number that was never computed is never a zero.
+            // meant no card and no word about why. It prints the numbers the member has and names the ones it does
+            // not have in one line; the reasons stay on the result for the note control and the report. A number
+            // that was never computed is never printed as a zero.
             if (!card.isEmpty) {
                 item {
                     ResultCard("\u2066Post-tensioning, information only / \u2067الشد المسبق، معلومات فقط\u2069\u2069") {
                         card.rows.forEach { row -> ResultRow(row.label, row.value) }
-                        card.missing.forEach { miss -> AppTextBlock("${miss.label}: ${miss.reason}") }
-                        card.summary?.let { summary -> AppTextBlock(summary) }
+                        // One line, not a paragraph per number: the page names what it did not compute and stops.
+                        // Each reason is kept on the result (PostTensionCalculations.notComputed) for the note
+                        // control, which is where an explanation belongs, and for the report.
+                        if (card.missing.isNotEmpty()) {
+                            AppTextBlock("Not computed: " + card.missing.joinToString(", ") { it.label })
+                        }
                         AppTextBlock("Information only: the balanced load and the camber are not code checks, and the deflection check stays NOT ASSESSED until 24.2 is implemented.")
                     }
                 }
