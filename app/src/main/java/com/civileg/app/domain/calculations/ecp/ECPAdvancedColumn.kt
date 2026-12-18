@@ -200,12 +200,14 @@ class ECPAdvancedColumn : ColumnDesign {
                 // تقريب دائري لمربع مكافئ
                 val side = sqrt(Ag)
                 baseDesign.calculateReinforcement(fcu, fy, side, side, axialLoad, designMomentX, designMomentY, loadCombination,
-                    circular = false, position = steelPosition)
+                    circular = false, position = steelPosition,
+                    slenderLambdaB = if (isSlender) slendernessRatio else null)
             }
             else -> {
                 val side = sqrt(Ag)
                 baseDesign.calculateReinforcement(fcu, fy, side, side, axialLoad, designMomentX, designMomentY, loadCombination,
-                    circular = false, position = steelPosition)
+                    circular = false, position = steelPosition,
+                    slenderLambdaB = if (isSlender) slendernessRatio else null)
             }
         }
         

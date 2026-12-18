@@ -1767,7 +1767,12 @@ class CalculatorEngine @Inject constructor(
                     fcu = fcu, fy = fy, width = width, depth = depth,
                     axialLoad = puDesign, momentX = mxKnM, momentY = myKnM,
                     loadCombination = LoadCombination.DEAD_LIVE, circular = isCircular,
-                    position = ecpSteelPosition
+                    position = ecpSteelPosition,
+                    // The minimum steel is the code's own: 0.80 per cent within Table 6-7, and (0.25 + 0.052 lambda_b)
+                    // per cent above it (Eq 6-49). The governing ratio goes in only when the slenderness was formed AND
+                    // the column is above the short limit, so a short column keeps 0.80 per cent and an unformed
+                    // slenderness does not invent a lambda.
+                    slenderLambdaB = if (isSlender && slendernessFormed) slenderness else null
                 )
             else engine.calculateReinforcement(
                 fcu = fcu, fy = fy, width = width, depth = depth,
