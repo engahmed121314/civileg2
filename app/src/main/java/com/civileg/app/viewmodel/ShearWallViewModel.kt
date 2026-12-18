@@ -537,8 +537,9 @@ class ShearWallViewModel @Inject constructor(
                     // The sheet's drawing comes from the page's own drawing data, not from a screenshot of the phone.
                     // The capture is only what is left if the renderer cannot draw it, and that is a gap the sheet
                     // should report rather than a picture it should ship.
-                    drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing())
-                        ?: pendingDrawingBitmap,
+                    drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.renderOrRefusal(
+                        page = "Shear Wall", drawing = buildDxfDrawing()
+                    ),
                     calculationSteps = res.calculationSteps,
                     outputPath = file.absolutePath
                 ).pdfFile

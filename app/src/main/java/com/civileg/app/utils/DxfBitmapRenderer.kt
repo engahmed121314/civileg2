@@ -229,6 +229,56 @@ object DxfBitmapRenderer {
     fun render(drawing: DxfDrawable?, widthPx: Int = 2000): Bitmap? =
         (renderOrReason(drawing, widthPx) as? RenderResult.Ok)?.bitmap
 
+    /**
+     * The line a sheet prints where its drawing should have been, naming the page and saying in one sentence why there
+     * is no drawing.
+     *
+     * A page that cannot produce a drawing used to fall back to a screenshot of the phone, which is a picture of the
+     * app where the drawing should be: it looks like a drawing, it prints, and nothing about it says the page failed.
+     * The refusal is the opposite - visible, specific, and listable, because ten pages that refuse print ten names.
+     */
+    fun refusalLine(page: String, reason: String): String = DrawingRefusal.line(page, reason)
+
+    /**
+     * The drawing, or a sheet line that says why there is none.
+     *
+     * Callers pass the page's own name so the refusal names the page rather than a generic failure: a sheet that says
+     * which page could not draw is a work item, and a sheet that says "no drawing" is a mystery.
+     */
+    fun renderOrRefusal(page: String, drawing: DxfDrawable?, widthPx: Int = 2000): Bitmap {
+        return when (val result = renderOrReason(drawing, widthPx)) {
+            is RenderResult.Ok -> result.bitmap
+            is RenderResult.Failed -> refusalBitmap(refusalLine(page, result.reason), widthPx)
+        }
+    }
+
+    /** The refusal line as a bitmap, so it lands where the drawing would have been rather than nowhere. */
+    fun refusalBitmap(line: String, widthPx: Int = 2000): Bitmap {
+        val heightPx = (widthPx / 6).coerceAtLeast(220)
+        val bmp = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
+        val cv = Canvas(bmp)
+        cv.drawColor(android.graphics.Color.WHITE)
+        val paint = Paint().apply {
+            color = android.graphics.Color.rgb(180, 30, 30)
+            textSize = heightPx / 9f
+            isAntiAlias = true
+        }
+        // Wrapped by hand: the line is one sentence and the bitmap has a fixed width, and a refusal that runs off the
+        // sheet is the same defect as a drawing that does.
+        val usable = widthPx - 80f
+        val words = line.split(' ')
+        val rows = ArrayList<String>()
+        var current = StringBuilder()
+        for (word in words) {
+            val candidate = if (current.isEmpty()) word else "$current $word"
+            if (paint.measureText(candidate) <= usable) current = StringBuilder(candidate)
+            else { rows.add(current.toString()); current = StringBuilder(word) }
+        }
+        if (current.isNotEmpty()) rows.add(current.toString())
+        rows.forEachIndexed { i, row -> cv.drawText(row, 40f, heightPx / 4f + i * paint.textSize * 1.35f, paint) }
+        return bmp
+    }
+
     fun renderPrims(prims: List<Prim>, widthPx: Int): Bitmap? {
         val b = bounds(prims) ?: return null
         val margin = 40.0
