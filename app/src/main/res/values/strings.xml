@@ -3006,6 +3006,7 @@
     <string name="st_bbs_title" formatted="false">Stair bar bending schedule</string>
     <string name="st_boq_title" formatted="false">Stair bill of quantities</string>
     <string name="bx_total" formatted="false">Total</string>
+    <string name="bx_total_partial" formatted="false">Total (partial)</string>
     <string name="chk_st_waist" formatted="false">Waist Thickness</string>
     <string name="chk_st_case_support" formatted="false">Case model support</string>
     <string name="chk_st_flexure" formatted="false">Flexure (K ≤ Rmax/γc, Table 4-1)</string>

@@ -4704,7 +4704,11 @@ class CalculatorEngine @Inject constructor(
             mu = if (tankEngine is com.civileg.app.domain.calculations.ecp.ECPTank) res.maxMomentWall * 1.4 else res.maxMomentWall,
             calculationSteps = steps,
             utilizationRatio = tankUtilization,
-            coverMm = res.coverMm.takeIf { it > 0.0 } ?: 50.0,  // ECP: the one tank cover (Table 2-21 over Table 4-13); otherwise MIN_COVER of ACITank/SBCTank
+            // No cover substitution here: a tank engine that records no cover leaves 0 and the consumers refuse it - the
+            // sheet (TankViewModel.buildDxfDrawing) and the bar schedule (TankBarSchedule) - rather than printing a cover
+            // no clause and no computation produced. ECP records max(Table 4-13, Table 2-21 water contact); ACI and SBC
+            // record the 50 mm app constant that their own sheet lines already declare as an app constant.
+            coverMm = res.coverMm,
             waterDepthMm = res.waterDepthMm,
             wallVerticalBar = if (isCircularWall) tiesBar else wallBar,
             wallHorizontalBar = if (isCircularWall) wallBar else tiesBar,

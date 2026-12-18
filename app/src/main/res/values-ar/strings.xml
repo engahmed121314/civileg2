@@ -3006,6 +3006,7 @@
     <string name="st_bbs_title" formatted="false">جدول قص وثني حديد السلم</string>
     <string name="st_boq_title" formatted="false">حصر كميات السلم</string>
     <string name="bx_total" formatted="false">الإجمالي</string>
+    <string name="bx_total_partial" formatted="false">الإجمالي (جزئي)</string>
     <string name="chk_st_waist" formatted="false">سمك البلاطة المائلة</string>
     <string name="chk_st_case_support" formatted="false">دعم نموذج الحالة</string>
     <string name="chk_st_flexure" formatted="false">الانحناء (K ≤ Rmax/γc، جدول ‎4-1‎)</string>
