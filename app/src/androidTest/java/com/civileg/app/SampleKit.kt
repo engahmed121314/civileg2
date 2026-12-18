@@ -40,6 +40,16 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
     ).distinct()
     val failures = ArrayList<String>()
     var lastDump: String = ""
+    /**
+     * Which artifact [lastDump] came from, by the name it was written under.
+     *
+     * A declaration is asserted against the last dump, and one case can take several: the page, then a panel the
+     * page opened, then a state it refuses. A declaration that says nothing about its artifact is therefore only
+     * correct while the page dump happens to be the last thing taken, and run 50347115312 is what that costs -
+     * "text not found: other clauses not compared" on a card that prints the sentence, because the panel's dump had
+     * replaced the page's. Recording the source lets the assertion refuse to compare a page sentence with a panel.
+     */
+    var lastDumpSource: String? = null
 
     /**
      * The build every artifact came from, read once from the instrumentation argument CI passes.
@@ -715,6 +725,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         // The returned text stays one line per distinct string in page order: the input-change pair compares
         // these, and a page that only moved its layout must not read as a page that responded.
         lastDump = ordered.map { it.first }.distinct().joinToString("\n")
+        lastDumpSource = name
         write(
             "$name.txt",
             "# one line per sighting, in page order. top and left are the node's own coordinates in the page,\n" +
@@ -924,6 +935,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
             for (t in texts) if (t.isNotBlank() && t !in before) added.add(t)
         }
         lastDump = added.joinToString("\n")
+        lastDumpSource = name
         write(
             "$name.txt",
             "# the text the opened panel added, in tree order: every composed text minus the " + before.size +

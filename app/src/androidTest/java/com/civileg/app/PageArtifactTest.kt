@@ -2161,6 +2161,16 @@ class PageArtifactTest {
         // call adds its strings instead of replacing the first call's, which would leave the workflow checking only
         // whichever state was declared last and silent about the other.
         if (onPage.isNotEmpty()) {
+            // A page-side declaration that names no artifact is a statement about the page, so it is compared with
+            // the page dump or not at all. The last dump is not always the page's: a panel the case opened replaces
+            // it, and a sentence the card still prints then reads as missing. Run 50347115312 lost a page to this,
+            // and the fix there was the order of the steps; this refuses the shape instead of trusting the order.
+            val read = k.lastDumpSource
+            if (onPageArtifact == null && read != null && read + ".txt" != PAGE_ARTIFACT) {
+                k.failures += "EXPECT " + page + " required strings: this page-side declaration was compared with '" +
+                    read + ".txt' and not with the page. A sentence the page must print is asserted against the " +
+                    "page dump; a sentence a panel or a refused state must print names that artifact."
+            }
             k.expect(page + " required strings", *onPage.toTypedArray())
             for (sentence in onPage) owedStrings += Triple(onPageArtifact ?: PAGE_ARTIFACT, sentence, false)
         }
@@ -2670,7 +2680,13 @@ class PageArtifactTest {
         }
         k.dump("01-page")
         k.shot("01-page")
-        if (s.sourceButtonTag != null) sourcePanel(k, id, s)
+        // The page-side declarations are asserted here, against the dump just taken, and the source panel runs
+        // after them. It used to run before, and panelDump leaves the panel's text as the last dump - so every
+        // page-side sentence was compared with the text the button ADDED rather than with the page, and a card
+        // that still prints its caveat could not satisfy its own declaration. Run 50347115312 is the failure:
+        // "EXPECT strap_footing required strings: text not found: other clauses not compared" on a card that
+        // prints it at CalculationStepsCard.kt:118-130. The panel is read where it belongs, in its own step and
+        // against its own artifact, not by borrowing the page's assertion.
         requireStrings(k, id, s.requiredStrings, s.requiredReportStrings)
         if (s.requiredPageRes.isNotEmpty()) {
             requireStrings(
@@ -2698,6 +2714,9 @@ class PageArtifactTest {
                 "# " + id + " declares that its sheet prints no count-diameter callout, and why.\n" + it + "\n"
             )
         }
+
+        // After every page-side assertion above, because this step replaces the last dump with the panel's text.
+        if (s.sourceButtonTag != null) sourcePanel(k, id, s)
 
         // Where this page puts its export controls, named by the page rather than assumed from the drawing pages:
         // the interactive ones carry drawing_export_dxf_desc on a toolbar icon, the label-driven ones export from
