@@ -39,28 +39,30 @@ failures = []
 
 def run(texts, dxf=False):
     patterns = DXF if dxf else PDF
-    problems, callouts = glyphs.check("dxf" if dxf else "pdf", texts, patterns["callout"],
+    problems, callouts, notes, signs = glyphs.check("dxf" if dxf else "pdf", texts, patterns["callout"],
                                       forbid_escapes=not dxf, bar_mark=patterns["bar_mark"],
                                       diameter_only=patterns["diameter_only"], stud=patterns["stud"],
                                       ties=patterns["ties"], section=patterns["section"],
                                       spacing_form=patterns["spacing_form"])
-    return problems, callouts
+    return problems, callouts, notes, signs
 
 
-def accept(label, texts, want_callouts=None, dxf=False):
+def accept(label, texts, want_callouts=None, want_notes=None, dxf=False):
     global accepted
     accepted += 1
-    problems, callouts = run(texts, dxf)
+    problems, callouts, notes, _ = run(texts, dxf)
     if problems:
         failures.append("%s: expected no problems, got %r" % (label, problems))
     elif want_callouts is not None and callouts != want_callouts:
         failures.append("%s: %d callout(s), wanted %d" % (label, callouts, want_callouts))
+    elif want_notes is not None and notes != want_notes:
+        failures.append("%s: %d note(s), wanted %d" % (label, notes, want_notes))
 
 
 def refuse(label, texts, want, dxf=False):
     global refused
     refused += 1
-    problems, _ = run(texts, dxf)
+    problems, _, _, _ = run(texts, dxf)
     if not problems:
         failures.append("%s: expected a problem, got none" % label)
     elif not any(want in p for p in problems):
@@ -115,6 +117,16 @@ def main():
     accept("a schedule sheet whose steel is only cells, with the table's own headers",
            ["MARK", "DIA", "CUT LEN", "SPACING", "COUNT", "KG", "1", "%%c16", "5900", "100", "10", "2", "%%c20"],
            want_callouts=0, dxf=True)
+    # A note: prose about a rule cites the rule, and its diameters are not judged - but it is counted, so the count
+    # cannot rise without the page failing.
+    accept("a note that cites its clause",
+           ["Tie dia φ10: SBC 25.7.2.2(a) min φ10 up to φ32 bars OK; min 8 mm (the design)",
+            "17φ10 @ 180"], want_callouts=1, want_notes=1)
+    accept("a note that cites a clause on the DXF side",
+           ["mm usable width, against the 30.0 mm minimum clear spacing (ECP 203-2025 7-3-3-1, 20 mm nominal "
+            "maximum aggregate assumed); %%c32 would", "16%%c16 @ 150"], want_callouts=1, want_notes=1, dxf=True)
+    accept("a callout that cites a clause is a callout, not a note",
+           ["8 Ø12 @ 125 mm (ECP 6-2-5-5)"], want_callouts=1, want_notes=0)
     accept("the DXF spelling of a stud ring",
            ["PUNCHING STUDS: 240 studs %%c8 @ 105 mm (SCHEMATIC)", "8 %%c12 @ 125 mm"],
            want_callouts=1, dxf=True)
@@ -147,6 +159,8 @@ def main():
            ["31%%c12, SPACING 5000 mm", "8 %%c12 @ 125 mm"], "spaced callout spacing 5000 is outside", dxf=True)
     refuse("a named-spacing diameter the app does not offer",
            ["TIES %%c13, SPACING 288 mm", "8 %%c12 @ 125 mm"], "spaced callout diameter 13 is not a bar", dxf=True)
+    refuse("a diameter sign with no shape and no citation",
+           ["Tie dia φ13: the design says so", "8Ø12 @ 200 mm"], "cites no clause")
     refuse("an empty pair of parentheses", ["6-5-3-6 ()"], "empty parentheses")
     refuse("a raw DXF escape in the PDF text", ["8 %%c12 @ 200 mm"], "raw DXF escape")
 

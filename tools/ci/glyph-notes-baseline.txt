@@ -1,0 +1,7 @@
+# Notes each page is allowed: a text that carries a diameter sign, parses as no shape, and cites a clause.
+# The count is printed by check-sheet-glyphs.py and a page that goes over its line fails the gate.
+# A rise is the sheet being right only when a commit says so, and that commit raises the number here.
+#
+# page  notes
+column 1
+strap_footing 1

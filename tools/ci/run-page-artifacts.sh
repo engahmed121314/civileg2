@@ -186,7 +186,10 @@ fi
 # it claims to be. Its own artifact, so a reader can see what the sheet said.
 GLYPH_EXIT="not-run"
 if [ -s "$OUT/02-report.pdf" ] && [ -s "$OUT/03-drawing.dxf" ] && [ -f tools/ci/check-sheet-glyphs.py ]; then
-  python3 tools/ci/check-sheet-glyphs.py "$OUT/02-report.pdf" "$OUT/03-drawing.dxf" > "$OUT/06-glyphs.txt" 2>&1
+  # --page lets the checker compare this page's note count with tools/ci/glyph-notes-baseline.txt: a note is a text
+  # that carries a diameter sign, parses as no shape and cites a clause, and a page whose notes rise has had real
+  # callouts turn into prose. The count is in 06-glyphs.txt either way.
+  python3 tools/ci/check-sheet-glyphs.py --page "$PAGE" "$OUT/02-report.pdf" "$OUT/03-drawing.dxf" > "$OUT/06-glyphs.txt" 2>&1
   GLYPH_EXIT=$?
   cat "$OUT/06-glyphs.txt"
 fi
