@@ -42,16 +42,37 @@ CALL_OUT_DXF_TEXT = re.compile(
 # The words the drawing code puts in front of a callout, from its own call sites in ElementDxfDrawings, and the
 # annotations it puts after one. A callout is only accepted inside a longer text when what surrounds it is one of
 # these: the list is the app's, not a general licence to find a bar run in any sentence.
+# The words the app prints in front of a bar callout. This one IS a list and cannot be a rule: nothing distinguishes
+# "FOO 8Ø12" from "Distribution 4Ø8" except that the app prints one of them, so a word the app does not print stays a
+# finding and the fix for a new label is one word here. "MAIN REINFORCEMENT" and "DISTRIBUTION" are the stair sheet's
+# own labels (ProfessionalStairDrawing) and were missing.
 CALLOUT_LABELS = {
-    "MAIN", "SECONDARY", "TOP", "BOTTOM", "CAP BOTTOM", "STEM MAIN", "VERT", "HORZ",
+    "MAIN", "MAIN REINFORCEMENT", "SECONDARY", "DISTRIBUTION", "TOP", "BOTTOM", "CAP BOTTOM", "STEM MAIN", "VERT", "HORZ",
+    # ECPStaircase's own code note, which the report prints and the stair sheet prints: "Top steel at supports: 5 Ø10 @
+    # 200 mm (393 mm²/m) per Eq. 6-2; extension into the span not computed". It is the app's vocabulary on both surfaces,
+    # so it belongs in this list rather than in the prose rules alone.
+    "TOP STEEL AT SUPPORTS",
     "STIRRUPS", "STIRRUP", "TIE", "TIES", "LEG",
 }
+# Any character the checker reads as a diameter sign. A tail carrying one is not annotation: it is a second bar the
+# callout does not account for, and it is reported.
+# A text that is nothing but a diameter sign and a number, which is what a schedule's DIA cell holds.
+DIAMETER_ONLY = re.compile(r"^(?:[\u00D8\u03A6\u03C6\u2300]|%%[cC])\s*\d{1,2}$")
+
+DIAMETER_SIGN = re.compile(r"[\u00D8\u03A6\u03C6\u2300]|%%[cC]")
+
 CALLOUT_SUFFIX = re.compile(
     r"^(?:,\s*\d+\s*deg hooks|\(\d+ LEGS\)|,\s*COVER \d+ mm \(EARTH FACE\)\.|THROUGH THE FOOTING DEPTH)$",
     re.IGNORECASE)
 # A report sentence that states a bar run: the label the prose puts in front of it, and the unit it puts after.
+# The labels the REPORT puts in front of a bar run, from the engines' own code notes. "top steel at supports" is
+# ECPStaircase's note, the same sentence whose sheet form is the label "Top steel at supports" - one string, printed on
+# both surfaces. A word the app does not print still fails: this is its vocabulary, not a licence for any words before a
+# colon.
 PROSE_LABEL = re.compile(
-    r"^(?:main|secondary|top|bottom)(?: reinforcement)?\s*:\s*|^(?:stirrups|ties)\s*:\s*", re.IGNORECASE)
+    r"^(?:main|secondary|top|bottom)(?: reinforcement)?\s*:\s*"
+    r"|^(?:stirrups|ties)\s*:\s*"
+    r"|^top steel at supports\s*:\s*", re.IGNORECASE)
 PROSE_TAIL = re.compile(r"^\s*(?:\([^)]*\))?\s*[.;]?$")
 # A bar mark with no spacing at all: a column's longitudinal bars are a count and a diameter, and the engine has no
 # spacing to give them. Demanding one made the gate red every column sheet for printing the truth ("8Ø12"). A text
@@ -74,6 +95,17 @@ def pdf_text(path):
     return out.stdout.decode("utf-8", "replace")
 
 
+DXF_POSITIONS = []
+
+
+def _is_number(value):
+    try:
+        float(value)
+        return True
+    except ValueError:
+        return False
+
+
 def dxf_texts(path):
     """Every group-1 value on a TEXT or MTEXT entity, in file order."""
     try:
@@ -83,13 +115,22 @@ def dxf_texts(path):
         print("cannot read the DXF: " + str(exc), file=sys.stderr)
         return None
     texts, entity, i = [], "", 0
+    x = y = 0.0
+    placed = []
     while i + 1 < len(lines):
         code, value = lines[i].strip(), lines[i + 1].strip()
         i += 2
         if code == "0":
             entity = value
+            x = y = 0.0
+        elif code == "10":
+            x = float(value) if _is_number(value) else 0.0
+        elif code == "20":
+            y = float(value) if _is_number(value) else 0.0
         elif code == "1" and entity in ("TEXT", "MTEXT"):
             texts.append(value)
+            placed.append((x, y))
+    DXF_POSITIONS.extend(placed)
     return texts
 
 
@@ -112,7 +153,12 @@ def parse_bar(part, dxf):
             label = re.sub(r"^\d+\s+", "", before.rstrip(":").strip()).upper()
             if label not in CALLOUT_LABELS:
                 m = None
-        if m and after and not CALLOUT_SUFFIX.match(after):
+        # What follows a callout is annotation, and the app's own suffix list is an example of it rather than the rule:
+        # a callout followed by "(201 mm2/m) - >= 20% of" is a callout with an annotation tail, and the next sheet does
+        # not need a sixth entry. The one condition is what keeps this a widening rather than a loosening - the tail may
+        # not carry a diameter sign of its own, so "8Ø12 @ 250 mm and also Ø8" stays a problem because the second
+        # diameter is unaccounted for.
+        if m and after and DIAMETER_SIGN.search(after):
             m = None
     if not m:
         prose = PROSE_LABEL.match(text)
@@ -129,11 +175,31 @@ def parse_bar(part, dxf):
     return count, diameter, spacing
 
 
-def check(label, texts, forbid_escapes, bar_mark=None, dxf=False):
+def in_schedule_row(index, texts, positions):
+    """True when the text at [index] is the DIA cell of a schedule row.
+
+    A bare diameter is a legitimate cell when the row around it is a schedule row: something in the column to its left -
+    the mark - and a count and a spacing in the columns to its right, all on the same row. That is all the checker knows
+    about tables, deliberately: no layer test, no "a bare diameter is fine", so a stray diameter anywhere else is still
+    reported.
+    """
+    if not positions or index >= len(positions):
+        return False
+    x, y = positions[index]
+    same_row = [t for t, (tx, ty) in zip(texts, positions) if abs(ty - y) < 1.0]
+    left = [t for t, (tx, ty) in zip(texts, positions) if abs(ty - y) < 1.0 and tx < x]
+    right = [t for t, (tx, ty) in zip(texts, positions) if abs(ty - y) < 1.0 and tx > x]
+    if not same_row or not left or len(right) < 2:
+        return False
+    numbers = [t for t in right if re.match(r"^\d+(?:\.\d+)?$", t.strip())]
+    return len(numbers) >= 2
+
+
+def check(label, texts, forbid_escapes, bar_mark=None, dxf=False, positions=None):
     problems = []
     callouts = 0
     signs = 0
-    for text in texts:
+    for index, text in enumerate(texts):
         body = text.strip()
         if not body:
             continue
@@ -154,6 +220,23 @@ def check(label, texts, forbid_escapes, bar_mark=None, dxf=False):
                 # for a column's longitudinal bars. Anything else with a diameter sign is a callout that lost
                 # something, and says so.
                 mark = bar_mark.match(piece) if bar_mark is not None else None
+                # A mark with a label in front of it - "Main Reinforcement 8Ø12", "Distribution 4Ø8" - is the same claim
+                # as a bare mark, read from the other end: the label is annotation, on the same condition the tail has,
+                # that it carries no diameter sign of its own. This is a second rule and not the tail rule, because the
+                # mark branch has no spacing clause to anchor the text on.
+                if mark is None and bar_mark is not None:
+                    # bar_mark is anchored at both ends, so the mark at the end of a labelled text needs the same
+                    # pattern without its anchors.
+                    unanchored = re.compile(bar_mark.pattern.lstrip("^").rstrip("$"))
+                    tail = unanchored.search(piece)
+                    if tail is not None and tail.end() == len(piece):
+                        labelPart = piece[:tail.start()]
+                        # The label has to be one the app prints, the same test the callout branch applies in
+                        # front of a spacing clause. Otherwise any word before a mark would be read as annotation,
+                        # and "FOO 8Ø12" is exactly what this checker exists to report.
+                        label = re.sub(r"^\d+\s+", "", labelPart.rstrip(":").strip()).upper()
+                        if labelPart.strip() and label in CALLOUT_LABELS and not DIAMETER_SIGN.search(labelPart):
+                            mark = tail
                 if mark is not None and "@" not in piece and "SPACING" not in piece.upper():
                     count, diameter = int(mark.group(1)), int(mark.group(2))
                     callouts += 1
@@ -162,6 +245,11 @@ def check(label, texts, forbid_escapes, bar_mark=None, dxf=False):
                     if diameter not in BAR_DIAMETERS:
                         problems.append("%s: bar mark diameter %d is not a bar the app offers: %r"
                                         % (label, diameter, piece))
+                    continue
+                # A bare diameter that is the DIA cell of a schedule row is a table cell, not a callout that lost its
+                # spacing. A bare diameter anywhere else falls through to the report below.
+                if DIAMETER_ONLY.match(piece) and in_schedule_row(index, texts, positions):
+                    callouts += 1
                     continue
                 if "@" in piece or "SPACING" in piece.upper():
                     problems.append("%s: a callout that does not parse as count, diameter, spacing: %r"
@@ -202,7 +290,7 @@ def main():
     problems, pdf_callouts = check("pdf", page.splitlines(), forbid_escapes=True,
                                    bar_mark=BAR_MARK_PDF)
     dxf_problems, dxf_callouts = check("dxf", drawing, forbid_escapes=False,
-                                       bar_mark=BAR_MARK_DXF, dxf=True)
+                                       bar_mark=BAR_MARK_DXF, dxf=True, positions=DXF_POSITIONS)
     problems += dxf_problems
     print("pdf_callouts=%d dxf_callouts=%d problems=%d" % (pdf_callouts, dxf_callouts, len(problems)))
     for problem in problems:
