@@ -326,7 +326,8 @@ class ECPTank : TankDesign {
             coverMm = tankCover(fcu),
             waterDepthMm = hW * 1000.0,
             bondLengths = bondLengths,
-            codeRefs = sheetRefs
+            codeRefs = sheetRefs,
+            codeNotes = codeNotes
         )
     }
 

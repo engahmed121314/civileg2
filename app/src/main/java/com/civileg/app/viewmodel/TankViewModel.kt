@@ -294,6 +294,10 @@ class TankViewModel @Inject constructor(
                     // NOT ASSESSED prints as PRELIMINARY - NOT FULLY CHECKED; a real failed check still prints UNSAFE
                     assessmentPending = res.isSafe && !res.codeAcceptanceComplete,
                     calculationSteps = res.calculationSteps,
+                    // The engine's own notes and warnings, printed in the report the way the page shows them behind
+                    // its notes control: the page carries the count, the report has room for the sentences.
+                    designNotes = res.codeNotes,
+                    designWarnings = res.warningsEn.orEmpty(),
                     // Tank bar schedule not issued: the generator schedules only vertical wall bars and one base mat
                     // (no horizontal wall bars, no top base layer), so it is not a designed-bar schedule.
                     bbsEntries = emptyList(),

@@ -749,7 +749,9 @@ class CalculatorEngine @Inject constructor(
          * be reading a second source for the same design. Last in the list, so no existing positional construction of
          * this class shifts.
          */
-        val bondLengths: TankBondLengths = TankBondLengths()
+        val bondLengths: TankBondLengths = TankBondLengths(),
+        /** The engine's own notes for this design; the page shows them behind one control and the report prints them. */
+        val codeNotes: List<String> = emptyList()
     ) : Parcelable {
         val wallThick: Double get() = wallThickness
         val baseThick: Double get() = baseThickness
@@ -4711,7 +4713,8 @@ class CalculatorEngine @Inject constructor(
             warnings = res.warnings,
             warningsEn = res.warningsEn,
             codeRefs = res.codeRefs,
-            bondLengths = res.bondLengths
+            bondLengths = res.bondLengths,
+            codeNotes = res.codeNotes
         )
     }
 

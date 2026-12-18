@@ -42,6 +42,7 @@ import com.civileg.app.domain.calculations.utils.BbsGenerator
 import com.civileg.app.domain.calculations.utils.BoqEstimator
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.calculations.utils.CalculatorEngine.TankType
+import com.civileg.app.ui.compose.components.AppCollapsedNotes
 import com.civileg.app.ui.compose.components.common.BbsTableCard
 import com.civileg.app.ui.compose.components.common.BoqTableCard
 import com.civileg.app.ui.compose.components.common.SteelBasisNote
@@ -424,6 +425,19 @@ fun TankScreen(
                             ResultRow(stringResource(R.string.lbl_steel_indicative), "${"%.1f".format(res.steelWeight)} kg")
                             SteelBasisNote(com.civileg.app.domain.calculations.base.TankSteelBasis.NOTE, R.string.tank_steel_basis)
                         }
+                    }
+                }
+
+                // What the engine wrote about this design - its warnings and its own notes - behind one control: the count
+                // stays on the page, the sentences do not. They reached no surface at all before the result carried them.
+                val tankNotes = res.warnings + res.codeNotes
+                if (tankNotes.isNotEmpty()) {
+                    item {
+                        AppCollapsedNotes(
+                            title = stringResource(R.string.code_notes),
+                            summary = "${tankNotes.size}",
+                            notes = tankNotes
+                        )
                     }
                 }
 
