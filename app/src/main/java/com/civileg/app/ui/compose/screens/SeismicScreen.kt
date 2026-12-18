@@ -826,11 +826,17 @@ fun SeismicScreen(
 
             // ═══ Results ══════════════════════════════════════════════════════
             result?.let { res ->
+                // The weight the reader entered, read once. Blank is not a number: the utilization ring, both seismic
+                // drawings and the saved record are all built from it, and 5000 kN stood in for it at each site.
+                val enteredWeight = totalWeight.trim().toDoubleOrNull()
                 item { SectionHeader(stringResource(R.string.seismic_results), R.drawable.ic_calculator) }
 
                 // ── Base Shear Card with Utilization Bar ──────────────────────
                 item {
-                    val utilization = (res.baseShearResult.baseShear / (totalWeight.toDoubleOrNull() ?: 5000.0)).coerceIn(0.0, 1.0)
+                    // No weight, no ratio: the ring stays empty and both labels print a dash rather than dividing by a
+                    // total weight the engineer never typed.
+                    val utilization = enteredWeight?.let { (res.baseShearResult.baseShear / it).coerceIn(0.0, 1.0) } ?: 0.0
+                    val utilizationKnown = enteredWeight != null
                     val utilColor = MaterialTheme.colorScheme.onSurfaceVariant  // No clause prints a base-shear coefficient: no band, no colour verdict.
 
                     Card(
@@ -878,7 +884,7 @@ fun SeismicScreen(
                                         trackColor = MaterialTheme.colorScheme.surfaceVariant
                                     )
                                     AppText(
-                                        "${(utilization * 100).toInt()}%",
+                                        if (utilizationKnown) "${(utilization * 100).toInt()}%" else "\u2014",
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 11.sp
                                     )
@@ -901,7 +907,7 @@ fun SeismicScreen(
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     AppText(stringResource(R.string.seismic_vw_ratio_label), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    AppText("${"%.3f".format(utilization)}", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = utilColor)
+                                    AppText(if (utilizationKnown) "%.3f".format(utilization) else "\u2014", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = utilColor)
                                 }
 
                                 // A warning that changed this number is printed with it. The notes card at the foot of the
@@ -1104,9 +1110,9 @@ fun SeismicScreen(
                                     )
                                 }
                             }
-                            ProfessionalSeismicDrawing(
+                            if (enteredWeight != null) ProfessionalSeismicDrawing(
                                 buildingHeight = totalHeight,
-                                totalWeight = totalWeight.toDoubleOrNull() ?: 5000.0,
+                                totalWeight = enteredWeight,
                                 baseShear = res.baseShearResult.baseShear,
                                 zoneFactor = res.baseShearResult.zoneFactor,
                                 soilFactor = res.baseShearResult.soilFactor,
@@ -1324,9 +1330,9 @@ fun SeismicScreen(
             heightPx = screenHeightPx
         ) {
             Box(modifier = Modifier.background(Color(0xFF1A1A2E))) {
-                ProfessionalSeismicDrawing(
+                if (enteredWeight != null) ProfessionalSeismicDrawing(
                     buildingHeight = totalHeight,
-                    totalWeight = totalWeight.toDoubleOrNull() ?: 5000.0,
+                    totalWeight = enteredWeight,
                     baseShear = res.baseShearResult.baseShear,
                     zoneFactor = res.baseShearResult.zoneFactor,
                     soilFactor = res.baseShearResult.soilFactor,
@@ -1412,7 +1418,9 @@ fun SeismicScreen(
                 AppButton(
                     label = stringResource(R.string.save),
                     fillMaxWidth = false,
-                    enabled = projects.any { it.id == selectedProjectId },
+                    // The record and the two drawings are built from the weight; the page already lists TOTAL_WEIGHT as a
+                    // missing input for the exports, and the save reads the same requirement now.
+                    enabled = projects.any { it.id == selectedProjectId } && missingReasons.isEmpty() && enteredWeight != null,
                     onClick = {
                         result?.let { res ->
                             val engineResult = CalculatorEngine.SeismicResult(
@@ -1430,7 +1438,7 @@ fun SeismicScreen(
                                 zone = res.baseShearResult.zoneFactor,
                                 importance = res.baseShearResult.importanceFactor,
                                 reductionFactor = res.baseShearResult.responseModification,
-                                totalWeight = totalWeight.toDoubleOrNull() ?: 5000.0,
+                                totalWeight = enteredWeight!!,
                                 height = totalHeight
                             )
                             val pId = selectedProjectId
