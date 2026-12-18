@@ -2328,8 +2328,11 @@ class PageArtifactTest {
             open = "home_hordi_slab", design = "hordi_slab_design_button",
             calloutsNoneWhy = "its result rows carry no bar string, and the rib bars reach the report only through " +
                 "the BBS table, whose diameter and count are separate cells",
-            pickLabel = "Support condition (deflection check)", pickOption = "Simply supported",
-            changeFrom = "the page default support condition", changeTo = "Simply supported",
+            // The page prints Arabic, so the case declares what it prints. Declaring the English label here and then
+            // asking the page for that same English string is an assertion that cannot pass on the page it runs on:
+            // it failed as "SELECTION: 'Simply supported' is not on the page" while the page was showing 'بسيط'.
+            pickLabel = "حالة الارتكاز (فحص الترخيم)", pickOption = "بسيط",
+            changeFrom = "the page default support condition", changeTo = "بسيط",
             // The only artifact this page has ever produced is its input form: no result card, no verdict, no report
             // and no drawing, two nights running. The sentence that is on it, and the one that matters, is the page's
             // own scope notice - "this is a partial review, not a construction drawing" - which the page prints with
