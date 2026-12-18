@@ -1,5 +1,9 @@
 package com.civileg.app.utils
 
+import com.civileg.app.domain.DesignMethod
+import com.civileg.app.domain.FlatSlabInput
+import com.civileg.app.domain.PanelType
+import com.civileg.app.domain.calculations.CalculationFactory
 import com.civileg.app.domain.entities.DesignCode
 
 import com.civileg.app.domain.calculations.detailing.SlabBarDetailing
@@ -64,6 +68,39 @@ object DxfLintCases {
             ElementDxfDrawings.slabSheet("SLAB S6", 14000.0, 5000.0, 200.0, 20.0, 40.0, 150.0, 10.0, 200.0, fyMpa = 400.0, fcuMpa = 30.0, code = DesignCode.ECP, slabGroups = listOf(
                 SlabBarDetailing.Group("1", 40, 34, SlabBarDetailing.Role.BOTTOM, 13960.0, barSpacingMm = 150.0)
             ), slabCtx = SlabBarDetailing.CodeContext(SlabBarDetailing.Code.ECP, 30.0, 400.0))
+        }
+    )
+
+    // ---- Flat slab typical panel ----
+    // The sheet the flat slab page draws and nothing had ever linted: it was recorded in
+    // dxf_lint_cases_baseline.json as a known gap until this case existed. The inputs are the ones
+    // FlatSlabDxfSheetTest uses, so a layout regression shows up here as well as there.
+    private val flatSlab = listOf(
+        LintCase("flat slab typical panel 6.0 x 7.5 m") {
+            val input = FlatSlabInput(
+                panelType = PanelType.INTERIOR, designMethod = DesignMethod.DDM,
+                lx = 6000.0, ly = 7500.0, slabThickness = 250.0,
+                dropThickness = 0.0, dropSizeX = 0.0, dropSizeY = 0.0,
+                columnWidth = 400.0, columnDepth = 400.0, fcu = 30.0, fy = 400.0,
+                liveLoad = 3.0, floorFinish = 2.0, numberOfFloors = 10, clearCover = 25.0, storyHeight = 3.0
+            )
+            FlatSlabDxfSheet.typicalPanelSheet(
+                input,
+                CalculationFactory.getFlatSlabDesign(DesignCode.ECP).design(input),
+                "ECP 203", "fcu = 30.0 MPa (cube)"
+            )
+        }
+    )
+
+    // ---- Stairs ----
+    // The stair section the stairs page draws, also recorded as a known gap until now. The call is the one
+    // DxfExporterTest renders, kept identical so the two cannot drift apart.
+    private val stairs = listOf(
+        LintCase("stair section 3.9 m run 14 risers") {
+            ElementDxfDrawings.stairSection(
+                "STAIR", 3900.0, 150.0, 14, 160.0, 25.0, 12.0, 150.0,
+                treadCount = 13, distBarDiaMm = 10.0, distBarSpacingMm = 200.0, stairWidthMm = 1200.0
+            )
         }
     )
 
@@ -232,5 +269,5 @@ object DxfLintCases {
         }
     )
 
-    val all: List<LintCase> = beam + column + slab + footing + foundations + pile + plan + other + seismic
+    val all: List<LintCase> = beam + column + slab + flatSlab + stairs + footing + foundations + pile + plan + other + seismic
 }
