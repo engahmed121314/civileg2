@@ -14,3 +14,5 @@ tools/guards/test_resource_apostrophes_case.py
 tools/guards/shear_wall_note_rules.py
 tools/guards/test_shear_wall_note_rules_case.py
 tools/guards/test_note_rule_coverage_case.py
+tools/guards/no_assertion_over_empty_filter.py
+tools/guards/test_no_assertion_over_empty_filter_case.py
