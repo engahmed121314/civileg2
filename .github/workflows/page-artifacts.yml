@@ -463,7 +463,17 @@ jobs:
             echo "::error::page ${{ matrix.page }} produced no output directory to read"
             exit 1
           fi
-          python3 tools/guards/no_arabic_in_produced_exports.py "$OUT"
+          # The guard is right about text the app writes and wrong about data a person typed. A member the
+          # user named in Arabic must print its name, so the harness hands over the strings it supplied for
+          # this run and the guard removes them before it scans. The list is an argument and is never read
+          # from the export directory or from the app: a list the app could write would let it whitelist its
+          # own output. A page that supplies Arabic names and no list still fails.
+          USER_DATA="$OUT/08-user-data.txt"
+          if [ -s "$USER_DATA" ]; then
+            python3 tools/guards/no_arabic_in_produced_exports.py --user-data "$USER_DATA" "$OUT"
+          else
+            python3 tools/guards/no_arabic_in_produced_exports.py "$OUT"
+          fi
 
       - name: Upload the page artifact
         if: always()
