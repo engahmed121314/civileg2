@@ -92,7 +92,11 @@ fun WaffleSlabScreen(
     var drawingViewMode by remember { mutableStateOf(0) }
     LaunchedEffect(errorMsg) {
         errorMsg?.let {
-            snackbarHostState.showSnackbar(it, duration = SnackbarDuration.Long)
+            snackbarHostState.showSnackbar(
+                message = it,
+                withDismissAction = true,
+                duration = SnackbarDuration.Indefinite
+            )
         }
     }
 

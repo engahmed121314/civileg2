@@ -109,7 +109,11 @@ fun RetainingWallScreen(
     val scope = rememberCoroutineScope()
     LaunchedEffect(vmError) {
         vmError?.let {
-            snackbarHostState.showSnackbar(it, duration = SnackbarDuration.Long)
+            snackbarHostState.showSnackbar(
+                message = it,
+                withDismissAction = true,
+                duration = SnackbarDuration.Indefinite
+            )
         }
     }
 

@@ -53,7 +53,11 @@ fun RaftFoundationScreen(
     val failLabel = stringResource(R.string.raft_fail)
     val errFields = stringResource(R.string.raft_err_fields)
     val errColumns = stringResource(R.string.raft_err_columns)
-    LaunchedEffect(error) { error?.let { snackbarHostState.showSnackbar(it, duration = SnackbarDuration.Long) } }
+    LaunchedEffect(error) { error?.let { snackbarHostState.showSnackbar(
+                message = it,
+                withDismissAction = true,
+                duration = SnackbarDuration.Indefinite
+            ) } }
 
     var raftB by remember { mutableStateOf("6000") }
     var raftL by remember { mutableStateOf("6000") }

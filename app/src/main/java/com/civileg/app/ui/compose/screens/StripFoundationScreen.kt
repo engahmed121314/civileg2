@@ -52,7 +52,11 @@ fun StripFoundationScreen(
     val errFields = stringResource(R.string.strip_err_fields)
     val errColumns = stringResource(R.string.raft_err_columns)
     val errWall = stringResource(R.string.strip_err_wall)
-    LaunchedEffect(error) { error?.let { snackbarHostState.showSnackbar(it, duration = SnackbarDuration.Long) } }
+    LaunchedEffect(error) { error?.let { snackbarHostState.showSnackbar(
+                message = it,
+                withDismissAction = true,
+                duration = SnackbarDuration.Indefinite
+            ) } }
 
     var stripL by remember { mutableStateOf("6000") }
     var stripB by remember { mutableStateOf("1200") }

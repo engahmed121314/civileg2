@@ -120,7 +120,11 @@ fun FootingScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(vmError) {
         vmError?.let {
-            snackbarHostState.showSnackbar(it, duration = SnackbarDuration.Long)
+            snackbarHostState.showSnackbar(
+                message = it,
+                withDismissAction = true,
+                duration = SnackbarDuration.Indefinite
+            )
         }
     }
 

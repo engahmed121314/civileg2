@@ -93,7 +93,11 @@ fun HordiSlabScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(errorMsg) {
         errorMsg?.let {
-            snackbarHostState.showSnackbar(it, duration = SnackbarDuration.Long)
+            snackbarHostState.showSnackbar(
+                message = it,
+                withDismissAction = true,
+                duration = SnackbarDuration.Indefinite
+            )
         }
     }
 

@@ -47,7 +47,11 @@ fun MasterBbsScreen(
     // BBS generation failures set errorMessage; without a snackbar they were invisible.
     val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(errorMessage) {
-        errorMessage?.let { snackbarHostState.showSnackbar(it, duration = SnackbarDuration.Long) }
+        errorMessage?.let { snackbarHostState.showSnackbar(
+                message = it,
+                withDismissAction = true,
+                duration = SnackbarDuration.Indefinite
+            ) }
     }
 
     LaunchedEffect(projectId) {
