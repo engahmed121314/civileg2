@@ -53,7 +53,11 @@ class PlanStateTest {
 
     @Test fun `distribute never places on a node without a column`() {
         val s = twoColumns.distributeFootings("FT1")
-        for (f in s.elements.filter { it.kind == PlanElementKind.FOOTING }) {
+        val footings = s.elements.filter { it.kind == PlanElementKind.FOOTING }
+        // A loop over an empty filter asserts nothing and passes, so the filter is proven to match something
+        // before anything is asserted about its members.
+        assertTrue("distribute placed no footing at all, so the loop below checks nothing", footings.isNotEmpty())
+        for (f in footings) {
             assertTrue("footing at ${f.gridI},${f.gridJ} has a column", s.hasColumnAt(f.gridI, f.gridJ))
         }
         // Node (1,0) is a grid intersection with no column: still no footing there.
