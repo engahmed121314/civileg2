@@ -265,65 +265,150 @@ object FlatSlabDxfSheet {
                 "PUNCHING: CONCRETE ALONE OK", LAYER_TEXT, callH)
         }
 
-        // ── Sections A-A (column strip) and B-B (middle strip) ───────────────
+        // ── Sections: one cut in each direction ──────────────────────────────
+        // A section along X cuts the bars that run along Y, so it shows the Y set across the Y strips; a section along Y
+        // shows the X set across the X strips. Two cuts along the same axis would show the same steel - the strips run
+        // the full length of the panel, so every X cut crosses the same bands - which is why the pair is one cut each way.
+        // And the count printed beside a layer is the number of bars drawn for it: the dots are the count.
         val secX0 = planX0 + lx + 5800.0
         val stubH = 800.0
-        val lnX = (lx - cw).coerceAtLeast(0.0)
 
-        fun section(baseY: Double, tag: String, bot: RebarResult?, top: RebarResult?, withDrop: Boolean, extFactor: Double) {
+        /** Exactly [bars] dots at no more than the designed spacing, spread over [from]..[to]. */
+        fun rebarDots(from: Double, to: Double, bars: Int, spacingMm: Double, y: Double, dia: Int, layer: String) {
+            if (bars <= 0 || dia <= 0 || to <= from) return
+            val span = to - from
+            val step = if (bars > 1) minOf(spacingMm.coerceAtLeast(1.0), span / (bars - 1)) else 0.0
+            for (i in 0 until bars) {
+                val x = if (bars > 1) from + i * step else from + span / 2.0
+                ex.addRebarDot(x, y, dia.toDouble(), layer)
+            }
+        }
+
+        /**
+         * One strip's count split over the bands it occupies.
+         *
+         * The engine designs a middle strip as one width spanning both sides of the column strip (ECPFlatSlab.kt:263,
+         * midStripWidth = lx - columnStripWidth), so its count is the two bands together. The share each band carries is
+         * what gets drawn, and the label states both shares so a reader can add them back to the design's number. No
+         * per-band design count is invented: the engine does not make one.
+         */
+        fun shareOf(bars: Int, widths: List<Double>): List<Int> {
+            val total = widths.sum()
+            if (bars <= 0 || total <= 0.0) return widths.map { 0 }
+            val out = widths.map { (bars * it / total).toInt() }.toMutableList()
+            var rest = bars - out.sum()
+            val order = widths.indices.sortedByDescending { widths[it] }
+            var k = 0
+            while (rest > 0 && order.isNotEmpty()) { out[order[k % order.size]] += 1; rest--; k++ }
+            return out
+        }
+
+        fun section(
+            baseY: Double,
+            tag: String,
+            alongY: Boolean,
+            colBot: RebarResult?, midBot: RebarResult?,
+            colTop: RebarResult?, midTop: RebarResult?,
+            colStripWidth: Double,
+            withDrop: Boolean,
+            extFactor: Double
+        ) {
+            val spanMm = if (alongY) ly else lx
+            val colCentre = (if (alongY) cy - planY0 else cx - planX0).coerceIn(0.0, spanMm)
+            val lnSpan = (spanMm - (if (alongY) cd else cw)).coerceAtLeast(0.0)
+            // The engine designs the middle strip as one width spanning both sides of the column strip (ECPFlatSlab.kt:263),
+            // so that is the width the count belongs to; the two bands below carry shares of it.
+            val midStripWidthMm = (spanMm - colStripWidth).coerceAtLeast(0.0)
             val y0 = baseY + stubH // slab soffit
             ex.addViewTitle(secX0, y0 + t + 700.0, tag, viewH, LAYER_TEXT)
-            ex.addPolyline(listOf(secX0 to y0, secX0 + lx to y0, secX0 + lx to y0 + t, secX0 to y0 + t), LAYER_SLAB, closed = true)
-            val colX = secX0 + (cx - planX0)
+            ex.addPolyline(listOf(secX0 to y0, secX0 + spanMm to y0, secX0 + spanMm to y0 + t, secX0 to y0 + t), LAYER_SLAB, closed = true)
+            val colX = secX0 + colCentre
+            // The drop and the column are rectangles, so each cut sees its own width: the X cut sees the Y dimensions.
+            val dropW = if (alongY) input.dropSizeY else input.dropSizeX
+            val stubW = if (alongY) cd else cw
             if (withDrop && hasDrop) {
                 ex.addPolyline(
                     listOf(
-                        (colX - input.dropSizeX / 2.0) to (y0 - input.dropThickness),
-                        (colX + input.dropSizeX / 2.0) to (y0 - input.dropThickness),
-                        (colX + input.dropSizeX / 2.0) to y0,
-                        (colX - input.dropSizeX / 2.0) to y0
+                        (colX - dropW / 2.0) to (y0 - input.dropThickness),
+                        (colX + dropW / 2.0) to (y0 - input.dropThickness),
+                        (colX + dropW / 2.0) to y0,
+                        (colX - dropW / 2.0) to y0
                     ),
                     LAYER_DROP, closed = true
                 )
                 if (input.dropThickness >= 150.0) {
-                    ex.addDimensionV(y0 - input.dropThickness, y0, colX - input.dropSizeX / 2.0 - 250.0, "%.0f".format(input.dropThickness), LAYER_DIM, offset = 200.0)
+                    ex.addDimensionV(y0 - input.dropThickness, y0, colX - dropW / 2.0 - 250.0, "%.0f".format(input.dropThickness), LAYER_DIM, offset = 200.0)
                 }
             }
             // Column stub below the slab (or drop).
             val stubTop = if (withDrop && hasDrop) y0 - input.dropThickness else y0
             ex.addPolyline(
-                listOf((colX - cw / 2.0) to (stubTop - stubH), (colX + cw / 2.0) to (stubTop - stubH), (colX + cw / 2.0) to stubTop, (colX - cw / 2.0) to stubTop),
+                listOf((colX - stubW / 2.0) to (stubTop - stubH), (colX + stubW / 2.0) to (stubTop - stubH), (colX + stubW / 2.0) to stubTop, (colX - stubW / 2.0) to stubTop),
                 LAYER_COL, closed = true
             )
-            // Bottom bars across the span at true spacing (capped count for readability).
-            val botLabel = barCallout(bot)
-            if (botLabel != null && bot != null) {
-                val step = bot.spacing.toDouble().coerceAtLeast(lx / 80.0)
-                var x = secX0 + cover
-                while (x <= secX0 + lx - cover) {
-                    ex.addRebarDot(x, y0 + cover + bot.diameter / 2.0, bot.diameter.toDouble(), LAYER_BOT)
-                    x += step
-                }
-                ex.addLeaderCallout(secX0 + lx * 0.7, y0 + cover, secX0 + lx * 0.7 + 300.0, y0 - 350.0, "BOT: $botLabel", LAYER_TEXT, callH)
+            // The bands this cut crosses: the column strip centred on the column, and the two middle strips either side.
+            val colFrom = secX0 + (colCentre - colStripWidth / 2.0).coerceAtLeast(0.0)
+            val colTo = secX0 + (colCentre + colStripWidth / 2.0).coerceAtMost(spanMm)
+            val leftFrom = secX0 + cover
+            val leftTo = (colFrom - cover).coerceAtLeast(leftFrom)
+            val rightFrom = (colTo + cover).coerceAtMost(secX0 + spanMm - cover)
+            val rightTo = secX0 + spanMm - cover
+            val bandWidths = listOf((leftTo - leftFrom).coerceAtLeast(0.0), (rightTo - rightFrom).coerceAtLeast(0.0))
+
+            // Bottom bars: the column strip over its own band, the middle strip over the two bands with its count split.
+            if (colBot != null && colBot.bars > 0 && colBot.diameter > 0) {
+                rebarDots(colFrom + cover, colTo - cover, colBot.bars, colBot.spacing.toDouble(),
+                    y0 + cover + colBot.diameter / 2.0, colBot.diameter, LAYER_BOT)
+                val label = barCallout(colBot)
+                if (label != null) ex.addLeaderCallout((colFrom + colTo) / 2.0, y0 + cover, (colFrom + colTo) / 2.0 + 300.0, y0 - 350.0,
+                    "BOT: $label (COLUMN STRIP ${"%.0f".format(colStripWidth)})", LAYER_TEXT, callH)
             }
-            // Top bars over the support zone, extent 0.3 ln as on the screen section.
-            val topLabel = barCallout(top)
-            if (topLabel != null && top != null) {
-                val ext = extFactor * lnX
-                val step = top.spacing.toDouble().coerceAtLeast(ext / 30.0)
-                var x = (colX - ext).coerceAtLeast(secX0 + cover)
-                val xEnd = (colX + ext).coerceAtMost(secX0 + lx - cover)
-                while (x <= xEnd) {
-                    ex.addRebarDot(x, y0 + t - cover - top.diameter / 2.0, top.diameter.toDouble(), LAYER_TOP)
-                    x += step
-                }
-                ex.addLeaderCallout(colX + ext, y0 + t - cover, colX + ext + 300.0, y0 + t + 400.0, "TOP: $topLabel (${"%.2f".format(extFactor)} LN)", LAYER_TEXT, callH)
+            if (midBot != null && midBot.bars > 0 && midBot.diameter > 0) {
+                val shares = shareOf(midBot.bars, bandWidths)
+                val yb = y0 + cover + midBot.diameter / 2.0
+                rebarDots(leftFrom, leftTo, shares[0], midBot.spacing.toDouble(), yb, midBot.diameter, LAYER_BOT)
+                rebarDots(rightFrom, rightTo, shares[1], midBot.spacing.toDouble(), yb, midBot.diameter, LAYER_BOT)
+                val label = barCallout(midBot)
+                if (label != null) ex.addLeaderCallout(rightTo - 200.0, y0 + cover, rightTo + 300.0, y0 - 700.0,
+                    "BOT: $label (MIDDLE STRIP ${"%.0f".format(midStripWidthMm)} BOTH BANDS, ${shares[0]} + ${shares[1]})",
+                    LAYER_TEXT, callH)
             }
-            ex.addDimensionV(y0, y0 + t, secX0 + lx + 250.0, "%.0f".format(t), LAYER_DIM, offset = 200.0)
+
+            // Top bars: over the support zone only, each strip over its own bands, same rule for the count.
+            val ext = extFactor * lnSpan
+            val zoneFrom = (colX - ext).coerceAtLeast(secX0 + cover)
+            val zoneTo = (colX + ext).coerceAtMost(secX0 + spanMm - cover)
+            val yTop = y0 + t - cover
+            if (colTop != null && colTop.bars > 0 && colTop.diameter > 0) {
+                rebarDots(maxOf(colFrom + cover, zoneFrom), minOf(colTo - cover, zoneTo), colTop.bars, colTop.spacing.toDouble(),
+                    yTop - colTop.diameter / 2.0, colTop.diameter, LAYER_TOP)
+                val label = barCallout(colTop)
+                if (label != null) ex.addLeaderCallout(colX + ext, yTop, colX + ext + 300.0, y0 + t + 400.0,
+                    "TOP: $label (COLUMN STRIP ${"%.0f".format(colStripWidth)}, OVER ${"%.0f".format(2.0 * ext)} MM)", LAYER_TEXT, callH)
+            }
+            if (midTop != null && midTop.bars > 0 && midTop.diameter > 0) {
+                val shares = shareOf(midTop.bars, bandWidths)
+                val yt = yTop - midTop.diameter / 2.0
+                val lf = maxOf(leftFrom, zoneFrom); val lt = minOf(leftTo, zoneTo)
+                val rf = maxOf(rightFrom, zoneFrom); val rt = minOf(rightTo, zoneTo)
+                rebarDots(lf, lt, shares[0], midTop.spacing.toDouble(), yt, midTop.diameter, LAYER_TOP)
+                rebarDots(rf, rt, shares[1], midTop.spacing.toDouble(), yt, midTop.diameter, LAYER_TOP)
+                val label = barCallout(midTop)
+                if (label != null) ex.addLeaderCallout(zoneTo - 200.0, yTop, zoneTo + 300.0, y0 + t + 900.0,
+                    "TOP: $label (MIDDLE STRIP, BOTH BANDS ${shares[0]} + ${shares[1]}, OVER ${"%.0f".format(2.0 * ext)} MM)", LAYER_TEXT, callH)
+            }
+            ex.addDimensionV(y0, y0 + t, secX0 + spanMm + 250.0, "%.0f".format(t), LAYER_DIM, offset = 200.0)
         }
 
-        section(planY0 + ly - 1900.0, "SECTION A-A (COLUMN STRIP)", res.columnStripBotRebar, res.columnStripTopRebar, withDrop = true, extFactor = 0.30)
-        section(planY0 + 900.0, "SECTION B-B (MIDDLE STRIP)", res.middleStripBotRebar, res.middleStripTopRebar, withDrop = false, extFactor = 0.22)
+        // A-A cuts along X: its dots are the Y-direction bars, and the bands it crosses are the Y strips, whose width
+        // along X is columnStripWidthY (the plan's CS-Y band, FlatSlabDxfSheet.kt:118-124) - not the CS-X band the plan
+        // measures along Y. B-B is the same cut the other way, showing the X set across the X strips.
+        section(planY0 + ly - 1900.0, "SECTION A-A (Y-DIRECTION BARS)", false,
+            res.columnStripBotRebarY, res.middleStripBotRebarY, res.columnStripTopRebarY, res.middleStripTopRebarY,
+            colStripWidth = cswY, withDrop = true, extFactor = 0.30)
+        section(planY0 + 900.0, "SECTION B-B (X-DIRECTION BARS)", true,
+            res.columnStripBotRebar, res.middleStripBotRebar, res.columnStripTopRebar, res.middleStripTopRebar,
+            colStripWidth = cswX, withDrop = true, extFactor = 0.30)
 
         // ── Design notes (bottom-left, all ASCII) ────────────────────────────
         val notes = mutableListOf<String>()
@@ -393,7 +478,8 @@ object FlatSlabDxfSheet {
         if (bbsEntries.isNotEmpty()) drawBbsSchedule(ex, bbsEntries, planX0, bbsTop, bbsRowH)
 
         // ── Sheet frame over the full content ────────────────────────────────
-        val contentW = secX0 + lx + 900.0
+        // The frame holds both sections: A-A cuts the lx direction and B-B the ly one, so the wider of the two decides.
+        val contentW = secX0 + maxOf(lx, ly) + 900.0
         val contentH = planTop + 1600.0
         // The schedule must sit inside the border, so grow the frame downwards when it is drawn.
         val pad = (maxOf(contentW, contentH) * 0.08).coerceIn(40.0, 260.0)

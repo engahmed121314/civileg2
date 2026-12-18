@@ -50,7 +50,15 @@ class FlatSlabDxfSheetTest {
             // item, concrete alone per Eq 4-46 at d/2 beyond the zone, is met with three lines - that is where the
             // old 48 came from - so the floor, not the capacity, sets this count.
             "PUNCHING STUDS: 240%%c8@105 (SCHEMATIC)",
-            "SECTION A-A (COLUMN STRIP)", "SECTION B-B (MIDDLE STRIP)",
+            // One section per direction, and each shows the steel its cut actually crosses: A-A runs along X, so its dots
+            // are the Y-direction bars and the callouts under it are the Y set; B-B runs along Y and carries the X set.
+            // The section callouts state the strip their count belongs to, and the middle strip's count is the two bands
+            // together - the engine designs it as one width spanning both sides of the column strip.
+            "SECTION A-A (Y-DIRECTION BARS)", "SECTION B-B (X-DIRECTION BARS)",
+            "BOT: 30 T10-100 (COLUMN STRIP 3000)",
+            "BOT: 28 T8-105 (MIDDLE STRIP 3000 BOTH BANDS",
+            "BOT: 22 T10-135 (COLUMN STRIP 3000)",
+            "BOT: 34 T8-130 (MIDDLE STRIP 4500 BOTH BANDS",
             // This panel used to print a verdict line saying the punching section d/2 beyond the reinforced zone
             // (ECP 203-2025 4-2-2-3 item 3-b, Fig 4-14) had not been assessed. That section is built and checked now
             // and carries Vu here (846.1 kN against 1812.8 kN), so the sheet states a verdict. The incomplete-verdict
