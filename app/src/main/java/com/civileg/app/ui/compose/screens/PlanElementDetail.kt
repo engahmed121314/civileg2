@@ -17,6 +17,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.civileg.app.R
+import com.civileg.app.domain.calculations.column.ColumnSlendernessInputs
 import com.civileg.app.domain.plan2d.PlanElementKind
 import com.civileg.app.domain.plan2d.PlanElementReport
 import com.civileg.app.domain.plan2d.PlanLoadPath
@@ -75,6 +76,21 @@ fun PlanElementDetail(
                     detailRow(stringResource(R.string.plan_detail_concrete), "${fmt(row.concreteM3)} m3")
                     detailRow(stringResource(R.string.plan_detail_formwork), "${fmt(row.formworkM2)} m2")
                     detailRow(stringResource(R.string.plan_detail_steel), "${fmt(row.bbsSteelKg)} kg")
+                    // The engine's own refusal, in the reader's words: the keys it named are the inputs the
+                    // page is waiting for, not a failed check. The string itself travels to the renderer as it is.
+                    row.refusal?.let { raw ->
+                        val keys = raw.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                        val labels = keys.map { key ->
+                            when (key) {
+                                ColumnSlendernessInputs.KEY_BRACING -> stringResource(R.string.column_bracing)
+                                ColumnSlendernessInputs.KEY_END_CONDITION -> stringResource(R.string.column_end_condition)
+                                else -> key
+                            }
+                        }
+                        if (labels.isNotEmpty()) {
+                            detailRow(stringResource(R.string.plan_detail_refusal), labels.joinToString(", "))
+                        }
+                    }
                     if (risks.isNotEmpty()) {
                         val labels = risks.map { stringResource(riskLabel(it)) }
                         detailRow(stringResource(R.string.plan_detail_flags), labels.joinToString(" · "))

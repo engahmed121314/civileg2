@@ -4352,4 +4352,6 @@
     <string name="plan_detail_no_design">العنصر ده لسه ملهوش تصميم: افتح صفحته وصممه، والتفاصيل تكمّل.</string>
     <string name="plan_detail_close">إغلاق</string>
     <string name="plan2d_risk_note">الإطار بيعلّم عنصر الصفحة علّمته: %1$s</string>
+
+    <string name="plan_detail_refusal">بدون حكم، مستني</string>
 </resources>

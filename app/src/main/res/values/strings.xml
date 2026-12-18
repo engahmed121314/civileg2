@@ -4351,4 +4351,6 @@
     <string name="plan_detail_no_design">This element has no design yet: open its page, design it, and the detail fills in.</string>
     <string name="plan_detail_close">Close</string>
     <string name="plan2d_risk_note">The outline marks an element the plan flagged: %1$s</string>
+
+    <string name="plan_detail_refusal">No verdict, waiting for</string>
 </resources>
