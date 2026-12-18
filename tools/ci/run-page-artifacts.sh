@@ -104,6 +104,17 @@ elif [ "$REQUIRED" = "NONE" ]; then
   CONTRACT_CODE=6
   echo "::error::page '$PAGE' is declared as owing no artifacts: a page that owes nothing is either not a page or an abandoned one, and both need a person"
 fi
+
+# A page no run reaches is marked NOT-RUN on its line. The marker is read rather than left as a comment, because
+# the failure it prevents is silent: a page whose line is complete and whose case never runs reads exactly like a
+# page that passes. Asking for one is a contradiction and says which half is wrong.
+case " $REQUIRED " in
+  *" NOT-RUN "*)
+    CONTRACT_CODE=6
+    echo "::error::page '$PAGE' is declared NOT-RUN in $CONTRACT: no matrix entry in .github/workflows/page-artifacts.yml runs it, so nothing has compared these files. Either add the page to that matrix and drop the marker, or stop asking for this page."
+    REQUIRED=$(echo "$REQUIRED" | sed -e 's/ NOT-RUN / /' -e 's/^NOT-RUN //' -e 's/ NOT-RUN$//')
+    ;;
+esac
 MISSING=""
 for f in $REQUIRED; do
   [ "$f" = "NONE" ] && continue

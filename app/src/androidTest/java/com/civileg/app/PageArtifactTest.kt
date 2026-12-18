@@ -174,6 +174,18 @@ class PageArtifactTest {
             // refused design, which is what made this step red on every run for days.
             k.expect("declared continuity refusal",
                 com.civileg.app.domain.calculations.base.STAIR_CONTINUITY_REFUSAL)
+
+            // The refusal is the page's answer in this state, so it is owed by this state and not by a design: it is
+            // in the 08-continuous dump taken above and in the refusal record this case exports next, and it is
+            // absent from 01-page.txt and 02-report.txt because a refused run produces neither. Declared by name so
+            // the gate compares it on both surfaces rather than trusting a sentence the case happened to read once.
+            requireStrings(
+                k, "stairs",
+                onPage = listOf(com.civileg.app.domain.calculations.base.STAIR_CONTINUITY_REFUSAL),
+                inReport = listOf(com.civileg.app.domain.calculations.base.STAIR_CONTINUITY_REFUSAL),
+                onPageArtifact = "08-continuous.txt",
+                inReportArtifact = "08-continuity-report.pdf"
+            )
         }
 
         // A refused run still hands one thing over: the record of what was entered and what stopped it. That is a
@@ -1976,7 +1988,6 @@ class PageArtifactTest {
 
     /** These artifact cases do not yet pin particular text. This does not waive anything the app must print. */
     private fun requiredStringsNoneWhy(page: String): String? = when (page) {
-        "stairs" -> "This stairs artifact case does not specify a required sentence."
         "seismic" -> "This seismic artifact case does not specify a required sentence."
         "beam" -> "This beam artifact case does not specify a required sentence."
         "column" -> "This column artifact case does not specify a required sentence."
@@ -2012,18 +2023,31 @@ class PageArtifactTest {
         k: SampleKit,
         page: String,
         onPage: List<String> = emptyList(),
-        inReport: List<String> = emptyList()
+        inReport: List<String> = emptyList(),
+        /**
+         * The artifact a sentence is owed by, when it is not the design's.
+         *
+         * Null is the default the gate has always read - 01-page.txt on the page side, 02-report.txt on the
+         * report side. A sentence owed by a state the page refuses is not in either: the stairs continuity
+         * refusal is in 08-continuous.txt and in the refusal record the page hands over, and it is absent from
+         * the design dump and the design report on purpose. Naming the artifact is what lets that sentence be
+         * declared and compared without asking the page to print a refusal it correctly does not print.
+         */
+        onPageArtifact: String? = null,
+        inReportArtifact: String? = null
     ) {
         if (onPage.isEmpty() && inReport.isEmpty()) return
         if (onPage.isNotEmpty()) {
             k.expect(page + " required strings", *onPage.toTypedArray())
             k.write("07-required-strings.txt",
                 "# strings " + page + " must print on the page, in the language the page is showing, one per line\n" +
+                    (onPageArtifact?.let { "# artifact: " + it + "\n" } ?: "") +
                     onPage.joinToString("\n") + "\n")
         }
         if (inReport.isNotEmpty()) {
             k.write("07-required-report-strings.txt",
                 "# strings " + page + " must print in the exported report, one per line\n" +
+                    (inReportArtifact?.let { "# artifact: " + it + "\n" } ?: "") +
                     inReport.joinToString("\n") + "\n")
         }
     }

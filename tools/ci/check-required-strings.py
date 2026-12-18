@@ -1,35 +1,105 @@
 #!/usr/bin/env python3
-"""Check the text owed by a page artifact case without treating PDF wrapping as missing text."""
+"""Check the text owed by a page artifact case without treating PDF wrapping as missing text.
+
+A declaration names the artifact it is owed by. The default is the one the step has always read - the
+design dump 01-page.txt and the design report 02-report.txt - and a "# artifact: NAME" line retargets the
+sentences that follow it. That is what lets a sentence owed by a state the page refuses, rather than by a
+design, be declared against the dump and the report of that state: the stairs continuity refusal lives in
+08-continuous.txt and 08-continuity-report.pdf and is absent from 01-page.txt by design, so declaring it
+against the defaults would compare the wrong files and redden the page for being right.
+
+A .pdf is read with pdftotext here rather than in the workflow, so a page can owe a second report without a
+second extraction step in the runner.
+"""
 
 from pathlib import Path
+import subprocess
 import sys
+import tempfile
+
+# What a sentence is owed by when the declaration does not say.
+PAGE_ARTIFACT = "01-page.txt"
+REPORT_ARTIFACT = "02-report.txt"
+
+ARTIFACT_HEADER = "# artifact:"
+
+
+def declarations(path: Path, default_artifact: str, is_report: bool):
+    """(artifact, sentence, is_report) for one declaration file, in order.
+
+    A "# artifact: NAME" line retargets the sentences under it; any other "#" line is a comment, which is
+    what the case writes as the file's first line.
+    """
+    if not path.is_file():
+        return []
+    out = []
+    artifact = default_artifact
+    report = is_report
+    for line in path.read_text(encoding="utf-8").splitlines():
+        stripped = line.strip()
+        if not stripped:
+            continue
+        if stripped.startswith("#"):
+            if stripped.lower().startswith(ARTIFACT_HEADER):
+                named = stripped.split(":", 1)[1].strip()
+                if named:
+                    artifact = named
+                    # A PDF is a report whatever list declared it, so its text is compared the way a
+                    # report's text is: wrapped lines are one sentence, and a page break is a boundary.
+                    report = is_report or artifact.lower().endswith(".pdf")
+            continue
+        out.append((artifact, line, report))
+    return out
+
+
+def text_of(folder: Path, artifact: str):
+    """(text, problem). One of them is None.
+
+    A PDF that is there and cannot be read is a different failure from a file that is not there, and a check
+    that calls both "missing" sends the next reader to look for a file that is sitting in the artifact.
+    """
+    path = folder / artifact
+    if not path.is_file():
+        return None, f"{artifact} is missing"
+    if path.suffix.lower() == ".pdf":
+        with tempfile.NamedTemporaryFile(suffix=".txt") as out:
+            try:
+                done = subprocess.run(["pdftotext", "-layout", str(path), out.name],
+                                      capture_output=True, text=True)
+            except FileNotFoundError:
+                return None, f"{artifact} is a PDF and pdftotext is not installed here"
+            if done.returncode != 0:
+                return None, f"{artifact} could not be read by pdftotext"
+            text = Path(out.name).read_text(encoding="utf-8", errors="replace")
+    else:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    if not text.strip():
+        return None, f"{artifact} is empty"
+    return text, None
+
+
+def haystacks(text: str, is_report: bool):
+    """Where a sentence may be found. pdftotext separates pages with form feeds, so a sentence made from
+    two pages must not match; and a report's line wrap is not missing text."""
+    return [" ".join(page.split()) for page in text.split("\f")] if is_report else [text]
 
 
 def check(folder: Path) -> int:
     missing = []
     count = 0
-    for list_name, artifact_name, is_report in (
-        ("07-required-strings.txt", "01-page.txt", False),
-        ("07-required-report-strings.txt", "02-report.txt", True),
-    ):
-        declaration = folder / list_name
-        if not declaration.is_file():
+    declared = (
+        declarations(folder / "07-required-strings.txt", PAGE_ARTIFACT, False)
+        + declarations(folder / "07-required-report-strings.txt", REPORT_ARTIFACT, True)
+    )
+    for artifact, sentence, is_report in declared:
+        count += 1
+        text, problem = text_of(folder, artifact)
+        if problem is not None:
+            missing.append(f"{problem}, so this string could not be read: {sentence}")
             continue
-        required = [s for s in declaration.read_text(encoding="utf-8").splitlines()
-                    if s.strip() and not s.startswith("#")]
-        if not required:
-            continue
-        count += len(required)
-        path = folder / artifact_name
-        text = path.read_text(encoding="utf-8") if path.is_file() else ""
-        # pdftotext separates pages with form feeds. Do not match a sentence made from two pages.
-        haystacks = [" ".join(page.split()) for page in text.split("\f")] if is_report else [text]
-        for sentence in required:
-            needle = " ".join(sentence.split()) if is_report else sentence
-            if not text.strip():
-                missing.append(f"{artifact_name} is missing or empty, so this string could not be read: {sentence}")
-            elif not any(needle in part for part in haystacks):
-                missing.append(f"{artifact_name} does not print: {sentence}")
+        needle = " ".join(sentence.split()) if is_report else sentence
+        if not any(needle in part for part in haystacks(text, is_report)):
+            missing.append(f"{artifact} does not print: {sentence}")
     none = folder / "07-required-strings-none.txt"
     reason = " ".join(line.strip() for line in none.read_text(encoding="utf-8").splitlines()
                       if line.strip() and not line.lstrip().startswith("#")) if none.is_file() else ""
