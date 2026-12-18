@@ -5,6 +5,7 @@ import com.civileg.app.domain.entities.*
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
+import com.civileg.app.domain.calculations.ColumnPosition
 
 /**
  * Unit tests for ACIColumn — ACI 318-19 column design engine.
@@ -52,7 +53,8 @@ class ACIColumnTest {
     @Test
     fun calculateAxialCapacity_validInputs_returnsPositive() {
         val capacity = column.calculateAxialCapacity(
-            FCU, FY, WIDTH, DEPTH, REINF_AREA, LoadCombination.DEAD_LIVE
+            FCU, FY, WIDTH, DEPTH, REINF_AREA, LoadCombination.DEAD_LIVE,
+            ColumnPosition.INTERIOR
         )
         assertTrue("Axial capacity must be positive", capacity > 0)
     }
@@ -60,10 +62,12 @@ class ACIColumnTest {
     @Test
     fun calculateAxialCapacity_largerSection_higherCapacity() {
         val cap300 = column.calculateAxialCapacity(
-            FCU, FY, 300.0, 300.0, REINF_AREA, LoadCombination.DEAD_LIVE
+            FCU, FY, 300.0, 300.0, REINF_AREA, LoadCombination.DEAD_LIVE,
+            ColumnPosition.INTERIOR
         )
         val cap400 = column.calculateAxialCapacity(
-            FCU, FY, 400.0, 400.0, REINF_AREA, LoadCombination.DEAD_LIVE
+            FCU, FY, 400.0, 400.0, REINF_AREA, LoadCombination.DEAD_LIVE,
+            ColumnPosition.INTERIOR
         )
         assertTrue("Larger section should have higher capacity", cap400 > cap300)
     }
@@ -71,10 +75,12 @@ class ACIColumnTest {
     @Test
     fun calculateAxialCapacity_moreReinforcement_higherCapacity() {
         val capLow = column.calculateAxialCapacity(
-            FCU, FY, WIDTH, DEPTH, 600.0, LoadCombination.DEAD_LIVE
+            FCU, FY, WIDTH, DEPTH, 600.0, LoadCombination.DEAD_LIVE,
+            ColumnPosition.INTERIOR
         )
         val capHigh = column.calculateAxialCapacity(
-            FCU, FY, WIDTH, DEPTH, 2400.0, LoadCombination.DEAD_LIVE
+            FCU, FY, WIDTH, DEPTH, 2400.0, LoadCombination.DEAD_LIVE,
+            ColumnPosition.INTERIOR
         )
         assertTrue("More reinforcement should give higher capacity", capHigh > capLow)
     }
@@ -82,10 +88,12 @@ class ACIColumnTest {
     @Test
     fun calculateAxialCapacity_higherFcu_higherCapacity() {
         val cap25 = column.calculateAxialCapacity(
-            25.0, FY, WIDTH, DEPTH, REINF_AREA, LoadCombination.DEAD_LIVE
+            25.0, FY, WIDTH, DEPTH, REINF_AREA, LoadCombination.DEAD_LIVE,
+            ColumnPosition.INTERIOR
         )
         val cap40 = column.calculateAxialCapacity(
-            40.0, FY, WIDTH, DEPTH, REINF_AREA, LoadCombination.DEAD_LIVE
+            40.0, FY, WIDTH, DEPTH, REINF_AREA, LoadCombination.DEAD_LIVE,
+            ColumnPosition.INTERIOR
         )
         assertTrue("Higher fcu should give higher capacity", cap40 > cap25)
     }
@@ -96,22 +104,22 @@ class ACIColumnTest {
 
     @Test(expected = IllegalArgumentException::class)
     fun calculateAxialCapacity_negativeFcu_throwsException() {
-        column.calculateAxialCapacity(-30.0, FY, WIDTH, DEPTH, REINF_AREA, LoadCombination.DEAD_LIVE)
+        column.calculateAxialCapacity(-30.0, FY, WIDTH, DEPTH, REINF_AREA, LoadCombination.DEAD_LIVE, ColumnPosition.INTERIOR)
     }
 
     @Test(expected = IllegalArgumentException::class)
     fun calculateAxialCapacity_zeroFy_throwsException() {
-        column.calculateAxialCapacity(FCU, 0.0, WIDTH, DEPTH, REINF_AREA, LoadCombination.DEAD_LIVE)
+        column.calculateAxialCapacity(FCU, 0.0, WIDTH, DEPTH, REINF_AREA, LoadCombination.DEAD_LIVE, ColumnPosition.INTERIOR)
     }
 
     @Test(expected = IllegalArgumentException::class)
     fun calculateAxialCapacity_zeroWidth_throwsException() {
-        column.calculateAxialCapacity(FCU, FY, 0.0, DEPTH, REINF_AREA, LoadCombination.DEAD_LIVE)
+        column.calculateAxialCapacity(FCU, FY, 0.0, DEPTH, REINF_AREA, LoadCombination.DEAD_LIVE, ColumnPosition.INTERIOR)
     }
 
     @Test(expected = IllegalArgumentException::class)
     fun calculateAxialCapacity_zeroDepth_throwsException() {
-        column.calculateAxialCapacity(FCU, FY, WIDTH, 0.0, REINF_AREA, LoadCombination.DEAD_LIVE)
+        column.calculateAxialCapacity(FCU, FY, WIDTH, 0.0, REINF_AREA, LoadCombination.DEAD_LIVE, ColumnPosition.INTERIOR)
     }
 
     // ══════════════════════════════════════════════════════════════════════

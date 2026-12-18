@@ -1896,9 +1896,12 @@ class CalculatorEngine @Inject constructor(
         val ecpEccentricityLimitMm = if (ecpRatioX >= ecpRatioY) ecpMinEccentricityX else ecpMinEccentricityY
         val axialAssessed = domainCode != DesignCode.ECP ||
             (ecpEccentricityXMm <= ecpMinEccentricityX + 1e-9 && ecpEccentricityYMm <= ecpMinEccentricityY + 1e-9)
+        // The position the design was sized at, not the interior column's: the capacity counts the same steel the
+        // design was allowed to use, so the two cannot be formed on two different positions.
         val axialCapacity = if (!axialAssessed) 0.0 else engine.calculateAxialCapacity(
             fcu = fcu, fy = fy, width = width, depth = axialDepth,
-            reinforcementArea = res.astProvided, loadCombination = LoadCombination.DEAD_LIVE
+            reinforcementArea = res.astProvided, loadCombination = LoadCombination.DEAD_LIVE,
+            position = EcpColumnRules.columnPosition(ecpSteelPosition)
         )
         // A capacity that is not above zero cannot give a Pu / phiPn ratio. With fcu, fy, width and depth guarded
         // positive and the steel area clamped below the gross area this is not reachable, so it refuses with the

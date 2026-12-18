@@ -40,7 +40,13 @@ class SBCColumn : ColumnDesign {
         width: Double,
         depth: Double,
         reinforcementArea: Double,
-        loadCombination: LoadCombination
+        loadCombination: LoadCombination,
+        /**
+         * ACI 318 and SBC 304 have no per-position table for the maximum longitudinal steel: 10.6.1.1 and 10.6.1.1 give a
+         * flat 0.08 Ag (0.06 Ag in a special moment frame column). The argument is on the interface so that every caller
+         * has to say where the column sits; on this path it changes nothing, and that is the record of why it is here.
+         */
+        position: com.civileg.app.domain.calculations.ColumnPosition
     ): Double {
         // ── InputGuard (ADR-010) — SBC 304 ──
         InputGuard.positive("fcu", fcu)

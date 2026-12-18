@@ -4,6 +4,7 @@ import com.civileg.app.domain.entities.*
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
+import com.civileg.app.domain.calculations.ColumnPosition
 
 /**
  * Comprehensive unit tests for SBCColumn — SBC 304-2018 column design engine.
@@ -42,7 +43,8 @@ class SBCColumnTest {
         val capacity = engine.calculateAxialCapacity(
             fcu = TYPICAL_FCU, fy = TYPICAL_FY, width = TYPICAL_WIDTH,
             depth = TYPICAL_DEPTH, reinforcementArea = 2400.0,
-            loadCombination = LoadCombination.DEAD_LIVE
+            loadCombination = LoadCombination.DEAD_LIVE,
+            ColumnPosition.INTERIOR
         )
         assertTrue("Capacity should be positive", capacity > 0)
     }
@@ -52,7 +54,8 @@ class SBCColumnTest {
         val capacity = engine.calculateAxialCapacity(
             fcu = TYPICAL_FCU, fy = TYPICAL_FY, width = TYPICAL_WIDTH,
             depth = TYPICAL_DEPTH, reinforcementArea = 0.0,
-            loadCombination = LoadCombination.DEAD_LIVE
+            loadCombination = LoadCombination.DEAD_LIVE,
+            ColumnPosition.INTERIOR
         )
         assertTrue("Concrete alone should carry load", capacity > 0)
     }
@@ -62,12 +65,14 @@ class SBCColumnTest {
         val cap25 = engine.calculateAxialCapacity(
             fcu = 25.0, fy = TYPICAL_FY, width = TYPICAL_WIDTH,
             depth = TYPICAL_DEPTH, reinforcementArea = 2400.0,
-            loadCombination = LoadCombination.DEAD_LIVE
+            loadCombination = LoadCombination.DEAD_LIVE,
+            ColumnPosition.INTERIOR
         )
         val cap40 = engine.calculateAxialCapacity(
             fcu = 40.0, fy = TYPICAL_FY, width = TYPICAL_WIDTH,
             depth = TYPICAL_DEPTH, reinforcementArea = 2400.0,
-            loadCombination = LoadCombination.DEAD_LIVE
+            loadCombination = LoadCombination.DEAD_LIVE,
+            ColumnPosition.INTERIOR
         )
         assertTrue("Higher fcu should give higher capacity", cap40 > cap25)
     }
@@ -77,12 +82,14 @@ class SBCColumnTest {
         val capLow = engine.calculateAxialCapacity(
             fcu = TYPICAL_FCU, fy = TYPICAL_FY, width = TYPICAL_WIDTH,
             depth = TYPICAL_DEPTH, reinforcementArea = 1200.0,
-            loadCombination = LoadCombination.DEAD_LIVE
+            loadCombination = LoadCombination.DEAD_LIVE,
+            ColumnPosition.INTERIOR
         )
         val capHigh = engine.calculateAxialCapacity(
             fcu = TYPICAL_FCU, fy = TYPICAL_FY, width = TYPICAL_WIDTH,
             depth = TYPICAL_DEPTH, reinforcementArea = 3600.0,
-            loadCombination = LoadCombination.DEAD_LIVE
+            loadCombination = LoadCombination.DEAD_LIVE,
+            ColumnPosition.INTERIOR
         )
         assertTrue("More reinforcement should increase capacity", capHigh > capLow)
     }
@@ -92,12 +99,14 @@ class SBCColumnTest {
         val capSmall = engine.calculateAxialCapacity(
             fcu = TYPICAL_FCU, fy = TYPICAL_FY, width = 300.0,
             depth = 300.0, reinforcementArea = 2400.0,
-            loadCombination = LoadCombination.DEAD_LIVE
+            loadCombination = LoadCombination.DEAD_LIVE,
+            ColumnPosition.INTERIOR
         )
         val capLarge = engine.calculateAxialCapacity(
             fcu = TYPICAL_FCU, fy = TYPICAL_FY, width = 500.0,
             depth = 500.0, reinforcementArea = 2400.0,
-            loadCombination = LoadCombination.DEAD_LIVE
+            loadCombination = LoadCombination.DEAD_LIVE,
+            ColumnPosition.INTERIOR
         )
         assertTrue("Larger section should have higher capacity", capLarge > capSmall)
     }
@@ -111,7 +120,8 @@ class SBCColumnTest {
         engine.calculateAxialCapacity(
             fcu = 0.0, fy = TYPICAL_FY, width = TYPICAL_WIDTH,
             depth = TYPICAL_DEPTH, reinforcementArea = 2400.0,
-            loadCombination = LoadCombination.DEAD_LIVE
+            loadCombination = LoadCombination.DEAD_LIVE,
+            ColumnPosition.INTERIOR
         )
     }
 
@@ -120,7 +130,8 @@ class SBCColumnTest {
         engine.calculateAxialCapacity(
             fcu = TYPICAL_FCU, fy = TYPICAL_FY, width = -400.0,
             depth = TYPICAL_DEPTH, reinforcementArea = 2400.0,
-            loadCombination = LoadCombination.DEAD_LIVE
+            loadCombination = LoadCombination.DEAD_LIVE,
+            ColumnPosition.INTERIOR
         )
     }
 
@@ -129,7 +140,8 @@ class SBCColumnTest {
         engine.calculateAxialCapacity(
             fcu = TYPICAL_FCU, fy = TYPICAL_FY, width = TYPICAL_WIDTH,
             depth = TYPICAL_DEPTH, reinforcementArea = -100.0,
-            loadCombination = LoadCombination.DEAD_LIVE
+            loadCombination = LoadCombination.DEAD_LIVE,
+            ColumnPosition.INTERIOR
         )
     }
 
