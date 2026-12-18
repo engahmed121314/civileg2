@@ -414,12 +414,71 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
+  # The play flavour is compiled and packaged on every run and its UI was never exercised, so a crash in
+  # the flavour-specific code - AdManager, AdComponents, BillingManager, the BILLING permission, the AdMob
+  # meta-data - would reach a build Ahmed ships without anything noticing. This job runs the two smoke
+  # assertions that flavour breakage shows up in and nothing else: the package name, which fails if the
+  # manifest merge changes, and MainActivity launching without finishing, which fails if startup throws.
+  #
+  # It deliberately does NOT re-run the 29 shared test classes. Those share every line of code with the
+  # free variant, and a second 24-minute emulator run would buy nothing for the cost.
+  #
+  # Known limit: this cannot catch a broken ad banner that only fails on tap. Catching that needs a test
+  # that drives the ad surface, which is a test to write rather than a CI shape to add.
+  ui-test-play:
+    name: Compose UI Tests (Emulator, play)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    needs: [compile, test]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up JDK ${{ env.JAVA_VERSION }}
+        uses: actions/setup-java@v6
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: ${{ env.JAVA_DISTRIBUTION }}
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-home-cache-excludes: |
+            caches/*/transforms
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run the play flavour smoke tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          disable-animations: true
+          script: ./gradlew :app:connectedPlayDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.civileg.app.AppSmokeTest --no-daemon
+
+      - name: Upload the play flavour instrumentation report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ui-test-report-play
+          path: app/build/reports/androidTests/
+          retention-days: 14
+          if-no-files-found: ignore
+
   # ─── Job 5: Build Summary ────────────────────────────────────────────
   summary:
     name: Build Summary
     runs-on: ubuntu-latest
     if: always()
-    needs: [compile, lint, test, build-debug, ui-test]
+    needs: [compile, lint, test, build-debug, ui-test, ui-test-play]
     steps:
       - name: Check results
         run: |
@@ -431,10 +490,11 @@ jobs:
           echo "| Unit Tests | ${{ needs.test.result == 'success' && 'Passed' || (needs.test.result == 'cancelled' && 'Cancelled (superseded)' || 'Failed') }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Debug Build | ${{ needs.build-debug.result == 'success' && 'Passed' || (needs.build-debug.result == 'cancelled' && 'Cancelled (superseded)' || 'Failed') }} |" >> $GITHUB_STEP_SUMMARY
           echo "| UI Tests (Emulator) | ${{ needs.ui-test.result == 'success' && 'Passed' || (needs.ui-test.result == 'cancelled' && 'Cancelled (superseded)' || 'Failed') }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| UI Tests (Emulator, play) | ${{ needs.ui-test-play.result == 'success' && 'Passed' || (needs.ui-test-play.result == 'cancelled' && 'Cancelled (superseded)' || 'Failed') }} |" >> $GITHUB_STEP_SUMMARY
   gate:
     name: CI Gate
     if: always()
-    needs: [compile, lint, test, build-debug, ui-test]
+    needs: [compile, lint, test, build-debug, ui-test, ui-test-play]
     runs-on: ubuntu-latest
     # The export guards run in guards.yml, which cannot be a needs entry of this
     # workflow, so they are not a gate input. A guards failure shows as its own
@@ -445,6 +505,7 @@ jobs:
       TEST_RESULT: ${{ needs.test.result }}
       BUILD_RESULT: ${{ needs.build-debug.result }}
       UITEST_RESULT: ${{ needs.ui-test.result }}
+      UITEST_PLAY_RESULT: ${{ needs.ui-test-play.result }}
     steps:
       - name: Fail if any required job did not succeed
         env:
@@ -468,7 +529,8 @@ jobs:
             "lint|Lint Check|$LINT_RESULT" \
             "test|Unit Tests|$TEST_RESULT" \
             "build-debug|Build Debug APK|$BUILD_RESULT" \
-            "ui-test|Compose UI Tests (Emulator)|$UITEST_RESULT"; do
+            "ui-test|Compose UI Tests (Emulator)|$UITEST_RESULT" \
+            "ui-test-play|Compose UI Tests (Emulator, play)|$UITEST_PLAY_RESULT"; do
             key="${entry%%|*}"
             rest="${entry#*|}"
             label="${rest%|*}"
