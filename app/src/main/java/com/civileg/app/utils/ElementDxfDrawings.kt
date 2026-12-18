@@ -2748,8 +2748,12 @@ object ElementDxfDrawings {
         // page that carries the schedule. Its own line, not a note, so it is never wrapped or dropped for space.
         if (anchorage.isRecorded) {
             val noteTh = (maxOf(runMm, totalRise) / 55.0).coerceIn(30.0, 90.0)
-            ex.addText(0.0, totalRise + waistThicknessMm + noteTh * 4.0, anchorage.sheetLine, noteTh, "TEXT")
-            ex.addText(0.0, totalRise + waistThicknessMm + noteTh * 2.4, anchorage.basisLine, noteTh * 0.8, "TEXT")
+            // Below the frame, under the elevation's own dimension. These two lines used to be placed above the flight -
+            // the band the plan and its bar callouts occupy - and the stairs artifact render found them landing on the
+            // callout numbers 1, 2, 3, 4 and 7: five collisions, a single character on a note line. The band under the
+            // frame is empty between the elevation dimension and the notes column.
+            ex.addText(0.0, -noteTh * 4.0, anchorage.sheetLine, noteTh, "TEXT")
+            ex.addText(0.0, -noteTh * 6.5, anchorage.basisLine, noteTh * 0.8, "TEXT")
         }
         ex.notes(title, sheetW, sheetH, "$steps risers / $treadCount treads", "",
             (if (anchorage.isRecorded) emptyList() else listOf(StairAnchorage.NOT_RECORDED_NOTE)) + reviewNotes, topGap = 350.0)
