@@ -87,14 +87,9 @@ fun CalculationStepsCard(
                 summary = "",
                 notes = listOf(stringResource(R.string.steps_basis_notice))
             )
-            Spacer(modifier = Modifier.height(8.dp))
-            // The edition qualifier is one fact about the whole trace, so it is printed once here, above the first
-            // row, instead of as a suffix on every reference. Repeated on every row it is text a reader stops reading,
-            // and the row that genuinely has no basis disappears into it.
-            AppTextBlock(
-                text = stringResource(R.string.steps_basis_notice),
-                role = AppTextRole.Note
-            )
+            // The sentence itself is behind the control above. It used to be printed here as well, once above the
+            // first row; with the control in place that printed the same sentence twice on one card, which is worse
+            // than either alone. The PDF still carries it in full.
             Spacer(modifier = Modifier.height(8.dp))
             sorted.forEachIndexed { index, step ->
                 if (index > 0) {
