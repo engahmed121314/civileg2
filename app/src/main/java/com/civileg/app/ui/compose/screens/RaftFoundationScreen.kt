@@ -18,9 +18,12 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.domain.calculations.exposure.EcpDurabilityRow
+import com.civileg.app.domain.calculations.exposure.EcpFoundationCover
 import com.civileg.app.domain.calculations.utils.RaftFormParser
 import com.civileg.app.domain.calculations.utils.RaftFoundationEngine
 import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
+import com.civileg.app.ui.compose.components.EcpCoverSelectors
 import com.civileg.app.ui.compose.components.drawings.DxfSheetView
 import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
@@ -61,7 +64,11 @@ fun RaftFoundationScreen(
     var soil by remember { mutableStateOf("150") }
     var fcu by remember { mutableStateOf("25") }
     var fy by remember { mutableStateOf("360") }
-    var cover by remember { mutableStateOf("") } // blank = the selected code's minimum cover
+    var cover by remember { mutableStateOf("") }
+    // ECP cover inputs: the exposure class of the tension surface and the environment row of Tables 2-21 to 2-23.
+    // Both optional; a blank cover with neither keeps the design's refusal.
+    var ecpExposureClass by remember { mutableStateOf("") }
+    var ecpDurabilityRow by remember { mutableStateOf("") } // blank = the selected code's minimum cover
     var esoil by remember { mutableStateOf("") } // blank = not entered; feeds only the ECP 6-7-3-2 rigidity check
     var subgrade by remember { mutableStateOf("") }
     // The stock length the bars are cut from. Blank = not entered: the bar schedule, the lap count and the tonnage are withheld.
@@ -120,6 +127,17 @@ fun RaftFoundationScreen(
                     StrapInputField(cover, stringResource(R.string.raft_cover_optional), { cover = it }, Modifier.weight(1f))
                 }
             }
+            if (selectedCode == DesignCode.ECP) {
+                item {
+                    EcpCoverSelectors(
+                        exposureClass = ecpExposureClass,
+                        onExposureClass = { ecpExposureClass = it; viewModel.clearResult() },
+                        durabilityRow = ecpDurabilityRow,
+                        onDurabilityRow = { ecpDurabilityRow = it; viewModel.clearResult() }
+                    )
+                }
+            }
+
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     StrapInputField(esoil, stringResource(R.string.raft_esoil_optional), { esoil = it }, Modifier.weight(1f))
@@ -186,7 +204,22 @@ fun RaftFoundationScreen(
                     label = stringResource(R.string.calculate),
                     onClick = {
                         viewModel.clearResult()
-                        when (val parsed = RaftFormParser.parse(currentForm())) {
+                        val ecpRead = if (selectedCode == DesignCode.ECP && cover.isBlank()) EcpFoundationCover.read(
+                            ecpExposureClass.toIntOrNull(), fcu.toDoubleOrNull() ?: 0.0,
+                            // The bar the engine measures d with (its ASSUMED_BAR_MM), so the table's
+                            // footnote floor is applied to the same bar the design uses.
+                            20.0,
+                            EcpDurabilityRow.entries.firstOrNull { it.name == ecpDurabilityRow }
+                        ) else null
+                        if (ecpRead is com.civileg.app.domain.calculations.exposure.CoverOutcome.Refused) {
+                            viewModel.reportInputError(ecpRead.reasonEn)
+                            return@AppButton
+                        }
+                        val tableCoverMm = (ecpRead as? com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover)?.mm
+                        val formWithCover = if (tableCoverMm != null)
+                            currentForm().copy(cover = if (tableCoverMm == tableCoverMm.toInt().toDouble()) tableCoverMm.toInt().toString() else tableCoverMm.toString())
+                        else currentForm()
+                        when (val parsed = RaftFormParser.parse(formWithCover)) {
                             is RaftFormParser.Parsed.Ok -> viewModel.calculate(parsed.input)
                             is RaftFormParser.Parsed.Rejected ->
                                 viewModel.reportInputError(if (parsed.problem == RaftFormParser.Problem.FIELDS) errFields else errColumns)
