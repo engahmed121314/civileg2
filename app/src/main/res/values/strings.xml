@@ -3998,6 +3998,8 @@
     <string name="frame_joint_transverse_width">Transverse beam width (mm)</string>
     <string name="frame_joint_face_note">In a plane frame a beam meets the face of the column out-of-plane dimension b; the confinement rule compares the beam\'s section area with the column\'s section area b x h.</string>
     <string name="frame_joint_kj_fmt">kj = %1$.2f</string>
+    <string name="frame_joint_conf_sides_fmt">%1$d sides by area, %2$d on width</string>
+    <string name="frame_joint_conf_basis_title">How confinement is read</string>
     <string name="frame_joint_transverse_depth">Transverse beam depth (mm)</string>
     <string name="frame_joint_conf_basis_head_fmt">Confinement is read by section area: a beam confines the column face it meets when the beam\'s section area is at least 0.75 of the column\'s section area (here 0.75 x %1$s = %2$s mm²).</string>
     <string name="frame_joint_conf_basis_gained_fmt">%1$d confined side(s) pass on area and fail on width, so the width rule alone would have reported fewer confined sides and a lower kj.</string>
