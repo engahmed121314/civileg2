@@ -208,6 +208,11 @@ class FootingViewModel @Inject constructor(
                 excavationDepthM = solved?.excavationDepthM ?: 0.0,
                 workingSpaceM = solved?.workingSpaceM ?: 0.0,
                 blindingThicknessM = solved?.blindingThicknessM ?: 0.0,
+                // The counts the design made, read from the result by the mark each one belongs to. The sheet used to
+                // work out its own with a second formula, so its plan callouts and its schedule disagreed with the
+                // table and the report on the same steel.
+                countSpacedAcrossLength = res.barsSpacedAcrossLength,
+                countSpacedAcrossWidth = res.barsSpacedAcrossWidth,
                 codeLabel = res.code.name,
                 reviewNotes = listOf(
                     "REVIEW ONLY - NOT A FABRICATION DETAIL",
@@ -261,7 +266,9 @@ class FootingViewModel @Inject constructor(
             barSpacingMm = res.reinforcementBottom.spacing.toDouble(),
             columnWidthMm = res.column1Size.first.toDouble(),
             // The screen draws the uniform pressure diagram for a raft only.
-            soilPressureKpa = if (res.type == CalculatorEngine.FootingType.RAFT) res.soilPressure else 0.0
+            soilPressureKpa = if (res.type == CalculatorEngine.FootingType.RAFT) res.soilPressure else 0.0,
+            // The section cuts the bars that run along the length, so their count is the one taken across the width.
+            countSpacedAcrossWidth = res.barsSpacedAcrossWidth
         )
     }
 
