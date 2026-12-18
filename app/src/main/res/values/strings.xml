@@ -4327,6 +4327,21 @@
     <string name="plan_table_col_cost">Cost</string>
     <string name="plan_table_unpriced">not priced</string>
     <string name="plan_table_total">Total %1$s %2$s</string>
+    <!-- Plan members: the design the beam page saved, read back on the plan -->
+    <string name="plan_member_title">Beams on this plan</string>
+    <string name="plan_member_note">A beam is designed on the beam page. This card prints the design that page saved; it never computes one.</string>
+    <string name="plan_member_empty">No beams are placed yet.</string>
+    <string name="plan_member_row">%1$s: %2$s m span</string>
+    <string name="plan_member_not_designed">No design yet</string>
+    <string name="plan_member_designed_safe">Designed: checks pass</string>
+    <string name="plan_member_designed_unsafe">Designed: a check fails</string>
+    <string name="plan_member_designed_incomplete">Designed: incomplete</string>
+    <string name="plan_member_ratio">ratio %1$s</string>
+    <string name="plan_member_steel">steel %1$s kg</string>
+    <string name="plan_member_concrete">concrete %1$s m3</string>
+    <string name="plan_member_incomplete_reason">The design does not run: %1$s.</string>
+    <string name="plan_member_saved">Saved %1$s</string>
+    <string name="plan_member_open">Open the beam page with this member</string>
     <string name="plan_table_total_unpriced">Total not priced: a rate an element needs has not been entered.</string>
     <string name="plan_risk_low_safety">check near its limit</string>
     <string name="plan_risk_high_steel">heavy steel</string>

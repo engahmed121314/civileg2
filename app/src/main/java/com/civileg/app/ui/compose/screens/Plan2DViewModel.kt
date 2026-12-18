@@ -48,6 +48,13 @@ class Plan2DViewModel @Inject constructor(
     private val _planLoads = MutableStateFlow<PlanLoads?>(null)
     val planLoads: StateFlow<PlanLoads?> = _planLoads.asStateFlow()
 
+    /**
+     * The designs the beam page saved, by member key. The plan reads them and never computes one: a key with no
+     * entry is a beam nobody has designed, which is not the same as a beam that failed.
+     */
+    private val _memberDesigns = MutableStateFlow<Map<String, MemberDesignStore.Entry>>(emptyMap())
+    val memberDesigns: StateFlow<Map<String, MemberDesignStore.Entry>> = _memberDesigns.asStateFlow()
+
     private val _selectedKind = MutableStateFlow(PlanElementKind.COLUMN)
     val selectedKind: StateFlow<PlanElementKind> = _selectedKind.asStateFlow()
 
@@ -165,7 +172,43 @@ class Plan2DViewModel @Inject constructor(
             val loads = loadsFor(state)
             _planLoads.value = loads
             _table.value = quantities.compute(state, loads?.result)
+            // Read once per edit, against the beams this plan still has, so a design whose beam moved is
+            // dropped here rather than shown on a member that is not the one it was designed for.
+            _memberDesigns.value = designsFor(state, loads)
         }
+    }
+
+    private fun designsFor(state: PlanState, loads: PlanLoads?): Map<String, MemberDesignStore.Entry> {
+        val id = projectId ?: return emptyMap()
+        val live = loads?.result?.beams?.map { memberKey(it) }?.toSet() ?: emptySet()
+        if (live.isEmpty()) return emptyMap()
+        return runCatching { MemberDesignStore.load(context, id, live) }.getOrDefault(emptyMap())
+    }
+
+    /** The key a beam of the plan is stored under: its storey and the two nodes it runs between. */
+    fun memberKey(beam: PlanLoadPath.BeamRow): String =
+        MemberDesign.beamKey(beam.storeyId, beam.fromI, beam.fromJ, beam.toI, beam.toJ)
+
+    /**
+     * Hands [beam]'s geometry and loads to the beam page, which owns the design and writes it back under
+     * [memberKey]. The plan still computes no beam: this only carries what the take-down already derived.
+     */
+    fun openMember(beam: PlanLoadPath.BeamRow): Boolean {
+        val id = projectId ?: return false
+        val inputs = _planLoads.value?.inputs ?: return false
+        PlanPrefill.putMember(
+            PlanPrefill.Member(
+                projectId = id,
+                key = memberKey(beam),
+                mark = beam.mark,
+                spanMm = beam.lengthMm,
+                widthMm = inputs.beamWidthMm,
+                depthMm = inputs.beamDepthMm,
+                deadKn = beam.deadKn,
+                liveKn = beam.liveKn
+            )
+        )
+        return true
     }
 
     /**

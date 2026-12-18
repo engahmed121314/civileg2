@@ -4329,6 +4329,21 @@
     <string name="plan_table_unpriced">بدون تسعير</string>
     <string name="plan_table_total">الإجمالي %1$s %2$s</string>
     <string name="plan_table_total_unpriced">الإجمالي بدون تسعير: في سعر ناقص لعنصر.</string>
+    <!-- أعضاء البلان: التصميم اللي صفحة الكمرة حفظته، يتقرأ على البلان -->
+    <string name="plan_member_title">كمرات البلان</string>
+    <string name="plan_member_note">الكمرة بتتصمم على صفحة الكمرة. الكارت ده بيطبع التصميم اللي الصفحة حفظته، ومش بيحسب كمرة.</string>
+    <string name="plan_member_empty">مفيش كمرات موضوعة لسه.</string>
+    <string name="plan_member_row">%1$s: بحر %2$s م</string>
+    <string name="plan_member_not_designed">مفيش تصميم لسه</string>
+    <string name="plan_member_designed_safe">مصمَّمة: الفحوصات سليمة</string>
+    <string name="plan_member_designed_unsafe">مصمَّمة: في فحص فاشل</string>
+    <string name="plan_member_designed_incomplete">مصمَّمة: ناقصة</string>
+    <string name="plan_member_ratio">النسبة %1$s</string>
+    <string name="plan_member_steel">الحديد %1$s كجم</string>
+    <string name="plan_member_concrete">الخرسانة %1$s م³</string>
+    <string name="plan_member_incomplete_reason">التصميم مش بيتم: %1$s.</string>
+    <string name="plan_member_saved">محفوظ %1$s</string>
+    <string name="plan_member_open">افتح صفحة الكمرة على العضو ده</string>
     <string name="plan_risk_low_safety">فحص قريب من حده</string>
     <string name="plan_risk_high_steel">حديد تقيل</string>
     <string name="plan_risk_high_load">حمل تقيل</string>
