@@ -5,6 +5,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Architecture
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -248,7 +249,7 @@ fun SoilStructureScreen(
                                 )
                             },
                             modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                            icon = androidx.compose.material.icons.Icons.Default.Share
+                            icon = Icons.Default.Architecture
                         )
 
                         Card(
