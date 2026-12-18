@@ -82,7 +82,7 @@ class DrawingCoerceGuardTest {
                             maxPressureKpa = 133.0, minPressureKpa = 61.0,
                             averagePressureKpa = 97.0, settlementMm = 12.0,
                             overturningFS = 4.4, slidingFS = 2.1, bearingFS = 1.13,
-                            cover = 75.0, viewMode = mode
+                            viewMode = mode
                         )
                     }
                 }
@@ -102,7 +102,7 @@ class DrawingCoerceGuardTest {
                     maxPressureKpa = 950.0, minPressureKpa = -394.0,
                     averagePressureKpa = 278.0, settlementMm = 45.0,
                     overturningFS = 0.9, slidingFS = 1.1, bearingFS = 0.3,
-                    cover = 75.0, viewMode = 0,
+                            viewMode = 0,
                     waterTableDepthM = 0.0
                 )
             }
@@ -120,7 +120,7 @@ class DrawingCoerceGuardTest {
                     maxPressureKpa = 133.0, minPressureKpa = 61.0,
                     averagePressureKpa = 97.0, settlementMm = 12.0,
                     overturningFS = 4.4, slidingFS = 2.1, bearingFS = 1.13,
-                    cover = 75.0, viewMode = 0
+                            viewMode = 0
                 )
             }
         }
@@ -156,7 +156,7 @@ class DrawingCoerceGuardTest {
                     longBottomDia = 18.0, longBottomCount = 12,
                     longTopDia = 14.0, longTopCount = 8,
                     transBottomDia = 12.0, transBottomCount = 20,
-                    cover = 75.0, soilPressureMax = 180.0, soilPressureMin = 60.0
+ soilPressureMax = 180.0, soilPressureMin = 60.0
                 )
             }
             Box(Modifier.size(24.dp)) {
