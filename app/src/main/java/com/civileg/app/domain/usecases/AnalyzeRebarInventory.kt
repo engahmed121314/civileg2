@@ -23,6 +23,9 @@ class AnalyzeRebarInventory @Inject constructor() {
         val STANDARD_STOCK_LENGTHS = listOf(12.0, 13.0, 14.0, 15.0, 18.0)
     }
 
+    /** True when this inventory has stock lines to analyse. Cheap, public, and the same condition the report needs. */
+    fun canAnalyse(inventory: RebarInventory): Boolean = inventory.availableBars.isNotEmpty()
+
     fun analyze(
         requiredArea: Double,
         requiredLength: Double,
@@ -34,9 +37,18 @@ class AnalyzeRebarInventory @Inject constructor() {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
+        // No fallback stock. An inventory with no lines used to be answered with a constructed Ø16 record, and the
+        // result then carried bars, weight, a cutting plan and a cost computed from a price nobody entered - attached
+        // to a user who HAD entered an inventory, which is worse than one who never described a yard at all: he told
+        // the app something and the app answered with a stock he does not have. Refused by name instead, so the caller
+        // must say what it does when there is no stock.
+        require(inventory.availableBars.isNotEmpty()) {
+            "No rebar stock has been entered: an inventory with no stock lines cannot be analysed, and no " +
+                "quantity, weight or cost can be derived from it."
+        }
         val preferredStock = inventory.availableBars.find { it.isPreferred }
             ?: inventory.availableBars.maxByOrNull { it.availableQuantity }
-            ?: RebarStock(diameter = 16.0, availableLength = 12.0, availableQuantity = 0, grade = RebarGrade.GRADE_420)
+            ?: inventory.availableBars.first()
 
         val barArea = PI * preferredStock.diameter * preferredStock.diameter / 4
         val requiredBars = ceil(requiredArea / barArea).toInt()
