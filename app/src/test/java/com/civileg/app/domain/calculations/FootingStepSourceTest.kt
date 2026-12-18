@@ -20,8 +20,17 @@ class FootingStepSourceTest {
 
     private val engine = CalculatorEngine(mockk(relaxed = true))
 
+    /**
+     * A designed ECP footing needs a cover: the code prints none to fall back on, so the engine refuses rather than
+     * invent one. What this test is about is the wording of the steps - the sentence the source button opens and the
+     * clause the report prints - not durability, so the fixture states the cover it designs at and says nothing about
+     * an exposure class or an environment row it is not testing. 50 mm is the cover the other footing unit tests here
+     * design at (FootingLoadPairHandCheckTest, IsolatedPunchingSectionFitTest), so a step's numbers stay comparable
+     * with theirs.
+     */
     private fun footing(code: DesignCode, ps: Double = 840.0) = engine.calculateFooting(
-        CalculatorEngine.FootingType.ISOLATED, 1260.0, 37.0, 360.0, 150.0, 300.0, 600.0, code, ps = ps
+        CalculatorEngine.FootingType.ISOLATED, 1260.0, 37.0, 360.0, 150.0, 300.0, 600.0, code,
+        ps = ps, coverMm = 50.0
     )
 
     @Test
