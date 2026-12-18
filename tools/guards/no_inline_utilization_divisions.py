@@ -57,6 +57,25 @@ DECL = re.compile(r"\b(val|var)\s+([A-Za-z_]\w*)")
 MAX_CONTINUATION = 6
 
 
+def _skip_char(text, i):
+    """Index just past the Kotlin char literal that opens at text[i].
+
+    A char literal may hold a quote - s.contains('"') is ordinary Kotlin - and a scanner that reads that
+    quote as the start of a string swallows everything after it on the line. Two guards were blind to real
+    code because of this: a string after s.contains('"') was never read, and a constructor argument list
+    holding one was never closed. The same helper exists in note_rule_coverage.py, which learned it first.
+    """
+    n = len(text)
+    j = i + 1
+    if j < n and text[j] == "\\":
+        j += 2
+    else:
+        j += 1
+    while j < n and text[j] != "'":
+        j += 1
+    return min(j + 1, n)
+
+
 def strip_block_comments(text: str) -> str:
     """Remove /* ... */ blocks, keeping line structure so line numbers still mean something."""
     return re.sub(r"/\*.*?\*/", lambda m: "\n" * m.group(0).count("\n"), text, flags=re.S)
@@ -81,6 +100,13 @@ def strip_line_comment(line: str) -> str:
             continue
         if two == "//":
             break
+        if c == "'" and i + 1 < n and line[i + 1] != "'":
+            # A char literal holding a quote must not open a string: if it does, the // after it reads as
+            # code and the comment it starts is scanned as if it were an expression.
+            j = _skip_char(line, i)
+            out.append(line[i:j])
+            i = j
+            continue
         if c == '"':
             in_string = True
         out.append(c)
@@ -104,6 +130,10 @@ def divides(expression: str) -> bool:
         if c == '"':
             in_string = True
             i += 1
+            continue
+        if c == "'" and i + 1 < n and expression[i + 1] != "'":
+            # A slash inside a char literal - c == '/' - is not a division.
+            i = _skip_char(expression, i)
             continue
         if c == "/" and not (i + 1 < n and expression[i + 1] in "/*"):
             return True
