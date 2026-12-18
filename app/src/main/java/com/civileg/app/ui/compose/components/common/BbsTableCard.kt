@@ -39,7 +39,14 @@ import java.util.Locale
 fun BbsTableCard(
     entries: List<BbsEntry>,
     modifier: Modifier = Modifier,
-    title: String = "Bar Bending Schedule"
+    title: String = "Bar Bending Schedule",
+    /**
+     * The schedule does not list every bar group the design holds, so its total is a partial figure.
+     *
+     * Said in the label rather than in a sentence under the table: the design screens carry numbers, and the note
+     * that names the missing group belongs in the PDF.
+     */
+    totalIsPartial: Boolean = false
 ) {
     if (entries.isEmpty()) return
     val totalWeight = entries.sumOf { it.totalWeightKg }
@@ -92,7 +99,14 @@ fun BbsTableCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                AppText(if (isArabicUi()) stringResource(R.string.bx_total) else "Total", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                AppText(
+                    when {
+                        totalIsPartial -> stringResource(R.string.bx_total_partial)
+                        isArabicUi() -> stringResource(R.string.bx_total)
+                        else -> "Total"
+                    },
+                    fontSize = 12.sp, fontWeight = FontWeight.Bold
+                )
                 AppText(
                     "${format(totalWeight)} kg",
                     fontSize = 12.sp,
