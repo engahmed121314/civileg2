@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations
 
+import com.civileg.app.domain.entities.FrameColumnDesign
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -70,14 +71,27 @@ class DesignVerdictTest {
         assertEquals("the steel verdict collapsed two states into one reading", 3, readings.toSet().size)
     }
 
+    @Test
+    fun `the column verdict distinguishes unassessed axis from confirmed in plane failure`() {
+        val incomplete = FrameColumnDesign(memberId = 1, assessed = true, pmUtilization = 0.6)
+        assertEquals("NOT ASSESSED", DesignVerdict.column(incomplete, null))
+        assertEquals("NOT ASSESSED", DesignVerdict.column(incomplete.copy(isSafe = true), null))
+        assertEquals("UNSAFE IN PLANE", DesignVerdict.column(incomplete.copy(confirmedInPlaneFailure = true), null))
+        val complete = incomplete.copy(outOfPlaneEvaluated = true)
+        assertEquals("UNSAFE", DesignVerdict.column(complete, null))
+        assertEquals("CHECKS PASS (PRELIMINARY) - stated basis", DesignVerdict.column(complete.copy(isSafe = true), "stated basis"))
+    }
+
     /** The exporter itself: every verdict row on the frames sheet reads this object, and the reason still prints. */
     @Test
     fun `every verdict row on the frames sheet reads the verdict`() {
         val text = exporter()
         assertTrue(
             "the column-route P-M row must read the verdict, not compose SAFE",
-            text.contains("| \${DesignVerdict.text(col.isSafe, cr.basis)}")
+            text.contains("| \${DesignVerdict.column(col, cr.basis)}")
         )
+        assertTrue(text.contains("Out of plane (minor axis): not assessed."))
+        assertFalse(text.contains("no verdict is issued for this column"))
         assertTrue(
             "the beam row must read the verdict, not compose SAFE",
             text.contains("| \${DesignVerdict.text(cr.isSafe, cr.basis)}")

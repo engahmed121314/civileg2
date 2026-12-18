@@ -70,8 +70,18 @@ class FrameRecordVerdictTest {
     }
 
     @Test
+    fun `a saved frame separates a missing minor axis from a proven in plane failure`() {
+        val missingAxis = FrameColumnDesign(memberId = 2, assessed = true, pmUtilization = 0.6)
+        fun savedVerdict(col: FrameColumnDesign) = FrameAnalysisResult(
+            concreteDesignResults = listOf(concrete(1, true), concrete(2, false, col))
+        ).frameVerdict()
+        assertEquals(FrameVerdict.NOT_ASSESSED, savedVerdict(missingAxis))
+        assertEquals(FrameVerdict.UNSAFE, savedVerdict(missingAxis.copy(confirmedInPlaneFailure = true)))
+    }
+
+    @Test
     fun `the stored utilization is the largest member reported, never a placeholder`() {
-        val col = FrameColumnDesign(memberId = 2, assessed = true, isSafe = true, pmUtilization = 1.2, axialUtilization = 0.4, shearUtilization = 0.3)
+        val col = FrameColumnDesign(memberId = 2, assessed = true, outOfPlaneEvaluated = true, isSafe = true, pmUtilization = 1.2, axialUtilization = 0.4, shearUtilization = 0.3)
         val r = FrameAnalysisResult(
             concreteDesignResults = listOf(concrete(1, true), concrete(2, true, col)),
             steelDesignResults = listOf(steel(3, true, 0.85))

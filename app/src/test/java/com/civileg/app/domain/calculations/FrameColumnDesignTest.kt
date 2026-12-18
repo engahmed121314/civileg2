@@ -8,6 +8,7 @@ import com.civileg.app.domain.entities.FrameMaterialType
 import com.civileg.app.domain.entities.FrameMember
 import com.civileg.app.domain.entities.FrameMemberType
 import com.civileg.app.domain.entities.FrameNode
+import com.civileg.app.domain.entities.FrameVerdict
 import com.civileg.app.domain.entities.ColumnBracing
 import com.civileg.app.domain.entities.MemberEndForces
 import com.civileg.app.domain.entities.MemberForceEnvelope
@@ -699,6 +700,27 @@ class FrameColumnDesignTest {
         // a 20 mm floor = 20 mm (Eq 4-11 / 4-12-a domain).
         assertEquals(50.0, col.axialEccentricityMm, 1e-6)
         assertEquals(20.0, col.axialEccentricityLimitMm, 1e-9)
+    }
+
+    @Test
+    fun `missing minor axis does not hide an in plane failure confirmed by the engine`() {
+        val member = columnMember(outOfPlaneHeMm = null)
+        val short = slenderness(SlendernessClass.Short, lambda = 9.0, he = 2700.0)
+        fun run(compression: Double) = FrameColumnDesigner.design(
+            member, nodes(), envelope(pair("Gravity", m = 10.0, compression = compression)), short, DesignCode.ECP,
+            ColumnBracing.Braced, ColumnBracing.Braced
+        )!!
+        val incomplete = run(800.0)
+        assertTrue(incomplete.assessed)
+        assertFalse(incomplete.outOfPlaneEvaluated)
+        assertFalse(incomplete.confirmedInPlaneFailure)
+        assertEquals(FrameVerdict.NOT_ASSESSED, incomplete.verdict)
+        val failed = run(6000.0)
+        assertTrue(failed.assessed)
+        assertFalse(failed.outOfPlaneEvaluated)
+        assertTrue(failed.confirmedInPlaneFailure)
+        assertEquals(FrameVerdict.UNSAFE, failed.verdict)
+        assertEquals("UNSAFE IN PLANE", DesignVerdict.column(failed, null))
     }
 
     @Test

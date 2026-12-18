@@ -323,7 +323,7 @@ object FrameAnalysisPdfExporter {
                         }
                         // The other direction, with the declaration it was designed under, or the reason it has none.
                         if (!col.outOfPlaneEvaluated) {
-                            document.add(styledEnglishParagraph("Out of plane: not evaluated, so no verdict is issued for this column.", arabicFont, 9f))
+                            document.add(styledEnglishParagraph("Out of plane (minor axis): not assessed.", arabicFont, 9f))
                         } else {
                             if (col.outOfPlaneNote.isNotEmpty())
                                 document.add(styledEnglishParagraph(col.outOfPlaneNote, arabicFont, 9f))
@@ -351,7 +351,7 @@ object FrameAnalysisPdfExporter {
                             " | Shear: ${fmt(col.shearKn)} kN, ${String.format("%.0f", col.shearUtilization * 100)}%"
                         else ""
                         document.add(styledEnglishParagraph(
-                            "Utilization - P-M: ${String.format("%.0f", col.pmUtilization * 100)}%$axialRow$shearRow | ${DesignVerdict.text(col.isSafe, cr.basis)}",
+                            "Utilization - P-M: ${String.format("%.0f", col.pmUtilization * 100)}%$axialRow$shearRow | ${DesignVerdict.column(col, cr.basis)}",
                             arabicFont, 9f))
                         col.biaxial?.let { b ->
                             document.add(styledEnglishParagraph(
