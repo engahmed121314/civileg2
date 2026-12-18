@@ -146,13 +146,28 @@ internal object SBCSlabCommon {
         return max(ld, 300.0)
     }
 
+    /**
+     * The one recommendation the deflection row offers, for every slab kind that prints it.
+     *
+     * When the family's note is not assessed, the span/depth table does not apply, so the table's own minimum
+     * thickness must not be named: a reader told to thicken to a number the table produced would be taking advice
+     * from a rule the note had just withdrawn. The calculated-deflection route is what is left, and it is all this
+     * says. Empty when the note was assessed: the row's own message carries the verdict then.
+     *
+     * One function because the sentence used to live in two places - here and in SBCSolidSlabKind - and the second
+     * copy had no guard at all.
+     */
+    fun deflectionRecommendation(note: com.civileg.app.domain.calculations.base.ServiceabilityNote): String =
+        if (note.assessed) "" else "Calculate the deflection per " +
+            (note.clauses.firstOrNull { it.contains("24.2") } ?: "the calculated-deflection clause") +
+            ": the span/depth table does not apply here, so it states no minimum thickness"
+
     /** The page's deflection row, printed from the family's note: its sentence, its state and its clause. */
     fun deflectionResult(note: com.civileg.app.domain.calculations.base.ServiceabilityNote, h: Double, hMin: Double): DeflectionCheckResult = DeflectionCheckResult(
         ratio = if (hMin > 0.0) h / hMin else 0.0,
         isSafe = note.state != com.civileg.app.domain.calculations.base.NoteState.CALCULATED || note.satisfied,
         message = note.line(),
-        recommendation = if (note.assessed) "" else "Increase the thickness to at least ${f(hMin, 0)} mm or calculate the deflection per " +
-            (note.clauses.firstOrNull { it.contains("24.2") } ?: "the calculated-deflection clause")
+        recommendation = deflectionRecommendation(note)
     )
 
     /** Builds the SlabDesignResult of the governing strip. [failures] decide isSafe.

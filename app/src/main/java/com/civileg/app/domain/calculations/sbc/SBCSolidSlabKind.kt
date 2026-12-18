@@ -103,7 +103,7 @@ internal object SBCSolidSlabKind {
             deflectionCheck = DeflectionCheckResult(
                 isSafe = true,
                 message = deflNote.line(),
-                recommendation = "Calculate the deflection per 24.2 or increase the thickness to ${f(hMin, 0)} mm"
+                recommendation = SBCSlabCommon.deflectionRecommendation(deflNote)
             ),
             punchingShearCheck = null,
             reinforcementLayout = ReinforcementLayout(
