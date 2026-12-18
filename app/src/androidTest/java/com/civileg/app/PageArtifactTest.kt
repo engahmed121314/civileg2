@@ -1927,6 +1927,16 @@ class PageArtifactTest {
         val pickLabel: String? = null,
         val pickOption: String? = null,
         /**
+         * The picked option named by its string resource, for the check that the choice landed.
+         *
+         * The pick itself resolves the English name through [SampleKit.L], which matches the Arabic twin too, so the
+         * tap works on an Arabic page. The check that follows used plain text, so on an Arabic page it looked for
+         * "Simply supported" while the field printed «بسيط الارتكاز» and reported a selection that had landed as one
+         * that had not (run 50341770134). A resource name is read in the language the page is drawing in, the way
+         * every other label in this case is.
+         */
+        val pickOptionRes: String? = null,
+        /**
          * Controls that have to be chosen before the design tap, named by their visible text.
          *
          * A radio group is not a field and carries no tag, so a case that only types the numbers reaches the
@@ -2329,6 +2339,10 @@ class PageArtifactTest {
             calloutsNoneWhy = "its result rows carry no bar string, and the rib bars reach the report only through " +
                 "the BBS table, whose diameter and count are separate cells",
             pickLabel = "Support condition (deflection check)", pickOption = "Simply supported",
+            pickOptionRes = "hordi_support_simple",
+            // The export block is composed only inside result?.let, so its own node is what says a design ran: this
+            // page produced an input form and no result on two consecutive nightlies, and the case could not tell.
+            resultTag = "hordi_slab_export_pdf",
             changeFrom = "the page default support condition", changeTo = "Simply supported",
             // The only artifact this page has ever produced is its input form: no result card, no verdict, no report
             // and no drawing, two nights running. The sentence that is on it, and the one that matters, is the page's
@@ -2583,7 +2597,8 @@ class PageArtifactTest {
                 if (s.changeSub) setFieldSub(k, label, s.changeTo) else k.setField(label, s.changeTo)
             } else if (pick != null) {
                 k.pick(pick, s.pickOption ?: "")
-                if (!k.exists(hasText(s.pickOption ?: "", substring = true))) {
+                val picked = s.pickOptionRes?.let { k.R_(it) } ?: hasText(s.pickOption ?: "", substring = true)
+                if (!k.exists(picked)) {
                     k.failures += "SELECTION: '" + s.pickOption + "' is not on the page after picking it in " + id
                 }
             }

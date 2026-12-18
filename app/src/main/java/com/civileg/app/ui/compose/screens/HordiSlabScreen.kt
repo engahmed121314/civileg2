@@ -608,6 +608,10 @@ fun HordiSlabScreen(
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             AppButton(
                                 label = stringResource(R.string.hordi_btn_export_pdf),
+                                // The result's own node, for the artifact case: the export block is composed only
+                                // inside result?.let, so its tag says a design ran where a refusal would leave the
+                                // page with no tag at all. Same reason as waffle_slab_export_pdf.
+                                testTag = "hordi_slab_export_pdf",
                                 onClick = { viewModel.exportToPdf(context) { } },
                                 modifier = Modifier.weight(1f),
                                 enabled = !isExporting,
