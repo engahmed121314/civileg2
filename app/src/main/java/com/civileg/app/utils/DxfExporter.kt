@@ -254,7 +254,17 @@ class DxfExporter {
         // straddles the extension line that runs through it, which is a crossing a reader sees as a strike-through.
         val dimLines = pendingDims.map { dimensionLines(it, style) }
         pendingDims.forEachIndexed { index, d ->
-            val avoid = annotationSegments + dimLines.filterIndexed { i, _ -> i != index }.flatten()
+            // The placed strings count as obstacles too: the four edges of each box, so a dimension string is pushed
+            // clear of a heading or a refusal line the same way it is pushed clear of an extension line.
+            val textEdges = placedTextBoxes.flatMap { b ->
+                listOf(
+                    doubleArrayOf(b[0], b[1], b[2], b[1]),
+                    doubleArrayOf(b[0], b[3], b[2], b[3]),
+                    doubleArrayOf(b[0], b[1], b[0], b[3]),
+                    doubleArrayOf(b[2], b[1], b[2], b[3])
+                )
+            }
+            val avoid = annotationSegments + textEdges + dimLines.filterIndexed { i, _ -> i != index }.flatten()
             writeDimension(d, style, "*D" + (dimBlocks.size + 1), avoid)
         }
         pendingDims.clear()
@@ -663,6 +673,9 @@ class DxfExporter {
     /** Straight annotation lines drawn so far (leaders and callouts), as x1, y1, x2, y2. */
     private val annotationSegments = mutableListOf<DoubleArray>()
 
+    /** The boxes of every string already placed, as x0, y0, x1, y1 in model mm, so the queue can avoid them. */
+    private val placedTextBoxes = mutableListOf<DoubleArray>()
+
     fun addCircle(centerX: Double, centerY: Double, radius: Double, layer: String = "0") {
         header("CIRCLE", layer)
         entities.append("100\nAcDbCircle\n")
@@ -706,6 +719,14 @@ class DxfExporter {
     ) {
         val value = ascii(text)
         if (value.isBlank()) return
+        // Every string placed on the sheet is an obstacle for the dimension strings written later. The queue used to
+        // avoid only the segments it could see, so a dimension string could land on a schedule heading, a section label
+        // or a refusal line - text written by the sheet code, which the queue never saw. The four edges go in as segments
+        // so the queue's own placement rule pushes off them exactly as it pushes off a line.
+        run {
+            val w = value.length.coerceAtLeast(1) * 0.62 * height
+            placedTextBoxes.add(doubleArrayOf(x, y, x + w, y + height))
+        }
         header("TEXT", layer)
         entities.append("100\nAcDbText\n")
         entities.append("10\n").append(fmt(x)).append("\n20\n").append(fmt(y)).append("\n30\n0\n")
