@@ -255,8 +255,14 @@ class ECPBeam : BeamDesign {
         // مقاومة الخرسانة للقص — ECP 203-2025 البند ٤-٢-٢-١-٣ (مطبوع ص.٤-١٩):
         // q_cu(uncracked) = 0.16√(fcu/γc) — معادلة (٤-٢٩)، ص ٤-١٩ (عتبة الاكتفاء بالخرسانة + الحد الأدنى)
         // q_cu(cracked)   = 0.12√(fcu/γc) — معادلة (٤-٣٠)، ص ٤-٢١ (نصيب الخرسانة عند وجود كانات)
-        val qcuUncracked = 0.16 * sqrt(fcu / GAMMA_C)  // MPa (includes γc)
-        val qcuCracked = 0.12 * sqrt(fcu / GAMMA_C)    // MPa (includes γc)
+        // معاملا الحمل المحوري على قيمة إجهاد الخرسانة — مطبوع ص.٤-٢١: δc = 1 + 0.07(Pu/Ac)، δt = 1 − 0.3(Pu/Ac)،
+        // ويُضرب بهما ما في المعادلتين (٤-٢٩) و(٤-٣٠). الصفحة تمرر Pu = 0 فيكون المعامل 1، لكن الحد يُطبَّق على
+        // المعامل نفسه لا على الرقم، حتى لا يصير الرقم خطأً لو مرَّر مستدعٍ حملًا محوريًا.
+        val grossAreaMm2 = width * (if (totalDepthMm > 0.0) totalDepthMm else effectiveDepth)
+        val axialRatio = if (grossAreaMm2 > 0.0) axialLoad * 1000.0 / grossAreaMm2 else 0.0
+        val deltaFactor = if (axialLoad > 0.0) 1.0 + 0.07 * axialRatio else 1.0 - 0.3 * axialRatio
+        val qcuUncracked = deltaFactor * 0.16 * sqrt(fcu / GAMMA_C)  // MPa (includes γc)
+        val qcuCracked = deltaFactor * 0.12 * sqrt(fcu / GAMMA_C)    // MPa (includes γc)
         val concreteShearCapacity = qcuUncracked * width * effectiveDepth / 1000  // kN
         InputGuard.finite("concreteShearCapacity", concreteShearCapacity)
         
@@ -271,16 +277,37 @@ class ECPBeam : BeamDesign {
         // إجهاد حديد الكانات لا يتجاوز 420 ن/مم² — البند ٤-٢-٢-١-٦(هـ)، ص ٤-٢٣
         val fydWeb = minOf(fy, 420.0) / GAMMA_S
         
-        var requiredStirrups = 0.0
-        if (Vu / 1000 > concreteShearCapacity) {
-            // q_su = q_u - q_cu(cracked) — معادلة (٤-٣٣)، ص ٤-٢١؛ μ_st = q_su/(fy/γs) — معادلة (٤-٣٤)، ص ٤-٢٢
-            val excessShear = Vu - qcuCracked * width * effectiveDepth // N
-            requiredStirrups = excessShear / (fydWeb * effectiveDepth) * 1000  // mm²/m
-            requiredStirrups = max(requiredStirrups, minStirrups)
-        } else {
-            requiredStirrups = minStirrups
-            warnings.add("Shear reinforcement at minimum per code")
+        // كل كمرة تُصمَّم على نصيب الخرسانة المشققة — معادلة (٤-٣٠)، ص ٤-٢١ — ثم يُرفع الناتج إلى الحد الأدنى
+        // ٤-٢٢-١-٦(أ). لا يُؤخذ استثناء «الخرسانة وحدها» في البند ٦-١-٢-٢-٤(د): البند يشترط معه المعادلة (٤-٤١)
+        // للجذع، وهي معادلة لا تُحسب من النسخة المتاحة، فالحالة لا تُؤخذ بدلًا من أن تُؤخذ ناقصة.
+        // q_su = q_u - q_cu(cracked) — معادلة (٤-٣٣)، ص ٤-٢١؛ μ_st = q_su/(fy/γs) — معادلة (٤-٣٤)، ص ٤-٢٢
+        val excessShear = max(0.0, Vu - qcuCracked * width * effectiveDepth) // N
+        val designedStirrups = excessShear / (fydWeb * effectiveDepth) * 1000  // mm²/m
+        val requiredStirrups = max(designedStirrups, minStirrups)
+        val minimumGoverns = designedStirrups <= minStirrups
+        if (Vu / 1000 <= concreteShearCapacity) {
+            // سطر واحد على الشاشة؛ البند والرقم والسبب في ملاحظة الكود التي تعرضها الصفحة خلف زر المعلومات
+            // ويطبعها التقرير.
+            warnings.add("Links designed on the cracked share (Eq 4-30)")
         }
+        val governsSentence = if (minimumGoverns) {
+            "The minimum governs here: the designed area was ${String.format("%.1f", designedStirrups)} mm2/m."
+        } else {
+            "The designed area governs here: ${String.format("%.1f", designedStirrups)} mm2/m, above the minimum."
+        }
+        codeNotes.add(
+            "Shear basis: every beam is designed on the cracked concrete share of Eq [4-30], " +
+                "q_cu = ${String.format("%.3f", qcuCracked)} N/mm2 (0.12 sqrt(fcu/gamma_c), multiplied by the axial " +
+                "factor delta = ${String.format("%.3f", deltaFactor)} for Pu/Ac = ${String.format("%.4f", axialRatio)}), " +
+                "then raised to the 6-1-2-2-4(a) minimum of ${String.format("%.0f", minStirrups)} mm2/m " +
+                "(Eq [4-40], and the 5 phi 8 per metre floor). $governsSentence"
+        )
+        codeNotes.add(
+            "The concrete-only case of 6-1-2-2-4(d)(2) is not taken. That clause requires the element to be a buried " +
+                "beam or a hollow slab and its web to satisfy Eq [4-41], which this app does not compute, so taking " +
+                "the case would claim a basis it cannot honour. A beam under the uncracked capacity therefore still " +
+                "gets designed links rather than the minimum."
+        )
         
         // اختيار قطر الكانة (8, 10, 12 مم) — بحد أدنى 8 مم طبقاً للبند ٤-٢-٢-١-٦(أ)، ص ٤-٢٣
         val stirrupDiameter = if (width < 250) 8.0 else 10.0
