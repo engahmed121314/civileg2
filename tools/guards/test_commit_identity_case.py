@@ -190,6 +190,13 @@ def main():
     if "not recorded" in out:
         failures.append(f"three dots judged the base branch's own commit:\n{out}")
 
+    # A red log names the base it judged against, so a stale origin/master reads as itself rather than as a commit
+    # problem: the range starts from the merge base this clone's origin/master gave.
+    repo = repo_with([(IDENTITIES[0]), (OTHER_NAME, OTHER_EMAIL)])
+    base_sha = sh(repo, "git", "rev-parse", "master").strip()
+    code, out = guard(repo, "master..HEAD")
+    expect("the base is named in the log", code, out, 1, f"commit identity: base {base_sha[:12]} (master..HEAD)")
+
     # A range that cannot be read is a failure, not a pass.
     code, out = guard(repo, "no-such-ref..HEAD")
     expect("unreadable range", code, out, 2, "cannot read the range")

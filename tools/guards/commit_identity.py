@@ -114,7 +114,32 @@ def is_merge(sha):
     return len(out.stdout.split()) >= 3
 
 
+def base_of(rng):
+    """The commit the range starts from, as a sha, so a red log says which base it judged against.
+
+    A range the guard computes itself is merge-base..HEAD, and the merge base comes from whatever origin/master
+    this clone has. When that ref is stale and the branch has been rebased onto a newer master, the range contains
+    commits master already has - and the failure then reads like a commit problem when it is a stale fetch. The
+    sha in the log is what makes that visible without a fetch the guard does not do.
+    """
+    if ".." not in rng:
+        return ""
+    left = rng.split("..", 1)[0]
+    if not left:
+        return ""
+    out = git("rev-parse", "--verify", "--quiet", left + "^{commit}", check=False)
+    return out.stdout.strip() if out.returncode == 0 else ""
+
+
 def check(rng):
+    base = base_of(rng)
+    if base:
+        tip = git("rev-parse", "--verify", "--quiet", "origin/master^{commit}", check=False)
+        tip_sha = tip.stdout.strip() if tip.returncode == 0 else ""
+        behind = ""
+        if tip_sha and tip_sha != base:
+            behind = f"; origin/master here is {tip_sha[:12]}, so if that ref is stale this range contains commits it already has"
+        print(f"commit identity: base {base[:12]} ({rng}){behind}")
     rows = commits_in(rng)
     bad = []
     for sha, an, ae, cn, ce in rows:
