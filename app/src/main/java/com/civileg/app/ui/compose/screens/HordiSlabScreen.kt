@@ -532,6 +532,26 @@ fun HordiSlabScreen(
                     }
 
                     // Reinforcement Result
+                    // The inputs this result was computed for, printed with the result rather than left to the form:
+                    // a design published after a field edit is the design of the press, and a reader who cannot see
+                    // its inputs will read it as the design of the form in front of him.
+                    item {
+                        ResultDataCard(
+                            "بيانات التصميم / Design inputs",
+                            listOf(
+                                "البحر الصافي / Clear span" to String.format("%.0f mm", params.span),
+                                "عرض الجبهة / Rib width" to String.format("%.0f mm", params.ribWidth),
+                                "تباعد الجبهات / Rib spacing" to String.format("%.0f mm", params.ribSpacing),
+                                "السماكة الكلية / Total thickness" to String.format("%.0f mm", params.totalThickness),
+                                "سماكة البلاطة / Topping thickness" to String.format("%.0f mm", params.toppingThickness),
+                                "الغطاء / Cover" to String.format("%.0f mm", params.coverMm),
+                                "fcu / fy" to String.format("%.0f / %.0f MPa", params.fcu, params.fy)
+                            ),
+                            icon = Icons.Default.Info,
+                            accentColor = Color(0xFF546E7A)
+                        )
+                    }
+
                     item {
                         ResultDataCard(
                             stringResource(R.string.hordi_card_rib_reinforcement),
