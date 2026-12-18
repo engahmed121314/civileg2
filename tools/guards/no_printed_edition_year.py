@@ -105,6 +105,25 @@ def matches(text: str) -> bool:
     return bool(LATIN.search(text) or ARABIC.search(text) or EDITION_SUFFIX.search(text))
 
 
+def _skip_char(text, i):
+    """Index just past the Kotlin char literal that opens at text[i].
+
+    A char literal may hold a quote - s.contains('"') is ordinary Kotlin - and a scanner that reads that
+    quote as the start of a string swallows everything after it on the line. Two guards were blind to real
+    code because of this: a string after s.contains('"') was never read, and a constructor argument list
+    holding one was never closed. The same helper exists in note_rule_coverage.py, which learned it first.
+    """
+    n = len(text)
+    j = i + 1
+    if j < n and text[j] == "\\":
+        j += 2
+    else:
+        j += 1
+    while j < n and text[j] != "'":
+        j += 1
+    return min(j + 1, n)
+
+
 def _kt_strings_with_lines(lines):
     """(line number, literal) for every string literal outside a comment."""
     in_block = False
@@ -137,6 +156,9 @@ def _kt_strings_with_lines(lines):
             if two == "/*":
                 in_block = True
                 i += 2
+                continue
+            if c == "'" and i + 1 < n and line[i + 1] != "'":
+                i = _skip_char(line, i)
                 continue
             if c == '"':
                 in_string = True

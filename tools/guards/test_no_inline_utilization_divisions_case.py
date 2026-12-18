@@ -37,6 +37,9 @@ MUST_NOT_CATCH = {
     "commented out": "    // val util = a / b",
     "block comment": "    /*\n    val util = a / b\n    */",
     "no division": "    val util = a * b",
+    # A slash inside a char literal is not a division, and a // after a char literal is still a comment.
+    "slash inside a char literal": "    val utilFlag = if (c == '/') 1.0 else 2.0",
+    "comment after a char literal": '    val utilText = if (c == \'"\') "x" else "y" // val util = a / b',
     "not named util": "    val ratio = a / b",
     "assembled from other utilizations": "    val assessedMaxUtil = listOf(\n        flexUtil,\n        shearUtil\n    )",
     "utilization read off a list, no division": "    val utilization = checks.maxOfOrNull { it.utilization }",

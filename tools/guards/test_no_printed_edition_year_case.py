@@ -91,6 +91,20 @@ val b = "ECP 203 minimum thickness"
         if lines != [1]:
             failures.append(f"Kotlin scan should find only line 1, found {lines}")
 
+    # A char literal may hold a quote - s.contains('"') is ordinary Kotlin - and a scanner that read that
+    # quote as the start of a string swallowed the rest of the line: the edition-year string after it was
+    # never seen, and this guard was green over it. Both spellings of the char literal are here.
+    chars = """fun a(s: String) = if (s.contains('"')) "ECP 203-2025 4-2-1-2" else s
+fun b(s: String) = if (s.contains('\\'')) "SBC 304-CR-2018 7.3.2" else s
+"""
+    with tempfile.TemporaryDirectory() as tmp:
+        p = Path(tmp) / "Chars.kt"
+        p.write_text(chars, encoding="utf-8")
+        hits = g.scan_file(p)
+        lines = [number for number, _ in hits]
+        if lines != [1, 2]:
+            failures.append(f"a string after a char literal must still be read, found lines {lines}")
+
     xml = '''<resources>
     <!-- <string name="old">ECP 203-2025</string> -->
     <string name="live">ECP 203-2025 4-2-2-1</string>
