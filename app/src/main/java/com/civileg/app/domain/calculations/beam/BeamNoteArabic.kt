@@ -29,9 +29,70 @@ object BeamNoteArabic {
      * what the page does not do, and for the bar alternatives, which name no clause of their own and repeat
      * a choice the page already prints as bars.
      */
-    fun note(english: String): String? {
+    /**
+     * What happened to one engine note.
+     *
+     * [note] answers only "what does the page show", and null there is the same answer for two very different
+     * things: a note deliberately kept off the page, and a note this file could not word. That made the guard
+     * blind - a mapping that could not read a number simply dropped the note, and the page showed nothing at all.
+     * The two are separated here so the coverage test can fail on the second.
+     */
+    sealed interface Outcome {
+        /** Worded, and shown. */
+        data class Worded(val arabic: String) : Outcome
+        /** Deliberately not shown on the page: a citation-only line, or a line stating what the page does not do. */
+        object Hidden : Outcome
+        /** A note that should have been worded and was not, with the reason. A defect, never a display choice. */
+        data class Failed(val english: String, val reason: String) : Outcome
+    }
+
+    /** The Arabic for one engine note, or null when the page shows nothing. See [Outcome] for the difference. */
+    fun note(english: String): String? = when (val o = outcome(english)) {
+        is Outcome.Worded -> o.arabic
+        else -> null
+    }
+
+    /** The full answer for one engine note, including "could not word this", which [note] hides. */
+    fun outcome(english: String): Outcome {
         val text = english.trim()
 
+        unreadableReason = null
+        return when (val arabic = word(text)) {
+            // A plain null from a mapping is this file's declared omission, which is how the citation-only and
+            // "printed, not checked" lines have always been handled. Only a mapping that matched and then could not
+            // read its numbers is a failure.
+            null -> unreadableReason?.let { Outcome.Failed(english, it) } ?: Outcome.Hidden
+            else -> Outcome.Worded(arabic)
+        }
+    }
+
+    /**
+     * A note that matched a mapping whose numbers could not be read. Kept beside the null that [word] returns so
+     * [outcome] can report it as a failure rather than as a deliberate omission.
+     */
+    private var unreadableReason: String? = null
+
+    private fun unreadable(text: String, what: String): String? {
+        unreadableReason = "the English no longer carries $what"
+        return null
+    }
+
+    /**
+     * True for the notes that are kept off the page on purpose rather than for want of a wording. Kept as a named
+     * list so the declared omissions are in one place rather than spread through the mappings as bare nulls.
+     */
+    private fun isDeliberatelyHidden(text: String): Boolean =
+        CITATION.matches(text) ||
+            text.contains("Printed, not checked") ||
+            text.startsWith("ECP 203 §") ||
+            text.startsWith("Economical: ") ||
+            text.startsWith("Safest: ")
+
+    /** The notes this file declares it will not show, for the coverage test to accept. */
+    fun isDeclaredOmission(english: String): Boolean = isDeliberatelyHidden(english.trim())
+
+    /** The Arabic for one trimmed note, or null when this file cannot word it. */
+    private fun word(text: String): String? {
         // ── Lines that carry nothing but a citation, or that state what the page does not do ──
         if (CITATION.matches(text)) return null
         if (text.contains("Printed, not checked")) return null
@@ -134,14 +195,16 @@ object BeamNoteArabic {
             // The Arabic sentence carries numbers the English carries, so a number that cannot be pulled out is a
             // failure, not an omission: null means "not worded", and BeamNoteArabicCoverageTest then fails on the
             // engine note instead of the page printing an Arabic sentence with a hole where its figure should be.
-            val qcu = Regex("""q_cu = ([0-9.]+) N/mm2""").find(text)?.groupValues?.get(1) ?: return null
-            val min = Regex("""minimum of ([0-9]+) mm2/m""").find(text)?.groupValues?.get(1) ?: return null
+            val qcu = Regex("""q_cu = ([0-9.]+) N/mm2""").find(text)?.groupValues?.get(1)
+                ?: return unreadable(text, "q_cu")
+            val min = Regex("""minimum of ([0-9]+) mm2/m""").find(text)?.groupValues?.get(1)
+                ?: return unreadable(text, "the (a) minimum")
             val designed = Regex("""designed area was ([0-9.]+) mm2/m""").find(text)?.groupValues?.get(1)
             val above = Regex("""designed area governs here: ([0-9.]+) mm2/m""").find(text)?.groupValues?.get(1)
             val governing = when {
                 designed != null -> "والحد الأدنى هو الحاكم هنا: المساحة المصمَّمة $designed مم²/م"
                 above != null -> "والمساحة المصمَّمة هي الحاكمة هنا: $above مم²/م فوق الحد الأدنى"
-                else -> return null
+                else -> return unreadable(text, "which of the two governed")
             }
             return "أساس القص: كل كمرة تُصمَّم على نصيب الخرسانة المشققة من المعادلة \u200e4-30\u200e، " +
                 "q_cu = $qcu ن/مم² (0.12√(fcu/γc) مضروبة في معامل الحمل المحوري)، ثم يُرفع الناتج إلى الحد الأدنى " +

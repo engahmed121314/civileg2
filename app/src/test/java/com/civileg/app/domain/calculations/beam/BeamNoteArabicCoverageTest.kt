@@ -51,7 +51,14 @@ class BeamNoteArabicCoverageTest {
                 if (raw.isBlank()) continue
                 if (raw.any { it.code in 0x0600..0x06FF }) continue
                 val sample = samples.firstOrNull { raw.startsWith(it.first) }?.second ?: raw
-                if (BeamNoteArabic.note(sample) == sample) unworded += "$path -> $raw"
+                // A note that could not be worded is a failure even when note() returns null: null is also the
+                // answer for a declared omission, so the guard has to ask outcome(), not note().
+                val outcome = BeamNoteArabic.outcome(sample)
+                if (outcome is BeamNoteArabic.Outcome.Failed) {
+                    unworded += "$path -> $raw (${outcome.reason})"
+                } else if (outcome !is BeamNoteArabic.Outcome.Worded && !BeamNoteArabic.isDeclaredOmission(sample)) {
+                    unworded += "$path -> $raw (silently dropped)"
+                }
             }
         }
         assertEquals("these engine notes have no wording and would print in English:\n" + unworded.joinToString("\n"), 0, unworded.size)

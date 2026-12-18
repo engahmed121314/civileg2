@@ -178,17 +178,43 @@ class BeamNoteArabicTest {
         // refuse rather than print a sentence with the figure missing - that is what the coverage test checks.
         val noCoefficient = "Shear basis: every beam is designed on the cracked concrete share of Eq [4-30], " +
             "then raised to the 6-1-2-2-4(a) minimum of 251 mm2/m. The minimum governs here: the designed area was 51.4 mm2/m."
-        assertEquals(
-            "no coefficient means no Arabic sentence",
-            noCoefficient,
-            BeamNoteArabic.note(noCoefficient)
+        assertNull("no coefficient means no Arabic sentence", BeamNoteArabic.note(noCoefficient))
+        val failed = BeamNoteArabic.outcome(noCoefficient)
+        assertTrue("and it is a failure, not a declared omission: $failed", failed is BeamNoteArabic.Outcome.Failed)
+        assertTrue(
+            "which names what could not be read: $failed",
+            (failed as BeamNoteArabic.Outcome.Failed).reason.contains("q_cu")
         )
         val noVerdict = "Shear basis: every beam is designed on the cracked concrete share of Eq [4-30], q_cu = 0.537 N/mm2 " +
             "(0.12 sqrt(fcu/gamma_c)), then raised to the 6-1-2-2-4(a) minimum of 251 mm2/m."
-        assertEquals(
-            "no governing verdict means no Arabic sentence",
-            noVerdict,
-            BeamNoteArabic.note(noVerdict)
+        assertNull("no governing verdict means no Arabic sentence", BeamNoteArabic.note(noVerdict))
+        assertTrue(
+            "and it is a failure, not an omission",
+            BeamNoteArabic.outcome(noVerdict) is BeamNoteArabic.Outcome.Failed
+        )
+    }
+
+    @Test
+    fun `a real shear result keeps the cracked-basis note on the page`() {
+        // The guard above can only fail if the note is missing from a real result, so this asserts its presence:
+        // if the English drifts and the mapping refuses, this test goes red rather than the line vanishing quietly.
+        val result = ECPBeam().calculateShearReinforcement(
+            fcu = 30.0, fy = 420.0, width = 250.0, effectiveDepth = 850.0,
+            designShear = 130.0, axialLoad = 0.0,
+            loadCombination = com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE, totalDepthMm = 900.0
+        )
+        val shown = BeamNoteArabic.notes(result.warnings + result.codeNotes)
+        assertTrue(
+            "the basis line must reach the page: ${result.warnings + result.codeNotes} -> $shown",
+            shown.any { it.contains("المشققة") }
+        )
+        assertTrue(
+            "and so must the basis note with its figures: $shown",
+            shown.any { it.contains("أساس القص") && it.contains("0.537") }
+        )
+        assertTrue(
+            "and the not-taken scope statement: $shown",
+            shown.any { it.contains("4-41") }
         )
     }
 }
