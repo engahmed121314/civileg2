@@ -125,8 +125,12 @@ object ElementDxfDrawings {
         val showElev = part == BeamSheetPart.ALL || part == BeamSheetPart.ELEVATION
         val showSec = part == BeamSheetPart.ALL || part == BeamSheetPart.SECTION
         val r = (depthMm / 9.0).coerceIn(50.0, 110.0)
-        val sSup = supportSpacingMm.coerceAtLeast(50.0)
-        val sMid = (if (midSpacingMm > 0.0) midSpacingMm else supportSpacingMm).coerceAtLeast(50.0)
+        // The design's own pitch, drawn as designed. A floor here used to raise a 40 mm design to 50 mm on the sheet:
+        // fewer bars drawn than the design places, in the unsafe direction, and nothing on the drawing said the number
+        // had moved. A non-positive spacing means there is no stirrup to draw, and the loops below skip rather than
+        // inventing one.
+        val sSup = supportSpacingMm
+        val sMid = if (midSpacingMm > 0.0) midSpacingMm else supportSpacingMm
         val zone = if (supportZoneMm > 0.0) supportZoneMm.coerceAtMost(spanMm / 2.0) else spanMm / 4.0
         val f = 3.0 // section drawn at 3:1 so the bars are readable next to the full-span elevation; labels keep true mm
         val secBottom = 800.0
@@ -160,15 +164,21 @@ object ElementDxfDrawings {
         }
         var x = coverMm
         var nSt = 0
-        while (x <= spanMm - coverMm) {
+        while (sSup > 0.0 && sMid > 0.0 && x <= spanMm - coverMm) {
             ex.addLine2D(x, elevY + coverMm, x, elevY + depthMm - coverMm, "0_REBAR_STIRRUP")
             nSt++
             x += if (x < zone || x > spanMm - zone) sSup else sMid
         }
         ex.addLine2D(zone, elevY - 120.0, zone, elevY - 40.0, "TEXT")
         ex.addLine2D(spanMm - zone, elevY - 120.0, spanMm - zone, elevY - 40.0, "TEXT")
-        ex.addText(zone * 0.25, elevY - 200.0, "${fmt(sSup)} mm C/C", maxOf(r * 0.7, spanMm / 110.0), "TEXT")
-        ex.addText(spanMm * 0.45, elevY - 200.0, "${fmt(sMid)} mm C/C", maxOf(r * 0.7, spanMm / 110.0), "TEXT")
+        if (sSup > 0.0 && sMid > 0.0) {
+            ex.addText(zone * 0.25, elevY - 200.0, "${fmt(sSup)} mm C/C", maxOf(r * 0.7, spanMm / 110.0), "TEXT")
+            ex.addText(spanMm * 0.45, elevY - 200.0, "${fmt(sMid)} mm C/C", maxOf(r * 0.7, spanMm / 110.0), "TEXT")
+        } else {
+            // No stirrups in the design: the sheet says so where the spacing would have been printed, rather than
+            // leaving a blank a reader would take for an omission.
+            ex.addText(zone * 0.25, elevY - 200.0, "no stirrups in this design", maxOf(r * 0.7, spanMm / 110.0), "TEXT")
+        }
         ex.addDimensionH(0.0, spanMm, elevY - 420.0, fmt(spanMm), offset = 100.0)
         // Supports of the selected case, under the elevation ends (the Compose drawing on the page draws
         // the same set): pin + roller for the hinged cases, a fixed wall at each fixed end, the wall on
@@ -2502,7 +2512,8 @@ object ElementDxfDrawings {
         // Distribution bars: sections (dots) just above the main bar, at the adopted spacing.
         if (distBarDiaMm > 0.0 && distBarSpacingMm > 0.0) {
             var d = coverMm
-            val step = distBarSpacingMm.coerceAtLeast(50.0)
+            // Drawn at the adopted spacing, not at a floor: a 40 mm adopted pitch is drawn at 40.
+            val step = distBarSpacingMm
             val o2 = off + barDiaMm / 2.0 + distBarDiaMm / 2.0
             while (d <= barLen - coverMm) {
                 ex.rebar(d * ux + o2 * nx, d * uy + o2 * ny, distBarDiaMm)
@@ -2959,7 +2970,7 @@ object ElementDxfDrawings {
         ex.addLine2D(x1 + c, yBot, x2 - c, yBot, "REBAR")
         if (stirrupSpacingMm > 0.0) {
             var sx = x1 + c
-            while (sx <= x2 - c) { ex.vLine(sx, c, dBeam - c, "STIRRUPS"); sx += stirrupSpacingMm.coerceAtLeast(50.0) }
+            while (sx <= x2 - c) { ex.vLine(sx, c, dBeam - c, "STIRRUPS"); sx += stirrupSpacingMm }
         }
         ex.addDimensionV(0.0, dBeam, x1 - th * 3.0, fmt(dBeam), offset = th * 3.0)
 
