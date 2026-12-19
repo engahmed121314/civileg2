@@ -2653,12 +2653,23 @@ object ElementDxfDrawings {
         // BOTH support ends (the schedule's own 2 x across(spacing)), distribution along the incline. Zero means no count
         // to print: no width, no row, or a schedule that was not issued.
         val planInclineMm = kotlin.math.hypot(runMm, totalRise)
-        val mainCount = if (barSpacingMm > 0.0 && stairWidthMm > 0.0 && scheduleIssued)
+        // The number of bars a mark holds, computed once and used for BOTH the ink and the printed count. The ink used
+        // to be a second expression - start at cover + spacing/2 and step while inside the covered width - and on the
+        // stairs sheet the two disagreed: the note and the schedule said 10 main bars, the plan drew 9, because 1150 /
+        // 125 leaves a half step at each end and the loop counted neither edge. A sheet that schedules ten bars and
+        // draws nine is short of steel on the paper, which is the copy a reviewer reads.
+        //
+        // A row count is what the geometry holds and does not depend on whether the schedule is issued; the printed
+        // count is zero when it is not, which is what the note has always done.
+        val mainRows = if (barSpacingMm > 0.0 && stairWidthMm > 0.0)
             (kotlin.math.floor((stairWidthMm - 2.0 * coverMm) / barSpacingMm).toInt() + 1) else 0
-        val topCount = if (topBarDiaMm > 0.0 && topBarSpacingMm > 0.0 && stairWidthMm > 0.0 && scheduleIssued)
-            2 * (kotlin.math.floor((stairWidthMm - 2.0 * coverMm) / topBarSpacingMm).toInt() + 1) else 0
-        val secondaryCount = if (distBarDiaMm > 0.0 && distBarSpacingMm > 0.0 && scheduleIssued)
+        val topRows = if (topBarDiaMm > 0.0 && topBarSpacingMm > 0.0 && stairWidthMm > 0.0)
+            (kotlin.math.floor((stairWidthMm - 2.0 * coverMm) / topBarSpacingMm).toInt() + 1) else 0
+        val secondaryRows = if (distBarDiaMm > 0.0 && distBarSpacingMm > 0.0)
             (kotlin.math.floor((planInclineMm - 2.0 * coverMm) / distBarSpacingMm).toInt() + 1) else 0
+        val mainCount = if (scheduleIssued) mainRows else 0
+        val topCount = if (scheduleIssued) 2 * topRows else 0
+        val secondaryCount = if (scheduleIssued) secondaryRows else 0
         // Plan view above the section (the design reference: plan with main bars, secondary bars, top bars and the step lines).
         // Bar positions come from the calc spacing; lengths are plan dimensions, not cutting lengths.
         var sheetH = totalRise + waistThicknessMm
@@ -2679,35 +2690,41 @@ object ElementDxfDrawings {
                     val cx1 = (cx0 + cageL).coerceAtMost(runMm - coverMm)
                     ex.addPolyline(listOf(cx0 to py0 + coverMm, cx1 to py0 + coverMm, cx1 to py0 + w - coverMm, cx0 to py0 + w - coverMm), "0_STAIR_CAGE", closed = true)
                 }
-                ex.addText(0.0, py0 + w + th * 3.2, "7 = STIRRUP CAGE PER STEP, ${fmt(cageH)} x ${fmt(cageL)} MM" + (if (stepCageDiaMm > 0.0) " | Ø${fmt(stepCageDiaMm)}" else "") + (if (stepCageSpacingMm > 0.0) " | SPACING ${fmt(stepCageSpacingMm)} MM" else ""), th * 0.8, "TEXT")
+                ex.addText(0.0, py0 + w + th * 3.2, "7 = STIRRUP CAGE PER STEP, ${fmt(cageH)} x ${fmt(cageL)} MM" + (if (stepCageDiaMm > 0.0) " | Ø${fmt(stepCageDiaMm)}" else "") + (if (stepCageSpacingMm > 0.0) " | SPACING ${fmt(stepCageSpacingMm)} MM" else "") + (if (stepCageDiaMm <= 0.0 || stepCageSpacingMm <= 0.0) " | NOT SCHEDULED: DIAMETER OR SPACING NOT ENTERED" else ""), th * 0.8, "TEXT")
             }
-            // Main bars: along the flight, at the calc spacing, across the width.
-            if (barSpacingMm > 0.0) {
-                val sp = barSpacingMm.coerceAtLeast(w / 40.0)
-                var y = coverMm + sp / 2.0
-                while (y <= w - coverMm) {
+            // Main bars: mainRows of them, from one covered edge to the other, so the ink is the count by
+            // construction. The actual spacing that produces (span / (rows - 1)) is never greater than the design
+            // spacing, which is the property the note claims when it says the count closes both covered edge lines.
+            if (mainRows > 1) {
+                val span = w - 2.0 * coverMm
+                for (i in 0 until mainRows) {
+                    val y = coverMm + span * i / (mainRows - 1)
                     ex.addLine2D(coverMm, py0 + y, runMm - coverMm, py0 + y, "0_REBAR_BOTTOM")
-                    y += sp
                 }
             }
-            // Secondary (distribution) bars: across the width, at the calc spacing along the flight.
-            if (distBarDiaMm > 0.0 && distBarSpacingMm > 0.0) {
-                val sp = distBarSpacingMm.coerceAtLeast(runMm / 60.0)
-                var x = coverMm + sp / 2.0
-                while (x <= runMm - coverMm) {
+            // Secondary (distribution) bars: secondaryRows of them across the flight, at the count's own positions.
+            //
+            // The count is taken along the inclined length, because that is the length the bars are set out on, while
+            // the plan is a horizontal projection of it: drawing the incline spacing directly on the run gave 15 lines
+            // for a schedule of 18. Placing the count over the run keeps the count and shrinks the plan spacing, which
+            // is what a projection does.
+            if (secondaryRows > 1) {
+                val span = runMm - 2.0 * coverMm
+                for (i in 0 until secondaryRows) {
+                    val x = coverMm + span * i / (secondaryRows - 1)
                     ex.addLine2D(x, py0 + coverMm, x, py0 + w - coverMm, "0_REBAR_DISTRIBUTION")
-                    x += sp
                 }
             }
             // Top bars at both supports, extension L/4 (derived, code page pending).
-            if (topBarDiaMm > 0.0 && topBarSpacingMm > 0.0) {
+            // Top bars: topRows positions, each drawn as the two segments the mark holds - so the ink is twice the
+            // row count, which is exactly the 2 x the schedule's own count states.
+            if (topRows > 1) {
                 val ext = runMm / 4.0
-                val sp = topBarSpacingMm.coerceAtLeast(w / 40.0)
-                var y = coverMm + sp / 2.0
-                while (y <= w - coverMm) {
+                val span = w - 2.0 * coverMm
+                for (i in 0 until topRows) {
+                    val y = coverMm + span * i / (topRows - 1)
                     ex.addLine2D(coverMm, py0 + y, ext, py0 + y, "0_REBAR_TOP")
                     ex.addLine2D(runMm - ext, py0 + y, runMm - coverMm, py0 + y, "0_REBAR_TOP")
-                    y += sp
                 }
             }
             ex.addText(runMm * 0.30, py0 + w + th * 1.5, "MAIN " + SheetBarCallout.spacingText(mainCount, barDiaMm, barSpacingMm) + " | SECONDARY " + SheetBarCallout.spacingText(secondaryCount, distBarDiaMm, distBarSpacingMm) + (if (topBarDiaMm > 0.0 && topBarSpacingMm > 0.0) " | TOP " + SheetBarCallout.spacingText(topCount, topBarDiaMm, topBarSpacingMm) else ""), th * 0.8, "TEXT")
@@ -2791,8 +2808,14 @@ object ElementDxfDrawings {
             if (stepCage) {
                 val cageCount = if (stepCageDiaMm > 0.0 && stepCageSpacingMm > 0.0) treadCount * nAcross(stepCageSpacingMm) else 0
                 val cageCut = if (stepCageDiaMm > 0.0) Detailing.stirrupCut(cageL, cageH, stepCageDiaMm) else 0.0
-                shapes += BarShape("7", closedStirrupPath(cageL, cageH, STAIR_CAGE_HOOK_MM), stepCageDiaMm, stepCageSpacingMm, cageCount, setOf(3, 4, 5), cageCut, mapOf(0 to "hook"),
-                    listOf(if (cageDerivedH && cageDerivedL) "size from waist, cover and step" else "size: user input"))
+                // A mark with no bar is not a mark. The cage is drawn from its size alone and the plan says so, but a
+                // schedule row naming mark 7 with "-" in DIA and COUNT tells a detailer to look up a bar that does not
+                // exist, and the sheet check reads it as a row with no diameter - it was flagged on both stair captures.
+                // The row is written only when there is a bar to write; otherwise the plan note carries the refusal.
+                if (cageCount > 0 && stepCageDiaMm > 0.0) {
+                    shapes += BarShape("7", closedStirrupPath(cageL, cageH, STAIR_CAGE_HOOK_MM), stepCageDiaMm, stepCageSpacingMm, cageCount, setOf(3, 4, 5), cageCut, mapOf(0 to "hook"),
+                        listOf(if (cageDerivedH && cageDerivedL) "size from waist, cover and step" else "size: user input"))
+                }
             }
             // Supporting beam section with closed stirrup (the design reference Sec 3-3 Sec 1-1). Stirrup dia and spacing are user inputs.
             if (beam != null && beam.stirrupDiaMm > 0.0 && beam.stirrupSpacingMm > 0.0) {
@@ -4025,8 +4048,8 @@ object ElementDxfDrawings {
         val blockPaperW = 90.0
         val blockPaperH = 25.0
 
-        val availableHeightMm = SheetPaper.A4_LANDSCAPE.heightMm - 2.0 * SheetPaper.MARGIN_MM
-        val availableWidthMm = SheetPaper.A4_LANDSCAPE.widthMm - 2.0 * SheetPaper.MARGIN_MM
+        val availableHeightMm = SheetPaper.SHEET.heightMm - 2.0 * SheetPaper.MARGIN_MM
+        val availableWidthMm = SheetPaper.SHEET.widthMm - 2.0 * SheetPaper.MARGIN_MM
 
         fun bandFor(textHeight: Double, denominator: Int, topMm: Double): Band {
             val blockWidth = blockPaperW * denominator
@@ -4112,7 +4135,7 @@ object ElementDxfDrawings {
                 break
             }
         }
-        val fit = SheetPaper.fit(SheetPaper.A4_LANDSCAPE, right - left + 2.0 * pad, band.extentHeightMm)
+        val fit = SheetPaper.fit(SheetPaper.SHEET, right - left + 2.0 * pad, band.extentHeightMm)
         lastSheetExtent = doubleArrayOf(left, right, top, band.extentHeightMm)
         // The band that is laid out and printed is the paper's, at the denominator the fit chose - not the capped one
         // the loop measured with. On a sheet where the cap never binds, as the column at 1:100, the two are the same
@@ -4231,7 +4254,7 @@ object ElementDxfDrawings {
         val b = widthM * 1000.0
         val l = depthM * 1000.0
         // Three views across the paper, so the text unit comes from the width they share rather than from one view.
-        val usableWidthMm = SheetPaper.A4_LANDSCAPE.widthMm - 2.0 * SheetPaper.MARGIN_MM
+        val usableWidthMm = SheetPaper.SHEET.widthMm - 2.0 * SheetPaper.MARGIN_MM
         val th = SheetPaper.HEADING_TEXT_MM * ((b + h + l + b * 0.2) / usableWidthMm)
         val gap = th * 6.0
 
@@ -4300,7 +4323,7 @@ object ElementDxfDrawings {
         val right = maxOf(widthMm, contentMaxX())
         val bottom = minOf(0.0, contentMinY())
         val top = maxOf(heightMm, contentMaxY())
-        val paper = SheetPaper.A4_LANDSCAPE
+        val paper = SheetPaper.SHEET
         val usableWidth = paper.widthMm - 2 * SheetPaper.MARGIN_MM
         val usableHeight = paper.heightMm - 2 * SheetPaper.MARGIN_MM
         // Use an advance greater than the DXF writer's 0.62-height width estimate, with room for the frame inset.
@@ -4369,7 +4392,7 @@ object ElementDxfDrawings {
                 SheetPaper.BODY_TEXT_MM * d, "TEXT"
             )
         }
-        addA4SheetFrame(paperLeft, paperBottom, d, titleLines("1:$d"))
+        addSheetFrameOnPaper(paperLeft, paperBottom, d, titleLines("1:$d"))
     }
 
     /**

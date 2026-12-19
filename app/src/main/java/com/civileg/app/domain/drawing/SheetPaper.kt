@@ -18,9 +18,27 @@ object SheetPaper {
     /** A sheet of paper, in paper millimetres. */
     data class Paper(val name: String, val widthMm: Double, val heightMm: Double)
 
-    /** A4, landscape: the size the owner asked for, and the only one in use. A3 or A1 is one line here. */
+    /** A4, landscape. Kept because sheets and tests still name it; the sheet the app prints is [SHEET]. */
     val A4_LANDSCAPE = Paper("A4 landscape", 297.0, 210.0)
     val A4_PORTRAIT = Paper("A4 portrait", 210.0, 297.0)
+
+    /** A3, landscape: the same aspect ratio as A4, one size up. */
+    val A3_LANDSCAPE = Paper("A3 landscape", 420.0, 297.0)
+
+    /**
+     * The paper every sheet in this app prints on.
+     *
+     * The owner chose A3 on 2026-12-19 for the sheets that carry reinforcement details - a section and its bars at a
+     * readable size do not fit an A4 width - and asked for fewer written sentences on the paper at the same time.
+     *
+     * Nothing that measures a sheet may name a size of its own: the fit, the margins, the band shares, the title
+     * block and the paper check all read this, so the paper is one line here and every sheet follows it. A sheet that
+     * printed A4 while the app said A3 would be a sheet whose scale cannot be measured.
+     */
+    val SHEET = A3_LANDSCAPE
+
+    /** The sizes this app prints, so a checker can require a declared size to be one of them. */
+    val PRINTED = listOf(SHEET)
 
     /** Paper millimetres a sheet keeps clear at each edge. */
     const val MARGIN_MM = 10.0
