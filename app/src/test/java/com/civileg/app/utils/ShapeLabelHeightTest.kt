@@ -94,4 +94,39 @@ class ShapeLabelHeightTest {
         val dxf = drawing(200)
         assertTrue("a 90 degree label is still a 90 degree label", dxf.contains("50\n90"))
     }
+
+    /**
+     * The fit measures what the flush will write, so the extent has to be the box the label actually lands in - the
+     * same two factors and the same width advance, asked before anything is written.
+     */
+    @Test
+    fun theMeasuredExtentIsTheBoxTheLabelLandsIn() {
+        val ex = DxfExporter()
+        ex.addShapeLabel(500.0, 400.0, "1350")
+        val e = ex.pendingShapeLabelExtent(400.0)
+        assertTrue("a queued label reports an extent", e != null)
+        assertEquals(500.0 - 1.2 * 400.0, e!![0], 1e-9)
+        assertEquals(400.0 + 0.6 * 400.0, e[1], 1e-9)
+        assertEquals(500.0 - 1.2 * 400.0 + 4 * 0.62 * 400.0, e[2], 1e-9)
+        assertEquals(400.0 + 0.6 * 400.0 + 400.0, e[3], 1e-9)
+    }
+
+    /** A taller label claims more of the sheet, which is what makes the fit reserve room for it. */
+    @Test
+    fun aTallerLabelClaimsMoreOfTheSheet() {
+        val small = DxfExporter().also { it.addShapeLabel(500.0, 400.0, "1350") }
+        val tall = DxfExporter().also { it.addShapeLabel(500.0, 400.0, "1350") }
+        val a = small.pendingShapeLabelExtent(60.0)!!
+        val b = tall.pendingShapeLabelExtent(400.0)!!
+        assertTrue("400 is wider than 60", (b[2] - b[0]) > (a[2] - a[0]))
+        assertTrue("400 is taller than 60", (b[3] - b[1]) > (a[3] - a[1]))
+        // The panel's old height and the paper height are 6.7 apart on the strap, so the box has to be too.
+        assertEquals(400.0 / 60.0, (b[2] - b[0]) / (a[2] - a[0]), 1e-9)
+    }
+
+    /** No labels queued, no extent: the fit must not read a null as a box at the origin. */
+    @Test
+    fun noQueuedLabelsMeansNoExtent() {
+        assertTrue(DxfExporter().pendingShapeLabelExtent(400.0) == null)
+    }
 }
