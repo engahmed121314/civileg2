@@ -242,7 +242,23 @@ object FrameColumnDesigner {
         }
 
         val engine = CalculationFactory.getColumnDesign(code, cover)
-        val steelMin = engine.getMinReinforcementRatio() * b * h
+        // ECP 203 6-4-7 (أ): the minimum is 0.80 per cent within Table 6-7 and (0.25 + 0.052 lambda_b) per cent above it
+        // (Eq 6-49), with the 0.60 per cent of actual area floor, so the member's own governing lambda enters. The
+        // engine's flat 0.80 per cent is the stocky branch of that rule printed as if it were the whole of it, and on
+        // this page it sized the steel of a slender member and printed 0.8 per cent beside it. Both axes that were
+        // evaluated and are above their short limit enter; an axis with no declared out-of-plane length is not
+        // evaluated and contributes nothing, rather than being assumed short.
+        val ecpLambdaForMin = if (!ecp) 0.0 else maxOf(
+            if (!exempt && lambda > EcpColumnRules.slendernessLimits(bracing == ColumnBracing.Braced).shortLimit)
+                lambda else 0.0,
+            if (outEvaluated && lambdaOut > outShortLimit) lambdaOut else 0.0
+        )
+        val steelMin = if (ecp)
+            EcpColumnRules.minSteelArea(
+                requiredConcreteArea = b * h, actualArea = b * h,
+                slender = ecpLambdaForMin > 0.0, lambdaB = ecpLambdaForMin
+            )
+        else engine.getMinReinforcementRatio() * b * h
         val steelMax = engine.getMaxReinforcementRatio() * b * h
 
         if (klass == SlendernessClass.NotPermitted || (ecp && outNotPermitted)) {
@@ -446,8 +462,11 @@ object FrameColumnDesigner {
                     "column's own Eq 6-37 value: no storey sway was supplied to this member, so the member method stands " +
                     "and no storey quantity entered 6-4-5-2"
         }
+        // The percentage printed beside the area is the one the area was computed from: the ECP minimum moves with the
+        // member's lambda, so a fixed 0.80 per cent beside a slender member's area stated two different numbers.
+        val steelMinPercent = if (b * h > 0.0) steelMin / (b * h) * 100.0 else 0.0
         notes += "Steel limits ${fmt(steelMin)} to ${fmt(steelMax)} mm2 " +
-            "(${fmt(engine.getMinReinforcementRatio() * 100)}% to ${fmt(engine.getMaxReinforcementRatio() * 100)}% of Ag)" +
+            "(${fmt(steelMinPercent)}% to ${fmt(engine.getMaxReinforcementRatio() * 100)}% of Ag)" +
             (if (ecp) ": the interior column ceiling of ECP 203 6-4-7 (أ). A plane frame carries no plan position, so " +
                 "every member is held to the interior limit; an edge member may hold 5% and a corner member 6%" else "")
         notes += "My = 0: a plane frame gives one bending direction"

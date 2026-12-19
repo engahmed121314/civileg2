@@ -2004,7 +2004,26 @@ class CalculatorEngine @Inject constructor(
 
         val reinforcementRatio = res.astProvided / grossArea            // fraction
         val reinforcementPercent = reinforcementRatio * 100.0            // %
-        val minReinforcement = engine.getMinReinforcementRatio() * grossArea
+        // ECP 203 6-4-7 (أ): the minimum this page reports is the code's rule, the same one the steel above was sized
+        // from - 0.80 per cent of the required area within Table 6-7, (0.25 + 0.052 lambda_b) per cent above it
+        // (Eq 6-49), and the 0.60 per cent of the actual area in both. Reading the engine's flat 0.80 per cent here
+        // reported a slender column as passing its minimum on steel the code refuses: the design path had already been
+        // moved to the rule and this check had not, so one column carried two definitions of its own minimum. The lambda
+        // is the one the design was given above, not a fresh one and not a default: a stocky minimum applied to a
+        // slender column is the unsafe direction this check exists to catch.
+        val ecpMinLambdaB = if (isSlender && slendernessFormed) slenderness else null
+        val minReinforcement = if (engine is com.civileg.app.domain.calculations.ecp.ECPColumn)
+            maxOf(
+                com.civileg.app.domain.calculations.ecp.EcpColumnRules.minSteelArea(
+                    requiredConcreteArea = grossArea, actualArea = grossArea, slender = false
+                ),
+                if (ecpMinLambdaB != null)
+                    com.civileg.app.domain.calculations.ecp.EcpColumnRules.minSteelArea(
+                        requiredConcreteArea = grossArea, actualArea = grossArea, slender = true, lambdaB = ecpMinLambdaB
+                    )
+                else 0.0
+            )
+        else engine.getMinReinforcementRatio() * grossArea
         // SBC 304-CR-18 18.7.4.1: a column of a special moment frame carries at most 0.06 Ag; 10.6.1.1 gives 0.08 Ag
         // for every other column. The seismic switch on this page is what selects the special moment frame branch
         // (it already selects 18.7.4.3 for the lap), and only for SBC: the 0.06 Ag text was read in SBC 304-CR-18 alone.
