@@ -12,7 +12,18 @@ import kotlin.math.*
  * محرك تصميم المنشآت المعدنية حسب SBC 306 (الكود السعودي للمنشآت المعدنية)
  * SBC 306 Steel Design Engine
  *
- * SBC 306 مبني على AISC 360-16 مع تعديلات خاصة بالمملكة العربية السعودية تشمل:
+ * SBC 306-18's own base code is ANSI/AISC 360-10, not 360-16: its preface states 360-10 as the code it
+ * was built on (second edition after 2007, reorganised into sixteen chapters and six appendices). This
+ * header used to say 360-16, which was a citation nobody had read on a page.
+ *
+ * The equations below are still written and cited in the AISC 360-16 form, because that is the edition the
+ * notes cite and the one held as a document. Where a note names 360-16 it is naming the edition the equation
+ * form was read from, not the edition SBC 306-18 is based on; the two are different claims and this engine
+ * cannot yet say whether each form is identical between the two editions, because the 360-10 text is not in
+ * hand. Where a factor or a clause is the same in both editions the distinction does not matter; where it
+ * might, the note says which edition it came from.
+ *
+ * مع تعديلات خاصة بالمملكة العربية السعودية تشمل:
  * - معاملات التحميل المختلفة (SBC 301 للزلازل بدلاً من ASCE 7)
  * - أحمال الرياح حسب الكود السعودي للرياح
  * - درجات الصلب الأوروبية (S275, S355) إلى جانب ASTM (A36, A572)
@@ -21,8 +32,9 @@ import kotlin.math.*
  * - أقل سماكة للصفائح في البيئات المؤكسدة
  *
  * المراجع:
- * - SBC 306: Saudi Building Code for Steel Structures
- * - AISC 360-16: Specification for Structural Steel Buildings
+ * - SBC 306-18: Saudi Building Code for Steel Structures (base code: ANSI/AISC 360-10, per its preface)
+ * - ANSI/AISC 360-10: the base code SBC 306-18 states; not held as a document, so no form here is cited to it
+ * - AISC 360-16: the edition the equation notes below cite, and the edition held as a document
  * - SBC 301: Saudi Building Code for Seismic Loads
  * - EN 10025: Hot rolled products of structural steels
  *
@@ -107,17 +119,22 @@ class SBCSteelDesignEngine {
 
     // =====================================================================
     // أنواع البيانات المحلية (Local Data Types)
-    // تعريف محلي لنتائج التصميم - تتبع منهجية AISC 360-16 كما تبناه SBC 306
+    // تعريف محلي لنتائج التصميم - منهجية AISC كما تبناه SBC 306-18 (قاعدته AISC 360-10؛ الصيغ هنا مقروءة من 360-16)
     // =====================================================================
 
     /**
-     * تصنيف المقطع حسب SBC 306 Table B4.1 (يتبع AISC 360-16 B4)
+     * تصنيف المقطع: حدود AISC Table B4.1b (الانحناء)، وهي الجدول الذي نحمله كوثيقة (الطبعة 360-16 في تعليق لا يُطبع).
+     *
+     * The a/b/c split this used to print on each row ("Table B4.1a", "B4.1b", "B4.1c") was the engine's own
+     * labelling, not a citation: AISC's own flexure table is B4.1b and its compression table is B4.1a, and
+     * neither is split three ways. SBC 306's own table number for these limits is not confirmed either, so
+     * the rows cite the one table this engine's limits were read from and nothing it cannot point at.
      */
     @Parcelize
     enum class SectionClassification(val displayNameAr: String, val codeRef: String) : Parcelable {
-        COMPACT("مدمج", "SBC 306 Table B4.1a / AISC 360-B4.1"),
-        NONCOMPACT("غير مدمج", "SBC 306 Table B4.1b / AISC 360-B4.1"),
-        SLENDER("نحيف", "SBC 306 Table B4.1c / AISC 360-B4.1")
+        COMPACT("مدمج", "AISC Table B4.1b (flexure)"),
+        NONCOMPACT("غير مدمج", "AISC Table B4.1b (flexure)"),
+        SLENDER("نحيف", "AISC Table B4.1b (flexure)")
     }
 
     /**
