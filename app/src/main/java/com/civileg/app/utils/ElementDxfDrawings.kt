@@ -674,6 +674,14 @@ object ElementDxfDrawings {
         mainBarCount: Int,
         tieDiaMm: Double,
         tieSpacingMm: Double,
+        /**
+         * What the section is made of and how it stands, so the sheet a reader takes away can be checked: the clear cover,
+         * the strengths the design was formed at, and the verdict. Null prints no line - a sheet must not invent any of
+         * the three. The circular sheet had none of them, and it is the sheet the page actually shows.
+         */
+        fcuMpa: Double? = null,
+        fyMpa: Double? = null,
+        statusWord: String? = null,
         /** English warnings that change how the sheet is read; the caller passes exportWarnings(...). Empty prints no block. */
         warnings: List<String> = emptyList()
     ): DxfDrawable = DxfDrawable { ex ->
@@ -693,7 +701,7 @@ object ElementDxfDrawings {
             diameterMm,
             "TIES Ø${fmt(tieDiaMm)} AT ${fmt(tieSpacingMm)} mm",
             "MAIN ${mainBarCount}Ø${fmt(mainBarDiaMm)}",
-            summaryLines = warningLines(warnings),
+            summaryLines = sectionFactLines(coverMm, fcuMpa, fyMpa, statusWord) + warningLines(warnings),
             topGap = sectionDimBand(diameterMm, diameterMm),
             titleBelowNotes = true
         )
@@ -709,6 +717,14 @@ object ElementDxfDrawings {
         mainBarCount: Int,
         tieDiaMm: Double,
         tieSpacingMm: Double,
+        /**
+         * What the section is made of and how it stands, so the sheet a reader takes away can be checked: the clear cover,
+         * the strengths the design was formed at, and the verdict. Null prints no line - a sheet must not invent any of
+         * the three. The circular sheet had none of them, and it is the sheet the page actually shows.
+         */
+        fcuMpa: Double? = null,
+        fyMpa: Double? = null,
+        statusWord: String? = null,
         /** English warnings that change how the sheet is read; the caller passes exportWarnings(...). Empty prints no block. */
         warnings: List<String> = emptyList()
     ): DxfDrawable = DxfDrawable { ex ->
@@ -724,7 +740,7 @@ object ElementDxfDrawings {
             depthMm,
             "TIES Ø${fmt(tieDiaMm)} AT ${fmt(tieSpacingMm)} mm",
             "MAIN ${mainBarCount}Ø${fmt(mainBarDiaMm)}",
-            summaryLines = warningLines(warnings),
+            summaryLines = sectionFactLines(coverMm, fcuMpa, fyMpa, statusWord) + warningLines(warnings),
             topGap = sectionDimBand(widthMm, depthMm),
             titleBelowNotes = true
         )
@@ -734,6 +750,23 @@ object ElementDxfDrawings {
      * Clear band under a section for its horizontal dimension (line at y = -dim, text above it) so the notes and the title block start below the dimension,
      * not on it. Same [dim] as dimensionOutline.
      */
+    /**
+     * The three facts a reader needs on a section sheet, in the order he checks them: the cover the bars were placed at,
+     * the strengths the design was formed at, and the verdict. A null prints nothing, so a result that carries none of
+     * them prints no line rather than a plausible default.
+     */
+    internal fun sectionFactLines(coverMm: Double?, fcuMpa: Double?, fyMpa: Double?, status: String?): List<String> =
+        listOfNotNull(
+            coverMm?.let { "COVER ${fmt(it)} mm" },
+            if (fcuMpa != null || fyMpa != null)
+                "MATERIALS " + listOfNotNull(
+                    fcuMpa?.let { "fcu ${fmt(it)} MPa" },
+                    fyMpa?.let { "fy ${fmt(it)} MPa" }
+                ).joinToString(", ")
+            else null,
+            status?.let { "STATUS $it" }
+        )
+
     private fun sectionDimBand(widthMm: Double, heightMm: Double): Double {
         val dim = (minOf(widthMm, heightMm) * 0.22).coerceIn(30.0, 180.0)
         val th = (maxOf(widthMm, heightMm * 1.2) / 95.0).coerceIn(15.0, 150.0)

@@ -148,7 +148,7 @@ fun sheetBlockLines(
     val us = java.util.Locale.US
     val lines = mutableListOf<Pair<String, Boolean>>() // text, bold/status row
     if (summary != null) {
-        val status = if (summary.listedChecksFailed) "UNSAFE" else if (summary.acceptanceIncomplete) "UNVERIFIED" else if (summary.isSafe) "SAFE" else "UNSAFE"
+        val status = statusWord(summary)
         // Nov 29 rule: a check that is not computed is not counted or named on the sheet; the plain note carries it.
         val total = summary.safetyChecks.size - summary.notAssessedCheckCount - summary.informationalCheckCount
         val passed = total - summary.failedCheckCount
@@ -173,6 +173,15 @@ fun sheetBlockLines(
     lines += "SCALE: NTS" to false
     return lines
 }
+
+/**
+ * The verdict as the sheet writes it: one place, so the measured block and the DXF sheet cannot word one result two ways.
+ * A listed failure outranks an incomplete assessment, and an incomplete assessment is UNVERIFIED rather than SAFE.
+ */
+fun statusWord(summary: DrawingResultSummary): String =
+    if (summary.listedChecksFailed) "UNSAFE"
+    else if (summary.acceptanceIncomplete) "UNVERIFIED"
+    else if (summary.isSafe) "SAFE" else "UNSAFE"
 
 /** Characters per line in the measured sheet block at the small annotation size. */
 internal const val SHEET_BLOCK_CHARS = 46

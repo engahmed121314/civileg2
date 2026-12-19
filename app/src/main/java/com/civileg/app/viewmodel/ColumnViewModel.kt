@@ -681,6 +681,11 @@ class ColumnViewModel @Inject constructor(
                 mainBarCount = res.reinforcement.numBars,
                 tieDiaMm = res.stirrups.diameter.toDouble(),
                 tieSpacingMm = res.stirrups.spacing.toDouble(),
+                // The three facts the section sheet printed nowhere: the cover the bars were placed at, the strengths
+                // the design was formed at, and the verdict, worded once for the sheet and the block.
+                fcuMpa = res.fcuMpa,
+                fyMpa = res.fyMpa,
+                statusWord = dxfStatusWord(res),
                 warnings = com.civileg.app.domain.calculations.exportWarnings(res.warnings, res.warningsEn)
             )
         }
@@ -693,9 +698,21 @@ class ColumnViewModel @Inject constructor(
             mainBarCount = res.reinforcement.numBars,
             tieDiaMm = res.stirrups.diameter.toDouble(),
             tieSpacingMm = res.stirrups.spacing.toDouble(),
+            fcuMpa = res.fcuMpa,
+            fyMpa = res.fyMpa,
+            statusWord = dxfStatusWord(res),
             warnings = com.civileg.app.domain.calculations.exportWarnings(res.warnings, res.warningsEn)
         )
     }
+
+    /**
+     * The verdict as the sheet writes it, from the same summary and the same one function the measured title block reads,
+     * so a DXF section and a printed block cannot word one result two ways.
+     */
+    private fun dxfStatusWord(res: CalculatorEngine.ColumnResult): String =
+        com.civileg.app.ui.compose.components.drawings.statusWord(
+            com.civileg.app.ui.compose.components.drawings.columnDrawingSummary(res)
+        )
 
     /** Export just the CAD drawing (no PDF) for the current design. */
     fun exportToDxf(context: Context, onComplete: (File?) -> Unit = {}) {
