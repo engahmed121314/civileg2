@@ -100,6 +100,15 @@ class PageArtifactTest {
         k.waitVisible(k.R_("stair_drawing_title"))
         k.dump("01-page")
         k.shot("01-page")
+        // The callout classification, in this case's own words: the stair sheet prints its bars as the bar schedule
+        // table, whose diameter and count are separate cells, so it prints no count-diameter callout. This case builds
+        // no PageSpec, so the declaration is written here rather than through specFor.
+        k.write(
+            "09-callouts.txt",
+            "# stairs declares that its sheet prints no count-diameter callout, and why.\n" +
+                "its bars reach the sheet as the bar schedule table, whose diameter and count are separate cells, " +
+                "so the drawing and the report print no count-diameter callout\n"
+        )
 
         k.step("pdf") {
             val pdf = k.export("02-report", k.R_("pdf_report"))
@@ -986,6 +995,15 @@ class PageArtifactTest {
         // open and correct, which is what run 49706794038 recorded.
         k.waitVisible(k.R_("plan2d_x_spans"))
         k.hideKeyboard()
+        // The callout classification for this page: the plan prints the quantities and sizes it took from the design
+        // results, draws no reinforcement of its own and schedules no bars, so it has no count-diameter callout to
+        // print. Written here because this case builds no PageSpec.
+        k.write(
+            "09-callouts.txt",
+            "# plan2d declares that its sheet prints no count-diameter callout, and why.\n" +
+                "the plan prints the quantities and sizes taken from the design results, draws no reinforcement of " +
+                "its own and schedules no bars, so it has no count-diameter callout to print\n"
+        )
 
         k.step("plan opened") {
             // A new project has no stored plan, so the page draws no quantities block at all: nothing has been said
@@ -2129,6 +2147,9 @@ class PageArtifactTest {
         // Tagged forms (ValidatedNumberField): the same tags the footing and stairs cases use.
         "beam" -> PageSpec(
             open = "home_beam", design = "beam_design_now",
+            // Its bars reach the sheet as the bar schedule table, whose diameter and count are separate
+            // cells, so the sheet prints no count-diameter callout: the table is how this page states its bars.
+            calloutsNoneWhy = "its bars reach the sheet as the bar schedule table, whose diameter and count are separate cells, so the drawing and the report print no count-diameter callout",
             tagged = listOf(
                 "span" to "6.0", "width" to "300", "height" to "500", "deadLoad" to "15",
                 "liveLoad" to "10", "fcu" to "30", "barDiameter" to "16"
@@ -2138,6 +2159,9 @@ class PageArtifactTest {
         )
         "column" -> PageSpec(
             open = "home_column_biaxial", design = "column_design_now",
+            // Its bars reach the sheet as the bar schedule table, whose diameter and count are separate
+            // cells, so the sheet prints no count-diameter callout: the table is how this page states its bars.
+            calloutsNoneWhy = "its bars reach the sheet as the bar schedule table, whose diameter and count are separate cells, so the drawing and the report print no count-diameter callout",
             tagged = listOf(
                 "width" to "300", "depth" to "300", "height" to "3.0", "deadLoad" to "350",
                 "liveLoad" to "350", "fcu" to "30", "fy" to "420"
@@ -2146,6 +2170,9 @@ class PageArtifactTest {
         )
         "slab" -> PageSpec(
             open = "home_slab", design = "slab_design_now",
+            // Its bars reach the sheet as the bar schedule table, whose diameter and count are separate
+            // cells, so the sheet prints no count-diameter callout: the table is how this page states its bars.
+            calloutsNoneWhy = "its bars reach the sheet as the bar schedule table, whose diameter and count are separate cells, so the drawing and the report print no count-diameter callout",
             tagged = listOf(
                 "shortSpan" to "4.0", "longSpan" to "5.0", "thickness" to "150", "deadLoad" to "6.0",
                 "liveLoad" to "3.0", "fcu" to "30", "fy" to "420"
@@ -2156,6 +2183,9 @@ class PageArtifactTest {
         // and FlatSlabSampleUiTest already drive on a device, reused here rather than guessed.
         "strip" -> PageSpec(
             open = "strip_title", design = "calculate",
+            // Its bars reach the sheet as the bar schedule table, whose diameter and count are separate
+            // cells, so the sheet prints no count-diameter callout: the table is how this page states its bars.
+            calloutsNoneWhy = "its bars reach the sheet as the bar schedule table, whose diameter and count are separate cells, so the drawing and the report print no count-diameter callout",
             labels = listOf(
                 "Width B (mm, across)" to "1000", "Thickness (mm)" to "700",
                 "Allowable soil (kPa)" to "250", "fcu (MPa)" to "30", "fy (MPa)" to "400",
@@ -2175,6 +2205,9 @@ class PageArtifactTest {
         )
         "raft" -> PageSpec(
             open = "raft_title", design = "calculate",
+            // Its bars reach the sheet as the bar schedule table, whose diameter and count are separate
+            // cells, so the sheet prints no count-diameter callout: the table is how this page states its bars.
+            calloutsNoneWhy = "its bars reach the sheet as the bar schedule table, whose diameter and count are separate cells, so the drawing and the report print no count-diameter callout",
             labels = listOf("Cover (optional)" to "50"),
             rows = listOf(
                 Triple("x (mm)", 0, "1000"), Triple("x (mm)", 1, "5000"),
@@ -2192,6 +2225,9 @@ class PageArtifactTest {
         )
         "tank" -> PageSpec(
             open = "home_tank", design = "tank_start_design",
+            // Its bars reach the sheet as the bar schedule table, whose diameter and count are separate
+            // cells, so the sheet prints no count-diameter callout: the table is how this page states its bars.
+            calloutsNoneWhy = "its bars reach the sheet as the bar schedule table, whose diameter and count are separate cells, so the drawing and the report print no count-diameter callout",
             labels = listOf("Height (m)" to "3.5", "Steel fy (MPa)" to "400"),
             changeLabel = "Height (m)", changeFrom = "3.5", changeTo = "4.0",
             // This fixture's assessment is incomplete - a check was not performed - and the page says so on both
@@ -2209,6 +2245,10 @@ class PageArtifactTest {
         // own control, the DXF button beside the drawing card.
         "soil_structure" -> PageSpec(
             open = "home_soil_structure", designText = "حساب",
+            // The page designs no reinforcement, and its own sheet says so: SoilStructureDxfDrawing draws the
+            // footing in plan and section, the groundwater line when a level was entered, and the contact pressure
+            // diagram under the base, with no bar anywhere on it.
+            calloutsNoneWhy = "the page designs no reinforcement: its sheet draws the footing in plan and section with the contact pressure diagram and says on the sheet that no bar is drawn",
             labels = listOf(
                 "طول الأساس (mm)" to "3000", "عرض الأساس (mm)" to "2000",
                 "سماكة الأساس (mm)" to "500", "حمل العمود (kN)" to "1200",
@@ -2223,6 +2263,9 @@ class PageArtifactTest {
         )
         "flat_slab" -> PageSpec(
             open = "home_flat_slab", design = "fs_design_button",
+            // Its bars reach the sheet as the bar schedule table, whose diameter and count are separate
+            // cells, so the sheet prints no count-diameter callout: the table is how this page states its bars.
+            calloutsNoneWhy = "its bars reach the sheet as the bar schedule table, whose diameter and count are separate cells, so the drawing and the report print no count-diameter callout",
             labels = listOf("Slab Thk (mm)" to "250"),
             changeLabel = "Slab Thk (mm)", changeFrom = "250", changeTo = "200",
             // The utilization card names the check the ratio belongs to. Without that name 82.8% is a number with
@@ -2238,6 +2281,9 @@ class PageArtifactTest {
         // text below is the English string each screen passes to that component.
         "retaining_wall" -> PageSpec(
             open = "home_retaining_wall", design = "rw_analyze",
+            // Its bars reach the sheet as the bar schedule table, whose diameter and count are separate
+            // cells, so the sheet prints no count-diameter callout: the table is how this page states its bars.
+            calloutsNoneWhy = "its bars reach the sheet as the bar schedule table, whose diameter and count are separate cells, so the drawing and the report print no count-diameter callout",
             labels = listOf(
                 "Height (m)" to "3.0", "Wall Length (m)" to "6.0", "Soil Density (kN/m\u00b3)" to "18",
                 "Friction Angle (\u00b0)" to "30", "Surcharge (kN/m\u00b2)" to "10",
@@ -2369,6 +2415,9 @@ class PageArtifactTest {
         // inside the pile's own allowable capacity, so the sheet's verdict is not carried by an unrelated failure.
         "pile" -> PageSpec(
             open = "home_pile", design = "pile_design_button",
+            // Its bars reach the sheet as the bar schedule table, whose diameter and count are separate
+            // cells, so the sheet prints no count-diameter callout: the table is how this page states its bars.
+            calloutsNoneWhy = "its bars reach the sheet as the bar schedule table, whose diameter and count are separate cells, so the drawing and the report print no count-diameter callout",
             labels = listOf(
                 "Pile Diameter (mm)" to "1000", "Number of Piles" to "1",
                 "Spacing (x Dia)" to "3", "Axial Load (kN)" to "300"
