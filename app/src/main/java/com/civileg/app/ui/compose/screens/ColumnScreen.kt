@@ -192,10 +192,39 @@ fun ColumnScreen(
             
             item { SectionHeader(stringResource(R.string.column_section_props), R.drawable.ic_column) }
             
+            // The section shape. It was reachable from the view model and from nowhere in the app: isCircular had no
+            // writer on this page, so a circular column could be designed by the engine and never chosen here, and the
+            // circular sheet had nothing to draw. The control is the page's own chip row, and each shape shows only the
+            // inputs it has: a circular section is a diameter, not a width and a depth. The rectangular inputs and the
+            // rectangular design are untouched when Rectangular is selected.
+            item(key = "column_shape") {
+                Column {
+                    AppText(stringResource(R.string.column_shape), style = MaterialTheme.typography.labelMedium)
+                    ChipRow {
+                        FilterChip(
+                            selected = !uiState.isCircular,
+                            onClick = { viewModel.updateInputs(isCircular = false) },
+                            label = { AppText(stringResource(R.string.rectangular), fontSize = AppFontSize.Caption) }
+                        )
+                        FilterChip(
+                            selected = uiState.isCircular,
+                            onClick = { viewModel.updateInputs(isCircular = true) },
+                            label = { AppText(stringResource(R.string.circular), fontSize = AppFontSize.Caption) }
+                        )
+                    }
+                }
+            }
+
             item(key = "column_dimensions") {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ValidatedNumberField(form, "width", uiState.width, stringResource(R.string.section_width_b_mm), { form.clear("width"); viewModel.updateInputs(width = it) }, Modifier.weight(1f))
-                    ValidatedNumberField(form, "depth", uiState.depth, stringResource(R.string.column_depth_t_mm), { form.clear("depth"); viewModel.updateInputs(depth = it) }, Modifier.weight(1f))
+                    ValidatedNumberField(
+                        form, "width", uiState.width,
+                        stringResource(if (uiState.isCircular) R.string.column_diameter_label else R.string.section_width_b_mm),
+                        { form.clear("width"); viewModel.updateInputs(width = it) }, Modifier.weight(1f)
+                    )
+                    if (!uiState.isCircular) {
+                        ValidatedNumberField(form, "depth", uiState.depth, stringResource(R.string.column_depth_t_mm), { form.clear("depth"); viewModel.updateInputs(depth = it) }, Modifier.weight(1f))
+                    }
                 }
             }
 
