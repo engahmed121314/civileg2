@@ -329,20 +329,39 @@ class ECPTankHandCheckTest {
     @Test fun baseBottomMinimumIsItem2s015AtEveryThickness() {
         // Clause 4-3-2-7 item هـ-2 gives the bottom face of a base cast on the ground 0.15 per cent of b.t at every
         // thickness, while item هـ-1's ramp gives the face that carries the support moment its thickness-dependent
-        // minimum. Two rules, not one. The dashed 0.25 per cent line the same chart draws is for the top steel of a slab
-        // on the ground, so it does not govern this bottom face; the top face is a separate question and is answered
-        // where that face is designed.
+        // minimum. Two rules, not one, and since the base was re-based on the wall's junction moment the page prints
+        // them as two notes: the top face at the junction carries the ramp, the bottom face carries item هـ-2. The
+        // dashed 0.25 per cent line the same chart draws is for the top steel of a slab on the ground, so it does not
+        // govern this bottom face either.
         val e = ECPTank()
         assertEquals("0.15% of b.t, the same at every thickness", 0.0015, ECPTank.BASE_BOTTOM_RHO_MIN, 1e-12)
 
-        // A base deep enough that the ramp would read 0.30% still takes 0.15% on its bottom face.
-        val deep = e.calculateTank(10000.0, 10000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.RECTANGULAR_GROUND)
-        val note = deep.baseReinforcement.codeNotes.firstOrNull { it.startsWith("Base minimum steel:") }
-        assertNotNull("the base must say which face governs and at what ratio", note)
+        // Can the bottom face legitimately take the ramp at any thickness the page allows? No, and not because one case
+        // happens to fall one way: the bottom face's minimum is the constant 0.15%, the ramp is a straight line from
+        // 0.15% at 200 mm to 0.30% at 600 mm, and the thinnest base the page can produce is MIN_BASE_THICKNESS = 250 mm,
+        // where the ramp already reads 0.169%. So the two never meet at any input, and the assertion below is a design
+        // fact rather than a coincidence of the case it is checked on.
         assertTrue(
-            "at 625 mm the bottom face still reads item هـ-2's 0.15%, not the ramp's 0.30%: $note",
-            note!!.contains("bottom face") && note.contains("item 2") && note.contains("0.15%")
+            "the ramp is already above the bottom face's 0.15% at the thinnest base the page produces",
+            e.rhoMinSection3(250.0) > ECPTank.BASE_BOTTOM_RHO_MIN
         )
-        assertFalse("the ramp's value must not reach the bottom face: $note", note.contains("0.300%"))
+
+        // A base deep enough that the ramp reads 0.30% still takes 0.15% on its bottom face, and the ramp's value is
+        // printed on the top-face note only.
+        val deep = e.calculateTank(10000.0, 10000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.RECTANGULAR_GROUND)
+        assertEquals("the case is the one the comments describe: 10000/16 = 625 mm", 625.0, deep.baseThickness, 1e-9)
+        val top = deep.baseReinforcement.codeNotes.firstOrNull { it.startsWith("Base minimum steel:") }
+        val bottom = deep.baseReinforcement.codeNotes.firstOrNull { it.startsWith("Base bottom face:") }
+        assertNotNull("the base must state the top face's minimum at the junction", top)
+        assertNotNull("the base must state the bottom face's minimum", bottom)
+        assertTrue(
+            "the bottom face note names item 2 and its 0.15%: $bottom",
+            bottom!!.contains("item 2") && bottom.contains("0.15%")
+        )
+        assertFalse("the ramp's value must not reach the bottom face: $bottom", bottom.contains("0.300%"))
+        assertTrue(
+            "at 625 mm the ramp reads 0.30%, and that belongs on the top-face note: $top",
+            top!!.contains("top face") && top.contains("0.300%")
+        )
     }
 }
