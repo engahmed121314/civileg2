@@ -190,7 +190,6 @@ class ACIPileFoundation : PileFoundationDesign {
             pileSpacing = input.spacing * input.pileDiameter,
             columnWidth = input.columnWidth,
             columnLength = input.columnLength,
-            capCoverMm = input.capConcreteCover,
             fcu = input.fcu,
             fy = input.fy,
             cover = input.capConcreteCover,
@@ -294,6 +293,7 @@ class ACIPileFoundation : PileFoundationDesign {
         if (settlement.computed && !settlement.isOk) warnings.add("Settlement exceeds the entered allowable settlement")
 
         return PileDesignResult(
+            capCoverMm = capInput.cover,
             pileType = input.pileType.displayName,
             soilType = input.soilType.displayName,
             pileDiameterMm = input.pileDiameter,

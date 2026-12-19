@@ -191,7 +191,6 @@ class SBCPileFoundation : PileFoundationDesign {
             pileSpacing = input.spacing * input.pileDiameter,
             columnWidth = input.columnWidth,
             columnLength = input.columnLength,
-            capCoverMm = input.capConcreteCover,
             fcu = input.fcu,
             fy = input.fy,
             cover = input.capConcreteCover,
@@ -296,6 +295,7 @@ class SBCPileFoundation : PileFoundationDesign {
             maxUtil, governingCheck, axialDemandPerPile, govPileLoad, negSkinFriction, loadPerPile))
 
         return PileDesignResult(
+            capCoverMm = capInput.cover,
             pileType = input.pileType.displayName,
             soilType = input.soilType.displayName,
             pileDiameterMm = input.pileDiameter,
