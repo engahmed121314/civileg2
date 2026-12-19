@@ -584,19 +584,19 @@ class ECPStaircase : StaircaseDesign {
             name = "2R + G (Comfort)",
             value = 2 * riserMm + goingMm, limit = COMFORT_2R_PLUS_G_MAX, unit = "mm",
             isSafe = 2 * riserMm + goingMm in COMFORT_2R_PLUS_G_MIN..COMFORT_2R_PLUS_G_MAX,
-            description = "App practice default, not a requirement of ECP 203 or SBC 304: neither code has a stairs clause. The value and the limit are in their own columns."
+            description = "App practice default, not a requirement of ECP 203 or SBC 304: neither code has a stairs clause - the structural-elements chapter of ECP 203 covers slabs, columns and walls and carries no stair heading, and the text of ACI 318 and SBC 304 contains no occurrence of stair or landing. The value and the limit are in their own columns."
         ))
         safetyChecks.add(StairSafetyCheck(
             name = "Riser limit",
             value = riserMm, limit = MAX_RISER, unit = "mm",
             isSafe = riserMm <= MAX_RISER,
-            description = "App practice default, not a requirement of ECP 203 or SBC 304: neither code has a stairs clause. The value and the limit are in their own columns."
+            description = "App practice default, not a requirement of ECP 203 or SBC 304: neither code has a stairs clause - the structural-elements chapter of ECP 203 covers slabs, columns and walls and carries no stair heading, and the text of ACI 318 and SBC 304 contains no occurrence of stair or landing. The value and the limit are in their own columns."
         ))
         safetyChecks.add(StairSafetyCheck(
             name = "Going limit",
             value = goingMm, limit = MIN_GOING, unit = "mm",
             isSafe = goingMm >= MIN_GOING,
-            description = "App practice default, not a requirement of ECP 203 or SBC 304: neither code has a stairs clause. The value and the limit are in their own columns.", direction = CheckDirection.MINIMUM
+            description = "App practice default, not a requirement of ECP 203 or SBC 304: neither code has a stairs clause - the structural-elements chapter of ECP 203 covers slabs, columns and walls and carries no stair heading, and the text of ACI 318 and SBC 304 contains no occurrence of stair or landing. The value and the limit are in their own columns.", direction = CheckDirection.MINIMUM
         ))
 
         // ========== 9. ملاحظات الكود ==========
