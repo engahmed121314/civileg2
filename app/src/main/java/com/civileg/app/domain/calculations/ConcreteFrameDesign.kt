@@ -48,16 +48,62 @@ object ConcreteFrameDesign {
         val slenderness = if (nodes.isNotEmpty()) {
             SlendernessClassifier.classifyAll(nodes, members, envelopes, bracing, code)
         } else emptyList()
+        // The storey sway of ECP 203 6-4-6-3, one value per storey, for a frame that sways. Eq 6-41 averages over the
+        // columns of the storey, so it is formed here where every column is visible and handed to the member design;
+        // a braced frame takes the member's own delta and this map is empty.
+        val storeySway = if (code == DesignCode.ECP && bracing == ColumnBracing.Unbraced) {
+            storeySwayByMember(members, nodes, slenderness)
+        } else emptyMap()
         return members.filter { it.materialType == FrameMaterialType.Concrete }.map { member ->
             val forces = memberForces.find { it.memberId == member.id }
             val diagram = memberDiagrams.find { it.memberId == member.id }
             val envelope = envelopes.find { it.memberId == member.id }
             if (member.memberType == FrameMemberType.Column) {
-                designColumnMember(member, nodes, envelope, slenderness.find { it.memberId == member.id }, code, bracing, bracingMinor)
+                designColumnMember(member, nodes, envelope, slenderness.find { it.memberId == member.id }, code, bracing,
+                    bracingMinor, storeySway[member.id])
             } else {
                 designSingleMember(member, forces, diagram, code, envelope)
             }
         }
+    }
+
+    /**
+     * delta_av of Eq 6-41 per column, mm: the storey's columns each contribute their own Eq 6-37 delta at twice its
+     * magnitude, the sum is divided by the number of columns in the storey, and every column of that storey takes the
+     * same value.
+     *
+     * A storey is the set of columns whose tops sit at the same height, which the plane model does hold (the node y).
+     * A column whose slenderness was not assessed carries no lambda, so it is left out of the average rather than
+     * contributing a fabricated one, and the member design reports its own refusal for that column.
+     */
+    internal fun storeySwayByMember(
+        members: List<FrameMember>,
+        nodes: List<FrameNode>,
+        slenderness: List<SlendernessCheck>
+    ): Map<Int, Double> {
+        val byId = nodes.associateBy { it.id }
+        val columns = members.filter { it.memberType == FrameMemberType.Column }
+        val topY = columns.associate { m ->
+            val yi = byId[m.nodeI]?.y ?: 0.0
+            val yj = byId[m.nodeJ]?.y ?: 0.0
+            m.id to max(yi, yj)
+        }
+        val lambdaOf = slenderness.associateBy { it.memberId }
+        val out = mutableMapOf<Int, Double>()
+        // A millimetre of tolerance: two columns of one storey share a top height exactly in the model, and a rounded
+        // grouping must not split them.
+        for ((_, group) in columns.groupBy { (topY[it.id] ?: 0.0).let { y -> Math.round(y * 1000.0) / 1000.0 } }) {
+            val deltas = group.mapNotNull { m ->
+                val check = lambdaOf[m.id] ?: return@mapNotNull null
+                if (!check.assessed) return@mapNotNull null
+                val t = check.tMm.takeIf { it > 0.0 } ?: return@mapNotNull null
+                2.0 * (check.lambda * check.lambda * t / 2000.0)
+            }
+            if (deltas.isEmpty()) continue
+            val average = deltas.sum() / deltas.size
+            group.forEach { out[it.id] = average }
+        }
+        return out
     }
 
     /**
@@ -71,9 +117,10 @@ object ConcreteFrameDesign {
         slenderness: SlendernessCheck?,
         code: DesignCode,
         bracing: ColumnBracing,
-        bracingMinor: ColumnBracing
+        bracingMinor: ColumnBracing,
+        storeySwayMm: Double? = null
     ): ConcreteMemberDesignResult {
-        val designed = FrameColumnDesigner.design(member, nodes, envelope, slenderness, code, bracing, bracingMinor)
+        val designed = FrameColumnDesigner.design(member, nodes, envelope, slenderness, code, bracing, bracingMinor, storeySwayMm)
         val column = designed ?: FrameColumnDesign(
             memberId = member.id,
             assessed = false,
