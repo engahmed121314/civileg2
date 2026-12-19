@@ -448,6 +448,12 @@ object FlatSlabDxfSheet {
             colStripWidth = cswX, withDrop = true, extFactor = 0.30)
 
         // ── Design notes (bottom-left, all ASCII) ────────────────────────────
+        // The room a note line has before it reaches the frame: from the notes' left margin to the sheet's nominal
+        // content width, at this sheet's note text height, by the one wrap rule every sheet note block uses. It is
+        // derived from the sheet rather than fixed, because the sheet is as wide as the panel is: a count that fits a
+        // 6 m panel would still cross the border on a 3 m one. Only where the words break changes; none are cut.
+        val noteWrapChars = com.civileg.app.domain.drawing.SheetText
+            .charsFor(secX0 + lx + 900.0 - planX0, noteH)
         val notes = mutableListOf<String>()
         notes.add("DESIGN NOTES:")
         notes.add("CODE: $codeLabel")
@@ -463,7 +469,9 @@ object FlatSlabDxfSheet {
             // The schedule on this sheet carries the stud row, so the sheet carries the length it was built on and
             // what that length leaves out - the same note the report prints under its schedule.
             com.civileg.app.domain.calculations.utils.FlatSlabStuds
-                .noteEn(res, input.slabThickness, input.clearCover)?.let { notes.add(it) }
+                .noteEn(res, input.slabThickness, input.clearCover)?.let { note ->
+                    notes.addAll(com.civileg.app.domain.drawing.SheetText.wrapNote(note, noteWrapChars))
+                }
         } else if (!res.punchingShearOk) {
             notes.add("PUNCHING: CONCRETE ALONE DOES NOT CARRY Vu - SHEAR REINFORCEMENT OR A THICKER SLAB IS REQUIRED; NONE DESIGNED ON THIS SHEET")
         } else {

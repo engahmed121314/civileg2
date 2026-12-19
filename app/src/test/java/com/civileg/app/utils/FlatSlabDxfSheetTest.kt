@@ -6,6 +6,7 @@ import com.civileg.app.domain.PanelType
 import com.civileg.app.domain.calculations.CalculationFactory
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.calculations.utils.BbsGenerator
+import com.civileg.app.domain.calculations.utils.FlatSlabStuds
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -400,5 +401,88 @@ class FlatSlabDxfSheetTest {
             if (last == null || dot.y - last.last().y > 5.0) rows.add(mutableListOf(dot)) else last.add(dot)
         }
         return rows
+    }
+    /**
+     * The stud note is longer than the sheet is wide. Printed as one string it was 302 characters, the frame had to
+     * grow to hold it, and the sheet came out wider than its content. It is wrapped now by the same rule every other
+     * note block uses, and the allowance it is wrapped to is the sheet's own width, so a narrow panel gets shorter
+     * lines rather than a wider sheet.
+     *
+     * Measured on the drawing the exporter writes, not on the string: the note lines and the sheet border are read
+     * back out of the DXF, and the width of a line is the app's own glyph metric (DxfLayoutLint.GLYPH_WIDTH), which
+     * is the metric the sheet notes are budgeted with.
+     */
+    @Test
+    fun theStudNoteIsWrappedToTheSheetWidth() {
+        // A panel designs studs when Vu > Vc, and only then is the note printed at all.
+        fun studSheet(lx: Double, ly: Double, column: Double, live: Double): Triple<FlatSlabInput, com.civileg.app.domain.FlatSlabResult, String> {
+            val input = FlatSlabInput(
+                panelType = PanelType.INTERIOR, designMethod = DesignMethod.DDM,
+                lx = lx, ly = ly, slabThickness = 250.0,
+                dropThickness = 0.0, dropSizeX = 0.0, dropSizeY = 0.0,
+                columnWidth = column, columnDepth = column, fcu = 30.0, fy = 400.0,
+                liveLoad = live, floorFinish = 2.0, numberOfFloors = 10, clearCover = 25.0, storyHeight = 3.0
+            )
+            val res = CalculationFactory.getFlatSlabDesign(DesignCode.ECP).design(input)
+            assertTrue("this case must design studs, or the note under test is never printed",
+                res.punchingReinforcement != null && res.punchingReinforcement!!.bars > 0)
+            val dxf = DxfExporter().renderToString(
+                FlatSlabDxfSheet.typicalPanelSheet(input, res, "ECP 203", "fcu = 30.0 MPa (cube)")
+            )
+            return Triple(input, res, dxf)
+        }
+
+        // The stud note lines of one sheet, with the border they have to stay inside.
+        fun studNote(dxf: String): Pair<List<DxfLayoutLint.TextItem>, Double> {
+            val parsed = DxfLayoutLint.parse(dxf)
+            val border = parsed.polys
+                .filter { it.layer.equals("SHEET", true) && it.closed }
+                .maxOfOrNull { it.box.x1 }
+                ?: throw AssertionError("the sheet carries no closed SHEET border")
+            // The design notes are the text on the note layer at the notes' left margin, top line first.
+            val notes = parsed.texts
+                .filter { it.layer.equals("TEXT", true) && Math.abs(it.x - 1200.0) < 1.0 && it.y <= 2100.0 }
+                .sortedByDescending { it.y }
+            val start = notes.indexOfFirst { it.text.startsWith("STUD STEEL IS IN THE TOTAL:") }
+            assertTrue("the sheet prints no stud note on a panel that designs studs", start >= 0)
+            return notes.drop(start).takeWhile { !it.text.startsWith("VERDICT") } to border
+        }
+
+        val (wideInput, wideRes, wideDxf) = studSheet(6000.0, 7500.0, 400.0, 3.0)
+        val (narrowInput, narrowRes, narrowDxf) = studSheet(4500.0, 4500.0, 300.0, 12.0)
+
+        for ((input, res, dxf) in listOf(
+            Triple(wideInput, wideRes, wideDxf), Triple(narrowInput, narrowRes, narrowDxf)
+        )) {
+            val (lines, border) = studNote(dxf)
+            assertTrue(
+                "the stud note is one ${lines.firstOrNull()?.text?.length ?: 0}-character line again: " +
+                    "it has to be emitted in wrapped segments",
+                lines.size > 1
+            )
+            lines.forEach { line ->
+                assertTrue(
+                    "a stud note line ends at x ${line.box.x1} against a border at $border: '${line.text}'",
+                    line.box.x1 <= border
+                )
+            }
+            // Wrapping moves the breaks and nothing else: the words are the engine's, in order, unaltered.
+            val printed = lines.joinToString(" ") { it.text }.replace("%%c", "\u03c6")
+            assertEquals(
+                "the wrap changed the note's words",
+                FlatSlabStuds.noteEn(res, input.slabThickness, input.clearCover),
+                printed
+            )
+        }
+
+        // The allowance follows the sheet: the narrow panel wraps to a shorter line than the wide one. A fixed count
+        // of characters would print the same line on both, which is how the note came to be cut for one panel only.
+        val wideLongest = studNote(wideDxf).first.maxOf { it.text.length }
+        val narrowLongest = studNote(narrowDxf).first.maxOf { it.text.length }
+        assertTrue(
+            "the note wraps to $narrowLongest characters on the narrow panel and $wideLongest on the wide one: " +
+                "the allowance is not coming from the sheet",
+            narrowLongest < wideLongest
+        )
     }
 }
