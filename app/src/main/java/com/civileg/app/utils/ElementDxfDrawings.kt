@@ -636,6 +636,172 @@ object ElementDxfDrawings {
     }
 
     /** Beam elevation: span outline with top/bottom bars and stirrup ticks. */
+    /**
+     * The circular column sheet: the same three views the rectangular column sheet carries - elevation, section, bar
+     * shapes and schedule - in the same arrangement, because a reader should not have to learn a second sheet for a
+     * round column. Modelled on [columnSheet] line for line; what differs is the geometry:
+     *
+     *  - the elevation is a cylinder, so the two sides are the diameter and the bars sit at r = D/2 - cover - tie - db/2;
+     *  - the section is the circle, the hoop is a circle at D/2 - cover, and the bars are placed on the bar circle at the
+     *    engine's count rather than walked round a perimeter;
+     *  - the tie is a circular hoop, so its cut length is the centreline circumference plus the two hook extensions
+     *    instead of a perimeter.
+     *
+     * Bar numbers on the drawing are the schedule's marks: 1 the main bars, 2 the hoop. The section is drawn from the
+     * same facts the schedule is built from, so the two cannot disagree.
+     */
+    fun columnSheetCircular(
+        title: String,
+        diameterMm: Double,
+        heightMm: Double,
+        coverMm: Double,
+        barDiaMm: Double,
+        barCount: Int,
+        tieDiaMm: Double,
+        tieSpacingMm: Double,
+        fyMpa: Double,
+        fcuMpa: Double? = null,
+        statusWord: String? = null,
+        reviewNotes: List<String> = emptyList(),
+        warnings: List<String> = emptyList(),
+        part: Int = 0
+    ): DxfDrawable = DxfDrawable { ex ->
+        val drawElev = part == 0 || part == 1
+        val drawSec = part == 0 || part == 2
+        // Six bars is the circular minimum (ECP 203-2025 6-4-7 (و)); a sheet with fewer is not this section.
+        require(
+            diameterMm > 0 && heightMm > 0 && barCount >= 6 && barDiaMm > 0 && tieDiaMm > 0 && tieSpacingMm > 0
+        ) { "the circular column sheet needs a diameter, a height, six bars and a tie spacing" }
+        val r = (diameterMm / 5.0).coerceIn(60.0, 120.0)
+        val sT = tieSpacingMm
+        val f = 3.0
+        val lap = if (fyMpa > 0.0) Detailing.lsc(barDiaMm, fyMpa) else 0.0
+        val hook = com.civileg.app.domain.calculations.detailing.HookGeometry.legMm(barDiaMm)
+        val elevX = 1400.0
+        val secX = elevX + diameterMm + 1800.0
+        val dSec = diameterMm * f
+        val H = heightMm + 900.0
+        if (part == 0) ex.sheetFrame(secX + dSec + 3000.0, H)
+        var nTies = 0
+        run { var yy = coverMm; while (yy <= heightMm - coverMm) { nTies++; yy += sT } }
+        val ins = coverMm + tieDiaMm + barDiaMm / 2.0
+        if (drawElev) {
+            ex.addViewTitle(elevX, heightMm + 250.0, "ELEVATION", r * 0.9, "TEXT")
+            ex.addLine2D(elevX, 0.0, elevX, heightMm, "COLUMNS")
+            ex.addLine2D(elevX + diameterMm, 0.0, elevX + diameterMm, heightMm, "COLUMNS")
+            ex.addLine2D(elevX + ins, 0.0, elevX + ins, heightMm, "0_REBAR_BOTTOM")
+            ex.addLine2D(elevX + diameterMm - ins, 0.0, elevX + diameterMm - ins, heightMm, "0_REBAR_BOTTOM")
+            // starter hooks turned outward at the foot
+            ex.addLine2D(elevX + ins, 0.0, elevX + ins - minOf(hook, 600.0), 0.0, "0_REBAR_BOTTOM")
+            ex.addLine2D(elevX + diameterMm - ins, 0.0, elevX + diameterMm - ins + minOf(hook, 600.0), 0.0, "0_REBAR_BOTTOM")
+            // A hoop seen in elevation is a horizontal line across the section, at the hoop's own diameter.
+            var y = coverMm
+            while (y <= heightMm - coverMm) {
+                ex.addLine2D(elevX + coverMm, y, elevX + diameterMm - coverMm, y, "0_REBAR_STIRRUP")
+                y += sT
+            }
+            if (lap > 0.0) {
+                val lx = elevX - 180.0
+                val ly = heightMm - lap / 2.0
+                ex.addLine2D(lx, heightMm, lx, heightMm - lap, "TEXT")
+                ex.addLine2D(lx, heightMm, lx + 60.0, heightMm, "TEXT")
+                ex.addLine2D(lx, heightMm - lap, lx + 60.0, heightMm - lap, "TEXT")
+                ex.addLine2D(lx, ly, elevX + ins, ly, "TEXT")
+                ex.addCircle(elevX + ins, ly, 10.0, "TEXT")
+                val lapTxt = "LAP " + fmt(lap)
+                val lapH = maxOf(r * 0.6, heightMm / 60.0)
+                ex.addText(lx - 50.0 - lapTxt.length * lapH * 0.72, ly - lapH / 2.0, lapTxt, lapH, "TEXT")
+            }
+            ex.addDimensionV(0.0, heightMm, elevX + diameterMm + 250.0, fmt(heightMm), offset = 100.0)
+            ex.addText(elevX + diameterMm + 500.0, heightMm * 0.5, "${nTies}Ø${fmt(tieDiaMm)} @ ${fmt(sT)}",
+                maxOf(r * 0.7, heightMm / 60.0), "TEXT", 90.0)
+            callout(ex, "1", elevX - r * 2.5, heightMm * 0.35, elevX + ins, heightMm * 0.35, r)
+            callout(ex, "2", elevX + diameterMm + r * 2.2, heightMm * 0.78, elevX + diameterMm - coverMm,
+                run { var yy = coverMm; while (yy + sT <= heightMm * 0.78) yy += sT; yy }, r)
+        }
+        // Section: the circle, the hoop and the bars on the bar circle.
+        val cx = secX + dSec / 2.0
+        val cy = dSec / 2.0
+        val barCircleR = (diameterMm / 2.0 - ins) * f
+        val hoopR = (diameterMm / 2.0 - coverMm - tieDiaMm / 2.0) * f
+        if (drawSec) {
+            ex.addText(secX, dSec + 250.0, "SECTION (3:1)", r * 0.9, "TEXT")
+            ex.addCircle(cx, cy, dSec / 2.0, "COLUMNS")
+            ex.addCircle(cx, cy, hoopR, "0_REBAR_STIRRUP")
+            for (k in 0 until barCount) {
+                val a = -Math.PI / 2.0 + k * 2.0 * Math.PI / barCount
+                ex.rebar(cx + barCircleR * Math.cos(a), cy + barCircleR * Math.sin(a), barDiaMm * f)
+            }
+            callout(ex, "1", secX - r * 2.5, cy - barCircleR * 0.7, cx + barCircleR * Math.cos(Math.PI * 0.75), cy + barCircleR * Math.sin(Math.PI * 0.75), r * 0.8)
+            callout(ex, "2", secX + dSec + r * 2.2, cy, cx, cy + hoopR, r * 0.8)
+            ex.addDimensionH(secX, secX + dSec, -320.0, "Ø" + fmt(diameterMm), offset = 100.0)
+        }
+        if (part == 2) {
+            val lt = r * 0.8
+            var ly = -760.0
+            ex.addText(secX, ly, "MARKS", lt, "TEXT"); ly -= lt * 1.8
+            ex.addText(secX, ly, "1  MAIN BARS ${barCount}\u00D8${fmt(barDiaMm)}", lt, "TEXT"); ly -= lt * 1.8
+            ex.addText(secX, ly, "2  HOOP " + SheetBarCallout.spacingText(0, tieDiaMm, sT) + ", 135 deg hooks", lt, "TEXT")
+        }
+        // Shapes and schedule: the main bar is straight with a foot hook and a compression lap, the hoop is a circle.
+        val barLen = heightMm - coverMm
+        val shapePath = listOf(-hook to 0.0, 0.0 to 0.0, 0.0 to barLen, 0.0 to barLen + lap)
+        val cutL = Detailing.cutLength(listOf(hook to 0.0, 0.0 to 0.0, 0.0 to barLen + lap), barDiaMm)
+        val shapes = ArrayList<BarShape>()
+        shapes += BarShape("1", shapePath, barDiaMm, 0.0, barCount, cutMm = cutL,
+            labels = mapOf(0 to fmt(hook), 2 to fmt(lap) + " lap"),
+            drawPath = listOf(-900.0 to 0.0, 0.0 to 0.0, 0.0 to 1700.0, 0.0 to 2100.0),
+            basis = listOf(fmt(hook) + " (90deg hook) + " + fmt(barLen) + " + " + fmt(lap) + " lap = " + fmt(hook + barLen + lap),
+                "less 90deg bend " + fmt(hook + barLen + lap - cutL) + " = " + fmt(cutL)))
+        run {
+            val ext = Detailing.stirrupExt(tieDiaMm)
+            val hoopCentreDia = diameterMm - 2.0 * coverMm - tieDiaMm
+            val cutHoop = Math.ceil((Math.PI * hoopCentreDia + 2.0 * ext) / 10.0) * 10.0
+            // The hoop drawn as a closed polyline on the shape card, so the reader sees the circle it is cut from.
+            val path = (0..24).map {
+                val a = 2.0 * Math.PI * it / 24.0
+                (Math.cos(a) * hoopCentreDia / 2.0) to (Math.sin(a) * hoopCentreDia / 2.0)
+            }
+            shapes += BarShape("2", path, tieDiaMm, sT, nTies, cutMm = cutHoop,
+                labels = mapOf(0 to "Ø" + fmt(hoopCentreDia)),
+                basis = listOf("centreline circumference pi x " + fmt(hoopCentreDia) + " = " + fmt(Math.PI * hoopCentreDia),
+                    "+ two 135deg hooks 2 x " + fmt(ext) + " = " + fmt(cutHoop) + "; PRELIMINARY"))
+        }
+        val panelLeft = secX + dSec + 1800.0
+        val panelW = 2600.0
+        if (part == 0 || part == 3) barShapesPanel(ex, panelLeft, H - 100.0, panelW, H - 100.0, shapes, "BAR SHAPES")
+        val tieNotes = ArrayList<String>()
+        val maxTie = minOf(16.0 * barDiaMm, 48.0 * tieDiaMm, diameterMm)
+        val elMax = minOf(200.0, 15.0 * barDiaMm)
+        val minDia = maxOf(8.0, 0.25 * barDiaMm)
+        tieNotes += "Tie spacing " + fmt(sT) + " mm: limit " + fmt(maxTie) + " mm (SBC 304 25.7.2.1(b)) " +
+            (if (sT <= maxTie) "OK" else "NOT SATISFIED") + "; limit " + fmt(elMax) + " mm (the design reference, ECP 203 6-4-7 g) " +
+            (if (sT <= elMax) "OK" else "NOT SATISFIED")
+        tieNotes += "Tie dia Ø" + fmt(tieDiaMm) + ": SBC 25.7.2.2(a) min Ø10 up to Ø32 bars " +
+            (if (tieDiaMm >= 10.0 || barDiaMm > 32.0) "OK" else "BELOW") + "; min " + fmt(minDia) +
+            " mm (the design reference, ECP 6-4-7 g) " + (if (tieDiaMm >= minDia) "OK" else "BELOW")
+        tieNotes += "Cut length basis (outside dimensions as drawn): mark 1 = " + fmt(hook) + " hook + " + fmt(barLen + lap) +
+            " (" + fmt(barLen) + " height less cover + " + fmt(lap) + " lap) = " + fmt(hook + barLen + lap) +
+            " less 90 deg bend deduction = " + fmt(cutL) + "; mark 2 = centreline circumference plus two 135 deg hook extensions"
+        run {
+            val perM = 1000.0 / sT
+            val hoopLen = Math.PI * (diameterMm - 2.0 * coverMm - tieDiaMm)
+            val tieVol = perM * hoopLen * Math.PI * tieDiaMm * tieDiaMm / 4.0
+            val pct = tieVol / (Math.PI * diameterMm * diameterMm / 4.0 * 1000.0) * 100.0
+            tieNotes += "ECP 203 (6-4-7 h): tie volume per metre " + String.format(java.util.Locale.US, "%.2f", pct) +
+                "% of the concrete volume, at least 0.25%: " + if (pct >= 0.25) "OK" else "NOT SATISFIED"
+        }
+        if (part == 0) {
+            val facts = ArrayList<String>()
+            facts += "Ø" + fmt(diameterMm) + " circular  H = " + fmt(heightMm) + " mm  cover = " + fmt(coverMm) + " mm"
+            if (fcuMpa != null) facts += "fcu = " + fmt(fcuMpa) + " MPa  fy = " + fmt(fyMpa) + " MPa"
+            if (statusWord != null) facts += statusWord
+            ex.notes(title, panelLeft + panelW, H, facts.joinToString("   "), "",
+                reviewNotes.filterNot { it.startsWith("Ties drawn at one spacing") } +
+                    "Ties drawn at one spacing along the height." + tieNotes + warningLines(warnings))
+        }
+    }
+
     fun beamElevation(
         title: String,
         spanMm: Double,

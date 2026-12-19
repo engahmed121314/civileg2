@@ -669,6 +669,34 @@ class ColumnViewModel @Inject constructor(
             )
         }
         if (part == 1 || part == 3) return null  // no elevation or schedule without the full sheet
+        // The full circular sheet, in the same arrangement as the rectangular one: elevation, section, shapes and
+        // schedule, with the bar numbers on the drawing tied to the schedule below it. A design that cannot fill it -
+        // fewer than the six bars a circular column needs, or no storey height - falls through to the section sheet,
+        // which is what the page had before and is still a true drawing of what was designed.
+        if (res.columnType.contains("CIRCULAR", ignoreCase = true) && res.reinforcement.numBars >= 6 &&
+            snap != null && snap.heightM > 0.0
+        ) {
+            return com.civileg.app.utils.ElementDxfDrawings.columnSheetCircular(
+                title = "COLUMN ${res.columnType}",
+                diameterMm = res.width.toDouble(),
+                heightMm = snap.heightM * 1000.0,
+                coverMm = cover,
+                barDiaMm = res.reinforcement.diameter.toDouble(),
+                barCount = res.reinforcement.numBars,
+                tieDiaMm = res.stirrups.diameter.toDouble(),
+                tieSpacingMm = res.stirrups.spacing.toDouble(),
+                fyMpa = snap.fy,
+                fcuMpa = res.fcuMpa,
+                statusWord = dxfStatusWord(res),
+                reviewNotes = listOf(
+                    "REVIEW ONLY - NOT A FABRICATION DETAIL",
+                    "Bar values: SBC 304 Table 25.3.1 (foot hook 12 db), Table 25.3.2 (tie 135 deg hook), 25.5.5.1(a) (compression lap, greater of 0.071 fy db and 300 mm); ECP 203 column detailing: printed (6-4-7)",
+                    "Cut lengths PRELIMINARY (foot hook plus clear height plus lap). Steel cost NOT ISSUED"
+                ),
+                warnings = com.civileg.app.domain.calculations.exportWarnings(res.warnings, res.warningsEn),
+                part = part
+            )
+        }
         if (res.columnType.contains("CIRCULAR", ignoreCase = true) && res.reinforcement.numBars >= 1) {
             // Circular column: engine gives the diameter (as width), bar count, bar and tie diameters. Real circular geometry, not a rectangle.
             return com.civileg.app.utils.ElementDxfDrawings.columnSectionCircular(
