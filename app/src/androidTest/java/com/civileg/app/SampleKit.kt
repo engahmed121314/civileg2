@@ -346,7 +346,12 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         var spins = 0
         var stagnant = 0
         var prevValue = Float.NaN
+        var prevTexts: Set<String>? = null
         var shown = isDisplayed(m)
+        // The ceiling for a page whose scroll range reports no finite maximum - a LazyColumn's range is an estimate
+        // and its maxValue can be Infinity until the list has been measured. It is not the budget: the budget is
+        // recomputed below on every spin, from the extent the page has at that moment.
+        val absoluteCap = 240
         while (!shown) {
             heal()
             if (spins++ % 2 == 1) {
@@ -365,13 +370,19 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
             shown = isDisplayed(m)
             if (shown) break
             val page = pageScroll()
-            if (page.value == prevValue) stagnant++ else stagnant = 0
+            // The budget is recomputed here, from the page as it is now, not once at the start: a lazy page gets
+            // longer as its items compose, and a budget sized from the extent it had before they did exhausts while
+            // the page is still going - which is a harness limit reported as "the capture stopped short", the one
+            // thing a reader cannot tell from a page that really is missing the card.
+            val finiteExtent = page.viewportPx > 0f && page.maxPx > 0f && page.maxPx.isFinite()
+            val budget = if (finiteExtent) ((page.maxPx / page.viewportPx).toInt() + 2) * 4 else absoluteCap
+            // Movement is the scroller's own value OR the composed text. On a lazy list the range value is an
+            // estimate that can hold still while items below are still being composed, so the text is the second
+            // witness: five readings with neither moving is a page that has stopped, not one waiting its turn.
+            val texts = screenTexts()
+            if (page.value != prevValue || texts != prevTexts) stagnant = 0 else stagnant++
             prevValue = page.value
-            val budget = if (page.viewportPx > 0f && page.maxPx > 0f)
-                ((page.maxPx / page.viewportPx).toInt() + 2) * 4
-            else 40
-            // Five readings with no movement, each after waitForIdle: a page that has stopped, not a page that has
-            // not been given its turn yet.
+            prevTexts = texts
             if (stagnant >= 5 || spins > budget) break
         }
         if (!shown) throw AssertionError(
