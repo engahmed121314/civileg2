@@ -91,4 +91,59 @@ class DesignResultCaptureTest {
                 "without the frame.\n"
         )
     }
+
+    @Test
+    fun theCircularColumnSheetIsCapturedThroughTheShapeControl() {
+        k.open("home_column")
+
+        // 1. The page opens rectangular, and it has to look as it does today. This frame is the before-picture that
+        //    makes "the rectangular page is unchanged" a claim with evidence rather than an intention.
+        assertTrue("the page opens with a Width field", k.exists(k.R_("section_width_b_mm")))
+        assertTrue("the page opens with a Depth field", k.exists(k.R_("column_depth_t_mm")))
+        k.shot("column-rectangular-default")
+
+        // 2. Circular: one field, and it is a diameter. A circular section has no depth, and a page that kept asking
+        //    for one would be asking for a number the engine does not read.
+        k.tapClickable(k.L("Circular"))
+        rule.waitForIdle()
+        k.shotCard("column-circular-inputs", k.R_("column_shape"))
+        assertTrue("the circular section asks for a diameter", k.exists(k.R_("column_diameter_label")))
+        assertTrue("the circular section must not ask for a depth", !k.exists(k.R_("column_depth_t_mm")))
+
+        // 3. The design the lane specified: 400 mm diameter, fcu 30, fy 420, 600 kN dead, 3.0 m clear, braced.
+        k.setField("Diameter (D) mm", "400")
+        k.setField("Concrete fcu (MPa)", "30")
+        k.setField("Steel fy (MPa)", "420")
+        k.setField("Dead Load D (kN)", "600")
+        k.setField("Live Load L (kN)", "200")
+        k.setField("Clear Height Between Beam Faces (m)", "3.0")
+        runCatching { k.tapClickable(k.R_("column_bracing_braced")) }
+        k.tapClickable(k.R_("column_design_now"))
+
+        // 4. The sheet. This is the frame the circular sheet row has been waiting for: elevation, bar schedule and
+        //    title block in the same arrangement as the rectangular sheet.
+        runCatching { k.scrollTo(k.R_("column_drawing_title")) }.onFailure { e ->
+            k.dump("column-circular-sheet-missing")
+            k.shot("column-circular-sheet-missing")
+            throw AssertionError(
+                "no column drawing card after choosing Circular, filling the six inputs and pressing design. The " +
+                    "page's text is column-circular-sheet-missing.txt and its frame column-circular-sheet-missing.png, " +
+                    "both under designresults/ in the actual-drawing-samples artifact.",
+                e
+            )
+        }
+        k.shotCard("column-circular-sheet", k.R_("column_drawing_title"))
+        k.dump("column-circular-sheet-text")
+        assertFrameIsEvidence("column-circular-sheet")
+
+        // 5. Back to rectangular: the page returns unchanged, which is the half that makes the control safe.
+        k.toTop()
+        k.tapClickable(k.L("Rectangular"))
+        rule.waitForIdle()
+        k.shot("column-rectangular-restored")
+        assertTrue(
+            "after choosing Rectangular again the page must ask for a width and a depth",
+            k.exists(k.R_("section_width_b_mm")) && k.exists(k.R_("column_depth_t_mm"))
+        )
+    }
 }
