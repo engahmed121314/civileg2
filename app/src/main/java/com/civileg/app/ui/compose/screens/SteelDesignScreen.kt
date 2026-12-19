@@ -5,6 +5,8 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.toggleable
 import com.civileg.app.ui.theme.AppFontSize
+import com.civileg.app.ui.theme.AppSurfaces
+import com.civileg.app.ui.theme.SteelDesignColors
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -210,7 +212,7 @@ fun SteelDesignScreen(
                     CircularProgressIndicator(
                         modifier = Modifier.size(48.dp),
                         strokeWidth = 4.dp,
-                        color = Color(0xFF1565C0)
+                        color = SteelDesignColors.progress
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     AppText(
@@ -618,7 +620,7 @@ fun StructuralAnalysisVisualizer(inputs: SteelWarehouseInputs, result: SteelWare
         
         Card(
             modifier = Modifier.fillMaxWidth().height(220.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF1A1A2E))
+            colors = CardDefaults.cardColors(containerColor = AppSurfaces.drawingCard)
         ) {
             ComposeCanvas(modifier = Modifier.fillMaxSize().padding(16.dp)) {
                 val w = size.width
@@ -642,9 +644,9 @@ fun StructuralAnalysisVisualizer(inputs: SteelWarehouseInputs, result: SteelWare
                 drawPath(path, Color.Gray, style = Stroke(2f))
                 
                 val diagColor = when(selectedView) {
-                    0 -> Color(0xFFE91E63)
-                    1 -> Color(0xFF2196F3)
-                    else -> Color(0xFF4CAF50)
+                    0 -> SteelDesignColors.accentMagenta
+                    1 -> SteelDesignColors.accentBlue
+                    else -> SteelDesignColors.accentGreen
                 }
                 
                 when(selectedView) {
@@ -723,7 +725,7 @@ fun SteelWarehouseVisualizer(
         Card(
             modifier = Modifier.fillMaxWidth().height(350.dp),
             shape = RoundedCornerShape(12.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF1E1E2C))
+            colors = CardDefaults.cardColors(containerColor = SteelDesignColors.panel)
         ) {
             ProfessionalWarehouseDrawing(
                 inputs = inputs,
@@ -740,7 +742,7 @@ fun SteelWarehouseVisualizer(
             widthPx = captureWidthPx,
             heightPx = captureHeightPx
         ) {
-            Box(modifier = Modifier.background(Color(0xFF1E1E2C))) {
+            Box(modifier = Modifier.background(SteelDesignColors.panel)) {
                 ProfessionalWarehouseDrawing(
                     inputs = inputs,
                     result = result,
@@ -1198,8 +1200,8 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
                 val animatedRatio by animateFloatAsState(targetValue = res.utilizationRatio.toFloat(), animationSpec = tween(1000), label = "ur")
                 val urColor = when {
                     res.utilizationRatio > 1.0 -> Color.Red
-                    res.utilizationRatio > 0.9 -> Color(0xFFF57C00)
-                    else -> Color(0xFF2E7D32)
+                    res.utilizationRatio > 0.9 -> SteelDesignColors.warning
+                    else -> SteelDesignColors.pass
                 }
 
                 Card(
@@ -1214,7 +1216,7 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
                                 AppText(
                                     if (res.isSafe) stringResource(R.string.steel_section_safe) else stringResource(R.string.steel_section_unsafe),
                                     fontWeight = FontWeight.Bold,
-                                    color = if (res.isSafe) Color(0xFF2E7D32) else Color.Red,
+                                    color = if (res.isSafe) SteelDesignColors.pass else Color.Red,
                                     fontSize = AppFontSize.Medium
                                 )
                             }
@@ -1326,7 +1328,7 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
             widthPx = screenWidthPx,
             heightPx = screenHeightPx
         ) {
-            Box(modifier = Modifier.background(Color(0xFF1E1E2C))) {
+            Box(modifier = Modifier.background(SteelDesignColors.panel)) {
                 ProfessionalSteelDrawing(
                     sectionName = res.sectionType.sectionName,
                     depth = res.sectionType.depth,
@@ -2063,7 +2065,7 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                         }
                         ResultRow(stringResource(R.string.steel_total_capacity), "${String.format("%.1f", res.controllingCapacity)} kN")
                         ResultRow(stringResource(R.string.steel_utilization_ratio), "${(res.utilizationRatio * 100).toInt()}%")
-                        AppText(if (res.isSafe) stringResource(R.string.steel_status_safe) else stringResource(R.string.steel_status_unsafe), fontWeight = FontWeight.Bold, color = if (res.isSafe) Color(0xFFEF6C00) else Color.Red)
+                        AppText(if (res.isSafe) stringResource(R.string.steel_status_safe) else stringResource(R.string.steel_status_unsafe), fontWeight = FontWeight.Bold, color = if (res.isSafe) SteelDesignColors.statusSafe else Color.Red)
 
                         // Detailed individual checks
                         Spacer(modifier = Modifier.height(8.dp))
@@ -2086,9 +2088,9 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                         val shownWarnings = if (LocaleHelper.isArabic()) res.warnings else res.warningsEn.ifEmpty { res.warnings }
                         if (shownWarnings.isNotEmpty()) {
                             Spacer(modifier = Modifier.height(8.dp))
-                            AppText(stringResource(R.string.steel_warnings), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, color = Color(0xFFF57C00))
+                            AppText(stringResource(R.string.steel_warnings), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, color = SteelDesignColors.warning)
                             shownWarnings.forEach { warning ->
-                                AppTextBlock(warning, fontSize = AppFontSize.Caption, color = Color(0xFFF57C00), modifier = Modifier.padding(top = 2.dp))
+                                AppTextBlock(warning, fontSize = AppFontSize.Caption, color = SteelDesignColors.warning, modifier = Modifier.padding(top = 2.dp))
                             }
                         }
 
@@ -2181,7 +2183,7 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                             ResultRow(stringResource(R.string.steel_total_capacity), "${String.format("%.1f", res.capacity)} kN")
                             ResultRow(stringResource(R.string.steel_utilization_ratio), "${(res.utilizationRatio * 100).toInt()}%")
                         }
-                        AppText(if (res.isSafe) stringResource(R.string.steel_status_safe) else stringResource(R.string.steel_status_unsafe), fontWeight = FontWeight.Bold, color = if (res.isSafe) Color(0xFFEF6C00) else Color.Red)
+                        AppText(if (res.isSafe) stringResource(R.string.steel_status_safe) else stringResource(R.string.steel_status_unsafe), fontWeight = FontWeight.Bold, color = if (res.isSafe) SteelDesignColors.statusSafe else Color.Red)
 
                         // Detailed weld checks
                         Spacer(modifier = Modifier.height(8.dp))
@@ -2197,9 +2199,9 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                         val shownWarnings = if (LocaleHelper.isArabic()) res.warnings else res.warningsEn.ifEmpty { res.warnings }
                         if (shownWarnings.isNotEmpty()) {
                             Spacer(modifier = Modifier.height(8.dp))
-                            AppText(stringResource(R.string.steel_warnings), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, color = Color(0xFFF57C00))
+                            AppText(stringResource(R.string.steel_warnings), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, color = SteelDesignColors.warning)
                             shownWarnings.forEach { warning ->
-                                AppTextBlock(warning, fontSize = AppFontSize.Caption, color = Color(0xFFF57C00), modifier = Modifier.padding(top = 2.dp))
+                                AppTextBlock(warning, fontSize = AppFontSize.Caption, color = SteelDesignColors.warning, modifier = Modifier.padding(top = 2.dp))
                             }
                         }
 
@@ -2268,7 +2270,7 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
 fun SteelConnectionVisualizer(boltRes: BoltDesignResult?, weldRes: WeldDesignResult?) {
     Card(
         modifier = Modifier.fillMaxWidth().height(250.dp).padding(vertical = 8.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF1A1A2E))
+        colors = CardDefaults.cardColors(containerColor = AppSurfaces.drawingCard)
     ) {
         ComposeCanvas(modifier = Modifier.fillMaxSize().padding(16.dp)) {
             val w = size.width
@@ -2285,15 +2287,15 @@ fun SteelConnectionVisualizer(boltRes: BoltDesignResult?, weldRes: WeldDesignRes
                 val spacing = 120f / max(num / 2, 1)
                 for (i in 0 until (num / 2).coerceAtLeast(1)) {
                     val y = cy - 60f + i * spacing
-                    drawCircle(Color(0xFFF39C12), r, Offset(cx - 50f, y))
-                    drawCircle(Color(0xFFF39C12), r, Offset(cx + 50f, y))
+                    drawCircle(SteelDesignColors.bolt, r, Offset(cx - 50f, y))
+                    drawCircle(SteelDesignColors.bolt, r, Offset(cx + 50f, y))
                 }
             }
             
             weldRes?.let { res ->
                 val s = res.weldSize.toFloat()
-                drawLine(Color(0xFFE74C3C), Offset(cx - 100f, cy - 80f), Offset(cx - 100f, cy + 80f), s)
-                drawLine(Color(0xFFE74C3C), Offset(cx + 100f, cy - 80f), Offset(cx + 100f, cy + 80f), s)
+                drawLine(SteelDesignColors.bar, Offset(cx - 100f, cy - 80f), Offset(cx - 100f, cy + 80f), s)
+                drawLine(SteelDesignColors.bar, Offset(cx + 100f, cy - 80f), Offset(cx + 100f, cy + 80f), s)
             }
         }
     }
@@ -2426,7 +2428,7 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
                         AppText(
                             stringResource(R.string.steel_bolt_count_required),
                             fontSize = AppFontSize.Caption,
-                            color = Color(0xFFF57C00)
+                            color = SteelDesignColors.warning
                         )
                     }
 
@@ -2610,17 +2612,17 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
 @Composable
 private fun BasePlateRefusalCard(warnings: List<String>) {
     Card(
-        colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF3E0)),
+        colors = CardDefaults.cardColors(containerColor = SteelDesignColors.warningBackground),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             AppText(
                 stringResource(R.string.steel_bolt_count),
                 fontWeight = FontWeight.Bold,
-                color = Color(0xFFF57C00)
+                color = SteelDesignColors.warning
             )
             warnings.forEach { warning ->
-                AppTextBlock(warning, fontSize = AppFontSize.Caption, color = Color(0xFFF57C00))
+                AppTextBlock(warning, fontSize = AppFontSize.Caption, color = SteelDesignColors.warning)
             }
         }
     }
@@ -2642,7 +2644,7 @@ private fun BasePlateConcentricResultCard(
         BasePlateRefusalCard(res.warnings)
         return
     }
-    val urColor = if (res.utilizationRatio <= 1.0) Color(0xFFEF6C00) else Color.Red
+    val urColor = if (res.utilizationRatio <= 1.0) SteelDesignColors.statusSafe else Color.Red
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)),
         modifier = Modifier.fillMaxWidth()
@@ -2669,9 +2671,9 @@ private fun BasePlateConcentricResultCard(
 
             if (res.warnings.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(8.dp))
-                AppText(stringResource(R.string.steel_warnings), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, color = Color(0xFFF57C00))
+                AppText(stringResource(R.string.steel_warnings), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, color = SteelDesignColors.warning)
                 res.warnings.forEach { warning ->
-                    AppTextBlock(warning, fontSize = AppFontSize.Caption, color = Color(0xFFF57C00), modifier = Modifier.padding(top = 2.dp))
+                    AppTextBlock(warning, fontSize = AppFontSize.Caption, color = SteelDesignColors.warning, modifier = Modifier.padding(top = 2.dp))
                 }
             }
 
@@ -2730,7 +2732,7 @@ private fun BasePlateEccentricResultCard(
         BasePlateRefusalCard(res.warnings)
         return
     }
-    val urColor = if (res.utilizationRatio <= 1.0) Color(0xFFEF6C00) else Color.Red
+    val urColor = if (res.utilizationRatio <= 1.0) SteelDesignColors.statusSafe else Color.Red
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)),
         modifier = Modifier.fillMaxWidth()
@@ -2762,16 +2764,16 @@ private fun BasePlateEccentricResultCard(
                 AppText(
                     if (res.tensionSide) stringResource(R.string.steel_yes) else stringResource(R.string.steel_no),
                     fontWeight = FontWeight.Bold,
-                    color = if (res.tensionSide) Color(0xFFF57C00) else Color(0xFF2E7D32)
+                    color = if (res.tensionSide) SteelDesignColors.warning else SteelDesignColors.pass
                 )
             }
             AppText(if (res.isSafe) stringResource(R.string.steel_status_safe) else stringResource(R.string.steel_status_unsafe), color = urColor, fontWeight = FontWeight.Bold)
 
             if (res.warnings.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(8.dp))
-                AppText(stringResource(R.string.steel_warnings), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, color = Color(0xFFF57C00))
+                AppText(stringResource(R.string.steel_warnings), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, color = SteelDesignColors.warning)
                 res.warnings.forEach { warning ->
-                    AppTextBlock(warning, fontSize = AppFontSize.Caption, color = Color(0xFFF57C00), modifier = Modifier.padding(top = 2.dp))
+                    AppTextBlock(warning, fontSize = AppFontSize.Caption, color = SteelDesignColors.warning, modifier = Modifier.padding(top = 2.dp))
                 }
             }
 
@@ -2832,7 +2834,7 @@ private fun BasePlatePocketResultCard(
         BasePlateRefusalCard(res.warnings)
         return
     }
-    val urColor = if (res.utilizationRatio <= 1.0) Color(0xFFEF6C00) else Color.Red
+    val urColor = if (res.utilizationRatio <= 1.0) SteelDesignColors.statusSafe else Color.Red
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)),
         modifier = Modifier.fillMaxWidth()
@@ -2858,9 +2860,9 @@ private fun BasePlatePocketResultCard(
 
             if (res.warnings.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(8.dp))
-                AppText(stringResource(R.string.steel_warnings), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, color = Color(0xFFF57C00))
+                AppText(stringResource(R.string.steel_warnings), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, color = SteelDesignColors.warning)
                 res.warnings.forEach { warning ->
-                    AppTextBlock(warning, fontSize = AppFontSize.Caption, color = Color(0xFFF57C00), modifier = Modifier.padding(top = 2.dp))
+                    AppTextBlock(warning, fontSize = AppFontSize.Caption, color = SteelDesignColors.warning, modifier = Modifier.padding(top = 2.dp))
                 }
             }
 
@@ -3052,7 +3054,7 @@ fun SteelResultCard(res: SteelMemberResult) {
                         com.civileg.app.domain.entities.SteelDeflectionNotes.NOT_RUN_EN
                     ),
                     fontSize = AppFontSize.Caption,
-                    color = Color(0xFFF57C00),
+                    color = SteelDesignColors.warning,
                     modifier = Modifier.padding(top = 2.dp)
                 )
             }
@@ -3149,9 +3151,9 @@ private fun ResultRow(label: String, value: String) {
 private fun UtilizationBar(label: String, utilization: Double) {
     val pct = utilization.coerceIn(0.0, 5.0).toFloat()
     val barColor = when {
-        utilization < 0.85f -> Color(0xFF43A047)
-        utilization <= 1.0f -> Color(0xFFFFA000)
-        else -> Color(0xFFE53935)
+        utilization < 0.85f -> SteelDesignColors.utilizationGreen
+        utilization <= 1.0f -> SteelDesignColors.utilizationAmber
+        else -> SteelDesignColors.utilizationRed
     }
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -3235,7 +3237,7 @@ fun SteelFrameVisualizer(
         Card(
             modifier = Modifier.fillMaxWidth().height(400.dp),
             shape = RoundedCornerShape(12.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF1A1A2E))
+            colors = CardDefaults.cardColors(containerColor = AppSurfaces.drawingCard)
         ) {
             ComposeCanvas(modifier = Modifier.fillMaxSize().padding(16.dp)) {
                 val w = size.width
@@ -3254,12 +3256,12 @@ fun SteelFrameVisualizer(
                 val heightPx = ((inputs.eaveHeight * 25.0).toFloat()).coerceIn(80f, h - 100f)
                 val ridgePx = heightPx + (spanPx / 2f * inputs.slope.toFloat() * 25f).coerceAtLeast(0f)
 
-                val urColor = if (isSafe) Color(0xFFEF6C00) else Color.Red
+                val urColor = if (isSafe) SteelDesignColors.statusSafe else Color.Red
 
                 when (viewMode) {
                     0 -> { // Front Elevation
                         // Ground line
-                        drawLine(Color(0xFF4A5568), Offset(50f, cy + 80f), Offset(w - 50f, cy + 80f), 3f)
+                        drawLine(SteelDesignColors.memberLine, Offset(50f, cy + 80f), Offset(w - 50f, cy + 80f), 3f)
 
                         // Left column
                         drawLine(urColor, Offset(cx - spanPx / 2, cy + 80f), Offset(cx - spanPx / 2, cy + 80f - heightPx), 6f)
@@ -3280,7 +3282,7 @@ fun SteelFrameVisualizer(
 
                     1 -> { // Side Elevation
                         // Ground line
-                        drawLine(Color(0xFF4A5568), Offset(50f, cy + 80f), Offset(w - 50f, cy + 80f), 3f)
+                        drawLine(SteelDesignColors.memberLine, Offset(50f, cy + 80f), Offset(w - 50f, cy + 80f), 3f)
 
                         // Columns along length
                         val bayCount = (inputs.length / inputs.baySpacing).toInt().coerceAtLeast(1)
@@ -3358,7 +3360,7 @@ fun SteelFrameVisualizer(
 
                 // Utilization indicator
                 drawRoundRect(
-                    if (memberUtilization == null) Color.Gray.copy(alpha = 0.2f) else if (memberUtilization <= 1.0) Color(0xFF2E7D32).copy(alpha = 0.2f) else Color.Red.copy(alpha = 0.2f),
+                    if (memberUtilization == null) Color.Gray.copy(alpha = 0.2f) else if (memberUtilization <= 1.0) SteelDesignColors.pass.copy(alpha = 0.2f) else Color.Red.copy(alpha = 0.2f),
                     Offset(16f, h - 40f),
                     Size(120f, 20f),
                     cornerRadius = CornerRadius(10f)
@@ -3367,7 +3369,7 @@ fun SteelFrameVisualizer(
                     text = if (memberUtilization != null) "Utilization: ${(memberUtilization * 100).toInt()}%" else "Utilization: unavailable",
                     offset = Offset(24f, h - 26f),
                     fontSize = 12f,
-                    color = if (memberUtilization == null) Color.Gray else if (memberUtilization <= 1.0) Color(0xFF2E7D32) else Color.Red
+                    color = if (memberUtilization == null) Color.Gray else if (memberUtilization <= 1.0) SteelDesignColors.pass else Color.Red
                 )
             }
         }
@@ -3433,7 +3435,7 @@ fun SteelConnectionDetailVisualizer(
         if (boltRes != null || weldRes != null) {
             Card(
                 modifier = Modifier.fillMaxWidth().height(200.dp).padding(vertical = 8.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF1A1A2E))
+                colors = CardDefaults.cardColors(containerColor = AppSurfaces.drawingCard)
             ) {
                 ComposeCanvas(modifier = Modifier.fillMaxSize().padding(16.dp)) {
                     val w = size.width
@@ -3442,8 +3444,8 @@ fun SteelConnectionDetailVisualizer(
                     val cy = h / 2f
 
                     // Member plates
-                    drawRect(Color(0xFF4A5568), Offset(cx - 140f, cy - 60f), Size(280f, 40f)) // Top plate
-                    drawRect(Color(0xFF4A5568), Offset(cx - 140f, cy + 20f), Size(280f, 40f)) // Bottom plate
+                    drawRect(SteelDesignColors.memberLine, Offset(cx - 140f, cy - 60f), Size(280f, 40f)) // Top plate
+                    drawRect(SteelDesignColors.memberLine, Offset(cx - 140f, cy + 20f), Size(280f, 40f)) // Bottom plate
 
                     boltRes?.let { res ->
                         val r = (res.boltDiameter.toFloat() / 3f).coerceIn(4f, 10f)
@@ -3455,25 +3457,25 @@ fun SteelConnectionDetailVisualizer(
                             val y = cy + (if (row == 0) -25f else 25f)
                             for (i in 0 until boltsPerRow) {
                                 val x = cx - 80f + i * spacing
-                                drawCircle(Color(0xFFF39C12), r, Offset(x, y))
+                                drawCircle(SteelDesignColors.bolt, r, Offset(x, y))
                                 drawCircle(Color.Black.copy(alpha = 0.3f), r * 0.6f, Offset(x, y)) // Bolt head
                             }
                         }
 
                         // Weld lines
-                        drawLine(Color(0xFFE74C3C), Offset(cx - 140f, cy - 58f), Offset(cx + 140f, cy - 58f), 3f)
-                        drawLine(Color(0xFFE74C3C), Offset(cx - 140f, cy + 58f), Offset(cx + 140f, cy + 58f), 3f)
+                        drawLine(SteelDesignColors.bar, Offset(cx - 140f, cy - 58f), Offset(cx + 140f, cy - 58f), 3f)
+                        drawLine(SteelDesignColors.bar, Offset(cx - 140f, cy + 58f), Offset(cx + 140f, cy + 58f), 3f)
                     }
 
                     weldRes?.let { res ->
                         val s = res.weldSize.toFloat() / 2f
-                        drawLine(Color(0xFFE74C3C), Offset(cx - 120f, cy - 20f), Offset(cx + 120f, cy - 20f), s * 2f)
-                        drawLine(Color(0xFFE74C3C), Offset(cx - 120f, cy + 20f), Offset(cx + 120f, cy + 20f), s * 2f)
-                        drawLine(Color(0xFFE74C3C), Offset(cx - 120f, cy - 20f), Offset(cx - 120f, cy + 20f), s * 2f)
-                        drawLine(Color(0xFFE74C3C), Offset(cx + 120f, cy - 20f), Offset(cx + 120f, cy + 20f), s * 2f)
+                        drawLine(SteelDesignColors.bar, Offset(cx - 120f, cy - 20f), Offset(cx + 120f, cy - 20f), s * 2f)
+                        drawLine(SteelDesignColors.bar, Offset(cx - 120f, cy + 20f), Offset(cx + 120f, cy + 20f), s * 2f)
+                        drawLine(SteelDesignColors.bar, Offset(cx - 120f, cy - 20f), Offset(cx - 120f, cy + 20f), s * 2f)
+                        drawLine(SteelDesignColors.bar, Offset(cx + 120f, cy - 20f), Offset(cx + 120f, cy + 20f), s * 2f)
                     }
 
-                    drawText(text = "CONNECTION DETAIL", offset = Offset(cx - 60f, 30f), fontSize = 14f, fontWeight = FontWeight.Bold, color = Color(0xFFE0E0E0))
+                    drawText(text = "CONNECTION DETAIL", offset = Offset(cx - 60f, 30f), fontSize = 14f, fontWeight = FontWeight.Bold, color = SteelDesignColors.textOnDark)
                 }
             }
         }
@@ -3507,7 +3509,7 @@ private fun ConnectionDetailPanel(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    AppText(label, fontSize = AppFontSize.Caption, color = Color(0xFF94A3B8))
+                    AppText(label, fontSize = AppFontSize.Caption, color = SteelDesignColors.labelOnDark)
                     AppText(value, fontSize = AppFontSize.Caption, fontWeight = FontWeight.Bold, color = Color.White)
                 }
             }
@@ -3516,7 +3518,7 @@ private fun ConnectionDetailPanel(
                 if (isSafe) stringResource(R.string.steel_status_safe) else stringResource(R.string.steel_status_unsafe),
                 fontSize = AppFontSize.Tiny,
                 fontWeight = FontWeight.Bold,
-                color = if (isSafe) Color(0xFFEF6C00) else Color.Red
+                color = if (isSafe) SteelDesignColors.statusSafe else Color.Red
             )
         }
     }
@@ -3596,7 +3598,7 @@ fun SteelBOMTable(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 AppText(stringResource(R.string.steel_bom_total), fontWeight = FontWeight.ExtraBold, fontSize = AppFontSize.Body, color = MaterialTheme.colorScheme.primary)
-                AppText("${String.format("%.1f", totalWeightKg)} kg", fontWeight = FontWeight.ExtraBold, fontSize = AppFontSize.Body, color = Color(0xFF1E3A8A))
+                AppText("${String.format("%.1f", totalWeightKg)} kg", fontWeight = FontWeight.ExtraBold, fontSize = AppFontSize.Body, color = SteelDesignColors.totalWeight)
             }
         }
     }
@@ -3610,16 +3612,16 @@ private fun BOMRow(item: String, quantity: String, weight: String, section: Stri
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column {
-            AppText(item, fontSize = AppFontSize.Medium, color = Color(0xFF1E293B))
+            AppText(item, fontSize = AppFontSize.Medium, color = SteelDesignColors.textStrong)
         }
         Column {
-            AppText(quantity, fontSize = AppFontSize.Small, fontWeight = FontWeight.Medium, color = Color(0xFF64748B))
+            AppText(quantity, fontSize = AppFontSize.Small, fontWeight = FontWeight.Medium, color = SteelDesignColors.textMuted)
         }
         Column {
-            AppText(weight, fontSize = AppFontSize.Small, fontWeight = FontWeight.Medium, color = Color(0xFF64748B))
+            AppText(weight, fontSize = AppFontSize.Small, fontWeight = FontWeight.Medium, color = SteelDesignColors.textMuted)
         }
         Column {
-            AppText(section, fontSize = AppFontSize.Small, fontWeight = FontWeight.Medium, color = Color(0xFF64748B))
+            AppText(section, fontSize = AppFontSize.Small, fontWeight = FontWeight.Medium, color = SteelDesignColors.textMuted)
         }
     }
 }
@@ -3671,7 +3673,7 @@ fun SteelMomentFrameAnalyzer(
         // Moment diagram visualization
         Card(
             modifier = Modifier.fillMaxWidth().height(300.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF1A1A2E)),
+            colors = CardDefaults.cardColors(containerColor = AppSurfaces.drawingCard),
             shape = RoundedCornerShape(12.dp)
         ) {
             ComposeCanvas(modifier = Modifier.fillMaxSize().padding(16.dp)) {
@@ -3682,21 +3684,21 @@ fun SteelMomentFrameAnalyzer(
                 val plotH = h - 2 * pad
 
                 // Ground line
-                drawLine(Color(0xFF4A5568), Offset(pad, h - pad), Offset(w - pad, h - pad), 3f)
+                drawLine(SteelDesignColors.memberLine, Offset(pad, h - pad), Offset(w - pad, h - pad), 3f)
 
                 // Frame columns
-                drawLine(Color(0xFF2196F3), Offset(pad + 40f, h - pad), Offset(pad + 40f, pad), 5f)
-                drawLine(Color(0xFF2196F3), Offset(pad + 40f + spanPx, h - pad), Offset(pad + 40f + spanPx, pad), 5f)
+                drawLine(SteelDesignColors.accentBlue, Offset(pad + 40f, h - pad), Offset(pad + 40f, pad), 5f)
+                drawLine(SteelDesignColors.accentBlue, Offset(pad + 40f + spanPx, h - pad), Offset(pad + 40f + spanPx, pad), 5f)
 
                 // Beams
                 repeat(storyCount) { i ->
                     val y = h - pad - (i + 1) * storyHeightPx
-                    drawLine(Color(0xFF2196F3), Offset(pad + 40f, y), Offset(pad + 40f + spanPx, y), 4f)
+                    drawLine(SteelDesignColors.accentBlue, Offset(pad + 40f, y), Offset(pad + 40f + spanPx, y), 4f)
                 }
 
                 // Moment diagram (simplified - parabolic curve)
                 val maxMoment = moments.maxOrNull() ?: 0.0
-                val momentColor = Color(0xFFFFA726)
+                val momentColor = SteelDesignColors.momentLine
                 repeat(storyCount) { i ->
                     val y = h - pad - (i + 1) * storyHeightPx
                     val momentHeight = if (maxMoment > 0.0) (moments[i] / maxMoment * 60.0).toFloat() else 0f
@@ -3712,12 +3714,12 @@ fun SteelMomentFrameAnalyzer(
                 }
 
                 // Labels
-                drawText(text = "MOMENT DIAGRAM (kN·m)", offset = Offset(pad + 20f, 30f), fontSize = 14f, fontWeight = FontWeight.Bold, color = Color(0xFFFFA726))
+                drawText(text = "MOMENT DIAGRAM (kN·m)", offset = Offset(pad + 20f, 30f), fontSize = 14f, fontWeight = FontWeight.Bold, color = SteelDesignColors.momentLine)
                 drawText(text = "Max: ${String.format("%.1f", maxMoment)} kN·m", offset = Offset(pad + 20f, h - pad + 20f), fontSize = 12f, color = Color.Gray)
                 drawText(text = "${spanM.toInt()}m", offset = Offset(pad + 40f + spanPx / 2 - 15f, h - pad + 15f), fontSize = 11f, color = Color.Gray)
 
                 for (i in 0 until storyCount) {
-                    drawText(text = "${(i + 1)}", offset = Offset(pad + 10f, h - pad - (i + 1) * storyHeightPx - 8f), fontSize = 10f, color = Color(0xFF94A3B8))
+                    drawText(text = "${(i + 1)}", offset = Offset(pad + 10f, h - pad - (i + 1) * storyHeightPx - 8f), fontSize = 10f, color = SteelDesignColors.labelOnDark)
                 }
             }
         }
@@ -3759,7 +3761,7 @@ fun SteelShopDrawingPreview(
 
         Card(
             modifier = Modifier.fillMaxWidth().height(320.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF1A1A2E)),
+            colors = CardDefaults.cardColors(containerColor = AppSurfaces.drawingCard),
             shape = RoundedCornerShape(12.dp)
         ) {
             ComposeCanvas(modifier = Modifier.fillMaxSize().padding(16.dp)) {
@@ -3769,7 +3771,7 @@ fun SteelShopDrawingPreview(
                 val cy = h / 2f
 
                 // Member profile (I-section schematic)
-                val urColor = if (isSafe) Color(0xFFEF6C00) else Color.Red
+                val urColor = if (isSafe) SteelDesignColors.statusSafe else Color.Red
 
                 // Top flange
                 drawRect(urColor, Offset(cx - 90f, cy - 100f), Size(180f, 12f))
@@ -3786,15 +3788,15 @@ fun SteelShopDrawingPreview(
                 drawText(text = "${memberLengthMm.toInt()} mm", offset = Offset(cx - 40f, cy + 105f), fontSize = 12f, color = Color.Gray)
 
                 // Bolt holes (simulated)
-                drawCircle(Color(0xFF374151), 5f, Offset(cx - 30f, cy - 60f))
-                drawCircle(Color(0xFF374151), 5f, Offset(cx + 30f, cy - 60f))
-                drawCircle(Color(0xFF374151), 5f, Offset(cx - 30f, cy + 60f))
-                drawCircle(Color(0xFF374151), 5f, Offset(cx + 30f, cy + 60f))
+                drawCircle(SteelDesignColors.pin, 5f, Offset(cx - 30f, cy - 60f))
+                drawCircle(SteelDesignColors.pin, 5f, Offset(cx + 30f, cy - 60f))
+                drawCircle(SteelDesignColors.pin, 5f, Offset(cx - 30f, cy + 60f))
+                drawCircle(SteelDesignColors.pin, 5f, Offset(cx + 30f, cy + 60f))
 
                 // Title block
-                drawRoundRect(Color(0xFF0F172A), Offset(16f, h - 40f), Size(w - 32f, 24f), cornerRadius = CornerRadius(4f))
+                drawRoundRect(SteelDesignColors.baseFill, Offset(16f, h - 40f), Size(w - 32f, 24f), cornerRadius = CornerRadius(4f))
                 drawText(text = "SHOP DRAWING - $sectionName", offset = Offset(24f, h - 26f), fontSize = 11f, color = Color.White)
-                drawText(text = if (utilizationRatio != null) "Utilization: ${(utilizationRatio * 100).toInt()}%" else "Utilization: unavailable", offset = Offset(w - 120f, h - 26f), fontSize = 11f, color = if (utilizationRatio == null) Color.Gray else if (isSafe) Color(0xFF2E7D32) else Color.Red)
+                drawText(text = if (utilizationRatio != null) "Utilization: ${(utilizationRatio * 100).toInt()}%" else "Utilization: unavailable", offset = Offset(w - 120f, h - 26f), fontSize = 11f, color = if (utilizationRatio == null) Color.Gray else if (isSafe) SteelDesignColors.pass else Color.Red)
             }
         }
 
