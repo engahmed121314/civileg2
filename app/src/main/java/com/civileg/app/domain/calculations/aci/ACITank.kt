@@ -123,13 +123,19 @@ class ACITank : TankDesign {
             val tankWeight = concreteVolume * CONCRETE_DENSITY
             val upliftForce = L * B * H * GAMMA_W
             upliftFS = tankWeight / upliftForce
-            // Buoyancy: resisting dead load at 0.9 vs uplift at 1.0F —
-            // ACI 318-14/SBC 304 5.3.1 uplift combos (printed) + 5.3.7(c) (printed):
-            // FS >= 1/0.9 = 1.111 replaces the unverifiable "ACI 350" 1.25
+            // The ratio is the reciprocal of a printed load factor, not a safety factor the code states. SBC 304-CR-18
+            // Table 5.3.1 Eq (5.3.1f) and (5.3.1g) combine the stabilizing dead load at 0.9 with a counteracting load at
+            // 1.0, so a weight-to-uplift ratio of 1/0.9 = 1.111 is the limit those combinations imply. The code names no
+            // groundwater-uplift load at all - a search of SBC 304-CR-18 for uplift, buoyancy and flotation returns
+            // nothing - so the uplift side at 1.0 is an app decision, and the row says so.
             safetyChecks.add(TankSafetyCheck(
                 "Uplift Safety Factor", upliftFS, 1.111, "-",
-                upliftFS >= 1.111, "SBC 304/ACI 318: 0.9D vs uplift (5.3.1, 5.3.7(c)) -> FS >= 1.111", direction = CheckDirection.MINIMUM
+                upliftFS >= 1.111,
+                "SBC 304-CR-18 Table 5.3.1, Eq (5.3.1f)/(5.3.1g): stabilizing dead load at 0.9 against the counteracting load at 1.0. The ratio is the reciprocal of that factor, not a code safety factor; the code names no groundwater-uplift load, so the uplift side at 1.0 is an app decision.",
+                direction = CheckDirection.MINIMUM
             ))
+            codeNotes.add("الرفع: الجانب المقاوم هو وزن الخرسانة وحده ولا يشمل ماء الخزان، وهو محافظ للخزان الفارغ؛ وضغط الماء الجوفي مأخوذ بمعامل 1.0 كقرار من التطبيق لأن الكود لا يسمي حمل رفع. الحد 1.111 هو مقلوب معامل 0.9 على الحمل الميت المثبت في جدول 5.3.1 معادلة (5.3.1f)/(5.3.1g) من SBC 304-CR-18، وليس معامل أمان نص عليه الكود.")
+            codeNotes.add("Uplift: the resisting side is the concrete weight alone and excludes the water in the tank, which is conservative for an empty tank; the groundwater pressure is taken at 1.0 as an app decision because the code names no uplift load. The 1.111 limit is the reciprocal of the 0.9 factor on the stabilizing dead load in SBC 304-CR-18 Table 5.3.1 Eq (5.3.1f)/(5.3.1g), not a safety factor the code states.")
         }
 
         // isSafe = no SUPPORTED check failed; rows outside the sourced scope carry notAssessed and are not failures
