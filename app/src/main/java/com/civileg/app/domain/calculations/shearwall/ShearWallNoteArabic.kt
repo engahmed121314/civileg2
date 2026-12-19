@@ -126,10 +126,6 @@ object ShearWallNoteArabic {
         rule("""^bw >= hu/10 \(ECP 203(-\d{4})? 6-8-3-2\): hu = (\S+) mm, hu/10 = (\S+) mm, bw = (\S+) mm$""") {
             "bw ≥ hu/10 (ECP 203 بند \u200e6-8-3-2\u200e): hu = ${it.groupValues[2]} مم، hu/10 = ${it.groupValues[3]} مم، bw = ${it.groupValues[4]} مم"
         },
-        rule("""^Wall shear capacity \(ECP Eq 6-65\): effective depth d not entered \(the code gives no wall d for qu = Q/\(bw d\), Eq 4-24\)$""") {
-            "سعة قص الحائط (ECP معادلة \u200e6-65\u200e): العمق الفعال d غير مُدخل " +
-                "(والكود لا يعطي عمقاً للحائط في qu = Q/(bw d)، معادلة \u200e4-24\u200e)"
-        },
         rule("""^Wall thickness bw >= hu/10 \(ECP 203(-\d{4})? 6-8-3-2\): clear storey height hu not entered$""") {
             "سمك الحائط bw ≥ hu/10 (ECP 203 بند \u200e6-8-3-2\u200e): ارتفاع الدور الصافي hu غير مُدخل"
         },
