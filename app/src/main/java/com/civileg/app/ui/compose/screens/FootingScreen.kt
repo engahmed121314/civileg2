@@ -611,7 +611,11 @@ fun FootingScreen(
                     val footingFailed = com.civileg.app.ui.compose.components.drawings.footingListedChecksFailed(res)
                     val footingIncomplete = !footingFailed &&
                         com.civileg.app.ui.compose.components.drawings.footingAssessmentIncomplete(res)
-                    val ecoColor = if (!footingFailed) Color(0xFFF57C00) else Color(0xFFC62828)
+                    val ecoColor = when {
+                        footingFailed -> Color(0xFFC62828)
+                        footingIncomplete -> MaterialTheme.colorScheme.onSurfaceVariant
+                        else -> Color(0xFF2E7D32)
+                    }
                     Card(
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)),
                         shape = RoundedCornerShape(16.dp)
