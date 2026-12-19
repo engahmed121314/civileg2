@@ -705,6 +705,15 @@ class DxfExporter {
     /** The boxes of every string already placed, as x0, y0, x1, y1 in model mm, so the queue can avoid them. */
     private val placedTextBoxes = mutableListOf<DoubleArray>()
 
+    /**
+     * The boxes this writer reserved, for the test that compares them against the ink.
+     *
+     * A door, not a behaviour change: the record is private because only the queue should write to it, but a test has to be
+     * able to read it - the whole family of defects it exists to catch is the record and the drawing disagreeing, and nothing
+     * in the file could see that until a lint written much later compared boxes.
+     */
+    internal fun reservedTextBoxes(): List<DoubleArray> = placedTextBoxes.map { it.copyOf() }
+
     fun addCircle(centerX: Double, centerY: Double, radius: Double, layer: String = "0") {
         header("CIRCLE", layer)
         entities.append("100\nAcDbCircle\n")
