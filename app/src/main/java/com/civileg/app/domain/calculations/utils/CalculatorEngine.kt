@@ -3633,7 +3633,7 @@ class CalculatorEngine @Inject constructor(
 
     fun calculateFooting(
         type: FootingType, p: Double, fcu: Double, fy: Double, soil: Double, colB: Double, colT: Double,
-        code: DesignCode, preferredDiameter: Int = 16, preferredSpacing: Double = 150.0, p2: Double = 0.0, distance: Double = 0.0, 
+        code: DesignCode, p2: Double = 0.0, distance: Double = 0.0,
         maxLeft: Double? = null, maxRight: Double? = null, maxTop: Double? = null, maxBottom: Double? = null,
         numPiles: Int = 4, pileDia: Double = 500.0, pileCapacity: Double = 500.0,
         /** Explicit unfactored (service) column load, kN. Required for the single-column plan/bearing design; never derived from [p]. */
@@ -3687,13 +3687,15 @@ class CalculatorEngine @Inject constructor(
         // With none of the three there is no cover the code prints, so an ECP footing refuses below instead of being
         // designed on a constant: the 50 mm that used to reach every isolated footing, and the 75 mm constant that
         // sized every combined one, came from nowhere in the code.
-        // The largest-bar floor: an isolated pad reads the diameter the page asks for, because the design chooses its
-        // bar from the cover and cannot choose it before. A combined footing's bars come from its own selector, so its
-        // floor is that selector's largest, and its cover is never below a bar the design can pick.
+        // The largest-bar floor. A combined footing's bars come from its own selector, so its floor is that selector's
+        // largest. An isolated pad has no selector to read before the cover: the design picks its bar from the cover, so
+        // the floor here is the bar it assumes until it has picked - 16 mm, which is what the page's preferred diameter
+        // used to default to before this commit removed it. Keeping that number keeps every cover this path resolves at
+        // exactly where it was; the bar the design goes on to select is stated on the result and on the sheet.
         val largestBarForCoverMm =
             if (type == FootingType.COMBINED) {
                 com.civileg.app.domain.calculations.ecp.ECPCombinedFooting.LARGEST_BAR_MM
-            } else preferredDiameter.toDouble()
+            } else 16.0
         val ecpCoverRead: com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover? =
             if (domainCode == DesignCode.ECP) {
                 when {

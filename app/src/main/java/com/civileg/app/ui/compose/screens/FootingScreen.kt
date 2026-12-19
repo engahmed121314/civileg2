@@ -81,8 +81,10 @@ import com.civileg.app.ui.theme.onColorFor
 // takes neither as an input: a typed spacing it may override was a control that mostly did nothing (16 mm at 150 mm
 // typed, 16 mm at 100 mm designed, nothing on the page saying why). These two only fill the engine's zero-return
 // fallback, which its own selection never produces, and they are the engine's declared defaults.
+// The bar diameter the cover table is read with, not a design value: the table needs a diameter to name a cover row,
+// and the design picks its own bars. It never reaches a drawing. (The 150 mm spacing that stood beside it did, and is
+// gone: it filled a mesh the design had not stated.)
 private const val ENGINE_BAR_FALLBACK_DIAMETER = 16
-private const val ENGINE_BAR_FALLBACK_SPACING = 150.0
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -526,8 +528,6 @@ fun FootingScreen(
                             colB = checked.value("colWidth"),
                             colT = checked.value("colLength"),
                             code = selectedCode,
-                            preferredDiameter = ENGINE_BAR_FALLBACK_DIAMETER,
-                            preferredSpacing = ENGINE_BAR_FALLBACK_SPACING,
                             // Not applicable (type != COMBINED): engine ignores them; 0.0 = "not used".
                             p2 = checked.valueOrNull("axialLoad2") ?: 0.0,
                             distance = (checked.valueOrNull("colDistance") ?: 0.0) * 1000.0,

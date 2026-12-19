@@ -58,7 +58,6 @@ class FootingViewModel @Inject constructor(
         val fcu: Double, val fy: Double, val soil: Double,
         val colB: Double, val colT: Double,
         val code: DesignCode,
-        val preferredDiameter: Int, val preferredSpacing: Double,
         val maxLeftMm: Double?, val maxRightMm: Double?,
         val excavationDepthM: Double, val workingSpaceM: Double, val blindingThicknessM: Double,
         /** Column dowel, tie and height data the user entered for the drawing; null = none entered. Not used by the design. */
@@ -77,8 +76,6 @@ class FootingViewModel @Inject constructor(
         colB: Double,
         colT: Double,
         code: DesignCode,
-        preferredDiameter: Int,
-        preferredSpacing: Double,
         p2: Double,
         distance: Double,
         maxLeft: Double?,
@@ -100,8 +97,6 @@ class FootingViewModel @Inject constructor(
         InputGuard.positive("soil", soil)
         InputGuard.positive("colB", colB)
         InputGuard.positive("colT", colT)
-        InputGuard.positive("preferredDiameter", preferredDiameter)
-        InputGuard.positive("preferredSpacing", preferredSpacing)
         InputGuard.nonNegative("excavationDepthM", excavationDepthM)
         InputGuard.nonNegative("workingSpaceM", workingSpaceM)
         InputGuard.nonNegative("blindingThicknessM", blindingThicknessM)
@@ -122,8 +117,6 @@ class FootingViewModel @Inject constructor(
                     colB = colB,
                     colT = colT,
                     code = code,
-                    preferredDiameter = preferredDiameter,
-                    preferredSpacing = preferredSpacing,
                     p2 = p2,
                     distance = distance,
                     maxLeft = maxLeft,
@@ -140,7 +133,7 @@ class FootingViewModel @Inject constructor(
                 
                 _solvedInputs.value = FootingSolvedInputs(
                     type, p, ps, p2, distance, fcu, fy, soil, colB, colT, code,
-                    preferredDiameter, preferredSpacing, maxLeft, maxRight,
+                    maxLeft, maxRight,
                     excavationDepthM, workingSpaceM, blindingThicknessM, column
                 )
                 _result.value = res
