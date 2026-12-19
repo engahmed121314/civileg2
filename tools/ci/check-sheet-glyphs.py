@@ -70,6 +70,11 @@ TABLE_ROW = re.compile(r"^(?P<label>[A-Za-z][A-Za-z /()'-]{2,40}?)\s{2,}(?P<mark
 # A bar mark with no spacing at all: a column's longitudinal bars are a count and a diameter, and the engine has no
 # spacing to give them. Demanding one made the gate red every column sheet for printing the truth ("8Ø12"). A text
 # that does carry a spacing word is still held to the full form, so a stirrup line that lost its number still fails.
+#
+# The limit this leaves, stated here because nothing else will say it: a beam or a stair sheet whose main-bar callout
+# lost its spacing prints exactly the shape this accepts, so "8Ø12" where the sheet owed "8Ø12 @ 125 mm" passes this
+# checker. That is the page's own artifact case's job - it is the one that knows which sentence the page owes - and
+# this checker must not try to guess it from the shape of the text.
 BAR_MARK_PDF = re.compile(r"^(\d{1,3})[\u00D8\u03A6\u03C6\u2300](\d{1,2})$")
 BAR_MARK_DXF = re.compile(r"^(\d{1,3})%%[cC](\d{1,2})$")
 BAR_DIAMETERS = {6, 8, 10, 12, 14, 16, 18, 20, 22, 25, 28, 32, 36, 40}
