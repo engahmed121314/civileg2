@@ -10,7 +10,7 @@ import org.junit.Test
  * P1=1500, P2=1800 kN (ultimate), cols 400x500, c-c 4.0 m, SBC=200 kPa net, t=500, fcu=25, fy=360.
  *   service=2200, netSBC=187.5, Areq=12.907 -> L=5.70, B=2.30, A=13.11, q=251.72 kPa
  *   col1X=0.6682, d=415, cantRight=0.7818 -> muPos=176.9 kN.m; muNeg=940.3 kN.m; muTrans=113.6 kN.m/m
- *   min steel Eq 4-9 (printed 4-100): mu_min = max(0.225*sqrt(25)/360, 1.1/360, 0.0015) = 0.003125
+ *   min steel Eq 4-9: mu_min = max(0.225*sqrt(25)/360, 1.1/360, 0.0015) = 0.003125
  *   As,bottom = max(1390, 0.003125*2300*415) = 2984 mm2 = 29.83 cm2
  *   As,top = 8240 mm2 = 82.40 cm2 ; As,trans = 1296.9 mm2/m = 12.97 cm2/m
  *   one-way Vu at d/2 from col2 inner face (ECP 203-2025 Fig 6-33a, printed): x = 4.4182 - 0.2075 = 4.2107, V = 578.94*4.2107 - 1500 = 937.7 kN (inner col1 side 848.3); at d it was 817.6. Vc = 0.16*sqrt(25/1.5)*2300*415/1000 = 623.5 kN (fails, warned)

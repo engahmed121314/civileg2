@@ -6,8 +6,8 @@ import org.junit.Test
 
 /**
  * Finding 13 (ECP): toe steel is designed on the FACTORED bearing trapezoid.
- * ECP 203-2025 Eq 3-3 (printed 3-3) factors lateral earth pressure by 1.60; Eq 3-1
- * (printed 3-2) factors live load by 1.60; dead is 1.40, so 1.6 is conservative for
+ * ECP 203-2025 Eq 3-3 factors lateral earth pressure by 1.60; Eq 3-1
+ * factors live load by 1.60; dead is 1.40, so 1.6 is conservative for
  * every component of the toe moment. Pre-fix the design used the service moment (x1.0)
  * while the report showed x1.4.
  *

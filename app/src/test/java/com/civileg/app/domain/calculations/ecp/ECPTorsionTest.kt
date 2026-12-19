@@ -6,7 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * ECP 203-2025 torsion, hand values from Eq 4-27, 4-28, 4-57 to 4-63 (printed pp.4-18, 4-43 to 4-47).
+ * ECP 203-2025 torsion, hand values from Eq 4-27, 4-28, 4-57 to 4-63.
  * Section 300 x 600, stirrup centre line 50 mm from the face, fcu 30, fy = fy,st = 400.
  * Aoh = 200 x 500 = 100 000 mm2, Ph = 1400 mm, Ao = 85 000 mm2, te = 71.43 mm.
  */
