@@ -8,6 +8,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.ceil
+import kotlin.math.max
 
 /**
  * The transverse bottom row is stated by the design or it is absent. It is never inferred from a 0.
@@ -29,24 +31,43 @@ class FootingTransverseRowTest {
         code = DesignCode.ECP, coverMm = 50.0, ps = 1000.0
     )
 
+    /**
+     * Each direction's row comes from that direction's own design, and the count is the bars that fit at that row's own
+     * spacing.
+     *
+     * This used to assert that the transverse row was the main row - same diameter, and the main count - because the
+     * isolated design only ever designed one direction and copied it. It designs both now: the second layer sits above
+     * the first, its effective depth is smaller, and it needs more steel, so on a square pad the two rows can
+     * legitimately differ (22 one way against 20 the other on this case). Equality is no longer the property to hold;
+     * provenance is. What must be true is that each row's count follows its own spacing rather than the other row's,
+     * which is what a copy cannot satisfy once the two spacings differ.
+     */
     @Test
-    fun `an isolated footing states its transverse row as the same mesh both ways`() {
+    fun `an isolated footing states each direction's row from that direction's design`() {
         val r = isolated()
         val trans = r.transverseBottom
         assertNotNull(
-            "an isolated footing is one mesh both ways: the row is stated by the design, not left to a reader's fallback",
+            "an isolated footing is two-way: the transverse row is stated by the design, not left to a reader's fallback",
             trans
         )
-        assertEquals(r.barDiameter, trans!!.diameter)
-        assertEquals(r.barsY, trans.numBars)
-        assertTrue("the design places bars in the row", trans.numBars > 0)
+        assertTrue("the transverse row states a diameter", trans!!.diameter > 0)
+        assertTrue("the transverse row states a spacing", trans.spacing > 0.0)
+        // Each row's count is the bars that fit at its own spacing. A row copied from the other one carries the other
+        // one's count, and the moment the two spacings differ that count no longer satisfies its own formula.
+        assertEquals(
+            "the transverse count is not the bars that fit at the transverse spacing",
+            max(5, ceil((r.width - 100.0) / trans.spacing).toInt()), trans.numBars
+        )
+        assertEquals(
+            "the main count is not the bars that fit at the main row's spacing",
+            max(5, ceil((r.width - 100.0) / r.reinforcementBottom.spacing).toInt()), r.barsX
+        )
     }
 
     @Test
     fun `a result with no transverse row issues no transverse bar mark`() {
-        // A combined footing whose design states no transverse row. An isolated pad cannot express this state: its
-        // transverse row is the same mesh both ways, and the schedule reads that from barsY and barDiameter when the row
-        // itself is absent from an older record.
+        // A combined footing whose design states no transverse row. An isolated pad cannot express this state any
+        // more: it designs both directions and states both rows.
         val r = isolated().copy(isCombined = true, transverseBottom = null, barsY = 0)
         val marks = BbsGenerator.generateFootingBbs("F1", r).map { it.barMark }
         assertFalse("no transverse row: the schedule must not issue bar mark 02, found $marks", marks.contains("02"))
