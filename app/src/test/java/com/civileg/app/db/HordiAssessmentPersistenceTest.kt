@@ -88,14 +88,14 @@ class HordiAssessmentPersistenceTest {
     @Test fun `saveHordiSlabDesign writes FAIL when a check failed even with unknown bond`() = runBlocking {
         val failed = ecp(500.0, BarBondClass.UNKNOWN, SlabSupportCondition.UNSPECIFIED, DeflectionLoadingApplicability.UNDECLARED)
         val cap = slot<Design>()
-        repo(cap).saveHordiSlabDesign(1L, "f", failed)
+        repo(cap).saveHordiSlabDesign(1L, "f", failed, "ECP")
         assertEquals("FAIL", JSONObject(cap.captured.inputData).getString("assessment"))
     }
 
     @Test fun `saveHordiSlabDesign writes INCOMPLETE when only inputs are missing`() = runBlocking {
         val inc = ecp(5.0, BarBondClass.UNKNOWN, SlabSupportCondition.UNSPECIFIED, DeflectionLoadingApplicability.UNDECLARED)
         val cap = slot<Design>()
-        repo(cap).saveHordiSlabDesign(1L, "i", inc)
+        repo(cap).saveHordiSlabDesign(1L, "i", inc, "ECP")
         assertEquals("INCOMPLETE", JSONObject(cap.captured.inputData).getString("assessment"))
     }
 
@@ -111,7 +111,7 @@ class HordiAssessmentPersistenceTest {
         val ok = ecp(10.0, BarBondClass.DEFORMED, SlabSupportCondition.SIMPLY_SUPPORTED,
             DeflectionLoadingApplicability.ORDINARY_NO_SENSITIVE_ELEMENTS)
         val cap0 = slot<Design>()
-        repo(cap0).saveHordiSlabDesign(1L, "ok", ok)
+        repo(cap0).saveHordiSlabDesign(1L, "ok", ok, "ECP")
         assertEquals("COMPLETE", JSONObject(cap0.captured.inputData).getString("assessment"))
         // verdict with a screen-known review failure
         assertEquals(HordiVerdict.Kind.FAIL, HordiVerdict.classify(ok, listOf("Section check failed (ECP rib section)")).kind)
@@ -125,7 +125,7 @@ class HordiAssessmentPersistenceTest {
             DeflectionLoadingApplicability.ORDINARY_NO_SENSITIVE_ELEMENTS)
         assertFalse(failed.requiredReinforcement.isFinite())
         val cap = slot<Design>()
-        repo(cap).saveHordiSlabDesign(1L, "inf", failed)
+        repo(cap).saveHordiSlabDesign(1L, "inf", failed, "ECP")
         val json = JSONObject(cap.captured.inputData)
         assertTrue(json.isNull("requiredReinforcement"))
         assertEquals("FAIL", json.getString("assessment"))

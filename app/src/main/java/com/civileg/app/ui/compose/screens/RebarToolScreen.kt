@@ -49,7 +49,7 @@ import com.civileg.app.utils.RebarCalculator.formatWeight
 import com.civileg.app.utils.RebarCalculator.formatLength
 import com.civileg.app.viewmodel.RebarToolViewModel
 import com.civileg.app.ui.defaultDesignCode
-import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.domain.entities.DesignCode as CodeSetting
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -306,9 +306,9 @@ private fun DevelopmentLengthTab(viewModel: RebarToolViewModel) {
     var clearSpacing by remember { mutableStateOf("") }
     // The code is the Default Design Code: the toolbox has no code choice of its own.
     val code = when (defaultDesignCode()) {
-        DesignCode.ACI -> "ACI 318"
-        DesignCode.SBC -> "SBC 304"
-        DesignCode.ECP -> "ECP 203"
+        CodeSetting.ACI -> "ACI 318"
+        CodeSetting.SBC -> "SBC 304"
+        CodeSetting.ECP -> "ECP 203"
     }
     val result by viewModel.devLengthResult.collectAsState()
 
@@ -422,9 +422,9 @@ private fun LapSpliceTab(viewModel: RebarToolViewModel) {
     var lapType by remember { mutableStateOf("Tension") }
     // The code is the Default Design Code: the toolbox has no code choice of its own.
     val code = when (defaultDesignCode()) {
-        DesignCode.ACI -> "ACI 318"
-        DesignCode.SBC -> "SBC 304"
-        DesignCode.ECP -> "ECP 203"
+        CodeSetting.ACI -> "ACI 318"
+        CodeSetting.SBC -> "SBC 304"
+        CodeSetting.ECP -> "ECP 203"
     }
     var spliceClass by remember { mutableStateOf("B") }
     var isTopBar by remember { mutableStateOf(false) }

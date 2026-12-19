@@ -341,10 +341,10 @@ class PileFoundationViewModel @Inject constructor(
         _error.value = null
     }
 
-    fun saveDesign(projectId: Long, name: String) {
+    fun saveDesign(projectId: Long, name: String, code: DesignCode) {
         val res = _result.value ?: return
         viewModelScope.launch {
-            repository.savePileFoundationDesign(projectId, name, res)
+            repository.savePileFoundationDesign(projectId, name, res, code.name)
         }
     }
 }

@@ -590,7 +590,7 @@ class ShearWallViewModel @Inject constructor(
         val res = _uiState.value.result ?: return
         viewModelScope.launch {
             try {
-                repository.saveShearWallDesign(projectId, name, res)
+                repository.saveShearWallDesign(projectId, name, res, _uiState.value.designCode)
             } catch (e: Exception) {
                 _uiState.update { it.copy(errors = listOf(LocaleHelper.errorText("فشل الحفظ: ", "Save failed: ", e.message))) }
             }
