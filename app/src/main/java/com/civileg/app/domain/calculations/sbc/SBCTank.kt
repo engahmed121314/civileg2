@@ -151,6 +151,7 @@ class SBCTank : TankDesign {
         sheetRefs += "CRACK CONTROL: SBC 304 TABLE 24.3.2, fs UNFACTORED PER 24.3.2.1."
         sheetRefs += "SHEAR: SBC 304 22.5.5.1 AND 22.5.6.1, PHI = 0.75."
         if (isCircular) sheetRefs += "HOOP CRACKING: SBC 304 19.2.3.1, fr = 0.62 x sqrt(fc')."
+        if (isCircular) sheetRefs += TankRingTension.basis(hW, min(L, B), wallThickness / 1000.0)
         sheetRefs += "COVER ${MIN_COVER.toInt()} mm EVERY FACE IS AN APP CONSTANT: NO SBC 304 LIQUID-FACE COVER IS LOCATED."
         sheetRefs += "SCOPE: SBC 304 1.4.8 EXCLUDES TANKS AND RESERVOIRS - THESE ARE GENERIC MEMBER CHECKS, NOT A TANK DESIGN."
 
@@ -195,7 +196,15 @@ class SBCTank : TankDesign {
             warnings = warnList.map { it.display }, warningsEn = warnList.map { it.en },
             coverMm = MIN_COVER,
             waterDepthMm = hW * 1000.0,
-            codeRefs = sheetRefs
+            codeRefs = sheetRefs,
+            // The row the hoop tension was read from, so the page and the report print it beside the tension itself.
+            ringTensionParameter = if (isCircular) TankRingTension.parameter(hW, min(L, B), wallThickness / 1000.0) else 0.0,
+            ringTensionCoefficient = if (isCircular) {
+                TankRingTension.coefficient(TankRingTension.parameter(hW, min(L, B), wallThickness / 1000.0)) ?: 0.0
+            } else 0.0,
+            ringTensionHeight = if (isCircular) {
+                TankRingTension.governingHeight(TankRingTension.parameter(hW, min(L, B), wallThickness / 1000.0)) ?: 0.0
+            } else 0.0
         )
     }
 
@@ -344,7 +353,21 @@ class SBCTank : TankDesign {
         val d = wallThickness - MIN_COVER - 10.0
         val b = 1000.0
 
-        val maxHoopTension = GAMMA_W * hW * radius * FLUID_LOAD_FACTOR
+        // The hoop tension is the printed ring-tension table's: coefficient x w x H x R, read against H2/(D t) at every
+        // printed height and taken at its largest, then factored 1.4 per 5.3.7(a). The table's heights run from the free
+        // top, 0.0H, to 0.9H; the base, 1.0H, is not one of its columns and the chapter's own worked example carries the
+        // base coefficient as 0.000, so no tension is taken at the base. Outside the printed range nothing is estimated.
+        val ringParameter = TankRingTension.parameter(hW, 2.0 * radius, wallThickness / 1000.0)
+        val ringCoefficient = TankRingTension.coefficient(ringParameter)
+        if (ringCoefficient == null) {
+            val basis = TankRingTension.basis(hW, 2.0 * radius, wallThickness / 1000.0)
+            warnList.add(Warn(
+                "شد الحلقة غير محسوب: النسبة H²/(D t) خارج الجدول المطبوع، وحديد الحلقات يقوم على الحد الأدنى وحده. $basis",
+                "The hoop tension is not computed: H2/(D t) is outside the printed table, so the hoop steel rests on the " +
+                    "minimum alone. $basis"
+            ))
+        }
+        val maxHoopTension = (ringCoefficient ?: 0.0) * GAMMA_W * hW * radius * FLUID_LOAD_FACTOR
         // The vertical moment's coefficient is the printed table's, read against H2/(D t) at 1.0H (TankWallMoment, which
         // states that a value between two printed rows is a linear interpolation). Outside the printed range it is not
         // estimated: the moment is not computed and the warning says why.
@@ -405,7 +428,8 @@ class SBCTank : TankDesign {
 
         // فحص الشق: إجهاد شد خدمي (غير مضروب في معامل التحميل) على الخرسانة الكلية
         // مقابل مقاومة الشد fr = 0.62*sqrt(fc') — SBC 304 §19.2.3.1 (printed)
-        val hoopTensionService = GAMMA_W * hW * radius  // kN/m, unfactored
+        // The same row, unfactored: the service tension is the table's coefficient on w H R, not w H R itself.
+        val hoopTensionService = (ringCoefficient ?: 0.0) * GAMMA_W * hW * radius  // kN/m, unfactored
         val hoopStress = hoopTensionService * 1000.0 / (1000.0 * wallThickness)  // MPa
         val fct = 0.62 * sqrt(fcPrime)
         val isCrackSafe = hoopStress <= fct
