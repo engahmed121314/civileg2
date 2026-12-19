@@ -619,6 +619,16 @@ fun WallOpeningScreen(
                 }
 
                 item {
+                    // Enabled only when a design has run: the builder draws from the inputs the last design used, so a
+                    // sheet exported before then would be a wall nobody designed.
+                    AppButton(
+                        label = stringResource(R.string.wo_export_dxf),
+                        enabled = viewModel.buildDxfDrawing() != null,
+                        onClick = { viewModel.exportToDxf(context) }
+                    )
+                }
+
+                item {
                     AppButton(
                         label = stringResource(R.string.wo_export_pdf),
                         onClick = {
