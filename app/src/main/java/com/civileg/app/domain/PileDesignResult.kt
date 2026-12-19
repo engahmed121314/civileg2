@@ -63,6 +63,14 @@ data class PileDesignResult(
     val columnWidth: Double = 400.0,
     val columnLength: Double = 400.0,
     /**
+     * The concrete cover the cap was designed and drawn with, mm, echoed from the input.
+     *
+     * The drawing used to take its cover from a literal in the view model, so a user who typed 50 got a
+     * sheet drawn at 75. The cover is a design input like the column size, so the result carries it and the
+     * sheet reads it from here; the drawn cover and the designed cover are then one number by construction.
+     */
+    val capCoverMm: Double = 75.0,
+    /**
      * Centre-to-centre pile spacing, mm, as the design used it. The engines take it as a multiple of the diameter, and
      * the result carries the millimetres so the cap can be checked against the pile layout rather than against the
      * diameter alone: a cap too small for its layout is built, and no other number on the card shows it.

@@ -199,7 +199,7 @@ class PileFoundationViewModel @Inject constructor(
             capBarDiaMm = cap.flexuralReinforcement.diameter.toDouble(),
             capBarSpacingMm = cap.flexuralReinforcement.spacing.toDouble(),
             pileLengthMm = res.pileLengthM * 1000.0,
-            coverMm = 75.0,
+            coverMm = res.capCoverMm,   // the design's cover, not a literal: a typed 50 must not draw at 75
             mainBarDiaMm = reinf.longitudinalDiameter.toDouble(),
             mainBarCount = reinf.longitudinalBars,
             tieDiaMm = reinf.tiesDiameter.toDouble(),
