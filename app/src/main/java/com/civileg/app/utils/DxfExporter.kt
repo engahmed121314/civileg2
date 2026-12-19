@@ -230,10 +230,21 @@ class DxfExporter {
         // cannot carry 425 mm text, and no cap taken from the sheet's short side sees that: the spacing is what the
         // text lives in. The style is chosen from the tightest such spacing, so every dimension on the sheet keeps one
         // size, and a sheet whose dimensions are far apart is unaffected.
+        val paperDen = dimPaperDenominator
+        // Two dimensions on one line are one line, not a spacing: a chain of five segments puts five entries at the
+        // same base, and a zero gap is the distance between a line and itself. Taking it as the tightest spacing made
+        // the guard below false and skipped the cap for the whole sheet - and every sheet draws a chain, so the cap
+        // never ran anywhere. The gaps that are spacings are the positive ones.
+        //
+        // The cap is a paper rule: it keeps a string inside the gap it has on a sheet, so it belongs on the sheets that
+        // have a paper, on the same condition as the floor below. A drawing with no denominator has no paper to fit to,
+        // and it is left as it was rather than sized by a rule about paper it does not have.
         val tightestParallelGap = pendingDims.groupBy { it.vertical }.values.mapNotNull { group ->
-            group.map { it.base }.sorted().zipWithNext { a, b -> kotlin.math.abs(b - a) }.minOrNull()
+            group.map { it.base }.sorted().zipWithNext { a, b -> kotlin.math.abs(b - a) }
+                .filter { it > 0.0 }
+                .minOrNull()
         }.minOrNull()
-        if (tightestParallelGap != null && tightestParallelGap > 0.0) {
+        if (paperDen != null && paperDen > 0 && tightestParallelGap != null) {
             dimMinHeight = minOf(dimMinHeight, tightestParallelGap * 0.5)
         }
         val spacingScale = if (dimMinHeight > 0.0)
@@ -241,7 +252,6 @@ class DxfExporter {
         // On paper, the style may not print below the floor the sheet is measured against. The spacing term is allowed
         // to pull the size down only as far as that floor: past it the sheet keeps the floor and the overlap check
         // reports the crowding, rather than a dimension string nobody can read passing the height gate.
-        val paperDen = dimPaperDenominator
         val scale = if (paperDen != null && paperDen > 0) {
             val floorScale = Math.ceil(MIN_DIM_TEXT_MM * paperDen / RbctDimStyles.PAPER_TEXT_MM).toInt().coerceAtLeast(1)
             maxOf(floorScale, spacingScale)
