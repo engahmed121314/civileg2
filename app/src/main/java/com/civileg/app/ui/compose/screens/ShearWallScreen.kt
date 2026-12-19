@@ -146,7 +146,13 @@ fun ShearWallScreen(
                             selected = uiState.wallType == type,
                             onClick = { viewModel.updateWallType(type) },
                             label = {
-                                AppText(type.name, style = MaterialTheme.typography.labelLarge,
+                                AppText(
+                                    when (type) {
+                                        WallType.ORDINARY -> stringResource(R.string.sw_wall_ordinary)
+                                        WallType.SPECIAL -> stringResource(R.string.sw_wall_special)
+                                        WallType.COUPLED -> stringResource(R.string.sw_wall_coupled)
+                                    },
+                                    style = MaterialTheme.typography.labelLarge,
                                     fontWeight = if (uiState.wallType == type) FontWeight.Bold else FontWeight.Normal)
                             },
                             shape = RoundedCornerShape(10.dp),
@@ -459,14 +465,18 @@ fun ShearWallScreen(
                     item {
                         ResultCard(isSafe = be.ratio >= 1.0) {
                             DesignResultRow("End bars (each end)", "${be.bars}Φ${be.diameter}")
-                            // s0 is a computed spacing when a tie diameter is in hand, and a refused one when the
-                            // field was emptied: the row says which, rather than printing a bound as if it were a value.
+                            // The tie row exists only when there is a spacing to print. Without a tie diameter the
+                            // 24 x tie diameter term of 6-8-2-3-2 cannot be applied, and a spacing that is really an
+                            // upper bound is a number a reader will use as a spacing. So the row waits for the
+                            // input instead of the page telling him what it did without.
                             val tieDia = result.boundaryElementTieDiameterMm
                             val tieS = result.boundaryElementTieSpacingMm
-                            DesignResultRow(
-                                "Ties s0 (6-8-2-3-2)",
-                                com.civileg.app.domain.ShearWallTieText.of(tieDia, tieS)
-                            )
+                            if (tieDia != null && tieS != null) {
+                                DesignResultRow(
+                                    "Ties s0 (6-8-2-3-2)",
+                                    com.civileg.app.domain.ShearWallTieText.of(tieDia, tieS)
+                                )
+                            }
                             DesignResultRow("As Provided", "${"%.0f".format(be.providedArea)} mm²")
                             DesignResultRow("As min (0.2% Ac)", "${"%.0f".format(be.requiredArea)} mm²")
                         }

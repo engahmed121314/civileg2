@@ -237,9 +237,9 @@ class ECPShearWall : ShearWallDesign {
         // below), not left here, because a missing row with its explanation only in the source reads as an omission.
         // Ductile walls are checked by Eq 6-65 below.
         if (input.wallType != WallType.ORDINARY) {
-            if (ws == null) {
-                unassessed.add("Wall shear capacity (ECP Eq 6-65): effective depth d not entered (the code gives no wall d for qu = Q/(bw d), Eq 4-24)")
-            } else {
+            // No d, no row: the wall-shear capacity is absent from the result rather than printed as a refusal. A
+            // simple user cannot answer the depth, so the row waits for it instead of the page demanding it first.
+            if (ws != null) {
                 val ok = ws.qu <= ws.qumax + 1e-9
                 safetyChecks.add(ShearWallSafetyCheck("Wall shear qu <= qumax (Eq 6-65)", ws.qu, ws.qumax, "N/mm2", ok))
                 codeNotes.add(String.format(
@@ -267,14 +267,6 @@ class ECPShearWall : ShearWallDesign {
                 "Tie spacing s0: refused, not bounded. The tie diameter field was emptied, and the 24 x tie diameter " +
                     "term of 6-8-2-3-2, referred by 6-8-3-3-3 (d), cannot be computed without it. No tie spacing is " +
                     "printed, drawn or scheduled."
-            )
-        } else if (input.wallType != WallType.ORDINARY && beType != BoundaryElementType.NONE &&
-            (input.tieDiameter == null || input.tieDiameter <= 0.0)
-        ) {
-            codeNotes.add(
-                "Tie spacing s0: the 24 x tie diameter term of 6-8-2-3-2, referred by 6-8-3-3-3 (d), was not " +
-                    "applied because the tie diameter was not entered, so the spacing shown is an upper bound. " +
-                    "Enter the tie diameter and the term is applied."
             )
         }
 

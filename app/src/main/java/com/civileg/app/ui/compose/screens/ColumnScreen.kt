@@ -316,10 +316,29 @@ fun ColumnScreen(
             }
 
             item {
-                // ECP slenderness inputs. No default on purpose: a default bracing condition or end restraint would be a
-                // design decision taken for the engineer. Blank means the column is not designed: the slenderness row says
-                // which input is missing, and no verdict is reported until both are entered.
-                if (uiState.designCode == DesignCode.ECP) {
+                // The advanced inputs, behind one switch. Off is the simple page: the user gives what he knows and the
+                // design computes the rows those inputs support. Nothing behind this switch is required until it is on.
+                Row(
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .toggleable(value = uiState.advancedInputs, role = Role.Switch, onValueChange = { viewModel.updateInputs(advancedInputs = it) })
+                        .padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        AppText(stringResource(R.string.column_advanced_inputs), style = MaterialTheme.typography.labelLarge)
+                        AppText(stringResource(R.string.column_advanced_inputs_sub), style = MaterialTheme.typography.labelSmall)
+                    }
+                    Switch(checked = uiState.advancedInputs, onCheckedChange = null)
+                }
+            }
+
+            item {
+                // ECP slenderness inputs, shown when the advanced inputs are open. No default on purpose: a default
+                // bracing condition or end restraint would be a design decision taken for the engineer. Open and left
+                // blank, the design refuses before it starts rather than designing and then reporting what it could not
+                // compute; closed, neither the row nor a word about it is printed.
+                if (uiState.advancedInputs && uiState.designCode == DesignCode.ECP) {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.4f)),
@@ -329,34 +348,29 @@ fun ColumnScreen(
                             AppText(stringResource(R.string.column_slenderness_title), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                             AppText(stringResource(R.string.column_slenderness_required), style = MaterialTheme.typography.labelSmall)
                             Spacer(Modifier.height(8.dp))
-                            AppText(stringResource(R.string.column_bracing), style = MaterialTheme.typography.labelMedium)
-                            ChipRow {
-                                FilterChip(
-                                    selected = uiState.bracing == "BRACED",
-                                    onClick = { viewModel.updateBracing(if (uiState.bracing == "BRACED") "" else "BRACED") },
-                                    label = { AppText(stringResource(R.string.column_bracing_braced), fontSize = AppFontSize.Caption) }
-                                )
-                                FilterChip(
-                                    selected = uiState.bracing == "UNBRACED",
-                                    onClick = { viewModel.updateBracing(if (uiState.bracing == "UNBRACED") "" else "UNBRACED") },
-                                    label = { AppText(stringResource(R.string.column_bracing_unbraced), fontSize = AppFontSize.Caption) }
-                                )
-                            }
+                            // A bounded choice is a dropdown, not a row of chips: the values are a closed set and the
+                            // control should say so. Nothing is preselected - a default bracing condition would pick the
+                            // more permissive limit for a column nobody described.
+                            ChoiceDropdown(
+                                label = stringResource(R.string.column_bracing),
+                                options = listOf(
+                                    "BRACED" to stringResource(R.string.column_bracing_braced),
+                                    "UNBRACED" to stringResource(R.string.column_bracing_unbraced)
+                                ),
+                                selected = uiState.bracing.ifBlank { null },
+                                onSelected = { form.clear("bracing"); viewModel.updateBracing(it) }
+                            )
                             Spacer(Modifier.height(8.dp))
-                            AppText(stringResource(R.string.column_end_condition), style = MaterialTheme.typography.labelMedium)
-                            ChipRow {
-                                listOf(
-                                    "FIXED_FIXED" to R.string.column_end_fixed_fixed,
-                                    "FIXED_PINNED" to R.string.column_end_fixed_pinned,
-                                    "PINNED_PINNED" to R.string.column_end_pinned_pinned
-                                ).forEach { (key, labelRes) ->
-                                    FilterChip(
-                                        selected = uiState.endCondition == key,
-                                        onClick = { viewModel.updateEndCondition(if (uiState.endCondition == key) "" else key) },
-                                        label = { AppText(stringResource(labelRes), fontSize = AppFontSize.Caption) }
-                                    )
-                                }
-                            }
+                            ChoiceDropdown(
+                                label = stringResource(R.string.column_end_condition),
+                                options = listOf(
+                                    "FIXED_FIXED" to stringResource(R.string.column_end_fixed_fixed),
+                                    "FIXED_PINNED" to stringResource(R.string.column_end_fixed_pinned),
+                                    "PINNED_PINNED" to stringResource(R.string.column_end_pinned_pinned)
+                                ),
+                                selected = uiState.endCondition.ifBlank { null },
+                                onSelected = { form.clear("endCondition"); viewModel.updateEndCondition(it) }
+                            )
                             Spacer(Modifier.height(8.dp))
                             AppText(stringResource(R.string.column_slenderness_alpha_note), style = MaterialTheme.typography.labelSmall)
                             Spacer(Modifier.height(8.dp))
@@ -364,13 +378,16 @@ fun ColumnScreen(
                             // own length is what it has, and the result row says so in words. This field exists for the
                             // engineer who knows the direction is braced at some other height; it is not a required input.
                             AppText(stringResource(R.string.column_he_out_of_plane_label), style = MaterialTheme.typography.labelMedium)
-                            OutlinedTextField(
-                                value = uiState.heOutOfPlane,
-                                onValueChange = { viewModel.updateHeOutOfPlane(it) },
-                                label = { AppText(stringResource(R.string.column_he_out_of_plane_hint)) },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth()
+                            // Through the shared field so the example behaves the same here as everywhere else: drawn
+                            // inside the box and visible at rest, gone when the user types. The example is the clear
+                            // height this page already holds - the length the member has out of plane when nothing
+                            // braces it there - not a round figure invented for the box.
+                            ValidatedNumberField(
+                                form, "heOutOfPlane", uiState.heOutOfPlane,
+                                stringResource(R.string.column_he_out_of_plane_hint),
+                                { form.clear("heOutOfPlane"); viewModel.updateHeOutOfPlane(it) },
+                                Modifier.fillMaxWidth(),
+                                example = uiState.height.ifBlank { "3000" }
                             )
                         }
                     }
@@ -408,19 +425,19 @@ fun ColumnScreen(
                             }
                             Spacer(Modifier.height(8.dp))
                             AppText(stringResource(R.string.column_cover_environment), style = MaterialTheme.typography.labelMedium)
-                            durabilityTables.forEach { table ->
-                                AppText("Table ${table.number}: ${table.titleEn} / ${table.titleAr}", style = MaterialTheme.typography.labelSmall)
-                                ChipRow {
-                                    durabilityRows.filter { it.table == table }.forEach { row ->
-                                        FilterChip(
-                                            selected = uiState.ecpDurabilityRow == row.name,
-                                            onClick = { viewModel.updateEcpDurabilityRow(if (uiState.ecpDurabilityRow == row.name) "" else row.name) },
-                                            label = { AppText("${row.labelEn} - ${row.coverMm.toInt()} mm / ${row.labelAr}", fontSize = AppFontSize.Caption) }
-                                        )
-                                    }
+                            // Eight short names, not the twelve printed rows: the class chips above stay because this
+                            // page reads them for Table 4-12 crack width, while the environment answers the durability
+                            // floor. The result below names the cover with its table and row.
+                            com.civileg.app.ui.compose.components.CoverEnvironmentChoice(
+                                selected = com.civileg.app.domain.calculations.exposure.CoverEnvironment.entries
+                                    .firstOrNull { it.row.name == uiState.ecpDurabilityRow }?.name,
+                                onSelect = { chosen ->
+                                    val rowName = com.civileg.app.domain.calculations.exposure.CoverEnvironment
+                                        .of(chosen)?.row?.name ?: ""
+                                    viewModel.updateEcpDurabilityRow(if (uiState.ecpDurabilityRow == rowName) "" else rowName)
                                 }
-                                Spacer(Modifier.height(6.dp))
-                            }
+                            )
+                            Spacer(Modifier.height(6.dp))
                             uiState.result?.let { result ->
                                 val row = result.coverRow
                                 if (row != null) {
@@ -931,9 +948,15 @@ fun ColumnScreen(
 
 @Composable
 private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
+    // The card's colour, icon and word all read the same verdict, and that verdict is derived from the rows the card
+    // shows. Reading `confirmedSafe` here drew a simple design whose rows all passed as an error-coloured card with a
+    // warning icon, because that flag also carries whether the assessment was audited - a different question from
+    // whether the checks the reader can see passed.
+    val status = com.civileg.app.domain.calculations.column.ColumnStatus.of(result)
+    val passed = status == com.civileg.app.domain.calculations.column.ColumnStatus.SAFE
     Card(
         colors = CardDefaults.cardColors(
-            containerColor = if (result.confirmedSafe)
+            containerColor = if (passed)
                 MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
             else
                 MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.3f)
@@ -944,19 +967,19 @@ private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
-                    if (result.confirmedSafe) Icons.Default.CheckCircle else Icons.Default.Warning,
+                    if (passed) Icons.Default.CheckCircle else Icons.Default.Warning,
                     contentDescription = null,
-                    tint = if (result.confirmedSafe) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                    tint = if (passed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 AppText(
-                    when (com.civileg.app.domain.calculations.column.ColumnStatus.of(result)) {
+                    when (status) {
                         com.civileg.app.domain.calculations.column.ColumnStatus.PRELIMINARY -> ""
                         com.civileg.app.domain.calculations.column.ColumnStatus.SAFE -> stringResource(R.string.column_section_safe)
                         com.civileg.app.domain.calculations.column.ColumnStatus.FAIL -> stringResource(R.string.column_section_unsafe_label)
                     },
                     fontWeight = FontWeight.Bold,
-                    color = if (result.confirmedSafe) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                    color = if (passed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
                 )
             }
             HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f))
@@ -1191,7 +1214,10 @@ private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.1f))
             
             AppText(stringResource(R.string.safety_checks), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            result.safetyChecks.forEach { check ->
+            // Only the rows this design computed. A check that did not run is not printed: a reader of a safety card is
+            // reading what the app checked, and a row announcing what it did not check is the app reporting its own gap
+            // instead of closing it.
+            result.safetyChecks.filterNot { it.notAssessed }.forEach { check ->
                 ResultCheckRow(check)
             }
 
@@ -1422,6 +1448,42 @@ private fun LoadCombinationSelector(selected: LoadCombination, code: com.civileg
  * the chip on the next line instead, and a label wider than the card wraps inside its own chip, so nothing is cut.
  */
 @OptIn(ExperimentalLayoutApi::class)
+@Composable
+/**
+ * A bounded input: a closed set of named values, shown as a dropdown rather than a row of chips or a free field - the
+ * control should look like the thing it is. Nothing is preselected unless the caller's value says so.
+ */
+@Composable
+private fun ChoiceDropdown(
+    label: String,
+    options: List<Pair<String, String>>,
+    selected: String?,
+    onSelected: (String) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Column {
+        AppText(label, style = MaterialTheme.typography.labelMedium)
+        Box {
+            OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
+                AppText(
+                    options.firstOrNull { it.first == selected }?.second ?: "",
+                    fontSize = AppFontSize.Caption,
+                    modifier = Modifier.weight(1f)
+                )
+                Icon(Icons.Default.ArrowDropDown, contentDescription = null)
+            }
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                options.forEach { (key, text) ->
+                    DropdownMenuItem(
+                        text = { AppText(text, fontSize = AppFontSize.Caption) },
+                        onClick = { expanded = false; onSelected(key) }
+                    )
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun ChipRow(content: @Composable () -> Unit) {
     FlowRow(

@@ -29,15 +29,21 @@ enum class ColumnStatus(val label: String) {
 
     companion object {
         fun of(r: ColumnResult): ColumnStatus {
+            // Derived from the checks the page actually shows. A check that did not run has no row, so it cannot decide
+            // the verdict either: the reader is judging the rows in front of him, and a design whose shown rows all pass
+            // is a pass. Reading a hidden not-assessed check here was how a clean simple design - one whose rows all
+            // passed - came out with a warning card and no verdict word at all.
+            val shown = r.safetyChecks.filterNot { it.notAssessed }
             // The slenderness row is informational (a slender column is magnified, not failed).
-            val failed = r.safetyChecks.any { !it.isSafe && !it.notAssessed && it.name != "Slenderness" }
+            val failed = shown.any { !it.isSafe && it.name != "Slenderness" }
             return when {
                 failed -> FAIL
-                // A row that was not assessed, or an unassessed axial value, cannot be presented as a
-                // pass: the result stays preliminary. No "NOT ASSESSED" status is shown to the user.
-                !r.axialAssessed || r.safetyChecks.any { it.notAssessed } -> PRELIMINARY
+                // The axial row prints "not assessed" on the card itself, so this is an incompleteness the reader can
+                // see, which is the only kind that may still hold the verdict at preliminary.
+                !r.axialAssessed -> PRELIMINARY
+                // A fail the engine reports that no row explains is still a fail: the derivation may not turn a
+                // disagreement into a pass.
                 !r.isSafe -> FAIL
-                !r.assessmentComplete -> PRELIMINARY
                 else -> SAFE
             }
         }

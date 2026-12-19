@@ -198,7 +198,13 @@ data class CalculationStep(
     val unit: String = "",
     val codeReference: String = "", // e.g. "ECP 203 §4-2-2"
     val isPass: Boolean = true, // for checks
-    val status: StepStatus = StepStatus.CALCULATION
+    val status: StepStatus = StepStatus.CALCULATION,
+    /**
+     * The explanation this step carries and does not print, for the reader who asks for it. A step's rows are its
+     * numbers; this is the sentence behind the "!" beside the step on the screen, and the indented line under the step
+     * on a printed sheet, which has nothing to tap. Empty on every step today: no engine fills it yet.
+     */
+    val detail: String = ""
 ) : Parcelable
 
 @Parcelize

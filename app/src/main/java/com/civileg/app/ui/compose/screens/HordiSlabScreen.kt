@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.ui.theme.AppFontSize
 import com.civileg.app.domain.entities.DesignCode
 
 import androidx.compose.foundation.background
@@ -70,7 +71,13 @@ fun HordiSlabScreen(
     var designShear by remember { mutableStateOf("10") }
     var loadCombination by remember { mutableStateOf(LoadCombination.DEAD_LIVE) }
     var loadCombinationExpanded by remember { mutableStateOf(false) }
-    var cover by remember { mutableStateOf("") }
+    // Cover is a choice, not a free field: it is bounded by the code, and a page whose other ten inputs are
+    // pre-filled must not refuse to design because one of them was left blank. 25 mm is the model's own default
+    // (HordiSlabViewModel.HordiSlabInputParams.coverMm), and the result card prints the value used, so a number
+    // the user did not type is visible as the page's choice.
+    var cover by rememberSaveable { mutableStateOf("25") }
+    var coverExpanded by remember { mutableStateOf(false) }
+    val coverChoices = listOf("20", "25", "30", "35", "40", "50", "75")
     var barBondClass by remember { mutableStateOf(com.civileg.app.domain.entities.BarBondClass.UNKNOWN) }
     var bondClassExpanded by remember { mutableStateOf(false) }
     // UNSPECIFIED: no support system presumed (simply-supported would be
@@ -215,10 +222,37 @@ fun HordiSlabScreen(
                 }
 
                 item {
-                    PremiumInputField(
-                        cover, stringResource(R.string.hordi_in_cover), { viewModel.clearResult(HordiSlabViewModel.CancelReason.FIELD_EDIT); cover = it },
-                        modifier = Modifier.fillMaxWidth()
-                    )
+
+                    ExposedDropdownMenuBox(
+                        expanded = coverExpanded,
+                        onExpandedChange = { coverExpanded = !coverExpanded }
+                    ) {
+                        OutlinedTextField(
+                            value = "$cover mm",
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { AppText(stringResource(R.string.hordi_in_cover), fontSize = AppFontSize.Small) },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = coverExpanded) },
+                            modifier = Modifier.fillMaxWidth().menuAnchor(),
+                            shape = PremiumDesignSystem.InputShape,
+                            singleLine = true
+                        )
+                        ExposedDropdownMenu(
+                            expanded = coverExpanded,
+                            onDismissRequest = { coverExpanded = false }
+                        ) {
+                            coverChoices.forEach { option ->
+                                DropdownMenuItem(
+                                    text = { AppText("$option mm", fontSize = AppFontSize.Medium) },
+                                    onClick = {
+                                        viewModel.clearResult(HordiSlabViewModel.CancelReason.FIELD_EDIT)
+                                        cover = option
+                                        coverExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
                 }
 
                 // Bar surface/bond classification. UNKNOWN keeps the result a
@@ -237,7 +271,7 @@ fun HordiSlabScreen(
                             },
                             onValueChange = {},
                             readOnly = true,
-                            label = { AppText(stringResource(R.string.hordi_bond_label), fontSize = 12.sp) },
+                            label = { AppText(stringResource(R.string.hordi_bond_label), fontSize = AppFontSize.Small) },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = bondClassExpanded) },
                             modifier = Modifier.fillMaxWidth().menuAnchor(),
                             shape = PremiumDesignSystem.InputShape,
@@ -254,7 +288,7 @@ fun HordiSlabScreen(
                                             com.civileg.app.domain.entities.BarBondClass.DEFORMED -> stringResource(R.string.hordi_bond_deformed)
                                             com.civileg.app.domain.entities.BarBondClass.PLAIN -> stringResource(R.string.hordi_bond_plain)
                                             com.civileg.app.domain.entities.BarBondClass.UNKNOWN -> stringResource(R.string.hordi_bond_unknown)
-                                        }, fontSize = 13.sp)
+                                        }, fontSize = AppFontSize.Medium)
                                     },
                                     onClick = {
                                         viewModel.clearResult(HordiSlabViewModel.CancelReason.FIELD_EDIT)
@@ -284,7 +318,7 @@ fun HordiSlabScreen(
                             },
                             onValueChange = {},
                             readOnly = true,
-                            label = { AppText(stringResource(R.string.hordi_support_label), fontSize = 12.sp) },
+                            label = { AppText(stringResource(R.string.hordi_support_label), fontSize = AppFontSize.Small) },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = supportExpanded) },
                             modifier = Modifier.fillMaxWidth().menuAnchor(),
                             shape = PremiumDesignSystem.InputShape,
@@ -304,7 +338,7 @@ fun HordiSlabScreen(
                                             com.civileg.app.domain.calculations.base.SlabSupportCondition.ONE_END_CONTINUOUS -> stringResource(R.string.hordi_support_one_end)
                                             com.civileg.app.domain.calculations.base.SlabSupportCondition.BOTH_ENDS_CONTINUOUS -> stringResource(R.string.hordi_support_both_ends)
                                             com.civileg.app.domain.calculations.base.SlabSupportCondition.CANTILEVER -> stringResource(R.string.hordi_support_cantilever)
-                                        }, fontSize = 13.sp)
+                                        }, fontSize = AppFontSize.Medium)
                                     },
                                     onClick = {
                                         viewModel.clearResult(HordiSlabViewModel.CancelReason.FIELD_EDIT)
@@ -332,7 +366,7 @@ fun HordiSlabScreen(
                             },
                             onValueChange = {},
                             readOnly = true,
-                            label = { AppText(stringResource(R.string.hordi_loading_label), fontSize = 12.sp) },
+                            label = { AppText(stringResource(R.string.hordi_loading_label), fontSize = AppFontSize.Small) },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = loadingExpanded) },
                             modifier = Modifier.fillMaxWidth().menuAnchor(),
                             shape = PremiumDesignSystem.InputShape,
@@ -350,7 +384,7 @@ fun HordiSlabScreen(
                                             com.civileg.app.domain.calculations.base.DeflectionLoadingApplicability.UNDECLARED -> stringResource(R.string.hordi_loading_undeclared)
                                             com.civileg.app.domain.calculations.base.DeflectionLoadingApplicability.ORDINARY_NO_SENSITIVE_ELEMENTS -> stringResource(R.string.hordi_loading_ordinary)
                                             com.civileg.app.domain.calculations.base.DeflectionLoadingApplicability.SENSITIVE_OR_IRREGULAR -> stringResource(R.string.hordi_loading_sensitive)
-                                        }, fontSize = 13.sp)
+                                        }, fontSize = AppFontSize.Medium)
                                     },
                                     onClick = {
                                         viewModel.clearResult(HordiSlabViewModel.CancelReason.FIELD_EDIT)
@@ -373,7 +407,7 @@ fun HordiSlabScreen(
                             value = loadCombination.description,
                             onValueChange = {},
                             readOnly = true,
-                            label = { AppText(stringResource(R.string.hordi_load_combination_label), fontSize = 12.sp) },
+                            label = { AppText(stringResource(R.string.hordi_load_combination_label), fontSize = AppFontSize.Small) },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = loadCombinationExpanded) },
                             modifier = Modifier.fillMaxWidth().menuAnchor(),
                             shape = PremiumDesignSystem.InputShape,
@@ -387,7 +421,7 @@ fun HordiSlabScreen(
                                 runCatching { DesignCode.valueOf(designCode) }.getOrDefault(DesignCode.ECP)
                             ).forEach { combo ->
                                 DropdownMenuItem(
-                                    text = { AppText(combo.description, fontSize = 13.sp) },
+                                    text = { AppText(combo.description, fontSize = AppFontSize.Medium) },
                                     onClick = {
                                         viewModel.clearResult(HordiSlabViewModel.CancelReason.FIELD_EDIT)
                                         loadCombination = combo
@@ -454,7 +488,7 @@ fun HordiSlabScreen(
                             Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Default.Error, "Error", tint = Color(0xFFE53935))
                                 Spacer(modifier = Modifier.width(10.dp))
-                                AppText(err, fontSize = 13.sp, color = Color(0xFFE53935))
+                                AppText(err, fontSize = AppFontSize.Medium, color = Color(0xFFE53935))
                             }
                         }
                     }
@@ -594,11 +628,11 @@ fun HordiSlabScreen(
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(Icons.Default.Warning, "", tint = Color(0xFFFF9800))
                                         Spacer(modifier = Modifier.width(8.dp))
-                                        AppText(stringResource(R.string.hordi_slab_warnings), fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color(0xFFFF9800))
+                                        AppText(stringResource(R.string.hordi_slab_warnings), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Body, color = Color(0xFFFF9800))
                                     }
                                     Spacer(modifier = Modifier.height(6.dp))
                                     res.warnings.forEach { w ->
-                                        AppTextBlock("• $w", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
+                                        AppTextBlock("• $w", fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.onSurface)
                                     }
                                 }
                             }
@@ -635,7 +669,7 @@ fun HordiSlabScreen(
                                 enabled = !isExporting,
                                 loading = isExporting,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp,
+                                fontSize = AppFontSize.Medium,
                                 icon = Icons.Default.PictureAsPdf
                             )
                             AppButton(
@@ -645,7 +679,7 @@ fun HordiSlabScreen(
                                 enabled = false,
                                 style = AppButtonStyle.Outline,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp,
+                                fontSize = AppFontSize.Medium,
                                 icon = Icons.Default.Save
                             )
                         }
@@ -675,7 +709,7 @@ fun HordiSlabScreen(
                                 color = Color(0xFF1565C0)
                             )
                             Spacer(modifier = Modifier.height(12.dp))
-                            AppText(stringResource(R.string.hordi_slab_calculating), fontSize = 14.sp, color = Color.Gray)
+                            AppText(stringResource(R.string.hordi_slab_calculating), fontSize = AppFontSize.Body, color = Color.Gray)
                         }
                     }
                 }

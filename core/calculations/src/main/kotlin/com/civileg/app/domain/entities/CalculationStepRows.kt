@@ -57,12 +57,16 @@ object CalculationStepRows {
     /**
      * The check the step's result answers to. A step that is not a check prints no check row, and a check that could not
      * run says so instead of reading as a pass.
+     *
+     * The row is the verdict and nothing else. It used to read "NOT RUN (see the note on this step)", and a step has no
+     * note: the reason it could not run is that step's own result, printed on the row above. A pointer to a note that
+     * does not exist sends the reader looking for something the sheet never had, so the verdict stands alone.
      */
     private fun checkRow(step: CalculationStep): Row? = when (step.status) {
         StepStatus.CHECK_PASS -> Row(CHECK, "PASS")
         StepStatus.CHECK_FAIL -> Row(CHECK, "FAIL")
-        StepStatus.WARNING -> Row(CHECK, "NOT CONFIRMED (see the note on this step)")
-        StepStatus.NOT_RUN -> Row(CHECK, "NOT RUN (see the note on this step)")
+        StepStatus.WARNING -> Row(CHECK, "NOT CONFIRMED")
+        StepStatus.NOT_RUN -> Row(CHECK, "NOT RUN")
         StepStatus.CALCULATION, StepStatus.INFO, StepStatus.SECTION_HEADER -> null
     }
 }
