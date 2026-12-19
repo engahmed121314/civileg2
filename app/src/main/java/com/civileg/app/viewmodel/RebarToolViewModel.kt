@@ -302,7 +302,7 @@ class RebarToolViewModel : ViewModel() {
         barDiameter: Double,
         fcuMpa: Double,
         serviceMomentKnm: Double,
-        exposureClass: EcpExposureClass
+        exposureClass: EcpExposureClass?
     ) {
         _isLoading.value = true
         _errorMessage.value = null
