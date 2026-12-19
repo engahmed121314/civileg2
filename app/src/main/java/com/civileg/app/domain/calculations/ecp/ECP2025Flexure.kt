@@ -7,8 +7,8 @@ import kotlin.math.sqrt
 /**
  * Single-reinforcement flexure limits and lever arm per ECP 203-2025 (scanned PDF file-6f2d5588.pdf).
  *
- * Eq 4-4 (PDF, printed 4-5): Mumax = Rmax * fcu * b * d^2 / gamma_c.
- * Table 4-1 (PDF, printed 4-6) is read in ECP2025FlexureLimits, which holds the printed row and the rule for a grade
+ * Eq 4-4: Mumax = Rmax * fcu * b * d^2 / gamma_c.
+ * Table 4-1 is read in ECP2025FlexureLimits, which holds the printed row and the rule for a grade
  * between rows (the next HIGHER grade, whose Rmax is the lower one). This object keeps the names the engines call and
  * reads every number from there, so the values are not restated here - a comment that lists them is the first step
  * back to a second copy.
