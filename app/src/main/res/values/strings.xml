@@ -3073,6 +3073,7 @@
     <string name="stp_safe" formatted="false">SAFE</string>
     <string name="stp_mm2_at" formatted="false">mm²/m at </string>
     <string name="stp_stem_moment" formatted="false">Stem Moment</string>
+    <string name="step_detail_toggle">Explanation of this step</string>
     <string name="steps_basis_notice" formatted="false">Basis of the calculation steps: the clause references below are quoted from the design code this calculation used. The edition the engine implements has not yet been verified against the printed code, so a reference names the code and the clause, not a verified edition.</string>
     <string name="stp_stem_steel" formatted="false">Stem Steel</string>
     <string name="stp_overturning" formatted="false">Overturning Stability</string>
