@@ -237,8 +237,12 @@ class ECPFlatSlab : FlatSlabDesign {
         val dropOk = input.dropThickness > 0 && input.dropSizeX >= input.lx / 3.0 && input.dropSizeY >= input.ly / 3.0 &&
             input.dropThickness >= input.slabThickness / 4.0 &&
             input.dropSizeX <= lMin / 2.0 + 1e-6 && input.dropSizeY <= lMin / 2.0 + 1e-6
-        if (input.dropThickness > 0 && !dropOk) {
-            warn(warnList, "لوحة السقوط لا تحقق \u200e6-2-5-2-d\u200e: السماكة أسفل البلاطة >= t/4، والامتداد >= L/6 على كل جانب و<= L/4 من البحر الأصغر (أو الامتداد غير مُدخَل). تُهمَل لوحة السقوط في الانحناء.", "Drop panel does not meet 6-2-5-2-d: thickness below slab >= t/4, extent >= L/6 each side and <= L/4 of the smaller span (or extent not given). Drop is ignored for flexure.")
+        // The warning is written only once the drop's extent is entered. A row that reads "or extent not given" is a
+        // requirement to fill a field dressed as a result: the engineer who has not entered an extent yet has no
+        // warning to read, and the row appears when the extent does. The gate itself is unchanged.
+        val dropExtentGiven = input.dropSizeX > 0.0 && input.dropSizeY > 0.0
+        if (input.dropThickness > 0 && dropExtentGiven && !dropOk) {
+            warn(warnList, "لوحة السقوط لا تحقق \u200e6-2-5-2-d\u200e: السماكة أسفل البلاطة >= t/4، والامتداد >= L/6 على كل جانب و<= L/4 من البحر الأصغر. تُهمَل لوحة السقوط في الانحناء.", "Drop panel does not meet 6-2-5-2-d: thickness below slab >= t/4, extent >= L/6 each side and <= L/4 of the smaller span. Drop is ignored for flexure.")
         }
         val dNeg = if (dropOk) dSlab + input.dropThickness else dSlab
         val dPos = dSlab
@@ -383,7 +387,10 @@ class ECPFlatSlab : FlatSlabDesign {
         // Eq 6-25 in 6-2-5-7-3, the simplified method for the total shear stresses "including the
         // stresses resulting from the moment transfer between the slab and the columns", and 7-2 does not dispense
         // with 7-3. So the amplification stays and only the 7-1 requirements are dropped.
-        if (waiver.applies) {
+        if (!waiver.answered) {
+            // Nothing is written for 6-2-5-7-2 until the condition this panel's waiver needs is answered: an engineer
+            // who has not answered it yet has not been refused a waiver, and the row is not a prompt to fill a field.
+        } else if (waiver.applies) {
             codeNotes.add(String.format(
                 fsT("ECP 203 6-2-5-7-2: استُوفي شرط الاستغناء عن اشتراطات البند \u200e6-2-5-7-1\u200e الخاصة بنقل العزوم السالبة من البلاطة إلى الأعمدة (%s)؛ ويبقى معامل لامركزية القوى β = %.2f من Eq 6-25 في البند \u200e6-2-5-7-3\u200e لأن البند \u200e7-2\u200e لا يستغني عن \u200e7-3\u200e",
                     "ECP 203 6-2-5-7-2: the requirements of 6-2-5-7-1 on transferring negative moments from the slab to the columns are waived (%s); the eccentricity factor beta = %.2f from Eq 6-25 in 6-2-5-7-3 still applies, because 7-2 does not dispense with 7-3"),
