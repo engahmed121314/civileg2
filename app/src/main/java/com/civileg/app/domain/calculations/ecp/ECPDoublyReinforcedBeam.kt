@@ -197,7 +197,10 @@ class ECPDoublyReinforcedBeam {
         // percentage floors, on b x d, through the shared [EcpMinSteel] rule. The former expression here,
         // max(0.26 sqrt(fcu)/fy, 0.0013) b d, is the ACI-style form and is not in the 2025 text; it was always
         // the larger of the two, so this change lowers the minimum to the code value and no other term moves.
-        val asMinValue = EcpMinSteel.beamArea(fcu, fy, b, d)
+        // 4-2-1-2-4 item 1 through [EcpMinSteel.minimumArea]: Eq 4-9 on b x d is a threshold, the minimum is 1.3 x
+        // the CALCULATED steel and not above Eq 4-9, and the percentage floor on Ac = b x h sits under both. The
+        // minimum therefore depends on the calculated steel, so it is a function here rather than one value.
+        fun asMinFor(calculated: Double): Double = EcpMinSteel.minimumArea(calculated, b, d, h, fcu, fy)
         // App cap: As_max = 0.04 * b * h. The 2025 text limits the section through c_max/d in Table 4-1, not a 4% cap on beams.
         val asMaxValue = 0.04 * b * h
 
@@ -220,8 +223,8 @@ class ECPDoublyReinforcedBeam {
             var asReq = Mu / (fs * z)
 
             // Apply minimum steel
-            if (asReq < asMinValue) {
-                asReq = asMinValue
+            if (asReq < asMinFor(asReq)) {
+                asReq = asMinFor(asReq)
                 warnings.add("Minimum reinforcement applied per ECP 203-2025 Eq 4-9")
             }
 
@@ -247,7 +250,7 @@ class ECPDoublyReinforcedBeam {
                 asCompression = 0.0,
                 asTensionFromConcrete = asReq / 100.0,
                 asTensionFromCompression = 0.0,
-                asMin = asMinValue / 100.0,
+                asMin = asMinFor(asReq) / 100.0,
                 asMax = asMaxValue / 100.0,
                 tensionBars = tensBarStr,
                 compressionBars = "None",
@@ -310,8 +313,8 @@ class ECPDoublyReinforcedBeam {
         var asTotal = asTensionConcrete + asTensionFromCompValue
 
         // Apply minimum steel check
-        if (asTotal < asMinValue) {
-            asTotal = asMinValue
+        if (asTotal < asMinFor(asTotal)) {
+            asTotal = asMinFor(asTotal)
             warnings.add("Minimum reinforcement applied per ECP 203 Clause 4-2-1-2")
         }
 
@@ -386,7 +389,7 @@ class ECPDoublyReinforcedBeam {
             asCompression = asCompressionValue / 100.0,           // mm^2 -> cm^2
             asTensionFromConcrete = asTensionConcrete / 100.0,    // mm^2 -> cm^2
             asTensionFromCompression = asTensionFromCompValue / 100.0, // mm^2 -> cm^2
-            asMin = asMinValue / 100.0,
+            asMin = asMinFor(asTotal) / 100.0,
             asMax = asMaxValue / 100.0,
             tensionBars = tensBarStr,
             compressionBars = compBarStr,
