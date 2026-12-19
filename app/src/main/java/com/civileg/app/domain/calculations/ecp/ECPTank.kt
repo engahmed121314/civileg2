@@ -136,13 +136,15 @@ class ECPTank : TankDesign {
         val isUnderground = type == TankType.RECTANGULAR_UNDERGROUND || type == TankType.CIRCULAR_UNDERGROUND
 
         if (!isCircular) {
-            val hMax = max(H, hW)
-            val inHeight = hMax <= MAX_CANTILEVER_WALL_H + 1e-9
-            safetyChecks.add(TankSafetyCheck(
-                "Cantilever Wall Scope (h <= 3.0 m)", hMax, MAX_CANTILEVER_WALL_H, "m", inHeight,
-                "NOT ASSESSED above 3.0 m: an open-top tank has no roof/top beam, only the cantilever wall (the tank design notes) is sourced",
-                notAssessed = !inHeight
-            ))
+            // The wall's model, stated rather than declined. The 3.0 m is the tank design notes' load-model scope, not
+            // a code limit: ECP 203's walls clause covers the section at any height (6-5-2-1-1(a) designs a wall
+            // section as a column section) and 6-5-2-1-1(b) sends a wall without horizontal supports to 4-4-6 for its
+            // effective height and slenderness. Those two clauses are not in the edition we hold - chapter 4 runs
+            // 4-4-2, 4-4-3, 4-4-5 and then 4-5, and 4-4-6 appears nowhere in its contents or its pages - so the line
+            // names the cross-reference and says it could not be resolved, rather than implying the requirement is
+            // absent or that the wall passed a check.
+            codeNotes.add("نموذج الجدار المستطيل: الحمل من نموذج الشرائح الناتئة في ملاحظات تصميم الخزانات، ومصدره في الملاحظات حتى 3.0 م. وفوق 3.0 م لا يُستخدم نموذج البلاطة العاملة في اتجاهين لأن الخزان المفتوح ليس له سند علوي تستند إليه، ويُستخدم الناتئ كتبسيط محافظ. تصميم القطاع وتسليحه وفق بند الحوائط في الكود المصري 6-5 (6-5-2-1-1-أ، 6-5-2-2، 6-5-2-2-1). اشتراطات النحافة للحائط الذي لا دعامات أفقية له: البند 6-5-2-1-1(ب) يحيل هذا الحائط إلى البندين 4-4-6 و4-4-6-5 لتحديد الطول الفعال ونسبة النحافة، وهذان البندان غير موجودين في نسخة الكود المصري التي نعمل عليها، فالجدار مصمم كقطاع على نموذج الناتئ المذكور ولا تُحسب له نسبة نحافة.")
+            codeNotes.add("Rectangular wall model: the load is the tank design notes' cantilever strip, sourced in those notes to 3.0 m. Above 3.0 m the notes' two-way panel method is not modelled - an open tank has no top support to span to - and the cantilever strip is used as the conservative simplification. The section and its steel follow ECP 203's walls clause 6-5 (6-5-2-1-1(a), 6-5-2-2, 6-5-2-2-1). Slenderness for a wall without horizontal supports: ECP 203 6-5-2-1-1(b) sends such a wall to clauses 4-4-6 and 4-4-6-5 for its effective height and slenderness ratio, and this edition of the code does not carry either clause - the cross-reference could not be resolved in the print the app works from - so the wall is designed as a section on this cantilever model and no slenderness ratio is computed.")
             val fyTabulated = betaCrTabulated(fy)
             safetyChecks.add(TankSafetyCheck(
                 "Crack-Control Table Grade (fy 240/350/420)", fy, 420.0, "N/mm2", fyTabulated,
@@ -230,6 +232,7 @@ class ECPTank : TankDesign {
         sheetRefs += "COVER ${coverUsed.toInt()} mm: ECP 203 TABLE 2-21 (NEAR-CONTINUOUS WETTING AND DRYING, 35 mm), ABOVE TABLE 4-13 SECTION 3 (${coverSection3(fcu).toInt()} mm AT fcu ${fcu.toInt()}); EVERY FACE IS AN APP DECISION."
         sheetRefs += "LIQUID LOAD FACTOR 1.40: ECP 203 EQ 3-3."
         if (!isCircular) {
+            sheetRefs += "RECTANGULAR WALL MODEL: THE APP'S MODEL, NOT A CODE CLAUSE. THE LOAD IS THE TANK DESIGN NOTES' CANTILEVER STRIP, SOURCED IN THOSE NOTES TO 3.0 m; ABOVE 3.0 m THE TWO-WAY PANEL METHOD IS NOT MODELLED - AN OPEN TANK HAS NO TOP SUPPORT TO SPAN TO - AND THE CANTILEVER IS THE CONSERVATIVE SIMPLIFICATION. SECTION AND STEEL FOLLOW ECP 203 CLAUSE 6-5 (6-5-2-1-1(a), 6-5-2-2, 6-5-2-2-1). SLENDERNESS FOR A WALL WITHOUT HORIZONTAL SUPPORTS: ECP 203 6-5-2-1-1(b) SENDS SUCH A WALL TO CLAUSES 4-4-6 AND 4-4-6-5 FOR ITS EFFECTIVE HEIGHT AND SLENDERNESS RATIO; THIS EDITION DOES NOT CARRY EITHER CLAUSE, SO THE WALL IS DESIGNED AS A SECTION ON THIS MODEL AND NO SLENDERNESS RATIO IS COMPUTED."
             sheetRefs += "MIN STEEL EACH FACE AND DIRECTION: ECP 203 CLAUSE 4-3-2-7 ITEM 1, ${"%.3f".format(rhoMinSection3(wallThickness) * 100)}% OF b x t AT t = ${wallThickness.toInt()} mm."
             sheetRefs += "RECTANGULAR BASE MODEL: THE APP'S MODEL, NOT A CODE CLAUSE. THE BASE BEARS ON SOIL AND CARRIES THE WALL'S FIXED-END MOMENT AT THE JUNCTION (gamma_w x h^3/6); IT TAKES NO SPAN MOMENT FROM THE WATER. NOT COVERED: A SUSPENDED, PILED OR UNDERCUT BASE; GROUNDWATER UPLIFT UNDER THE BASE."
             sheetRefs += "BASE BOTTOM FACE MIN STEEL: ECP 203 CLAUSE 4-3-2-7 ITEM 2, 0.15% OF b x t."

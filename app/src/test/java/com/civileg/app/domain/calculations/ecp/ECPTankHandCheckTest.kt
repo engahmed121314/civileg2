@@ -197,14 +197,14 @@ class ECPTankHandCheckTest {
     @Test fun theElevatedRowsAreGoneWithTheElevatedCase() {
         val res = tank()
         // An absence proved by iterating a list is true of an empty list as well, so an engine that emitted no
-        // check rows at all would satisfy this test perfectly. The ground case emits seven checks
-        // (ECPTank.calculateTank on RECTANGULAR_GROUND: cantilever scope, crack-control grade, base model, wall
+        // check rows at all would satisfy this test perfectly. The ground case emits eleven checks
+        // (ECPTank.calculateTank on RECTANGULAR_GROUND: crack-control grade, base model, wall
         // shear, service steel stress, wall reinforcement ratio, and the wall horizontal steel row that clause 6-5-2-2
         // added - the total of the two faces against its 0.25% or 0.30% floor - and the four that clause 6-5-2-2-1's
         // vertical limits added: the total vertical steel against 0.50% of Ac,req, against 4% of b.t, the vertical bar
         // diameter against 10 mm, and the vertical spacing against 250 mm), plus the horizontal spacing ceiling beside
         // the horizontal steel row, so the absence below is asserted against twelve.
-        assertEquals("the ground tank emits its twelve safety checks", 12, res.safetyChecks.size)
+        assertEquals("the ground tank emits its eleven safety checks", 11, res.safetyChecks.size)
         assertTrue(
             "no floor-model or floor-support row may remain: " + res.safetyChecks.map { it.name },
             res.safetyChecks.none { it.name.startsWith("Floor Model") || it.name == "Floor Support Confirmation" }
@@ -221,11 +221,20 @@ class ECPTankHandCheckTest {
         assertFalse(check(r, "Crack-Control Table Grade (fy 240/350/420)").notAssessed)
     }
 
-    @Test fun tallWallIsNotAssessedNotAFailure() {
+    @Test fun tallWallIsDesignedOnTheStatedModelNotDeclined() {
+        // Above 3.0 m the wall is the notes' cantilever strip - the conservative simplification where the notes' two-way
+        // panel method, which needs a top support, is not modelled. ECP 203's walls clause covers the section at any
+        // height (6-5-2-1-1(a)), so the height is a scope statement about the load model, not a code limit, and it
+        // belongs in the notes rather than as a declined check row.
         val res = tank(h = 4000.0, hw = 3700.0)
         assertFalse(res.hasFailedCheck)
-        assertFalse(res.assessmentComplete)
-        assertTrue(check(res, "Cantilever Wall Scope (h <= 3.0 m)").notAssessed)
+        assertTrue(
+            "no height-scope check row may remain: " + res.safetyChecks.map { it.name },
+            res.safetyChecks.none { it.name.startsWith("Cantilever Wall Scope") }
+        )
+        // The taller wall still carries a design: bars placed, and a positive required area.
+        assertTrue(res.wallReinforcement.astRequired > 0.0)
+        assertTrue(res.wallReinforcement.barDiameter > 0.0)
     }
 
     @Test fun baseOnSoilIsNotAssessedNotAFailure() {
