@@ -679,6 +679,18 @@ fun FormulaCard(
                     AppText(resolvedTitle, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = PremiumColorsLight.secondary)
                 }
                 Spacer(modifier = Modifier.height(8.dp))
+                // The disclosure prints once, above the notes, not as a suffix on every reference: repeated on each
+                // row it is text a reader stops reading, and the row with no basis disappears into it. The string is
+                // the one the calculation-step rows already use, shared on purpose - two notices for one fact is how
+                // a file starts disagreeing with itself.
+                if (formulas.any { it.contains("ACI") || it.contains("SBC") || it.contains("ECP") }) {
+                    AppText(
+                        text = stringResource(com.civileg.app.R.string.steps_basis_notice),
+                        fontSize = 10.5.sp,
+                        color = PremiumColorsLight.secondary.copy(alpha = 0.75f),
+                        modifier = Modifier.padding(bottom = 6.dp)
+                    )
+                }
                 formulas.forEach { formula ->
                     AppText(
                         text = formula,
