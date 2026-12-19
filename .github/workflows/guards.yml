@@ -75,6 +75,9 @@ jobs:
       - name: Run the failing-test printer's own case test
         run: python tools/ci/test_print_failing_tests_case.py
 
+      - name: Run the sheet-paper checker's own case test (a note wider than the paper must fail it)
+        run: python tools/ci/test_check_sheet_paper_case.py
+
       - name: Run contrast + theme guard
         run: python -I tools/guards/contrast_check.py .
 
