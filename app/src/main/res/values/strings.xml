@@ -785,6 +785,7 @@
 
     <!-- Flat Slab -->
     <string name="fs_title">Flat Slab Design</string>
+    <string name="fs_panel_type">Panel type</string>
     <string name="fs_config_section">Panel Configuration</string>
     <string name="fs_geometry_section">Geometry &amp; Constraints</string>
     <string name="fs_lx">Lx (m)</string>

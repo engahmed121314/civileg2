@@ -782,6 +782,7 @@
 
     <!-- Flat Slab -->
     <string name="fs_title">تصميم البلاطات المسطحة</string>
+    <string name="fs_panel_type">نوع اللوح</string>
     <string name="fs_config_section">تكوين الشريحة</string>
     <string name="fs_geometry_section">الأبعاد الهندسية</string>
     <string name="fs_lx">Lx (م)</string>
