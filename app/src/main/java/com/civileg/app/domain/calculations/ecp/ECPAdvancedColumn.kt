@@ -123,10 +123,32 @@ class ECPAdvancedColumn : ColumnDesign {
             else -> EcpColumnRules.shortLimitLambdaI(true)
         }
         
+        // Table 6-8 caps the same three shapes, and above the cap the slender-column method of 6-4-5 does not apply at
+        // all: that is a different state from "slender", not a larger version of it. The cap is the same three-shape
+        // selection as the short limit above, so no shape is guarded on one and free on the other.
+        val ceiling = when (columnType) {
+            is ColumnType.Rectangular -> EcpColumnRules.maxLambdaT(true)
+            is ColumnType.Circular -> EcpColumnRules.maxLambdaD(true)
+            else -> EcpColumnRules.maxLambdaI(true)
+        }
+
         val isSlender = slendernessRatio > limit
         if (isSlender) {
             warnings.add("⚠️ Slender column! Second-order effects (P-Delta) must be considered")
             codeNotes.add("ECP 203-2025 6-4 / Table 6-7: Slenderness ratio λ=$slendernessRatio > $limit")
+        }
+        if (slendernessRatio > ceiling) {
+            // The page's verdict on this result is assembled from its facts and from these two lists, so the cap states
+            // itself on the same channel the slenderness line above uses. No new field on the result, and no second
+            // verdict mechanism on the page.
+            warnings.add(
+                "❌ Slenderness ratio λ=%.1f is above the Table 6-8 ceiling of %.0f for this section: the slender-column "
+                    .format(slendernessRatio, ceiling) + "method of 6-4-5 does not apply to it"
+            )
+            codeNotes.add(
+                "ECP 203-2025 6-4 / Table 6-8: Slenderness ratio λ=%.1f > the ceiling %.0f, so the slender-column method "
+                    .format(slendernessRatio, ceiling) + "does not apply to this section"
+            )
         }
         
         // The column's position is already an input of this page (it drives the punching perimeter), so the steel

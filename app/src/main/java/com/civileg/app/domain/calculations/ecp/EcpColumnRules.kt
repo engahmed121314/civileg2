@@ -100,6 +100,14 @@ object EcpColumnRules {
     fun maxLambdaD(braced: Boolean): Double = if (braced) 25.0 else 18.0
 
     /**
+     * Table 6-8, third column: the upper slenderness limit for a general section, lambda_i 100 braced and 70 unbraced.
+     * Above it the slender-column method of 6-4-5 does not apply, which is a different state from "slender": the section
+     * is outside the range the table covers, not a slender member of it. The short limit for the same column is
+     * [shortLimitLambdaI].
+     */
+    fun maxLambdaI(braced: Boolean): Double = if (braced) 100.0 else 70.0
+
+    /**
      * ECP 203-2025 6-4-5-ب (printed page 6-43): a column under axial load and primary moments whose e/t does not
      * exceed 0.05 may go past the slenderness of Tables 6-7 and 6-8 up to the lambda of Table 6-9, provided
      * Pu,applied/Pu is not above the tabulated ratio. e is the eccentricity of the first-order moment on that axis and
