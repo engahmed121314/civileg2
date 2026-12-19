@@ -281,7 +281,15 @@ fun FootingScreen(
                     ValidatedNumberField(form, "fcu", fcu, stringResource(if (selectedCode == DesignCode.ECP) R.string.footing_fcu_label else R.string.footing_fc_label), { fcu = it; touch("fcu") }, Modifier.weight(1f))
                     ValidatedNumberField(form, "fy", fy, stringResource(R.string.footing_fy_label), { fy = it; touch("fy") }, Modifier.weight(1f))
                     ValidatedNumberField(form, "coverMm", coverMm, stringResource(R.string.footing_cover_label), { coverMm = it; touch("coverMm") }, Modifier.weight(1f))
-                    ValidatedNumberField(form, "exposureClass", exposureClass, stringResource(R.string.footing_exposure_label), { exposureClass = it; touch("exposureClass") }, Modifier.weight(1f))
+                    // The class is chosen, not typed: a man should not have to know the code's class numbering to say what
+                    // his member stands in. The dropdown writes the same string the number field wrote, so the cover table
+                    // read below and the validator are untouched.
+                    ExposureClassDropdown(
+                        value = exposureClass,
+                        onValue = { exposureClass = it; touch("exposureClass") },
+                        label = stringResource(R.string.footing_exposure_label),
+                        modifier = Modifier.weight(1f)
+                    )
                 }
                 Text(
                     stringResource(if (selectedCode == DesignCode.ECP) R.string.footing_strength_basis_ecp else R.string.footing_strength_basis_fc),
@@ -1136,4 +1144,54 @@ internal fun combinedColumnPositions(
     return Pair(firstColCenter, firstColCenter + distanceM * 1000.0)
 }
 
-
+/**
+ * The exposure class as a short choice: the four classes the cover tables read, by name, with "not chosen" first.
+ *
+ * The page used to take the class as a typed number, so entering a cover began with remembering which class the code
+ * gives a member - the same defect as printing a table in a list, one step earlier. The value it writes is still the
+ * class number, so nothing downstream changes.
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun ExposureClassDropdown(
+    value: String,
+    onValue: (String) -> Unit,
+    label: String,
+    modifier: Modifier = Modifier
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val chosen = com.civileg.app.domain.calculations.exposure.EcpExposureClass.entries
+        .firstOrNull { it.number.toString() == value.trim() }
+    Column(modifier = modifier) {
+        AppText(label, style = MaterialTheme.typography.labelMedium)
+        androidx.compose.material3.ExposedDropdownMenuBox(
+            expanded = expanded,
+            onExpandedChange = { expanded = !expanded }
+        ) {
+            androidx.compose.material3.OutlinedTextField(
+                value = chosen?.let { com.civileg.app.utils.LocaleHelper.text(it.labelAr, it.labelEn) } ?: "",
+                onValueChange = {},
+                readOnly = true,
+                placeholder = { Text(com.civileg.app.utils.LocaleHelper.text("اختر الفئة", "choose the class")) },
+                trailingIcon = { androidx.compose.material3.ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+                modifier = Modifier.fillMaxWidth().menuAnchor(androidx.compose.material3.MenuAnchorType.PrimaryNotEditable, true),
+                shape = RoundedCornerShape(12.dp)
+            )
+            androidx.compose.material3.ExposedDropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false }
+            ) {
+                androidx.compose.material3.DropdownMenuItem(
+                    text = { AppText(com.civileg.app.utils.LocaleHelper.text("غير محدد", "not chosen")) },
+                    onClick = { expanded = false; onValue("") }
+                )
+                com.civileg.app.domain.calculations.exposure.EcpExposureClass.entries.forEach { cls ->
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { AppText(com.civileg.app.utils.LocaleHelper.text(cls.labelAr, cls.labelEn)) },
+                        onClick = { expanded = false; onValue(cls.number.toString()) }
+                    )
+                }
+            }
+        }
+    }
+}
