@@ -297,7 +297,8 @@ class TankViewModel @Inject constructor(
                     // The same designed schedule the screen's card draws, so the report and the page cannot print
                     // different bars. Withheld groups are stated under the table rather than dropped from a total.
                     bbsEntries = TankBarSchedule.entries(res),
-                    bbsNotes = TankBarSchedule.withheld(res),
+                    bbsNotes = TankBarSchedule.withheld(res) +
+                        listOfNotNull(TankBarSchedule.statement(res, arabic = false)),
                     boqRows = BoqEstimator.tankRows(
                         res.concreteVolume, res.steelWeight, res.length, res.width, res.height,
                         res.wallThickness / 1000.0, "T1", excavationDepthM, blindingThicknessM,

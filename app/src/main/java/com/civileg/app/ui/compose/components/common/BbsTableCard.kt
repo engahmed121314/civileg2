@@ -46,9 +46,14 @@ fun BbsTableCard(
      * Said in the label rather than in a sentence under the table: the design screens carry numbers, and the note
      * that names the missing group belongs in the PDF.
      */
-    totalIsPartial: Boolean = false
+    totalIsPartial: Boolean = false,
+    /**
+     * The one line the card carries when the table cannot say it by itself: why no schedule is issued for this design,
+     * or which bar groups a partial total leaves out. Null when the table says everything.
+     */
+    statement: String? = null
 ) {
-    if (entries.isEmpty()) return
+    if (entries.isEmpty() && statement.isNullOrBlank()) return
     val totalWeight = entries.sumOf { it.totalWeightKg }
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -73,6 +78,14 @@ fun BbsTableCard(
                 )
             }
             Spacer(modifier = Modifier.height(8.dp))
+            if (entries.isEmpty()) {
+                // No table at all: the card is here so an absent schedule cannot read as a design with no steel.
+                AppText(
+                    statement.orEmpty(),
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
             HeaderRow()
             HorizontalDivider(
                 modifier = Modifier.padding(vertical = 4.dp),
@@ -113,6 +126,15 @@ fun BbsTableCard(
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary
                 )
+            }
+            if (!statement.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(6.dp))
+                AppText(
+                    statement,
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             }
         }
     }

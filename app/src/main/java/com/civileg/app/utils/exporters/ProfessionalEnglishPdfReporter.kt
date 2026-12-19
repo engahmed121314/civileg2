@@ -940,7 +940,19 @@ object ProfessionalEnglishPdfReporter {
     }
 
     private fun addBbsSection(document: Document, rows: List<BbsRow>, sectionNumber: Int, incompleteReview: Boolean = false, bbsNotes: List<String> = emptyList()) {
-        if (rows.isEmpty()) return
+        if (rows.isEmpty()) {
+            // No table, but the design has something to say about why: a design with no schedule must not read as a
+            // design with no steel, and an absent section says nothing at all.
+            if (bbsNotes.isEmpty()) return
+            document.add(AreaBreak())
+            document.add(sectionTitle("$sectionNumber. Bar Bending Schedule"))
+            document.add(separator())
+            bbsNotes.forEach { note ->
+                document.add(Paragraph().add(text(note, createPdfFont(), 9f, SECONDARY)))
+            }
+            document.add(emptyLine())
+            return
+        }
         document.add(AreaBreak())
         document.add(sectionTitle(if (incompleteReview) "$sectionNumber. Partial Bar Review Schedule" else "$sectionNumber. Bar Bending Schedule"))
         document.add(separator())
@@ -1212,7 +1224,9 @@ object ProfessionalEnglishPdfReporter {
             // Bar Bending Schedule
             addBbsSection(
                 document, bbsRows,
-                if (bbsRows.isEmpty()) 0 else sections.take(),
+                // A section number is taken only when the section prints: with no rows and no statement there is no
+                // section, and the sections after it must not shift.
+                if (bbsRows.isEmpty() && config.bbsNotes.isEmpty()) 0 else sections.take(),
                 config.incompleteReview, config.bbsNotes
             )
 
