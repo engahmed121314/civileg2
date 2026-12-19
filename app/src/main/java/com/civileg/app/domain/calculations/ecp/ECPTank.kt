@@ -149,14 +149,14 @@ class ECPTank : TankDesign {
                 "NOT ASSESSED for other grades: ECP 203 Tables 4-14/4-15 exist for fy = 240, 350, 420 only; no interpolation; Section 3 needs fy <= 420",
                 notAssessed = !fyTabulated
             ))
-            // The base is designed as a floor slab carried on the four wall lines (the tank design notes). That model has a
-            // printed source for a floor spanning between walls; a base bearing on soil has none, and both the ground and
-            // the underground tank sit on soil. So the row names the model that produced the base steel and the app does
-            // not judge the base as a code check. It no longer depends on a location the user picks: the elevated case is
-            // off the page, and the two rows that used to gate on it went with it.
+            // The base is designed for the wall's fixed-end moment at the junction (see designRectBase). That is the app's
+            // model: ECP 203 has no tank chapter and nothing printed covers a base bearing on soil, which both the ground
+            // and the underground tank do. So the row names the model that produced the base steel and the app does not
+            // judge the base as a code check. It no longer depends on a location the user picks: the elevated case is off
+            // the page, and the two rows that used to gate on it went with it.
             safetyChecks.add(TankSafetyCheck(
                 "Base Model (floor on wall supports)", 1.0, 1.0, "-", false,
-                "The base is designed as a floor slab carried on the four wall lines, the model the tank design notes print; a base bearing on soil has no sourced model in the references held, so the app does not judge the base",
+                "The base carries the wall's fixed-end moment at the junction (the app's soil-bearing model, not a code clause); a base bearing on soil has no sourced model in the references held, so the app does not judge the base",
                 notAssessed = true
             ))
             codeNotes.add("Exposure: water-retaining tank = Section 3 (ECP 203 Table 4-11 item c); seawater/aggressive exposure (Section 4) is not modelled")
@@ -231,6 +231,7 @@ class ECPTank : TankDesign {
         sheetRefs += "LIQUID LOAD FACTOR 1.40: ECP 203 EQ 3-3."
         if (!isCircular) {
             sheetRefs += "MIN STEEL EACH FACE AND DIRECTION: ECP 203 CLAUSE 4-3-2-7 ITEM 1, ${"%.3f".format(rhoMinSection3(wallThickness) * 100)}% OF b x t AT t = ${wallThickness.toInt()} mm."
+            sheetRefs += "RECTANGULAR BASE MODEL: THE APP'S MODEL, NOT A CODE CLAUSE. THE BASE BEARS ON SOIL AND CARRIES THE WALL'S FIXED-END MOMENT AT THE JUNCTION (gamma_w x h^3/6); IT TAKES NO SPAN MOMENT FROM THE WATER. NOT COVERED: A SUSPENDED, PILED OR UNDERCUT BASE; GROUNDWATER UPLIFT UNDER THE BASE."
             sheetRefs += "BASE BOTTOM FACE MIN STEEL: ECP 203 CLAUSE 4-3-2-7 ITEM 2, 0.15% OF b x t."
             sheetRefs += "SHEAR: ECP 203 EQ 4-29."
             if (betaCrTabulated(fy)) sheetRefs += "CRACK CONTROL: ECP 203 TABLES 4-14/4-15, SERVICE STEEL STRESS BY BAR DIAMETER."
@@ -301,12 +302,9 @@ class ECPTank : TankDesign {
             isSafe = isSafe,
             pressure = maxPressure,
             maxMomentWall = if (isCircular) GAMMA_W * hW * hW * hW / 15.0 else GAMMA_W * hW * hW * hW / 6.0,
-            maxMomentBase = if (!isCircular) {
-                val ls = min(L, B); val rr = max(L, B) / ls
-                val al = if (rr >= 2.0) 1.0 else rr.pow(4) / (1.0 + rr.pow(4))
-                val sup = GAMMA_W * hW * hW * hW / 6.0
-                max(sup, al * (baseThickness / 1000.0 * CONCRETE_DENSITY + GAMMA_W * hW) * ls * ls / 8.0 - sup)
-            } else { val baseSelfWeight = baseThickness / 1000.0 * CONCRETE_DENSITY; val waterPressureOnBase = GAMMA_W * hW; val totalPressure = waterPressureOnBase + baseSelfWeight; val projection = if (isCircular) min(L, B) / 2.0 else min(L, B) / 2.0 - wallThickness / 2000.0; totalPressure * projection * projection / 2.0 },
+            // The rectangular base's design moment, from the model designRectBase uses: the wall's fixed-end moment at
+            // the junction, with no floor-span term on a slab sitting on soil.
+            maxMomentBase = if (!isCircular) GAMMA_W * hW * hW * hW / 6.0 else { val baseSelfWeight = baseThickness / 1000.0 * CONCRETE_DENSITY; val waterPressureOnBase = GAMMA_W * hW; val totalPressure = waterPressureOnBase + baseSelfWeight; val projection = if (isCircular) min(L, B) / 2.0 else min(L, B) / 2.0 - wallThickness / 2000.0; totalPressure * projection * projection / 2.0 },
             maxShearWall = GAMMA_W * hW * hW / 2.0,
             factorOfSafetyUplift = upliftFS,
             structuralSystem = when(type) {
@@ -916,27 +914,26 @@ class ECPTank : TankDesign {
         warnList: MutableList<Warn>, codeNotes: MutableList<String>
     ): ReinforcementResult {
         val cover = tankCover(fcu)
-        val ls = min(L, B)
-        val r = max(L, B) / ls
-        val alpha = if (r >= 2.0) 1.0 else r.pow(4) / (1.0 + r.pow(4))
-        val wf = baseThickness / 1000.0 * CONCRETE_DENSITY + GAMMA_W * hW
-        val supportM = GAMMA_W * hW * hW * hW / 6.0
-        val spanM = alpha * wf * ls * ls / 8.0 - supportM
-        // One bar set, placed on the face whose moment governs, and the minimum that applies is that face's minimum:
-        // clause 4-3-2-7 item 1 on the top face (support moment at the wall), item 2 (0.15% of b.t) on the bottom face.
-        val supportGoverns = supportM >= spanM
-        val rhoMinFace = if (supportGoverns) rhoMinSection3(baseThickness) else BASE_BOTTOM_RHO_MIN
-        val m = max(supportM, spanM)
-        val des = designWaterFlexure(m * LOAD_FACTOR_RECT * 1e6, fcu, fy, baseThickness, cover, rhoMinFace)
+        // The same model the circular base uses (the app's model, not a code clause - ECP 203 has no tank chapter): a
+        // base bearing on soil is carried by the soil, so the water and the slab's own weight go into the ground under
+        // them and the slab takes no span moment from the water. What the structure delivers to it is the wall's
+        // fixed-end moment at the junction, gamma_w*h^3/6 - the moment the wall itself is designed for.
+        // The floor-span term that stood here (alpha*wf*Ls^2/8 - M_support) is a suspended floor's moment, and on a base
+        // sitting on soil it over-designed the slab wherever it governed: on a 6 m short span it gave 129.9 kN.m/m
+        // against the junction's 53.6. The 50 m3 square case is unchanged, because the junction governed there.
+        // Not covered by this model: a suspended, piled or undercut base; groundwater uplift under the base.
+        val maxMoment = GAMMA_W * hW * hW * hW / 6.0
+        val rhoMinFace = rhoMinSection3(baseThickness)
+        val des = designWaterFlexure(maxMoment * LOAD_FACTOR_RECT * 1e6, fcu, fy, baseThickness, cover, rhoMinFace)
         val barsPerMeter = ceil(1000.0 / des.spacing).toInt()
         if (des.minGoverned) codeNotes.add("حكم التسليح الأدنى للقاعدة ρmin = ${"%.3f".format(des.rhoMin * 100)}% (ECP 203)")
-        codeNotes.add("Base floor: wf = ${"%.2f".format(wf)} kN/m², α = ${"%.2f".format(alpha)}, M_span = ${"%.2f".format(spanM)}, M_support = ${"%.2f".format(supportM)} kN.m/m (the tank design notes)")
+        codeNotes.add("نموذج القاعدة المستطيلة: نموذج التطبيق، وليس بند كود. القاعدة تستند على التربة فتحمل عزم تثبيت الجدار عند الوصلة (gamma_w × h^3/6 = ${"%.2f".format(maxMoment)} kN.m/m) ولا تحمل عزم بحر من الماء. غير مغطى: قاعدة معلقة أو على خوازيق أو منزوعة التربة تحتها؛ ضغط الماء الجوفي لأعلى أسفل القاعدة.")
+        codeNotes.add("Rectangular base model: the app's model, not a code clause. The base bears on soil and carries the wall's fixed-end moment at the junction (gamma_w x h^3/6 = ${"%.2f".format(maxMoment)} kN.m/m); it takes no span moment from the water. Not covered: a suspended, piled or undercut base; groundwater uplift under the base.")
         codeNotes.addAll(TankSheetBarLine.notes("BASE, EACH WAY", barsPerMeter, des.dia.toInt(), des.spacing.toInt()))
         codeNotes.add("βcr = ${"%.2f".format(des.beta)}")
-        codeNotes.add(
-            "Base minimum steel: " + (if (supportGoverns) "top face, clause 4-3-2-7 item 1, " + "%.3f".format(rhoMinFace * 100) + "% of b.t" else "bottom face, clause 4-3-2-7 item 2, 0.15% of b.t")
-                + "; the 5 bars of 12 mm per metre floor applies on top of it"
-        )
+        codeNotes.add("Base minimum steel: top face at the wall junction, clause 4-3-2-7 item 1, ${"%.3f".format(rhoMinFace * 100)}% of b.t; the 5 bars of 12 mm per metre floor applies on top of it")
+        val asBottomMin = max(BASE_BOTTOM_RHO_MIN * 1000.0 * baseThickness, 5.0 * PI * 12.0 * 12.0 / 4.0)
+        codeNotes.add("Base bottom face: minimum ${"%.0f".format(asBottomMin)} mm²/m each way (0.15% of b·t, ECP 203 clause 4-3-2-7 item 2), a stated value and not in the bar schedule.")
         return ReinforcementResult(
             astRequired = des.asRequired,
             astProvided = des.asProvided,

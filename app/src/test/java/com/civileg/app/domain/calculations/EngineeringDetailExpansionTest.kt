@@ -339,8 +339,9 @@ class EngineeringDetailExpansionTest {
             length = 4000.0, width = 4000.0, height = 3500.0, waterDepth = 3200.0, fcu = 30.0, fy = 400.0,
             type = com.civileg.app.domain.calculations.base.TankType.CIRCULAR_GROUND
         )
-        // Circular base only: the rectangular base is the floor-on-wall-supports strip model (no one-way shear row, the
-        // punching/one-way models for floors have no sourced load path), so the d-from-face check lives in the circular base.
+        // Circular base only: the rectangular base bears on soil and carries the wall's junction moment (no one-way shear
+        // row; the punching/one-way models for floors have no sourced load path), so the d-from-face check lives in the
+        // circular base.
         // An engine that emitted no notes at all would satisfy the absence below: the circular base carries its
         // notes (ECPTank.calculateTank on CIRCULAR_GROUND), so the notes are the subject the absence is asserted of.
         assertTrue("the circular base must carry its code notes", r.baseReinforcement.codeNotes.isNotEmpty())

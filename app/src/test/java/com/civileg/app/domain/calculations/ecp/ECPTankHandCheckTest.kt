@@ -23,8 +23,9 @@ import org.junit.Test
  *     horizontal: max(562.5, 5Φ10 = 392.7) = 562.5 -> Φ10 n = 8, spacing 120 (cap min(15x12, 200) = 180);
  *       both faces 0.436% of b·t against the clause 6-5-2-2 total floor of 0.25%
  *     shear: Vu = 1.4*9.81*2.7^2/2 = 50.06 ; Vc = 0.16*sqrt(30/1.5)*1000*259/1000 = 185.3
- *   Base floor: tf = 5000/16 = 312.5 -> 325 ; wf = 0.325*25 + 9.81*2.7 = 34.61 kN/m2 ; alpha = 0.5 (square)
- *     M_span = 0.5*34.61*25/8 - 32.18 = 21.90 ; M_support = 32.18 -> governs ; Mu = 45.05
+ *   Base: tf = 5000/16 = 312.5 -> 325 ; M = 9.81*2.7^3/6 = 32.18, the wall's fixed-end moment at the junction (the
+ *     app's soil-bearing model; the floor-span term it replaced gave 0.5*34.61*25/8 - 32.18 = 21.90 and never
+ *     governed here, which is why this case reads the same before and after that change) ; Mu = 45.05
  *     d = 325-35-6 = 284 ; As,flex = 534.7 ; rho_min = 0.19688% -> 639.8 governs ; n = 6 -> 160 -> 706.9
  */
 class ECPTankHandCheckTest {
@@ -174,8 +175,8 @@ class ECPTankHandCheckTest {
         assertTrue(shear.isSafe)
     }
 
-    @Test fun baseFloorStripModel() {
-        assertEquals(32.18, r.maxMomentBase, 0.01)   // support moment governs (span 21.90)
+    @Test fun baseCarriesTheWallJunctionMoment() {
+        assertEquals(32.18, r.maxMomentBase, 0.01)   // the wall's junction moment (the old floor-span term gave 21.90)
         assertEquals(639.8, r.baseReinforcement.astRequired, 0.5)
         assertEquals(12.0, r.baseReinforcement.barDiameter, 1e-9)
         assertEquals(160.0, r.baseReinforcement.spacing, 1e-9)
@@ -185,8 +186,8 @@ class ECPTankHandCheckTest {
         ECPTank().calculateTank(5000.0, 5000.0, h, hw, 30.0, fy, TankType.RECTANGULAR_GROUND)
 
     @Test fun groundCaseHasNoFailedCheckButIsNotFullyAssessed() {
-        // The base model (a floor slab carried on the four wall lines) has no sourced counterpart for a base bearing on
-        // soil, so the tank carries a declined row and the page prints no verdict. Nothing failed.
+        // The base model (the wall's fixed-end moment at the junction) is the app's, not a printed clause, so the tank
+        // carries a declined row and the page prints no verdict. Nothing failed.
         assertTrue(r.isSafe)
         assertFalse(r.hasFailedCheck)
         assertFalse(r.assessmentComplete)
