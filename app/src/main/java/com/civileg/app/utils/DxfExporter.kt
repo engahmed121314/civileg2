@@ -211,6 +211,40 @@ class DxfExporter {
         return if (x0 == Double.MAX_VALUE) null else doubleArrayOf(x0, y0, x1, y1)
     }
 
+    /**
+     * Where the queued shape labels will sit at [textHeightMm], in model coordinates, without writing them.
+     *
+     * The bar shape panel is drawn before the sheet is fitted, so when the fit chooses a denominator its labels are not
+     * on the sheet and contribute nothing to the extents being measured: a 6.7x taller label was written into a cell
+     * sized for the one the panel drew. This is the same question [pendingDimensionExtent] answers for the dimension
+     * strings, asked of the labels, so the fit reserves the room they will take.
+     */
+    fun pendingShapeLabelExtent(textHeightMm: Double): DoubleArray? {
+        if (pendingShapeLabels.isEmpty() || textHeightMm <= 0.0) return null
+        val h = textHeightMm
+        var x0 = Double.MAX_VALUE; var y0 = Double.MAX_VALUE
+        var x1 = -Double.MAX_VALUE; var y1 = -Double.MAX_VALUE
+        pendingShapeLabels.forEach { l ->
+            // Placed exactly as the flush places it, and as wide as the writer's 0.62 x height advance for its text.
+            val w = l.text.length.coerceAtLeast(1) * 0.62 * h
+            if (l.rotation == 0.0) {
+                val px = l.x - h * 1.2
+                val py = l.y + h * 0.6
+                if (px < x0) x0 = px
+                if (py < y0) y0 = py
+                if (px + w > x1) x1 = px + w
+                if (py + h > y1) y1 = py + h
+            } else {
+                val px = l.x + h * 0.6
+                if (px - h < x0) x0 = px - h
+                if (l.y < y0) y0 = l.y
+                if (px > x1) x1 = px
+                if (l.y + w > y1) y1 = l.y + w
+            }
+        }
+        return if (x0 == Double.MAX_VALUE) null else doubleArrayOf(x0, y0, x1, y1)
+    }
+
     /** The smallest dimension text the paper gate accepts, in paper mm. */
     private val MIN_DIM_TEXT_MM = 2.0
 

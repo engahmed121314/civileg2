@@ -4103,10 +4103,14 @@ object ElementDxfDrawings {
             // 88900 mm. Capped by the sheet's own short side, the term is bounded whatever candidate is being tried, and
             // the loop converges. What is WRITTEN is sized from the paper, below.
             val dims = pendingDimensionExtent(SheetPaper.BODY_TEXT_MM * candidate * 0.85)
-            val candidateBand = bandAt(candidate, maxOf(contentTop, dims?.get(3) ?: contentTop))
-            val l = minOf(contentLeft, dims?.get(0) ?: contentLeft)
-            val r = maxOf(contentRight, dims?.get(2) ?: contentRight)
-            val t = maxOf(contentTop, dims?.get(3) ?: contentTop)
+            // The shape labels are queued by a panel drawn before this loop, so at this point they are not on the
+            // sheet either. They print at the dimension style's own height, which is the paper text height at this
+            // candidate, so they are measured at that height rather than at the panel's own.
+            val labels = pendingShapeLabelExtent(RbctDimStyles.PAPER_TEXT_MM * candidate)
+            val candidateBand = bandAt(candidate, maxOf(contentTop, dims?.get(3) ?: contentTop, labels?.get(3) ?: contentTop))
+            val l = minOf(contentLeft, dims?.get(0) ?: contentLeft, labels?.get(0) ?: contentLeft)
+            val r = maxOf(contentRight, dims?.get(2) ?: contentRight, labels?.get(2) ?: contentRight)
+            val t = maxOf(contentTop, dims?.get(3) ?: contentTop, labels?.get(3) ?: contentTop)
             if (t - candidateBand.blockBottom + 2.0 * pad <= availableHeightMm * candidate &&
                 r - l + 2.0 * pad <= availableWidthMm * candidate) {
                 band = candidateBand
