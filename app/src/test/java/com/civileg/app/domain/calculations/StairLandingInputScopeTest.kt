@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations
 
+import com.civileg.app.domain.calculations.base.LandingSpanDirection
 import com.civileg.app.domain.calculations.base.StairSupportCondition
 import com.civileg.app.domain.calculations.base.StairType
 import com.civileg.app.domain.calculations.base.StaircaseInput
@@ -23,7 +24,8 @@ class StairLandingInputScopeTest {
             fcu = 25.0, fy = 400.0, supportCondition = support,
             landingLengthMm = if (landing) 1200.0 else null,
             landingWidthMm = if (landing) 1200.0 else null,
-            landingThicknessMm = if (landing) 150.0 else null
+            landingThicknessMm = if (landing) 150.0 else null,
+            landingSpanDirection = if (landing) LandingSpanDirection.SHORT_SIDE else null
         )
 
     @Test

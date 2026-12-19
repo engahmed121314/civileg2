@@ -31,6 +31,19 @@ enum class StairSupportCondition {
 }
 
 /**
+ * Which side the landing slab spans on, when the landing is designed as a one-way slab.
+ * There is no default and no fallback: the page supplies the landing's length, width and
+ * thickness but never says which way it spans, and a landing spanning its short side and one
+ * spanning its long side are different slabs - the moment follows the square of the span.
+ */
+enum class LandingSpanDirection {
+    /** Spans across the short side: the span is min(length, width). */
+    SHORT_SIDE,
+    /** Spans across the long side: the span is max(length, width). */
+    LONG_SIDE
+}
+
+/**
  * Status of the analysis model behind a result — travels with the result so a
  * UI case name can never masquerade as a verified design.
  */
@@ -62,6 +75,16 @@ const val STAIR_CONTINUITY_REFUSAL: String =
         "designed separately, outside this page, because neither analysis on this page produces it."
 
 /**
+ * The sentence the lanes report when the page supplies the landing's length, width and thickness
+ * but not which side it spans on. The landing is not designed until that is chosen: the span is
+ * the input its steel follows, and picking one silently designs a slab the drawing may not have.
+ */
+const val LANDING_DIRECTION_NOT_CHOSEN: String =
+    "The landing slab is not designed: its length, width and thickness are supplied but not the " +
+        "side it spans on, and a landing spanning its short side and one spanning its long side " +
+        "are different slabs. Choose the support direction to design the landing."
+
+/**
  * بيانات الإدخال لتصميم السلم
  */
 data class StaircaseInput(
@@ -84,6 +107,9 @@ data class StaircaseInput(
     val landingLengthMm: Double? = null,
     val landingWidthMm: Double? = null,
     val landingThicknessMm: Double? = null,
+    // Which side the landing spans on. Null = not chosen: the landing is then named not designed,
+    // because the span it carries is the input that decides its steel.
+    val landingSpanDirection: LandingSpanDirection? = null,
     // Optional user-entered bars (mm, mm c/c). Null = the engine selects the bars (auto mode).
     // The checks then run on the entered bars.
     val manualMainDia: Int? = null,
