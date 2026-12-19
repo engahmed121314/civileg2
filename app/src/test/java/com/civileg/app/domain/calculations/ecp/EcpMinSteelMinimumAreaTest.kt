@@ -32,7 +32,8 @@ class EcpMinSteelMinimumAreaTest {
     /** The clause's cap: 1.3 x 400 = 520 would pass Eq 4-9, so the answer is the Eq 4-9 value, 441.96. */
     @Test
     fun `the relief is capped by the Eq 4-9 value - 441_96 not 520`() {
-        assertEquals(441.9583, EcpMinSteel.minimumArea(400.0, b, d, d, 25.0, 420.0), 1e-4)
+        // The expected value is the clause expression, not a decimal transcribed from it.
+        assertEquals(0.225 * Math.sqrt(25.0) / 420.0 * b * d, EcpMinSteel.minimumArea(400.0, b, d, d, 25.0, 420.0), 1e-9)
     }
 
     /** Above the threshold the threshold does not bite, and only the floor on the area is left: 247.50. */
