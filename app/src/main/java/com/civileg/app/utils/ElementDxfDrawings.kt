@@ -117,7 +117,13 @@ object ElementDxfDrawings {
          * so the spacing on this sheet is the code maximum or the minimum-detailing spacing. The number is unchanged;
          * the sheet says which of the two it is instead of printing it as a designed spacing.
          */
-        stirrupSpacingNominal: Boolean = false
+        stirrupSpacingNominal: Boolean = false,
+        /**
+         * False for the on-screen preview: the notes band is the exported sheet's, and drawn into a phone-height
+         * canvas it takes the paper and answers by shrinking the drawing to a thumbnail. The same notes are on the
+         * page, and the export still prints every one of them.
+         */
+        includeNotes: Boolean = true
     ): DxfDrawable = DxfDrawable { ex ->
         require(widthMm > 0 && depthMm > 0 && spanMm > 0 && bottomCount > 0 && bottomDiaMm > 0)
         val bent = bentUp?.takeIf { it.status == com.civileg.app.domain.calculations.beam.BeamBentUpBars.Status.DESIGNED && it.bentBars.isNotEmpty() }
@@ -422,7 +428,7 @@ object ElementDxfDrawings {
             BeamSheetPart.SECTION -> secBottom + depthMm * f + 300.0
         }
         val partNotes = if (part == BeamSheetPart.ALL || part == BeamSheetPart.REBAR) reviewNotes + termNotes else reviewNotes
-        ex.notes(title, frameW, frameH, "SPAN ${fmt(spanMm)} mm  b x h = ${fmt(widthMm)} x ${fmt(depthMm)}", "", partNotes)
+        if (includeNotes) ex.notes(title, frameW, frameH, "SPAN ${fmt(spanMm)} mm  b x h = ${fmt(widthMm)} x ${fmt(depthMm)}", "", partNotes)
     }
 
     /**
@@ -448,8 +454,10 @@ object ElementDxfDrawings {
         /** English warnings that change how the sheet is read; the caller passes exportWarnings(...). Empty prints no block. */
         warnings: List<String> = emptyList(),
         /** 0 = the full sheet (export, PDF, All view). 1 = elevation only, 2 = cross-section only, 3 = bar shapes and schedule only: same drawing code, so every part equals the full sheet. Parts have no frame or title block. */
-        part: Int = 0
-    ): DxfDrawable = DxfDrawable { ex ->
+        part: Int = 0,
+            /** False for the on-screen preview: the notes band is the exported sheet's. */
+        includeNotes: Boolean = true
+): DxfDrawable = DxfDrawable { ex ->
         val drawElev = part == 0 || part == 1
         val drawSec = part == 0 || part == 2
         // The tie spacing is required, not floored. A column's ties are mandatory detailing, so a result that carries no
@@ -632,7 +640,7 @@ object ElementDxfDrawings {
             val pct = tieVol / (widthMm * depthMm * 1000.0) * 100.0
             tieNotes += "ECP 203 (6-4-7 h): tie volume per metre ${String.format(java.util.Locale.US, "%.2f", pct)}% of the concrete volume, at least 0.25%: " + if (pct >= 0.25) "OK" else "NOT SATISFIED"
         }
-        if (part == 0) ex.notes(title, panelLeft + panelW, H, "b x h = ${fmt(widthMm)} x ${fmt(depthMm)}  H = ${fmt(heightMm)} mm", "", reviewNotes.filterNot { it.startsWith("Ties drawn at one spacing") } + "Ties drawn at one spacing along the height." + tieNotes + warningLines(warnings))
+        if (part == 0 && includeNotes) ex.notes(title, panelLeft + panelW, H, "b x h = ${fmt(widthMm)} x ${fmt(depthMm)}  H = ${fmt(heightMm)} mm", "", reviewNotes.filterNot { it.startsWith("Ties drawn at one spacing") } + "Ties drawn at one spacing along the height." + tieNotes + warningLines(warnings))
     }
 
     /** Beam elevation: span outline with top/bottom bars and stirrup ticks. */
@@ -852,8 +860,10 @@ object ElementDxfDrawings {
          *  a question the schedule already answered. */
         mainBarCount: Int = 0,
         /** The same, for mark 2. */
-        secBarCount: Int = 0
-    ): DxfDrawable = DxfDrawable { ex ->
+        secBarCount: Int = 0,
+            /** False for the on-screen preview: the notes band is the exported sheet's. */
+        includeNotes: Boolean = true
+): DxfDrawable = DxfDrawable { ex ->
         require(lxMm > 0 && lyMm > 0 && thicknessMm > 0 && mainDiaMm > 0 && mainSpacingMm > 0)
         val sec = if (secDiaMm > 0.0 && secSpacingMm > 0.0) secDiaMm else mainDiaMm
         val secSp = if (secDiaMm > 0.0 && secSpacingMm > 0.0) secSpacingMm else mainSpacingMm
@@ -996,7 +1006,7 @@ object ElementDxfDrawings {
             else -> null
         }
         if (termination != null) slabNotes += "Bar termination: all bars run full length to the supports, which exceeds the one third / one fourth of the positive bars that must enter the support $termination"
-        ex.notes(title, panelLeft + panelW, H, "${fmt(lxMm)} x ${fmt(lyMm)} x ${fmt(thicknessMm)}", "", reviewNotes + slabNotes)
+        if (includeNotes) ex.notes(title, panelLeft + panelW, H, "${fmt(lxMm)} x ${fmt(lyMm)} x ${fmt(thicknessMm)}", "", reviewNotes + slabNotes)
     }
 
     /** Isolated footing section with column stub and bottom reinforcement. */
@@ -1112,8 +1122,10 @@ object ElementDxfDrawings {
         /** The form's excavation depth, working space and blinding, metres. 0 = not entered, printed NOT DEFINED. */
         excavationDepthM: Double = 0.0,
         workingSpaceM: Double = 0.0,
-        blindingThicknessM: Double = 0.0
-    ): DxfDrawable = DxfDrawable { ex ->
+        blindingThicknessM: Double = 0.0,
+            /** False for the on-screen preview: the notes band is the exported sheet's. */
+        includeNotes: Boolean = true
+): DxfDrawable = DxfDrawable { ex ->
         require(widthMm > 0 && lengthMm > 0 && thicknessMm > 0 && barDiaMm > 0 && barSpacingMm > 0)
         val r = (minOf(widthMm, lengthMm) / 14.0).coerceIn(50.0, 110.0)
         val sp = barSpacingMm  // exactly the calc spacing; the fit note below flags a spacing that violates 25.2.1
@@ -1582,7 +1594,7 @@ object ElementDxfDrawings {
             }
         }
 
-        ex.notes(title, panelLeft + panelW, H0, "${fmt(widthMm)} x ${fmt(lengthMm)} x ${fmt(thicknessMm)}", "", (if (codeLabel.isNotBlank()) listOf("DESIGN CODE: $codeLabel (clause numbers on this sheet are those cited in each note)") else emptyList()) + reviewNotes + anchorNotes)
+        if (includeNotes) ex.notes(title, panelLeft + panelW, H0, "${fmt(widthMm)} x ${fmt(lengthMm)} x ${fmt(thicknessMm)}", "", (if (codeLabel.isNotBlank()) listOf("DESIGN CODE: $codeLabel (clause numbers on this sheet are those cited in each note)") else emptyList()) + reviewNotes + anchorNotes)
     }
 
     /**
@@ -2508,7 +2520,9 @@ object ElementDxfDrawings {
         topExtensionMm: Double = 0.0,
         /** False when the design's bar schedule was withheld: no count is printed, because a count from a schedule that
          *  is not issued is not final. Diameters and spacings stay. */
-        scheduleIssued: Boolean = true
+        scheduleIssued: Boolean = true,
+        /** False for the on-screen preview: the notes band is the exported sheet's. */
+        includeNotes: Boolean = true
     ): DxfDrawable = DxfDrawable { ex ->
         require(steps > 0 && treadCount > 0 && (steps == treadCount || steps == treadCount + 1))
         // Stirrup cage per step, sized from the stair design: height = waist thickness less cover top and bottom (perpendicular to the slope),
@@ -2818,7 +2832,7 @@ object ElementDxfDrawings {
             barShapesPanel(ex, panelLeft, sheetH, panelW, sheetH, shapes, "BAR SHAPES")
             sheetW = panelLeft + panelW
         }
-        ex.notes(title, sheetW, sheetH, "$steps risers / $treadCount treads", "", reviewNotes, topGap = 350.0)
+        if (includeNotes) ex.notes(title, sheetW, sheetH, "$steps risers / $treadCount treads", "", reviewNotes, topGap = 350.0)
     }
 
     /**
