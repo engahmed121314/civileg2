@@ -465,9 +465,7 @@ fun ShearWallScreen(
                             val tieS = result.boundaryElementTieSpacingMm
                             DesignResultRow(
                                 "Ties s0 (6-8-2-3-2)",
-                                if (tieDia != null && tieS != null) "\u03a6${"%.0f".format(tieDia)} @ ${"%.0f".format(tieS)} mm"
-                                else if (tieS == null) "not computed: tie diameter field emptied"
-                                else "${"%.0f".format(tieS)} mm (bound: tie diameter not entered)"
+                                com.civileg.app.domain.ShearWallTieText.of(tieDia, tieS)
                             )
                             DesignResultRow("As Provided", "${"%.0f".format(be.providedArea)} mm²")
                             DesignResultRow("As min (0.2% Ac)", "${"%.0f".format(be.requiredArea)} mm²")

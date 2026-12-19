@@ -629,12 +629,9 @@ class ECPShearWall : ShearWallDesign {
             // The same expression the result field carries, so the step's zone length and
             // boundaryElementLength are one number and not two.
             val beLength = if (c.isFinite()) c / 2.0 else Double.NaN
-            val ties = when {
-                be.tieDiameterMm != null && be.tieSpacingMm != null ->
-                    String.format(", ties phi %.0f @ %.0f mm", be.tieDiameterMm, be.tieSpacingMm)
-                be.tieSpacingMm == null -> ", ties not computed: tie diameter field emptied"
-                else -> String.format(", ties %.0f mm (bound: tie diameter not entered)", be.tieSpacingMm)
-            }
+            // One wording for the tie, shared with the result card and the DXF sheet: the three states are the
+            // engine's own, and a second spelling here is how the page and the sheet drift apart.
+            val ties = ", ties " + com.civileg.app.domain.ShearWallTieText.of(be.tieDiameterMm, be.tieSpacingMm)
             val beOk = beRebar.ratio >= 1.0
             step(
                 title = "Boundary element",

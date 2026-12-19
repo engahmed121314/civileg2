@@ -456,7 +456,17 @@ class ShearWallViewModel @Inject constructor(
         val snap = state.calcSnapshot ?: return null
         val res = state.result ?: return null
         val inp = state.resultInput ?: return null
-        val lines = mutableListOf("ONE STORY ELEVATION. BOUNDARY ELEMENT AND COUPLING BEAM STEEL NOT DRAWN.")
+        // What the sheet draws and what it does not, in the same words the page uses for the tie: the three states
+        // (both entered, diameter emptied, spacing only as a bound) have to survive onto paper, and a sheet that drew a
+        // bound as though it were a value would be the same error the card refuses to print.
+        val tieDia = res.boundaryElementTieDiameterMm
+        val tieS = res.boundaryElementTieSpacingMm
+        val tieDrawn = tieS != null && tieS > 0.0
+        val lines = mutableListOf(
+            "ONE STORY ELEVATION. BOUNDARY ELEMENT TIES: " + com.civileg.app.domain.ShearWallTieText.of(tieDia, tieS) +
+                (if (tieDrawn) ". DRAWN OVER THE LOWER 0.3 H AT THAT PITCH. " else ". NOT DRAWN. ") +
+                "BOUNDARY ELEMENT AND COUPLING BEAM BAR SCHEDULES NOT DRAWN."
+        )
         lines.add("CODE: ${snap.designCode}" + (if (snap.designCode == "ACI") " (ACI 318-14 EVALUATED FROM SBC 304-CR-18 TEXT)" else ""))
         lines.add("VERDICT: " + if (res.verdict == com.civileg.app.domain.ShearWallVerdict.INCOMPLETE) "PRELIMINARY" else res.verdict.name)
         res.safetyChecks.forEach { lines.add("${it.name}: ${"%.3f".format(it.value)} / ${"%.3f".format(it.limit)} ${it.unit} ${if (it.isSafe) "PASS" else "FAIL"}") }
@@ -470,7 +480,8 @@ class ShearWallViewModel @Inject constructor(
             verticalBarDiaMm = res.verticalReinforcement.diameter.toDouble(),
             verticalSpacingMm = res.verticalReinforcement.spacing.toDouble(),
             horizontalBarDiaMm = res.horizontalReinforcement.diameter.toDouble(),
-            horizontalSpacingMm = res.horizontalReinforcement.spacing.toDouble()
+            horizontalSpacingMm = res.horizontalReinforcement.spacing.toDouble(),
+            tieSpacingMm = tieS ?: 0.0
         )
     }
 
