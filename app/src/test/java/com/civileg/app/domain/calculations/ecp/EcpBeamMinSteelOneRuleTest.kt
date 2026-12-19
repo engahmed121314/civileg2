@@ -30,7 +30,8 @@ class EcpBeamMinSteelOneRuleTest {
     /** 1.3 x 500 = 650 would pass the Eq 4-9 value, and the clause caps the relief at it: 559.05, not 650. */
     @Test
     fun `the relief may not exceed the Eq 4-9 value`() {
-        assertEquals(559.0452, ECPBeam.minimumSteel(500.0, b, d, h, 40.0, 350.0), 1e-4)
+        // The expected value is the clause expression, not a decimal transcribed from it: 0.225 sqrt(40)/350 on b x d.
+        assertEquals(0.225 * Math.sqrt(40.0) / 350.0 * b * d, ECPBeam.minimumSteel(500.0, b, d, h, 40.0, 350.0), 1e-9)
     }
 
     /** Calculated steel above the threshold: the threshold does not bite, and only the floor on Ac is left. */
