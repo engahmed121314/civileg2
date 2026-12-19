@@ -555,7 +555,9 @@ class PageArtifactTest {
         // The drawing first, then the report: the report's export opens the platform share sheet, and a
         // DXF click that lands on that sheet writes nothing and reads as a page that cannot export. Each
         // export also starts from a settled foreground, so no step inherits the previous step's sheet.
-        k.step("dxf") { dxfStep(k, hasText("DXF")) }
+        // Through the locale map like every other control: the page's label is R.string.drawing_dxf_label, which
+        // reads "DXF" in both languages today and need not keep doing so.
+        k.step("dxf") { dxfStep(k, k.L("DXF")) }
         k.settleForeground()
         k.step("pdf") { pdfStep(k) }
         // Code-derived, not read from an exported report: the seismic page reports base shear and its
@@ -2581,7 +2583,10 @@ class PageArtifactTest {
         for ((label, index, value) in s.rows) setFieldAt(k, label, index, value)
         for ((showing, option) in s.initialPicks) {
             k.pick(showing, option)
-            if (!k.exists(hasText(option, substring = true))) {
+            // k.L, not hasText: pick() already resolves the label and the option through the locale map, and this
+            // read-back did not - so a selection that landed on an Arabic page was reported as a selection that did
+            // not. Same defect as the hordi one, one page further along the same path.
+            if (!k.exists(k.L(option, substring = true))) {
                 k.failures += "SELECTION: '" + option + "' is not on the page after picking it in " + id +
                     ", so the field kept the value the case did not intend"
             }
@@ -2648,7 +2653,10 @@ class PageArtifactTest {
         // buttons of their own, and a page whose drawing is a card in the result list anchors the frame on it.
         val dxfButton = PageLabels.dxfTag[id]?.let { hasTestTag(it) }
             ?: s.dxfTag?.let { hasTestTag(it) }
-            ?: s.dxfText?.let { hasText(it) and hasClickAction() }
+            // k.L, not hasText: the control's label is a string resource like every other, and strap_footing's
+            // "DXF" is the one PageSpec literal that reaches this line. It reads the same in both languages today,
+            // which is why it has never failed; the matcher should not depend on that staying true.
+            ?: s.dxfText?.let { k.L(it) and hasClickAction() }
             ?: k.RD("drawing_export_dxf_desc")
         val drawingAnchor = s.drawingAnchorRes?.let { k.R_(it) } ?: dxfButton
 
@@ -2712,7 +2720,11 @@ class PageArtifactTest {
                 if (s.changeSub) setFieldSub(k, label, s.changeTo) else k.setField(label, s.changeTo)
             } else if (pick != null) {
                 k.pick(pick, s.pickOption ?: "")
-                if (!k.exists(hasText(s.pickOption ?: "", substring = true))) {
+                // The option is named in English by the case and drawn in the app's language by the page: pick()
+                // resolves it through the locale map, and this read-back was the one place that did not. On an
+                // Arabic page "Simply supported" is "بسيط الارتكاز", so the selection landed and the check reported
+                // that it had not - run 50354764019, and the step it took out with it.
+                if (!k.exists(k.L(s.pickOption ?: "", substring = true))) {
                     k.failures += "SELECTION: '" + s.pickOption + "' is not on the page after picking it in " + id
                 }
             }
