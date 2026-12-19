@@ -3879,11 +3879,18 @@ object ElementDxfDrawings {
          * are its own few lines and wrong for one that carries a page of engine text: there the band is deeper than the
          * drawing, and the paper-fit scale answers by shrinking the drawing to a thumbnail.
          */
-        /** The share of the paper's usable width the drawing keeps; the notes wrap in what is left. */
-        drawingShareOfWidth: Double = 0.5,
-        // Half the usable height of the paper, for the notes and the title block, by default. A default of 0.0 meant
-        // uncapped, and only the one caller that remembered to set it was bounded: that is how the footing and column
-        // paths ended up with a band that grew without limit while the retaining wall sheet was fine.
+        /**
+         * The share of the paper's usable width the drawing must fill. A floor for the drawing, not a budget for the
+         * notes: the scale is the largest standard one that reaches it with the whole block on the paper, and the
+         * notes band takes what that leaves. Where no standard scale reaches it - a small element, a wide note block -
+         * the drawing gets the scale that fits and the band keeps what it kept before.
+         */
+        drawingShareOfPaper: Double = 0.5,
+        /**
+         * The most of the usable height the notes band may take when no scale reaches [drawingShareOfPaper]: the old
+         * rule, kept as the fallback so a sheet the target cannot help is laid out exactly as it was. A value of 0.0
+         * leaves it uncapped.
+         */
         bandShareOfPaper: Double = 0.5,
         /**
          * The line printed in place of the notes that did not fit the band, given how many were left out. A note is
@@ -3944,7 +3951,7 @@ object ElementDxfDrawings {
         val availableHeightMm = SheetPaper.A4_LANDSCAPE.heightMm - 2.0 * SheetPaper.MARGIN_MM
         val availableWidthMm = SheetPaper.A4_LANDSCAPE.widthMm - 2.0 * SheetPaper.MARGIN_MM
 
-        fun bandFor(textHeight: Double, denominator: Int, topMm: Double): Band {
+        fun bandFor(textHeight: Double, denominator: Int, topMm: Double, capBudgetMm: Double): Band {
             val blockWidth = blockPaperW * denominator
             val blockH = blockPaperH * denominator
             val noteTextH = textHeight * 0.78
@@ -3957,7 +3964,10 @@ object ElementDxfDrawings {
             //
             // The drawing gets the left of the paper and the notes the right of it, so the wrap width is that share of
             // the usable width converted into model mm at the denominator being tried.
-            val notesWidth = availableWidthMm * (1.0 - drawingShareOfWidth) * denominator
+            // The notes wrap at the paper's usable width, because that is the width they are written across: the
+            // block below places every note line at the sheet's left edge. They used to wrap at half of it, a share
+            // reserved for a column beside the drawing that this function has never drawn.
+            val notesWidth = availableWidthMm * denominator
             val maxChars = (notesWidth / (noteTextH * 0.68)).toInt().coerceAtLeast(24)
             // The band's own budget, in wrapped lines, when it is capped: the cap less the fixed furniture it always
             // carries (the title line, the second line, the block above it), with one line kept for the overflow line.
@@ -3966,16 +3976,15 @@ object ElementDxfDrawings {
             // before it is divided by it. It used to be compared as it stood: capMm is paper millimetres while fixedMm
             // and notePitch are model millimetres, so even with the share set the budget divided one ruler by another -
             // which is why the share could not simply be tuned to fix a runaway band.
-            val capMm = if (bandShareOfPaper > 0.0)
-                availableHeightMm * bandShareOfPaper * denominator else Double.MAX_VALUE
+            val capMm = capBudgetMm
             val fixedMm = (if (line2.isNotBlank()) textHeight * 1.8 else 0.0) + textHeight * 2.5
-            val lineBudget = if (bandShareOfPaper > 0.0)
+            val lineBudget = if (capBudgetMm > 0.0)
                 ((capMm - fixedMm) / notePitch).toInt().coerceAtLeast(1) else Int.MAX_VALUE
             val wrapped = ArrayList<String>()
             var dropped = 0
             for ((i, source) in summaryLines.withIndex()) {
                 val lines = wrapNoteLine(source, maxChars)
-                if (wrapped.size + lines.size <= lineBudget - (if (bandShareOfPaper > 0.0) 1 else 0)) wrapped.addAll(lines)
+                if (wrapped.size + lines.size <= lineBudget - (if (capBudgetMm > 0.0) 1 else 0)) wrapped.addAll(lines)
                 else { dropped = summaryLines.size - i; break }
             }
             if (dropped > 0) wrapped.addAll(wrapNoteLine(overflowLine(dropped), maxChars))
@@ -4000,15 +4009,22 @@ object ElementDxfDrawings {
         // The fit measures the band it will print. No cap on the text height: the runaway is bounded by the band's
         // share of the paper inside bandFor, which is a real constraint on the layout rather than a trick on the
         // measurement, so there is nothing left to reconcile between what is measured and what is written.
-        fun bandAt(denominator: Int, topMm: Double) =
-            bandFor(SheetPaper.BODY_TEXT_MM * denominator, denominator, topMm)
-        var band = bandAt(SheetPaper.STANDARD_SCALES.last(), contentTop)
+        fun bandAt(denominator: Int, topMm: Double, capBudgetMm: Double) =
+            bandFor(SheetPaper.BODY_TEXT_MM * denominator, denominator, topMm, capBudgetMm)
+        // The fallback band: the old rule, half the usable height, for a sheet the drawing target cannot help.
+        val fallbackCap = if (bandShareOfPaper > 0.0) availableHeightMm * bandShareOfPaper else 0.0
+        var band = bandAt(SheetPaper.STANDARD_SCALES.last(), contentTop, fallbackCap * SheetPaper.STANDARD_SCALES.last())
         // The queued dimension strings are part of the drawing even though they are written later: a string pushed
         // clear of its extension lines sits outside the endpoints the queue reported. Each candidate is measured with
         // the strings it would print at its own text height, so the scale that is chosen is one the annotation fits.
         var left = contentLeft
         var right = contentRight
         var top = contentTop
+        // The scale is the largest standard one at which the DRAWING fills its share of the paper and the whole block
+        // still fits it. The band is not a number chosen here: it is what the drawing leaves, which is why the rule is
+        // stated about the drawing and the band falls out. The ladder is ascending, so the first candidate that meets
+        // both conditions is the largest scale that does.
+        var chosen = false
         for (candidate in SheetPaper.STANDARD_SCALES) {
             // Anything queued after the flush above (a sheet that adds a dimension at the end) is still measured here.
             // The bound is for the MEASUREMENT, not for the write. Without it the height the loop tries grows with
@@ -4017,15 +4033,42 @@ object ElementDxfDrawings {
             // 88900 mm. Capped by the sheet's own short side, the term is bounded whatever candidate is being tried, and
             // the loop converges. What is WRITTEN is sized from the paper, below.
             val dims = pendingDimensionExtent(SheetPaper.BODY_TEXT_MM * candidate * 0.85)
-            val candidateBand = bandAt(candidate, maxOf(contentTop, dims?.get(3) ?: contentTop))
             val l = minOf(contentLeft, dims?.get(0) ?: contentLeft)
             val r = maxOf(contentRight, dims?.get(2) ?: contentRight)
             val t = maxOf(contentTop, dims?.get(3) ?: contentTop)
-            if (t - candidateBand.blockBottom + 2.0 * pad <= availableHeightMm * candidate &&
-                r - l + 2.0 * pad <= availableWidthMm * candidate) {
-                band = candidateBand
-                left = l; right = r; top = t
-                break
+            val drawingW = r - l + 2.0 * pad
+            val drawingH = t - contentBottom + 2.0 * pad
+            val usableW = availableWidthMm * candidate
+            val usableH = availableHeightMm * candidate
+            val blockH = blockPaperH * candidate
+            // The band's room: what the paper has left once the drawing and the title block have theirs.
+            val bandRoom = usableH - drawingH - blockH
+            // A band has to hold its header and one note line before it is a band.
+            val minBand = SheetPaper.BODY_TEXT_MM * candidate * 4.0
+            if (drawingW / usableW < drawingShareOfPaper) continue
+            if (bandRoom < minBand) continue
+            band = bandAt(candidate, t, bandRoom)
+            left = l; right = r; top = t
+            chosen = true
+            break
+        }
+        if (!chosen) {
+            // No standard scale reaches the drawing's share with a band under it: a small element on a wide sheet, or
+            // a note block deeper than the paper. The sheet is laid out the way it was before this rule - the largest
+            // scale whose whole block fits, with the band capped at its old share - so a sheet the target cannot help
+            // is not made worse by it.
+            for (candidate in SheetPaper.STANDARD_SCALES) {
+                val dims = pendingDimensionExtent(SheetPaper.BODY_TEXT_MM * candidate * 0.85)
+                val l = minOf(contentLeft, dims?.get(0) ?: contentLeft)
+                val r = maxOf(contentRight, dims?.get(2) ?: contentRight)
+                val t = maxOf(contentTop, dims?.get(3) ?: contentTop)
+                val candidateBand = bandAt(candidate, t, fallbackCap * candidate)
+                if (t - candidateBand.blockBottom + 2.0 * pad <= availableHeightMm * candidate &&
+                    r - l + 2.0 * pad <= availableWidthMm * candidate) {
+                    band = candidateBand
+                    left = l; right = r; top = t
+                    break
+                }
             }
         }
         val fit = SheetPaper.fit(SheetPaper.A4_LANDSCAPE, right - left + 2.0 * pad, band.extentHeightMm)
@@ -4104,7 +4147,9 @@ object ElementDxfDrawings {
             cell("DO NOT SCALE FROM DRAWING", bx + bw * 0.57, by + bh * 0.12, 1.8, rightCol)
         }
         var y = written.notesTop
-        if (line2.isNotBlank()) addText(widthMm * 0.55, y, line2, th * 0.8, "TEXT")
+        // The second header line starts where the first note line starts. It used to start at 55% of the element's
+        // width, so the two lines of the header were never on the same edge on any sheet.
+        if (line2.isNotBlank()) addText(0.0, y, line2, th * 0.8, "TEXT")
         y -= th * 1.8
         written.wrapped.forEach { line ->
             addText(0.0, y, line, noteTextH, "TEXT")
