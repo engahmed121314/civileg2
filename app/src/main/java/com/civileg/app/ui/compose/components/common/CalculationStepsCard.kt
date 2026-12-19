@@ -138,7 +138,10 @@ private fun rememberStepLocalizer(): (String) -> String {
         "App rule: the allowable bearing is the value you entered; no SBC 304 clause number is held for the comparison" to stringResource(R.string.stp_app_bearing),
         "App rule: the minimum steel governs; its clause is not yet read from the print" to stringResource(R.string.stp_app_min_steel),
         "mm²/m at " to stringResource(R.string.stp_mm2_at),
-        "mm spacing" to stringResource(R.string.stp_spacing)
+        "mm spacing" to stringResource(R.string.stp_spacing),
+        // The engine's admission, which used to print in English on an Arabic card: it is a caveat, not a citation,
+        // so it stays on the card - but in the reader's language like everything around it.
+        "other clauses not compared" to stringResource(R.string.step_caveat_other_clauses)
     )
     val pairs2 = listOf(
         "Slab Calculation Steps" to stringResource(R.string.stp_slab_title),
