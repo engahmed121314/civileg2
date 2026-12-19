@@ -9,6 +9,7 @@ import com.civileg.app.domain.calculations.base.TankSheetBarLine
 import com.civileg.app.domain.calculations.base.TankBondLengths
 import com.civileg.app.domain.calculations.base.TankSteelBasis
 import com.civileg.app.domain.calculations.base.TankResult
+import com.civileg.app.domain.calculations.base.TankRingTension
 import com.civileg.app.domain.calculations.base.TankSafetyCheck
 import com.civileg.app.domain.calculations.base.TankType
 import com.civileg.app.domain.calculations.base.TankWallMoment
@@ -164,9 +165,10 @@ class ECPTank : TankDesign {
         } else {
             safetyChecks.add(TankSafetyCheck(
                 "Circular Tank Method", 0.0, 1.0, "-", false,
-                // The wall moment is no longer part of this: its coefficient is the printed table's, read against H2/(D t)
-                // (TankWallMoment, and the sheet prints the row it read). What is still unsourced is named here.
-                "NOT ASSESSED: circular wall/base model. The wall vertical moment is the printed table's coefficient on γh³, read at H2/(D t) and printed on the sheet; the hoop tension γhR, the H/12 thickness and the base model have no printed source. Factor 1.40 (Eq 3-3) and the minimum steel of clause 4-3-2-7 item 1 are applied",
+                // Neither the wall moment nor the hoop tension is part of this any more: both coefficients are the printed
+                // tables', read against H2/(D t) (TankWallMoment and TankRingTension, and the sheet prints the row each
+                // read). What is still unsourced is named here.
+                "NOT ASSESSED: circular wall/base model. The wall vertical moment is the printed table's coefficient on γh³ and the hoop tension its coefficient on γhR, both read against H2/(D t) and printed on the sheet; the H/12 thickness and the base model have no printed source. Factor 1.40 (Eq 3-3) and the minimum steel of clause 4-3-2-7 item 1 are applied",
                 notAssessed = true
             ))
         }
@@ -244,6 +246,7 @@ class ECPTank : TankDesign {
             // bars were chosen under.
             sheetRefs += "WALL HOOP BARS, TWO LAYERS EACH (INSIDE AND OUTSIDE FACE): ${wallDesignResult.numberOfBars} BARS OF ${wallDesignResult.barDiameter.toInt()} mm AT ${wallDesignResult.spacing.toInt()} mm = ${"%.3f".format(wallDesignResult.astProvided / 2.0 / (1000.0 * wallThickness) * 100)}% PER LAYER, BOTH LAYERS ${"%.3f".format(wallDesignResult.astProvided / (1000.0 * wallThickness) * 100)}% OF b.t (ECP 203 CLAUSE 6-5-2-2: TOTAL NOT LESS THAN ${"%.2f".format(horizontalTotalMin(fy) * 100)}%, DIAMETER NOT LESS THAN ${max(8.0, 0.25 * wallDesignResult.tiesDiameter).toInt()} mm, SPACING NOT MORE THAN ${min(15.0 * wallDesignResult.tiesDiameter, 200.0).toInt()} mm)"
             sheetRefs += TankWallMoment.basis(hW, min(L, B), wallThickness / 1000.0)
+            sheetRefs += TankRingTension.basis(hW, min(L, B), wallThickness / 1000.0)
             sheetRefs += "HOOP AND BASE SHEAR: ECP 203 EQ 4-29."
             sheetRefs += if (betaCrTabulated(fy))
                 "HOOP CRACK CONTROL: ECP 203 TABLE 4-15 SERVICE STEEL STRESS LIMIT."
@@ -340,6 +343,15 @@ class ECPTank : TankDesign {
             wallMomentParameter = if (isCircular) TankWallMoment.parameter(hW, min(L, B), wallThickness / 1000.0) else 0.0,
             wallMomentCoefficient = if (isCircular) {
                 TankWallMoment.coefficient(TankWallMoment.parameter(hW, min(L, B), wallThickness / 1000.0)) ?: 0.0
+            } else 0.0,
+            // The row the hoop tension was read from: the parameter, the coefficient and the height it governs at, so the
+            // page and the report print them beside the tension itself.
+            ringTensionParameter = if (isCircular) TankRingTension.parameter(hW, min(L, B), wallThickness / 1000.0) else 0.0,
+            ringTensionCoefficient = if (isCircular) {
+                TankRingTension.coefficient(TankRingTension.parameter(hW, min(L, B), wallThickness / 1000.0)) ?: 0.0
+            } else 0.0,
+            ringTensionHeight = if (isCircular) {
+                TankRingTension.governingHeight(TankRingTension.parameter(hW, min(L, B), wallThickness / 1000.0)) ?: 0.0
             } else 0.0
         )
     }
@@ -511,9 +523,23 @@ class ECPTank : TankDesign {
         val d = wallThickness - tankCover(fcu) - 8.0
         val b = 1000.0 // 1m strip
 
-        // أقصى إجهاد شد حلقي عند القاعدة
-        // T = γw × H × R (kN/m)
-        val maxHoopTension = GAMMA_W * hW * radius
+        // The hoop tension is the printed ring-tension table's: T = coefficient x w x H x R, read against H2/(D t) at
+        // every printed height and taken at its largest. The table's heights run from the free top, 0.0H, to 0.9H; the
+        // base, 1.0H, is not one of its columns, and the chapter's own worked example carries the base coefficient as
+        // 0.000, so no tension is taken at the base. TankRingTension holds the table and states that a value between two
+        // printed rows is a linear interpolation; outside the printed range it returns null and the tension is not
+        // computed rather than being taken from a constant with no basis.
+        val ringParameter = TankRingTension.parameter(hW, 2.0 * radius, wallThickness / 1000.0)
+        val ringCoefficient = TankRingTension.coefficient(ringParameter)
+        if (ringCoefficient == null) {
+            val basis = TankRingTension.basis(hW, 2.0 * radius, wallThickness / 1000.0)
+            warnList.add(Warn(
+                "شد الحلقة غير محسوب: النسبة H²/(D t) خارج الجدول المطبوع، وحديد الحلقات يقوم على الحد الأدنى وحده. $basis",
+                "The hoop tension is not computed: H2/(D t) is outside the printed table, so the hoop steel rests on the " +
+                    "minimum alone. $basis"
+            ))
+        }
+        val maxHoopTension = (ringCoefficient ?: 0.0) * GAMMA_W * hW * radius
 
         // أقصى عزم انحناء رأسي للجدار الدائري المثبت من أسفله
         // The coefficient is the printed table's, read against H2/(D t) at 1.0H. TankWallMoment holds the table and states
@@ -618,7 +644,7 @@ class ECPTank : TankDesign {
 
         codeNotes.add(CodeReference.ECP.TANK_HYDROSTATIC)
         codeNotes.add("ECP 203: hoop tension, loads per §3-2-1-1 Eq 3-3 note; min steel clause 4-3-2-7 item 1; crack per Table 4-15")
-        codeNotes.add("Max Hoop Tension T = γw×H×R = ${String.format("%.1f", maxHoopTension)} kN/m")
+        codeNotes.add("Max Hoop Tension T = ${String.format("%.4f", ringCoefficient ?: 0.0)} × γw×H×R = ${String.format("%.1f", maxHoopTension)} kN/m at ${String.format("%.1f", TankRingTension.governingHeight(ringParameter) ?: 0.0)}H")
         codeNotes.addAll(TankSheetBarLine.notes("HOOP, TWO LAYERS (INSIDE AND OUTSIDE FACE), EACH", hoopBarsPerMeter, hoopBarDia.toInt(), hoopSpacing.toInt()))
         codeNotes.add("The required hoop area is split equally between the two faces. This is an app decision: no clause read states how hoop tension steel is distributed between the two faces.")
         codeNotes.addAll(TankSheetBarLine.notes("حديد الحلقات في طبقتين (الوجه الداخلي والخارجي)، كل طبقة",
