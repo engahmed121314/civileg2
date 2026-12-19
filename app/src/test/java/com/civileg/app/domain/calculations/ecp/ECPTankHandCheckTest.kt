@@ -234,14 +234,22 @@ class ECPTankHandCheckTest {
         assertTrue(check(res, "Base Model (floor on wall supports)").notAssessed)
     }
 
-    @Test fun upliftIsInformationalNotAFailure() {
-        // The 1.25 limit has no printed source: the computed ratio is shown but never passes or fails the tank.
+    @Test fun upliftIsAStatedRatioNotACheckRow() {
+        // No reference we hold prints an acceptance limit for the weight/buoyancy ratio, so the ratio is a stated number
+        // in the notes and never passes or fails the tank. A row would be a verdict against an app value.
         val res = ECPTank().calculateTank(5000.0, 5000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.RECTANGULAR_UNDERGROUND)
-        val up = check(res, "Uplift Safety Factor (informational)")
-        assertTrue(up.notAssessed)
-        assertTrue(up.value > 0.0)
-        assertFalse(res.hasFailedCheck)
-        assertFalse(res.assessmentComplete)
+        assertTrue(
+            "no uplift row may remain: " + res.safetyChecks.map { it.name },
+            res.safetyChecks.none { it.name.startsWith("Uplift") }
+        )
+        assertTrue("the ratio is still computed and carried on the result", res.factorOfSafetyUplift > 0.0)
+        val notes = res.wallReinforcement.codeNotes + res.baseReinforcement.codeNotes
+        assertTrue("the English statement must be in the notes: $notes",
+            notes.any { it.startsWith("Uplift for the underground tank:") && it.contains("not judged") })
+        assertTrue("the Arabic statement must be in the notes: $notes",
+            notes.any { it.startsWith("الرفع للخزان تحت الأرض:") })
+        assertFalse("nothing failed on this tank", res.hasFailedCheck)
+        assertTrue("the tank is not failed by a ratio nobody prints a limit for", res.isSafe)
     }
 
     @Test fun actualStrengthFailureOutranksNotAssessed() {
