@@ -51,6 +51,8 @@ import com.civileg.app.utils.captureToAndroidBitmap
 import kotlinx.coroutines.launch
 import kotlin.math.max
 import com.civileg.app.ui.defaultDesignCode
+import com.civileg.app.ui.compose.components.BoundedNumberField
+import com.civileg.app.ui.compose.components.ChoiceRow
 import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
@@ -181,12 +183,30 @@ fun StrapFootingScreen(
                 }
             }
 
+            // Detailing, not an engineering default: the bar size and the cover reach the drawing and the steel
+            // weight, so they are offered as choices with today's values selected rather than as fields pre-filled
+            // with numbers the user never took. The chosen values print with the rest of the design data.
             item {
-                StrapInputField(barDia, stringResource(R.string.lbl_main_bar_dia), { barDia = it }, Modifier.fillMaxWidth())
+                ChoiceRow(
+                    label = stringResource(R.string.lbl_main_bar_dia),
+                    options = listOf("12", "14", "16", "18", "20", "25"),
+                    selected = barDia,
+                    onSelect = { barDia = it },
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
 
             item {
-                StrapInputField(cover, stringResource(R.string.lbl_cover_mm), { cover = it }, Modifier.fillMaxWidth())
+                // Cover is a value in a continuous range with a code floor, not a catalogue: a number box with the minus
+                // and plus on its sides keeps every legitimate value, and the floor comes from the code the page is on.
+                BoundedNumberField(
+                    label = stringResource(R.string.lbl_cover_mm),
+                    value = cover,
+                    onValueChange = { cover = it },
+                    min = com.civileg.app.domain.calculations.base.FootingCover.defaultMm(selectedCode),
+                    step = 5.0,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
 
             item {
@@ -317,7 +337,7 @@ fun StrapFootingScreen(
                                 strapTopDia = res.strapTopReinforcement.diameter.toDouble(),
                                 strapTopCount = if (res.strapTopReinforcement.placeable) res.strapTopReinforcement.numBars else 0,
                                 strapTopRefused = !res.strapTopReinforcement.placeable,
-                                cover = 75.0,
+                                cover = res.coverMm,   // the cover the design used, not a literal: a chosen 50 must not draw at 75
                                 viewMode = selectedViewMode,
                                 resultSummary = strapFootingDrawingSummary(res),
                                 designCode = selectedCode,
@@ -475,6 +495,10 @@ fun StrapFootingResultCard(res: CalculatorEngine.StrapFootingResult) {
             ResultRow(stringResource(R.string.lbl_strap_beam), "${res.strapBeamWidth.toInt()} x ${res.strapBeamDepth.toInt()} mm")
             ResultRow(stringResource(R.string.lbl_top_rebar), res.strapTopReinforcement.barString)
             ResultRow(stringResource(R.string.lbl_bottom_rebar), res.strapBottomReinforcement.barString)
+            // The cover the user chose, printed where the rest of the design data is, so a reader can check that the
+            // drawing was made with the same value. The bar choice shows up in the reinforcement rows above, which
+            // print the diameter the engine designed with.
+            if (res.coverMm > 0.0) ResultRow(stringResource(R.string.lbl_cover_mm), "${res.coverMm.toInt()} mm")
             // The stirrups the sheet schedules as mark 7, from the same helper the report reads, so the card and the
             // report cannot print two sizes for one stirrup. No row when the engine recorded none: that page draws
             // no sheet either, so a blank stirrup line here would be the only place it was ever claimed.
