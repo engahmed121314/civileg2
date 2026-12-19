@@ -353,6 +353,35 @@ def findings(items):
     return out
 
 
+def print_pairs(label, group):
+    """Every pair with both boxes: the words, where each sits, its size, and the overlap on each axis.
+
+    A count is not a finding. The reader cannot tell which two lines a pair is, where they sit, or by how much they
+    overlap - and a second check that measures the same sheet a different way has nothing to reconcile against.
+    """
+    for pct, a, b in group[:20]:
+        unit = "pt" if a.page is not None else "mm"
+        ax0, ay0, ax1, ay1 = a.box
+        bx0, by0, bx1, by1 = b.box
+        ox = min(ax1, bx1) - max(ax0, bx0)
+        oy = min(ay1, by1) - max(ay0, by0)
+        print(f"{label}: {pct:.0f}%  A={a.text[:70]!r}  B={b.text[:70]!r}")
+        # The two HEIGHTS, not only the two insertion points: two boxes of the same height overlapping is a placement
+        # problem, and a small box sitting inside one five times its height is a sizing problem. A reader given the
+        # fraction alone cannot tell which, and the two have different owners.
+        print(f"    A at ({ax0:.1f}, {ay0:.1f}) box {ax1 - ax0:.1f} wide x {ay1 - ay0:.1f} high {unit}")
+        print(f"    B at ({bx0:.1f}, {by0:.1f}) box {bx1 - bx0:.1f} wide x {by1 - by0:.1f} high {unit}")
+        ha, hb = ay1 - ay0, by1 - by0
+        if ha > 0 and hb > 0:
+            print(f"    heights {ha:.1f} and {hb:.1f} {unit}: the {'first' if ha >= hb else 'second'} box is "
+                  f"{max(ha, hb) / min(ha, hb):.1f} times the other, so this is a "
+                  f"{'sizing' if max(ha, hb) / min(ha, hb) > 1.5 else 'placement'} overlap")
+        print(f"    overlap {max(0.0, ox):.1f} x {max(0.0, oy):.1f} {unit} "
+              f"(shared area over the smaller box, {pct:.0f}%)")
+        print(f"    {a.where}")
+        print(f"    {b.where}")
+
+
 def print_groups(notes, totals, items):
     """Print the two sheet questions, and say so when a question had nothing to answer."""
     for label, group in (("notes", notes), ("schedule total row", totals)):
@@ -364,10 +393,7 @@ def print_groups(notes, totals, items):
                 # It is a question this file cannot answer, and it says that instead.
                 print(f"{label}: nothing to check (no total row and no schedule layer in this file)")
             continue
-        for pct, a, b in group[:20]:
-            print(f"{label}: {pct:.0f}%  A={a.text[:70]!r}  B={b.text[:70]!r}")
-            print(f"    {a.where}")
-            print(f"    {b.where}")
+        print_pairs(label, group)
 
 
 def report(path):
@@ -380,7 +406,11 @@ def report(path):
         print(f"== {path.name}: {len(items)} text lines, {len(pairs)} overlapping pairs")
         print_groups(notes, totals, items)
         if len(notes) + len(totals) < len(pairs):
-            print(f"other overlapping text pairs: {len(pairs) - len(notes) - len(totals)}")
+            # These are pairs that are neither a note nor a schedule total - and a count of them is a finding nobody
+            # can act on. They print with their boxes like the rest.
+            others = [p for p in pairs if p not in notes and p not in totals]
+            print(f"other overlapping text pairs: {len(others)}")
+            print_pairs("other", others)
         # A note laid over the drawing is the other half of the question, and only the DXF can answer
         # it: a PDF carries no geometry a text extractor can see.
         drawn = dxf_drawing_boxes(path)
@@ -403,7 +433,12 @@ def report(path):
             print("notes over the drawing: none")
         else:
             for pct, note, b, where in over[:20]:
+                # The same rule as a text pair: name the line, place it, and say how much of it the drawing cuts
+                # through. A percentage without a box is a finding the reader has to go and find himself.
+                nx0, ny0, nx1, ny1 = note.box
                 print(f"notes over the drawing: {pct:.0f}% of the note  {note.text[:70]!r}")
+                print(f"    note at ({nx0:.1f}, {ny0:.1f}) box {nx1 - nx0:.1f} x {ny1 - ny0:.1f} mm")
+                print(f"    drawn geometry at ({b[0]:.1f}, {b[1]:.1f}) box {b[2] - b[0]:.1f} x {b[3] - b[1]:.1f} mm")
                 print(f"    {note.where}")
                 print(f"    {where}")
         return notes + [(o[0], o[1], Item("drawn geometry", o[2], o[3])) for o in over], totals
