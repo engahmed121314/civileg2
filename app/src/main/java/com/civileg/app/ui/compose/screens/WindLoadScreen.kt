@@ -41,8 +41,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
+import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
+import com.civileg.app.ui.components.DesignCodeSelectorRow
+import com.civileg.app.ui.defaultDesignCode
 import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
@@ -82,6 +85,10 @@ fun WindLoadScreen(
     val selectedTerrain by viewModel.terrainCategory.observeAsState()
     val selectedOpenings by viewModel.openingsInWindward.observeAsState()
     val selectedRoofType by viewModel.roofType.observeAsState(RoofType.FLAT)
+
+    // The design code the page runs. Seeded from the app's one code setting, the same value the other pages open
+    // with; changing it here changes it for this page's run and drops any result computed under the old code.
+    var designCode by remember { mutableStateOf(defaultDesignCode()) }
 
     // Local text-field state
     var basicWindSpeed by remember { mutableStateOf(viewModel.basicWindSpeed.value ?: "") }
@@ -144,6 +151,14 @@ fun WindLoadScreen(
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            // ---- Design code ----
+            // The page had no code input at all, so every run was SBC 301 whatever the app's setting was. Under ECP
+            // it now refuses with one line instead of printing SBC numbers under an ECP badge.
+            DesignCodeSelectorRow(
+                selectedCode = designCode,
+                onCodeSelected = { designCode = it; viewModel.clearResult() }
+            )
+
             // ---- Presets ----
             PresetRow(onPreset = { viewModel.applyPreset(it); syncToVm() })
 
@@ -274,7 +289,7 @@ fun WindLoadScreen(
             // ---- Calculate button ----
             AppButton(
                 label = stringResource(R.string.wind_calc_button),
-                onClick = { syncToVm(); viewModel.calculate() },
+                onClick = { syncToVm(); viewModel.calculate(designCode) },
                 modifier = Modifier.fillMaxWidth().height(48.dp),
                 enabled = !isCalculating,
                 loading = isCalculating,
@@ -454,6 +469,9 @@ private fun BasisCard(result: WindLoadResult) {
     Spacer(Modifier.height(4.dp))
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            // First line: the standard this result was computed under, so the numbers below it are read against
+            // the code that produced them and not the one the page happens to be set to now.
+            AppText(result.codeBasis, style = TextStyle(fontSize = 11.sp, fontFamily = FontFamily.Monospace))
             AppText(result.gustFactorBasis, style = TextStyle(fontSize = 11.sp, fontFamily = FontFamily.Monospace))
             AppText(result.exposureLabel, style = TextStyle(fontSize = 11.sp, fontFamily = FontFamily.Monospace))
             AppText(result.kzBasis, style = TextStyle(fontSize = 11.sp, fontFamily = FontFamily.Monospace))

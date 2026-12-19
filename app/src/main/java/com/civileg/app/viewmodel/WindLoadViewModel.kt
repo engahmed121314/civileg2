@@ -5,6 +5,7 @@ import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.db.DesignRepository
 import com.civileg.app.utils.WindLoadCalculator
 import com.civileg.app.utils.WindLoadInput
@@ -126,19 +127,29 @@ class WindLoadViewModel @Inject constructor(
     // Core calculation
     // ------------------------------------------------------------------
 
-    fun calculate() {
+    /**
+     * [code] is the design code the page is set to. The calculator refuses under ECP with one line, so the page
+     * shows that line as it is rather than prefixing it as a bad input.
+     */
+    fun calculate(code: DesignCode) {
         _error.value = null
         _isCalculating.postValue(true)
         viewModelScope.launch(Dispatchers.Default) {
             try {
                 val calculator = WindLoadCalculator()
                 val input = buildInput()
-                val res = calculator.calculate(input)
+                val res = calculator.calculate(input, code)
                 _result.postValue(res)
             } catch (e: IllegalArgumentException) {
                 _result.postValue(null)
-                _error.postValue("مدخلات غير صالحة: ${e.message}")
-                _errorMessage.postValue(LocaleHelper.errorText("مدخلات غير صالحة: ", "Invalid input: ", e.message))
+                if (e.message == WindLoadCalculator.ECP_NOT_IMPLEMENTED) {
+                    // The code has no wind lane here: show the refusal as written, not as an input error.
+                    _error.postValue(e.message)
+                    _errorMessage.postValue(e.message)
+                } else {
+                    _error.postValue("مدخلات غير صالحة: ${e.message}")
+                    _errorMessage.postValue(LocaleHelper.errorText("مدخلات غير صالحة: ", "Invalid input: ", e.message))
+                }
             } catch (e: ArithmeticException) {
                 _result.postValue(null)
                 _error.postValue("خطأ حسابي: ${e.message}")
@@ -157,6 +168,13 @@ class WindLoadViewModel @Inject constructor(
     // ------------------------------------------------------------------
     // Reset
     // ------------------------------------------------------------------
+
+    /** Drop a result the page can no longer stand behind, such as an SBC result after switching to ECP. */
+    fun clearResult() {
+        _result.postValue(null)
+        _error.postValue(null)
+        _errorMessage.postValue(null)
+    }
 
     fun resetToDefaults() {
         basicWindSpeed.postValue("")

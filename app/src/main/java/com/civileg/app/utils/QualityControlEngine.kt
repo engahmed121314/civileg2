@@ -6,6 +6,7 @@ import com.civileg.app.domain.entities.GenericSafetyCheck
 import kotlin.math.PI
 import kotlin.math.pow
 import kotlin.math.sqrt
+import com.civileg.app.domain.calculations.ecp.ECPStoreyDrift
 import com.civileg.app.domain.entities.CheckDirection
 
 object QualityControlEngine {
@@ -57,6 +58,30 @@ object QualityControlEngine {
         DesignCode.ACI -> "AISC 360 (US steel; ACI 318 is concrete)"
         DesignCode.SBC -> "SBC 306 (steel)"
     }
+
+    /**
+     * The resistance factors of the code these rows run under, from the same functions the steel design page
+     * designs with (SteelFrameDesign.phiB / phiC): AISC 360-16 and SBC 306 take 0.90, ECP 205-LRFD takes 0.85 in
+     * flexure and 0.80 in compression.
+     *
+     * The QC rows held 0.90 for every code, so under an ECP badge they reported a member 5.9% stronger in flexure
+     * than the ECP design page did for the same section. A QC row and a design page that disagree about one
+     * section are worse than either alone: the row looks like a second opinion and is only a different factor.
+     */
+    private fun steelPhiB(code: DesignCode) = if (code == DesignCode.ECP) 0.85 else 0.90
+    private fun steelPhiV(code: DesignCode) = 0.90
+    private fun steelPhiC(code: DesignCode) = if (code == DesignCode.ECP) 0.80 else 0.90
+
+    /**
+     * The AISC 360-16 Table B4.1b compactness limits are AISC's. No ECP 205 classification lane exists in this
+     * app, so under ECP the rows are not printed at all: an AISC limit under an ECP badge is the defect the
+     * resistance factors above are being fixed for. ACI (AISC) and SBC (SBC 306) keep them.
+     */
+    private fun classificationApplies(code: DesignCode) = code != DesignCode.ECP
+
+    private fun phiBasis(code: DesignCode): String =
+        "φb = ${if (code == DesignCode.ECP) "0.85" else "0.90"}, φv = 0.90" +
+            if (code == DesignCode.ECP) " (ECP 205-LRFD, the factors the ECP steel design page uses)" else ""
 
     // ==================================================================
     // CONCRETE
@@ -230,8 +255,8 @@ object QualityControlEngine {
         val wx = sec.effectiveSx * 1_000.0
         val zx = sec.effectiveZx * 1_000.0
         val ag = sec.area * 100.0
-        val phiB = 0.90
-        val phiV = 0.90
+        val phiB = steelPhiB(code)
+        val phiV = steelPhiV(code)
         val mn = phiB * fy * zx / 1e6
         val vn = phiV * 0.60 * fy * aw / 1e3
 
@@ -241,16 +266,18 @@ object QualityControlEngine {
         val lambdaPw = 3.76 * sqrt(STEEL_E / fy)
         val reference = steelCodeBasis(code)
 
-        val checks = listOf(
+        val checks = mutableListOf(
             GenericSafetyCheck("Flexural capacity φb·M_n ≥ M_u", muKnM, mn, "kN·m",
-                muKnM <= mn, "$reference / flexure"),
+                muKnM <= mn, "$reference / flexure; ${phiBasis(code)}"),
             GenericSafetyCheck("Shear capacity φv·V_n ≥ V_u", vuKn, vn, "kN",
-                vuKn <= vn, "$reference / shear"),
-            GenericSafetyCheck("Flange compact (λf ≤ λpf)", lambdaF, lambdaPf, "-",
-                lambdaF <= lambdaPf, "$reference / section classification"),
-            GenericSafetyCheck("Web compact (λw ≤ λpw)", lambdaW, lambdaPw, "-",
-                lambdaW <= lambdaPw, "$reference / section classification")
+                vuKn <= vn, "$reference / shear; ${phiBasis(code)}")
         )
+        if (classificationApplies(code)) {
+            checks.add(GenericSafetyCheck("Flange compact (λf ≤ λpf)", lambdaF, lambdaPf, "-",
+                lambdaF <= lambdaPf, "AISC 360 Table B4.1b / section classification"))
+            checks.add(GenericSafetyCheck("Web compact (λw ≤ λpw)", lambdaW, lambdaPw, "-",
+                lambdaW <= lambdaPw, "AISC 360 Table B4.1b / section classification"))
+        }
 
         val passed = checks.all { it.passed }
         val utilization = maxOf(
@@ -259,7 +286,7 @@ object QualityControlEngine {
         )
         val details = listOf(
             "Section" to sectionKey,
-            "Selected steel design basis" to reference,
+            "Selected steel design basis" to "$reference; ${phiBasis(code)}",
             "Gross area" to "%.0f mm²".format(ag),
             "Major-axis inertia" to "%.0f mm⁴".format(ix),
             "Section modulus W_x" to "%.1f cm³".format(wx / 1e3),
@@ -333,9 +360,9 @@ object QualityControlEngine {
         val wx = sec.effectiveSx * 1_000.0
         val rx = sec.ry * 10.0
         val ry = sec.rz * 10.0
-        val phiB = 0.90
-        val phiV = 0.90
-        val phiC = 0.90
+        val phiB = steelPhiB(code)
+        val phiV = steelPhiV(code)
+        val phiC = steelPhiC(code)
         val mn = phiB * fy * zx / 1e6
         val vn = phiV * 0.60 * fy * aw / 1e3
         val reference = steelCodeBasis(code)
@@ -349,18 +376,18 @@ object QualityControlEngine {
 
         // 1. Flexural capacity
         checks.add(GenericSafetyCheck("Flexural capacity φb·M_n ≥ M_u", muKnM, mn, "kN·m",
-            muKnM <= mn, "$reference / flexure"))
+            muKnM <= mn, "$reference / flexure; ${phiBasis(code)}"))
 
         // 2. Shear capacity
         checks.add(GenericSafetyCheck("Shear capacity φv·V_n ≥ V_u", vuKn, vn, "kN",
-            vuKn <= vn, "$reference / shear"))
+            vuKn <= vn, "$reference / shear; ${phiBasis(code)}"))
 
-        if (normalizedMemberType != "COLUMN") {
+        if (normalizedMemberType != "COLUMN" && classificationApplies(code)) {
             checks.add(GenericSafetyCheck("Flange compact (λf ≤ λpf)", lambdaF, lambdaPf, "-",
-                lambdaF <= lambdaPf, "$reference / flexural section classification"))
+                lambdaF <= lambdaPf, "AISC 360 Table B4.1b / flexural section classification"))
 
             checks.add(GenericSafetyCheck("Web compact (λw ≤ λpw)", lambdaW, lambdaPw, "-",
-                lambdaW <= lambdaPw, "$reference / flexural section classification"))
+                lambdaW <= lambdaPw, "AISC 360 Table B4.1b / flexural section classification"))
         }
 
         if (normalizedMemberType != "COLUMN" && unbracedLengthMm > 0.0) {
@@ -380,7 +407,7 @@ object QualityControlEngine {
                 }
                 val phiPn = phiC * fcr * ag / 1000.0
                 checks.add(GenericSafetyCheck("Flexural buckling capacity φP_n ≥ P_u", puKn, phiPn, "kN",
-                    puKn <= phiPn, "$reference / compression buckling; K = 1.0 assumed"))
+                    puKn <= phiPn, "$reference / compression buckling; K = 1.0 assumed; φc = ${"%.2f".format(phiC)}"))
                 val slendernessLimit = 200.0
                 checks.add(GenericSafetyCheck("Slenderness KL/r ≤ 200", klR, slendernessLimit, "-",
                     klR <= slendernessLimit, "$reference / compression member slenderness"))
@@ -426,7 +453,7 @@ object QualityControlEngine {
 
         val details = mutableListOf<Pair<String, String>>()
         details.add("Section" to sectionKey)
-        details.add("Selected steel design basis" to reference)
+        details.add("Selected steel design basis" to "$reference; ${phiBasis(code)}")
         details.add("Gross area A_g" to "%.0f mm²".format(ag))
         details.add("Major-axis inertia I_x" to "%.0f mm⁴".format(ix))
         details.add("Section modulus W_x" to "%.1f cm³".format(wx / 1e3))
@@ -728,6 +755,17 @@ object QualityControlEngine {
     // ==================================================================
     // BUILDINGS
     // ==================================================================
+    /**
+     * Building seismic and serviceability QC. The code the page is running decides the equations:
+     *
+     *  - ECP 201-2012: the storey-drift check of 8-8-3-2, d_rv = d_r · nu against the storey-height limit of
+     *    Eq. 8-30, 8-31 or 8-32, read through the ECPStoreyDrift the seismic page already uses. The base shear and
+     *    period rows are not computed here: they take S_DS and R, which are ASCE/SBC inputs, and ECP 201-2012
+     *    takes its design spectrum instead (zone, subsoil class, spectrum type, Ct). The ECP base shear lives on
+     *    the seismic page, which collects those inputs.
+     *  - ACI and SBC: the ASCE 7-16 / SBC 301 equivalent-static rows, with the drift limit of ASCE 7-16
+     *    Table 12.12-1 (ACI) or SBC 301 Table 12-8 (SBC), 0.020 hsx for Risk Category I-II.
+     */
     fun buildingQc(
         code: DesignCode,
         numFloors: Int,
@@ -741,6 +779,116 @@ object QualityControlEngine {
         require(numFloors > 0 && floorHeightM > 0) { "numFloors and floorHeightM must be positive" }
         require(totalWeightKn > 0 && importanceFactor > 0 && sds >= 0 && responseR > 0) { "Invalid building parameters" }
         val hn = numFloors * floorHeightM
+        return when (code) {
+            DesignCode.ECP -> ecpBuildingQc(
+                numFloors = numFloors,
+                floorHeightM = floorHeightM,
+                hn = hn,
+                totalWeightKn = totalWeightKn,
+                importanceFactor = importanceFactor,
+                storyDrift = storyDrift
+            )
+            DesignCode.ACI, DesignCode.SBC -> asceSbcBuildingQc(
+                code = code,
+                numFloors = numFloors,
+                floorHeightM = floorHeightM,
+                hn = hn,
+                totalWeightKn = totalWeightKn,
+                importanceFactor = importanceFactor,
+                sds = sds,
+                responseR = responseR,
+                storyDrift = storyDrift
+            )
+        }
+    }
+
+    /**
+     * ECP 201-2012 8-8-3-2 states one condition in three forms: d_rv = d_r · nu against a fraction of the storey
+     * height, 0.0050 for brittle non-structural elements (Eq. 8-30), 0.0075 for ductile ones (Eq. 8-31) and 0.0100
+     * for elements fixed so they do not interfere with the building's movement (Eq. 8-32). This page does not ask
+     * which of the three applies, so it applies the strictest and names it; nu is Table 8-10's displacement
+     * reduction, read from the importance group the entered importance factor stands for.
+     *
+     * The limit is compared against d_rv, not against the entered drift, because that is the quantity the code
+     * limits. When the importance factor is not one of Table 8-9's four values nu cannot be read, and the entered
+     * drift is compared instead: that is the conservative reading, and the details say nu was not applied.
+     */
+    private fun ecpBuildingQc(
+        numFloors: Int,
+        floorHeightM: Double,
+        hn: Double,
+        totalWeightKn: Double,
+        importanceFactor: Double,
+        storyDrift: Double
+    ): QcOutcome {
+        val limitCase = ECPStoreyDrift.NonStructuralElements.BRITTLE_MASONRY
+        val nu = ECPStoreyDrift.nu(importanceFactor)
+        val drv = if (nu != null) storyDrift * nu else storyDrift
+        val limitRatio = limitCase.limitRatio
+        val limitMm = limitRatio * floorHeightM * 1000.0
+
+        val checks = listOf(
+            GenericSafetyCheck(
+                "Story drift d_rv ≤ ${"%.2f".format(limitRatio * 100.0)}% hsx",
+                drv * 100.0,
+                limitRatio * 100.0,
+                "%",
+                drv <= limitRatio,
+                "ECP 201 8-8-3-2 Eq. 8-30: 0.0050 h for brittle non-structural elements, the strictest of " +
+                    "Eq. 8-30 to 8-32"
+            )
+        )
+
+        val nuLine = if (nu != null) {
+            "%.2f (ECP 201 Table 8-10, importance group of I = %.2f); d_rv = %.2f%% × %.2f = %.2f%%".format(
+                nu, importanceFactor, storyDrift * 100.0, nu, drv * 100.0
+            )
+        } else {
+            "not applied: I = %.2f is not one of Table 8-9's four values, so d_rv = d_r = %.2f%%".format(
+                importanceFactor, storyDrift * 100.0
+            )
+        }
+
+        val details = listOf(
+            "Building type floors" to numFloors.toString(),
+            "Typical floor height" to "%.2f m".format(floorHeightM),
+            "Total height h_n" to "%.2f m".format(hn),
+            "Seismic weight W" to "%.0f kN".format(totalWeightKn),
+            "Importance factor I" to "%.2f".format(importanceFactor),
+            "Displacement reduction nu" to nuLine,
+            "Non-structural case" to limitCase.displayName,
+            "Story drift d_r entered" to "%.2f %%".format(storyDrift * 100.0),
+            "Design drift d_rv" to "%.2f %%".format(drv * 100.0),
+            "Allowable drift" to "%.4f hsx = %.1f mm at h = %.2f m".format(limitRatio, limitMm, floorHeightM),
+            "ECP lane on this page" to "storey drift of 8-8-3-2 only; the ECP 201 base shear and period " +
+                "are computed on the seismic page, which collects the design-spectrum inputs (zone, subsoil " +
+                "class, spectrum type, Ct) this page does not ask for"
+        )
+        return QcOutcome(
+            title = "Buildings / High-Rise / Hospitals Quality Control",
+            checks = checks,
+            details = details,
+            passed = checks.all { it.passed },
+            utilizationRatio = drv / limitRatio,
+            summary = "Building storey drift, ECP 201 8-8-3-2 — " +
+                (if (checks.all { it.passed }) "within the limit" else "over the limit")
+        )
+    }
+
+    /** The equivalent-static lane of ASCE 7-16 (ACI) and SBC 301-CR-2018 (SBC), which share its numbering. */
+    private fun asceSbcBuildingQc(
+        code: DesignCode,
+        numFloors: Int,
+        floorHeightM: Double,
+        hn: Double,
+        totalWeightKn: Double,
+        importanceFactor: Double,
+        sds: Double,
+        responseR: Double,
+        storyDrift: Double
+    ): QcOutcome {
+        val standard = if (code == DesignCode.ACI) "ASCE 7" else "SBC 301"
+        val driftTable = if (code == DesignCode.ACI) "ASCE 7 Table 12.12-1" else "SBC 301 Table 12-8"
         val ta = 0.0466 * hn.pow(0.9)
         val ie = importanceFactor.coerceAtLeast(1.0)
         val r = responseR.coerceAtLeast(1.0)
@@ -749,18 +897,18 @@ object QualityControlEngine {
         val csMax = if (ta > 0) sds * ie / (r * ta) else csRaw
         val cs = csRaw.coerceIn(csMin, csMax)
         val baseShear = cs * totalWeightKn
-        // SBC 301 Table 12-8, all other structures row: 0.020 for Risk Category I-II, 0.015 for III, 0.010 for IV.
+        // All other structures row: 0.020 for Risk Category I-II, 0.015 for III, 0.010 for IV.
         val allowableDrift = 0.020
 
         val checks = listOf(
             GenericSafetyCheck("Story drift ≤ 2.0% hsx", storyDrift * 100.0, allowableDrift * 100.0, "%",
-                storyDrift <= allowableDrift, "SBC 301 Table 12-8, RC I-II"),
+                storyDrift <= allowableDrift, "$driftTable, Risk Category I-II"),
             GenericSafetyCheck("Base shear coefficient C_s,raw ≥ C_s,min", csRaw, csMin, "-",
-                csRaw >= csMin, "ASCE 7-16 §12.8.1.1"),
+                csRaw >= csMin, "$standard §12.8.1.1"),
             GenericSafetyCheck("Fundamental period T_a ≥ 0.1 s", ta, 0.1, "s",
-                ta >= 0.1, "ASCE 7-16 §12.8.2", direction = CheckDirection.MINIMUM),
+                ta >= 0.1, "$standard §12.8.2", direction = CheckDirection.MINIMUM),
             GenericSafetyCheck("Structure height ≤ 100 m (ELF applicability)", hn, 100.0, "m",
-                hn <= 100.0, "ASCE 7-16 §12.8.2")
+                hn <= 100.0, "$standard §12.8.2")
         )
 
         val passed = checks.all { it.passed }
@@ -777,11 +925,11 @@ object QualityControlEngine {
             "Base shear coefficient C_s" to "%.4f".format(cs),
             "Base shear coefficient C_s,raw" to "%.4f".format(csRaw),
             "Base shear V" to "%.0f kN".format(baseShear),
-            // The limit's provenance and its gap, where a reader can take them in: on screen the check row carries the
-            // number and the table name only.
-            "Allowable story drift" to "0.020 hsx (SBC 301 Table 12-8, Risk Category I-II). No risk category is entered " +
-                "on this page, so the limit applied is the I-II row and a Risk Category III or IV building is not covered " +
-                "by it."
+            // The limit's provenance and its gap, where a reader can take them in: on screen the check row carries
+            // the number and the table name only.
+            "Allowable story drift" to "0.020 hsx ($driftTable, Risk Category I-II). No risk category is " +
+                "entered on this page, so the limit applied is the I-II row and a Risk Category III or IV " +
+                "building is not covered by it."
         )
         return QcOutcome(
             title = "Buildings / High-Rise / Hospitals Quality Control",
@@ -789,7 +937,8 @@ object QualityControlEngine {
             details = details,
             passed = passed,
             utilizationRatio = utilization,
-            summary = "Building seismic/serviceability QC — " + (if (passed) "compliant" else "review required")
+            summary = "Building seismic/serviceability QC ($standard) — " +
+                (if (passed) "compliant" else "review required")
         )
     }
 }
