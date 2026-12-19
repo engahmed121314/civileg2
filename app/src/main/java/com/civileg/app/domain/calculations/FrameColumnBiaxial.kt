@@ -21,7 +21,7 @@ import kotlin.math.pow
  * assumes the bars are symmetric about both axes. A perimeter layout is not, so the weaker axis came out overstated.
  *
  * αc comes from the tabulated row at or below Pu(applied)/Pu: the table's points (1.20 at 0.40, 1.25 at 0.6, 1.3 at 0.8,
- * 1.40 at 1.0) are not interpolated between. The step is the conservative side of the table in every band - a smaller α
+ * 1.40 at 1.0), read off printed page 6-54, are not interpolated between. The step is the conservative side of the table in every band - a smaller α
  * makes the interaction sum larger - and the ratio and the row taken are both reported so a reviewer can check it.
  *
  * Pu in that ratio is the column's axial capacity by Eq 4-12-a, which is what the table's note names for a separate

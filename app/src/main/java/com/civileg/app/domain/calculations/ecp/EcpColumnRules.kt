@@ -242,6 +242,10 @@ object EcpColumnRules {
     /**
      * Table 6-12-ج: alpha_c by Pu,applied/Pu: <=0.40: 1.20, 0.6: 1.25, 0.8: 1.30, 1.0: 1.40.
      *
+     * Printed page 6-54 (scan PDF page 245): one ratio row, Pu(applied)/Pu, columns "<=0.40", 0.6, 0.8, 1.0, and one
+     * alpha_c row, 1.20, 1.25, 1.3, 1.40. The page carries no note on interpolation and no column above 1.0, so the
+     * last printed value holds above it.
+     *
      * Read as printed: the row at the largest tabulated ratio not above the demand governs, and no interpolation is
      * applied. The table carries no interpolation wording, and a straight line drawn between two of its rows is a
      * number the code does not contain. It would also be the unconservative direction, lifting alpha_c above the lower
