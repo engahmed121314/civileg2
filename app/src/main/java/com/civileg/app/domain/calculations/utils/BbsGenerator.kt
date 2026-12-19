@@ -801,15 +801,24 @@ object BbsGenerator {
             .wallMeanPerimeterM(false, result.length, result.width, result.wallThickness / 1000.0) * 1000.0
         val wallBarsPerFace = ((wallPerimeterMm / wallSpacing).toInt() + 1).coerceAtLeast(1)
         val wallBarCount = wallBarsPerFace * 2 // inner + outer face
-        // The bar starts one cover below the top face and is anchored 40d into the base. Cut to the
-        // full height it would stand in the top cover zone, which is the cover the design relies on.
-        val wallBarLength = (result.height * 1000.0 - coverMm) + 40 * wallDia
+        // The bar runs from one cover below the wall top to one cover above the base bottom: the bar the sheet draws
+        // (TankViewModel.buildDxfDrawing, shape 1) and the whole depth of concrete that exists to hold it. It used to be
+        // cut (height - cover) + 40 d, which on a 2.5 m wall over a 300 mm base with a 35 mm cover is 2945 mm of bar
+        // inside 2730 mm of concrete - the bar came out of the bottom of the base, and the take-off carried it. The 40 d
+        // is the development-length floor of clause 4-2-5-1, a bond length, not an allowance for a bar that already
+        // reaches the base bottom.
+        val wallStraightMm = (result.height + result.baseThickness) * 1000.0 - 2 * coverMm
+        // The lap the engine recorded for the wall-base joint, the same one the sheet draws and labels. A straight-bar
+        // cut is a quantity short by one lap per spliced bar, so the schedule carries it; with no recorded lap the cut
+        // is the straight length, which is what the sheet says beside its own cut.
+        val wallBarLength = com.civileg.app.domain.calculations.base.TankJointDetail
+            .cutLengthMm(wallStraightMm, result.bondLengths)
         entries.add(
             BbsEntry(
                 memberMark = mark, barMark = "01",
                 diameter = wallDia, shapeCode = 0, count = wallBarCount,
-                lengthA = result.height * 1000.0 - coverMm,
-                lengthB = 40.0 * wallDia,
+                lengthA = wallStraightMm,
+                lengthB = 0.0,
                 totalLengthPerBar = wallBarLength,
                 totalWeightKg = wallBarCount * wallBarLength / 1000.0 * (wallDia.toDouble().pow(2) / 162.0)
             )
@@ -822,8 +831,11 @@ object BbsGenerator {
         val baseWidthMm = (result.width + 2 * result.wallThickness / 1000.0) * 1000.0
         val barsAlongLength = (((baseWidthMm - 2 * coverMm) / baseSpacing).toInt() + 1).coerceAtLeast(1)
         val barsAlongWidth = (((baseLengthMm - 2 * coverMm) / baseSpacing).toInt() + 1).coerceAtLeast(1)
-        val baseLenX = (baseLengthMm - 2 * coverMm) + 2 * 9 * baseDia
-        val baseLenY = (baseWidthMm - 2 * coverMm) + 2 * 9 * baseDia
+        // Cut straight between the covers, which is how the sheet draws shape 2. The 2 x 9 d end legs that stood here
+        // were an allowance with no basis printed anywhere and no leg drawn on the sheet: the schedule and the drawing
+        // cut the same bar two ways, and the schedule's version was the longer one.
+        val baseLenX = baseLengthMm - 2 * coverMm
+        val baseLenY = baseWidthMm - 2 * coverMm
         entries.add(
             BbsEntry(
                 memberMark = mark, barMark = "02",

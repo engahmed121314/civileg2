@@ -46,11 +46,18 @@ object TankBarSchedule {
             else
                 "No bar schedule is issued for this tank: the hoops and vertical bars are designed and drawn on the sheet, but the hoop and radial layout is not modelled in the app, so no steel total is claimed for this shape."
         }
-        if (withheld(result).isEmpty()) return null
-        return if (arabic)
+        val partial = if (withheld(result).isEmpty()) null else if (arabic)
             "الإجمالي أعلاه جزئي: يشمل أسياخ الحائط الرأسية وشبكة القاعدة السفلية فقط. غير مشمول: أسياخ الحائط الأفقية في كل وجه، وهي مصممة ومرسومة على اللوحة."
         else
             "The total above is partial: it covers the wall vertical bars and the base bottom mat only. Not included: the wall horizontal bars, each face, which are designed and drawn on the sheet."
+        // The wall bar's cut carries the lap the engine recorded at the wall-base joint, the same lap the sheet draws and
+        // labels. A length that quietly contains a lap is a length a reader will cut short, so the schedule says it.
+        val lapMm = result.bondLengths.wallVerticalLapMm.takeIf { result.bondLengths.isRecorded && it > 0.0 }
+        val lap = if (lapMm == null) null else if (arabic)
+            "طول قص أسياخ الحائط يشمل وصلة واحدة عند وصلة الحائط بالقاعدة: ${Math.round(lapMm)} مم (1.3 Ld، بند 4-2-5-4-1)."
+        else
+            "The wall bar cut includes one lap at the wall-base joint: ${Math.round(lapMm)} mm (1.3 Ld, ECP 203 clause 4-2-5-4-1)."
+        return listOfNotNull(partial, lap).joinToString(" ").ifEmpty { null }
     }
 
     /**
