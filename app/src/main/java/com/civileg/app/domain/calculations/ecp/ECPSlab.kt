@@ -280,7 +280,14 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
             val secArea = PI * secDia * secDia / 4
             secSpacing = min(250.0, secArea * 1000 / secRequired).coerceAtLeast(50.0)
             secProvided = secArea * 1000 / secSpacing
-            codeNotes.add(String.format("Distribution steel >= As/5 = %.0f mm²/m, >= 4 bars/m (printed 6-7 item 7): phi%d @ %.0f mm", secRequired, secDia.toInt(), secSpacing))
+            // The note prints the requirement the steel actually meets: the greater of the fifth and the floor of four
+            // bars per metre, both named, so a reader checking this number against the code does not find it below the
+            // code's own floor. The fifth alone is 151 mm2/m on a 754 mm2/m main, and the floor is 201 mm2/m.
+            val secFloorArea = secArea * 4.0
+            codeNotes.add(String.format(
+                "Distribution steel: the greater of As/5 = %.0f mm²/m and 4 bars/m = %.0f mm²/m (6-2-1-2-3 item 7): phi%d @ %.0f mm, provided %.0f mm²/m",
+                secRequired, secFloorArea, secDia.toInt(), secSpacing, secProvided
+            ))
         }
 
         return SlabDesignResult(
