@@ -3890,8 +3890,10 @@ object ElementDxfDrawings {
                 val lab = sh.labels[k] ?: fmt(len)
                 // Queued, not written: the label prints at the sheet's dimension height, which is only known after the
                 // fit. At the panel's own height it printed at 0.6 to 1.5 mm on paper - unreadable, on ten sheets.
-                if (horizontal) ex.addShapeLabel(mx, my, lab)
-                else ex.addShapeLabel(mx, my, lab, 90.0)
+                // The cell it has to live in goes with it: a label prints at the sheet's body height where the cell
+                // holds it, at the cell's height where it does not, and the flush refuses anything under the paper floor.
+                if (horizontal) ex.addShapeLabel(mx, my, lab, 0.0, cellH, heading)
+                else ex.addShapeLabel(mx, my, lab, 90.0, cellH, heading)
             }
             basisLines.forEachIndexed { bi, line ->
                 ex.addText(left + width * 0.04, cTop - cellH + th * 0.5 + (basisLines.size - 1 - bi) * th * 0.85, line, th * 0.55, "TEXT")

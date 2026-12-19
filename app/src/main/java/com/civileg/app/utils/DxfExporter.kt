@@ -226,17 +226,19 @@ class DxfExporter {
         var x1 = -Double.MAX_VALUE; var y1 = -Double.MAX_VALUE
         pendingShapeLabels.forEach { l ->
             // Placed exactly as the flush places it, and as wide as the writer's 0.62 x height advance for its text.
-            val w = l.text.length.coerceAtLeast(1) * 0.62 * h
+            // A label whose cell is shorter than the body height prints at the cell, so that is the height measured.
+            val hl = if (l.cellHeight > 0.0) minOf(h, l.cellHeight) else h
+            val w = l.text.length.coerceAtLeast(1) * 0.62 * hl
             if (l.rotation == 0.0) {
-                val px = l.x - h * 1.2
-                val py = l.y + h * 0.6
+                val px = l.x - hl * 1.2
+                val py = l.y + hl * 0.6
                 if (px < x0) x0 = px
                 if (py < y0) y0 = py
                 if (px + w > x1) x1 = px + w
-                if (py + h > y1) y1 = py + h
+                if (py + hl > y1) y1 = py + hl
             } else {
-                val px = l.x + h * 0.6
-                if (px - h < x0) x0 = px - h
+                val px = l.x + hl * 0.6
+                if (px - hl < x0) x0 = px - hl
                 if (l.y < y0) y0 = l.y
                 if (px > x1) x1 = px
                 if (l.y + w > y1) y1 = l.y + w
@@ -259,11 +261,54 @@ class DxfExporter {
      * queues the label here and [flushDimensionText] writes it with the same style it gives the dimensions - one
      * constant for both, by construction rather than by two numbers that happen to agree.
      */
-    fun addShapeLabel(x: Double, y: Double, text: String, rotation: Double = 0.0) {
-        pendingShapeLabels.add(ShapeLabel(x, y, text, rotation))
+    fun addShapeLabel(
+        x: Double,
+        y: Double,
+        text: String,
+        rotation: Double = 0.0,
+        /** The height of the cell the label sits in, model units. 0 = no cell, and the label takes the body height. */
+        cellHeight: Double = 0.0,
+        /** What the label belongs to, for the message when its cell cannot hold the floor. */
+        where: String = ""
+    ) {
+        pendingShapeLabels.add(ShapeLabel(x, y, text, rotation, cellHeight, where))
     }
 
-    private data class ShapeLabel(val x: Double, val y: Double, val text: String, val rotation: Double)
+    private data class ShapeLabel(
+        val x: Double,
+        val y: Double,
+        val text: String,
+        val rotation: Double,
+        val cellHeight: Double,
+        val where: String
+    )
+
+    /**
+     * The height a queued label prints at: the sheet's body height where its cell holds it, the cell's own height
+     * where it does not. Never below [MIN_DIM_TEXT_MM] on paper - that is the floor the sheet is measured against, and
+     * a cell that cannot hold it is a sheet that has to change, so it fails here rather than printing under the floor.
+     */
+    private fun shapeLabelHeight(label: ShapeLabel, bodyHeight: Double, paperDen: Int?): Double {
+        val h = if (label.cellHeight > 0.0) minOf(bodyHeight, label.cellHeight) else bodyHeight
+        if (paperDen != null && paperDen > 0) {
+            val floor = MIN_DIM_TEXT_MM * paperDen
+            if (h < floor) {
+                val what = label.where.ifBlank { "a shape panel" }
+                throw IllegalStateException(
+                    "shape label \"${label.text}\" in $what at (${label.x}, ${label.y}): its cell is " +
+                        "${fmtNum(label.cellHeight)} units and the 2.0 mm floor at 1:$paperDen is ${fmtNum(floor)} units. " +
+                        "The sheet needs ${fmtNum(floor - label.cellHeight)} more units of cell height, or a smaller denominator."
+                )
+            }
+        }
+        return h
+    }
+
+    /** One decimal, no trailing zeros, for a message a person reads. */
+    private fun fmtNum(v: Double): String {
+        val r = Math.round(v * 10.0) / 10.0
+        return if (r == Math.floor(r)) r.toLong().toString() else r.toString()
+    }
 
     private val pendingShapeLabels = mutableListOf<ShapeLabel>()
 
@@ -323,7 +368,8 @@ class DxfExporter {
             // Placed off its anchor by the same factors the panel used, in units of the height it now prints at: a
             // label 6.7 times taller than the one the panel was sized for cannot keep an offset measured in the
             // panel's own text size, or it lands on the bar it labels.
-            val h = style.textHeight
+            // Body height where the cell holds it, the cell where it does not, and never under the paper floor.
+            val h = shapeLabelHeight(label, style.textHeight, paperDen)
             if (label.rotation == 0.0) addText(label.x - h * 1.2, label.y + h * 0.6, label.text, h, "DIMENSIONS")
             else addText(label.x + h * 0.6, label.y, label.text, h, "DIMENSIONS", label.rotation)
         }
