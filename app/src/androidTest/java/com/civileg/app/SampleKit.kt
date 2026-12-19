@@ -1111,7 +1111,28 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
                 rule.mainClock.advanceTimeByFrame()
                 rule.waitForIdle()
                 val f = newFile(existing, ext)
-                if (f != null) { android.os.SystemClock.sleep(1500); val g = newFile(existing, ext) ?: f; g.copyTo(File(out, "$name.$ext"), overwrite = true); settleForeground(); return File(out, "$name.$ext") }
+                if (f != null) {
+                    // What the app wrote, measured before this harness touches it. The artifact copy is a snapshot,
+                    // so a file still being appended to at copy time and a file the writer abandoned look the same
+                    // once copied. Three sizes tell them apart: the size when the file first appeared, the size
+                    // after the settle this loop already waits, and the size two seconds later.
+                    val sizeAtFirstSight = f.length()
+                    android.os.SystemClock.sleep(1500)
+                    val g = newFile(existing, ext) ?: f
+                    val sizeAfterWait = g.length()
+                    android.os.SystemClock.sleep(2000)
+                    val sizeLater = g.length()
+                    write("$name-source.txt",
+                        "file=${g.name}\n" +
+                        "size_at_first_sight=$sizeAtFirstSight\n" +
+                        "size_after_1500ms=$sizeAfterWait\n" +
+                        "size_after_3500ms=$sizeLater\n" +
+                        "same_file=${g.absolutePath == f.absolutePath}\n" +
+                        "dir=${g.parentFile?.absolutePath}\n")
+                    g.copyTo(File(out, "$name.$ext"), overwrite = true)
+                    settleForeground()
+                    return File(out, "$name.$ext")
+                }
                 android.os.SystemClock.sleep(1000)
             }
             // The page as it stands after the press, beside the press line in its header: a snackbar that names a
