@@ -72,6 +72,9 @@ class SheetNotesPreviewTest {
                 barCount = 8,
                 tieDiaMm = 8.0,
                 tieSpacingMm = 200.0,
+                // The band this test is about is the notes one; the steel grade is what the sheet prints beside it, and
+                // 400 is the grade the other column-sheet fixtures use.
+                fyMpa = 400.0,
                 reviewNotes = listOf("ZQXNOTE1"),
                 part = part,
                 includeNotes = includeNotes
