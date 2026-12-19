@@ -2988,6 +2988,9 @@
     <string name="st_landing_len" formatted="false">Landing length (mm)</string>
     <string name="st_landing_w" formatted="false">Landing width (mm)</string>
     <string name="st_landing_t" formatted="false">Landing thickness (mm)</string>
+    <string name="st_landing_span" formatted="false">The landing spans on</string>
+    <string name="st_landing_span_short" formatted="false">Short side</string>
+    <string name="st_landing_span_long" formatted="false">Long side</string>
     <string name="st_beam_supported" formatted="false">Stair supported on beams</string>
     <string name="st_beam_w" formatted="false">Beam width (mm)</string>
     <string name="st_beam_h" formatted="false">Beam depth (mm)</string>

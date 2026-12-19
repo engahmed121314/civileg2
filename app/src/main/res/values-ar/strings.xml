@@ -2988,6 +2988,9 @@
     <string name="st_landing_len" formatted="false">طول البسطة (مم)</string>
     <string name="st_landing_w" formatted="false">عرض البسطة (مم)</string>
     <string name="st_landing_t" formatted="false">سمك البسطة (مم)</string>
+    <string name="st_landing_span" formatted="false">البسطة محمولة على</string>
+    <string name="st_landing_span_short" formatted="false">الضلع القصير</string>
+    <string name="st_landing_span_long" formatted="false">الضلع الطويل</string>
     <string name="st_beam_supported" formatted="false">السلم محمول على كمرات</string>
     <string name="st_beam_w" formatted="false">عرض الكمرة (مم)</string>
     <string name="st_beam_h" formatted="false">ارتفاع الكمرة (مم)</string>

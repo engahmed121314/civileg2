@@ -13,7 +13,7 @@ import org.junit.Test
  */
 class StairLandingDesignTest {
     private fun landing(reaction: Double = 20.0) = ECPStaircase().designLanding(
-        lengthMm = 1500.0, widthMm = 1200.0, thicknessMm = 150.0, fcu = 25.0, fy = 360.0,
+        spanMm = 1200.0, thicknessMm = 150.0, fcu = 25.0, fy = 360.0,
         finishesKnM2 = 1.0, liveKnM2 = 4.0, flightReactionKnM = reaction
     )
 
@@ -31,7 +31,7 @@ class StairLandingDesignTest {
 
     @Test fun `an overloaded thin landing fails its check instead of passing`() {
         val l = ECPStaircase().designLanding(
-            lengthMm = 3000.0, widthMm = 3000.0, thicknessMm = 100.0, fcu = 25.0, fy = 360.0,
+            spanMm = 3000.0, thicknessMm = 100.0, fcu = 25.0, fy = 360.0,
             finishesKnM2 = 1.0, liveKnM2 = 5.0, flightReactionKnM = 80.0
         )
         assertTrue(l.checks.any { !it.isSafe })
