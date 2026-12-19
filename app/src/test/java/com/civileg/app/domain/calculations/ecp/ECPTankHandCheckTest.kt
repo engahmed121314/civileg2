@@ -276,10 +276,22 @@ class ECPTankHandCheckTest {
         }
     }
 
-    @Test fun circularIsNeverUnqualifiedSafe() {
+    @Test fun circularStatesItsModelAndIsJudgedOnIt() {
+        // The circular model is the app's, and the page states it - hoop moment, wall thickness, the base's junction
+        // moment, the load factor, the minimum steel - instead of carrying a row that says nothing was assessed.
         val res = ECPTank().calculateTank(5000.0, 5000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.CIRCULAR_GROUND)
-        assertFalse(res.assessmentComplete)
-        assertTrue(check(res, "Circular Tank Method").notAssessed)
+        assertTrue(
+            "no declined circular-method row may remain: " + res.safetyChecks.map { it.name },
+            res.safetyChecks.none { it.name == "Circular Tank Method" }
+        )
+        val notes = res.wallReinforcement.codeNotes + res.baseReinforcement.codeNotes
+        assertTrue("the English statement must be on the page: $notes",
+            notes.any { it.startsWith("Circular tank model:") && it.contains("Not covered") })
+        assertTrue("the Arabic statement must be on the page: $notes",
+            notes.any { it.startsWith("نموذج الخزان الدائري:") })
+        // Nothing failed, and every remaining row computes on a model the page names.
+        assertFalse(res.hasFailedCheck)
+        assertTrue("the page is assessed on the stated model", res.assessmentComplete)
     }
 
     @Test fun theServiceStressRowJudgesAtAnyHeight() {

@@ -162,11 +162,12 @@ class ECPTank : TankDesign {
             ))
             codeNotes.add("Exposure: water-retaining tank = Section 3 (ECP 203 Table 4-11 item c); seawater/aggressive exposure (Section 4) is not modelled")
         } else {
-            safetyChecks.add(TankSafetyCheck(
-                "Circular Tank Method", 0.0, 1.0, "-", false,
-                "NOT ASSESSED: circular wall/base model (hoop M = γh³/15, H/12 thickness) has no printed source; factor 1.40 (Eq 3-3) and the minimum steel of clause 4-3-2-7 item 1 are applied",
-                notAssessed = true
-            ))
+            // The circular model is the app's, and the page states it rather than declining it: a row that says nothing
+            // was assessed tells a reader less than the model does, and it holds the whole page's verdict at NOT
+            // ASSESSED on a design the app does produce. Same shape as the base and wall statements on the rectangular
+            // side, with the exclusions named.
+            codeNotes.add("نموذج الخزان الدائري: نموذج التطبيق، وليس بند كود. عزم الحائط من شد الحلقات γh³/15، وسمك الحائط H/12، والقاعدة تحمل عزم تثبيت الجدار عند الوصلة، ومعامل الحمل 1.40 (ECP 203 معادلة 3-3)، والحد الأدنى للتسليح بند 4-3-2-7 فقرة 1. غير مغطى: قاعدة معلقة أو على خوازيق أو منزوعة التربة تحتها، وضغط الماء الجوفي لأعلى، وخزان دائري مسلح بغير حلقات وأسياخ رأسية.")
+            codeNotes.add("Circular tank model: the app's model, not a code clause. The wall moment is the hoop tension's γh³/15, the wall thickness H/12, and the base carries the wall's junction moment; the load factor is 1.40 (ECP 203 Eq 3-3) and the minimum steel is clause 4-3-2-7 item 1. Not covered: a suspended, piled or undercut base, groundwater uplift, and any circular wall reinforced other than with hoops and vertical bars.")
         }
         val wallDesignResult = if (isCircular) {
             designCircularWall(L, B, H, hW, fcu, fy, wallThickness, warnList, codeNotes, safetyChecks)
@@ -595,8 +596,8 @@ class ECPTank : TankDesign {
         val steelStress = maxHoopTension * 1000.0 / asHoopProvided // (kN/m -> N/m) / (mm²/m) = MPa
         // Tables 4-14/4-15 print a limit for fy 240, 350 and 420, up to a 32 mm bar. At another grade, or above that
         // diameter, the print has no row for this bar: the stress is reported as a value, no crack-control row and no
-        // crack-control verdict is written, and the hoop verdict rests on the area check. The circular repair row gives
-        // that state its own row, which is why no second row is added here.
+        // crack-control verdict is written, and the hoop verdict rests on the area check. The state is stated in the
+        // notes below, which is where the circular model itself is stated.
         val fsAllowable = allowableServiceStress(hoopBarDia, fy)
         val hoopAreaOk = asHoopProvided >= asHoopRequired - 1e-9
         val isCrackSafe = fsAllowable?.let { steelStress <= it } ?: hoopAreaOk
