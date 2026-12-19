@@ -4209,13 +4209,6 @@ object ElementDxfDrawings {
         title: String, widthMm: Double, heightMm: Double, line1: String, line2: String,
         summaryLines: List<String>, topGap: Double, schedule: List<BarShape>
     ) {
-        // Builders still size their own geometry labels. Measure the emitted dimension blocks before laying out
-        // paper, rather than enlarging legacy labels in place or estimating an annotation band.
-        flushDimensionText((minOf(widthMm, heightMm) / 20.0) * 0.85)
-        val left = minOf(0.0, contentMinX())
-        val right = maxOf(widthMm, contentMaxX())
-        val bottom = minOf(0.0, contentMinY())
-        val top = maxOf(heightMm, contentMaxY())
         val paper = SheetPaper.A4_LANDSCAPE
         val usableWidth = paper.widthMm - 2 * SheetPaper.MARGIN_MM
         val usableHeight = paper.heightMm - 2 * SheetPaper.MARGIN_MM
@@ -4259,21 +4252,41 @@ object ElementDxfDrawings {
         val tableHeight = if (table.isEmpty()) 0.0 else SheetPaper.bodyTextMm(2.0) * table.size + SheetPaper.bodyTextMm(1.2)
         fun reservedHeight(d: Int) = SheetPaper.bodyTextMm(1.6) + SheetPaper.bodyTextMm(1.8) * titleLines("1:$d").size +
             SheetPaper.bodyTextMm(1.8) * notes.size + SheetPaper.bodyTextMm(2.4) + tableHeight
-        val d = SheetPaper.STANDARD_SCALES.firstOrNull {
-            maxOf((right - left) / it, widths.sum()) <= usableWidth - SheetPaper.bodyTextMm(1.6) &&
-                (top - bottom + topGap) / it + reservedHeight(it) <= usableHeight
+        // The scale is chosen with the dimension strings inside it, measured at the height they would print at, the
+        // same loop notes() runs. Two things follow from that order: the sheet is laid out at a scale its annotation
+        // fits, and the flush can be handed the denominator - which is the only way the paper floor reaches this path.
+        // Without it the wall's dimensions printed at 1.275 mm and the stairs' at 0.537 mm, on sheets whose own floor
+        // is 2.0 mm.
+        val baseLeft = minOf(0.0, contentMinX())
+        val baseRight = maxOf(widthMm, contentMaxX())
+        val baseBottom = minOf(0.0, contentMinY())
+        val baseTop = maxOf(heightMm, contentMaxY())
+        val d = SheetPaper.STANDARD_SCALES.firstOrNull { candidate ->
+            val dims = pendingDimensionExtent(SheetPaper.BODY_TEXT_MM * candidate * 0.85)
+            val l = minOf(baseLeft, dims?.get(0) ?: baseLeft)
+            val r = maxOf(baseRight, dims?.get(2) ?: baseRight)
+            val b = minOf(baseBottom, dims?.get(1) ?: baseBottom)
+            val t = maxOf(baseTop, dims?.get(3) ?: baseTop)
+            maxOf((r - l) / candidate, widths.sum()) <= usableWidth - SheetPaper.bodyTextMm(1.6) &&
+                (t - b + topGap) / candidate + reservedHeight(candidate) <= usableHeight
         }
         if (d == null) {
             // Nothing in the A4 family fits. Retain the model drawing without claiming a measured plot scale.
             val th = minOf(widthMm, heightMm) * 0.025
-            val y = bottom - topGap
-            writeSchedule(left, y, th / SheetPaper.BODY_TEXT_MM)
+            val y = baseBottom - topGap
+            writeSchedule(baseLeft, y, th / SheetPaper.BODY_TEXT_MM)
             (listOf(line2) + summaryLines).filter { it.isNotBlank() }.forEachIndexed { i, line ->
-                addText(left, y - tableHeight * (th / SheetPaper.BODY_TEXT_MM) - th * (1.5 + i * 1.4), line, th, "TEXT")
+                addText(baseLeft, y - tableHeight * (th / SheetPaper.BODY_TEXT_MM) - th * (1.5 + i * 1.4), line, th, "TEXT")
             }
             addSheetFrame(widthMm, heightMm, title, subtitle = line1)
             return
         }
+        // The strings are written now that the scale is known, at the height the sheet's own denominator holds them to.
+        flushDimensionText((minOf(widthMm, heightMm) / 20.0) * 0.85, d)
+        val left = minOf(baseLeft, contentMinX())
+        val right = maxOf(baseRight, contentMaxX())
+        val bottom = minOf(baseBottom, contentMinY())
+        val top = maxOf(baseTop, contentMaxY())
         val margin = SheetPaper.MARGIN_MM * d
         val paperLeft = left - margin - 2.0 * d
         val contentBottom = bottom - topGap
