@@ -35,7 +35,7 @@ class TankQuantitiesMmContractTest {
     fun engineOnMillimetreInputsReportsCubicMetres() {
         val r = ECPTank().calculateTank(
             sideMm, sideMm, heightMm, waterDepthMm, 30.0, 400.0,
-            TankType.RECTANGULAR_GROUND, floorSupportConfirmed = false
+            TankType.RECTANGULAR_GROUND
         )
         assertEquals(350.0, r.wallThickness, 1e-9)
         assertEquals(250.0, r.baseThickness, 1e-9)
@@ -47,7 +47,7 @@ class TankQuantitiesMmContractTest {
     fun engineVolumeGrowsWithTheOuterEnvelopeNotTheClearSpan() {
         val r = ECPTank().calculateTank(
             sideMm, sideMm, heightMm, waterDepthMm, 30.0, 400.0,
-            TankType.RECTANGULAR_GROUND, floorSupportConfirmed = false
+            TankType.RECTANGULAR_GROUND
         )
         // Walls measured along the clear span and the base on the inner footprint would be 19.369 + 3.906 = 23.275 m³,
         // which is what the previous formula reported.
@@ -62,7 +62,7 @@ class TankQuantitiesMmContractTest {
         val side60 = sqrt(60.0 / 3.2) * 1000.0
         val r = ECPTank().calculateTank(
             side60, side60, heightMm, waterDepthMm, 30.0, 400.0,
-            TankType.RECTANGULAR_GROUND, floorSupportConfirmed = false
+            TankType.RECTANGULAR_GROUND
         )
         assertEquals(29.8907, r.concreteVolume, 1e-3)
     }
