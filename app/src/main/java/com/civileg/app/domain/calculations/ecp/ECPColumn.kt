@@ -6,7 +6,9 @@ import com.civileg.app.domain.calculations.warn
 import com.civileg.app.domain.calculations.warnEn
 import com.civileg.app.domain.calculations.base.ColumnDesign
 import com.civileg.app.domain.calculations.column.ColumnTieRules
+import com.civileg.app.domain.entities.BiaxialCheckResult
 import com.civileg.app.domain.entities.CodeReference
+import com.civileg.app.domain.entities.ColumnType
 import com.civileg.app.domain.entities.ColumnShearDesignResult
 import com.civileg.app.domain.entities.LoadCombination
 import com.civileg.app.domain.entities.ReinforcementResult
@@ -305,6 +307,21 @@ class ECPColumn(
         if (astProvided > maxSteel + 1e-9) {
             failReasons += "Provided steel ${"%.0f".format(astProvided)} mm2 exceeds the ${"%.1f".format(EcpColumnRules.maxSteelRatio(position) * 100)}% limit of ${EcpColumnRules.positionLabel(position)}: increase the section"
         }
+        // ECP 203-2025 6-4-6, Eq 6-47: a section carrying a moment about BOTH axes is checked on both, at the steel this
+        // page has just selected. The sizing above takes the resultant moment about one bending depth and cannot see a
+        // biaxial failure; the bending depth it uses also flips when |Mx| crosses |My|. This check is what decides the
+        // verdict once both moments are entered, and it runs on astProvided - the steel the page is reporting, not the
+        // minimum it started from - with nothing changing that steel afterwards, so one run is the last run.
+        if (abs(momentX) > 0.1 && abs(momentY) > 0.1) {
+            val biaxial = checkBiaxialAtActualSteel(
+                if (circular) ColumnType.Circular(width) else ColumnType.Rectangular(width, depth),
+                axialLoad, momentX, momentY, fcu, fy, astProvided, position
+            )
+            if (!biaxial.isSafe) {
+                failReasons += "ECP 203 Eq 6-47 biaxial check fails at the steel provided: (Mx/Mx0)^a + (My/My0)^a = ${"%.3f".format(biaxial.interactionFactor)} above 1.0 - increase the steel or the section"
+            }
+            codeNotes.add(biaxial.formula)
+        }
         failReasons.forEach { warnEn(warn, it) }
 
         val isSafe = failReasons.isEmpty()
@@ -495,4 +512,51 @@ class ECPColumn(
         for ((m, p) in diagram) if (p <= pu + 1e-9 && pu <= 1e-9) best = max(best, m)
         return best
     }
+
+    // Biaxial bending, ECP 203-2025 Eq 6-47 (Table 6-12-ج): (Mux/Mux0)^a + (Muy/Muy0)^a <= 1.
+    // Mux0 and Muy0 are the uniaxial capacities of the section WITH THE STEEL PROVIDED at the actual Pu, taken from the
+    // P-M interaction of ECPColumn; a = alpha_n(Pu/Po) with Po the axial capacity of the same section and steel.
+    internal fun checkBiaxialAtActualSteel(type: ColumnType, Pu: Double, Mx: Double, My: Double, fcu: Double, fy: Double, astProvided: Double,
+                                           position: EcpColumnRules.Position = EcpColumnRules.Position.MIDDLE): BiaxialCheckResult {
+        val (b, h) = when (type) {
+            is ColumnType.Rectangular -> type.width to type.depth
+            is ColumnType.Circular -> type.diameter to type.diameter
+            else -> sqrt(type.getGrossArea()).let { it to it }
+        }
+        // Mx acts about the x axis (depth h resists), My about the y axis (depth b resists)
+        // Each axis carries axial compression: material factors of ECP 203-2025 3-2-1-2, Eq 3-16-a/b at that axis's design e
+        val fx = EcpColumnRules.bendingWithAxialFactors(Pu * 1000.0, abs(Mx) * 1e6, h)
+        val fy2 = EcpColumnRules.bendingWithAxialFactors(Pu * 1000.0, abs(My) * 1e6, b)
+        val mx0 = uniaxialMomentCapacity(fcu, fy, b, h, astProvided, Pu, fx.gammaC, fx.gammaS)
+        val my0 = uniaxialMomentCapacity(fcu, fy, h, b, astProvided, Pu, fy2.gammaC, fy2.gammaS)
+        val po = nominalAxialCapacity(fcu, fy, type, b * h, astProvided, position)
+        val alpha = EcpColumnRules.alphaN(if (po > 0) Pu / po else 1.0)
+        val factor = if (mx0 > 0 && my0 > 0) {
+            (abs(Mx) / mx0).pow(alpha) + (abs(My) / my0).pow(alpha)
+        } else 2.0   // Pu above the capacity of the section: the check fails
+        return BiaxialCheckResult(
+            abs(Mx), abs(My), factor,
+            factor <= 1.0,
+            String.format("ECP 203 Eq 6-47 with Table 6-12-c, alpha=%.2f, Mux0 %.1f, Muy0 %.1f kN.m at Pu %.0f kN, steel provided %.0f mm2; Eq 3-16-a/b gamma_c %.3f / %.3f, gamma_s %.3f / %.3f (x / y axis)", alpha, mx0, my0, Pu, astProvided, fx.gammaC, fy2.gammaC, fx.gammaS, fy2.gammaS)
+        )
+    }
+
+    // حساب القدرة المحورية الإسمية حسب ECP 203
+    // Pu = φ × α × [0.67×fcu/γc × (Ag-Ast) + fy/γs × Ast]
+    internal fun nominalAxialCapacity(fcu: Double, fy: Double, columnType: ColumnType, Ag: Double, Ast: Double = 0.0,
+                                       position: EcpColumnRules.Position = EcpColumnRules.Position.MIDDLE): Double {
+        val GAMMA_C = 1.5
+        val GAMMA_S = 1.15
+        val ALPHA = 0.8
+        // ECP 203 does NOT use a separate phi factor - gamma_c and gamma_s are sufficient
+        // The ceiling is the position's (4% middle, 5% edge, 6% corner, EcpColumnRules.maxSteelRatio). It was the
+        // interior 4% for every column, so a corner column holding 6% of Ag had its capacity formed at 4%: the steel it
+        // has was not the steel the number was computed with.
+        val ast = if (Ast > 0) Ast.coerceAtMost(Ag * EcpColumnRules.maxSteelRatio(position)) else 0.008 * Ag
+        val concreteStress = 0.67 * fcu / GAMMA_C
+        val steelStress = EcpColumnRules.columnFy(fy) / GAMMA_S
+        val designCapacity = ALPHA * (concreteStress * (Ag - ast) + steelStress * ast)
+        return designCapacity / 1000.0 // kN
+    }
+
 }

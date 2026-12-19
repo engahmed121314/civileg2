@@ -134,7 +134,7 @@ class ECPAdvancedColumn : ColumnDesign {
         val steelPosition = EcpColumnRules.steelPosition(columnPlacement.position)
 
         // حساب القدرة المحورية القصوى
-        val axialCapacity = calculateAxialCapacity(fcu, fy, columnType, Ag, position = steelPosition)
+        val axialCapacity = baseDesign.nominalAxialCapacity(fcu, fy, columnType, Ag, position = steelPosition)
         
         // ── ECP 203-2025 6-4-5-2: العزمة الإضافية من الانبعاج للأعمدة النحيفة ──
         // The additional-moment method of 6-4-5-2, one bending direction at a time. The page takes one moment per
@@ -220,7 +220,7 @@ class ECPAdvancedColumn : ColumnDesign {
         if (isSlender) {
             val circular = columnType is ColumnType.Circular
             val astProvided = reinforcementResult.astProvided
-            val capacityOnDesignSteel = calculateAxialCapacity(fcu, fy, columnType, Ag, astProvided, steelPosition)
+            val capacityOnDesignSteel = baseDesign.nominalAxialCapacity(fcu, fy, columnType, Ag, astProvided, steelPosition)
             val loadRatio = if (capacityOnDesignSteel > 0.0) axialLoad / capacityOnDesignSteel else Double.POSITIVE_INFINITY
             // e of 6-4-5-ب is the eccentricity of the first-order moment on that axis: e = M/Pu, t the depth there.
             val eX = if (axialLoad > 0.0) momentX * 1000.0 / axialLoad else Double.POSITIVE_INFINITY
@@ -446,56 +446,17 @@ class ECPAdvancedColumn : ColumnDesign {
         )
     }
 
-    // حساب القدرة المحورية الإسمية حسب ECP 203
-    // Pu = φ × α × [0.67×fcu/γc × (Ag-Ast) + fy/γs × Ast]
-    private fun calculateAxialCapacity(fcu: Double, fy: Double, columnType: ColumnType, Ag: Double, Ast: Double = 0.0,
-                                       position: EcpColumnRules.Position = EcpColumnRules.Position.MIDDLE): Double {
-        val GAMMA_C = 1.5
-        val GAMMA_S = 1.15
-        val ALPHA = 0.8
-        // ECP 203 does NOT use a separate phi factor - gamma_c and gamma_s are sufficient
-        // The ceiling is the position's (4% middle, 5% edge, 6% corner, EcpColumnRules.maxSteelRatio). It was the
-        // interior 4% for every column, so a corner column holding 6% of Ag had its capacity formed at 4%: the steel it
-        // has was not the steel the number was computed with.
-        val ast = if (Ast > 0) Ast.coerceAtMost(Ag * EcpColumnRules.maxSteelRatio(position)) else 0.008 * Ag
-        val concreteStress = 0.67 * fcu / GAMMA_C
-        val steelStress = EcpColumnRules.columnFy(fy) / GAMMA_S
-        val designCapacity = ALPHA * (concreteStress * (Ag - ast) + steelStress * ast)
-        return designCapacity / 1000.0 // kN
-    }
-    
+
+    /** The shared 6-4-6 check, which the standalone column page runs too; it lives on the ECP engine now. */
+    internal fun checkBiaxialAtActualSteel(type: ColumnType, Pu: Double, Mx: Double, My: Double, fcu: Double, fy: Double, astProvided: Double,
+                                           position: EcpColumnRules.Position = EcpColumnRules.Position.MIDDLE): BiaxialCheckResult =
+        baseDesign.checkBiaxialAtActualSteel(type, Pu, Mx, My, fcu, fy, astProvided, position)
+
     private fun analyzeInventory(result: ReinforcementResult, height: Double, inventory: RebarInventory): InventoryAnalysisResult {
         val analyzer = AnalyzeRebarInventory()
         return analyzer.analyze(result.astRequired, result.numberOfBars * height, inventory, DesignCode.ECP, height)
     }
     
-    // Biaxial bending, ECP 203-2025 Eq 6-47 (Table 6-12-ج): (Mux/Mux0)^a + (Muy/Muy0)^a <= 1.
-    // Mux0 and Muy0 are the uniaxial capacities of the section WITH THE STEEL PROVIDED at the actual Pu, taken from the
-    // P-M interaction of ECPColumn; a = alpha_n(Pu/Po) with Po the axial capacity of the same section and steel.
-    internal fun checkBiaxialAtActualSteel(type: ColumnType, Pu: Double, Mx: Double, My: Double, fcu: Double, fy: Double, astProvided: Double,
-                                           position: EcpColumnRules.Position = EcpColumnRules.Position.MIDDLE): BiaxialCheckResult {
-        val (b, h) = when (type) {
-            is ColumnType.Rectangular -> type.width to type.depth
-            is ColumnType.Circular -> type.diameter to type.diameter
-            else -> sqrt(type.getGrossArea()).let { it to it }
-        }
-        // Mx acts about the x axis (depth h resists), My about the y axis (depth b resists)
-        // Each axis carries axial compression: material factors of ECP 203-2025 3-2-1-2, Eq 3-16-a/b at that axis's design e
-        val fx = EcpColumnRules.bendingWithAxialFactors(Pu * 1000.0, abs(Mx) * 1e6, h)
-        val fy2 = EcpColumnRules.bendingWithAxialFactors(Pu * 1000.0, abs(My) * 1e6, b)
-        val mx0 = baseDesign.uniaxialMomentCapacity(fcu, fy, b, h, astProvided, Pu, fx.gammaC, fx.gammaS)
-        val my0 = baseDesign.uniaxialMomentCapacity(fcu, fy, h, b, astProvided, Pu, fy2.gammaC, fy2.gammaS)
-        val po = calculateAxialCapacity(fcu, fy, type, b * h, astProvided, position)
-        val alpha = EcpColumnRules.alphaN(if (po > 0) Pu / po else 1.0)
-        val factor = if (mx0 > 0 && my0 > 0) {
-            (abs(Mx) / mx0).pow(alpha) + (abs(My) / my0).pow(alpha)
-        } else 2.0   // Pu above the capacity of the section: the check fails
-        return BiaxialCheckResult(
-            abs(Mx), abs(My), factor,
-            factor <= 1.0,
-            String.format("ECP 203-2025 Eq 6-47 with Table 6-12-c, alpha=%.2f, Mux0 %.1f, Muy0 %.1f kN.m at Pu %.0f kN, steel provided %.0f mm2; Eq 3-16-a/b gamma_c %.3f / %.3f, gamma_s %.3f / %.3f (x / y axis)", alpha, mx0, my0, Pu, astProvided, fx.gammaC, fy2.gammaC, fx.gammaS, fy2.gammaS)
-        )
-    }
 
     override fun calculateAxialCapacity(fcu: Double, fy: Double, width: Double, depth: Double, 
                                        reinforcementArea: Double, loadCombination: LoadCombination,
