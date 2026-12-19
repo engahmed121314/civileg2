@@ -39,6 +39,7 @@ import com.civileg.app.ui.compose.components.WrappingChipRow
 import kotlin.math.sqrt
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.db.Design
+import com.civileg.app.db.FrameSettingsCodec
 import com.civileg.app.db.DesignType
 import com.civileg.app.db.Project
 import com.civileg.app.domain.entities.*
@@ -110,6 +111,9 @@ fun FrameAnalysisScreen(
     val errorMsg by viewModel.errorMessage.observeAsState()
     val validationIssues by viewModel.validationIssues.observeAsState(emptyList())
     val designNotice by viewModel.designNotice.observeAsState()
+    // What the opened record says about its own settings, and which of them are still unconfirmed.
+    val settingsReview by viewModel.settingsReview.observeAsState()
+    val settingsRemaining by viewModel.settingsReviewRemaining.observeAsState(emptyList())
     val modelLoadVersion by viewModel.modelLoadVersion.observeAsState(0)
     val diagramType by viewModel.activeDiagramType.observeAsState(DiagramType.BMD)
     // The view pill row: the diagram views the canvas can draw today. REACT and CHECK join this row when their surfaces
@@ -222,6 +226,12 @@ fun FrameAnalysisScreen(
                     titleContentColor = Color.White,
                     navigationIconContentColor = Color.White
                 )
+            )
+            SettingsReviewNotice(
+                review = settingsReview,
+                remaining = settingsRemaining,
+                onConfirmKey = { viewModel.confirmSetting(it) },
+                onConfirmAll = { viewModel.confirmSettings(settingsRemaining) }
             )
             FramePillBar(
                 canRun = nodes.size >= 2 && members.isNotEmpty(),
@@ -2875,6 +2885,110 @@ private fun ColumnResultCard(
                 for (w in col.warnings) {
                     AppText("⚠ $w", fontSize = 10.sp, color = Color(0xFFF44336))
                 }
+            }
+        }
+    }
+}
+
+/**
+ * The wording a reopened record's settings review needs, decided outside the composable so it can be tested.
+ *
+ * Two wordings and no third: a record written before the page kept its settings says so and names no keys,
+ * because naming them would be a guess about which ones the engineer had changed; a record that carries the
+ * block but not every key names exactly the keys it does not state. When a key cannot be named, the page falls
+ * back to the first wording rather than printing a raw key at the engineer.
+ */
+internal sealed class SettingsNoticeState {
+    data object None : SettingsNoticeState()
+    data object NotRestored : SettingsNoticeState()
+    data class KeysMissing(val keys: List<String>) : SettingsNoticeState()
+}
+
+/** The settings keys this page can name in both languages. A key outside this map is not named. */
+internal val SETTINGS_KEY_LABELS: Map<String, Int> = mapOf(
+    "designCode" to R.string.frame_setting_design_code,
+    "columnBracing" to R.string.frame_setting_column_bracing,
+    "columnBracingMinor" to R.string.frame_setting_column_bracing_minor,
+    "includeSelfWeight" to R.string.frame_setting_include_self_weight,
+    "loadCombinations" to R.string.frame_setting_load_combinations,
+    "eSteel" to R.string.frame_setting_e_steel,
+    "jointLoadingType" to R.string.frame_setting_joint_loading_type,
+    "jointTransverseBeams" to R.string.frame_setting_joint_transverse_beams,
+    "isPartOfSfrs" to R.string.frame_setting_part_of_sfrs,
+    "seismicSystemCode" to R.string.frame_setting_seismic_system_code
+)
+
+internal fun settingsNoticeFor(
+    review: FrameSettingsCodec.Decoded?,
+    remaining: List<String>
+): SettingsNoticeState = when {
+    review == null -> SettingsNoticeState.None
+    remaining.isEmpty() -> SettingsNoticeState.None
+    !review.hadBlock -> SettingsNoticeState.NotRestored
+    remaining.any { it !in SETTINGS_KEY_LABELS } -> SettingsNoticeState.NotRestored
+    else -> SettingsNoticeState.KeysMissing(remaining)
+}
+
+/**
+ * The record's own settings, on the page: what it does not state, and the control that answers it.
+ *
+ * A banner the engineer cannot answer would be the same defect in a new shape, so every wording here carries an
+ * action that confirms the settings at the values now in use - one at a time when the keys are named, all at once
+ * when the record predates the settings block and there is nothing specific to name.
+ */
+@Composable
+private fun SettingsReviewNotice(
+    review: FrameSettingsCodec.Decoded?,
+    remaining: List<String>,
+    onConfirmKey: (String) -> Unit,
+    onConfirmAll: () -> Unit
+) {
+    val state = settingsNoticeFor(review, remaining)
+    if (state == SettingsNoticeState.None) return
+    // Named here, in composable scope: joinToString is not inline, so a stringResource inside it would not compile.
+    val namedKeys: List<String> =
+        if (state is SettingsNoticeState.KeysMissing) state.keys.map { stringResource(SETTINGS_KEY_LABELS.getValue(it)) }
+        else emptyList()
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 4.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF3CD)),
+        shape = RoundedCornerShape(8.dp)
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            AppText(
+                text = when (state) {
+                    SettingsNoticeState.NotRestored -> stringResource(R.string.frame_settings_not_restored)
+                    is SettingsNoticeState.KeysMissing -> stringResource(
+                        R.string.frame_settings_missing_keys,
+                        namedKeys.joinToString(stringResource(R.string.frame_settings_key_separator))
+                    )
+                    SettingsNoticeState.None -> ""
+                },
+                fontSize = AppFontSize.Small,
+                color = Color(0xFF6B5300)
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            if (state is SettingsNoticeState.KeysMissing) {
+                state.keys.forEach { key ->
+                    TextButton(onClick = { onConfirmKey(key) }) {
+                        AppText(
+                            text = stringResource(
+                                R.string.frame_settings_confirm_key,
+                                stringResource(SETTINGS_KEY_LABELS.getValue(key))
+                            ),
+                            fontSize = AppFontSize.Small
+                        )
+                    }
+                }
+            }
+            TextButton(onClick = onConfirmAll) {
+                AppText(
+                    text = stringResource(R.string.frame_settings_confirm_all),
+                    fontSize = AppFontSize.Small,
+                    fontWeight = FontWeight.Bold
+                )
             }
         }
     }
