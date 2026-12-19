@@ -5,10 +5,13 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.livedata.observeAsState
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
@@ -66,6 +69,8 @@ fun RaftFoundationScreen(
     var subgrade by remember { mutableStateOf("") }
     // The stock length the bars are cut from. Blank = not entered: the bar schedule, the lap count and the tonnage are withheld.
     var stock by remember { mutableStateOf("") }
+    // Advanced panel: Es and K are the inputs the ECP 6-7-3-2 rigidity check needs, not the plain design.
+    var showSoilStiffness by remember { mutableStateOf(false) }
     var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
     // The strength entry is fcu (cube) for ECP and f'c (cylinder) for SBC/ACI; no conversion is applied, so switching between them clears it.
     var strengthNotice by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
@@ -121,9 +126,26 @@ fun RaftFoundationScreen(
                 }
             }
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    StrapInputField(esoil, stringResource(R.string.raft_esoil_optional), { esoil = it }, Modifier.weight(1f))
-                    StrapInputField(subgrade, stringResource(R.string.raft_subgrade_optional), { subgrade = it }, Modifier.weight(1f))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    AppText(stringResource(R.string.pile_soil_params_section), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    IconButton(onClick = { showSoilStiffness = !showSoilStiffness }) {
+                        Icon(
+                            if (showSoilStiffness) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                            contentDescription = "Toggle"
+                        )
+                    }
+                }
+            }
+            if (showSoilStiffness) {
+                item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        StrapInputField(esoil, stringResource(R.string.raft_esoil_optional), { esoil = it }, Modifier.weight(1f))
+                        StrapInputField(subgrade, stringResource(R.string.raft_subgrade_optional), { subgrade = it }, Modifier.weight(1f))
+                    }
                 }
             }
             item {
@@ -200,21 +222,20 @@ fun RaftFoundationScreen(
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             // Verdict: SAFE or NOT SAFE only. Checks pass but the rigid method is not shown to apply:
-                            // blank soil values get a plain input prompt (user-input state), a failed 6-7-3-2 gets its own line.
-                            val rigidityPrompt = stringResource(
-                                when {
-                                    res.rigidity.krX == null && res.rigidity.needsK && res.rigidity.beta == null -> R.string.raft_rigidity_enter_esoil_k
-                                    res.rigidity.krX == null -> R.string.raft_rigidity_enter_esoil
-                                    else -> R.string.raft_rigidity_enter_k
-                                }
+                            // with the advanced panel open the missing Es/K get a plain input prompt (user-input state),
+                            // a failed 6-7-3-2 gets its own line, and with the panel closed the headline reports the checks
+                            // that ran in the narrower words of footing_safe_review - see FootingRigidityHeadline.
+                            val headlineRes = raftHeadlineRes(
+                                advancedOpen = showSoilStiffness,
+                                isSafe = res.isSafe,
+                                checksOk = res.checksOk,
+                                notRigid = res.rigidity.status == RaftFoundationEngine.RigidStatus.NOT_RIGID,
+                                krNull = res.rigidity.krX == null,
+                                needsK = res.rigidity.needsK,
+                                betaNull = res.rigidity.beta == null
                             )
                             AppText(
-                                when {
-                                    res.isSafe -> stringResource(R.string.raft_safe)
-                                    !res.checksOk -> stringResource(R.string.raft_unsafe)
-                                    res.rigidity.status == RaftFoundationEngine.RigidStatus.NOT_RIGID -> stringResource(R.string.raft_rigidity_not_rigid)
-                                    else -> rigidityPrompt
-                                },
+                                stringResource(headlineRes),
                                 style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
                                 color = if (res.isSafe) MaterialTheme.colorScheme.primary
                                     else if (res.checksOk && res.rigidity.status != RaftFoundationEngine.RigidStatus.NOT_RIGID) MaterialTheme.colorScheme.onSurface
