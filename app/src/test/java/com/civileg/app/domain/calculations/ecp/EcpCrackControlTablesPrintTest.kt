@@ -5,7 +5,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 /**
- * Tables 4-14 and 4-15, read off printed page 4-74, for the sections 3 and 4 column - the one a water-retaining element
+ * Tables 4-14 and 4-15 as printed, for the sections 3 and 4 column - the one a water-retaining element
  * falls in.
  *
  * Table 4-14 (fy 240): 140 N/mm2 up to a 16 mm bar, 120 up to 20, 100 up to 32.
@@ -35,7 +35,7 @@ class EcpCrackControlTablesPrintTest {
 
     @Test
     fun `the minimum-steel thickness band is the print's own linear relation`() {
-        // Printed page 4-76 draws the minimum-steel curve against thickness and says of the columns between 200 and
+        // The printed minimum-steel table draws the curve against thickness and says of the columns between 200 and
         // 600 mm that the ratio is taken from the linear relation, for the smoothed curve, per face and per direction.
         // The tank's 0.15% below 200 and 0.30% above 600 with the line between is that curve: the code's interpolation
         // here is the code's, not the app's.
