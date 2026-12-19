@@ -119,11 +119,12 @@ class SBCTank : TankDesign {
             val tankWeight = concreteVolume * CONCRETE_DENSITY
             val upliftForce = L * B * H * GAMMA_W
             upliftFS = tankWeight / upliftForce
-            safetyChecks.add(TankSafetyCheck(
-                "Uplift Safety Factor", upliftFS, 1.25, "-",
-                upliftFS >= 1.25, "NOT ASSESSED: weight/buoyancy ratio computed (groundwater at the surface assumed); the 1.25 acceptance limit is an app value, not a located SBC 304 clause",
-                notAssessed = true, direction = CheckDirection.MINIMUM
-            ))
+            // The ratio is stated, not judged. SBC 304-CR-18 prints no acceptance ratio for it: the code has no rule for
+            // groundwater uplift at all - a search of the whole code for uplift, buoyancy and flotation returns nothing -
+            // and the 1.25 that stood here was an app value under a name that did not admit it. Same ruling as the ECP
+            // page: the number is stated with what it was computed on, and no row prints a limit nobody printed.
+            codeNotes.add("الرفع للخزان تحت الأرض: نسبة وزن الخرسانة إلى قوة الرفع = ${"%.3f".format(upliftFS)} (الماء الجوفي على سطح الأرض افتراضاً، وقوة الرفع = البحر الصافي × الارتفاع × 9.81). الجانب المقاوم هو وزن الخرسانة وحده ولا يشمل ماء الخزان، وهو محافظ للخزان الفارغ. الكود SBC 304-CR-18 لا يطبع نسبة قبول لهذه النسبة، فتُذكر كرقم ولا تُحكم.")
+            codeNotes.add("Uplift for the underground tank: the concrete weight to uplift ratio is ${"%.3f".format(upliftFS)} (groundwater at the surface assumed; uplift = clear span x height x 9.81). The resisting side is the concrete weight alone and excludes the water in the tank, which is conservative for an empty tank. SBC 304-CR-18 prints no acceptance ratio for it, so it is stated as a number and not judged.")
         }
 
         // isSafe = no SUPPORTED check failed; rows outside the sourced scope carry notAssessed and are not failures
