@@ -157,7 +157,9 @@ fun ValidatedNumberField(
     label: String,
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier,
-    crossMessages: Map<String, String> = emptyMap()
+    crossMessages: Map<String, String> = emptyMap(),
+    /** The example value drawn inside the box; see [DesignInputField.example]. */
+    example: String? = null
 ) {
     val issue = form.issues[id]
     val reason = issue?.reasonText(crossMessages)
@@ -169,7 +171,8 @@ fun ValidatedNumberField(
             .validated(form, id)
             .semantics { if (reason != null) error(reason) },
         isError = issue != null,
-        supportingText = reason
+        supportingText = reason,
+        example = example
     )
 }
 
