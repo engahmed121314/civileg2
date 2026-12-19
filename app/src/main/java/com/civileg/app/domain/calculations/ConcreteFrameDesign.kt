@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations
 
 import com.civileg.app.utils.LocaleHelper
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.domain.calculations.ecp.EcpMinSteel
 import com.civileg.app.domain.entities.*
 import kotlin.math.*
 
@@ -314,12 +315,16 @@ object ConcreteFrameDesign {
         val p = CodeProvisions.forCode(code)
 
         // ── التسليح الأدنى حسب الكود (ECP ≠ ACI/SBC — صيغتان مختلفتان) ──
+        // ECP 203-2025 4-2-1-2-4 item 1 through [EcpMinSteel.minimumArea]: Eq 4-9 is a threshold, so on the frame path
+        // too the minimum depends on the steel this member actually needs - 1.3 x the calculated steel where that is
+        // below Eq 4-9, capped by it, with the clause's floors under both. ACI and SBC keep their own ratio below.
         val rhoMin = CodeProvisions.beamRhoMin(code, fcu, fy)
-        val asMin = rhoMin * b * d
+        val asMin = if (code == DesignCode.ECP) EcpMinSteel.minimumArea(asRequired, b, d, d, fcu, fy) else rhoMin * b * d
 
         val targetAs = max(asRequired, asMin)
         if (asRequired < asMin && asRequired > 0) {
-            codeNotes.add("التسليح الأدنى حكم التصميم: ρmin=${String.format("%.5f", rhoMin)} — ${p.refBeamRhoMin}")
+            // The ratio printed is the one actually applied to this member, not a code ratio computed before the design.
+            codeNotes.add("التسليح الأدنى حكم التصميم: ρmin=${String.format("%.5f", asMin / (b * d))} — ${p.refBeamRhoMin}")
         }
 
         // Try bars from 12mm to 25mm — الخلوص يقاس من الغطاء الخرساني لكل كود
