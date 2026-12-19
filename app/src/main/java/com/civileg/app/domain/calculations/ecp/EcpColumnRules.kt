@@ -182,7 +182,7 @@ object EcpColumnRules {
      * reader can supply it, so the page reads as "this cannot be computed here" rather than "no".
      */
     fun swaySecondOrderRefusal(): String =
-        "ECP 203-2025 6-4-6-3: a slender column in an unbraced building takes its second-order moment from the sway " +
+        "ECP 203 6-4-6-3: a slender column in an unbraced building takes its second-order moment from the sway " +
             "method, Madd = P x delta_av (Eq [6-40]) with delta_av = the sum of the storey columns' delta over the " +
             "number of columns (Eq [6-41]) - a storey quantity, not a member one. This page designs one column and " +
             "cannot form the storey sway, so no second-order moment is reported and the design moment used here is " +
