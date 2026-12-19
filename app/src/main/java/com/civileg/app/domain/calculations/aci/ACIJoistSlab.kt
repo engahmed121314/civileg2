@@ -60,6 +60,10 @@ class ACIJoistSlab : HordiSlabDesign {
         // ── InputGuard: loud failures, no silent zeros (ADR-010) ──
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
+        // ACI 318M-14 Table 20.2.2.4a caps the fy a flexural design may use at 550 for an ordinary member (420 in a
+        // special seismic system, which this app has no input for). One read of the table, used by every flexural
+        // expression below; the note travels with the result's notes.
+        val fyFlexure = AciSteelGrade.flexure(fy)
         InputGuard.positive("ribWidth", ribWidth)
         InputGuard.positive("ribSpacing", ribSpacing)
         InputGuard.positive("totalThickness", totalThickness)
@@ -144,13 +148,13 @@ class ACIJoistSlab : HordiSlabDesign {
         // verified from the computed strain state below (21.2.2), never left assumed.
         val phi = PHI_FLEXURE
         val Rn = (designMoment * 1e6) / (phi * b * d * d)
-        val m = fy / (0.85 * fc)
-        val rho = if (m > 0) (1.0 / m) * (1 - sqrt(max(0.0, 1 - 2 * m * Rn / fy))) else 0.0
+        val m = fyFlexure / (0.85 * fc)
+        val rho = if (m > 0) (1.0 / m) * (1 - sqrt(max(0.0, 1 - 2 * m * Rn / fyFlexure))) else 0.0
         val astRaw = rho * b * d
         // C-33: ACI 318M-14 9.6.1.2 (SBC 304-CR-2018 twin): As,min = greater of
         // 0.25*sqrt(fc')/fy and 1.4/fy, times bw*d of the rib web. The 4/3-relief of
         // 9.6.1.3 is not applied (conservative).
-        val asMin = max(0.25 * sqrt(fc) / fy, 1.4 / fy) * bw * d
+        val asMin = max(0.25 * sqrt(fc) / fyFlexure, 1.4 / fyFlexure) * bw * d
         val minGoverns = asMin > astRaw
         val astRequired = max(astRaw, asMin)
 
@@ -197,8 +201,8 @@ class ACIJoistSlab : HordiSlabDesign {
             fc >= 55.0 -> 0.65
             else -> 0.85 - 0.05 * (fc - 28.0) / 7.0
         }
-        val epsilonY = fy / ES
-        val aCompression = if (0.85 * fc * b > 0) asProvided * fy / (0.85 * fc * b) else 0.0
+        val epsilonY = fyFlexure / ES
+        val aCompression = if (0.85 * fc * b > 0) asProvided * fyFlexure / (0.85 * fc * b) else 0.0
         val neutralAxisDepth = if (beta1 > 0) aCompression / beta1 else 0.0
         val epsilonT = if (neutralAxisDepth > 0) EPSILON_CU * (d - neutralAxisDepth) / neutralAxisDepth else Double.POSITIVE_INFINITY
         val phiFlexure = when {
@@ -206,7 +210,7 @@ class ACIJoistSlab : HordiSlabDesign {
             epsilonT <= epsilonY -> PHI_COMPRESSION
             else -> PHI_COMPRESSION + (PHI_FLEXURE - PHI_COMPRESSION) * (epsilonT - epsilonY) / (TENSION_CONTROLLED_STRAIN - epsilonY)
         }
-        val phiMnFlexure = phiFlexure * asProvided * fy * (d - aCompression / 2.0) / 1e6 // kN.m
+        val phiMnFlexure = phiFlexure * asProvided * fyFlexure * (d - aCompression / 2.0) / 1e6 // kN.m
         val isFlexureSafe = phiMnFlexure >= designMoment
         if (!isFlexureSafe) {
             flexureWarnings.add("Flexure: φMn = ${String.format("%.1f", phiMnFlexure)} kN.m < Mu = ${String.format("%.1f", designMoment)} kN.m at φ = ${String.format("%.2f", phiFlexure)}, εt = ${String.format("%.5f", epsilonT)} (21.2.2); enlarge the rib or reduce the bar size")
@@ -289,7 +293,8 @@ class ACIJoistSlab : HordiSlabDesign {
             utilizationMarkerCheck = if (asProvided <= 0.0) fitWarnings.firstOrNull() else null,
             warnings = geometryWarnings + coverWarnings + toppingWarnings + bondWarnings + fitWarnings + flexureWarnings + shearWarnings + servWarnings,
             missingInputWarnings = bondMissingInput + (if (!serv.evaluated) servWarnings else emptyList<String>()),
-            codeNotes = listOf(
+            codeNotes = listOfNotNull(
+                AciSteelGrade.flexureNote(fy),
                 "Effective depth d = h - coverMm - linkDiaMm - mainBarDiaMm/2 = h - ${HordiEffectiveDepth.deduction(coverMm, linkDiaMm, mainBarDiaMm).toInt()} mm: ${HordiEffectiveDepth.CONVENTION}",
                 "As,min (ACI 318M-14 9.6.1.2) = ${asMin.toInt()} mm2/rib ${if (minGoverns) "GOVERNS" else "(flexure governs)"}",
                 "Flexure: φ = ${String.format("%.2f", phiFlexure)} at εt = ${String.format("%.5f", epsilonT)} (Table 21.2.2 strain state, εty = fy/Es per 21.2.2.1), φMn = ${String.format("%.1f", phiMnFlexure)} kN.m against Mu = ${String.format("%.1f", designMoment)} kN.m",
