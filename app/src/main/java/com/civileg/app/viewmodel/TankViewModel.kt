@@ -256,8 +256,10 @@ class TankViewModel @Inject constructor(
                     "Design Code" to codeName,
                     "fcu" to "${res.fcu} MPa",
                     "fy" to "${res.fy} MPa",
-                    "Excavation Depth" to "$excavationDepthM m",
-                    "Blinding Thickness" to "$blindingThicknessM m"
+                    // Echoed only when the advanced switch passed a figure: a 0.0 m line in the report's inputs is a value
+                    // the user never entered, printed as if he had.
+                    *(if (excavationDepthM > 0.0) arrayOf("Excavation Depth" to "$excavationDepthM m") else emptyArray<Pair<String, String>>()),
+                    *(if (blindingThicknessM > 0.0) arrayOf("Blinding Thickness" to "$blindingThicknessM m") else emptyArray())
                 )
                 val resultsMap = mutableMapOf(
                     "Capacity" to "${String.format("%.2f", res.capacity)} m³",
