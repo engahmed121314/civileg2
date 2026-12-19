@@ -3647,7 +3647,7 @@ class CalculatorEngine @Inject constructor(
 
     fun calculateFooting(
         type: FootingType, p: Double, fcu: Double, fy: Double, soil: Double, colB: Double, colT: Double,
-        code: DesignCode, preferredDiameter: Int = 16, preferredSpacing: Double = 150.0, p2: Double = 0.0, distance: Double = 0.0, 
+        code: DesignCode, p2: Double = 0.0, distance: Double = 0.0,
         maxLeft: Double? = null, maxRight: Double? = null, maxTop: Double? = null, maxBottom: Double? = null,
         numPiles: Int = 4, pileDia: Double = 500.0, pileCapacity: Double = 500.0,
         /** Explicit unfactored (service) column load, kN. Required for the single-column plan/bearing design; never derived from [p]. */
@@ -3701,13 +3701,15 @@ class CalculatorEngine @Inject constructor(
         // With none of the three there is no cover the code prints, so an ECP footing refuses below instead of being
         // designed on a constant: the 50 mm that used to reach every isolated footing, and the 75 mm constant that
         // sized every combined one, came from nowhere in the code.
-        // The largest-bar floor: an isolated pad reads the diameter the page asks for, because the design chooses its
-        // bar from the cover and cannot choose it before. A combined footing's bars come from its own selector, so its
-        // floor is that selector's largest, and its cover is never below a bar the design can pick.
+        // The largest-bar floor. A combined footing's bars come from its own selector, so its floor is that selector's
+        // largest. An isolated pad has no selector to read before the cover: the design picks its bar from the cover, so
+        // the floor here is the bar it assumes until it has picked - 16 mm, which is what the page's preferred diameter
+        // used to default to before this commit removed it. Keeping that number keeps every cover this path resolves at
+        // exactly where it was; the bar the design goes on to select is stated on the result and on the sheet.
         val largestBarForCoverMm =
             if (type == FootingType.COMBINED) {
                 com.civileg.app.domain.calculations.ecp.ECPCombinedFooting.LARGEST_BAR_MM
-            } else preferredDiameter.toDouble()
+            } else 16.0
         val ecpCoverRead: com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover? =
             if (domainCode == DesignCode.ECP) {
                 when {
@@ -3889,11 +3891,24 @@ class CalculatorEngine @Inject constructor(
 
         val concreteVolume = widthM * lengthM * thickM
 
-        val barDia = res.reinforcement.barDiameter.toInt().takeIf { it > 0 } ?: preferredDiameter
-        val spacing = res.reinforcement.spacing.takeIf { it > 0 } ?: preferredSpacing
+        // The mesh the design states, read and not recovered.
+        //
+        // These two lines used to answer the page's preferred 16 mm and 150 mm when the engine stated neither
+        // (`?: preferredDiameter`, `?: preferredSpacing`), so a design that stated no mesh was still drawn at
+        // 16 mm @ 150 - 1340.4 mm2/m - beside the engine's own minimum of 1517 mm2/m on the case that found this:
+        // the sheet reported the design below its own minimum because the drawing had supplied a mesh the design
+        // never chose. A result that states no mesh now carries 0, and FootingViewModel.buildDxfDrawing already
+        // draws no sheet for a spacing of 0 rather than a mesh nobody designed.
+        //
+        // The combined branch two hundred lines above was cured of the same substitution first
+        // (CombinedFootingSheetBars.forDesign, "instead of a preferred diameter, a floor of 5 bars, a 150 mm spacing
+        // nobody chose"); this is the isolated path taking the same rule.
+        val barDia = res.reinforcement.barDiameter.toInt()
+        val spacing = res.reinforcement.spacing
 
-        val numBarsX = max(5, ceil((res.requiredWidth - 100.0) / spacing).toInt())
-        val numBarsY = max(5, ceil((res.requiredLength - 100.0) / spacing).toInt())
+        // No spacing, no count: a division by 0 would answer Int.MAX_VALUE bars for a mesh that does not exist.
+        val numBarsX = if (spacing > 0.0) max(5, ceil((res.requiredWidth - 100.0) / spacing).toInt()) else 0
+        val numBarsY = if (spacing > 0.0) max(5, ceil((res.requiredLength - 100.0) / spacing).toInt()) else 0
 
         val barAreaSingle = PI / 4.0 * barDia * barDia
         val totalLengthX = numBarsX * lengthM
@@ -3923,7 +3938,9 @@ class CalculatorEngine @Inject constructor(
                 spacing,
                 spacingCeiling.limitMm,
                 "mm",
-                spacing <= spacingCeiling.limitMm + 1e-9,
+                // A design that states no spacing cannot claim to have been held under a ceiling: 0 <= 200 would read
+                // as a pass for a mesh that does not exist.
+                spacing > 0.0 && spacing <= spacingCeiling.limitMm + 1e-9,
                 direction = CheckDirection.MAXIMUM
             )
         )
@@ -3991,9 +4008,20 @@ class CalculatorEngine @Inject constructor(
             isSafe = res.isSafe, code = res.code,
             concreteVolume = concreteVolume, steelWeight = steelWeight, cost = cost,
             barsX = numBarsX, barsY = numBarsY, barDiameter = barDia,
-            // The isolated design is one mesh both ways at one bar size and spacing. That is stated here rather than
-            // left to a reader's "0 means same as main" fallback, so a design with no transverse row can say so.
-            transverseBottom = ReinforcementBar(numBars = numBarsY, diameter = barDia, spacing = spacing),
+            // The transverse direction's own row, when the engine designed that direction. This used to be the main
+            // row copied - numBarsY at barDia and spacing - which drew one mesh twice and priced it twice as if the
+            // design had said the second direction carried the same bars. The count is the bars that fit across the
+            // width at the transverse spacing, the same rule the main row uses for its own direction; an engine that
+            // states no second direction states no transverse row, and then nothing is drawn or priced for it.
+            transverseBottom = res.secondaryReinforcement
+                ?.takeIf { it.barDiameter > 0 && it.spacing > 0.0 }
+                ?.let {
+                    ReinforcementBar(
+                        numBars = max(5, ceil((res.requiredWidth - 100.0) / it.spacing).toInt()),
+                        diameter = it.barDiameter.toInt(),
+                        spacing = it.spacing
+                    )
+                },
             // The isolated design's steel is numBars x the full plan dimension, so the schedule prices that length.
             bottomBarDesignLengthXMm = lengthM * 1000.0, bottomBarDesignLengthYMm = widthM * 1000.0,
             utilizationRatio = res.soilPressure / soil,

@@ -58,7 +58,6 @@ class FootingViewModel @Inject constructor(
         val fcu: Double, val fy: Double, val soil: Double,
         val colB: Double, val colT: Double,
         val code: DesignCode,
-        val preferredDiameter: Int, val preferredSpacing: Double,
         val maxLeftMm: Double?, val maxRightMm: Double?,
         val excavationDepthM: Double, val workingSpaceM: Double, val blindingThicknessM: Double,
         /** Column dowel, tie and height data the user entered for the drawing; null = none entered. Not used by the design. */
@@ -77,8 +76,6 @@ class FootingViewModel @Inject constructor(
         colB: Double,
         colT: Double,
         code: DesignCode,
-        preferredDiameter: Int,
-        preferredSpacing: Double,
         p2: Double,
         distance: Double,
         maxLeft: Double?,
@@ -100,8 +97,6 @@ class FootingViewModel @Inject constructor(
         InputGuard.positive("soil", soil)
         InputGuard.positive("colB", colB)
         InputGuard.positive("colT", colT)
-        InputGuard.positive("preferredDiameter", preferredDiameter)
-        InputGuard.positive("preferredSpacing", preferredSpacing)
         InputGuard.nonNegative("excavationDepthM", excavationDepthM)
         InputGuard.nonNegative("workingSpaceM", workingSpaceM)
         InputGuard.nonNegative("blindingThicknessM", blindingThicknessM)
@@ -122,8 +117,6 @@ class FootingViewModel @Inject constructor(
                     colB = colB,
                     colT = colT,
                     code = code,
-                    preferredDiameter = preferredDiameter,
-                    preferredSpacing = preferredSpacing,
                     p2 = p2,
                     distance = distance,
                     maxLeft = maxLeft,
@@ -140,7 +133,7 @@ class FootingViewModel @Inject constructor(
                 
                 _solvedInputs.value = FootingSolvedInputs(
                     type, p, ps, p2, distance, fcu, fy, soil, colB, colT, code,
-                    preferredDiameter, preferredSpacing, maxLeft, maxRight,
+                    maxLeft, maxRight,
                     excavationDepthM, workingSpaceM, blindingThicknessM, column
                 )
                 _result.value = res
@@ -186,6 +179,10 @@ class FootingViewModel @Inject constructor(
                 coverMm = res.coverMm,
                 barDiaMm = res.barDiameter.toDouble(),
                 barSpacingMm = res.reinforcementBottom.spacing,
+                // Mark 2's own row. The isolated design states both directions now, so the sheet draws the transverse
+                // bars the transverse direction was designed for instead of a copy of the main row.
+                transverseBarDiaMm = res.transverseBottom?.diameter?.toDouble() ?: 0.0,
+                transverseBarSpacingMm = res.transverseBottom?.spacing ?: 0.0,
                 columnWidthMm = res.column1Size.first,
                 columnDepthMm = res.column1Size.second,
                 fyMpa = solved?.fy ?: 0.0,

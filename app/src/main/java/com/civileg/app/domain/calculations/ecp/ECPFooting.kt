@@ -314,6 +314,10 @@ class ECPFooting : FootingDesign {
             soilPressure = q_avg,
             maxSoilPressure = q_max,
             reinforcement = mainReinf,
+            // The other direction's own row. Both directions are designed above; this is the one the governing pick
+            // did not take, and it is a different row - its own area, its own bar size, its own spacing - not the
+            // governing row repeated.
+            secondaryReinforcement = if (mainReinf === reinfX) reinfY else reinfX,
             // The direction whose requirement governs is the one the layout is drawn for, so its minimum is the one that decides
             // whether this design is minimum-governed.
             minimumSteel = MinimumSteel.Known(if (mainReinf === reinfX) minX else minY),

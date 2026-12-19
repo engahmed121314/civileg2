@@ -1087,6 +1087,15 @@ object ElementDxfDrawings {
         barSpacingMm: Double,
         columnWidthMm: Double,
         columnDepthMm: Double,
+        /**
+         * The transverse row's own diameter and spacing, mm, when the design states one. 0 = it states none, and mark 2
+         * then carries the main row - which is what a caller that states a single mesh means by passing one pair.
+         *
+         * A two-way pad's two directions carry their own moment, so they carry their own bars: the sheet drew mark 2
+         * from the main pair for as long as the result held one row, which drew one mesh twice.
+         */
+        transverseBarDiaMm: Double = 0.0,
+        transverseBarSpacingMm: Double = 0.0,
         fyMpa: Double = 0.0,
         fcuMpa: Double = 0.0,
         code: String = "SBC",
@@ -1108,10 +1117,13 @@ object ElementDxfDrawings {
         require(widthMm > 0 && lengthMm > 0 && thicknessMm > 0 && barDiaMm > 0 && barSpacingMm > 0)
         val r = (minOf(widthMm, lengthMm) / 14.0).coerceIn(50.0, 110.0)
         val sp = barSpacingMm  // exactly the calc spacing; the fit note below flags a spacing that violates 25.2.1
+        // Mark 2's own row: the design states it for a two-way pad, and a caller that states one mesh states it for both.
+        val dia2 = if (transverseBarDiaMm > 0.0) transverseBarDiaMm else barDiaMm
+        val sp2 = if (transverseBarSpacingMm > 0.0) transverseBarSpacingMm else barSpacingMm
         val hookLeg = (thicknessMm - 2.0 * coverMm).coerceAtLeast(0.0)
         // Mark 1 bars run along the width and are spaced across the length; mark 2 along the length, spaced across the width.
         val nW = kotlin.math.floor((lengthMm - 2.0 * coverMm) / sp).toInt() + 1
-        val nL = kotlin.math.floor((widthMm - 2.0 * coverMm) / sp).toInt() + 1
+        val nL = kotlin.math.floor((widthMm - 2.0 * coverMm) / sp2).toInt() + 1
         val colW = columnWidthMm.coerceAtLeast(0.0)
         val colD = columnDepthMm.coerceAtLeast(0.0)
         val abar = Math.PI * barDiaMm * barDiaMm / 4.0
@@ -1204,10 +1216,11 @@ object ElementDxfDrawings {
         ex.addLine2D(coverMm, yb, widthMm - coverMm, yb, "0_REBAR_BOTTOM")
         ex.addLine2D(coverMm, yb, coverMm, coverMm + hookLeg, "0_REBAR_BOTTOM")
         ex.addLine2D(widthMm - coverMm, yb, widthMm - coverMm, coverMm + hookLeg, "0_REBAR_BOTTOM")
+        // The cross layer is mark 2, so it takes mark 2's own diameter and pitch, not the main row's.
         val yb2 = coverMm + barDiaMm * 1.5
-        var xx = coverMm + sp
+        var xx = coverMm + sp2
         var n2 = 0
-        while (xx < widthMm - coverMm - sp * 0.5 && n2 < 80) { ex.rebar(xx, yb2, barDiaMm); xx += sp; n2++ }
+        while (xx < widthMm - coverMm - sp2 * 0.5 && n2 < 80) { ex.rebar(xx, yb2, dia2); xx += sp2; n2++ }
         ex.addDimensionV(0.0, thicknessMm, widthMm + 250.0, fmt(thicknessMm), offset = 100.0)
         // Column dowels and ties in section (only what the column data supports).
         var embedMm = 0.0
@@ -1291,8 +1304,8 @@ object ElementDxfDrawings {
             // mesh: long bar at the bottom (cut length shown to the break), cross layer as circles
             val ybD = coverMm + barDiaMm / 2.0
             ex.addLine2D(X(x0 + 5.0), Y(ybD), X(x0 + colW + 2.0 * lw - 5.0), Y(ybD), "0_REBAR_BOTTOM")
-            var mx = coverMm + sp
-            while (mx < x0 + colW + 2.0 * lw && mx < widthMm) { if (mx > x0) ex.rebar(X(mx), Y(yb2), barDiaMm * kd); mx += sp }
+            var mx = coverMm + sp2
+            while (mx < x0 + colW + 2.0 * lw && mx < widthMm) { if (mx > x0) ex.rebar(X(mx), Y(yb2), dia2 * kd); mx += sp2 }
             if (tiesOk) {
                 var ty = coverMm + 2.0 * barDiaMm + cdat.barDiaMm / 2.0
                 var nT = 0
@@ -1335,7 +1348,7 @@ object ElementDxfDrawings {
         ex.addText(widthMm + 550.0, planY + lengthMm * 0.5, "1:", r * 0.7, "TEXT")
             ex.addText(widthMm + 550.0 + r * 1.4, planY + lengthMm * 0.5, SheetBarCallout.of(nW, barDiaMm, sp), r * 0.7, "TEXT")
         ex.addText(widthMm + 550.0, planY + lengthMm * 0.5 - r * 1.2, "2:", r * 0.7, "TEXT")
-            ex.addText(widthMm + 550.0 + r * 1.4, planY + lengthMm * 0.5 - r * 1.2, SheetBarCallout.of(nL, barDiaMm, sp), r * 0.7, "TEXT")
+            ex.addText(widthMm + 550.0 + r * 1.4, planY + lengthMm * 0.5 - r * 1.2, SheetBarCallout.of(nL, dia2, sp2), r * 0.7, "TEXT")
         callout(ex, "1", -r * 2.6, yb + r * 0.5, coverMm, yb, r)
         // The mark 2 balloon sits at 4.6r, not 2.6r: at 2.6r it landed on the section thickness dimension text
         // (a "500" under a "2" balloon on a 2000 mm footing), which reads as a dimension. 4.6r clears the
@@ -1347,18 +1360,23 @@ object ElementDxfDrawings {
         val pathW = listOf(0.0 to hookLeg, 0.0 to 0.0, barLenW to 0.0, barLenW to hookLeg)
         val pathL = listOf(0.0 to hookLeg, 0.0 to 0.0, barLenL to 0.0, barLenL to hookLeg)
         val cutW = Detailing.cutLength(pathW, barDiaMm)
-        val cutL = Detailing.cutLength(pathL, barDiaMm)
+        val cutL = Detailing.cutLength(pathL, dia2)
         // Every code goes through the same entry: ECP and SBC split to the 12 m stock with their own lap rules and
         // their own bar-size limits, ACI states the bar instead of inventing a splice.
         val wire1 = Detailing.stockWire(code, "1", cutW, barDiaMm, fyMpa, fcuMpa, 0.0, false)
-        val wire2 = Detailing.stockWire(code, "2", cutL, barDiaMm, fyMpa, fcuMpa, 0.0, false)
+        val wire2 = Detailing.stockWire(code, "2", cutL, dia2, fyMpa, fcuMpa, 0.0, false)
         val shapes = ArrayList<BarShape>()
         shapes += BarShape("1", pathW, barDiaMm, sp, nW, cutMm = wire1.first?.totalCutMm ?: cutW, stock = wire1.first, basis = listOfNotNull(wire1.second))
-        shapes += BarShape("2", pathL, barDiaMm, sp, nL, cutMm = wire2.first?.totalCutMm ?: cutL, stock = wire2.first, basis = listOfNotNull(wire2.second))
+        shapes += BarShape("2", pathL, dia2, sp2, nL, cutMm = wire2.first?.totalCutMm ?: cutL, stock = wire2.first, basis = listOfNotNull(wire2.second))
         barShapesPanel(ex, panelLeft, H0 - 100.0, panelW, H0 - 100.0, shapes, "BAR SHAPES")
         val anchorNotes = ArrayList<String>()
         val perM = abar * 1000.0 / sp
         val clear = sp - barDiaMm
+        if (dia2 != barDiaMm || sp2 != sp) {
+            // Two meshes on one sheet: the second row's own area is stated, so the main row's figure is never read as
+            // both directions' steel.
+            anchorNotes += "Mark 2 (transverse) carries ${fmt(dia2)} mm at ${fmt(sp2)} mm: ${fmt(Math.PI * dia2 * dia2 / 4.0 * 1000.0 / sp2)} mm2/m, its own row from the design"
+        }
         val avail1 = (widthMm - colW) / 2.0 - coverMm
         val avail2 = (lengthMm - colD) / 2.0 - coverMm
         if (code == "ECP") {

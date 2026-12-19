@@ -213,6 +213,9 @@ class ACIFooting : FootingDesign {
             soilPressure = q_avg,
             maxSoilPressure = q_max,
             reinforcement = mainReinf,
+            // The other direction's own row: both directions are designed above, and this is the one the
+            // governing pick did not take - its own area, bar size and spacing, not the governing row repeated.
+            secondaryReinforcement = if (mainReinf === reinfX) reinfY else reinfX,
             punchingShearCheck = punchingCheck,
             isSafe = q_max <= soilBearingCapacity
                 && q_min >= 0
