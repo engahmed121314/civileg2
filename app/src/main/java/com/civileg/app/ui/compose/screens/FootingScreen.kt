@@ -287,6 +287,25 @@ fun FootingScreen(
                     stringResource(if (selectedCode == DesignCode.ECP) R.string.footing_strength_basis_ecp else R.string.footing_strength_basis_fc),
                     style = MaterialTheme.typography.labelSmall
                 )
+                // The other basis for the same concrete, from the engine's own 0.8 rather than a second conversion here.
+                // The basis line above says which strength the field carries; this says what the same concrete is in
+                // the other code's strength, which is the number the line leaves out.
+                fcu.toDoubleOrNull()?.takeIf { it > 0.0 }?.let { entered ->
+                    Text(
+                        if (selectedCode == DesignCode.ECP) {
+                            stringResource(
+                                R.string.footing_strength_conversion_cube,
+                                com.civileg.app.domain.calculations.base.ConcreteStrength.cylinderFromCube(entered)
+                            )
+                        } else {
+                            stringResource(
+                                R.string.footing_strength_conversion_cylinder,
+                                com.civileg.app.domain.calculations.base.ConcreteStrength.cubeFromCylinder(entered)
+                            )
+                        },
+                        style = MaterialTheme.typography.labelSmall
+                    )
+                }
                 val cls = exposureClass.trim().toIntOrNull()
                 if (cls != null && cls in 1..4) {
                     val tableMm = FootingCover.tableCoverMm(cls, fcu.toDoubleOrNull() ?: 0.0, ENGINE_BAR_FALLBACK_DIAMETER.toDouble())
