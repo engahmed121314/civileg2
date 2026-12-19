@@ -782,6 +782,7 @@ class ECPCombinedFooting {
      * @return Minimum steel area (mm^2)
      */
     fun calculateMinSteel(
+        calculated: Double,
         b: Double,
         d: Double,
         fcu: Double,
@@ -789,9 +790,14 @@ class ECPCombinedFooting {
         isFooting: Boolean = true
     ): Double {
         return if (isFooting) {
-            ECPFooting.minFootingSteelRatio(fcu, fy) * b * d
+            // A footing takes both clauses: 6-7-1 item 2's section-area minimum and 4-2-1-2-4 item 1's flexural one,
+            // the greater governing, exactly as ECPFooting.designSection applies them.
+            max(
+                ECPFooting.minFootingSteelRatio(fcu, fy) * b * d,
+                EcpMinSteel.minimumArea(calculated, b, d, d, fcu, fy)
+            )
         } else {
-            EcpMinSteel.ratioEq49(fcu, fy) * b * d
+            EcpMinSteel.minimumArea(calculated, b, d, d, fcu, fy)
         }
     }
 

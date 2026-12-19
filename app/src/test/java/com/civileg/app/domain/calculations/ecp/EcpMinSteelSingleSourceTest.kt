@@ -164,7 +164,9 @@ class EcpMinSteelSingleSourceTest {
      */
     @Test
     fun `the combined-footing beam branch reads Eq 4-9, not the removed 0_26 coefficient`() {
-        val asMin = ECPCombinedFooting().calculateMinSteel(b = 300.0, d = 550.0, fcu = 25.0, fy = 400.0, isFooting = false)
+        // The rule takes the member's calculated steel, so this case passes one above the threshold: the Eq 4-9 value
+        // is then the answer, 0.0028125 x 300 x 550 = 464.0625, and the relief is not what is being measured here.
+        val asMin = ECPCombinedFooting().calculateMinSteel(calculated = 600.0, b = 300.0, d = 550.0, fcu = 25.0, fy = 400.0, isFooting = false)
         assertEquals("Eq 4-9 on b x d: 0.0028125 x 300 x 550", 464.0625, asMin, 1e-6)
         val removed = retiredCoefficient.toDouble() * 25.0 / 400.0 * 300.0 * 550.0
         assertEquals("the removed coefficient's number, kept so the change is legible", 2681.25, removed, 1e-6)
