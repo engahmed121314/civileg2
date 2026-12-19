@@ -150,8 +150,12 @@ object BoqEstimator {
                 "withheld for this result, so no scheduled total is billed)"
         }
 
+    /** Working space dug around the tank's outer faces, in metres, for the pit and the blinding. */
+    private const val WORKING_SPACE_M = 0.5
+
     fun tankRows(result: TankResult, mark: String = "Tank"): List<BoqRow> =
-        tankRows(result.concreteVolume, result.steelWeight, result.length, result.width, result.height, mark,
+        tankRows(result.concreteVolume, result.steelWeight, result.length, result.width, result.height,
+            result.wallThickness / 1000.0, mark,
             isCircular = result.type.name.contains("CIRCULAR"))
 
     /**
@@ -293,6 +297,7 @@ object BoqEstimator {
         lengthM: Double,
         widthM: Double,
         heightM: Double,
+        wallThicknessM: Double,
         mark: String = "Water tank",
         excavationDepthM: Double = 0.0,
         blindingThicknessM: Double = 0.0,
@@ -301,8 +306,12 @@ object BoqEstimator {
     ): List<BoqRow> {
         // Circular tank: lengthM is the diameter.
         val wallFormArea = if (isCircular) Math.PI * lengthM * heightM else 2 * (lengthM + widthM) * heightM
-        val baseArea = if (isCircular) Math.PI * lengthM * lengthM / 4.0 else lengthM * widthM
-        val pitArea = if (isCircular) Math.PI * (lengthM + 0.5) * (lengthM + 0.5) / 4.0 else (lengthM + 0.5) * (widthM + 0.5)
+        // The slab and the pit sit on the wall outer faces, the footprint the section shows; the tank itself, and the
+        // water it holds, is the clear span. TankFootprint is the one home of that rule.
+        val baseArea = com.civileg.app.domain.calculations.base.TankFootprint
+            .baseAreaM2(isCircular, lengthM, widthM, wallThicknessM)
+        val pitArea = com.civileg.app.domain.calculations.base.TankFootprint
+            .baseAreaM2(isCircular, lengthM, widthM, wallThicknessM + WORKING_SPACE_M)
         val rows = mutableListOf(
             item(1, "Concrete - $mark", "m3", concreteVolumeM3),
             item(2, "Reinforcement steel - $mark (${com.civileg.app.domain.calculations.base.TankSteelBasis.NOTE})", "kg", steelWeightKg),
