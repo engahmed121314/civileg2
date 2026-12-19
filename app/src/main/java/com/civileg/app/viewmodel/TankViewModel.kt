@@ -186,7 +186,10 @@ class TankViewModel @Inject constructor(
             basePressureKpa = res.waterPressure,
             codeRefs = com.civileg.app.domain.calculations.base.TankSheetClauses.lines(res.codeRefs),
             warnings = com.civileg.app.domain.calculations.exportWarnings(res.warnings, res.warningsEn),
-            bondLengths = res.bondLengths
+            bondLengths = res.bondLengths,
+            // The base plan needs the length, which is on the result the page computed - no new input reaches the user.
+            lengthMm = res.length * 1000.0,
+            isCircular = res.type.name.contains("CIRCULAR")
         )
     }
 

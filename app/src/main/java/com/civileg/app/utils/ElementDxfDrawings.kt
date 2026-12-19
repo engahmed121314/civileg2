@@ -2858,7 +2858,14 @@ object ElementDxfDrawings {
         /** English warnings that change how the sheet is read (caller passes exportWarnings). */
         warnings: List<String> = emptyList(),
         /** Anchorage and lap lengths the engine computed; all zero = not recorded, and the joint draws no lap. */
-        bondLengths: TankBondLengths = TankBondLengths()
+        bondLengths: TankBondLengths = TankBondLengths(),
+        /**
+         * The tank's clear length, mm, for the base plan. 0 = not passed, and no plan is drawn: the sheet has never been
+         * told the length, and a plan made from the width alone would draw a tank nobody designed.
+         */
+        lengthMm: Double = 0.0,
+        /** true = a circular tank: no plan, because the hoop and radial base layout is not modelled. */
+        isCircular: Boolean = false
     ): DxfDrawable = DxfDrawable { ex ->
         val showBars = view == SheetView.ALL || view == SheetView.REINFORCEMENT
         val showDims = view == SheetView.ALL || view == SheetView.SECTION || view == SheetView.PRESSURE
@@ -2959,6 +2966,46 @@ object ElementDxfDrawings {
             }
         }
 
+        // ── PLAN: the base's two-way steel ──────────────────────────────────────────────────────────────
+        // The section cuts the base in one direction, so until now the second direction existed only in the schedule.
+        // This plan places both, at the designed cover and the designed spacing, from the length on the result. It is
+        // drawn for a rectangular tank only: a circular base is a hoop and a radial mat, and the engine models neither,
+        // so a disc with two orthogonal directions would be a mat the design does not have.
+        val planW = x1 - x0
+        val planL = lengthMm + 2.0 * t
+        val planDrawn = !isCircular && lengthMm > 0.0
+        if (planDrawn) {
+            val planTop = -maxOf(dim * 6.0, totalH * 0.45)
+            val planY0 = planTop - planL
+            // The slab, then the wall's inner face: the plan is the tank from above, walls outside the clear span.
+            ex.rect(x0, planY0, planW, planL, "FOOTINGS")
+            ex.rect(x0 + t, planY0 + t, widthMm, lengthMm, "WALLS")
+            if (showBars && baseBars != null && baseBars.countPerM > 0) {
+                val sp = baseBars.spacingMm.takeIf { it > 0.0 } ?: (1000.0 / baseBars.countPerM)
+                val halfDia = baseBars.diaMm / 2.0
+                var yy = planY0 + c + halfDia
+                while (yy <= planY0 + planL - c - halfDia + 1e-6) {
+                    ex.addLine2D(x0 + c, yy, x0 + planW - c, yy, "REBAR")
+                    yy += sp
+                }
+                var xx = x0 + c + halfDia
+                while (xx <= x0 + planW - c - halfDia + 1e-6) {
+                    ex.addLine2D(xx, planY0 + c, xx, planY0 + planL - c, "REBAR")
+                    xx += sp
+                }
+                // Shape 2 is the schedule's one base row, used both ways, so both directions carry its mark.
+                callout(ex, "2", x0 + planW * 0.30, planY0 + planL * 0.62, x0 + planW * 0.30, planY0 + planL * 0.62 + sp, r)
+                callout(ex, "2", x0 + planW * 0.62, planY0 + planL * 0.30, x0 + planW * 0.62 + sp, planY0 + planL * 0.30, r)
+            }
+            if (showDims) {
+                ex.addDimensionH(x0, x0 + planW, planY0 - dim * 1.2, fmt(planW), offset = dim * 1.2)
+                ex.addDimensionV(planY0, planY0 + planL, x0 - dim, fmt(planL), offset = dim)
+                ex.addDimensionH(x0, x0 + c, planY0 + planL + dim * 0.8, fmt(c), offset = dim * 0.8)
+            }
+            ex.addViewTitle(x0, planY0 + planL + dim * 2.2, "PLAN - BASE TWO-WAY STEEL", r, "TEXT")
+            ex.addText(x0, planY0 - dim * 1.0, "BOTH DIRECTIONS SHAPE 2, SAME BAR AND SPACING, AT ${fmt(c)} mm COVER FROM THE BASE EDGE.", r * 0.8, "TEXT")
+        }
+
         val panelW = maxOf(1800.0, (x1 - x0) * 0.6)
         val panelLeft = x1 + r * 8.0
         if (showBars) barShapesPanel(ex, panelLeft, totalH, panelW, totalH, shapes, "BAR SHAPES (PER 1 m RUN OF WALL)")
@@ -2971,8 +3018,15 @@ object ElementDxfDrawings {
                 TankJointDetail.lapText(bondLengths)?.let {
                     "WALL-BASE JOINT: $it DRAWN ON THE WALL BARS. EVERY OTHER BAR IS STRAIGHT, WITH BENDS BY THE DETAILER."
                 } ?: TankJointDetail.NO_LAP_NOTE
-            ) + (if (baseBars != null && baseBars.countPerM > 0) listOf(
-                "BASE STEEL IS TWO-WAY. THIS SECTION CUTS ONE DIRECTION ONLY; THE SECOND DIRECTION IS IN THE BAR SCHEDULE (SHAPE 2), SAME BAR AND SPACING, AT THE SAME COVER."
+            ) + (if (!isCircular && baseBars != null && baseBars.countPerM > 0) listOf(
+                // The sentence follows the drawing: once the plan exists it places the second direction, and saying the
+                // schedule holds it would contradict the sheet the reader is looking at.
+                if (planDrawn)
+                    "BASE STEEL IS TWO-WAY: THE PLAN PLACES BOTH DIRECTIONS AT THE DESIGNED COVER AND SPACING, AND THE SECTION CUTS ONE. SHAPE 2 IS THE SAME BAR IN BOTH DIRECTIONS."
+                else
+                    "BASE STEEL IS TWO-WAY. THIS SECTION CUTS ONE DIRECTION ONLY; THE SECOND DIRECTION IS IN THE BAR SCHEDULE (SHAPE 2), SAME BAR AND SPACING, AT THE SAME COVER."
+            ) else emptyList()) + (if (isCircular) listOf(
+                "NO PLAN IS DRAWN FOR THIS TANK: THE BASE IS A HOOP AND A RADIAL MAT, THAT LAYOUT IS NOT MODELLED, AND A DISC WITH TWO ORTHOGONAL DIRECTIONS WOULD DRAW A MAT THE DESIGN DOES NOT HAVE."
             ) else emptyList()) + codeRefs + warningLines(warnings),
             topGap = dim * 5.0
         )
