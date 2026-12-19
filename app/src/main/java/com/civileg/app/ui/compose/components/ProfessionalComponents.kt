@@ -215,14 +215,60 @@ fun PremiumInputField(
     enabled: Boolean = true,
     keyboardType: KeyboardType = KeyboardType.Decimal,
     suffix: String? = null,
+    leadingIcon: ImageVector? = null,
+    /**
+     * A worked value shown inside the field as its placeholder, where the number goes, so a reader who does not know
+     * what the field wants sees the shape of the answer without asking anyone. It is not a caption under the field, a
+     * hint to the right or a tooltip, and it disappears the moment he types his own value. Null on a field whose
+     * example would have to be invented: an invented figure teaches the wrong shape.
+     */
+    example: String? = null
+) {
+    // A field with an example carries its label above the box and the example inside it as the placeholder, because
+    // Material3 puts the resting label exactly where the placeholder would sit: with the label inside, the example
+    // would only appear once the field was focused, and the man this is for reads the page before touching anything.
+    // A field without an example keeps the label where it has always been.
+    if (example != null) {
+        Column(modifier = modifier) {
+            AppText(
+                label,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                color = PremiumColorsLight.onSurfaceVariant,
+                modifier = Modifier.padding(start = 4.dp, bottom = 2.dp)
+            )
+            FieldBox(
+                value = value, onValueChange = onValueChange, label = null, example = example,
+                modifier = Modifier.fillMaxWidth(),
+                enabled = enabled, keyboardType = keyboardType, suffix = suffix, leadingIcon = leadingIcon
+            )
+        }
+        return
+    }
+    FieldBox(
+        value = value, onValueChange = onValueChange, label = label, example = null,
+        modifier = modifier, enabled = enabled, keyboardType = keyboardType, suffix = suffix,
+        leadingIcon = leadingIcon
+    )
+}
+
+/** The box itself, so the example and the label above it cannot drift apart. */
+@Composable
+private fun FieldBox(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String?,
+    example: String?,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    keyboardType: KeyboardType = KeyboardType.Decimal,
+    suffix: String? = null,
     leadingIcon: ImageVector? = null
 ) {
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        label = {
-            AppText(label, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-        },
+        label = label?.let { l -> { AppText(l, fontSize = 12.sp, fontWeight = FontWeight.Medium) } },
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
         modifier = modifier,
         enabled = enabled,
@@ -239,6 +285,11 @@ fun PremiumInputField(
                     modifier = Modifier.size(20.dp),
                     tint = if (enabled) PremiumColorsLight.primary else Color.Gray
                 )
+            }
+        },
+        placeholder = example?.let { e ->
+            {
+                AppText(e, fontSize = 12.sp, color = PremiumColorsLight.onSurfaceVariant.copy(alpha = 0.75f))
             }
         },
         suffix = suffix?.let { s ->

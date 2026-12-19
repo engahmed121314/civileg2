@@ -163,34 +163,36 @@ fun FlatSlabScreen(
                         icon = Icons.Default.ViewModule
                     )
                 }
+                // A bounded value is a dropdown, not a row of chips: three names fit a list, and a list is what the
+                // engineer picks from everywhere else on this app.
                 item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        PanelType.entries.forEach { type ->
-                            val selected = type == panelType
-                            Surface(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(44.dp),
-                                shape = PremiumDesignSystem.ChipShape,
-                                color = if (selected) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                shadowElevation = if (selected) 4.dp else 0.dp
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        AppText(
+                            stringResource(R.string.fs_panel_type),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        var panelTypeExpanded by remember { mutableStateOf(false) }
+                        ExposedDropdownMenuBox(
+                            expanded = panelTypeExpanded,
+                            onExpandedChange = { panelTypeExpanded = !panelTypeExpanded }
+                        ) {
+                            OutlinedTextField(
+                                value = panelType.displayName,
+                                onValueChange = {},
+                                readOnly = true,
+                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = panelTypeExpanded) },
+                                modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable, true),
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                            ExposedDropdownMenu(
+                                expanded = panelTypeExpanded,
+                                onDismissRequest = { panelTypeExpanded = false }
                             ) {
-                                Box(
-                                    contentAlignment = Alignment.Center,
-                                    modifier = Modifier.clickable { panelType = type }
-                                ) {
-                                    AppText(
-                                        type.name,
-                                        color = if (selected) MaterialTheme.colorScheme.onPrimary
-                                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        fontSize = AppFontSize.Caption,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                                        textAlign = TextAlign.Center,
-                                        modifier = Modifier.padding(horizontal = 4.dp)
+                                PanelType.entries.forEach { type ->
+                                    DropdownMenuItem(
+                                        text = { AppText(type.displayName) },
+                                        onClick = { panelType = type; panelTypeExpanded = false }
                                     )
                                 }
                             }
@@ -216,6 +218,7 @@ item {
                     ) {
                         OutlinedTextField(
                             value = lx, onValueChange = { lx = it },
+                            placeholder = { AppText("6000", fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.onSurfaceVariant) },
                             label = { AppText(stringResource(R.string.fs_lx), fontSize = AppFontSize.Small) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             modifier = Modifier.weight(1f),
@@ -223,6 +226,7 @@ item {
                         )
                         OutlinedTextField(
                             value = ly, onValueChange = { ly = it },
+                            placeholder = { AppText("7500", fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.onSurfaceVariant) },
                             label = { AppText(stringResource(R.string.fs_ly), fontSize = AppFontSize.Small) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             modifier = Modifier.weight(1f),
@@ -238,10 +242,12 @@ item {
                         PremiumInputField(
                             slabThickness, stringResource(R.string.fs_slab_thk), { slabThickness = it },
                             modifier = Modifier.weight(1f)
+                            example = "250",
                         )
                         PremiumInputField(
                             columnWidth, stringResource(R.string.fs_col_width), { columnWidth = it },
                             modifier = Modifier.weight(1f)
+                            example = "400",
                         )
                     }
                 }
@@ -249,6 +255,7 @@ item {
                     PremiumInputField(
                         columnDepth, stringResource(R.string.fs_col_depth), { columnDepth = it },
                         modifier = Modifier.fillMaxWidth()
+                            example = "400",
                     )
                 }
                 // Edge and corner panels only: the distance to the free edge drives the outer punching section
@@ -291,6 +298,7 @@ item {
                         PremiumInputField(
                             adjacentSpanDiff, stringResource(R.string.fs_adjacent_span_diff), { adjacentSpanDiff = it },
                             modifier = Modifier.fillMaxWidth()
+                            example = "10",
                         )
                     }
                     item {
@@ -306,12 +314,14 @@ item {
                         PremiumInputField(
                             edgeBeamDepth, stringResource(R.string.fs_edge_beam_depth), { edgeBeamDepth = it },
                             modifier = Modifier.fillMaxWidth()
+                            example = "750",
                         )
                     }
                     item {
                         PremiumInputField(
                             cantileverBeyond, stringResource(R.string.fs_cantilever_beyond), { cantileverBeyond = it },
                             modifier = Modifier.fillMaxWidth()
+                            example = "1500",
                         )
                     }
                     item {
@@ -343,10 +353,12 @@ item {
                             PremiumInputField(
                                 dropThickness, stringResource(R.string.fs_drop_thk), { dropThickness = it },
                                 modifier = Modifier.weight(1f)
+                            example = "100",
                             )
                             PremiumInputField(
                                 dropSizeX, stringResource(R.string.fs_drop_size_x), { dropSizeX = it },
                                 modifier = Modifier.weight(1f)
+                            example = "2500",
                             )
                         }
                     }
@@ -354,6 +366,7 @@ item {
                         PremiumInputField(
                             dropSizeY, stringResource(R.string.fs_drop_size_y), { dropSizeY = it },
                             modifier = Modifier.fillMaxWidth()
+                            example = "2500",
                         )
                     }
                 }
@@ -365,8 +378,8 @@ item {
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        PremiumInputField(fcu, stringResource(if (designCode == "ECP") R.string.fs_fcu else R.string.fs_fc), { fcu = it }, modifier = Modifier.weight(1f))
-                        PremiumInputField(fy, stringResource(R.string.fs_fy), { fy = it }, modifier = Modifier.weight(1f))
+                        PremiumInputField(fcu, stringResource(if (designCode == "ECP") R.string.fs_fcu else R.string.fs_fc), { fcu = it }, modifier = Modifier.weight(1f), example = "30")
+                        PremiumInputField(fy, stringResource(R.string.fs_fy), { fy = it }, modifier = Modifier.weight(1f), example = "400")
                     }
                 }
 
@@ -377,14 +390,15 @@ item {
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        PremiumInputField(liveLoad, stringResource(R.string.fs_live_load), { liveLoad = it }, modifier = Modifier.weight(1f))
-                        PremiumInputField(floorFinish, stringResource(R.string.fs_floor_finish), { floorFinish = it }, modifier = Modifier.weight(1f))
+                        PremiumInputField(liveLoad, stringResource(R.string.fs_live_load), { liveLoad = it }, modifier = Modifier.weight(1f), example = "3.0")
+                        PremiumInputField(floorFinish, stringResource(R.string.fs_floor_finish), { floorFinish = it }, modifier = Modifier.weight(1f), example = "2.0")
                     }
                 }
                 item {
                     PremiumInputField(
                         clearCover, stringResource(R.string.fs_clear_cover), { clearCover = it },
                         modifier = Modifier.fillMaxWidth()
+                        example = "25",
                     )
                 }
 
