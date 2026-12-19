@@ -59,6 +59,31 @@ object AppStatus {
 }
 
 /**
+ * The three accents a page may use to index its own sections.
+ *
+ * An accent is not a status and never means good or bad: it distinguishes one block from the next inside a dense
+ * page, the way the numbered circles distinguish steps in a calculation trace. Three, not one, because a tab with
+ * six cards of the same colour is harder to scan than a tab with six marked ones.
+ *
+ * The values come from the palette - blue, sand and cyan - so no page invents a hue. Green is deliberately not
+ * among them: in this app green means a check passed, and a green section label is the same confusion as an
+ * orange SAFE, only the other way round.
+ */
+object AppAccent {
+    @Composable
+    @ReadOnlyComposable
+    fun one(): Color = if (LocalIsDarkTheme.current) PremiumColorsDark.secondary else PremiumColorsLight.secondary
+
+    @Composable
+    @ReadOnlyComposable
+    fun two(): Color = if (LocalIsDarkTheme.current) PremiumColorsDark.tertiary else PremiumColorsLight.tertiary
+
+    @Composable
+    @ReadOnlyComposable
+    fun three(): Color = if (LocalIsDarkTheme.current) PremiumColorsDark.accent else PremiumColorsLight.accent
+}
+
+/**
  * The drawing inks: what a drawing is drawn with on the dark drawing surface ([AppSurfaces.drawingCard]).
  *
  * Measured against that surface, WCAG 2.x, since a drawing is checked against the ground it is painted on:
