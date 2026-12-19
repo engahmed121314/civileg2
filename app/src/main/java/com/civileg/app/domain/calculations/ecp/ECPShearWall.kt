@@ -268,14 +268,6 @@ class ECPShearWall : ShearWallDesign {
                     "term of 6-8-2-3-2, referred by 6-8-3-3-3 (d), cannot be computed without it. No tie spacing is " +
                     "printed, drawn or scheduled."
             )
-        } else if (input.wallType != WallType.ORDINARY && beType != BoundaryElementType.NONE &&
-            (input.tieDiameter == null || input.tieDiameter <= 0.0)
-        ) {
-            codeNotes.add(
-                "Tie spacing s0: the 24 x tie diameter term of 6-8-2-3-2, referred by 6-8-3-3-3 (d), was not " +
-                    "applied because the tie diameter was not entered, so the spacing shown is an upper bound. " +
-                    "Enter the tie diameter and the term is applied."
-            )
         }
 
         if (input.wallType == WallType.ORDINARY) {

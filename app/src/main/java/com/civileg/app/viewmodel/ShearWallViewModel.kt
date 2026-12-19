@@ -134,10 +134,10 @@ internal fun shearWallPdfResults(state: ShearWallUiState, res: ShearWallResult):
     if (res.boundaryElementReinforcement != null) {
         val tieDia = res.boundaryElementTieDiameterMm
         val tieS = res.boundaryElementTieSpacingMm
-        resultsMap["End-zone ties (6-8-2-3-2)"] = when {
-            tieDia != null && tieS != null -> "Φ${"%.0f".format(tieDia)} @ ${"%.0f".format(tieS)} mm"
-            tieS == null -> "not computed: tie diameter field emptied"
-            else -> "${"%.0f".format(tieS)} mm (bound: tie diameter not entered)"
+        // The same rule as the page: no tie diameter, no tie row. A bound printed as a spacing is a number the
+        // reader will use as a spacing, and the sheet is what leaves the office.
+        if (tieDia != null && tieS != null) {
+            resultsMap["End-zone ties (6-8-2-3-2)"] = "Φ${"%.0f".format(tieDia)} @ ${"%.0f".format(tieS)} mm"
         }
     }
     resultsMap["Concrete/Story"] = "${"%.3f".format(res.concreteVolumePerStory)} m³"

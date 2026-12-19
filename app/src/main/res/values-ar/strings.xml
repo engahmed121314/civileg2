@@ -888,6 +888,9 @@
     <!-- Shear Wall -->
     <string name="sw_title">تصميم حوائط القص</string>
     <string name="sw_design_code">كود التصميم</string>
+    <string name="sw_wall_ordinary">عادي</string>
+    <string name="sw_wall_special">خاص</string>
+    <string name="sw_wall_coupled">مترابط</string>
     <string name="sw_wall_type">نوع الحائط</string>
     <string name="sw_wall_shape">شكل الحائط</string>
     <string name="sw_geometry_section">الأبعاد الهندسية</string>

@@ -149,9 +149,6 @@ object ShearWallNoteArabic {
         rule("""^Coupling beam: the wall is designed on this page; the beam between the walls is not sized here, but its 6-8-3-7 band, the Eq 6-66 stress and the entered demand against that capacity are checked\.$""") {
             "كمرة الربط: الحائط هو المصمم في هذه الصفحة؛ والكمرة بين الحائطين لا تُصمّم أبعادها هنا، لكن يُفحص بند ‎6-8-3-7‎ لها وإجهاد المعادلة ‎6-66‎ والحمل المُدخل مقابل تلك السعة."
         },
-        rule("""^Tie spacing s0: the 24 x tie diameter term of 6-8-2-3-2, referred by 6-8-3-3-3 \(d\), was not applied because the tie diameter was not entered, so the spacing shown is an upper bound\. Enter the tie diameter and the term is applied\.$""") {
-            "تباعد الكانات s0: لم يُطبَّق حد ٢٤ × قطر الكانة الوارد في البند ‎6-8-2-3-2‎ والمُحال إليه من البند ‎6-8-3-3-3 (d)‎ لأن قطر الكانة لم يُدخل، فالتباعد المعروض حد أعلى. أدخل قطر الكانة فيُطبَّق الحد."
-        },
         // The two sentences the emptied tie-diameter field produces. One is the reason the row leaves unassessed, the
         // other the code note beside it: the clause's own 24 x tie diameter term cannot be computed without a
         // diameter, so the spacing is refused instead of printed as an upper bound.
